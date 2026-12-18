@@ -162,6 +162,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | Route | Authentication | Action | Repository scope | Audited |
 | --- | --- | --- | --- | --- |
 | `GET /healthz` | none | none | none | no |
+| `GET /readyz` | none | none | none | no |
 | `GET /metrics` | ingest bearer token, or an admin session | `admin_settings` | none | denials |
 | `GET /api/config` | optional session | none | repositories listed are the ones the person may read | no |
 | `GET /api/auth/providers` | none | none | none | no |

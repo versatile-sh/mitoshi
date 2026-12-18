@@ -11,10 +11,11 @@ import (
 )
 
 const (
-	nameCap    = 80
-	cellCap    = 120
-	topSteps   = 5
-	maxShardsN = 8
+	nameCap        = 80
+	cellCap        = 120
+	topSteps       = 5
+	maxShardsN     = 8
+	maxFindingRows = 50
 )
 
 // Markdown renders a RunView as the summary shared by the step summary, the pull request comment and --format md.
@@ -52,12 +53,16 @@ func Markdown(v model.RunView) string {
 	} else {
 		b.WriteString("| Severity | Detector | Target | Versus | Evidence | Saving |\n")
 		b.WriteString("| --- | --- | --- | --- | --- | --- |\n")
-		for _, f := range findings {
+		shown := topFindings(findings, maxFindingRows)
+		for _, f := range shown {
 			fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n",
 				esc(f.Severity, nameCap), esc(f.Detector, nameCap), esc(f.Target, cellCap),
 				esc(f.Vs, cellCap), esc(evidenceText(f.Evidence), cellCap), esc(savingText(f.Savings), nameCap))
 		}
 		b.WriteString("\n")
+		if more := len(findings) - len(shown); more > 0 {
+			fmt.Fprintf(&b, "and %d more findings, lowest severity first omitted; read the full list with `mitoshi analyze`.\n\n", more)
+		}
 	}
 
 	if len(v.Shards) > 0 {
@@ -82,6 +87,15 @@ func Markdown(v model.RunView) string {
 
 	b.WriteString(coverageLine(v.Analysis.Coverage) + "\n")
 	return b.String()
+}
+
+func topFindings(fs []model.Finding, n int) []model.Finding {
+	if len(fs) <= n {
+		return fs
+	}
+	out := append([]model.Finding(nil), fs...)
+	sort.SliceStable(out, func(i, k int) bool { return severityRank[out[i].Severity] > severityRank[out[k].Severity] })
+	return out[:n]
 }
 
 type rankedStep struct {

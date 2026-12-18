@@ -64,6 +64,7 @@ type state struct {
 	ref       model.RunRef
 	view      model.RunView
 	loaded    bool
+	polled    map[string]bool
 	pane      pane
 	job       int
 	finding   int
@@ -78,7 +79,7 @@ type state struct {
 }
 
 func newState(th theme, repos []string) state {
-	return state{th: th, repos: repos, runs: map[string][]model.RunSummary{}, prs: map[string][]model.PRSummary{}}
+	return state{th: th, repos: repos, runs: map[string][]model.RunSummary{}, prs: map[string][]model.PRSummary{}, polled: map[string]bool{}}
 }
 
 func (s *state) matches(r model.RunSummary) bool {
@@ -164,6 +165,7 @@ func (s *state) setPRs(rows map[string][]model.PRSummary) {
 
 func (s *state) setRuns(repo string, rows []model.RunSummary) {
 	s.runs[repo] = rows
+	s.polled[repo] = true
 	s.clamp()
 }
 

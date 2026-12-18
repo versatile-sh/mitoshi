@@ -145,7 +145,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	for _, w := range plan.Warnings {
 		fmt.Fprintf(stderr, "mitoshi: %s\n", w)
 	}
-	d := Deps{Store: st, Now: time.Now, Env: os.Environ(), Interval: o.interval, Git: git, Stdin: os.Stdin, Stdout: stdout, Stderr: stderr}
+	d := Deps{Store: st, Now: time.Now, Env: stepEnv(os.Environ()), Interval: o.interval, Git: git, Stdin: os.Stdin, Stdout: stdout, Stderr: stderr}
 	pusher, warn, err := buildPusher(o, os.Getenv)
 	if err != nil {
 		fmt.Fprintf(stderr, "mitoshi: %v\n", err)
@@ -208,4 +208,14 @@ func summarize(w io.Writer, run model.Run) {
 		dur = run.CompletedAt.Sub(*run.StartedAt).Round(time.Millisecond)
 	}
 	fmt.Fprintf(w, "mitoshi: local run %d %s in %s (%s)\n", run.ID, run.Conclusion, dur, run.Repo)
+}
+
+func stepEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		if !strings.HasPrefix(kv, "MITOSHI_") {
+			out = append(out, kv)
+		}
+	}
+	return out
 }

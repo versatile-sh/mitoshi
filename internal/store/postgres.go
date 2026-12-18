@@ -472,6 +472,9 @@ func (p *postgres) PruneAnalyses(ctx context.Context, before time.Time) (int, er
 	return n, err
 }
 
+// Ping reports whether the database answers.
+func (p *postgres) Ping(ctx context.Context) error { return p.pool.Ping(ctx) }
+
 func (p *postgres) Close() error {
 	p.pool.Close()
 	return nil

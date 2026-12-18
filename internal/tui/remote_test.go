@@ -119,15 +119,15 @@ func TestRemoteHubFollowsARunUntilItCompletes(t *testing.T) {
 	}
 }
 
-func TestRemoteHubReadsRunsOnceWhenTheServerFails(t *testing.T) {
+func TestRemoteHubRunsNeverDoesIO(t *testing.T) {
 	t.Parallel()
 	api := &fakeAPI{err: errors.New("down")}
 	h := fastHub(context.Background(), api)
 	if h.Runs("o/r") != nil || h.Runs("o/r") != nil {
 		t.Fatal("expected no rows")
 	}
-	if api.listed != 1 {
-		t.Fatalf("listed %d times; the UI tick must not block on a failing server", api.listed)
+	if api.listed != 0 {
+		t.Fatalf("listed %d times; Runs runs on the UI goroutine and must not fetch", api.listed)
 	}
 }
 

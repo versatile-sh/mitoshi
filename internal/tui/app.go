@@ -3,6 +3,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -127,19 +128,20 @@ func (a *app) fetch(ref model.RunRef) tea.Cmd {
 }
 
 func (a *app) copyCmd() tea.Cmd {
+	raw, err := analysisJSON(a.st.view.Analysis)
+	if err != nil {
+		return func() tea.Msg { return noteMsg{err: err.Error()} }
+	}
+	seq, err := osc52(raw, a.tmux)
+	if err != nil {
+		return func() tea.Msg { return noteMsg{err: err.Error()} }
+	}
+	out, size := a.out, len(raw)
 	return func() tea.Msg {
-		raw, err := analysisJSON(a.st.view.Analysis)
-		if err != nil {
+		if _, err := io.WriteString(out, seq); err != nil {
 			return noteMsg{err: err.Error()}
 		}
-		seq, err := osc52(raw, a.tmux)
-		if err != nil {
-			return noteMsg{err: err.Error()}
-		}
-		if _, err := io.WriteString(a.out, seq); err != nil {
-			return noteMsg{err: err.Error()}
-		}
-		return noteMsg{note: fmt.Sprintf("copied analysis JSON (%d bytes)", len(raw))}
+		return noteMsg{note: fmt.Sprintf("copied analysis JSON (%d bytes)", size)}
 	}
 }
 
@@ -194,7 +196,9 @@ func (a *app) Init() tea.Cmd {
 func (a *app) reload() {
 	for _, r := range a.st.repos {
 		if len(a.st.runs[r]) == 0 {
-			a.st.setRuns(r, a.hub.Runs(r))
+			if rows := a.hub.Runs(r); len(rows) > 0 {
+				a.st.setRuns(r, rows)
+			}
 		}
 	}
 }
@@ -303,6 +307,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var rest []string
 	for {
 		if err := fs.Parse(args); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return 0
+			}
 			return 2
 		}
 		if fs.NArg() == 0 {

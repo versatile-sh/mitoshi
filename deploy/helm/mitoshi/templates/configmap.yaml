@@ -1,3 +1,23 @@
+{{- $cfg := dict
+  "listen" .Values.config.listen
+  "public_url" .Values.config.publicURL
+  "trusted_proxies" .Values.config.trustedProxies
+  "store" .Values.config.store
+  "repos" .Values.config.repos
+  "retention_days" (dict "samples" .Values.config.retentionDays.samples "analyses" .Values.config.retentionDays.analyses)
+  "github" (dict
+    "api_url" .Values.config.github.apiURL
+    "app_id" .Values.config.github.appID
+    "private_key_file" (printf "/run/secrets/github-app/%s" .Values.secrets.privateKeySecretKey)
+    "installation_id" .Values.config.github.installationID
+    "webhook_secret_env" "MITOSHI_WEBHOOK_SECRET"
+    "client_id" .Values.config.github.clientID
+    "client_secret_env" "MITOSHI_CLIENT_SECRET")
+  "session_key_env" "MITOSHI_SESSION_KEY"
+  "oidc" (dict
+    "issuer" .Values.config.oidc.issuer
+    "audience" (.Values.config.oidc.audience | default .Values.config.publicURL)) -}}
+{{- $cfg = mustMergeOverwrite $cfg (deepCopy .Values.config.extra) -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -6,28 +26,4 @@ metadata:
     {{- include "mitoshi.labels" . | nindent 4 }}
 data:
   config.json: |
-    {
-      "listen": {{ .Values.config.listen | quote }},
-      "public_url": {{ .Values.config.publicURL | quote }},
-      "trusted_proxies": {{ .Values.config.trustedProxies | toJson }},
-      "store": {{ .Values.config.store | quote }},
-      "repos": {{ .Values.config.repos | toJson }},
-      "retention_days": {
-        "samples": {{ .Values.config.retentionDays.samples }},
-        "analyses": {{ .Values.config.retentionDays.analyses }}
-      },
-      "github": {
-        "api_url": {{ .Values.config.github.apiURL | quote }},
-        "app_id": {{ .Values.config.github.appID }},
-        "private_key_file": "/run/secrets/github-app/{{ .Values.secrets.privateKeySecretKey }}",
-        "installation_id": {{ .Values.config.github.installationID }},
-        "webhook_secret_env": "MITOSHI_WEBHOOK_SECRET",
-        "client_id": {{ .Values.config.github.clientID | quote }},
-        "client_secret_env": "MITOSHI_CLIENT_SECRET"
-      },
-      "session_key_env": "MITOSHI_SESSION_KEY",
-      "oidc": {
-        "issuer": {{ .Values.config.oidc.issuer | quote }},
-        "audience": {{ .Values.config.oidc.audience | default .Values.config.publicURL | quote }}
-      }
-    }
+    {{- $cfg | toPrettyJson | nindent 4 }}

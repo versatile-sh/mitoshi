@@ -116,6 +116,7 @@ func runStep(ctx context.Context, p Plan, spec StepSpec, shell []string, d Deps)
 	cmd.Env = append(cmd.Env, envList(spec.Env)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = d.Stdin, d.Stdout, d.Stderr
 	cmd.WaitDelay = killWait
+	isolateGroup(cmd, d.Stdin)
 	err := cmd.Run()
 	if err == nil {
 		return 0, false
