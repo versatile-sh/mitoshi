@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -56,6 +57,8 @@ type Deps struct {
 	Settings      *SettingsHooks
 	GitHub        func(ctx context.Context) github.Status
 	Identity      func(ctx context.Context, repo string) identityView
+
+	PlatformMetrics func(w io.Writer)
 }
 
 // Options select the mode and the security posture of a Server.
@@ -105,6 +108,8 @@ type Server struct {
 	settings    *settingsCtl
 	mcpClients  *mcpRegistry
 	mcpSessions *mcpSessions
+	chatOnce    sync.Once
+	chatLimit   *limiter
 	rotateMu    sync.Mutex
 	tokenMu     sync.RWMutex
 	ingestTok   string
@@ -218,6 +223,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerSettings(mux)
 	s.registerPreferences(mux)
 	s.mountMCP(mux)
+	s.mountAssistant(mux)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /readyz", s.handleReady)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)

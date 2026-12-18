@@ -8,8 +8,14 @@ image:
   digest: ""
   pullPolicy: IfNotPresent
 
-# -- Replicas. One replica is the supported mode: each pod runs its own poller, SSE hub and retention sweeper, so extra replicas multiply GitHub API use and live clients miss events that land on another pod.
+# -- Replicas. One replica is the default: each pod runs its own poller, SSE hub and retention sweeper, so extra replicas multiply GitHub API use and live clients miss events that land on another pod. More than one needs ha.enabled (see ha).
 replicaCount: 1
+
+ha:
+  # -- Allow replicaCount above 1. The template fails otherwise.
+  enabled: false
+  # -- Set to true only when the server build you run has leader election and a shared queue (issues 149 and 155). Until then replicaCount above 1 stays refused even with ha.enabled.
+  leaderElection: false
 
 # -- Deployment strategy. maxSurge 0 keeps a single poller during a rollout.
 strategy:
@@ -24,8 +30,46 @@ terminationGracePeriodSeconds: 30
 podDisruptionBudget:
   # -- Render a PodDisruptionBudget. Only useful with replicaCount above 1.
   enabled: false
-  # -- Pods that must stay available during a voluntary disruption.
+  # -- Pods that must stay available during a voluntary disruption. Ignored when maxUnavailable is set.
   minAvailable: 1
+  # -- Pods that may be down during a voluntary disruption. Empty uses minAvailable.
+  maxUnavailable: ""
+
+# -- Spread replicas over nodes and zones. Rendered only when replicaCount is above 1.
+topologySpread:
+  enabled: true
+  maxSkew: 1
+  # -- Keys to spread over, one constraint each.
+  topologyKeys:
+    - kubernetes.io/hostname
+    - topology.kubernetes.io/zone
+  # -- DoNotSchedule or ScheduleAnyway.
+  whenUnsatisfiable: ScheduleAnyway
+
+# -- Pod anti-affinity between replicas on one node: soft (preferred), hard (required) or none. Rendered only when replicaCount is above 1 and affinity below is empty.
+antiAffinity: soft
+
+migrations:
+  # -- What the pods do about the schema: auto (apply under the advisory lock), verify (refuse to start when behind) or off. Written to platform.postgres.migrate of the server config.
+  mode: auto
+  job:
+    # -- Run `mitoshi migrate` as a pre-install and pre-upgrade Helm hook Job. Use it with mode verify so the pods never need DDL rights.
+    enabled: false
+    # -- Secret holding the schema-owner DSN, created by you before the first install.
+    secretName: mitoshi-migrate
+    # -- Key of that Secret with the postgres:// DSN, including the owner password. Passed as MITOSHI_STORE.
+    secretKey: MITOSHI_STORE
+    # -- Seconds before the Job is killed.
+    activeDeadlineSeconds: 600
+    # -- Job retries.
+    backoffLimit: 1
+    # -- Job resources.
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 256Mi
 
 probes:
   startup:

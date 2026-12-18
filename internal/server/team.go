@@ -13,10 +13,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ai/conv"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform"
+	"github.com/versatile-sh/mitoshi/internal/platform/leader"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/settings"
@@ -304,12 +308,11 @@ func storedBindings(ctx context.Context, st settings.Store) (bool, error) {
 type platformState struct {
 	stores   *state.Stores
 	settings settings.Store
-	notifier *state.PGNotifier
 }
 
-func openPlatformState(cfg Config, secrets Secrets, st model.Store, log *slog.Logger) (platformState, error) {
+func openPlatformState(ctx context.Context, cfg Config, secrets Secrets, st model.Store, rt *platform.Runtime) (platformState, error) {
 	out := platformState{stores: state.NewMemory()}
-	pool, isPostgres := store.PGPool(st)
+	pool, isPostgres := store.PostgresPool(st)
 	if cfg.Platform.sharedState() {
 		if !isPostgres {
 			return out, errors.New("platform.mode ha needs a postgres:// store")
@@ -326,9 +329,12 @@ func openPlatformState(cfg Config, secrets Secrets, st model.Store, log *slog.Lo
 		if err != nil {
 			return out, err
 		}
-		out.notifier = state.NewPGNotifier(pool, log)
-		out.stores = state.NewPostgres(pool, sealer, out.notifier)
-		out.stores.Sessions = state.NewCachedSessions(out.stores.Sessions, out.notifier, state.SessionCacheTTL, time.Now)
+		if rt == nil || rt.Bus == nil {
+			return out, errors.New("platform.mode ha needs platform.bus.enabled")
+		}
+		notifier := state.NewBusNotifier(ctx, rt.Bus)
+		out.stores = state.NewPostgres(pool, sealer, notifier)
+		out.stores.Sessions = state.NewCachedSessions(out.stores.Sessions, notifier, state.SessionCacheTTL, time.Now)
 	}
 	if cfg.Platform.settingsInDatabase() {
 		if !isPostgres {
@@ -363,11 +369,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
+	var aiProviders *provider.Set
 	if cfg.AI.Enabled {
-		if _, err := BuildAIProviders(cfg.AI, os.Getenv, log); err != nil {
+		set, err := BuildAIProviders(cfg.AI, os.Getenv, log)
+		if err != nil {
 			say(stderr, "mitoshi:", err)
 			return 2
 		}
+		aiProviders = set
 	}
 	st, err := store.OpenWith(cfg.Store, cfg.Platform.Postgres.storeOptions())
 	if err != nil {
@@ -378,6 +387,19 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if err := store.CheckIsolation(ctx, st); err != nil && os.Getenv(allowPrivilegedDBEnv) != "1" {
 		say(stderr, "mitoshi: store:", err)
 		return 1
+	}
+	pool, _ := store.PostgresPool(st)
+	rt := platform.Open(pool, cfg.Platform.runtimeConfig(func(role leader.Role, err error) {
+		log.Warn("leader duty failed", "role", string(role), "err", err.Error())
+	}))
+	rt.Start(ctx)
+	defer rt.Close()
+	var aiChats conv.Store
+	if aiProviders != nil {
+		if aiChats, err = store.Conversations(st); err != nil {
+			say(stderr, "mitoshi: assistant store:", err)
+			return 1
+		}
 	}
 	src, err := teamSource(ctx, cfg)
 	if err != nil {
@@ -399,7 +421,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	defer act.close()
-	ps, err := openPlatformState(cfg, secrets, st, log)
+	ps, err := openPlatformState(ctx, cfg, secrets, st, rt)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
@@ -449,7 +471,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
-		AI: AIOptions{Operator: cfg.AI}, State: ps.stores,
+		AI: AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores,
 	}
 	if ps.settings != nil {
 		opt.AI.Store = settings.AIPolicy(ps.settings, actorFrom)
@@ -486,7 +508,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, PlatformMetrics: rt.WriteMetrics,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {
@@ -494,9 +516,6 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 1
 	}
 	say(stdout, "mitoshi server listening on", ln.Addr().String())
-	if ps.notifier != nil {
-		go ps.notifier.Run(ctx)
-	}
 	go ps.stores.Run(ctx, time.Now, func(err error) { log.Warn("state sweep failed", "err", err.Error()) })
 	go srv.settings.Watch(ctx, func(err error) { log.Warn("settings reload failed", "err", err.Error()) })
 	if auth.Bindings != nil {
@@ -512,6 +531,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return expandRepos(ctx, c, cfg.Repos)
 	}, hub.Add, log)
 	go sweeper.Run(ctx)
+	srv.StartAssistantSweeper(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1

@@ -36,6 +36,9 @@ func (c Config) validatePlatformMode() error {
 		return errors.New("config: platform.settings database and platform.mode ha need a postgres:// store")
 	}
 	if p.Mode == platformHA {
+		if !p.Bus.Enabled {
+			return errors.New("config: platform.mode ha needs platform.bus.enabled: replicas learn of a revoked session and a changed setting through the bus")
+		}
 		if c.Auth.BindingsFile != "" {
 			return errors.New("config: platform.mode ha refuses auth.bindings_file: bindings are versioned in Postgres; remove it and list the first bindings under auth.bindings to seed them")
 		}

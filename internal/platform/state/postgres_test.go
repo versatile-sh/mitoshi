@@ -92,7 +92,7 @@ func TestPostgresMCPCapIsEnforcedInSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = st.Close() }()
-	pool, _ := store.PGPool(st)
+	pool, _ := store.PostgresPool(st)
 	if err := pool.InTx(ctx, "_system", func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `DELETE FROM mcp_sessions`)
 		return err

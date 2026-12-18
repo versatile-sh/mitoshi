@@ -37,7 +37,13 @@ func TestPlatformPostgresRefusesBadValues(t *testing.T) {
 	pgDSN := "postgres://owner@db/mitoshi"
 	tests := []struct{ name, store, platform, want string }{
 		{"unknown key", pgDSN, `{"postgres": {"migrat": "auto"}}`, "migrat"},
-		{"unknown section", pgDSN, `{"queue": {}}`, "queue"},
+		{"unknown section", pgDSN, `{"jobs": {}}`, "jobs"},
+		{"unknown queue key", pgDSN, `{"queue": {"worker": 2}}`, "worker"},
+		{"too many workers", pgDSN, `{"queue": {"workers": 5000}}`, "workers"},
+		{"lease too short", pgDSN, `{"queue": {"lease_s": 1}}`, "lease_s"},
+		{"negative poll", pgDSN, `{"queue": {"poll_s": -1}}`, "poll_s"},
+		{"too many attempts", pgDSN, `{"queue": {"max_attempts": 500}}`, "max_attempts"},
+		{"retry too long", pgDSN, `{"leader": {"retry_s": 9000}}`, "retry_s"},
 		{"bad mode", pgDSN, `{"postgres": {"migrate": "sometimes"}}`, "migrate"},
 		{"memory store", "memory", `{"postgres": {"migrate": "verify"}}`, "postgres:// store"},
 		{"password in direct dsn", pgDSN, `{"postgres": {"direct_dsn": "postgres://u:hunter2@db/x"}}`, "password"},
@@ -92,5 +98,26 @@ platform:
 	}
 	if _, err := LoadConfig(bad); err == nil || !strings.Contains(err.Error(), "typo_key") {
 		t.Fatalf("an unknown YAML key must be refused, got %v", err)
+	}
+}
+
+func TestPlatformRuntimeKeysDecodeAndDefaultOff(t *testing.T) {
+	t.Parallel()
+	off, err := withPlatform(t, "memory", `{}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rc := off.Platform.runtimeConfig(nil); rc.Queue || rc.Leader || rc.Bus {
+		t.Fatalf("ports enabled by default: %+v", rc)
+	}
+	on, err := withPlatform(t, "memory", `{"queue": {"enabled": true, "workers": 8, "lease_s": 90, "poll_s": 2, "max_attempts": 7},
+		"leader": {"enabled": true, "retry_s": 3}, "bus": {"enabled": true}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc := on.Platform.runtimeConfig(nil)
+	if !rc.Queue || !rc.Leader || !rc.Bus || rc.QueueConfig.Workers != 8 || rc.QueueConfig.Lease != 90*time.Second ||
+		rc.QueueConfig.Poll != 2*time.Second || rc.QueueConfig.MaxAttempts != 7 || rc.LeaderRetry != 3*time.Second {
+		t.Fatalf("runtime config = %+v", rc)
 	}
 }

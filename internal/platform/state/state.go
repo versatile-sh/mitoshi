@@ -4,7 +4,6 @@ package state
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -179,10 +178,4 @@ func (s *Stores) Run(ctx context.Context, now func() time.Time, onErr func(error
 			}
 		}
 	}
-}
-
-func randomOrigin() string {
-	b := make([]byte, 8)
-	_, _ = rand.Read(b)
-	return hex.EncodeToString(b)
 }

@@ -48,7 +48,7 @@ func postgresStores(t *testing.T) *state.Stores {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	pool, ok := store.PGPool(st)
+	pool, ok := store.PostgresPool(st)
 	if !ok {
 		t.Fatal("not a postgres store")
 	}

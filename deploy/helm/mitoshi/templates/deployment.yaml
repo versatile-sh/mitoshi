@@ -1,3 +1,4 @@
+{{- include "mitoshi.guard" . }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -110,7 +111,36 @@ spec:
       tolerations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.affinity }}
+      {{- if .Values.affinity }}
       affinity:
-        {{- toYaml . | nindent 8 }}
+        {{- toYaml .Values.affinity | nindent 8 }}
+      {{- else if and (gt (int .Values.replicaCount) 1) (ne .Values.antiAffinity "none") }}
+      affinity:
+        podAntiAffinity:
+          {{- if eq .Values.antiAffinity "hard" }}
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels:
+                  {{- include "mitoshi.selector" . | nindent 18 }}
+          {{- else }}
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "mitoshi.selector" . | nindent 20 }}
+          {{- end }}
+      {{- end }}
+      {{- if and .Values.topologySpread.enabled (gt (int .Values.replicaCount) 1) }}
+      topologySpreadConstraints:
+        {{- range .Values.topologySpread.topologyKeys }}
+        - maxSkew: {{ $.Values.topologySpread.maxSkew }}
+          topologyKey: {{ . }}
+          whenUnsatisfiable: {{ $.Values.topologySpread.whenUnsatisfiable }}
+          labelSelector:
+            matchLabels:
+              {{- include "mitoshi.selector" $ | nindent 14 }}
+        {{- end }}
       {{- end }}
