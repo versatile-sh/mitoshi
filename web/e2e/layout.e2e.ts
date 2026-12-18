@@ -66,7 +66,7 @@ for (const theme of themes) {
     for (const c of pages) {
       test(c.id, async ({ page }: { page: Page }) => {
         const errors = track(page)
-        await seed(page, theme, c.canvas ? { 'mitoshi-run-view': 'canvas' } : {})
+        await seed(page, theme, { 'mitoshi-run-view': c.canvas ? 'canvas' : 'timeline' })
         await open(page, c.hash, c.query)
         if (c.prepare) {
           await c.prepare(page)
