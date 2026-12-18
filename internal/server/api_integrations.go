@@ -142,8 +142,8 @@ func mcpSnippets() []snippetView {
 	const stdio = "{\n  \"mcpServers\": {\n    \"mitoshi\": {\n      \"command\": \"mitoshi\",\n      \"args\": [\"mcp\"]\n    }\n  }\n}"
 	const vscode = "{\n  \"servers\": {\n    \"mitoshi\": {\n      \"type\": \"stdio\",\n      \"command\": \"mitoshi\",\n      \"args\": [\"mcp\"]\n    }\n  }\n}"
 	return []snippetView{
-		{ID: "claude-code", Label: "Claude Code", Language: "bash", Where: "Run once in a terminal", Text: "claude mcp add mitoshi -- mitoshi mcp"},
-		{ID: "claude-desktop", Label: "Claude Desktop", Language: "json", Where: "claude_desktop_config.json", Text: stdio},
+		{ID: "claude-code", Label: "Claude Code", Language: "bash", Where: "Run once in a terminal. Add --scope project to write .mcp.json, or --scope user for all projects", Text: "claude mcp add mitoshi -- mitoshi mcp"},
+		{ID: "claude-desktop", Label: "Claude Desktop", Language: "json", Where: "claude_desktop_config.json: ~/Library/Application Support/Claude (macOS), %APPDATA%\\Claude (Windows), ~/.config/Claude (Linux)", Text: stdio},
 		{ID: "cursor", Label: "Cursor", Language: "json", Where: ".cursor/mcp.json or ~/.cursor/mcp.json", Text: stdio},
 		{ID: "vscode", Label: "VS Code", Language: "json", Where: ".vscode/mcp.json", Text: vscode},
 	}
