@@ -3,12 +3,13 @@ import { useMemo } from 'react'
 import type { LogFocus } from '../../app/route'
 import { problemOf } from '../../model/problem'
 import type { JobView, RunView } from '../../model/types'
-import { Empty, ErrorState, Skeleton } from '../../ui'
+import { ErrorState, Skeleton } from '../../ui'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { useLogsQuery } from './api'
 import { LogView, type LogLink } from './LogView'
 import { NotReady } from './NotReady'
 import { parseLog } from './parse'
+import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
 export const JobLogs = ({
   view,
@@ -51,7 +52,14 @@ export const JobLogs = ({
     return <ErrorState error={error} />
   }
   if (!parsed) return <Skeleton lines={8} />
-  if (parsed.lines.length === 0) return <Empty title="This log is empty">The job produced no output.</Empty>
+  if (parsed.lines.length === 0)
+    return (
+      <GuidedEmpty
+        title="This log is empty"
+        why="The job produced no output."
+        action={routeAction({ name: 'run', ...runKey, tab: 'jobs' }, 'Open the jobs list')}
+      />
+    )
   return (
     <LogView
       parsed={parsed}

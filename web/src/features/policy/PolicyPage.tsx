@@ -4,7 +4,6 @@ import {
   Button,
   Cell,
   ChipList,
-  Empty,
   ErrorState,
   Field,
   NoAccess,
@@ -24,10 +23,15 @@ import {
   type PolicyView,
 } from './governance'
 import './policy.css'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const Rules = ({ rules }: { rules: PolicyRuleView[] }) =>
   rules.length === 0 ? (
-    <Empty title="No rules">Without a rule every request is denied.</Empty>
+    <GuidedEmpty
+      title="No rules"
+      why="Without a rule every request is denied."
+      action={docsAction('AUTHZ.md', 'Read how rules work', '#policy-file')}
+    />
   ) : (
     <Table>
       <thead>
@@ -68,7 +72,11 @@ const Rules = ({ rules }: { rules: PolicyRuleView[] }) =>
 
 const Roles = ({ policy }: { policy: PolicyView }) =>
   policy.roles.length === 0 ? (
-    <Empty title="No roles">The policy maps no group to a role.</Empty>
+    <GuidedEmpty
+      title="No roles"
+      why="The policy maps no group to a role."
+      action={docsAction('AUTHZ.md', 'Read how roles work', '#policy-file')}
+    />
   ) : (
     <Table>
       <thead>

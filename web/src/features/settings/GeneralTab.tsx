@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { togglePin } from '../../app/uiSlice'
-import { Button, Cell, Empty, Field, RouteLink } from '../../ui'
+import { Button, Cell, Field, RouteLink } from '../../ui'
 import { Feedback } from './Feedback'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
 import { useSave } from './useSave'
+import { GuidedEmpty } from '../onboarding/empty'
+import { SERVE_COMMAND } from '../onboarding/snippets'
 
 const Repos = ({ doc }: { doc: SettingsDoc }) => {
   const saver = useSave()
@@ -54,9 +56,11 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
           </Button>
         </form>
         {doc.general.repos.length === 0 ? (
-          <Empty title="No followed repositories">
-            Add one above, or start with <code>mitoshi serve --repo owner/name</code>.
-          </Empty>
+          <GuidedEmpty
+            title="No followed repositories"
+            why="Add one with the form above, or start the server with a repository."
+            action={{ kind: 'command', code: SERVE_COMMAND, label: 'serve command' }}
+          />
         ) : (
           <ul className="st-repos">
             {doc.general.repos.map((r) => {

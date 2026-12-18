@@ -4,17 +4,7 @@ import { timeLabel, useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
 import { useVariables, matchesRepo } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
-import {
-  Cell,
-  Delta,
-  Empty,
-  ErrorState,
-  RepoName,
-  RouteLink,
-  Skeleton,
-  Sparkline,
-  useFirstLoad,
-} from '../../ui'
+import { Cell, Delta, ErrorState, RepoName, RouteLink, Skeleton, Sparkline, useFirstLoad } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { bucketsFor, summarize } from '../trends/derive'
 import { FailureRateChart, Note } from '../trends/parts'
@@ -24,6 +14,7 @@ import { HealthDot, healthText } from './RepoCard'
 import type { RepoCardData } from './types'
 import { rateTone } from '../fleet/derive'
 import { RepoMark } from '../fleet/RepoMark'
+import { NoFollowedRepos, NothingInRange } from '../onboarding/empty'
 
 const rank: Record<RepoCardData['health'], number> = { failing: 0, warn: 1, unknown: 2, ok: 3 }
 
@@ -103,9 +94,7 @@ export const RepoHealth = () => {
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : repos.length === 0 ? (
-        <Empty title="No repository followed yet">
-          Start the server with <code>mitoshi serve --repo owner/name</code> and its health shows up here.
-        </Empty>
+        <NoFollowedRepos />
       ) : (
         <div className="home-repos">
           {repos.map((r) => (
@@ -145,9 +134,10 @@ export const FleetFailureRate = () => {
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : summary.finished === 0 ? (
-        <Empty title="No finished runs in this range">
-          The rate appears once a run finishes. Widen the time range above to look further back.
-        </Empty>
+        <NothingInRange
+          title="No finished runs in this range"
+          why="The rate appears once a run finishes inside the selected time range."
+        />
       ) : (
         <div className="tr-metric">
           <FailureRateChart frame={frame} />

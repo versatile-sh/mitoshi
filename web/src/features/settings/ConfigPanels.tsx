@@ -1,15 +1,23 @@
-import { Badge, Cell, Empty, Table } from '../../ui'
+import { Badge, Cell, Table } from '../../ui'
 import { ConfigGate } from './ConfigGate'
 import { KeyValueList } from './KeyValue'
 import { readFeatures, readPanelRows, type Json } from './read'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const Panels = ({ config }: { config: Json }) => {
   const rows = readPanelRows(config)
   if (rows === null || rows.length === 0)
     return (
-      <Empty title="Default panels">
-        The home page uses its default panels; set dashboard.panels in the configuration file to change them.
-      </Empty>
+      <GuidedEmpty
+        title="Default panels"
+        why={
+          <>
+            The home page uses its default panels; set <code>dashboard.panels</code> in the configuration file
+            to change them.
+          </>
+        }
+        action={docsAction('CONFIG.md', 'Read the dashboard settings', '#dashboard-and-features')}
+      />
     )
   return (
     <Table>

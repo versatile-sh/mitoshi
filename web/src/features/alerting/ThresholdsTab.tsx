@@ -1,8 +1,9 @@
-import { Badge, Cell, Empty, Table } from '../../ui'
+import { Badge, Cell, Table } from '../../ui'
 import { CodeBlock } from '../local/CodeBlock'
 import { categoryLabel, overrides, tunable, unitText } from './derive'
 import { ConfigHint } from './Item'
 import type { AlertDetector, AlertingView } from './types'
+import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
 const Detector = ({ d }: { d: AlertDetector }) => (
   <section className="al-section">
@@ -75,7 +76,11 @@ export const ThresholdsTab = ({ view }: { view: AlertingView }) => {
     >
       <ConfigHint file={view.config_file} />
       {rows.length === 0 ? (
-        <Empty title="No detector has a threshold">The detectors on this server take no numbers.</Empty>
+        <GuidedEmpty
+          title="No detector has a threshold"
+          why="The detectors on this server take no numbers to tune."
+          action={routeAction({ name: 'settings', tab: 'detectors' }, 'Open detector settings')}
+        />
       ) : (
         <div className="al-sections">
           {rows.map((d) => (

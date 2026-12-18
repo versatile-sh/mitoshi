@@ -1,8 +1,9 @@
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Badge, Empty } from '../../ui'
+import { Badge } from '../../ui'
 import { KeyValueList } from '../settings/KeyValue'
 import type { RunSource } from './read'
+import { NoFollowedRepos } from '../onboarding/empty'
 
 const every = (s: number | null): string => {
   if (s === null) return '—'
@@ -20,8 +21,7 @@ export const sourceHint = (r: RunSource, now: number): string => {
 /** Per repository: webhook or polling, with the numbers that show how much GitHub is asked. */
 export const RunSources = ({ sources }: { sources: RunSource[] }) => {
   const now = useNow()
-  if (sources.length === 0)
-    return <Empty title="No repository followed">Follow a repository to see where its runs come from.</Empty>
+  if (sources.length === 0) return <NoFollowedRepos />
   return (
     <KeyValueList
       items={sources.map((r) => ({
