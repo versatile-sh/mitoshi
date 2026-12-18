@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "va.fullname" . }}
+  labels:
+    {{- include "va.labels" . | nindent 4 }}
+data:
+  config.json: |
+    {
+      "listen": {{ .Values.config.listen | quote }},
+      "public_url": {{ .Values.config.publicURL | quote }},
+      "trusted_proxies": {{ .Values.config.trustedProxies | toJson }},
+      "store": {{ .Values.config.store | quote }},
+      "repos": {{ .Values.config.repos | toJson }},
+      "retention_days": {
+        "samples": {{ .Values.config.retentionDays.samples }},
+        "analyses": {{ .Values.config.retentionDays.analyses }}
+      },
+      "github": {
+        "api_url": {{ .Values.config.github.apiURL | quote }},
+        "app_id": {{ .Values.config.github.appID }},
+        "private_key_file": "/run/secrets/github-app/{{ .Values.secrets.privateKeySecretKey }}",
+        "installation_id": {{ .Values.config.github.installationID }},
+        "webhook_secret_env": "VA_WEBHOOK_SECRET",
+        "client_id": {{ .Values.config.github.clientID | quote }},
+        "client_secret_env": "VA_CLIENT_SECRET"
+      },
+      "session_key_env": "VA_SESSION_KEY",
+      "oidc": {
+        "issuer": {{ .Values.config.oidc.issuer | quote }},
+        "audience": {{ .Values.config.oidc.audience | default .Values.config.publicURL | quote }}
+      }
+    }
