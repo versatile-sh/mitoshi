@@ -26,14 +26,14 @@ const capital = (word: string): string => word.charAt(0).toUpperCase() + word.sl
 const parts = (route: Route, workflow: string | undefined): string[] => {
   switch (route.name) {
     case 'run':
-      return [`Run #${route.id}`, workflow || route.repo]
+      return [workflow || route.repo, `Run #${route.id}`]
     case 'pr':
-      return [`Pull request #${route.number}`, route.repo]
+      return [route.repo, `Pull request #${route.number}`]
     case 'repo':
-      return [repoTabLabel[route.tab], route.repo]
+      return [route.repo, repoTabLabel[route.tab]]
     case 'runs':
     case 'prs':
-      return [pages[route.name], route.repo]
+      return [route.repo, pages[route.name]]
     case 'alerting':
       return [pages.alerting, ...(route.tab ? [capital(route.tab)] : [])]
     case 'settings':
@@ -43,6 +43,6 @@ const parts = (route: Route, workflow: string | undefined): string[] => {
   }
 }
 
-/** The document title of a route: the page, then its repository or workflow, then the product. */
+/** The document title of a route: the product, then the repository or workflow, then the page. */
 export const titleOf = (route: Route, workflow?: string): string =>
-  [...parts(route, workflow).filter(Boolean), APP].join(' · ')
+  [APP, ...parts(route, workflow).filter(Boolean)].join(' · ')
