@@ -47,6 +47,9 @@ func StepKind(name string) string {
 	if n == "set up job" || n == "complete job" {
 		return KindOther
 	}
+	if strings.HasPrefix(n, "build") || strings.HasPrefix(n, "compile") {
+		return KindBuild
+	}
 	for _, r := range kindRules {
 		for _, k := range r.keys {
 			if strings.Contains(n, k) {
@@ -288,3 +291,45 @@ func stepTarget(j model.Job, s model.Step) string {
 }
 
 func jobTarget(j model.Job) string { return j.Name }
+
+const maxListedJobs = 10
+
+func family(j model.Job) string {
+	if j.Group != "" {
+		return j.Group
+	}
+	if i := strings.Index(j.Name, " ("); i > 0 {
+		return j.Name[:i]
+	}
+	return j.Name
+}
+
+// CurrentJobs returns the jobs of the latest attempt: on a re-run it keeps only the highest job ID per job name, in first-appearance order.
+func CurrentJobs(r model.Run) []model.Job {
+	if r.Attempt <= 1 {
+		return r.Jobs
+	}
+	pos := map[string]int{}
+	out := make([]model.Job, 0, len(r.Jobs))
+	for _, j := range r.Jobs {
+		i, ok := pos[j.Name]
+		if !ok {
+			pos[j.Name] = len(out)
+			out = append(out, j)
+			continue
+		}
+		if j.ID > out[i].ID {
+			out[i] = j
+		}
+	}
+	return out
+}
+
+func listJobs(names []string) string {
+	c := append([]string(nil), names...)
+	sort.Strings(c)
+	if len(c) <= maxListedJobs {
+		return strings.Join(c, ", ")
+	}
+	return strings.Join(c[:maxListedJobs], ", ") + " (+" + strconv.Itoa(len(c)-maxListedJobs) + " more)"
+}

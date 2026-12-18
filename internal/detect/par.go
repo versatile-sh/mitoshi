@@ -95,33 +95,74 @@ func (criticalPath) Detect(in model.Input) []model.Finding {
 	return []model.Finding{f}
 }
 
+// DominantStepMinS is the shortest step PAR004 reports: a step under it is too small to be worth splitting.
+const DominantStepMinS = 120
+
 type dominantStep struct{}
 
 func (dominantStep) ID() string { return "PAR004" }
 
 func (dominantStep) Needs() []string { return []string{"jobs"} }
 
+type domEntry struct {
+	family string
+	step   string
+	jobs   []string
+	worst  model.Job
+	number int
+	maxS   float64
+	maxJob float64
+	totalS float64
+}
+
 func (dominantStep) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
 	cfg := Resolve(in.Config)
-	var out []model.Finding
-	for _, j := range in.Run.Jobs {
+	entries := map[string]*domEntry{}
+	for _, j := range CurrentJobs(in.Run) {
 		jd := JobDurationS(j, now)
 		for _, s := range j.Steps {
 			sd := StepDurationS(s, now)
-			if s.Conclusion == model.ConclusionSkipped || sd < 60 || sd <= cfg.DominantStepRatio*jd {
+			if s.Conclusion == model.ConclusionSkipped || sd < DominantStepMinS || sd <= cfg.DominantStepRatio*jd {
 				continue
 			}
-			f := newFinding(in, "PAR004", stepTarget(j, s), "One step takes "+f0(sd/jd*100)+"% of its job", model.SeverityInfo, "medium")
-			f.JobID, f.Step = j.ID, s.Number
-			f.Vs = "job duration " + f0(jd) + " s; rule: more than " + f0(cfg.DominantStepRatio*100) + "% and at least 60 s"
-			f.Evidence["step_s"] = metric(sd, "s")
-			f.Evidence["job_s"] = metric(jd, "s")
-			f.Evidence["share"] = metric(sd/jd, "ratio")
-			f.Action = model.Action{Kind: "split_step", Text: "Split or speed up the dominant step: it bounds the job duration."}
-			f.Untrusted = map[string]string{"job": j.Name, "step": s.Name}
-			out = append(out, f)
+			key := family(j) + "|" + normalizeName(s.Name)
+			e := entries[key]
+			if e == nil {
+				e = &domEntry{family: family(j), step: s.Name}
+				entries[key] = e
+			}
+			e.jobs = append(e.jobs, j.Name)
+			e.totalS += sd
+			if sd > e.maxS {
+				e.maxS, e.maxJob, e.worst, e.number = sd, jd, j, s.Number
+			}
 		}
+	}
+	keys := make([]string, 0, len(entries))
+	for k := range entries {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var out []model.Finding
+	for _, k := range keys {
+		e := entries[k]
+		n := len(e.jobs)
+		title := "One step takes " + f0(e.maxS/e.maxJob*100) + "% of its job"
+		if n > 1 {
+			title = "The same step takes up to " + f0(e.maxS/e.maxJob*100) + "% of its job in " + itoa(n) + " jobs"
+		}
+		f := newFinding(in, "PAR004", k, title, model.SeverityInfo, "medium")
+		f.JobID, f.Step = e.worst.ID, e.number
+		f.Vs = "worst job duration " + f0(e.maxJob) + " s; rule: more than " + f0(cfg.DominantStepRatio*100) + "% of the job and at least " + f0(DominantStepMinS) + " s, one finding per step name and job group"
+		f.Evidence["jobs"] = metric(float64(n), "count")
+		f.Evidence["step_s"] = metric(e.maxS, "s")
+		f.Evidence["total_step_s"] = metric(e.totalS, "s")
+		f.Evidence["job_s"] = metric(e.maxJob, "s")
+		f.Evidence["share"] = metric(e.maxS/e.maxJob, "ratio")
+		f.Action = model.Action{Kind: "split_step", Text: "Split or speed up the dominant step: it bounds the job duration."}
+		f.Untrusted = map[string]string{"job": e.worst.Name, "jobs": listJobs(e.jobs), "step": e.step}
+		out = append(out, f)
 	}
 	return out
 }
@@ -145,7 +186,7 @@ func (duplicateWork) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
 	cfg := Resolve(in.Config)
 	entries := map[string]*dupEntry{}
-	for _, j := range in.Run.Jobs {
+	for _, j := range CurrentJobs(in.Run) {
 		for _, s := range j.Steps {
 			kind := StepKind(s.Name)
 			if (kind != KindBuild && kind != KindInstall && kind != KindSetup) || s.StartedAt == nil || s.Conclusion == model.ConclusionSkipped {
