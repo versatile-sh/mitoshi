@@ -6,7 +6,7 @@ import { stepDuration } from '../run/derive'
 import { satHint, satLabel } from './Block'
 import { stepMetrics, type ProfileTab } from './profile'
 import { ProfileBody, ProfileTabs } from './ProfileView'
-import { stepLabel } from './subflow'
+import { stepLabel } from '../../model/read'
 import type { NodeStats } from './stats'
 import type { GraphNode, StepProfile } from './types'
 
@@ -74,7 +74,7 @@ const Steps = ({ job, drift, onStep }: { job: JobView; drift: number; onStep: (n
           <li key={s.number} className={running ? 'is-running' : undefined}>
             <button type="button" className="cv-step-btn" onClick={() => onStep(s.number)}>
               <StatusIcon status={s.status} conclusion={s.conclusion} size={14} />
-              <span className="cv-step-name">{stepLabel(s.name)}</span>
+              <span className="cv-step-name">{stepLabel(s.name).text}</span>
               <span className="mono cv-step-dur">
                 {s.status === 'pending' ? '–' : duration(stepDuration(s, drift))}
               </span>
@@ -249,7 +249,7 @@ export const StepPanel = ({
       <header className="cv-panel-head">
         <StatusIcon status={stats.status} conclusion={stats.conclusion} size={18} />
         <div className="cv-panel-title">
-          <h3 title={step.name}>{stepLabel(step.name)}</h3>
+          <h3 title={step.name}>{stepLabel(step.name).text}</h3>
           <span className="muted mono">
             step {step.number} of {jobName}
           </span>

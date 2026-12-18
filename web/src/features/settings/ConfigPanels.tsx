@@ -1,7 +1,8 @@
 import { Badge, Cell, Empty, Table } from '../../ui'
 import { ConfigGate } from './ConfigGate'
 import { KeyValueList } from './KeyValue'
-import { readFeatures, readPanelRows, type Json } from './read'
+import { readFeatures, readPanelRows } from './read'
+import type { Json } from '../../model/read'
 
 const Panels = ({ config }: { config: Json }) => {
   const rows = readPanelRows(config)

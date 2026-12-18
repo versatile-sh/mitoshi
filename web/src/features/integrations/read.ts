@@ -1,4 +1,4 @@
-import { asRecord, str, type Json } from '../settings/read'
+import { asRecord, list, num, str, texts } from '../../model/read'
 import { isPlainRecord } from '../../lib/record'
 
 export type McpClient = {
@@ -51,13 +51,6 @@ export type IntegrationsDoc = {
   }
   sinks: SinkStatus[]
 }
-
-const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isPlainRecord) : [])
-
-const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
-
-const texts = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 
 /** Reads the `/api/integrations` body defensively; null when it is not an integrations document. */
 export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {

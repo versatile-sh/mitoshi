@@ -1,6 +1,6 @@
 import type { LineLevel, LogLine, LogSection, ParsedLog } from './types'
 
-const stamp = /^\d{4}-\d\d-\d\dT[\d:.]+Z ?/
+const timestamp = /^\d{4}-\d\d-\d\dT[\d:.]+Z ?/
 const marker = /^##\[(error|warning|notice|command|debug)\]/
 const group = '##[group]'
 const endgroup = '##[endgroup]'
@@ -32,7 +32,7 @@ export const parseLog = (text: string): ParsedLog => {
     return s
   }
   for (const [i, r] of raw.entries()) {
-    const body = r.replace(/\r$/, '').replace(stamp, '')
+    const body = r.replace(/\r$/, '').replace(timestamp, '')
     if (body.startsWith(group)) {
       begin(body.slice(group.length).trim())
       continue

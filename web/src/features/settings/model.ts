@@ -1,5 +1,5 @@
 import { isPlainRecord } from '../../lib/record'
-import { asRecord, str, type Json } from './read'
+import { asRecord, list, num, numOrNull, str, texts as strings, type Json } from '../../model/read'
 
 export type Threshold = {
   key: string
@@ -61,15 +61,6 @@ export type SettingsPatch = {
   }
   detectors?: Record<string, { enabled?: boolean; thresholds?: Record<string, number | null> }>
 }
-
-const num = (v: unknown, fallback = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback)
-
-const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-
-const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isPlainRecord) : [])
-
-const strings = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 
 const readThreshold = (t: Json): Threshold => ({
   key: str(t['key']),

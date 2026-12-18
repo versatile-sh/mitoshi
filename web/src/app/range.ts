@@ -59,7 +59,7 @@ export const writeTimeRange = (q: URLSearchParams, t: TimeRange): void => {
   else q.set(PARAM, t.preset)
 }
 
-const stamp = (iso: string): string =>
+const edgeLabel = (iso: string): string =>
   new Date(iso).toLocaleString(undefined, {
     day: 'numeric',
     month: 'short',
@@ -69,7 +69,7 @@ const stamp = (iso: string): string =>
   })
 
 export const timeLabel = (t: TimeRange): string =>
-  t.kind === 'preset' ? rangeLabel[t.preset] : `${stamp(t.from)} to ${stamp(t.to)}`
+  t.kind === 'preset' ? rangeLabel[t.preset] : `${edgeLabel(t.from)} to ${edgeLabel(t.to)}`
 
 export const timeShort = (t: TimeRange): string => (t.kind === 'preset' ? t.preset : 'custom')
 

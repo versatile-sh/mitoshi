@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Cell, ErrorState, Skeleton } from '../../ui'
 import { useRawConfigQuery } from './api'
-import { asRecord, type Json } from './read'
+import { asRecord, type Json } from '../../model/read'
 
 /** Loads the raw server configuration and renders skeleton or error states around `children`. */
 export const ConfigGate = ({ title, children }: { title: string; children: (config: Json) => ReactNode }) => {

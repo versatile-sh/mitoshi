@@ -27,7 +27,8 @@ import { ProfileCard } from './ProfileView'
 import { Splitter } from './Splitter'
 import { StackedList, type StepRowData } from './StackedList'
 import { findingsFor, findingsForStep, statsOf, statsOfStep, type NodeStats } from './stats'
-import { foldsWith, NO_PATH, stepId, stepLabel, subOf, type ChainItem, type Path } from './subflow'
+import { foldsWith, NO_PATH, stepId, subOf, type ChainItem, type Path } from './subflow'
+import { stepLabel } from '../../model/read'
 import { emptyGraph, type PipelineGraph, type Rect, type SubDir } from './types'
 import { useFullscreen } from './useFullscreen'
 import { usePersisted } from './usePersisted'
@@ -200,7 +201,7 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
       if (c.kind !== 'step') continue
       const st = statsOfStep(c.step, drift, ownerStats?.duration_s ?? null, c.findings)
       stats.set(c.id, st)
-      infos.set(c.id, { kind: 'step', title: stepLabel(c.step.name), full: c.step.name, stats: st })
+      infos.set(c.id, { kind: 'step', title: stepLabel(c.step.name).text, full: c.step.name, stats: st })
     }
     const states = new Map<string, NodeState>()
     for (const [k, s] of stats) states.set(k, stateOf(s))
@@ -575,14 +576,14 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
     if (stepData)
       crumbs.push({
         id: stepId(trail, stepData.step.number),
-        label: stepLabel(stepData.step.name),
+        label: stepLabel(stepData.step.name).text,
         onClick: () => frameTo(layout, trail, stepData.step.number, true),
       })
   }
 
   const narrowSteps: StepRowData[] = (sub.job?.step_views ?? []).map((step) => ({
     number: step.number,
-    title: stepLabel(step.name),
+    title: stepLabel(step.name).text,
     stats: statsOfStep(
       step,
       drift,
@@ -616,7 +617,7 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
         kind="step"
         id={st.id}
         rect={st}
-        title={stepLabel(c.step.name)}
+        title={stepLabel(c.step.name).text}
         stats={s}
         selected={stepSel && path.step === c.step.number}
         open={path.step === c.step.number}
@@ -638,7 +639,7 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
       <ProfileCard
         key={`profile:${pr.id}`}
         rect={pr}
-        title={stepLabel(c.step.name)}
+        title={stepLabel(c.step.name).text}
         profile={c.profile}
         tab={profileTab}
         wall={stats.get(pr.id)?.duration_s ?? c.step.duration_s}

@@ -1,10 +1,5 @@
 import { isPlainRecord } from '../../lib/record'
-
-export type Json = Record<string, unknown>
-
-export const asRecord = (v: unknown): Json => (isPlainRecord(v) ? v : {})
-
-export const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+import { asRecord, str } from '../../model/read'
 
 export const thresholdMeaning: Record<string, string> = {
   shard_ratio: 'A shard group is imbalanced when its slowest job runs this many times the group mean.',

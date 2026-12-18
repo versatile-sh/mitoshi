@@ -1,12 +1,9 @@
 import type { Conclusion, JobView, Saturation, Status, StepView } from '../../model/types'
 import type { GraphNode, ProcRow, StepProfile, TaskKind, TaskRow } from './types'
 import { isRecord } from '../../lib/record'
+import { numOrNull, str } from '../../model/read'
 
 const field = (o: object | undefined, key: string): unknown => (o ? Reflect.get(o, key) : undefined)
-
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-
-const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 
 const saturationOf = (v: unknown): Saturation => (v === 'cpu' || v === 'memory' || v === 'io' ? v : '')
 
@@ -14,27 +11,27 @@ const isTaskKind = (v: unknown): v is TaskKind => v === 'package' || v === 'test
 
 const procOf = (v: unknown): ProcRow | null => {
   if (!isRecord(v)) return null
-  const name = text(v['name'])
-  const cpu = num(v['cpu_s'])
+  const name = str(v['name'])
+  const cpu = numOrNull(v['cpu_s'])
   if (!name || cpu === null) return null
   return {
     name,
-    cmd_short: text(v['cmd_short']),
+    cmd_short: str(v['cmd_short']),
     cpu_s: cpu,
-    cpu_share_pct: num(v['cpu_share_pct']) ?? 0,
-    rss_peak: num(v['rss_peak']) ?? 0,
-    io_read: num(v['io_read']) ?? 0,
-    io_write: num(v['io_write']) ?? 0,
+    cpu_share_pct: numOrNull(v['cpu_share_pct']) ?? 0,
+    rss_peak: numOrNull(v['rss_peak']) ?? 0,
+    io_read: numOrNull(v['io_read']) ?? 0,
+    io_write: numOrNull(v['io_write']) ?? 0,
   }
 }
 
 const taskOf = (v: unknown): TaskRow | null => {
   if (!isRecord(v)) return null
-  const name = text(v['name'])
-  const duration = num(v['duration_s'])
+  const name = str(v['name'])
+  const duration = numOrNull(v['duration_s'])
   const kind = v['kind']
   if (!name || duration === null || !isTaskKind(kind)) return null
-  return { name, kind, duration_s: duration, status: text(v['status']) }
+  return { name, kind, duration_s: duration, status: str(v['status']) }
 }
 
 const rows = <T>(v: unknown, read: (x: unknown) => T | null): T[] =>
@@ -69,8 +66,8 @@ export type Metrics = {
 
 export const stepMetrics = (s: StepView): Metrics => {
   const fp = s.footprint
-  const cpu = num(field(s, 'cpu_avg')) ?? fp?.cpu_avg ?? null
-  const avg = num(field(s, 'mem_avg_pct'))
+  const cpu = numOrNull(field(s, 'cpu_avg')) ?? fp?.cpu_avg ?? null
+  const avg = numOrNull(field(s, 'mem_avg_pct'))
   const peakPct = fp?.mem_peak_pct ?? null
   const mem = avg ?? peakPct
   const saturation = saturationOf(field(s, 'saturation')) || saturationOf(fp?.saturation)
@@ -79,10 +76,10 @@ export const stepMetrics = (s: StepView): Metrics => {
     mem,
     memKind: avg === null ? 'peak' : 'avg',
     memPeakPct: peakPct,
-    memPeak: num(field(s, 'mem_peak')) ?? fp?.mem_peak ?? null,
+    memPeak: numOrNull(field(s, 'mem_peak')) ?? fp?.mem_peak ?? null,
     saturation,
-    diskRead: num(field(s, 'disk_read')) ?? num(field(fp, 'read_bytes')) ?? 0,
-    diskWrite: num(field(s, 'disk_write')) ?? num(field(fp, 'write_bytes')) ?? 0,
+    diskRead: numOrNull(field(s, 'disk_read')) ?? numOrNull(field(fp, 'read_bytes')) ?? 0,
+    diskWrite: numOrNull(field(s, 'disk_write')) ?? numOrNull(field(fp, 'write_bytes')) ?? 0,
     sampled: cpu !== null || mem !== null,
   }
 }
@@ -109,7 +106,7 @@ export const jobMetrics = (job: JobView | undefined, node: GraphNode): Metrics =
   const steps = (job.step_views ?? []).map((s) => ({ s, m: stepMetrics(s) }))
   const avg = weightedMean(
     steps.flatMap(({ s, m }) => {
-      const v = num(field(s, 'mem_avg_pct'))
+      const v = numOrNull(field(s, 'mem_avg_pct'))
       return v === null || !m.sampled ? [] : [{ v, w: Math.max(s.duration_s, 0.5) }]
     }),
   )
@@ -122,8 +119,8 @@ export const jobMetrics = (job: JobView | undefined, node: GraphNode): Metrics =
     memPeakPct: fp.mem_peak_pct,
     memPeak: fp.mem_peak,
     saturation: saturationOf(fp.saturation),
-    diskRead: stepRead || (num(field(fp, 'read_bytes')) ?? 0),
-    diskWrite: stepWrite || (num(field(fp, 'write_bytes')) ?? 0),
+    diskRead: stepRead || (numOrNull(field(fp, 'read_bytes')) ?? 0),
+    diskWrite: stepWrite || (numOrNull(field(fp, 'write_bytes')) ?? 0),
     sampled: fp.samples > 0 || fp.cpu_avg > 0,
   }
 }

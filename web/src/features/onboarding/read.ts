@@ -1,6 +1,5 @@
 import { isPlainRecord } from '../../lib/record'
-
-const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+import { num, str } from '../../model/read'
 
 export type RateLimit = { limit: number; remaining: number; reset: string }
 
@@ -11,8 +10,6 @@ export type GithubStatus = {
   rate: RateLimit | null
   problem: string
 }
-
-const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
 const readRate = (v: unknown): RateLimit | null =>
   isPlainRecord(v) && num(v['limit']) > 0

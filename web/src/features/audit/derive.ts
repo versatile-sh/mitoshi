@@ -1,5 +1,5 @@
 import type { Tone } from '../../ui'
-import { str } from '../settings/read'
+import { str } from '../../model/read'
 import { isPlainRecord } from '../../lib/record'
 
 export type AuditEntry = {
@@ -102,5 +102,3 @@ export const actionTone = (e: AuditEntry): Tone =>
       : /^(login|link|logout)/.test(e.action)
         ? 'info'
         : 'accent'
-
-export const stamp = (iso: string): string => iso.slice(0, 19).replace('T', ' ')

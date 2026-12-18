@@ -1,5 +1,5 @@
 import type { AppConfig } from '../../model/types'
-import { str } from '../settings/read'
+import { str } from '../../model/read'
 import { isPlainRecord } from '../../lib/record'
 
 export type AuthProvider = { id: string; kind: string; name: string; url: string }

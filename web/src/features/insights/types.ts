@@ -1,5 +1,6 @@
 import type { Finding, Metric, Severity } from '../../model/types'
 import { isRecord } from '../../lib/record'
+import { numOrNull, str } from '../../model/read'
 
 export type Trend = 'new' | 'rising' | 'falling' | 'steady'
 
@@ -98,10 +99,6 @@ export const isFindingGroup = (v: unknown): v is FindingGroup =>
   trends.has(v['trend']) &&
   isRecord(v['worst']) &&
   typeof v['worst']['run_id'] === 'number'
-
-const str = (v: unknown): string => (typeof v === 'string' ? v : '')
-
-const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
 const readMetrics = (v: unknown): Record<string, Metric> => {
   const out: Record<string, Metric> = {}
