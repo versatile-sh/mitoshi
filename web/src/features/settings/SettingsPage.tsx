@@ -1,3 +1,4 @@
+import { go } from '../../app/navigate'
 import { href, type SettingsTab } from '../../app/route'
 import { Cell, Empty, ErrorState, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { useSettingsQuery } from './api'
@@ -49,7 +50,7 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
         value={tab}
         tabs={tabs}
         onChange={(t) => {
-          location.hash = href({ name: 'settings', tab: t })
+          go(href({ name: 'settings', tab: t }))
         }}
       />
       <div className="st-panel" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
