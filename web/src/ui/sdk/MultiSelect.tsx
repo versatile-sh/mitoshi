@@ -1,8 +1,10 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { Listbox, ListboxItem, ListboxItemIndicator } from '@ui-sdk/react/listbox'
 import { Icon } from '../Icon'
-import type { MultiSelectProps } from '../MultiSelect'
+import type { OpenOnMount } from '../lazy'
+import { multiSelectTrigger, type MultiSelectProps } from '../MultiSelect'
 import { Popover } from './Popover'
+import './sdk.css'
 
 export type { MultiSelectProps }
 
@@ -72,22 +74,10 @@ const Panel = ({ label, options, value, onChange }: PanelProps) => {
   )
 }
 
-export const MultiSelect = ({ label, options, value, onChange, allLabel = 'All' }: MultiSelectProps) => {
-  const first = value[0]
-  const summary =
-    first === undefined ? allLabel : value.length === 1 ? first : `${first} +${value.length - 1}`
-  return (
-    <Popover
-      label={label}
-      triggerClassName={value.length > 0 ? 'chip-btn is-set' : 'chip-btn'}
-      trigger={
-        <>
-          <span className="chip-key">{label}</span>
-          <span className="chip-value">{summary}</span>
-        </>
-      }
-    >
-      {() => <Panel label={label} options={options} value={value} onChange={onChange} />}
-    </Popover>
-  )
-}
+export const MultiSelect = ({ openOnMount, ...props }: MultiSelectProps & OpenOnMount) => (
+  <Popover label={props.label} {...multiSelectTrigger(props)} {...(openOnMount ? { openOnMount } : {})}>
+    {() => (
+      <Panel label={props.label} options={props.options} value={props.value} onChange={props.onChange} />
+    )}
+  </Popover>
+)

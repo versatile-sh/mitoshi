@@ -11,6 +11,7 @@ import { Dialog as Root, DialogBackdrop, DialogContent, DialogTitle } from '@ui-
 import { Icon } from '../Icon'
 import { Kbd } from '../Kbd'
 import type { PaletteItem, PaletteProps } from '../Palette'
+import './sdk.css'
 
 export type { PaletteItem, PaletteProps }
 
@@ -41,7 +42,7 @@ export const Palette = ({
     }}
   >
     <DialogBackdrop />
-    <DialogContent data-variant="palette">
+    <DialogContent data-variant="palette" className="palette">
       <DialogTitle className="visually-hidden">{label}</DialogTitle>
       <Command
         filter={false}

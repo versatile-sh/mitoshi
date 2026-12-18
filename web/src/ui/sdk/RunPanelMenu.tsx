@@ -4,14 +4,22 @@ import { useClipboard } from '../../lib/clipboard'
 import { shareLink } from '../../lib/panelLink'
 import { Button } from '../Button'
 import { Icon } from '../Icon'
+import type { OpenOnMount } from '../lazy'
 import type { PanelTools, RunPanelMenuProps } from '../RunPanelMenu'
 import { Dialog } from './Dialog'
+import './sdk.css'
 
 export type { PanelTools, RunPanelMenuProps }
 
 const json = (data: unknown): string => JSON.stringify(data ?? null, null, 2)
 
-export const RunPanelMenu = ({ id, title, target, tools }: RunPanelMenuProps) => {
+export const RunPanelMenu = ({
+  id,
+  title,
+  target,
+  tools,
+  openOnMount = false,
+}: RunPanelMenuProps & OpenOnMount) => {
   const [inspecting, setInspecting] = useState(false)
   const [aiCopied, copyAi] = useClipboard()
   const [linkCopied, copyLink] = useClipboard()
@@ -31,7 +39,7 @@ export const RunPanelMenu = ({ id, title, target, tools }: RunPanelMenuProps) =>
 
   return (
     <span className="panel-menu">
-      <Menu onAction={act}>
+      <Menu onAction={act} defaultOpen={openOnMount}>
         <MenuTrigger className="btn btn-ghost btn-icon panel-menu-btn" aria-label={`Panel menu: ${title}`}>
           <Icon name={copied ? 'check' : 'more'} />
         </MenuTrigger>

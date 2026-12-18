@@ -14,6 +14,7 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 20 },
+            { name: 'ui', test: /src[\\/]ui[\\/](?!sdk[\\/])[^\\/]+\.(tsx?|css)$/, priority: 5 },
             { name: 'state', test: /node_modules[\\/](@reduxjs|redux|react-redux|redux-thunk|reselect|immer|use-sync-external-store)[\\/]/, priority: 10 },
           ],
         },

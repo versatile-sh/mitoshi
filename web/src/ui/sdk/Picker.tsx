@@ -8,8 +8,10 @@ import {
   CommandList,
 } from '@ui-sdk/react/command'
 import { Icon } from '../Icon'
+import type { OpenOnMount } from '../lazy'
 import type { PickerOption, PickerProps } from '../Picker'
 import { Popover } from './Popover'
+import './sdk.css'
 
 export type { PickerOption, PickerProps }
 
@@ -55,7 +57,7 @@ const List = ({ label, options, value, onSelect, searchable, placeholder, emptyT
             label={o.text}
             data-selected={o.value === value ? '' : undefined}
           >
-            {o.icon ? <Icon name={o.icon} /> : null}
+            {o.mark ?? (o.icon ? <Icon name={o.icon} /> : null)}
             <span data-slot="pick-text">{o.label ?? o.text}</span>
             {o.hint ? <span data-slot="pick-hint">{o.hint}</span> : null}
             {o.value === value ? <Icon name="check" size={14} /> : null}
@@ -82,8 +84,9 @@ export const Picker = ({
   tipPlacement,
   placement,
   caret,
+  openOnMount,
   ...list
-}: PickerProps) => (
+}: PickerProps & OpenOnMount) => (
   <Popover
     label={list.label}
     trigger={trigger}
@@ -93,6 +96,7 @@ export const Picker = ({
     {...(tipPlacement ? { tipPlacement } : {})}
     {...(placement ? { placement } : {})}
     {...(caret === undefined ? {} : { caret })}
+    {...(openOnMount ? { openOnMount } : {})}
   >
     {(close) => <List {...list} close={close} />}
   </Popover>
