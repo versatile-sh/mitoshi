@@ -1,0 +1,99 @@
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandGroupLabel,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@ui-sdk/react/command'
+import { Icon } from '../Icon'
+import type { PickerOption, PickerProps } from '../Picker'
+import { Popover } from './Popover'
+
+export type { PickerOption, PickerProps }
+
+type Group = { name: string | undefined; options: PickerOption[] }
+
+const grouped = (options: PickerOption[]): Group[] =>
+  options.reduce<Group[]>((acc, o) => {
+    const last = acc[acc.length - 1]
+    if (last && last.name === o.group) last.options.push(o)
+    else acc.push({ name: o.group, options: [o] })
+    return acc
+  }, [])
+
+type ListProps = Pick<
+  PickerProps,
+  'label' | 'options' | 'value' | 'onSelect' | 'searchable' | 'placeholder' | 'emptyText'
+> & { close: () => void }
+
+const List = ({ label, options, value, onSelect, searchable, placeholder, emptyText, close }: ListProps) => (
+  <Command
+    filter="contains"
+    onAction={(picked) => {
+      onSelect(picked)
+      close()
+    }}
+  >
+    <div data-slot="pick-search" data-hidden={searchable ? undefined : ''}>
+      <Icon name="search" />
+      <CommandInput
+        aria-label={label}
+        placeholder={placeholder ?? 'Search'}
+        autoComplete="off"
+        spellCheck={false}
+      />
+    </div>
+    <CommandEmpty>{emptyText ?? 'Nothing matches'}</CommandEmpty>
+    <CommandList aria-label={label}>
+      {grouped(options).map((g) => {
+        const rows = g.options.map((o) => (
+          <CommandItem
+            key={o.value}
+            value={o.value}
+            label={o.text}
+            data-selected={o.value === value ? '' : undefined}
+          >
+            {o.icon ? <Icon name={o.icon} /> : null}
+            <span data-slot="pick-text">{o.label ?? o.text}</span>
+            {o.hint ? <span data-slot="pick-hint">{o.hint}</span> : null}
+            {o.value === value ? <Icon name="check" size={14} /> : null}
+          </CommandItem>
+        ))
+        return g.name ? (
+          <CommandGroup key={g.name}>
+            <CommandGroupLabel>{g.name}</CommandGroupLabel>
+            {rows}
+          </CommandGroup>
+        ) : (
+          <CommandGroup key={`${g.options[0]?.value ?? ''}-flat`}>{rows}</CommandGroup>
+        )
+      })}
+    </CommandList>
+  </Command>
+)
+
+export const Picker = ({
+  trigger,
+  triggerClassName,
+  title,
+  tip,
+  tipPlacement,
+  placement,
+  caret,
+  ...list
+}: PickerProps) => (
+  <Popover
+    label={list.label}
+    trigger={trigger}
+    {...(triggerClassName ? { triggerClassName } : {})}
+    {...(title ? { title } : {})}
+    {...(tip ? { tip } : {})}
+    {...(tipPlacement ? { tipPlacement } : {})}
+    {...(placement ? { placement } : {})}
+    {...(caret === undefined ? {} : { caret })}
+  >
+    {(close) => <List {...list} close={close} />}
+  </Popover>
+)
