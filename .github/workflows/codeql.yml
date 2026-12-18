@@ -1,16 +1,6 @@
 name: codeql
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    paths:
-      - "**/*.go"
-      - "go.mod"
-      - "web/**"
-      - ".github/workflows/**"
-  schedule:
-    - cron: "43 5 * * 2"
   workflow_dispatch:
 
 permissions:

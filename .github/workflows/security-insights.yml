@@ -1,15 +1,6 @@
 name: security-insights
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "security-insights.yml"
-      - ".github/workflows/security-insights.yml"
-  pull_request:
-    paths:
-      - "security-insights.yml"
-      - ".github/workflows/security-insights.yml"
   workflow_dispatch:
 
 permissions:

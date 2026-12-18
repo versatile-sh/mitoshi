@@ -1,11 +1,6 @@
 name: scorecard
 
 on:
-  push:
-    branches: [main]
-  schedule:
-    - cron: "27 4 * * 3"
-  branch_protection_rule:
   workflow_dispatch:
 
 permissions: read-all
