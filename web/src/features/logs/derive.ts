@@ -1,4 +1,5 @@
 import type { Variables } from '../../app/variables'
+import { pad } from '../../model/read'
 import { fields, parseQuery, type Field, type Term } from './query'
 import type { HistogramBucket, LogLine } from './types'
 
@@ -91,8 +92,6 @@ export const firstLine = (text: string): { head: string; more: number } => {
   const rows = text.split('\n')
   return { head: rows[0] ?? '', more: rows.length - 1 }
 }
-
-const pad = (n: number): string => String(n).padStart(2, '0')
 
 export const timeOfDay = (ms: number, seconds: boolean): string => {
   const d = new Date(ms)

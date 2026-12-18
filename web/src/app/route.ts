@@ -9,7 +9,18 @@ export type RunTab = (typeof runTabs)[number]
 export const jobPanes = ['steps', 'logs'] as const
 export type JobPane = (typeof jobPanes)[number]
 
-export type RunFocus = LogFocus & { tab?: RunTab; pane?: JobPane }
+/** Pipeline selection and shard groups in the hash query: `node` a canvas node without a job, `open` and `shut` the groups forced open or closed. */
+export type RunFocus = LogFocus & {
+  tab?: RunTab
+  pane?: JobPane
+  node?: string
+  open?: string[]
+  shut?: string[]
+}
+
+export const prFilters = ['closed', 'all'] as const
+/** The pull request list filter kept in the hash of the prs tab; the open list is the default and is not written. */
+export type PrFilter = (typeof prFilters)[number]
 
 export const settingsTabs = ['general', 'detectors', 'display', 'data', 'tokens'] as const
 export type SettingsTab = (typeof settingsTabs)[number]
@@ -23,7 +34,7 @@ export type AlertingTab = (typeof alertingTabs)[number]
 export type Route =
   | { name: 'overview' }
   | { name: 'repos' }
-  | { name: 'repo'; repo: string; tab: RepoTab }
+  | { name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter }
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
   | { name: 'pr'; repo: string; number: number }
   | { name: 'local' }
@@ -72,7 +83,10 @@ const isSettingsTab = (v: string | undefined): v is SettingsTab => settingsTabs.
 const oneOf = <T extends string>(list: readonly T[], v: string | null): T | null =>
   list.find((x) => x === v) ?? null
 
-const scoped = (repo: string, tab: RepoTab): Route => (repo ? { name: 'repo', repo, tab } : { name: 'repos' })
+const scoped = (repo: string, tab: RepoTab, state: PrFilter | null = null): Route =>
+  repo ? { name: 'repo', repo, tab, ...(state === null ? {} : { state }) } : { name: 'repos' }
+
+const names = (values: string[]): string[] => values.filter(Boolean)
 
 const tabAliases: Record<string, RepoTab> = {
   runs: 'pipelines',
@@ -102,6 +116,9 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
     const line = positive(query.get('line'))
     const tab = oneOf(runTabs, query.get('tab'))
     const pane = oneOf(jobPanes, query.get('pane'))
+    const node = query.get('node')
+    const open = names(query.getAll('open'))
+    const shut = names(query.getAll('shut'))
     if (Number.isSafeInteger(id)) {
       const base = {
         name: 'run' as const,
@@ -116,13 +133,21 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
         ...(step === null ? {} : { step }),
         ...(line === null ? {} : { line }),
         ...(pane === null ? {} : { pane }),
+        ...(node ? { node } : {}),
+        ...(open.length ? { open } : {}),
+        ...(shut.length ? { shut } : {}),
       }
     }
   }
   if (head === 'r') {
     if (parts.length < 3) return { name: 'repos' }
     const tab = parts[3]
-    return scoped(`${parts[1]}/${parts[2]}`, isRepoTab(tab) ? tab : 'overview')
+    const repoTab = isRepoTab(tab) ? tab : 'overview'
+    return scoped(
+      `${parts[1]}/${parts[2]}`,
+      repoTab,
+      repoTab === 'prs' ? oneOf(prFilters, query.get('state')) : null,
+    )
   }
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
   if (alias) return scoped(parts.length >= 3 ? `${parts[1]}/${parts[2]}` : fallbackRepo, alias)
@@ -148,12 +173,19 @@ const focusQuery = (f: RunFocus): string => {
   if (f.step) q.set('step', String(f.step))
   if (f.line) q.set('line', String(f.line))
   if (f.pane) q.set('pane', f.pane)
+  if (f.node) q.set('node', f.node)
+  for (const g of f.open ?? []) q.append('open', g)
+  for (const g of f.shut ?? []) q.append('shut', g)
   const out = q.toString()
   return out ? `?${out}` : ''
 }
 
-const repoHref = (repo: string, tab: RepoTab): string =>
-  !repo ? '#/repos' : tab === 'overview' ? `#/r/${repo}` : `#/r/${repo}/${tab}`
+const repoHref = (repo: string, tab: RepoTab, state?: PrFilter): string =>
+  !repo
+    ? '#/repos'
+    : tab === 'overview'
+      ? `#/r/${repo}`
+      : `#/r/${repo}/${tab}${tab === 'prs' && state ? `?state=${state}` : ''}`
 
 export const href = (r: Route): string => {
   switch (r.name) {
@@ -162,7 +194,7 @@ export const href = (r: Route): string => {
     case 'repos':
       return '#/repos'
     case 'repo':
-      return repoHref(r.repo, r.tab)
+      return repoHref(r.repo, r.tab, r.state)
     case 'runs':
       return repoHref(r.repo, 'pipelines')
     case 'prs':
@@ -240,3 +272,11 @@ export const useScopeRepo = (): string | null => scopeRepoOf(parseRoute(useHash(
 
 export const runHref = (r: { repo: string; id: number; attempt: number }, focus: RunFocus = {}): string =>
   href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt, ...focus })
+
+/** Rewrites the hash without a history entry and wakes every hash reader. */
+export const replaceHash = (next: string): void => {
+  if (next === location.hash) return
+  const oldURL = location.href
+  history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`)
+  dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: location.href }))
+}

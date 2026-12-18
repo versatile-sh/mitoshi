@@ -6,7 +6,7 @@ import { jobs as jobsOf } from '../run/derive'
 import { Block, FoldBlock, stateOf, type NodeState } from './Block'
 import type { Crumb } from './Breadcrumb'
 import { criticalOf } from './critical'
-import { focusOf, writeFocus } from './focus'
+import { focusOf, groupsOf, writeFocus, writeGroups } from './focus'
 import { Glyph } from './glyphs'
 import { useGraphQuery } from './graphApi'
 import { Hud } from './Hud'
@@ -27,7 +27,8 @@ import { ProfileCard } from './ProfileView'
 import { Splitter } from './Splitter'
 import { StackedList, type StepRowData } from './StackedList'
 import { findingsFor, findingsForStep, statsOf, statsOfStep, type NodeStats } from './stats'
-import { foldsWith, NO_PATH, stepId, stepLabel, subOf, type ChainItem, type Path } from './subflow'
+import { foldsWith, NO_PATH, stepId, subOf, type ChainItem, type Path } from './subflow'
+import { stepLabel } from '../../model/read'
 import { emptyGraph, type PipelineGraph, type Rect, type SubDir } from './types'
 import { useFullscreen } from './useFullscreen'
 import { usePersisted } from './usePersisted'
@@ -133,15 +134,21 @@ const rectOf = (l: Layout, node: string, step: number | null): Rect | null => {
   return pr ? union(st, pr) : st
 }
 
+const selectLocal = (item: string, mode: 'push' | 'replace' = 'push'): void => {
+  writeFocus({ node: item }, mode)
+}
+
 export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) => {
   const { repo, id, attempt } = view.run
   const { data: graph = emptyGraph, isError, isLoading } = useGraphQuery({ repo, id, attempt, rev: view.rev })
   const hash = useHash()
   const focus = focusOf(hash)
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
+  const groupState = groupsOf(hash)
+  const openKey = groupState.open.join('\n')
+  const expanded: ReadonlySet<string> = useMemo(() => new Set(openKey ? openKey.split('\n') : []), [openKey])
+  const local = focus.node ?? null
   const [open, setOpen] = useState<string | null>(null)
   const [folds, setFolds] = useState<ReadonlySet<number>>(NO_FOLDS)
-  const [local, setLocal] = useState<string | null>(null)
   const [cursor, setCursor] = useState<string | null>(null)
   const [panelW, setPanelW] = useState(PANEL_DEFAULT)
   const [pane, setPane] = useState<PaneState>({ key: '', tab: 'overview' })
@@ -201,7 +208,7 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
       if (c.kind !== 'step') continue
       const st = statsOfStep(c.step, drift, ownerStats?.duration_s ?? null, c.findings)
       stats.set(c.id, st)
-      infos.set(c.id, { kind: 'step', title: stepLabel(c.step.name), full: c.step.name, stats: st })
+      infos.set(c.id, { kind: 'step', title: stepLabel(c.step.name).text, full: c.step.name, stats: st })
     }
     const states = new Map<string, NodeState>()
     for (const [k, s] of stats) states.set(k, stateOf(s))
@@ -228,17 +235,10 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
   const pushFocus = (node: string | null, step: number | null, mode: 'push' | 'replace' = 'push') => {
     const job = node === null ? undefined : jobOf(node)
     if (node !== null && job === undefined) {
-      setLocal(node)
-      writeFocus({}, mode)
+      writeFocus({ node }, mode)
       return
     }
-    setLocal(null)
     writeFocus(job === undefined ? {} : step === null ? { job } : { job, step }, mode)
-  }
-
-  const selectLocal = (item: string, mode: 'push' | 'replace' = 'push') => {
-    setLocal(item)
-    writeFocus({}, mode)
   }
 
   const focusNodeEl = (itemId: string) =>
@@ -269,11 +269,11 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
   }
 
   const toggle = (group: string, on: boolean) =>
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (on) next.add(group)
-      else next.delete(group)
-      return next
+    writeGroups({
+      open: on
+        ? [...groupState.open.filter((g) => g !== group), group]
+        : groupState.open.filter((g) => g !== group),
+      shut: groupState.shut,
     })
 
   const selectJob = (node: string) => {
@@ -380,7 +380,6 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
   const collapseAll = (keep: boolean) => {
     setOpen(null)
     setFolds(NO_FOLDS)
-    if (!keep) setLocal(null)
     writeFocus(keep && focus.job !== undefined ? { job: focus.job } : {}, 'push')
     vp.fit()
   }
@@ -396,7 +395,6 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
       setCursor(path.job)
       focusNodeEl(path.job)
     } else {
-      setLocal(null)
       writeFocus({}, 'push')
     }
   }
@@ -458,7 +456,7 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
     [graph],
   )
   const allOpen = groups.length > 0 && groups.every((g) => expanded.has(g))
-  const toggleGroups = () => setExpanded(allOpen ? new Set() : new Set(groups))
+  const toggleGroups = () => writeGroups({ open: allOpen ? [] : groups, shut: groupState.shut })
 
   if (isLoading && graph.nodes.length === 0)
     return (
@@ -578,14 +576,14 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
     if (stepData)
       crumbs.push({
         id: stepId(trail, stepData.step.number),
-        label: stepLabel(stepData.step.name),
+        label: stepLabel(stepData.step.name).text,
         onClick: () => frameTo(layout, trail, stepData.step.number, true),
       })
   }
 
   const narrowSteps: StepRowData[] = (sub.job?.step_views ?? []).map((step) => ({
     number: step.number,
-    title: stepLabel(step.name),
+    title: stepLabel(step.name).text,
     stats: statsOfStep(
       step,
       drift,
@@ -619,7 +617,7 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
         kind="step"
         id={st.id}
         rect={st}
-        title={stepLabel(c.step.name)}
+        title={stepLabel(c.step.name).text}
         stats={s}
         selected={stepSel && path.step === c.step.number}
         open={path.step === c.step.number}
@@ -641,7 +639,7 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
       <ProfileCard
         key={`profile:${pr.id}`}
         rect={pr}
-        title={stepLabel(c.step.name)}
+        title={stepLabel(c.step.name).text}
         profile={c.profile}
         tab={profileTab}
         wall={stats.get(pr.id)?.duration_s ?? c.step.duration_s}

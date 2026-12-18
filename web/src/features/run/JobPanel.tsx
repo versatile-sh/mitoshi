@@ -4,7 +4,7 @@ import type { JobView, RunView, StepView } from '../../model/types'
 import { Badge, Cell, Icon, LinkButton, Meter, Note, ShareBar, StatusIcon, Table, Th, Tip } from '../../ui'
 import { stepDuration } from './derive'
 import { Footprint } from './Footprint'
-import { stepLabel } from './steps'
+import { stepLabel } from '../../model/read'
 
 const ProgressCell = ({ s }: { s: StepView }) => {
   const p = s.progress

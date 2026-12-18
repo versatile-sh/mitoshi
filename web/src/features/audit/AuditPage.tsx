@@ -17,7 +17,8 @@ import {
 } from '../../ui'
 import { isNotFound } from '../access/api'
 import { exportUrl, useAuditChainQuery, useAuditPageQuery } from './api'
-import { actionTone, chainLook, stamp, type AuditEntry } from './derive'
+import { actionTone, chainLook, type AuditEntry } from './derive'
+import { stamp } from '../../model/read'
 import {
   emptyFilters,
   filtersHash,

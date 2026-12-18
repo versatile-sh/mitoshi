@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { focusHash, focusOf } from './focus'
+import { focusHash, focusOf, groupsHash, groupsOf } from './focus'
 
 describe('focusOf', () => {
   it('reads the selected job and step from a run address', () => {
@@ -35,5 +35,30 @@ describe('focusHash', () => {
 
   it('leaves a hash that is not a run untouched', () => {
     expect(focusHash('#/r/o/r/pipelines', { job: 1 })).toBe('#/r/o/r/pipelines')
+  })
+})
+
+describe('node and groups in the address', () => {
+  it('reads a node that has no job', () => {
+    expect(focusOf('#/run/o/r/12/1?tab=pipeline&node=grp%3Atest')).toEqual({ node: 'grp:test' })
+  })
+
+  it('writes a node selection and keeps the open groups', () => {
+    expect(focusHash('#/run/o/r/12/1?open=a&shut=b', { node: 'grp:test' })).toBe(
+      '#/run/o/r/12/1?tab=pipeline&node=grp%3Atest&open=a&shut=b',
+    )
+  })
+
+  it('reads and rewrites the groups without touching the selection', () => {
+    const hash = '#/run/o/r/12/1?tab=jobs&job=3&open=a'
+    expect(groupsOf(hash)).toEqual({ open: ['a'], shut: [] })
+    expect(groupsHash(hash, { open: ['a', 'b'], shut: ['c'] })).toBe(
+      '#/run/o/r/12/1?tab=jobs&job=3&open=a&open=b&shut=c',
+    )
+    expect(groupsHash(hash, { open: [], shut: [] })).toBe('#/run/o/r/12/1?tab=jobs&job=3')
+  })
+
+  it('reads no groups from another page', () => {
+    expect(groupsOf('#/r/o/r/prs')).toEqual({ open: [], shut: [] })
   })
 })

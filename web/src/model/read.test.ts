@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { stepLabel } from './steps'
+import { list, num, numOrNull, pad, stamp, stepLabel, str, texts } from './read'
 
 describe('stepLabel', () => {
   it('strips the Run prefix and shortens a pinned action', () => {
@@ -21,5 +21,27 @@ describe('stepLabel', () => {
     expect(stepLabel(long).text).toHaveLength(72)
     expect(stepLabel(long).text.endsWith('…')).toBe(true)
     expect(stepLabel(long).full).toBe(long)
+  })
+})
+
+describe('stamp and pad', () => {
+  it('shows UTC time without the zone', () => {
+    expect(stamp('2026-12-18T10:00:05.123Z')).toBe('2026-12-18 10:00:05')
+  })
+  it('pads to two digits', () => {
+    expect(pad(7)).toBe('07')
+    expect(pad(12)).toBe('12')
+  })
+})
+
+describe('readers', () => {
+  it('read a value defensively', () => {
+    expect(str(3)).toBe('')
+    expect(num('x')).toBe(0)
+    expect(num(Infinity, 5)).toBe(5)
+    expect(numOrNull(NaN)).toBeNull()
+    expect(numOrNull(4)).toBe(4)
+    expect(list([{ a: 1 }, 2, null])).toEqual([{ a: 1 }])
+    expect(texts(['a', 1, 'b'])).toEqual(['a', 'b'])
   })
 })

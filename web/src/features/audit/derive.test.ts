@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { actionTone, chainLook, isDenied, readAuditPage, readChain, stamp, type AuditEntry } from './derive'
+import { actionTone, chainLook, isDenied, readAuditPage, readChain, type AuditEntry } from './derive'
 import { emptyFilters, filtersHash, isFiltered, readFilters } from './filters'
 
 const entry = (over: Partial<AuditEntry> = {}): AuditEntry => ({
@@ -100,10 +100,6 @@ describe('row looks', () => {
     expect(actionTone(entry({ decision: 'allow' }))).toBe('ok')
     expect(actionTone(entry({ action: 'login' }))).toBe('info')
     expect(actionTone(entry({ action: 'audit.export' }))).toBe('accent')
-  })
-
-  it('shows UTC time without the zone', () => {
-    expect(stamp('2026-12-18T10:00:05.123Z')).toBe('2026-12-18 10:00:05')
   })
 })
 

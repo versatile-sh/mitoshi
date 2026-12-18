@@ -136,6 +136,35 @@ describe('run focus', () => {
   })
 })
 
+describe('view state in the hash', () => {
+  it('reads the canvas node and the shard groups of a run', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=pipeline&node=grp%3Atest&open=a&open=b&shut=c', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      tab: 'pipeline',
+      node: 'grp:test',
+      open: ['a', 'b'],
+      shut: ['c'],
+    })
+  })
+  it('reads the pull request filter of the prs tab only', () => {
+    expect(parseRoute('#/r/o/r/prs?state=closed', '')).toEqual({
+      name: 'repo',
+      repo: 'o/r',
+      tab: 'prs',
+      state: 'closed',
+    })
+    expect(parseRoute('#/r/o/r/prs?state=nope', '')).toEqual({ name: 'repo', repo: 'o/r', tab: 'prs' })
+    expect(parseRoute('#/r/o/r/logs?state=closed', '')).toEqual({ name: 'repo', repo: 'o/r', tab: 'logs' })
+  })
+  it('writes the open list without a state', () => {
+    expect(href({ name: 'repo', repo: 'o/r', tab: 'prs' })).toBe('#/r/o/r/prs')
+    expect(href({ name: 'repo', repo: 'o/r', tab: 'prs', state: 'all' })).toBe('#/r/o/r/prs?state=all')
+  })
+})
+
 describe('href', () => {
   it('round-trips the routes the app emits', () => {
     const routes: Route[] = [
@@ -143,6 +172,20 @@ describe('href', () => {
       { name: 'run', repo: 'o/r', id: 5, attempt: 1, job: 77 },
       { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'jobs', job: 77, pane: 'logs' },
       { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'failures', job: 77, step: 3, line: 120 },
+      {
+        name: 'run',
+        repo: 'o/r',
+        id: 5,
+        attempt: 1,
+        tab: 'pipeline',
+        job: 7,
+        step: 2,
+        open: ['a', 'b c'],
+        shut: ['d'],
+      },
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'pipeline', node: 'grp:test' },
+      { name: 'repo', repo: 'o/r', tab: 'prs', state: 'closed' },
+      { name: 'repo', repo: 'o/r', tab: 'prs', state: 'all' },
       { name: 'pr', repo: 'o/r', number: 3 },
       { name: 'overview' },
       { name: 'repos' },
