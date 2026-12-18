@@ -2,8 +2,9 @@ import { Fragment } from 'react'
 import { href } from '../../app/route'
 import { duration, relative, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Cell, Empty, RouteLink, SeverityBadge, Table } from '../../ui'
+import { Cell, RouteLink, SeverityBadge, Table } from '../../ui'
 import { detectorNames, type DetectorGroup } from './types'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const saves = (seconds: number | null, cost: number | null): string =>
   seconds === null && cost === null
@@ -39,11 +40,11 @@ export const FindingsTable = ({ groups, analysed }: { groups: DetectorGroup[]; a
       }))}
     >
       {groups.length === 0 ? (
-        <Empty title="Nothing to fix">
-          The detectors found nothing in the latest runs. They check shard balance, the critical path,
-          duplicate work, queue and setup time, cache misses, runner saturation, timeouts, regressions and
-          cost.
-        </Empty>
+        <GuidedEmpty
+          title="Nothing to fix"
+          why="The detectors found nothing in the latest runs."
+          action={docsAction('DIAGNOSIS.md', 'Read what the detectors check')}
+        />
       ) : (
         <Table className="insights-table">
           <thead>

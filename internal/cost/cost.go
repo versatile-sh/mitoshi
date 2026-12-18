@@ -9,16 +9,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-var coreTiers = []int{2, 4, 8, 16, 32, 64}
+var coreTiers = []int{2, 4, 8, 16, 32, 64, 96}
 
 var defaults = map[string][]float64{
-	"linux":       {0.006, 0.012, 0.022, 0.042, 0.082, 0.162},
+	"linux":       {0.006, 0.012, 0.022, 0.042, 0.082, 0.162, 0.252},
 	"linux-arm":   {0.005, 0.008, 0.014, 0.026, 0.050, 0.098},
-	"windows":     {0.010, 0.022, 0.042, 0.082, 0.162, 0.322},
+	"windows":     {0.010, 0.022, 0.042, 0.082, 0.162, 0.322, 0.552},
 	"macos":       {0.062},
 	"macos-large": {0.077},
 	"macos-xl":    {0.102},
@@ -80,7 +79,7 @@ func (t Table) labelOverride(j model.Job) (float64, bool) {
 }
 
 func (t Table) family(j model.Job) (float64, bool) {
-	os := detect.JobOS(j)
+	os := model.JobOS(j)
 	cores := coresOf(j.Labels)
 	switch os {
 	case "macos":
@@ -128,7 +127,7 @@ func Minutes(j model.Job, now time.Time) int {
 	if j.StartedAt == nil || j.Conclusion == model.ConclusionSkipped {
 		return 0
 	}
-	return max(1, int(math.Ceil(detect.JobDurationS(j, now)/60)))
+	return max(1, int(math.Ceil(model.Span(j.StartedAt, j.CompletedAt, now)/60)))
 }
 
 // Job is the USD cost of one job at now.

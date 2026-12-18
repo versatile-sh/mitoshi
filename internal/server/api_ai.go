@@ -29,7 +29,7 @@ type aiProviderView struct {
 type aiOperatorView struct {
 	Enabled   bool             `json:"enabled"`
 	Providers []aiProviderView `json:"providers"`
-	Default   string           `json:"default"`
+	Default   policy.Default   `json:"default"`
 	Budgets   policy.Budgets   `json:"budgets"`
 	Limits    policy.Limits    `json:"limits"`
 }
@@ -100,7 +100,7 @@ func (s *Server) aiViewOf(tenant string, v policy.Versioned) aiView {
 	op := s.opt.AI.Operator
 	ov := aiOperatorView{Enabled: op.Enabled, Providers: []aiProviderView{}, Default: op.Default, Budgets: op.Budgets, Limits: op.Limits}
 	for _, p := range op.Providers {
-		ov.Providers = append(ov.Providers, aiProviderView{ID: p.ID, Kind: p.Kind, Locality: p.Locality, Models: p.Models})
+		ov.Providers = append(ov.Providers, aiProviderView{ID: p.ID, Kind: p.Kind, Locality: string(p.Locality), Models: p.Models})
 	}
 	set := v.Setting.Normalized()
 	return aiView{

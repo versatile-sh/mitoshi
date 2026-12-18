@@ -158,6 +158,11 @@
   color: var(--accent);
   font-weight: 700;
 }
+.fail-jobs,
+.fail-upstream {
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
 .fail-actions {
   display: flex;
   flex-wrap: wrap;

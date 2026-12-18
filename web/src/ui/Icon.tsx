@@ -32,6 +32,7 @@ export type IconName =
   | 'chart'
   | 'terminal'
   | 'sliders'
+  | 'logout'
   | 'shield'
   | 'star'
   | 'menu'
@@ -157,6 +158,7 @@ const paths: Record<IconName, ReactNode> = {
   chart: <path d="M3 13.5V8.5M8 13.5v-10M13 13.5V6" />,
   terminal: <path d="M2.5 3.5h11v9h-11zM5 6.5l2 1.5-2 1.5M8.5 10.5H11" />,
   sliders: <path d="M2.5 5h6M11.5 5h2M2.5 11h2M7.5 11h6M9.5 3v4M5.5 9v4" />,
+  logout: <path d="M6.5 3H3.5a1 1 0 00-1 1v8a1 1 0 001 1h3M10 5.5L12.5 8 10 10.5M12.5 8h-6" />,
   shield: <path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4zM5.8 8l1.6 1.6 3-3.2" />,
   star: <path d="M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13l.7-4L2.2 6.3l4-.6z" />,
   menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,

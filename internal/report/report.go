@@ -8,13 +8,16 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
 
@@ -34,6 +37,11 @@ type options struct {
 	summary bool
 	comment bool
 	failOn  string
+	notify  notifier
+}
+
+type notifier interface {
+	Send(ctx context.Context, v model.RunView)
 }
 
 type viewer interface {
@@ -118,6 +126,13 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return 2
 	}
+	n, err := cfg.Notifier(ctx, notify.Options{Getenv: os.Getenv, Now: time.Now, Logger: slog.New(slog.NewTextHandler(stderr, nil))})
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
+		return 2
+	}
+	defer n.Close()
+	o.notify = n
 	v := engineViewer{src: src, eng: eng}
 	if err := execute(ctx, o, repo, id, attempt, v, c, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
@@ -174,6 +189,9 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 		if err := upsertComments(ctx, api, repo, view.Run.SHA, md); err != nil {
 			return err
 		}
+	}
+	if o.notify != nil {
+		o.notify.Send(ctx, view)
 	}
 	if o.failOn != "" && hasAtLeast(view.Analysis.Findings, o.failOn) {
 		return errThreshold

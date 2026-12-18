@@ -137,6 +137,27 @@ func (m *memory) ListRuns(ctx context.Context, repo string, opt model.ListOption
 	return limitRuns(out, opt.Limit), nil
 }
 
+// CountRuns counts every stored run of repo created at or after since, however many there are.
+func (m *memory) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	var c model.RunCount
+	if _, err := tenantForRepo(ctx, repo); err != nil {
+		return c, err
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	for ref, mr := range m.runs {
+		if ref.Repo != repo || mr.created.Before(since) {
+			continue
+		}
+		var r model.Run
+		if err := json.Unmarshal(mr.raw, &r); err != nil {
+			return c, err
+		}
+		c = countRun(c, r, since)
+	}
+	return c, nil
+}
+
 func (m *memory) PutSamples(ctx context.Context, ref model.RunRef, s []model.Sample) error {
 	if err := validRef(ref); err != nil {
 		return err

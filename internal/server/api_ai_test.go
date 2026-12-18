@@ -8,15 +8,19 @@ import (
 	"testing"
 
 	aipolicy "github.com/versatile-sh/mitoshi/internal/ai/policy"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
 )
 
 func aiOperator(t *testing.T) aipolicy.Operator {
 	t.Helper()
+	builtin.Register()
 	op := aipolicy.Operator{
 		Enabled: true,
-		Providers: []aipolicy.Provider{
-			{ID: "anthropic", Kind: aipolicy.KindAnthropic, Locality: aipolicy.LocalityExternal, KeyEnv: "ANTHROPIC_API_KEY", Models: []string{"claude-opus-5-5"}},
+		Providers: []provider.Entry{
+			{ID: "anthropic", Kind: "anthropic", Locality: provider.External, APIKeyEnv: "ANTHROPIC_API_KEY", Models: []string{"claude-opus-5-5"}},
 		},
+		Default: aipolicy.Default{Provider: "anthropic", Model: "claude-opus-5-5"},
 		Budgets: aipolicy.Budgets{UserDayMicroUSD: 5_000_000, TenantDayMicroUSD: 50_000_000},
 		Prices:  map[string]aipolicy.Price{"claude-opus-5-5": {InputMicroUSD: 5_000_000, OutputMicroUSD: 25_000_000}},
 	}

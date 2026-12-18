@@ -141,6 +141,14 @@ func (r *rotating) ListRuns(ctx context.Context, repo string, opt model.ListOpti
 	return src.ListRuns(ctx, repo, opt)
 }
 
+func (r *rotating) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return model.RunCount{}, err
+	}
+	return src.CountRuns(ctx, repo, since)
+}
+
 func (r *rotating) GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
 	src, _, err := r.get(ctx)
 	if err != nil {
@@ -297,6 +305,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
+	if cfg.AI.Enabled {
+		if _, err := BuildAIProviders(cfg.AI, os.Getenv, log); err != nil {
+			say(stderr, "mitoshi:", err)
+			return 2
+		}
+	}
 	st, err := store.Open(cfg.Store)
 	if err != nil {
 		say(stderr, "mitoshi: store:", err)
@@ -390,9 +404,13 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if cfg.ActionsConfig == "" && act.cfg.Path == "" {
 		hooks.ManagedReason = "the team server is configured by its server config file; set actions_config to a writable file to edit detectors here"
 	}
+	var identity func(context.Context, string) identityView
+	if cfg.GitHub.AppID != 0 {
+		identity = teamIdentity(cfg.GitHub.AppID, src.rate)
+	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {

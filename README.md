@@ -108,7 +108,7 @@ Every finding is deterministic, with its evidence, its baseline and a suggested 
 | Step summary | `analyze <run-url> --summary` appends it to `$GITHUB_STEP_SUMMARY` |
 | Pull request comment | `analyze <run-url> --comment` keeps one comment up to date; needs `pull-requests: write` |
 | Exit status | `--fail-on <severity>` |
-| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs` |
+| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`; on the server endpoint also `get_diagnosis`, `get_insights`, `get_trend`, `search_logs`, `get_pr` |
 
 <a id="how-it-works"></a>
 

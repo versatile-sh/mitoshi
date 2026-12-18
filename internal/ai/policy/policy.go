@@ -4,6 +4,8 @@ import (
 	"context"
 	"slices"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 )
 
 // Code names why Decide allowed or denied a turn.
@@ -53,7 +55,7 @@ type Input struct {
 type Decision struct {
 	Allow         bool
 	Code          Code
-	Provider      Provider
+	Provider      provider.Entry
 	Model         string
 	Classes       []Class
 	Limits        Limits
@@ -112,8 +114,8 @@ func lower(tenant, operator int64) int64 {
 	return tenant
 }
 
-func grantedClasses(p Provider, s Setting) []Class {
-	if p.Locality == LocalityPrivate {
+func grantedClasses(p provider.Entry, s Setting) []Class {
+	if p.Locality == provider.Private {
 		return slices.Clone(AllClasses)
 	}
 	out := []Class{}

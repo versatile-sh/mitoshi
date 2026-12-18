@@ -66,7 +66,20 @@ cost:
     my-gpu-runner: 0.4
 ```
 
-`cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0.
+`cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0. The overview, the run list and the detectors (`cost_usd`, the CST and PAR005 findings) all read these prices through `internal/cost`.
+
+### List prices
+
+Without an override, a billed minute costs the GitHub-hosted list price of the runner, verified on 2026-12-18 against https://docs.github.com/en/billing/reference/actions-runner-pricing (USD per minute, public-repository discounts not applied):
+
+| Runner | 2 cores | 4 | 8 | 16 | 32 | 64 | 96 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Linux x64 | 0.006 | 0.012 | 0.022 | 0.042 | 0.082 | 0.162 | 0.252 |
+| Linux arm64 | 0.005 | 0.008 | 0.014 | 0.026 | 0.050 | 0.098 | none |
+| Windows x64 | 0.010 | 0.022 | 0.042 | 0.082 | 0.162 | 0.322 | 0.552 |
+| macOS | 0.062 standard | 0.077 large | 0.102 xlarge | | | | |
+
+Windows arm64 runners are priced as Windows x64.
 
 ## rules
 
@@ -150,15 +163,16 @@ The Settings page edits `repos`, `polling`, `thresholds` and `disable` of the fi
 
 ## ai (server config only)
 
-The assistant is off at two layers. The operator block `ai` of the server config (never `mitoshi.yaml`, which refuses the key) sets the ceiling; each organization (the repository owner) opts in below it through `GET` and `PUT /api/admin/ai`. Unknown fields are refused.
+The assistant is off at two layers. The operator block `ai` of the server config (never `mitoshi.yaml`, whose decoder refuses the key) sets the providers and the ceiling; each organization (the repository owner) opts in below it through `GET` and `PUT /api/admin/ai`. Unknown fields are refused, and provider keys are environment variable names, never values.
 
 ```json
 "ai": {
-  "enabled": true, "default": "anthropic",
+  "enabled": true,
   "providers": [
-    {"id": "anthropic", "kind": "anthropic", "locality": "external", "key_env": "ANTHROPIC_API_KEY", "models": ["claude-opus-5-5"]},
+    {"id": "anthropic", "kind": "anthropic", "locality": "external", "api_key_env": "ANTHROPIC_API_KEY", "models": ["claude-opus-5-5", "claude-haiku-5-5"]},
     {"id": "vllm", "kind": "openai_compat", "locality": "private", "base_url": "http://vllm.ai.svc:8000/v1", "models": ["llama"]}
   ],
+  "default": {"provider": "anthropic", "model": "claude-opus-5-5", "fast_model": "claude-haiku-5-5", "effort": "medium"},
   "limits": {"max_tool_calls": 8, "turn_seconds": 120, "max_turn_tokens": 16000, "requests_per_minute": 20, "active_turns": 2},
   "budgets": {"user_day_micro_usd": 5000000, "tenant_day_micro_usd": 50000000},
   "prices": {"claude-opus-5-5": {"input_micro_usd": 5000000, "output_micro_usd": 25000000, "cache_read_micro_usd": 500000}},
@@ -166,8 +180,27 @@ The assistant is off at two layers. The operator block `ai` of the server config
 }
 ```
 
-- `kind` is `anthropic` or `openai_compat`. `locality` is `external` (needs `key_env`, a price for every model, https, and a `base_url` host listed in `egress.allowed_hosts`) or `private` (cluster internal, http allowed, every data class may be sent). `base_url` and `key_env` are operator-only: a tenant never sets a URL or a key.
-- `budgets` are required and positive while `enabled` is true; limits default as shown.
+| Key | Meaning |
+| --- | --- |
+| `ai.enabled` | Turns the assistant on. With `false` the provider entries are still validated but never built, and the policy keys below are not required |
+| `ai.providers[].id` | Lowercase name used by `ai.default.provider` and by the tenant setting |
+| `ai.providers[].kind` | `anthropic` or `openai_compat`. An unknown kind stops start-up and lists the known ones; `fake` exists for tests and is refused |
+| `ai.providers[].locality` | `external` (prompts leave your network: needs `api_key_env`, a price for every model, https, and a `base_url` host listed in `ai.egress.allowed_hosts`) or `private` (cluster internal, http allowed, every data class may be sent) |
+| `ai.providers[].base_url` | `openai_compat`: the API root including `/v1` (`/chat/completions` and `/embeddings` are appended). `anthropic`: optional, default `https://api.anthropic.com`. Operator-only: a tenant never sets a URL |
+| `ai.providers[].api_key_env` | Name of the environment variable that holds the key. Required for `external`, optional otherwise. The key is read once, never logged, and masked in provider errors |
+| `ai.providers[].models` | Model ids the provider may be asked for. Anthropic ids are exact: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` |
+| `ai.providers[].fallbacks` | `anthropic` only: `default` asks the API to retry a refused request on a fallback model (beta `server-side-fallback-2026-07-01`) |
+| `ai.providers[].api_version` | `anthropic` only: the `anthropic-version` header, default `2026-10-21` |
+| `ai.providers[].dimensions` | `openai_compat`: vector size when the endpoint is known to return a fixed one; otherwise learned from the first call |
+| `ai.default.provider`, `model`, `fast_model` | The provider and models a turn uses; `fast_model` serves titles and cheap classification. Both must be listed in the provider's `models` |
+| `ai.default.effort` | `low`, `medium` (default), `high`, `xhigh` or `max`. Sent on every Anthropic request as `output_config.effort` |
+| `ai.limits` | Per turn and per person caps a tenant can never raise; defaults as shown |
+| `ai.budgets` | `user_day_micro_usd` and `tenant_day_micro_usd`, required and positive while `enabled` is true; a tenant can only lower them |
+| `ai.prices` | Micro-USD per million tokens by model (`input`, `output`, `cache_read`) |
+| `ai.egress.allowed_hosts` | Hosts the server may reach for the assistant |
+
+Anthropic requests never send `thinking`, `budget_tokens`, `temperature` or a forced `tool_choice`; tools use `strict` schemas and `eager_input_streaming`, and every tool input is validated against its schema before it is returned as a call.
+
 - Tenant setting: `enabled`, `provider`, `model` (from the allowlist), `classes` (`run_metadata`, `findings`, `diagnostics`, `log_excerpts`, `samples`; an external provider sees only the ticked ones), `budgets` (only lower than the operator's; `0` inherits), `retention_days` (default 30, at most 365) and `audit_content` (`digest` by default, or `full`).
 - `PUT` takes `{"version": n, "setting": {...}}`: a stale version is `409`, an invalid setting `422` with `errors[{field,message}]`, and a write whose audit row cannot be written answers `500` and changes nothing.
 - Settings live in a process-local store until the versioned settings store of the platform replaces it.

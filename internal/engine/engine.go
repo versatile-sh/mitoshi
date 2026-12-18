@@ -9,6 +9,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/diag"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/view"
 )
@@ -24,15 +25,16 @@ var severityRank = map[string]int{
 // Engine computes run views; every field but Source may be nil or zero.
 // When Source also serves job logs and annotations, DiagTimeout (default 10 s) bounds the failure diagnosis of a view.
 type Engine struct {
-	Source      model.Source
-	Samples     model.SampleSource
-	Detectors   []model.Detector
-	Store       model.Store
-	Config      model.Config
-	Now         func() time.Time
-	DiagTimeout time.Duration
-	OnView      func(model.RunView)
-	Prices      cost.Table
+	Source        model.Source
+	Samples       model.SampleSource
+	Detectors     []model.Detector
+	Store         model.Store
+	Config        model.Config
+	Now           func() time.Time
+	DiagTimeout   time.Duration
+	OnView        func(model.RunView)
+	Prices        cost.Table
+	OnReconfigure func()
 
 	diags  diagCache
 	latest latestSummaries
@@ -98,11 +100,15 @@ func (e *Engine) detection() ([]model.Detector, model.Config) {
 	return detect.All(), e.Config
 }
 
-// Reconfigure swaps the detectors and the thresholds used by the next View; it is safe while views are being built.
+// Reconfigure swaps the detectors and the thresholds used by the next View and calls OnReconfigure; it is safe while views are being built.
 func (e *Engine) Reconfigure(ds []model.Detector, cfg model.Config) {
 	e.detMu.Lock()
 	e.Detectors, e.Config = ds, cfg
+	notify := e.OnReconfigure
 	e.detMu.Unlock()
+	if notify != nil {
+		notify()
+	}
 }
 
 // View fetches history and samples for run, runs every detector and builds the RunView.
@@ -127,7 +133,9 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 		in.Samples = s
 	}
 	in.Diagnosis = e.diagnosis(ctx, run, in.History)
-	analysis := detect.Analyze(in, ds)
+	ain := in
+	ain.Diagnosis = withInferredDelivery(in.Diagnosis, run, in.Now)
+	analysis := detect.Analyze(ain, ds)
 	analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, notes...)
 	if e.Store != nil {
 		if err := e.Store.PutAnalysis(ctx, analysis); err != nil {
@@ -194,4 +202,18 @@ func firstStartWait(run model.Run) float64 {
 		return 0
 	}
 	return math.Max(0, first.Sub(start).Seconds())
+}
+
+func withInferredDelivery(d *model.Diagnosis, run model.Run, now time.Time) *model.Diagnosis {
+	issues := diag.Inferred(run, nil, now, false)
+	if len(issues) == 0 {
+		return d
+	}
+	out := model.Diagnosis{Failures: []model.Failure{}, Annotations: []model.Annotation{}}
+	if d != nil {
+		out.Failures, out.Annotations = d.Failures, d.Annotations
+		out.Delivery = append(out.Delivery, d.Delivery...)
+	}
+	out.Delivery = append(out.Delivery, issues...)
+	return &out
 }

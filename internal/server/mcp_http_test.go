@@ -83,13 +83,19 @@ func TestMCPHTTPInitializeNegotiatesAndIssuesASession(t *testing.T) {
 	}
 }
 
-func TestMCPHTTPToolsListMatchesStdio(t *testing.T) {
+func TestMCPHTTPToolsListIncludesTheStdioTools(t *testing.T) {
 	t.Parallel()
 	h, _, _ := localMCP(t)
 	rec := mcpPostReq(h, `{"jsonrpc":"2.0","id":2,"method":"tools/list"}`, withToken)
 	tools := rpcResult(t, rec)["result"].(map[string]any)["tools"].([]any)
-	if len(tools) != 6 {
-		t.Fatalf("tools = %d", len(tools))
+	have := map[string]bool{}
+	for _, raw := range tools {
+		have[raw.(map[string]any)["name"].(string)] = true
+	}
+	for _, name := range []string{"list_runs", "get_run", "analyze_run", "get_fix_prompt", "get_findings", "compare_runs"} {
+		if !have[name] {
+			t.Fatalf("missing %s in %v", name, have)
+		}
 	}
 }
 

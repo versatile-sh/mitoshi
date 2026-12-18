@@ -85,6 +85,40 @@ func (s *source) ListRuns(ctx context.Context, repo string, opt model.ListOption
 	return runs, nil
 }
 
+func (s *source) total(ctx context.Context, repo string, q url.Values) (int, error) {
+	base, err := repoPath(repo)
+	if err != nil {
+		return 0, err
+	}
+	q.Set("per_page", "1")
+	var out struct {
+		Total int `json:"total_count"`
+	}
+	if err := s.c.GetJSON(ctx, base+"/actions/runs?"+q.Encode(), &out); err != nil {
+		return 0, err
+	}
+	return out.Total, nil
+}
+
+// CountRuns reads total_count of the runs created at or after since, plus the failed and timed-out ones, in three one-run requests that GitHub answers 304 while nothing changed.
+// GitHub stops counting at 1000 runs for a created filter.
+func (s *source) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	created := ">=" + since.UTC().Format(time.RFC3339)
+	var c model.RunCount
+	var err error
+	if c.Total, err = s.total(ctx, repo, url.Values{"created": {created}}); err != nil {
+		return model.RunCount{}, err
+	}
+	for _, status := range []string{"failure", "timed_out"} {
+		n, err := s.total(ctx, repo, url.Values{"created": {created}, "status": {status}})
+		if err != nil {
+			return model.RunCount{}, err
+		}
+		c.Failed += n
+	}
+	return c, nil
+}
+
 func (s *source) jobs(ctx context.Context, repo string, id int64, attempt int) ([]byte, error) {
 	base, err := repoPath(repo)
 	if err != nil {

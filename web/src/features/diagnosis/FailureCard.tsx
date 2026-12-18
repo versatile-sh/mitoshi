@@ -32,7 +32,14 @@ const kindTone: Record<FailureKind, Tone> = {
 
 type Run = { repo: string; id: number; attempt: number }
 
-export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run }) => {
+type Props = {
+  failure: Failure
+  run: Run
+  jobNames?: ReadonlyMap<number, string>
+  titles?: ReadonlyMap<string, string>
+}
+
+export const FailureCard = ({ failure: f, run, jobNames, titles }: Props) => {
   const [copied, copy] = useClipboard()
   const excerpt = f.excerpt ?? []
   const focus = focusIndex(f, excerpt)
@@ -51,6 +58,11 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
           {kindLabel[f.kind]}
         </span>
         {f.tool ? <span className="mono muted">{f.tool}</span> : null}
+        {f.gate ? (
+          <Tip tip="This job only reports the result of the jobs it waits for; its own log holds no cause">
+            <Badge tone="neutral">gate</Badge>
+          </Tip>
+        ) : null}
         {f.count && f.count > 1 ? <span className="mono muted">in {f.count} jobs</span> : null}
         {f.flaky ? (
           <Tip tip="It failed here and passed on a re-run or in other runs of the same commit, so the cause may not be the change">
@@ -83,6 +95,17 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
           ))}
         </pre>
       ) : null}
+      {f.job_ids && f.job_ids.length > 1 ? (
+        <p className="fail-jobs">
+          <span className="fail-hint-label">Same failure in</span>{' '}
+          {f.job_ids.map((id, i) => (
+            <span key={id}>
+              {i ? ', ' : ''}
+              <RouteLink to={runHref(run, { job: id })}>{jobNames?.get(id) ?? `job ${id}`}</RouteLink>
+            </span>
+          ))}
+        </p>
+      ) : null}
       {f.upstream?.length ? (
         <p className="fail-upstream">
           <span className="fail-hint-label">Caused by</span>{' '}
@@ -91,10 +114,10 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
               {i ? ', ' : ''}
               <button
                 type="button"
-                className="route-link mono"
+                className="route-link"
                 onClick={() => document.getElementById(`fail-${u}`)?.scrollIntoView({ block: 'center' })}
               >
-                {u}
+                {titles?.get(u) ?? u}
               </button>
             </span>
           ))}

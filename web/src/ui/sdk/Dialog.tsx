@@ -1,8 +1,8 @@
 import { Dialog as Root, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/react/dialog'
+import { AutoHeight } from '../AutoHeight'
 import type { DialogProps } from '../Dialog'
 import { Icon } from '../Icon'
-
-export type { DialogProps }
+import './sdk.css'
 
 export const Dialog = ({ open, onClose, title, size = 'md', children }: DialogProps) => (
   <Root
@@ -12,14 +12,18 @@ export const Dialog = ({ open, onClose, title, size = 'md', children }: DialogPr
     }}
   >
     <DialogBackdrop />
-    <DialogContent data-size={size}>
-      <header data-slot="sheet-head">
-        <DialogTitle>{title}</DialogTitle>
+    <DialogContent className={size === 'lg' ? 'dialog dialog-lg' : 'dialog'} data-size={size}>
+      <header data-slot="sheet-head" className="dialog-head">
+        <DialogTitle className="dialog-title">{title}</DialogTitle>
         <DialogClose aria-label="Close" className="btn btn-ghost btn-icon">
           <Icon name="x" />
         </DialogClose>
       </header>
-      <div data-slot="sheet-body">{children}</div>
+      <AutoHeight>
+        <div data-slot="sheet-body" className="dialog-body">
+          {children}
+        </div>
+      </AutoHeight>
     </DialogContent>
   </Root>
 )

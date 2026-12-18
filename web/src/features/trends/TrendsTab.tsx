@@ -3,7 +3,7 @@ import { useConfig } from '../../app/config'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { duration, pct, usd } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
-import { Cell, Delta, Empty, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
+import { Cell, Delta, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
 import { RUN_LIMIT, useRepoRuns } from './api'
 import { FEW_RUNS } from './chartKit'
 import { Chart, ChartKey, type Series } from './charts'
@@ -18,16 +18,18 @@ import {
   type Summary,
 } from './derive'
 import './trends.css'
+import { GuidedEmpty, NothingInRange, docsAction, routeAction } from '../onboarding/empty'
 
 type View = 'charts' | 'workflows'
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-const Waiting = ({ summary }: { summary: Summary }) => (
-  <Empty title="No run has finished yet">
-    {count(summary.runs, 'run is', 'runs are')} in this range and still running. This chart fills in as soon
-    as one completes.
-  </Empty>
+const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) => (
+  <GuidedEmpty
+    title="No run has finished yet"
+    why={`${count(summary.runs, 'run is', 'runs are')} in this range and still running. This chart fills in as soon as one completes.`}
+    action={routeAction({ name: 'repo', repo, tab: 'pipelines' }, 'Watch the running runs')}
+  />
 )
 
 type Metric = {
@@ -202,7 +204,7 @@ const metricsOf = (frame: Frame, summary: Summary): Metric[] => {
   ]
 }
 
-const Charts = ({ frame, summary }: { frame: Frame; summary: Summary }) => {
+const Charts = ({ frame, summary, repo }: { frame: Frame; summary: Summary; repo: string }) => {
   const priced = frame.buckets.some((b) => b.costUsd !== null)
   const metrics = metricsOf(frame, summary)
   return (
@@ -228,12 +230,18 @@ const Charts = ({ frame, summary }: { frame: Frame; summary: Summary }) => {
         >
           <div className={`tr-metric${m.wide ? ' is-slim' : ''}`}>
             {m.id === 'trends-cost' && !priced ? (
-              <Empty title="No priced runs">
-                Cost needs a runner label with a known price. Set <code>cost.prices</code> in mitoshi.yaml for
-                custom runners.
-              </Empty>
+              <GuidedEmpty
+                title="No priced runs"
+                why={
+                  <>
+                    Cost needs a runner label with a known price. Set <code>cost.prices</code> in mitoshi.yaml
+                    for custom runners.
+                  </>
+                }
+                action={docsAction('CONFIG.md', 'Read the cost settings', '#cost')}
+              />
             ) : summary.finished === 0 && m.needsFinished ? (
-              <Waiting summary={summary} />
+              <Waiting summary={summary} repo={repo} />
             ) : (
               m.chart
             )}
@@ -257,7 +265,10 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
       data={stats}
     >
       {stats.length === 0 ? (
-        <Empty title="No workflows in this range">Workflows appear here as soon as they run.</Empty>
+        <NothingInRange
+          title="No workflows in this range"
+          why="Workflows appear here as soon as they run inside the selected time range."
+        />
       ) : (
         <>
           <Table>
@@ -361,12 +372,13 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
       </div>
       {runs.length === 0 ? (
         <Cell id="trends-empty" title="Trends" data={[]}>
-          <Empty title="No runs in this range">
-            Widen the time range above, or clear the variables, to see this repository&apos;s history.
-          </Empty>
+          <NothingInRange
+            title="No runs in this range"
+            why="This repository has no run inside the selected time range and variables."
+          />
         </Cell>
       ) : view === 'charts' ? (
-        <Charts frame={frame} summary={summary} />
+        <Charts frame={frame} summary={summary} repo={repo} />
       ) : (
         <Workflows runs={runs} />
       )}

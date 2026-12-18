@@ -116,6 +116,15 @@ func readTail(r io.Reader, limit int) (model.JobLog, error) {
 
 // JobLog returns a job log; it fails with model.ErrLogNotReady while the job runs and model.ErrLogGone when GitHub dropped it.
 // Under model.WithCachedLogsOnly it never fetches and returns model.ErrLogNotCached on a miss.
+// CountRuns counts runs through the wrapped source; it reports errors.ErrUnsupported when that source cannot count.
+func (d *DiagSource) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	c, ok := d.Source.(model.RunCounter)
+	if !ok {
+		return model.RunCount{}, errors.ErrUnsupported
+	}
+	return c.CountRuns(ctx, repo, since)
+}
+
 func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
 	if !completed {
 		return model.JobLog{}, model.ErrLogNotReady

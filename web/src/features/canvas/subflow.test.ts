@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { JobView, StepView } from '../../model/types'
-import { chainOf, foldId, foldsWith, stepId, stepLabel, subFlowOf } from './subflow'
+import { chainOf, foldId, foldsWith, stepId, subFlowOf } from './subflow'
 
 const step = (
   number: number,
@@ -88,14 +88,5 @@ describe('subFlowOf', () => {
     expect(open.dir).toBe('down')
     expect(open.steps[0]?.profileH).toBeNull()
     expect(open.steps[1]?.profileH).toBeGreaterThan(0)
-  })
-})
-
-describe('stepLabel', () => {
-  it('drops the action pin and the Run prefix', () => {
-    const sha = '3d3c42e5aac5ba805825da76410c181273ba90b1'
-    expect(stepLabel(`Run actions/checkout@${sha}`)).toBe('actions/checkout')
-    expect(stepLabel(`Post Run actions/setup-go@${sha}`)).toBe('Post actions/setup-go')
-    expect(stepLabel('Set up job')).toBe('Set up job')
   })
 })

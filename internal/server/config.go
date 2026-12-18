@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
 )
 
 // Config is the JSON file of the team server; secrets are named by environment variable, never held.
@@ -197,6 +198,7 @@ func ParseConfig(r io.Reader) (Config, error) {
 	if c.Auth.Providers, err = ExpandProviders(c.Auth.Providers); err != nil {
 		return Config{}, err
 	}
+	builtin.Register()
 	if err := c.AI.Normalize(); err != nil {
 		return Config{}, err
 	}

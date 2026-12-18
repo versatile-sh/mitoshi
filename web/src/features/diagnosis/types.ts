@@ -18,6 +18,7 @@ export type Failure = {
   upstream?: string[]
   step_number?: number
   kind: FailureKind
+  gate?: boolean
   tool?: string
   title: string
   test?: string

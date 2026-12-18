@@ -96,15 +96,6 @@ export const subFlowOf = (
   ),
 })
 
-export const stepLabel = (name: string): string => {
-  const short = name
-    .replace(/@[0-9a-f]{40}\b/g, '')
-    .replace(/^Post Run\s+/, 'Post ')
-    .replace(/^Run\s+/, '')
-    .trim()
-  return short || name
-}
-
 export type Sub = {
   chain: ChainItem[]
   input: SubFlowInput | null

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vite-plus/test'
-import { createScrollBook, scrollIdentity } from './scroll'
+import { describe, expect, it, vi } from 'vite-plus/test'
+import { createScrollBook, followOffset, scrollIdentity } from './scroll'
 
 describe('scrollIdentity', () => {
   it('is the path and the tab, so a selection inside a tab keeps the scroll', () => {
@@ -45,5 +45,74 @@ describe('createScrollBook', () => {
     book.visit('a', 'run/1?tab=jobs', 0)
     book.record(300)
     expect(book.visit('b', 'run/1?tab=insights', 300)).toBe(0)
+  })
+})
+
+const fixture = (height: number) => {
+  const box = {
+    scrollHeight: height,
+    clientHeight: 100,
+    top: 0,
+    scrollTo(o: ScrollToOptions) {
+      this.top = o.top ?? 0
+    },
+  }
+  let change: (() => void) | null = null
+  const watch = (cb: () => void) => {
+    change = cb
+    return () => {
+      change = null
+    }
+  }
+  return { box, watch, fire: () => change?.() }
+}
+
+describe('followOffset', () => {
+  it('keeps trying until the content is tall enough', () => {
+    const { box, watch, fire } = fixture(150)
+    let done = 0
+    followOffset(box, 900, watch, () => (done += 1))
+    expect(box.top).toBe(50)
+    box.scrollHeight = 400
+    fire()
+    expect(box.top).toBe(300)
+    expect(done).toBe(0)
+    box.scrollHeight = 1200
+    fire()
+    expect(box.top).toBe(900)
+    expect(done).toBe(1)
+  })
+
+  it('stops watching once it has landed', () => {
+    const { box, watch, fire } = fixture(2000)
+    let done = 0
+    followOffset(box, 500, watch, () => (done += 1))
+    box.scrollHeight = 3000
+    fire()
+    expect(box.top).toBe(500)
+    expect(done).toBe(1)
+  })
+
+  it('gives up after the cap when the content never grows', () => {
+    vi.useFakeTimers()
+    const { box, watch } = fixture(150)
+    let done = 0
+    followOffset(box, 900, watch, () => (done += 1), 5000)
+    vi.advanceTimersByTime(4999)
+    expect(done).toBe(0)
+    vi.advanceTimersByTime(1)
+    expect(done).toBe(1)
+    vi.useRealTimers()
+  })
+
+  it('stops when told to', () => {
+    const { box, watch, fire } = fixture(150)
+    let done = 0
+    const stop = followOffset(box, 900, watch, () => (done += 1))
+    stop()
+    box.scrollHeight = 5000
+    fire()
+    expect(done).toBe(1)
+    expect(box.top).toBe(50)
   })
 })

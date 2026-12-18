@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -22,6 +23,8 @@ const (
 	cacheLimit     = 512
 	maxBody        = 64 << 20
 	secondaryDelay = time.Minute
+	maxInFlight    = 4
+	jitterFraction = 10
 )
 
 // RateLimitError reports that GitHub refused a call until Reset.
@@ -53,10 +56,11 @@ type cacheEntry struct {
 
 // Client calls the GitHub REST API with ETag caching and rate-limit handling.
 type Client struct {
-	token string
-	base  string
-	hc    *http.Client
-	now   func() time.Time
+	token    string
+	tokenFor func(ctx context.Context, owner string) (string, error)
+	base     string
+	hc       *http.Client
+	now      func() time.Time
 
 	mu        sync.Mutex
 	cache     map[string]cacheEntry
@@ -64,6 +68,10 @@ type Client struct {
 	remaining int
 	reset     time.Time
 	poll      time.Duration
+	blocked   time.Time
+
+	sem    chan struct{}
+	jitter func(time.Duration) time.Duration
 }
 
 // NewClient returns a client for apiURL, which defaults to https://api.github.com when empty.
@@ -79,6 +87,39 @@ func NewClient(token, apiURL string) *Client {
 		now:       time.Now,
 		cache:     make(map[string]cacheEntry),
 		remaining: -1,
+		sem:       make(chan struct{}, maxInFlight),
+		jitter:    randomJitter,
+	}
+}
+
+func randomJitter(d time.Duration) time.Duration {
+	if d <= 0 {
+		return 0
+	}
+	return time.Duration(rand.Int64N(int64(d)/jitterFraction + 1))
+}
+
+func (c *Client) pause(until time.Time) {
+	until = until.Add(c.jitter(until.Sub(c.now())))
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if until.After(c.blocked) {
+		c.blocked = until
+	}
+}
+
+func (c *Client) blockedUntil() (time.Time, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.blocked, c.now().Before(c.blocked)
+}
+
+func (c *Client) acquire(ctx context.Context) error {
+	select {
+	case c.sem <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
@@ -105,6 +146,13 @@ func (c *Client) sameHost(raw string) bool {
 }
 
 func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, etag string) (*http.Response, error) {
+	if until, ok := c.blockedUntil(); ok {
+		return nil, &RateLimitError{Reset: until}
+	}
+	if err := c.acquire(ctx); err != nil {
+		return nil, err
+	}
+	defer func() { <-c.sem }()
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -116,8 +164,14 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", apiVersion)
 	req.Header.Set("User-Agent", "mitoshi")
-	if c.token != "" && c.sameHost(rawURL) {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if c.sameHost(rawURL) {
+		token, err := c.tokenForURL(ctx, rawURL)
+		if err != nil {
+			return nil, err
+		}
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -164,22 +218,9 @@ func (c *Client) failure(resp *http.Response) error {
 	}
 	_ = json.Unmarshal(raw, &m)
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
-		if v := resp.Header.Get("Retry-After"); v != "" {
-			if n, err := strconv.Atoi(v); err == nil {
-				return &RateLimitError{Reset: c.now().Add(time.Duration(n) * time.Second)}
-			}
-		}
-		if resp.Header.Get("X-RateLimit-Remaining") == "0" {
-			c.mu.Lock()
-			reset := c.reset
-			c.mu.Unlock()
-			if reset.IsZero() {
-				reset = c.now().Add(secondaryDelay)
-			}
+		if reset, ok := c.limitReset(resp, m.Message); ok {
+			c.pause(reset)
 			return &RateLimitError{Reset: reset}
-		}
-		if strings.Contains(strings.ToLower(m.Message), "rate limit") {
-			return &RateLimitError{Reset: c.now().Add(secondaryDelay)}
 		}
 	}
 	msg := m.Message
@@ -187,6 +228,30 @@ func (c *Client) failure(resp *http.Response) error {
 		msg = http.StatusText(resp.StatusCode)
 	}
 	return &APIError{Status: resp.StatusCode, Message: msg}
+}
+
+func (c *Client) limitReset(resp *http.Response, message string) (time.Time, bool) {
+	if v := resp.Header.Get("Retry-After"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			return c.now().Add(time.Duration(n) * time.Second), true
+		}
+		if t, err := http.ParseTime(v); err == nil {
+			return t, true
+		}
+	}
+	if resp.Header.Get("X-RateLimit-Remaining") == "0" {
+		c.mu.Lock()
+		reset := c.reset
+		c.mu.Unlock()
+		if reset.IsZero() {
+			reset = c.now().Add(secondaryDelay)
+		}
+		return reset, true
+	}
+	if strings.Contains(strings.ToLower(message), "rate limit") {
+		return c.now().Add(secondaryDelay), true
+	}
+	return time.Time{}, false
 }
 
 func nextLink(h string) string {

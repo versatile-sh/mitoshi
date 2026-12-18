@@ -1,9 +1,10 @@
-import { useState } from 'react'
-import { Cell, Empty, ErrorState, Segmented, Skeleton, useFirstLoad } from '../../ui'
+import { href, parseRoute, replaceHash, useHash } from '../../app/route'
+import { Cell, ErrorState, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { usePrsQuery } from './api'
 import { selectPrs, viewCounts, type PrView } from './derive'
 import { PrsTable } from './PrsTable'
 import './prs.css'
+import { GuidedEmpty } from '../onboarding/empty'
 
 const viewTitle: Record<PrView, string> = {
   open: 'Open',
@@ -13,7 +14,10 @@ const viewTitle: Record<PrView, string> = {
 
 /** Pull requests of the open repository with the state of their checks. */
 export const PrsTab = ({ repo }: { repo: string }) => {
-  const [view, setView] = useState<PrView>('open')
+  const route = parseRoute(useHash(), repo)
+  const view: PrView = route.name === 'repo' && route.tab === 'prs' ? (route.state ?? 'open') : 'open'
+  const setView = (next: PrView): void =>
+    replaceHash(href({ name: 'repo', repo, tab: 'prs', ...(next === 'open' ? {} : { state: next }) }))
   const { data, isLoading, isError, error, refetch } = usePrsQuery({ repo }, { skip: !repo })
   const first = useFirstLoad(isLoading, data !== undefined)
   const counts = viewCounts(data ?? [], repo)
@@ -45,11 +49,20 @@ export const PrsTab = ({ repo }: { repo: string }) => {
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : prs.length === 0 ? (
-        <Empty title={view === 'open' ? 'No open pull requests' : 'No pull requests here'}>
-          {counts.all > 0
-            ? 'Switch the state above to see the others.'
-            : 'Pull requests of this repository appear here with the state of their checks.'}
-        </Empty>
+        <GuidedEmpty
+          title={view === 'open' ? 'No open pull requests' : 'No pull requests here'}
+          why={
+            counts.all > 0
+              ? 'No pull request is in this state.'
+              : 'Pull requests of this repository appear here with the state of their checks.'
+          }
+          action={{
+            kind: 'link',
+            href: `https://github.com/${repo}/pulls`,
+            label: 'Open pull requests on GitHub',
+            external: true,
+          }}
+        />
       ) : (
         <PrsTable prs={prs} />
       )}

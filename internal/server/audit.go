@@ -258,7 +258,11 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusBadRequest, "invalid audit query")
 		return
 	}
-	limit := intParam(r, "limit", auditDefaultLimit, 1, auditMaxLimit)
+	limit, ok := intParam(r, "limit", auditDefaultLimit, 1, auditMaxLimit)
+	if !ok {
+		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
+		return
+	}
 	win, err := mergeAudit(r.Context(), sc, tenants, filter, cursor, q.Get("order") != "asc", limit)
 	if err != nil {
 		writeProblem(w, r, http.StatusBadGateway, "audit unavailable")

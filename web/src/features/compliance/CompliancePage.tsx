@@ -1,8 +1,9 @@
-import { Badge, Cell, Empty, ErrorState, NoAccess, Page, Skeleton, Table } from '../../ui'
+import { Badge, Cell, ErrorState, NoAccess, Page, Skeleton, Table } from '../../ui'
 import { isNotFound } from '../access/api'
 import { KeyValueList } from '../settings/KeyValue'
 import { useComplianceQuery } from './api'
 import { licenseSummary, shortCommit, type Compliance } from './read'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const Build = ({ c }: { c: Compliance }) => (
   <KeyValueList
@@ -38,9 +39,11 @@ const Sbom = ({ c }: { c: Compliance }) =>
       ]}
     />
   ) : (
-    <Empty title="Not embedded in dev builds">
-      {c.sbom.note || 'Release builds embed their SBOM; verify the released one with the steps below.'}
-    </Empty>
+    <GuidedEmpty
+      title="Not embedded in dev builds"
+      why={c.sbom.note || 'Release builds embed their SBOM; verify the released one with the steps below.'}
+      action={docsAction('VERIFY.md', 'Read how to verify a release')}
+    />
   )
 
 const Dependencies = ({ c }: { c: Compliance }) => (

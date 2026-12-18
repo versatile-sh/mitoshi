@@ -1,6 +1,6 @@
 type Entry = { id: string; y: number }
 
-const FRAMES = 90
+const CAP_MS = 5000
 const CONTENT = 'content'
 
 /** What identifies the page a hash shows: its path and its tab, never a selection inside the tab. */
@@ -53,6 +53,66 @@ const idle = (): void => {}
 
 const content = (): HTMLElement | null => document.getElementById(CONTENT)
 
+type Scroller = {
+  scrollHeight: number
+  clientHeight: number
+  scrollTo: (options: ScrollToOptions) => void
+}
+
+/** Scrolls toward `y` each time the content changes, until it fits or the cap passes; returns a stop function. */
+export const followOffset = (
+  box: Scroller,
+  y: number,
+  watch: (change: () => void) => () => void,
+  done: () => void,
+  capMs = CAP_MS,
+): (() => void) => {
+  let over = false
+  let unwatch = idle
+  const finish = (): void => {
+    if (over) return
+    over = true
+    unwatch()
+    clearTimeout(timer)
+    done()
+  }
+  const attempt = (): void => {
+    if (over) return
+    const max = box.scrollHeight - box.clientHeight
+    box.scrollTo({ top: Math.min(y, max), behavior: 'instant' })
+    if (max >= y) finish()
+  }
+  const timer = setTimeout(finish, capMs)
+  unwatch = watch(attempt)
+  attempt()
+  return finish
+}
+
+const watchContent =
+  (box: HTMLElement) =>
+  (change: () => void): (() => void) => {
+    const sizes = new ResizeObserver(change)
+    const seen = new Set<Element>()
+    const track = (): void => {
+      for (const child of box.children)
+        if (!seen.has(child)) {
+          seen.add(child)
+          sizes.observe(child)
+        }
+    }
+    const tree = new MutationObserver(() => {
+      track()
+      change()
+    })
+    track()
+    sizes.observe(box)
+    tree.observe(box, { childList: true, subtree: true })
+    return () => {
+      sizes.disconnect()
+      tree.disconnect()
+    }
+  }
+
 /** Gives each page its own scroll: a new page opens at the top, back and forward return to where the page was left. */
 export const restoreScroll = (): (() => void) => {
   const book = createScrollBook()
@@ -66,26 +126,17 @@ export const restoreScroll = (): (() => void) => {
       box.scrollTo({ top: 0, behavior: 'instant' })
       return
     }
-    let frame = 0
-    let left = FRAMES
     const interrupts = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const
+    const interrupt = (): void => stop()
     restoring = true
-    stop = () => {
-      cancelAnimationFrame(frame)
-      for (const t of interrupts) box.removeEventListener(t, stop)
+    for (const t of interrupts) box.addEventListener(t, interrupt, { passive: true })
+    const end = followOffset(box, y, watchContent(box), () => {
+      for (const t of interrupts) box.removeEventListener(t, interrupt)
       restoring = false
       book.record(box.scrollTop)
       stop = idle
-    }
-    for (const t of interrupts) box.addEventListener(t, stop, { passive: true })
-    const step = (): void => {
-      const max = box.scrollHeight - box.clientHeight
-      box.scrollTo({ top: Math.min(y, max), behavior: 'instant' })
-      left -= 1
-      if (max >= y || left <= 0) stop()
-      else frame = requestAnimationFrame(step)
-    }
-    step()
+    })
+    if (restoring) stop = end
   }
 
   const onHashChange = (): void => {

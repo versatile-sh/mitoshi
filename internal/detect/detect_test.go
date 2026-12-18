@@ -129,7 +129,7 @@ func TestFixtureTotalsAndCost(t *testing.T) {
 	if a.Totals.CostUSD == nil {
 		t.Fatal("cost nil")
 	}
-	near(t, "cost", *a.Totals.CostUSD, 4.46, 0.005)
+	near(t, "cost", *a.Totals.CostUSD, 3.39, 0.005)
 	if a.Totals.SavedS == nil || *a.Totals.SavedS <= 0 {
 		t.Errorf("saved = %v", a.Totals.SavedS)
 	}
@@ -212,7 +212,7 @@ func TestResolveFillsZeroFields(t *testing.T) {
 	if c.ShardRatio != 2 || c.ShardMinGapS != d.ShardMinGapS || c.HistoryRuns != 10 {
 		t.Errorf("resolved = %+v", c)
 	}
-	if c.PricePerMinute["linux"] != 0 || c.PricePerMinute["macos"] != 0.08 || c.PricePerMinute["windows"] != 0.016 {
+	if len(c.PricePerMinute) != 1 || c.PricePerMinute["linux"] != 0 {
 		t.Errorf("prices = %v", c.PricePerMinute)
 	}
 }

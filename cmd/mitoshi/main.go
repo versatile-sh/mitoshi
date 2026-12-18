@@ -30,6 +30,7 @@ func commands() []command {
 		{"serve", "local live dashboard for one or more repositories", server.MainServe},
 		{"watch", "local live dashboard opened on one run URL", server.MainWatch},
 		{"server", "team server: webhooks, GitHub App, storage, access control", server.MainServer},
+		{"app", "create a GitHub App for serve to use instead of your gh token", server.MainApp},
 		{"login", "sign in to a team server with GitHub (device flow)", server.MainLogin},
 		{"logout", "sign out of a team server and delete the saved session", server.MainLogout},
 		{"token", "print the bearer token of the local server or of a team server session", server.MainToken},

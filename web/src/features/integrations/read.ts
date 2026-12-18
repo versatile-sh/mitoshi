@@ -1,4 +1,4 @@
-import { asRecord, str, type Json } from '../settings/read'
+import { asRecord, list, num, str, texts } from '../../model/read'
 import { isPlainRecord } from '../../lib/record'
 
 export type McpClient = {
@@ -31,7 +31,7 @@ export type RunSource = {
   repo: string
   source: 'webhook' | 'polling'
   lastDelivery: string | null
-  pollIntervalS: number
+  pollIntervalS: number | null
   callsPerHour: number
   rateLimitLow: boolean
 }
@@ -52,13 +52,6 @@ export type IntegrationsDoc = {
   sinks: SinkStatus[]
 }
 
-const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isPlainRecord) : [])
-
-const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
-
-const texts = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
-
 /** Reads the `/api/integrations` body defensively; null when it is not an integrations document. */
 export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
   if (!isPlainRecord(raw) || !isPlainRecord(raw['mcp'])) return null
@@ -74,7 +67,7 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
       repo: str(r['repo']),
       source: r['source'] === 'webhook' ? 'webhook' : 'polling',
       lastDelivery: str(r['last_delivery']) || null,
-      pollIntervalS: num(r['poll_interval_s']),
+      pollIntervalS: typeof r['poll_interval_s'] === 'number' ? r['poll_interval_s'] : null,
       callsPerHour: num(r['api_calls_per_hour']),
       rateLimitLow: r['rate_limit_low'] === true,
     })),

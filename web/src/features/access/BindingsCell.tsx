@@ -1,19 +1,9 @@
 import { useState } from 'react'
-import {
-  Badge,
-  Button,
-  Cell,
-  ChipList,
-  Empty,
-  ErrorState,
-  Note,
-  SelectField,
-  Table,
-  TextField,
-} from '../../ui'
+import { Badge, Button, Cell, ChipList, ErrorState, Note, SelectField, Table, TextField } from '../../ui'
 import { useSaveBindingsMutation } from './api'
 import { bindingKinds } from './read'
 import type { Access, BindingKind, BindingRow } from './types'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const kindLabel: Record<BindingKind, string> = {
   group: 'IdP group',
@@ -41,7 +31,11 @@ type DraftProps = { access: Access; draft: BindingRow[]; onChange: (next: Bindin
 
 const BindingsTable = ({ access, draft, onChange }: DraftProps) =>
   draft.length === 0 ? (
-    <Empty title="No bindings">Nobody gets a role at sign-in until a binding matches them.</Empty>
+    <GuidedEmpty
+      title="No bindings"
+      why="Nobody gets a role at sign-in until a binding matches them."
+      action={docsAction('AUTHZ.md', 'Read how bindings work')}
+    />
   ) : (
     <Table>
       <thead>

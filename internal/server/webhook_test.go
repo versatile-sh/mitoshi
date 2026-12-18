@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 var webhookSecret = []byte("whsec-test")
@@ -104,5 +106,30 @@ func TestLRUBoundedAndRecency(t *testing.T) {
 	}
 	if l.seen("b") {
 		t.Fatal("least recent key kept")
+	}
+}
+
+func TestPullRequestWebhookDropsThePRCache(t *testing.T) {
+	t.Parallel()
+	hub := newFakeHub()
+	prs := &fakePRs{list: []model.PRSummary{{Repo: "o/r", Number: 7, State: "open", Checks: model.Rollup(nil)}}}
+	s := prServer(t, hub, prs, Options{Mode: ModeServer, WebhookSecret: webhookSecret}, nil)
+	h := s.Handler()
+	for range 2 {
+		do(h, http.MethodGet, "/api/prs?repo=o/r", nil)
+	}
+	if prs.listHits != 1 {
+		t.Fatalf("list served from the source %d times before the webhook", prs.listHits)
+	}
+	body := `{"action":"synchronize","repository":{"full_name":"o/r"}}`
+	if rec := postWebhook(h, "pull_request", "d-pr", sign(webhookSecret, []byte(body)), body); rec.Code != http.StatusAccepted {
+		t.Fatalf("pull_request delivery: %d", rec.Code)
+	}
+	do(h, http.MethodGet, "/api/prs?repo=o/r", nil)
+	if prs.listHits != 2 {
+		t.Fatalf("list not re-read after pull_request: source hits = %d", prs.listHits)
+	}
+	if hub.touchedCount() != 1 {
+		t.Fatalf("touched = %d, want the runs list refreshed once", hub.touchedCount())
 	}
 }

@@ -4,10 +4,11 @@ import { runHref } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { JobView, RunView } from '../../model/types'
-import { Cell, Empty, ErrorState, Icon, Skeleton, RouteLink } from '../../ui'
+import { Cell, ErrorState, Icon, Skeleton, RouteLink } from '../../ui'
 import { deliveryLabel, groupFailures } from './derive'
 import { FailureCard } from './FailureCard'
 import './diagnosis.css'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const failedRun = (view: RunView): boolean =>
   view.run.conclusion === 'failure' ||
@@ -40,6 +41,8 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: string }) =
   if (!failed && failures.length === 0 && delivery.length === 0 && !done) return null
 
   const groups = groupFailures(failures, view.jobs ?? [])
+  const jobNames = new Map((view.jobs ?? []).map((j) => [j.id, j.name]))
+  const titles = new Map(failures.map((f) => [f.id, f.title]))
   const meta = failures.length
     ? `${failures.length} ${failures.length === 1 ? 'failure' : 'failures'} in ${groups.length} ${groups.length === 1 ? 'job' : 'jobs'}`
     : undefined
@@ -69,18 +72,26 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: string }) =
               </h3>
               <ol className="fail-list">
                 {g.failures.map((f) => (
-                  <FailureCard key={f.id} failure={f} run={key} />
+                  <FailureCard key={f.id} failure={f} run={key} jobNames={jobNames} titles={titles} />
                 ))}
               </ol>
             </section>
           ))}
         </div>
       ) : delivery.length === 0 ? (
-        <Empty title={failed ? 'No cause found in the logs' : 'Nothing failed in this run'}>
-          {failed
-            ? 'The run failed but no known failure pattern matched. Open the job logs to read the raw output.'
-            : 'No failing step, no flaky retry and no delivery problem were found.'}
-        </Empty>
+        <GuidedEmpty
+          title={failed ? 'No cause found in the logs' : 'Nothing failed in this run'}
+          why={
+            failed
+              ? 'The run failed but no known failure pattern matched.'
+              : 'No failing step, no flaky retry and no delivery problem were found.'
+          }
+          action={
+            failed
+              ? { kind: 'link', href: runHref(key, { tab: 'jobs' }), label: 'Open the job logs' }
+              : docsAction('DIAGNOSIS.md', 'Read what is checked')
+          }
+        />
       ) : null}
     </Cell>
   )

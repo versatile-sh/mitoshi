@@ -20,6 +20,8 @@ const (
 	warnSuccessRate   = 80.0
 	failedWindow      = 24 * time.Hour
 	successRateWindow = 7 * 24 * time.Hour
+	runCountTTL       = 5 * time.Minute
+	runCountBucket    = 5 * time.Minute
 )
 
 type repoMeta struct {
@@ -110,13 +112,52 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			meta := s.repoMeta(r.Context(), repo)
 			runsOf[i] = inRange(s.deps.Hub.Runs(repo), since, until)
 			cards[i] = buildCard(repo, providerOf(repo, s.opt.LocalRuns), meta, runsOf[i], now)
+			cards[i].Runs, cards[i].FailedRuns = s.rangeCounts(r.Context(), repo, since, until, runsOf[i])
 		}()
 	}
 	wg.Wait()
 	if cards == nil {
 		cards = []model.RepoCard{}
 	}
-	writeJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: summarize(runsOf), At: now.UTC()})
+	sum := summarize(runsOf)
+	for _, c := range cards {
+		sum.Runs += c.Runs
+	}
+	writeJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: sum, At: now.UTC()})
+}
+
+func (s *Server) runCounter() model.RunCounter {
+	if c, ok := s.deps.Source.(model.RunCounter); ok {
+		return c
+	}
+	if c, ok := s.deps.Store.(model.RunCounter); ok {
+		return c
+	}
+	return nil
+}
+
+func (s *Server) rangeCounts(ctx context.Context, repo string, since, until time.Time, rows []model.RunSummary) (runs, failed int) {
+	runs = len(rows)
+	for _, rs := range rows {
+		if rs.Status == model.StatusCompleted && isFailure(rs.Conclusion) {
+			failed++
+		}
+	}
+	counter := s.runCounter()
+	if counter == nil || since.IsZero() || !until.IsZero() {
+		return runs, failed
+	}
+	since = since.UTC().Truncate(runCountBucket)
+	key := repo + "|" + since.Format(time.RFC3339)
+	c, ok := s.countCache.get(key)
+	if !ok {
+		var err error
+		if c, err = counter.CountRuns(ctx, repo, since); err != nil {
+			return runs, failed
+		}
+		s.countCache.put(key, c)
+	}
+	return max(runs, c.Total), max(failed, c.Failed)
 }
 
 func isFailure(c model.Conclusion) bool {

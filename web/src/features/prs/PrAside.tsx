@@ -1,8 +1,9 @@
 import { href } from '../../app/route'
 import { duration, usd } from '../../lib/format'
-import { Badge, Empty, LinkButton, RouteLink, SeverityBadge, StatusIcon } from '../../ui'
+import { Badge, LinkButton, RouteLink, SeverityBadge, StatusIcon } from '../../ui'
 import { failingChecks, topFindings } from './derive'
 import type { PrDetail, PrFinding } from './types'
+import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 
 const FINDINGS_SHOWN = 6
 
@@ -19,9 +20,11 @@ export const PrFindings = ({ detail }: { detail: PrDetail }) => {
   const list = topFindings(detail, FINDINGS_SHOWN)
   if (list.length === 0)
     return (
-      <Empty title="No findings on the latest runs">
-        Findings appear once a run is analysed. Open a run to see what the analysis covered.
-      </Empty>
+      <GuidedEmpty
+        title="No findings on the latest runs"
+        why="Findings appear once a run is analysed."
+        action={docsAction('DIAGNOSIS.md', 'Read what the analysis covers')}
+      />
     )
   return (
     <ul className="pr-findings">
@@ -60,7 +63,14 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
   return (
     <div className="pr-failing">
       {failing.length === 0 ? (
-        <Empty title="No failing checks">Every finished check on this commit passed.</Empty>
+        <GuidedEmpty
+          title="No failing checks"
+          why="Every finished check on this commit passed."
+          action={routeAction(
+            { name: 'repo', repo: detail.pr.repo, tab: 'failures' },
+            'Open the repository failures',
+          )}
+        />
       ) : (
         <ul className="pr-failing-list">
           {failing.map((c) => (

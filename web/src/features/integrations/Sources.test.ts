@@ -31,4 +31,8 @@ describe('sourceHint', () => {
   it('says when a repository was not polled yet', () => {
     expect(sourceHint({ ...base, source: 'polling', pollIntervalS: 0 }, 0)).toContain('not polling yet')
   })
+
+  it('shows a dash until the first poll cycle reports an interval', () => {
+    expect(sourceHint({ ...base, source: 'polling', pollIntervalS: null }, 0)).toContain(', poll —, ')
+  })
 })

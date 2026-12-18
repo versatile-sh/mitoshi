@@ -1,6 +1,5 @@
+import { pad } from '../model/read'
 import { fixed, getPrefs } from './prefs'
-
-const pad = (n: number) => String(n).padStart(2, '0')
 
 export const duration = (s: number | null | undefined): string => {
   if (s == null || !Number.isFinite(s)) return '–'

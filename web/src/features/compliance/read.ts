@@ -1,4 +1,4 @@
-import { str } from '../settings/read'
+import { str } from '../../model/read'
 import { isPlainRecord } from '../../lib/record'
 
 export type LicenseCount = { license: string; count: number }

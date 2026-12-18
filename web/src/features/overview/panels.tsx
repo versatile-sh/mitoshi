@@ -5,7 +5,6 @@ import { matchesRepo, useVariables } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
 import {
   Cell,
-  Empty,
   ErrorState,
   RouteLink,
   SearchField,
@@ -14,7 +13,7 @@ import {
   Toolbar,
   useFirstLoad,
 } from '../../ui'
-import { NoFollowedRepos, NoRuns } from '../onboarding/empty'
+import { GuidedEmpty, NoFollowedRepos, NoRuns, docsAction, routeAction } from '../onboarding/empty'
 import { usePrsQuery } from '../prs/api'
 import { selectPrs } from '../prs/derive'
 import { PrCompactList } from '../prs/PrBits'
@@ -83,7 +82,18 @@ const ReposPanel = () => {
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : repos.length === 0 ? (
         all.length ? (
-          <Empty title="No repository matches the filters">Clear the search or pick All.</Empty>
+          <GuidedEmpty
+            title="No repository matches the filters"
+            why="No followed repository fits this search and health filter."
+            action={{
+              kind: 'button',
+              label: 'Clear the filters',
+              onClick: () => {
+                setSearch('')
+                setHealth('all')
+              },
+            }}
+          />
         ) : (
           <NoFollowedRepos />
         )
@@ -187,7 +197,11 @@ const RepoPrs = ({ repo }: { repo: string }) => {
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : open.length === 0 ? (
-        <Empty title="No open pull requests">Nothing is waiting on checks or review.</Empty>
+        <GuidedEmpty
+          title="No open pull requests"
+          why="Nothing is waiting on checks or review."
+          action={routeAction({ name: 'repo', repo, tab: 'prs' }, 'Open all pull requests')}
+        />
       ) : (
         <PrCompactList prs={open} />
       )}
@@ -214,7 +228,11 @@ const PrsPanel = ({ spec }: PanelProps) => {
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : withPrs.length === 0 ? (
-        <Empty title="No open pull requests">Nothing is waiting on checks or review.</Empty>
+        <GuidedEmpty
+          title="No open pull requests"
+          why="Nothing is waiting on checks or review."
+          action={routeAction({ name: 'repos' }, 'Open the repositories')}
+        />
       ) : (
         <ul className="repo-pr-list">
           {withPrs.map((r) => (
@@ -272,9 +290,11 @@ const TrendBlock = ({ spec }: PanelProps) => {
 
 const PendingPanel = ({ spec }: PanelProps) => (
   <Cell id={`pending-${spec.id}`} title={spec.type}>
-    <Empty title="Not available in this build">
-      This panel type is accepted in the configuration and will render here once it ships.
-    </Empty>
+    <GuidedEmpty
+      title="Not available in this build"
+      why="This panel type is accepted in the configuration but this build does not render it."
+      action={docsAction('CONFIG.md', 'Read the dashboard settings', '#dashboard-and-features')}
+    />
   </Cell>
 )
 

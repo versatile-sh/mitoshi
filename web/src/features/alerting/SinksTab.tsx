@@ -1,8 +1,8 @@
-import { Badge, Cell, Empty } from '../../ui'
-import { CodeBlock } from '../local/CodeBlock'
+import { Badge, Cell } from '../../ui'
 import { eventLabel, sinkBlurb, sinkGroups, sinkLabel } from './derive'
 import { ConfigHint, Item, Section } from './Item'
 import type { AlertingView, AlertSink } from './types'
+import { GuidedEmpty } from '../onboarding/empty'
 
 const example = `sinks:
   - { type: slack, url_env: SLACK_WEBHOOK_URL, on: [failure, "finding:high"] }`
@@ -34,11 +34,16 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
     >
       <ConfigHint file={view.config_file} />
       {groups.length === 0 ? (
-        <Empty title="No sink configured">
-          Nothing is sent out of this server. Add a sink under <code>sinks:</code> to get a message when a run
-          fails.
-          <CodeBlock code={example} label="sink example YAML" />
-        </Empty>
+        <GuidedEmpty
+          title="No sink configured"
+          why={
+            <>
+              Nothing is sent out of this server. Add a sink under <code>sinks:</code> to get a message when a
+              run fails.
+            </>
+          }
+          action={{ kind: 'command', code: example, label: 'sink example YAML' }}
+        />
       ) : (
         <div className="al-sections">
           {groups.map((g) => (

@@ -1,7 +1,5 @@
-import { type ReactNode } from 'react'
-import { MOTION } from '../lib/motion'
-import { useLinger } from './useLinger'
-import { useModal } from './useModal'
+import type { ReactNode } from 'react'
+import { lazyOverlay } from './lazy'
 
 export type DrawerProps = {
   open: boolean
@@ -12,21 +10,5 @@ export type DrawerProps = {
   children: ReactNode
 }
 
-export const Drawer = ({ open, onClose, label, side = 'start', className, children }: DrawerProps) => {
-  const ref = useModal(open)
-  const shown = useLinger(open, MOTION.out)
-  return (
-    <dialog
-      ref={ref}
-      className={['drawer', className ?? ''].filter(Boolean).join(' ')}
-      data-side={side}
-      aria-label={label}
-      onClose={onClose}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose()
-      }}
-    >
-      {shown ? children : null}
-    </dialog>
-  )
-}
+/** A sheet that slides in from an edge; its chunk loads on first open. */
+export const Drawer = lazyOverlay<DrawerProps>(() => import('./sdk/Drawer').then((m) => m.Drawer))

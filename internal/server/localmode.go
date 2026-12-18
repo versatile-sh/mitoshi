@@ -62,6 +62,14 @@ func (m sourceMux) History(ctx context.Context, run model.Run, n int) ([]model.R
 	return m.pick(run.Repo).History(ctx, run, n)
 }
 
+func (m sourceMux) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	c, ok := m.pick(repo).(model.RunCounter)
+	if !ok {
+		return model.RunCount{}, errors.ErrUnsupported
+	}
+	return c.CountRuns(ctx, repo, since)
+}
+
 func (m sourceMux) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
 	d, ok := m.pick(repo).(diagSource)
 	if !ok {

@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Popover as Root, PopoverContent, PopoverTrigger } from '@ui-sdk/react/popover'
+import { AutoHeight } from '../AutoHeight'
 import { Icon } from '../Icon'
+import type { OpenOnMount } from '../lazy'
 import type { PopoverPlacement, PopoverProps } from '../Popover'
 import { Tooltip } from '../Tooltip'
+import './sdk.css'
 
 export type { PopoverPlacement, PopoverProps }
 
@@ -24,12 +27,13 @@ export const Popover = ({
   tipPlacement = 'right',
   placement = 'start',
   caret = true,
+  openOnMount = false,
   children,
-}: PopoverProps) => {
-  const [open, setOpen] = useState(false)
+}: PopoverProps & OpenOnMount) => {
+  const [open, setOpen] = useState(openOnMount)
   const { side, align } = spots[placement]
   return (
-    <div data-slot="popover-host">
+    <div className="popover" data-slot="popover-host">
       <Root open={open} onOpenChange={setOpen}>
         <Tooltip title={tip ?? ''} placement={tipPlacement} disabled={!tip || open}>
           {(bind) => (
@@ -45,7 +49,7 @@ export const Popover = ({
           )}
         </Tooltip>
         <PopoverContent aria-label={label} side={side} align={align} sideOffset={4}>
-          {children(() => setOpen(false))}
+          <AutoHeight>{children(() => setOpen(false))}</AutoHeight>
         </PopoverContent>
       </Root>
     </div>

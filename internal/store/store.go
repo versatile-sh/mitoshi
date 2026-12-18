@@ -235,3 +235,18 @@ func groupSamples(in []model.Sample) map[int64][]model.Sample {
 	}
 	return out
 }
+
+func failedRun(r model.Run) bool {
+	return r.Status == model.StatusCompleted && (r.Conclusion == model.ConclusionFailure || r.Conclusion == model.ConclusionTimedOut)
+}
+
+func countRun(c model.RunCount, r model.Run, since time.Time) model.RunCount {
+	if r.CreatedAt.Before(since) {
+		return c
+	}
+	c.Total++
+	if failedRun(r) {
+		c.Failed++
+	}
+	return c
+}

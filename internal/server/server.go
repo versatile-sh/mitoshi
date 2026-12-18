@@ -52,6 +52,7 @@ type Deps struct {
 	Follow        func(repo string) bool
 	Settings      *SettingsHooks
 	GitHub        func(ctx context.Context) github.Status
+	Identity      func(ctx context.Context, repo string) identityView
 }
 
 // Options select the mode and the security posture of a Server.
@@ -95,6 +96,7 @@ type Server struct {
 	prList      *ttlCache[[]model.PRSummary]
 	metaCache   *ttlCache[repoMeta]
 	runCache    *ttlCache[model.Run]
+	countCache  *ttlCache[model.RunCount]
 	settings    *settingsCtl
 	mcpClients  *mcpRegistry
 	mcpSessions *mcpSessions
@@ -144,6 +146,7 @@ func New(deps Deps, opt Options) *Server {
 		prList:      newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
 		metaCache:   newTTLCache[repoMeta](apiCacheTTL, deps.Now),
 		runCache:    newTTLCache[model.Run](runCacheTTL, deps.Now),
+		countCache:  newTTLCache[model.RunCount](runCountTTL, deps.Now),
 		mcpClients:  newMCPRegistry(deps.Now),
 		mcpSessions: newMCPSessions(deps.Now),
 		ingestTok:   opt.IngestToken,

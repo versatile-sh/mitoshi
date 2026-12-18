@@ -1,17 +1,22 @@
 import { Drawer as Root, DrawerBackdrop, DrawerContent } from '@ui-sdk/react/drawer'
 import type { DrawerProps } from '../Drawer'
+import './sdk.css'
 
-export type { DrawerProps }
-
-export const Drawer = ({ open, onClose, label, children }: DrawerProps) => (
+export const Drawer = ({ open, onClose, label, side = 'start', className, children }: DrawerProps) => (
   <Root
     open={open}
-    side="start"
+    side={side}
     onOpenChange={(next) => {
       if (!next) onClose()
     }}
   >
     <DrawerBackdrop />
-    <DrawerContent aria-label={label}>{children}</DrawerContent>
+    <DrawerContent
+      aria-label={label}
+      data-side={side}
+      className={['drawer', className ?? ''].filter(Boolean).join(' ')}
+    >
+      {children}
+    </DrawerContent>
   </Root>
 )

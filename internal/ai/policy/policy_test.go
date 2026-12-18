@@ -7,7 +7,12 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
 )
+
+func init() { builtin.Register() }
 
 type meter struct {
 	spend Spend
@@ -21,11 +26,11 @@ func (m meter) Spent(context.Context, string, string, time.Time) (Spend, error) 
 func operator() Operator {
 	return Operator{
 		Enabled: true,
-		Providers: []Provider{
-			{ID: "anthropic", Kind: KindAnthropic, Locality: LocalityExternal, KeyEnv: "ANTHROPIC_API_KEY", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5"}},
-			{ID: "vllm", Kind: KindOpenAICompat, Locality: LocalityPrivate, BaseURL: "http://vllm.ai.svc:8000/v1", Models: []string{"llama"}},
+		Providers: []provider.Entry{
+			{ID: "anthropic", Kind: "anthropic", Locality: provider.External, APIKeyEnv: "ANTHROPIC_API_KEY", Models: []string{"claude-opus-5-5", "claude-sonnet-5-5"}},
+			{ID: "vllm", Kind: "openai_compat", Locality: provider.Private, BaseURL: "http://vllm.ai.svc:8000/v1", Models: []string{"llama"}},
 		},
-		Default: "anthropic",
+		Default: Default{Provider: "anthropic", Model: "claude-opus-5-5"},
 		Budgets: Budgets{UserDayMicroUSD: 5_000_000, TenantDayMicroUSD: 50_000_000},
 		Prices:  map[string]Price{"claude-opus-5-5": {InputMicroUSD: 5_000_000, OutputMicroUSD: 25_000_000}, "claude-sonnet-5-5": {InputMicroUSD: 3_000_000, OutputMicroUSD: 15_000_000}},
 		Egress:  Egress{AllowedHosts: []string{"api.anthropic.com"}},
@@ -190,15 +195,18 @@ func TestOperatorNormalize(t *testing.T) {
 		return o
 	}
 	bad := map[string]Operator{
-		"disabled with providers":   {Providers: []Provider{{ID: "x"}}},
+		"fake kind outside tests":   mutate(func(o *Operator) { o.Providers[0].Kind = "fake" }),
+		"default model unlisted":    mutate(func(o *Operator) { o.Default.Model = "other" }),
+		"fast model unlisted":       mutate(func(o *Operator) { o.Default.FastModel = "other" }),
+		"bad effort":                mutate(func(o *Operator) { o.Default.Effort = "turbo" }),
 		"no providers":              mutate(func(o *Operator) { o.Providers = nil }),
 		"no budgets":                mutate(func(o *Operator) { o.Budgets = Budgets{} }),
-		"unknown default":           mutate(func(o *Operator) { o.Default = "nope" }),
+		"unknown default":           mutate(func(o *Operator) { o.Default.Provider = "nope" }),
 		"duplicate id":              mutate(func(o *Operator) { o.Providers[1].ID = "anthropic" }),
 		"bad kind":                  mutate(func(o *Operator) { o.Providers[0].Kind = "grpc" }),
 		"bad locality":              mutate(func(o *Operator) { o.Providers[0].Locality = "lan" }),
-		"external without key":      mutate(func(o *Operator) { o.Providers[0].KeyEnv = "" }),
-		"key env not a name":        mutate(func(o *Operator) { o.Providers[0].KeyEnv = "sk-live-abc" }),
+		"external without key":      mutate(func(o *Operator) { o.Providers[0].APIKeyEnv = "" }),
+		"key env not a name":        mutate(func(o *Operator) { o.Providers[0].APIKeyEnv = "sk-live-abc" }),
 		"external model no price":   mutate(func(o *Operator) { delete(o.Prices, "claude-sonnet-5-5") }),
 		"external http":             mutate(func(o *Operator) { o.Providers[0].BaseURL = "http://api.anthropic.com" }),
 		"external host not egress":  mutate(func(o *Operator) { o.Providers[0].BaseURL = "https://proxy.example.com" }),

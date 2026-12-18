@@ -75,6 +75,16 @@ type PRDetail struct {
 	Checks []Check      `json:"checks"`
 }
 
+// TrendPoint is one completed run of a workflow with the durations of its jobs and steps.
+type TrendPoint struct {
+	RunID      int64              `json:"run_id"`
+	CreatedAt  time.Time          `json:"created_at"`
+	DurationS  float64            `json:"duration_s"`
+	Conclusion Conclusion         `json:"conclusion"`
+	Jobs       map[string]float64 `json:"jobs"`
+	Steps      map[string]float64 `json:"steps"`
+}
+
 // SparkPoint is one run of a repository sparkline.
 type SparkPoint struct {
 	RunID      int64      `json:"run_id"`
@@ -99,6 +109,8 @@ type RepoCard struct {
 	Running       int          `json:"running"`
 	Queued        int          `json:"queued"`
 	Failed24h     int          `json:"failed_24h"`
+	Runs          int          `json:"runs"`
+	FailedRuns    int          `json:"failed_runs"`
 	SuccessRate7d *float64     `json:"success_rate_7d"`
 	P50DurationS  *float64     `json:"p50_duration_s"`
 	P50TrendPct   *float64     `json:"p50_trend_pct"`
@@ -110,6 +122,7 @@ type RepoCard struct {
 // OverviewSummary aggregates the completed runs in the overview window across the visible repositories.
 type OverviewSummary struct {
 	QueueP50S float64  `json:"queue_p50_s"`
+	Runs      int      `json:"runs"`
 	CostUSD   *float64 `json:"cost_usd"`
 	CostRuns  int      `json:"cost_runs"`
 }
@@ -128,6 +141,17 @@ type PRSource interface {
 	Checks(ctx context.Context, repo, sha, base string) ([]Check, error)
 	OpenPRCount(ctx context.Context, repo string) (int, error)
 	DefaultBranch(ctx context.Context, repo string) (string, error)
+}
+
+// PRBatchResult is the pull requests of one repository from a batched read, or the error that repository hit.
+type PRBatchResult struct {
+	PRs []PRSummary
+	Err error
+}
+
+// PRBatchSource reads the pull requests of many repositories in one upstream round trip.
+type PRBatchSource interface {
+	PullRequestsBatch(ctx context.Context, repos []string, state string, limit int) map[string]PRBatchResult
 }
 
 // CheckState classifies one check as success, failure, running, queued, skipped or cancelled.

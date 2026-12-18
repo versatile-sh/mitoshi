@@ -116,6 +116,8 @@ describe('registry', () => {
   it('maps MCP tools to result kinds', () => {
     expect(kindOfTool('get_findings')).toBe('finding')
     expect(kindOfTool('list_runs')).toBe('run_summary')
+    expect(kindOfTool('get_diagnosis')).toBe('diagnosis')
+    expect(kindOfTool('run_diagnosis')).toBeNull()
     expect(kindOfTool('delete_everything')).toBeNull()
     expect(kindOfTool('__proto__')).toBeNull()
   })
