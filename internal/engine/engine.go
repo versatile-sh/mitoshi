@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/view"
@@ -31,6 +32,7 @@ type Engine struct {
 	Now         func() time.Time
 	DiagTimeout time.Duration
 	OnView      func(model.RunView)
+	Prices      cost.Table
 
 	diags  diagCache
 	latest latestSummaries
@@ -41,6 +43,7 @@ const latestCap = 4096
 type summaryOf struct {
 	findings int
 	top      string
+	cost     *float64
 }
 
 type latestSummaries struct {
@@ -49,7 +52,7 @@ type latestSummaries struct {
 	order []model.RunRef
 }
 
-func (l *latestSummaries) put(ref model.RunRef, a model.Analysis) {
+func (l *latestSummaries) put(ref model.RunRef, a model.Analysis, usd *float64) {
 	top := ""
 	for _, f := range a.Findings {
 		if top == "" || severityRank[f.Severity] < severityRank[top] {
@@ -68,7 +71,7 @@ func (l *latestSummaries) put(ref model.RunRef, a model.Analysis) {
 		}
 		l.order = append(l.order, ref)
 	}
-	l.byRun[ref] = summaryOf{findings: len(a.Findings), top: top}
+	l.byRun[ref] = summaryOf{findings: len(a.Findings), top: top, cost: usd}
 }
 
 func (l *latestSummaries) get(ref model.RunRef) (summaryOf, bool) {
@@ -120,7 +123,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 			analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, model.Skipped{ID: "store", Reason: "analysis not persisted"})
 		}
 	}
-	e.latest.put(run.RunRef, analysis)
+	e.latest.put(run.RunRef, analysis, e.Prices.Run(run, e.now()))
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
 	rv.Diagnosis = in.Diagnosis
@@ -130,7 +133,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	return rv, nil
 }
 
-// Summary builds the runs-list row of run without fetching anything.
+// Summary builds the runs-list row of run without fetching anything; CostUSD is priced from the jobs of run, else from the latest view.
 // Findings and TopSeverity come from the latest analysis View computed for the same run, and stay zero before that.
 func (e *Engine) Summary(run model.Run) model.RunSummary {
 	s := model.RunSummary{
@@ -155,7 +158,10 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 	}
 	s.QueueS = firstStartWait(run)
 	if v, ok := e.latest.get(run.RunRef); ok {
-		s.Findings, s.TopSeverity = v.findings, v.top
+		s.Findings, s.TopSeverity, s.CostUSD = v.findings, v.top, v.cost
+	}
+	if len(run.Jobs) > 0 {
+		s.CostUSD = e.Prices.Run(run, now)
 	}
 	return s
 }

@@ -54,6 +54,17 @@ features: { prs: true, logs: true, diagnosis: true, graph: true }
 
 RES002, RES003 and RES004 (saturation) and PAR002, PAR005 have no tunable number yet: they accept only `min_saving_s`, and `disable` switches them off. An unknown detector or key is an error that lists the allowed keys. `disable` takes detector ids, including your own rules and external detectors.
 
+## cost
+
+```yaml
+cost:
+  prices:
+    ubuntu-latest: 0.006
+    my-gpu-runner: 0.4
+```
+
+`cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0.
+
 ## rules
 
 A rule compiles to a detector. No code runs.

@@ -84,6 +84,7 @@ type Server struct {
 	now        func() time.Time
 	prList     *ttlCache[[]model.PRSummary]
 	metaCache  *ttlCache[repoMeta]
+	runCache   *ttlCache[model.Run]
 }
 
 // New builds a Server; it panics only when Hub is nil.
@@ -121,6 +122,7 @@ func New(deps Deps, opt Options) *Server {
 		now:        deps.Now,
 		prList:     newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
 		metaCache:  newTTLCache[repoMeta](apiCacheTTL, deps.Now),
+		runCache:   newTTLCache[model.Run](runCacheTTL, deps.Now),
 	}
 	if opt.AccessToken != "" {
 		s.gate = newAccessGate(opt.AccessToken, opt.SecureCookies)
@@ -151,6 +153,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/run/diagnosis", s.handleDiagnosis)
 	mux.HandleFunc("GET /api/trends", s.handleTrends)
 	mux.HandleFunc("GET /api/overview", s.handleOverview)
+	mux.HandleFunc("GET /api/logs", s.handleLogSearch)
+	mux.HandleFunc("GET /api/findings", s.handleFindings)
 	mux.HandleFunc("GET /api/prs", s.handlePRs)
 	mux.HandleFunc("GET /api/pr", s.handlePR)
 	mux.HandleFunc("GET /api/run/graph", s.handleGraph)

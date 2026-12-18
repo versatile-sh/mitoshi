@@ -1,22 +1,21 @@
 import { Badge } from '../../ui'
-import { facetFields, facetValues } from './derive'
+import { facetFields } from './derive'
 import { hasTerm, type Field } from './query'
-import type { LogLine } from './types'
+import type { FacetCount } from './types'
 
 const TOP = 8
 
 const FacetGroup = ({
   field,
-  lines,
+  values,
   query,
   onToggle,
 }: {
   field: Field
-  lines: LogLine[]
+  values: FacetCount[]
   query: string
   onToggle: (field: Field, value: string) => void
 }) => {
-  const values = facetValues(lines, field, TOP)
   return (
     <details className="logs-facet" open>
       <summary className="logs-facet-head">
@@ -47,17 +46,23 @@ const FacetGroup = ({
 }
 
 export const Facets = ({
-  lines,
+  facets,
   query,
   onToggle,
 }: {
-  lines: LogLine[]
+  facets: Record<string, FacetCount[]>
   query: string
   onToggle: (field: Field, value: string) => void
 }) => (
   <div className="logs-facets">
     {facetFields.map((f) => (
-      <FacetGroup key={f} field={f} lines={lines} query={query} onToggle={onToggle} />
+      <FacetGroup
+        key={f}
+        field={f}
+        values={(facets[f] ?? []).slice(0, TOP)}
+        query={query}
+        onToggle={onToggle}
+      />
     ))}
   </div>
 )
