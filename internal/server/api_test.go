@@ -334,3 +334,20 @@ func TestAnalysisPromptFormat(t *testing.T) {
 		}
 	}
 }
+
+func TestAnalysisPromptUsesTheDiagnosis(t *testing.T) {
+	t.Parallel()
+	hub := newFakeHub()
+	hub.view = model.RunView{
+		Run:       model.Run{RunRef: model.RunRef{Provider: "github", Repo: "o/r", ID: 7, Attempt: 1}, Workflow: "ci"},
+		Diagnosis: &model.Diagnosis{Failures: []model.Failure{{ID: "f1", JobID: 5, Kind: model.FailDependency, Title: "Command not found: vtc", Hint: "install it", JobIDs: []int64{5, 6}, Count: 2}}},
+	}
+	s := newTestServer(t, hub, nil, Options{})
+	rec := do(s.Handler(), http.MethodGet, "/api/run/analysis?repo=o/r&id=7&attempt=1&format=prompt", nil)
+	body := rec.Body.String()
+	for _, want := range []string{"### Command not found: vtc", "- hint: install it"} {
+		if rec.Code != 200 || !strings.Contains(body, want) {
+			t.Errorf("prompt lacks %q (status %d):\n%s", want, rec.Code, body)
+		}
+	}
+}

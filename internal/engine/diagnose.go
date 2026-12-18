@@ -259,6 +259,7 @@ func (e *Engine) diagnosis(ctx context.Context, run model.Run, history []model.R
 		res.Annotations = append(res.Annotations, r.annotations...)
 	}
 	if len(failures) > 0 {
+		failures = diag.Refine(diag.RefineInput{Run: run, History: history, Failures: failures})
 		in := e.flakyContext(ctx, run, history)
 		in.Failures = failures
 		failures = diag.MarkFlaky(in)

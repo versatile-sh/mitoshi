@@ -247,6 +247,9 @@ func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 	}
 	if format == "prompt" {
 		in := report.PromptInput{View: v}
+		if v.Diagnosis != nil {
+			in.Failures = v.Diagnosis.Failures
+		}
 		if wt, ok := s.deps.Workflows.(model.WorkflowTextSource); ok && !(s.opt.LocalRuns && isLocalRepo(v.Run.Repo)) {
 			text, err := wt.WorkflowText(r.Context(), v.Run)
 			if err != nil {

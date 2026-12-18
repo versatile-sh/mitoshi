@@ -123,6 +123,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	e.latest.put(run.RunRef, analysis)
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
+	rv.Diagnosis = in.Diagnosis
 	if e.OnView != nil {
 		e.OnView(rv)
 	}
