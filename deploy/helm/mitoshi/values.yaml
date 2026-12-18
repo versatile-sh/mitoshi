@@ -4,10 +4,40 @@ image:
   repository: ghcr.io/versatile-sh/mitoshi
   # -- Image tag. Empty uses the chart appVersion.
   tag: ""
+  # -- Image digest (sha256:...). When set it replaces the tag, so the pod runs exactly the signed artifact.
+  digest: ""
   pullPolicy: IfNotPresent
 
-# -- Replicas. Migrations run under an advisory lock, so more than one is safe.
+# -- Replicas. One replica is the supported mode: each pod runs its own poller, SSE hub and retention sweeper, so extra replicas multiply GitHub API use and live clients miss events that land on another pod.
 replicaCount: 1
+
+# -- Deployment strategy. maxSurge 0 keeps a single poller during a rollout.
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1
+
+# -- Seconds the pod has to drain in-flight requests on shutdown.
+terminationGracePeriodSeconds: 30
+
+podDisruptionBudget:
+  # -- Render a PodDisruptionBudget. Only useful with replicaCount above 1.
+  enabled: false
+  # -- Pods that must stay available during a voluntary disruption.
+  minAvailable: 1
+
+probes:
+  startup:
+    # -- Seconds between startup checks of /healthz; the pod gets failureThreshold times this to start (migrations run first).
+    periodSeconds: 5
+    failureThreshold: 60
+  readiness:
+    # -- Seconds between readiness checks of /readyz, which pings the database.
+    periodSeconds: 10
+  liveness:
+    # -- Seconds between liveness checks of /healthz, which never touches the database.
+    periodSeconds: 20
 
 # Rendered into the server config.json. Secrets are never here: they are environment variable names, fed from secrets.envSecretName.
 config:
@@ -39,6 +69,15 @@ config:
     issuer: "https://token.actions.githubusercontent.com"
     # -- Audience the tokens must carry; the sampler action input `audience` must equal it. Empty uses mitoshi.
     audience: ""
+  # -- Any other server config keys (identity, auth, session, policy_file, actions_config, ai, tls_cert, tls_key, retention). Deep-merged over the keys above and wins on conflict.
+  extra: {}
+
+# -- Extra environment variables for the server container (for example per-provider client secrets named in config.extra).
+extraEnv: []
+# -- Extra volumes (CA bundles, policy files).
+extraVolumes: []
+# -- Extra volume mounts of the server container.
+extraVolumeMounts: []
 
 # Names of Secrets you create yourself; the chart never renders a value.
 secrets:
@@ -68,21 +107,33 @@ ingress:
   tlsSecretName: ""
 
 networkPolicy:
-  # -- Restrict the pod to DNS, Postgres and HTTPS to GitHub.
+  # -- Restrict the pod to DNS, Postgres and HTTPS egress.
   enabled: true
-  # -- Ranges from https://api.github.com/meta for a tight allow-list; empty allows 443 to any public address.
+  # -- Ranges from https://api.github.com/meta for a tight allow-list; empty allows 443 to any public IPv4 address. When set, also allow the OIDC issuer host and any AI provider through extraEgress.
   githubCIDRs: []
   # -- Port GitHub is reached on.
   githubPort: 443
+  dns:
+    # -- Peers the pod may resolve names through. Replace for NodeLocal DNS or a DNS service outside kube-system.
+    to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
   postgres:
-    # -- Pods the server may reach as its database.
+    # -- In-cluster pods the server may reach as its database. Set to null when the database is managed.
     podSelector:
       matchLabels:
         app.kubernetes.io/name: postgresql
+    # -- Namespaces the server may reach the database in. Empty adds no namespace rule.
+    namespaceSelector: {}
+    # -- CIDRs of a managed database (RDS, Cloud SQL), one per entry.
+    cidrs: []
     # -- Database port.
     port: 5432
   # -- Extra ingress sources (for example your ingress controller namespace).
   ingressFrom: []
+  # -- Extra egress rules appended as written (OIDC issuer, AI providers, IPv6 ranges).
+  extraEgress: []
 
 # -- Pod resources.
 resources:

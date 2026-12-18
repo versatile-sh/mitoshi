@@ -123,7 +123,7 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 | `PUT /api/admin/access/bindings` | Needs `admin_access` and a same-origin `Origin` or bearer session. Body `{"bindings":[Binding]}` replaces the list; `400` for an invalid binding or unknown provider, `409` when it would remove the caller's own admin binding or when bindings are not enabled. Audited as `access.bindings.replace` |
 | `POST /api/admin/access/revoke` | Needs `admin_access`. Body `{"login"}` or `{"sub"}` ends that person's sessions; answers `{"revoked":n}`. Audited as `access.revoke` |
 | `DELETE /scim/v2/Users/{id}` | Only with a SCIM token: deprovisions a user and ends their sessions; bearer SCIM token |
-| `GET /healthz`, `GET /metrics` | Liveness and Prometheus text; with `exports.prometheus` also the `mitoshi_ci_*` series ([EXPORT.md](EXPORT.md)) |
+| `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text; with `exports.prometheus` also the `mitoshi_ci_*` series ([EXPORT.md](EXPORT.md)) |
 
 ### Local runs and the token file
 

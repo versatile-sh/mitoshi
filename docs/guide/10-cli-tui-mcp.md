@@ -52,13 +52,15 @@ usage: mitoshi <command> [flags]
 | `--format` | `json` | `json`, `md` or `prompt` (a Markdown fix prompt for an AI agent) |
 | `--summary` | `false` | Append the Markdown to `$GITHUB_STEP_SUMMARY` |
 | `--comment` | `false` | Keep one pull request comment up to date (needs `pull-requests: write`) |
-| `--fail-on` | | Exit 1 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists |
+| `--fail-on` | | Exit 3 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists |
 | `--api-url` | | GitHub API URL |
 | `--config` | | Configuration file |
 
 ```sh
 mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --format md
 ```
+
+Exit status: `0` success (also `-h`), `1` runtime failure (no token, API or comment error), `2` usage error, `3` a finding reached the `--fail-on` severity.
 
 ## sample
 

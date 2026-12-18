@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$root"
+
+have() { command -v "$1" >/dev/null 2>&1; }
+skipped=()
+
+if have helm; then
+  helm lint deploy/helm/mitoshi
+  helm template check deploy/helm/mitoshi >/dev/null
+  helm template check deploy/helm/mitoshi --set networkPolicy.postgres.podSelector=null --set 'networkPolicy.postgres.cidrs={10.0.0.0/24}' --set replicaCount=2 --set podDisruptionBudget.enabled=true >/dev/null
+else
+  skipped+=(helm)
+fi
+
+if have docker && docker compose version >/dev/null 2>&1; then
+  MITOSHI_WEBHOOK_SECRET=x MITOSHI_CLIENT_SECRET=x MITOSHI_SESSION_KEY=x POSTGRES_PASSWORD=x docker compose -f deploy/compose/docker-compose.yml config -q
+else
+  skipped+=(docker-compose)
+fi
+
+if have hadolint; then
+  hadolint deploy/Dockerfile
+else
+  skipped+=(hadolint)
+fi
+
+if have actionlint; then
+  if shellcheck --version >/dev/null 2>&1; then
+    actionlint
+  else
+    actionlint -shellcheck=
+    skipped+=(shellcheck)
+  fi
+else
+  skipped+=(actionlint)
+fi
+
+if ((${#skipped[@]})); then
+  echo "deploy gate: skipped (not installed): ${skipped[*]}" >&2
+fi

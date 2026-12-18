@@ -192,4 +192,4 @@ Either terminate TLS in front (Ingress, Caddy, nginx) and list the proxy in `tru
 2. Take a database backup.
 3. Roll out the new image or binary. Migrations are forward-only and run at startup; with several replicas the first one migrates under an advisory lock and the rest wait.
 4. Roll back by redeploying the previous version only if the release notes say the migration is backward compatible; otherwise restore the backup.
-5. Check `GET /healthz` and the audit log for the restart.
+5. Check `GET /healthz` (liveness, no database) and `GET /readyz` (readiness, pings Postgres within one second) and the audit log for the restart.

@@ -141,7 +141,7 @@ func randomToken(n int) string {
 }
 
 func gateExempt(path string) bool {
-	return path == "/api/ingest" || path == "/mcp" || path == "/api/webhook" || path == "/healthz"
+	return path == "/api/ingest" || path == "/mcp" || path == "/api/webhook" || path == "/healthz" || path == "/readyz"
 }
 
 func (g *accessGate) valid(r *http.Request) bool {

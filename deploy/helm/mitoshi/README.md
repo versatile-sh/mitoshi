@@ -15,3 +15,11 @@ helm install mitoshi ./deploy/helm/mitoshi -f my-values.yaml
 ```
 
 Every value is documented in [values.yaml](values.yaml). The values you must set: `config.publicURL`, `config.store`, `config.repos`, `config.github.appID`, `config.github.installationID`, `config.github.clientID` and `ingress.host`. Registering the GitHub App and the rest of the setup: [docs/DEPLOY.md](../../../docs/DEPLOY.md).
+
+## Operating notes
+
+- One replica is the supported mode. Each pod runs its own poller, live hub and retention sweeper, so extra replicas multiply GitHub API use and clients miss events that land on another pod. The default strategy keeps a single poller during a rollout (`maxSurge: 0`).
+- Readiness uses `/readyz`, which pings Postgres within one second; liveness uses `/healthz` and never touches the database. A startup probe covers migrations.
+- `config.extra` is deep-merged over the generated server config, so `identity`, `auth`, `session`, `policy_file`, `actions_config`, `ai`, `tls_cert`, `tls_key` and `retention` can be set. Mount policy files and CA bundles with `extraVolumes` and `extraVolumeMounts`, and pass per-provider secrets with `extraEnv`.
+- A managed database is allowed by `networkPolicy.postgres.cidrs` and `.port` (set `podSelector` to `null` when there is no in-cluster database). When `networkPolicy.githubCIDRs` is set, add the OIDC issuer host and any AI provider through `networkPolicy.extraEgress`; `networkPolicy.dns.to` replaces the DNS peers for NodeLocal DNS.
+- `image.digest` pins the pod to the signed artifact. The pod template carries a checksum of the two Secrets read at upgrade time, so a rotated Secret restarts the pods on the next `helm upgrade`; between upgrades run `kubectl rollout restart`.

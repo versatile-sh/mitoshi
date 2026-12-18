@@ -29,6 +29,18 @@ var severityRank = map[string]int{
 	model.SeverityCritical: 4,
 }
 
+const (
+	exitFailure   = 1
+	exitThreshold = 3
+)
+
+func exitCode(err error) int {
+	if errors.Is(err, errThreshold) {
+		return exitThreshold
+	}
+	return exitFailure
+}
+
 var errThreshold = errors.New("findings at or above the --fail-on severity")
 
 type options struct {
@@ -78,7 +90,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.StringVar(&o.format, "format", "json", "output format: json, md or prompt")
 	fs.BoolVar(&o.summary, "summary", false, "append the Markdown to $GITHUB_STEP_SUMMARY")
 	fs.BoolVar(&o.comment, "comment", false, "upsert one pull request comment (needs pull-requests: write)")
-	fs.StringVar(&o.failOn, "fail-on", "", "exit 1 when a finding at or above this severity exists")
+	fs.StringVar(&o.failOn, "fail-on", "", "exit 3 when a finding at or above this severity exists (1 is a runtime failure, 2 a usage error)")
 	fs.StringVar(&apiURL, "api-url", "", "GitHub API base URL, for GitHub Enterprise Server")
 	fs.StringVar(&serverURL, "server", "", "read the run from a team server with the session saved by mitoshi login")
 	fs.StringVar(&configPath, "config", "", "mitoshi.yaml or .json (default: the file in the working directory, if any)")
@@ -86,6 +98,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		o.url, args = args[0], args[1:]
 	}
 	if err := fs.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
 	extra := fs.NArg()
@@ -136,7 +151,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	v := engineViewer{src: src, eng: eng}
 	if err := execute(ctx, o, repo, id, attempt, v, c, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
-		return 1
+		return exitCode(err)
 	}
 	return 0
 }
