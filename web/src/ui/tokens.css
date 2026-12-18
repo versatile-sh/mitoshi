@@ -66,6 +66,10 @@
   --control-height: 2rem;
   --header-height: 3rem;
   --nav-width: 16rem;
+  --nav-mark: 2px;
+  --nav-gap: 2px;
+  --search-width: 14rem;
+  --key-col: 7rem;
   --nav-rail-width: 4.5rem;
   --page-wide: 110rem;
   --page-narrow: 60rem;

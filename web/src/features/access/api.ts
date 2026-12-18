@@ -8,7 +8,6 @@ const accessApi = api.injectEndpoints({
     policy: b.query<Policy | null, void>({
       query: () => ({ path: 'admin/policy' }),
       transformResponse: (body: unknown) => readPolicy(body),
-      providesTags: ['Live'],
     }),
   }),
 })

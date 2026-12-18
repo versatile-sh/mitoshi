@@ -6,7 +6,6 @@ const auditApi = api.injectEndpoints({
     audit: b.query<AuditEntry[], void>({
       query: () => ({ path: 'admin/audit', params: { limit: 500 } }),
       transformResponse: (body: unknown) => readAudit(body),
-      providesTags: ['Live'],
     }),
   }),
 })
