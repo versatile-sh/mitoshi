@@ -41,7 +41,7 @@ The store DSN accepts one extra query parameter, `mitoshi_role=<role>`. The serv
 
 - Version 14 or newer; CI tests 17.
 - Create a database and an owner role that is **not** a superuser (a superuser bypasses row-level security when it is the connected role, and the owner role needs `CREATEROLE` for the first migration to create or rename `mitoshi_app`).
-- Migrations run at startup under an advisory lock (mode `auto`), so several replicas can start together; see [Migration modes](#migration-modes-and-the-migrate-command) to run them as a job instead. Applied versions are in `schema_migrations`.
+- Migrations run at startup under an advisory lock (mode `auto`); see [Migration modes](#migration-modes-and-the-migrate-command) to run them as a job instead. Applied versions are in `schema_migrations`.
 - `audit` is append-only: the app role holds only `SELECT` and `INSERT` on it, and triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` even for the owner. To go further, revoke `TRUNCATE` and `DROP` from everybody except a break-glass role.
 
 ```sql
@@ -124,6 +124,16 @@ kubectl create secret generic mitoshi-env \
 kubectl create secret generic mitoshi-github-app --from-file=private-key.pem=./app-key.pem
 helm install va deploy/helm/mitoshi -f my-values.yaml
 ```
+
+### Migrations job and high availability
+
+Set `migrations.mode: verify` and `migrations.job.enabled: true` to run `mitoshi migrate` as a `pre-install,pre-upgrade` Helm hook Job before each rollout. Create the Secret named by `migrations.job.secretName` first, with the schema-owner DSN under `migrations.job.secretKey` (passed as `MITOSHI_STORE`); the pods keep the runtime login role and never run DDL. The chart refuses `migrations.job.enabled` with any mode but `verify`. The Job pod carries its own labels, so the server `NetworkPolicy` does not apply to it: allow its egress to Postgres in your cluster policy if you run a default-deny.
+
+`replicaCount` above 1 is refused by the template unless all of these hold: `ha.enabled: true`, `config.store` is a `postgres://` DSN and `ha.leaderElection: true`. The last value is your statement that the server build has leader election and a shared queue; it lands with issues #149 and #155, so today a multi-replica install fails on purpose. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
+
+### Chart and blueprint checks
+
+Last run on the branch that added the migrations job, with `docker run --rm alpine/helm` (no Helm install needed): `helm lint` passes for the default values and for an HA values file (replicas 3, `ha.*`, verify mode with the Job); `helm template` of both renders valid objects (`kubeconform -strict`: 10 resources, 0 invalid); the guards fail with their messages for `replicaCount=2` in single mode, for HA without `leaderElection`, for HA on a non-Postgres store and for the Job outside `verify`. `render.yaml` validates against Render's published JSON schema (`https://render.com/schema/render.yaml.json`, `check-jsonschema`); it has still not been deployed. Repeat these locally before changing the chart; CI workflows stay manual.
 
 The chart references secrets by name only; it never renders a value. The pod runs as non-root with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile. The `NetworkPolicy` (on by default) allows ingress on 7788, DNS, Postgres and HTTPS to GitHub; set `networkPolicy.githubCIDRs` to the ranges from `https://api.github.com/meta` for a tight allow-list, otherwise it allows 443 to any public address. The Ingress is off by default; enable it and set `ingress.host`, `ingress.className` and a TLS secret.
 

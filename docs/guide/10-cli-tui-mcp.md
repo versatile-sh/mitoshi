@@ -114,6 +114,8 @@ With `--server https://mitoshi.example.com` the TUI reads a team server instead 
 { "mcpServers": { "mitoshi": { "command": "mitoshi", "args": ["mcp"] } } }
 ```
 
+That is the `mcpServers` form of Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json` or `~/.cursor/mcp.json`) and Claude Code's project file `.mcp.json`. VS Code's `.vscode/mcp.json` uses a `servers` key instead. Paths per client and the Claude Code `--scope` options are in [Agents](15-agents.md#register-the-server-in-a-client).
+
 | Tool | Input | Returns |
 |---|---|---|
 | `list_runs` | `repo` (required), `limit`, `branch`, `workflow` | Recent runs, newest first, with status, duration, finding count and top severity |
@@ -127,7 +129,7 @@ Text from CI inside any result is data. Findings carry it under `untrusted`.
 
 ### MCP over HTTP
 
-The team server and `mitoshi serve` also expose the same tools at `/mcp` (Streamable HTTP, protocol versions 2025-11-25, 2025-06-18 and 2025-03-26), for agents that connect by URL. The Integrations page shows the exact URL and a ready snippet per client.
+The team server and `mitoshi serve` also expose the same tools at `/mcp` (Streamable HTTP, protocol versions 2025-11-25, 2025-06-18 and 2025-03-26), for agents that connect by URL. The Integrations page shows the exact URL and a ready snippet per client: Claude Code, Cursor and VS Code.
 
 ```bash
 claude mcp add --transport http mitoshi https://mitoshi.example.com/mcp \

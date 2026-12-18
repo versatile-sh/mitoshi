@@ -431,7 +431,7 @@ func mcpHTTPSnippets(v *mcpHTTPView) []snippetView {
 	cursor += "\n    }\n  }\n}"
 	vscode += "\n    }\n  }\n}"
 	return []snippetView{
-		{ID: "claude-code-http", Label: "Claude Code (HTTP)", Language: "bash", Where: "Run once in a terminal", Text: cc},
+		{ID: "claude-code-http", Label: "Claude Code (HTTP)", Language: "bash", Where: "Run once in a terminal. Add --scope project to write .mcp.json, or --scope user for all projects", Text: cc},
 		{ID: "cursor-http", Label: "Cursor (HTTP)", Language: "json", Where: ".cursor/mcp.json. " + where, Text: cursor},
 		{ID: "vscode-http", Label: "VS Code (HTTP)", Language: "json", Where: ".vscode/mcp.json. " + where, Text: vscode},
 	}

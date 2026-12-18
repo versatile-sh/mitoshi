@@ -8,15 +8,23 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/ai/conv"
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 )
 
 const maxAIBody = 16 << 10
 
-// AIOptions carries the operator `ai` block and the store of per-tenant settings.
+// AIOptions carries the operator `ai` block, the per-tenant settings store and, when the assistant is on, its providers and conversation store.
 type AIOptions struct {
-	Operator policy.Operator
-	Store    policy.Store
+	Operator  policy.Operator
+	Store     policy.Store
+	Providers *provider.Set
+	Chats     conv.Store
+}
+
+func (a AIOptions) assistant() bool {
+	return a.Operator.Enabled && a.Providers != nil && a.Chats != nil
 }
 
 type aiProviderView struct {
