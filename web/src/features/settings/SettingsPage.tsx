@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { href, type SettingsTab } from '../../app/route'
 import { Cell, Empty, ErrorState, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { useSettingsQuery } from './api'
 import { DataTab } from './DataTab'
@@ -9,9 +9,7 @@ import type { SettingsDoc } from './model'
 import { TokensTab } from './TokensTab'
 import './settings.css'
 
-type TabId = 'general' | 'detectors' | 'display' | 'data' | 'tokens'
-
-const tabs: TabItem<TabId>[] = [
+const tabs: TabItem<SettingsTab>[] = [
   { value: 'general', label: 'General' },
   { value: 'detectors', label: 'Detectors' },
   { value: 'display', label: 'Display' },
@@ -19,7 +17,7 @@ const tabs: TabItem<TabId>[] = [
   { value: 'tokens', label: 'Tokens & connection' },
 ]
 
-const panel = (tab: TabId, doc: SettingsDoc) => {
+const panel = (tab: SettingsTab, doc: SettingsDoc) => {
   switch (tab) {
     case 'general':
       return <GeneralTab doc={doc} />
@@ -35,8 +33,7 @@ const panel = (tab: TabId, doc: SettingsDoc) => {
 }
 
 /** Settings of this server and this browser, one tab per concern; the page fits the viewport and each tab scrolls inside. */
-export const SettingsPage = () => {
-  const [tab, setTab] = useState<TabId>('general')
+export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
   const { data, isLoading, isError, error, refetch } = useSettingsQuery()
   const ids = tabIds('settings', tab)
   return (
@@ -46,7 +43,15 @@ export const SettingsPage = () => {
       width="wide"
       className="settings-page"
     >
-      <Tabs label="Settings sections" base="settings" value={tab} tabs={tabs} onChange={setTab} />
+      <Tabs
+        label="Settings sections"
+        base="settings"
+        value={tab}
+        tabs={tabs}
+        onChange={(t) => {
+          location.hash = href({ name: 'settings', tab: t })
+        }}
+      />
       <div className="st-panel" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
         {isLoading ? (
           <Cell title="Loading">

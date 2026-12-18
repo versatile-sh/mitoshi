@@ -28,7 +28,7 @@ const workflow = `mitoshi run --workflow .github/workflows/ci.yml --job test`
 const STEPS_SHOWN = 4
 
 const Steps = ({ run }: { run: RunSummary }) => {
-  const { data } = useRunQuery({ repo: run.repo, id: run.id, attempt: run.attempt })
+  const { currentData: data } = useRunQuery({ repo: run.repo, id: run.id, attempt: run.attempt })
   const list = (data?.jobs ?? []).flatMap((j) => j.step_views ?? [])
   if (list.length === 0)
     return (

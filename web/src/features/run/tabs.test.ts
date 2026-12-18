@@ -1,34 +1,141 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { resolveTab, tabHash, tabParam } from './tabs'
+import { href, parseRoute, type Route } from '../../app/route'
+import { job } from './testViews'
+import { failureLogJob, paneOf, resolveTab, withJob, withPane, withTab, type RunRoute } from './tabs'
 
-describe('tabParam', () => {
-  it('reads a known tab from the hash query', () => {
-    expect(tabParam('#/run/o/r/1/1?tab=jobs')).toBe('jobs')
-    expect(tabParam('#/run/o/r/1/1?job=3&tab=insights')).toBe('insights')
-    expect(tabParam('#/run/o/r/1/1?tab=nope')).toBeNull()
-    expect(tabParam('#/run/o/r/1/1')).toBeNull()
-  })
+const run = (over: Partial<RunRoute> = {}): RunRoute => ({
+  name: 'run',
+  repo: 'o/r',
+  id: 1,
+  attempt: 1,
+  ...over,
 })
+
+const roundTrip = (r: Route): Route => parseRoute(href(r), '')
 
 describe('resolveTab', () => {
   it('defaults to the summary', () => {
-    expect(resolveTab('#/run/o/r/1/1', {}, true)).toBe('summary')
+    expect(resolveTab(run(), true)).toBe('summary')
   })
   it('sends a log deep link to the failures tab and a job link to the jobs tab', () => {
-    expect(resolveTab('#/run/o/r/1/1?job=3&line=9', { job: 3, line: 9 }, false)).toBe('failures')
-    expect(resolveTab('#/run/o/r/1/1?job=3', { job: 3 }, false)).toBe('jobs')
+    expect(resolveTab(run({ job: 3, line: 9 }), false)).toBe('failures')
+    expect(resolveTab(run({ job: 3, step: 2 }), false)).toBe('failures')
+    expect(resolveTab(run({ job: 3 }), false)).toBe('jobs')
   })
   it('lets an explicit tab win, and drops shards when there are none', () => {
-    expect(resolveTab('#/run/o/r/1/1?tab=pipeline&job=3', { job: 3 }, false)).toBe('pipeline')
-    expect(resolveTab('#/run/o/r/1/1?tab=shards', {}, false)).toBe('summary')
-    expect(resolveTab('#/run/o/r/1/1?tab=shards', {}, true)).toBe('shards')
+    expect(resolveTab(run({ tab: 'pipeline', job: 3 }), false)).toBe('pipeline')
+    expect(resolveTab(run({ tab: 'shards' }), false)).toBe('summary')
+    expect(resolveTab(run({ tab: 'shards' }), true)).toBe('shards')
   })
 })
 
-describe('tabHash', () => {
-  it('keeps the summary url clean', () => {
-    const r = { repo: 'o/r', id: 5, attempt: 2 }
-    expect(tabHash(r, 'summary')).toBe('#/run/o/r/5/2')
-    expect(tabHash(r, 'jobs')).toBe('#/run/o/r/5/2?tab=jobs')
+describe('withTab', () => {
+  it('keeps the selected job across tabs so coming back finds it', () => {
+    const jobs = withTab(run({ tab: 'jobs', job: 7 }), 'insights')
+    expect(jobs).toEqual(run({ tab: 'insights', job: 7 }))
+    expect(withTab(jobs, 'jobs')).toEqual(run({ tab: 'jobs', job: 7 }))
+  })
+  it('drops the log position and the pane, which belong to one tab', () => {
+    expect(withTab(run({ job: 7, step: 2, line: 40 }), 'jobs')).toEqual(run({ tab: 'jobs', job: 7 }))
+    expect(withTab(run({ tab: 'jobs', job: 7, pane: 'logs' }), 'pipeline')).toEqual(
+      run({ tab: 'pipeline', job: 7 }),
+    )
+  })
+  it('writes the summary explicitly when a job is selected, or the job link would reopen on the jobs tab', () => {
+    const summary = withTab(run({ tab: 'jobs', job: 7 }), 'summary')
+    expect(summary).toEqual(run({ tab: 'summary', job: 7 }))
+    const back = roundTrip(summary)
+    expect(back.name === 'run' ? resolveTab(back, false) : null).toBe('summary')
+  })
+  it('pins the job on screen when the jobs tab opens, so a live run cannot swap it', () => {
+    expect(withTab(run(), 'jobs', 9)).toEqual(run({ tab: 'jobs', job: 9 }))
+  })
+  it('lets the selected job win over the one on screen', () => {
+    expect(withTab(run({ job: 7 }), 'jobs', 9)).toEqual(run({ tab: 'jobs', job: 7 }))
+  })
+  it('does not pin a job for the other tabs', () => {
+    expect(withTab(run(), 'insights', 9)).toEqual(run({ tab: 'insights' }))
+    expect(href(withTab(run({ tab: 'insights' }), 'summary', 9))).toBe('#/run/o/r/1/1')
+  })
+  it('leaves the summary url clean when no job is selected', () => {
+    expect(href(withTab(run({ tab: 'insights' }), 'summary'))).toBe('#/run/o/r/1/1')
+  })
+})
+
+describe('withJob', () => {
+  it('selects the job on the jobs tab and drops the old log position', () => {
+    expect(withJob(run({ job: 5, step: 2, line: 9 }), 7)).toEqual(run({ tab: 'jobs', job: 7 }))
+  })
+  it('opens a job from another tab on its steps', () => {
+    expect(withJob(run({ tab: 'insights' }), 7)).toEqual(run({ tab: 'jobs', job: 7 }))
+  })
+  it('keeps the logs pane when the caller asks, so flipping through jobs stays on logs', () => {
+    expect(withJob(run({ tab: 'jobs', job: 5, pane: 'logs' }), 7, 'logs')).toEqual(
+      run({ tab: 'jobs', job: 7, pane: 'logs' }),
+    )
+    expect(withJob(run({ tab: 'jobs', job: 5, pane: 'logs' }), 7, 'steps')).toEqual(
+      run({ tab: 'jobs', job: 7 }),
+    )
+  })
+})
+
+describe('withPane', () => {
+  it('makes the effective job explicit and writes only the logs pane', () => {
+    expect(withPane(run({ tab: 'jobs' }), 7, 'logs')).toEqual(run({ tab: 'jobs', job: 7, pane: 'logs' }))
+    expect(withPane(run({ tab: 'jobs', job: 7, pane: 'logs' }), 7, 'steps')).toEqual(
+      run({ tab: 'jobs', job: 7 }),
+    )
+  })
+})
+
+describe('paneOf', () => {
+  it('shows steps by default and the logs when the link points inside the log of that job', () => {
+    expect(paneOf(run({ tab: 'jobs', job: 7 }), 7)).toBe('steps')
+    expect(paneOf(run({ job: 7, line: 9 }), 7)).toBe('logs')
+    expect(paneOf(run({ job: 7, line: 9 }), 8)).toBe('steps')
+  })
+  it('lets the chosen pane win', () => {
+    expect(paneOf(run({ job: 7, line: 9, pane: 'steps' }), 7)).toBe('steps')
+    expect(paneOf(run({ tab: 'jobs', job: 7, pane: 'logs' }), 7)).toBe('logs')
+  })
+})
+
+describe('failureLogJob', () => {
+  const ok = job({ id: 1, conclusion: 'success' })
+  const bad = job({ id: 2, conclusion: 'failure' })
+  const worse = job({ id: 3, conclusion: 'timed_out' })
+
+  it('shows the first failed job when none is linked', () => {
+    expect(failureLogJob([ok, bad, worse], run())?.id).toBe(2)
+  })
+  it('shows the linked job when it failed', () => {
+    expect(failureLogJob([ok, bad, worse], run({ job: 3 }))?.id).toBe(3)
+  })
+  it('ignores a job picked on the jobs tab that did not fail', () => {
+    expect(failureLogJob([ok, bad, worse], run({ tab: 'failures', job: 1 }))?.id).toBe(2)
+  })
+  it('keeps a job that did not fail when the link points inside its log', () => {
+    expect(failureLogJob([ok, bad], run({ job: 1, line: 40 }))?.id).toBe(1)
+  })
+  it('shows nothing for a run with no failed job and no deep link', () => {
+    expect(failureLogJob([ok], run({ job: 1 }))).toBeUndefined()
+  })
+})
+
+describe('run routes in the url', () => {
+  it('round-trips the tab, the job, the log position and the pane', () => {
+    const routes: Route[] = [
+      run(),
+      run({ tab: 'insights' }),
+      run({ tab: 'summary', job: 7 }),
+      run({ tab: 'jobs', job: 7 }),
+      run({ tab: 'jobs', job: 7, pane: 'logs' }),
+      run({ job: 7, step: 2, line: 40 }),
+      run({ tab: 'failures', job: 7, step: 2, line: 40 }),
+    ]
+    for (const r of routes) expect(roundTrip(r)).toEqual(r)
+  })
+  it('ignores a tab or a pane it does not know', () => {
+    expect(parseRoute('#/run/o/r/1/1?tab=nope&pane=nope', '')).toEqual(run())
   })
 })

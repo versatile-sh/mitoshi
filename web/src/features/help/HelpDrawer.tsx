@@ -105,6 +105,7 @@ const Content = () => {
         {help.view === 'glossary' ? <GlossaryView /> : null}
         {help.view === 'guide' ? (
           <GuideView
+            key={help.guide ?? guideForRoute(route)}
             slug={help.guide ?? guideForRoute(route)}
             anchor={help.anchor}
             onOpen={(slug, anchor) => setHelpGuide(slug, anchor)}

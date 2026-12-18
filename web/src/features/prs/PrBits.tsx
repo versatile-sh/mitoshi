@@ -1,7 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react'
-import { useAppDispatch } from '../../app/hooks'
 import { href } from '../../app/route'
-import { selectJob } from '../../app/uiSlice'
 import { Badge, Icon, RollupBar } from '../../ui'
 import { rollupParts, rollupSummary, rollupText } from './derive'
 import type { CheckRollup, PrSummary } from './types'
@@ -75,32 +72,3 @@ export const PrCompactList = ({ prs }: { prs: PrSummary[] }) => (
     ))}
   </ul>
 )
-
-const plainClick = (e: MouseEvent): boolean =>
-  e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey
-
-/** Anchor to a run page that records the clicked job as selected before the native navigation. */
-export const JobLink = ({
-  to,
-  jobId,
-  className,
-  children,
-}: {
-  to: string
-  jobId: number | null
-  className?: string
-  children: ReactNode
-}) => {
-  const dispatch = useAppDispatch()
-  return (
-    <a
-      className={className}
-      href={to}
-      onClick={(e) => {
-        if (jobId !== null && plainClick(e)) dispatch(selectJob(jobId))
-      }}
-    >
-      {children}
-    </a>
-  )
-}

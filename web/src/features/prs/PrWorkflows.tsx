@@ -3,7 +3,6 @@ import { href } from '../../app/route'
 import { duration, pct } from '../../lib/format'
 import { Badge, Button, Empty, Icon, Meter, StatusIcon } from '../../ui'
 import { capPassing, isFailingState, type JobNode, type WorkflowNode } from './derive'
-import { JobLink } from './PrBits'
 
 const PASSING_SHOWN = 6
 
@@ -30,10 +29,9 @@ const JobRow = ({ job, repo, node }: { job: JobNode; repo: string; node: Workflo
   if (node.runId !== null)
     return (
       <li>
-        <JobLink
+        <a
           className={cls}
-          jobId={job.jobId}
-          to={href({
+          href={href({
             name: 'run',
             repo,
             id: node.runId,
@@ -42,7 +40,7 @@ const JobRow = ({ job, repo, node }: { job: JobNode; repo: string; node: Workflo
           })}
         >
           <JobBody job={job} />
-        </JobLink>
+        </a>
       </li>
     )
   return (

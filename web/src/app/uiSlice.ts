@@ -4,13 +4,14 @@ import { readList, readStored } from './persist'
 
 export type Theme = 'light' | 'dark'
 export type StatusFilter = 'all' | 'running' | 'failed' | 'success'
+export type RunFilter = { status: StatusFilter; search: string }
 export type LiveInfo = { state: LiveState; at: number | null }
+
+export const NO_FILTER: RunFilter = { status: 'all', search: '' }
 
 export type UiState = {
   theme: Theme
-  statusFilter: StatusFilter
-  search: string
-  selectedJob: number | null
+  runFilters: Record<string, RunFilter>
   repo: string
   sidebarCollapsed: boolean
   pins: string[]
@@ -26,13 +27,12 @@ export const STORAGE = {
   pins: 'mitoshi-pins',
 } as const
 
-const initialTheme = (): Theme => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
+const initialTheme = (): Theme =>
+  typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 
 const initialState = (): UiState => ({
   theme: initialTheme(),
-  statusFilter: 'all',
-  search: '',
-  selectedJob: null,
+  runFilters: {},
   repo: '',
   sidebarCollapsed: readStored(STORAGE.sidebar) === 'collapsed',
   pins: readList(STORAGE.pins),
@@ -49,14 +49,9 @@ export const uiSlice = createSlice({
     toggleTheme: (s) => {
       s.theme = s.theme === 'dark' ? 'light' : 'dark'
     },
-    setStatusFilter: (s, a: PayloadAction<StatusFilter>) => {
-      s.statusFilter = a.payload
-    },
-    setSearch: (s, a: PayloadAction<string>) => {
-      s.search = a.payload
-    },
-    selectJob: (s, a: PayloadAction<number | null>) => {
-      s.selectedJob = a.payload
+    setRunFilter: (s, a: PayloadAction<{ repo: string } & Partial<RunFilter>>) => {
+      const { repo, ...patch } = a.payload
+      s.runFilters[repo] = { ...(s.runFilters[repo] ?? NO_FILTER), ...patch }
     },
     setRepo: (s, a: PayloadAction<string>) => {
       s.repo = a.payload
@@ -84,9 +79,7 @@ export const uiSlice = createSlice({
 
 export const {
   toggleTheme,
-  setStatusFilter,
-  setSearch,
-  selectJob,
+  setRunFilter,
   setRepo,
   toggleSidebar,
   togglePin,
@@ -95,3 +88,7 @@ export const {
   setDrawer,
   setLive,
 } = uiSlice.actions
+
+/** The status and search filter of one repository's runs; every repository starts unfiltered. */
+export const selectRunFilter = (s: { ui: UiState }, repo: string): RunFilter =>
+  s.ui.runFilters[repo] ?? NO_FILTER

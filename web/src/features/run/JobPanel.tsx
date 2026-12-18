@@ -65,7 +65,7 @@ export const JobPanel = ({
   mode: string
 }) => {
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt, job: job.id }
-  const { data: samples } = useSamplesQuery(key, {
+  const { currentData: samples } = useSamplesQuery(key, {
     skip: !view.has_samples || !job.footprint,
     ...poll(job.status === 'in_progress' && mode !== 'demo' ? 5000 : 0),
   })

@@ -16,7 +16,7 @@ export const NotReady = ({
   drift: number
   mode: string
 }) => {
-  const { data: samples } = useSamplesQuery(
+  const { currentData: samples } = useSamplesQuery(
     { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt, job: job.id },
     { skip: !view.has_samples, ...poll(job.status === 'in_progress' && mode !== 'demo' ? 5000 : 0) },
   )

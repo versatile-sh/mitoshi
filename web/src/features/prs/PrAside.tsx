@@ -2,7 +2,6 @@ import { href } from '../../app/route'
 import { duration, usd } from '../../lib/format'
 import { Badge, Empty, LinkButton, SeverityBadge, StatusIcon } from '../../ui'
 import { failingChecks, topFindings } from './derive'
-import { JobLink } from './PrBits'
 import type { PrDetail, PrFinding } from './types'
 
 const FINDINGS_SHOWN = 6
@@ -35,10 +34,9 @@ export const PrFindings = ({ detail }: { detail: PrDetail }) => {
               <span className="mono muted">{f.detector}</span>
               {note ? <span className="pr-finding-save mono muted">{note}</span> : null}
             </span>
-            <JobLink
+            <a
               className="pr-finding-title"
-              jobId={f.job_id ?? null}
-              to={href({
+              href={href({
                 name: 'run',
                 repo: detail.pr.repo,
                 id: f.run_id,
@@ -47,7 +45,7 @@ export const PrFindings = ({ detail }: { detail: PrDetail }) => {
               })}
             >
               {f.title}
-            </JobLink>
+            </a>
           </li>
         )
       })}
@@ -71,10 +69,9 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
               {c.run_id === undefined ? (
                 <span className="pr-failing-name">{c.name}</span>
               ) : (
-                <JobLink
+                <a
                   className="pr-failing-name"
-                  jobId={c.job_id ?? null}
-                  to={href({
+                  href={href({
                     name: 'run',
                     repo: detail.pr.repo,
                     id: c.run_id,
@@ -83,7 +80,7 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
                   })}
                 >
                   {c.name}
-                </JobLink>
+                </a>
               )}
               {c.required ? <Badge tone="info">required</Badge> : null}
             </li>

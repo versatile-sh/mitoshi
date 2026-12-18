@@ -63,9 +63,7 @@ const Examples = () => (
   </Empty>
 )
 
-/** Search of the cached job logs of the open repository by text, workflow, job, step and level. */
-export const LogsTab = () => {
-  const query = new URLSearchParams(useSearch()).get(PARAM) ?? ''
+const LogsResults = ({ query }: { query: string }) => {
   const vars = useVariables()
   const time = useTimeRange()
   const { mode } = useConfig()
@@ -117,8 +115,7 @@ export const LogsTab = () => {
   const coverage = data?.coverage
 
   return (
-    <div className="logs-root">
-      <QueryBar query={query} onSubmit={setQuery} />
+    <>
       {coverage ? (
         <p className="logs-coverage muted">
           {`Searched ${coverage.jobs_searched} cached ${coverage.jobs_searched === 1 ? 'job log' : 'job logs'} of ${coverage.runs_scanned} ${coverage.runs_scanned === 1 ? 'run' : 'runs'}. ${coverage.jobs_not_cached} ${coverage.jobs_not_cached === 1 ? 'job has' : 'jobs have'} no cached log and ${coverage.jobs_not_cached === 1 ? 'is' : 'are'} not searched; open a run to cache its logs.${coverage.truncated ? ' The scan was cut at its limit.' : ''}`}
@@ -202,6 +199,17 @@ export const LogsTab = () => {
           </div>
         </>
       )}
+    </>
+  )
+}
+
+/** Search of the cached job logs of the open repository by text, workflow, job, step and level. */
+export const LogsTab = () => {
+  const query = new URLSearchParams(useSearch()).get(PARAM) ?? ''
+  return (
+    <div className="logs-root">
+      <QueryBar query={query} onSubmit={setQuery} />
+      <LogsResults key={query} query={query} />
     </div>
   )
 }

@@ -128,9 +128,17 @@ const AddForm = ({ access, draft, onChange }: DraftProps) => {
 
 /** Bindings turn a group, team, organization or email domain into a role; edits save in one admin-only, audited write. */
 export const BindingsCell = ({ access }: { access: Access }) => {
-  const [draft, setDraft] = useState<BindingRow[]>(access.bindings)
+  const [edits, setDraft] = useState<BindingRow[] | null>(null)
   const [save, { isLoading, isError, error, isSuccess, reset }] = useSaveBindingsMutation()
-  const dirty = !same(draft, access.bindings)
+  const draft = edits ?? access.bindings
+  const dirty = edits !== null && !same(edits, access.bindings)
+  const persist = () =>
+    void save(draft)
+      .unwrap()
+      .then(
+        () => setDraft(null),
+        () => undefined,
+      )
   return (
     <Cell
       id="access-bindings"
@@ -145,13 +153,13 @@ export const BindingsCell = ({ access }: { access: Access }) => {
             <Button
               disabled={!dirty || isLoading}
               onClick={() => {
-                setDraft(access.bindings)
+                setDraft(null)
                 reset()
               }}
             >
               Discard
             </Button>
-            <Button variant="primary" disabled={!dirty || isLoading} onClick={() => void save(draft)}>
+            <Button variant="primary" disabled={!dirty || isLoading} onClick={persist}>
               {isLoading ? 'Saving' : 'Save bindings'}
             </Button>
           </>
@@ -167,7 +175,7 @@ export const BindingsCell = ({ access }: { access: Access }) => {
         <Note>This server does not use bindings; access follows the policy file.</Note>
       ) : null}
       {isSuccess && !dirty ? <Note>Bindings saved and audited.</Note> : null}
-      {isError ? <ErrorState error={error} onRetry={() => void save(draft)} /> : null}
+      {isError ? <ErrorState error={error} onRetry={persist} /> : null}
     </Cell>
   )
 }

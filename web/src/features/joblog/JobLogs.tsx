@@ -6,7 +6,7 @@ import type { JobView, RunView } from '../../model/types'
 import { Empty, ErrorState, Skeleton } from '../../ui'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { useLogsQuery } from './api'
-import { LogView } from './LogView'
+import { LogView, type LogLink } from './LogView'
 import { NotReady } from './NotReady'
 import { parseLog } from './parse'
 
@@ -16,12 +16,14 @@ export const JobLogs = ({
   drift,
   mode,
   focus,
+  link,
 }: {
   view: RunView
   job: JobView
   drift: number
   mode: string
   focus: LogFocus
+  link: LogLink
 }) => {
   const runKey = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const running = job.status === 'in_progress'
@@ -59,6 +61,7 @@ export const JobLogs = ({
       runKey={runKey}
       jobId={job.id}
       focus={focus}
+      link={link}
       running={running}
     />
   )

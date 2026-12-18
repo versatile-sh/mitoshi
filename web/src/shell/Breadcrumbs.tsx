@@ -32,12 +32,11 @@ const Segment = ({ crumb, current }: { crumb: Crumb; current: boolean }) => {
 export const Breadcrumbs = () => {
   const config = useConfig()
   const remembered = useAppSelector((s) => s.ui.repo)
-  const selected = useAppSelector((s) => s.ui.selectedJob)
   const route = parseRoute(useHash(), remembered)
   const key = route.name === 'run' ? { repo: route.repo, id: route.id, attempt: route.attempt } : null
-  const { data } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, { skip: key === null })
-  const jobId = route.name === 'run' ? (route.job ?? selected) : null
-  const jobName = jobId === null ? undefined : data?.jobs?.find((j) => j.id === jobId)?.name
+  const { currentData } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, { skip: key === null })
+  const jobId = route.name === 'run' ? route.job : undefined
+  const jobName = jobId === undefined ? undefined : currentData?.jobs?.find((j) => j.id === jobId)?.name
   const crumbs = crumbsOf(route, { workspace: workspaceName(sessionOf(config).mode), jobName })
   return (
     <nav className="crumbs" aria-label="Breadcrumb">

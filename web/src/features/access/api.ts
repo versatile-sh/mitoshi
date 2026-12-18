@@ -52,6 +52,14 @@ const accessApi = api.injectEndpoints({
         const out = await send('PUT', 'admin/access/bindings', { bindings: rows.map(bindingToWire) })
         return 'error' in out ? { error: out.error } : { data: readAccess(out.data) }
       },
+      onQueryStarted: async (_rows, { dispatch, queryFulfilled }) => {
+        try {
+          const { data } = await queryFulfilled
+          if (data) void dispatch(accessApi.util.upsertQueryData('access', undefined, data))
+        } catch {
+          return
+        }
+      },
       invalidatesTags: ['Access'],
     }),
     revokeSessions: b.mutation<number, { login?: string; sub?: string }>({
