@@ -4,9 +4,11 @@ import { replaceSearch, useSearch } from '../../app/urlState'
 import { isRecord } from '../../lib/record'
 import { Icon, type IconName } from '../Icon'
 import { Table } from '../Table'
+import type { OpenOnMount } from '../lazy'
 import type { PanelMenuProps } from '../PanelMenu'
+import { Segmented } from '../Segmented'
 import { Dialog } from './Dialog'
-import { Segmented } from './Segmented'
+import './sdk.css'
 
 export type { PanelMenuProps }
 
@@ -69,7 +71,13 @@ const Item = ({ value, icon, children }: { value: string; icon: IconName; childr
   </MenuItem>
 )
 
-export const PanelMenu = ({ id, title, data, children }: PanelMenuProps) => {
+export const PanelMenu = ({
+  id,
+  title,
+  data,
+  openOnMount = false,
+  children,
+}: PanelMenuProps & OpenOnMount) => {
   const viewing = new URLSearchParams(useSearch()).get('viewPanel') === id
   const [inspect, setInspect] = useState(false)
   const [view, setView] = useState<InspectView>('data')
@@ -97,7 +105,7 @@ export const PanelMenu = ({ id, title, data, children }: PanelMenuProps) => {
 
   return (
     <div className="cell-menu">
-      <Menu onAction={act}>
+      <Menu onAction={act} defaultOpen={openOnMount}>
         <MenuTrigger className="btn btn-ghost btn-icon" aria-label={`Menu of ${title}`}>
           <Icon name={note ? 'check' : 'more'} />
         </MenuTrigger>

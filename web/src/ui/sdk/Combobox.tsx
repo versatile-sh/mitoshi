@@ -10,6 +10,8 @@ import {
 import type { ComboboxProps, ComboOption } from '../Combobox'
 import { Icon } from '../Icon'
 import { Kbd } from '../Kbd'
+import type { OpenOnMount } from '../lazy'
+import './sdk.css'
 
 export type { ComboboxProps, ComboOption }
 
@@ -23,13 +25,14 @@ export const Combobox = ({
   inputRef,
   hint,
   emptyText,
-}: ComboboxProps) => {
+  openOnMount = false,
+}: ComboboxProps & OpenOnMount) => {
   const [query, setQuery] = useState('')
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(openOnMount)
   const q = query.trim().toLowerCase()
   const shown = options.filter((o) => o.label.toLowerCase().includes(q)).slice(0, LIMIT)
   return (
-    <div data-slot="combo">
+    <div className="combo" data-slot="combo">
       <Root
         value={null}
         filter={false}
@@ -43,10 +46,11 @@ export const Combobox = ({
           setQuery('')
         }}
       >
-        <div data-slot="combo-field">
+        <div className="search-field combo-field" data-slot="combo-field">
           <Icon name="search" />
           <ComboboxInput
             ref={inputRef}
+            autoFocus={openOnMount}
             aria-label={label}
             placeholder={placeholder}
             autoComplete="off"
