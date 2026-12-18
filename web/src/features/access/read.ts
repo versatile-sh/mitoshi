@@ -1,4 +1,5 @@
-import { isRecord, str } from '../settings/read'
+import { str } from '../settings/read'
+import { isPlainRecord } from '../../lib/record'
 import { readProviders } from '../login/read'
 import type {
   Access,
@@ -18,14 +19,14 @@ const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 
 export const conditionsOf = (v: unknown): Condition[] => {
-  if (!isRecord(v)) return []
+  if (!isPlainRecord(v)) return []
   return Object.keys(v)
     .map((label) => ({ label: label.replaceAll('_', ' '), values: strings(v[label]) }))
     .filter((c) => c.values.length > 0)
 }
 
 const readRule = (v: unknown, index: number): PolicyRule | null => {
-  if (!isRecord(v) || (v['effect'] !== 'allow' && v['effect'] !== 'deny')) return null
+  if (!isPlainRecord(v) || (v['effect'] !== 'allow' && v['effect'] !== 'deny')) return null
   return {
     id: str(v['id']) || `rule-${index + 1}`,
     effect: v['effect'],
@@ -36,11 +37,11 @@ const readRule = (v: unknown, index: number): PolicyRule | null => {
 }
 
 const readRoles = (v: unknown): RoleRow[] =>
-  isRecord(v) ? Object.keys(v).map((name) => ({ name, actions: strings(v[name]) })) : []
+  isPlainRecord(v) ? Object.keys(v).map((name) => ({ name, actions: strings(v[name]) })) : []
 
 /** Narrows the policy part of the access document; null when it has neither roles nor rules. */
 export const readPolicy = (body: unknown): Policy | null => {
-  if (!isRecord(body)) return null
+  if (!isPlainRecord(body)) return null
   const rules = Array.isArray(body['rules'])
     ? body['rules'].map(readRule).filter((r): r is PolicyRule => r !== null)
     : []
@@ -55,7 +56,7 @@ const kindOf = (v: Record<string, unknown>): BindingKind | null =>
   bindingKinds.find((k) => str(v[k]) !== '') ?? null
 
 const readBinding = (v: unknown): BindingRow | null => {
-  if (!isRecord(v)) return null
+  if (!isPlainRecord(v)) return null
   const kind = kindOf(v)
   const provider = str(v['provider'])
   const role = str(v['role'])
@@ -79,7 +80,7 @@ export const bindingToWire = (b: BindingRow): Record<string, unknown> => ({
 })
 
 const readGrant = (v: unknown): GrantRow | null =>
-  isRecord(v) && str(v['role'])
+  isPlainRecord(v) && str(v['role'])
     ? { role: str(v['role']), repos: strings(v['repos']), source: str(v['source']) }
     : null
 
@@ -87,7 +88,7 @@ const readGrants = (v: unknown): GrantRow[] =>
   Array.isArray(v) ? v.map(readGrant).filter((g): g is GrantRow => g !== null) : []
 
 const readUser = (v: unknown): UserRow | null => {
-  if (!isRecord(v)) return null
+  if (!isPlainRecord(v)) return null
   const login = str(v['login'])
   const sub = str(v['sub'])
   if (!login && !sub) return null
@@ -107,7 +108,7 @@ const list = <T>(v: unknown, read: (x: unknown) => T | null): T[] =>
 
 /** Narrows `GET /api/admin/access`; null when the body is not the access document. */
 export const readAccess = (body: unknown): Access | null => {
-  if (!isRecord(body) || !Array.isArray(body['providers'])) return null
+  if (!isPlainRecord(body) || !Array.isArray(body['providers'])) return null
   return {
     providers: readProviders(body['providers']),
     bindings: list(body['bindings'], readBinding),
@@ -120,13 +121,13 @@ export const readAccess = (body: unknown): Access | null => {
 }
 
 const readDecision = (v: unknown): DecisionRow | null =>
-  isRecord(v) && str(v['action'])
+  isPlainRecord(v) && str(v['action'])
     ? { action: str(v['action']), allow: v['allow'] === true, rule: str(v['rule']) }
     : null
 
 /** Narrows `GET /api/admin/access/resolve`; null when the body is not a resolution. */
 export const readResolution = (body: unknown): Resolution | null => {
-  if (!isRecord(body) || !Array.isArray(body['grants'])) return null
+  if (!isPlainRecord(body) || !Array.isArray(body['grants'])) return null
   return {
     grants: readGrants(body['grants']),
     roles: strings(body['roles']),

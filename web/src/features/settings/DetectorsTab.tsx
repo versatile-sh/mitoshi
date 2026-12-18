@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge, Button, Cell, Switch } from '../../ui'
+import { Badge, Button, Cell, Field, Switch } from '../../ui'
 import { Feedback } from './Feedback'
 import {
   detectorPatch,
@@ -38,10 +38,18 @@ const ThresholdInput = ({
   const atDefault = draft === undefined ? !t.custom : draft.trim() === '' || Number(draft) === t.default
   return (
     <div className="st-th">
-      <label className="st-field">
-        <span className="st-field-label mono">{t.key}</span>
+      <Field
+        label={<span className="mono">{t.key}</span>}
+        error={error}
+        hint={
+          <>
+            default <span className="mono">{t.default}</span>, {bound(t)}
+            {t.integer ? ', whole number' : ''}
+          </>
+        }
+      >
         <input
-          className="st-input mono"
+          className="field-input mono"
           inputMode="decimal"
           value={shown}
           disabled={disabled}
@@ -49,17 +57,7 @@ const ThresholdInput = ({
           aria-label={`${detector.id} ${t.key}`}
           onChange={(e) => onChange(e.target.value)}
         />
-        {error ? (
-          <span className="st-field-error" role="alert">
-            {error}
-          </span>
-        ) : (
-          <span className="st-field-hint muted">
-            default <span className="mono">{t.default}</span>, {bound(t)}
-            {t.integer ? ', whole number' : ''}
-          </span>
-        )}
-      </label>
+      </Field>
       <Button
         variant="ghost"
         icon="refresh"

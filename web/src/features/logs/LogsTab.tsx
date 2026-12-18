@@ -175,7 +175,7 @@ const LogsResults = ({ query }: { query: string }) => {
                 <Examples />
               ) : (
                 <>
-                  <ul className="log-list">
+                  <ul className="lg-list">
                     {visible.map((l, i) => {
                       const key = lineKey(l)
                       return (
@@ -189,7 +189,7 @@ const LogsResults = ({ query }: { query: string }) => {
                     })}
                   </ul>
                   {lines.length > shown ? (
-                    <div className="log-more">
+                    <div className="lg-more">
                       <Button onClick={() => setShown((n) => n + PAGE)}>Show more</Button>
                     </div>
                   ) : null}

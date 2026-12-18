@@ -1,8 +1,6 @@
 import { useState } from 'react'
-import { Badge, Button, Cell, ErrorState, Note, Skeleton } from '../../ui'
+import { Badge, Button, Cell, ChipList, ErrorState, Note, SelectField, Skeleton, TextField } from '../../ui'
 import { useResolveQuery } from './api'
-import { Chips } from './Chips'
-import { SelectField, TextField } from './fields'
 import type { ProviderRow, ResolveArgs } from './types'
 
 const blank = (provider: string): ResolveArgs => ({
@@ -36,7 +34,7 @@ const Result = ({ args }: { args: ResolveArgs }) => {
           <li key={g.source}>
             <span className="mono">{g.source}</span>
             {g.repos.length > 0 ? (
-              <Chips values={g.repos} />
+              <ChipList values={g.repos} />
             ) : (
               <span className="muted">all repositories</span>
             )}

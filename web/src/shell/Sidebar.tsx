@@ -2,7 +2,7 @@ import { useConfig } from '../app/config'
 import { useAppDispatch } from '../app/hooks'
 import { toggleSidebar } from '../app/uiSlice'
 import { useOverview } from '../features/overview/api'
-import { Button, SideTip } from '../ui'
+import { Button, RouteLink, SideTip } from '../ui'
 import { Logo, Wordmark } from './Logo'
 import { RepoSwitcher } from './RepoSwitcher'
 import { sessionOf } from './session'
@@ -39,10 +39,10 @@ export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarP
   return (
     <div className="sidebar" data-nav={expanded ? 'expanded' : 'rail'}>
       <div className="side-head">
-        <a className="brand" href="#/" aria-label="Mitoshi, home" onClick={onNavigate}>
+        <RouteLink className="brand" to="#/" aria-label="Mitoshi, home" onNavigate={onNavigate}>
           <Logo size={26} />
           {expanded ? <Wordmark /> : null}
-        </a>
+        </RouteLink>
         {onClose ? <Button variant="ghost" icon="x" aria-label="Close menu" onClick={onClose} /> : null}
         {expanded ? toggle : null}
       </div>

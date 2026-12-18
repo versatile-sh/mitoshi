@@ -4,30 +4,41 @@ import { timeLabel, useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
 import { useVariables, matchesRepo } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
-import { Cell, Empty, ErrorState, Skeleton, Sparkline, useFirstLoad } from '../../ui'
+import {
+  Cell,
+  Delta,
+  Empty,
+  ErrorState,
+  RepoName,
+  RouteLink,
+  Skeleton,
+  Sparkline,
+  useFirstLoad,
+} from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { bucketsFor, summarize } from '../trends/derive'
 import { FailureRateChart, Note } from '../trends/parts'
 import { useOverview } from './api'
 import { sparkLabel, sparkTone } from './derive'
-import { HealthDot, healthText, P50Trend, rateTone } from './RepoCard'
+import { HealthDot, healthText } from './RepoCard'
 import type { RepoCardData } from './types'
+import { rateTone } from '../fleet/derive'
+import { RepoMark } from '../fleet/RepoMark'
 
 const rank: Record<RepoCardData['health'], number> = { failing: 0, warn: 1, unknown: 2, ok: 3 }
 
 const RepoTile = ({ card }: { card: RepoCardData }) => {
-  const at = card.repo.indexOf('/')
   return (
-    <a
+    <RouteLink
       className="home-repo"
-      href={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
+      to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
       title={`${card.repo}: ${healthText[card.health].label}`}
     >
       <span className="home-repo-head">
+        <RepoMark repo={card.repo} size="sm" />
         <HealthDot health={card.health} />
         <span className="home-repo-name">
-          <span className="dt-owner">{card.repo.slice(0, at + 1)}</span>
-          {card.repo.slice(at + 1)}
+          <RepoName repo={card.repo} />
         </span>
       </span>
       <span className="home-repo-stats">
@@ -36,7 +47,7 @@ const RepoTile = ({ card }: { card: RepoCardData }) => {
         </span>
         <span className="mono" title="Median duration over 7 days">
           {duration(card.p50_duration_s)}
-          <P50Trend pct={card.p50_trend_pct} />
+          <Delta pct={card.p50_trend_pct} />
         </span>
         <span
           className={card.failed_24h > 0 ? 'mono repo-bad' : 'mono muted'}
@@ -59,7 +70,7 @@ const RepoTile = ({ card }: { card: RepoCardData }) => {
       ) : (
         <span className="muted home-repo-spark">No runs yet</span>
       )}
-    </a>
+    </RouteLink>
   )
 }
 
@@ -83,7 +94,7 @@ export const RepoHealth = () => {
       title="Health by repository"
       info="Every followed repository with its success rate and median duration over 7 days, failures of the last 24 hours and its recent runs. Worst health first. Select one to open it."
       meta={data ? `${repos.length} repositories` : undefined}
-      actions={<a href={href({ name: 'repos' })}>All repositories</a>}
+      actions={<RouteLink to={href({ name: 'repos' })}>All repositories</RouteLink>}
       scroll
       data={repos}
     >

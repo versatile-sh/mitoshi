@@ -51,6 +51,22 @@ a {
 a:hover {
   text-decoration-color: var(--accent-line);
 }
+:where(.route-link) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: start;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+:where(.route-link):hover {
+  text-decoration-color: var(--accent-line);
+}
 
 button,
 input,
@@ -98,17 +114,33 @@ html[data-input='keyboard'] :focus-visible {
 ::-webkit-scrollbar-button {
   display: none;
 }
-
-.scroll-y {
-  min-block-size: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  scrollbar-gutter: stable;
+.fade-end::after {
+  content: '';
+  position: sticky;
+  inset-block-end: 0;
+  display: block;
+  flex: none;
+  grid-column: 1 / -1;
+  block-size: var(--fade-size);
+  margin-block-start: calc(var(--fade-size) * -1);
+  background: linear-gradient(to bottom, transparent, var(--fade-bg, var(--canvas)));
+  opacity: 0;
+  pointer-events: none;
 }
-.scroll-xy {
-  min-block-size: 0;
-  overflow: auto;
-  scrollbar-gutter: stable;
+@supports (animation-timeline: scroll()) {
+  .fade-end::after {
+    animation: fade-end linear both;
+    animation-timeline: scroll(nearest block);
+    animation-range: calc(100% - var(--fade-size)) 100%;
+  }
+  @keyframes fade-end {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
+  }
 }
 
 .mono {

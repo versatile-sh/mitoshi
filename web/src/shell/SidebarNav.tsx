@@ -5,7 +5,18 @@ import { togglePin } from '../app/uiSlice'
 import type { RepoCardData } from '../features/overview/types'
 import { relative } from '../lib/format'
 import { useNow } from '../lib/now'
-import { Badge, Button, Icon, Popover, SideTip, StatusIcon, type IconName } from '../ui'
+import {
+  Badge,
+  Button,
+  Collapse,
+  Icon,
+  Popover,
+  RepoName,
+  RouteLink,
+  SideTip,
+  StatusIcon,
+  type IconName,
+} from '../ui'
 import type { RunSummary } from '../model/types'
 import { navCounts, recentRuns, type NavCount } from './counts'
 import { navIdOf, navRoute, sectionOf, visibleSections, type NavItem, type NavSection } from './nav'
@@ -76,11 +87,9 @@ const Section = ({ id, title, icon, open, locked, expanded, flyout, children }: 
           <span>{title}</span>
         </button>
       </h3>
-      {open ? (
-        <ul className="nav-list" id={bodyId}>
-          {children}
-        </ul>
-      ) : null}
+      <Collapse open={open} id={bodyId}>
+        <ul className="nav-list">{children}</ul>
+      </Collapse>
     </section>
   )
 }
@@ -103,13 +112,13 @@ const NavLink = ({
   <li>
     <SideTip title={item.label} description={item.description} disabled={expanded}>
       {(bind) => (
-        <a
+        <RouteLink
           {...bind}
           className={active ? 'nav-item is-active' : 'nav-item'}
-          href={target}
-          aria-current={active ? 'page' : undefined}
+          to={target}
+          current={active}
           aria-label={count ? `${item.label}, ${count.value} ${count.label}` : item.label}
-          onClick={onNavigate}
+          onNavigate={onNavigate}
         >
           <Icon name={item.icon} />
           {expanded ? <span className="nav-label">{item.label}</span> : null}
@@ -118,7 +127,7 @@ const NavLink = ({
               <Badge tone={count.tone}>{count.value}</Badge>
             </span>
           ) : null}
-        </a>
+        </RouteLink>
       )}
     </SideTip>
   </li>
@@ -139,24 +148,22 @@ const FlyoutLinks = ({
 }) => (
   <div className="flyout" role="menu" aria-label={section.title ?? undefined}>
     {section.items.map((item) => (
-      <a
+      <RouteLink
         key={item.id}
         role="menuitem"
         className={item.id === active ? 'menu-item is-active' : 'menu-item'}
-        href={route(item)}
-        onClick={() => {
+        to={route(item)}
+        onNavigate={() => {
           close()
           onNavigate()
         }}
       >
         <Icon name={item.icon} />
         <span>{item.label}</span>
-      </a>
+      </RouteLink>
     ))}
   </div>
 )
-
-const nameOf = (repo: string): string => repo.slice(repo.indexOf('/') + 1)
 
 const PinnedFlyout = ({
   pins,
@@ -169,19 +176,19 @@ const PinnedFlyout = ({
 }) => (
   <div className="flyout" role="menu" aria-label="Pinned">
     {pins.map((repo) => (
-      <a
+      <RouteLink
         key={repo}
         role="menuitem"
         className="menu-item"
-        href={href({ name: 'runs', repo })}
-        onClick={() => {
+        to={href({ name: 'runs', repo })}
+        onNavigate={() => {
           close()
           onNavigate()
         }}
       >
         <Icon name="star" />
         <span>{repo}</span>
-      </a>
+      </RouteLink>
     ))}
   </div>
 )
@@ -198,13 +205,17 @@ const PinnedRepo = ({
   const dispatch = useAppDispatch()
   return (
     <li className="nav-pin">
-      <a className="nav-item" href={href({ name: 'runs', repo })} onClick={onNavigate} aria-label={repo}>
+      <RouteLink
+        className="nav-item"
+        to={href({ name: 'runs', repo })}
+        onNavigate={onNavigate}
+        aria-label={repo}
+      >
         <span className={`health-dot is-${card?.health ?? 'unknown'}`} aria-hidden />
         <span className="nav-label">
-          <span className="dt-owner">{repo.slice(0, repo.indexOf('/') + 1)}</span>
-          {nameOf(repo)}
+          <RepoName repo={repo} />
         </span>
-      </a>
+      </RouteLink>
       <Button
         variant="ghost"
         icon="star"
@@ -220,15 +231,15 @@ const RecentRun = ({ run, onNavigate }: { run: RunSummary; onNavigate: () => voi
   const now = useNow()
   return (
     <li>
-      <a
+      <RouteLink
         className="nav-item nav-run"
-        href={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
-        onClick={onNavigate}
+        to={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
+        onNavigate={onNavigate}
       >
         <StatusIcon status={run.status} conclusion={run.conclusion} />
         <span className="nav-label">{run.title || run.workflow}</span>
         <span className="nav-when mono">{relative(run.created_at, now).replace(' ago', '')}</span>
-      </a>
+      </RouteLink>
     </li>
   )
 }
@@ -247,7 +258,7 @@ export const SidebarNav = ({ expanded, isAdmin, repos, onNavigate }: Props) => {
   const targetOf = (item: NavItem) => href(navRoute(item.id, repo))
 
   return (
-    <nav className="side-scroll" aria-label="Primary">
+    <nav className="side-scroll fade-end" aria-label="Primary">
       {pins.length > 0 && expanded ? (
         <section className="nav-group">
           <h3 className="nav-heading nav-title is-static">Pinned</h3>

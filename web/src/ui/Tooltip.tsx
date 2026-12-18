@@ -9,7 +9,9 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { MOTION } from '../lib/motion'
 import { closeNow, isTooltipOpen, requestClose, requestOpen, subscribeTooltip } from './tooltipStore'
+import { useLinger } from './useLinger'
 
 export type TooltipPlacement = 'above' | 'below' | 'right'
 export type TooltipAlign = 'start' | 'center' | 'end'
@@ -53,11 +55,13 @@ const Bubble = ({
   spot,
   placement,
   align,
+  closing,
   children,
 }: {
   spot: Spot
   placement: TooltipPlacement
   align: TooltipAlign
+  closing: boolean
   children: ReactNode
 }) => {
   const ref = useRef<HTMLDivElement>(null)
@@ -75,6 +79,7 @@ const Bubble = ({
       role="tooltip"
       className="tip"
       data-placement={placement}
+      {...(closing ? { 'data-closing': '' } : {})}
       style={{
         insetInlineStart: spot.x,
         insetBlockStart: spot.y,
@@ -104,6 +109,7 @@ export const Tooltip = ({
     () => isTooltipOpen(id),
     () => false,
   )
+  const shown = useLinger(open && !disabled, MOTION.out)
   const arm = (el: HTMLElement) => {
     target.current = el
     setSpot(spotOf(el, placement, align))
@@ -131,8 +137,8 @@ export const Tooltip = ({
           {description ? `. ${typeof description === 'string' ? description : ''}` : ''}
         </span>
       )}
-      {open && spot && !disabled ? (
-        <Bubble spot={spot} placement={placement} align={align}>
+      {shown && spot ? (
+        <Bubble spot={spot} placement={placement} align={align} closing={!open || disabled}>
           <span className="tip-title">{title}</span>
           {description ? <span className="tip-text">{description}</span> : null}
         </Bubble>

@@ -1,6 +1,9 @@
 import { useId, type ReactNode } from 'react'
-import { useModal } from './useModal'
+import { MOTION } from '../lib/motion'
+import { AutoHeight } from './AutoHeight'
 import { Button } from './Button'
+import { useLinger } from './useLinger'
+import { useModal } from './useModal'
 
 export type DialogProps = {
   open: boolean
@@ -12,6 +15,7 @@ export type DialogProps = {
 
 export const Dialog = ({ open, onClose, title, size = 'md', children }: DialogProps) => {
   const ref = useModal(open)
+  const shown = useLinger(open, MOTION.out)
   const id = useId()
   return (
     <dialog
@@ -30,7 +34,9 @@ export const Dialog = ({ open, onClose, title, size = 'md', children }: DialogPr
           </h2>
           <Button variant="ghost" icon="x" aria-label="Close" onClick={onClose} />
         </header>
-        <div className="dialog-body">{children}</div>
+        <AutoHeight>
+          <div className="dialog-body">{shown ? children : null}</div>
+        </AutoHeight>
       </div>
     </dialog>
   )

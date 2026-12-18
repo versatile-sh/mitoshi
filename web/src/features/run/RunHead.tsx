@@ -1,6 +1,6 @@
 import { shortSha } from '../../lib/format'
 import type { RunView } from '../../model/types'
-import { Icon, LinkButton, Meter, StatusIcon, statusLook } from '../../ui'
+import { Chip, LinkButton, Meter, StatusIcon, statusLook } from '../../ui'
 import { OpenCanvas } from '../canvas/OpenCanvas'
 import { CopyForAI } from './CopyForAI'
 import { DataSources } from './DataSources'
@@ -20,18 +20,8 @@ export const RunHead = ({ view }: { view: RunView }) => {
           <h1 className="run-h1">{run.title || run.workflow}</h1>
           <p className="run-sub">
             <span>{run.workflow}</span>
-            {run.branch ? (
-              <span className="chip">
-                <Icon name="branch" size={12} />
-                {run.branch}
-              </span>
-            ) : null}
-            {run.sha ? (
-              <span className="chip">
-                <Icon name="commit" size={12} />
-                {shortSha(run.sha)}
-              </span>
-            ) : null}
+            {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
+            {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
             {run.event ? <span>{run.event}</span> : null}
             <span className="mono">attempt {run.attempt}</span>
             <span className={`state tone-${look.tone}`}>{look.label}</span>

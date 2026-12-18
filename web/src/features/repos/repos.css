@@ -1,21 +1,3 @@
-.rp-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-.cell-head:has(.rp-toolbar) {
-  flex-wrap: wrap;
-}
-.cell-actions:has(.rp-toolbar) {
-  flex: 1 1 20rem;
-  min-inline-size: 0;
-}
-.cell-actions:has(.rp-toolbar) .rp-toolbar {
-  flex: 1;
-}
 .rp-table td {
   white-space: nowrap;
 }
@@ -69,16 +51,9 @@
   inline-size: 5rem;
   flex: none;
 }
-.rp-trend {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--text-micro);
-}
-.rp-trend.is-ok,
 .rp-table .is-ok {
   color: var(--ok);
 }
-.rp-trend.is-bad,
 .rp-table .is-bad {
   color: var(--danger);
 }

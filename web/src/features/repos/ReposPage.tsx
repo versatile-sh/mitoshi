@@ -1,18 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useVariables, matchesRepo } from '../../app/variables'
-import { Cell, Empty, ErrorState, Page, SearchField, Segmented, Skeleton } from '../../ui'
+import { Cell, Empty, ErrorState, Page, SearchField, Segmented, Skeleton, Table, Th, Toolbar } from '../../ui'
 import { NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { filterRepos, healthCounts, type HealthFilter } from '../overview/derive'
 import { RepoRow } from './RepoRow'
 import '../scope/fit.css'
 import './repos.css'
-
-const head = (label: string, className?: string) => (
-  <th scope="col" className={className}>
-    {label}
-  </th>
-)
 
 /** Followed repositories with health, activity and the last run of each. */
 export const ReposPage = () => {
@@ -39,29 +33,27 @@ export const ReposPage = () => {
     if (rows.length === 0)
       return <Empty title="No repository matches">Clear the search or pick another health.</Empty>
     return (
-      <div className="dt-wrap">
-        <table className="dt rp-table">
-          <thead>
-            <tr>
-              <th scope="col" className="rp-pin-cell">
-                <span className="visually-hidden">Pin</span>
-              </th>
-              {head('Repository')}
-              {head('Health')}
-              {head('Runs')}
-              {head('Success 7 d', 'col-num')}
-              {head('p50', 'col-num')}
-              {head('Open PRs', 'col-num')}
-              {head('Last run')}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((card) => (
-              <RepoRow key={card.repo} card={card} />
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Table className="rp-table">
+        <thead>
+          <tr>
+            <th scope="col" className="rp-pin-cell">
+              <span className="visually-hidden">Pin</span>
+            </th>
+            <Th>Repository</Th>
+            <Th>Health</Th>
+            <Th>Runs</Th>
+            <Th num>Success 7 d</Th>
+            <Th num>p50</Th>
+            <Th num>Open PRs</Th>
+            <Th>Last run</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((card) => (
+            <RepoRow key={card.repo} card={card} />
+          ))}
+        </tbody>
+      </Table>
     )
   }
 
@@ -81,7 +73,7 @@ export const ReposPage = () => {
           meta={data ? `${rows.length} of ${scoped.length}` : undefined}
           data={rows}
           actions={
-            <div className="rp-toolbar">
+            <Toolbar>
               <SearchField
                 label="Search repositories"
                 placeholder="Search repositories"
@@ -99,7 +91,7 @@ export const ReposPage = () => {
                   option('ok', 'Healthy'),
                 ]}
               />
-            </div>
+            </Toolbar>
           }
         >
           {body()}

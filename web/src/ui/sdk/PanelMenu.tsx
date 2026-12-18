@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { replaceSearch, useSearch } from '../../app/urlState'
+import { isRecord } from '../../lib/record'
 import { Icon, type IconName } from '../Icon'
+import { Table } from '../Table'
 import type { PanelMenuProps } from '../PanelMenu'
 import { Dialog } from './Dialog'
 import { Segmented } from './Segmented'
@@ -10,8 +12,6 @@ export type { PanelMenuProps }
 
 type Flat = Record<string, string>
 type InspectView = 'data' | 'json'
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 const cellText = (v: unknown): string => {
   if (v === null || v === undefined) return ''
@@ -29,30 +29,28 @@ const flatten = (data: unknown): Flat[] | null => {
 const InspectTable = ({ rows }: { rows: Flat[] }) => {
   const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))]
   return (
-    <div className="inspect-wrap">
-      <table className="inspect-table">
-        <thead>
-          <tr>
+    <Table bleed={false} density="tight">
+      <thead>
+        <tr>
+          {columns.map((c) => (
+            <th key={c} scope="col">
+              {c}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i}>
             {columns.map((c) => (
-              <th key={c} scope="col">
-                {c}
-              </th>
+              <td key={c} className="mono">
+                {r[c] ?? ''}
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
-              {columns.map((c) => (
-                <td key={c} className="mono">
-                  {r[c] ?? ''}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   )
 }
 

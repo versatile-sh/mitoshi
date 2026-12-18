@@ -1,6 +1,9 @@
 import { useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { MOTION } from '../lib/motion'
+import { AutoHeight } from './AutoHeight'
 import { Icon } from './Icon'
 import { Tooltip, type TooltipPlacement } from './Tooltip'
+import { useLinger } from './useLinger'
 
 export type PopoverPlacement = 'start' | 'end' | 'right' | 'right-end'
 
@@ -41,16 +44,21 @@ export const Popover = ({
 }: PopoverProps) => {
   const ref = useRef<HTMLButtonElement>(null)
   const [anchor, setAnchor] = useState<Anchor | null>(null)
-  const close = () => setAnchor(null)
+  const [open, setOpen] = useState(false)
+  const shown = useLinger(open, MOTION.out)
+  const close = () => setOpen(false)
   const toggle = () => {
-    if (anchor) close()
-    else if (ref.current) setAnchor(anchorOf(ref.current, placement))
+    if (open) close()
+    else if (ref.current) {
+      setAnchor(anchorOf(ref.current, placement))
+      setOpen(true)
+    }
   }
   const onBlur = (e: FocusEvent<HTMLDivElement>) => {
     if (!e.currentTarget.contains(e.relatedTarget)) close()
   }
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'Escape' || !anchor) return
+    if (e.key !== 'Escape' || !open) return
     e.stopPropagation()
     close()
     ref.current?.focus()
@@ -70,7 +78,7 @@ export const Popover = ({
 
   return (
     <div className="popover" onBlur={onBlur} onKeyDown={onKey}>
-      <Tooltip title={tip ?? ''} placement={tipPlacement} disabled={!tip || anchor !== null}>
+      <Tooltip title={tip ?? ''} placement={tipPlacement} disabled={!tip || open}>
         {(bind) => (
           <button
             {...bind}
@@ -79,7 +87,7 @@ export const Popover = ({
             className={['popover-trigger', triggerClassName ?? ''].filter(Boolean).join(' ')}
             aria-label={label}
             aria-haspopup="dialog"
-            aria-expanded={anchor !== null}
+            aria-expanded={open}
             title={title}
             onClick={toggle}
           >
@@ -88,9 +96,15 @@ export const Popover = ({
           </button>
         )}
       </Tooltip>
-      {anchor ? (
-        <div className={`popover-pop is-${placement}`} style={place} role="dialog" aria-label={label}>
-          {children(close)}
+      {shown && anchor ? (
+        <div
+          className={`popover-pop is-${placement}`}
+          style={place}
+          role="dialog"
+          aria-label={label}
+          {...(open ? {} : { 'data-closing': '' })}
+        >
+          <AutoHeight>{children(close)}</AutoHeight>
         </div>
       ) : null}
     </div>

@@ -1,7 +1,7 @@
 import { runHref } from '../../app/route'
 import { relative, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { SeverityBadge } from '../../ui'
+import { RouteLink, SeverityBadge } from '../../ui'
 import { approx, plainTitle } from '../run/insight'
 import { costOf, fixOf, happenedOf, matterOf } from './explain'
 import { ConfidenceBadge, Facts, FixBlock } from './parts'
@@ -71,11 +71,15 @@ export const InsightItem = ({ i }: { i: Insight }) => {
             {relative(i.lastSeen, now)}), {i.trend}.
           </p>
           <p className="ins-links">
-            <a href={link({})} className="mono">
+            <RouteLink to={link({})} className="mono">
               Worst run #{i.worst.run_id}
-            </a>
-            {f?.job_id ? <a href={link({ job: f.job_id })}>{job ? `Job ${job}` : 'Job'}</a> : null}
-            {f?.job_id && f.step ? <a href={link({ job: f.job_id, step: f.step })}>Step {f.step}</a> : null}
+            </RouteLink>
+            {f?.job_id ? (
+              <RouteLink to={link({ job: f.job_id })}>{job ? `Job ${job}` : 'Job'}</RouteLink>
+            ) : null}
+            {f?.job_id && f.step ? (
+              <RouteLink to={link({ job: f.job_id, step: f.step })}>Step {f.step}</RouteLink>
+            ) : null}
           </p>
         </dd>
         <dt>Why it matters</dt>

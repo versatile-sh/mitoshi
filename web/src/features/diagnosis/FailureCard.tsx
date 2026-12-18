@@ -1,6 +1,6 @@
-import { href, runHref } from '../../app/route'
+import { runHref } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
-import { Badge, Button, Icon, LinkButton, Tip, type IconName, type Tone } from '../../ui'
+import { Badge, Button, Icon, LinkButton, Tip, RouteLink, type IconName, type Tone } from '../../ui'
 import { failureMarkdown, focusIndex, kindLabel, locator } from './derive'
 import type { Failure, FailureKind } from './types'
 
@@ -58,13 +58,13 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
           </Tip>
         ) : null}
         {f.first_seen_run ? (
-          <a
+          <RouteLink
             className="fail-seen mono"
-            href={runHref({ repo: run.repo, id: f.first_seen_run, attempt: 0 })}
+            to={runHref({ repo: run.repo, id: f.first_seen_run, attempt: 0 })}
             title="Earliest run where the same failure appeared"
           >
             first seen in run #{f.first_seen_run}
-          </a>
+          </RouteLink>
         ) : null}
       </div>
       <p className="fail-title">{f.title}</p>
@@ -89,16 +89,13 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
           {f.upstream.map((u, i) => (
             <span key={u}>
               {i ? ', ' : ''}
-              <a
-                className="mono"
-                href={href({ name: 'run', ...run })}
-                onClick={(e) => {
-                  e.preventDefault()
-                  document.getElementById(`fail-${u}`)?.scrollIntoView({ block: 'center' })
-                }}
+              <button
+                type="button"
+                className="route-link mono"
+                onClick={() => document.getElementById(`fail-${u}`)?.scrollIntoView({ block: 'center' })}
               >
                 {u}
-              </a>
+              </button>
             </span>
           ))}
         </p>

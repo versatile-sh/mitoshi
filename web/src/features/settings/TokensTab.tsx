@@ -5,7 +5,7 @@ import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { toProblem } from '../../lib/problem'
 import type { AppConfig } from '../../model/types'
-import { Badge, Banner, Button, Cell, Meter, Note } from '../../ui'
+import { Badge, Banner, Button, Cell, ChipList, Meter, Note } from '../../ui'
 import { useIntegrationsQuery } from '../integrations/api'
 import { RunSources } from '../integrations/Sources'
 import { useRotateIngestTokenMutation } from './api'
@@ -64,13 +64,7 @@ const GitHubToken = ({ doc }: { doc: SettingsDoc }) => {
               ) : gh.scopes.length === 0 ? (
                 <span className="muted">None</span>
               ) : (
-                <span className="st-chips">
-                  {gh.scopes.map((s) => (
-                    <Badge key={s} tone="neutral">
-                      {s}
-                    </Badge>
-                  ))}
-                </span>
+                <ChipList values={gh.scopes} />
               ),
               hint: gh.scopesKnown ? '' : 'Fine-grained tokens and Apps report no scopes.',
             },

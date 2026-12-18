@@ -3,7 +3,17 @@ import { useRunsQuery } from '../../api/api'
 import { href } from '../../app/route'
 import { matchesRepo, useVariables } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
-import { Cell, Empty, ErrorState, Segmented, SearchField, Skeleton, useFirstLoad } from '../../ui'
+import {
+  Cell,
+  Empty,
+  ErrorState,
+  RouteLink,
+  SearchField,
+  Segmented,
+  Skeleton,
+  Toolbar,
+  useFirstLoad,
+} from '../../ui'
 import { NoFollowedRepos, NoRuns } from '../onboarding/empty'
 import { usePrsQuery } from '../prs/api'
 import { selectPrs } from '../prs/derive'
@@ -46,7 +56,7 @@ const ReposPanel = () => {
       data={repos}
       meta={data ? `${repos.length} of ${all.length}` : undefined}
       actions={
-        <div className="toolbar">
+        <Toolbar>
           <SearchField
             label="Search repositories"
             placeholder="owner/name"
@@ -64,7 +74,7 @@ const ReposPanel = () => {
             ]}
             onChange={setHealth}
           />
-        </div>
+        </Toolbar>
       }
     >
       {first ? (
@@ -170,7 +180,7 @@ const RepoPrs = ({ repo }: { repo: string }) => {
       stale={isError && data !== undefined}
       title="Open pull requests"
       meta={repo}
-      actions={<a href={href({ name: 'repo', repo, tab: 'prs' })}>All</a>}
+      actions={<RouteLink to={href({ name: 'repo', repo, tab: 'prs' })}>All</RouteLink>}
     >
       {first ? (
         <Skeleton lines={4} />
@@ -209,9 +219,9 @@ const PrsPanel = ({ spec }: PanelProps) => {
         <ul className="repo-pr-list">
           {withPrs.map((r) => (
             <li key={r.repo}>
-              <a className="mono" href={href({ name: 'repo', repo: r.repo, tab: 'prs' })}>
+              <RouteLink className="mono" to={href({ name: 'repo', repo: r.repo, tab: 'prs' })}>
                 {r.repo}
-              </a>
+              </RouteLink>
               <span className="mono muted">{r.open_prs} open</span>
             </li>
           ))}
@@ -237,7 +247,9 @@ const RunsPanel = ({ spec }: PanelProps) => {
       stale={isError && data !== undefined}
       title="Recent runs"
       meta={repo}
-      actions={repo ? <a href={href({ name: 'repo', repo, tab: 'pipelines' })}>All</a> : undefined}
+      actions={
+        repo ? <RouteLink to={href({ name: 'repo', repo, tab: 'pipelines' })}>All</RouteLink> : undefined
+      }
     >
       {!repo || first ? (
         <Skeleton lines={5} />

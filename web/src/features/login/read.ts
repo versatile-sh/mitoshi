@@ -1,12 +1,13 @@
 import type { AppConfig } from '../../model/types'
-import { isRecord, str } from '../settings/read'
+import { str } from '../settings/read'
+import { isPlainRecord } from '../../lib/record'
 
 export type AuthProvider = { id: string; kind: string; name: string; url: string }
 
 const LOGIN_PREFIX = '/auth/login/'
 
 const readProvider = (v: unknown): AuthProvider | null => {
-  if (!isRecord(v)) return null
+  if (!isPlainRecord(v)) return null
   const id = str(v['id'])
   const url = str(v['login_url'])
   if (!id || !url.startsWith(LOGIN_PREFIX) || url.includes('//', 1)) return null

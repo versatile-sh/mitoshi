@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAppDispatch } from '../../app/hooks'
 import { api } from '../../api/api'
 import { toProblem } from '../../lib/problem'
-import { Banner, Button, Cell, Note } from '../../ui'
+import { Banner, Button, Cell, Note, Table } from '../../ui'
 import { useClearServerCacheMutation } from './api'
 import { KeyValueList } from './KeyValue'
 import type { SettingsDoc } from './model'
@@ -62,30 +62,28 @@ export const DataTab = ({ doc }: { doc: SettingsDoc }) => {
           ) : null}
           {notice ? <Note icon="check">{notice}</Note> : null}
           {caches.length === 0 ? null : (
-            <div className="dt-wrap">
-              <table className="dt">
-                <thead>
-                  <tr>
-                    <th scope="col">Cache</th>
-                    <th scope="col" className="col-num">
-                      Entries
-                    </th>
-                    <th scope="col" className="col-num">
-                      Lifetime
-                    </th>
+            <Table>
+              <thead>
+                <tr>
+                  <th scope="col">Cache</th>
+                  <th scope="col" className="col-num">
+                    Entries
+                  </th>
+                  <th scope="col" className="col-num">
+                    Lifetime
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {caches.map((c) => (
+                  <tr key={c.name}>
+                    <td>{c.name}</td>
+                    <td className="col-num mono">{c.entries}</td>
+                    <td className="col-num mono">{c.ttlS}s</td>
                   </tr>
-                </thead>
-                <tbody>
-                  {caches.map((c) => (
-                    <tr key={c.name}>
-                      <td>{c.name}</td>
-                      <td className="col-num mono">{c.entries}</td>
-                      <td className="col-num mono">{c.ttlS}s</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )}
           <div className="st-actions">
             <Button

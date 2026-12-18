@@ -9,6 +9,7 @@ export type PickerOption = {
   label?: ReactNode
   group?: string
   icon?: IconName
+  mark?: ReactNode
   hint?: string
 }
 
@@ -102,7 +103,7 @@ const List = ({ label, options, value, onSelect, searchable, placeholder, emptyT
                 onMouseMove={() => setActive(i)}
                 onClick={() => choose(o)}
               >
-                {o.icon ? <Icon name={o.icon} /> : null}
+                {o.mark ?? (o.icon ? <Icon name={o.icon} /> : null)}
                 <span className="picker-text">{o.label ?? o.text}</span>
                 {o.hint ? <span className="picker-hint mono">{o.hint}</span> : null}
                 {o.value === value ? <Icon name="check" size={14} /> : null}

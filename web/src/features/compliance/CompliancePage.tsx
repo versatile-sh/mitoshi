@@ -1,4 +1,4 @@
-import { Badge, Cell, Empty, ErrorState, Page, Skeleton } from '../../ui'
+import { Badge, Cell, Empty, ErrorState, NoAccess, Page, Skeleton, Table } from '../../ui'
 import { isNotFound } from '../access/api'
 import { KeyValueList } from '../settings/KeyValue'
 import { useComplianceQuery } from './api'
@@ -54,24 +54,22 @@ const Dependencies = ({ c }: { c: Compliance }) => (
       ]}
     />
     {c.dependencies.direct.length > 0 ? (
-      <div className="dt-wrap">
-        <table className="dt">
-          <thead>
-            <tr>
-              <th scope="col">Module</th>
-              <th scope="col">Version</th>
+      <Table>
+        <thead>
+          <tr>
+            <th scope="col">Module</th>
+            <th scope="col">Version</th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.dependencies.direct.map((m) => (
+            <tr key={m.path}>
+              <td className="mono">{m.path}</td>
+              <td className="mono">{m.version}</td>
             </tr>
-          </thead>
-          <tbody>
-            {c.dependencies.direct.map((m) => (
-              <tr key={m.path}>
-                <td className="mono">{m.path}</td>
-                <td className="mono">{m.version}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </Table>
     ) : null}
   </>
 )
@@ -102,11 +100,7 @@ export const CompliancePage = () => {
           <Skeleton lines={6} />
         </Cell>
       ) : isError && isNotFound(error) ? (
-        <Cell title="Build">
-          <Empty title="You do not have access to compliance information">
-            Reading it needs the admin or auditor role on this server.
-          </Empty>
-        </Cell>
+        <NoAccess cell="Build" what="compliance information" need="Reading it" roles="admin or auditor" />
       ) : isError || !data ? (
         <Cell title="Build">
           <ErrorState error={error} onRetry={() => void refetch()} />

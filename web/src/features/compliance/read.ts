@@ -1,4 +1,5 @@
-import { isRecord, str } from '../settings/read'
+import { str } from '../settings/read'
+import { isPlainRecord } from '../../lib/record'
 
 export type LicenseCount = { license: string; count: number }
 
@@ -35,10 +36,10 @@ const safeUrl = (u: string): boolean => u.startsWith('https://')
 
 /** Reads GET /api/admin/compliance; null when the body is not that document. */
 export const readCompliance = (body: unknown): Compliance | null => {
-  if (!isRecord(body) || typeof body['version'] !== 'string') return null
-  const p = isRecord(body['provenance']) ? body['provenance'] : {}
-  const s = isRecord(body['sbom']) ? body['sbom'] : {}
-  const d = isRecord(body['dependencies']) ? body['dependencies'] : {}
+  if (!isPlainRecord(body) || typeof body['version'] !== 'string') return null
+  const p = isPlainRecord(body['provenance']) ? body['provenance'] : {}
+  const s = isPlainRecord(body['sbom']) ? body['sbom'] : {}
+  const d = isPlainRecord(body['dependencies']) ? body['dependencies'] : {}
   return {
     version: body['version'],
     commit: str(body['commit']),
@@ -55,7 +56,9 @@ export const readCompliance = (body: unknown): Compliance | null => {
       components: int(s['components']),
       unlicensed: int(s['unlicensed']),
       licenses: Array.isArray(s['licenses'])
-        ? s['licenses'].filter(isRecord).map((l) => ({ license: str(l['license']), count: int(l['count']) }))
+        ? s['licenses']
+            .filter(isPlainRecord)
+            .map((l) => ({ license: str(l['license']), count: int(l['count']) }))
         : [],
       note: str(s['note']),
     },
@@ -65,12 +68,12 @@ export const readCompliance = (body: unknown): Compliance | null => {
       preference: str(d['preference']),
       modules: int(d['modules']),
       direct: Array.isArray(d['direct'])
-        ? d['direct'].filter(isRecord).map((m) => ({ path: str(m['path']), version: str(m['version']) }))
+        ? d['direct'].filter(isPlainRecord).map((m) => ({ path: str(m['path']), version: str(m['version']) }))
         : [],
     },
     links: Array.isArray(body['links'])
       ? body['links']
-          .filter(isRecord)
+          .filter(isPlainRecord)
           .map((l) => ({ label: str(l['label']), url: str(l['url']) }))
           .filter((l) => l.label !== '' && safeUrl(l.url))
       : [],

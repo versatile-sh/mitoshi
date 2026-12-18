@@ -1,10 +1,12 @@
 import { href } from '../../app/route'
-import { duration, pct, relative, signedPct } from '../../lib/format'
+import { duration, pct, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Badge, Icon, Sparkline, StatusIcon, Tip } from '../../ui'
+import { Badge, Delta, RouteLink, Sparkline, StatusIcon, Tip } from '../../ui'
 import type { ReactNode } from 'react'
 import { sparkLabel, sparkTone } from './derive'
 import type { Health, RepoCardData } from './types'
+import { rateTone } from '../fleet/derive'
+import { RepoMark } from '../fleet/RepoMark'
 
 export const healthText: Record<Health, { label: string; tip: string }> = {
   ok: { label: 'Healthy', tip: 'Recent runs are passing.' },
@@ -23,10 +25,7 @@ export const HealthDot = ({ health }: { health: Health }) => (
   </Tip>
 )
 
-export const rateTone = (v: number | null): string =>
-  v === null ? 'muted' : v >= 90 ? 'is-ok' : v >= 70 ? 'is-warn' : 'is-bad'
-
-const Stat = ({
+const RepoStat = ({
   label,
   tip,
   tone,
@@ -45,17 +44,6 @@ const Stat = ({
   </div>
 )
 
-export const P50Trend = ({ pct: v }: { pct: number | null }) => {
-  if (v === null || Math.abs(v) < 2) return null
-  const worse = v > 0
-  return (
-    <span className={worse ? 'trend-arrow is-bad' : 'trend-arrow is-ok'}>
-      <Icon name={worse ? 'arrow-up' : 'arrow-down'} size={12} />
-      {signedPct(v)}
-    </span>
-  )
-}
-
 export const RepoCard = ({ card }: { card: RepoCardData }) => {
   const now = useNow()
   const last = card.last_run
@@ -66,48 +54,49 @@ export const RepoCard = ({ card }: { card: RepoCardData }) => {
   return (
     <article className="repo-card" aria-label={card.repo}>
       <header className="repo-card-head">
+        <RepoMark repo={card.repo} size="sm" />
         <HealthDot health={card.health} />
         <h3 className="repo-name">
-          <a href={href({ name: 'repo', repo: card.repo, tab: 'overview' })}>{card.repo}</a>
+          <RouteLink to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}>{card.repo}</RouteLink>
         </h3>
         <Badge tone="neutral" title="Default branch">
           {card.default_branch}
         </Badge>
       </header>
       <dl className="repo-stats">
-        <Stat label="Active" tip="Runs running now, and runs waiting for a runner">
+        <RepoStat label="Active" tip="Runs running now, and runs waiting for a runner">
           {card.running}
           <span className="muted repo-stat-sub"> · {card.queued} queued</span>
-        </Stat>
-        <Stat
+        </RepoStat>
+        <RepoStat
           label="Failed 24 h"
           tip="Runs that failed or timed out in the last 24 hours"
           tone={card.failed_24h > 0 ? 'is-bad' : ''}
         >
           {card.failed_24h}
-        </Stat>
-        <Stat
+        </RepoStat>
+        <RepoStat
           label="Success 7 d"
           tip="Share of finished runs that passed in the last 7 days"
           tone={rateTone(card.success_rate_7d)}
         >
           {pct(card.success_rate_7d)}
-        </Stat>
-        <Stat
+        </RepoStat>
+        <RepoStat
           label="p50"
           tip="Median run duration over the last 7 days, and how it moved against the week before"
         >
           {duration(card.p50_duration_s)}
-          <P50Trend pct={card.p50_trend_pct} />
-        </Stat>
-        <Stat label="Open PRs" tip="Pull requests open right now">
-          <a
-            href={href({ name: 'repo', repo: card.repo, tab: 'prs' })}
+          <Delta pct={card.p50_trend_pct} />
+        </RepoStat>
+        <RepoStat label="Open PRs" tip="Pull requests open right now">
+          <RouteLink
+            to={href({ name: 'repo', repo: card.repo, tab: 'prs' })}
             aria-label={`${card.open_prs} open pull requests of ${card.repo}`}
           >
             {card.open_prs}
-          </a>
-        </Stat>
+          </RouteLink>
+        </RepoStat>
       </dl>
       <div className="repo-spark">
         {card.sparkline.length > 0 ? (
@@ -132,12 +121,12 @@ export const RepoCard = ({ card }: { card: RepoCardData }) => {
         {last ? (
           <>
             <StatusIcon status={last.status} conclusion={last.conclusion} />
-            <a
+            <RouteLink
               className="repo-last-title"
-              href={href({ name: 'run', repo: last.repo, id: last.id, attempt: last.attempt })}
+              to={href({ name: 'run', repo: last.repo, id: last.id, attempt: last.attempt })}
             >
               {last.title || last.workflow}
-            </a>
+            </RouteLink>
             <span className="muted mono repo-last-time">{relative(last.created_at, now)}</span>
           </>
         ) : (

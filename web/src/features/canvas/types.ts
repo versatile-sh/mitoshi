@@ -1,4 +1,5 @@
 import type { Conclusion, Severity, Status } from '../../model/types'
+import { isRecord } from '../../lib/record'
 
 export type GraphMatrix = { group: string; index: number; total: number }
 
@@ -26,8 +27,6 @@ export type GraphLane = { id: string; label: string }
 export type PipelineGraph = { nodes: GraphNode[]; edges: GraphEdge[]; lanes: GraphLane[] }
 
 export const emptyGraph: PipelineGraph = { nodes: [], edges: [], lanes: [] }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 export const isPipelineGraph = (v: unknown): v is PipelineGraph =>
   isRecord(v) && Array.isArray(v['nodes']) && Array.isArray(v['edges'])

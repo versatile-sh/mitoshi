@@ -6,21 +6,22 @@ import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import {
   Cell,
+  Delta,
   Empty,
   ErrorState,
   Icon,
+  RouteLink,
   Skeleton,
   Stat,
   StatusIcon,
-  type StatTone,
   useFirstLoad,
+  type StatTone,
 } from '../../ui'
 import { isFailed, newestFirst } from '../fleet/derive'
 import { useOverview } from '../overview/api'
 import { RunsTable } from '../runs/RunsTable'
 import { useRepoRuns } from '../trends/api'
-import { summarize, workflowStats } from '../trends/derive'
-import { Move } from '../trends/Move'
+import { summarize, TREND_MIN_PCT, workflowStats } from '../trends/derive'
 import '../runs/runs.css'
 
 const RECENT = 12
@@ -38,13 +39,13 @@ const Failures = ({ runs }: { runs: RunSummary[] }) => {
       {failures.map((r) => (
         <li key={`${r.id}/${r.attempt}`}>
           <StatusIcon status={r.status} conclusion={r.conclusion} />
-          <a
+          <RouteLink
             className="scope-list-main"
-            href={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
+            to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
             title={r.title || r.workflow}
           >
             {r.title || r.workflow}
-          </a>
+          </RouteLink>
           <span className="muted mono">{relative(r.created_at, now)}</span>
         </li>
       ))}
@@ -60,15 +61,15 @@ const Slowest = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
       {slow.map((w) => (
         <li key={w.workflow}>
           <Icon name="workflow" size={14} />
-          <a
+          <RouteLink
             className="scope-list-main"
-            href={href({ name: 'repo', repo, tab: 'trends' })}
+            to={href({ name: 'repo', repo, tab: 'trends' })}
             title={w.workflow}
           >
             {w.workflow}
-          </a>
+          </RouteLink>
           <span className="mono">{duration(w.p50)}</span>
-          <Move value={w.trendPct} />
+          <Delta pct={w.trendPct} floor={TREND_MIN_PCT} steady />
         </li>
       ))}
     </ul>
@@ -150,7 +151,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           title="Recent runs"
           info="The newest runs of this repository in the selected range."
           meta={first ? undefined : `${recent.length} of ${runs.length}`}
-          actions={<a href={href({ name: 'repo', repo, tab: 'pipelines' })}>All pipelines</a>}
+          actions={<RouteLink to={href({ name: 'repo', repo, tab: 'pipelines' })}>All pipelines</RouteLink>}
           scroll
           data={recent}
         >
@@ -178,11 +179,12 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           ) : (
             <div className="scope-attention">
               <h3 className="scope-h">
-                Failures <a href={href({ name: 'repo', repo, tab: 'failures' })}>Diagnose</a>
+                Failures <RouteLink to={href({ name: 'repo', repo, tab: 'failures' })}>Diagnose</RouteLink>
               </h3>
               <Failures runs={runs} />
               <h3 className="scope-h">
-                Slowest workflows <a href={href({ name: 'repo', repo, tab: 'trends' })}>Trends</a>
+                Slowest workflows{' '}
+                <RouteLink to={href({ name: 'repo', repo, tab: 'trends' })}>Trends</RouteLink>
               </h3>
               <Slowest runs={runs} repo={repo} />
             </div>

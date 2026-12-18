@@ -1,6 +1,6 @@
 import { useConfig } from '../../app/config'
 import { Logo, Wordmark } from '../../shell/Logo'
-import { Banner, Empty, ErrorState, Icon, Skeleton, type IconName } from '../../ui'
+import { Banner, Empty, ErrorState, Icon, Skeleton, RouteLink, type IconName } from '../../ui'
 import { useProvidersQuery } from './api'
 import { loginErrorText, type AuthProvider } from './read'
 import './login.css'
@@ -60,10 +60,10 @@ export const LoginPage = ({ error }: { error?: string }) => {
         </h1>
         {reason ? <Banner tone="danger">{reason}</Banner> : null}
         {signedIn ? (
-          <a className="btn btn-primary lg-provider" href="#/">
+          <RouteLink className="btn btn-primary lg-provider" to="#/">
             <Icon name="arrow-right" />
             <span className="btn-label">Open the dashboard</span>
-          </a>
+          </RouteLink>
         ) : (
           <Body linkPending={config.user === 'sso'} />
         )}

@@ -10,8 +10,8 @@
   @container main (min-width: 59rem) {
     .page.fit {
       grid-template-rows: var(--fit-rows, auto minmax(min-content, 1fr));
-      min-block-size: calc(100dvh - var(--chrome-height));
-      padding-block: var(--space-4);
+      flex: 1 0 auto;
+      padding-block: var(--space-4) var(--space-6);
     }
     .fit-body {
       grid-template-rows: var(--fit-body-rows, minmax(min-content, 1fr));

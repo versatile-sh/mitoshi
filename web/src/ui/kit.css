@@ -136,7 +136,7 @@
   inline-size: var(--seg-w);
   border-radius: calc(var(--radius-key) - 2px);
   background: var(--raised);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow-key);
   transform: translateX(calc(var(--seg-index) * 100%));
   transition: transform var(--duration-settle) var(--ease-settle);
 }
@@ -263,10 +263,6 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-}
-.meta-count {
-  display: inline-block;
-  min-inline-size: var(--count-width);
 }
 .cell-actions {
   display: flex;
@@ -462,73 +458,6 @@
 .menu-item:focus-visible {
   background: var(--sunken);
 }
-.inspect {
-  inline-size: min(48rem, calc(100% - var(--space-8)));
-  max-block-size: calc(100dvh - var(--space-8));
-  padding: 0;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-bubble);
-  background: var(--raised);
-  color: var(--fg);
-  box-shadow: var(--shadow-pop);
-}
-.inspect::backdrop {
-  background: rgb(0 0 0 / 0.5);
-}
-.inspect[open] {
-  display: flex;
-  flex-direction: column;
-}
-.inspect-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  border-block-end: 1px solid var(--line);
-}
-.inspect-title {
-  margin-inline-end: auto;
-  font-family: var(--font-display);
-  font-size: var(--text-title);
-}
-.inspect-body {
-  flex: 1;
-  min-block-size: 0;
-  margin: 0;
-  padding: var(--space-4);
-  overflow: auto;
-  font-size: var(--text-meta);
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.row-title {
-  margin: 0;
-}
-.row-title button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  inline-size: 100%;
-  block-size: var(--control-height);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font-family: var(--font-display);
-  font-size: var(--text-title);
-  font-weight: 600;
-  text-align: start;
-  cursor: pointer;
-}
-.row-chevron {
-  color: var(--muted);
-  transition: transform var(--duration-fast) var(--ease-settle);
-}
-.row.is-closed .row-chevron {
-  transform: rotate(-90deg);
-}
 .row-count {
   padding-inline: var(--space-2);
   border-radius: var(--radius-round);
@@ -542,12 +471,6 @@
   font-family: var(--font-body);
   font-size: var(--text-meta);
   font-weight: 400;
-}
-.row-body {
-  display: grid;
-  gap: var(--gutter-card);
-  padding-block-end: var(--space-2);
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .tabs {
@@ -625,7 +548,7 @@
   block-size: 0.75rem;
   border-radius: var(--radius-round);
   background: var(--raised);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  box-shadow: var(--shadow-key);
   transition: transform var(--duration-fast) var(--ease-settle);
 }
 .switch input:checked + .switch-track::before {

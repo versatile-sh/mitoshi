@@ -1,5 +1,18 @@
 import { useState, type FormEvent } from 'react'
-import { Badge, Button, Cell, Empty, ErrorState, Page, Skeleton } from '../../ui'
+import {
+  Badge,
+  Button,
+  Cell,
+  ChipList,
+  Empty,
+  ErrorState,
+  Field,
+  NoAccess,
+  Page,
+  Skeleton,
+  Table,
+  TextField,
+} from '../../ui'
 import { isNotFound } from '../access/api'
 import { usePolicyCheckMutation, usePolicyViewQuery } from './api'
 import {
@@ -12,90 +25,73 @@ import {
 } from './governance'
 import './policy.css'
 
-const Chips = ({ values, none }: { values: string[]; none: string }) =>
-  values.length === 0 ? (
-    <span className="muted">{none}</span>
-  ) : (
-    <span className="pol-chips">
-      {values.map((v) => (
-        <Badge key={v} tone="neutral">
-          <span className="mono">{v}</span>
-        </Badge>
-      ))}
-    </span>
-  )
-
 const Rules = ({ rules }: { rules: PolicyRuleView[] }) =>
   rules.length === 0 ? (
     <Empty title="No rules">Without a rule every request is denied.</Empty>
   ) : (
-    <div className="dt-wrap">
-      <table className="dt">
-        <thead>
-          <tr>
-            <th scope="col">Order</th>
-            <th scope="col">Rule</th>
-            <th scope="col">Effect</th>
-            <th scope="col">Subject</th>
-            <th scope="col">Resource</th>
-            <th scope="col">Actions</th>
+    <Table>
+      <thead>
+        <tr>
+          <th scope="col">Order</th>
+          <th scope="col">Rule</th>
+          <th scope="col">Effect</th>
+          <th scope="col">Subject</th>
+          <th scope="col">Resource</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rules.map((r, i) => (
+          <tr key={r.id} className="pol-top">
+            <td className="mono">{i + 1}</td>
+            <td className="mono">{r.id}</td>
+            <td>
+              <Badge tone={r.effect === 'deny' ? 'danger' : 'ok'}>{r.effect}</Badge>
+            </td>
+            <td>
+              <ChipList values={r.subject} empty="Any" />
+            </td>
+            <td>
+              <ChipList values={r.resource} empty="Any" />
+            </td>
+            <td>
+              <ChipList
+                values={r.actions}
+                empty={r.effect === 'deny' ? 'All actions' : 'Actions of the roles'}
+              />
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          {rules.map((r, i) => (
-            <tr key={r.id} className="pol-top">
-              <td className="mono">{i + 1}</td>
-              <td className="mono">{r.id}</td>
-              <td>
-                <Badge tone={r.effect === 'deny' ? 'danger' : 'ok'}>{r.effect}</Badge>
-              </td>
-              <td>
-                <Chips values={r.subject} none="Any" />
-              </td>
-              <td>
-                <Chips values={r.resource} none="Any" />
-              </td>
-              <td>
-                <Chips
-                  values={r.actions}
-                  none={r.effect === 'deny' ? 'All actions' : 'Actions of the roles'}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   )
 
 const Roles = ({ policy }: { policy: PolicyView }) =>
   policy.roles.length === 0 ? (
     <Empty title="No roles">The policy maps no group to a role.</Empty>
   ) : (
-    <div className="dt-wrap">
-      <table className="dt">
-        <thead>
-          <tr>
-            <th scope="col">Role</th>
-            <th scope="col">Identity groups</th>
-            <th scope="col">Grants</th>
+    <Table>
+      <thead>
+        <tr>
+          <th scope="col">Role</th>
+          <th scope="col">Identity groups</th>
+          <th scope="col">Grants</th>
+        </tr>
+      </thead>
+      <tbody>
+        {policy.roles.map((r) => (
+          <tr key={r.name} className="pol-top">
+            <td className="mono">{r.name}</td>
+            <td>
+              <ChipList values={r.groups} empty="No group maps here" />
+            </td>
+            <td>
+              <ChipList values={r.grants} empty="Nothing" />
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          {policy.roles.map((r) => (
-            <tr key={r.name} className="pol-top">
-              <td className="mono">{r.name}</td>
-              <td>
-                <Chips values={r.groups} none="No group maps here" />
-              </td>
-              <td>
-                <Chips values={r.grants} none="Nothing" />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   )
 
 const initial: CheckInput = {
@@ -129,23 +125,6 @@ const Verdict = ({ result }: { result: CheckResult }) => (
   </div>
 )
 
-const Field = ({
-  label,
-  value,
-  onChange,
-  placeholder,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  placeholder?: string
-}) => (
-  <label className="pol-field">
-    <span className="muted">{label}</span>
-    <input type="text" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
-  </label>
-)
-
 const DryRun = () => {
   const [input, setInput] = useState(initial)
   const [check, { data, isLoading, isError, error, reset }] = usePolicyCheckMutation()
@@ -159,35 +138,49 @@ const DryRun = () => {
   }
   return (
     <form className="pol-form" onSubmit={run} aria-label="Policy dry run">
-      <Field label="Login" value={input.login} onChange={(login) => set({ login })} />
-      <Field
+      <TextField label="Login" value={input.login} onChange={(login) => set({ login })} />
+      <TextField
         label="Email"
         value={input.email}
         onChange={(email) => set({ email })}
         placeholder="ana@corp.example"
       />
-      <Field label="Groups (comma separated)" value={input.groups} onChange={(groups) => set({ groups })} />
-      <label className="pol-field">
-        <span className="muted">Action</span>
-        <select value={input.action} onChange={(e) => set({ action: e.target.value })}>
+      <TextField
+        label="Groups (comma separated)"
+        value={input.groups}
+        onChange={(groups) => set({ groups })}
+      />
+      <Field label="Action">
+        <select
+          className="field-input"
+          value={input.action}
+          onChange={(e) => set({ action: e.target.value })}
+        >
           {policyActions.map((a) => (
             <option key={a} value={a}>
               {a}
             </option>
           ))}
         </select>
-      </label>
-      <Field label="Owner" value={input.owner} onChange={(owner) => set({ owner })} />
-      <Field label="Repository" value={input.name} onChange={(name) => set({ name })} />
-      <Field label="Topics (comma separated)" value={input.topics} onChange={(topics) => set({ topics })} />
-      <label className="pol-field">
-        <span className="muted">Visibility</span>
-        <select value={input.visibility} onChange={(e) => set({ visibility: e.target.value })}>
+      </Field>
+      <TextField label="Owner" value={input.owner} onChange={(owner) => set({ owner })} />
+      <TextField label="Repository" value={input.name} onChange={(name) => set({ name })} />
+      <TextField
+        label="Topics (comma separated)"
+        value={input.topics}
+        onChange={(topics) => set({ topics })}
+      />
+      <Field label="Visibility">
+        <select
+          className="field-input"
+          value={input.visibility}
+          onChange={(e) => set({ visibility: e.target.value })}
+        >
           <option value="private">private</option>
           <option value="internal">internal</option>
           <option value="public">public</option>
         </select>
-      </label>
+      </Field>
       <div className="pol-run">
         <Button type="submit" variant="primary" disabled={isLoading}>
           Check
@@ -212,11 +205,7 @@ export const PolicyPage = () => {
           <Skeleton lines={6} />
         </Cell>
       ) : isError && isNotFound(error) ? (
-        <Cell title="Rules">
-          <Empty title="You do not have access to the policy">
-            Reading the policy needs the admin or auditor role on this server.
-          </Empty>
-        </Cell>
+        <NoAccess cell="Rules" what="the policy" need="Reading the policy" roles="admin or auditor" />
       ) : isError || !data ? (
         <Cell title="Rules">
           <ErrorState error={error} onRetry={() => void refetch()} />

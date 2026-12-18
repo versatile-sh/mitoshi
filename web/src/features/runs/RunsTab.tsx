@@ -6,7 +6,7 @@ import { useTimeRange } from '../../app/range'
 import { selectRunFilter, setRunFilter, type StatusFilter } from '../../app/uiSlice'
 import { useVariables } from '../../app/variables'
 import { useNow } from '../../lib/now'
-import { Cell, Empty, ErrorState, SearchField, Segmented, Skeleton, useFirstLoad } from '../../ui'
+import { Cell, Empty, ErrorState, SearchField, Segmented, Skeleton, Toolbar, useFirstLoad } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
 import { NoRuns } from '../onboarding/empty'
 import { filterRuns } from './filter'
@@ -46,7 +46,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
       data={runs}
       meta={data ? `${runs.length} of ${data.length} · ${active} running` : undefined}
       actions={
-        <div className="toolbar">
+        <Toolbar>
           <SearchField
             label="Search runs"
             placeholder="Title, branch, workflow, actor"
@@ -59,7 +59,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
             options={statusOptions}
             onChange={(v) => dispatch(setRunFilter({ repo, status: v }))}
           />
-        </div>
+        </Toolbar>
       }
     >
       {first ? (

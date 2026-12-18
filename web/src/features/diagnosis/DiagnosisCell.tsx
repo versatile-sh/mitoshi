@@ -4,7 +4,7 @@ import { runHref } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { JobView, RunView } from '../../model/types'
-import { Cell, Empty, ErrorState, Icon, Skeleton } from '../../ui'
+import { Cell, Empty, ErrorState, Icon, Skeleton, RouteLink } from '../../ui'
 import { deliveryLabel, groupFailures } from './derive'
 import { FailureCard } from './FailureCard'
 import './diagnosis.css'
@@ -64,7 +64,7 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: string }) =
           {groups.map((g) => (
             <section key={g.jobId} className="fail-group" aria-label={g.jobName}>
               <h3 className="fail-group-head">
-                <a href={runHref(key, { job: g.jobId })}>{g.jobName}</a>
+                <RouteLink to={runHref(key, { job: g.jobId })}>{g.jobName}</RouteLink>
                 <span className="muted mono">{g.failures.length}</span>
               </h3>
               <ol className="fail-list">

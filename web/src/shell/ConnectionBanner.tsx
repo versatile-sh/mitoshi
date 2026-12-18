@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { useConfig } from '../app/config'
 import { useAppSelector } from '../app/hooks'
 import { clock } from '../lib/format'
+import { MOTION } from '../lib/motion'
 import { useOverview } from '../features/overview/api'
-import { Banner } from '../ui'
+import { Banner, Collapse, useLinger } from '../ui'
 
 export type Outage = 'reconnecting' | 'offline'
 
@@ -23,16 +24,22 @@ export const ConnectionBanner = () => {
   const { error, fulfilledTimeStamp } = useOverview()
   const outage = outageOf(mode, live.state, isUnreachable(error))
   const [dismissed, setDismissed] = useState<Outage | null>(null)
+  const [kept, setKept] = useState<Outage | null>(null)
   if (outage === null && dismissed !== null) setDismissed(null)
-  if (outage === null || dismissed === outage) return null
+  if (outage !== null && kept !== outage) setKept(outage)
+  const visible = outage !== null && dismissed !== outage
+  const shown = useLinger(visible, MOTION.settle)
+  if (!shown || kept === null) return null
   const last = fulfilledTimeStamp ?? live.at
   return (
-    <Banner tone={outage === 'offline' ? 'danger' : 'warn'} onDismiss={() => setDismissed(outage)}>
-      {outage === 'reconnecting'
-        ? 'Reconnecting… data may be stale.'
-        : last
-          ? `Offline, showing the last snapshot at ${clock(new Date(last).toISOString())}.`
-          : 'Offline, no snapshot available yet.'}
-    </Banner>
+    <Collapse open={visible} appear>
+      <Banner tone={kept === 'offline' ? 'danger' : 'warn'} onDismiss={() => setDismissed(kept)}>
+        {kept === 'reconnecting'
+          ? 'Reconnecting… data may be stale.'
+          : last
+            ? `Offline, showing the last snapshot at ${clock(new Date(last).toISOString())}.`
+            : 'Offline, no snapshot available yet.'}
+      </Banner>
+    </Collapse>
   )
 }

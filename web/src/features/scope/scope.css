@@ -80,7 +80,7 @@
 .scope-h:first-child {
   margin-block-start: 0;
 }
-.scope-h a {
+.scope-h :is(a, .route-link) {
   font-size: var(--text-meta);
   font-weight: 400;
 }

@@ -302,17 +302,6 @@
   border-radius: var(--radius-bar);
   background: var(--tc, var(--muted));
 }
-.tr-move {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.tr-move.is-worse {
-  color: var(--danger);
-}
-.tr-move.is-better {
-  color: var(--ok);
-}
 .trends-name {
   min-inline-size: 8rem;
   max-inline-size: 20rem;

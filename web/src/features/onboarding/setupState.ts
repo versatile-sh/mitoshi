@@ -1,3 +1,4 @@
+import { go } from '../../app/navigate'
 import { readStored, writeStored } from '../../app/persist'
 import { createExternalStore, useExternalStore } from '../../lib/externalStore'
 
@@ -39,7 +40,7 @@ export const reopenSetup = (): void => update((s) => ({ ...s, dismissed: false }
 /** Brings the setup guide back and scrolls Home to it. */
 export const showSetupGuide = (): void => {
   reopenSetup()
-  location.hash = '#/?panel=setup-guide'
+  go('#/?panel=setup-guide')
 }
 
 export const confirmStep = (id: string, done: boolean): void =>

@@ -1,4 +1,4 @@
-import { Badge, Cell, Empty } from '../../ui'
+import { Badge, Cell, Empty, Table } from '../../ui'
 import { ConfigGate } from './ConfigGate'
 import { KeyValueList } from './KeyValue'
 import { readFeatures, readPanelRows, type Json } from './read'
@@ -12,32 +12,30 @@ const Panels = ({ config }: { config: Json }) => {
       </Empty>
     )
   return (
-    <div className="dt-wrap">
-      <table className="dt">
-        <thead>
-          <tr>
-            <th scope="col">Id</th>
-            <th scope="col">Type</th>
-            <th scope="col" className="col-num">
-              Span
-            </th>
-            <th scope="col">Repository or metric</th>
+    <Table>
+      <thead>
+        <tr>
+          <th scope="col">Id</th>
+          <th scope="col">Type</th>
+          <th scope="col" className="col-num">
+            Span
+          </th>
+          <th scope="col">Repository or metric</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((p) => (
+          <tr key={p.id}>
+            <td className="mono">{p.id}</td>
+            <td>
+              <Badge tone="neutral">{p.type}</Badge>
+            </td>
+            <td className="col-num mono">{p.span}</td>
+            <td className="mono">{p.target || '–'}</td>
           </tr>
-        </thead>
-        <tbody>
-          {rows.map((p) => (
-            <tr key={p.id}>
-              <td className="mono">{p.id}</td>
-              <td>
-                <Badge tone="neutral">{p.type}</Badge>
-              </td>
-              <td className="col-num mono">{p.span}</td>
-              <td className="mono">{p.target || '–'}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   )
 }
 

@@ -1,3 +1,5 @@
+import { isRecord } from '../lib/record'
+
 export type ProblemCode =
   | 'not_found'
   | 'forbidden'
@@ -20,8 +22,6 @@ export type Problem = {
   request_id?: string
   retry_after_s?: number
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 export const isProblem = (v: unknown): v is Problem =>
   isRecord(v) &&

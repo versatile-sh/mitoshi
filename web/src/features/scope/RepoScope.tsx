@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { go } from '../../app/navigate'
 import { href, type RepoTab } from '../../app/route'
 import { Skeleton, Tabs, tabIds } from '../../ui'
 import { OverviewTab } from './OverviewTab'
@@ -50,7 +51,7 @@ export const RepoScope = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
           value={active}
           tabs={tabs.map((t) => ({ value: t, label: repoTabLabel[t] }))}
           onChange={(t) => {
-            location.hash = href({ name: 'repo', repo, tab: t })
+            go(href({ name: 'repo', repo, tab: t }))
           }}
         />
       </div>

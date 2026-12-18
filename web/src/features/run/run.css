@@ -7,12 +7,16 @@
 
 .page.run-page {
   container: run / inline-size;
+  flex: 1 0 auto;
   inline-size: 100%;
   grid-template-rows: auto auto minmax(0, 1fr);
   gap: var(--space-2);
-  padding-block: var(--space-4);
-  block-size: calc(100dvh - var(--chrome-height));
-  overflow: hidden;
+  padding-block: var(--space-4) var(--space-6);
+}
+.page.run-page.is-fit {
+  flex: 1 1 0;
+  min-block-size: 36rem;
+  overflow: clip;
 }
 .run-panel {
   display: flex;
@@ -28,7 +32,6 @@
   gap: var(--space-4);
   min-block-size: 0;
   overflow-x: clip;
-  overflow-y: auto;
 }
 .pane-bar {
   display: flex;
@@ -64,13 +67,17 @@
 }
 .pane-failures {
   grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr);
+  align-items: start;
+}
+.pane-failures > .cell {
+  position: sticky;
+  inset-block-start: var(--space-4);
 }
 .pane-failures.is-single {
   grid-template-columns: minmax(0, 1fr);
 }
 .fail-pane {
   overflow-x: clip;
-  overflow-y: auto;
 }
 .pane-jobs .job-section {
   grid-template-rows: auto minmax(0, 1fr);
@@ -96,7 +103,12 @@
   .pane-failures {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
+  }
+  .pane-split {
     overflow-y: auto;
+  }
+  .pane-failures > .cell {
+    position: static;
   }
   .pane-split > .cell {
     block-size: auto;
@@ -109,8 +121,9 @@
   }
 }
 @container main (max-width: 48rem) {
-  .page.run-page {
-    block-size: auto;
+  .page.run-page.is-fit {
+    flex: 1 0 auto;
+    min-block-size: 0;
     overflow: visible;
   }
   .run-panel,
@@ -433,7 +446,7 @@
 .tl-axis {
   position: sticky;
   inset-block-start: 0;
-  z-index: 3;
+  z-index: var(--z-lift);
   block-size: var(--control-height);
   border-block-end: 1px solid var(--line);
   background: var(--raised);
@@ -462,7 +475,7 @@
   position: absolute;
   inset-block: 0;
   inset-inline: var(--track-x) var(--pad);
-  z-index: 0;
+  z-index: var(--z-below);
   pointer-events: none;
 }
 .tl-line,
@@ -477,7 +490,7 @@
 }
 .tl-lane {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-raise);
   display: grid;
   padding-block: var(--space-1);
   border-block-end: 1px solid var(--line);
@@ -568,7 +581,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  background: linear-gradient(90deg, transparent, var(--shimmer), transparent);
   animation: sheen 1.8s var(--ease-glide) infinite;
 }
 @keyframes sheen {
@@ -654,18 +667,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.row-body .insight-list {
-  columns: 26rem;
-  column-gap: var(--gutter-card);
-}
-.row-body .insight {
-  break-inside: avoid;
-  margin-block-end: var(--gutter-card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-bubble);
-  border-end-start-radius: var(--radius-tail);
-  background: var(--raised);
 }
 .cell-body > .insight-list {
   margin: calc(var(--pad-card) * -1);

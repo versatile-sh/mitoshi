@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { href } from '../../app/route'
 import { duration, pct } from '../../lib/format'
-import { Badge, Button, Empty, Icon, Meter, StatusIcon } from '../../ui'
+import { Badge, Button, Empty, Icon, Meter, RouteLink, StatusIcon } from '../../ui'
 import { capPassing, isFailingState, type JobNode, type WorkflowNode } from './derive'
 
 const PASSING_SHOWN = 6
@@ -29,9 +29,9 @@ const JobRow = ({ job, repo, node }: { job: JobNode; repo: string; node: Workflo
   if (node.runId !== null)
     return (
       <li>
-        <a
+        <RouteLink
           className={cls}
-          href={href({
+          to={href({
             name: 'run',
             repo,
             id: node.runId,
@@ -40,7 +40,7 @@ const JobRow = ({ job, repo, node }: { job: JobNode; repo: string; node: Workflo
           })}
         >
           <JobBody job={job} />
-        </a>
+        </RouteLink>
       </li>
     )
   return (
@@ -68,9 +68,12 @@ const WorkflowSection = ({ node, repo }: { node: WorkflowNode; repo: string }) =
         <StatusIcon status={node.status} conclusion={node.conclusion} />
         <h3 className="pr-wf-name">{node.name}</h3>
         {node.runId !== null ? (
-          <a className="mono muted" href={href({ name: 'run', repo, id: node.runId, attempt: node.attempt })}>
+          <RouteLink
+            className="mono muted"
+            to={href({ name: 'run', repo, id: node.runId, attempt: node.attempt })}
+          >
             run #{node.runId}
-          </a>
+          </RouteLink>
         ) : null}
         {node.failing > 0 ? <Badge tone="danger">{node.failing} failed</Badge> : null}
         <span className="pr-wf-stats mono muted">

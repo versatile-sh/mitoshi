@@ -5,6 +5,7 @@ import {
   facets,
   isFailed,
   isLocalRepo,
+  rateTone,
   recentFailures,
   scopeRuns,
   slowestPipelines,
@@ -112,5 +113,19 @@ describe('totalsOf', () => {
   })
   it('reports no rate without finished runs', () => {
     expect(totalsOf([]).failureRate).toBeNull()
+  })
+})
+
+describe('rateTone', () => {
+  it.each([
+    [null, 'muted'],
+    [100, 'is-ok'],
+    [90, 'is-ok'],
+    [89.9, 'is-warn'],
+    [70, 'is-warn'],
+    [69.9, 'is-bad'],
+    [0, 'is-bad'],
+  ])('maps %s to %s', (rate, want) => {
+    expect(rateTone(rate)).toBe(want)
   })
 })

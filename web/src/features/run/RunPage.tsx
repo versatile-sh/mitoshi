@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLiveRun } from '../../api/live'
 import { poll, useRunQuery } from '../../api/api'
+import { go as navigate } from '../../app/navigate'
 import { href } from '../../app/route'
 import { duration } from '../../lib/format'
 import { useNow } from '../../lib/now'
@@ -30,9 +31,7 @@ import {
 import { Timeline } from './Timeline'
 import './run.css'
 
-const go = (next: RunRoute): void => {
-  location.hash = href(next)
-}
+const go = (next: RunRoute): void => navigate(href(next))
 
 const BASE = 'run'
 const TOP = 3
@@ -238,10 +237,11 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
   })()
 
   const ids = tabIds(BASE, tab)
+  const fit = tab === 'pipeline' || tab === 'jobs'
 
   return (
     <>
-      <main className="page run-page">
+      <main className={fit ? 'page run-page is-fit' : 'page run-page'}>
         <RunHead view={view} />
         <Tabs label="Run sections" base={BASE} value={tab} tabs={tabs} onChange={onTab} />
         <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>

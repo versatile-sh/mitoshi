@@ -3,13 +3,20 @@ import { useConfig } from '../../app/config'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { duration, pct, usd } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
-import { Cell, Empty, ErrorState, Meter, Segmented, Skeleton, useFirstLoad } from '../../ui'
+import { Cell, Delta, Empty, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
 import { RUN_LIMIT, useRepoRuns } from './api'
 import { FEW_RUNS } from './chartKit'
 import { Chart, ChartKey, type Series } from './charts'
 import { FailureRateChart, Note } from './parts'
-import { bucketsFor, summarize, workflowStats, type Bucket, type Frame, type Summary } from './derive'
-import { Move } from './Move'
+import {
+  bucketsFor,
+  summarize,
+  TREND_MIN_PCT,
+  workflowStats,
+  type Bucket,
+  type Frame,
+  type Summary,
+} from './derive'
 import './trends.css'
 
 type View = 'charts' | 'workflows'
@@ -253,51 +260,47 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
         <Empty title="No workflows in this range">Workflows appear here as soon as they run.</Empty>
       ) : (
         <>
-          <div className="dt-wrap">
-            <table className="dt">
-              <thead>
-                <tr>
-                  <th scope="col">Workflow</th>
-                  <th scope="col" className="col-num">
-                    Runs
-                  </th>
-                  <th scope="col">Duration p50 and p95</th>
-                  <th scope="col" className="col-num">
-                    Failed
-                  </th>
-                  <th scope="col" className="col-num">
-                    Move
-                  </th>
+          <Table>
+            <thead>
+              <tr>
+                <th scope="col">Workflow</th>
+                <th scope="col" className="col-num">
+                  Runs
+                </th>
+                <th scope="col">Duration p50 and p95</th>
+                <th scope="col" className="col-num">
+                  Failed
+                </th>
+                <th scope="col" className="col-num">
+                  Move
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map((s) => (
+                <tr key={s.workflow}>
+                  <td className="trends-name">
+                    <span className="dt-name" title={s.workflow}>
+                      {s.workflow}
+                    </span>
+                  </td>
+                  <td className="col-num mono">{s.runs}</td>
+                  <td className="trends-bar-cell">
+                    <span className="trends-bar">
+                      <Meter label={`p95 ${duration(s.p95)}`} value={(100 * (s.p95 ?? 0)) / top} />
+                      <span className="mono">
+                        {duration(s.p50)} · {duration(s.p95)}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="col-num mono">{s.finished === 0 ? '–' : `${s.failed} of ${s.finished}`}</td>
+                  <td className="col-num">
+                    <Delta pct={s.trendPct} floor={TREND_MIN_PCT} steady />
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {stats.map((s) => (
-                  <tr key={s.workflow}>
-                    <td className="trends-name">
-                      <span className="dt-name" title={s.workflow}>
-                        {s.workflow}
-                      </span>
-                    </td>
-                    <td className="col-num mono">{s.runs}</td>
-                    <td className="trends-bar-cell">
-                      <span className="trends-bar">
-                        <Meter label={`p95 ${duration(s.p95)}`} value={(100 * (s.p95 ?? 0)) / top} />
-                        <span className="mono">
-                          {duration(s.p50)} · {duration(s.p95)}
-                        </span>
-                      </span>
-                    </td>
-                    <td className="col-num mono">
-                      {s.finished === 0 ? '–' : `${s.failed} of ${s.finished}`}
-                    </td>
-                    <td className="col-num">
-                      <Move value={s.trendPct} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              ))}
+            </tbody>
+          </Table>
           <Note
             means="The bar is the p95. The numbers beside it are p50 and p95."
             good="A short bar and a move that is steady or pointing down."

@@ -1,5 +1,5 @@
 import { href } from '../../app/route'
-import { Badge, Icon, LinkButton, type Tone } from '../../ui'
+import { Badge, ChipList, Icon, LinkButton, type Tone } from '../../ui'
 import { firstLine, timeOfDay } from './derive'
 import type { LogLevel, LogLine } from './types'
 
@@ -16,28 +16,24 @@ export const LogRow = ({ line, open, onToggle }: { line: LogLine; open: boolean;
     ...(line.job_id === undefined ? {} : { job: line.job_id }),
   })
   return (
-    <li className={open ? 'log-row is-open' : 'log-row'} data-level={line.level}>
-      <button type="button" className="log-head" aria-expanded={open} onClick={onToggle}>
+    <li className={open ? 'lg-row is-open' : 'lg-row'} data-level={line.level}>
+      <button type="button" className="lg-head" aria-expanded={open} onClick={onToggle}>
         <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
-        <span className="log-time mono muted">{timeOfDay(Date.parse(line.t), true)}</span>
+        <span className="lg-time mono muted">{timeOfDay(Date.parse(line.t), true)}</span>
         <Badge tone={tone[line.level]}>{line.level}</Badge>
-        <span className="log-crumb mono muted" title={crumb}>
+        <span className="lg-crumb mono muted" title={crumb}>
           {crumb}
         </span>
-        <span className="log-text mono" title={head}>
+        <span className="lg-text mono" title={head}>
           {head}
           {more > 0 ? <span className="muted"> (+{more} lines)</span> : null}
         </span>
       </button>
       {open ? (
-        <div className="log-detail">
-          <pre className="log-full mono">{line.text}</pre>
-          <div className="log-chips">
-            <span className="log-chip">{line.repo}</span>
-            <span className="log-chip">{line.workflow}</span>
-            <span className="log-chip">{line.job}</span>
-            <span className="log-chip">{line.step}</span>
-            <span className="log-chip mono">run {line.run_id}</span>
+        <div className="lg-detail">
+          <pre className="lg-full mono">{line.text}</pre>
+          <div className="lg-chips">
+            <ChipList values={[line.repo, line.workflow, line.job, line.step, `run ${line.run_id}`]} />
             <LinkButton href={run} icon="arrow-right">
               Open run
             </LinkButton>

@@ -1,9 +1,11 @@
 import { useCallback, type ReactNode } from 'react'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { go } from '../app/navigate'
 import { href, repoOf, scopeRepoOf, useHash, parseRoute } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
-import { Drawer } from '../ui'
+import { MOTION } from '../lib/motion'
+import { Drawer, useLinger } from '../ui'
 import { HelpLayer } from '../features/help/HelpLayer'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
@@ -36,6 +38,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const variables = variablesFor(route)
   const expanded = viewport === 'wide' ? !collapsed : viewport === 'narrow'
   const nav = viewport === 'narrow' ? 'drawer' : expanded ? 'expanded' : 'rail'
+  const shown = useLinger(expanded, MOTION.settle)
 
   useRefreshTimer(mode)
   useInputModality()
@@ -49,7 +52,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
       else if (a === 'help') dispatch(setHelp(true))
       else if (a === 'sidebar') {
         if (viewport === 'wide') dispatch(toggleSidebar())
-      } else location.hash = href(navRoute(a, repo))
+      } else go(href(navRoute(a, repo)))
     },
     [dispatch, viewport, repo],
   )
@@ -58,7 +61,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const closeDrawer = () => dispatch(setDrawer(false))
 
   return (
-    <div className="shell" data-nav={nav} {...(variables.length > 0 ? { 'data-vars': '' } : {})}>
+    <div className="shell" data-nav={nav}>
       <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
         Skip to content
       </button>
@@ -68,7 +71,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         </Drawer>
       ) : (
         <aside className="shell-side">
-          <Sidebar expanded={expanded} collapsible={viewport === 'wide'} onNavigate={() => {}} />
+          <Sidebar expanded={shown} collapsible={viewport === 'wide'} onNavigate={() => {}} />
         </aside>
       )}
       <div className="shell-main">
@@ -76,7 +79,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           <TopBar menu={viewport === 'narrow'} />
           <ConnectionBanner />
         </div>
-        <div id="content" tabIndex={-1} className="shell-content">
+        <div id="content" tabIndex={-1} className="shell-content fade-end">
           {variables.length > 0 ? (
             <VariablesBar keys={variables} {...(scopedRepo ? { repo: scopedRepo } : {})} />
           ) : null}
