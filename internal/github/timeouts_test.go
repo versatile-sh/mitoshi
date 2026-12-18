@@ -1,0 +1,152 @@
+package github
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/versatile-sh/versatile-actions/internal/model"
+)
+
+const timeoutWorkflow = `name: CI
+on: push
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: echo timeout-minutes: 99
+  portability:
+    name: portability (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30 # slow
+    strategy:
+      matrix:
+        os: [macos-15-intel]
+  named:
+    name: "Friendly name"
+    timeout-minutes: '45'
+  dynamic:
+    timeout-minutes: ${{ fromJSON(inputs.t) }}
+  caller:
+    uses: ./.github/workflows/inner.yml
+    timeout-minutes: 5
+  untimed:
+    runs-on: ubuntu-latest
+other:
+  timeout-minutes: 1
+`
+
+func TestParseJobTimeouts(t *testing.T) {
+	t.Parallel()
+	defs := parseJobTimeouts(timeoutWorkflow)
+	got := map[string]int{}
+	for _, d := range defs {
+		got[d.id] = d.minutes
+	}
+	want := map[string]int{"lint": 10, "portability": 30, "named": 45}
+	if len(got) != len(want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s: got %d want %d", k, got[k], v)
+		}
+	}
+}
+
+func TestMatchTimeout(t *testing.T) {
+	t.Parallel()
+	defs := parseJobTimeouts(timeoutWorkflow)
+	cases := map[string]int{
+		"lint":                         10,
+		"portability (macos-15-intel)": 30,
+		"Friendly name":                45,
+		"lint (shard 1)":               10,
+		"caller / inner":               0,
+		"untimed":                      0,
+		"unknown":                      0,
+	}
+	for name, want := range cases {
+		if got := matchTimeout(defs, name); got != want {
+			t.Errorf("%q: got %d want %d", name, got, want)
+		}
+	}
+}
+
+func contentsHandler(hits *atomic.Int32, status int) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/o/r/contents/.github/workflows/ci.yml" || r.URL.Query().Get("ref") != "abc" {
+			http.NotFound(w, r)
+			return
+		}
+		hits.Add(1)
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte(`{"message":"boom"}`))
+			return
+		}
+		w.Header().Set("ETag", `"v1"`)
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"encoding": "base64",
+			"content":  base64.StdEncoding.EncodeToString([]byte(timeoutWorkflow)),
+		})
+	})
+}
+
+func timeoutRun() model.Run {
+	return model.Run{
+		RunRef:       model.RunRef{Repo: "o/r", ID: 1, Attempt: 1},
+		WorkflowPath: ".github/workflows/ci.yml",
+		SHA:          "abc",
+		Jobs: []model.Job{
+			{Name: "lint"},
+			{Name: "portability (macos-15-intel)"},
+			{Name: "caller / inner"},
+		},
+	}
+}
+
+func TestApplyTimeoutsCachedPerSHA(t *testing.T) {
+	t.Parallel()
+	var hits atomic.Int32
+	srv := httptest.NewServer(contentsHandler(&hits, http.StatusOK))
+	t.Cleanup(srv.Close)
+	s := NewSource(NewClient("t", srv.URL)).(*source)
+	s.now = func() time.Time { return time.Unix(0, 0) }
+	for range 3 {
+		r := timeoutRun()
+		s.applyTimeouts(context.Background(), &r)
+		if r.Jobs[0].TimeoutMinutes != 10 || r.Jobs[1].TimeoutMinutes != 30 || r.Jobs[2].TimeoutMinutes != 0 {
+			t.Fatalf("timeouts %+v", r.Jobs)
+		}
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("contents fetched %d times, want 1", hits.Load())
+	}
+}
+
+func TestApplyTimeoutsFetchErrorTolerated(t *testing.T) {
+	t.Parallel()
+	for _, status := range []int{http.StatusInternalServerError, http.StatusNotFound} {
+		var hits atomic.Int32
+		srv := httptest.NewServer(contentsHandler(&hits, status))
+		t.Cleanup(srv.Close)
+		s := NewSource(NewClient("t", srv.URL)).(*source)
+		r := timeoutRun()
+		s.applyTimeouts(context.Background(), &r)
+		for _, j := range r.Jobs {
+			if j.TimeoutMinutes != 0 {
+				t.Fatalf("status %d: timeout set %+v", status, j)
+			}
+		}
+		if len(r.Jobs) != 3 {
+			t.Fatalf("jobs lost")
+		}
+	}
+}

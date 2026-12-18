@@ -21,10 +21,11 @@ const (
 type source struct {
 	c   *Client
 	now func() time.Time
+	tmo *timeoutCache
 }
 
 // NewSource returns the model.Source for GitHub backed by c.
-func NewSource(c *Client) model.Source { return &source{c: c, now: time.Now} }
+func NewSource(c *Client) model.Source { return &source{c: c, now: time.Now, tmo: newTimeoutCache()} }
 
 func (s *source) Provider() string { return "github" }
 
@@ -137,6 +138,7 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 		return model.Run{}, err
 	}
 	r.Repo = repo
+	s.applyTimeouts(ctx, &r)
 	return r, nil
 }
 

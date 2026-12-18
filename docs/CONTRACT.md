@@ -91,7 +91,7 @@ The sampler writes one `model.Sample` per line to its `--out` file in every mode
 
 ## Detectors
 
-IDs and default thresholds follow the research catalog: PAR001 shard imbalance (ratio 1.25 and 30 s), PAR002 critical path, PAR004 dominant step (50% and 60 s), PAR005 duplicate work, PAR006 queue (60 s), SET001 setup overhead, CAC001 cache miss, RES001 underused runner, RES002 CPU saturation, RES003 memory pressure, RES004 I/O bound, REL003 timeout proximity (0.85), REG001 regression against history (15% and 20 s), CST001 cost. A detector that lacks its input reports itself in `Coverage.Skipped` and never as healthy.
+IDs and default thresholds follow the research catalog: PAR001 shard imbalance (ratio 1.25 and 30 s), PAR002 critical path, PAR004 dominant step (50% and 120 s), PAR005 duplicate work, PAR006 queue (60 s), SET001 setup overhead, CAC001 cache miss, RES001 underused runner, RES002 CPU saturation, RES003 memory pressure, RES004 I/O bound, REL003 timeout proximity (0.85), REG001 regression against history (15% and 20 s), CST001 cost. A detector that lacks its input reports itself in `Coverage.Skipped` and never as healthy.
 
 ## Rules for every contributor
 
