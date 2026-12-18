@@ -3,7 +3,7 @@ import { useDiagnosisQuery } from './api'
 import { runHref } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import type { JobView, RunView } from '../../model/types'
+import type { JobView, RunView, Mode } from '../../model/types'
 import { Cell, ErrorState, Icon, Skeleton, RouteLink } from '../../ui'
 import { deliveryLabel, groupFailures } from './derive'
 import { FailureCard } from './FailureCard'
@@ -15,7 +15,7 @@ const failedRun = (view: RunView): boolean =>
   view.run.conclusion === 'timed_out' ||
   (view.jobs ?? []).some((j: JobView) => j.conclusion === 'failure' || j.conclusion === 'timed_out')
 
-export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: string }) => {
+export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => {
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const { data, isLoading, error } = useDiagnosisQuery(key, {
     ...poll(view.run.status === 'completed' || mode === 'demo' ? 0 : 15000),

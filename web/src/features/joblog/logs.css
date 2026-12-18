@@ -80,10 +80,6 @@
   font-weight: 600;
   text-align: end;
 }
-.btn.is-on {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 
 .log-loose {
   display: grid;

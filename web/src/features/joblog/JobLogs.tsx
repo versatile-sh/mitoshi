@@ -1,8 +1,8 @@
 import { poll } from '../../api/api'
 import { useMemo } from 'react'
 import type { LogFocus } from '../../app/route'
-import { problemOf } from '../../model/problem'
-import type { JobView, RunView } from '../../model/types'
+import { toProblem } from '../../lib/problem'
+import type { JobView, RunView, Mode } from '../../model/types'
 import { ErrorState, Skeleton } from '../../ui'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { useJobLogQuery } from './api'
@@ -22,7 +22,7 @@ export const JobLogs = ({
   view: RunView
   job: JobView
   drift: number
-  mode: string
+  mode: Mode
   focus: LogFocus
   link: LogLink
 }) => {
@@ -30,7 +30,7 @@ export const JobLogs = ({
   const running = job.status === 'in_progress'
   const waiting = job.status !== 'completed'
   const { data, error, isLoading } = useJobLogQuery(
-    { ...runKey, job: job.id, phase: waiting ? 'running' : 'done' },
+    { ...runKey, job: job.id },
     { ...poll(waiting && mode !== 'demo' ? 5000 : 0) },
   )
   const { data: diagnosis } = useDiagnosisQuery(runKey)
@@ -46,7 +46,7 @@ export const JobLogs = ({
 
   if (isLoading) return <Skeleton lines={8} />
   if (error) {
-    const problem = problemOf(error)
+    const problem = toProblem(error)
     if (problem.code === 'not_ready' || (waiting && problem.status === 404))
       return <NotReady view={view} job={job} drift={drift} mode={mode} />
     return <ErrorState error={error} />

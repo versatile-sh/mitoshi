@@ -26,8 +26,11 @@ describe('toProblem', () => {
   it('explains a network failure', () => {
     expect(toProblem({ status: 'FETCH_ERROR', error: 'x' }).code).toBe('upstream_unavailable')
   })
+  it('maps a bare 404 to not_found', () => {
+    expect(toProblem({ status: 404 }).code).toBe('not_found')
+  })
   it('falls back on a bare status', () => {
-    expect(toProblem({ status: 502, data: 'bad gateway' }).title).toBe('Request failed (HTTP 502)')
+    expect(toProblem({ status: 502, data: 'bad gateway' }).title).toBe('The service is unreachable')
   })
   it('survives a non-object error', () => {
     expect(toProblem(undefined).code).toBe('internal')

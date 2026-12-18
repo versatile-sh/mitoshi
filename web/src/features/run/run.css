@@ -749,15 +749,6 @@
   color: var(--muted);
   font-size: var(--text-meta);
 }
-.insight-todo {
-  padding: var(--space-2);
-  border-radius: var(--radius-key);
-  background: var(--sunken);
-  font-size: var(--text-label);
-}
-.insight-todo b {
-  margin-inline-end: var(--space-1);
-}
 .insight-details summary {
   color: var(--muted);
   font-size: var(--text-meta);

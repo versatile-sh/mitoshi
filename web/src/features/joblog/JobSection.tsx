@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { JobPane, LogFocus } from '../../app/route'
-import type { JobView, RunView } from '../../model/types'
+import type { JobView, RunView, Mode } from '../../model/types'
 import { Cell, LinkButton, Segmented } from '../../ui'
 import { duration } from '../../lib/format'
 import { JobPanel } from '../run/JobPanel'
@@ -21,7 +21,7 @@ export const JobSection = ({
   view: RunView
   job: JobView
   drift: number
-  mode: string
+  mode: Mode
   focus: LogFocus
   pane: JobPane
   onPane: (pane: JobPane) => void

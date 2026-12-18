@@ -1,6 +1,6 @@
 import { poll, useSamplesQuery } from '../../api/api'
 import { bytes, duration, pct, signedDuration } from '../../lib/format'
-import type { JobView, RunView, StepView } from '../../model/types'
+import type { JobView, RunView, StepView, Mode } from '../../model/types'
 import { Badge, Cell, Icon, LinkButton, Meter, Note, ShareBar, StatusIcon, Table, Th, Tip } from '../../ui'
 import { stepDuration } from './derive'
 import { Footprint } from './Footprint'
@@ -62,7 +62,7 @@ export const JobPanel = ({
   view: RunView
   job: JobView
   drift: number
-  mode: string
+  mode: Mode
 }) => {
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt, job: job.id }
   const { currentData: samples } = useSamplesQuery(key, {

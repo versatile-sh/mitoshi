@@ -58,7 +58,7 @@ export const LoginPage = ({ error }: { error?: string }) => {
   return (
     <main className="lg-page">
       <section className="lg-card" aria-labelledby="lg-title">
-        <header className="lg-head">
+        <header className="login-head">
           <Logo size={40} />
           <Wordmark />
         </header>

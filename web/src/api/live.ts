@@ -11,6 +11,7 @@ const subscribe = (
   url: string | null,
   onEvent: (e: LiveEvent) => void,
   onState: (s: LiveState) => void,
+  onReconnect: () => void,
 ): (() => void) => {
   if (!url) {
     onState('static')
@@ -18,14 +19,22 @@ const subscribe = (
   }
   const es = new EventSource(url)
   onState('connecting')
-  const open = () => onState('live')
-  const fail = () => onState(es.readyState === EventSource.CLOSED ? 'static' : 'retrying')
+  let dropped = false
+  const open = () => {
+    onState('live')
+    if (dropped) onReconnect()
+    dropped = false
+  }
+  const fail = () => {
+    dropped = true
+    onState(es.readyState === EventSource.CLOSED ? 'static' : 'retrying')
+  }
   const message = (m: MessageEvent<string>) => {
     try {
       const e: unknown = JSON.parse(m.data)
       if (isLiveEvent(e)) onEvent(e)
     } catch {
-      onState('retrying')
+      return
     }
   }
   es.addEventListener('open', open)
@@ -41,14 +50,22 @@ const subscribe = (
 
 const useStream = (url: string | null, accept: (e: LiveEvent) => void): LiveState => {
   const dispatch = useAppDispatch()
-  const [state, setState] = useState<LiveState>('connecting')
+  const [state, setState] = useState<LiveState>(url === null ? 'static' : 'connecting')
   const onEvent = useEffectEvent(accept)
+  const onReconnect = useEffectEvent(() => {
+    void dispatch(api.util.invalidateTags(['Live']))
+  })
   useEffect(
     function syncEventStream() {
-      const stop = subscribe(url, onEvent, (s) => {
-        setState(s)
-        dispatch(setLive({ state: s, at: Date.now() }))
-      })
+      const stop = subscribe(
+        url,
+        onEvent,
+        (s) => {
+          setState(s)
+          dispatch(setLive({ state: s, at: Date.now() }))
+        },
+        onReconnect,
+      )
       return () => {
         stop()
         dispatch(setLive({ state: 'connecting', at: null }))
@@ -73,6 +90,11 @@ export const useLiveRun = (key: RunKey): LiveState => {
   return useStream(currentTransport().stream({ repo, id, attempt }), (e) => {
     if (e.type !== 'run.view' && e.type !== 'run.completed') return
     if (!isRunView(e.data)) return
-    void dispatch(api.util.upsertQueryData('run', { repo, id, attempt }, e.data))
+    const view = e.data
+    dispatch(
+      api.util.updateQueryData('run', { repo, id, attempt }, (cached) =>
+        view.rev > cached.rev ? view : cached,
+      ),
+    )
   })
 }

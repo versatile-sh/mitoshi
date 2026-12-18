@@ -1,5 +1,6 @@
 import { createApi, fetchBaseQuery, type BaseQueryFn } from '@reduxjs/toolkit/query/react'
 import type { RunSummary, RunView, Sample, TrendPoint } from '../model/types'
+import { isRunSummaries, isRunView, isSamples, isTrendPoints } from '../model/guards'
 import { redirectToLogin } from '../features/login/redirect'
 import { createTransport, type Transport } from './transport'
 
@@ -36,6 +37,14 @@ const baseQuery: BaseQueryFn<Arg> = async (arg, api, extra) => {
 
 export const poll = (ms: number) => ({ pollingInterval: ms, skipPollingIfUnfocused: true as const })
 
+const narrow =
+  <T>(guard: (v: unknown) => v is T, what: string, empty?: () => T) =>
+  (body: unknown): T => {
+    if (body === null && empty) return empty()
+    if (!guard(body)) throw new Error(`Unexpected ${what} payload from the server`)
+    return body
+  }
+
 export type RunKey = { repo: string; id: number; attempt: number }
 
 export const api = createApi({
@@ -48,12 +57,17 @@ export const api = createApi({
     runs: b.query<RunSummary[], { repo: string }>({
       query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),
       providesTags: ['Live'],
+      transformResponse: narrow(isRunSummaries, 'runs', () => []),
     }),
     run: b.query<RunView, RunKey>({
       query: ({ repo, id, attempt }) => ({ path: 'run', params: { repo, id, attempt } }),
+      providesTags: ['Live'],
+      transformResponse: narrow(isRunView, 'run'),
     }),
     samples: b.query<Sample[], RunKey & { job: number }>({
       query: ({ repo, id, attempt, job }) => ({ path: 'run/samples', params: { repo, id, attempt, job } }),
+      providesTags: ['Live'],
+      transformResponse: narrow(isSamples, 'samples', () => []),
     }),
     trends: b.query<TrendPoint[], { repo: string; workflow?: string; since?: string; until?: string }>({
       query: ({ repo, workflow, since, until }) => ({
@@ -61,6 +75,7 @@ export const api = createApi({
         params: { repo, workflow, since, until, limit: 30 },
       }),
       providesTags: ['Live'],
+      transformResponse: narrow(isTrendPoints, 'trends', () => []),
     }),
   }),
 })

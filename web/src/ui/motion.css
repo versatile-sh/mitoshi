@@ -114,7 +114,6 @@ html[data-vt] .shell-content > main {
 .auto-height[data-ready] {
   transition: block-size var(--duration-settle) var(--ease-settle);
 }
-.nav-item,
 .btn,
 .tab {
   transition:

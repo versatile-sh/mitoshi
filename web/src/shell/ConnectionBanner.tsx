@@ -1,3 +1,4 @@
+import type { Mode } from '../model/types'
 import { useState } from 'react'
 import { useConfig } from '../app/config'
 import { useAppSelector } from '../app/hooks'
@@ -8,7 +9,7 @@ import { Banner, Collapse, useLinger } from '../ui'
 
 export type Outage = 'reconnecting' | 'offline'
 
-export const outageOf = (mode: string, live: string, unreachable: boolean): Outage | null => {
+export const outageOf = (mode: Mode, live: string, unreachable: boolean): Outage | null => {
   if (mode === 'demo') return null
   if (live === 'retrying') return 'reconnecting'
   if (unreachable) return 'offline'

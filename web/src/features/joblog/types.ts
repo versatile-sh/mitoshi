@@ -5,7 +5,6 @@ export type LogKey = {
   id: number
   attempt: number
   job: number
-  phase: 'running' | 'done'
 }
 
 export type LineLevel = 'plain' | 'error' | 'warning' | 'notice' | 'command' | 'debug'
