@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites>
+  <testsuite name="pytest" tests="2" failures="1">
+    <testcase classname="tests.test_billing" name="test_invoice_total" file="tests/test_billing.py" line="9" time="0.01">
+      <failure message="assert 15 == 16">def test_invoice_total():
+&gt;       assert inv.total() == 16
+E       assert 15 == 16</failure>
+    </testcase>
+    <testcase classname="tests.test_billing" name="test_ok" time="0.00"/>
+  </testsuite>
+  <testsuite name="other">
+    <testcase classname="A" name="b"><error message="boom" type="RuntimeError">trace line</error></testcase>
+  </testsuite>
+</testsuites>

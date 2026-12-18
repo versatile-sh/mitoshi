@@ -47,6 +47,22 @@ func (m sourceMux) History(ctx context.Context, run model.Run, n int) ([]model.R
 	return m.pick(run.Repo).History(ctx, run, n)
 }
 
+func (m sourceMux) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
+	d, ok := m.pick(repo).(diagSource)
+	if !ok {
+		return model.JobLog{}, model.ErrLogGone
+	}
+	return d.JobLog(ctx, repo, jobID, completed)
+}
+
+func (m sourceMux) Annotations(ctx context.Context, repo string, jobID int64) ([]model.Annotation, error) {
+	d, ok := m.pick(repo).(diagSource)
+	if !ok {
+		return nil, nil
+	}
+	return d.Annotations(ctx, repo, jobID)
+}
+
 type sampleMux struct{ local, remote model.SampleSource }
 
 func (m sampleMux) Samples(ctx context.Context, run model.Run) (map[int64][]model.Sample, error) {

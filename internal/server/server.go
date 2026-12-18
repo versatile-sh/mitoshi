@@ -145,6 +145,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/run", s.handleRun)
 	mux.HandleFunc("GET /api/run/samples", s.handleSamples)
 	mux.HandleFunc("GET /api/run/analysis", s.handleAnalysis)
+	mux.HandleFunc("GET /api/run/logs", s.handleLogs)
+	mux.HandleFunc("GET /api/run/diagnosis", s.handleDiagnosis)
 	mux.HandleFunc("GET /api/trends", s.handleTrends)
 	mux.HandleFunc("GET /api/overview", s.handleOverview)
 	mux.HandleFunc("GET /api/prs", s.handlePRs)

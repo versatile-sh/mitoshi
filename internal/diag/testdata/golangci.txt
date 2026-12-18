@@ -1,0 +1,13 @@
+##[group]Run golangci/golangci-lint-action@v6
+##[endgroup]
+internal/api/handler.go:31:2: SA4006: this value of `err` is never used (staticcheck)
+	err := doThing()
+	^
+internal/api/handler.go:88:15: Error return value of `w.Write` is not checked (errcheck)
+		w.Write(buf)
+		       ^
+internal/api/model.go:12:1: undefined: Foo (typecheck)
+3 issues:
+* errcheck: 1
+* staticcheck: 1
+* typecheck: 1

@@ -61,7 +61,30 @@ func (s *Server) configRepos() []string {
 	return repos
 }
 
+type failFunc func(w http.ResponseWriter, r *http.Request, code int, msg string)
+
+func plainFail(w http.ResponseWriter, r *http.Request, code int, msg string) {
+	writeProblem(w, r, code, msg)
+}
+
+func problemFail(w http.ResponseWriter, r *http.Request, code int, msg string) {
+	kind := "bad_request"
+	switch code {
+	case http.StatusUnauthorized:
+		kind = "unauthorized"
+	case http.StatusForbidden:
+		kind = "forbidden"
+	case http.StatusNotFound:
+		kind = "not_found"
+	}
+	diagProblem(w, r, code, kind, http.StatusText(code), msg, 0)
+}
+
 func (s *Server) authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...Action) bool {
+	return s.authorizeWith(w, r, plainFail, repo, actions...)
+}
+
+func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail failFunc, repo string, actions ...Action) bool {
 	if !validRepo(repo) {
 		writeProblem(w, r, http.StatusBadRequest, "invalid repo")
 		return false
@@ -92,7 +115,7 @@ func intParam(r *http.Request, name string, def, lo, hi int) int {
 	return min(max(v, lo), hi)
 }
 
-func runParams(w http.ResponseWriter, r *http.Request) (repo string, id int64, attempt int, ok bool) {
+func runParams(w http.ResponseWriter, r *http.Request, fail failFunc) (repo string, id int64, attempt int, ok bool) {
 	q := r.URL.Query()
 	repo = q.Get("repo")
 	id, err := strconv.ParseInt(q.Get("id"), 10, 64)
@@ -135,8 +158,12 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) view(w http.ResponseWriter, r *http.Request, actions ...Action) (model.RunView, bool) {
-	repo, id, attempt, ok := runParams(w, r)
-	if !ok || !s.authorize(w, r, repo, actions...) {
+	return s.viewWith(w, r, plainFail, actions...)
+}
+
+func (s *Server) viewWith(w http.ResponseWriter, r *http.Request, fail failFunc, actions ...Action) (model.RunView, bool) {
+	repo, id, attempt, ok := runParams(w, r, fail)
+	if !ok || !s.authorizeWith(w, r, fail, repo, actions...) {
 		return model.RunView{}, false
 	}
 	v, err := s.deps.Hub.View(r.Context(), repo, id, attempt)

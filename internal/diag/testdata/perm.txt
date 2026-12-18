@@ -1,0 +1,5 @@
+##[group]Run gh pr comment 42 --body "$MSG"
+gh pr comment 42 --body "$MSG"
+##[endgroup]
+GraphQL: Resource not accessible by integration (addComment)
+##[error]Process completed with exit code 1.

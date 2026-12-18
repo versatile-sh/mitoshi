@@ -21,14 +21,17 @@ var severityRank = map[string]int{
 }
 
 // Engine computes run views; every field but Source may be nil or zero.
+// When Source also serves job logs and annotations, DiagTimeout (default 10 s) bounds the failure diagnosis of a view.
 type Engine struct {
-	Source    model.Source
-	Samples   model.SampleSource
-	Detectors []model.Detector
-	Store     model.Store
-	Config    model.Config
-	Now       func() time.Time
+	Source      model.Source
+	Samples     model.SampleSource
+	Detectors   []model.Detector
+	Store       model.Store
+	Config      model.Config
+	Now         func() time.Time
+	DiagTimeout time.Duration
 
+	diags  diagCache
 	latest latestSummaries
 }
 
@@ -108,6 +111,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 		}
 		in.Samples = s
 	}
+	in.Diagnosis = e.diagnosis(ctx, run, in.History)
 	analysis := detect.Analyze(in, e.detectors())
 	analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, notes...)
 	if e.Store != nil {

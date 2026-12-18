@@ -1,0 +1,8 @@
+panic: test timed out after 10m0s
+	running tests:
+		TestSlowSync (10m0s)
+
+goroutine 34 [running]:
+testing.(*M).startAlarm.func1()
+	/usr/local/go/src/testing/testing.go:2366 +0x385
+FAIL	github.com/acme/svc/internal/sync	600.012s
