@@ -1,30 +1,14 @@
-import { useState } from 'react'
 import { Segmented } from '../../ui'
+import { usePersisted } from './usePersisted'
 
 export type RunViewMode = 'timeline' | 'canvas'
 
 const KEY = 'va-run-view'
 
-const read = (): RunViewMode => {
-  try {
-    return localStorage.getItem(KEY) === 'canvas' ? 'canvas' : 'timeline'
-  } catch {
-    return 'timeline'
-  }
-}
+const MODES: readonly RunViewMode[] = ['timeline', 'canvas']
 
-export const useRunViewPref = (): [RunViewMode, (v: RunViewMode) => void] => {
-  const [mode, setMode] = useState<RunViewMode>(read)
-  const set = (v: RunViewMode) => {
-    setMode(v)
-    try {
-      localStorage.setItem(KEY, v)
-    } catch {
-      return
-    }
-  }
-  return [mode, set]
-}
+export const useRunViewPref = (): [RunViewMode, (v: RunViewMode) => void] =>
+  usePersisted<RunViewMode>(KEY, 'timeline', MODES)
 
 export const ViewToggle = ({
   value,
