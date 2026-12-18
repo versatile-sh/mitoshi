@@ -129,6 +129,7 @@ type ShardSet struct {
 }
 
 // RunView is everything the interface shows for one run, recomputed on every change.
+// Diagnosis is the failure diagnosis for in-process callers such as the prompt builders; it is nil when unavailable and never serialized.
 type RunView struct {
 	Run       Run        `json:"run"`
 	Jobs      []JobView  `json:"jobs"`
@@ -140,6 +141,7 @@ type RunView struct {
 	HasSample bool       `json:"has_samples"`
 	Rev       int64      `json:"rev"`
 	At        time.Time  `json:"at"`
+	Diagnosis *Diagnosis `json:"-"`
 }
 
 // RunSummary is one row of the runs list.

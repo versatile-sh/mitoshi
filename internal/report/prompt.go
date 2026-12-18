@@ -21,26 +21,10 @@ const (
 	findingCap     = 25
 )
 
-// Failure is one diagnosed failure of a run; its JSON tags match the diagnosis API.
-type Failure struct {
-	ID         string   `json:"id"`
-	JobID      int64    `json:"job_id"`
-	StepNumber int      `json:"step_number,omitempty"`
-	Kind       string   `json:"kind"`
-	Tool       string   `json:"tool,omitempty"`
-	Title      string   `json:"title"`
-	Test       string   `json:"test,omitempty"`
-	File       string   `json:"file,omitempty"`
-	Line       int      `json:"line,omitempty"`
-	Message    string   `json:"message"`
-	Excerpt    []string `json:"excerpt"`
-	Hint       string   `json:"hint"`
-}
-
 // PromptInput is what Prompt renders: the run view, its diagnosed failures and the raw workflow file, either of the last two may be empty.
 type PromptInput struct {
 	View         model.RunView
-	Failures     []Failure
+	Failures     []model.Failure
 	WorkflowYAML string
 }
 
@@ -171,8 +155,9 @@ func renderPrompt(in PromptInput, lim promptLimits) string {
 }
 
 type failureRow struct {
-	Failure
+	model.Failure
 	job  string
+	jobs []string
 	step string
 }
 
@@ -189,7 +174,14 @@ func failureList(in PromptInput) []failureRow {
 	covered := map[int64]bool{}
 	for _, f := range in.Failures {
 		covered[f.JobID] = true
-		rows = append(rows, failureRow{Failure: f, job: names[f.JobID], step: steps[[2]int64{f.JobID, int64(f.StepNumber)}]})
+		row := failureRow{Failure: f, job: names[f.JobID], step: steps[[2]int64{f.JobID, int64(f.StepNumber)}]}
+		for _, id := range f.JobIDs {
+			covered[id] = true
+			if n := names[id]; n != "" {
+				row.jobs = append(row.jobs, n)
+			}
+		}
+		rows = append(rows, row)
 	}
 	for _, j := range in.View.Jobs {
 		if covered[j.ID] || (j.Conclusion != model.ConclusionFailure && j.Conclusion != model.ConclusionTimedOut) {
@@ -215,6 +207,9 @@ func writeFailure(b *strings.Builder, f failureRow, excerpt int) {
 	}
 	fmt.Fprintf(b, "### %s\n\n", line(title, fieldCap))
 	fmt.Fprintf(b, "- job: %s\n", line(f.job, fieldCap))
+	if len(f.jobs) > 1 {
+		fmt.Fprintf(b, "- same failure in %d jobs: %s\n", len(f.jobs), line(strings.Join(f.jobs, ", "), 2*fieldCap))
+	}
 	if f.step != "" {
 		fmt.Fprintf(b, "- step: %s\n", line(f.step, fieldCap))
 	}
@@ -323,6 +318,9 @@ func writeSnippets(b *strings.Builder, in PromptInput, fails []failureRow, maxLi
 	for _, f := range fails {
 		if f.job != "" {
 			want[f.job] = true
+		}
+		for _, n := range f.jobs {
+			want[n] = true
 		}
 	}
 	jobName := map[int64]string{}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"testing"
 
 	"github.com/versatile-sh/versatile-actions/internal/model"
@@ -333,5 +334,20 @@ func TestDiffOnlyInOneSide(t *testing.T) {
 	rows := diff(a, b)
 	if len(rows) != 2 || rows[0].BS != nil || rows[0].DeltaS != nil || rows[1].AS != nil || rows[1].DeltaS != nil {
 		t.Fatalf("rows = %+v", rows)
+	}
+}
+
+func TestFixPromptUsesTheDiagnosis(t *testing.T) {
+	t.Parallel()
+	b := newBackend()
+	url := "https://github.com/o/r/actions/runs/9"
+	v := b.views[url]
+	v.Diagnosis = &model.Diagnosis{Failures: []model.Failure{{ID: "f1", JobID: 5, Kind: model.FailDependency, Title: "Command not found: vtc", Hint: "install it"}}}
+	b.views[url] = v
+	c := start(t, b)
+	out, isErr := c.call(1, "get_fix_prompt", `{"url":"`+url+`"}`)
+	prompt, _ := out["prompt"].(string)
+	if isErr || !strings.Contains(prompt, "Command not found: vtc") || !strings.Contains(prompt, "install it") {
+		t.Errorf("prompt lacks the diagnosed failure (error %v):\n%s", isErr, prompt)
 	}
 }

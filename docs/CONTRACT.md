@@ -43,7 +43,7 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/vers
 | `internal/github` | `NewPRSource`, `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError`, `NewDiagSource`, `DiagSource.JobLog`, `DiagSource.Annotations`, `DiagSource.CheckSuites`, `DiagSource.Deliveries`, `DiagSource.WorkflowJobs`, `AppTokens.Deliveries`, `DeliveryIssues` |
 | `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…`; `WithTenant`, `Retention.Apply`, `Reader`, `Pruner`, `ErrInvalidRef`, `ErrTenantMismatch` |
 | `internal/detect` | `Register`, `Catalog`, `Build`, `ApplyThresholds`, `CheckThreshold`, `Tunables`, `Param`, `CompileRule`, `ParseCond`, `NewExternal`, `All`, `DefaultConfig`, `Resolve`, `Analyze`, `TotalsOf`, `CriticalPath`, `ShardSets`, `Imbalanced`, `StepKind`, `StepWindow`, `WindowFootprint`, `Saturation`, `HistoryDurations` |
-| `internal/diag` | `Diagnose`, `Split`, `Lines`, `StripANSI`, `ParseJUnit`, `MarkFlaky`, `Inferred`, `Key` |
+| `internal/diag` | `Diagnose`, `Split`, `Lines`, `StripANSI`, `ParseJUnit`, `MarkFlaky`, `Refine`, `Inferred`, `Key` |
 | `internal/view` | `Build` |
 | `internal/engine` | `New`, `Engine.View`, `Engine.Summary` |
 | `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch` |
@@ -159,4 +159,4 @@ IDs and default thresholds follow the research catalog: PAR001 shard imbalance (
 
 The sampler stores per process I/O rates (`Proc.io_read_bps`, `io_write_bps`, bytes per second, top processes only, 0 on the first observation of a process), `TestProgress.tasks` (only what finished since the previous sample) and `Sample.overhead` (`cpu_s` cumulative CPU-seconds and `rss_peak` bytes of the sampler process, from `getrusage`). The step summary table has a `Sampler overhead` row.
 
-The MCP tool `get_fix_prompt` returns the same prompt as `format=prompt` in `prompt`. Failures use the diagnosis when a caller passes `report.PromptInput.Failures`; otherwise the failed jobs and steps of the view.
+The MCP tool `get_fix_prompt` returns the same prompt as `format=prompt` in `prompt`. Failures are `model.Failure` values from the engine diagnosis (`RunView.Diagnosis`, never serialized, set by `Engine.View`), also used by `format=prompt`; without a diagnosis the prompt lists the failed jobs and steps of the view. `model.Failure` gained, additively, `job_ids` and `count` (identical failures of sibling jobs collapsed into one, `job_id` stays the first), `upstream` (failure ids a `gate` failure aggregates) and the kind `gate`. The web mirror (`web/src/features/diagnosis/types.ts`, `derive.ts`, `FailureCard.tsx`) still needs `job_ids`, `count`, `upstream` and `gate` in `FailureKind`, its rank, label, icon and tone maps.

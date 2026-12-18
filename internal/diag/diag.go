@@ -189,6 +189,9 @@ func genericFailure(seg Segment) model.Failure {
 	from := max(0, last-15)
 	f.Excerpt = append([]string(nil), seg.Lines[from:last+1]...)
 	f.LogLine = seg.First + last
+	if code, ok := exitCodeOf(f.Message); ok {
+		return classifyExit(f, seg, code)
+	}
 	return f
 }
 

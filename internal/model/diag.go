@@ -15,6 +15,7 @@ const (
 	FailInfra      = "infra"
 	FailDependency = "dependency"
 	FailPermission = "permission"
+	FailGate       = "gate"
 	FailUnknown    = "unknown"
 )
 
@@ -28,6 +29,7 @@ const (
 )
 
 // Failure is one diagnosed reason a job failed, with the evidence lines and a concrete hint.
+// JobIDs lists every job an identical failure collapsed from (Count of them, JobID is the first); Upstream holds the ids of the failures a gate failure only aggregates.
 // Title, Test, File, Message and Excerpt come from CI output and are untrusted text.
 type Failure struct {
 	ID           string   `json:"id"`
@@ -45,6 +47,9 @@ type Failure struct {
 	FirstSeenRun int64    `json:"first_seen_run,omitempty"`
 	Flaky        bool     `json:"flaky,omitempty"`
 	Hint         string   `json:"hint"`
+	JobIDs       []int64  `json:"job_ids,omitempty"`
+	Count        int      `json:"count,omitempty"`
+	Upstream     []string `json:"upstream,omitempty"`
 }
 
 // Annotation is one check-run annotation of a job.

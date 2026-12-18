@@ -272,6 +272,9 @@ func (t *toolbox) getFixPrompt(ctx context.Context, args json.RawMessage) (any, 
 		return nil, err
 	}
 	in := report.PromptInput{View: v}
+	if v.Diagnosis != nil {
+		in.Failures = v.Diagnosis.Failures
+	}
 	if wt, ok := t.b.(interface {
 		WorkflowText(context.Context, model.Run) (string, error)
 	}); ok {
