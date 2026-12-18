@@ -68,6 +68,14 @@ export const RepoCard = ({ card }: { card: RepoCardData }) => {
           {card.running}
           <span className="muted repo-stat-sub"> · {card.queued} queued</span>
         </RepoStat>
+        {card.runs !== undefined && (
+          <RepoStat
+            label="Runs"
+            tip="Runs created in the selected range, counted beyond the recent runs the list keeps"
+          >
+            {card.runs}
+          </RepoStat>
+        )}
         <RepoStat
           label="Failed 24 h"
           tip="Runs that failed or timed out in the last 24 hours"

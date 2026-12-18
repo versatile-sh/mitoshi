@@ -166,3 +166,39 @@ func TestSourceHistory(t *testing.T) {
 		t.Error("want error without workflow path")
 	}
 }
+
+func TestSourceCountRunsReadsTotalCountsWithOneRunPerRequest(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var queries []string
+	s, _ := newSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		queries = append(queries, r.URL.RawQuery)
+		mu.Unlock()
+		total := 640
+		switch r.URL.Query().Get("status") {
+		case "failure":
+			total = 31
+		case "timed_out":
+			total = 4
+		}
+		_, _ = fmt.Fprintf(w, `{"total_count":%d,"workflow_runs":[]}`, total)
+	}))
+	got, err := s.(model.RunCounter).CountRuns(context.Background(), "o/r", time.Date(2026, 12, 11, 12, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Total != 640 || got.Failed != 35 {
+		t.Fatalf("count = %+v, want total 640 failed 35", got)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(queries) != 3 {
+		t.Fatalf("requests = %v", queries)
+	}
+	for _, q := range queries {
+		if !strings.Contains(q, "per_page=1") || !strings.Contains(q, "created=%3E%3D2026-12-11T12%3A00%3A00Z") {
+			t.Fatalf("query = %s", q)
+		}
+	}
+}

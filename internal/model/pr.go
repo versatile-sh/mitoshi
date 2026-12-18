@@ -99,6 +99,8 @@ type RepoCard struct {
 	Running       int          `json:"running"`
 	Queued        int          `json:"queued"`
 	Failed24h     int          `json:"failed_24h"`
+	Runs          int          `json:"runs"`
+	FailedRuns    int          `json:"failed_runs"`
 	SuccessRate7d *float64     `json:"success_rate_7d"`
 	P50DurationS  *float64     `json:"p50_duration_s"`
 	P50TrendPct   *float64     `json:"p50_trend_pct"`
@@ -110,6 +112,7 @@ type RepoCard struct {
 // OverviewSummary aggregates the completed runs in the overview window across the visible repositories.
 type OverviewSummary struct {
 	QueueP50S float64  `json:"queue_p50_s"`
+	Runs      int      `json:"runs"`
 	CostUSD   *float64 `json:"cost_usd"`
 	CostRuns  int      `json:"cost_runs"`
 }

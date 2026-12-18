@@ -298,6 +298,26 @@ func (f *fileStore) ListRuns(ctx context.Context, repo string, opt model.ListOpt
 	return limitRuns(out, opt.Limit), nil
 }
 
+// CountRuns counts every stored run of repo created at or after since, however many there are.
+func (f *fileStore) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	var c model.RunCount
+	if _, err := tenantForRepo(ctx, repo); err != nil {
+		return c, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	idx, err := f.index(repo)
+	if err != nil {
+		return c, err
+	}
+	for _, r := range idx.runs {
+		if r.Repo == repo {
+			c = countRun(c, r, since)
+		}
+	}
+	return c, nil
+}
+
 func (f *fileStore) PutSamples(ctx context.Context, ref model.RunRef, s []model.Sample) error {
 	if err := validRef(ref); err != nil {
 		return err

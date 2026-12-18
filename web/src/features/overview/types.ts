@@ -12,6 +12,7 @@ export type RepoCardData = {
   running: number
   queued: number
   failed_24h: number
+  runs?: number
   success_rate_7d: number | null
   p50_duration_s: number | null
   p50_trend_pct: number | null
@@ -20,7 +21,7 @@ export type RepoCardData = {
   sparkline: SparkRun[]
 }
 
-export type OverviewSummary = { queue_p50_s: number | null; cost_usd: number | null }
+export type OverviewSummary = { queue_p50_s: number | null; cost_usd: number | null; runs?: number }
 
 export type Overview = { repos: RepoCardData[]; at: string; summary?: OverviewSummary }
 

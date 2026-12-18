@@ -141,6 +141,14 @@ func (r *rotating) ListRuns(ctx context.Context, repo string, opt model.ListOpti
 	return src.ListRuns(ctx, repo, opt)
 }
 
+func (r *rotating) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return model.RunCount{}, err
+	}
+	return src.CountRuns(ctx, repo, since)
+}
+
 func (r *rotating) GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
 	src, _, err := r.get(ctx)
 	if err != nil {
