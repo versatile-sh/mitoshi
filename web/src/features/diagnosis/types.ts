@@ -1,0 +1,60 @@
+export type FailureKind =
+  | 'test'
+  | 'lint'
+  | 'build'
+  | 'timeout'
+  | 'cancelled'
+  | 'infra'
+  | 'dependency'
+  | 'permission'
+  | 'unknown'
+
+export type Failure = {
+  id: string
+  job_id: number
+  step_number?: number
+  kind: FailureKind
+  tool?: string
+  title: string
+  test?: string
+  file?: string
+  line?: number
+  message: string
+  excerpt: string[] | null
+  log_line?: number
+  first_seen_run?: number
+  flaky?: boolean
+  hint: string
+}
+
+export type AnnotationLevel = 'failure' | 'warning' | 'notice'
+
+export type Annotation = {
+  job_id: number
+  level: AnnotationLevel
+  path?: string
+  start_line?: number
+  end_line?: number
+  title?: string
+  message: string
+}
+
+export type DeliveryKind =
+  | 'webhook_failed'
+  | 'webhook_missing'
+  | 'runner_offline'
+  | 'queued_too_long'
+  | 'rate_limited'
+
+export type DeliveryIssue = {
+  kind: DeliveryKind
+  detail: string
+  at: string
+  delivery_id?: string
+}
+
+export type Diagnosis = {
+  failures: Failure[] | null
+  annotations: Annotation[] | null
+  delivery: DeliveryIssue[] | null
+}
