@@ -29,7 +29,7 @@ The server listens on `127.0.0.1:7788` only. History is in memory by default and
 | `trusted_proxies` | CIDRs whose `X-Forwarded-*` headers are believed |
 | `store` | `memory`, `file:<dir>` or a `postgres://` URL |
 | `repos` | Repositories (or owners) the server accepts events for |
-| `retention_days` | `samples` (default 30) and `analyses` (default 365); `0` keeps forever |
+| `retention_days` | `samples` (default 30) and `analyses` (default 365); zero selects the default. See [retention limitations](SECURITY-MODEL.md#retention) |
 | `github` | API URL, App id, private key file, installation id, webhook secret and OAuth client |
 | `session_key_env` | Name of the variable holding at least 32 random bytes that sign session cookies |
 | `oidc` | Issuer and audience that sampler tokens must carry |
@@ -110,7 +110,7 @@ Either terminate TLS in front (Ingress, Caddy, nginx) and list the proxy in `tru
 ## Backups
 
 - Postgres is the only state. Use `pg_dump -Fc versatile_actions` on a schedule, or your provider's point-in-time recovery; restore into a fresh database and start the server, which runs any missing migration.
-- The data is derived from GitHub: losing it loses history and trends, not source or logs. Retention (30 days of samples, 365 of analyses by default) bounds both the database and the exposure.
+- The data is derived from GitHub: losing it loses history and trends, not source or logs. Monitor growth and verify deletion independently. Sample pruning uses the analysis interval and the server does not schedule analysis or run pruning.
 - Back up the `audit` table with the same schedule and keep the dump at least as long as your audit policy.
 - A `file:` store is a directory: copy it while the process is stopped, or use a filesystem snapshot.
 

@@ -1,93 +1,92 @@
 # Security homologation checklist
 
-For teams that review versatile-actions before approving it. Each row names a control, where it is implemented and the
-evidence a reviewer can open. The threat model and data inventory are in [SECURITY-MODEL.md](SECURITY-MODEL.md); how to
-check a release is in [VERIFY.md](VERIFY.md); the machine-readable facts are in
-[security-insights.yml](../security-insights.yml).
+**Approval is pending.** Review the candidate tag, the exact archive and image digest, and the bank's deployment together. Retain the commit, evidence outputs, run IDs, reviewer, date and disposition for each row. Record a risk owner, compensating control and expiry for any exception.
 
-Status: **Implemented** means the control exists in the code or the repository settings and a test or workflow checks it.
-**Planned (#n)** means it is not delivered; the number is the tracking issue, and "no issue yet" means none was opened.
-Controls in `internal/` and `deploy/` are named by path; confirm them at the tag you approve.
+Run the read-only source checks from the repository root with Bash and ripgrep. **Implemented** identifies code, **Configured** identifies automation or policy, **Operator** requires deployment evidence and **Planned** identifies a gap. A matching source line cannot establish a successful run or an effective production control. For planned rows, the command identifies the gap or the evidence needed to close it.
 
-## Supply chain
+## Secure development and release
 
-| Control | Where | Evidence | Status |
+Use [NIST SSDF 1.1](https://csrc.nist.gov/pubs/sp/800/218/final) as the practice baseline and [SLSA 1.2 Build L3](https://slsa.dev/spec/v1.2/build-requirements) as the release target. The mapping covers selected practices. No certification or achieved build level is asserted.
+
+| Control | Implementation and boundary | Evidence command | Status |
 | --- | --- | --- | --- |
-| SBOM, SPDX 2.3 and CycloneDX 1.6, built from the binaries | `tools/release/sbom`, `tools/release/archives.sh` | Release assets `*_sbom.spdx.json` and `*_sbom.cdx.json`; [VERIFY.md](VERIFY.md#sbom) | Implemented (first release) |
-| SBOM of the dashboard's JavaScript packages | Release job `web` | Not in the Go SBOMs today | Planned (no issue yet) |
-| Build provenance (SLSA) for archives and image | `.github/workflows/release.yml`, `actions/attest-build-provenance` | `gh attestation verify`; bundle asset `*_provenance.sigstore.json` | Implemented (first release) |
-| Signing | Keyless Sigstore signatures from the attestations; no long-lived key | `gh attestation verify --signer-workflow` | Implemented (first release) |
-| Reproducible builds | `archives.sh`: `-trimpath`, `-buildvcs`, `CGO_ENABLED=0`, `go.mod` toolchain, sorted tar entries, commit-time mtimes | Rebuild the tag and compare `checksums.txt` | Implemented; no independent rebuild job yet (no issue yet) |
-| Release is manual, from a tag, draft only | `release.yml` (`workflow_dispatch`, version checked against the ref) | The workflow; maintainers publish the draft | Implemented |
-| Least-privilege workflow tokens | `permissions:` per workflow and per job | Read the workflows | Implemented |
-| Actions pinned to commit SHAs | Every `uses:` in `.github/workflows` | `grep -rn "uses:" .github/workflows` | Implemented |
-| Dependency licences | `dependency-review.yml` denies GPL, LGPL, AGPL, MPL, SSPL and EUPL on every pull request; the release tool refuses any non-permissive Go licence | Workflow runs; release job log | Implemented |
-| Known-vulnerable dependencies | `dependency-review.yml` fails on high severity; `security.yml` runs govulncheck; the release scans the binary with `govulncheck -mode=binary` | Workflow runs | Implemented |
-| Dependabot | `.github/dependabot.yml` (Go, npm, Actions), grouped weekly | The file; open and merged pull requests | Implemented |
-| OpenSSF Scorecard | `scorecard.yml`, results published | [scorecard.dev viewer](https://scorecard.dev/viewer/?uri=github.com/versatile-sh/versatile-actions) | Implemented |
-| CodeQL (Go, JavaScript/TypeScript, workflows) | `codeql.yml` | Code scanning alerts | Implemented |
-| Semgrep | `security.yml`, shared rules at a pinned tag, gating on new findings | Workflow runs | Implemented |
-| gosec through go-lint | `.config/lint/.golangci.yml`, run by `mise run check` | The lint config | Implemented |
-| Security Insights file validated against the 2.2.0 schema | `security-insights.yml`, `.github/workflows/security-insights.yml` | Workflow runs | Implemented |
-| Vulnerability disclosure | [SECURITY.md](../SECURITY.md): private reporting, response targets | The policy | Implemented |
+| SSDF PO.1, PO.2 · requirements and ownership | `SECURITY.md` defines scope and reporting. `.github/CODEOWNERS` assigns review responsibility. | `cat SECURITY.md .github/CODEOWNERS` | Configured |
+| PS.1 · source protection | Compare `.github/CODEOWNERS` with the repository's effective rules for the approved branch and tag. Require independent evidence of authorized changes. | `gh api --paginate repos/versatile-sh/versatile-actions/rulesets` | Operator |
+| PO.3, PO.4 · manual validation | `.github/workflows/` uses manual dispatch only. Obtain the completed runs for the reviewed SHA, including their conclusions. | `gh run list -R versatile-sh/versatile-actions --commit "$(git rev-parse HEAD)" --json workflowName,headSha,conclusion,url` | Configured |
+| PW.7, PW.8 · review and testing | `.github/workflows/` defines CodeQL, Semgrep, Scorecard, CI and Postgres checks. Inspect the manual dependency review's comparison range before relying on its results. | `cat .github/workflows/{codeql,security,scorecard,ci,dependency-review}.yml` | Configured |
+| PW.4 · dependency currency | `docs/DEPENDENCIES.md` inventories direct dependencies. `.github/dependabot.yml` covers Go, npm, Actions and Docker weekly, with minor and patch groups and a limit of ten per ecosystem. | `cat docs/DEPENDENCIES.md .github/dependabot.yml` | Configured |
+| PS.1 · action integrity and privileges | `tools/release/verify-actions.py` compares action SHA pins and version comments with GitHub tag commits. Inspect workflow token grants by job. | `python3 tools/release/verify-actions.py && rg -n -e 'permissions:' -e ': write' .github/workflows` | Configured |
+| PS.1 · tag resolution evidence | GitHub API access was unavailable at review time. Retain the matching tag and commit output for each distinct action in the workflows and composite action. | `python3 tools/release/verify-actions.py` | Planned |
+| PW.6 · repeatable archive inputs | `tools/release/archives.sh` and `.github/workflows/release.yml` fix the epoch, remove local paths and VCS stamping, and normalize archive metadata. | `rg -n -e SOURCE_DATE_EPOCH -e trimpath -e buildvcs -e mtime tools/release/archives.sh .github/workflows/release.yml` | Configured |
+| PW.6 · independent reproducibility | No independent builder comparison in `.github/workflows/release.yml`. Compare archive hashes against a clean rebuild. npm SBOM identifiers and timestamps vary. | `(cd rebuild && sha256sum --check <(grep -e '\.tar\.gz$' -e '\.zip$' ../release/checksums.txt))` | Planned |
+| RV.1, PW.4 · vulnerability and licence gates | Inspect the govulncheck and OSV steps in `.github/workflows/release.yml` and the Go and web licence checks. Accept only MIT, BSD, Apache or ISC terms. | `rg -ni -e govulncheck -e osv-scanner -e licen[cs]e .github/workflows/release.yml tools/release` | Configured |
+| PS.2, PS.3 · release integrity | `.github/workflows/release.yml` checks the version against the tag, uploads to a draft, signs archives and the image with keyless cosign, and attests provenance. Check the registry digest independently of draft publication. | `rg -n -e GITHUB_REF -e isDraft -e cosign -e attest-build-provenance -e checksums .github/workflows/release.yml` | Configured |
+| PS.3 · Go inventory | `tools/release/sbom/` derives SPDX and CycloneDX from linked modules. Bind the SBOMs to release subjects using `docs/VERIFY.md`. | `rg -n -i -e spdx -e cyclonedx -e attest-sbom tools/release/sbom .github/workflows/release.yml` | Configured |
+| PW.4 · npm inventory and dashboard review | The web checks in `.github/workflows/release.yml` need the missing manifest, lockfile and dashboard sources. `web/static/index.html` is a placeholder. Require both verified web SBOMs and review rendering of untrusted CI text. | `ls -l web/package.json web/pnpm-lock.yaml web/static/index.html` | Planned |
+| SLSA Build L3 · isolated, unforgeable provenance | `.github/workflows/release.yml` gives build jobs signing authority. Require a separately trusted provenance generator, an assessed isolated builder and evidence that build steps cannot forge the provenance. | `rg -n -e runs-on -e id-token -e attestations -e attest-build-provenance .github/workflows/release.yml` | Planned |
+| Release acceptance | Collect signed assets, attestation subjects and a successful verification transcript for the candidate. Follow `docs/VERIFY.md` for identity, tag and digest checks. | `cat docs/VERIFY.md` | Operator |
+| OpenSSF Security Insights | `SECURITY-INSIGHTS.yml` describes the project. Check the schema revision and validation evidence in `.github/workflows/security-insights.yml`. | `cat SECURITY-INSIGHTS.yml .github/workflows/security-insights.yml` | Configured |
 
-## Application
+## Server controls mapped to OWASP ASVS Level 2
 
-| Control | Where | Evidence | Status |
+The identifiers refer to [ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.flat.json). Review the team server separately from local CLI mode. Record applicability and independent results for all in-scope L1 and L2 requirements before claiming conformance.
+
+| Control | Implementation and boundary | Evidence command | Status |
 | --- | --- | --- | --- |
-| GitHub token never reaches the browser | `internal/server`, `internal/provider` | [SECURITY-MODEL.md](SECURITY-MODEL.md#token-handling); server tests | Implemented |
-| OIDC validation on sample ingest: issuer and audience pinned, run identity from claims | `internal/server/oidc.go`, `ingest.go` | `oidc_test.go` | Implemented |
-| Webhook HMAC, constant-time compare | `internal/server/webhook.go` | `webhook_test.go` | Implemented |
-| CSP and security headers (`nosniff`, framing and referrer policy) | `internal/server/security.go` | Response headers; server tests | Implemented |
-| DNS-rebinding guard on the local server (Host allow-list, per-launch access token) | `internal/server/security.go` | `hostGuard`, `accessGate`; tests | Implemented |
-| Rate limits per token and client IP | `internal/server/security.go` | Limiter tests | Implemented |
-| Request body and per-run sample limits, request timeouts | `internal/server/ingest.go`, `server.go` | Handler tests | Implemented |
-| No logs stored | Poller and sampler keep timings and counters only | [Data inventory](SECURITY-MODEL.md#data-inventory) | Implemented |
-| Process names only, never arguments or environment | `internal/sampler` | Sampler tests | Implemented |
-| Untrusted CI text isolated: escaped in the dashboard, never fed into an action or an agent instruction | `web/`, `internal/view`, `internal/server` | Rendering tests; [SECURITY.md](../SECURITY.md#scope) | Implemented |
-| Session cookies signed, `HttpOnly`, `Secure`, `SameSite=Lax` | `internal/server/auth.go` | `auth_test.go` | Implemented |
+| V1.2.4 · query safety | `internal/store/postgres.go` binds data values and sanitizes the optional role identifier. | `rg -n -e Sanitize -e '\$1' internal/store/postgres.go` | Implemented |
+| V2, V4 · API validation | `internal/server/api.go` validates run parameters. `internal/server/ingest.go` checks payload identity against the authenticated run. | `rg -n -e runParams -e 'run mismatch' internal/server/{api,ingest}.go` | Implemented |
+| V3.4.3, V14 · browser responses | `internal/server/security.go` sets CSP with frame restrictions, nosniff, no-referrer and no-store on API and auth paths. Inline styles are allowed. | `rg -n -e contentSecurityPolicy -e 'h.Set' internal/server/security.go` | Implemented |
+| V6, V10.2.1 · human authentication | `internal/server/auth.go` uses GitHub OAuth with state, a pending verifier and S256 PKCE. | `rg -n -e 'state' -e 'code_challenge' -e 'code_verifier' internal/server/auth.go` | Implemented |
+| V6.8 · enterprise SSO | `internal/server/team.go` wires OIDC to sampler ingest only. There is no general workforce OIDC login or enterprise IdP policy integration. | `rg -n -e 'Auth\{' -e OIDCVerifier internal/server/team.go` | Planned |
+| V7.2.1, V3.3 · session management | `internal/server/auth.go` verifies signed session IDs against server memory, expires sessions after 12 hours and sets HttpOnly and SameSite Lax. Secure depends on HTTPS configuration in `team.go`. | `rg -n -e sessionTTL -e unsign -e HttpOnly -e SameSite -e 'secure :=' internal/server/{auth,team}.go` | Implemented |
+| V8.2 · repository reads deny by default | `internal/server/api.go` requires a session, allowlisted repository and GitHub read access. `auth.go` caches decisions for 60 seconds. Errors deny access. | `rg -n -e 's.authorize' -e 's.repos.allows' -e CanRead -e readCacheTTL internal/server/{api,auth,sse}.go` | Implemented |
+| V8.1, V8.2 · deny-by-default RBAC and ABAC | `internal/server/auth.go` defines an Authorizer interface. Role bindings, attribute policies and explicit rejection of unmatched rules remain unimplemented (#11). | `rg -n -e Authorizer -e Authz -e CanRead internal/server/{auth,api,server,team}.go` | Planned |
+| V7, V8 · revocation on active streams | `internal/server/sse.go` authorizes only when a stream opens. Recheck access and terminate revoked or expired sessions before promising a revocation deadline. | `rg -n -e authorize -e Subscribe -e ping internal/server/sse.go` | Planned |
+| V9.1, V9.2 · Actions OIDC | `internal/server/oidc.go` checks RS256 against issuer keys, issuer, audience, time, repository, run and attempt. Job ID is supplied by the sample. | `rg -n -e RS256 -e VerifyPKCS1v15 -e audMatches -e 'c.Iss' -e 'c.Run' internal/server/oidc.go` | Implemented |
+| V11 · webhook integrity | `internal/github/webhook.go` verifies HMAC-SHA256 with constant-time comparison. `internal/server/webhook.go` deduplicates supplied delivery IDs in memory. | `rg -n -e hmac.Equal -e VerifyWebhook -e deliveries.seen internal/{github,server}/webhook.go` | Implemented |
+| V13 · service exposure | Restrict access at the proxy. `internal/server/server.go` registers metrics, health and configuration routes. `api.go` returns configured repository names without requiring login. | `rg -n -e handleConfig -e handleHealth -e handleMetrics -e 's.opt.Repos' internal/server/{server,api}.go` | Operator |
+| V16.3 · security event coverage | `internal/server/auth.go` and `webhook.go` audit login, selected failures, logout and selected webhooks. Run views, access denials and rejected ingest lack dedicated audit events. Failed audit writes only warn. | `rg -n -e 's.audit\(' -e 'audit failed' internal/server -g '!**/*_test.go'` | Planned |
+| Complete L2 assessment | This file, `docs/SECURITY-HOMOLOGATION.md`, maps selected requirements. A requirement-by-requirement assessment and signed results are outstanding. | `rg -n 'V[0-9]' docs/SECURITY-HOMOLOGATION.md` | Planned |
 
-## Identity and access
+## Data inventory and protection
 
-| Control | Where | Evidence | Status |
+Treat repository metadata, logins, free text, test names and runner identifiers as potentially sensitive. The inventory distinguishes what the store can hold from observed production write paths. Where [SECURITY-MODEL.md](SECURITY-MODEL.md) or [DEPLOY.md](DEPLOY.md) describes a stronger guarantee, use the implementation boundaries below for approval.
+
+| Control | Implementation and boundary | Evidence command | Status |
 | --- | --- | --- | --- |
-| Visitor access mirrors GitHub: each request asks GitHub whether the user can see the repository | `internal/server/auth.go` | `auth_test.go` | Implemented |
-| Permission cache of at most 60 s, so a revoked access ends within a minute | `internal/server/auth.go` | Test with an injected clock | Implemented |
-| Read-only GitHub App permissions; writes are opt-in per feature | App manifest in `deploy/` | [Permissions per mode](SECURITY-MODEL.md#permissions-per-mode) | Implemented |
-| SSO through OIDC | Server | None yet | Planned (no issue yet) |
-| RBAC and ABAC | Server | Tracked in the issue | Planned (#11) |
+| Run and job metadata | `internal/model/model.go` models actor, title, branch, SHA, URLs, labels, runner names, jobs, steps, statuses and timings for live views. A runs table exists, but no production caller of PutRun was found. | `rg -n -e 'type Run struct' -e 'type Job struct' -e 'PutRun\(' internal -g '!**/*_test.go'` | Implemented |
+| Runner telemetry | `internal/server/ingest.go` stores job IDs, timestamps, hardware and resource counters, executable names and test progress including the current test. `internal/model/model.go` has no sample fields for raw logs, argv, environment or file contents. Free text still requires review. | `sed -n '/^type Sample struct/,/^type Metric struct/p' internal/model/model.go` | Implemented |
+| Analysis history | `internal/engine/engine.go` writes run references, totals, coverage, findings, evidence, links and untrusted strings defined in `internal/model/model.go`. | `rg -n -e PutAnalysis -e 'type Analysis' -e 'type Finding' -e Untrusted internal/{engine/engine,model/model}.go` | Implemented |
+| Retention and deletion | `internal/server/config.go` defaults zero values to 30 days for samples and 365 for analyses. `team.go` calls sample pruning at startup and daily with **analysis days**. The server never invokes the separate run and analysis prune. Wire both cutoffs and verify deletions before relying on either period. | `rg -n -e RetentionDays -e 'st.Prune' -e PruneAnalyses internal/server/{config,team}.go internal/store/{store,postgres}.go` | Planned |
+| V16.4.2 · append-only Postgres audit | `internal/store/migrations/0001_init.sql` stores tenant, time, actor, action, target and detail. Only SELECT and INSERT are granted to va_app on audit. Triggers reject updates, deletes and truncation. | `rg -n -e 'TABLE audit' -e 'TRIGGER audit' -e 'ON audit TO' internal/store/migrations/0001_init.sql` | Implemented |
+| Audit, logs and backups | No timed expiry for persistent audit. `internal/store/memory.go` caps audit at 10,000 entries. `internal/server/metrics.go` logs route, status and latency. Document separate archive, access, restore, purge and legal hold policies for DB, files, logs, exports and backups. | `rg -n -e maxMemoryAudit -e 'log.Info' -e 'DELETE FROM' internal/store/{memory,postgres}.go internal/server/metrics.go` | Operator |
+| V8 · tenant isolation | `internal/store/migrations/0001_init.sql` forces Postgres RLS on all four data tables. `postgres.go` sets app.tenant per transaction. Repository owners define tenant IDs. Require va_role=va_app and verify neither superuser nor BYPASSRLS. | `rg -n -e 'FORCE ROW' -e set_config -e 'SET ROLE' -e rolbypassrls -e TenantACannotReadTenantB internal/store/{migrations/0001_init.sql,postgres.go,postgres_test.go}` | Implemented |
+| Independent tenant enforcement | The three non-audit policies in `internal/store/migrations/0001_init.sql` allow the maintenance wildcard. `internal/store/store.go` checks a bound tenant only if supplied. Server requests lack WithTenant binding. Separate maintenance authority and bind the authenticated scope before store calls. | `rg -n -e adminTenant -e 'WithTenant\(' -e 'CREATE POLICY' internal/store internal/server -g '!**/*_test.go'` | Planned |
+| V14.2 · encryption at rest | `internal/store/file.go` uses 0600 files and 0700 directories. Require operator evidence of volume, database, backup and secret-store encryption with managed keys and rotation. Neither file permissions nor RLS supplies encryption. | `rg -n -e fileMode -e dirMode -e 'func Open' internal/store/{file,store}.go` | Operator |
+| V12 · encryption in transit | `internal/server/main.go` supports direct TLS or HTTP behind a proxy. Require HTTPS for public and GitHub endpoints, protected backend hops, trusted proxy limits and Postgres certificate verification as in `deploy/config/server.example.json`. Obtain live certificate and connection evidence. | `rg -n -e ServeTLS -e 'hs.Serve' -e verify-full -e 'https://' internal/server/main.go deploy/config/server.example.json` | Operator |
+| V13 · credential handling | `internal/server/config.go` resolves environment names and checks session key length. `team.go` reads the App key from a file and supports token fallback. `auth.go` keeps user tokens in server memory. Use a password-free DSN and a secret manager. | `rg -n -e Resolve -e PrivateKeyFile -e 'github.Token' -e 'session\{' internal/server/{config,team,auth}.go` | Implemented |
+| External copies | `internal/sampler/checkrun.go` and `background.go` support GitHub check output and job summaries. Apply separate GitHub retention and control who can read those copies. | `rg -n -e Output -e GITHUB_STEP_SUMMARY internal/sampler/{checkrun,background}.go` | Operator |
 
-## Data
+## STRIDE review
 
-| Control | Where | Evidence | Status |
+Review the browser and reverse proxy, GitHub OAuth, webhooks, runner ingest, server-to-store connection and deployment boundary. Assume CI text and incoming requests are untrusted.
+
+| Threat and control | Implementation and residual risk | Evidence command | Status |
 | --- | --- | --- | --- |
-| Data inventory, with what is never stored | [SECURITY-MODEL.md](SECURITY-MODEL.md#data-inventory) | The document | Implemented |
-| Retention: samples 30 days, analyses and run records 365 days, configurable | `internal/store`, `retention_days` | Store tests | Implemented |
-| Tenant isolation: Postgres row-level security, forced, plus a Go tenant guard | `internal/store/migrations/0001_init.sql`, `internal/store` | Postgres suite proves tenant A reads nothing of tenant B in every table | Implemented |
-| Application role without `BYPASSRLS` and without `UPDATE` or `DELETE` on the audit table | Migrations | Same suite | Implemented |
-| Append-only audit log, guarded by grants and triggers | Migrations, `internal/store` | Store tests | Implemented |
-| Encryption at rest | The operator's database and disk | Not provided by the tool | Operator responsibility |
+| Spoofing · forged jobs and deliveries | `internal/server/ingest.go` and `webhook.go` verify tokens and signatures. Keep issuer and audience specific to the deployment. | `rg -n -e OIDC.Verify -e VerifyWebhook internal/server/{ingest,webhook}.go` | Implemented |
+| Tampering · altered history | `internal/store/migrations/0001_init.sql` protects audit rows. Run, sample and analysis records remain mutable by design. | `rg -n -e audit_immutable -e GRANT internal/store/migrations/0001_init.sql` | Implemented |
+| Repudiation · disputed access | `internal/server/auth.go` and `webhook.go` provide partial attribution. The V16.3 gap above prevents reconstructing all accesses. | `rg -n 's.audit\(' internal/server -g '!**/*_test.go'` | Planned |
+| Information disclosure · DNS rebinding or cross-tenant reads | `internal/server/main.go` sets a Host guard for loopback and a one-time access token for remote local mode. Use the team server with Postgres RLS for shared deployments. | `rg -n -e HostPort -e AccessToken -e hostGuard internal/server/{main,security}.go` | Implemented |
+| Denial of service · traffic and stream exhaustion | `internal/server/` limits ingest by IP and by request (1 MiB, 5,000 samples), webhooks to 25 MiB and concurrent streams to 512 by default. Apply upstream limits for aggregate traffic. | `rg -n -e maxIngest -e maxWebhook -e limiter.allow -e MaxStreams -e ReadTimeout internal/server/{ingest,webhook,server,main}.go` | Implemented |
+| Elevation of privilege · service compromise | `deploy/github-app/manifest.json` grants reads. `deploy/helm/versatile-actions/templates/deployment.yaml` disables privilege escalation, drops capabilities and uses a read-only root and runtime seccomp. | `rg -n -e 'read"' -e PrivilegeEscalation -e drop -e readOnlyRoot -e RuntimeDefault deploy/github-app/manifest.json deploy/helm/versatile-actions/templates/deployment.yaml` | Configured |
+| Network containment | `deploy/helm/versatile-actions/values.yaml` leaves ingress sources and GitHub CIDRs empty. Restrict both explicitly and verify enforcement by the cluster. | `rg -n -e githubCIDRs -e ingressFrom -e '0.0.0.0/0' deploy/helm/versatile-actions` | Operator |
+| Host and image confinement | `deploy/systemd/versatile-actions.service` limits system calls and capabilities. `deploy/Dockerfile` uses distroless non-root. Require the approved image digest in the deployed manifest. | `rg -n -e SystemCallFilter -e CapabilityBoundingSet -e nonroot deploy/{systemd/versatile-actions.service,Dockerfile}` | Operator |
 
-## Operations
+## Vulnerability management and support
 
-| Control | Where | Evidence | Status |
+| Control | Implementation and boundary | Evidence command | Status |
 | --- | --- | --- | --- |
-| Distroless, non-root image; one static binary | `deploy/Dockerfile` | `docker inspect` on the released image | Implemented |
-| Read-only root filesystem, no capabilities, no privilege escalation, seccomp `RuntimeDefault` | `deploy/helm/versatile-actions/templates/deployment.yaml` | `helm template` output | Implemented |
-| NetworkPolicy with an egress allow-list | `deploy/helm/versatile-actions/templates/networkpolicy.yaml` | `helm template` output | Implemented |
-| systemd hardening (`NoNewPrivileges`, `ProtectSystem=strict`, empty capability set, syscall filter) | `deploy/systemd/versatile-actions.service` | `systemd-analyze security` | Implemented |
-| Liveness and readiness probes, `/metrics` | `server` mode | Deployment template | Implemented |
-| Image deployed by digest | Operator's manifest | [VERIFY.md](VERIFY.md#container-image) | Operator responsibility |
-
-## Framework mapping
-
-These mappings show how the controls line up. They are not a certification and not legal advice.
-
-| Framework | Requirement | Rows above |
-| --- | --- | --- |
-| SOC 2 CC6 (logical access) | Authentication, least privilege, tenant separation | Identity and access; tenant isolation; token handling; read-only App permissions |
-| SOC 2 CC7 (operations and monitoring) | Detect and respond | Audit log; `/metrics`; vulnerability disclosure; govulncheck, CodeQL, Semgrep, Scorecard, Dependabot |
-| SOC 2 CC8 (change management) | Reviewed, controlled change | Pull-request-only changes; pinned actions; draft-only release from a tag; attested artifacts; forward-only migrations |
-| LGPD art. 6 (minimisation, purpose) | Collect only what is needed | No logs, arguments, secrets or source; the actor login is the only personal datum |
-| LGPD art. 15-16 (end of processing) | Delete when the purpose ends | Retention defaults; pruning deletes rows |
-| LGPD art. 18 and 46 (rights, security) | Access, deletion, safeguards | Audit and run data queryable per actor; the controls above are the technical safeguards |
+| SSDF RV.1, RV.2 · private reporting and response SLA targets | `SECURITY.md` directs reporters to GitHub private reporting. Acknowledge within 3 business days, triage within 7 days and target fixes within 30 days for critical/high and 90 days for medium/low. Disclose with the fix and within 90 days unless mutually extended. These are published targets. | `sed -n '1,/^## Supported versions/p' SECURITY.md` | Configured |
+| VEX issuance | `docs/vex.template.json` supplies a starting point. For each finding, record product version and component, advisory, impact status, justification or remediation, author and timestamp. Obtain reviewed release-specific statements before accepting exceptions. | `cat docs/vex.template.json` | Planned |
+| Security support | `SECURITY.md` covers only the latest release, or main before the first release. Verify the installed version against the supported release. | `rg -A2 '^## Supported versions' SECURITY.md` | Configured |
+| Long-term support (LTS) | `SECURITY.md` provides no multi-version backport commitment, support window or end-of-life schedule. Obtain a commitment if the bank requires a fixed release line. | `rg -A2 '^## Supported versions' SECURITY.md` | Planned |

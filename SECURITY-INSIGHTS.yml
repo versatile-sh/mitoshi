@@ -2,8 +2,8 @@ header:
   schema-version: 2.2.0
   last-updated: "2026-12-18"
   last-reviewed: "2026-12-18"
-  url: https://github.com/versatile-sh/versatile-actions/blob/main/security-insights.yml
-  comment: Self-reported. Each claim links to the file or workflow that proves it; docs/SECURITY-HOMOLOGATION.md maps each claim to its evidence.
+  url: https://github.com/versatile-sh/versatile-actions/blob/main/SECURITY-INSIGHTS.yml
+  comment: Self-assessment of configured controls. Workflows require manual dispatch. Verify each release against docs/VERIFY.md before deployment.
 project:
   name: versatile-actions
   homepage: https://github.com/versatile-sh/versatile-actions
@@ -17,7 +17,7 @@ project:
   repositories:
     - name: versatile-actions
       url: https://github.com/versatile-sh/versatile-actions
-      comment: The versatile-actions tool: live GitHub Actions run analysis (local, team server, sampler, analyzer, MCP) and its release tooling.
+      comment: Live GitHub Actions run analysis and release tooling.
   vulnerability-reporting:
     reports-accepted: true
     bug-bounty-available: false
@@ -54,20 +54,19 @@ repository:
     security-policy: https://github.com/versatile-sh/versatile-actions/blob/main/SECURITY.md
   release:
     automated-pipeline: true
-    changelog: https://github.com/versatile-sh/versatile-actions/blob/main/CHANGELOG.md
     license:
       expression: MIT
       url: https://github.com/versatile-sh/versatile-actions/blob/main/LICENSE
     distribution-points:
       - uri: https://github.com/versatile-sh/versatile-actions/releases
-        comment: Archives for Linux, macOS and Windows (amd64, arm64) with checksums.txt, SBOMs, THIRD_PARTY_NOTICES.txt and the provenance bundle, from the first release.
+        comment: Target for signed Linux, macOS and Windows archives, checksums, SBOMs, third-party notices and provenance.
       - uri: https://github.com/versatile-sh/versatile-actions/pkgs/container/versatile-actions
-        comment: Container image ghcr.io/versatile-sh/versatile-actions, with build provenance and SBOM attestations.
+        comment: Target for the signed image ghcr.io/versatile-sh/versatile-actions and its attestations.
     attestations:
       - name: SLSA build provenance
         location: https://github.com/versatile-sh/versatile-actions/attestations
         predicate-uri: https://slsa.dev/provenance/v1
-        comment: Made by .github/workflows/release.yml on a GitHub-hosted runner; verify with gh attestation verify.
+        comment: Configured in .github/workflows/release.yml on a GitHub-hosted runner. Verify with gh attestation verify.
       - name: SPDX SBOM
         location: https://github.com/versatile-sh/versatile-actions/attestations
         predicate-uri: https://spdx.dev/Document/v2.3
@@ -77,52 +76,49 @@ repository:
   security:
     assessments:
       self:
-        comment: docs/SECURITY-MODEL.md lists what versatile-actions stores, who can read it and which control answers each risk; the Semgrep and govulncheck workflow runs on every change.
+        comment: Review the checklist for evidence commands, operator responsibilities and gaps. This assessment does not establish certification.
         date: "2026-12-18"
-        evidence: https://github.com/versatile-sh/versatile-actions/blob/main/docs/SECURITY-MODEL.md
+        evidence: https://github.com/versatile-sh/versatile-actions/blob/main/docs/SECURITY-HOMOLOGATION.md
     tools:
       - name: Semgrep
         type: SAST
         rulesets: [custom]
-        integration: {adhoc: false, ci: true, release: false}
-        results:
-          ci:
-            name: security workflow
-            location: https://github.com/versatile-sh/versatile-actions/actions/workflows/security.yml
-            predicate-uri: https://docs.oasis-open.org/sarif/sarif/v2.1.0
+        integration: {adhoc: true, ci: false, release: false}
+        results: {}
+        comment: Findings appear in the security.yml run log.
       - name: CodeQL
         type: SAST
         rulesets: [default]
-        integration: {adhoc: false, ci: true, release: false}
+        integration: {adhoc: true, ci: false, release: false}
         results:
-          ci:
+          adhoc:
             name: codeql workflow
             location: https://github.com/versatile-sh/versatile-actions/actions/workflows/codeql.yml
             predicate-uri: https://docs.oasis-open.org/sarif/sarif/v2.1.0
       - name: govulncheck
         type: SCA
         rulesets: [default]
-        integration: {adhoc: false, ci: true, release: true}
-        results:
-          ci:
-            name: security workflow
-            location: https://github.com/versatile-sh/versatile-actions/actions/workflows/security.yml
-            predicate-uri: https://go.dev/security/vuln
-          release:
-            name: release workflow, govulncheck -mode=binary
-            location: https://github.com/versatile-sh/versatile-actions/actions/workflows/release.yml
-            predicate-uri: https://go.dev/security/vuln
+        integration: {adhoc: true, ci: false, release: true}
+        results: {}
+        comment: Review the logs of security.yml and release.yml for source and binary findings.
+      - name: OSV-Scanner
+        type: SCA
+        rulesets: [default]
+        integration: {adhoc: false, ci: false, release: true}
+        results: {}
+        comment: See the release workflow log for the selected tag.
       - name: OpenSSF Scorecard
         type: other
         rulesets: [default]
-        integration: {adhoc: false, ci: true, release: false}
+        integration: {adhoc: true, ci: false, release: false}
         results:
-          ci:
+          adhoc:
             name: scorecard workflow
             location: https://scorecard.dev/viewer/?uri=github.com/versatile-sh/versatile-actions
             predicate-uri: https://scorecard.dev
       - name: Dependabot
         type: SCA
         rulesets: [default]
-        integration: {adhoc: false, ci: true, release: false}
+        integration: {adhoc: true, ci: false, release: false}
+        comment: Weekly checks for Go, GitHub Actions, Docker and npm where a manifest exists.
         results: {}

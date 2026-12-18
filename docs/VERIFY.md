@@ -1,80 +1,87 @@
-# Verifying a release
+# Verify a release
 
-Every release of versatile-actions is built by [release.yml](../.github/workflows/release.yml) on a GitHub-hosted runner
-from a pushed tag. The workflow never creates a tag or publishes a release: it fills a draft, and a maintainer publishes
-it after the assets verify. Nothing here replaces reading the workflow; each step below is a check you can run yourself.
-
-## What a release carries
-
-| Asset | What it is |
-| --- | --- |
-| `versatile-actions_<version>_<os>_<arch>.tar.gz` (`.zip` on Windows) | The binary with the dashboard embedded, `LICENSE`, `README.md`, `SECURITY.md` and its own `THIRD_PARTY_NOTICES.txt`; Linux, macOS and Windows on amd64 and arm64 |
-| `checksums.txt` | SHA-256 of every archive, both SBOMs and `THIRD_PARTY_NOTICES.txt` |
-| `versatile-actions_<version>_sbom.spdx.json` | SPDX 2.3 SBOM, built from the build info of the released binaries |
-| `versatile-actions_<version>_sbom.cdx.json` | CycloneDX 1.6 SBOM, same source |
-| `THIRD_PARTY_NOTICES.txt` | Licence and NOTICE text of every linked module |
-| `versatile-actions_<version>_provenance.sigstore.json` | The SLSA provenance bundle, for offline verification |
-| `ghcr.io/versatile-sh/versatile-actions:<version>` | The container image, with build provenance and an SBOM attestation |
-
-Builds use `CGO_ENABLED=0`, `-trimpath`, `-buildvcs` and the Go release named by `go.mod`. The dashboard is built first
-in `web/` with `pnpm install --frozen-lockfile` and `pnpm build` and embedded in the binary. Archives are written with
-sorted entries, zeroed owners and the commit time as modification time, so the same tag gives the same archive bytes.
+Run these Bash blocks in order from a clean checkout of the reviewed tag. Use a trusted local commit, an authenticated GitHub CLI, cosign 3, jq, Docker Buildx and GNU coreutils. Stop on any missing asset, failed verification or unexpected identity. Record the output with the approval decision. The [manual release workflow](../.github/workflows/release.yml) uploads draft assets and pushes a versioned image before a maintainer publishes the draft. A registry tag alone does not indicate approval.
 
 ## Binary
 
-Download the archive, `checksums.txt` and the bundle into one folder, then run:
+Set `VERSION` to the approved numeric version without the leading v. Confirm that HEAD is the independently reviewed commit. The example selects Linux amd64. Other targets are Linux, Darwin and Windows on amd64 and arm64, with ZIP archives on Windows.
 
-```sh
-sha256sum --check --ignore-missing checksums.txt
-gh attestation verify versatile-actions_<version>_linux_amd64.tar.gz -R versatile-sh/versatile-actions
+```bash
+set -euo pipefail
+: "${VERSION:?Set VERSION to the reviewed X.Y.Z}"
+[[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+repo=versatile-sh/versatile-actions
+tag="v$VERSION"
+commit=$(git rev-parse HEAD)
+test "$(git rev-parse "$tag^{commit}")" = "$commit"
+workflow="$repo/.github/workflows/release.yml"
+identity="https://github.com/$workflow@refs/tags/$tag"
+issuer=https://token.actions.githubusercontent.com
+policy=(-R "$repo" --signer-workflow "$workflow" --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners)
+prefix="versatile-actions_$VERSION"
+archive="${prefix}_linux_amd64.tar.gz"
+bundle="${prefix}_provenance.sigstore.json"
+mkdir "verify-$tag"
+cd "verify-$tag"
+gh release download "$tag" -R "$repo"
+for file in checksums.txt "$archive"; do
+  gh attestation verify "$file" "${policy[@]}" --bundle "$bundle"
+  cosign verify-blob --bundle "$file.sigstore.json" --certificate-identity "$identity" \
+    --certificate-oidc-issuer "$issuer" "$file"
+done
+sha256sum --check --strict checksums.txt
 ```
 
-The strictest form pins the workflow that signed the build, rejects self-hosted runners and works from the downloaded
-bundle:
-
-```sh
-gh attestation verify versatile-actions_<version>_linux_amd64.tar.gz -R versatile-sh/versatile-actions \
-  --bundle versatile-actions_<version>_provenance.sigstore.json \
-  --signer-workflow versatile-sh/versatile-actions/.github/workflows/release.yml \
-  --deny-self-hosted-runners
-```
-
-A pass proves the archive was produced by `release.yml` of this repository, from the tag the attestation names, on a
-GitHub-hosted runner. A failure means do not run the file.
+The authenticated manifest covers six archives, four SBOMs and the release-wide Go notices. Every archive includes the binary, licence, README, security policy and platform-specific Go notices. The provenance bundle covers those release assets and the checksum manifest. The per-file cosign bundles are separate signatures. Repeat the loop for each archive you intend to use.
 
 ## SBOM
 
-Both documents are attested to every archive. Verify and read one:
+The Go inventories use linked module build information and the copied-code manifest across all six targets. The web inventories cover the installed npm dependency tree including development tools on the build host. They do not establish which modules survive bundling. The image attestations describe application components only. Review the distroless base separately.
 
-```sh
-gh attestation verify versatile-actions_<version>_linux_amd64.tar.gz -R versatile-sh/versatile-actions \
-  --predicate-type https://spdx.dev/Document/v2.3
-gh attestation verify versatile-actions_<version>_linux_amd64.tar.gz -R versatile-sh/versatile-actions \
-  --predicate-type https://cyclonedx.org/bom
-jq '.packages[] | {name, versionInfo, licenseConcluded}' versatile-actions_<version>_sbom.spdx.json
-jq '.components[] | {name, version, licenses}' versatile-actions_<version>_sbom.cdx.json
+Verify provenance for each downloaded SBOM and match its JSON content to a signed predicate for the subject. Checking only the predicate type could accept one inventory twice.
+
+```bash
+verify_sboms() {
+  local subject=$1 kind predicate file
+  for kind in spdx cdx; do
+    predicate=https://cyclonedx.org/bom
+    if [[ $kind == spdx ]]; then predicate=https://spdx.dev/Document/v2.3; fi
+    gh attestation verify "$subject" "${policy[@]}" --predicate-type "$predicate" --format json > "verified-$kind.json"
+    for file in "${prefix}_sbom.$kind.json" "${prefix}_web_sbom.$kind.json"; do
+      gh attestation verify "$file" "${policy[@]}" --bundle "$bundle"
+      jq -e --slurpfile expected "$file" 'any(.[]; .verificationResult.statement.predicate == $expected[0])' "verified-$kind.json"
+    done
+  done
+}
+verify_sboms "$archive"
+jq '.packages[] | {name, versionInfo, licenseDeclared}' "${prefix}"*_sbom.spdx.json
+jq '.components[] | {name, version, licenses}' "${prefix}"*_sbom.cdx.json
 ```
 
-The SBOMs list the Go modules linked into the binaries, with versions and checksums. Release tooling refuses any licence
-outside MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC, Unlicense and 0BSD. JavaScript packages bundled into the
-dashboard are not in these documents yet; see [SECURITY-HOMOLOGATION.md](SECURITY-HOMOLOGATION.md).
+The release allows MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0 and ISC. Unknown or compound npm declarations require review and block publication. Go checks linked modules and recorded copied components. Review the OSV-Scanner results for go.mod and the pnpm lockfile, plus govulncheck results for source and the Linux amd64 executable. Assess each finding against the exact version before issuing a [VEX statement](vex.template.json). Report vulnerabilities through [SECURITY.md](../SECURITY.md).
 
 ## Container image
 
-```sh
-gh attestation verify oci://ghcr.io/versatile-sh/versatile-actions:<version> -R versatile-sh/versatile-actions \
-  --signer-workflow versatile-sh/versatile-actions/.github/workflows/release.yml
-gh attestation verify oci://ghcr.io/versatile-sh/versatile-actions:<version> -R versatile-sh/versatile-actions \
-  --predicate-type https://cyclonedx.org/bom
+Resolve the registry reference once. Compare the resulting digest with the release record and deploy only the verified digest.
+
+```bash
+image="ghcr.io/$repo"
+digest=$(docker buildx imagetools inspect "$image:$VERSION" --format '{{.Manifest.Digest}}')
+[[ $digest =~ ^sha256:[0-9a-f]{64}$ ]]
+subject="$image@$digest"
+cosign verify --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "$subject"
+gh attestation verify "oci://$subject" "${policy[@]}"
+verify_sboms "oci://$subject"
+printf '%s\n' "$subject"
 ```
 
-Deploy by digest, not by tag: resolve the tag once with `docker buildx imagetools inspect
-ghcr.io/versatile-sh/versatile-actions:<version>` and pin `@sha256:...` in your manifest or Helm values. The image holds
-one static binary on a distroless non-root base. Its SBOM attestation is the one of the binary; the base image layers
-are described by the base image's own publisher.
+## SLSA provenance and rebuilds
 
-## Source and vulnerabilities
+Use [gh attestation verify](https://cli.github.com/manual/gh_attestation_verify) above for this workflow. The [slsa-verifier GitHub command](https://github.com/slsa-framework/slsa-verifier/blob/v2.7.1/README.md#verification-for-github-attest-build-provenance-attestations) restricts trusted builders. Version 2.7.1 excludes this repository's workflow. The exact compatibility check below is expected to reject that builder. If independent verification with this tool is mandatory, keep approval pending. Never substitute an unrelated builder identity.
 
-- Check the tag against the commit you reviewed: `git rev-parse v<version>^{commit}`.
-- The release workflow runs `govulncheck -mode=binary` on the Linux amd64 binary before attesting anything.
-- Report a problem privately as described in [SECURITY.md](../SECURITY.md).
+```bash
+slsa-verifier verify-github-attestation --source-uri "github.com/$repo" \
+  --builder-id "https://github.com/$workflow" --attestation-path "$bundle" "$archive"
+```
+
+The workflow sets SOURCE_DATE_EPOCH from the tagged commit, uses the Go version in go.mod, CGO_ENABLED=0, -trimpath and -buildvcs=false, and normalizes archive order and modification times. The image uses the scanned Linux amd64 archive. Compare archive hashes across independent builds. npm SBOM UUIDs and creation times, signatures and attestations can vary. Build L3 remains a [target](SECURITY-HOMOLOGATION.md) because the build and signing steps share trust.
