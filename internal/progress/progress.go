@@ -39,16 +39,15 @@ type lineParser interface {
 
 // Tailer reads a growing test output file incrementally and reports the latest progress.
 type Tailer struct {
-	opts     Options
-	format   string
-	parser   lineParser
-	offset   int64
-	partial  []byte
-	modTime  time.Time
-	size     int64
-	last     model.TestProgress
-	have     bool
-	junitErr bool
+	opts    Options
+	format  string
+	parser  lineParser
+	offset  int64
+	partial []byte
+	modTime time.Time
+	size    int64
+	last    model.TestProgress
+	have    bool
 }
 
 // NewTailer returns a Tailer for o; the file may not exist yet.
