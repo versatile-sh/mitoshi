@@ -5,7 +5,7 @@
   "packageManager": "pnpm@9.12.0",
   "scripts": {
     "dev": "vp dev",
-    "build": "node -e \"require('fs').rmSync('static/assets',{recursive:true,force:true})\" && vp build",
+    "build": "node -e \"require('fs').rmSync('static/assets',{recursive:true,force:true})\" && vp build && node -e \"require('fs').writeFileSync('static/.gitkeep','')\"",
     "preview": "vp preview",
     "lint": "vp lint",
     "fmt": "vp fmt",
