@@ -13,6 +13,7 @@ import (
 	"github.com/versatile-sh/versatile-actions/internal/report"
 	"github.com/versatile-sh/versatile-actions/internal/sampler"
 	"github.com/versatile-sh/versatile-actions/internal/server"
+	"github.com/versatile-sh/versatile-actions/internal/tui"
 )
 
 var version = "dev"
@@ -31,6 +32,7 @@ func commands() []command {
 		{"analyze", "analyze one run and print JSON or Markdown", report.Main},
 		{"sample", "sample the runner inside a job and relay it live", sampler.Main},
 		{"mcp", "MCP server on stdio for agents", mcp.Main},
+		{"tui", "terminal dashboard for one or more repositories or one run", tui.Main},
 	}
 }
 
