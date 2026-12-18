@@ -19,6 +19,7 @@
   display: grid;
   gap: var(--space-1);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .trends-repo-name {
   overflow: hidden;
@@ -31,6 +32,7 @@
   display: grid;
   min-inline-size: 8rem;
   max-inline-size: 16rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 .trends-name a {
   overflow: hidden;
@@ -65,6 +67,7 @@
   display: grid;
   gap: var(--space-1);
   margin: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .trends-days svg {
   display: block;

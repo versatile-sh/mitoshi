@@ -4,6 +4,7 @@
   gap: var(--space-2);
   padding: var(--space-8) var(--space-4);
   text-align: center;
+  grid-template-columns: minmax(0, 1fr);
 }
 .error-icon {
   display: grid;
@@ -56,6 +57,7 @@
 .sparkline {
   display: block;
   inline-size: 100%;
+  max-inline-size: 100%;
   block-size: 1.75rem;
 }
 .spark-bar {
@@ -161,6 +163,7 @@
   margin: 0;
   padding: var(--space-1);
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-bubble);
@@ -204,7 +207,7 @@
 }
 
 .dialog {
-  inline-size: min(30rem, calc(100vw - var(--space-6)));
+  inline-size: min(30rem, calc(100% - var(--space-6)));
   padding: 0;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-bubble);
@@ -242,7 +245,22 @@
   inline-size: 100%;
   max-inline-size: var(--page-wide);
   margin-inline: auto;
-  padding: var(--space-6) var(--gutter-page) var(--space-10);
+  padding: var(--space-6) var(--gutter-page) var(--space-6);
+  grid-template-columns: minmax(0, 1fr);
+}
+.page-fill {
+  min-inline-size: 0;
+}
+@media (min-width: 48rem) and (min-height: 36rem) {
+  .page-fit {
+    flex: 1;
+    grid-template-rows: auto minmax(0, 1fr);
+    min-block-size: 0;
+    overflow: clip;
+  }
+  .page-fill {
+    min-block-size: 0;
+  }
 }
 .page-narrow {
   max-inline-size: var(--page-narrow);
@@ -262,8 +280,12 @@
   display: grid;
   gap: var(--space-1);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .page-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-display);
   font-size: var(--text-heading);
   font-weight: 700;
@@ -273,6 +295,9 @@
 }
 .page-sub {
   max-inline-size: var(--measure);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
   font-size: var(--text-label);
 }
@@ -320,6 +345,7 @@
   border-start-end-radius: var(--radius-tail);
   background: var(--raised);
   box-shadow: var(--shadow-pop);
+  grid-template-columns: minmax(0, 1fr);
 }
 .menu-item {
   display: flex;
@@ -341,7 +367,7 @@
   color: var(--fg);
 }
 .dialog-lg {
-  inline-size: min(72rem, calc(100vw - var(--space-6)));
+  inline-size: min(72rem, calc(100% - var(--space-6)));
 }
 .dialog-lg .dialog-body {
   max-block-size: 70dvh;
@@ -388,6 +414,7 @@
 .panel-row {
   display: grid;
   gap: var(--gutter-card);
+  grid-template-columns: minmax(0, 1fr);
 }
 .panel-row-head {
   display: flex;
@@ -413,6 +440,7 @@
 .panel-row-body {
   display: grid;
   gap: var(--gutter-card);
+  grid-template-columns: minmax(0, 1fr);
 }
 .panel-row-body[hidden] {
   display: none;
@@ -510,7 +538,9 @@
   position: fixed;
   z-index: var(--z-popover);
   inline-size: max(var(--pop-min, 16rem), 16rem);
-  max-inline-size: calc(100vw - var(--space-4));
+  max-inline-size: calc(100% - var(--space-4));
+  max-block-size: calc(100dvh - var(--space-4));
+  overflow: auto;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-bubble);
   border-start-start-radius: var(--radius-tail);
@@ -525,6 +555,7 @@
   display: grid;
   padding: var(--space-1);
   outline: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .picker-search {
   display: flex;
@@ -569,7 +600,9 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .picker-group {
   padding: var(--space-2) var(--space-2) var(--space-1);
@@ -634,45 +667,11 @@
   background: var(--accent-soft);
 }
 
-.side-tip {
-  position: fixed;
-  z-index: var(--z-tooltip);
-  display: grid;
-  gap: 2px;
-  max-inline-size: 16rem;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-key);
-  background: var(--tip-bg);
-  color: var(--tip-fg);
-  box-shadow: var(--shadow-pop);
-  opacity: 0;
-  transform: translate(-4px, -50%);
-  pointer-events: none;
-  visibility: hidden;
-}
-.side-tip.is-shown {
-  visibility: visible;
-  opacity: 1;
-  transform: translate(0, -50%);
-  transition:
-    opacity var(--duration-fast) var(--ease-settle),
-    transform var(--duration-fast) var(--ease-settle);
-}
-.side-tip-title {
-  font-size: var(--text-label);
-  font-weight: 600;
-}
-.side-tip-text {
-  font-size: var(--text-meta);
-  line-height: 1.4;
-  opacity: 0.8;
-}
-
 .drawer {
   position: fixed;
   inset-block: 0;
   inset-inline: 0 auto;
-  inline-size: min(var(--nav-width), calc(100vw - var(--space-10)));
+  inline-size: min(var(--nav-width), calc(100% - var(--space-10)));
   max-inline-size: none;
   block-size: 100dvh;
   max-block-size: none;
@@ -746,10 +745,11 @@
 }
 
 .palette {
-  inline-size: min(36rem, calc(100vw - var(--space-6)));
+  inline-size: min(36rem, calc(100% - var(--space-6)));
   max-block-size: 70dvh;
   margin: 12dvh auto 0;
   padding: 0;
+  overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-bubble);
   border-start-start-radius: var(--radius-tail);
@@ -774,7 +774,8 @@
 .palette-box {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  max-block-size: 70dvh;
+  max-block-size: calc(70dvh - 2px);
+  grid-template-columns: minmax(0, 1fr);
 }
 .palette-field {
   display: flex;
@@ -795,9 +796,12 @@
   font-size: var(--text-title);
 }
 .palette-list {
+  min-block-size: 0;
   margin: 0;
   padding: var(--space-1);
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
 }
 .palette-group {
@@ -812,10 +816,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-block-size: 2.25rem;
+  min-block-size: var(--nav-row);
   padding-inline: var(--space-3);
   border-radius: var(--radius-key);
   cursor: pointer;
+}
+.palette-item > .icon {
+  flex: none;
 }
 .palette-item.is-active {
   background: var(--accent-soft);
@@ -824,13 +831,14 @@
   color: var(--accent);
 }
 .palette-label {
-  flex: 1;
+  flex: 1 1 auto;
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .palette-detail {
+  flex: 0 1 auto;
   max-inline-size: 45%;
   overflow: hidden;
   color: var(--muted);

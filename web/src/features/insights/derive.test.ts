@@ -38,13 +38,18 @@ const run = (over: Partial<RunSummary>): RunSummary => ({
 })
 
 describe('pickRuns', () => {
-  it('keeps runs with findings, newest first', () => {
+  it('puts runs with findings first, then the newest finished runs', () => {
     const picked = pickRuns([
       run({ id: 1, created_at: '2026-12-18T08:00:00Z' }),
       run({ id: 2, created_at: '2026-12-18T09:00:00Z', findings: 0 }),
       run({ id: 3, created_at: '2026-12-18T10:00:00Z' }),
     ])
-    expect(picked.map((p) => p.id)).toEqual([3, 1])
+    expect(picked.map((p) => p.id)).toEqual([3, 1, 2])
+  })
+
+  it('skips runs that have not finished', () => {
+    const picked = pickRuns([run({ id: 1, status: 'in_progress', findings: 0 }), run({ id: 2, findings: 0 })])
+    expect(picked.map((p) => p.id)).toEqual([2])
   })
 
   it('caps per repository and in total', () => {

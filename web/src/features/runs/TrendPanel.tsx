@@ -2,13 +2,18 @@ import { useTrendsQuery } from '../../api/api'
 import { timeQuery, useTimeRange } from '../../app/range'
 import { duration } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
-import { Cell, Empty, Skeleton } from '../../ui'
+import { Cell, Empty, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 
 const H = 120
+const MIN_RUNS = 3
 
 export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] }) => {
   const time = useTimeRange()
-  const { data, isLoading } = useTrendsQuery({ repo, ...timeQuery(time) }, { skip: !repo })
+  const { data, isLoading, isError, error, refetch } = useTrendsQuery(
+    { repo, ...timeQuery(time) },
+    { skip: !repo },
+  )
+  const first = useFirstLoad(isLoading, data !== undefined)
   const points = (data ?? []).slice(-24)
   const max = Math.max(1, ...points.map((p) => p.duration_s))
   const sorted = points.map((p) => p.duration_s).toSorted((a, b) => a - b)
@@ -21,13 +26,19 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
   return (
     <Cell
       id={`trend-${repo.replaceAll('/', '-')}`}
+      body="chart"
+      stale={isError && data !== undefined}
       title="Trend"
       meta={points.length ? `last ${points.length} runs` : undefined}
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={4} />
-      ) : points.length === 0 ? (
-        <Empty title="No history yet">Duration trends appear after a few completed runs.</Empty>
+      ) : isError && data === undefined ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : points.length < MIN_RUNS ? (
+        <Empty title="No history yet">
+          Trends need {MIN_RUNS} completed runs in the time range; {points.length} so far.
+        </Empty>
       ) : (
         <div className="trend">
           <figure className="trend-chart">

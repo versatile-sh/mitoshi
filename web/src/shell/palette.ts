@@ -1,7 +1,7 @@
 import { href } from '../app/route'
 import { ranges, rangeLabel, type Range } from '../app/range'
 import type { PaletteItem } from '../ui'
-import { visibleSections, navRoute } from './nav'
+import { navRoute, settingsItem, visibleSections } from './nav'
 
 export type PaletteContext = {
   repos: string[]
@@ -52,15 +52,15 @@ export const numericTarget = (query: string): number | null => {
 }
 
 export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem[] => {
-  const pages: PaletteItem[] = visibleSections(ctx.isAdmin).flatMap((s) =>
-    s.items.map((i) => ({
+  const pages: PaletteItem[] = [...visibleSections(ctx.isAdmin).flatMap((s) => s.items), settingsItem].map(
+    (i) => ({
       id: `page:${i.id}`,
       group: 'Pages',
       label: i.label,
       detail: i.description,
       icon: i.icon,
       onSelect: () => h.go(href(navRoute(i.id, ctx.repo))),
-    })),
+    }),
   )
   const repos: PaletteItem[] = ctx.repos.flatMap((r) => [
     {

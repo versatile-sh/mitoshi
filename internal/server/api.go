@@ -271,7 +271,7 @@ func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
 	if !s.authorize(w, r, repo, ActionReadRuns) {
 		return
 	}
-	since, until, ok := timeRange(w, r)
+	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
 		return
 	}

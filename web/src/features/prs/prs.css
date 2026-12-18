@@ -42,6 +42,7 @@
   display: grid;
   gap: var(--space-1);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-title {
   overflow: hidden;
@@ -81,6 +82,7 @@
   display: grid;
   gap: var(--space-1);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-rollup-line {
   display: flex;
@@ -107,6 +109,7 @@
   margin: calc(var(--pad-card) * -1);
   padding: 0;
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-compact-row {
   position: relative;
@@ -142,6 +145,7 @@
     gap: var(--space-2);
     padding: var(--space-3);
     border-block-end: 1px solid var(--line);
+    grid-template-columns: minmax(0, 1fr);
   }
   .prs-table td {
     padding: 0;
@@ -173,6 +177,7 @@
   display: grid;
   gap: var(--space-2);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-stats {
   display: grid;
@@ -189,6 +194,7 @@
   min-inline-size: 0;
   min-block-size: calc(var(--row-height) * 2);
   margin: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-stat dt,
 .pr-stat dd {
@@ -234,15 +240,18 @@
 .pr-aside {
   display: grid;
   gap: var(--gutter-card);
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-wfs {
   display: grid;
   gap: var(--space-5);
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-wf {
   display: grid;
   gap: var(--space-2);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-wf-head {
   display: flex;
@@ -286,6 +295,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-key);
   overflow: hidden;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-jobs > li {
   min-inline-size: 0;
@@ -341,6 +351,7 @@ a.pr-job:hover {
   margin: 0;
   padding: 0;
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-finding {
   display: grid;
@@ -348,6 +359,7 @@ a.pr-job:hover {
   min-inline-size: 0;
   padding-block: var(--space-3);
   border-block-end: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-finding:first-child {
   padding-block-start: 0;
@@ -380,6 +392,7 @@ a.pr-job:hover {
   justify-items: start;
   gap: var(--space-3);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .pr-failing-list {
   inline-size: 100%;

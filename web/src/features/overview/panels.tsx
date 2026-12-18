@@ -3,7 +3,7 @@ import { useRunsQuery } from '../../api/api'
 import { href } from '../../app/route'
 import { matchesRepo, useVariables } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
-import { Cell, Empty, ErrorState, Segmented, SearchField, Skeleton } from '../../ui'
+import { Cell, Empty, ErrorState, Segmented, SearchField, Skeleton, useFirstLoad } from '../../ui'
 import { usePrsQuery } from '../prs/api'
 import { selectPrs } from '../prs/derive'
 import { PrCompactList } from '../prs/PrBits'
@@ -27,7 +27,8 @@ const useFollowed = (): RepoCardData[] => {
 }
 
 const ReposPanel = () => {
-  const { data, isLoading, isError, error, refetch } = useOverview()
+  const { data, currentData, isLoading, isFetching, isError, error, refetch } = useOverview()
+  const first = useFirstLoad(isLoading, data !== undefined)
   const [health, setHealth] = useState<HealthFilter>('all')
   const [search, setSearch] = useState('')
   const all = useFollowed()
@@ -36,6 +37,9 @@ const ReposPanel = () => {
   return (
     <Cell
       id="repos"
+      body="list"
+      stale={isError && data !== undefined}
+      busy={isFetching && currentData === undefined && data !== undefined}
       title="Repositories"
       info="Every followed repository with its health, recent runs and open pull requests."
       data={repos}
@@ -62,9 +66,9 @@ const ReposPanel = () => {
         </div>
       }
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={6} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : repos.length === 0 ? (
         <Empty title={all.length ? 'No repository matches the filters' : 'No repository followed yet'}>
@@ -122,21 +126,31 @@ const statDefs: Record<StatMetric, StatDef> = {
 }
 
 const StatPanel = ({ spec }: PanelProps) => {
-  const { isLoading, isError } = useOverview()
+  const { data, isLoading, isError } = useOverview()
+  const first = useFirstLoad(isLoading, data !== undefined)
+  const failed = isError && data === undefined
   const followed = useFollowed()
   const def = statDefs[spec.metric ?? 'success_rate_7d']
   const t = totals(scoped(followed, spec))
   return (
-    <Cell id={`stat-${spec.id}`} title={def.title} info={def.hint} meta={spec.repo} data={t}>
-      {isLoading ? (
+    <Cell
+      id={`stat-${spec.id}`}
+      body="tile"
+      stale={isError && data !== undefined}
+      title={def.title}
+      info={def.hint}
+      meta={spec.repo}
+      data={t}
+    >
+      {first ? (
         <Skeleton lines={2} />
       ) : (
         <div className="ov-stat">
           <span className={def.bad?.(t) ? 'ov-stat-value is-bad' : 'ov-stat-value'}>
-            {isError ? '–' : def.value(t)}
+            {failed ? '–' : def.value(t)}
           </span>
           <span className="muted ov-stat-hint">
-            {isError ? 'Could not load the overview.' : (def.sub?.(t) ?? def.hint)}
+            {failed ? 'Could not load the overview.' : (def.sub?.(t) ?? def.hint)}
           </span>
         </div>
       )}
@@ -146,17 +160,20 @@ const StatPanel = ({ spec }: PanelProps) => {
 
 const RepoPrs = ({ repo }: { repo: string }) => {
   const { data, isLoading, isError, error, refetch } = usePrsQuery({ repo })
+  const first = useFirstLoad(isLoading, data !== undefined)
   const open = selectPrs(data ?? [], repo, 'open').slice(0, 6)
   return (
     <Cell
       id={`prs-${repo}`}
+      body="list"
+      stale={isError && data !== undefined}
       title="Open pull requests"
       meta={repo}
       actions={<a href={href({ name: 'prs', repo })}>All</a>}
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={4} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : open.length === 0 ? (
         <Empty title="No open pull requests">Nothing is waiting on checks or review.</Empty>
@@ -168,15 +185,22 @@ const RepoPrs = ({ repo }: { repo: string }) => {
 }
 
 const PrsPanel = ({ spec }: PanelProps) => {
-  const { isLoading, isError, error, refetch } = useOverview()
+  const { data, isLoading, isError, error, refetch } = useOverview()
+  const first = useFirstLoad(isLoading, data !== undefined)
   const followed = useFollowed()
   if (spec.repo) return <RepoPrs repo={spec.repo} />
   const withPrs = followed.filter((r) => r.open_prs > 0)
   return (
-    <Cell id={`prs-${spec.id}`} title="Open pull requests" meta="all repositories">
-      {isLoading ? (
+    <Cell
+      id={`prs-${spec.id}`}
+      body="list"
+      stale={isError && data !== undefined}
+      title="Open pull requests"
+      meta="all repositories"
+    >
+      {first ? (
         <Skeleton lines={4} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : withPrs.length === 0 ? (
         <Empty title="No open pull requests">Nothing is waiting on checks or review.</Empty>
@@ -204,16 +228,19 @@ const useScopedRepo = (spec: PanelSpec): string => {
 const RunsPanel = ({ spec }: PanelProps) => {
   const repo = useScopedRepo(spec)
   const { data, isLoading, isError, error, refetch } = useRunsQuery({ repo }, { skip: !repo })
+  const first = useFirstLoad(isLoading, data !== undefined)
   return (
     <Cell
       id={`runs-${spec.id}`}
+      body="list"
+      stale={isError && data !== undefined}
       title="Recent runs"
       meta={repo}
       actions={repo ? <a href={href({ name: 'runs', repo })}>All</a> : undefined}
     >
-      {!repo || isLoading ? (
+      {!repo || first ? (
         <Skeleton lines={5} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (data ?? []).length === 0 ? (
         <Empty title="No runs yet">Runs appear here as soon as a workflow starts.</Empty>

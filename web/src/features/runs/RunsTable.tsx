@@ -29,14 +29,18 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
         <thead>
           <tr>
             {head('Run', 'Title, workflow, branch and event of the run')}
-            {head('Started', 'When the run was created', 'col-num')}
+            {head('Started', 'When the run was created', 'col-num col-started')}
             {head(
               'Duration',
               'Wall time so far, and the change against the median of earlier runs of the same workflow',
               'col-num',
             )}
             {head('Jobs', 'Jobs finished out of all jobs of this attempt', 'col-jobs')}
-            {head('Findings', 'Number of findings and the most severe one', 'col-findings')}
+            {head(
+              'Findings',
+              'Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet.',
+              'col-findings',
+            )}
           </tr>
         </thead>
         <tbody>
@@ -69,30 +73,34 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                     </span>
                   </div>
                 </td>
-                <td className="col-num mono muted">{relative(r.created_at, now)}</td>
+                <td className="col-num col-started mono muted">{relative(r.created_at, now)}</td>
                 <td className="col-num mono">
                   <span className="dur">{duration(elapsed)}</span>
                   <TrendDelta trend={r.trend} />
                 </td>
                 <td className="col-jobs">
-                  <span className="jobs">
-                    <Meter
-                      label={`${r.jobs_done} of ${r.jobs_total} jobs done`}
-                      value={r.jobs_total ? (100 * r.jobs_done) / r.jobs_total : 0}
-                      tone={
-                        running
-                          ? 'accent'
-                          : r.conclusion === 'success'
-                            ? 'ok'
-                            : r.conclusion === 'failure'
-                              ? 'danger'
-                              : 'neutral'
-                      }
-                    />
-                    <span className="mono muted">
-                      {r.jobs_done}/{r.jobs_total}
+                  {r.jobs_total > 0 ? (
+                    <span className="jobs">
+                      <Meter
+                        label={`${r.jobs_done} of ${r.jobs_total} jobs done`}
+                        value={(100 * r.jobs_done) / r.jobs_total}
+                        tone={
+                          running
+                            ? 'accent'
+                            : r.conclusion === 'success'
+                              ? 'ok'
+                              : r.conclusion === 'failure'
+                                ? 'danger'
+                                : 'neutral'
+                        }
+                      />
+                      <span className="mono muted">
+                        {r.jobs_done}/{r.jobs_total}
+                      </span>
                     </span>
-                  </span>
+                  ) : (
+                    <span className="muted jobs-none">–</span>
+                  )}
                 </td>
                 <td className="col-findings">
                   {r.findings > 0 && r.top_severity ? (

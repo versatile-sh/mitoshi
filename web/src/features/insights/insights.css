@@ -39,6 +39,7 @@
   display: grid;
   gap: var(--space-3);
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .insights-bar {
   display: grid;

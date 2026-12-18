@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -73,7 +74,8 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			repos = append(repos, repo)
 		}
 	}
-	since, until, ok := timeRange(w, r)
+	now := s.now()
+	since, until, ok := timeRange(w, r, now)
 	if !ok {
 		return
 	}
@@ -81,7 +83,6 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	runsOf := make([][]model.RunSummary, len(repos))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, overviewWorkers)
-	now := s.now()
 	for i, repo := range repos {
 		wg.Add(1)
 		sem <- struct{}{}
@@ -205,16 +206,19 @@ func healthOf(completed []model.RunSummary, card model.RepoCard) string {
 	return model.HealthOK
 }
 
-func timeRange(w http.ResponseWriter, r *http.Request) (since, until time.Time, ok bool) {
+func timeRange(w http.ResponseWriter, r *http.Request, now time.Time) (since, until time.Time, ok bool) {
 	q := r.URL.Query()
 	parse := func(name string) (time.Time, bool) {
 		v := q.Get(name)
 		if v == "" {
 			return time.Time{}, true
 		}
+		if d, rel := relativeSpan(v); rel {
+			return now.Add(-d), true
+		}
 		t, err := time.Parse(time.RFC3339, v)
 		if err != nil {
-			writeProblem(w, r, http.StatusBadRequest, name+" must be an RFC3339 time")
+			writeProblem(w, r, http.StatusBadRequest, name+" must be an RFC3339 time or a span such as 24h or 7d")
 			return time.Time{}, false
 		}
 		return t, true
@@ -224,6 +228,23 @@ func timeRange(w http.ResponseWriter, r *http.Request) (since, until time.Time, 
 	}
 	until, ok = parse("until")
 	return
+}
+
+const maxSpanDays = 366
+
+func relativeSpan(v string) (time.Duration, bool) {
+	if len(v) < 2 {
+		return 0, false
+	}
+	n, err := strconv.Atoi(v[:len(v)-1])
+	if err != nil || n <= 0 {
+		return 0, false
+	}
+	unit := map[byte]time.Duration{'m': time.Minute, 'h': time.Hour, 'd': 24 * time.Hour}[v[len(v)-1]]
+	if unit == 0 || time.Duration(n) > maxSpanDays*24*time.Hour/unit {
+		return 0, false
+	}
+	return time.Duration(n) * unit, true
 }
 
 func within(t, since, until time.Time) bool {

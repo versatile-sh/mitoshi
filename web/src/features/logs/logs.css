@@ -1,6 +1,7 @@
 .logs-query {
   display: grid;
   gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
 }
 .logs-query-form {
   display: flex;
@@ -49,6 +50,7 @@
   display: grid;
   gap: var(--space-1);
   margin: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .logs-hist svg {
   display: block;
@@ -88,6 +90,7 @@
 .logs-facets {
   display: grid;
   gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
 }
 .logs-facet-head {
   display: flex;
@@ -104,6 +107,7 @@
 .logs-facet-list {
   display: grid;
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .logs-facet-item {
   display: flex;
@@ -193,6 +197,7 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3) var(--space-3);
   background: var(--sunken);
+  grid-template-columns: minmax(0, 1fr);
 }
 .log-full {
   margin: 0;
@@ -226,6 +231,7 @@
   gap: var(--space-1);
   margin-block-start: var(--space-2);
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .logs-example {
   padding: var(--space-1) var(--space-2);

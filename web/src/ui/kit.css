@@ -118,9 +118,11 @@
 }
 
 .segmented {
+  --seg-w: max(var(--segment-width), calc(var(--seg-fit, 0ch) + var(--space-4)));
   position: relative;
   display: inline-grid;
-  grid-template-columns: repeat(var(--seg-count), minmax(0, 1fr));
+  grid-template-columns: repeat(var(--seg-count), var(--seg-w));
+  flex: none;
   block-size: var(--control-height);
   padding: 2px;
   border: 1px solid var(--line);
@@ -130,23 +132,26 @@
 .segmented-thumb {
   position: absolute;
   inset-block: 2px;
-  inset-inline-start: calc(2px + (100% - 4px) / var(--seg-count) * var(--seg-index));
-  inline-size: calc((100% - 4px) / var(--seg-count));
+  inset-inline-start: 2px;
+  inline-size: var(--seg-w);
   border-radius: calc(var(--radius-key) - 2px);
   background: var(--raised);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
-  transition: inset-inline-start var(--duration-settle) var(--ease-settle);
+  transform: translateX(calc(var(--seg-index) * 100%));
+  transition: transform var(--duration-settle) var(--ease-settle);
 }
 .segmented-item {
   position: relative;
   display: grid;
   place-items: center;
-  padding-inline: var(--space-3);
+  min-inline-size: 0;
+  padding-inline: var(--space-2);
   font-size: var(--text-label);
   font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
   cursor: pointer;
+  grid-template-columns: minmax(0, 1fr);
 }
 .segmented-item input {
   position: absolute;
@@ -163,18 +168,19 @@
 }
 
 .tip-anchor {
-  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   cursor: help;
 }
 .tip {
-  position: absolute;
+  position: fixed;
   z-index: var(--z-tooltip);
+  display: grid;
+  gap: 2px;
   inline-size: max-content;
   max-inline-size: 18rem;
-  padding: var(--space-2) var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-key);
   background: var(--tip-bg);
   color: var(--tip-fg);
@@ -187,35 +193,39 @@
   white-space: normal;
   text-align: start;
   box-shadow: var(--shadow-pop);
-  opacity: 0;
-  transform: translate(var(--tip-x, -50%), var(--tip-y, 4px));
   pointer-events: none;
-  transition:
-    opacity var(--duration-fast) var(--ease-settle),
-    transform var(--duration-fast) var(--ease-settle);
+  animation: tip-in var(--duration-fast) var(--ease-settle);
 }
-.tip-above .tip {
-  inset-block-end: calc(100% + var(--space-1));
+.tip-title {
+  font-size: var(--text-label);
+  font-weight: 600;
 }
-.tip-below .tip {
-  inset-block-start: calc(100% + var(--space-1));
-  --tip-y: -4px;
+.tip-text {
+  opacity: 0.8;
 }
-.tip-center .tip {
-  inset-inline-start: 50%;
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
-.tip-start .tip {
-  inset-inline-start: 0;
-  --tip-x: 0px;
+.tip[data-placement='below'] {
+  animation-name: tip-in-below;
 }
-.tip-end .tip {
-  inset-inline-end: 0;
-  --tip-x: 0px;
+.tip[data-placement='right'] {
+  animation-name: tip-in-right;
 }
-.tip-anchor:hover .tip,
-.tip-anchor:focus-visible .tip {
-  opacity: 1;
-  transform: translate(var(--tip-x, -50%), 0);
+@keyframes tip-in-below {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes tip-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
 }
 
 .cell {
@@ -237,25 +247,53 @@
   border-block-end: 1px solid var(--line);
 }
 .cell-title {
+  min-inline-size: 0;
+  overflow: hidden;
   font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 600;
   letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .cell-meta {
+  flex: none;
   color: var(--muted);
   font-size: var(--text-meta);
   font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.meta-count {
+  display: inline-block;
+  min-inline-size: var(--count-width);
 }
 .cell-actions {
   display: flex;
+  flex: none;
+  align-items: center;
   gap: var(--space-2);
   margin-inline-start: auto;
 }
 .cell-body {
   flex: 1;
   min-block-size: 0;
+  min-inline-size: 0;
+  overflow-x: clip;
   padding: var(--pad-card);
+  transition: opacity var(--duration-settle) var(--ease-settle);
+}
+.cell-body-tile {
+  min-block-size: var(--panel-tile);
+}
+.cell-body-list {
+  min-block-size: var(--panel-list);
+}
+.cell-body-chart {
+  min-block-size: var(--panel-chart);
+}
+.cell.is-busy > .cell-body {
+  opacity: 0.55;
 }
 
 .meter {
@@ -269,11 +307,12 @@
 }
 .meter-fill {
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
+  inset: 0;
   border-radius: var(--radius-bar);
   background: var(--accent-line);
-  transition: inline-size var(--duration-settle) var(--ease-settle);
+  transform: scaleX(var(--fill, 1));
+  transform-origin: left center;
+  transition: transform var(--duration-settle) var(--ease-settle);
 }
 .meter.tone-ok .meter-fill {
   background: var(--ok);
@@ -288,7 +327,8 @@
   background: var(--line-strong);
 }
 .meter.is-indeterminate .meter-fill {
-  inline-size: 35%;
+  inset-inline-end: 65%;
+  transform: none;
   animation: slide 1.4s var(--ease-glide) infinite;
 }
 .meter-marker {
@@ -334,6 +374,7 @@
   gap: var(--space-2);
   padding: var(--space-8) var(--space-4);
   text-align: center;
+  grid-template-columns: minmax(0, 1fr);
 }
 .empty-title {
   font-family: var(--font-display);
@@ -349,9 +390,6 @@
   display: none !important;
 }
 
-.cell-head .tip-anchor {
-  color: var(--muted);
-}
 .cell-scroll {
   min-block-size: 0;
 }
@@ -404,6 +442,7 @@
   border-radius: var(--radius-key);
   background: var(--raised);
   box-shadow: var(--shadow-pop);
+  grid-template-columns: minmax(0, 1fr);
 }
 .menu-item {
   display: flex;
@@ -424,7 +463,7 @@
   background: var(--sunken);
 }
 .inspect {
-  inline-size: min(48rem, calc(100vw - var(--space-8)));
+  inline-size: min(48rem, calc(100% - var(--space-8)));
   max-block-size: calc(100dvh - var(--space-8));
   padding: 0;
   border: 1px solid var(--line-strong);
@@ -508,6 +547,7 @@
   display: grid;
   gap: var(--gutter-card);
   padding-block-end: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .tabs {
@@ -693,6 +733,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-key);
   background: var(--raised);
+  grid-template-columns: minmax(0, 1fr);
 }
 .stat.is-linked {
   border-color: var(--accent-line);

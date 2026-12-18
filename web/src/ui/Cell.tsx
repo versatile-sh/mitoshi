@@ -13,6 +13,9 @@ export type CellProps = {
   menu?: PanelTools
   span?: 'wide' | 'full' | 'narrow'
   scroll?: boolean
+  body?: 'tile' | 'list' | 'chart'
+  stale?: boolean
+  busy?: boolean
   children: ReactNode
   id?: string
 }
@@ -26,6 +29,9 @@ export const Cell = ({
   menu,
   span = 'narrow',
   scroll,
+  body,
+  stale,
+  busy,
   children,
   id,
 }: CellProps) => {
@@ -47,11 +53,19 @@ export const Cell = ({
     <section
       ref={ref}
       id={id}
-      className={`cell cell-${span}${scroll ? ' cell-scroll' : ''}${linked ? ' is-linked' : ''}`}
+      className={`cell cell-${span}${scroll ? ' cell-scroll' : ''}${linked ? ' is-linked' : ''}${busy ? ' is-busy' : ''}`}
       aria-labelledby={id ? `${id}-title` : undefined}
     >
-      <PanelHead id={id} title={title} info={info} meta={meta} actions={actions} menu={tools} />
-      <div className="cell-body">{children}</div>
+      <PanelHead
+        id={id}
+        title={title}
+        info={info}
+        meta={meta}
+        actions={actions}
+        menu={tools}
+        stale={stale ?? false}
+      />
+      <div className={body ? `cell-body cell-body-${body}` : 'cell-body'}>{children}</div>
     </section>
   )
 }

@@ -1,6 +1,8 @@
 import { useConfig } from '../app/config'
+import { useAppDispatch } from '../app/hooks'
+import { toggleSidebar } from '../app/uiSlice'
 import { useOverview } from '../features/overview/api'
-import { Button } from '../ui'
+import { Button, SideTip } from '../ui'
 import { Logo, Wordmark } from './Logo'
 import { RepoSwitcher } from './RepoSwitcher'
 import { sessionOf } from './session'
@@ -18,15 +20,33 @@ export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarP
   const config = useConfig()
   const { data } = useOverview()
   const session = sessionOf(config)
+  const dispatch = useAppDispatch()
+  const label = expanded ? 'Collapse sidebar' : 'Expand sidebar'
+  const toggle = collapsible ? (
+    <SideTip title={label}>
+      {(bind) => (
+        <Button
+          {...bind}
+          variant="ghost"
+          icon="sidebar"
+          aria-label={label}
+          aria-expanded={expanded}
+          onClick={() => dispatch(toggleSidebar())}
+        />
+      )}
+    </SideTip>
+  ) : null
   return (
     <div className="sidebar" data-nav={expanded ? 'expanded' : 'rail'}>
       <div className="side-head">
         <a className="brand" href="#/" aria-label="Mitoshi, home" onClick={onNavigate}>
-          <Logo />
+          <Logo size={26} />
           {expanded ? <Wordmark /> : null}
         </a>
         {onClose ? <Button variant="ghost" icon="x" aria-label="Close menu" onClick={onClose} /> : null}
+        {expanded ? toggle : null}
       </div>
+      {!expanded && toggle ? <div className="side-expand">{toggle}</div> : null}
       <div className="side-switch">
         <RepoSwitcher expanded={expanded} onNavigate={onNavigate} />
       </div>
@@ -36,7 +56,7 @@ export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarP
         repos={data?.repos ?? []}
         onNavigate={onNavigate}
       />
-      <SidebarFooter expanded={expanded} collapsible={collapsible} />
+      <SidebarFooter expanded={expanded} />
     </div>
   )
 }

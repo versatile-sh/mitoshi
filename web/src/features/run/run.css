@@ -128,6 +128,7 @@
 .run-head {
   display: grid;
   gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
 }
 .run-id {
   display: flex;
@@ -142,6 +143,7 @@
   gap: var(--space-1);
   min-inline-size: 0;
   flex: 1;
+  grid-template-columns: minmax(0, 1fr);
 }
 .run-h1 {
   font-family: var(--font-display);
@@ -225,6 +227,7 @@
 .data-tip {
   display: grid;
   gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
 }
 @container main (max-width: 40rem) {
   .run-id {
@@ -251,6 +254,7 @@
 .overview-row {
   display: grid;
   gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
 }
 .overview {
   display: grid;
@@ -267,6 +271,7 @@
 .jobs {
   container: jobs / inline-size;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .jobs-head,
 .job-row {
@@ -408,6 +413,7 @@
   --track-x: calc(var(--pad) + var(--label) + var(--gap));
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .timeline.has-queue {
   --track-x: calc(var(--pad) + var(--label) + var(--gap) + var(--q) + var(--gap));
@@ -475,6 +481,7 @@
   display: grid;
   padding-block: var(--space-1);
   border-block-end: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr);
 }
 .tl-group {
   display: flex;
@@ -670,6 +677,7 @@
   display: grid;
   gap: var(--space-2);
   padding: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
 }
 .insight-head {
   display: flex;
@@ -700,6 +708,7 @@
 .cmp {
   display: grid;
   gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
 }
 .cmp-row {
   display: grid;
@@ -765,6 +774,7 @@
   gap: var(--space-1);
   margin: var(--space-2) 0 0;
   font-size: var(--text-meta);
+  grid-template-columns: minmax(0, 1fr);
 }
 .insight-details dl > div {
   display: flex;
@@ -791,6 +801,7 @@
 .shard-set {
   display: grid;
   gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
 }
 .shard-verdict {
   display: flex;
@@ -811,6 +822,7 @@
   gap: var(--space-1);
   --gut: 4.5rem;
   --end: 4.5rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 .shard-row {
   display: grid;
@@ -935,6 +947,7 @@
 .prog {
   display: grid;
   gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
 }
 .prog-basis {
   color: var(--muted);

@@ -11,6 +11,9 @@ import { useRefreshTimer } from './refresh'
 import { ShortcutsSheet } from './ShortcutsSheet'
 import { Sidebar } from './Sidebar'
 import { useShortcuts, type ShortcutAction } from './shortcuts'
+import { useInputModality } from './useInputModality'
+import { useOverflowGuard } from './useOverflowGuard'
+import { useScrollbarSize } from './useScrollbarSize'
 import { TopBar } from './TopBar'
 import { useViewport } from './useViewport'
 import { VariablesBar, variablesFor } from './VariablesBar'
@@ -34,6 +37,9 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const nav = viewport === 'narrow' ? 'drawer' : expanded ? 'expanded' : 'rail'
 
   useRefreshTimer(mode)
+  useInputModality()
+  useOverflowGuard()
+  useScrollbarSize()
 
   useEffect(() => {
     if (routeRepo && routeRepo !== remembered) dispatch(setRepo(routeRepo))

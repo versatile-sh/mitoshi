@@ -3,6 +3,7 @@
   grid-column: 1 / -1;
   gap: var(--space-3);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .job-section > .segmented {
   justify-self: start;
@@ -11,6 +12,7 @@
 .logs {
   display: grid;
   margin: calc(var(--pad-card) * -1);
+  grid-template-columns: minmax(0, 1fr);
 }
 .log-toolbar {
   position: sticky;
@@ -91,6 +93,7 @@
   border-block-end: 1px solid var(--line);
   list-style: none;
   font-size: var(--text-meta);
+  grid-template-columns: minmax(0, 1fr);
 }
 .log-loose li {
   display: flex;
@@ -289,6 +292,7 @@
 .log-wait {
   display: grid;
   gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
 }
 .log-wait-steps {
   display: grid;
@@ -299,6 +303,7 @@
   inline-size: 100%;
   list-style: none;
   font-size: var(--text-label);
+  grid-template-columns: minmax(0, 1fr);
 }
 .log-wait-steps li {
   display: flex;

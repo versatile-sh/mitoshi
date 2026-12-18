@@ -1,5 +1,5 @@
 import { timeLabel, useTimeRange } from '../../app/range'
-import { Cell, Page, Row, Skeleton } from '../../ui'
+import { Cell, Page, Row, Skeleton, useFirstLoad } from '../../ui'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestPipelines } from './Attention'
 import { defaultPanels } from './panelConfig'
@@ -11,6 +11,7 @@ import './overview.css'
 /** Home: headline tiles, what needs attention and the configured workspace panels. */
 export const OverviewPage = () => {
   const { data: panels, isLoading } = usePanelsQuery()
+  const first = useFirstLoad(isLoading, panels !== undefined)
   const time = useTimeRange()
   return (
     <Page title="Home" subtitle={`Your pipelines at a glance, ${timeLabel(time).toLowerCase()}.`}>
@@ -23,8 +24,8 @@ export const OverviewPage = () => {
         </div>
       </Row>
       <Row title="Workspace" meta="from the dashboard configuration">
-        {isLoading ? (
-          <Cell title="Workspace">
+        {first ? (
+          <Cell title="Workspace" body="list">
             <Skeleton lines={6} />
           </Cell>
         ) : (

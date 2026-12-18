@@ -119,6 +119,7 @@
   transition:
     border-color var(--duration-fast) var(--ease-settle),
     background-color var(--duration-fast) var(--ease-settle);
+  grid-template-columns: minmax(0, 1fr);
 }
 .cv-node:focus-visible {
   border-radius: var(--radius-bubble);
@@ -347,6 +348,7 @@
   box-shadow: var(--shadow-pop);
   transform: translate(-50%, calc(-100% - var(--space-2)));
   pointer-events: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .cv-splitter {
@@ -390,6 +392,7 @@
   display: grid;
   flex: 1;
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .cv-panel-title h3 {
   overflow: hidden;
@@ -429,6 +432,7 @@
 .cv-section {
   display: grid;
   gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
 }
 .cv-none {
   font-size: var(--text-label);
@@ -490,6 +494,7 @@
   gap: var(--space-1);
   padding-block: var(--space-3);
   border-block-end: 1px solid var(--line);
+  grid-template-columns: minmax(0, 1fr);
 }
 .cv-find-head {
   display: flex;
@@ -528,11 +533,13 @@
   display: grid;
   gap: var(--space-3);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .cv-stage {
   display: grid;
   gap: var(--space-2);
   margin-block-end: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
 }
 .cv-stage-name {
   color: var(--muted);
@@ -544,6 +551,7 @@
 .cv-stage ul {
   display: grid;
   gap: var(--space-2);
+  grid-template-columns: minmax(0, 1fr);
 }
 .cv-row {
   position: relative;

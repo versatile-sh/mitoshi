@@ -35,13 +35,48 @@ func TestMaskSinksShowsHostOnly(t *testing.T) {
 func TestTimeRangeRejectsBadTimes(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()
-	if _, _, ok := timeRange(rec, httptest.NewRequest("GET", "/api/overview?since=yesterday", nil)); ok || rec.Code != 400 {
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	if _, _, ok := timeRange(rec, httptest.NewRequest("GET", "/api/overview?since=yesterday", nil), now); ok || rec.Code != 400 {
 		t.Fatalf("ok %v code %d", ok, rec.Code)
 	}
 	rec = httptest.NewRecorder()
-	since, until, ok := timeRange(rec, httptest.NewRequest("GET", "/api/overview?since=2026-12-01T00:00:00Z&until=2026-12-02T00:00:00Z", nil))
+	since, until, ok := timeRange(rec, httptest.NewRequest("GET", "/api/overview?since=2026-12-01T00:00:00Z&until=2026-12-02T00:00:00Z", nil), now)
 	if !ok || since.Day() != 1 || until.Day() != 2 {
 		t.Fatalf("ok %v since %v until %v", ok, since, until)
+	}
+}
+
+func TestTimeRangeAcceptsSpans(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		query string
+		want  time.Time
+		ok    bool
+	}{
+		{"since=1h", now.Add(-time.Hour), true},
+		{"since=24h", now.Add(-24 * time.Hour), true},
+		{"since=7d", now.Add(-7 * 24 * time.Hour), true},
+		{"since=30d", now.Add(-30 * 24 * time.Hour), true},
+		{"since=15m", now.Add(-15 * time.Minute), true},
+		{"since=0h", time.Time{}, false},
+		{"since=-1h", time.Time{}, false},
+		{"since=9999d", time.Time{}, false},
+		{"since=h", time.Time{}, false},
+		{"since=5w", time.Time{}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.query, func(t *testing.T) {
+			t.Parallel()
+			rec := httptest.NewRecorder()
+			since, _, ok := timeRange(rec, httptest.NewRequest("GET", "/api/overview?"+c.query, nil), now)
+			if ok != c.ok || (ok && !since.Equal(c.want)) {
+				t.Fatalf("ok %v since %v want %v", ok, since, c.want)
+			}
+			if !ok && rec.Code != 400 {
+				t.Fatalf("code %d", rec.Code)
+			}
+		})
 	}
 }
 

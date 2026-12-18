@@ -20,6 +20,10 @@ const (
 	defaultLimit = 30
 	unwatchAfter = 2 * time.Minute
 	rateBackoff  = time.Minute
+
+	enrichPerCycle = 16
+	activeRecount  = 30 * time.Second
+	failedRecount  = 5 * time.Minute
 )
 
 type viewer interface {
@@ -62,11 +66,19 @@ type watch struct {
 	lastWant     time.Time
 }
 
+type jobCounts struct {
+	done, total int
+	queueS      float64
+	final       bool
+	until       time.Time
+}
+
 type repoState struct {
 	name  string
 	touch chan struct{}
 
 	mu       sync.Mutex
+	counts   map[model.RunRef]jobCounts
 	runs     []model.RunSummary
 	runsHash [32]byte
 	runsRev  int64
@@ -116,6 +128,7 @@ func New(opt Options) *Poller {
 			touch:   make(chan struct{}, 1),
 			subs:    make(map[*sub]struct{}),
 			watches: make(map[watchKey]*watch),
+			counts:  make(map[model.RunRef]jobCounts),
 		}
 	}
 	return p
@@ -238,14 +251,30 @@ func (p *Poller) refreshList(ctx context.Context, r *repoState) {
 		p.noteError(r, err)
 		return
 	}
+	p.storeRows(r, p.rowsOf(r, runs))
+	if p.v != nil && p.enrich(ctx, r, runs) > 0 {
+		p.storeRows(r, p.rowsOf(r, runs))
+	}
+}
+
+func (p *Poller) rowsOf(r *repoState, runs []model.Run) []model.RunSummary {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	rows := make([]model.RunSummary, 0, len(runs))
 	for _, run := range runs {
+		row := model.RunSummary{RunRef: run.RunRef, Workflow: run.Workflow, Status: run.Status, Conclusion: run.Conclusion}
 		if p.v != nil {
-			rows = append(rows, p.v.Summary(run))
-			continue
+			row = p.v.Summary(run)
 		}
-		rows = append(rows, model.RunSummary{RunRef: run.RunRef, Workflow: run.Workflow, Status: run.Status, Conclusion: run.Conclusion})
+		if c, ok := r.counts[run.RunRef]; ok && row.JobsTotal == 0 {
+			row.JobsDone, row.JobsTotal, row.QueueS = c.done, c.total, c.queueS
+		}
+		rows = append(rows, row)
 	}
+	return rows
+}
+
+func (p *Poller) storeRows(r *repoState, rows []model.RunSummary) {
 	h, ok := hashOf(rows)
 	if !ok {
 		return
@@ -258,6 +287,59 @@ func (p *Poller) refreshList(ctx context.Context, r *repoState) {
 	r.hasRuns, r.runsHash, r.runs = true, h, rows
 	r.runsRev++
 	p.publish(r, p.event(model.EventRuns, r.runsRev, nil, rows))
+}
+
+func (r *repoState) remember(s model.RunSummary, final bool, until time.Time) {
+	r.counts[s.RunRef] = jobCounts{done: s.JobsDone, total: s.JobsTotal, queueS: s.QueueS, final: final, until: until}
+}
+
+func (p *Poller) enrich(ctx context.Context, r *repoState, runs []model.Run) int {
+	live := make(map[model.RunRef]struct{}, len(runs))
+	for _, run := range runs {
+		live[run.RunRef] = struct{}{}
+	}
+	r.mu.Lock()
+	for ref := range r.counts {
+		if _, ok := live[ref]; !ok {
+			delete(r.counts, ref)
+		}
+	}
+	r.mu.Unlock()
+	fetched := 0
+	for _, run := range runs {
+		if fetched >= enrichPerCycle || ctx.Err() != nil {
+			break
+		}
+		now := p.now()
+		r.mu.Lock()
+		c, known := r.counts[run.RunRef]
+		r.mu.Unlock()
+		if len(run.Jobs) > 0 || known && (c.final || now.Before(c.until)) {
+			continue
+		}
+		got, err := p.opt.Source.GetRun(ctx, r.name, run.ID, run.Attempt)
+		fetched++
+		r.mu.Lock()
+		if err != nil {
+			r.counts[run.RunRef] = jobCounts{until: now.Add(failedRecount)}
+		} else {
+			done := got.Status == model.StatusCompleted
+			r.remember(p.v.Summary(got), done, now.Add(activeRecount))
+		}
+		r.mu.Unlock()
+		if err != nil {
+			p.noteError(r, err)
+			if isRateLimit(err) {
+				break
+			}
+		}
+	}
+	return fetched
+}
+
+func isRateLimit(err error) bool {
+	var rl resetter
+	return errors.As(err, &rl)
 }
 
 func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch) error {
@@ -291,6 +373,9 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch) error
 	defer r.mu.Unlock()
 	wasCompleted := w.has && w.run.Status == model.StatusCompleted
 	w.run = run
+	if p.v != nil {
+		r.remember(p.v.Summary(run), run.Status == model.StatusCompleted, p.now().Add(activeRecount))
+	}
 	if run.Status != model.StatusCompleted {
 		w.done, w.finalPending, w.completed = false, false, false
 	} else if fetched {

@@ -4,14 +4,16 @@ import type { DetectorGroup, InsightFinding, InsightTotals, RunTarget } from './
 
 const rank: Record<Severity, number> = { critical: 4, high: 3, medium: 2, low: 1, info: 0 }
 
-export const MAX_PER_REPO = 4
-export const MAX_RUNS = 12
+export const MAX_PER_REPO = 3
+export const MAX_RUNS = 8
 
-/** The most recent runs that have findings: at most `perRepo` per repository and `total` overall, newest first. */
+/** The runs to analyse: finished runs only, those already known to have findings first, newest first, capped per repository and overall. */
 export const pickRuns = (runs: RunSummary[], perRepo = MAX_PER_REPO, total = MAX_RUNS): RunTarget[] => {
+  const done = newestFirst(runs.filter((x) => x.status === 'completed'))
+  const ordered = [...done.filter((x) => x.findings > 0), ...done.filter((x) => x.findings === 0)]
   const taken = new Map<string, number>()
   const picked: RunTarget[] = []
-  for (const r of newestFirst(runs.filter((x) => x.findings > 0))) {
+  for (const r of ordered) {
     if (picked.length >= total) break
     const n = taken.get(r.repo) ?? 0
     if (n >= perRepo) continue

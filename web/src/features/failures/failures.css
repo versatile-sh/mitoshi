@@ -12,11 +12,13 @@
 .failures-diagnosis {
   display: grid;
   gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
 }
 .failures-list {
   display: grid;
   border-block-start: 1px solid var(--line);
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .failures-link {
   display: grid;

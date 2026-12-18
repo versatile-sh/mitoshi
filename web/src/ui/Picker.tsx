@@ -1,6 +1,7 @@
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 import { Popover, type PopoverPlacement } from './Popover'
+import type { TooltipPlacement } from './Tooltip'
 
 export type PickerOption = {
   value: string
@@ -16,6 +17,8 @@ export type PickerProps = {
   trigger: ReactNode
   triggerClassName?: string
   title?: string
+  tip?: string
+  tipPlacement?: TooltipPlacement
   options: PickerOption[]
   value?: string
   onSelect: (value: string) => void
@@ -112,12 +115,23 @@ const List = ({ label, options, value, onSelect, searchable, placeholder, emptyT
   )
 }
 
-export const Picker = ({ trigger, triggerClassName, title, placement, caret, ...list }: PickerProps) => (
+export const Picker = ({
+  trigger,
+  triggerClassName,
+  title,
+  tip,
+  tipPlacement,
+  placement,
+  caret,
+  ...list
+}: PickerProps) => (
   <Popover
     label={list.label}
     trigger={trigger}
     {...(triggerClassName ? { triggerClassName } : {})}
     {...(title ? { title } : {})}
+    {...(tip ? { tip } : {})}
+    {...(tipPlacement ? { tipPlacement } : {})}
     {...(placement ? { placement } : {})}
     {...(caret === undefined ? {} : { caret })}
   >
