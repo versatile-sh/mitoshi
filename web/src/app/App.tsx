@@ -20,7 +20,6 @@ import {
   RunPage,
   SettingsPage,
 } from './pages'
-import { PageTitle } from './PageTitle'
 import { parseRoute, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
 
@@ -64,7 +63,6 @@ export const App = ({ config }: { config: AppConfig }) => {
   if (route.name === 'login' || loginRequired(config))
     return (
       <ConfigProvider value={config}>
-        <PageTitle route={route} />
         <Suspense fallback={<RouteFallback />}>
           <LoginPage {...(route.name === 'login' && route.error ? { error: route.error } : {})} />
         </Suspense>
@@ -72,7 +70,6 @@ export const App = ({ config }: { config: AppConfig }) => {
     )
   return (
     <ConfigProvider value={config}>
-      <PageTitle route={route} />
       <Shell>
         <Suspense fallback={<RouteFallback />}>
           <Page route={route} mode={config.mode} />
