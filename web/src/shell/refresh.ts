@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
+import { QueryStatus } from '@reduxjs/toolkit/query'
 import { api } from '../api/api'
-import { useAppDispatch } from '../app/hooks'
+import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { refreshMs, useRefresh, type Refresh } from '../app/refresh'
 import type { AppConfig } from '../model/types'
 
@@ -26,3 +27,7 @@ export const useRefreshNow = (): (() => void) => {
     void dispatch(api.util.invalidateTags(['Live']))
   }
 }
+
+/** True while any query is fetching, including background refetches that keep their data on screen. */
+export const useAnyFetching = (): boolean =>
+  useAppSelector((s) => Object.values(s.api.queries).some((q) => q?.status === QueryStatus.pending))

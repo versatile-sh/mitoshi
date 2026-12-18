@@ -1,4 +1,4 @@
-import { useSamplesQuery } from '../../api/api'
+import { poll, useSamplesQuery } from '../../api/api'
 import { bytes, duration, pct, signedDuration } from '../../lib/format'
 import type { JobView, RunView, StepView } from '../../model/types'
 import { Badge, Cell, Icon, LinkButton, Meter, Note, ShareBar, StatusIcon, Tip } from '../../ui'
@@ -67,7 +67,7 @@ export const JobPanel = ({
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt, job: job.id }
   const { data: samples } = useSamplesQuery(key, {
     skip: !view.has_samples || !job.footprint,
-    pollingInterval: job.status === 'in_progress' && mode !== 'demo' ? 5000 : 0,
+    ...poll(job.status === 'in_progress' && mode !== 'demo' ? 5000 : 0),
   })
   const steps = job.step_views ?? []
   const fp = job.footprint

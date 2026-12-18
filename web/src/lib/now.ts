@@ -7,6 +7,7 @@ let timer: ReturnType<typeof setInterval> | null = null
 const subscribe = (cb: () => void) => {
   listeners.add(cb)
   timer ??= setInterval(() => {
+    if (document.hidden) return
     now = Date.now()
     for (const l of listeners) l()
   }, 1000)

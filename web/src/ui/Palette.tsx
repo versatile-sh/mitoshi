@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useId, useState, type KeyboardEvent } from 'react'
+import { useModal } from './useModal'
 import { Icon, type IconName } from './Icon'
 import { Kbd } from './Kbd'
 
@@ -32,18 +33,11 @@ export const Palette = ({
   items,
   emptyText,
 }: PaletteProps) => {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useModal(open)
   const uid = useId()
   const [active, setActive] = useState(0)
   const index = Math.min(active, items.length - 1)
   const current = items[index]
-
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) d.showModal()
-    if (!open && d.open) d.close()
-  }, [open])
 
   const move = (to: number) => {
     const next = Math.max(0, Math.min(items.length - 1, to))

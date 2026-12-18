@@ -1,13 +1,13 @@
-import { useCallback, useEffect, type ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { href, repoOf, useHash, parseRoute } from '../app/route'
-import { selectJob, setDrawer, setHelp, setPalette, setRepo, toggleSidebar } from '../app/uiSlice'
+import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { Drawer } from '../ui'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { navRoute } from './nav'
-import { useRefreshTimer } from './refresh'
+import { useAnyFetching, useRefreshTimer } from './refresh'
 import { ShortcutsSheet } from './ShortcutsSheet'
 import { Sidebar } from './Sidebar'
 import { useShortcuts, type ShortcutAction } from './shortcuts'
@@ -34,19 +34,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const nav = viewport === 'narrow' ? 'drawer' : expanded ? 'expanded' : 'rail'
 
   useRefreshTimer(mode)
-
-  useEffect(() => {
-    if (routeRepo && routeRepo !== remembered) dispatch(setRepo(routeRepo))
-  }, [routeRepo, remembered, dispatch])
-
-  const linkedJob = route.name === 'run' ? (route.job ?? null) : null
-  useEffect(() => {
-    if (linkedJob !== null) dispatch(selectJob(linkedJob))
-  }, [linkedJob, dispatch])
-
-  useEffect(() => {
-    dispatch(setDrawer(false))
-  }, [hash, dispatch])
+  const fetching = useAnyFetching()
 
   const onAction = useCallback(
     (a: ShortcutAction) => {
@@ -77,7 +65,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         </aside>
       )}
       <div className="shell-main">
-        <div className="shell-top">
+        <div className="shell-top" {...(fetching ? { 'data-fetching': '' } : {})}>
           <TopBar menu={viewport === 'narrow'} />
           <ConnectionBanner />
         </div>

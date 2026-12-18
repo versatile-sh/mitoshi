@@ -1,12 +1,13 @@
 import { useConfig } from '../app/config'
 import { refreshIntervals, refreshLabel, setRefresh, useRefresh, isRefresh } from '../app/refresh'
 import { Button, Picker } from '../ui'
-import { defaultRefresh, useRefreshNow } from './refresh'
+import { defaultRefresh, useAnyFetching, useRefreshNow } from './refresh'
 
 export const RefreshControl = () => {
   const { mode } = useConfig()
   const interval = useRefresh(defaultRefresh(mode))
   const refreshNow = useRefreshNow()
+  const fetching = useAnyFetching()
   return (
     <div className="refresh">
       <Button
@@ -14,6 +15,8 @@ export const RefreshControl = () => {
         icon="refresh"
         aria-label="Refresh now"
         title="Refresh now"
+        className={fetching ? 'is-spinning' : ''}
+        aria-busy={fetching}
         onClick={refreshNow}
       />
       <Picker

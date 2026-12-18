@@ -24,12 +24,15 @@ const baseQuery: BaseQueryFn<Arg> = (arg, api, extra) => {
   return raw(arg.method ? { url, method: arg.method, body: arg.body } : url, api, extra)
 }
 
+export const poll = (ms: number) => ({ pollingInterval: ms, skipPollingIfUnfocused: true as const })
+
 export type RunKey = { repo: string; id: number; attempt: number }
 
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  keepUnusedDataFor: 120,
+  keepUnusedDataFor: 300,
+  refetchOnReconnect: true,
   tagTypes: ['Live'],
   endpoints: (b) => ({
     runs: b.query<RunSummary[], { repo: string }>({
