@@ -8,10 +8,14 @@ export type FailureKind =
   | 'dependency'
   | 'permission'
   | 'unknown'
+  | 'gate'
 
 export type Failure = {
   id: string
   job_id: number
+  job_ids?: number[]
+  count?: number
+  upstream?: string[]
   step_number?: number
   kind: FailureKind
   tool?: string

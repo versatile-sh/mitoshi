@@ -1,4 +1,4 @@
-import { runHref } from '../../app/route'
+import { href, runHref } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
 import { Badge, Button, Icon, LinkButton, Tip, type IconName, type Tone } from '../../ui'
 import { failureMarkdown, focusIndex, kindLabel, locator } from './derive'
@@ -14,6 +14,7 @@ const kindIcon: Record<FailureKind, IconName> = {
   dependency: 'download',
   permission: 'alert',
   unknown: 'alert',
+  gate: 'flag',
 }
 
 const kindTone: Record<FailureKind, Tone> = {
@@ -26,6 +27,7 @@ const kindTone: Record<FailureKind, Tone> = {
   dependency: 'warn',
   permission: 'warn',
   unknown: 'neutral',
+  gate: 'neutral',
 }
 
 type Run = { repo: string; id: number; attempt: number }
@@ -41,13 +43,14 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
     ...(f.log_line ? { line: f.log_line } : {}),
   })
   return (
-    <li className="fail-card">
+    <li className="fail-card" id={`fail-${f.id}`}>
       <div className="fail-card-head">
         <span className={`fail-kind tone-${kindTone[f.kind]}`}>
           <Icon name={kindIcon[f.kind]} size={14} />
           {kindLabel[f.kind]}
         </span>
         {f.tool ? <span className="mono muted">{f.tool}</span> : null}
+        {f.count && f.count > 1 ? <span className="mono muted">in {f.count} jobs</span> : null}
         {f.flaky ? (
           <Tip tip="It failed here and passed on a re-run or in other runs of the same commit, so the cause may not be the change">
             <Badge tone="warn">flaky</Badge>
@@ -78,6 +81,26 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
             </code>
           ))}
         </pre>
+      ) : null}
+      {f.upstream?.length ? (
+        <p className="fail-upstream">
+          <span className="fail-hint-label">Caused by</span>{' '}
+          {f.upstream.map((u, i) => (
+            <span key={u}>
+              {i ? ', ' : ''}
+              <a
+                className="mono"
+                href={href({ name: 'run', ...run })}
+                onClick={(e) => {
+                  e.preventDefault()
+                  document.getElementById(`fail-${u}`)?.scrollIntoView({ block: 'center' })
+                }}
+              >
+                {u}
+              </a>
+            </span>
+          ))}
+        </p>
       ) : null}
       {f.hint ? (
         <p className="fail-hint">

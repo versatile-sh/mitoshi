@@ -11,6 +11,7 @@ const kindRank: Record<FailureKind, number> = {
   lint: 6,
   unknown: 7,
   cancelled: 8,
+  gate: 9,
 }
 
 export const kindLabel: Record<FailureKind, string> = {
@@ -23,6 +24,7 @@ export const kindLabel: Record<FailureKind, string> = {
   dependency: 'Dependency',
   permission: 'Permission',
   unknown: 'Unknown',
+  gate: 'Gate',
 }
 
 export const deliveryLabel: Record<DeliveryKind, string> = {
