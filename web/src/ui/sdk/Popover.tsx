@@ -44,7 +44,7 @@ export const Popover = ({
               title={title}
             >
               {trigger}
-              {caret ? <Icon name="chevron-down" size={12} /> : null}
+              {caret ? <Icon name="chevron-down" size={12} className="popover-caret" /> : null}
             </PopoverTrigger>
           )}
         </Tooltip>

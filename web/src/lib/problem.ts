@@ -1,4 +1,5 @@
 import { isRecord } from './record'
+import { own } from './own'
 
 export type Problem = {
   title: string
@@ -80,4 +81,4 @@ const recovery: Record<string, string> = {
   internal: 'This is a server fault. Retry, and report the request id if it persists.',
 }
 
-export const recoveryHint = (code: string): string => recovery[code] ?? recovery['internal'] ?? ''
+export const recoveryHint = (code: string): string => own(recovery, code) ?? recovery['internal'] ?? ''

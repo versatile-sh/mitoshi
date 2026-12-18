@@ -44,7 +44,7 @@ export const PopoverStatic = ({
           onClick={gate.open}
         >
           {trigger}
-          {caret ? <Icon name="chevron-down" size={12} /> : null}
+          {caret ? <Icon name="chevron-down" size={12} className="popover-caret" /> : null}
         </button>
       )}
     </Tooltip>

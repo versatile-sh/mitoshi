@@ -122,10 +122,10 @@ html[data-vt] .shell-content > main {
     border-color var(--duration-out) var(--ease-settle),
     color var(--duration-out) var(--ease-settle);
 }
-.popover-trigger > svg {
+.popover-trigger > .popover-caret {
   transition: transform var(--duration-in) var(--ease-settle);
 }
-.popover-trigger[aria-expanded='true'] > svg {
+.popover-trigger[aria-expanded='true'] > .popover-caret {
   transform: rotate(180deg);
 }
 @media (prefers-reduced-motion: reduce) {

@@ -231,3 +231,20 @@ describe('repoOf and scopeRepoOf', () => {
     expect(scopeRepoOf({ name: 'repos' })).toBeNull()
   })
 })
+
+describe('hostile hashes', () => {
+  it.each(['#/r/org/repo%', '#/r/org/%E0%A4%A', '#/run/o/r/%zz', '#/%'])('does not throw on %s', (hash) => {
+    expect(() => parseRoute(hash, 'a/b')).not.toThrow()
+  })
+
+  it.each(['#/constructor', '#/__proto__', '#/toString', '#/admin/constructor', '#/admin/__proto__'])(
+    'sends %s to the overview',
+    (hash) => {
+      expect(parseRoute(hash, '')).toEqual({ name: 'overview' })
+    },
+  )
+
+  it('keeps the raw part when decoding fails', () => {
+    expect(parseRoute('#/r/org/repo%', '')).toMatchObject({ name: 'repo', repo: 'org/repo%' })
+  })
+})

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { own } from '../lib/own'
 import { readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
@@ -62,6 +63,14 @@ const splitHash = (hash: string): { path: string; query: URLSearchParams } => {
   }
 }
 
+const safeDecode = (part: string): string => {
+  try {
+    return decodeURIComponent(part)
+  } catch {
+    return part
+  }
+}
+
 const positive = (v: string | null): number | null => {
   if (v === null) return null
   const n = Number(v)
@@ -106,7 +115,7 @@ const adminPages: Record<string, Route> = {
 
 export const parseRoute = (hash: string, fallbackRepo: string): Route => {
   const { path, query } = splitHash(hash)
-  const parts = path.split('/').filter(Boolean).map(decodeURIComponent)
+  const parts = path.split('/').filter(Boolean).map(safeDecode)
   const head = parts[0] ?? ''
   if (head === 'run' && parts.length >= 4) {
     const id = Number(parts[3])
@@ -159,11 +168,11 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
     const error = query.get('error')
     return error ? { name: 'login', error } : { name: 'login' }
   }
-  if (head === 'admin') return adminPages[parts[1] ?? ''] ?? { name: 'overview' }
+  if (head === 'admin') return own(adminPages, parts[1] ?? '') ?? { name: 'overview' }
   if (head === 'alerting') return { name: 'alerting', tab: isAlertingTab(parts[1]) ? parts[1] : 'rules' }
   if (head === 'settings')
     return isSettingsTab(parts[1]) ? { name: 'settings', tab: parts[1] } : { name: 'settings' }
-  return pages[head] ?? { name: 'overview' }
+  return own(pages, head) ?? { name: 'overview' }
 }
 
 const focusQuery = (f: RunFocus): string => {

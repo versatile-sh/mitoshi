@@ -77,7 +77,6 @@
 }
 .scope-tabs {
   min-inline-size: 0;
-  overflow-x: auto;
 }
 .scope-body {
   position: relative;

@@ -53,7 +53,13 @@ export const go = (to: string): void => {
   root.setAttribute(MARK, '')
   const clear = () => root.removeAttribute(MARK)
   const transition = doc.startViewTransition(async () => {
-    await preload(next)
+    try {
+      await preload(next)
+    } catch {
+      history.pushState(null, '', to)
+      location.reload()
+      return
+    }
     commit(to)
   })
   void transition.finished.then(clear, clear)
