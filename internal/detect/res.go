@@ -82,7 +82,7 @@ func (underusedRunner) Detect(in model.Input) []model.Finding {
 		f.Evidence["cores"] = metric(float64(cores), "cores")
 		f.Evidence["job_s"] = metric(d, "s")
 		f.Evidence["samples"] = metric(float64(len(all)), "count")
-		f.Action = model.Action{Kind: "use_smaller_runner_or_parallelize", Text: "Use a runner with fewer cores or run more work in parallel inside the job."}
+		f.Action = model.Action{Kind: "use_smaller_runner_or_parallelize", Text: "Use a runner with fewer cores, or run more work in parallel inside the job: it used " + f0(fp.CPUAvg) + "% of " + itoa(cores) + " cores on average."}
 		f.Untrusted = map[string]string{"job": j.Name}
 		out = append(out, f)
 	}

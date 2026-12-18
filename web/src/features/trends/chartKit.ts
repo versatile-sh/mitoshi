@@ -1,0 +1,298 @@
+import { usd } from '../../lib/format'
+import { tickLabel } from '../run/chart'
+
+export const MINUTE = 60_000
+export const HOUR = 3_600_000
+export const DAY = 86_400_000
+
+export type AxisKind = 'seconds' | 'percent' | 'usd' | 'count'
+
+export type Scale = { top: number; ticks: number[] }
+
+export const PAD_X = 8
+export const PAD_TOP = 10
+export const PAD_BOTTOM = 8
+export const BAR_MAX = 24
+export const BAR_MIN = 3
+export const BAR_GAP = 2
+export const MAX_BUCKETS = 48
+export const SPARSE_POINTS = 16
+export const FEW_RUNS = 20
+
+const SECOND_STEPS = [
+  1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14_400, 28_800, 43_200, 86_400, 172_800,
+  432_000, 864_000, 1_728_000,
+]
+
+const PERCENT_STEPS = [1, 2, 5, 10, 20, 25, 50]
+
+const decades = (min: number): number[] => {
+  const out: number[] = []
+  for (let e = -2; e <= 9; e++) for (const m of [1, 2, 5]) out.push(Number((m * 10 ** e).toFixed(2)))
+  return out.filter((s) => s >= min)
+}
+
+const stepsOf = (kind: AxisKind): number[] =>
+  kind === 'seconds'
+    ? SECOND_STEPS
+    : kind === 'percent'
+      ? PERCENT_STEPS
+      : kind === 'usd'
+        ? decades(0.01)
+        : decades(1)
+
+const intervals = (max: number, step: number): number => Math.ceil(max / step - 1e-9)
+
+/** Gridline values from zero up to a rounded top: two to four intervals, so three to five labelled lines. */
+export const niceScale = (peak: number, kind: AxisKind, floor = 0): Scale => {
+  const steps = stepsOf(kind)
+  const max = Math.max(Number.isFinite(peak) ? peak : 0, floor, steps[0] ?? 1)
+  const step = steps.find((s) => intervals(max, s) <= 4) ?? steps[steps.length - 1] ?? 1
+  const n = Math.max(2, intervals(max, step))
+  const raw = Array.from({ length: n + 1 }, (_, i) => Number((i * step).toFixed(6)))
+  const ticks = kind === 'percent' ? raw.filter((t) => t <= 100) : raw
+  return { top: ticks[ticks.length - 1] ?? step, ticks }
+}
+
+export const axisLabel = (kind: AxisKind, v: number): string => {
+  if (kind === 'seconds') return v === 0 ? '0' : tickLabel(Math.round(v))
+  if (kind === 'percent') return `${v}%`
+  if (kind === 'usd') return v === 0 ? '$0' : usd(v)
+  return String(v)
+}
+
+const BUCKET_STEPS = [
+  MINUTE,
+  2 * MINUTE,
+  5 * MINUTE,
+  10 * MINUTE,
+  15 * MINUTE,
+  30 * MINUTE,
+  HOUR,
+  3 * HOUR,
+  6 * HOUR,
+  12 * HOUR,
+  DAY,
+  2 * DAY,
+  7 * DAY,
+]
+
+/** The smallest round bucket width that keeps a span at no more than `MAX_BUCKETS` buckets. */
+export const bucketSize = (spanMs: number): number =>
+  BUCKET_STEPS.find((s) => spanMs / s <= MAX_BUCKETS) ?? 7 * DAY
+
+export const zoneOffset = (ms: number, zone: string): number => {
+  if (zone === 'local') return -new Date(ms).getTimezoneOffset() * MINUTE
+  const parts = new Map(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    })
+      .formatToParts(new Date(ms))
+      .map((p) => [p.type, Number(p.value)]),
+  )
+  const asUtc = Date.UTC(
+    parts.get('year') ?? 1970,
+    (parts.get('month') ?? 1) - 1,
+    parts.get('day') ?? 1,
+    parts.get('hour') ?? 0,
+    parts.get('minute') ?? 0,
+    parts.get('second') ?? 0,
+  )
+  return asUtc - Math.floor(ms / 1000) * 1000
+}
+
+/** The start of the bucket of `size` ms that holds `ms`, on the wall clock of `zone`. */
+export const floorTo = (ms: number, size: number, zone: string): number => {
+  const off = zoneOffset(ms, zone)
+  return Math.floor((ms + off) / size) * size - off
+}
+
+export type Axis = { from: number; to: number }
+
+export type TimeTick = { t: number; label: string; major: boolean }
+
+const TICK_STEPS = [
+  MINUTE,
+  2 * MINUTE,
+  5 * MINUTE,
+  10 * MINUTE,
+  15 * MINUTE,
+  30 * MINUTE,
+  HOUR,
+  2 * HOUR,
+  3 * HOUR,
+  6 * HOUR,
+  12 * HOUR,
+  DAY,
+  2 * DAY,
+  7 * DAY,
+  14 * DAY,
+]
+
+export const CHAR_PX = 6.6
+export const TICK_GAP = 14
+
+const zoneOption = (zone: string): string | undefined => (zone === 'local' ? undefined : zone)
+
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+const formatter = (kind: 'day' | 'clock' | 'full', zone: string): Intl.DateTimeFormat => {
+  const key = `${kind}|${zone}`
+  const hit = formatters.get(key)
+  if (hit) return hit
+  const timeZone = zoneOption(zone)
+  const made =
+    kind === 'day'
+      ? new Intl.DateTimeFormat('en-US', {
+          month: 'short',
+          day: 'numeric',
+          ...(timeZone ? { timeZone } : {}),
+        })
+      : kind === 'clock'
+        ? new Intl.DateTimeFormat('en-GB', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+            ...(timeZone ? { timeZone } : {}),
+          })
+        : new Intl.DateTimeFormat('en-US', {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+            ...(timeZone ? { timeZone } : {}),
+          })
+  formatters.set(key, made)
+  return made
+}
+
+export const dayLabel = (ms: number, zone: string): string => formatter('day', zone).format(ms)
+
+export const clockLabel = (ms: number, zone: string): string => formatter('clock', zone).format(ms)
+
+/** The title of a bucket in a tooltip: a day for day buckets, otherwise the day and the clock span. */
+export const bucketTitle = (start: number, end: number, size: number, zone: string): string =>
+  size >= DAY ? dayLabel(start, zone) : `${formatter('full', zone).format(start)} to ${clockLabel(end, zone)}`
+
+const isMidnight = (ms: number, zone: string): boolean => (ms + zoneOffset(ms, zone)) % DAY === 0
+
+const boundaries = (from: number, to: number, unit: number, zone: string): number[] => {
+  const out: number[] = []
+  let t = floorTo(from, unit, zone)
+  if (t < from) t = floorTo(t + unit * 1.5, unit, zone)
+  for (let guard = 0; t <= to && guard < 2000; guard++) {
+    out.push(t)
+    t = floorTo(t + unit * 1.5, unit, zone)
+  }
+  return out
+}
+
+/** Round ticks over [from, to] spaced at least a label wide apart for a plot `widthPx` wide, with day starts marked. */
+export const timeTicks = (
+  from: number,
+  to: number,
+  widthPx: number,
+  zone: string,
+  labelChars = 6,
+): TimeTick[] => {
+  const span = to - from
+  if (span <= 0 || widthPx <= 0) return []
+  const need = labelChars * CHAR_PX + TICK_GAP * 2
+  const step =
+    TICK_STEPS.find((s) => (s / span) * widthPx >= need) ?? TICK_STEPS[TICK_STEPS.length - 1] ?? DAY
+  const unit = Math.min(step, DAY)
+  const stride = Math.max(1, Math.round(step / unit))
+  return boundaries(from, to, unit, zone)
+    .filter((_, i) => i % stride === 0)
+    .map((t) => {
+      const day = step >= DAY || isMidnight(t, zone)
+      return { t, major: day, label: day ? dayLabel(t, zone) : clockLabel(t, zone) }
+    })
+}
+
+export type Placed = { t: number; x: number; left: number; label: string; major: boolean }
+
+/** Pixel positions for ticks: labels are clamped inside the plot and any label that would touch the previous one is dropped. */
+export const placeTicks = (ticks: TimeTick[], xOf: (t: number) => number, widthPx: number): Placed[] => {
+  const placed: Placed[] = []
+  let edge = -Infinity
+  for (const tick of ticks) {
+    const w = tick.label.length * CHAR_PX
+    const x = xOf(tick.t)
+    const left = Math.min(Math.max(0, x - w / 2), Math.max(0, widthPx - w))
+    if (left < edge + TICK_GAP) continue
+    placed.push({ t: tick.t, x, left, label: tick.label, major: tick.major })
+    edge = left + w
+  }
+  return placed
+}
+
+export type Plot = { w: number; h: number }
+
+export const innerWidth = (p: Plot): number => Math.max(1, p.w - PAD_X * 2)
+
+export const innerHeight = (p: Plot): number => Math.max(1, p.h - PAD_TOP - PAD_BOTTOM)
+
+export const xScale =
+  (axis: Axis, p: Plot) =>
+  (t: number): number =>
+    PAD_X + ((t - axis.from) / Math.max(1, axis.to - axis.from)) * innerWidth(p)
+
+export const yScale =
+  (top: number, p: Plot) =>
+  (v: number): number =>
+    PAD_TOP + (1 - Math.min(Math.max(v, 0), top) / top) * innerHeight(p)
+
+/** The pixel width of a bar in a slot: never touching its neighbours and never fatter than `BAR_MAX`. */
+export const barWidth = (slotPx: number): number => Math.max(BAR_MIN, Math.min(BAR_MAX, slotPx - BAR_GAP))
+
+/** The index of the bucket under pixel `x`, clamped to the plot. */
+export const bucketAt = (x: number, axis: Axis, size: number, p: Plot, count: number): number => {
+  if (count <= 0) return -1
+  const t = axis.from + ((x - PAD_X) / innerWidth(p)) * (axis.to - axis.from)
+  return Math.min(count - 1, Math.max(0, Math.floor((t - axis.from) / size)))
+}
+
+export type Point = { x: number; y: number }
+
+export type Stroke = { path: string; lone: Point[] }
+
+/** Line segments over the non-null values: a gap in the data breaks the line; a value with no neighbour becomes a lone point. */
+export const strokeOf = (points: (Point | null)[]): Stroke => {
+  let path = ''
+  const lone: Point[] = []
+  let run: Point[] = []
+  const flush = (): void => {
+    if (run.length === 1 && run[0]) lone.push(run[0])
+    if (run.length > 1)
+      path += run.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('')
+    run = []
+  }
+  for (const p of points) {
+    if (p === null) flush()
+    else run.push(p)
+  }
+  flush()
+  return { path, lone }
+}
+
+export const BAR_RADIUS = 4
+
+const px = (n: number): string => n.toFixed(1)
+
+/** A column from the baseline `base` up to `y`, square at the baseline and rounded at its data end. */
+export const barPath = (x: number, y: number, w: number, base: number): string => {
+  const r = Math.max(0, Math.min(BAR_RADIUS, w / 2, base - y))
+  return (
+    `M${px(x)},${px(base)}V${px(y + r)}Q${px(x)},${px(y)} ${px(x + r)},${px(y)}` +
+    `H${px(x + w - r)}Q${px(x + w)},${px(y)} ${px(x + w)},${px(y + r)}V${px(base)}Z`
+  )
+}

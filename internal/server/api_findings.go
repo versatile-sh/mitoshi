@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"slices"
 	"strings"
@@ -41,9 +42,8 @@ func savedS(f model.Finding) float64 {
 	return *f.Savings.Seconds
 }
 
-func (s *Server) findingTargets(repos []string, since, until time.Time) ([]scanRef, bool) {
-	var refs []scanRef
-	truncated := false
+func (s *Server) findingTargets(repos []string, since, until time.Time) (refs []scanRef, truncated bool, starts map[string]time.Time) {
+	cut := map[string]bool{}
 	for _, repo := range repos {
 		var picked []model.RunSummary
 		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
@@ -52,16 +52,32 @@ func (s *Server) findingTargets(repos []string, since, until time.Time) ([]scanR
 			}
 		}
 		if len(picked) > findingsRunsPerRepo {
-			picked, truncated = picked[:findingsRunsPerRepo], true
+			picked, truncated, cut[repo] = picked[:findingsRunsPerRepo], true, true
 		}
 		for _, rs := range picked {
 			refs = append(refs, scanRef{repo: repo, rs: rs})
 		}
 	}
 	if len(refs) > findingsRunsTotal {
+		for _, r := range refs[findingsRunsTotal:] {
+			cut[r.repo] = true
+		}
 		refs, truncated = refs[:findingsRunsTotal], true
 	}
-	return refs, truncated
+	oldest := map[string]time.Time{}
+	for _, r := range refs {
+		if t, ok := oldest[r.repo]; !ok || r.rs.CreatedAt.Before(t) {
+			oldest[r.repo] = r.rs.CreatedAt
+		}
+	}
+	starts = make(map[string]time.Time, len(repos))
+	for _, repo := range repos {
+		starts[repo] = since
+		if t, ok := oldest[repo]; ok && cut[repo] {
+			starts[repo] = t
+		}
+	}
+	return refs, truncated, starts
 }
 
 func (s *Server) analysedRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed int) {
@@ -108,7 +124,7 @@ func aggregateFindings(views []model.RunView) []model.FindingGroup {
 			a := accs[k]
 			if a == nil {
 				a = &findingAcc{
-					group:  model.FindingGroup{Detector: f.Detector, Target: f.Target, Repo: run.Repo, Workflow: run.Workflow, FirstSeen: run.CreatedAt, LastSeen: run.CreatedAt},
+					group:  model.FindingGroup{Detector: f.Detector, Target: f.Target, Repo: run.Repo, Workflow: run.Workflow, Confidence: f.Confidence, FirstSeen: run.CreatedAt, LastSeen: run.CreatedAt},
 					runSet: map[model.RunRef]time.Time{},
 				}
 				accs[k] = a
@@ -129,7 +145,9 @@ func aggregateFindings(views []model.RunView) []model.FindingGroup {
 			if g.Worst.RunID == 0 || savedS(f) > g.Worst.SavingS || (savedS(f) == g.Worst.SavingS && severityOrder[f.Severity] > severityOrder[g.Severity]) {
 				g.Worst = model.FindingRun{Repo: run.Repo, RunID: run.ID, Attempt: run.Attempt, URL: run.URL, SavingS: savedS(f)}
 				g.Title = f.Title
+				g.Occurrence = f
 			}
+			g.Confidence = lowerConfidence(g.Confidence, f.Confidence)
 			if severityOrder[f.Severity] >= severityOrder[g.Severity] {
 				g.Severity = f.Severity
 			}
@@ -168,6 +186,46 @@ func aggregateFindings(views []model.RunView) []model.FindingGroup {
 	return out
 }
 
+var confidenceOrder = map[string]int{"low": 0, "medium": 1, "high": 2}
+
+func lowerConfidence(a, b string) string {
+	oa, okA := confidenceOrder[a]
+	ob, okB := confidenceOrder[b]
+	if !okA || (okB && ob < oa) {
+		return b
+	}
+	return a
+}
+
+const weekSeconds = 7 * 24 * 3600
+
+func roundTo(v float64, places int) float64 {
+	p := math.Pow(10, float64(places))
+	return math.Round(v*p) / p
+}
+
+func rateGroups(groups []model.FindingGroup, starts map[string]time.Time, until, now time.Time) {
+	end := until
+	if end.IsZero() || end.After(now) {
+		end = now
+	}
+	for i := range groups {
+		g := &groups[i]
+		start := starts[g.Repo]
+		if start.IsZero() || !end.After(start) {
+			continue
+		}
+		span := end.Sub(start).Seconds()
+		g.BasisDays = roundTo(span/86400, 1)
+		if span < 86400 {
+			continue
+		}
+		s := roundTo(g.SavingS*weekSeconds/span, 1)
+		u := roundTo(g.SavingUSD*weekSeconds/span, 2)
+		g.PerWeekS, g.PerWeekUSD = &s, &u
+	}
+}
+
 func trendOf(early, late int) string {
 	switch {
 	case early == 0:
@@ -202,11 +260,12 @@ func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	refs, truncated := s.findingTargets(repos, since, until)
+	refs, truncated, starts := s.findingTargets(repos, since, until)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	views, failed := s.analysedRuns(actx, refs)
 	groups := aggregateFindings(views)
+	rateGroups(groups, starts, until, s.now())
 	rep := model.FindingsReport{
 		Groups: groups,
 		Coverage: model.FindingsCoverage{

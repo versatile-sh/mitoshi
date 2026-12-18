@@ -214,6 +214,7 @@ type Finding struct {
 	Confidence  string            `json:"confidence"`
 	Provisional bool              `json:"provisional"`
 	Vs          string            `json:"vs"`
+	Rule        string            `json:"rule,omitempty"`
 	Evidence    map[string]Metric `json:"evidence"`
 	Baseline    *Baseline         `json:"baseline,omitempty"`
 	Savings     Savings           `json:"savings"`

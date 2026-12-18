@@ -41,7 +41,7 @@ func (setupOverhead) Detect(in model.Input) []model.Finding {
 		f.Evidence["job_s"] = metric(jd, "s")
 		f.Evidence["share"] = metric(setup/jd, "ratio")
 		f.Savings = model.Savings{Seconds: ptr(round2(setup)), Method: "upper bound: all setup time removed; a cache or a prebuilt image recovers part of it"}
-		f.Action = model.Action{Kind: "reduce_setup", Text: "Cache the toolchain or move setup into a prebuilt image."}
+		f.Action = model.Action{Kind: "reduce_setup", Text: "Cache the toolchain or move setup into a prebuilt image: setup takes " + f0(setup) + " s of this " + f0(jd) + " s job."}
 		f.Untrusted = map[string]string{"job": j.Name}
 		out = append(out, f)
 	}
@@ -114,7 +114,7 @@ func (cacheCost) Detect(in model.Input) []model.Finding {
 		f.Evidence["jobs"] = metric(float64(len(e.jobs)), "count")
 		f.Evidence["step_s"] = metric(e.maxS, "s")
 		f.Evidence["total_step_s"] = metric(e.totalS, "s")
-		f.Action = model.Action{Kind: "review_cache", Text: "Check the cache key and size: a slow restore or save often means a miss or an oversized cache."}
+		f.Action = model.Action{Kind: "review_cache", Text: "Check the cache key and size: the step took up to " + f0(e.maxS) + " s and " + f0(e.totalS) + " s in total, which often means a miss or an oversized cache."}
 		f.Untrusted = map[string]string{"job": e.worst.Name, "jobs": listJobs(e.jobs), "step": e.step}
 		out = append(out, f)
 	}
@@ -169,7 +169,7 @@ func (timeoutProximity) Detect(in model.Input) []model.Finding {
 		f.Evidence["duration_s"] = metric(d, "s")
 		f.Evidence["timeout_s"] = metric(limit, "s")
 		f.Evidence["ratio"] = metric(d/limit, "ratio")
-		f.Action = model.Action{Kind: "raise_or_cut_timeout", Text: "Shorten the job or raise its timeout before it is cancelled."}
+		f.Action = model.Action{Kind: "raise_or_cut_timeout", Text: "Shorten the job, or raise its timeout only if the work is meant to take this long: it ran " + f0(d) + " s against a limit of " + f0(limit) + " s."}
 		f.Untrusted = map[string]string{"job": j.Name}
 		out = append(out, f)
 	}
