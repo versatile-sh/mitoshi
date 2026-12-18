@@ -17,11 +17,61 @@
   gap: var(--space-2);
   text-decoration: none;
 }
-.brand-plate {
-  fill: var(--fg);
+.logo-plate {
+  fill: var(--brand-ink);
+  stroke: var(--line-strong);
 }
-.brand-bars {
-  fill: var(--accent-fill);
+.logo-bars {
+  fill: var(--brand-lime);
+}
+.main-nav {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  gap: var(--space-1);
+}
+.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding-inline: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease-settle);
+}
+.nav-link:hover {
+  color: var(--accent);
+}
+.nav-link.is-active {
+  color: var(--fg);
+}
+.nav-link.is-active::after {
+  content: '';
+  position: absolute;
+  inset-inline: var(--space-3);
+  inset-block-end: -1px;
+  block-size: 2px;
+  background: var(--accent-fill);
+}
+.shortcut-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shortcut-row {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  align-items: center;
+  gap: var(--space-3);
+}
+.shortcut-keys {
+  display: inline-flex;
+  gap: var(--space-1);
 }
 .brand-name {
   font-family: var(--font-display);
@@ -110,11 +160,50 @@
   max-inline-size: 110rem;
   margin-inline: auto;
 }
+@media (max-width: 64rem) {
+  .crumbs {
+    display: none;
+  }
+}
+@media (max-width: 48rem) {
+  .app-header {
+    flex-wrap: wrap;
+    block-size: auto;
+    padding-block: var(--space-2);
+    row-gap: var(--space-1);
+  }
+  .main-nav {
+    order: 3;
+    inline-size: 100%;
+    block-size: var(--control-height);
+    overflow-x: auto;
+  }
+  .nav-link {
+    padding-inline: var(--space-2);
+  }
+  .nav-link.is-active::after {
+    inset-inline: var(--space-2);
+  }
+  .header-tools {
+    flex: 1;
+    justify-content: flex-end;
+  }
+  .header-tools .combo {
+    flex: 1;
+    min-inline-size: 0;
+  }
+  .header-tools .combo-field {
+    inline-size: 100%;
+  }
+}
 @media (max-width: 40rem) {
   :root {
     --gutter-page: var(--space-3);
   }
   .brand-name {
+    display: none;
+  }
+  .live-pill {
     display: none;
   }
 }

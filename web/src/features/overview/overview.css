@@ -1,0 +1,227 @@
+.panel-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gutter-card);
+  align-items: stretch;
+}
+.panel {
+  grid-column: span var(--span);
+  min-inline-size: 0;
+}
+.panel > .cell {
+  block-size: 100%;
+}
+@media (max-width: 64rem) {
+  .panel {
+    grid-column: span 12;
+  }
+  .panel-stat {
+    grid-column: span 6;
+  }
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+@media (max-width: 48rem) {
+  .cell-head:has(.toolbar) {
+    flex-wrap: wrap;
+  }
+  .cell-head .cell-actions {
+    inline-size: 100%;
+    margin-inline-start: 0;
+  }
+  .toolbar {
+    flex-wrap: wrap;
+    inline-size: 100%;
+  }
+  .toolbar .segmented {
+    max-inline-size: 100%;
+    overflow-x: auto;
+  }
+}
+
+.stat {
+  display: grid;
+  gap: var(--space-1);
+}
+.stat-value {
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-tight);
+}
+.stat-value.is-bad {
+  color: var(--danger);
+}
+.stat-hint {
+  font-size: var(--text-meta);
+}
+
+.repo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: var(--gutter-card);
+}
+.repo-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--pad-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-bubble);
+  border-end-start-radius: var(--radius-tail);
+  background: var(--canvas);
+  transition: border-color var(--duration-fast) var(--ease-settle);
+}
+.repo-card:hover {
+  border-color: var(--accent-line);
+}
+.repo-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.repo-name {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repo-name a {
+  text-decoration: none;
+}
+.repo-name a:hover {
+  color: var(--accent);
+}
+.health-dot {
+  display: block;
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: var(--radius-round);
+  background: var(--line-strong);
+}
+.health-dot.is-ok {
+  background: var(--ok);
+}
+.health-dot.is-warn {
+  background: var(--warn);
+}
+.health-dot.is-failing {
+  background: var(--danger);
+}
+.repo-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+.repo-stat {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+.repo-stat dt {
+  color: var(--muted);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.repo-stat dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-title);
+  font-weight: 600;
+}
+.repo-stat dd a {
+  text-decoration-color: var(--line-strong);
+}
+.repo-stat dd.is-ok,
+.trend-arrow.is-ok {
+  color: var(--ok);
+}
+.repo-stat dd.is-warn {
+  color: var(--warn);
+}
+.repo-stat dd.is-bad,
+.trend-arrow.is-bad {
+  color: var(--danger);
+}
+.repo-stat dd.muted {
+  color: var(--muted);
+}
+.repo-stat-sub {
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+.trend-arrow {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-micro);
+}
+.repo-spark {
+  display: grid;
+  gap: var(--space-1);
+}
+.repo-spark-empty {
+  display: grid;
+  place-items: center;
+  block-size: 1.75rem;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-bar);
+  font-size: var(--text-meta);
+}
+.repo-spark-caption {
+  font-size: var(--text-micro);
+}
+.repo-last {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: 1.5rem;
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
+  font-size: var(--text-label);
+}
+.repo-last-title {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.repo-last-title:hover {
+  color: var(--accent);
+}
+.repo-pr-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.repo-pr-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--line);
+}
+.repo-pr-list li:last-child {
+  border-block-end: 0;
+}

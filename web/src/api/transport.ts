@@ -20,6 +20,8 @@ const demoPath = ({ path, params }: Route): string => {
       return 'demo/run.json'
     case 'run/samples':
       return `demo/samples/${params?.job ?? 0}.json`
+    case 'pr':
+      return `demo/pr/${params?.number ?? 0}.json`
     case 'trends':
       return 'demo/trends.json'
     default:

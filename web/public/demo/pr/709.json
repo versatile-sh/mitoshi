@@ -1,0 +1,115 @@
+{
+  "pr": {
+    "repo": "versatile-sh/vtc",
+    "number": 709,
+    "title": "Speed up race shards",
+    "author": "maria",
+    "branch": "feat/vtc-shards",
+    "base": "main",
+    "state": "open",
+    "draft": false,
+    "url": "https://github.com/versatile-sh/vtc/pull/709",
+    "updated_at": "2026-12-18T13:55:00Z",
+    "head_sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5",
+    "checks": {
+      "total": 30,
+      "success": 30,
+      "failure": 0,
+      "running": 0,
+      "queued": 0,
+      "skipped": 0,
+      "cancelled": 0,
+      "state": "success",
+      "required_failing": []
+    }
+  },
+  "runs": [
+    {
+      "provider": "github",
+      "repo": "versatile-sh/vtc",
+      "id": 50322550471,
+      "attempt": 1,
+      "workflow": "ci",
+      "branch": "feat/vtc-shards",
+      "event": "pull_request",
+      "title": "Speed up race shards",
+      "actor": "dev",
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322550471",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-18T13:55:00Z",
+      "duration_s": 1410,
+      "jobs_done": 28,
+      "jobs_total": 28,
+      "findings": 1,
+      "top_severity": "low"
+    }
+  ],
+  "checks": [
+    {
+      "id": 101,
+      "name": "test-shard (1/5)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 387,
+      "url": "https://github.com/versatile-sh/vtc/runs/101",
+      "run_id": 50322550471,
+      "job_id": 101,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 102,
+      "name": "test-shard (2/5)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 394,
+      "url": "https://github.com/versatile-sh/vtc/runs/102",
+      "run_id": 50322550471,
+      "job_id": 102,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 103,
+      "name": "test-shard (3/5)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 401,
+      "url": "https://github.com/versatile-sh/vtc/runs/103",
+      "run_id": 50322550471,
+      "job_id": 103,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 104,
+      "name": "test-shard (4/5)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 408,
+      "url": "https://github.com/versatile-sh/vtc/runs/104",
+      "run_id": 50322550471,
+      "job_id": 104,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 105,
+      "name": "test-shard (5/5)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 415,
+      "url": "https://github.com/versatile-sh/vtc/runs/105",
+      "run_id": 50322550471,
+      "job_id": 105,
+      "required": true,
+      "annotations_count": 0
+    }
+  ]
+}

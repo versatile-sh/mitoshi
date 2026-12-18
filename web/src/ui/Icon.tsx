@@ -22,6 +22,10 @@ export type IconName =
   | 'branch'
   | 'commit'
   | 'skip'
+  | 'arrow-right'
+  | 'pr'
+  | 'merge'
+  | 'keyboard'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -86,6 +90,29 @@ const paths: Record<IconName, ReactNode> = {
       <circle cx="4.5" cy="12.5" r="1.5" />
       <circle cx="11.5" cy="5.5" r="1.5" />
       <path d="M4.5 5v6M11.5 7c0 2.5-7 1.5-7 4" />
+    </>
+  ),
+  'arrow-right': <path d="M3 8h9.5M8.5 4l4 4-4 4" />,
+  pr: (
+    <>
+      <circle cx="4.5" cy="3.5" r="1.5" />
+      <circle cx="4.5" cy="12.5" r="1.5" />
+      <circle cx="11.5" cy="12.5" r="1.5" />
+      <path d="M4.5 5v6M11.5 11V6.5a2 2 0 00-2-2H8M9.5 2.5L8 4.5l1.5 2" />
+    </>
+  ),
+  merge: (
+    <>
+      <circle cx="4.5" cy="3.5" r="1.5" />
+      <circle cx="4.5" cy="12.5" r="1.5" />
+      <circle cx="11.5" cy="8" r="1.5" />
+      <path d="M4.5 5v6M4.5 5c0 2 2 3 5.5 3" />
+    </>
+  ),
+  keyboard: (
+    <>
+      <rect x="1.5" y="4" width="13" height="8" rx="1.5" />
+      <path d="M4 6.75h.01M6.5 6.75h.01M9 6.75h.01M11.5 6.75h.01M5 9.5h6" />
     </>
   ),
   commit: (

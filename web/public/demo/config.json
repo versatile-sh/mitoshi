@@ -1,0 +1,57 @@
+{
+  "mode": "demo",
+  "repos": [
+    "versatile-sh/vtc"
+  ],
+  "features": {
+    "prs": true,
+    "logs": true,
+    "diagnosis": true,
+    "graph": true
+  },
+  "dashboard": {
+    "panels": [
+      {
+        "id": "running",
+        "type": "stat",
+        "metric": "running",
+        "span": 3
+      },
+      {
+        "id": "failed",
+        "type": "stat",
+        "metric": "failed_24h",
+        "span": 3
+      },
+      {
+        "id": "success",
+        "type": "stat",
+        "metric": "success_rate_7d",
+        "span": 3
+      },
+      {
+        "id": "open-prs",
+        "type": "stat",
+        "metric": "open_prs",
+        "span": 3
+      },
+      {
+        "id": "repos",
+        "type": "repos",
+        "span": 12
+      },
+      {
+        "id": "vtc-prs",
+        "type": "prs",
+        "repo": "versatile-sh/vtc",
+        "span": 6
+      },
+      {
+        "id": "vtc-runs",
+        "type": "runs",
+        "repo": "versatile-sh/vtc",
+        "span": 6
+      }
+    ]
+  }
+}

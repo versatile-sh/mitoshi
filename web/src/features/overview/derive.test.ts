@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vite-plus/test'
+import { filterRepos, healthCounts, sparkTone, totals } from './derive'
+import { defaultPanels, readPanels } from './panelConfig'
+import type { Health, RepoCardData } from './types'
+
+const card = (repo: string, health: Health, extra: Partial<RepoCardData> = {}): RepoCardData => ({
+  repo,
+  provider: 'github',
+  default_branch: 'main',
+  health,
+  running: 0,
+  queued: 0,
+  failed_24h: 0,
+  success_rate_7d: null,
+  p50_duration_s: null,
+  p50_trend_pct: null,
+  open_prs: 0,
+  sparkline: [],
+  ...extra,
+})
+
+const repos = [card('o/ok', 'ok'), card('o/bad', 'failing'), card('o/meh', 'warn'), card('o/new', 'unknown')]
+
+describe('filterRepos', () => {
+  it('sorts by attention', () => {
+    expect(filterRepos(repos, 'all', '').map((r) => r.repo)).toEqual(['o/bad', 'o/meh', 'o/new', 'o/ok'])
+  })
+  it('filters by health and search', () => {
+    expect(filterRepos(repos, 'failing', '').map((r) => r.repo)).toEqual(['o/bad'])
+    expect(filterRepos(repos, 'all', ' ME').map((r) => r.repo)).toEqual(['o/meh'])
+  })
+})
+
+describe('healthCounts', () => {
+  it('counts each health', () => {
+    expect(healthCounts(repos)).toEqual({ all: 4, failing: 1, warn: 1, ok: 1 })
+  })
+})
+
+describe('totals', () => {
+  it('sums counters and averages rates that exist', () => {
+    const t = totals([
+      card('a/a', 'ok', { running: 1, failed_24h: 2, success_rate_7d: 90, p50_duration_s: 100 }),
+      card('b/b', 'ok', { running: 2, queued: 3, open_prs: 4, success_rate_7d: 70, p50_duration_s: 300 }),
+      card('c/c', 'unknown'),
+    ])
+    expect(t).toEqual({
+      running: 3,
+      queued: 3,
+      failed_24h: 2,
+      open_prs: 4,
+      success_rate_7d: 80,
+      p50_duration_s: 100,
+    })
+  })
+})
+
+describe('sparkTone', () => {
+  it('maps conclusions to tones', () => {
+    expect(sparkTone('success')).toBe('ok')
+    expect(sparkTone('timed_out')).toBe('danger')
+    expect(sparkTone('')).toBe('accent')
+  })
+})
+
+describe('readPanels', () => {
+  it('uses defaults without a dashboard', () => {
+    expect(readPanels({ mode: 'server' })).toBe(defaultPanels)
+    expect(readPanels(null)).toBe(defaultPanels)
+  })
+  it('reads valid panels, clamps spans and drops unknown types', () => {
+    const panels = readPanels({
+      dashboard: {
+        panels: [
+          { id: 'a', type: 'repos', span: 99 },
+          { type: 'stat', repo: 'o/r', span: 3, metric: 'p50_duration' },
+          { id: 'x', type: 'nope', span: 3 },
+        ],
+      },
+    })
+    expect(panels).toEqual([
+      { id: 'a', type: 'repos', span: 12 },
+      { id: 'stat-1', type: 'stat', repo: 'o/r', span: 3, metric: 'p50_duration' },
+    ])
+  })
+})

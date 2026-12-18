@@ -83,6 +83,10 @@
   --z-toast: 60;
 
   --measure: 70ch;
+
+  --brand-ink: #0e1116;
+  --brand-lime: #c6f432;
+  --scrim: rgb(14 17 22 / 0.5);
 }
 
 :root,

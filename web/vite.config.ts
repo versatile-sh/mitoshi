@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   base: './',
   build: {
-    outDir: 'static', emptyOutDir: false,
+    outDir: 'static',
     emptyOutDir: true,
     sourcemap: false,
     chunkSizeWarningLimit: 300,
