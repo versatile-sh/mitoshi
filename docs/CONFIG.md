@@ -167,6 +167,29 @@ The Settings page edits `repos`, `polling`, `thresholds` and `disable` of the fi
 
 A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), optional `repo` (`owner/name`) and `span` (1 to 12, default 12). At most 50 panels.
 
+## Server platform keys
+
+`platform.postgres` belongs to the team server config (`mitoshi server --config`, JSON, or YAML in the same subset as this file when the name ends in `.yaml` or `.yml`). A `mitoshi.yaml` found by name in a repository never carries it: the key is rejected as unknown there. A JSON Schema for the server file is [deploy/config/server.schema.json](../deploy/config/server.schema.json), next to `server.example.json`.
+
+```yaml
+store: "postgres://mitoshi_owner@pg:5432/mitoshi?sslmode=verify-full&mitoshi_role=mitoshi_app"
+platform:
+  postgres:
+    direct_dsn: ""        # session-mode endpoint for LISTEN, advisory locks and migrate; empty uses `store`
+    migrate: auto         # auto | verify | off
+    pool: { max_conns: 20, min_conns: 2, max_conn_lifetime_s: 1800 }
+    partitions: { ahead_days: 7 }
+```
+
+| Key | Meaning |
+| --- | --- |
+| `migrate` | `auto` (default) applies pending migrations at start-up. `verify` applies nothing and fails start-up, so the pod never turns ready, until every migration the binary carries is applied. `off` neither applies nor checks |
+| `direct_dsn` | A `postgres://` URL without a password (use `PGPASSWORD`). `mitoshi migrate` and the dedicated session connection use it; the pool uses `store` |
+| `pool` | `max_conns`, `min_conns`, `max_conn_lifetime_s`; zero keeps the driver default |
+| `partitions.ahead_days` | Daily `samples` partitions kept ahead of today, 0 to 366; zero selects 7 |
+
+Keys are checked strictly: an unknown key, a `direct_dsn` with a password, or any `platform.postgres` key with a non-Postgres `store` fails start-up.
+
 ## Extending in Go
 
 `detect.Register(d)` adds a detector to the catalog next to the built-in ones (it panics on an empty or taken id). `detect.Build` returns the catalog plus extra detectors minus the disabled ones; `config.Config.Configure` applies a file to an `engine.Engine`.

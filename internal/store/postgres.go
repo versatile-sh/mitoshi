@@ -6,132 +6,91 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/url"
-	"sort"
-	"strings"
+	"io/fs"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform/pg"
 )
 
 //go:embed migrations/*.sql
 var migrationFS embed.FS
 
 const (
-	migrationLockKey = 7277740112
-	openTimeout      = 30 * time.Second
-	adminTenant      = "*"
+	openTimeout    = 30 * time.Second
+	migrateTimeout = 10 * time.Minute
+	adminTenant    = "*"
 )
 
 type postgres struct {
-	pool *pgxpool.Pool
+	db    *pg.Pool
+	pool  *pgxpool.Pool
+	ahead int
 }
 
-func splitRole(dsn string) (clean, role string, err error) {
-	u, err := url.Parse(dsn)
-	if err != nil {
-		return "", "", errors.New("store: invalid postgres dsn")
+func migrationSource() (fs.FS, error) { return fs.Sub(migrationFS, "migrations") }
+
+func migrationDSN(dsn string, opt Options) string {
+	if opt.DirectDSN != "" {
+		return opt.DirectDSN
 	}
-	q := u.Query()
-	role = q.Get("mitoshi_role")
-	q.Del("mitoshi_role")
-	u.RawQuery = q.Encode()
-	return u.String(), role, nil
+	return dsn
 }
 
-func openPostgres(dsn string) (*postgres, error) {
-	clean, role, err := splitRole(dsn)
+// Migrate applies the pending migrations to the postgres store at dsn, over directDSN when set, and returns the versions it applied.
+func Migrate(ctx context.Context, dsn, directDSN string) ([]string, error) {
+	if !isPostgres(dsn) {
+		return nil, errors.New("store: migrate needs a postgres:// store")
+	}
+	src, err := migrationSource()
 	if err != nil {
 		return nil, err
+	}
+	return pg.Migrate(ctx, migrationDSN(dsn, Options{DirectDSN: directDSN}), src)
+}
+
+func openPostgres(dsn string, opt Options) (*postgres, error) {
+	mode, err := pg.ParseMode(string(opt.Migrate))
+	if err != nil {
+		return nil, err
+	}
+	src, err := migrationSource()
+	if err != nil {
+		return nil, err
+	}
+	if mode == pg.Auto {
+		ctx, cancel := context.WithTimeout(context.Background(), migrateTimeout)
+		defer cancel()
+		if _, err := pg.Migrate(ctx, migrationDSN(dsn, opt), src); err != nil {
+			return nil, fmt.Errorf("store: %w", err)
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
-	if err := migrate(ctx, clean); err != nil {
-		return nil, err
-	}
-	cfg, err := pgxpool.ParseConfig(clean)
+	db, err := pg.Open(ctx, dsn, pg.Options{DirectDSN: opt.DirectDSN, Pool: opt.Pool})
 	if err != nil {
-		return nil, errors.New("store: invalid postgres dsn")
+		return nil, fmt.Errorf("store: %w", err)
 	}
-	if role != "" {
-		quoted := pgx.Identifier{role}.Sanitize()
-		cfg.AfterConnect = func(ctx context.Context, c *pgx.Conn) error {
-			_, err := c.Exec(ctx, "SET ROLE "+quoted)
-			return err
+	p := &postgres{db: db, pool: db.Raw(), ahead: opt.partitionsAhead()}
+	if mode == pg.Verify {
+		if err := db.Verify(ctx, src); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("store: %w", err)
 		}
 	}
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
-	if err != nil {
-		return nil, fmt.Errorf("store: connect: %w", err)
-	}
-	if err := pool.Ping(ctx); err != nil {
-		pool.Close()
-		return nil, fmt.Errorf("store: connect: %w", err)
-	}
-	return &postgres{pool: pool}, nil
-}
-
-func migrate(ctx context.Context, dsn string) error {
-	conn, err := pgx.Connect(ctx, dsn)
-	if err != nil {
-		return fmt.Errorf("store: connect: %w", err)
-	}
-	defer func() { _ = conn.Close(context.Background()) }()
-	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock($1)", int64(migrationLockKey)); err != nil {
-		return err
-	}
-	defer func() {
-		_, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock($1)", int64(migrationLockKey))
-	}()
-	if _, err := conn.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
-		version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())`); err != nil {
-		return err
-	}
-	entries, err := migrationFS.ReadDir("migrations")
-	if err != nil {
-		return err
-	}
-	names := make([]string, 0, len(entries))
-	for _, e := range entries {
-		names = append(names, e.Name())
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		version := strings.TrimSuffix(name, ".sql")
-		var done bool
-		if err := conn.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1)", version).Scan(&done); err != nil {
-			return err
-		}
-		if done {
-			continue
-		}
-		body, err := migrationFS.ReadFile("migrations/" + name)
-		if err != nil {
-			return err
-		}
-		err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-			if _, err := tx.Exec(ctx, string(body)); err != nil {
-				return err
-			}
-			_, err := tx.Exec(ctx, "INSERT INTO schema_migrations (version) VALUES ($1)", version)
-			return err
-		})
-		if err != nil {
-			return fmt.Errorf("store: migration %s: %w", version, err)
+	if mode != pg.Off {
+		if _, err := p.EnsureSamplePartitions(ctx, time.Now()); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("store: sample partitions: %w", err)
 		}
 	}
-	return nil
+	return p, nil
 }
 
 func (p *postgres) withTenant(ctx context.Context, tenant string, fn func(tx pgx.Tx) error) error {
-	return pgx.BeginFunc(ctx, p.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT set_config('app.tenant', $1, true)", tenant); err != nil {
-			return err
-		}
-		return fn(tx)
-	})
+	return p.db.InTx(ctx, tenant, fn)
 }
 
 func (p *postgres) PutRun(ctx context.Context, r model.Run) error {
@@ -473,6 +432,6 @@ func (p *postgres) PruneAnalyses(ctx context.Context, before time.Time) (int, er
 }
 
 func (p *postgres) Close() error {
-	p.pool.Close()
+	p.db.Close()
 	return nil
 }
