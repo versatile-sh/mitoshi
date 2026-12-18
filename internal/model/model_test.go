@@ -21,3 +21,16 @@ func TestSampleStepIsOptionalOnTheWire(t *testing.T) {
 		t.Fatalf("marked payload: step=%q err=%v", marked.Step, err)
 	}
 }
+
+func TestSeverityRankOrdersInfoToCritical(t *testing.T) {
+	t.Parallel()
+	order := []string{SeverityInfo, SeverityLow, SeverityMedium, SeverityHigh, SeverityCritical}
+	for i := 1; i < len(order); i++ {
+		if SeverityRank(order[i]) <= SeverityRank(order[i-1]) {
+			t.Fatalf("%s must outrank %s", order[i], order[i-1])
+		}
+	}
+	if SeverityRank("") != 0 || SeverityRank("nope") != 0 {
+		t.Fatal("unknown severity must rank 0")
+	}
+}

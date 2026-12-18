@@ -21,14 +21,6 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
 
-var severityRank = map[string]int{
-	model.SeverityInfo:     0,
-	model.SeverityLow:      1,
-	model.SeverityMedium:   2,
-	model.SeverityHigh:     3,
-	model.SeverityCritical: 4,
-}
-
 const (
 	exitFailure   = 1
 	exitThreshold = 3
@@ -160,7 +152,7 @@ func (o options) validate() error {
 	if o.format != "json" && o.format != "md" && o.format != "prompt" {
 		return fmt.Errorf("unknown --format %q", o.format)
 	}
-	if _, ok := severityRank[o.failOn]; o.failOn != "" && !ok {
+	if o.failOn != "" && model.SeverityRank(o.failOn) == 0 {
 		return fmt.Errorf("unknown --fail-on severity %q", o.failOn)
 	}
 	return nil
@@ -215,9 +207,9 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 }
 
 func hasAtLeast(fs []model.Finding, sev string) bool {
-	min := severityRank[sev]
+	min := model.SeverityRank(sev)
 	for _, f := range fs {
-		if r, ok := severityRank[f.Severity]; ok && r >= min {
+		if r := model.SeverityRank(f.Severity); r > 0 && r >= min {
 			return true
 		}
 	}

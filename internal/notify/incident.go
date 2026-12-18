@@ -142,7 +142,7 @@ func (s *sink) alertsOf(v model.RunView) []alert {
 			if !seen {
 				a = alert{key: k, rule: f.Detector, severity: f.Severity, title: fmt.Sprintf("%s: %s (%s, %s)", f.Detector, f.Title, v.Run.Repo, v.Run.Workflow)}
 			}
-			if r, ok := severityRank[f.Severity]; ok && r < severityRank[a.severity] {
+			if r := model.SeverityRank(f.Severity); r > model.SeverityRank(a.severity) {
 				a.severity = f.Severity
 			}
 			if len(a.findings) < maxFindings {

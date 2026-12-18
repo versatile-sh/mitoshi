@@ -109,8 +109,21 @@ func MatchWorkflowJob(defs []WorkflowJob, jobName string) *WorkflowJob {
 	return nil
 }
 
-var severityRank = map[string]int{
-	SeverityCritical: 5, SeverityHigh: 4, SeverityMedium: 3, SeverityLow: 2, SeverityInfo: 1,
+// SeverityRank orders a severity from info (1) to critical (5); an unknown value ranks 0.
+func SeverityRank(s string) int {
+	switch s {
+	case SeverityCritical:
+		return 5
+	case SeverityHigh:
+		return 4
+	case SeverityMedium:
+		return 3
+	case SeverityLow:
+		return 2
+	case SeverityInfo:
+		return 1
+	}
+	return 0
 }
 
 type jobFindings struct {
@@ -126,7 +139,7 @@ func findingsByJob(a Analysis) map[int64]jobFindings {
 		}
 		jf := out[f.JobID]
 		jf.n++
-		if severityRank[f.Severity] > severityRank[jf.top] {
+		if SeverityRank(f.Severity) > SeverityRank(jf.top) {
 			jf.top = f.Severity
 		}
 		out[f.JobID] = jf
