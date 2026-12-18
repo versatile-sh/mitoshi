@@ -7,7 +7,21 @@ const loginApi = api.injectEndpoints({
       query: () => ({ path: 'auth/providers' }),
       transformResponse: (body: unknown) => readProviders(body),
     }),
+    logout: b.mutation<void, void>({
+      queryFn: async () => {
+        try {
+          const res = await fetch('/auth/logout', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { accept: 'application/json' },
+          })
+          return res.ok ? { data: undefined } : { error: { status: res.status, data: null } }
+        } catch (error) {
+          return { error: { status: 'FETCH_ERROR', error: String(error) } }
+        }
+      },
+    }),
   }),
 })
 
-export const { useProvidersQuery } = loginApi
+export const { useProvidersQuery, useLogoutMutation } = loginApi

@@ -2,6 +2,7 @@ import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { href, useRoute } from '../app/route'
 import { setHelp, toggleTheme } from '../app/uiSlice'
+import { useLogoutMutation } from '../features/login/api'
 import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
 import { Avatar, Badge, Button, Icon, Kbd, LinkButton, Popover, RouteLink, SideTip } from '../ui'
@@ -21,50 +22,61 @@ type Actions = {
   onSettings: boolean
   toggleTheme: () => void
   showHelp: () => void
+  signOut: (() => void) | null
 }
 
 const SETTINGS = href({ name: 'settings' })
 
-const Tools = ({ a }: { a: Actions }) => (
-  <div className="side-tools">
-    <SideTip title={a.dark ? 'Light theme' : 'Dark theme'}>
-      {(bind) => (
-        <Button
-          {...bind}
-          variant="ghost"
-          icon={a.dark ? 'sun' : 'moon'}
-          aria-label={a.dark ? 'Switch to light theme' : 'Switch to dark theme'}
-          onClick={a.toggleTheme}
-        />
-      )}
-    </SideTip>
-    <SideTip title="Keyboard shortcuts">
-      {(bind) => (
-        <Button
-          {...bind}
-          variant="ghost"
-          icon="keyboard"
-          aria-label="Keyboard shortcuts"
-          onClick={a.showHelp}
-        />
-      )}
-    </SideTip>
-    <SideTip title="Documentation" description="Opens the project readme in a new tab.">
-      {(bind) => <LinkButton {...bind} href={DOCS} icon="book" external label="Documentation" />}
-    </SideTip>
-    <SideTip title="Settings">
-      {(bind) => (
-        <LinkButton
-          {...bind}
-          href={SETTINGS}
-          icon="sliders"
-          label="Settings"
-          {...(a.onSettings ? { 'aria-current': 'page' as const } : {})}
-        />
-      )}
-    </SideTip>
-  </div>
-)
+const Tools = ({ a }: { a: Actions }) => {
+  const signOut = a.signOut
+  return (
+    <div className="side-tools">
+      <SideTip title={a.dark ? 'Light theme' : 'Dark theme'}>
+        {(bind) => (
+          <Button
+            {...bind}
+            variant="ghost"
+            icon={a.dark ? 'sun' : 'moon'}
+            aria-label={a.dark ? 'Switch to light theme' : 'Switch to dark theme'}
+            onClick={a.toggleTheme}
+          />
+        )}
+      </SideTip>
+      <SideTip title="Keyboard shortcuts">
+        {(bind) => (
+          <Button
+            {...bind}
+            variant="ghost"
+            icon="keyboard"
+            aria-label="Keyboard shortcuts"
+            onClick={a.showHelp}
+          />
+        )}
+      </SideTip>
+      <SideTip title="Documentation" description="Opens the project readme in a new tab.">
+        {(bind) => <LinkButton {...bind} href={DOCS} icon="book" external label="Documentation" />}
+      </SideTip>
+      <SideTip title="Settings">
+        {(bind) => (
+          <LinkButton
+            {...bind}
+            href={SETTINGS}
+            icon="sliders"
+            label="Settings"
+            {...(a.onSettings ? { 'aria-current': 'page' as const } : {})}
+          />
+        )}
+      </SideTip>
+      {signOut ? (
+        <SideTip title="Sign out">
+          {(bind) => (
+            <Button {...bind} variant="ghost" icon="logout" aria-label="Sign out" onClick={signOut} />
+          )}
+        </SideTip>
+      ) : null}
+    </div>
+  )
+}
 
 const RailMenu = ({ a }: { a: Actions }) => (
   <Popover
@@ -123,6 +135,20 @@ const RailMenu = ({ a }: { a: Actions }) => (
           <Icon name="sliders" />
           <span>Settings</span>
         </RouteLink>
+        {a.signOut ? (
+          <button
+            type="button"
+            role="menuitem"
+            className="menu-item"
+            onClick={() => {
+              close()
+              a.signOut?.()
+            }}
+          >
+            <Icon name="logout" />
+            <span>Sign out</span>
+          </button>
+        ) : null}
       </div>
     )}
   </Popover>
@@ -135,13 +161,21 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
   const remembered = useAppSelector((s) => s.ui.repo)
   const route = useRoute(remembered)
   const { fulfilledTimeStamp } = useOverview()
+  const [logout] = useLogoutMutation()
   const session = sessionOf(config)
   const demo = session.mode === 'demo'
+  const signOut = () => {
+    void logout().finally(() => {
+      location.replace(href({ name: 'login' }))
+      location.reload()
+    })
+  }
   const actions: Actions = {
     dark: theme === 'dark',
     onSettings: route.name === 'settings',
     toggleTheme: () => dispatch(toggleTheme()),
     showHelp: () => dispatch(setHelp(true)),
+    signOut: session.mode === 'team' && session.signedIn ? signOut : null,
   }
 
   if (!expanded) {
