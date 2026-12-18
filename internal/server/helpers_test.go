@@ -1,0 +1,143 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/versatile-sh/versatile-actions/internal/model"
+)
+
+type ingestCall struct {
+	ref     model.RunRef
+	samples []model.Sample
+}
+
+type fakeHub struct {
+	mu        sync.Mutex
+	runs      map[string][]model.RunSummary
+	view      model.RunView
+	viewErr   error
+	events    chan model.Event
+	cancelled chan struct{}
+	once      sync.Once
+	ingested  []ingestCall
+	touched   []string
+}
+
+func newFakeHub() *fakeHub {
+	return &fakeHub{
+		runs:      map[string][]model.RunSummary{},
+		events:    make(chan model.Event, 8),
+		cancelled: make(chan struct{}),
+	}
+}
+
+func (h *fakeHub) Runs(repo string) []model.RunSummary {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.runs[repo]
+}
+
+func (h *fakeHub) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+	return h.view, h.viewErr
+}
+
+func (h *fakeHub) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
+	return h.events, func() { h.once.Do(func() { close(h.cancelled) }) }
+}
+
+func (h *fakeHub) Ingest(ref model.RunRef, samples []model.Sample) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.ingested = append(h.ingested, ingestCall{ref, samples})
+}
+
+func (h *fakeHub) Touch(repo string, id int64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.touched = append(h.touched, repo)
+}
+
+func (h *fakeHub) touchedCount() int {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.touched)
+}
+
+type fakeStore struct {
+	model.Store
+	mu      sync.Mutex
+	samples map[int64][]model.Sample
+	audits  []model.AuditEntry
+	runs    []model.Run
+}
+
+func (s *fakeStore) Samples(ctx context.Context, ref model.RunRef) (map[int64][]model.Sample, error) {
+	return s.samples, nil
+}
+
+func (s *fakeStore) PutSamples(ctx context.Context, ref model.RunRef, in []model.Sample) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.samples == nil {
+		s.samples = map[int64][]model.Sample{}
+	}
+	for _, x := range in {
+		s.samples[x.JobID] = append(s.samples[x.JobID], x)
+	}
+	return nil
+}
+
+func (s *fakeStore) Audit(ctx context.Context, e model.AuditEntry) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.audits = append(s.audits, e)
+	return nil
+}
+
+func (s *fakeStore) ListRuns(ctx context.Context, repo string, opt model.ListOptions) ([]model.Run, error) {
+	return s.runs, nil
+}
+
+func (s *fakeStore) auditActions() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]string, 0, len(s.audits))
+	for _, a := range s.audits {
+		out = append(out, a.Action)
+	}
+	return out
+}
+
+var testUI = fstest.MapFS{
+	"index.html":    {Data: []byte("<!doctype html><title>va</title>")},
+	"assets/app.js": {Data: []byte("console.log(1)")},
+	"assets/a.css":  {Data: []byte("body{}")},
+}
+
+func newTestServer(t *testing.T, hub *fakeHub, st model.Store, opt Options) *Server {
+	t.Helper()
+	if opt.Repos == nil {
+		opt.Repos = []string{"o/r"}
+	}
+	deps := Deps{Hub: hub, UI: testUI, Now: func() time.Time { return time.Unix(1700000000, 0) }}
+	if st != nil {
+		deps.Store = st
+	}
+	return New(deps, opt)
+}
+
+func do(h http.Handler, method, target string, mutate func(*http.Request)) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, target, nil)
+	if mutate != nil {
+		mutate(req)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}

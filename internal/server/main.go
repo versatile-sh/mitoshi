@@ -2,26 +2,256 @@ package server
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/versatile-sh/versatile-actions/internal/engine"
+	"github.com/versatile-sh/versatile-actions/internal/github"
+	"github.com/versatile-sh/versatile-actions/internal/live"
+	"github.com/versatile-sh/versatile-actions/internal/sampler"
+	"github.com/versatile-sh/versatile-actions/internal/store"
 )
+
+type stringList []string
+
+func (l *stringList) String() string { return strings.Join(*l, ",") }
+
+func (l *stringList) Set(v string) error {
+	*l = append(*l, v)
+	return nil
+}
+
+type localFlags struct {
+	repos       stringList
+	addr        string
+	open        bool
+	apiURL      string
+	fast, slow  time.Duration
+	storeDSN    string
+	allowRemote bool
+}
+
+func newLocalFlags(name string, openDefault bool, stderr io.Writer) (*flag.FlagSet, *localFlags) {
+	f := &localFlags{}
+	fs := flag.NewFlagSet(name, flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.Var(&f.repos, "repo", "owner/name to follow; repeatable")
+	fs.StringVar(&f.addr, "addr", "127.0.0.1:7788", "listen address")
+	fs.BoolVar(&f.open, "open", openDefault, "open the dashboard in the browser")
+	fs.StringVar(&f.apiURL, "api-url", "", "GitHub API URL for GitHub Enterprise Server")
+	fs.DurationVar(&f.fast, "fast", 3*time.Second, "poll interval of running runs")
+	fs.DurationVar(&f.slow, "slow", 15*time.Second, "poll interval of idle repositories")
+	fs.StringVar(&f.storeDSN, "store", "memory", `history store: "memory" or "file:<dir>"`)
+	fs.BoolVar(&f.allowRemote, "allow-remote", false, "allow a non-loopback --addr (adds an access token)")
+	return fs, f
+}
+
+func parseMixed(fs *flag.FlagSet, args []string) ([]string, error) {
+	var rest []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		if fs.NArg() == 0 {
+			return rest, nil
+		}
+		rest = append(rest, fs.Arg(0))
+		args = fs.Args()[1:]
+	}
+}
 
 // MainServe runs the local dashboard for the repositories given as flags.
 func MainServe(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	return notYet(stderr)
+	fs, f := newLocalFlags("serve", false, stderr)
+	rest, err := parseMixed(fs, args)
+	if err != nil {
+		return 2
+	}
+	if len(rest) > 0 || len(f.repos) == 0 {
+		say(stderr, "versatile-actions serve: at least one --repo owner/name is required")
+		return 2
+	}
+	return runLocal(ctx, f, "", stdout, stderr)
 }
 
 // MainWatch runs the local dashboard and opens it on one run URL.
 func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	return notYet(stderr)
+	fs, f := newLocalFlags("watch", true, stderr)
+	rest, err := parseMixed(fs, args)
+	if err != nil {
+		return 2
+	}
+	if len(rest) != 1 {
+		say(stderr, "usage: versatile-actions watch <run-url>")
+		return 2
+	}
+	repo, id, attempt, err := github.ParseRunURL(rest[0])
+	if err != nil {
+		say(stderr, "versatile-actions watch: not a GitHub Actions run URL")
+		return 2
+	}
+	f.repos = stringList{repo}
+	return runLocal(ctx, f, fmt.Sprintf("#/run/%s/%d/%d", repo, id, attempt), stdout, stderr)
 }
 
-// MainServer runs the team server with webhooks, storage and access control.
-func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	return notYet(stderr)
+func isLoopbackAddr(addr string) bool {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return false
+	}
+	if host == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
 }
 
-func notYet(stderr io.Writer) int {
-	fmt.Fprintln(stderr, "versatile-actions: server is not built yet")
-	return 1
+func openStore(dsn string) (string, error) {
+	dir, ok := strings.CutPrefix(dsn, "file:")
+	if !ok {
+		return dsn, nil
+	}
+	if dir == "" {
+		return "", errors.New("--store file: needs a directory")
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	return "sqlite:" + filepath.Join(dir, "history.db"), nil
 }
+
+func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stderr io.Writer) int {
+	loopback := isLoopbackAddr(f.addr)
+	if !loopback && !f.allowRemote {
+		say(stderr, "versatile-actions: a non-loopback --addr needs --allow-remote")
+		return 2
+	}
+	token, err := github.Token(ctx)
+	if err != nil {
+		say(stderr, "versatile-actions: no GitHub token found; set VERSATILE_ACTIONS_TOKEN or run gh auth login")
+		return 1
+	}
+	dsn, err := openStore(f.storeDSN)
+	if err != nil {
+		say(stderr, "versatile-actions:", err)
+		return 2
+	}
+	st, err := store.Open(dsn)
+	if err != nil {
+		say(stderr, "versatile-actions: store:", err)
+		return 1
+	}
+	defer func() { _ = st.Close() }()
+	client := github.NewClient(token, f.apiURL)
+	src := github.NewSource(client)
+	samples := sampler.GitHubSamples(client)
+	eng := engine.New(src, samples)
+	eng.Store = st
+	poller := live.New(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow})
+	ln, err := net.Listen("tcp", f.addr)
+	if err != nil {
+		say(stderr, "versatile-actions:", err)
+		return 1
+	}
+	_, port, _ := net.SplitHostPort(ln.Addr().String())
+	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24)}
+	if loopback {
+		opt.HostPort = port
+	} else {
+		opt.AccessToken = randomToken(24)
+	}
+	srv := New(Deps{
+		Hub: poller, Store: st, Source: src, Samples: samples, RateRemaining: client.RateRemaining,
+		Logger: newLogger(stderr),
+	}, opt)
+	base := "http://" + localHost(ln.Addr().String())
+	landing := base + "/" + fragment
+	say(stdout, "versatile-actions listening on", base)
+	if opt.AccessToken != "" {
+		say(stdout, "open once to sign in this browser:", base+"/?access="+opt.AccessToken)
+	}
+	say(stdout, "sampler ingest token (set as VERSATILE_ACTIONS_INGEST_TOKEN on a self-hosted runner):", opt.IngestToken)
+	if fragment != "" {
+		say(stdout, landing)
+	}
+	if f.open && opt.AccessToken == "" {
+		if err := openBrowser(landing); err != nil {
+			say(stderr, "versatile-actions: could not open the browser:", err)
+		}
+	}
+	go func() { _ = poller.Run(ctx) }()
+	if err := serveHTTP(ctx, srv.Handler(), ln, "", ""); err != nil {
+		say(stderr, "versatile-actions:", err)
+		return 1
+	}
+	return 0
+}
+
+func localHost(addr string) string {
+	host, port, _ := net.SplitHostPort(addr)
+	if ip, err := netip.ParseAddr(host); host == "" || (err == nil && ip.IsUnspecified()) {
+		host = "127.0.0.1"
+	}
+	return net.JoinHostPort(host, port)
+}
+
+func openBrowser(url string) error {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", url)
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
+	default:
+		cmd = exec.Command("xdg-open", url)
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }()
+	return nil
+}
+
+func serveHTTP(ctx context.Context, h http.Handler, ln net.Listener, certFile, keyFile string) error {
+	hs := &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       120 * time.Second,
+		MaxHeaderBytes:    64 << 10,
+		BaseContext:       func(net.Listener) context.Context { return ctx },
+	}
+	errc := make(chan error, 1)
+	go func() {
+		if certFile != "" {
+			errc <- hs.ServeTLS(ln, certFile, keyFile)
+			return
+		}
+		errc <- hs.Serve(ln)
+	}()
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := hs.Shutdown(sctx); err != nil {
+		_ = hs.Close()
+	}
+	return nil
+}
+
+func say(w io.Writer, a ...any) { _, _ = fmt.Fprintln(w, a...) }
