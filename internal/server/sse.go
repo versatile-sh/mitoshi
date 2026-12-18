@@ -55,7 +55,7 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	var attempt int
 	if q.Has("id") {
 		var ok bool
-		if _, id, attempt, ok = runParams(w, r); !ok {
+		if _, id, attempt, ok = runParams(w, r, plainFail); !ok {
 			return
 		}
 	}

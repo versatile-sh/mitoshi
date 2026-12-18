@@ -110,7 +110,7 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	v, ok := s.view(w, r, ActionReadRuns, ActionExport)
+	v, ok := s.viewWith(w, r, problemFail, ActionReadRuns, ActionExport)
 	if !ok {
 		return
 	}
@@ -230,7 +230,7 @@ func (s *Server) flakyContext(ctx context.Context, repo string, run model.Run) d
 }
 
 func (s *Server) handleDiagnosis(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.view(w, r, ActionReadRuns)
+	v, ok := s.viewWith(w, r, problemFail, ActionReadRuns)
 	if !ok {
 		return
 	}

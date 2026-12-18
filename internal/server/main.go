@@ -178,7 +178,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	var rate func() int
 	if token != "" {
 		client := github.NewClient(token, f.apiURL)
-		remoteSrc, remoteSamples, rate = github.NewSource(client), sampler.GitHubSamples(client), client.RateRemaining
+		remoteSrc, remoteSamples, rate = github.NewDiagSource(github.NewSource(client), client, nil), sampler.GitHubSamples(client), client.RateRemaining
 	}
 	src := sourceMux{local: localSrc, remote: remoteSrc}
 	samples := sampleMux{local: localSamples, remote: remoteSamples}

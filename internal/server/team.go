@@ -29,15 +29,16 @@ func newLogger(w io.Writer) *slog.Logger {
 type rotating struct {
 	token  func(ctx context.Context) (string, error)
 	apiURL string
+	app    *github.AppTokens
 
 	mu      sync.Mutex
 	cur     string
 	client  *github.Client
-	source  model.Source
+	source  *github.DiagSource
 	samples model.SampleSource
 }
 
-func (r *rotating) get(ctx context.Context) (model.Source, model.SampleSource, error) {
+func (r *rotating) get(ctx context.Context) (*github.DiagSource, model.SampleSource, error) {
 	t, err := r.token(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -47,7 +48,7 @@ func (r *rotating) get(ctx context.Context) (model.Source, model.SampleSource, e
 	if t != r.cur || r.client == nil {
 		r.cur = t
 		r.client = github.NewClient(t, r.apiURL)
-		r.source = github.NewSource(r.client)
+		r.source = github.NewDiagSource(github.NewSource(r.client), r.client, r.app)
 		r.samples = sampler.GitHubSamples(r.client)
 	}
 	return r.source, r.samples, nil
@@ -95,6 +96,38 @@ func (r *rotating) History(ctx context.Context, run model.Run, n int) ([]model.R
 		return nil, err
 	}
 	return src.History(ctx, run, n)
+}
+
+func (r *rotating) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return model.JobLog{}, err
+	}
+	return src.JobLog(ctx, repo, jobID, completed)
+}
+
+func (r *rotating) Annotations(ctx context.Context, repo string, jobID int64) ([]model.Annotation, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return src.Annotations(ctx, repo, jobID)
+}
+
+func (r *rotating) CheckSuites(ctx context.Context, repo, sha string) ([]model.CheckSuite, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return src.CheckSuites(ctx, repo, sha)
+}
+
+func (r *rotating) Deliveries(ctx context.Context, from, to time.Time) ([]model.DeliveryIssue, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return src.Deliveries(ctx, from, to)
 }
 
 func (r *rotating) Samples(ctx context.Context, run model.Run) (map[int64][]model.Sample, error) {
@@ -286,7 +319,7 @@ func teamSource(ctx context.Context, cfg Config) (*rotating, error) {
 			return nil, fmt.Errorf("github app key: %w", err)
 		}
 		app := &github.AppTokens{AppID: g.AppID, PrivateKeyPEM: pem, InstallationID: g.InstallationID, APIURL: g.APIURL}
-		return &rotating{token: app.Token, apiURL: g.APIURL}, nil
+		return &rotating{token: app.Token, apiURL: g.APIURL, app: app}, nil
 	}
 	t, err := github.Token(ctx)
 	if err != nil {

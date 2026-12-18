@@ -430,3 +430,40 @@ func TestLogsAreAuditedAsExport(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthorizationFailuresOfLogsAndDiagnosisAreProblems(t *testing.T) {
+	t.Parallel()
+	h := diagServer(t, newDiagFake(), nil)
+	tests := []struct {
+		target string
+		code   int
+		kind   string
+	}{
+		{"/api/run/logs?repo=o/../r&id=1&job=10", http.StatusBadRequest, "bad_request"},
+		{"/api/run/diagnosis?repo=evil/r&id=1", http.StatusNotFound, "not_found"},
+		{"/api/run/diagnosis?repo=o/r&id=x", http.StatusBadRequest, "bad_request"},
+	}
+	for _, tc := range tests {
+		rec := do(h, http.MethodGet, tc.target, nil)
+		if rec.Code != tc.code {
+			t.Errorf("%s: status %d, want %d", tc.target, rec.Code, tc.code)
+			continue
+		}
+		if p := problemOf(t, rec); p["code"] != tc.kind {
+			t.Errorf("%s: code %v, want %s", tc.target, p["code"], tc.kind)
+		}
+	}
+}
+
+func TestAnonymousLogsAndDiagnosisAreProblems(t *testing.T) {
+	t.Parallel()
+	f := newSSOFixture(t)
+	f.srv.deps.Source = newDiagFake()
+	f.hub.view = diagView("o/web")
+	for _, target := range []string{"/api/run/logs?repo=o/web&id=1&job=10", "/api/run/diagnosis?repo=o/web&id=1"} {
+		rec := f.get(target, nil)
+		if rec.Code != http.StatusUnauthorized || problemOf(t, rec)["code"] != "unauthorized" {
+			t.Errorf("%s: status %d: %s", target, rec.Code, rec.Body.String())
+		}
+	}
+}

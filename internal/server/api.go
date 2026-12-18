@@ -61,20 +61,41 @@ func (s *Server) configRepos() []string {
 	return repos
 }
 
+type failFunc func(w http.ResponseWriter, r *http.Request, code int, msg string)
+
+func plainFail(w http.ResponseWriter, _ *http.Request, code int, msg string) { writeErr(w, code, msg) }
+
+func problemFail(w http.ResponseWriter, r *http.Request, code int, msg string) {
+	kind := "bad_request"
+	switch code {
+	case http.StatusUnauthorized:
+		kind = "unauthorized"
+	case http.StatusForbidden:
+		kind = "forbidden"
+	case http.StatusNotFound:
+		kind = "not_found"
+	}
+	diagProblem(w, r, code, kind, http.StatusText(code), msg, 0)
+}
+
 func (s *Server) authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...Action) bool {
+	return s.authorizeWith(w, r, plainFail, repo, actions...)
+}
+
+func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail failFunc, repo string, actions ...Action) bool {
 	if !validRepo(repo) {
-		writeErr(w, http.StatusBadRequest, "invalid repo")
+		fail(w, r, http.StatusBadRequest, "invalid repo")
 		return false
 	}
 	if s.opt.Auth != nil {
 		if code, msg := s.check(r, repo, actions...); code != 0 {
-			writeErr(w, code, msg)
+			fail(w, r, code, msg)
 			return false
 		}
 		return true
 	}
 	if !s.repos.allows(repo) {
-		writeErr(w, http.StatusNotFound, "not found")
+		fail(w, r, http.StatusNotFound, "not found")
 		return false
 	}
 	return true
@@ -88,18 +109,18 @@ func intParam(r *http.Request, name string, def, lo, hi int) int {
 	return min(max(v, lo), hi)
 }
 
-func runParams(w http.ResponseWriter, r *http.Request) (repo string, id int64, attempt int, ok bool) {
+func runParams(w http.ResponseWriter, r *http.Request, fail failFunc) (repo string, id int64, attempt int, ok bool) {
 	q := r.URL.Query()
 	repo = q.Get("repo")
 	id, err := strconv.ParseInt(q.Get("id"), 10, 64)
 	if err != nil || id <= 0 {
-		writeErr(w, http.StatusBadRequest, "invalid id")
+		fail(w, r, http.StatusBadRequest, "invalid id")
 		return "", 0, 0, false
 	}
 	if a := q.Get("attempt"); a != "" {
 		attempt, err = strconv.Atoi(a)
 		if err != nil || attempt < 0 {
-			writeErr(w, http.StatusBadRequest, "invalid attempt")
+			fail(w, r, http.StatusBadRequest, "invalid attempt")
 			return "", 0, 0, false
 		}
 	}
@@ -131,14 +152,18 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) view(w http.ResponseWriter, r *http.Request, actions ...Action) (model.RunView, bool) {
-	repo, id, attempt, ok := runParams(w, r)
-	if !ok || !s.authorize(w, r, repo, actions...) {
+	return s.viewWith(w, r, plainFail, actions...)
+}
+
+func (s *Server) viewWith(w http.ResponseWriter, r *http.Request, fail failFunc, actions ...Action) (model.RunView, bool) {
+	repo, id, attempt, ok := runParams(w, r, fail)
+	if !ok || !s.authorizeWith(w, r, fail, repo, actions...) {
 		return model.RunView{}, false
 	}
 	v, err := s.deps.Hub.View(r.Context(), repo, id, attempt)
 	if err != nil {
 		s.log.Warn("view failed", "repo", repo, "run", id, "err", err.Error())
-		writeErr(w, http.StatusBadGateway, "run unavailable")
+		fail(w, r, http.StatusBadGateway, "run unavailable")
 		return model.RunView{}, false
 	}
 	return v, true
