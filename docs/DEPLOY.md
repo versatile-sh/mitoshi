@@ -102,8 +102,22 @@ The blueprint is written to Render's documented format and has not been deployed
 1. Replace the placeholder URLs in a copy of the manifest with your `public_url`.
 2. Open `https://github.com/settings/apps/new?state=<random>` (or the organization equivalent) and submit the manifest, or paste its fields in the form.
 3. Generate a private key, store it as the secret `github-app.pem` above, and set `app_id` and `client_id` in the config.
-4. Set the webhook URL to `<public_url>/api/webhook` and a long random webhook secret; export it as the variable named in `webhook_secret_env`.
+4. Set the webhook URL to `<public_url>/api/webhook` and a long random webhook secret; export it as the variable named in `webhook_secret_env`. Subscribe the App to `workflow_run`, `workflow_job`, `check_run` and `pull_request` (read-only permissions Actions, Checks and Pull requests): they are the primary source of run state, and a repository with a delivery in the last 15 minutes is no longer polled, only reconciled every 10 minutes. Without them the server polls with ETag and backs off while idle. **Integrations** shows per repository whether it is fed by webhook or polling, the last delivery and the API calls per hour.
 5. Install the App on the organization and note the installation id (`installation_id`).
+
+## Webhooks for a local `serve`
+
+A local `serve` has no public URL, so GitHub cannot call it. Without a webhook it polls (fast only while a run is in progress, backing off while idle, paused near the rate limit). To get push-first behaviour, forward deliveries from GitHub with the GitHub CLI extension:
+
+```
+gh extension install cli/gh-webhook
+export MITOSHI_WEBHOOK_SECRET="$(openssl rand -hex 24)"
+mitoshi serve --repo owner/name
+gh webhook forward --repo=owner/name --events=workflow_run,workflow_job,check_run,pull_request \
+  --url=http://127.0.0.1:7788/api/webhook --secret="$MITOSHI_WEBHOOK_SECRET"
+```
+
+Set the variable before `mitoshi serve` (at least 16 bytes) or the endpoint answers `404`. Deliveries are signed with that secret and verified like a team server's. A smee-style relay that forwards the raw body and the `X-Hub-Signature-256`, `X-GitHub-Event` and `X-GitHub-Delivery` headers works the same way. The forward runs only while the command runs; when it stops, the repository returns to polling after 15 minutes.
 
 ## GitHub Enterprise Server
 

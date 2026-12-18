@@ -178,8 +178,18 @@ type mcpStdioView struct {
 	Reporting bool   `json:"reporting"`
 }
 
+type sourceView struct {
+	Repo          string     `json:"repo"`
+	Source        string     `json:"source"`
+	LastDelivery  *time.Time `json:"last_delivery"`
+	PollIntervalS float64    `json:"poll_interval_s"`
+	CallsPerHour  int        `json:"api_calls_per_hour"`
+	RateLimitLow  bool       `json:"rate_limit_low"`
+}
+
 type integrationsView struct {
 	Mode     string            `json:"mode"`
+	Sources  []sourceView      `json:"sources"`
 	MCP      mcpStatusView     `json:"mcp"`
 	Snippets []snippetView     `json:"snippets"`
 	GitHub   appView           `json:"github"`
@@ -211,6 +221,26 @@ func (s *Server) sinksView() []integrationSink {
 	return out
 }
 
+func (s *Server) sourcesView() []sourceView {
+	out := []sourceView{}
+	sp, ok := s.deps.Hub.(sourcer)
+	if !ok {
+		return out
+	}
+	for _, in := range sp.Sources() {
+		if isLocalRepo(in.Repo) {
+			continue
+		}
+		v := sourceView{Repo: in.Repo, Source: in.Source, PollIntervalS: in.PollInterval.Seconds(), CallsPerHour: in.CallsPerHour, RateLimitLow: in.RateLimitLow}
+		if !in.LastDelivery.IsZero() {
+			t := in.LastDelivery
+			v.LastDelivery = &t
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
 func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.settingsActor(w, r); !ok {
 		return
@@ -220,7 +250,8 @@ func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
 		app.Configured, app.AppID, app.InstallationID = true, a.AppID, a.InstallationID
 	}
 	writeJSON(w, http.StatusOK, integrationsView{
-		Mode: s.opt.Mode,
+		Mode:    s.opt.Mode,
+		Sources: s.sourcesView(),
 		MCP: mcpStatusView{
 			Stdio:   mcpStdioView{Command: "mitoshi mcp", Reporting: s.ingestToken() != ""},
 			Tools:   mcp.Tools(),

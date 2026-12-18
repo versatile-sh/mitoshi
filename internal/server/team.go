@@ -327,7 +327,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(live.Options{Repos: repos, Source: src, Engine: eng})
+	poller := live.New(withTuning(live.Options{Repos: repos, Source: src, Engine: eng, Remaining: src.rate}, act.cfg.Polling))
 	hub := newFleet(poller, repos, func(repo string) pollerHub {
 		e := engine.New(src, src)
 		e.Store = st

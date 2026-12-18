@@ -37,6 +37,17 @@ describe('readIntegrations', () => {
         oauth: true,
         webhook: { configured: true, deliveries: { accepted: 3, bad_signature: 1 } },
       },
+      sources: [
+        {
+          repo: 'o/a',
+          source: 'webhook',
+          last_delivery: '2026-12-18T10:00:00Z',
+          poll_interval_s: 600,
+          api_calls_per_hour: 6,
+          rate_limit_low: false,
+        },
+        { repo: 'o/b', source: 'other' },
+      ],
       sinks: [
         {
           id: 'ops',
@@ -60,6 +71,15 @@ describe('readIntegrations', () => {
     expect(doc?.snippets[0]?.text).toContain('claude mcp add')
     expect(doc?.github.deliveries).toEqual({ accepted: 3, bad_signature: 1 })
     expect(doc?.sinks[0]?.urlConfigured).toBe(false)
+    expect(doc?.sources[0]).toEqual({
+      repo: 'o/a',
+      source: 'webhook',
+      lastDelivery: '2026-12-18T10:00:00Z',
+      pollIntervalS: 600,
+      callsPerHour: 6,
+      rateLimitLow: false,
+    })
+    expect(doc?.sources[1]).toMatchObject({ source: 'polling', lastDelivery: null, callsPerHour: 0 })
   })
 
   it.each([[null], [{}], [{ mcp: 3 }]])('rejects %j', (input) => {

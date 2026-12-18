@@ -6,12 +6,41 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-const maxWebhookBody = 25 << 20
+const (
+	maxWebhookBody = 25 << 20
+
+	// LocalWebhookSecretEnv names the variable that enables the webhook endpoint of a local serve, for `gh webhook forward --secret`.
+	LocalWebhookSecretEnv = "MITOSHI_WEBHOOK_SECRET"
+	minLocalWebhookSecret = 16
+	defaultReconcile      = 10 * time.Minute
+	defaultIdleMax        = 5 * time.Minute
+)
+
+func localWebhookSecret(getenv func(string) string) []byte {
+	if v := getenv(LocalWebhookSecretEnv); len(v) >= minLocalWebhookSecret {
+		return []byte(v)
+	}
+	return nil
+}
+
+func withTuning(o live.Options, p config.Polling) live.Options {
+	o.Reconcile, o.IdleMax = defaultReconcile, defaultIdleMax
+	if p.ReconcileS > 0 {
+		o.Reconcile = time.Duration(p.ReconcileS) * time.Second
+	}
+	if p.IdleMaxS > 0 {
+		o.IdleMax = time.Duration(p.IdleMaxS) * time.Second
+	}
+	return o
+}
 
 func (s *Server) audit(ctx context.Context, actor, action, target, detail string) {
 	if s.deps.Store == nil {
@@ -24,7 +53,7 @@ func (s *Server) audit(ctx context.Context, actor, action, target, detail string
 }
 
 func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
-	if s.opt.Mode != ModeServer || len(s.opt.WebhookSecret) == 0 {
+	if len(s.opt.WebhookSecret) == 0 {
 		writeProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
@@ -60,12 +89,31 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			s.opt.Auth.PurgeAll()
 		}
 		s.audit(context.WithoutCancel(r.Context()), "github", "webhook."+event, "", "permissions purged")
-	case "workflow_run", "workflow_job", "check_run":
-		ref, ok := github.WebhookRun(event, body)
-		if !ok || !s.repos.allows(ref.Repo) {
-			return
-		}
-		s.deps.Hub.Touch(ref.Repo, ref.ID)
-		s.audit(context.WithoutCancel(r.Context()), "github", "webhook."+event, ref.Repo+"#"+strconv.FormatInt(ref.ID, 10), "")
+	case "workflow_run", "workflow_job", "check_run", "pull_request", "push":
+		s.applyHook(context.WithoutCancel(r.Context()), event, body)
 	}
+}
+
+type hookApplier interface {
+	ApplyHook(h github.Hook)
+}
+
+func (s *Server) applyHook(ctx context.Context, event string, body []byte) {
+	h, ok := github.ParseHook(event, body, s.now())
+	if !ok || !s.repos.allows(h.Repo) {
+		return
+	}
+	if ap, ok := s.deps.Hub.(hookApplier); ok {
+		ap.ApplyHook(h)
+		if event == "workflow_run" || event == "workflow_job" || event == "check_run" {
+			s.audit(ctx, "github", "webhook."+event, h.Repo+"#"+strconv.FormatInt(h.Ref.ID, 10), "")
+		}
+		return
+	}
+	ref, ok := github.WebhookRun(event, body)
+	if !ok {
+		return
+	}
+	s.deps.Hub.Touch(ref.Repo, ref.ID)
+	s.audit(ctx, "github", "webhook."+event, ref.Repo+"#"+strconv.FormatInt(ref.ID, 10), "")
 }

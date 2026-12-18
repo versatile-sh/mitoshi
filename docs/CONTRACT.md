@@ -40,13 +40,13 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | Package | Exported entry points |
 | --- | --- |
 | `internal/model` | `Problem`, `NewProblem`, `Rollup`, `MarkRequired`, `CheckState`, `PRSource`, `RepoCard`, `Overview`, `WorkflowJob`, `WorkflowSource`, `MatchWorkflowJob`, `BuildGraph` |
-| `internal/github` | `NewPRSource`, `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError`, `NewDiagSource`, `DiagSource.JobLog`, `DiagSource.Annotations`, `DiagSource.CheckSuites`, `DiagSource.Deliveries`, `DiagSource.WorkflowJobs`, `AppTokens.Deliveries`, `DeliveryIssues` |
+| `internal/github` | `NewPRSource`, `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ParseHook`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError`, `NewDiagSource`, `DiagSource.JobLog`, `DiagSource.Annotations`, `DiagSource.CheckSuites`, `DiagSource.Deliveries`, `DiagSource.WorkflowJobs`, `AppTokens.Deliveries`, `DeliveryIssues` |
 | `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…`; `WithTenant`, `Retention.Apply`, `Reader`, `Pruner`, `ErrInvalidRef`, `ErrTenantMismatch` |
 | `internal/detect` | `Register`, `Catalog`, `Build`, `ApplyThresholds`, `CheckThreshold`, `Tunables`, `Param`, `CompileRule`, `ParseCond`, `NewExternal`, `All`, `DefaultConfig`, `Resolve`, `Analyze`, `TotalsOf`, `CriticalPath`, `ShardSets`, `Imbalanced`, `StepKind`, `StepWindow`, `WindowFootprint`, `Saturation`, `HistoryDurations` |
 | `internal/diag` | `Diagnose`, `Split`, `Lines`, `StripANSI`, `ParseJUnit`, `MarkFlaky`, `Refine`, `Inferred`, `Key` |
 | `internal/view` | `Build` |
 | `internal/engine` | `New`, `Engine.View`, `Engine.Summary` |
-| `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch` |
+| `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch`, `ApplyHook`, `Sources` |
 | `internal/sampler` | `Main`, `GitHubSamples`, `ResolveJobID`, `NewCheckRunRelay`, `NewIngestRelay`, `NewTokenSource`, `EncodeText`, `DecodeText`, `ReadNDJSON`, `Downsample`, `Summarize` |
 | `internal/progress` | `NewTailer`, `Tailer.Poll` |
 | `internal/config` | `Open`, `Load`, `Parse`, `Find`, `Default`, `Config.Apply`, `Config.DetectorSet`, `Config.Configure`, `Config.Notifier`, `Errors` |
@@ -101,8 +101,8 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 | `GET /api/run/graph?repo=o/r&id=N&attempt=A` | `{"nodes":[GraphNode],"edges":[{"from","to"}],"lanes":[{"id","label"}]}`. Node id is the workflow job id, a matrix expansion is `id#index`; edges come from `needs:` of the workflow file at the run SHA (one fetch per SHA, shared with job timeouts); every node of a needed job precedes every node of the job that needs it. Lanes are `stage-N`, the longest needs chain. No `needs` or an unreadable workflow file gives one lane and no edges, nodes from the jobs; `local/` runs have no workflow file. `GraphNode`: `id, label, job_ids[], status, conclusion?, pct (null until known), duration_s, queue_s, cpu_avg, mem_peak_pct (null without samples), findings, top_severity?, lane, matrix?{group,index,total}` |
 | `GET /api/run/logs?repo=o/r&id=N&attempt=A&job=J[&step=S]` | `text/plain`: the log of a completed job, ANSI stripped, at most 5 MB (the tail when longer; `X-Log-Truncated` and `X-Log-Skipped-Lines` say so), `Range` supported; `step` returns only that step. Needs `read_runs` and `export`. A running job answers `409` with problem code `not_ready` |
 | `GET /api/run/diagnosis?repo=o/r&id=N&attempt=A` | `model.Diagnosis`: `{failures, annotations, delivery}`; needs `read_runs`. See [DIAGNOSIS.md](DIAGNOSIS.md) |
-| `GET /api/stream?repo=o/r[&id=N&attempt=A]` | Server-Sent Events; each message is one `model.Event` as JSON. Without `id`: `runs` events with `[]model.RunSummary`. With `id`: `run.view` events with `model.RunView`. A `: ping` comment every 15 s |
-| `POST /api/webhook` | Server mode only: GitHub webhook, HMAC checked |
+| `GET /api/stream?repo=o/r[&id=N&attempt=A]` | Server-Sent Events; each message is one `model.Event` as JSON. Without `id`: `runs` events with `[]model.RunSummary`. With `id`: `run.view` events with `model.RunView`. A `: ping` comment every 15 s. Webhook deliveries and sampler batches are pushed to the stream as they arrive, with no GitHub call |
+| `POST /api/webhook` | GitHub webhook, HMAC-SHA256 checked in constant time, duplicate `X-GitHub-Delivery` ids ignored. Server mode with a webhook secret, or local `serve` when `MITOSHI_WEBHOOK_SECRET` (at least 16 bytes) is set, for `gh webhook forward`; otherwise `404`. `workflow_run`, `workflow_job` and Actions `check_run` update the runs list and the watched run views at once (see Data path); `pull_request` and `push` only mark the repository as webhook-fed |
 | `POST /api/ingest` | Sampler push: NDJSON of `model.Sample`. Server mode: `Authorization: Bearer <OIDC token>`, the run comes from the token claims. Local mode: a per-process random bearer token and the run in the query: `?repo=o/r&run_id=N&run_attempt=A` |
 | `GET /auth/login[/{provider}]`, `GET /auth/callback[/{provider}]`, `POST /auth/logout` | Server mode with sessions: sign-in and sign-out. `/auth/login` alone goes to the only provider, or to `/#/login` when several are configured. GitHub uses `/auth/callback`; an OIDC provider `p` uses `/auth/callback/p`. A failed browser sign-in redirects to `/#/login?error=login_failed\|no_access\|link_refused`; any other client gets problem+json. `POST /auth/logout` needs a same-origin `Origin` or a bearer session |
 | `GET /api/auth/providers` | Server mode, public: `[{"id","kind","display_name","login_url"}]`, the buttons of the login page; never a secret or an issuer |
@@ -124,6 +124,19 @@ Ingest of a new `local/` repository follows it at once (before the samples reach
 
 Local mode writes its ingest token to `$XDG_RUNTIME_DIR/mitoshi/ingest-token` (directory 0700, file 0600), or `<tmp>/mitoshi-<uid>/ingest-token` when `XDG_RUNTIME_DIR` is unset, and removes it on shutdown. In server mode `owner/*` entries are re-expanded every 15 s; new repositories are followed without a restart.
 
+## Data path
+
+Push first, polling as the fallback, decided per repository by `live.Poller`:
+
+| Source | When | What it costs |
+| --- | --- | --- |
+| `webhook` | a verified delivery for the repository was seen within the last 15 minutes | No run-list polling. `workflow_run` replaces the run, `workflow_job` and Actions `check_run` replace one job (with its steps) of a known run; the list row, the watched view and the SSE subscribers update from the payload. A safety reconcile lists runs every `polling.reconcile_s` (default 600 s, conditional request). A job of a run the server does not know yet asks for one list refresh. A completed run whose jobs are not all completed is fetched once to settle it. GitHub sends no event per step, so while a browser views a run that is still running, that run alone is fetched every `polling.fast_s` (conditional request); the run list is not |
+| `polling` | no delivery within 15 minutes | Every `polling.fast_s` (3 s) while a run is in progress; when idle the interval doubles from `polling.slow_s` (15 s) up to `polling.idle_max_s` (300 s), or 60 s while a browser is subscribed, and resets on any change. Conditional requests with ETag, so a `304` is not charged to the rate limit |
+
+Both paths pause for a minute while `X-RateLimit-Remaining` is under 100, and after a rate-limit error until its reset. A `Hook` is the parsed delivery (`github.ParseHook`); `live.Poller.ApplyHook` applies it and `live.Poller.Sources` reports, per repository, `Source` (`webhook` or `polling`), the last delivery, the interval now and the poller's API calls per hour (a sliding hour, scaled while younger than an hour). A view of a run is recomputed without refetching the run when samples arrive, and a run that is in progress and has pushed samples no longer reads the check-run series back from GitHub; the history of a run is cached for 5 minutes. `api_calls_per_hour` counts the poller's run, job and history reads only (not logs, annotations, pull requests or sample readbacks), so it is a lower bound, scaled up while the process is younger than an hour.
+
+`GET /api/integrations` carries `sources: [{repo, source, last_delivery|null, poll_interval_s, api_calls_per_hour, rate_limit_low}]`; the dashboard shows it in Integrations and in Settings, Tokens and connection.
+
 ## Sample transport
 
 The sampler writes one `model.Sample` per line to its `--out` file in every mode. The relays:
@@ -131,7 +144,7 @@ The sampler writes one `model.Sample` per line to its `--out` file in every mode
 | Relay | How | Reader |
 | --- | --- | --- |
 | `checkrun` | Creates its own check run named `mitoshi sampler · <job>` and updates its `output.text` at most every 30 s with the downsampled series, base64 of gzip of NDJSON between `<!-- va:samples` and `-->` | `sampler.GitHubSamples` reads check runs of the run's head SHA |
-| `otlp` | POSTs NDJSON batches to `--endpoint`/api/ingest every 5 s with the OIDC token | the server's `/api/ingest` |
+| `otlp` | POSTs NDJSON batches of at most 256 samples to `--endpoint`/api/ingest every 5 s with the OIDC token; on failure the batch is kept (newest 1024 samples) and the interval doubles up to 60 s, back to 5 s on success; never fails the job | the server's `/api/ingest`, which pushes the samples to the stream at once |
 | `none` | File only; the action uploads it as artifact `mitoshi-samples-<suffix>` at the end (`<suffix>` is the action's `artifact-suffix`, default `<job>-<attempt>-<runner name>`) | `sampler.GitHubSamples` reads artifacts after the job |
 
 The sampler stops when `--stop` writes the stop file `mitoshi-sampler.stop` in `$RUNNER_TEMP`; its pid file is `mitoshi-sampler.pid` and its log `mitoshi-sampler.log` in the same directory. A `403` from the check-run API (an `APIError` with status 403) turns the relay off with one warning and keeps the file and artifact.

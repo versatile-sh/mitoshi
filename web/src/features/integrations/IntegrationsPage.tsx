@@ -5,6 +5,7 @@ import { useNow } from '../../lib/now'
 import { Badge, Button, Cell, Empty, ErrorState, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { KeyValueList } from '../settings/KeyValue'
 import { useIntegrationsQuery } from './api'
+import { RunSources } from './Sources'
 import { deliverySummary, type IntegrationsDoc, type McpClient, type Snippet } from './read'
 import './integrations.css'
 
@@ -206,6 +207,13 @@ const Body = ({ doc }: { doc: IntegrationsDoc }) => (
     </Cell>
     <Cell title="GitHub App and webhook" info="How a team server learns about runs.">
       <Github doc={doc} />
+    </Cell>
+    <Cell
+      title="Run data source"
+      info="A repository with a healthy webhook is not polled except for a slow safety check; without one it is polled and backs off while idle."
+      scroll
+    >
+      <RunSources sources={doc.sources} />
     </Cell>
     <Cell
       title="Notification sinks"

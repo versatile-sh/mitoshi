@@ -15,8 +15,11 @@ import (
 )
 
 const (
-	ingestEvery = 5 * time.Second
-	ingestQueue = 1024
+	ingestEvery    = 5 * time.Second
+	ingestMaxEvery = time.Minute
+	ingestQueue    = 1024
+	ingestChunk    = 256
+	ingestTimeout  = 15 * time.Second
 )
 
 type ingest struct {
@@ -25,6 +28,7 @@ type ingest struct {
 	client *http.Client
 	now    func() time.Time
 	every  time.Duration
+	base   time.Duration
 	warn   io.Writer
 	max    int
 	mu     sync.Mutex
@@ -36,7 +40,8 @@ type ingest struct {
 	done   chan struct{}
 }
 
-// NewIngestRelay returns a Relay that POSTs NDJSON batches to endpoint/api/ingest every 5 s, dropping the oldest samples when the queue is full.
+// NewIngestRelay returns a Relay that POSTs NDJSON batches to endpoint/api/ingest every 5 s while the job runs.
+// It backs off to one minute on failure and drops the oldest samples when the queue is full.
 func NewIngestRelay(endpoint string, tokens TokenSource, client *http.Client, now func() time.Time, warn io.Writer) Relay {
 	r := newIngest(endpoint, tokens, client, now, warn)
 	go r.worker()
@@ -45,7 +50,7 @@ func NewIngestRelay(endpoint string, tokens TokenSource, client *http.Client, no
 
 func newIngest(endpoint string, tokens TokenSource, client *http.Client, now func() time.Time, warn io.Writer) *ingest {
 	return &ingest{
-		url: strings.TrimRight(endpoint, "/") + "/api/ingest", tokens: tokens, client: client, now: now, every: ingestEvery,
+		url: strings.TrimRight(endpoint, "/") + "/api/ingest", tokens: tokens, client: client, now: now, every: ingestEvery, base: ingestEvery,
 		warn: warn, max: ingestQueue, last: now(), kick: make(chan struct{}, 1), stop: make(chan struct{}), done: make(chan struct{}),
 	}
 }
@@ -93,19 +98,25 @@ func (r *ingest) flush(ctx context.Context) {
 	if len(batch) == 0 {
 		return
 	}
-	if err := r.post(ctx, batch); err != nil {
-		r.requeue(batch)
-		r.mu.Lock()
-		first := !r.failed
-		r.failed = true
-		r.mu.Unlock()
-		if first {
-			warnf(r.warn, "ingest push failed: %v", err)
+	for len(batch) > 0 {
+		n := min(len(batch), ingestChunk)
+		if err := r.post(ctx, batch[:n]); err != nil {
+			r.requeue(batch)
+			r.mu.Lock()
+			first := !r.failed
+			r.failed = true
+			r.every = min(r.every*2, ingestMaxEvery)
+			r.mu.Unlock()
+			if first {
+				warnf(r.warn, "ingest push failed: %v", err)
+			}
+			return
 		}
-		return
+		batch = batch[n:]
 	}
 	r.mu.Lock()
 	r.failed = false
+	r.every = r.base
 	r.mu.Unlock()
 }
 
@@ -119,6 +130,8 @@ func (r *ingest) requeue(batch []model.Sample) {
 }
 
 func (r *ingest) post(ctx context.Context, batch []model.Sample) error {
+	ctx, cancel := context.WithTimeout(ctx, ingestTimeout)
+	defer cancel()
 	token, err := r.tokens.Token(ctx)
 	if err != nil {
 		return err
