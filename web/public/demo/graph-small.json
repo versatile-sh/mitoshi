@@ -1,0 +1,44 @@
+{
+  "nodes": [
+    {
+      "id": "workflows",
+      "label": "workflows",
+      "job_ids": [
+        160100000001
+      ],
+      "status": "completed",
+      "conclusion": "success",
+      "pct": 100,
+      "duration_s": 4,
+      "queue_s": 202,
+      "cpu_avg": null,
+      "mem_peak_pct": null,
+      "findings": 1,
+      "top_severity": "medium",
+      "lane": "ci"
+    },
+    {
+      "id": "pr-body",
+      "label": "pr-body",
+      "job_ids": [
+        160100000002
+      ],
+      "status": "completed",
+      "conclusion": "skipped",
+      "pct": null,
+      "duration_s": 0,
+      "queue_s": 0,
+      "cpu_avg": null,
+      "mem_peak_pct": null,
+      "findings": 0,
+      "lane": "ci"
+    }
+  ],
+  "edges": [],
+  "lanes": [
+    {
+      "id": "ci",
+      "label": "CI"
+    }
+  ]
+}

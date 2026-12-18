@@ -1,71 +1,29 @@
 import { describe, expect, it } from 'vite-plus/test'
-import type { JobView, RunView } from '../../model/types'
-import { drift, lanes, overallPct } from './derive'
+import type { Footprint } from '../../model/types'
+import {
+  drift,
+  groupLook,
+  lanes,
+  overallPct,
+  pickJob,
+  queueOf,
+  resources,
+  shareOfRun,
+  wallOf,
+} from './derive'
+import { job, view } from './testViews'
 
-const job = (over: Partial<JobView>): JobView => ({
-  id: 1,
-  name: 'j',
-  status: 'completed',
-  created_at: '2026-12-18T00:00:00Z',
-  queue_s: 0,
-  duration_s: 10,
-  offset_s: 0,
-  critical: false,
-  billed_min: 1,
-  step_views: [],
+const footprint = (over: Partial<Footprint>): Footprint => ({
+  samples: 10,
+  cpu_avg: 20,
+  cpu_p95: 60,
+  mem_peak: 1000,
+  mem_peak_pct: 30,
+  iowait_avg: 1,
+  psi_cpu_max: 2,
+  psi_mem_max: 1,
+  psi_io_max: 3,
   ...over,
-})
-
-const analysis: RunView['analysis'] = {
-  schema: 'v1',
-  engine: 'test',
-  at: '2026-12-18T00:00:00Z',
-  status: 'in_progress',
-  run: { provider: 'github', repo: 'o/r', id: 1, attempt: 1 },
-  findings: [],
-  totals: {
-    wall_s: 0,
-    runner_s: 0,
-    queue_s: 0,
-    billed_min: null,
-    cost_usd: null,
-    saved_s: null,
-    saved_usd: null,
-    critical_path: null,
-  },
-  coverage: { sources: [], skipped: [] },
-}
-
-const view = (jobsList: JobView[], status: RunView['run']['status'] = 'in_progress'): RunView => ({
-  run: {
-    provider: 'github',
-    repo: 'o/r',
-    id: 1,
-    attempt: 1,
-    workflow: 'ci',
-    status,
-    created_at: '2026-12-18T00:00:00Z',
-  },
-  jobs: jobsList,
-  shards: [
-    {
-      group: 'race',
-      job_ids: [2, 3],
-      duration_s: [10, 30],
-      mean_s: 20,
-      max_s: 30,
-      ratio: 1.5,
-      cv: 0.5,
-      ideal_s: 20,
-      balanced: false,
-    },
-  ],
-  analysis,
-  elapsed_s: 0,
-  eta_s: 0,
-  has_samples: false,
-  rev: 1,
-  at: '2026-12-18T00:00:00Z',
 })
 
 describe('lanes', () => {
@@ -96,5 +54,93 @@ describe('drift', () => {
   it('is capped so a stale snapshot does not run away', () => {
     expect(drift(view([]), Date.parse('2026-12-18T01:00:00Z'))).toBe(60)
     expect(drift(view([], 'completed'), Date.parse('2026-12-18T01:00:00Z'))).toBe(0)
+  })
+})
+
+describe('queueOf', () => {
+  it('is zero for a skipped job and grows for a job still waiting', () => {
+    expect(queueOf(job({ conclusion: 'skipped', queue_s: 3 }), 5)).toBe(0)
+    expect(queueOf(job({ status: 'queued', queue_s: 10 }), 5)).toBe(15)
+    expect(queueOf(job({ started_at: '2026-12-18T00:00:09Z', queue_s: 9 }), 5)).toBe(9)
+  })
+})
+
+describe('wallOf', () => {
+  it('uses the analysis total once the run is done and elapsed plus drift while it runs', () => {
+    const done = view([], 'completed')
+    done.analysis.totals.wall_s = 207
+    expect(wallOf(done, 0)).toBe(207)
+    const live = view([])
+    live.elapsed_s = 100
+    expect(wallOf(live, 7)).toBe(107)
+  })
+})
+
+describe('shareOfRun', () => {
+  it('is the job time over the wall time, and zero for a job that never ran', () => {
+    const ran = job({ started_at: '2026-12-18T00:00:00Z', duration_s: 4 })
+    expect(shareOfRun(ran, 200, 0)).toBeCloseTo(2)
+    expect(shareOfRun(job({ conclusion: 'skipped', started_at: '2026-12-18T00:00:00Z' }), 200, 0)).toBe(0)
+  })
+})
+
+describe('groupLook', () => {
+  it('lets a failure win over running, and success only when all passed', () => {
+    expect(groupLook([job({ conclusion: 'success' }), job({ conclusion: 'failure' })]).conclusion).toBe(
+      'failure',
+    )
+    expect(groupLook([job({ status: 'in_progress' }), job({ conclusion: 'success' })]).status).toBe(
+      'in_progress',
+    )
+    expect(groupLook([job({ conclusion: 'success' }), job({ conclusion: 'success' })]).conclusion).toBe(
+      'success',
+    )
+  })
+})
+
+describe('resources', () => {
+  it('is null without samples', () => {
+    expect(resources(view([job({})]))).toBeNull()
+  })
+  it('weights the averages by samples and keeps the worst peaks', () => {
+    const v = view([
+      job({
+        id: 1,
+        footprint: footprint({ samples: 10, cpu_avg: 10, cpu_p95: 50, mem_peak: 1000, mem_peak_pct: 20 }),
+      }),
+      job({
+        id: 2,
+        footprint: footprint({
+          samples: 30,
+          cpu_avg: 50,
+          cpu_p95: 95,
+          mem_peak: 4000,
+          mem_peak_pct: 70,
+          psi_io_max: 25,
+        }),
+      }),
+    ])
+    const r = resources(v)
+    expect(r?.samples).toBe(40)
+    expect(r?.cpuAvg).toBe(40)
+    expect(r?.cpuP95).toBe(95)
+    expect(r?.memPeak).toBe(4000)
+    expect(r?.memPeakPct).toBe(70)
+    expect(r?.psi).toBe(25)
+    expect(r?.psiOf).toBe('io')
+  })
+})
+
+describe('pickJob', () => {
+  it('prefers the requested job, then running, failed and critical ones', () => {
+    const v = view([
+      job({ id: 1 }),
+      job({ id: 2, critical: true }),
+      job({ id: 3, conclusion: 'failure' }),
+      job({ id: 4, status: 'in_progress' }),
+    ])
+    expect(pickJob(v, 2)?.id).toBe(2)
+    expect(pickJob(v, null)?.id).toBe(4)
+    expect(pickJob(view([job({ id: 1 }), job({ id: 3, conclusion: 'failure' })]), null)?.id).toBe(3)
   })
 })

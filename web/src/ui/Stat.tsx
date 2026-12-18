@@ -1,0 +1,101 @@
+import { useRef, type ReactNode } from 'react'
+import { panelParam } from '../lib/panelLink'
+import { Icon } from './Icon'
+import { PanelHead } from './PanelHead'
+import { PanelMenu, type PanelTools } from './PanelMenu'
+import { Sparkline } from './Sparkline'
+
+export type StatTone = 'neutral' | 'ok' | 'warn' | 'danger'
+
+export type StatDelta = { text: string; tone: StatTone; dir?: 'up' | 'down' }
+
+export type StatProps = {
+  id: string
+  title: string
+  info: ReactNode
+  value?: string
+  tone?: StatTone
+  sub?: ReactNode
+  delta?: StatDelta
+  spark?: { values: number[]; mark?: number; label: string }
+  gauge?: number
+  off?: string
+  menu?: PanelTools
+}
+
+const UNIT = /(\d[\d.,]*)|([^\d]+)/g
+
+const Figure = ({ text }: { text: string }) => (
+  <>
+    {Array.from(text.matchAll(UNIT), (m, i) =>
+      m[1] ? (
+        <span key={i}>{m[1]}</span>
+      ) : (
+        <span key={i} className="stat-unit">
+          {m[2]}
+        </span>
+      ),
+    )}
+  </>
+)
+
+export const Stat = ({
+  id,
+  title,
+  info,
+  value,
+  tone = 'neutral',
+  sub,
+  delta,
+  spark,
+  gauge,
+  off,
+  menu,
+}: StatProps) => {
+  const ref = useRef<HTMLElement>(null)
+  const linked = panelParam() === id
+  return (
+    <section
+      ref={ref}
+      id={id}
+      className={`stat tone-${tone}${off ? ' is-off' : ''}${linked ? ' is-linked' : ''}`}
+      aria-labelledby={`${id}-title`}
+    >
+      <PanelHead
+        id={id}
+        title={title}
+        info={info}
+        variant="stat"
+        menu={menu && !off ? <PanelMenu id={id} title={title} target={ref} tools={menu} /> : undefined}
+      />
+      {off ? (
+        <p className="stat-off">{off}</p>
+      ) : (
+        <>
+          <p className="stat-value mono">
+            <Figure text={value ?? '–'} />
+            {delta ? (
+              <span className={`stat-delta tone-${delta.tone}`}>
+                {delta.dir ? <Icon name={delta.dir === 'up' ? 'arrow-up' : 'arrow-down'} size={12} /> : null}
+                {delta.text}
+              </span>
+            ) : null}
+          </p>
+          {sub ? <p className="stat-sub">{sub}</p> : null}
+          {spark ? (
+            <Sparkline
+              values={spark.values}
+              label={spark.label}
+              tone={tone}
+              {...(spark.mark !== undefined ? { mark: spark.mark } : {})}
+            />
+          ) : gauge !== undefined ? (
+            <span className={`stat-gauge tone-${tone}`} aria-hidden>
+              <span style={{ inlineSize: `${Math.max(0, Math.min(100, gauge))}%` }} />
+            </span>
+          ) : null}
+        </>
+      )}
+    </section>
+  )
+}

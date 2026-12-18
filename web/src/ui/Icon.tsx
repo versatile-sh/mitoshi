@@ -22,6 +22,13 @@ export type IconName =
   | 'branch'
   | 'commit'
   | 'skip'
+  | 'info'
+  | 'more'
+  | 'chevron'
+  | 'expand'
+  | 'link'
+  | 'code'
+  | 'x-circle'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -86,6 +93,31 @@ const paths: Record<IconName, ReactNode> = {
       <circle cx="4.5" cy="12.5" r="1.5" />
       <circle cx="11.5" cy="5.5" r="1.5" />
       <path d="M4.5 5v6M11.5 7c0 2.5-7 1.5-7 4" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 7.4v3.3M8 5.3v.2" />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="8" cy="3.5" r="0.9" />
+      <circle cx="8" cy="8" r="0.9" />
+      <circle cx="8" cy="12.5" r="0.9" />
+    </>
+  ),
+  chevron: <path d="M4.5 6.5l3.5 3.5 3.5-3.5" />,
+  expand: <path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" />,
+  link: (
+    <path d="M6.8 9.2a2.6 2.6 0 003.7 0l2-2a2.6 2.6 0 00-3.7-3.7l-.7.7M9.2 6.8a2.6 2.6 0 00-3.7 0l-2 2a2.6 2.6 0 003.7 3.7l.7-.7" />
+  ),
+  code: <path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3l-2 10" />,
+  'x-circle': (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" />
     </>
   ),
   commit: (
