@@ -4,7 +4,8 @@ import { Badge, Empty } from '../../ui'
 import { KeyValueList } from '../settings/KeyValue'
 import type { RunSource } from './read'
 
-const every = (s: number): string => {
+const every = (s: number | null): string => {
+  if (s === null) return '—'
   if (s <= 0) return 'not polling yet'
   return s >= 90 ? `every ${Math.round(s / 60)} min` : `every ${Math.round(s)} s`
 }
