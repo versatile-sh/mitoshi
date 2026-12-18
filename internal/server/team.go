@@ -359,7 +359,11 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Key: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
 		PublicURL: cfg.PublicURL, WebBase: webBase(cfg.GitHub.APIURL), Secure: secure,
 		SessionTTL: cfg.Session.TTL(), IdleTimeout: cfg.Session.Idle(),
-		NewClient: func(token string) RepoReader { return github.NewClient(token, cfg.GitHub.APIURL) },
+		NewClient: func(token string) RepoReader {
+			c := github.NewClient(token, cfg.GitHub.APIURL)
+			c.Strict()
+			return c
+		},
 	}
 	policy, err := cfg.LoadedPolicy()
 	if err != nil {

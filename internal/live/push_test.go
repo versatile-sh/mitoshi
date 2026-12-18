@@ -301,7 +301,7 @@ func (h *historySource) History(context.Context, model.Run, int) ([]model.Run, e
 	return nil, nil
 }
 
-func TestHookedRepoStillRefreshesAViewedRunningRun(t *testing.T) {
+func TestHookedRepoRefreshesAViewedRunningRunFromWebhooksWithoutFetching(t *testing.T) {
 	t.Parallel()
 	src := newFakeSource()
 	src.setList(mkRun(7, model.StatusInProgress, 1))
@@ -319,13 +319,17 @@ func TestHookedRepoStillRefreshesAViewedRunningRun(t *testing.T) {
 	p.ApplyHook(github.Hook{Event: "pull_request", Repo: repo})
 	waitFor(t, func() bool { return len(p.Sources()) == 1 && p.Sources()[0].Source == SourceWebhook })
 	time.Sleep(30 * time.Millisecond)
-	listed := src.listN.Load()
-	src.setRun(mkRun(7, model.StatusInProgress, 2))
+	listed, gets := src.listN.Load(), src.getN.Load()
+	p.ApplyHook(hookJob(model.RunRef{Provider: "github", Repo: repo, ID: 7, Attempt: 1}, model.Job{ID: 2, Status: model.StatusInProgress}))
 	if e := next(t, ch); e.Type != model.EventRunView || len(e.Data.(model.RunView).Run.Jobs) != 2 {
 		t.Fatalf("event = %+v", e)
 	}
 	if src.listN.Load() != listed {
 		t.Fatalf("list polled: %d -> %d", listed, src.listN.Load())
+	}
+	time.Sleep(30 * time.Millisecond)
+	if src.getN.Load() != gets {
+		t.Fatalf("viewed run refetched while webhooks arrive: %d -> %d", gets, src.getN.Load())
 	}
 }
 

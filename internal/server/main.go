@@ -249,6 +249,9 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 2
 	}
 	log := newLogger(stderr)
+	if pr, ok := st.(model.CachePruner); ok {
+		go pruneCache(ctx, pr, log, cachePruneEvery, cacheBudget)
+	}
 	poller := live.New(withTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, OnCompleted: act.completed(eng), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
 	if client != nil {
 		client.OnRead(poller.Read)

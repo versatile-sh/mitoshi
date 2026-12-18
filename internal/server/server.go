@@ -26,7 +26,7 @@ type Hub interface {
 	Runs(repo string) []model.RunSummary
 	View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
 	Subscribe(repo string, id int64) (<-chan model.Event, func())
-	Ingest(ref model.RunRef, samples []model.Sample)
+	Ingest(ref model.RunRef, samples []model.Sample) error
 	Touch(repo string, id int64)
 }
 
