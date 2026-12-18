@@ -220,8 +220,10 @@ export type RunSummary = RunRef & {
 
 export type TrendPoint = { run_id: number; created_at: string; duration_s: number; conclusion: string }
 
+export type Mode = 'local' | 'server' | 'demo'
+
 export type AppConfig = {
-  mode: 'local' | 'server' | 'demo'
+  mode: Mode
   repos: string[]
   sampler?: boolean
   preferences?: boolean

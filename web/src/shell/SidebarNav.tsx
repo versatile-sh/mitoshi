@@ -234,7 +234,7 @@ const LensRepo = ({
 }
 
 const RecentRun = ({ run, onNavigate }: { run: RunSummary; onNavigate: () => void }) => {
-  const now = useNow()
+  const now = useNow(60_000)
   return (
     <li>
       <RouteLink

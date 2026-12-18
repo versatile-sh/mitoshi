@@ -1,3 +1,4 @@
+import type { Mode } from '../../model/types'
 import { useState } from 'react'
 import { useLiveRun } from '../../api/live'
 import { poll, useRunQuery } from '../../api/api'
@@ -37,11 +38,11 @@ const go = (next: RunRoute): void => navigate(href(next))
 const BASE = 'run'
 const TOP = 3
 
-export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
+export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const key = { repo: route.repo, id: route.id, attempt: route.attempt }
   const { data: view, isLoading, isError } = useRunQuery(key)
   useLiveRun(key)
-  const now = useNow()
+  const now = useNow(view?.run.status === 'completed' ? null : 1000)
   const [layout, setLayout] = useRunViewPref()
   const [withQueue, setWithQueue] = useState(false)
   const diagnosis = useDiagnosisQuery(key, {

@@ -36,6 +36,35 @@ const synthetic = (title: string, detail: string, code: string, status: number):
   retryAfterS: null,
 })
 
+const byStatus = (status: number): { code: string; title: string } => {
+  switch (status) {
+    case 400:
+      return { code: 'bad_request', title: 'The request was not valid' }
+    case 401:
+      return { code: 'unauthenticated', title: 'You are not signed in' }
+    case 403:
+      return { code: 'forbidden', title: 'You do not have access' }
+    case 404:
+      return { code: 'not_found', title: 'Not found' }
+    case 409:
+      return { code: 'conflict', title: 'Not available yet' }
+    case 429:
+      return { code: 'rate_limited', title: 'Too many requests' }
+    case 502:
+    case 503:
+    case 504:
+      return { code: 'upstream_unavailable', title: 'The service is unreachable' }
+    default:
+      return { code: 'internal', title: `Request failed (HTTP ${status})` }
+  }
+}
+
+/** The problem for an HTTP status that came with no problem body. */
+export const fromStatus = (status: number, detail = ''): Problem => {
+  const { code, title } = byStatus(status)
+  return synthetic(title, detail || 'The server refused the request.', code, status)
+}
+
 export const toProblem = (error: unknown): Problem => {
   const e = isRecord(error) ? error : {}
   const status = e['status']
@@ -59,13 +88,7 @@ export const toProblem = (error: unknown): Problem => {
       'internal',
       numeric,
     )
-  if (numeric > 0)
-    return synthetic(
-      `Request failed (HTTP ${numeric})`,
-      'The server refused the request.',
-      'internal',
-      numeric,
-    )
+  if (numeric > 0) return fromStatus(numeric)
   return synthetic('Something went wrong', 'The request failed for an unknown reason.', 'internal', 0)
 }
 

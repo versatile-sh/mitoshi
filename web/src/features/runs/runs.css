@@ -28,11 +28,6 @@
 .run-title:hover {
   color: var(--accent);
 }
-.run-title::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
 .run-meta {
   display: flex;
   flex-wrap: wrap;

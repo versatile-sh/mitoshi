@@ -405,6 +405,18 @@
 .dt-wrap.is-flush {
   margin: 0;
 }
+.dt-wrap.is-sticky {
+  overflow: visible;
+}
+.row-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.dt tbody tr :is(.btn, a):not(.row-link) {
+  position: relative;
+  z-index: var(--z-raise);
+}
 .dt {
   inline-size: 100%;
   border-collapse: collapse;

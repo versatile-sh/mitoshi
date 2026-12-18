@@ -58,7 +58,7 @@ export const PrCompactList = ({ prs }: { prs: PrSummary[] }) => (
     {prs.map((p) => (
       <li key={`${p.repo}#${p.number}`} className="pr-compact-row">
         <div className="pr-text">
-          <RouteLink className="pr-title" to={href({ name: 'pr', repo: p.repo, number: p.number })}>
+          <RouteLink className="pr-title row-link" to={href({ name: 'pr', repo: p.repo, number: p.number })}>
             {p.title}
           </RouteLink>
           <span className="pr-meta">

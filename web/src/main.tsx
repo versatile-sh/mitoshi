@@ -3,20 +3,18 @@ import { createRoot, type Root } from 'react-dom/client'
 import { Provider } from 'react-redux'
 import { setupListeners } from '@reduxjs/toolkit/query'
 import { setTransport } from './api/api'
-import { createTransport, detectMode } from './api/transport'
+import { ConfigUnavailableError, createTransport, detectMode } from './api/transport'
 import { App } from './app/App'
+import { Unreachable } from './app/Unreachable'
 import { createStore } from './app/store'
 import { syncRouteToStore } from './app/routeSync'
 import { restoreScroll } from './app/scroll'
 import { setRepo } from './app/uiSlice'
 import { Boundary } from './ui/Boundary'
 import { CrashState } from './ui/CrashState'
+import './ui/styles.css'
 import { setRemote } from './app/workspaceSlice'
 import { firstRepoOf, orgsOf, resolveOrg } from './lib/workspace'
-import './ui/tokens.css'
-import './ui/base.css'
-import './ui/kit.css'
-import './ui/motion.css'
 
 const mount = () => {
   const el = document.getElementById('root')
@@ -24,7 +22,12 @@ const mount = () => {
 }
 
 const boot = async (root: Root) => {
-  const config = await detectMode()
+  const config = await detectMode().catch((error: unknown) => {
+    if (!(error instanceof ConfigUnavailableError)) throw error
+    root.render(<Unreachable detail={error.message} onRetry={() => void start(root)} />)
+    return null
+  })
+  if (!config) return
   setTransport(createTransport(config.mode))
   const store = createStore()
   setupListeners(store.dispatch)
@@ -44,8 +47,10 @@ const boot = async (root: Root) => {
   )
 }
 
-const root = mount()
-if (root)
+const start = (root: Root): Promise<void> =>
   boot(root).catch((error: unknown) => {
     root.render(<CrashState error={error} scope="app" />)
   })
+
+const root = mount()
+if (root) void start(root)

@@ -31,14 +31,6 @@ const commit = (to: string): void => {
   })
 }
 
-/** Absolute address of a hash route, for a new tab. */
-export const addressOf = (to: string): string =>
-  `${location.origin}${location.pathname}${location.search}${to}`
-
-export const openInTab = (to: string): void => {
-  window.open(addressOf(to), '_blank', 'noopener')
-}
-
 /** Goes to a hash route: a cross-fade of the content region when the page changes, a plain change otherwise. */
 export const go = (to: string): void => {
   if (to === location.hash) return

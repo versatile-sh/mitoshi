@@ -1,7 +1,7 @@
 import { isAppConfig } from '../model/guards'
-import type { AppConfig } from '../model/types'
+import type { AppConfig, Mode } from '../model/types'
 
-export type Mode = AppConfig['mode']
+export type { Mode }
 
 type Route = { path: string; params?: Record<string, string | number | undefined> }
 
@@ -47,15 +47,33 @@ export const createTransport = (mode: Mode) => ({
 
 export type Transport = ReturnType<typeof createTransport>
 
+export class ConfigUnavailableError extends Error {
+  public readonly status: number | null
+
+  public constructor(message: string, status: number | null) {
+    super(message)
+    this.name = 'ConfigUnavailableError'
+    this.status = status
+  }
+}
+
+const CONFIG_TIMEOUT_MS = 5000
+
+/** Resolves the deployment config; sample data is served only for an explicit `?demo`, any failure throws `ConfigUnavailableError`. */
 export const detectMode = async (): Promise<AppConfig> => {
   if (new URLSearchParams(location.search).has('demo')) return { mode: 'demo', repos: ['versatile-sh/vtc'] }
+  let res: Response
   try {
-    const res = await fetch('api/config', { headers: { accept: 'application/json' } })
-    if (!res.ok) throw new Error(String(res.status))
-    const body: unknown = await res.json()
-    if (!isAppConfig(body)) throw new Error('bad config')
-    return body
+    res = await fetch('api/config', {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(CONFIG_TIMEOUT_MS),
+    })
   } catch {
-    return { mode: 'demo', repos: ['versatile-sh/vtc'] }
+    throw new ConfigUnavailableError('The server did not answer.', null)
   }
+  if (!res.ok) throw new ConfigUnavailableError(`The server answered HTTP ${res.status}.`, res.status)
+  const body: unknown = await res.json().catch(() => null)
+  if (!isAppConfig(body))
+    throw new ConfigUnavailableError('The server sent an unexpected configuration.', res.status)
+  return body
 }

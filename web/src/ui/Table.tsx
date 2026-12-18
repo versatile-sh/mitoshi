@@ -10,7 +10,7 @@ export type TableProps = {
   children: ReactNode
 }
 
-/** The one data table: scrolls sideways inside its own wrapper, so a wide table never widens the page. */
+/** The one data table: scrolls sideways inside its own wrapper, so a wide table never widens the page; a `sticky` table leaves scrolling to its cell so the header sticks. */
 export const Table = ({
   label,
   className,
@@ -23,7 +23,9 @@ export const Table = ({
     .filter(Boolean)
     .join(' ')
   return (
-    <div className={bleed ? 'dt-wrap' : 'dt-wrap is-flush'}>
+    <div
+      className={['dt-wrap', bleed ? '' : 'is-flush', sticky ? 'is-sticky' : ''].filter(Boolean).join(' ')}
+    >
       <table className={cls} {...(label ? { 'aria-label': label } : {})}>
         {children}
       </table>

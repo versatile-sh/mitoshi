@@ -6,7 +6,7 @@ import { PrRollup, PrStateBadge } from './PrBits'
 import type { PrSummary } from './types'
 
 export const PrsTable = ({ prs }: { prs: PrSummary[] }) => {
-  const now = useNow()
+  const now = useNow(60_000)
   return (
     <Table className="prs-table" density="roomy">
       <thead>
@@ -28,7 +28,10 @@ export const PrsTable = ({ prs }: { prs: PrSummary[] }) => {
           <tr key={p.number}>
             <td className="col-pr">
               <div className="pr-text">
-                <RouteLink className="pr-title" to={href({ name: 'pr', repo: p.repo, number: p.number })}>
+                <RouteLink
+                  className="pr-title row-link"
+                  to={href({ name: 'pr', repo: p.repo, number: p.number })}
+                >
                   {p.title}
                 </RouteLink>
                 <span className="pr-meta">

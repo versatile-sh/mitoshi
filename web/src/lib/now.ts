@@ -1,23 +1,50 @@
-import { useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 
-let now = Date.now()
-const listeners = new Set<() => void>()
-let timer: ReturnType<typeof setInterval> | null = null
-
-const subscribe = (cb: () => void) => {
-  listeners.add(cb)
-  timer ??= setInterval(() => {
-    if (document.hidden) return
-    now = Date.now()
-    for (const l of listeners) l()
-  }, 1000)
-  return () => {
-    listeners.delete(cb)
-    if (listeners.size === 0 && timer) {
-      clearInterval(timer)
-      timer = null
-    }
-  }
+type Clock = {
+  now: number
+  listeners: Set<() => void>
+  timer: ReturnType<typeof setInterval> | null
+  subscribe: (cb: () => void) => () => void
+  snapshot: () => number
 }
 
-export const useNow = (): number => useSyncExternalStore(subscribe, () => now)
+const clocks = new Map<number, Clock>()
+
+const clockOf = (resolutionMs: number): Clock => {
+  const found = clocks.get(resolutionMs)
+  if (found) return found
+  const clock: Clock = {
+    now: Date.now(),
+    listeners: new Set(),
+    timer: null,
+    subscribe: (cb) => {
+      clock.now = Date.now()
+      clock.listeners.add(cb)
+      clock.timer ??= setInterval(() => {
+        if (document.hidden) return
+        clock.now = Date.now()
+        for (const l of clock.listeners) l()
+      }, resolutionMs)
+      return () => {
+        clock.listeners.delete(cb)
+        if (clock.listeners.size === 0 && clock.timer) {
+          clearInterval(clock.timer)
+          clock.timer = null
+        }
+      }
+    },
+    snapshot: () => clock.now,
+  }
+  clocks.set(resolutionMs, clock)
+  return clock
+}
+
+const idle = (): (() => void) => () => {}
+
+/** The current time, refreshed every `resolutionMs` (1 s by default); `null` reads it once and never re-renders. */
+export const useNow = (resolutionMs: number | null = 1000): number => {
+  const [once] = useState(Date.now)
+  const clock = clockOf(resolutionMs ?? 1000)
+  const tick = useSyncExternalStore(resolutionMs === null ? idle : clock.subscribe, clock.snapshot)
+  return resolutionMs === null ? once : tick
+}

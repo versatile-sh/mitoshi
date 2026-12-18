@@ -1,6 +1,6 @@
 import { poll, useSamplesQuery } from '../../api/api'
 import { duration } from '../../lib/format'
-import type { JobView, RunView } from '../../model/types'
+import type { JobView, RunView, Mode } from '../../model/types'
 import { StatusIcon } from '../../ui'
 import { stepDuration } from '../run/derive'
 import { Footprint } from '../run/Footprint'
@@ -15,7 +15,7 @@ export const NotReady = ({
   view: RunView
   job: JobView
   drift: number
-  mode: string
+  mode: Mode
 }) => {
   const { currentData: samples } = useSamplesQuery(
     { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt, job: job.id },

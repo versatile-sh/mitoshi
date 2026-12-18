@@ -7,19 +7,20 @@ import { isRunSummaries } from '../../model/guards'
 import { newestFirst, scopeRuns } from './derive'
 import type { FleetData } from './types'
 import { useMemo } from 'react'
+import { mapLimit } from '../../lib/mapLimit'
 import { inOrg } from '../../lib/workspace'
 import { useActiveOrg, useAllRepos } from '../workspace/org'
+
+const FLEET_CONCURRENCY = 4
 
 const fleetApi = api.injectEndpoints({
   endpoints: (b) => ({
     fleet: b.query<FleetData, { repos: string[] }>({
       queryFn: async ({ repos }, _api, _extra, baseQuery) => {
-        const lists = await Promise.all(
-          repos.map(async (repo) => {
-            const res = await baseQuery({ path: 'runs', params: { repo, limit: 50 } })
-            return { repo, runs: isRunSummaries(res.data) ? res.data.filter((r) => r.repo === repo) : null }
-          }),
-        )
+        const lists = await mapLimit(repos, FLEET_CONCURRENCY, async (repo) => {
+          const res = await baseQuery({ path: 'runs', params: { repo, limit: 50 } })
+          return { repo, runs: isRunSummaries(res.data) ? res.data.filter((r) => r.repo === repo) : null }
+        })
         const runs = newestFirst(lists.flatMap((l) => l.runs ?? []))
         const unreachable = lists.filter((l) => l.runs === null).map((l) => l.repo)
         return { data: { runs, unreachable } }

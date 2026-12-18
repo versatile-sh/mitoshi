@@ -20,11 +20,6 @@
 .pr-title:hover {
   color: var(--accent);
 }
-.pr-title::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-}
 .pr-meta {
   display: flex;
   flex-wrap: wrap;

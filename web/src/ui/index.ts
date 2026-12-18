@@ -1,5 +1,3 @@
-import './parts.css'
-import './density.css'
 export { Badge, SeverityBadge, StatusIcon, statusLook, type Tone } from './Badge'
 export { Button, LinkButton } from './Button'
 export { RouteLink } from './RouteLink'

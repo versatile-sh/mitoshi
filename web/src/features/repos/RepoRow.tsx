@@ -30,7 +30,7 @@ const FavouriteToggle = ({ repo }: { repo: string }) => {
 }
 
 export const RepoRow = ({ card }: { card: RepoCardData }) => {
-  const now = useNow()
+  const now = useNow(60_000)
   const last = card.last_run
   const failed = card.sparkline.filter(
     (p) => p.conclusion === 'failure' || p.conclusion === 'timed_out',
