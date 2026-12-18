@@ -1,24 +1,53 @@
-export type RunTab = 'summary' | 'pipeline' | 'jobs' | 'insights' | 'failures' | 'shards'
+import type { JobPane, Route, RunFocus, RunTab } from '../../app/route'
+import type { JobView } from '../../model/types'
+import { isFailed } from './derive'
 
-export const RUN_TABS: RunTab[] = ['summary', 'pipeline', 'jobs', 'insights', 'failures', 'shards']
+export type { RunTab } from '../../app/route'
 
-type Focus = { job?: number | undefined; step?: number | undefined; line?: number | undefined }
+export type RunRoute = Extract<Route, { name: 'run' }>
 
-const queryOf = (hash: string): URLSearchParams => new URLSearchParams(hash.split('?')[1] ?? '')
+type RunId = Pick<RunRoute, 'repo' | 'id' | 'attempt'>
 
-export const tabParam = (hash: string): RunTab | null => {
-  const v = queryOf(hash).get('tab')
-  return RUN_TABS.find((t) => t === v) ?? null
+type Parts = { tab?: RunTab | undefined; job?: number | undefined; pane?: JobPane | undefined }
+
+const hasFocus = (f: RunFocus): boolean => Boolean(f.step || f.line)
+
+/** The tab a run route opens: an explicit tab first, then a log deep link, then a job link, then the summary. */
+export const resolveTab = (r: RunFocus, hasShards: boolean): RunTab => {
+  if (r.tab) return r.tab === 'shards' && !hasShards ? 'summary' : r.tab
+  if (r.job && hasFocus(r)) return 'failures'
+  return r.job ? 'jobs' : 'summary'
 }
 
-export const resolveTab = (hash: string, focus: Focus, hasShards: boolean): RunTab => {
-  const explicit = tabParam(hash)
-  if (explicit) return explicit === 'shards' && !hasShards ? 'summary' : explicit
-  if (focus.job && (focus.step || focus.line)) return 'failures'
-  return focus.job ? 'jobs' : 'summary'
-}
+const build = (r: RunId, p: Parts): RunRoute => ({
+  name: 'run',
+  repo: r.repo,
+  id: r.id,
+  attempt: r.attempt,
+  ...(p.tab && (p.tab !== 'summary' || p.job !== undefined) ? { tab: p.tab } : {}),
+  ...(p.job === undefined ? {} : { job: p.job }),
+  ...(p.pane === 'logs' ? { pane: 'logs' as const } : {}),
+})
 
-export const tabHash = (r: { repo: string; id: number; attempt: number }, tab: RunTab): string => {
-  const base = `#/run/${r.repo}/${r.id}/${r.attempt}`
-  return tab === 'summary' ? base : `${base}?tab=${tab}`
+/** Switches the tab and keeps the selected job; a log position or pane belongs to one tab and is dropped. Opening the Jobs tab pins the job on screen so a live run cannot swap it. */
+export const withTab = (r: RunRoute, tab: RunTab, onScreen?: number): RunRoute =>
+  build(r, { tab, job: r.job ?? (tab === 'jobs' ? onScreen : undefined) })
+
+/** Opens a job on the Jobs tab, on its steps unless the caller keeps the pane the reader was on. */
+export const withJob = (r: RunRoute, job: number, pane?: JobPane): RunRoute =>
+  build(r, { tab: 'jobs', job, pane })
+
+/** Flips the Steps or Logs pane of the selected job; the job becomes explicit in the URL. */
+export const withPane = (r: RunRoute, job: number, pane: JobPane): RunRoute =>
+  build(r, { tab: 'jobs', job, pane })
+
+/** The pane a reader sees for a job: the chosen one, else the logs when the link points inside the log. */
+export const paneOf = (r: RunFocus, job: number | undefined): JobPane =>
+  r.pane ?? (job !== undefined && r.job === job && hasFocus(r) ? 'logs' : 'steps')
+
+/** The job whose log the Failures tab shows: the linked job when it failed or the link points inside its log, else the first failed job. */
+export const failureLogJob = (all: readonly JobView[], r: RunFocus): JobView | undefined => {
+  const linked = r.job === undefined ? undefined : all.find((j) => j.id === r.job)
+  if (linked && (isFailed(linked) || hasFocus(r))) return linked
+  return all.find(isFailed)
 }

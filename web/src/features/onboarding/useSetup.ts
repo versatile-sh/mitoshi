@@ -32,9 +32,9 @@ export const useSetup = (): Setup => {
 
   const sampled: SampledFacts = !newest
     ? { kind: 'no-runs' }
-    : view.isLoading || !view.data
+    : view.isLoading || !view.currentData
       ? { kind: 'loading', repo: newest.repo }
-      : view.data.has_samples
+      : view.currentData.has_samples
         ? { kind: 'sampled', repo: newest.repo }
         : { kind: 'unsampled', repo: newest.repo }
 

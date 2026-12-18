@@ -7,7 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react'
-import { runHref, type LogFocus } from '../../app/route'
+import { runHref, type LogFocus, type RunFocus } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
 import { duration } from '../../lib/format'
 import type { StepView } from '../../model/types'
@@ -60,6 +60,8 @@ const stepFor = (
   steps.find((s) => s.name === section.title) ??
   (sections.length === steps.length ? steps[section.index] : undefined)
 
+export type LogLink = Pick<RunFocus, 'tab' | 'pane'>
+
 export type LogViewProps = {
   parsed: ParsedLog
   steps: StepView[]
@@ -68,6 +70,7 @@ export type LogViewProps = {
   runKey: { repo: string; id: number; attempt: number }
   jobId: number
   focus: LogFocus
+  link: LogLink
   running: boolean
 }
 
@@ -79,6 +82,7 @@ export const LogView = ({
   runKey,
   jobId,
   focus,
+  link,
   running,
 }: LogViewProps) => {
   const scroller = useRef<HTMLDivElement>(null)
@@ -233,7 +237,7 @@ export const LogView = ({
     if (!line) return ''
     const section = sections[line.section]
     const stepNo = section ? stepFor(section, sections, steps)?.number : undefined
-    const hash = runHref(runKey, { job: jobId, ...(stepNo ? { step: stepNo } : {}), line: line.n })
+    const hash = runHref(runKey, { ...link, job: jobId, ...(stepNo ? { step: stepNo } : {}), line: line.n })
     return `${location.origin}${location.pathname}${hash}`
   }
 

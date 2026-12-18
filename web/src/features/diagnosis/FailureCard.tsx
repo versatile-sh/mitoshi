@@ -38,6 +38,7 @@ export const FailureCard = ({ failure: f, run }: { failure: Failure; run: Run })
   const focus = focusIndex(f, excerpt)
   const where = locator(f)
   const logHref = runHref(run, {
+    tab: 'failures',
     job: f.job_id,
     ...(f.step_number ? { step: f.step_number } : {}),
     ...(f.log_line ? { line: f.log_line } : {}),

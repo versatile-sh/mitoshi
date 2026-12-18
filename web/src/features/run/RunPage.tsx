@@ -1,9 +1,7 @@
 import { useState } from 'react'
 import { useLiveRun } from '../../api/live'
 import { poll, useRunQuery } from '../../api/api'
-import { useAppDispatch, useAppSelector } from '../../app/hooks'
-import { useHash, type Route } from '../../app/route'
-import { selectJob } from '../../app/uiSlice'
+import { href } from '../../app/route'
 import { duration } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Cell, Empty, LinkButton, Note, Skeleton, Switch, Tabs, tabIds, type TabItem } from '../../ui'
@@ -19,23 +17,31 @@ import { JobsList } from './JobsList'
 import { RunHead } from './RunHead'
 import { RunStats } from './RunStats'
 import { Shards, worstFirst } from './Shards'
-import { resolveTab, tabHash, type RunTab } from './tabs'
+import {
+  failureLogJob,
+  paneOf,
+  resolveTab,
+  withJob,
+  withPane,
+  withTab,
+  type RunRoute,
+  type RunTab,
+} from './tabs'
 import { Timeline } from './Timeline'
 import './run.css'
 
-type RunRoute = Extract<Route, { name: 'run' }>
+const go = (next: RunRoute): void => {
+  location.hash = href(next)
+}
 
 const BASE = 'run'
 const TOP = 3
 
 export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
-  const dispatch = useAppDispatch()
   const key = { repo: route.repo, id: route.id, attempt: route.attempt }
   const { data: view, isLoading, isError } = useRunQuery(key)
   useLiveRun(key)
   const now = useNow()
-  const hash = useHash()
-  const selected = useAppSelector((s) => s.ui.selectedJob)
   const [layout, setLayout] = useRunViewPref()
   const [withQueue, setWithQueue] = useState(false)
   const diagnosis = useDiagnosisQuery(key, {
@@ -70,21 +76,13 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
   const delivery = diagnosis.data?.delivery ?? []
   const failedRun =
     view.run.conclusion === 'failure' || view.run.conclusion === 'timed_out' || all.some(isFailed)
-  const tab = resolveTab(hash, route, sets.length > 0)
-  const job = pickJob(view, route.job ?? selected)
+  const tab = resolveTab(route, sets.length > 0)
+  const job = pickJob(view, route.job)
   const top = topInsights(view, TOP)
 
-  const go = (t: RunTab) => {
-    location.hash = tabHash(route, t)
-  }
-  const choose = (id: number) => {
-    dispatch(selectJob(id))
-    if (route.job || route.step || route.line) location.hash = tabHash(route, tab)
-  }
-  const openJob = (id: number) => {
-    dispatch(selectJob(id))
-    go('jobs')
-  }
+  const onTab = (t: RunTab) => go(withTab(route, t, job?.id))
+  const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
+  const openJob = (id: number) => go(withJob(route, id))
 
   const tabs: TabItem<RunTab>[] = [
     { value: 'summary', label: 'Summary' },
@@ -95,7 +93,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
     ...(sets.length > 0 ? [{ value: 'shards' as const, label: 'Shards', count: unbalanced }] : []),
   ]
 
-  const logJob = all.find((j) => j.id === route.job) ?? (route.job ? undefined : all.find(isFailed))
+  const logJob = failureLogJob(all, route)
   const deep = logJob !== undefined && route.job === logJob.id && Boolean(route.step || route.line)
 
   const pane = (() => {
@@ -141,6 +139,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
                 drift={d}
                 mode={mode}
                 focus={route}
+                pane={paneOf(route, job.id)}
+                onPane={(p) => go(withPane(route, job.id, p))}
               />
             ) : null}
           </div>
@@ -184,6 +184,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
                   drift={d}
                   mode={mode}
                   focus={deep ? route : {}}
+                  link={{ tab: 'failures' }}
                 />
               </Cell>
             ) : null}
@@ -218,7 +219,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
                     info="The findings that matter most, worst first. Each shows where the run is now, where it could be, and what to do."
                     actions={
                       findings.length > top.length ? (
-                        <LinkButton href={tabHash(route, 'insights')}>All {findings.length}</LinkButton>
+                        <LinkButton href={href(withTab(route, 'insights'))}>All {findings.length}</LinkButton>
                       ) : undefined
                     }
                     menu={{ data: top }}
@@ -242,7 +243,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
     <>
       <main className="page run-page">
         <RunHead view={view} />
-        <Tabs label="Run sections" base={BASE} value={tab} tabs={tabs} onChange={go} />
+        <Tabs label="Run sections" base={BASE} value={tab} tabs={tabs} onChange={onTab} />
         <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
           {pane}
         </div>

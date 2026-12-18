@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { LogFocus } from '../../app/route'
+import { useEffect, useRef } from 'react'
+import type { JobPane, LogFocus } from '../../app/route'
 import type { JobView, RunView } from '../../model/types'
 import { Cell, LinkButton, Segmented } from '../../ui'
 import { duration } from '../../lib/format'
@@ -7,7 +7,7 @@ import { JobPanel } from '../run/JobPanel'
 import { JobLogs } from './JobLogs'
 import './logs.css'
 
-type Tab = 'steps' | 'logs'
+const LINK = { tab: 'jobs', pane: 'logs' } as const
 
 export const JobSection = ({
   view,
@@ -15,31 +15,37 @@ export const JobSection = ({
   drift,
   mode,
   focus,
+  pane,
+  onPane,
 }: {
   view: RunView
   job: JobView
   drift: number
   mode: string
   focus: LogFocus
+  pane: JobPane
+  onPane: (pane: JobPane) => void
 }) => {
   const deep = focus.job === job.id && Boolean(focus.step || focus.line)
-  const [tab, setTab] = useState<Tab>(deep ? 'logs' : 'steps')
   const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (deep) root.current?.scrollIntoView({ block: 'start' })
-  }, [deep])
+  useEffect(
+    function revealDeepLink() {
+      if (deep) root.current?.scrollIntoView({ block: 'start' })
+    },
+    [deep],
+  )
   return (
     <div className="job-section" ref={root}>
       <Segmented
         label="Job view"
-        value={tab}
+        value={pane}
         options={[
           { value: 'steps', label: 'Steps' },
           { value: 'logs', label: 'Logs' },
         ]}
-        onChange={setTab}
+        onChange={onPane}
       />
-      {tab === 'steps' ? (
+      {pane === 'steps' ? (
         <JobPanel view={view} job={job} drift={drift} mode={mode} />
       ) : (
         <Cell
@@ -53,7 +59,7 @@ export const JobSection = ({
             ) : undefined
           }
         >
-          <JobLogs view={view} job={job} drift={drift} mode={mode} focus={deep ? focus : {}} />
+          <JobLogs view={view} job={job} drift={drift} mode={mode} focus={deep ? focus : {}} link={LINK} />
         </Cell>
       )}
     </div>

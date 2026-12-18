@@ -248,7 +248,7 @@ export const AuditPage = () => {
       width="wide"
     >
       <FilterForm key={hash} applied={filters} />
-      <Events filters={filters} />
+      <Events key={filtersHash(filters)} filters={filters} />
     </Page>
   )
 }

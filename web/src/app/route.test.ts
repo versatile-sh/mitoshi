@@ -96,11 +96,53 @@ describe('alerting', () => {
   })
 })
 
+describe('settings', () => {
+  it('reads each tab and keeps the bare page for the first one', () => {
+    expect(parseRoute('#/settings', '')).toEqual({ name: 'settings' })
+    expect(parseRoute('#/settings/detectors', '')).toEqual({ name: 'settings', tab: 'detectors' })
+    expect(parseRoute('#/settings/tokens', '')).toEqual({ name: 'settings', tab: 'tokens' })
+    expect(parseRoute('#/settings/nowhere', '')).toEqual({ name: 'settings' })
+  })
+})
+
+describe('run focus', () => {
+  it('reads the tab, the job, the log position and the pane of a run route', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=jobs&job=44&pane=logs', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      tab: 'jobs',
+      job: 44,
+      pane: 'logs',
+    })
+    expect(parseRoute('#/run/o/r/9/1?job=44&step=2&line=88', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      job: 44,
+      step: 2,
+      line: 88,
+    })
+  })
+  it('drops a tab or a pane it does not know', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=nope&pane=nope', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+    })
+  })
+})
+
 describe('href', () => {
   it('round-trips the routes the app emits', () => {
     const routes: Route[] = [
       { name: 'run', repo: 'o/r', id: 5, attempt: 1 },
       { name: 'run', repo: 'o/r', id: 5, attempt: 1, job: 77 },
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'jobs', job: 77, pane: 'logs' },
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'failures', job: 77, step: 3, line: 120 },
       { name: 'pr', repo: 'o/r', number: 3 },
       { name: 'overview' },
       { name: 'repos' },
@@ -111,6 +153,7 @@ describe('href', () => {
       { name: 'compliance' },
       { name: 'integrations' },
       { name: 'settings' },
+      { name: 'settings', tab: 'detectors' },
       { name: 'login' },
       { name: 'login', error: 'denied' },
       { name: 'alerting', tab: 'rules' },

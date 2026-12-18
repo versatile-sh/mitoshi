@@ -1,5 +1,5 @@
 import { duration, bytes, metric, pct, signedDuration } from '../../lib/format'
-import { href } from '../../app/route'
+import { runHref } from '../../app/route'
 import type { Finding, JobView, RunView, StepView } from '../../model/types'
 import { Badge, Button, Empty, LinkButton, Meter, Segmented, SeverityBadge, StatusIcon } from '../../ui'
 import { stepDuration } from '../run/derive'
@@ -178,8 +178,8 @@ export const NodePanel = ({
   onTab,
   onStep,
 }: NodePanelProps) => {
-  const base = href({ name: 'run', repo: view.run.repo, id: view.run.id, attempt: view.run.attempt })
   const jobId = node.job_ids[0]
+  const run = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   return (
     <>
       <header className="cv-panel-head">
@@ -192,8 +192,12 @@ export const NodePanel = ({
       </header>
       <Facts stats={stats} job={job} />
       <div className="cv-links">
-        <LinkButton href={`${base}/logs?job=${jobId ?? ''}`}>Logs</LinkButton>
-        <LinkButton href={`${base}/diagnosis?job=${jobId ?? ''}`}>Diagnosis</LinkButton>
+        {jobId === undefined ? null : (
+          <>
+            <LinkButton href={runHref(run, { tab: 'jobs', job: jobId, pane: 'logs' })}>Logs</LinkButton>
+            <LinkButton href={runHref(run, { tab: 'failures', job: jobId })}>Diagnosis</LinkButton>
+          </>
+        )}
       </div>
       <PanelTabs tab={tab} onTab={onTab} count={findings.length} />
       {tab === 'findings' ? (

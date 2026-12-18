@@ -121,9 +121,10 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
 const Polling = ({ doc }: { doc: SettingsDoc }) => {
   const saver = useSave()
   const { polling, history } = doc.general
-  const [fast, setFast] = useState(String(polling.fastS))
-  const [slow, setSlow] = useState(String(polling.slowS))
-  const [depth, setDepth] = useState(String(history.value))
+  const [edits, setEdits] = useState<{ fast?: string; slow?: string; depth?: string }>({})
+  const fast = edits.fast ?? String(polling.fastS)
+  const slow = edits.slow ?? String(polling.slowS)
+  const depth = edits.depth ?? String(history.value)
   const f = parseNumber(fast)
   const s = parseNumber(slow)
   const d = parseNumber(depth)
@@ -134,7 +135,9 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
     const patch: NonNullable<SettingsPatch['general']> = {}
     if (f !== polling.fastS || s !== polling.slowS) patch.polling = { fast_s: f, slow_s: s }
     if (d !== history.value) patch.history_runs = d
-    void saver.save({ general: patch })
+    void saver.save({ general: patch }).then((saved) => {
+      if (saved) setEdits({})
+    })
   }
   const disabled = !doc.writable || saver.saving
   return (
@@ -161,7 +164,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
               inputMode="numeric"
               value={fast}
               disabled={disabled}
-              onChange={(e) => setFast(e.target.value)}
+              onChange={(e) => setEdits((x) => ({ ...x, fast: e.target.value }))}
             />
           </Field>
           <Field
@@ -174,7 +177,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
               inputMode="numeric"
               value={slow}
               disabled={disabled}
-              onChange={(e) => setSlow(e.target.value)}
+              onChange={(e) => setEdits((x) => ({ ...x, slow: e.target.value }))}
             />
           </Field>
           <Field
@@ -187,7 +190,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
               inputMode="numeric"
               value={depth}
               disabled={disabled}
-              onChange={(e) => setDepth(e.target.value)}
+              onChange={(e) => setEdits((x) => ({ ...x, depth: e.target.value }))}
             />
           </Field>
         </div>

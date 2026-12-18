@@ -3,6 +3,17 @@ import { readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
 
+export const runTabs = ['summary', 'pipeline', 'jobs', 'insights', 'failures', 'shards'] as const
+export type RunTab = (typeof runTabs)[number]
+
+export const jobPanes = ['steps', 'logs'] as const
+export type JobPane = (typeof jobPanes)[number]
+
+export type RunFocus = LogFocus & { tab?: RunTab; pane?: JobPane }
+
+export const settingsTabs = ['general', 'detectors', 'display', 'data', 'tokens'] as const
+export type SettingsTab = (typeof settingsTabs)[number]
+
 export const repoTabs = ['overview', 'pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const
 export type RepoTab = (typeof repoTabs)[number]
 
@@ -13,7 +24,7 @@ export type Route =
   | { name: 'overview' }
   | { name: 'repos' }
   | { name: 'repo'; repo: string; tab: RepoTab }
-  | ({ name: 'run'; repo: string; id: number; attempt: number } & LogFocus)
+  | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
   | { name: 'pr'; repo: string; number: number }
   | { name: 'local' }
   | { name: 'alerting'; tab?: AlertingTab }
@@ -22,7 +33,7 @@ export type Route =
   | { name: 'policy' }
   | { name: 'compliance' }
   | { name: 'integrations' }
-  | { name: 'settings' }
+  | { name: 'settings'; tab?: SettingsTab }
   | { name: 'login'; error?: string }
   | { name: 'runs'; repo: string }
   | { name: 'prs'; repo: string }
@@ -50,12 +61,16 @@ const pages: Record<string, Route> = {
   repos: { name: 'repos' },
   local: { name: 'local' },
   integrations: { name: 'integrations' },
-  settings: { name: 'settings' },
 }
 
 const isRepoTab = (v: string | undefined): v is RepoTab => repoTabs.some((t) => t === v)
 
 const isAlertingTab = (v: string | undefined): v is AlertingTab => alertingTabs.some((t) => t === v)
+
+const isSettingsTab = (v: string | undefined): v is SettingsTab => settingsTabs.some((t) => t === v)
+
+const oneOf = <T extends string>(list: readonly T[], v: string | null): T | null =>
+  list.find((x) => x === v) ?? null
 
 const scoped = (repo: string, tab: RepoTab): Route => (repo ? { name: 'repo', repo, tab } : { name: 'repos' })
 
@@ -85,6 +100,8 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
     const job = positive(query.get('job'))
     const step = positive(query.get('step'))
     const line = positive(query.get('line'))
+    const tab = oneOf(runTabs, query.get('tab'))
+    const pane = oneOf(jobPanes, query.get('pane'))
     if (Number.isSafeInteger(id)) {
       const base = {
         name: 'run' as const,
@@ -94,9 +111,11 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
       }
       return {
         ...base,
+        ...(tab === null ? {} : { tab }),
         ...(job === null ? {} : { job }),
         ...(step === null ? {} : { step }),
         ...(line === null ? {} : { line }),
+        ...(pane === null ? {} : { pane }),
       }
     }
   }
@@ -117,14 +136,18 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
   }
   if (head === 'admin') return adminPages[parts[1] ?? ''] ?? { name: 'overview' }
   if (head === 'alerting') return { name: 'alerting', tab: isAlertingTab(parts[1]) ? parts[1] : 'rules' }
+  if (head === 'settings')
+    return isSettingsTab(parts[1]) ? { name: 'settings', tab: parts[1] } : { name: 'settings' }
   return pages[head] ?? { name: 'overview' }
 }
 
-const focusQuery = (f: LogFocus): string => {
+const focusQuery = (f: RunFocus): string => {
   const q = new URLSearchParams()
+  if (f.tab) q.set('tab', f.tab)
   if (f.job) q.set('job', String(f.job))
   if (f.step) q.set('step', String(f.step))
   if (f.line) q.set('line', String(f.line))
+  if (f.pane) q.set('pane', f.pane)
   const out = q.toString()
   return out ? `?${out}` : ''
 }
@@ -167,7 +190,7 @@ export const href = (r: Route): string => {
     case 'integrations':
       return '#/integrations'
     case 'settings':
-      return '#/settings'
+      return r.tab ? `#/settings/${r.tab}` : '#/settings'
     case 'login':
       return r.error ? `#/login?error=${encodeURIComponent(r.error)}` : '#/login'
     default:
@@ -215,5 +238,5 @@ export const useRoute = (fallbackRepo: string): Route => parseRoute(useHash(), f
 
 export const useScopeRepo = (): string | null => scopeRepoOf(parseRoute(useHash(), ''))
 
-export const runHref = (r: { repo: string; id: number; attempt: number }, focus: LogFocus = {}): string =>
+export const runHref = (r: { repo: string; id: number; attempt: number }, focus: RunFocus = {}): string =>
   href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt, ...focus })

@@ -26,7 +26,9 @@ export const CommandPalette = () => {
   const [query, setQuery] = useState('')
   const repo = repoOf(route) || remembered
   const key = route.name === 'run' ? { repo: route.repo, id: route.id, attempt: route.attempt } : null
-  const { data: run } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, { skip: !open || key === null })
+  const { currentData: run } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, {
+    skip: !open || key === null,
+  })
 
   const handlers: PaletteHandlers = {
     go: (hash) => {

@@ -3,7 +3,7 @@ import { useLiveRuns } from '../../api/live'
 import { useConfig } from '../../app/config'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useTimeRange } from '../../app/range'
-import { setSearch, setStatusFilter, type StatusFilter } from '../../app/uiSlice'
+import { selectRunFilter, setRunFilter, type StatusFilter } from '../../app/uiSlice'
 import { useVariables } from '../../app/variables'
 import { useNow } from '../../lib/now'
 import { Cell, Empty, ErrorState, SearchField, Segmented, Skeleton, useFirstLoad } from '../../ui'
@@ -24,8 +24,7 @@ const statusOptions: { value: StatusFilter; label: string }[] = [
 export const RunsTab = ({ repo }: { repo: string }) => {
   const dispatch = useAppDispatch()
   const { mode } = useConfig()
-  const filter = useAppSelector((s) => s.ui.statusFilter)
-  const search = useAppSelector((s) => s.ui.search)
+  const { status: filter, search } = useAppSelector((s) => selectRunFilter(s, repo))
   const vars = useVariables()
   const time = useTimeRange()
   const now = useNow()
@@ -52,13 +51,13 @@ export const RunsTab = ({ repo }: { repo: string }) => {
             label="Search runs"
             placeholder="Title, branch, workflow, actor"
             value={search}
-            onChange={(v) => dispatch(setSearch(v))}
+            onChange={(v) => dispatch(setRunFilter({ repo, search: v }))}
           />
           <Segmented
             label="Status"
             value={filter}
             options={statusOptions}
-            onChange={(v) => dispatch(setStatusFilter(v))}
+            onChange={(v) => dispatch(setRunFilter({ repo, status: v }))}
           />
         </div>
       }
