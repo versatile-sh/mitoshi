@@ -1,0 +1,20 @@
+{
+  "name": "versatile-actions",
+  "url": "https://github.com/versatile-sh/versatile-actions",
+  "hook_attributes": {
+    "url": "https://YOUR-HOST/api/webhook",
+    "active": true
+  },
+  "public": false,
+  "default_permissions": {
+    "actions": "read",
+    "checks": "read",
+    "metadata": "read",
+    "pull_requests": "read"
+  },
+  "default_events": [
+    "workflow_run",
+    "workflow_job",
+    "check_run"
+  ]
+}

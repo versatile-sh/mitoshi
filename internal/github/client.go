@@ -1,0 +1,344 @@
+// Package github is the GitHub provider of versatile-actions: REST client, run source, webhooks and app auth.
+package github
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	defaultAPI     = "https://api.github.com"
+	apiVersion     = "2022-11-28"
+	cacheLimit     = 512
+	maxBody        = 64 << 20
+	secondaryDelay = time.Minute
+)
+
+// RateLimitError reports that GitHub refused a call until Reset.
+type RateLimitError struct {
+	Reset time.Time
+}
+
+// Error implements error.
+func (e *RateLimitError) Error() string {
+	return "github: rate limited until " + e.Reset.UTC().Format(time.RFC3339)
+}
+
+// APIError is a non-success reply of the GitHub API.
+type APIError struct {
+	Status  int
+	Message string
+}
+
+// Error implements error.
+func (e *APIError) Error() string {
+	return "github: HTTP " + strconv.Itoa(e.Status) + ": " + e.Message
+}
+
+type cacheEntry struct {
+	etag string
+	body []byte
+	next string
+}
+
+// Client calls the GitHub REST API with ETag caching and rate-limit handling.
+type Client struct {
+	token string
+	base  string
+	hc    *http.Client
+	now   func() time.Time
+
+	mu        sync.Mutex
+	cache     map[string]cacheEntry
+	order     []string
+	remaining int
+	reset     time.Time
+	poll      time.Duration
+}
+
+// NewClient returns a client for apiURL, which defaults to https://api.github.com when empty.
+func NewClient(token, apiURL string) *Client {
+	base := strings.TrimRight(apiURL, "/")
+	if base == "" {
+		base = defaultAPI
+	}
+	return &Client{
+		token:     token,
+		base:      base,
+		hc:        &http.Client{Timeout: 30 * time.Second},
+		now:       time.Now,
+		cache:     make(map[string]cacheEntry),
+		remaining: -1,
+	}
+}
+
+func (c *Client) resolve(path string) (string, error) {
+	if strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
+		return path, nil
+	}
+	if !strings.HasPrefix(path, "/") {
+		return "", errors.New("github: path must start with /")
+	}
+	return c.base + path, nil
+}
+
+func (c *Client) sameHost(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	b, err := url.Parse(c.base)
+	if err != nil {
+		return false
+	}
+	return u.Host == b.Host
+}
+
+func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, etag string) (*http.Response, error) {
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, rd)
+	if err != nil {
+		return nil, errors.New("github: invalid request URL")
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	req.Header.Set("X-GitHub-Api-Version", apiVersion)
+	req.Header.Set("User-Agent", "versatile-actions")
+	if c.token != "" && c.sameHost(rawURL) {
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if etag != "" {
+		req.Header.Set("If-None-Match", etag)
+	}
+	resp, err := c.hc.Do(req)
+	if err != nil {
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			return nil, fmt.Errorf("github: %s request failed: %w", method, ue.Err)
+		}
+		return nil, errors.New("github: request failed")
+	}
+	c.observe(resp)
+	return resp, nil
+}
+
+func (c *Client) observe(resp *http.Response) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if v := resp.Header.Get("X-RateLimit-Remaining"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			c.remaining = n
+		}
+	}
+	if v := resp.Header.Get("X-RateLimit-Reset"); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+			c.reset = time.Unix(n, 0)
+		}
+	}
+	if v := resp.Header.Get("X-Poll-Interval"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n > 0 {
+			c.poll = time.Duration(n) * time.Second
+		}
+	}
+}
+
+func (c *Client) failure(resp *http.Response) error {
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10))
+	var m struct {
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(raw, &m)
+	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
+		if v := resp.Header.Get("Retry-After"); v != "" {
+			if n, err := strconv.Atoi(v); err == nil {
+				return &RateLimitError{Reset: c.now().Add(time.Duration(n) * time.Second)}
+			}
+		}
+		if resp.Header.Get("X-RateLimit-Remaining") == "0" {
+			c.mu.Lock()
+			reset := c.reset
+			c.mu.Unlock()
+			if reset.IsZero() {
+				reset = c.now().Add(secondaryDelay)
+			}
+			return &RateLimitError{Reset: reset}
+		}
+		if strings.Contains(strings.ToLower(m.Message), "rate limit") {
+			return &RateLimitError{Reset: c.now().Add(secondaryDelay)}
+		}
+	}
+	msg := m.Message
+	if msg == "" {
+		msg = http.StatusText(resp.StatusCode)
+	}
+	return &APIError{Status: resp.StatusCode, Message: msg}
+}
+
+func nextLink(h string) string {
+	for _, part := range strings.Split(h, ",") {
+		segs := strings.Split(part, ";")
+		if len(segs) < 2 {
+			continue
+		}
+		for _, s := range segs[1:] {
+			if strings.TrimSpace(s) == `rel="next"` {
+				u := strings.TrimSpace(segs[0])
+				return strings.TrimSuffix(strings.TrimPrefix(u, "<"), ">")
+			}
+		}
+	}
+	return ""
+}
+
+func (c *Client) store(key string, e cacheEntry) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.cache[key]; !ok {
+		if len(c.order) >= cacheLimit {
+			delete(c.cache, c.order[0])
+			c.order = c.order[1:]
+		}
+		c.order = append(c.order, key)
+	}
+	c.cache[key] = e
+}
+
+func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, error) {
+	u, err := c.resolve(path)
+	if err != nil {
+		return nil, "", err
+	}
+	c.mu.Lock()
+	cached, hit := c.cache[u]
+	c.mu.Unlock()
+	etag := ""
+	if hit {
+		etag = cached.etag
+	}
+	resp, err := c.do(ctx, http.MethodGet, u, nil, etag)
+	if err != nil {
+		return nil, "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == http.StatusNotModified && hit {
+		return cached.body, cached.next, nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return nil, "", c.failure(resp)
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	if err != nil {
+		return nil, "", errors.New("github: reading response failed")
+	}
+	next := nextLink(resp.Header.Get("Link"))
+	if tag := resp.Header.Get("ETag"); tag != "" {
+		c.store(u, cacheEntry{etag: tag, body: body, next: next})
+	}
+	return body, next, nil
+}
+
+// GetJSON decodes the JSON at path into v, reusing the cached body on 304 Not Modified.
+func (c *Client) GetJSON(ctx context.Context, path string, v any) error {
+	body, _, err := c.getBody(ctx, path)
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(body, v); err != nil {
+		return errors.New("github: decoding response failed")
+	}
+	return nil
+}
+
+// GetPages calls fn with the body of path and of every following page announced by the Link header.
+func (c *Client) GetPages(ctx context.Context, path string, fn func(body []byte) error) error {
+	next := path
+	for pages := 0; next != "" && pages < 1000; pages++ {
+		body, link, err := c.getBody(ctx, next)
+		if err != nil {
+			return err
+		}
+		if err := fn(body); err != nil {
+			return err
+		}
+		next = link
+	}
+	return nil
+}
+
+// Get performs a raw GET of path or of an absolute URL; the caller closes the body.
+func (c *Client) Get(ctx context.Context, path string) (*http.Response, error) {
+	u, err := c.resolve(path)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.do(ctx, http.MethodGet, u, nil, "")
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		defer func() { _ = resp.Body.Close() }()
+		return nil, c.failure(resp)
+	}
+	return resp, nil
+}
+
+// Send performs method on path with body encoded as JSON and decodes the reply into v when not nil.
+func (c *Client) Send(ctx context.Context, method, path string, body, v any) error {
+	u, err := c.resolve(path)
+	if err != nil {
+		return err
+	}
+	var raw []byte
+	if body != nil {
+		if raw, err = json.Marshal(body); err != nil {
+			return errors.New("github: encoding request failed")
+		}
+	}
+	resp, err := c.do(ctx, method, u, raw, "")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		return c.failure(resp)
+	}
+	if v == nil {
+		return nil
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(v); err != nil {
+		return errors.New("github: decoding response failed")
+	}
+	return nil
+}
+
+// RateRemaining returns the last seen x-ratelimit-remaining, or -1 before the first call.
+func (c *Client) RateRemaining() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.remaining
+}
+
+// PollInterval returns the last x-poll-interval GitHub asked for, or zero.
+func (c *Client) PollInterval() time.Duration {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.poll
+}
+
+// RateLimitReset returns when the rate limit lifts.
+func (e *RateLimitError) RateLimitReset() time.Time { return e.Reset }
