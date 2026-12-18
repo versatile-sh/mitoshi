@@ -12,13 +12,14 @@
 
 <p align="center">
   <b><a href="#quick-start">Quick start</a></b> &nbsp;·&nbsp;
-  <b><a href="#modes">Modes</a></b> &nbsp;·&nbsp;
-  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <b><a href="#what-it-shows">What it shows</a></b> &nbsp;·&nbsp;
+  <a href="#modes">Modes</a> &nbsp;·&nbsp;
   <a href="#team-server">Team server</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">Docs</a> &nbsp;·&nbsp;
   <a href="docs/CONTRACT.md">Contract</a>
 </p>
 
-Mitoshi (見通し, Japanese for visibility and foresight) lets you see every GitHub Actions run, before it ends. It is a live x-ray of runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on. **It has no published release yet: see [Install](#install).**
+Mitoshi (見通し, Japanese for visibility and foresight) lets you see every GitHub Actions run, before it ends. It is a live x-ray of runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on. **Pre-release: no published release yet, see [Status](#status).**
 
 <a id="what-it-is"></a>
 
@@ -43,6 +44,26 @@ It does not run anything for you, change your workflows or write to GitHub unles
     <img src="docs/assets/diagram-architecture-light.svg" alt="How the parts connect. A GitHub source feeds a live poller. The poller feeds the engine, which runs the detectors and builds one view per run. The serve, watch, server, analyze and mcp commands all read that view. A sampler inside the job sends readings through a relay to the ingest of the poller or the server." width="100%">
   </picture>
 </p>
+
+<a id="what-it-shows"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-what-it-shows-dark.svg">
+  <img src="docs/assets/section-what-it-shows-light.svg" alt="What it shows" width="100%">
+</picture>
+
+| Page | What you see |
+|---|---|
+| **Live runs** | Every run, job and step as it executes, with the percent of the job each step took and an ETA for the one under way |
+| **Per-step CPU, RAM and disk** | With the sampler: CPU average and p95, memory peak, disk I/O wait and pressure per step, and where the runner saturated |
+| **Diagnosis** | Failures cut out of the job logs with a hint each, and deterministic findings with their evidence and baseline |
+| **Pipeline canvas** | Jobs as nodes joined by `needs:` edges in lanes, with the critical path marked |
+| **Pull requests** | The state of each pull request's checks, wall time and resources, with its top findings |
+| **Insights, now versus ideal** | Each finding says what happened, what it is compared with and the time or cost you would recover |
+| **Cost** | Billed minutes at the hosted list price, per run, repository and time range |
+| **Logs explorer** | Search the logs of completed jobs, ANSI stripped, and jump from a failure to its line |
+
+Every page follows the repositories and time range chosen in the top bar. The tour of each page is in [the portal](docs/guide/03-the-portal.md).
 
 <a id="why"></a>
 
@@ -97,6 +118,7 @@ Releases will carry checksums, SBOMs and provenance; how to check them is in [do
 ./mitoshi serve --repo owner/name
 ./mitoshi watch <run-url>
 ./mitoshi analyze <run-url> --format md
+./mitoshi tui --repo owner/name
 ./mitoshi mcp
 ```
 
@@ -105,7 +127,9 @@ Releases will carry checksums, SBOMs and provenance; how to check them is in [do
 | `serve` | Local dashboard of every run of the repositories you name, live |
 | `watch` | The same, opened on one run URL |
 | `analyze` | One run to JSON or Markdown; `--fail-on high` exits 1 on a finding at or above that severity |
+| `tui` | The same live data inside the terminal |
 | `mcp` | A read-only MCP server on stdio for agents |
+| `run` | Records a local command as a run, see [local runs](#local-runs) |
 
 The token comes from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`, in that order, and stays in the process. `serve` and `watch` print the local address of the dashboard.
 
@@ -121,6 +145,46 @@ The token comes from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth tok
 | **Low-profile polling** | `serve`, `watch` | Polls the GitHub API at the pace GitHub allows. Needs nothing in your workflows. Shows runs, jobs, steps, shares, trends and shard balance |
 | **Expert, in-job sampler** | `sample` | Runs inside a job and adds CPU, memory, disk and pressure per step, saturation and the live progress of supported test runners. The [action](action/README.md) starts it |
 | **Team server** | `server` | Webhooks, a GitHub App, memory, local-file or Postgres storage, SSO, OIDC sample ingest and an audit log |
+
+<a id="sampler-action"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-sampler-action-dark.svg">
+  <img src="docs/assets/section-sampler-action-light.svg" alt="Sampler action" width="100%">
+</picture>
+
+Add the sampler to a job to get CPU, memory, disk, network and pressure per step. Start it first, stop it last:
+
+```yaml
+permissions:
+  contents: read
+  actions: read
+
+steps:
+  - uses: versatile-sh/mitoshi/action@main
+  - run: go test -json ./... | tee test.json
+  - uses: versatile-sh/mitoshi/action@main
+    if: always()
+    with:
+      command: stop
+```
+
+It samples every 2 s, costs under 1% of one core and under 20 MB, and never fails the job. Inputs, relays and permissions are in [the action README](action/README.md); pin the action to a commit SHA in your own workflows.
+
+<a id="local-runs"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-local-runs-dark.svg">
+  <img src="docs/assets/section-local-runs-light.svg" alt="Local runs" width="100%">
+</picture>
+
+```sh
+mitoshi run -- go test ./...
+mitoshi run --name ci --step "build=go build ./..." --step "test=go test ./..."
+mitoshi run --workflow .github/workflows/ci.yml --job test
+```
+
+The dashboard shows local runs like any other, with step timings, samples and the trend against earlier local runs. Nothing leaves `127.0.0.1`. See [local runs](docs/guide/05-local-runs.md).
 
 <a id="outputs"></a>
 
@@ -149,6 +213,22 @@ The token comes from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth tok
 
 Who may see which repository, and how roles are granted, is specified in [docs/AUTHZ.md](docs/AUTHZ.md). Deployment (Docker Compose, Helm, systemd) is in [docs/DEPLOY.md](docs/DEPLOY.md).
 
+<a id="auth-and-sso"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-auth-and-sso-dark.svg">
+  <img src="docs/assets/section-auth-and-sso-light.svg" alt="Auth and SSO" width="100%">
+</picture>
+
+| Capability | Status |
+|---|---|
+| GitHub OAuth sign-in | Available |
+| Any OpenID Connect provider (PKCE), then link one GitHub login | Available |
+| Roles from IdP groups and an allow or deny policy file | Available |
+| Audit log of sign-ins and repository reads; SCIM deprovision | Available |
+
+A repository is served only when GitHub says the signed-in person can read it and the policy allows the action; the default answer is no. Local mode has no sign-in. Details: [auth and access](docs/guide/07-auth-and-access.md), [AUTHZ.md](docs/AUTHZ.md).
+
 <a id="configuration"></a>
 
 <picture>
@@ -156,11 +236,32 @@ Who may see which repository, and how roles are granted, is specified in [docs/A
   <img src="docs/assets/section-configuration-light.svg" alt="Configuration" width="100%">
 </picture>
 
+Mitoshi works with no configuration. Add `mitoshi.yaml` to the repository root, or pass any file with `--config`, to tune detectors, add your own rules, send notifications and lay out the dashboard:
+
+```yaml
+thresholds:
+  PAR001: { ratio: 1.5, gap_s: 45 }
+disable: [PAR004]
+features: { prs: true, logs: true, diagnosis: true, graph: true }
+```
+
+Decoding is strict: an unknown key stops start-up and lists every problem as `file:line: message`. The reference is [docs/CONFIG.md](docs/CONFIG.md) and the JSON Schema is [docs/config.schema.json](docs/config.schema.json).
+
 | Variable | Default | What it does |
 |---|---|---|
 | `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` | none | The GitHub token, read in this order; then `gh auth token` |
 | `--api-url` | `https://api.github.com` | A GitHub Enterprise Server API URL |
+| `--config` | `mitoshi.yaml` in the working directory | The configuration file |
 | `server --config` | none | The team server's JSON config; an example is in `deploy/config/server.example.json` |
+
+<a id="mcp-and-tui"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-mcp-and-tui-dark.svg">
+  <img src="docs/assets/section-mcp-and-tui-light.svg" alt="MCP and terminal" width="100%">
+</picture>
+
+`mitoshi mcp` is a read-only MCP server on stdio with the tools `list_runs`, `get_run`, `analyze_run`, `get_findings` and `compare_runs`, so an agent reads the same view you do. `mitoshi tui` is a terminal dashboard of the same live data: no HTTP server, no port, and the token never leaves the binary. See [CLI, TUI and MCP](docs/guide/10-cli-tui-mcp.md) and [TUI.md](docs/TUI.md).
 
 <a id="development-and-tests"></a>
 
@@ -194,7 +295,10 @@ The token never reaches the browser and is never logged or stored. Text that com
 
 <a id="documentation"></a>
 
-## Documentation
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-documentation-dark.svg">
+  <img src="docs/assets/section-documentation-light.svg" alt="Documentation" width="100%">
+</picture>
 
 The [guide](docs/README.md) walks through every feature, task by task:
 
@@ -215,6 +319,15 @@ The [guide](docs/README.md) walks through every feature, task by task:
 </picture>
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). How the packages fit together: [docs/CONTRACT.md](docs/CONTRACT.md).
+
+<a id="status"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-status-dark.svg">
+  <img src="docs/assets/section-status-light.svg" alt="Status" width="100%">
+</picture>
+
+Mitoshi is pre-release. There is no published release, tag or prebuilt binary yet, so build from source ([Install](#install)) and leave the action's `version` input empty. No screenshots are published yet. Interfaces may change before the first release; [docs/CONTRACT.md](docs/CONTRACT.md) lists what is binding today.
 
 <a id="license"></a>
 

@@ -1,4 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="currentColor" role="img" aria-label="Mitoshi">
-  <path d="M2 54 14 16H20L32 33 44 16H50L62 54H50L44 34 32 51 20 34 14 54Z"/>
-  <circle cx="32" cy="14" r="6"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path fill="#0e1116" d="M0 9 4 7V15H0ZM6 6 10 4V15H6ZM12 3 16 1V15H12Z"/></svg>
