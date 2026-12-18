@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { scrollBehavior } from '../../lib/motion'
-import { Button } from '../../ui'
+import { MOTION, scrollBehavior } from '../../lib/motion'
+import { Button, useLinger } from '../../ui'
 import { NARROW, placePopover, type Box } from './placement'
 import { canGoBack, isLastStop, stepTour, stopTour, useTour, type TourState } from './tour'
 import { findTarget, TOURS } from './tourSteps'
@@ -50,7 +50,7 @@ const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
   else if (e.key === 'ArrowLeft') stepTour(-1)
 }
 
-const Stop = ({ tour }: { tour: NonNullable<TourState> }) => {
+const Stop = ({ tour, closing }: { tour: NonNullable<TourState>; closing: boolean }) => {
   const stop = TOURS[tour.id][tour.stops[tour.at] ?? 0]
   const titleId = useId()
   const textId = useId()
@@ -115,6 +115,7 @@ const Stop = ({ tour }: { tour: NonNullable<TourState> }) => {
         aria-describedby={textId}
         style={style}
         onKeyDown={onKeyDown}
+        {...(closing ? { 'data-closing': '', inert: true } : {})}
       >
         <h2 id={titleId} className="tour-title">
           {stop.title}
@@ -144,5 +145,10 @@ const Stop = ({ tour }: { tour: NonNullable<TourState> }) => {
 /** Non-blocking page tour: a popover anchored to a real element, with Back, Next and Skip. */
 export const TourHost = () => {
   const tour = useTour()
-  return tour ? createPortal(<Stop tour={tour} />, document.body) : null
+  const [retained, setRetained] = useState(tour)
+  if (tour && tour !== retained) setRetained(tour)
+  const shown = useLinger(tour !== null, MOTION.fast)
+  return shown && retained
+    ? createPortal(<Stop tour={retained} closing={tour === null} />, document.body)
+    : null
 }
