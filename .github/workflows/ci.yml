@@ -55,4 +55,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: the base the merge commit was made on
+        if: github.event_name == 'pull_request'
+        run: echo "::notice title=base::$(git rev-parse --verify HEAD^1)"
       - run: test "${{ needs.check.result }}" = success && test "${{ needs.cross.result }}" = success
