@@ -219,6 +219,21 @@ func (p *postgres) ListRuns(ctx context.Context, repo string, opt model.ListOpti
 	return out, err
 }
 
+// CountRuns counts every stored run of repo created at or after since, however many there are.
+func (p *postgres) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	var c model.RunCount
+	tenant, err := tenantForRepo(ctx, repo)
+	if err != nil {
+		return c, err
+	}
+	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT count(*),
+			count(*) FILTER (WHERE status = 'completed' AND data->>'conclusion' IN ('failure', 'timed_out'))
+			FROM runs WHERE repo = $1 AND created_at >= $2`, repo, since).Scan(&c.Total, &c.Failed)
+	})
+	return c, err
+}
+
 func (p *postgres) PutSamples(ctx context.Context, ref model.RunRef, s []model.Sample) error {
 	if err := validRef(ref); err != nil {
 		return err

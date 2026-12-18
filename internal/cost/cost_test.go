@@ -30,6 +30,8 @@ func TestRate(t *testing.T) {
 		{"linux 8 cores", Table{}, []string{"ubuntu-latest-8-cores"}, 0.022},
 		{"linux 5 cores rounds down to tier 4", Table{}, []string{"ubuntu-5-cores"}, 0.012},
 		{"linux arm", Table{}, []string{"ubuntu-24.04-arm"}, 0.005},
+		{"linux 96 cores", Table{}, []string{"ubuntu-latest-96-cores"}, 0.252},
+		{"windows 96 cores", Table{}, []string{"windows-latest-96-cores"}, 0.552},
 		{"windows default", Table{}, []string{"windows-latest"}, 0.010},
 		{"windows 16 cores", Table{}, []string{"windows-latest-16-cores"}, 0.082},
 		{"macos default", Table{}, []string{"macos-latest"}, 0.062},

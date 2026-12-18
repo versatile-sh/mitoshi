@@ -21,6 +21,17 @@ type Source interface {
 	History(ctx context.Context, run Run, n int) ([]Run, error)
 }
 
+// RunCount is how many runs were created in a window and how many of them failed or timed out.
+type RunCount struct {
+	Total  int `json:"total"`
+	Failed int `json:"failed"`
+}
+
+// RunCounter counts the runs of a repository created at or after since without listing them.
+type RunCounter interface {
+	CountRuns(ctx context.Context, repo string, since time.Time) (RunCount, error)
+}
+
 // SampleSource returns the runner samples of the jobs of a run, possibly empty.
 type SampleSource interface {
 	Samples(ctx context.Context, run Run) (map[int64][]Sample, error)

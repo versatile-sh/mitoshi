@@ -66,7 +66,20 @@ cost:
     my-gpu-runner: 0.4
 ```
 
-`cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0.
+`cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0. The overview, the run list and the detectors (`cost_usd`, the CST and PAR005 findings) all read these prices through `internal/cost`.
+
+### List prices
+
+Without an override, a billed minute costs the GitHub-hosted list price of the runner, verified on 2026-12-18 against https://docs.github.com/en/billing/reference/actions-runner-pricing (USD per minute, public-repository discounts not applied):
+
+| Runner | 2 cores | 4 | 8 | 16 | 32 | 64 | 96 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Linux x64 | 0.006 | 0.012 | 0.022 | 0.042 | 0.082 | 0.162 | 0.252 |
+| Linux arm64 | 0.005 | 0.008 | 0.014 | 0.026 | 0.050 | 0.098 | none |
+| Windows x64 | 0.010 | 0.022 | 0.042 | 0.082 | 0.162 | 0.322 | 0.552 |
+| macOS | 0.062 standard | 0.077 large | 0.102 xlarge | | | | |
+
+Windows arm64 runners are priced as Windows x64.
 
 ## rules
 

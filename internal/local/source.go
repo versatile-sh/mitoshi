@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/store"
@@ -48,6 +49,20 @@ func (s *source) ListRuns(ctx context.Context, repo string, opt model.ListOption
 	}
 	defer done()
 	return localRuns(ctx, st, NormalizeRepo(repo), opt)
+}
+
+// CountRuns counts the local runs of repo created at or after since from the store, however many there are.
+func (s *source) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	st, done, err := s.open()
+	if err != nil {
+		return model.RunCount{}, err
+	}
+	defer done()
+	c, ok := st.(model.RunCounter)
+	if !ok {
+		return model.RunCount{}, errors.ErrUnsupported
+	}
+	return c.CountRuns(ctx, NormalizeRepo(repo), since)
 }
 
 func localRuns(ctx context.Context, st model.Store, repo string, opt model.ListOptions) ([]model.Run, error) {

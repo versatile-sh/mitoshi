@@ -11,7 +11,8 @@ export const thresholdMeaning: Record<string, string> = {
   regression_min_s: 'Minimum slowdown in seconds before a regression is reported.',
   history_runs: 'Earlier runs of the same workflow that form the baseline.',
   budget_usd: 'Runner cost of one run, in US dollars, above which a finding is raised. 0 turns it off.',
-  price_per_minute: 'List price in US dollars per runner minute, by operating system family.',
+  price_per_minute:
+    'Price overrides in US dollars per runner minute, by runner label or operating system family. Empty uses the GitHub list prices.',
 }
 
 const knownOrder = Object.keys(thresholdMeaning)

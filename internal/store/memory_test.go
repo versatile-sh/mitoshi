@@ -42,3 +42,26 @@ func TestMemoryEvictionDropsSamples(t *testing.T) {
 		t.Fatal("samples of an evicted run must go with it")
 	}
 }
+
+func TestMemoryCountRunsIsNotBoundedByTheListLimit(t *testing.T) {
+	t.Parallel()
+	m := newMemory()
+	ctx := context.Background()
+	since := base
+	for i := int64(1); i <= 200; i++ {
+		r := mkRun("acme/app", i, 1, base.Add(time.Duration(i)*time.Minute))
+		if i%4 == 0 {
+			r.Conclusion = model.ConclusionFailure
+		}
+		must(t, m.PutRun(ctx, r))
+	}
+	must(t, m.PutRun(ctx, mkRun("acme/app", 999, 1, base.Add(-time.Hour))))
+	must(t, m.PutRun(ctx, mkRun("acme/other", 1, 1, base.Add(time.Minute))))
+	got, err := m.CountRuns(ctx, "acme/app", since)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Total != 200 || got.Failed != 50 {
+		t.Fatalf("count = %+v, want total 200 failed 50", got)
+	}
+}

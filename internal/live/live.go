@@ -173,6 +173,7 @@ func New(opt Options) *Poller {
 			opt.Engine.Source = cacheHistory(opt.Engine.Source, p)
 		}
 		p.v = opt.Engine
+		opt.Engine.OnReconfigure = p.Recompute
 		opt.Engine.Samples = &mergedSamples{pushed: p.samples, inner: opt.Engine.Samples}
 	}
 	p.fast.Store(int64(opt.Fast))
@@ -788,6 +789,32 @@ func (p *Poller) Ingest(ref model.RunRef, samples []model.Sample) {
 	r.kickSamples = true
 	r.mu.Unlock()
 	p.signal(r)
+}
+
+// Recompute rebuilds the view of every watched run from its cached run and publishes the ones that changed, for example after a detector setting edit.
+func (p *Poller) Recompute() {
+	p.mu.RLock()
+	repos := make([]*repoState, 0, len(p.repos))
+	for _, r := range p.repos {
+		repos = append(repos, r)
+	}
+	p.mu.RUnlock()
+	for _, r := range repos {
+		r.mu.Lock()
+		touched := false
+		for _, w := range r.watches {
+			if w.has {
+				w.dirty, touched = true, true
+			}
+		}
+		if touched {
+			r.kickSamples = true
+		}
+		r.mu.Unlock()
+		if touched {
+			p.signal(r)
+		}
+	}
 }
 
 // Touch asks for an immediate refresh of a run, for example after a webhook.

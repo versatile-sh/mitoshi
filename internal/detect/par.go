@@ -4,6 +4,7 @@ import (
 	"sort"
 	"strings"
 
+	runcost "github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -185,7 +186,7 @@ type dupEntry struct {
 
 func (duplicateWork) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
-	cfg := Resolve(in.Config)
+	prices := runcost.New(Resolve(in.Config).PricePerMinute)
 	entries := map[string]*dupEntry{}
 	for _, j := range CurrentJobs(in.Run) {
 		for _, s := range j.Steps {
@@ -202,8 +203,8 @@ func (duplicateWork) Detect(in model.Input) []model.Finding {
 			d := StepDurationS(s, now)
 			e.jobs[j.ID] = true
 			e.total += d
-			if p, ok := cfg.PricePerMinute[JobOS(j)]; ok && !selfHosted(j) {
-				e.usd += d / 60 * p
+			if !selfHosted(j) {
+				e.usd += d / 60 * prices.Rate(j)
 				e.priced = true
 			}
 		}

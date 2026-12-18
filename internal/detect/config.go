@@ -2,7 +2,7 @@ package detect
 
 import "github.com/versatile-sh/mitoshi/internal/model"
 
-// DefaultConfig returns the documented default thresholds and prices.
+// DefaultConfig returns the documented default thresholds; prices come from internal/cost unless PricePerMinute overrides them.
 func DefaultConfig() model.Config {
 	return model.Config{
 		ShardRatio:        1.25,
@@ -13,12 +13,11 @@ func DefaultConfig() model.Config {
 		RegressionPct:     15,
 		RegressionMinS:    20,
 		HistoryRuns:       10,
-		PricePerMinute:    defaultPrices(),
 		BudgetUSD:         0,
 	}
 }
 
-// Resolve fills every zero field of c with its default and merges price overrides over the default table.
+// Resolve fills every zero field of c with its default.
 func Resolve(c model.Config) model.Config {
 	d := DefaultConfig()
 	if c.ShardRatio == 0 {
@@ -45,10 +44,5 @@ func Resolve(c model.Config) model.Config {
 	if c.HistoryRuns == 0 {
 		c.HistoryRuns = d.HistoryRuns
 	}
-	prices := d.PricePerMinute
-	for k, v := range c.PricePerMinute {
-		prices[k] = v
-	}
-	c.PricePerMinute = prices
 	return c
 }
