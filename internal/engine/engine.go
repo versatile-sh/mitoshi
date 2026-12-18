@@ -28,3 +28,8 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 func (e *Engine) Summary(run model.Run) model.RunSummary {
 	return model.RunSummary{RunRef: run.RunRef, Workflow: run.Workflow, Status: run.Status}
 }
+
+// New returns an engine with every built-in detector and the default configuration.
+func New(src model.Source, samples model.SampleSource) *Engine {
+	return &Engine{Source: src, Samples: samples}
+}

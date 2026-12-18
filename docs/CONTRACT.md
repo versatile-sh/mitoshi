@@ -34,6 +34,18 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/vers
 | `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--stop]` | Starts or stops the sampler in a job |
 | `mcp` | MCP server on stdio |
 
+## Entry points
+
+| Package | Exported entry points |
+| --- | --- |
+| `internal/github` | `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `AppTokens.Token` |
+| `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…` |
+| `internal/detect` | `All`, `DefaultConfig` |
+| `internal/view` | `Build` |
+| `internal/engine` | `New`, `Engine.View`, `Engine.Summary` |
+| `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch` |
+| `internal/sampler` | `Main`, `GitHubSamples` |
+
 ## Token
 
 `github.Token(ctx)` returns, in order: `VERSATILE_ACTIONS_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then the output of `gh auth token`. The token never reaches the browser: the local server calls GitHub itself.
