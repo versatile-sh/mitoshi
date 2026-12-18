@@ -54,6 +54,8 @@ type Options struct {
 	Auth           *Auth
 	Authz          Authorizer
 	OIDC           *OIDCVerifier
+	Policy         *Policy
+	SCIMToken      string
 	TrustedProxies []netip.Prefix
 	SecureCookies  bool
 	PingEvery      time.Duration
@@ -136,6 +138,14 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /auth/login", s.handleLogin)
 		mux.HandleFunc("GET /auth/callback", s.handleCallback)
 		mux.HandleFunc("POST /auth/logout", s.handleLogout)
+		mux.HandleFunc("GET /api/admin/audit", s.handleAdminAudit)
+		if s.opt.Auth.IDP != nil {
+			mux.HandleFunc("GET /auth/link", s.handleLink)
+			mux.HandleFunc("GET /auth/link/callback", s.handleLinkCallback)
+		}
+	}
+	if s.opt.SCIMToken != "" && s.opt.Auth != nil {
+		mux.HandleFunc("DELETE /scim/v2/Users/{id}", s.handleSCIMDelete)
 	}
 	mux.Handle("GET /", s.ui)
 	var h http.Handler = mux
@@ -151,7 +161,13 @@ func (s *Server) Handler() http.Handler {
 
 var repoPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 
-func validRepo(repo string) bool { return len(repo) <= 140 && repoPattern.MatchString(repo) }
+func validRepo(repo string) bool {
+	if len(repo) > 140 || !repoPattern.MatchString(repo) {
+		return false
+	}
+	owner, name, _ := strings.Cut(repo, "/")
+	return owner != "." && owner != ".." && name != "." && name != ".."
+}
 
 type allowlist struct {
 	exact  map[string]struct{}

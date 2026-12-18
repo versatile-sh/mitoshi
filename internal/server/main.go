@@ -128,7 +128,7 @@ func openStore(dsn string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	return "sqlite:" + filepath.Join(dir, "history.db"), nil
+	return "file:" + filepath.Clean(dir), nil
 }
 
 func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stderr io.Writer) int {

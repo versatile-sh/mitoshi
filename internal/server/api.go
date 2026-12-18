@@ -23,9 +23,13 @@ type TrendPoint struct {
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	var user any
+	linked := true
 	if s.opt.Auth != nil {
 		if sess, ok := s.opt.Auth.session(r); ok {
-			user = sess.login
+			user, linked = sess.login, sess.linked
+			if !sess.linked {
+				user = "sso"
+			}
 		}
 	}
 	repos := s.opt.Repos
@@ -36,32 +40,19 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"mode":    s.opt.Mode,
 		"repos":   repos,
 		"user":    user,
+		"linked":  linked,
 		"sampler": s.opt.IngestToken != "" || s.opt.OIDC != nil,
 	})
 }
 
-func (s *Server) authorize(w http.ResponseWriter, r *http.Request, repo string) bool {
+func (s *Server) authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...Action) bool {
 	if !validRepo(repo) {
 		writeErr(w, http.StatusBadRequest, "invalid repo")
 		return false
 	}
 	if s.opt.Auth != nil {
-		sess, ok := s.opt.Auth.session(r)
-		if !ok {
-			writeErr(w, http.StatusUnauthorized, "login required")
-			return false
-		}
-		if !s.repos.allows(repo) {
-			writeErr(w, http.StatusNotFound, "not found")
-			return false
-		}
-		az := s.opt.Authz
-		if az == nil {
-			az = s.opt.Auth
-		}
-		ok, err := az.CanRead(r.Context(), User{Login: sess.login, token: sess.token}, repo)
-		if err != nil || !ok {
-			writeErr(w, http.StatusNotFound, "not found")
+		if code, msg := s.check(r, repo, actions...); code != 0 {
+			writeErr(w, code, msg)
 			return false
 		}
 		return true
@@ -102,7 +93,7 @@ func runParams(w http.ResponseWriter, r *http.Request) (repo string, id int64, a
 func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo := q.Get("repo")
-	if !s.authorize(w, r, repo) {
+	if !s.authorize(w, r, repo, ActionReadRuns) {
 		return
 	}
 	limit := intParam(r, "limit", 50, 1, 200)
@@ -123,9 +114,9 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) view(w http.ResponseWriter, r *http.Request) (model.RunView, bool) {
+func (s *Server) view(w http.ResponseWriter, r *http.Request, actions ...Action) (model.RunView, bool) {
 	repo, id, attempt, ok := runParams(w, r)
-	if !ok || !s.authorize(w, r, repo) {
+	if !ok || !s.authorize(w, r, repo, actions...) {
 		return model.RunView{}, false
 	}
 	v, err := s.deps.Hub.View(r.Context(), repo, id, attempt)
@@ -138,9 +129,16 @@ func (s *Server) view(w http.ResponseWriter, r *http.Request) (model.RunView, bo
 }
 
 func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
-	if v, ok := s.view(w, r); ok {
-		writeJSON(w, http.StatusOK, v)
+	v, ok := s.view(w, r, ActionReadRuns)
+	if !ok {
+		return
 	}
+	if s.opt.Auth != nil {
+		if code, _ := s.check(r, r.URL.Query().Get("repo"), ActionReadAnalysis); code != 0 {
+			v.Analysis = model.Analysis{}
+		}
+	}
+	writeJSON(w, http.StatusOK, v)
 }
 
 func (s *Server) handleSamples(w http.ResponseWriter, r *http.Request) {
@@ -149,7 +147,7 @@ func (s *Server) handleSamples(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid job")
 		return
 	}
-	v, ok := s.view(w, r)
+	v, ok := s.view(w, r, ActionReadSamples)
 	if !ok {
 		return
 	}
@@ -180,7 +178,11 @@ func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid format")
 		return
 	}
-	v, ok := s.view(w, r)
+	action := ActionReadAnalysis
+	if format == "md" {
+		action = ActionExport
+	}
+	v, ok := s.view(w, r, action)
 	if !ok {
 		return
 	}
@@ -195,7 +197,7 @@ func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo, workflow := q.Get("repo"), q.Get("workflow")
-	if !s.authorize(w, r, repo) {
+	if !s.authorize(w, r, repo, ActionReadRuns) {
 		return
 	}
 	limit := intParam(r, "limit", 30, 1, 100)
