@@ -149,7 +149,7 @@ The sampler writes one `model.Sample` per line to its `--out` file in every mode
 | Relay | How | Reader |
 | --- | --- | --- |
 | `checkrun` | Creates its own check run named `mitoshi sampler · <job>` and updates its `output.text` at most every 30 s with the downsampled series, base64 of gzip of NDJSON between `<!-- va:samples` and `-->` | `sampler.GitHubSamples` reads check runs of the run's head SHA |
-| `otlp` | POSTs NDJSON batches of at most 256 samples to `--endpoint`/api/ingest every 5 s with the OIDC token; on failure the batch is kept (newest 1024 samples) and the interval doubles up to 60 s, back to 5 s on success; never fails the job | the server's `/api/ingest`, which pushes the samples to the stream at once |
+| `otlp` | POSTs NDJSON batches of at most 256 samples to `--endpoint`/api/ingest every 5 s with the OIDC token; on failure the batch is kept (newest 1024 samples) and the interval doubles up to 60 s, back to 5 s on success; upload errors never change the exit code (0) | the server's `/api/ingest`, which pushes the samples to the stream at once |
 | `none` | File only; the action uploads it as artifact `mitoshi-samples-<suffix>` at the end (`<suffix>` is the action's `artifact-suffix`, default `<job>-<attempt>-<runner name>`) | `sampler.GitHubSamples` reads artifacts after the job |
 
 The sampler stops when `--stop` writes the stop file `mitoshi-sampler.stop` in `$RUNNER_TEMP`; its pid file is `mitoshi-sampler.pid` and its log `mitoshi-sampler.log` in the same directory. A `403` from the check-run API (an `APIError` with status 403) turns the relay off with one warning and keeps the file and artifact.
