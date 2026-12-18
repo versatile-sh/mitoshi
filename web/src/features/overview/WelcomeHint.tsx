@@ -67,9 +67,9 @@ export const WelcomeHint = () => {
         <li className="wl-step">
           <h3 className="wl-h">Connect SSO for your team</h3>
           <p className="wl-text">
-            In team mode, <code>mitoshi server --config config.json</code> signs people in through
-            your identity provider and applies a policy file. See <code>docs/AUTHZ.md</code> for the policy
-            and the sign-in flow.
+            In team mode, <code>mitoshi server --config config.json</code> signs people in through your
+            identity provider and applies a policy file. See <code>docs/AUTHZ.md</code> for the policy and the
+            sign-in flow.
           </p>
           <CodeBlock code={sso} label="team server SSO configuration" />
         </li>

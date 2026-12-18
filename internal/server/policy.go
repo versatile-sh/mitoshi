@@ -16,24 +16,25 @@ type Action string
 
 // Actions known to the policy engine.
 const (
-	ActionReadRuns     Action = "read_runs"
-	ActionReadSamples  Action = "read_samples"
-	ActionReadAnalysis Action = "read_analysis"
-	ActionExport       Action = "export"
-	ActionAdminAudit   Action = "admin_audit"
-	ActionAdminAccess  Action = "admin_access"
+	ActionReadRuns      Action = "read_runs"
+	ActionReadSamples   Action = "read_samples"
+	ActionReadAnalysis  Action = "read_analysis"
+	ActionExport        Action = "export"
+	ActionAdminAudit    Action = "admin_audit"
+	ActionAdminAccess   Action = "admin_access"
+	ActionAdminSettings Action = "admin_settings"
 )
 
 var roleActions = map[string][]Action{
 	"viewer":     {ActionReadRuns, ActionReadSamples, ActionReadAnalysis},
 	"maintainer": {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport},
-	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess},
+	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings},
 	"auditor":    {ActionAdminAudit},
 }
 
 func validAction(a Action) bool {
 	switch a {
-	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess:
+	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings:
 		return true
 	}
 	return false

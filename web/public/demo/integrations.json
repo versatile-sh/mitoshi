@@ -1,0 +1,114 @@
+{
+  "mode": "demo",
+  "mcp": {
+    "stdio": {
+      "command": "mitoshi mcp",
+      "reporting": true
+    },
+    "http": null,
+    "tools": [
+      {
+        "name": "list_runs",
+        "description": "List recent GitHub Actions runs of a repository, newest first, with status, duration, finding count and top severity."
+      },
+      {
+        "name": "get_run",
+        "description": "Get the full view of one run: jobs, steps, durations, percent of job, trends, shard sets, footprint and analysis."
+      },
+      {
+        "name": "analyze_run",
+        "description": "Get the deterministic analysis of one run: totals, coverage and findings with evidence, baseline, savings and a suggested fix."
+      },
+      {
+        "name": "get_fix_prompt",
+        "description": "Get a Markdown prompt for fixing one run: failures first, then findings with now versus ideal and the concrete action."
+      },
+      {
+        "name": "get_findings",
+        "description": "Get only the findings of one run, optionally at or above a minimum severity."
+      },
+      {
+        "name": "compare_runs",
+        "description": "Compare two runs: duration delta per job and per step, matched by name."
+      }
+    ],
+    "clients": [
+      {
+        "id": "demo1",
+        "name": "claude-code",
+        "version": "2.1.0",
+        "protocol": "2025-06-18",
+        "transport": "stdio",
+        "connected_at": "2026-12-18T09:12:00Z",
+        "last_call_at": "2026-12-18T09:40:00Z",
+        "last_tool": "get_fix_prompt",
+        "calls": 14,
+        "active": true
+      },
+      {
+        "id": "demo2",
+        "name": "cursor",
+        "version": "1.4.2",
+        "protocol": "2025-06-18",
+        "transport": "stdio",
+        "connected_at": "2026-12-17T16:02:00Z",
+        "last_call_at": "2026-12-17T16:20:00Z",
+        "last_tool": "list_runs",
+        "calls": 3,
+        "active": false
+      }
+    ]
+  },
+  "snippets": [
+    {
+      "id": "claude-code",
+      "label": "Claude Code",
+      "language": "bash",
+      "where": "Run once in a terminal",
+      "text": "claude mcp add mitoshi -- mitoshi mcp"
+    },
+    {
+      "id": "claude-desktop",
+      "label": "Claude Desktop",
+      "language": "json",
+      "where": "claude_desktop_config.json",
+      "text": "{\n  \"mcpServers\": {\n    \"mitoshi\": {\n      \"command\": \"mitoshi\",\n      \"args\": [\"mcp\"]\n    }\n  }\n}"
+    },
+    {
+      "id": "cursor",
+      "label": "Cursor",
+      "language": "json",
+      "where": ".cursor/mcp.json or ~/.cursor/mcp.json",
+      "text": "{\n  \"mcpServers\": {\n    \"mitoshi\": {\n      \"command\": \"mitoshi\",\n      \"args\": [\"mcp\"]\n    }\n  }\n}"
+    },
+    {
+      "id": "vscode",
+      "label": "VS Code",
+      "language": "json",
+      "where": ".vscode/mcp.json",
+      "text": "{\n  \"servers\": {\n    \"mitoshi\": {\n      \"type\": \"stdio\",\n      \"command\": \"mitoshi\",\n      \"args\": [\"mcp\"]\n    }\n  }\n}"
+    }
+  ],
+  "github": {
+    "configured": false,
+    "app_id": 0,
+    "installation_id": 0,
+    "oauth": false,
+    "webhook": {
+      "configured": false,
+      "deliveries": {}
+    }
+  },
+  "sinks": [
+    {
+      "id": "ops",
+      "kind": "slack",
+      "target": "hooks.slack.com",
+      "on": [
+        "failure"
+      ],
+      "url_configured": true,
+      "signed": false
+    }
+  ]
+}

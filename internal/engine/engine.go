@@ -36,6 +36,7 @@ type Engine struct {
 
 	diags  diagCache
 	latest latestSummaries
+	detMu  sync.RWMutex
 }
 
 const latestCap = 4096
@@ -88,17 +89,27 @@ func (e *Engine) now() time.Time {
 	return time.Now()
 }
 
-func (e *Engine) detectors() []model.Detector {
+func (e *Engine) detection() ([]model.Detector, model.Config) {
+	e.detMu.RLock()
+	defer e.detMu.RUnlock()
 	if e.Detectors != nil {
-		return e.Detectors
+		return e.Detectors, e.Config
 	}
-	return detect.All()
+	return detect.All(), e.Config
+}
+
+// Reconfigure swaps the detectors and the thresholds used by the next View; it is safe while views are being built.
+func (e *Engine) Reconfigure(ds []model.Detector, cfg model.Config) {
+	e.detMu.Lock()
+	e.Detectors, e.Config = ds, cfg
+	e.detMu.Unlock()
 }
 
 // View fetches history and samples for run, runs every detector and builds the RunView.
 // A failing history or sample source never fails the view: it is recorded in Coverage.Skipped.
 func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error) {
-	cfg := detect.Resolve(e.Config)
+	ds, raw := e.detection()
+	cfg := detect.Resolve(raw)
 	in := model.Input{Run: run, Now: e.now(), Config: cfg}
 	var notes []model.Skipped
 	if e.Source != nil {
@@ -116,7 +127,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 		in.Samples = s
 	}
 	in.Diagnosis = e.diagnosis(ctx, run, in.History)
-	analysis := detect.Analyze(in, e.detectors())
+	analysis := detect.Analyze(in, ds)
 	analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, notes...)
 	if e.Store != nil {
 		if err := e.Store.PutAnalysis(ctx, analysis); err != nil {

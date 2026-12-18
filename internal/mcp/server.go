@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"time"
 )
 
 const (
@@ -45,10 +46,16 @@ type server struct {
 	tools   *toolbox
 	version string
 	out     *json.Encoder
+	track   *tracker
 }
 
 func serve(ctx context.Context, in io.Reader, out io.Writer, b backend, version string) error {
-	s := &server{tools: newToolbox(b), version: version, out: json.NewEncoder(out)}
+	return serveWith(ctx, in, out, b, version, nil)
+}
+
+func serveWith(ctx context.Context, in io.Reader, out io.Writer, b backend, version string, rep Reporter) error {
+	s := &server{tools: newToolbox(b), version: version, out: json.NewEncoder(out), track: newTracker(time.Now, rep)}
+	defer s.track.close()
 	r := bufio.NewReaderSize(in, 64<<10)
 	for {
 		line, err := readLine(r)
@@ -104,6 +111,15 @@ func (s *server) handle(ctx context.Context, line []byte) error {
 	}
 	switch req.Method {
 	case "initialize":
+		var p struct {
+			ProtocolVersion string `json:"protocolVersion"`
+			ClientInfo      struct {
+				Name    string `json:"name"`
+				Version string `json:"version"`
+			} `json:"clientInfo"`
+		}
+		_ = json.Unmarshal(req.Params, &p)
+		s.track.initialized(p.ClientInfo.Name, p.ClientInfo.Version, p.ProtocolVersion)
 		return s.reply(req.ID, map[string]any{
 			"protocolVersion": protocolVersion,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
@@ -125,6 +141,7 @@ func (s *server) handle(ctx context.Context, line []byte) error {
 		if !ok {
 			return s.fail(req.ID, codeInvalidParams, "unknown tool")
 		}
+		s.track.called(p.Name)
 		return s.reply(req.ID, res)
 	}
 	return s.fail(req.ID, codeMethodNotFound, "method not found")

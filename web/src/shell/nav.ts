@@ -17,6 +17,7 @@ export type NavId =
   | 'audit'
   | 'policy'
   | 'compliance'
+  | 'integrations'
   | 'settings'
 
 export type NavItem = {
@@ -169,10 +170,17 @@ export const navSections: NavSection[] = [
         admin: true,
       },
       {
+        id: 'integrations',
+        label: 'Integrations',
+        short: 'Integr.',
+        description: 'MCP server and its connected clients, GitHub App and webhook, notification sinks.',
+        icon: 'code',
+      },
+      {
         id: 'settings',
         label: 'Settings',
         short: 'Settings',
-        description: 'Thresholds, rules, outputs and dashboard panels, read only.',
+        description: 'Followed repositories, polling, detectors, display, data and tokens.',
         icon: 'sliders',
       },
     ],

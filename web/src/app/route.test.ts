@@ -54,6 +54,7 @@ describe('parseRoute', () => {
     expect(parseRoute('#/failures', '')).toEqual({ name: 'failures' })
     expect(parseRoute('#/local', '')).toEqual({ name: 'local' })
     expect(parseRoute('#/settings', '')).toEqual({ name: 'settings' })
+    expect(parseRoute('#/integrations', '')).toEqual({ name: 'integrations' })
     expect(parseRoute('#/admin/audit', '')).toEqual({ name: 'audit' })
     expect(parseRoute('#/admin/access', '')).toEqual({ name: 'access' })
     expect(parseRoute('#/logs', '')).toEqual({ name: 'logs' })
@@ -84,6 +85,7 @@ describe('parseRoute', () => {
       'audit',
       'policy',
       'compliance',
+      'integrations',
       'settings',
     ] as const)
       expect(parseRoute(href({ name }), 'x')).toEqual({ name })

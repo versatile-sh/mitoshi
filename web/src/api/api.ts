@@ -14,15 +14,22 @@ export const currentTransport = (): Transport => transport
 type Arg = {
   path: string
   params?: Record<string, string | number | undefined>
-  method?: 'POST'
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
 }
 
 const raw = fetchBaseQuery({ baseUrl: './', headers: { accept: 'application/json' } })
 
 const baseQuery: BaseQueryFn<Arg> = async (arg, api, extra) => {
-  const url = transport.url(arg)
-  const result = await raw(arg.method ? { url, method: arg.method, body: arg.body } : url, api, extra)
+  const result = await raw(
+    {
+      url: transport.url(arg),
+      method: arg.method ?? 'GET',
+      ...(arg.body === undefined ? {} : { body: arg.body }),
+    },
+    api,
+    extra,
+  )
   if (result.error) redirectToLogin(result.error.status, transport.mode)
   return result
 }

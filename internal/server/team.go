@@ -361,9 +361,30 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
 	}
+	hooks := &SettingsHooks{
+		Path: cfg.ActionsConfig, Env: os.Getenv, Config: act.cfg,
+		Reconfigure: act.reconfigure,
+		TokenSource: tokenSourceOf(os.Getenv, true),
+		Probe: func(ctx context.Context) (TokenProbe, error) {
+			c, err := src.apiClient(ctx)
+			if err != nil {
+				return TokenProbe{}, err
+			}
+			return githubProbe(c)(ctx)
+		},
+		StoreDSN:  cfg.Store,
+		Retention: sweeper,
+	}
+	if cfg.GitHub.AppID != 0 {
+		hooks.TokenSource = "app"
+		hooks.App = &AppInfo{AppID: cfg.GitHub.AppID, InstallationID: cfg.GitHub.InstallationID}
+	}
+	if cfg.ActionsConfig == "" && act.cfg.Path == "" {
+		hooks.ManagedReason = "the team server is configured by its server config file; set actions_config to a writable file to edit detectors here"
+	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src,
+		PRs: src, Workflows: src, Settings: hooks,
 	}, opt)
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {

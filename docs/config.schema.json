@@ -54,6 +54,21 @@
         }
       }
     },
+    "repos": {
+      "description": "Repositories a local serve follows at start, as owner/name. Merged with --repo.",
+      "type": "array",
+      "maxItems": 200,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" }
+    },
+    "polling": {
+      "description": "Poll intervals in seconds for running runs (fast_s) and idle repositories (slow_s); used when --fast and --slow are not set.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fast_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "slow_s": { "type": "integer", "minimum": 1, "maximum": 3600 }
+      }
+    },
     "disable": {
       "description": "Detector ids to switch off.",
       "type": "array",
