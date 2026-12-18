@@ -1,13 +1,119 @@
+// Package sampler runs inside a CI job, samples the runner cheaply and relays the series live; it also reads the series back from GitHub.
 package sampler
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
 )
 
-// Main runs the sampler command and returns the process exit code.
+const (
+	defaultInterval = 2 * time.Second
+	minInterval     = 250 * time.Millisecond
+	stopWait        = 10 * time.Second
+)
+
+type config struct {
+	interval       time.Duration
+	out            string
+	relay          string
+	endpoint       string
+	background     bool
+	stop           bool
+	summary        bool
+	progressFile   string
+	progressFormat string
+	progressPlan   string
+	progressTotal  int
+	progressShard  int
+}
+
+func tempDir(getenv func(string) string) string {
+	if d := getenv("RUNNER_TEMP"); d != "" {
+		return d
+	}
+	return os.TempDir()
+}
+
+func (c config) pidFile(getenv func(string) string) string {
+	return filepath.Join(tempDir(getenv), "va-sampler.pid")
+}
+
+func (c config) stopFile(getenv func(string) string) string {
+	return filepath.Join(tempDir(getenv), "va-sampler.stop")
+}
+
+func (c config) logFile(getenv func(string) string) string {
+	return filepath.Join(tempDir(getenv), "va-sampler.log")
+}
+
+func (c config) childArgs() []string {
+	a := []string{"--interval", c.interval.String(), "--out", c.out, "--relay", c.relay, "--progress-format", c.progressFormat,
+		"--progress-total", strconv.Itoa(c.progressTotal), "--progress-shard", strconv.Itoa(c.progressShard)}
+	for _, kv := range [][2]string{{"--endpoint", c.endpoint}, {"--progress-file", c.progressFile}, {"--progress-plan", c.progressPlan}} {
+		if kv[1] != "" {
+			a = append(a, kv[0], kv[1])
+		}
+	}
+	return a
+}
+
+func parseFlags(args []string, getenv func(string) string, stderr io.Writer) (config, error) {
+	var c config
+	fs := flag.NewFlagSet("sample", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.DurationVar(&c.interval, "interval", defaultInterval, "time between samples")
+	fs.StringVar(&c.out, "out", filepath.Join(tempDir(getenv), "va-samples.ndjson"), "NDJSON file the samples are written to")
+	fs.StringVar(&c.relay, "relay", "none", "live relay: checkrun, otlp or none")
+	fs.StringVar(&c.endpoint, "endpoint", "", "ingest server URL for the otlp relay")
+	fs.BoolVar(&c.background, "background", false, "detach and return at once")
+	fs.BoolVar(&c.stop, "stop", false, "stop the background sampler and flush")
+	fs.BoolVar(&c.summary, "summary", false, "with --stop, append the footprint to the step summary")
+	fs.StringVar(&c.progressFile, "progress-file", "", "file the test runner tees its output into")
+	fs.StringVar(&c.progressFormat, "progress-format", "auto", "gojson, vtc, junit or auto")
+	fs.StringVar(&c.progressPlan, "progress-plan", "", "vtc plan.json, for the total of a shard")
+	fs.IntVar(&c.progressTotal, "progress-total", 0, "expected number of tests, 0 when unknown")
+	fs.IntVar(&c.progressShard, "progress-shard", 0, "vtc shard index")
+	if err := fs.Parse(args); err != nil {
+		return c, err
+	}
+	if c.interval < minInterval {
+		c.interval = minInterval
+	}
+	switch c.relay {
+	case "none", "checkrun", "otlp":
+	default:
+		return c, fmt.Errorf("unknown relay %q", c.relay)
+	}
+	return c, nil
+}
+
+// Main runs the sampler command and returns the process exit code; it returns 0 on every error so a job never fails because of it.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fmt.Fprintln(stderr, "versatile-actions: sampler is not built yet")
-	return 1
+	cfg, err := parseFlags(args, os.Getenv, stderr)
+	if err != nil {
+		if !errors.Is(err, flag.ErrHelp) {
+			warnf(stderr, "%v", err)
+		}
+		return 0
+	}
+	var runErr error
+	switch {
+	case cfg.stop:
+		runErr = stopSampler(ctx, cfg, os.Getenv, stderr)
+	case cfg.background:
+		runErr = startBackground(cfg, os.Getenv)
+	default:
+		runErr = runForeground(ctx, cfg, os.Getenv, stderr)
+	}
+	if runErr != nil {
+		warnf(stderr, "%v", runErr)
+	}
+	return 0
 }
