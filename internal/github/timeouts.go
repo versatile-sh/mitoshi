@@ -55,12 +55,20 @@ func escapePath(p string) string {
 }
 
 func (s *source) fetchDefs(ctx context.Context, run model.Run) ([]jobDef, error) {
+	raw, err := s.fetchRaw(ctx, run)
+	if err != nil {
+		return nil, err
+	}
+	return parseJobDefs(raw), nil
+}
+
+func (s *source) fetchRaw(ctx context.Context, run model.Run) (string, error) {
 	if run.WorkflowPath == "" || run.SHA == "" {
-		return nil, errors.New("github: run has no workflow path or sha")
+		return "", errors.New("github: run has no workflow path or sha")
 	}
 	base, err := repoPath(run.Repo)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	p := base + "/contents/" + escapePath(run.WorkflowPath) + "?ref=" + url.QueryEscape(run.SHA)
 	var out struct {
@@ -68,16 +76,16 @@ func (s *source) fetchDefs(ctx context.Context, run model.Run) ([]jobDef, error)
 		Encoding string `json:"encoding"`
 	}
 	if err := s.c.GetJSON(ctx, p, &out); err != nil {
-		return nil, err
+		return "", err
 	}
 	if out.Encoding != "base64" {
-		return nil, errors.New("github: unsupported content encoding")
+		return "", errors.New("github: unsupported content encoding")
 	}
 	raw, err := base64.StdEncoding.DecodeString(strings.NewReplacer("\n", "", "\r", "").Replace(out.Content))
 	if err != nil {
-		return nil, errors.New("github: decoding workflow content failed")
+		return "", errors.New("github: decoding workflow content failed")
 	}
-	return parseJobDefs(string(raw)), nil
+	return string(raw), nil
 }
 
 func (s *source) defs(ctx context.Context, run model.Run) ([]jobDef, error) {

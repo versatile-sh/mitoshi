@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/versatile-actions/internal/report"
 )
 
 const (
@@ -67,6 +68,12 @@ func newToolbox(b backend) *toolbox {
 			description: "Get the deterministic analysis of one run: totals, coverage and findings with evidence, baseline, savings and a suggested fix.",
 			schema:      urlSchema("url", "GitHub Actions run URL."),
 			run:         t.analyzeRun,
+		},
+		{
+			name:        "get_fix_prompt",
+			description: "Get a Markdown prompt for fixing one run: failures first, then findings with now versus ideal and the concrete action, and the YAML of the affected jobs. Capped at 12000 tokens.",
+			schema:      urlSchema("url", "GitHub Actions run URL."),
+			run:         t.getFixPrompt,
 		},
 		{
 			name:        "get_findings",
@@ -257,6 +264,20 @@ func (t *toolbox) analyzeRun(ctx context.Context, args json.RawMessage) (any, er
 		return nil, err
 	}
 	return normalize(v.Analysis), nil
+}
+
+func (t *toolbox) getFixPrompt(ctx context.Context, args json.RawMessage) (any, error) {
+	v, err := t.view(ctx, args, "url")
+	if err != nil {
+		return nil, err
+	}
+	in := report.PromptInput{View: v}
+	if wt, ok := t.b.(interface {
+		WorkflowText(context.Context, model.Run) (string, error)
+	}); ok {
+		in.WorkflowYAML, _ = wt.WorkflowText(ctx, v.Run)
+	}
+	return map[string]any{"run": v.Run.RunRef, "prompt": report.Prompt(in), "notice": untrustedMsg}, nil
 }
 
 func (t *toolbox) getFindings(ctx context.Context, args json.RawMessage) (any, error) {

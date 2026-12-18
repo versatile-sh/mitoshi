@@ -311,3 +311,26 @@ func TestClientIPTrustedProxies(t *testing.T) {
 		}
 	}
 }
+
+func TestAnalysisPromptFormat(t *testing.T) {
+	t.Parallel()
+	hub := newFakeHub()
+	hub.view = model.RunView{
+		Run: model.Run{RunRef: model.RunRef{Provider: "github", Repo: "o/r", ID: 7, Attempt: 1}, Workflow: "ci", WorkflowPath: ".github/workflows/ci.yml"},
+		Analysis: model.Analysis{
+			Schema:   model.SchemaVersion,
+			Findings: []model.Finding{{ID: "PAR001:a", Detector: "PAR001", Severity: "high", Title: "Imbalance", Action: model.Action{Kind: "shard", Text: "rebalance"}}},
+		},
+	}
+	s := newTestServer(t, hub, nil, Options{})
+	rec := do(s.Handler(), http.MethodGet, "/api/run/analysis?repo=o/r&id=7&attempt=1&format=prompt", nil)
+	body := rec.Body.String()
+	if rec.Code != 200 || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/markdown") {
+		t.Fatalf("prompt: %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	for _, want := range []string{"## Run", "Imbalance", "rebalance", "Produce a patch for .github/workflows/ci.yml"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("prompt lacks %q:\n%s", want, body)
+		}
+	}
+}

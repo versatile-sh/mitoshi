@@ -42,6 +42,7 @@ type vtc struct {
 	done    map[string]bool
 	failed  map[string]bool
 	current string
+	tasks   taskBuffer
 }
 
 func newVTC(units []string) *vtc {
@@ -69,7 +70,19 @@ func (v *vtc) feed(line []byte) {
 	}
 }
 
+func (v *vtc) drainTasks() []model.Task { return v.tasks.drain() }
+
 func (v *vtc) finish(e event) {
+	kind := model.TaskTest
+	if v.units[e.Package+" "+e.Test] || (e.Test == "" && v.units[e.Package]) {
+		kind = model.TaskTarget
+	}
+	if t, ok := taskOf(e, kind); ok {
+		if kind == model.TaskTarget {
+			t.Kind = model.TaskTarget
+		}
+		v.tasks.add(t)
+	}
 	bad := e.Action == "fail"
 	if e.Test == "" {
 		v.mark(e.Package, bad)

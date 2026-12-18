@@ -154,7 +154,7 @@ func TestInitializeAndList(t *testing.T) {
 
 	m = c.rpc(`{"jsonrpc":"2.0","id":3,"method":"tools/list"}`)
 	tools := m["result"].(map[string]any)["tools"].([]any)
-	want := map[string]bool{"list_runs": false, "get_run": false, "analyze_run": false, "get_findings": false, "compare_runs": false}
+	want := map[string]bool{"list_runs": false, "get_run": false, "analyze_run": false, "get_findings": false, "compare_runs": false, "get_fix_prompt": false}
 	for _, raw := range tools {
 		tl := raw.(map[string]any)
 		name := tl["name"].(string)

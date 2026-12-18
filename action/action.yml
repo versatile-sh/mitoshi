@@ -32,10 +32,18 @@ inputs:
   setup-go:
     description: install Go before building the sampler, when the job has none
     default: "false"
+  version:
+    description: release of the prebuilt sampler to download (X.Y.Z); empty builds from source with Go
+    default: ""
 runs:
   using: composite
   steps:
-    - if: inputs.command == 'start' && inputs.setup-go == 'true'
+    - if: inputs.command == 'start' && inputs.version != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.tool_cache }}/versatile-actions
+        key: va-sampler-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
+    - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: ${{ github.action_path }}/../go.mod
@@ -44,6 +52,8 @@ runs:
       shell: bash
       env:
         VA_ACTION_ROOT: ${{ github.action_path }}/..
+        VA_VERSION: ${{ inputs.version }}
+        VA_CACHE: ${{ runner.tool_cache }}/versatile-actions
         VA_RELAY: ${{ inputs.relay }}
         VA_ENDPOINT: ${{ inputs.endpoint }}
         VA_INTERVAL: ${{ inputs.interval }}
@@ -52,6 +62,12 @@ runs:
         GITHUB_TOKEN: ${{ github.token }}
       run: |
         bin="$(command -v versatile-actions || true)"
+        if [ -z "$bin" ] && [ -n "$VA_VERSION" ]; then
+          bin="$(bash "$VA_ACTION_ROOT/action/fetch.sh" "$VA_VERSION" "$VA_CACHE" || true)"
+          if [ -z "$bin" ]; then
+            echo "::warning::versatile-actions: could not download or verify the prebuilt sampler $VA_VERSION; building from source"
+          fi
+        fi
         if [ -z "$bin" ]; then
           ext=""
           if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
@@ -59,6 +75,10 @@ runs:
           if ! (cd "$VA_ACTION_ROOT" && go build -trimpath -o "$bin" ./cmd/versatile-actions); then
             echo "::warning::versatile-actions: could not build the sampler (the job needs Go, or set setup-go: true); sampling is off"
             exit 0
+          fi
+          if [ -n "$VA_VERSION" ]; then
+            slot="$(bash "$VA_ACTION_ROOT/action/fetch.sh" --slot "$VA_VERSION" "$VA_CACHE" || true)"
+            if [ -n "$slot" ]; then mkdir -p "$slot" && cp "$bin" "$slot/" || true; fi
           fi
         fi
         echo "$bin" > "$RUNNER_TEMP/va-bin"

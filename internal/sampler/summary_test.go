@@ -73,3 +73,20 @@ func TestHumanBytes(t *testing.T) {
 		}
 	}
 }
+
+func TestSummarizeCarriesSamplerOverhead(t *testing.T) {
+	t.Parallel()
+	in := []model.Sample{mk(0, 10, 1<<30), mk(1, 20, 1<<30)}
+	in[0].Overhead = &model.Overhead{CPUS: 0.1, RSSPeak: 10 << 20}
+	in[1].Overhead = &model.Overhead{CPUS: 0.4, RSSPeak: 18 << 20}
+	f := Summarize(in)
+	if f.Overhead == nil || f.Overhead.CPUS != 0.4 || f.Overhead.RSSPeak != 18<<20 {
+		t.Fatalf("overhead = %+v", f.Overhead)
+	}
+	if md := f.Markdown("j"); !strings.Contains(md, "| Sampler overhead | 0.4 CPU s | peak 18 MiB |") {
+		t.Fatalf("markdown:\n%s", md)
+	}
+	if md := Summarize(in[:0]).Markdown("j"); strings.Contains(md, "overhead") {
+		t.Fatal(md)
+	}
+}

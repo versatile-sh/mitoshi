@@ -83,3 +83,14 @@ func (g *githubBackend) RunView(ctx context.Context, url string) (model.RunView,
 	}
 	return g.eng.View(ctx, run)
 }
+
+func (g *githubBackend) WorkflowText(ctx context.Context, run model.Run) (string, error) {
+	if err := g.init(ctx); err != nil {
+		return "", err
+	}
+	ws, ok := g.src.(model.WorkflowTextSource)
+	if !ok {
+		return "", fmt.Errorf("the source cannot read workflow files")
+	}
+	return ws.WorkflowText(ctx, run)
+}

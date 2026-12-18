@@ -14,6 +14,7 @@ type event struct {
 	Action  string
 	Package string
 	Test    string
+	Elapsed float64
 }
 
 type goJSON struct {
@@ -21,6 +22,7 @@ type goJSON struct {
 	done    int
 	failed  int
 	current string
+	tasks   taskBuffer
 }
 
 func newGoJSON(total int) *goJSON { return &goJSON{total: total} }
@@ -40,7 +42,13 @@ func topLevel(test string) bool { return test != "" && !strings.Contains(test, "
 
 func (g *goJSON) feed(line []byte) {
 	e, ok := parseEvent(line)
-	if !ok || !topLevel(e.Test) {
+	if !ok {
+		return
+	}
+	if t, ok := taskOf(e, model.TaskTest); ok {
+		g.tasks.add(t)
+	}
+	if !topLevel(e.Test) {
 		return
 	}
 	switch e.Action {
@@ -55,6 +63,8 @@ func (g *goJSON) feed(line []byte) {
 		g.clear(e.Test)
 	}
 }
+
+func (g *goJSON) drainTasks() []model.Task { return g.tasks.drain() }
 
 func (g *goJSON) clear(test string) {
 	if g.current == test {
