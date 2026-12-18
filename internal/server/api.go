@@ -22,10 +22,12 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	repos := s.configRepos()
 	roles := []string{}
 	var providers []ProviderInfo
+	signedIn := s.opt.Auth == nil
 	if a := s.opt.Auth; a != nil {
 		providers = a.PublicProviders()
 		repos = []string{}
 		if sess, ok := s.liveSession(r); ok {
+			signedIn = true
 			user, linked = sess.login, sess.linked
 			if !sess.linked {
 				user = "sso"
@@ -48,12 +50,14 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"roles":     roles,
 		"providers": providers,
 		"sampler":   s.ingestToken() != "" || s.opt.OIDC != nil,
-		"features":  ac.Features,
-		"dashboard": ac.Dashboard,
-		"sinks":     maskSinks(ac.Sinks),
 	}
-	if s.opt.Retention != nil {
-		doc["retention"] = s.opt.Retention.view()
+	if signedIn {
+		doc["features"] = ac.Features
+		doc["dashboard"] = ac.Dashboard
+		doc["sinks"] = maskSinks(ac.Sinks)
+		if s.opt.Retention != nil {
+			doc["retention"] = s.opt.Retention.view()
+		}
 	}
 	writeJSON(w, http.StatusOK, doc)
 }

@@ -116,11 +116,10 @@ func clipText(s string, n int) string {
 	if len(s) <= n {
 		return s
 	}
-	cut := s[:n]
-	for !utf8.ValidString(cut) && len(cut) > 0 {
-		cut = cut[:len(cut)-1]
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
 	}
-	return cut + "…"
+	return s[:n] + "…"
 }
 
 func clipAll(in []string, lines, width int) []string {

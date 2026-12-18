@@ -19,6 +19,11 @@ import (
 // Kind is the registry name of this adapter.
 const Kind = "openai_compat"
 
+const (
+	maxToolInputBytes = 4 << 20
+	maxToolCalls      = 128
+)
+
 // Register adds the adapter to the provider registry.
 func Register() { provider.Register(Kind, New) }
 
@@ -245,8 +250,16 @@ func (a *adapter) Stream(ctx context.Context, req provider.Request) (iter.Seq2[p
 				for _, tc := range ch.Delta.ToolCalls {
 					p := calls[tc.Index]
 					if p == nil {
+						if len(calls) >= maxToolCalls {
+							fail(&provider.Error{Provider: a.entry.ID, Kind: provider.ErrProtocol, Message: "too many tool calls"})
+							return
+						}
 						p = &pendingCall{}
 						calls[tc.Index] = p
+					}
+					if p.args.Len()+len(tc.Function.Arguments) > maxToolInputBytes {
+						fail(&provider.Error{Provider: a.entry.ID, Kind: provider.ErrProtocol, Message: "tool input too large"})
+						return
 					}
 					if tc.ID != "" {
 						p.id = tc.ID

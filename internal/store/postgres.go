@@ -408,16 +408,25 @@ func (p *postgres) ScanAudit(ctx context.Context, tenant string, after int64, de
 }
 
 func (p *postgres) PruneAudit(ctx context.Context, before time.Time) (int, error) {
-	n := 0
-	err := p.withTenant(ctx, adminTenant, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "SELECT set_config('app.audit_prune', 'on', true)"); err != nil {
-			return err
-		}
-		tag, err := tx.Exec(ctx, "DELETE FROM audit WHERE t < $1", before)
-		n = int(tag.RowsAffected())
-		return err
+	var n int64
+	if err := p.pool.QueryRow(ctx, "SELECT audit_prune($1)", before).Scan(&n); err != nil {
+		return 0, err
+	}
+	return int(n), nil
+}
+
+func (p *postgres) AuditHead(ctx context.Context, tenant string) (AuditHead, bool, error) {
+	if err := guardTenant(ctx, tenant); err != nil {
+		return AuditHead{}, false, err
+	}
+	var h AuditHead
+	err := p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, "SELECT seq, hash, pruned_seq FROM audit_head WHERE tenant = $1", tenant).Scan(&h.Seq, &h.Hash, &h.PrunedSeq)
 	})
-	return n, err
+	if errors.Is(err, pgx.ErrNoRows) {
+		return AuditHead{}, false, nil
+	}
+	return h, err == nil, err
 }
 
 func (p *postgres) AuditEntries(ctx context.Context, tenant string) ([]model.AuditEntry, error) {

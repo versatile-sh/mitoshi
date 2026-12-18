@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
-	"github.com/versatile-sh/mitoshi/internal/report"
+	"github.com/versatile-sh/mitoshi/internal/redact"
 )
 
 const testKey = "sk-live-NOT-A-REAL-KEY-0123456789"
@@ -27,7 +27,7 @@ func newProvider(t *testing.T, srv *httptest.Server, logs io.Writer) provider.Pr
 		ID: "local", Kind: Kind, Locality: provider.Private, BaseURL: srv.URL + "/v1",
 		APIKeyEnv: "LOCAL_KEY", Models: []string{"m"},
 	}, provider.Deps{
-		Getenv: func(string) string { return testKey }, HTTP: srv.Client(), Redact: report.Redact, Log: log,
+		Getenv: func(string) string { return testKey }, HTTP: srv.Client(), Redact: redact.Redact, Log: log,
 	})
 	if err != nil {
 		t.Fatal(err)

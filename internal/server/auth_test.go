@@ -357,3 +357,13 @@ func TestAuthorizerIsPluggable(t *testing.T) {
 		t.Fatalf("custom authorizer ignored: %d", got)
 	}
 }
+
+func TestEvictSoonestRemovesOnlyTheEarliestExpiry(t *testing.T) {
+	t.Parallel()
+	base := time.Unix(1700000000, 0)
+	m := map[string]time.Time{"a": base.Add(3 * time.Hour), "b": base.Add(time.Hour), "c": base.Add(2 * time.Hour)}
+	evictSoonest(m, func(v time.Time) time.Time { return v })
+	if _, gone := m["b"]; gone || len(m) != 2 {
+		t.Fatalf("map after eviction = %v", m)
+	}
+}

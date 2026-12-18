@@ -219,10 +219,11 @@ func BindingsPolicy() *Policy {
 
 // BindingStore holds the live bindings, bumps a generation on every change and persists edits to an optional file.
 type BindingStore struct {
-	mu   sync.RWMutex
-	list []Binding
-	gen  uint64
-	path string
+	writeMu sync.Mutex
+	mu      sync.RWMutex
+	list    []Binding
+	gen     uint64
+	path    string
 }
 
 type bindingsFile struct {
@@ -299,6 +300,8 @@ func (s *BindingStore) Replace(list []Binding) error {
 		return err
 	}
 	list = slices.Clone(list)
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 	if s.path != "" {
 		if err := writeBindingsFile(s.path, list); err != nil {
 			return err
@@ -333,8 +336,27 @@ func writeBindingsFile(file string, list []Binding) error {
 		_ = tmp.Close()
 		return err
 	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return err
+	}
 	if err := tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), file)
+	if err := os.Rename(tmp.Name(), file); err != nil {
+		return err
+	}
+	return syncDir(dir)
+}
+
+func syncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	err = d.Sync()
+	if cerr := d.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }

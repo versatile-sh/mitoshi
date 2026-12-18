@@ -131,3 +131,11 @@ func TestInsightToolsRejectBadArguments(t *testing.T) {
 		}
 	}
 }
+
+func TestClipTextSurvivesInvalidBytesInTheKeptPrefix(t *testing.T) {
+	t.Parallel()
+	got := clipText("ok\xffok and a long tail that is clipped", 8)
+	if !strings.HasPrefix(got, "ok") || len(got) < 5 {
+		t.Fatalf("clipText emptied the text: %q", got)
+	}
+}

@@ -239,6 +239,17 @@ func (a *Auth) session(r *http.Request) (*session, bool) {
 	return s, true
 }
 
+func evictSoonest[V any](m map[string]V, expiry func(V) time.Time) {
+	var victim string
+	var soonest time.Time
+	for k, v := range m {
+		if e := expiry(v); soonest.IsZero() || e.Before(soonest) {
+			victim, soonest = k, e
+		}
+	}
+	delete(m, victim)
+}
+
 func (a *Auth) putSession(s *session) (string, time.Time) {
 	a.init()
 	a.mu.Lock()
@@ -251,7 +262,7 @@ func (a *Auth) putSession(s *session) (string, time.Time) {
 			}
 		}
 		if len(a.sessions) >= maxSessions {
-			clear(a.sessions)
+			evictSoonest(a.sessions, func(o *session) time.Time { return o.exp })
 		}
 	}
 	s.sid = randomToken(24)
@@ -388,7 +399,14 @@ func (a *Auth) startFlow(w http.ResponseWriter, p pendingAuth) (state string, ou
 	p.exp = now.Add(oauthTTL)
 	a.mu.Lock()
 	if len(a.pending) >= maxOAuthStates {
-		clear(a.pending)
+		for k, o := range a.pending {
+			if !now.Before(o.exp) {
+				delete(a.pending, k)
+			}
+		}
+		if len(a.pending) >= maxOAuthStates {
+			evictSoonest(a.pending, func(o pendingAuth) time.Time { return o.exp })
+		}
 	}
 	a.pending[state] = p
 	a.mu.Unlock()

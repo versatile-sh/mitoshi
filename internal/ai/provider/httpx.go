@@ -34,7 +34,9 @@ func (c *Client) Post(ctx context.Context, path string, body any, extract func(r
 	for k, v := range c.Headers {
 		req.Header.Set(k, v)
 	}
-	resp, err := c.HTTP.Do(req)
+	hc := *c.HTTP
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, c.NetworkError(ctx, err)
 	}
