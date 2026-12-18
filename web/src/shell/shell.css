@@ -92,7 +92,7 @@
   font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 700;
-  letter-spacing: -0.03em;
+  letter-spacing: var(--tracking-display);
 }
 .side-switch {
   flex: none;
@@ -143,7 +143,7 @@
 }
 .nav-list {
   display: grid;
-  gap: 2px;
+  gap: var(--nav-gap);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -179,7 +179,7 @@
   position: absolute;
   inset-block: var(--space-1);
   inset-inline-start: calc(var(--space-2) * -1);
-  inline-size: 2px;
+  inline-size: var(--nav-mark);
   border-radius: var(--radius-bar);
   background: var(--accent-fill);
 }
@@ -255,7 +255,7 @@
 .sidebar[data-nav='rail'] .nav-item {
   flex-direction: column;
   justify-content: center;
-  gap: 2px;
+  gap: var(--nav-gap);
   block-size: auto;
   min-block-size: var(--header-height);
   padding: var(--space-2) var(--space-1);
@@ -267,7 +267,7 @@
   flex: none;
   max-inline-size: 100%;
   font-size: var(--text-micro);
-  line-height: 1.2;
+  line-height: var(--leading-tight);
   text-align: center;
 }
 .sidebar[data-nav='rail'] .nav-count {
@@ -298,7 +298,7 @@
 }
 .side-user-text {
   display: grid;
-  gap: 2px;
+  gap: var(--nav-gap);
   min-inline-size: 0;
 }
 .side-user-name {
@@ -404,7 +404,7 @@ a.crumb:hover {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  inline-size: 14rem;
+  inline-size: var(--search-width);
   block-size: var(--control-height);
   padding-inline: var(--space-2);
   border: 1px solid var(--line);
@@ -517,7 +517,7 @@ a.crumb:hover {
 }
 .shortcut-row {
   display: grid;
-  grid-template-columns: 7rem 1fr;
+  grid-template-columns: var(--key-col) 1fr;
   align-items: center;
   gap: var(--space-3);
 }
@@ -553,6 +553,6 @@ a.crumb:hover {
     display: none;
   }
   .shortcut-row {
-    grid-template-columns: 5.5rem 1fr;
+    grid-template-columns: max-content 1fr;
   }
 }

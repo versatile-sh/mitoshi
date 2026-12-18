@@ -28,7 +28,8 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const route = parseRoute(hash, remembered)
   const routeRepo = repoOf(route)
   const repo = routeRepo || remembered
-  const variables = variablesFor(route.name)
+  const scopedRepo = route.name === 'runs' ? routeRepo : ''
+  const variables = route.name === 'runs' && !routeRepo ? [] : variablesFor(route.name)
   const expanded = viewport === 'wide' ? !collapsed : viewport === 'narrow'
   const nav = viewport === 'narrow' ? 'drawer' : expanded ? 'expanded' : 'rail'
 
@@ -81,7 +82,9 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           <ConnectionBanner />
         </div>
         <div id="content" tabIndex={-1} className="shell-content">
-          {variables.length > 0 ? <VariablesBar keys={variables} /> : null}
+          {variables.length > 0 ? (
+            <VariablesBar keys={variables} {...(scopedRepo ? { repo: scopedRepo } : {})} />
+          ) : null}
           {children}
         </div>
       </div>

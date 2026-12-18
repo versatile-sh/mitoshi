@@ -4,7 +4,7 @@ import { useAppDispatch } from '../app/hooks'
 import { refreshMs, useRefresh, type Refresh } from '../app/refresh'
 import type { AppConfig } from '../model/types'
 
-export const defaultRefresh = (mode: AppConfig['mode']): Refresh => (mode === 'demo' ? 'off' : '30s')
+export const defaultRefresh = (mode: AppConfig['mode']): Refresh => (mode === 'demo' ? 'off' : '1m')
 
 /** Refetches every live-tagged query on the chosen interval, pausing while the tab is hidden. */
 export const useRefreshTimer = (mode: AppConfig['mode']): void => {

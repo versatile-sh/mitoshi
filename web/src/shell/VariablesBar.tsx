@@ -1,15 +1,17 @@
+import { useRunsQuery } from '../api/api'
+import type { RouteName } from '../app/route'
 import {
   activeCount,
   clearVariables,
   setVariable,
   useVariables,
-  variableKeys,
   variableLabel,
   type VarKey,
+  variableKeys,
 } from '../app/variables'
-import type { RouteName } from '../app/route'
-import { facets } from '../features/fleet/derive'
 import { useFleetRuns } from '../features/fleet/api'
+import { facets } from '../features/fleet/derive'
+import type { Facets } from '../features/fleet/types'
 import { Button, MultiSelect } from '../ui'
 
 const allKeys: VarKey[] = [...variableKeys]
@@ -26,11 +28,10 @@ const keysFor: Partial<Record<RouteName, VarKey[]>> = {
 
 export const variablesFor = (route: RouteName): VarKey[] => keysFor[route] ?? []
 
-export const VariablesBar = ({ keys }: { keys: VarKey[] }) => {
+type Options = Record<VarKey, string[]>
+
+const Chips = ({ keys, options }: { keys: VarKey[]; options: Options }) => {
   const vars = useVariables()
-  const { all, repos } = useFleetRuns()
-  const f = facets(all)
-  const options: Record<VarKey, string[]> = { repo: repos.toSorted(), ...f }
   return (
     <div className="vars" role="group" aria-label="Dashboard variables">
       {keys.map((k) => (
@@ -50,3 +51,19 @@ export const VariablesBar = ({ keys }: { keys: VarKey[] }) => {
     </div>
   )
 }
+
+const optionsOf = (repos: string[], f: Facets): Options => ({ repo: repos.toSorted(), ...f })
+
+const FleetBar = ({ keys }: { keys: VarKey[] }) => {
+  const { all, repos } = useFleetRuns()
+  return <Chips keys={keys} options={optionsOf(repos, facets(all))} />
+}
+
+const RepoBar = ({ keys, repo }: { keys: VarKey[]; repo: string }) => {
+  const { data } = useRunsQuery({ repo })
+  return <Chips keys={keys} options={optionsOf([repo], facets(data ?? []))} />
+}
+
+/** Variable chips; with a repository the options come from that repository only. */
+export const VariablesBar = ({ keys, repo }: { keys: VarKey[]; repo?: string }) =>
+  repo ? <RepoBar keys={keys} repo={repo} /> : <FleetBar keys={keys} />

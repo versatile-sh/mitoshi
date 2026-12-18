@@ -154,7 +154,7 @@ export const SidebarNav = ({ expanded, isAdmin, repos, onNavigate }: Props) => {
       {pins.length > 0 || expanded ? (
         <Group title="Pinned" expanded={expanded}>
           {pins.length === 0 ? (
-            <li className="nav-hint">Star a repository to pin it here.</li>
+            <li className="nav-hint">Pin a repository from the Repositories page.</li>
           ) : (
             pins.map((p) => (
               <PinnedRepo key={p} repo={p} card={cards.get(p)} expanded={expanded} onNavigate={onNavigate} />

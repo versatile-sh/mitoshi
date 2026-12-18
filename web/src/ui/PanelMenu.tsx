@@ -154,29 +154,33 @@ export const PanelMenu = ({ id, title, data, children }: PanelMenuProps) => {
         </div>
       ) : null}
       <Dialog open={viewing} onClose={closeView} title={title} size="lg">
-        {children}
+        {viewing ? children : null}
       </Dialog>
       <Dialog open={inspect} onClose={() => setInspect(false)} title={`Inspect: ${title}`} size="lg">
-        <div className="inspect-bar">
-          <Segmented
-            label="Inspect view"
-            value={rows ? view : 'json'}
-            options={
-              rows
-                ? [
-                    { value: 'data', label: 'Data' },
-                    { value: 'json', label: 'JSON' },
-                  ]
-                : [{ value: 'json', label: 'JSON' }]
-            }
-            onChange={setView}
-          />
-        </div>
-        {rows && view === 'data' ? (
-          <InspectTable rows={rows} />
-        ) : (
-          <pre className="inspect-json mono">{JSON.stringify(data, null, 2)}</pre>
-        )}
+        {inspect ? (
+          <>
+            <div className="inspect-bar">
+              <Segmented
+                label="Inspect view"
+                value={rows ? view : 'json'}
+                options={
+                  rows
+                    ? [
+                        { value: 'data', label: 'Data' },
+                        { value: 'json', label: 'JSON' },
+                      ]
+                    : [{ value: 'json', label: 'JSON' }]
+                }
+                onChange={setView}
+              />
+            </div>
+            {rows && view === 'data' ? (
+              <InspectTable rows={rows} />
+            ) : (
+              <pre className="inspect-json mono">{JSON.stringify(data, null, 2)}</pre>
+            )}
+          </>
+        ) : null}
       </Dialog>
     </div>
   )
