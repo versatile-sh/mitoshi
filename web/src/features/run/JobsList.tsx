@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useHash } from '../../app/route'
+import { groupsOf, writeGroups } from '../canvas/focus'
 import { duration } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
 import { Cell, ShareBar, StatusIcon, Tip, Icon } from '../../ui'
@@ -144,12 +145,23 @@ const Group = ({
 }
 
 export const JobsList = ({ id, view, drift, selected, onSelect, fill }: JobsListProps) => {
-  const [toggled, setToggled] = useState<Record<string, boolean>>({})
+  const groups = groupsOf(useHash())
   const wall = wallOf(view, drift)
   const entries = lanes(view)
   const all = view.jobs ?? []
   const open = (lane: Lane): boolean =>
-    toggled[lane.key] ?? (lane.jobs.some((j) => j.id === selected) || lane.jobs.some(isFailed))
+    groups.shut.includes(lane.key)
+      ? false
+      : groups.open.includes(lane.key) || lane.jobs.some((j) => j.id === selected) || lane.jobs.some(isFailed)
+  const toggle = (lane: Lane): void => {
+    const rest = {
+      open: groups.open.filter((k) => k !== lane.key),
+      shut: groups.shut.filter((k) => k !== lane.key),
+    }
+    writeGroups(
+      open(lane) ? { ...rest, shut: [...rest.shut, lane.key] } : { ...rest, open: [...rest.open, lane.key] },
+    )
+  }
   const critical = all.some((j) => j.critical)
   return (
     <Cell
@@ -191,7 +203,7 @@ export const JobsList = ({ id, view, drift, selected, onSelect, fill }: JobsList
                 key={lane.key}
                 lane={lane}
                 open={open(lane)}
-                onToggle={() => setToggled((t) => ({ ...t, [lane.key]: !open(lane) }))}
+                onToggle={() => toggle(lane)}
                 wall={wall}
                 drift={drift}
                 selected={selected}

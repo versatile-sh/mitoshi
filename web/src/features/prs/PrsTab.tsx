@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { href, parseRoute, replaceHash, useHash } from '../../app/route'
 import { Cell, Empty, ErrorState, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { usePrsQuery } from './api'
 import { selectPrs, viewCounts, type PrView } from './derive'
@@ -13,7 +13,10 @@ const viewTitle: Record<PrView, string> = {
 
 /** Pull requests of the open repository with the state of their checks. */
 export const PrsTab = ({ repo }: { repo: string }) => {
-  const [view, setView] = useState<PrView>('open')
+  const route = parseRoute(useHash(), repo)
+  const view: PrView = route.name === 'repo' && route.tab === 'prs' ? (route.state ?? 'open') : 'open'
+  const setView = (next: PrView): void =>
+    replaceHash(href({ name: 'repo', repo, tab: 'prs', ...(next === 'open' ? {} : { state: next }) }))
   const { data, isLoading, isError, error, refetch } = usePrsQuery({ repo }, { skip: !repo })
   const first = useFirstLoad(isLoading, data !== undefined)
   const counts = viewCounts(data ?? [], repo)
