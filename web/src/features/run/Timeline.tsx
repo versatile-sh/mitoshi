@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { duration } from '../../lib/format'
 import type { RunView } from '../../model/types'
 import { Cell, StatusIcon } from '../../ui'
@@ -75,9 +75,10 @@ export type TimelineProps = {
   selected: number | null
   onSelect: (id: number) => void
   withQueue: boolean
+  actions?: ReactNode
 }
 
-export const Timeline = ({ view, drift, selected, onSelect, withQueue }: TimelineProps) => {
+export const Timeline = ({ view, drift, selected, onSelect, withQueue, actions }: TimelineProps) => {
   const chart = buildChart(view, drift, withQueue)
   const ls = lanes(view)
   const count = (view.jobs ?? []).length
@@ -95,6 +96,7 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue }: Timelin
       title="Timeline"
       span="full"
       scroll
+      actions={actions}
       meta={`${count} ${count === 1 ? 'job' : 'jobs'} · ${duration(chart.span)} ${withQueue ? 'from the first queued job' : 'from the first start'}`}
       info="When each job ran, on one time axis. The bar is the job, coloured by what its steps did. Queue time is the number to the left of the bar, or drawn as hatching when Include queue is on. Click a job to open its steps."
       menu={{

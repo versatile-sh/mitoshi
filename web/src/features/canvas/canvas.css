@@ -692,6 +692,11 @@
 .cv-hud > * {
   pointer-events: auto;
 }
+.cv-corner {
+  display: flex;
+  align-items: center;
+  margin-inline-start: auto;
+}
 .cv-tools {
   display: flex;
   flex: none;
@@ -1199,11 +1204,8 @@
   overflow: visible;
 }
 .page.run-page .pane-pipeline {
-  grid-template-rows: auto minmax(30rem, 1fr);
-  overflow: visible;
-}
-.page.run-page .pane-pipeline:not(:has(> .pane-bar)) {
   grid-template-rows: minmax(30rem, 1fr);
+  overflow: visible;
 }
 .page.run-page.is-fit:has(.cv-shell.is-full) {
   position: relative;
@@ -1239,4 +1241,9 @@
   .cv-splitter::before {
     transition: none;
   }
+}
+.cv-list-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }

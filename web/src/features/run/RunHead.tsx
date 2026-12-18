@@ -1,7 +1,6 @@
 import { shortSha } from '../../lib/format'
 import type { RunView } from '../../model/types'
 import { Chip, LinkButton, Meter, StatusIcon, statusLook } from '../../ui'
-import { ViewSwitch } from '../canvas/ViewSwitch'
 import { CopyForAI } from './CopyForAI'
 import { DataSources } from './DataSources'
 import { overallPct } from './derive'
@@ -29,7 +28,6 @@ export const RunHead = ({ view }: { view: RunView }) => {
           </p>
         </div>
         <div className="run-actions">
-          <ViewSwitch run={run} />
           <CopyForAI analysis={analysis} />
           {run.url ? (
             <LinkButton href={run.url} icon="external" external>

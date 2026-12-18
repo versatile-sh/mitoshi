@@ -26,19 +26,10 @@
   min-block-size: 0;
   overflow-x: clip;
 }
-.pane-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-4);
-}
 .pane-pipeline {
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   align-content: stretch;
   overflow: hidden;
-}
-.pane-pipeline:not(:has(> .pane-bar)) {
-  grid-template-rows: minmax(0, 1fr);
 }
 .pane-pipeline > * {
   min-block-size: 0;

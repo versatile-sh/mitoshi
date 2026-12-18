@@ -8,6 +8,7 @@ import { duration } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Cell, LinkButton, Note, Skeleton, Switch, Tabs, tabIds, type TabItem } from '../../ui'
 import { CanvasView } from '../canvas/CanvasView'
+import { ViewSwitch } from '../canvas/ViewSwitch'
 import { useRunViewPref } from '../canvas/viewPref'
 import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
 import { useDiagnosisQuery } from '../diagnosis/api'
@@ -107,13 +108,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       case 'pipeline':
         return (
           <div className="pane pane-pipeline">
-            {layout === 'timeline' ? (
-              <div className="pane-bar">
-                <Switch label="Include queue" checked={withQueue} onChange={setWithQueue} />
-              </div>
-            ) : null}
             {layout === 'canvas' ? (
-              <CanvasView view={view} drift={d} />
+              <CanvasView view={view} drift={d} corner={<ViewSwitch />} />
             ) : (
               <Timeline
                 view={view}
@@ -121,6 +117,12 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                 selected={job?.id ?? null}
                 onSelect={openJob}
                 withQueue={withQueue}
+                actions={
+                  <>
+                    <Switch label="Include queue" checked={withQueue} onChange={setWithQueue} />
+                    <ViewSwitch />
+                  </>
+                }
               />
             )}
           </div>
