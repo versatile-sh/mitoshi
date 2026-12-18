@@ -65,13 +65,17 @@ func (s *Server) repoMeta(ctx context.Context, repo string) repoMeta {
 		return m
 	}
 	var m repoMeta
-	if b, err := src.DefaultBranch(ctx, repo); err == nil {
+	b, errBranch := src.DefaultBranch(ctx, repo)
+	n, errPRs := src.OpenPRCount(ctx, repo)
+	if errBranch == nil {
 		m.defaultBranch = b
 	}
-	if n, err := src.OpenPRCount(ctx, repo); err == nil {
+	if errPRs == nil {
 		m.openPRs = n
 	}
-	s.metaCache.put(repo, m)
+	if errBranch == nil && errPRs == nil {
+		s.metaCache.put(repo, m)
+	}
 	return m
 }
 

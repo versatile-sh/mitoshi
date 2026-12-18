@@ -24,6 +24,7 @@ const (
 	logHistBuckets   = 48
 	logFacetTop      = 10
 	logRunWorkers    = 4
+	logSearchBudget  = 25 * time.Second
 	runCacheTTL      = 10 * time.Minute
 	logSourceCache   = "cache"
 	logFacetRepo     = "repo"
@@ -410,8 +411,10 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 	limit := intParam(r, "limit", logDefaultLimit, 1, logMaxLimit)
 	sc := &logScan{terms: parseLogQuery(q), since: since, until: until, limit: limit, facets: map[string]map[string]int{}}
 	refs, truncated := s.logTargets(r, sc.terms, since, until)
-	runs := s.loadRuns(r.Context(), refs)
-	ctx := model.WithCachedLogsOnly(r.Context())
+	lctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
+	defer cancel()
+	runs := s.loadRuns(lctx, refs)
+	ctx := model.WithCachedLogsOnly(lctx)
 	jobTerms := positiveValues(sc.terms, logFacetJob)
 	for _, run := range runs {
 		src, hasSrc := s.diagSource(run.Repo)

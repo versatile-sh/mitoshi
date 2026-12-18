@@ -203,7 +203,9 @@ func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	refs, truncated := s.findingTargets(repos, since, until)
-	views, failed := s.analysedRuns(r.Context(), refs)
+	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
+	defer cancel()
+	views, failed := s.analysedRuns(actx, refs)
 	groups := aggregateFindings(views)
 	rep := model.FindingsReport{
 		Groups: groups,

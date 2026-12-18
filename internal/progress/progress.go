@@ -3,6 +3,7 @@ package progress
 
 import (
 	"bytes"
+	"errors"
 	"io"
 	"os"
 	"strconv"
@@ -134,7 +135,7 @@ func (t *Tailer) pollLines(size int64) {
 	}
 	buf := make([]byte, n)
 	got, err := f.ReadAt(buf, t.offset)
-	if err != nil && err != io.EOF {
+	if err != nil && !errors.Is(err, io.EOF) {
 		return
 	}
 	buf = buf[:got]

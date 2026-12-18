@@ -1,3 +1,4 @@
+// Package detect holds the rule engine that turns a run into findings.
 package detect
 
 import (

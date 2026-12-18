@@ -281,10 +281,7 @@ func (s *Server) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body bindingsFile
-	dec := json.NewDecoder(io.LimitReader(r.Body, maxAccessBody))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&body); err != nil {
-		writeProblem(w, r, http.StatusBadRequest, "invalid body")
+	if !decodeJSON(w, r, maxAccessBody, true, &body, "invalid body") {
 		return
 	}
 	known := a.PublicProviders()

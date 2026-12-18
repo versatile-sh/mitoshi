@@ -1,12 +1,14 @@
 package github
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -194,4 +196,25 @@ func contains(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+func TestGetBodyRefusesOversizeAndDoesNotCacheIt(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("ETag", `"big"`)
+		_, _ = w.Write(bytes.Repeat([]byte("a"), maxBody+1))
+	}))
+	defer srv.Close()
+	c := NewClient("", srv.URL)
+	for range 2 {
+		var out struct{}
+		if err := c.GetJSON(context.Background(), "/x", &out); err == nil || !strings.Contains(err.Error(), "too large") {
+			t.Fatalf("err = %v", err)
+		}
+	}
+	if len(c.cache) != 0 {
+		t.Errorf("oversize body cached: %d entries", len(c.cache))
+	}
 }

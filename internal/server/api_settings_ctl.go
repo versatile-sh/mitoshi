@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	probeTTL       = 30 * time.Second
-	checkRepoLimit = 8 * time.Second
-	historyKey     = "history_runs"
+	probeTTL         = 30 * time.Second
+	checkRepoLimit   = 8 * time.Second
+	maxReposPerPatch = 20
+	historyKey       = "history_runs"
 )
 
 // SettingsHooks connects the settings API to the running process; a nil hook disables the matching change.
@@ -218,16 +219,6 @@ func (c *settingsCtl) detectors(cfg *config.Config) []detectorView {
 	return out
 }
 
-func (c *settingsCtl) snapshot() *config.Config {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	cp := *c.cfg
-	cp.Thresholds = cloneThresholds(c.cfg.Thresholds)
-	cp.Disable = slices.Clone(c.cfg.Disable)
-	cp.Repos = slices.Clone(c.cfg.Repos)
-	return &cp
-}
-
 func cloneThresholds(in map[string]map[string]float64) map[string]map[string]float64 {
 	out := make(map[string]map[string]float64, len(in))
 	for id, m := range in {
@@ -395,6 +386,10 @@ func (c *settingsCtl) planRepos(ctx context.Context, rp *reposPatch, followed []
 	}
 	if !c.canFollow() {
 		res.bad("general.repos", "the repository list is managed by the server configuration file")
+		return nil, nil
+	}
+	if len(rp.Add) > maxReposPerPatch || len(rp.Remove) > maxReposPerPatch {
+		res.bad("general.repos", fmt.Sprintf("at most %d repositories per change", maxReposPerPatch))
 		return nil, nil
 	}
 	has := func(r string) bool {

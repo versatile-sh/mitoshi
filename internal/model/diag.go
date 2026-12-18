@@ -28,8 +28,7 @@ const (
 	DeliveryRateLimited    = "rate_limited"
 )
 
-// Failure is one diagnosed reason a job failed, with the evidence lines and a concrete hint.
-// JobIDs lists every job an identical failure collapsed from (Count of them, JobID is the first); Upstream holds the ids of the failures a gate failure only aggregates.
+// Failure is one diagnosed reason a job failed; JobIDs lists the jobs an identical failure collapsed from and Upstream the failures a gate only aggregates.
 // Title, Test, File, Message and Excerpt come from CI output and are untrusted text.
 type Failure struct {
 	ID           string   `json:"id"`

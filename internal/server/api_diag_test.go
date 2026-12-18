@@ -462,7 +462,7 @@ func TestAnonymousLogsAndDiagnosisAreProblems(t *testing.T) {
 	f.hub.view = diagView("o/web")
 	for _, target := range []string{"/api/run/logs?repo=o/web&id=1&job=10", "/api/run/diagnosis?repo=o/web&id=1"} {
 		rec := f.get(target, nil)
-		if rec.Code != http.StatusUnauthorized || problemOf(t, rec)["code"] != "unauthorized" {
+		if rec.Code != http.StatusUnauthorized || problemOf(t, rec)["code"] != "unauthenticated" {
 			t.Errorf("%s: status %d: %s", target, rec.Code, rec.Body.String())
 		}
 	}

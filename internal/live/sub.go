@@ -1,6 +1,7 @@
 package live
 
 import (
+	"strconv"
 	"sync"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -36,7 +37,7 @@ func eventKey(e model.Event) string {
 	if e.Run == nil {
 		return e.Type
 	}
-	return e.Type + "/" + e.Run.Repo + "/" + itoa(e.Run.ID) + "/" + itoa(int64(e.Run.Attempt))
+	return e.Type + "/" + e.Run.Repo + "/" + strconv.FormatInt(e.Run.ID, 10) + "/" + strconv.FormatInt(int64(e.Run.Attempt), 10)
 }
 
 func (s *sub) push(e model.Event) {
@@ -88,25 +89,3 @@ func (s *sub) pump() {
 }
 
 func (s *sub) close() { s.once.Do(func() { close(s.done) }) }
-
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var b [20]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	if neg {
-		i--
-		b[i] = '-'
-	}
-	return string(b[i:])
-}

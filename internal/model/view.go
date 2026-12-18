@@ -53,9 +53,8 @@ const (
 	TrendUnknown = "unknown"
 )
 
-// ProcProfile is one process group of a step: Name is the normalized group (go build children, node workers, docker buildkit, python),
-// CmdShort the executable name of its heaviest member. CPUS is CPU-seconds, CPUSharePct is percent of the machine CPU-seconds in the step,
-// RSSPeak is the peak summed resident bytes and IORead and IOWrite are bytes. The last row may be "other".
+// ProcProfile is one normalized process group of a step (CmdShort names its heaviest member); the last row may be "other".
+// CPUS is CPU-seconds, CPUSharePct a percent of the step, RSSPeak, IORead and IOWrite are bytes.
 type ProcProfile struct {
 	Name        string  `json:"name"`
 	CmdShort    string  `json:"cmd_short"`
@@ -80,9 +79,8 @@ type StepProfile struct {
 	Tasks []StepTask    `json:"tasks"`
 }
 
-// StepView is one step with its derived numbers for the interface and agents.
-// PctOfJob is 0-100 of the job duration. With runner samples: CPUAvg and MemAvgPct are percent of the machine, MemPeak is bytes,
-// DiskRead and DiskWrite are bytes moved in the step, Saturation is memory, cpu or io, and Findings are the ids of the findings of the step.
+// StepView is one step with its derived numbers; PctOfJob is 0-100 and Findings holds the ids of its findings.
+// With runner samples CPUAvg and MemAvgPct are percents, MemPeak, DiskRead and DiskWrite bytes, Saturation memory, cpu or io.
 type StepView struct {
 	Step
 	DurationS  float64       `json:"duration_s"`

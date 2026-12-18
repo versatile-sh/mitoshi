@@ -351,3 +351,18 @@ func TestFixPromptUsesTheDiagnosis(t *testing.T) {
 		t.Errorf("prompt lacks the diagnosed failure (error %v):\n%s", isErr, prompt)
 	}
 }
+
+func TestListRunsRejectsPathLikeRepos(t *testing.T) {
+	t.Parallel()
+	b := newBackend()
+	c := start(t, b)
+	for _, repo := range []string{"../x", "./x", "o/..", "o/r?x=1", "o/r#f", "o r/x", strings.Repeat("a", 200) + "/r"} {
+		args := fmt.Sprintf(`{"repo":%q}`, repo)
+		if out, isErr := c.call(1, "list_runs", args); !isErr || out["error"] == nil {
+			t.Errorf("repo %q accepted: %v", repo, out)
+		}
+	}
+	if out, isErr := c.call(2, "list_runs", `"str"`); !isErr || fmt.Sprint(out["error"]) != "invalid arguments" {
+		t.Errorf("malformed arguments leak detail: %v", out)
+	}
+}

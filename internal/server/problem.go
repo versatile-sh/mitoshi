@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -77,4 +78,55 @@ func (s *Server) upstreamProblem(w http.ResponseWriter, r *http.Request, err err
 		return
 	}
 	writeProblem(w, r, http.StatusBadGateway, detail)
+}
+
+type methodProblemWriter struct {
+	http.ResponseWriter
+	r       *http.Request
+	swallow bool
+}
+
+func (m *methodProblemWriter) WriteHeader(code int) {
+	if code == http.StatusMethodNotAllowed && strings.HasPrefix(m.Header().Get("Content-Type"), "text/plain") {
+		m.swallow = true
+		writeProblemCode(m.ResponseWriter, m.r, code, model.CodeBadRequest, "method not allowed")
+		return
+	}
+	m.ResponseWriter.WriteHeader(code)
+}
+
+func (m *methodProblemWriter) Write(p []byte) (int, error) {
+	if m.swallow {
+		return len(p), nil
+	}
+	return m.ResponseWriter.Write(p)
+}
+
+func (m *methodProblemWriter) Unwrap() http.ResponseWriter { return m.ResponseWriter }
+
+func methodProblems(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(&methodProblemWriter{ResponseWriter: w, r: r}, r)
+	})
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, limit int64, strict bool, v any, invalid string) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
+	if strict {
+		dec.DisallowUnknownFields()
+	}
+	err := dec.Decode(v)
+	if err == nil && strict && dec.More() {
+		err = errors.New("trailing data")
+	}
+	if err == nil {
+		return true
+	}
+	var tooBig *http.MaxBytesError
+	if errors.As(err, &tooBig) {
+		writeProblem(w, r, http.StatusRequestEntityTooLarge, "body too large")
+		return false
+	}
+	writeProblem(w, r, http.StatusBadRequest, invalid)
+	return false
 }

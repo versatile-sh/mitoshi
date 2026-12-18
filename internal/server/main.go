@@ -227,7 +227,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		fast, slow := poller.Intervals()
 		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow})
 	})
-	ln, err := net.Listen("tcp", f.addr)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", f.addr)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
