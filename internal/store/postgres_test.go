@@ -12,9 +12,9 @@ import (
 
 func openAppRoleStore(t *testing.T) *postgres {
 	t.Helper()
-	dsn := os.Getenv("VA_TEST_POSTGRES_DSN")
+	dsn := os.Getenv("MITOSHI_TEST_POSTGRES_DSN")
 	if dsn == "" {
-		t.Skip("VA_TEST_POSTGRES_DSN not set")
+		t.Skip("MITOSHI_TEST_POSTGRES_DSN not set")
 	}
 	pg, ok := mustOpen(t, appRoleDSN(t, dsn)).(*postgres)
 	if !ok {
@@ -122,9 +122,9 @@ func TestPostgresAuditIsAppendOnly(t *testing.T) {
 }
 
 func TestPostgresMigrationsAreIdempotent(t *testing.T) {
-	dsn := os.Getenv("VA_TEST_POSTGRES_DSN")
+	dsn := os.Getenv("MITOSHI_TEST_POSTGRES_DSN")
 	if dsn == "" {
-		t.Skip("VA_TEST_POSTGRES_DSN not set")
+		t.Skip("MITOSHI_TEST_POSTGRES_DSN not set")
 	}
 	mustOpen(t, dsn)
 	p := mustOpen(t, dsn).(*postgres)

@@ -75,7 +75,7 @@ func TestExpandProvidersRefuses(t *testing.T) {
 
 func TestParseConfigAuthSection(t *testing.T) {
 	t.Parallel()
-	doc := strings.Replace(validConfig, `"session_key_env": "VA_SESSION_KEY"`, `"session_key_env": "VA_SESSION_KEY",
+	doc := strings.Replace(validConfig, `"session_key_env": "MITOSHI_SESSION_KEY"`, `"session_key_env": "MITOSHI_SESSION_KEY",
   "auth": {
     "providers": [
       {"kind": "github"},
@@ -95,8 +95,8 @@ func TestParseConfigAuthSection(t *testing.T) {
 	}
 	secrets, err := c.Resolve(func(name string) string {
 		return map[string]string{
-			"VA_WEBHOOK_SECRET": "w", "VA_CLIENT_SECRET": "c", "OKTA_SECRET": "okta-secret",
-			"VA_SESSION_KEY": "0123456789abcdef0123456789abcdef",
+			"MITOSHI_WEBHOOK_SECRET": "w", "MITOSHI_CLIENT_SECRET": "c", "OKTA_SECRET": "okta-secret",
+			"MITOSHI_SESSION_KEY": "0123456789abcdef0123456789abcdef",
 		}[name]
 	})
 	if err != nil || secrets.Providers["okta"] != "okta-secret" {
@@ -117,13 +117,13 @@ func TestParseConfigAuthRefuses(t *testing.T) {
 		{"unknown field", `{"providers":[{"kind":"github","secret":"x"}]}`, "unknown field"},
 	}
 	for _, tc := range tests {
-		doc := strings.Replace(validConfig, `"session_key_env": "VA_SESSION_KEY"`, `"session_key_env": "VA_SESSION_KEY", "auth": `+tc.auth, 1)
+		doc := strings.Replace(validConfig, `"session_key_env": "MITOSHI_SESSION_KEY"`, `"session_key_env": "MITOSHI_SESSION_KEY", "auth": `+tc.auth, 1)
 		_, err := ParseConfig(strings.NewReader(doc))
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want %q", tc.name, err, tc.want)
 		}
 	}
-	both := strings.Replace(validConfig, `"session_key_env": "VA_SESSION_KEY"`, `"session_key_env": "VA_SESSION_KEY",
+	both := strings.Replace(validConfig, `"session_key_env": "MITOSHI_SESSION_KEY"`, `"session_key_env": "MITOSHI_SESSION_KEY",
   "policy_file": "/p.json",
   "identity": {"provider": "oidc", "issuer": "https://i.example", "client_id": "c", "client_secret_env": "I_SECRET"},
   "auth": {"providers": [{"kind": "github"}]}`, 1)

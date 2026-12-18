@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	artifactPrefix  = "va-samples-"
+	artifactPrefix  = "mitoshi-samples-"
 	maxArtifactSize = 64 << 20
 )
 

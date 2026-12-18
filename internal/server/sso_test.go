@@ -24,7 +24,7 @@ import (
 )
 
 const (
-	ssoClientID     = "va-client"
+	ssoClientID     = "mitoshi-client"
 	ssoClientSecret = "idp-secret"
 	ssoPublicURL    = "https://va.example.com"
 	ssoScimToken    = "scim-token-0123456789abcdef012345678"

@@ -227,7 +227,7 @@
   ],
   "shards": [],
   "analysis": {
-    "schema": "va.analysis/1",
+    "schema": "mitoshi.analysis/1",
     "run": {
       "provider": "github",
       "repo": "versatile-sh/mitoshi",

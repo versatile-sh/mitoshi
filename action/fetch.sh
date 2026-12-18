@@ -11,7 +11,7 @@ version=${1:?usage: fetch.sh [--slot] <version> <cache dir>}
 dest=${2:?usage: fetch.sh [--slot] <version> <cache dir>}
 version=${version#v}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "version must be X.Y.Z" >&2; exit 1; }
-repo=${VA_REPOSITORY:-versatile-sh/mitoshi}
+repo=${MITOSHI_REPOSITORY:-versatile-sh/mitoshi}
 case "${RUNNER_OS:-$(uname -s)}" in
   Linux) os=linux ;;
   macOS | Darwin) os=darwin ;;

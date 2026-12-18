@@ -42,15 +42,15 @@ func tempDir(getenv func(string) string) string {
 }
 
 func (c config) pidFile(getenv func(string) string) string {
-	return filepath.Join(tempDir(getenv), "va-sampler.pid")
+	return filepath.Join(tempDir(getenv), "mitoshi-sampler.pid")
 }
 
 func (c config) stopFile(getenv func(string) string) string {
-	return filepath.Join(tempDir(getenv), "va-sampler.stop")
+	return filepath.Join(tempDir(getenv), "mitoshi-sampler.stop")
 }
 
 func (c config) logFile(getenv func(string) string) string {
-	return filepath.Join(tempDir(getenv), "va-sampler.log")
+	return filepath.Join(tempDir(getenv), "mitoshi-sampler.log")
 }
 
 func (c config) childArgs() []string {
@@ -69,7 +69,7 @@ func parseFlags(args []string, getenv func(string) string, stderr io.Writer) (co
 	fs := flag.NewFlagSet("sample", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.DurationVar(&c.interval, "interval", defaultInterval, "time between samples")
-	fs.StringVar(&c.out, "out", filepath.Join(tempDir(getenv), "va-samples.ndjson"), "NDJSON file the samples are written to")
+	fs.StringVar(&c.out, "out", filepath.Join(tempDir(getenv), "mitoshi-samples.ndjson"), "NDJSON file the samples are written to")
 	fs.StringVar(&c.relay, "relay", "none", "live relay: checkrun, otlp or none")
 	fs.StringVar(&c.endpoint, "endpoint", "", "ingest server URL for the otlp relay")
 	fs.BoolVar(&c.background, "background", false, "detach and return at once")

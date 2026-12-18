@@ -1,7 +1,7 @@
-mitoshi {{ .Values.image.tag | default .Chart.AppVersion }} is installed as {{ include "va.fullname" . }}.
+mitoshi {{ .Values.image.tag | default .Chart.AppVersion }} is installed as {{ include "mitoshi.fullname" . }}.
 
 Public URL: {{ .Values.config.publicURL }}
-Check it:   kubectl rollout status deploy/{{ include "va.fullname" . }}
-Health:     kubectl port-forward svc/{{ include "va.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }} and open /healthz
+Check it:   kubectl rollout status deploy/{{ include "mitoshi.fullname" . }}
+Health:     kubectl port-forward svc/{{ include "mitoshi.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }} and open /healthz
 
 The pod needs the secrets {{ .Values.secrets.envSecretName }} and {{ .Values.secrets.privateKeySecretName }}; the chart never creates them.

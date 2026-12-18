@@ -101,7 +101,6 @@
   --measure: 70ch;
 
   --brand-ink: #0e1116;
-  --brand-lime: #c6f432;
   --brand-paper: #f5f5f2;
   --scrim: rgb(14 17 22 / 0.5);
   --tip-delay: 600ms;
@@ -121,12 +120,12 @@
   --rail: rgb(14 17 22 / 0.12);
   --rail-mark: rgb(14 17 22 / 0.42);
   --dot: rgb(14 17 22 / 0.08);
-  --accent: #4d6b00;
-  --accent-fill: #c6f432;
-  --accent-on-fill: #0e1116;
-  --accent-soft: rgb(198 244 50 / 0.28);
-  --accent-line: #8fb212;
-  --focus: #4d6b00;
+  --accent: #0e1116;
+  --accent-fill: #0e1116;
+  --accent-on-fill: #f5f5f2;
+  --accent-soft: rgb(14 17 22 / 0.07);
+  --accent-line: #0e1116;
+  --focus: #0e1116;
   --ok: #2f6b0a;
   --ok-soft: #e4f2b8;
   --warn: #8a5300;
@@ -139,8 +138,8 @@
   --tip-bg: #0e1116;
   --tip-fg: #f5f5f2;
   --shadow-pop: 0 8px 24px rgb(14 17 22 / 0.14), 0 1px 2px rgb(14 17 22 / 0.08);
-  --chart-cpu: #4d6b00;
-  --chart-cpu-fill: rgb(77 107 0 / 0.14);
+  --chart-cpu: #0e1116;
+  --chart-cpu-fill: rgb(14 17 22 / 0.1);
   --chart-mem: #0b62b8;
   --chart-mem-fill: rgb(11 98 184 / 0.1);
   --chart-io: #a15c07;
@@ -149,13 +148,13 @@
   --kind-checkout: #b7bdb0;
   --kind-cache: #a8c4d4;
   --kind-install: #d9c48e;
-  --kind-build: #8fb212;
-  --kind-test: #4d6b00;
+  --kind-build: #5a6270;
+  --kind-test: #0e1116;
   --kind-lint: #7e9ab0;
   --kind-upload: #c4b3e0;
   --kind-other: #a3a8b0;
   --queue: rgb(14 17 22 / 0.18);
-  --selection: rgb(198 244 50 / 0.55);
+  --selection: rgb(14 17 22 / 0.18);
 }
 
 [data-theme='dark'] {
@@ -170,12 +169,12 @@
   --rail: rgb(245 245 242 / 0.1);
   --rail-mark: rgb(245 245 242 / 0.4);
   --dot: rgb(245 245 242 / 0.06);
-  --accent: #c6f432;
-  --accent-fill: #c6f432;
+  --accent: #f5f5f2;
+  --accent-fill: #f5f5f2;
   --accent-on-fill: #0e1116;
-  --accent-soft: rgb(198 244 50 / 0.14);
-  --accent-line: #8fb212;
-  --focus: #c6f432;
+  --accent-soft: rgb(245 245 242 / 0.1);
+  --accent-line: #f5f5f2;
+  --focus: #f5f5f2;
   --ok: #a9dc6f;
   --ok-soft: rgb(169 220 111 / 0.14);
   --warn: #f0b44c;
@@ -188,8 +187,8 @@
   --tip-bg: #f5f5f2;
   --tip-fg: #0e1116;
   --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4);
-  --chart-cpu: #c6f432;
-  --chart-cpu-fill: rgb(198 244 50 / 0.12);
+  --chart-cpu: #f5f5f2;
+  --chart-cpu-fill: rgb(245 245 242 / 0.1);
   --chart-mem: #7cc8ff;
   --chart-mem-fill: rgb(124 200 255 / 0.08);
   --chart-io: #f0b44c;
@@ -198,11 +197,11 @@
   --kind-checkout: #4a5146;
   --kind-cache: #3d5a6b;
   --kind-install: #6b5a2e;
-  --kind-build: #8fb212;
-  --kind-test: #c6f432;
+  --kind-build: #8a919c;
+  --kind-test: #f5f5f2;
   --kind-lint: #50677a;
   --kind-upload: #5d4f7a;
   --kind-other: #565c66;
   --queue: rgb(245 245 242 / 0.16);
-  --selection: rgb(198 244 50 / 0.35);
+  --selection: rgb(245 245 242 / 0.22);
 }

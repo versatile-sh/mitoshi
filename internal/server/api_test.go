@@ -256,7 +256,7 @@ func TestMetricsAndHealth(t *testing.T) {
 	}
 	rec := do(h, http.MethodGet, "/metrics", nil)
 	body := rec.Body.String()
-	for _, want := range []string{"va_http_requests_total{route=\"GET /healthz\",code=\"200\"} 1", "va_sse_clients 0", "va_ingest_samples_total 0", "va_github_rate_remaining -1"} {
+	for _, want := range []string{"mitoshi_http_requests_total{route=\"GET /healthz\",code=\"200\"} 1", "mitoshi_sse_clients 0", "mitoshi_ingest_samples_total 0", "mitoshi_github_rate_remaining -1"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("metrics missing %q in:\n%s", want, body)
 		}

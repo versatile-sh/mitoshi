@@ -53,8 +53,8 @@ func TestRetentionStoreMapsKeepForeverToZero(t *testing.T) {
 
 func TestParseConfigRetentionAndInlinePolicy(t *testing.T) {
 	t.Parallel()
-	body := strings.Replace(validConfig, `"session_key_env": "VA_SESSION_KEY"`,
-		`"session_key_env": "VA_SESSION_KEY", "retention": {"audit_days": 90}, `+
+	body := strings.Replace(validConfig, `"session_key_env": "MITOSHI_SESSION_KEY"`,
+		`"session_key_env": "MITOSHI_SESSION_KEY", "retention": {"audit_days": 90}, `+
 			`"policy": {"version": 1, "rules": [{"id": "a", "effect": "allow", "subject": {"logins": ["x"]}, "actions": ["read_runs"]}]}`, 1)
 	c, err := ParseConfig(strings.NewReader(body))
 	if err != nil || c.Retention.AuditDays != 90 || c.Retention.SamplesDays != 30 {

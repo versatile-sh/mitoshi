@@ -38,7 +38,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 Every error is `application/problem+json` (RFC 9457) and every response carries `X-Request-Id`:
 
 ```json
-{"type":"https://versatile.sh/problems/not_found","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"..."}
+{"type":"https://mitoshi.versatile.sh/problems/not_found","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"..."}
 ```
 
 `code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md).

@@ -17,7 +17,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	if os.Getenv("VA_LOCAL_HELPER") == "1" {
+	if os.Getenv("MITOSHI_LOCAL_HELPER") == "1" {
 		os.Exit(helper(os.Args[len(os.Args)-1]))
 	}
 	os.Exit(m.Run())
@@ -90,7 +90,7 @@ func helperDeps(t *testing.T) (Deps, *bytes.Buffer, *bytes.Buffer) {
 	var out, errb bytes.Buffer
 	return Deps{
 		Store: st, Pusher: &fakePusher{}, Collector: &fakeCollector{}, Interval: time.Hour, Now: clock.now,
-		Shell: []string{os.Args[0], "-test.run=NONE", "--"}, Env: []string{"VA_LOCAL_HELPER=1"}, Git: GitInfo{Repo: "local/demo", Branch: "main"},
+		Shell: []string{os.Args[0], "-test.run=NONE", "--"}, Env: []string{"MITOSHI_LOCAL_HELPER=1"}, Git: GitInfo{Repo: "local/demo", Branch: "main"},
 		Stdout: &out, Stderr: &errb,
 	}, &out, &errb
 }
@@ -180,7 +180,7 @@ func TestExecuteArgvStepRunsWithoutShell(t *testing.T) {
 func TestExecuteCommandNotFound(t *testing.T) {
 	t.Parallel()
 	d, _, _ := helperDeps(t)
-	p := Plan{Name: "x", Dir: t.TempDir(), Steps: []StepSpec{{Name: "x", Argv: []string{"/nonexistent/va-binary"}}}}
+	p := Plan{Name: "x", Dir: t.TempDir(), Steps: []StepSpec{{Name: "x", Argv: []string{"/nonexistent/mitoshi-binary"}}}}
 	run, code := Execute(context.Background(), p, d)
 	if code != exitNotFound || run.Conclusion != model.ConclusionFailure {
 		t.Fatalf("code %d conclusion %s", code, run.Conclusion)

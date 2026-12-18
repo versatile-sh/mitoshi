@@ -12,9 +12,9 @@ const validConfig = `{
   "repos": ["acme/*", "other/tool"],
   "github": {
     "app_id": 1, "private_key_file": "/etc/va/app.pem", "installation_id": 2,
-    "webhook_secret_env": "VA_WEBHOOK_SECRET", "client_id": "Iv1.abc", "client_secret_env": "VA_CLIENT_SECRET"
+    "webhook_secret_env": "MITOSHI_WEBHOOK_SECRET", "client_id": "Iv1.abc", "client_secret_env": "MITOSHI_CLIENT_SECRET"
   },
-  "session_key_env": "VA_SESSION_KEY"
+  "session_key_env": "MITOSHI_SESSION_KEY"
 }`
 
 func TestParseConfigDefaults(t *testing.T) {
@@ -38,10 +38,10 @@ func TestParseConfigRefusesLiteralSecrets(t *testing.T) {
 	tests := []struct {
 		name, from, to, want string
 	}{
-		{"webhook secret literal", `"VA_WEBHOOK_SECRET"`, `"whsec_9f8e7d6c5b4a"`, "github.webhook_secret_env"},
-		{"client secret literal", `"VA_CLIENT_SECRET"`, `"gho_literalsecretvalue"`, "github.client_secret_env"},
-		{"session key literal", `"VA_SESSION_KEY"`, `"0123456789abcdef0123456789abcdef"`, "session_key_env"},
-		{"lowercase env name", `"VA_SESSION_KEY"`, `"va_session_key"`, "session_key_env"},
+		{"webhook secret literal", `"MITOSHI_WEBHOOK_SECRET"`, `"whsec_9f8e7d6c5b4a"`, "github.webhook_secret_env"},
+		{"client secret literal", `"MITOSHI_CLIENT_SECRET"`, `"gho_literalsecretvalue"`, "github.client_secret_env"},
+		{"session key literal", `"MITOSHI_SESSION_KEY"`, `"0123456789abcdef0123456789abcdef"`, "session_key_env"},
+		{"lowercase env name", `"MITOSHI_SESSION_KEY"`, `"mitoshi_session_key"`, "session_key_env"},
 		{"private key inline", `"/etc/va/app.pem"`, `"-----BEGIN RSA PRIVATE KEY-----"`, "private_key_file"},
 	}
 	for _, tc := range tests {
@@ -63,7 +63,7 @@ func TestParseConfigRejectsInvalid(t *testing.T) {
 		name, from, to string
 	}{
 		{"unknown field (inline secret key)", `"session_key_env"`, `"session_key": "x", "session_key_env"`},
-		{"http issuer", `"session_key_env": "VA_SESSION_KEY"`, `"session_key_env": "VA_SESSION_KEY", "oidc": {"issuer": "http://x.example"}`},
+		{"http issuer", `"session_key_env": "MITOSHI_SESSION_KEY"`, `"session_key_env": "MITOSHI_SESSION_KEY", "oidc": {"issuer": "http://x.example"}`},
 		{"empty allowlist", `["acme/*", "other/tool"]`, `[]`},
 		{"bad repo entry", `"other/tool"`, `"not a repo"`},
 		{"bad proxy", `"192.0.2.1"`, `"nope"`},
@@ -86,13 +86,13 @@ func TestResolveSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := map[string]string{
-		"VA_WEBHOOK_SECRET": "w", "VA_CLIENT_SECRET": "c", "VA_SESSION_KEY": strings.Repeat("k", 32),
+		"MITOSHI_WEBHOOK_SECRET": "w", "MITOSHI_CLIENT_SECRET": "c", "MITOSHI_SESSION_KEY": strings.Repeat("k", 32),
 	}
 	s, err := c.Resolve(func(k string) string { return env[k] })
 	if err != nil || string(s.Webhook) != "w" || s.ClientSecret != "c" || len(s.Session) != 32 {
 		t.Fatalf("resolve = %+v %v", s, err)
 	}
-	for _, drop := range []string{"VA_WEBHOOK_SECRET", "VA_CLIENT_SECRET", "VA_SESSION_KEY"} {
+	for _, drop := range []string{"MITOSHI_WEBHOOK_SECRET", "MITOSHI_CLIENT_SECRET", "MITOSHI_SESSION_KEY"} {
 		cp := map[string]string{}
 		for k, v := range env {
 			if k != drop {
@@ -103,7 +103,7 @@ func TestResolveSecrets(t *testing.T) {
 			t.Errorf("missing %s: err = %v", drop, err)
 		}
 	}
-	env["VA_SESSION_KEY"] = "short"
+	env["MITOSHI_SESSION_KEY"] = "short"
 	if _, err := c.Resolve(func(k string) string { return env[k] }); err == nil {
 		t.Error("short session key accepted")
 	}

@@ -99,22 +99,6 @@
 .logo-ink {
   fill: currentColor;
 }
-.logo-dot {
-  fill: var(--accent-line);
-}
-[data-theme='dark'] .logo-dot {
-  fill: var(--brand-lime);
-}
-.logo-plate {
-  fill: var(--brand-ink);
-  stroke: var(--line-strong);
-}
-.logo.is-plate .logo-ink {
-  fill: var(--brand-paper);
-}
-.logo.is-plate .logo-dot {
-  fill: var(--brand-lime);
-}
 .wordmark {
   font-family: var(--font-display);
   font-size: var(--text-title);

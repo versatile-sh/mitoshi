@@ -24,8 +24,8 @@ rules:
     action: "Use cache-from"
 
 sinks:
-  - { type: webhook, url_env: VA_HOOK_URL, on: [failure, regression] }
-  - { type: slack, url_env: VA_SLACK_URL, on: [failure, "finding:high"] }
+  - { type: webhook, url_env: MITOSHI_HOOK_URL, on: [failure, regression] }
+  - { type: slack, url_env: MITOSHI_SLACK_URL, on: [failure, "finding:high"] }
 
 dashboard:
   panels:

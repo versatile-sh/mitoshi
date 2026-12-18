@@ -3,7 +3,7 @@ package model
 import "net/http"
 
 // ProblemTypeBase is the prefix of every problem type URI.
-const ProblemTypeBase = "https://versatile.sh/problems/"
+const ProblemTypeBase = "https://mitoshi.versatile.sh/problems/"
 
 // Problem codes of the standard error envelope.
 const (

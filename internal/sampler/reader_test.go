@@ -85,7 +85,7 @@ func TestGitHubSamplesFallsBackToArtifactsForCompletedRuns(t *testing.T) {
 	}
 	var zb bytes.Buffer
 	zw := zip.NewWriter(&zb)
-	w, _ := zw.Create("va-samples.ndjson")
+	w, _ := zw.Create("mitoshi-samples.ndjson")
 	w.Write(nd.Bytes())
 	skip, _ := zw.Create("notes.txt")
 	skip.Write([]byte("ignored"))
@@ -94,8 +94,8 @@ func TestGitHubSamplesFallsBackToArtifactsForCompletedRuns(t *testing.T) {
 		json: map[string]string{
 			"/repos/o/r/commits/abc/check-runs?per_page=100": `{"check_runs":[]}`,
 			"/repos/o/r/actions/runs/99/artifacts?per_page=100": `{"artifacts":[
-				{"name":"va-samples-build-0","expired":false,"archive_download_url":"https://x/zip/1"},
-				{"name":"va-samples-old-0","expired":true,"archive_download_url":"https://x/zip/2"},
+				{"name":"mitoshi-samples-build-0","expired":false,"archive_download_url":"https://x/zip/1"},
+				{"name":"mitoshi-samples-old-0","expired":true,"archive_download_url":"https://x/zip/2"},
 				{"name":"coverage","expired":false,"archive_download_url":"https://x/zip/3"}]}`,
 		},
 		files: map[string][]byte{"https://x/zip/1": zb.Bytes()},

@@ -49,7 +49,7 @@ func hostGuard(port string, next http.Handler) http.Handler {
 	})
 }
 
-const accessCookie = "va_access"
+const accessCookie = "mitoshi_access"
 
 type accessGate struct {
 	mu      sync.Mutex

@@ -51,10 +51,10 @@ func TestParseFlagsRequiresRun(t *testing.T) {
 func TestMetricValue(t *testing.T) {
 	t.Parallel()
 	body := "# TYPE x counter\nva_webhook_deliveries_total{result=\"accepted\"} 2\nva_webhook_deliveries_total{result=\"duplicate\"} 1\n"
-	if got := metricValue(body, "va_webhook_deliveries_total", "result", "accepted"); got != 2 {
+	if got := metricValue(body, "mitoshi_webhook_deliveries_total", "result", "accepted"); got != 2 {
 		t.Errorf("accepted = %v", got)
 	}
-	if got := metricValue(body, "va_webhook_deliveries_total", "result", "bad_signature"); got != 0 {
+	if got := metricValue(body, "mitoshi_webhook_deliveries_total", "result", "bad_signature"); got != 0 {
 		t.Errorf("bad_signature = %v", got)
 	}
 }

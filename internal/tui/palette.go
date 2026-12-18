@@ -9,7 +9,7 @@ import (
 const (
 	colInk    = "#0e1116"
 	colPaper  = "#f5f5f2"
-	colAccent = "#c6f432"
+	colAccent = "#f5f5f2"
 	colDim    = "#7d8696"
 	colFaint  = "#4a5262"
 	colRed    = "#ff6b6b"

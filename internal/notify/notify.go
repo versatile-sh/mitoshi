@@ -77,7 +77,7 @@ func (s Spec) Validate() error {
 		return fmt.Errorf("type %q must be webhook, slack or generic", s.Type)
 	}
 	if !envName.MatchString(s.URLEnv) {
-		return errors.New("url_env must name an environment variable such as VA_HOOK_URL")
+		return errors.New("url_env must name an environment variable such as MITOSHI_HOOK_URL")
 	}
 	if s.SecretEnv != "" {
 		if s.Type != TypeWebhook {

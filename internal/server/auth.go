@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	sessionCookie  = "va_session"
-	oauthCookie    = "va_oauth"
+	sessionCookie  = "mitoshi_session"
+	oauthCookie    = "mitoshi_oauth"
 	sessionTTL     = 12 * time.Hour
 	oauthTTL       = 10 * time.Minute
 	readCacheTTL   = 60 * time.Second

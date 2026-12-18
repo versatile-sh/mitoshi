@@ -34,7 +34,7 @@ const PANEL_MIN = 280
 const PANEL_MAX = 640
 const PANEL_DEFAULT = 384
 const ZOOM_STEP = 1.2
-const DIR_KEY = 'va-canvas-flow'
+const DIR_KEY = 'mitoshi-canvas-flow'
 const DIRS: readonly SubDir[] = ['right', 'down']
 const NO_FOLDS: ReadonlySet<number> = new Set()
 
