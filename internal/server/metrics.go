@@ -17,11 +17,12 @@ type reqKey struct {
 }
 
 type metrics struct {
-	mu      sync.Mutex
-	reqs    map[reqKey]uint64
-	hooks   map[string]uint64
-	streams atomic.Int64
-	samples atomic.Uint64
+	mu           sync.Mutex
+	reqs         map[reqKey]uint64
+	hooks        map[string]uint64
+	streams      atomic.Int64
+	samples      atomic.Uint64
+	auditDropped atomic.Uint64
 }
 
 func newMetrics() *metrics {
@@ -76,6 +77,9 @@ func (m *metrics) write(w io.Writer, rate int) {
 	fmt.Fprintln(bw, "# HELP mitoshi_ingest_samples_total Samples accepted by ingest.")
 	fmt.Fprintln(bw, "# TYPE mitoshi_ingest_samples_total counter")
 	fmt.Fprintf(bw, "mitoshi_ingest_samples_total %d\n", m.samples.Load())
+	fmt.Fprintln(bw, "# HELP mitoshi_audit_denials_dropped_total Denial audit events dropped by the rate limit.")
+	fmt.Fprintln(bw, "# TYPE mitoshi_audit_denials_dropped_total counter")
+	fmt.Fprintf(bw, "mitoshi_audit_denials_dropped_total %d\n", m.auditDropped.Load())
 	fmt.Fprintln(bw, "# HELP mitoshi_github_rate_remaining Last seen GitHub API rate limit remaining, -1 when unknown.")
 	fmt.Fprintln(bw, "# TYPE mitoshi_github_rate_remaining gauge")
 	fmt.Fprintf(bw, "mitoshi_github_rate_remaining %d\n", rate)
@@ -123,7 +127,20 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
+func (s *Server) metricsAllowed(r *http.Request) bool {
+	if s.opt.Auth == nil || s.ingestTokenOK(r) {
+		return true
+	}
+	_, status := s.adminDecision(r, ActionAdminSettings, "metrics")
+	return status == 0
+}
+
 func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	if !s.metricsAllowed(r) {
+		s.auditDenied(r, "anonymous", "authz.metrics", "metrics", "")
+		writeProblem(w, r, http.StatusUnauthorized, "token or admin session required")
+		return
+	}
 	rate := -1
 	if s.deps.RateRemaining != nil {
 		rate = s.deps.RateRemaining()

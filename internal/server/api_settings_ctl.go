@@ -241,6 +241,8 @@ func validateRepoName(repo string) string {
 }
 
 type applyResult struct {
+	before  string
+	after   string
 	changed []string
 	errs    []fieldError
 	status  int
@@ -263,6 +265,7 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch) applyResult {
 	next.Thresholds = cloneThresholds(c.cfg.Thresholds)
 	next.Disable = slices.Clone(c.cfg.Disable)
 	followed := c.followed()
+	res.before = settingsDigest(c.cfg, followed)
 	var follow, unfollow []string
 	if g := p.General; g != nil {
 		follow, unfollow = c.planRepos(ctx, g.Repos, followed, &res)
@@ -329,7 +332,19 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch) applyResult {
 	}
 	c.applyLive(&next, follow, unfollow)
 	c.cfg = &next
+	res.after = settingsDigest(&next, repos)
 	return res
+}
+
+func settingsDigest(cfg *config.Config, followed []string) string {
+	repos := slices.Clone(followed)
+	sort.Strings(repos)
+	return digestOf(struct {
+		Disable    []string
+		Thresholds map[string]map[string]float64
+		Polling    config.Polling
+		Repos      []string
+	}{cfg.Disable, cfg.Thresholds, cfg.Polling, repos})
 }
 
 func saveReason(err error) string {

@@ -87,7 +87,7 @@ func decodeCheck(w http.ResponseWriter, r *http.Request) (policyCheckRequest, er
 }
 
 func (s *Server) adminGate(w http.ResponseWriter, r *http.Request, action Action) (User, bool) {
-	sess, ok := s.opt.Auth.session(r)
+	sess, ok := s.liveSession(r)
 	if !ok {
 		writeProblem(w, r, http.StatusUnauthorized, "login required")
 		return User{}, false

@@ -79,7 +79,10 @@ var sinkSummary = map[string]string{
 	notify.TypeGeneric: "Posts unsigned JSON to your endpoint when a run matches.",
 }
 
-func (s *Server) handleAlerting(w http.ResponseWriter, _ *http.Request) {
+func (s *Server) handleAlerting(w http.ResponseWriter, r *http.Request) {
+	if !s.requireLinked(w, r) {
+		return
+	}
 	ac := s.opt.Actions
 	if ac == nil {
 		ac = config.Default()

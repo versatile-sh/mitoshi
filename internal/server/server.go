@@ -78,24 +78,26 @@ type Options struct {
 
 // Server is the HTTP surface of mitoshi.
 type Server struct {
-	deps       Deps
-	opt        Options
-	repos      allowlist
-	gate       *accessGate
-	ui         *staticHandler
-	deliveries *lru
-	limiter    *limiter
-	metrics    *metrics
-	log        *slog.Logger
-	now        func() time.Time
-	prList     *ttlCache[[]model.PRSummary]
-	metaCache  *ttlCache[repoMeta]
-	runCache   *ttlCache[model.Run]
-	settings   *settingsCtl
-	mcpClients *mcpRegistry
-	rotateMu   sync.Mutex
-	tokenMu    sync.RWMutex
-	ingestTok  string
+	deps        Deps
+	opt         Options
+	repos       allowlist
+	gate        *accessGate
+	ui          *staticHandler
+	deliveries  *lru
+	limiter     *limiter
+	authLimit   *limiter
+	denyLimiter *limiter
+	metrics     *metrics
+	log         *slog.Logger
+	now         func() time.Time
+	prList      *ttlCache[[]model.PRSummary]
+	metaCache   *ttlCache[repoMeta]
+	runCache    *ttlCache[model.Run]
+	settings    *settingsCtl
+	mcpClients  *mcpRegistry
+	rotateMu    sync.Mutex
+	tokenMu     sync.RWMutex
+	ingestTok   string
 }
 
 // New builds a Server; it panics only when Hub is nil.
@@ -122,22 +124,27 @@ func New(deps Deps, opt Options) *Server {
 		opt.MaxStreams = 512
 	}
 	s := &Server{
-		deps:       deps,
-		opt:        opt,
-		repos:      newAllowlist(allowedPatterns(opt)),
-		ui:         &staticHandler{fsys: deps.UI},
-		deliveries: newLRU(10000),
-		limiter:    newLimiter(10, 20, deps.Now),
-		metrics:    newMetrics(),
-		log:        deps.Logger,
-		now:        deps.Now,
-		prList:     newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
-		metaCache:  newTTLCache[repoMeta](apiCacheTTL, deps.Now),
-		runCache:   newTTLCache[model.Run](runCacheTTL, deps.Now),
-		mcpClients: newMCPRegistry(deps.Now),
-		ingestTok:  opt.IngestToken,
+		deps:        deps,
+		opt:         opt,
+		repos:       newAllowlist(allowedPatterns(opt)),
+		ui:          &staticHandler{fsys: deps.UI},
+		deliveries:  newLRU(10000),
+		limiter:     newLimiter(10, 20, deps.Now),
+		authLimit:   newLimiter(authRate, authBurst, deps.Now),
+		denyLimiter: newLimiter(denyAuditRate, denyAuditBurst, deps.Now),
+		metrics:     newMetrics(),
+		log:         deps.Logger,
+		now:         deps.Now,
+		prList:      newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
+		metaCache:   newTTLCache[repoMeta](apiCacheTTL, deps.Now),
+		runCache:    newTTLCache[model.Run](runCacheTTL, deps.Now),
+		mcpClients:  newMCPRegistry(deps.Now),
+		ingestTok:   opt.IngestToken,
 	}
 	s.settings = newSettingsCtl(deps.Settings, s.now)
+	if opt.Retention != nil {
+		opt.Retention.audit = s.audit
+	}
 	if opt.AccessToken != "" {
 		s.gate = newAccessGate(opt.AccessToken, opt.SecureCookies)
 	}
@@ -208,8 +215,11 @@ func (s *Server) Handler() http.Handler {
 	if s.opt.LocalRuns {
 		h = normalizeLocalRepo(h)
 	}
+	h = s.csrfGuard(h)
+	h = s.limitAuth(h)
 	h = s.instrument(h)
-	return withRequestID(secureHeaders(h))
+	h = withCookieSlot(h)
+	return withRequestID(s.withRequestMeta(s.secureHeaders(h)))
 }
 
 var repoPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)

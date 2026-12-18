@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -83,6 +84,7 @@ type Sweeper struct {
 	enforced bool
 	log      *slog.Logger
 	now      func() time.Time
+	audit    func(ctx context.Context, actor, action, target, detail string)
 	mu       sync.Mutex
 	last     *SweepStatus
 }
@@ -104,6 +106,9 @@ func (w *Sweeper) Sweep(ctx context.Context) SweepStatus {
 		w.log.Warn("retention failed", "err", err.Error())
 	} else {
 		w.log.Info("retention applied", "rows", swept.Total())
+	}
+	if w.audit != nil {
+		w.audit(ctx, "system", "retention.sweep", "retention", fmt.Sprintf("rows=%d outcome=%s", swept.Total(), sweepOutcome(err)))
 	}
 	w.mu.Lock()
 	w.last = &status
@@ -149,7 +154,7 @@ func (w *Sweeper) view() retentionView {
 
 func (s *Server) handleRetention(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Auth != nil {
-		if _, ok := s.opt.Auth.session(r); !ok {
+		if _, ok := s.liveSession(r); !ok {
 			writeProblem(w, r, http.StatusUnauthorized, "login required")
 			return
 		}
@@ -160,4 +165,11 @@ func (s *Server) handleRetention(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, s.opt.Retention.view())
+}
+
+func sweepOutcome(err error) string {
+	if err != nil {
+		return "failed"
+	}
+	return "ok"
 }

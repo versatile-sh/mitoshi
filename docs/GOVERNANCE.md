@@ -20,6 +20,22 @@ The answer is `{"entries":[{seq,tenant,t,actor,action,target,detail,decision,pre
 
 `GET /api/admin/audit/export?format=csv|ndjson` takes the same filters and streams every match, per tenant, oldest first. It needs both `admin_audit` and `export`, which only the `admin` role holds, and writes an `audit.export` row (format, tenants, filters) to the `_system` chain before the first byte. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'`. A store failure mid-stream aborts the connection instead of ending a truncated file as if complete.
 
+### What is recorded
+
+Every row has an actor, an action, a target and a detail. The detail of every row ends with `req=<request id> ip=<client address>`; the request id is the `X-Request-Id` of the response, so a row can be matched to a client report. Admin changes carry before and after digests (the first 16 hex characters of a SHA-256 over the canonical JSON), never the values:
+
+| Action | Detail |
+| --- | --- |
+| `settings.update` | changed fields, `before_digest`, `after_digest` |
+| `settings.ingest_token.rotate` | `outcome`, `before_digest`, `after_digest` (a truncated hash of each token, never the token) |
+| `settings.cache.clear` | `entries_before`, `entries_after` |
+| `access.bindings.replace` | `before`, `after` (counts), `before_digest`, `after_digest`, `persisted` |
+| `access.revoke`, `scim.deprovision` | sessions dropped |
+| `retention.sweep` | rows removed, outcome (actor `system`) |
+| `session.rotated`, `session.revoked` | the reason |
+
+Failed attempts are recorded too and rate limited, so a flood of denials cannot fill the log (`mitoshi_audit_denials_dropped_total` counts what was dropped): policy denials, `authz.unauthenticated`, `authz.repo-not-allowed`, `csrf.denied`, `ratelimit.auth`, `ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`. The rate limit is per person and action, or per address and action, at 1 per second with a burst of 30.
+
 ### Tamper evidence
 
 Each tenant has its own chain: a row's `hash` is SHA-256 over its `prev` (the previous row's hash), the tenant and the row's time (microseconds), actor, action, target and detail, each length-prefixed. `GET /api/admin/audit/verify` walks every allowed tenant and answers `{"ok":bool,"tenants":[{tenant,ok,entries,legacy,anchored,broken_seq,reason,head}]}`. It reports the first row whose hash does not match its content (an edit), or whose `prev` does not match the row before it (a deletion or reorder), or an unhashed row after the chain started.

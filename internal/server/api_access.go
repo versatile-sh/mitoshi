@@ -299,14 +299,15 @@ func (s *Server) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusConflict, "this change would remove your own admin binding")
 		return
 	}
-	before := len(a.Bindings.List())
+	prior := a.Bindings.List()
 	if err := a.Bindings.Replace(body.Bindings); err != nil {
 		s.log.Warn("bindings not saved", "err", err.Error())
 		writeProblem(w, r, http.StatusInternalServerError, "bindings could not be saved")
 		return
 	}
 	s.audit(r.Context(), actorOf(s.userOf(sess)), "access.bindings.replace", "",
-		"before="+strconv.Itoa(before)+" after="+strconv.Itoa(len(body.Bindings))+" persisted="+strconv.FormatBool(a.Bindings.Persistent()))
+		"before="+strconv.Itoa(len(prior))+" after="+strconv.Itoa(len(body.Bindings))+
+			" before_digest="+digestOf(prior)+" after_digest="+digestOf(body.Bindings)+" persisted="+strconv.FormatBool(a.Bindings.Persistent()))
 	writeJSON(w, http.StatusOK, s.accessDoc())
 }
 

@@ -31,13 +31,13 @@ There are no dedicated telemetry fields for workflow logs, credentials, process 
 - In server mode the App private key is read from a file, installation tokens are minted in memory and expire in an hour, the webhook secret and OAuth client secret come from the environment. None is written to the store, to logs or to error messages.
 - GitHub OAuth authenticates visitors. Repository read decisions are cached for up to 60 seconds. A live event stream checks access only when opened.
 - Sampler OIDC verifies the configured issuer, audience, repository, run and attempt. The sampler supplies the job ID. Webhooks use constant-time HMAC verification.
-- Session cookies are signed, HttpOnly and SameSite=Lax. Configure the public URL with HTTPS to enable Secure.
+- Session cookies are signed, HttpOnly and SameSite=Lax. Configure the public URL with HTTPS to enable Secure and HSTS. Sessions end at an absolute limit (12 hours by default) and, when configured, after an idle period; the id is replaced at sign-in and when roles change. Writes that carry the cookie must come from the server's own origin.
 
 ## Tenant isolation
 
 The tenant is the repository owner. Runs, samples and analyses check the tenant against the owner in the repository name. Postgres forces row-level security on these tables and audit. Store transactions set `app.tenant` locally. A maintenance wildcard permits cross-tenant reads and deletes on the three non-audit tables. This design relies on the application selecting the correct scope.
 
-Configure `va_role=va_app` to switch roles after migration. Verify the effective role lacks superuser and BYPASSRLS privileges. The Go guard checks contexts bound by `store.WithTenant`, but the team server does not bind incoming requests. See [the approval checklist](SECURITY-HOMOLOGATION.md) for the remaining isolation work.
+Configure `va_role=va_app` to switch roles after migration. The server checks at start that the effective role has neither superuser nor BYPASSRLS and refuses to run otherwise (`MITOSHI_ALLOW_PRIVILEGED_DB=1` overrides it for development). The Go guard checks contexts bound by `store.WithTenant`, but the team server does not bind incoming requests. See [the approval checklist](SECURITY-HOMOLOGATION.md) for the remaining isolation work.
 
 ## Retention
 
@@ -51,7 +51,7 @@ Zero selects the configured default. The team server currently prunes samples us
 
 ## Audit log
 
-Authentication and selected webhook events attempt audit writes. Failed writes log warnings. Views, access denials and ingest rejections lack dedicated events. The table is append-only for the app role (no `UPDATE` or `DELETE` grant) and guarded by triggers that refuse changes and truncation. Entries carry the actor login, never a token or an IP-derived identity beyond what the proxy forwards.
+Authentication, policy decisions, admin changes, denied credentials, cross-site write refusals, throttling, retention sweeps and webhook events attempt audit writes, each with the request id and the client address. Denials are rate limited. Failed writes log warnings. See [GOVERNANCE.md](GOVERNANCE.md#what-is-recorded). The table is append-only for the app role (no `UPDATE` or `DELETE` grant) and guarded by triggers that refuse changes and truncation. Entries carry the actor login, never a token; the client address is the one the trusted proxies forward.
 
 ## Threat model (STRIDE)
 

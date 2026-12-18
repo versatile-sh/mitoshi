@@ -61,7 +61,15 @@ func (f *fileStore) repoDir(repo string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(f.dir, owner, strings.ToLower(name)), nil
+	return f.contained(filepath.Join(f.dir, owner, strings.ToLower(name)))
+}
+
+func (f *fileStore) contained(path string) (string, error) {
+	rel, err := filepath.Rel(f.dir, path)
+	if err != nil || rel == ".." || rel == "." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", ErrInvalidRef
+	}
+	return path, nil
 }
 
 func (f *fileStore) samplesPath(ref model.RunRef) (string, error) {
@@ -69,7 +77,10 @@ func (f *fileStore) samplesPath(ref model.RunRef) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(d, "samples", fmt.Sprintf("%s-%d-%d.ndjson", ref.Provider, ref.ID, ref.Attempt)), nil
+	if !validName(ref.Provider) {
+		return "", ErrInvalidRef
+	}
+	return f.contained(filepath.Join(d, "samples", fmt.Sprintf("%s-%d-%d.ndjson", ref.Provider, ref.ID, ref.Attempt)))
 }
 
 func appendLine(path string, v any) error {

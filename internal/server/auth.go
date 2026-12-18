@@ -27,6 +27,7 @@ const (
 	maxSessions    = 10000
 	maxReadCache   = 10000
 	maxOAuthStates = 1000
+	rotateGrace    = 2 * time.Minute
 )
 
 // RepoReader reads the GitHub API with one user token; *github.Client satisfies it.
@@ -54,6 +55,8 @@ type Auth struct {
 	Membership   MembershipSource
 	RefreshEvery time.Duration
 	StaticLinks  map[string]string
+	SessionTTL   time.Duration
+	IdleTimeout  time.Duration
 
 	refreshMu sync.Mutex
 	mu        sync.Mutex
@@ -63,6 +66,12 @@ type Auth struct {
 	subLogin  map[string]string
 	loginSub  map[string]string
 	revoked   map[string]time.Time
+	rotated   map[string]rotation
+}
+
+type rotation struct {
+	sid   string
+	until time.Time
 }
 
 type session struct {
@@ -83,6 +92,7 @@ type session struct {
 	teams     []string
 	since     time.Time
 	refreshed time.Time
+	seen      time.Time
 	gen       uint64
 }
 
@@ -133,6 +143,7 @@ func (a *Auth) init() {
 		a.subLogin = map[string]string{}
 		a.loginSub = map[string]string{}
 		a.revoked = map[string]time.Time{}
+		a.rotated = map[string]rotation{}
 	}
 }
 
@@ -163,6 +174,13 @@ func (a *Auth) unsign(value string) (string, bool) {
 	return string(raw), true
 }
 
+func (a *Auth) ttl() time.Duration {
+	if a.SessionTTL > 0 {
+		return a.SessionTTL
+	}
+	return sessionTTL
+}
+
 func (a *Auth) cookie(name, value string, ttl time.Duration) *http.Cookie {
 	return &http.Cookie{
 		Name: name, Value: value, Path: "/", HttpOnly: true, Secure: a.Secure,
@@ -175,6 +193,15 @@ func sessionValue(r *http.Request) string {
 		return c.Value
 	}
 	return bearer(r)
+}
+
+func (a *Auth) requestSID(r *http.Request) string {
+	payload, ok := a.unsign(sessionValue(r))
+	if !ok {
+		return ""
+	}
+	sid, _, _ := strings.Cut(payload, "|")
+	return sid
 }
 
 func (a *Auth) session(r *http.Request) (*session, bool) {
@@ -194,10 +221,21 @@ func (a *Auth) session(r *http.Request) (*session, bool) {
 	a.init()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	now := a.now()
 	s, ok := a.sessions[sid]
-	if !ok || !a.now().Before(s.exp) {
+	if !ok {
+		if rot, moved := a.rotated[sid]; moved && now.Before(rot.until) {
+			s, ok = a.sessions[rot.sid]
+		}
+	}
+	if !ok || !now.Before(s.exp) {
 		return nil, false
 	}
+	if a.IdleTimeout > 0 && !now.Before(s.seen.Add(a.IdleTimeout)) {
+		delete(a.sessions, s.sid)
+		return nil, false
+	}
+	s.seen = now
 	return s, true
 }
 
@@ -218,8 +256,9 @@ func (a *Auth) putSession(s *session) (string, time.Time) {
 	}
 	s.sid = randomToken(24)
 	if s.exp.IsZero() {
-		s.exp = now.Add(sessionTTL)
+		s.exp = now.Add(a.ttl())
 	}
+	s.seen = now
 	if s.since.IsZero() {
 		s.since = now
 	}
@@ -235,25 +274,24 @@ func (a *Auth) setSessionCookie(w http.ResponseWriter, value string, exp time.Ti
 	http.SetCookie(w, a.cookie(sessionCookie, a.sign(value), exp.Sub(a.now())))
 }
 
-func (a *Auth) dropSession(r *http.Request) string {
-	value := sessionValue(r)
-	if value == "" {
-		return ""
+func (a *Auth) dropSession(r *http.Request) (actor, login string) {
+	sid := a.requestSID(r)
+	if sid == "" {
+		return "", ""
 	}
-	payload, ok := a.unsign(value)
-	if !ok {
-		return ""
-	}
-	sid, _, _ := strings.Cut(payload, "|")
 	a.init()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if rot, moved := a.rotated[sid]; moved {
+		delete(a.rotated, sid)
+		sid = rot.sid
+	}
 	s := a.sessions[sid]
 	delete(a.sessions, sid)
 	if s == nil {
-		return ""
+		return "", ""
 	}
-	return s.login
+	return actorOf(User{Login: s.login, Sub: s.sub}), s.login
 }
 
 // User identifies a logged-in person and carries the token of their own session.
@@ -482,7 +520,7 @@ func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Req
 	now := a.now()
 	s := &session{
 		sub: ident.Subject, email: ident.Email, groups: ident.Groups, claims: ident.Claims, provider: id,
-		cap: minTime(now.Add(sessionTTL), ident.AuthTime.Add(idpMaxAge)), exp: now.Add(oauthTTL),
+		cap: minTime(now.Add(a.ttl()), ident.AuthTime.Add(idpMaxAge)), exp: now.Add(oauthTTL),
 	}
 	if a.Bindings != nil {
 		if s.grants = a.resolveGrants(s); len(s.grants) == 0 && !a.Bindings.needsGitHub(id) {
@@ -740,6 +778,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		s.loginFailed(w, r, who, err)
 		return
 	}
+	s.opt.Auth.dropSession(r)
 	s.audit(r.Context(), who, "login", "", "")
 	if viaIDP {
 		http.Redirect(w, r, "/auth/link", http.StatusSeeOther)
@@ -793,9 +832,11 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
-	if login := s.opt.Auth.dropSession(r); login != "" {
-		s.opt.Auth.PurgeUser(login)
-		s.audit(r.Context(), login, "logout", "", "")
+	if actor, login := s.opt.Auth.dropSession(r); actor != "" {
+		if login != "" {
+			s.opt.Auth.PurgeUser(login)
+		}
+		s.audit(r.Context(), actor, "logout", "", "")
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.opt.Auth.Secure})
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

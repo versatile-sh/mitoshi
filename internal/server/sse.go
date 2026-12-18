@@ -99,9 +99,20 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ping.C:
+			if s.streamRevoked(r, repo) {
+				return
+			}
 			if _, err := fmt.Fprint(w, ": ping\n\n"); err != nil || rc.Flush() != nil {
 				return
 			}
 		}
 	}
+}
+
+func (s *Server) streamRevoked(r *http.Request, repo string) bool {
+	if s.opt.Auth == nil {
+		return false
+	}
+	code, _ := s.checkWith(r, repo, false, ActionReadRuns, ActionReadSamples, ActionReadAnalysis)
+	return code != 0
 }

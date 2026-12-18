@@ -176,7 +176,7 @@ func (s *Server) requireLinked(w http.ResponseWriter, r *http.Request) bool {
 	if s.opt.Auth == nil {
 		return true
 	}
-	sess, ok := s.opt.Auth.session(r)
+	sess, ok := s.liveSession(r)
 	switch {
 	case !ok:
 		writeProblem(w, r, http.StatusUnauthorized, "login required")

@@ -51,6 +51,9 @@ func (s *Server) auditDecision(ctx context.Context, u User, action Action, targe
 	verdict := "deny"
 	if d.Allow {
 		verdict = "allow"
+	} else if !s.denyLimiter.allow(actorOf(u) + "\x00" + string(action)) {
+		s.metrics.auditDropped.Add(1)
+		return
 	}
 	s.audit(ctx, actorOf(u), string(action), target, verdict+" rule="+d.Rule+" reason="+d.Reason)
 }
@@ -66,12 +69,18 @@ func (s *Server) check(r *http.Request, repo string, actions ...Action) (int, st
 func (s *Server) checkWith(r *http.Request, repo string, audit bool, actions ...Action) (int, string) {
 	sess, ok := s.liveSession(r)
 	if !ok {
+		if audit {
+			s.auditDenied(r, "anonymous", "authz.unauthenticated", repo, "")
+		}
 		return http.StatusUnauthorized, "login required"
 	}
 	if !sess.linked {
 		return http.StatusForbidden, msgLinkRequired
 	}
 	if !s.repos.allows(repo) {
+		if audit {
+			s.auditDenied(r, actorOf(s.userOf(sess)), "authz.repo-not-allowed", repo, "")
+		}
 		return http.StatusNotFound, "not found"
 	}
 	az := s.opt.Authz
@@ -112,6 +121,7 @@ func (s *Server) handleSCIMDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	tok := bearer(r)
 	if s.opt.SCIMToken == "" || tok == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(s.opt.SCIMToken)) != 1 {
+		s.auditDenied(r, "anonymous", "scim.denied", "", "reason=invalid_token")
 		writeProblem(w, r, http.StatusUnauthorized, "invalid token")
 		return
 	}
@@ -123,4 +133,40 @@ func (s *Server) handleSCIMDelete(w http.ResponseWriter, r *http.Request) {
 	n := s.opt.Auth.RevokeSubject(id)
 	s.audit(r.Context(), "scim", "scim.deprovision", id, "sessions="+strconv.Itoa(n))
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) adminDecision(r *http.Request, action Action, target string) (actor string, status int) {
+	if s.opt.Auth == nil {
+		return "local", 0
+	}
+	sess, ok := s.liveSession(r)
+	switch {
+	case !ok:
+		return "", http.StatusUnauthorized
+	case s.opt.Policy == nil || !sess.linked:
+		return "", http.StatusNotFound
+	}
+	user := s.userOf(sess)
+	var last Decision
+	for _, tenant := range s.auditTenants() {
+		if last = s.opt.Policy.Decide(subjectOf(user), Resource{Owner: tenant, Complete: true}, action); last.Allow {
+			s.auditDecision(r.Context(), user, action, target, last)
+			return actorOf(user), 0
+		}
+	}
+	s.auditDecision(r.Context(), user, action, target, last)
+	return "", http.StatusNotFound
+}
+
+func (s *Server) sessionActor(w http.ResponseWriter, r *http.Request, action Action, target string) (string, bool) {
+	actor, status := s.adminDecision(r, action, target)
+	switch status {
+	case 0:
+		return actor, true
+	case http.StatusUnauthorized:
+		writeProblem(w, r, status, "login required")
+	default:
+		writeProblem(w, r, http.StatusNotFound, "not found")
+	}
+	return "", false
 }

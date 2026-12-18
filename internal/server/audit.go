@@ -208,7 +208,7 @@ func mergeAudit(ctx context.Context, sc store.AuditScanner, tenants []string, f 
 }
 
 func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...Action) (User, []string, store.AuditScanner, bool) {
-	sess, ok := s.opt.Auth.session(r)
+	sess, ok := s.liveSession(r)
 	if !ok {
 		writeProblem(w, r, http.StatusUnauthorized, "login required")
 		return User{}, nil, nil, false

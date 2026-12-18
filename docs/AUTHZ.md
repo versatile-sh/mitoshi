@@ -42,7 +42,7 @@ Register two redirect URIs: the provider gets `<public_url>/auth/callback`; the 
 3. `GET /auth/link` starts a GitHub OAuth step bound to that pre-link session; `GET /auth/link/callback` finishes it. The server records the pair (IdP subject, GitHub login) and issues a new **linked session** with a new id. A subject can never be linked to a second login and a login can never be claimed by a second subject until the process restarts. `links` in the policy file pins pairs ahead of time (key: IdP subject or verified email; value: GitHub login).
 4. Until the link exists every repository endpoint answers `403 account link required`, before the repository is looked at. `/api/config` reports `"linked": false`.
 
-The session lives at most 12 h and never beyond the IdP authentication time plus 12 h (`min(now + 12 h, auth_time + 12 h)`); after that the person signs in again. Logout drops the session and purges that user's permission cache.
+The session lives at most 12 h (`session.ttl_minutes` changes it) and never beyond the IdP authentication time plus 12 h (`min(now + 12 h, auth_time + 12 h)`); after that the person signs in again. Logout drops the session and purges that user's permission cache.
 
 Email is used by the policy only when the token carries `email_verified: true`. Entra ID does not send that claim for most tenants, so write Entra rules on groups or on a claim you control, not on `email_domains`.
 
@@ -144,9 +144,55 @@ Contractors cannot export, cannot read any other repository and cannot read audi
 
 The role `auditor` grants `admin_audit` and nothing else, so an auditor reads `/api/admin/audit?tenant=acme` and gets `404` on every run endpoint.
 
+## Route authorization matrix
+
+Every route the team server registers, what it requires and who gets through. "Session" means a valid, unexpired session that is re-resolved against the live bindings; "linked" means the person has a GitHub login attached. A person who is refused sees `404` on repository and admin routes (the route does not reveal itself) and `401` without a session. Roles come from the bindings (`viewer`, `maintainer`, `admin`, `auditor`) or from the `roles` map of the policy file; a custom role name maps to the same actions through the policy rules.
+
+| Action | Granted to |
+| --- | --- |
+| `read_runs`, `read_samples`, `read_analysis` | `viewer`, `maintainer`, `admin` |
+| `export` | `maintainer`, `admin` |
+| `admin_audit` | `auditor`, `admin` |
+| `admin_access`, `admin_settings` | `admin` |
+
+**Repository scope** is the intersection of four checks, all on every request: the server allowlist (`repos`), the person's own GitHub read permission, the policy rules (owners, repository globs, topics, visibility, groups) and the repository globs of the person's binding grants. Any failure answers `404`. Admin routes check the action against each tenant (repository owner and `_system`) and pass when one allows it.
+
+| Route | Authentication | Action | Repository scope | Audited |
+| --- | --- | --- | --- | --- |
+| `GET /healthz` | none | none | none | no |
+| `GET /metrics` | ingest bearer token, or an admin session | `admin_settings` | none | denials |
+| `GET /api/config` | optional session | none | repositories listed are the ones the person may read | no |
+| `GET /api/auth/providers` | none | none | none | no |
+| `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/pr`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
+| `GET /api/run` | session, linked | `read_runs`; the analysis block also needs `read_analysis` | one repository | decisions |
+| `GET /api/run/samples` | session, linked | `read_samples` | one repository; the job must belong to the run | decisions |
+| `GET /api/run/analysis` | session, linked | `read_analysis`; `format=md` and `prompt` need `export` | one repository | decisions |
+| `GET /api/run/logs` | session, linked | `read_runs` and `export` | one repository; the job must belong to the run | decisions |
+| `GET /api/stream` | session, linked | `read_runs`, `read_samples`, `read_analysis` | one repository; rechecked every ping interval | decisions |
+| `GET /api/overview`, `/api/logs`, `/api/findings` | session, linked | `read_runs` (and `read_analysis` for findings) | each repository is filtered by the same checks | decisions |
+| `GET /api/alerting`, `/api/setup`, `/api/retention` | session | none | none | no |
+| `GET /api/settings`, `/api/integrations` | session, linked | `admin_settings` | none | decisions |
+| `PATCH /api/settings`, `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear` | session, linked, same-origin, JSON | `admin_settings` | none | yes, with digests |
+| `GET /api/admin/audit`, `/api/admin/audit/verify` | session | `admin_audit` | tenants the person may audit | decisions |
+| `GET /api/admin/audit/export` | session | `admin_audit` and `export` | tenants the person may audit | yes |
+| `GET /api/admin/policy/rules`, `/api/admin/compliance` | session | `admin_audit` | none | decisions |
+| `POST /api/admin/policy/check` | session, same-origin | `admin_audit` | none | yes |
+| `GET /api/admin/access`, `/api/admin/access/resolve` | session | `admin_access` | none | decisions, resolve is audited |
+| `PUT /api/admin/access/bindings`, `POST /api/admin/access/revoke` | session, same-origin | `admin_access` | none | yes, with digests |
+| `POST /api/ingest` | ingest bearer token, or the job's Actions OIDC token | none | the repository must be allowlisted; with OIDC it must equal the token's repository, run and attempt | denials |
+| `POST /api/webhook` | HMAC-SHA256 signature | none | allowlisted repositories only | denials |
+| `POST /api/mcp/report` | ingest bearer token | none | none | denials |
+| `DELETE /scim/v2/Users/{id}` | SCIM bearer token | none | none | yes |
+| `GET /auth/login`, `/auth/callback`, `/auth/link`, `/auth/link/callback` | none (the flow is bound to a signed state cookie) | none | none | yes |
+| `POST /auth/logout` | session, same-origin or bearer | none | none | yes |
+| `POST /auth/device/start`, `/auth/device/poll` | none (GitHub device flow, rate limited) | none | none | yes |
+| `GET /` and assets | none | none | none | no |
+
+Findings of the last review, all closed: `/api/alerting` answered without a session; `/metrics` answered without a credential; the settings, audit, policy, setup and retention handlers trusted a session that could be stale after a binding edit; denied attempts and bad machine credentials left no audit event; active streams outlived a revoked session.
+
 ## Audit
 
-Every repository read decision (allow and deny) is written to the audit store with the actor (`<idp subject>/<github login>`), the action, the repository as target and `allow|deny rule=<id> reason=<text>` as detail. Sign-in, failed sign-in, link, refused link, logout, webhook purges, SCIM deprovisioning and audit reads are written too. A failed audit write is logged and does not block the read.
+Every repository read decision (allow and deny) is written to the audit store with the actor (`<idp subject>/<github login>`), the action, the repository as target and `allow|deny rule=<id> reason=<text>` as detail. Sign-in, failed sign-in, link, refused link, logout, session revocation and rotation, webhook purges, SCIM deprovisioning, audit reads, every admin change and retention sweeps are written too. Every event ends with `req=<request id> ip=<client address>`. Denied attempts are written as well, rate limited per person or address so a flood cannot fill the log: policy denials, unauthenticated probes (`authz.unauthenticated`), repositories outside the allowlist (`authz.repo-not-allowed`), refused cross-site writes (`csrf.denied`), throttled sign-in traffic (`ratelimit.auth`) and bad machine credentials (`ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`). `mitoshi_audit_denials_dropped_total` counts the events the limit dropped. A failed audit write is logged and does not block the request.
 
 `GET /api/admin/audit?tenant=<owner>&limit=<n>` (at most 500, newest first, cursor pages) needs `admin_audit` on that tenant; without `tenant` it returns the tenants the caller may audit. A caller without the right gets `404`. Filters, export, the hash chain and its verification are in [GOVERNANCE.md](GOVERNANCE.md). It does not require the GitHub link, because audit data belongs to this server and not to GitHub.
 
@@ -164,7 +210,7 @@ Every repository read decision (allow and deny) is written to the audit store wi
 | IdP group spoofing | Groups come only from the verified ID token (signature, issuer, audience, nonce), never from a request parameter, header or cookie. The session cookie holds an opaque id and a signature, not groups; the groups stay on the server. A user removed from a group at the provider keeps the old groups until the session ends (at most 12 h) or SCIM deprovisions them; shorten the provider's token lifetimes and use SCIM to bound this |
 | Unverified email claims | The email enters the policy only with `email_verified: true` and is never exposed as a plain claim |
 | Algorithm confusion | Only `RS256` and `ES256` are accepted; the key type must match the algorithm; `none` and `HS256` are refused |
-| Session fixation | Every sign-in and every link creates a new random session id and never adopts one presented by the browser; the link step is bound to the pre-link session that started it, so a link callback finished from another browser session is refused |
+| Session fixation | Every sign-in and every link creates a new random session id and never adopts one presented by the browser, and a sign-in destroys the session the browser presented; the link step is bound to the pre-link session that started it, so a link callback finished from another browser session is refused |
 | Login CSRF / code injection | The callback needs the signed `state` cookie, the state is single use and expires in 10 minutes, PKCE `S256` binds the code to the browser that started the flow, the ID token nonce is compared in constant time |
 | Linking a stranger's GitHub account | The link needs the GitHub OAuth step of that account; a login already linked to another subject, or a subject already linked to another login, is refused; `links` pins known pairs |
 | Skipping the link | Every repository endpoint returns `403` for a pre-link session before touching the repository, and GitHub is not contacted |

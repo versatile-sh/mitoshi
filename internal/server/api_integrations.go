@@ -111,6 +111,7 @@ func (s *Server) handleMCPReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.ingestTokenOK(r) {
+		s.auditDenied(r, "anonymous", "mcp.report.denied", "", "reason=invalid_token")
 		writeProblem(w, r, http.StatusUnauthorized, "invalid token")
 		return
 	}
