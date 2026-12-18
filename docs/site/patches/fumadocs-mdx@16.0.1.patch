@@ -1,0 +1,13 @@
+diff --git a/dist/runtime/macro.js b/dist/runtime/macro.js
+index f85b045b9ad5e2a66ef50942003368b4c8763032..d97d612b8a869777712ddfef48b6693c787b272b 100644
+--- a/dist/runtime/macro.js
++++ b/dist/runtime/macro.js
+@@ -117,7 +117,7 @@ function track(promise) {
+ 	promise.then((value) => Object.assign(promise, {
+ 		status: "fulfilled",
+ 		value
+-	}), (reason) => Object.assign(promise, {
++	}), (reason) => void Object.assign(promise, {
+ 		status: "rejected",
+ 		reason
+ 	}));

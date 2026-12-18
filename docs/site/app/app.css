@@ -1,0 +1,252 @@
+@import 'tailwindcss';
+@import 'fumadocs-ui/css/lib/default-colors.css';
+@import 'fumadocs-ui/css/preset.css';
+@import './fonts.css';
+@import './frame.css';
+@import './docs.css';
+@import './landing.css';
+@import './screens.css';
+
+@theme {
+  --font-sans: 'Noto Sans', 'Noto Sans Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Space Grotesk', 'Space Grotesk Fallback', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono Fallback', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-glide: cubic-bezier(0.45, 0, 0.15, 1);
+}
+
+:root {
+  --paper: #ffffff;
+  --ink: #0e1116;
+  --ink-soft: #262b33;
+  --muted: #565d6a;
+  --faint: #8a919c;
+  --wash: rgb(14 17 22 / 0.04);
+  --wash-strong: rgb(14 17 22 / 0.09);
+  --line: rgb(14 17 22 / 0.12);
+  --line-strong: rgb(14 17 22 / 0.3);
+  --hatch: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 5px);
+  --hatch-dense: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 3px);
+  --dots: radial-gradient(var(--line-strong) 1px, transparent 1px);
+
+  --radius-panel: 0.625rem;
+  --radius-chip: 0.375rem;
+  --radius-pill: 9999px;
+  --radius-bar: 2px;
+
+  --text-micro: 0.6875rem;
+  --text-meta: 0.75rem;
+  --text-label: 0.8125rem;
+  --text-body: 1rem;
+  --text-lead: clamp(1.0625rem, 0.98rem + 0.4vw, 1.25rem);
+  --text-h3: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+  --text-h2: clamp(1.9rem, 1.3rem + 2.6vw, 3.25rem);
+  --text-h1: clamp(2.5rem, 1.4rem + 4.6vw, 5.25rem);
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --space-9: clamp(4rem, 3rem + 5vw, 7.5rem);
+
+  --frame: 76rem;
+  --gutter: clamp(1rem, 0.4rem + 3vw, 2.5rem);
+  --header-h: 3.5rem;
+  --control: 2.75rem;
+  --control-sm: 2.25rem;
+  --duration-fast: 150ms;
+  --duration-settle: 260ms;
+  --duration-slow: 600ms;
+
+  --text-hero: clamp(2.5rem, 1.2rem + 3.6vw, 4.25rem);
+  --bar-h: 0.5rem;
+  --lane-h: 1.25rem;
+  --lane-label: clamp(4rem, 3rem + 4vw, 5.25rem);
+  --lane-state: clamp(5.5rem, 4rem + 5vw, 8.5rem);
+  --icon: 1rem;
+  --chart-h: 4.25rem;
+  --chart-label: 4rem;
+  --chart-value: 5.5rem;
+  --pane-h: 10rem;
+  --diagram-min: 42rem;
+  --prompt-h: 28rem;
+  --tour-side: clamp(16rem, 22vw, 21rem);
+  --hairline: 1px;
+  --rule: 2px;
+  --rule-bold: 3px;
+  --ring: inset 0 0 0 var(--hairline) var(--ink);
+  --inset: 0.1875rem;
+  --inset-xs: 0.125rem;
+  --icon-inline: 1.125em;
+  --text-code: 0.9em;
+  --tracking-caps: 0.04em;
+  --tracking-tight: -0.025em;
+  --tracking-display: -0.035em;
+  --text-svg-sm: 11px;
+  --text-svg-md: 12px;
+  --text-svg-lg: 13px;
+  --duration-spin: 2.4s;
+  --duration-travel: 2.2s;
+  --travel: 132px;
+  --measure-s: 28rem;
+  --measure-m: 36rem;
+  --measure-l: 40rem;
+  --measure-xl: 44rem;
+  --measure-xxl: 52rem;
+  --measure-head: 22ch;
+  --lines-2: 2lh;
+  --lines-3: 3lh;
+  --lines-4: 4lh;
+  --col-share: 3rem;
+  --col-mark: 2.75rem;
+  --col-action: 6.5rem;
+  --col-count: 14rem;
+  --gutter-log: 5ch;
+  --gutter-sign: 2ch;
+  --review-h: 7.5rem;
+  --min-compare: 40rem;
+  --min-steps: 32rem;
+  --bullet: 0.375rem;
+  --key-w: 1.25rem;
+  --key-h: 0.75rem;
+  --logo-mark: 1.375rem;
+  --logo-word: 1.0625rem;
+  --icon-glyph: 1.125rem;
+  --tracking-ui: 0.005em;
+  --tracking-label: 0.06em;
+  --tracking-snug: -0.01em;
+  --control-lg: 3.5rem;
+  --col-copy: 5.5rem;
+  --measure-brand: 34ch;
+  --card-min: 16rem;
+  --indent-list: 1.25em;
+  --underline-offset: 0.25em;
+
+  --color-fd-background: var(--paper);
+  --color-fd-foreground: var(--ink);
+  --color-fd-muted: #f4f5f6;
+  --color-fd-muted-foreground: var(--muted);
+  --color-fd-popover: var(--paper);
+  --color-fd-popover-foreground: var(--ink);
+  --color-fd-card: var(--paper);
+  --color-fd-card-foreground: var(--ink);
+  --color-fd-border: var(--line);
+  --color-fd-primary: var(--ink);
+  --color-fd-primary-foreground: var(--paper);
+  --color-fd-secondary: #f4f5f6;
+  --color-fd-secondary-foreground: var(--ink);
+  --color-fd-accent: var(--wash);
+  --color-fd-accent-foreground: var(--ink);
+  --color-fd-ring: var(--ink);
+}
+
+.dark {
+  --paper: #0e1116;
+  --ink: #f4f5f6;
+  --ink-soft: #dcdee1;
+  --muted: #9aa1ad;
+  --faint: #6b7280;
+  --wash: rgb(244 245 246 / 0.05);
+  --wash-strong: rgb(244 245 246 / 0.1);
+  --line: rgb(244 245 246 / 0.12);
+  --line-strong: rgb(244 245 246 / 0.3);
+  --color-fd-muted: #151a22;
+  --color-fd-secondary: #151a22;
+}
+
+html {
+  color-scheme: light;
+  background: var(--paper);
+  scroll-padding-top: calc(var(--header-h) + var(--space-4));
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  border-radius: var(--radius-chip);
+}
+html[data-input='pointer'] :focus:not(:focus-visible) {
+  outline: none;
+}
+
+a {
+  text-underline-offset: 0.2em;
+  text-decoration-thickness: 1px;
+}
+
+code,
+kbd,
+samp,
+pre {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 100;
+  transform: translateY(-200%);
+  background: var(--ink);
+  color: var(--paper);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-chip);
+  font-weight: 600;
+}
+.skip-link:focus {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
