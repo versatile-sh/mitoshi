@@ -13,6 +13,7 @@ type screen int
 const (
 	screenRuns screen = iota
 	screenRun
+	screenPRs
 )
 
 type pane int
@@ -20,6 +21,7 @@ type pane int
 const (
 	paneJobs pane = iota
 	paneFindings
+	paneDiagnosis
 	paneCount
 )
 
@@ -42,6 +44,7 @@ const (
 	actOpen
 	actBack
 	actCopy
+	actPRs
 )
 
 type action struct {
@@ -64,6 +67,9 @@ type state struct {
 	pane      pane
 	job       int
 	finding   int
+	failure   int
+	prs       map[string][]model.PRSummary
+	prCursor  int
 	help      bool
 	now       time.Time
 	frame     int
@@ -72,7 +78,7 @@ type state struct {
 }
 
 func newState(th theme, repos []string) state {
-	return state{th: th, repos: repos, runs: map[string][]model.RunSummary{}}
+	return state{th: th, repos: repos, runs: map[string][]model.RunSummary{}, prs: map[string][]model.PRSummary{}}
 }
 
 func (s *state) matches(r model.RunSummary) bool {
@@ -129,6 +135,31 @@ func (s *state) clamp() {
 	} else {
 		s.finding = 0
 	}
+	s.failure = min(max(s.failure, 0), max(len(s.failures())-1, 0))
+	s.prCursor = min(max(s.prCursor, 0), max(len(s.visiblePRs())-1, 0))
+}
+
+func (s *state) failures() []model.Failure {
+	if s.view.Diagnosis == nil {
+		return nil
+	}
+	return s.view.Diagnosis.Failures
+}
+
+func (s *state) visiblePRs() []model.PRSummary {
+	var out []model.PRSummary
+	for _, repo := range s.repos {
+		out = append(out, s.prs[repo]...)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].UpdatedAt.After(out[j].UpdatedAt) })
+	return out
+}
+
+func (s *state) setPRs(rows map[string][]model.PRSummary) {
+	for repo, r := range rows {
+		s.prs[repo] = r
+	}
+	s.clamp()
 }
 
 func (s *state) setRuns(repo string, rows []model.RunSummary) {
@@ -142,7 +173,7 @@ func (s *state) openRun(ref model.RunRef) {
 	s.view = model.RunView{}
 	s.loaded = false
 	s.pane = paneJobs
-	s.job, s.finding = 0, 0
+	s.job, s.finding, s.failure = 0, 0, 0
 	s.err = ""
 }
 
@@ -166,8 +197,11 @@ func (s *state) handleKey(k string) action {
 		return action{}
 	}
 	s.note = ""
-	if s.screen == screenRuns {
+	switch s.screen {
+	case screenRuns:
 		return s.keyRuns(k)
+	case screenPRs:
+		return s.keyPRs(k)
 	}
 	return s.keyRun(k)
 }
@@ -198,6 +232,9 @@ func (s *state) keyRuns(k string) action {
 		return action{kind: actQuit}
 	case "?":
 		s.help = true
+	case "p":
+		s.screen, s.prCursor = screenPRs, 0
+		return action{kind: actPRs}
 	case "/":
 		s.searching = true
 	case "esc":
@@ -248,11 +285,35 @@ func (s *state) keyRun(k string) action {
 	return action{}
 }
 
+func (s *state) keyPRs(k string) action {
+	switch k {
+	case "q", "esc", "backspace", "p":
+		s.screen = screenRuns
+	case "?":
+		s.help = true
+	case "r":
+		return action{kind: actPRs}
+	case "j", "down":
+		s.prCursor++
+	case "k", "up":
+		s.prCursor--
+	case "g", "home":
+		s.prCursor = 0
+	case "G", "end":
+		s.prCursor = len(s.visiblePRs()) - 1
+	}
+	s.clamp()
+	return action{}
+}
+
 func (s *state) move(d int) {
-	if s.pane == paneJobs {
+	switch s.pane {
+	case paneJobs:
 		s.job += d
-	} else {
+	case paneFindings:
 		s.finding += d
+	case paneDiagnosis:
+		s.failure += d
 	}
 	s.clamp()
 }

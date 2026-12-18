@@ -151,10 +151,14 @@ func TestRunScreenPanesAndSelection(t *testing.T) {
 		t.Fatalf("job moved while findings had focus: %d", s.job)
 	}
 	keys(&s, "tab")
+	if s.pane != paneDiagnosis {
+		t.Fatalf("pane = %v, want diagnosis", s.pane)
+	}
+	keys(&s, "tab")
 	if s.pane != paneJobs {
 		t.Fatalf("tab must wrap, pane = %v", s.pane)
 	}
-	keys(&s, "shift+tab")
+	keys(&s, "shift+tab", "shift+tab")
 	if s.pane != paneFindings {
 		t.Fatalf("shift+tab: pane = %v", s.pane)
 	}
