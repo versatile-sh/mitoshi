@@ -1,0 +1,193 @@
+// Package progress turns the output of test runners into model.TestProgress by tailing the file the runner is teed into.
+package progress
+
+import (
+	"bytes"
+	"io"
+	"os"
+	"time"
+
+	"github.com/versatile-sh/versatile-actions/internal/model"
+)
+
+// Supported formats of Options.Format; empty or auto detects from the first bytes.
+const (
+	FormatAuto   = "auto"
+	FormatGoJSON = "gojson"
+	FormatVTC    = "vtc"
+	FormatJUnit  = "junit"
+)
+
+const (
+	maxChunk     = 4 << 20
+	maxJUnitFile = 32 << 20
+)
+
+// Options configures a Tailer; Total is the expected number of tests (0 when unknown), PlanPath and Shard feed the vtc adapter.
+type Options struct {
+	Path     string
+	Format   string
+	Total    int
+	PlanPath string
+	Shard    int
+}
+
+type lineParser interface {
+	feed(line []byte)
+	snapshot() model.TestProgress
+}
+
+// Tailer reads a growing test output file incrementally and reports the latest progress.
+type Tailer struct {
+	opts    Options
+	format  string
+	parser  lineParser
+	offset  int64
+	partial []byte
+	modTime time.Time
+	size    int64
+	last    model.TestProgress
+	have    bool
+}
+
+// NewTailer returns a Tailer for o; the file may not exist yet.
+func NewTailer(o Options) *Tailer {
+	f := o.Format
+	if f == FormatAuto {
+		f = ""
+	}
+	return &Tailer{opts: o, format: f}
+}
+
+// Poll reads what was appended since the last call and returns the latest progress, or nil before any test output was seen.
+func (t *Tailer) Poll() *model.TestProgress {
+	if t.opts.Path == "" {
+		return nil
+	}
+	st, err := os.Stat(t.opts.Path)
+	if err != nil || st.IsDir() {
+		return t.current()
+	}
+	if t.format == FormatJUnit {
+		t.pollJUnit(st)
+		return t.current()
+	}
+	if st.Size() < t.offset {
+		t.reset()
+	}
+	if st.Size() == t.offset {
+		return t.current()
+	}
+	t.pollLines(st.Size())
+	if t.format == FormatJUnit {
+		t.pollJUnit(st)
+	}
+	return t.current()
+}
+
+func (t *Tailer) current() *model.TestProgress {
+	if !t.have {
+		return nil
+	}
+	p := t.last
+	return &p
+}
+
+func (t *Tailer) reset() {
+	t.offset = 0
+	t.partial = t.partial[:0]
+	t.parser = nil
+	t.have = false
+	if t.opts.Format == "" || t.opts.Format == FormatAuto {
+		t.format = ""
+	}
+}
+
+func (t *Tailer) pollLines(size int64) {
+	f, err := os.Open(t.opts.Path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	n := size - t.offset
+	if n > maxChunk {
+		n = maxChunk
+	}
+	buf := make([]byte, n)
+	got, err := f.ReadAt(buf, t.offset)
+	if err != nil && err != io.EOF {
+		return
+	}
+	buf = buf[:got]
+	t.offset += int64(got)
+	data := buf
+	if len(t.partial) > 0 {
+		data = append(t.partial, buf...)
+	}
+	t.partial = nil
+	for len(data) > 0 {
+		i := bytes.IndexByte(data, '\n')
+		if i < 0 {
+			t.partial = append([]byte(nil), data...)
+			break
+		}
+		t.consume(data[:i])
+		data = data[i+1:]
+	}
+	if t.format == FormatJUnit {
+		return
+	}
+	if t.parser != nil {
+		t.last = t.parser.snapshot()
+		t.have = true
+	}
+}
+
+func (t *Tailer) consume(line []byte) {
+	line = bytes.TrimSpace(line)
+	if len(line) == 0 || t.format == FormatJUnit {
+		return
+	}
+	if t.format == "" {
+		t.format = detect(line)
+		if t.format == FormatJUnit {
+			return
+		}
+	}
+	if t.parser == nil {
+		t.parser = t.newParser()
+	}
+	t.parser.feed(line)
+}
+
+func (t *Tailer) newParser() lineParser {
+	if t.format == FormatVTC {
+		if units, err := loadShardUnits(t.opts.PlanPath, t.opts.Shard); err == nil && len(units) > 0 {
+			return newVTC(units)
+		}
+	}
+	return newGoJSON(t.opts.Total)
+}
+
+func detect(line []byte) string {
+	if line[0] == '<' {
+		return FormatJUnit
+	}
+	return FormatGoJSON
+}
+
+func (t *Tailer) pollJUnit(st os.FileInfo) {
+	if st.Size() == t.size && st.ModTime().Equal(t.modTime) {
+		return
+	}
+	t.size, t.modTime = st.Size(), st.ModTime()
+	if st.Size() > maxJUnitFile {
+		return
+	}
+	data, err := os.ReadFile(t.opts.Path)
+	if err != nil {
+		return
+	}
+	t.last = parseJUnit(data, t.opts.Total)
+	t.have = true
+}
