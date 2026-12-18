@@ -8,10 +8,11 @@ import { Header, LivePill } from '../../shell/Header'
 import { Cell, Empty, Skeleton } from '../../ui'
 import { CanvasView } from '../canvas/CanvasView'
 import { useRunViewPref, ViewToggle } from '../canvas/viewPref'
+import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
+import { JobSection } from '../logs/JobSection'
 import { Coverage } from './Coverage'
 import { drift, jobs } from './derive'
 import { Findings } from './Findings'
-import { JobPanel } from './JobPanel'
 import { RunHead } from './RunHead'
 import { Shards } from './Shards'
 import { Timeline } from './Timeline'
@@ -61,13 +62,19 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
   const d = drift(view, now)
   const all = jobs(view)
   const fallback = all.find((j) => j.status === 'in_progress') ?? all.find((j) => j.critical) ?? all[0]
-  const job = all.find((j) => j.id === selected) ?? fallback
+  const job = all.find((j) => j.id === (route.job ?? selected)) ?? fallback
+  const select = (id: number) => {
+    dispatch(selectJob(id))
+    if (route.job)
+      location.hash = href({ name: 'run', repo: route.repo, id: route.id, attempt: route.attempt })
+  }
 
   return (
     <>
       <Header crumbs={crumbs} live={<LivePill state={live} mode={mode} />} />
       <main className="page run-page">
         <RunHead view={view} drift={d} />
+        <DiagnosisCell view={view} mode={mode} />
         <ViewToggle value={layout} onChange={setLayout} />
         {layout === 'canvas' ? (
           <>
@@ -79,14 +86,18 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
           </>
         ) : (
           <div className="bento">
-            <Timeline
-              view={view}
-              drift={d}
-              selected={job?.id ?? null}
-              onSelect={(id) => dispatch(selectJob(id))}
-            />
-            <Findings view={view} onSelect={(id) => dispatch(selectJob(id))} />
-            {job ? <JobPanel key={job.id} view={view} job={job} drift={d} mode={mode} /> : null}
+            <Timeline view={view} drift={d} selected={job?.id ?? null} onSelect={select} />
+            <Findings view={view} onSelect={select} />
+            {job ? (
+              <JobSection
+                key={`${job.id}:${route.step ?? ''}:${route.line ?? ''}`}
+                view={view}
+                job={job}
+                drift={d}
+                mode={mode}
+                focus={route}
+              />
+            ) : null}
             <Shards view={view} />
             <Coverage view={view} />
           </div>
