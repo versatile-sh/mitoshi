@@ -337,3 +337,11 @@ func TestRuleSpecsAreKeptForDisplay(t *testing.T) {
 		t.Fatalf("rules = %+v", c.Rules)
 	}
 }
+
+func TestRepositoryConfigRefusesAIBlock(t *testing.T) {
+	t.Parallel()
+	_, err := config.Parse("mitoshi.yaml", []byte(`{"ai": {"enabled": true, "providers": []}}`), nil)
+	if err == nil {
+		t.Fatal("a repository config must not accept an ai block")
+	}
+}
