@@ -18,6 +18,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform"
+	"github.com/versatile-sh/mitoshi/internal/platform/leader"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -326,6 +328,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi: store:", err)
 		return 1
 	}
+	pool, _ := store.PostgresPool(st)
+	rt := platform.Open(pool, cfg.Platform.runtimeConfig(func(role leader.Role, err error) {
+		log.Warn("leader duty failed", "role", string(role), "err", err.Error())
+	}))
+	rt.Start(ctx)
+	defer rt.Close()
 	var aiChats conv.Store
 	if aiProviders != nil {
 		if aiChats, err = store.Conversations(st); err != nil {
@@ -422,7 +430,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, PlatformMetrics: rt.WriteMetrics,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {
