@@ -339,3 +339,6 @@ func (c *Client) PollInterval() time.Duration {
 	defer c.mu.Unlock()
 	return c.poll
 }
+
+// RateLimitReset returns when the rate limit lifts.
+func (e *RateLimitError) RateLimitReset() time.Time { return e.Reset }
