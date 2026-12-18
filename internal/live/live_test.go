@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -508,5 +509,59 @@ func TestListRowsKeepZeroCountsWhenRunIsUnavailable(t *testing.T) {
 	}
 	if rows := p.Runs(repo); len(rows) != 1 || rows[0].JobsTotal != 0 {
 		t.Fatalf("rows %+v", rows)
+	}
+}
+
+type ratioDetector struct{}
+
+func (ratioDetector) ID() string      { return "TEST002" }
+func (ratioDetector) Needs() []string { return nil }
+func (ratioDetector) Detect(in model.Input) []model.Finding {
+	out := make([]model.Finding, 0, int(in.Config.ShardRatio))
+	for i := range int(in.Config.ShardRatio) {
+		out = append(out, model.Finding{ID: "TEST002:" + string(rune('a'+i)), Detector: "TEST002", Title: "t", Severity: model.SeverityLow})
+	}
+	return out
+}
+
+func TestReconfigureRecomputesOpenViews(t *testing.T) {
+	t.Parallel()
+	src := newFakeSource()
+	run := mkRun(7, model.StatusCompleted, 1)
+	src.setList(run)
+	src.setRun(run)
+	eng := engine.New(nil, nil)
+	eng.Detectors = []model.Detector{ratioDetector{}}
+	eng.Config.ShardRatio = 1
+	p := New(Options{Repos: []string{repo}, Source: src, Engine: eng, Fast: 2 * time.Millisecond, Slow: 4 * time.Millisecond})
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		_ = p.Run(ctx)
+		close(done)
+	}()
+	t.Cleanup(func() {
+		cancel()
+		<-done
+	})
+	v, err := p.View(context.Background(), repo, 7, 0)
+	if err != nil || len(v.Analysis.Findings) != 1 {
+		t.Fatalf("view findings=%d err=%v", len(v.Analysis.Findings), err)
+	}
+	ch, stop := p.Subscribe(repo, 7)
+	defer stop()
+	cfg := eng.Config
+	cfg.ShardRatio = 3
+	eng.Reconfigure(eng.Detectors, cfg)
+	deadline := time.After(3 * time.Second)
+	for {
+		select {
+		case e := <-ch:
+			if rv, ok := e.Data.(model.RunView); ok && e.Type == model.EventRunView && len(rv.Analysis.Findings) == 3 {
+				return
+			}
+		case <-deadline:
+			t.Fatal("no recomputed run.view after Reconfigure")
+		}
 	}
 }

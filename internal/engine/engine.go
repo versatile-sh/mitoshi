@@ -24,15 +24,16 @@ var severityRank = map[string]int{
 // Engine computes run views; every field but Source may be nil or zero.
 // When Source also serves job logs and annotations, DiagTimeout (default 10 s) bounds the failure diagnosis of a view.
 type Engine struct {
-	Source      model.Source
-	Samples     model.SampleSource
-	Detectors   []model.Detector
-	Store       model.Store
-	Config      model.Config
-	Now         func() time.Time
-	DiagTimeout time.Duration
-	OnView      func(model.RunView)
-	Prices      cost.Table
+	Source        model.Source
+	Samples       model.SampleSource
+	Detectors     []model.Detector
+	Store         model.Store
+	Config        model.Config
+	Now           func() time.Time
+	DiagTimeout   time.Duration
+	OnView        func(model.RunView)
+	Prices        cost.Table
+	OnReconfigure func()
 
 	diags  diagCache
 	latest latestSummaries
@@ -98,11 +99,15 @@ func (e *Engine) detection() ([]model.Detector, model.Config) {
 	return detect.All(), e.Config
 }
 
-// Reconfigure swaps the detectors and the thresholds used by the next View; it is safe while views are being built.
+// Reconfigure swaps the detectors and the thresholds used by the next View and calls OnReconfigure; it is safe while views are being built.
 func (e *Engine) Reconfigure(ds []model.Detector, cfg model.Config) {
 	e.detMu.Lock()
 	e.Detectors, e.Config = ds, cfg
+	notify := e.OnReconfigure
 	e.detMu.Unlock()
+	if notify != nil {
+		notify()
+	}
 }
 
 // View fetches history and samples for run, runs every detector and builds the RunView.
