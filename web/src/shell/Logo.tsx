@@ -1,6 +1,6 @@
 export const LOGO = {
   viewBox: '0 0 16 16',
-  bars: 'M0 9 4 7V15H0ZM6 6 10 4V15H6ZM12 3 16 1V15H12Z',
+  bars: 'M3 13V9h2.5v4zM6.75 13V6h2.5v7zM10.5 13V3h2.5v10z',
 } as const
 
 type LogoProps = { size?: number }
