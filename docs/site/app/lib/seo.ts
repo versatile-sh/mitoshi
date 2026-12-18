@@ -4,6 +4,8 @@ import { meta as siteMeta, org, siteUrl } from './shared';
 type Crumb = { name: string; path: string };
 type PageSeo = { path: string; title: string; description: string; ogTitle?: string; ogDescription?: string; crumbs?: Crumb[]; extra?: Record<string, unknown>[] };
 
+const ogImage = `${siteUrl}/og.png`;
+
 const organization = { '@type': 'Organization', '@id': `${org.url}/#organization`, name: org.name, url: org.url, sameAs: [org.github] };
 
 /** Search and social metadata of one page: title, description, canonical, Open Graph, Twitter and JSON-LD. */
@@ -24,9 +26,14 @@ export function seo({ path, title, description, ogTitle, ogDescription, crumbs, 
     { property: 'og:description', content: ogDescription ?? description },
     { property: 'og:url', content: url },
     { property: 'og:locale', content: 'en_US' },
-    { name: 'twitter:card', content: 'summary' },
+    { property: 'og:image', content: ogImage },
+    { property: 'og:image:width', content: '1200' },
+    { property: 'og:image:height', content: '630' },
+    { property: 'og:image:alt', content: 'Mitoshi: GitHub Actions runs, live and AI-ready' },
+    { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:title', content: ogTitle ?? title },
     { name: 'twitter:description', content: ogDescription ?? description },
+    { name: 'twitter:image', content: ogImage },
     { 'script:ld+json': { '@context': 'https://schema.org', '@graph': graph } },
   ];
 }

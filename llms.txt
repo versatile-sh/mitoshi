@@ -14,6 +14,7 @@
 - [docs/CONTRACT.md](docs/CONTRACT.md): packages, signatures, commands, HTTP API, sample transport and detectors
 - [docs/CONFIG.md](docs/CONFIG.md): `mitoshi.yaml`; schema in [docs/config.schema.json](docs/config.schema.json)
 - [docs/DEPLOY.md](docs/DEPLOY.md): Docker Compose, Helm, systemd, Render
+- [docs/guide/17-agent-task-guides.md](docs/guide/17-agent-task-guides.md): follow a pull request check, find the critical path, rebalance shards, with the MCP calls
 - [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md): what the tool reads, stores and sends, and how the token is handled
 - [SECURITY.md](SECURITY.md): how to report a vulnerability
 
