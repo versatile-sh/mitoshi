@@ -225,6 +225,6 @@ Every repository read decision (allow and deny) is written to the audit store wi
 
 ## Known limits
 
-- Links and sessions are in memory: a restart signs everyone out and forgets the link table, so pin important pairs with `links` in the policy file.
+- With `platform.mode: single` (the default) links, sessions, MCP sessions, device flows and webhook de-duplication are in memory: a restart signs everyone out and forgets the link table, so pin important pairs with `links` in the policy file. With `platform.mode: ha` they live in Postgres and survive restarts; see [AUTH.md](AUTH.md#shared-state-platformmode-ha).
 - Group changes at the provider take effect at the next sign-in, not live. There is no refresh token and no back-channel logout.
 - Audit writes are best effort; use the Postgres store for the append-only guarantees described in `SECURITY-MODEL.md`.

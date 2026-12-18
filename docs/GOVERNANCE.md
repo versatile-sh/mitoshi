@@ -45,6 +45,16 @@ What it does not prove: a writer that can rewrite the whole store can recompute 
 
 Postgres rows are append-only by trigger, and the application role holds no `DELETE` on `audit`. Retention runs through the `audit_prune(cutoff)` function, which executes as the migration role, refuses a cutoff newer than one day and records the highest pruned sequence per tenant. A trigger keeps `audit_head` (newest sequence and hash per tenant) outside the application role's reach (`SELECT` only); `GET /api/admin/audit/verify` compares the walked chain with it, so a truncated tail or a wiped chain is reported, and only rows removed by `audit_prune` are accepted as gone. The memory and file stores have no such anchor. Row-level security still isolates tenants.
 
+## Versioned settings
+
+With `platform.settings: database` (implied by `platform.mode: ha`) the access bindings and the `detectors`, `polling` and `dashboard` sections are stored in Postgres (`settings_versions`, migration `0013`) instead of the files. Each key is append-only and versioned: a change inserts version `n+1` only when the editor saw version `n`, so two concurrent edits cannot both win; the loser gets `409` and reloads. Every change writes its audit entry in the same step and a failed audit abandons the change.
+
+- `PUT /api/admin/access/bindings` accepts `expected_version`; `GET /api/admin/access` returns `version`. The first start seeds version 1 (actor `config`) from `auth.bindings`; `auth.bindings_file` is refused in `ha` mode.
+- `PATCH /api/settings` writes the keys it changed with their expected versions. A key the file already sets is managed by the file and answers `409`. `GET /api/settings` returns `source`, `versions` and `managed`.
+- `GET /api/settings/versions?key=<detectors|polling|dashboard>` lists the history (version, digest, actor, time); `POST /api/settings/rollback` with `{key, version, expected_version}` writes an old body as a new version and audits `settings.rollback`.
+- Replicas reload on a `LISTEN/NOTIFY` hint and re-check versions every 30 seconds, then apply detectors, polling and bindings live.
+- The per-organization AI policy opt-in reads the same store (key `ai`, scope = the organization), with the same version check and audit.
+
 ## Retention
 
 ```json

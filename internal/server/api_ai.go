@@ -145,7 +145,7 @@ func (s *Server) handleAIPut(w http.ResponseWriter, r *http.Request) {
 		s.writeValidation(w, r, res)
 		return
 	}
-	ctx := context.WithoutCancel(r.Context())
+	ctx := withActor(context.WithoutCancel(r.Context()), actor)
 	var auditFailed bool
 	saved, err := s.aiStore().Put(ctx, tenant, body.Version, next, func(v policy.Setting) string { return digestOf(v) },
 		func(before, after policy.Versioned) error {

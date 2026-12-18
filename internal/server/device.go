@@ -10,11 +10,12 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/platform/state"
 )
 
 const (
 	deviceGrant       = "urn:ietf:params:oauth:grant-type:device_code"
-	maxDeviceFlows    = 1000
 	maxDeviceLifetime = 15 * time.Minute
 	defaultDeviceStep = 5 * time.Second
 	slowDownStep      = 5 * time.Second
@@ -41,16 +42,18 @@ type DeviceFlow struct {
 	Scope    string
 	HTTP     *http.Client
 	Now      func() time.Time
+	Store    state.DeviceFlows
 
-	mu    sync.Mutex
-	flows map[string]*deviceState
+	once sync.Once
 }
 
-type deviceState struct {
-	code     string
-	interval time.Duration
-	expires  time.Time
-	next     time.Time
+func (d *DeviceFlow) store() state.DeviceFlows {
+	d.once.Do(func() {
+		if d.Store == nil {
+			d.Store = state.NewMemoryDevices()
+		}
+	})
+	return d.Store
 }
 
 // DeviceStart is what the CLI shows the person: open the URI and type the code.
@@ -110,17 +113,6 @@ func (d *DeviceFlow) post(ctx context.Context, path string, form url.Values, v a
 	return nil
 }
 
-func (d *DeviceFlow) sweep(now time.Time) {
-	for h, f := range d.flows {
-		if !now.Before(f.expires) {
-			delete(d.flows, h)
-		}
-	}
-	if len(d.flows) >= maxDeviceFlows {
-		evictSoonest(d.flows, func(f *deviceState) time.Time { return f.expires })
-	}
-}
-
 // Start asks GitHub for a device and user code and remembers the device code behind a random handle.
 func (d *DeviceFlow) Start(ctx context.Context) (DeviceStart, error) {
 	form := url.Values{"client_id": {d.ClientID}}
@@ -150,72 +142,57 @@ func (d *DeviceFlow) Start(ctx context.Context) (DeviceStart, error) {
 	}
 	now := d.now()
 	handle := randomToken(24)
-	d.mu.Lock()
-	if d.flows == nil {
-		d.flows = map[string]*deviceState{}
+	flow := state.DeviceFlow{Code: out.DeviceCode, Interval: step, Expires: now.Add(life), Next: now.Add(step)}
+	if err := d.store().Put(ctx, handle, flow, now); err != nil {
+		return DeviceStart{}, errDeviceUpstream
 	}
-	d.sweep(now)
-	d.flows[handle] = &deviceState{code: out.DeviceCode, interval: step, expires: now.Add(life), next: now.Add(step)}
-	d.mu.Unlock()
 	return DeviceStart{
 		Handle: handle, UserCode: out.UserCode, VerificationURI: out.VerificationURI,
 		ExpiresIn: int(life.Seconds()), Interval: int(step.Seconds()),
 	}, nil
 }
 
-func (f *deviceState) transition(r deviceTokenResponse) (deviceStatus, string, bool) {
+func transition(interval time.Duration, r deviceTokenResponse) (status deviceStatus, token string, done bool, next time.Duration) {
 	switch {
 	case r.AccessToken != "":
-		return DeviceAuthorized, r.AccessToken, true
+		return DeviceAuthorized, r.AccessToken, true, interval
 	case r.Error == "authorization_pending":
-		return DevicePending, "", false
+		return DevicePending, "", false, interval
 	case r.Error == "slow_down":
 		if r.Interval > 0 {
-			f.interval = time.Duration(r.Interval) * time.Second
+			interval = time.Duration(r.Interval) * time.Second
 		} else {
-			f.interval += slowDownStep
+			interval += slowDownStep
 		}
-		return DeviceSlowDown, "", false
+		return DeviceSlowDown, "", false, interval
 	case r.Error == "expired_token":
-		return DeviceExpired, "", true
+		return DeviceExpired, "", true, interval
 	}
-	return DeviceDenied, "", true
+	return DeviceDenied, "", true, interval
 }
 
 // Poll advances one flow. Polling faster than the interval answers slow_down without calling GitHub.
 func (d *DeviceFlow) Poll(ctx context.Context, handle string) (DevicePoll, error) {
-	now := d.now()
-	d.mu.Lock()
-	f, ok := d.flows[handle]
-	if !ok || !now.Before(f.expires) {
-		delete(d.flows, handle)
-		d.mu.Unlock()
+	f, gate, err := d.store().Gate(ctx, handle, d.now(), slowDownStep)
+	if err != nil {
+		return DevicePoll{}, errDeviceUpstream
+	}
+	switch gate {
+	case state.DeviceGone:
 		return DevicePoll{Status: DeviceExpired}, nil
+	case state.DeviceSlow:
+		return DevicePoll{Status: DeviceSlowDown, Interval: int(f.Interval.Seconds())}, nil
 	}
-	if now.Before(f.next) {
-		f.interval += slowDownStep
-		f.next = now.Add(f.interval)
-		out := DevicePoll{Status: DeviceSlowDown, Interval: int(f.interval.Seconds())}
-		d.mu.Unlock()
-		return out, nil
-	}
-	f.next = now.Add(f.interval)
-	code := f.code
-	d.mu.Unlock()
 	var resp deviceTokenResponse
-	form := url.Values{"client_id": {d.ClientID}, "device_code": {code}, "grant_type": {deviceGrant}}
+	form := url.Values{"client_id": {d.ClientID}, "device_code": {f.Code}, "grant_type": {deviceGrant}}
 	if err := d.post(ctx, "/login/oauth/access_token", form, &resp); err != nil {
 		return DevicePoll{}, err
 	}
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	status, token, done := f.transition(resp)
-	if done {
-		delete(d.flows, handle)
-	} else {
-		f.next = d.now().Add(f.interval)
+	status, token, done, interval := transition(f.Interval, resp)
+	if err := d.store().Settle(ctx, handle, interval, d.now(), done); err != nil {
+		return DevicePoll{}, errDeviceUpstream
 	}
-	return DevicePoll{Status: status, Interval: int(f.interval.Seconds()), Token: token}, nil
+	return DevicePoll{Status: status, Interval: int(interval.Seconds()), Token: token}, nil
 }
 
 func (s *Server) deviceLimited(w http.ResponseWriter, r *http.Request) bool {
@@ -277,7 +254,12 @@ func (s *Server) handleDevicePoll(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": string(DeviceDenied), "reason": "no_access"})
 		return
 	}
-	value, exp := a.putSession(sess)
+	value, exp, err := a.putSession(r.Context(), sess)
+	if err != nil {
+		s.log.Warn("session not stored", "err", err.Error())
+		writeProblem(w, r, http.StatusServiceUnavailable, "sign-in unavailable")
+		return
+	}
 	s.audit(r.Context(), login, "login", "", "device")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status": DeviceAuthorized, "login": login, "session": a.sign(value), "expires_at": exp.UTC().Format(time.RFC3339),

@@ -1,7 +1,9 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -9,6 +11,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
 const (
@@ -40,6 +45,7 @@ type accessDoc struct {
 	RoleNames  []string       `json:"role_names"`
 	Editable   bool           `json:"editable"`
 	Persistent bool           `json:"persistent"`
+	Version    int            `json:"version"`
 }
 
 type resolveDecision struct {
@@ -71,11 +77,16 @@ func (a *Auth) PublicProviders() []ProviderInfo {
 
 func (a *Auth) users() []accessUser {
 	a.init()
-	now := a.now()
-	a.mu.Lock()
+	ctx, cancel := a.stateCtx(context.Background())
+	defer cancel()
+	recs, err := a.State.Sessions.List(ctx, a.now())
+	if err != nil {
+		a.logger().Warn("sessions not listed", "err", err.Error())
+	}
 	byKey := map[string]accessUser{}
-	for _, s := range a.sessions {
-		if !now.Before(s.exp) {
+	for _, rec := range recs {
+		s, err := sessionOf(rec)
+		if err != nil {
 			continue
 		}
 		key := s.provider + "\x00" + s.login + "\x00" + s.sub
@@ -90,7 +101,6 @@ func (a *Auth) users() []accessUser {
 			byKey[key] = row
 		}
 	}
-	a.mu.Unlock()
 	out := make([]accessUser, 0, len(byKey))
 	for _, u := range byKey {
 		out = append(out, u)
@@ -111,17 +121,14 @@ func (a *Auth) RevokeLogin(login string) int {
 	if login == "" {
 		return 0
 	}
-	a.mu.Lock()
-	n := 0
-	for sid, s := range a.sessions {
-		if strings.ToLower(s.login) == login {
-			delete(a.sessions, sid)
-			n++
-		}
+	ctx, cancel := a.stateCtx(context.Background())
+	defer cancel()
+	gone, err := a.State.Sessions.DeleteBy(ctx, state.Selector{Login: login})
+	if err != nil {
+		a.logger().Warn("sessions not revoked", "err", err.Error())
 	}
-	a.mu.Unlock()
 	a.PurgeUser(login)
-	return n
+	return len(gone)
 }
 
 func (s *Server) rolesOf(sess *session) []string {
@@ -183,6 +190,7 @@ func (s *Server) accessDoc() accessDoc {
 		doc.Bindings = a.Bindings.List()
 		doc.Editable = true
 		doc.Persistent = a.Bindings.Persistent()
+		doc.Version = a.Bindings.Version()
 	}
 	if p := s.opt.Policy; p != nil {
 		roles := map[string][]Action{}
@@ -278,7 +286,10 @@ func (s *Server) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusConflict, "bindings are not enabled on this server")
 		return
 	}
-	var body bindingsFile
+	var body struct {
+		Bindings        []Binding `json:"bindings"`
+		ExpectedVersion *int      `json:"expected_version"`
+	}
 	if !decodeJSON(w, r, maxAccessBody, true, &body, "invalid body") {
 		return
 	}
@@ -297,19 +308,38 @@ func (s *Server) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusConflict, "this change would remove your own admin binding")
 		return
 	}
+	expected := -1
+	if body.ExpectedVersion != nil {
+		expected = *body.ExpectedVersion
+	}
 	prior := a.Bindings.List()
-	if err := a.Bindings.Replace(body.Bindings); err != nil {
+	actor := actorOf(s.userOf(sess))
+	_, err := a.Bindings.Edit(context.WithoutCancel(r.Context()), body.Bindings, expected, actor, func(before, after settings.Record) error {
+		detail := "before=" + strconv.Itoa(len(prior)) + " after=" + strconv.Itoa(len(body.Bindings)) +
+			" before_digest=" + digestOf(prior) + " after_digest=" + digestOf(body.Bindings) +
+			" persisted=" + strconv.FormatBool(a.Bindings.Persistent()) + " version=" + strconv.Itoa(after.Version)
+		if s.auditErr(r.Context(), actor, "access.bindings.replace", "", detail) != nil {
+			return errAuditFailed
+		}
+		return nil
+	})
+	switch {
+	case errors.Is(err, errAuditFailed):
+		s.metrics.auditFailed.Add(1)
+		writeProblem(w, r, http.StatusInternalServerError, "the change could not be recorded in the audit log")
+		return
+	case errors.Is(err, settings.ErrConflict):
+		writeProblem(w, r, http.StatusConflict, "the bindings were changed by someone else; reload and try again")
+		return
+	case err != nil:
 		s.log.Warn("bindings not saved", "err", err.Error())
 		writeProblem(w, r, http.StatusInternalServerError, "bindings could not be saved")
 		return
 	}
-	if !s.auditRequired(w, r, r.Context(), actorOf(s.userOf(sess)), "access.bindings.replace", "",
-		"before="+strconv.Itoa(len(prior))+" after="+strconv.Itoa(len(body.Bindings))+
-			" before_digest="+digestOf(prior)+" after_digest="+digestOf(body.Bindings)+" persisted="+strconv.FormatBool(a.Bindings.Persistent())) {
-		return
-	}
 	writeJSON(w, http.StatusOK, s.accessDoc())
 }
+
+var errAuditFailed = errors.New("audit write failed")
 
 func hasRole(grants []Grant, role string) bool {
 	return slices.ContainsFunc(grants, func(g Grant) bool { return g.Role == role })

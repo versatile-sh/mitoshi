@@ -257,6 +257,21 @@ platform:
 | `pool` | `max_conns`, `min_conns`, `max_conn_lifetime_s`; zero keeps the driver default |
 | `partitions.ahead_days` | Daily `samples` partitions kept ahead of today, 0 to 366; zero selects 7 |
 
+### Mode and settings
+
+```yaml
+platform:
+  mode: ha                         # single (default) | ha
+  settings: database               # file (default in single) | database (implied by ha)
+  session_key_previous_env: MITOSHI_SESSION_KEY_PREVIOUS
+```
+
+| Key | Meaning |
+| --- | --- |
+| `mode` | `single` keeps sessions, links, MCP sessions, device flows and webhook de-duplication in memory. `ha` stores them in Postgres so replicas share them and a restart keeps them. `ha` needs a `postgres://` store, implies `settings: database` and refuses `auth.bindings_file` and `settings: file` at start |
+| `settings` | `database` keeps bindings and the `detectors`, `polling` and `dashboard` sections in `settings_versions` with a version check, history and audit; sections the file already sets stay read only. See [GOVERNANCE.md](GOVERNANCE.md#versioned-settings) |
+| `session_key_previous_env` | Optional name of an environment variable holding the previous session key (32 bytes at least); sealed tokens written under it still open while the key rotates |
+
 Keys are checked strictly: an unknown key, a `direct_dsn` with a password, or any `platform.postgres` key with a non-Postgres `store` fails start-up.
 
 ## Extending in Go

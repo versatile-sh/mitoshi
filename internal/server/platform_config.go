@@ -15,7 +15,10 @@ const maxPartitionsAhead = 366
 
 // PlatformConfig holds the team-platform settings; they are read from the server config only, never from a mitoshi.yaml found by name.
 type PlatformConfig struct {
-	Postgres PostgresConfig `json:"postgres"`
+	Mode                  string         `json:"mode"`
+	Settings              string         `json:"settings"`
+	SessionKeyPreviousEnv string         `json:"session_key_previous_env"`
+	Postgres              PostgresConfig `json:"postgres"`
 }
 
 // PostgresConfig tunes the Postgres connection, the migration mode and the sample partitions.
