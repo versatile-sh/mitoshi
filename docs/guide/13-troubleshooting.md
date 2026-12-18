@@ -1,0 +1,25 @@
+# Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `no GitHub token found; set MITOSHI_TOKEN or run gh auth login` | None of `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` is set and `gh auth token` fails. Export one or run `gh auth login`. `serve` without a token and without `--repo` shows local runs only |
+| `a non-loopback --addr needs --allow-remote` | `serve` and `watch` bind to loopback by default. Add `--allow-remote` and use the one-time URL it prints, or use the [team server](06-team-server.md) |
+| `mitoshi tui: stdout is not a terminal` | The TUI needs a terminal. Run it in one, not in a pipe |
+| `usage: mitoshi tui ...` | Give at least one `--repo` or a run URL |
+| `not a GitHub Actions run URL` | Use `https://github.com/<owner>/<repo>/actions/runs/<id>` |
+| Rate limited (`429`, code `rate_limited`) | The GitHub API budget is used up. Wait `retry_after_s`, raise `--slow`, follow fewer repositories, or use a GitHub App on the team server |
+| 404 on a repository you can open on GitHub | The token cannot read it, or on a team server the repository is not in `repos` or the policy denies it |
+| The config stops start-up with `file:line: message` lines | Decoding is strict. Fix every listed line; compare with the [schema](../config.schema.json) |
+| `declares external detectors; pass it with --config` | A file found by name never runs programs. Pass it explicitly with `--config` |
+| `403 account link required` | On a team server with an identity provider, link your GitHub login at `/auth/link` first ([auth](07-auth-and-access.md)) |
+| `401` on every call of a team server | No valid session. Sign in at `/auth/login` |
+| Job log answers `409 not_ready` | GitHub serves a job log only after the job completes. Wait and reload |
+| No CPU, memory or disk per step | The [sampler](04-sampler-action.md) did not run in that job, or it was not stopped (`command: stop` with `if: always()`). RES002 to RES004 are listed as skipped |
+| Sampler warns about `checks: write` | Relay `checkrun` needs that permission. Add it, or use relay `none` and read the artifact |
+| Matrix samples overwrite each other | Set `artifact-suffix` from the matrix values |
+| The store directory is busy | One process may use a `file:` store. Stop the other process |
+| Local run missing from the dashboard | `mitoshi run` and `serve` must share the same `--store` (default `~/.local/state/mitoshi`) |
+| `/healthz` fails on the team server | Check the Postgres DSN and that `va_role` exists; read the server log for the migration error |
+| Webhooks never arrive | Check the App's recent deliveries on GitHub, the `public_url`, the webhook secret and that the repository is in `repos` |
+
+Still stuck? Open an issue with the command, the output (token redacted) and `mitoshi version`.

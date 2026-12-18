@@ -1,0 +1,95 @@
+# Team server
+
+`mitoshi server --config config.json` runs one shared instance. It receives GitHub webhooks, acts as a read-only GitHub App, keeps history in storage, signs people in, checks access per repository and appends every sign-in and administrative action to an audit log. Samplers push to it with the job's own OIDC token, so no shared secret sits in a workflow.
+
+The full reference with every command is [DEPLOY.md](../DEPLOY.md). This page is the short path.
+
+## Config file
+
+```json
+{
+  "listen": ":7788",
+  "public_url": "https://actions.example.org",
+  "trusted_proxies": ["10.0.0.0/8"],
+  "store": "postgres://va_owner@postgres:5432/mitoshi?sslmode=verify-full&va_role=va_app",
+  "repos": ["example-org/example-repo"],
+  "retention_days": { "samples": 30, "analyses": 365 },
+  "github": {
+    "api_url": "https://api.github.com",
+    "app_id": 123456,
+    "private_key_file": "/run/secrets/github-app.pem",
+    "installation_id": 7890123,
+    "webhook_secret_env": "VA_WEBHOOK_SECRET",
+    "client_id": "Iv1.0000000000000000",
+    "client_secret_env": "VA_CLIENT_SECRET"
+  },
+  "session_key_env": "VA_SESSION_KEY",
+  "oidc": { "issuer": "https://token.actions.githubusercontent.com", "audience": "https://actions.example.org" },
+  "actions_config": "/etc/mitoshi/mitoshi.yaml"
+}
+```
+
+Secrets are never in the file. It names the environment variable (`*_env`) or a file path (`private_key_file`). The variable names are yours to choose; `session_key_env` must hold at least 32 random bytes. A complete example is `deploy/config/server.example.json`.
+
+| Key | Meaning |
+|---|---|
+| `listen`, `public_url` | Bind address and external HTTPS URL (OAuth callbacks, OIDC audience) |
+| `tls_cert`, `tls_key` | Serve TLS directly; leave empty behind a TLS proxy |
+| `trusted_proxies` | CIDRs whose `X-Forwarded-*` headers are believed |
+| `store` | `memory`, `file:<dir>` or a `postgres://` URL |
+| `repos` | Repositories (or owners) the server accepts events for |
+| `retention_days` | `samples` (default 30) and `analyses` (default 365) |
+| `github` | API URL, App id and key, installation id, webhook secret, OAuth client |
+| `oidc` | Issuer and audience that sampler tokens must carry |
+| `identity`, `policy_file` | Sign-in provider and access policy: [auth and access](07-auth-and-access.md) |
+| `actions_config` | Path of a `mitoshi.yaml` for [detectors, rules and sinks](08-configuration.md) |
+
+## Storage
+
+| Store | Use | Notes |
+|---|---|---|
+| `memory` | trials | Gone on exit |
+| `file:<dir>` | one host | Append-only JSONL, files `0600`; one process per directory |
+| `postgres://...` | teams | Postgres 14 or newer. Forward-only migrations run at start under an advisory lock. Row-level security per owner. Add `va_role=va_app` to the DSN, give it no password and set `PGPASSWORD` |
+
+## Webhooks and the GitHub App
+
+`deploy/github-app/manifest.json` is the App manifest. Its permissions are read-only (actions, checks, metadata, pull requests) and its events are `workflow_run`, `workflow_job` and `check_run`.
+
+1. Copy the manifest and replace the placeholder URL with your `public_url`.
+2. Create the App from it and generate a private key.
+3. Set the webhook URL to `<public_url>/api/webhook` and a long random secret.
+4. Install the App on the organization and note the installation id.
+
+Every delivery is checked by HMAC.
+
+## Deploy
+
+| Target | How |
+|---|---|
+| Docker Compose | In `deploy/compose`, fill `server.env`, `postgres.env`, `server.json` and `github-app.pem`, then `docker compose up -d`. It binds `127.0.0.1`; put a TLS proxy in front |
+| Helm | `helm install mitoshi deploy/helm/mitoshi -f my-values.yaml`. Secrets are referenced by name only (`secrets.envSecretName`, `secrets.privateKeySecretName`) |
+| systemd | Binary at `/usr/local/bin/mitoshi`, config in `/etc/mitoshi/`, unit `deploy/systemd/mitoshi.service` |
+
+Check it:
+
+```sh
+curl -fsS https://actions.example.org/healthz
+```
+
+`GET /metrics` serves Prometheus text. For GitHub Enterprise Server set `github.api_url` to `https://<ghes-host>/api/v3` and `oidc.issuer` to `https://<ghes-host>/_services/token`.
+
+## Samplers pushing to the server
+
+```yaml
+permissions: { contents: read, actions: read, id-token: write }
+steps:
+  - uses: versatile-sh/mitoshi/action@main
+    with:
+      relay: otlp
+      endpoint: https://actions.example.org
+```
+
+## Backups and upgrades
+
+Postgres is the only state: run `pg_dump -Fc` on a schedule. To upgrade, back up, roll out the new image or binary (migrations run at start) and check `/healthz`. Details are in [DEPLOY.md](../DEPLOY.md).

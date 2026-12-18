@@ -1,0 +1,80 @@
+# The sampler action
+
+Polling shows durations. The sampler adds what the runner did: CPU, memory, disk, network, pressure, the heaviest processes per step and, for supported test runners, live test progress. It samples every 2 s, costs about 0.5 to 1% of one core and under 20 MB, and never fails the job.
+
+## Add it to a workflow
+
+```yaml
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: versatile-sh/mitoshi/action@main
+        with:
+          setup-go: "true"
+      - run: go test -json ./... | tee test.json
+      - uses: versatile-sh/mitoshi/action@main
+        if: always()
+        with:
+          command: stop
+```
+
+Start it first in the job and stop it last with `if: always()`. Pin the action to a commit SHA in your own workflows.
+
+## What it measures
+
+Counters read from `/proc` (or the platform equivalent on macOS and Windows) per interval: CPU, memory, disk, network, pressure stall, process names and their memory. It never records process arguments or environment. Each sample also records its own CPU-seconds and peak memory; the job summary shows it as the `Sampler overhead` row, so the cost is measured on your runners.
+
+## Inputs
+
+| Input | Default | Meaning |
+|---|---|---|
+| `command` | `start` | `start` at the top of the job, `stop` at the bottom |
+| `relay` | `none` | `checkrun`, `otlp` or `none` |
+| `endpoint` | | ingest server URL, for `otlp` |
+| `interval` | `2s` | time between samples |
+| `progress-file` | | file the test runner tees its output into |
+| `progress-format` | `auto` | `gojson`, `vtc`, `junit` or `auto` |
+| `summary` | `true` | append the footprint table to the job summary on `stop` |
+| `artifact-suffix` | `<job>-<attempt>-<runner name>` | unique artifact suffix; matrix jobs must set it from their matrix values |
+| `setup-go` | `false` | install Go first, only when `version` is empty |
+| `version` | | release (`X.Y.Z`) whose prebuilt sampler is downloaded; empty builds from source |
+
+With `version` set, the action downloads the release binary, checks its SHA-256 against `checksums.txt`, runs `gh attestation verify` when `gh` is installed, and caches it. It builds from source only when that fails. There is no published release yet, so leave `version` empty for now.
+
+## Permissions
+
+| Permission | Needed for |
+|---|---|
+| `actions: read` | resolving the numeric job id; always |
+| `checks: write` | relay `checkrun` only; without it the sampler warns once and keeps the artifact |
+| `id-token: write` | relay `otlp` only, for the OIDC token (audience `mitoshi`) |
+
+## Relays
+
+| Relay | How the dashboard gets the samples |
+|---|---|
+| `none` | The job uploads the artifact `va-samples-<suffix>` (7 days) at `stop`; Mitoshi reads it after the job |
+| `checkrun` | A check run `mitoshi sampler · <job>` is updated every 30 s with the downsampled series, so the data is live and survives without a server |
+| `otlp` | NDJSON batches every 5 s to `<endpoint>/api/ingest`, authenticated with the job's OIDC token; for a [team server](06-team-server.md) |
+
+## Test progress
+
+Tee the test runner output to a file and name it:
+
+```yaml
+- uses: versatile-sh/mitoshi/action@main
+  with:
+    progress-file: test.json
+    progress-format: gojson
+- run: go test -json ./... | tee test.json
+```
+
+## Without the action
+
+The command is `mitoshi sample`; its flags are in [CLI, TUI and MCP](10-cli-tui-mcp.md#sample). Use `--background` at the start and `--stop --summary` at the end.

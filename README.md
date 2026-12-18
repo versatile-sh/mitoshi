@@ -192,6 +192,21 @@ The token never reaches the browser and is never logged or stored. Text that com
 | [docs/VERIFY.md](docs/VERIFY.md) | How to verify a release: checksums, SBOMs and provenance |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability |
 
+<a id="documentation"></a>
+
+## Documentation
+
+The [guide](docs/README.md) walks through every feature, task by task:
+
+| Start here | For |
+|---|---|
+| [Quick start](docs/guide/02-quick-start-local.md) | Your first run on `127.0.0.1:7788` |
+| [The portal](docs/guide/03-the-portal.md) | Every page and panel |
+| [Sampler action](docs/guide/04-sampler-action.md) | CPU, memory and disk per step |
+| [Team server](docs/guide/06-team-server.md) | One shared instance |
+| [Detectors and diagnosis](docs/guide/09-detectors-and-diagnosis.md) | Every finding |
+| [CLI, TUI and MCP](docs/guide/10-cli-tui-mcp.md) | Every command and flag |
+
 <a id="contributing"></a>
 
 <picture>
