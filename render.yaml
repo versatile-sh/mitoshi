@@ -24,6 +24,6 @@ services:
 databases:
   - name: mitoshi-db
     databaseName: mitoshi
-    user: va_owner
+    user: mitoshi_owner
     plan: basic-256mb
     ipAllowList: []

@@ -11,7 +11,7 @@ The full reference with every command is [DEPLOY.md](../DEPLOY.md). This page is
   "listen": ":7788",
   "public_url": "https://actions.example.org",
   "trusted_proxies": ["10.0.0.0/8"],
-  "store": "postgres://va_owner@postgres:5432/mitoshi?sslmode=verify-full&va_role=va_app",
+  "store": "postgres://mitoshi_owner@postgres:5432/mitoshi?sslmode=verify-full&mitoshi_role=mitoshi_app",
   "repos": ["example-org/example-repo"],
   "retention_days": { "samples": 30, "analyses": 365 },
   "github": {
@@ -50,7 +50,7 @@ Secrets are never in the file. It names the environment variable (`*_env`) or a 
 |---|---|---|
 | `memory` | trials | Gone on exit |
 | `file:<dir>` | one host | Append-only JSONL, files `0600`; one process per directory |
-| `postgres://...` | teams | Postgres 14 or newer. Forward-only migrations run at start under an advisory lock. Row-level security per owner. Add `va_role=va_app` to the DSN, give it no password and set `PGPASSWORD` |
+| `postgres://...` | teams | Postgres 14 or newer. Forward-only migrations run at start under an advisory lock. Row-level security per owner. Add `mitoshi_role=mitoshi_app` to the DSN, give it no password and set `PGPASSWORD` |
 
 ## Webhooks and the GitHub App
 

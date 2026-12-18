@@ -17,8 +17,8 @@ config:
   publicURL: "https://actions.example.org"
   # -- CIDRs whose X-Forwarded-* headers are believed (your ingress controller).
   trustedProxies: ["10.0.0.0/8"]
-  # -- Postgres DSN without a password; PGPASSWORD comes from the env secret. Keep va_role=va_app.
-  store: "postgres://va_owner@postgres:5432/mitoshi?sslmode=verify-full&va_role=va_app"
+  # -- Postgres DSN without a password; PGPASSWORD comes from the env secret. Keep mitoshi_role=mitoshi_app.
+  store: "postgres://mitoshi_owner@postgres:5432/mitoshi?sslmode=verify-full&mitoshi_role=mitoshi_app"
   # -- Repositories or owners the server accepts events for.
   repos: []
   # -- Retention in days; zero selects the default.
