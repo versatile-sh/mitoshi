@@ -14,9 +14,9 @@ const readProblem = async (res: Response): Promise<Problem> => {
   return requestId && !base.request_id ? { ...base, request_id: requestId } : base
 }
 
-export const logsApi = api.injectEndpoints({
+export const jobLogApi = api.injectEndpoints({
   endpoints: (b) => ({
-    logs: b.query<LogText, LogKey>({
+    jobLog: b.query<LogText, LogKey>({
       keepUnusedDataFor: 60,
       queryFn: async ({ repo, id, attempt, job }) => {
         const url = currentTransport().url({ path: 'run/logs', params: { repo, id, attempt, job } })
@@ -36,4 +36,4 @@ export const logsApi = api.injectEndpoints({
   }),
 })
 
-export const { useLogsQuery } = logsApi
+export const { useJobLogQuery } = jobLogApi

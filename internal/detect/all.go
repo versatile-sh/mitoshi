@@ -78,14 +78,6 @@ func CriticalPath(r model.Run) []int64 {
 	return path
 }
 
-var severityRank = map[string]int{
-	model.SeverityCritical: 0,
-	model.SeverityHigh:     1,
-	model.SeverityMedium:   2,
-	model.SeverityLow:      3,
-	model.SeverityInfo:     4,
-}
-
 func engineID(ds []model.Detector) string {
 	ids := make([]string, len(ds))
 	for i, d := range ds {
@@ -124,9 +116,9 @@ func savingsOf(f model.Finding) float64 {
 
 func sortFindings(fs []model.Finding) {
 	sort.SliceStable(fs, func(a, b int) bool {
-		ra, rb := severityRank[fs[a].Severity], severityRank[fs[b].Severity]
+		ra, rb := model.SeverityRank(fs[a].Severity), model.SeverityRank(fs[b].Severity)
 		if ra != rb {
-			return ra < rb
+			return ra > rb
 		}
 		if sa, sb := savingsOf(fs[a]), savingsOf(fs[b]); sa != sb {
 			return sa > sb

@@ -1,6 +1,7 @@
 import type { AppConfig } from '../../model/types'
 import { str } from '../../model/read'
 import { isPlainRecord } from '../../lib/record'
+import { own } from '../../lib/own'
 
 export type AuthProvider = { id: string; kind: string; name: string; url: string }
 
@@ -27,7 +28,7 @@ const errorText: Record<string, string> = {
 /** The text for an error code the server put on the login URL; null for no code, a generic line for an unknown one. */
 export const loginErrorText = (code: string | undefined): string | null => {
   if (!code) return null
-  return errorText[code] ?? 'Sign-in failed. Try again.'
+  return own(errorText, code) ?? 'Sign-in failed. Try again.'
 }
 
 /** True when the team server offers sign-in and this browser has no complete session yet. */

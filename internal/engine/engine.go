@@ -14,14 +14,6 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/view"
 )
 
-var severityRank = map[string]int{
-	model.SeverityCritical: 0,
-	model.SeverityHigh:     1,
-	model.SeverityMedium:   2,
-	model.SeverityLow:      3,
-	model.SeverityInfo:     4,
-}
-
 // Engine computes run views; every field but Source may be nil or zero.
 // When Source also serves job logs and annotations, DiagTimeout (default 10 s) bounds the failure diagnosis of a view.
 type Engine struct {
@@ -35,6 +27,7 @@ type Engine struct {
 	OnView        func(model.RunView)
 	Prices        cost.Table
 	OnReconfigure func()
+	OnSourceError func(source string, err error)
 
 	diags  diagCache
 	latest latestSummaries
@@ -58,7 +51,7 @@ type latestSummaries struct {
 func (l *latestSummaries) put(ref model.RunRef, a model.Analysis, usd *float64) {
 	top := ""
 	for _, f := range a.Findings {
-		if top == "" || severityRank[f.Severity] < severityRank[top] {
+		if top == "" || model.SeverityRank(f.Severity) > model.SeverityRank(top) {
 			top = f.Severity
 		}
 	}
@@ -82,6 +75,12 @@ func (l *latestSummaries) get(ref model.RunRef) (summaryOf, bool) {
 	defer l.mu.Unlock()
 	v, ok := l.byRun[ref]
 	return v, ok
+}
+
+func (e *Engine) sourceError(source string, err error) {
+	if e.OnSourceError != nil {
+		e.OnSourceError(source, err)
+	}
 }
 
 func (e *Engine) now() time.Time {
@@ -112,7 +111,7 @@ func (e *Engine) Reconfigure(ds []model.Detector, cfg model.Config) {
 }
 
 // View fetches history and samples for run, runs every detector and builds the RunView.
-// A failing history or sample source never fails the view: it is recorded in Coverage.Skipped.
+// A failing source is recorded in Coverage.Skipped and passed to OnSourceError; View fails only when ctx ends.
 func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error) {
 	ds, raw := e.detection()
 	cfg := detect.Resolve(raw)
@@ -122,6 +121,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 		h, err := e.Source.History(ctx, run, cfg.HistoryRuns)
 		if err != nil {
 			notes = append(notes, model.Skipped{ID: "history", Reason: "history unavailable"})
+			e.sourceError("history", err)
 		}
 		in.History = h
 	}
@@ -129,8 +129,12 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 		s, err := e.Samples.Samples(ctx, run)
 		if err != nil {
 			notes = append(notes, model.Skipped{ID: "samples", Reason: "samples unavailable"})
+			e.sourceError("samples", err)
 		}
 		in.Samples = s
+	}
+	if err := ctx.Err(); err != nil {
+		return model.RunView{}, err
 	}
 	in.Diagnosis = e.diagnosis(ctx, run, in.History)
 	ain := in
@@ -140,6 +144,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	if e.Store != nil {
 		if err := e.Store.PutAnalysis(ctx, analysis); err != nil {
 			analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, model.Skipped{ID: "store", Reason: "analysis not persisted"})
+			e.sourceError("store", err)
 		}
 	}
 	e.latest.put(run.RunRef, analysis, e.Prices.Run(run, e.now()))

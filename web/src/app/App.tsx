@@ -1,4 +1,6 @@
 import { Suspense } from 'react'
+import { Boundary } from '../ui/Boundary'
+import { CrashState } from '../ui/CrashState'
 import type { AppConfig } from '../model/types'
 import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
@@ -56,6 +58,10 @@ const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
   }
 }
 
+const crash = ({ error, reset }: { error: unknown; reset: () => void }) => (
+  <CrashState error={error} onRetry={reset} />
+)
+
 export const App = ({ config }: { config: AppConfig }) => {
   const hash = useHash()
   const fallback = useAppSelector((s) => s.ui.repo)
@@ -63,17 +69,21 @@ export const App = ({ config }: { config: AppConfig }) => {
   if (route.name === 'login' || loginRequired(config))
     return (
       <ConfigProvider value={config}>
-        <Suspense fallback={<RouteFallback />}>
-          <LoginPage {...(route.name === 'login' && route.error ? { error: route.error } : {})} />
-        </Suspense>
+        <Boundary fallback={crash} resetKey={hash}>
+          <Suspense fallback={<RouteFallback />}>
+            <LoginPage {...(route.name === 'login' && route.error ? { error: route.error } : {})} />
+          </Suspense>
+        </Boundary>
       </ConfigProvider>
     )
   return (
     <ConfigProvider value={config}>
       <Shell>
-        <Suspense fallback={<RouteFallback />}>
-          <Page route={route} mode={config.mode} />
-        </Suspense>
+        <Boundary fallback={crash} resetKey={hash}>
+          <Suspense fallback={<RouteFallback />}>
+            <Page route={route} mode={config.mode} />
+          </Suspense>
+        </Boundary>
       </Shell>
     </ConfigProvider>
   )

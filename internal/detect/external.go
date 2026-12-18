@@ -27,7 +27,11 @@ const (
 	externalMaxFindings = 500
 	externalMaxField    = 400
 	externalCacheCap    = 64
+	externalMaxInput    = 8 << 20
+	externalMaxParallel = 4
 )
+
+var externalSlots = make(chan struct{}, externalMaxParallel)
 
 var (
 	externalDetectorID = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_.:-]{0,39}$`)
@@ -135,9 +139,14 @@ func (e *External) failure(in model.Input, why string) []model.Finding {
 	return []model.Finding{f}
 }
 
-func (e *External) key(payload []byte) string {
-	h := sha256.Sum256(payload)
-	return hex.EncodeToString(h[:])
+func (e *External) key(in model.Input) (string, error) {
+	stable := ExternalInput{Schema: ExternalSchema, Run: in.Run, History: in.History, Samples: in.Samples, Config: in.Config}
+	stable.Run.ObservedAt = time.Time{}
+	h := sha256.New()
+	if err := json.NewEncoder(h).Encode(stable); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 func (e *External) remember(k string, fs []model.Finding) {
@@ -166,13 +175,13 @@ func (e *External) Detect(in model.Input) []model.Finding {
 	if err != nil {
 		return e.failure(in, "input could not be encoded")
 	}
-	stable := ExternalInput{Schema: ExternalSchema, Run: in.Run, History: in.History, Samples: in.Samples, Config: in.Config}
-	stable.Run.ObservedAt = time.Time{}
-	keyed, err := json.Marshal(stable)
+	if len(payload) > externalMaxInput {
+		return e.failure(in, "input above "+itoa(externalMaxInput)+" bytes")
+	}
+	k, err := e.key(in)
 	if err != nil {
 		return e.failure(in, "input could not be encoded")
 	}
-	k := e.key(keyed)
 	if fs, ok := e.recall(k); ok {
 		return fs
 	}
@@ -181,20 +190,17 @@ func (e *External) Detect(in model.Input) []model.Finding {
 	return append([]model.Finding(nil), fs...)
 }
 
-func killProcess(cmd *exec.Cmd) {
-	if p := cmd.Process; p != nil {
-		_ = p.Kill()
-	}
-}
-
 func (e *External) run(in model.Input, payload []byte) []model.Finding {
 	cmd := exec.Command(e.path, e.args...)
 	cmd.Env = e.env
+	setProcessGroup(cmd)
 	cmd.Stdin = bytes.NewReader(payload)
 	out := &limitedBuffer{max: externalMaxOutput, onLimit: func() { killProcess(cmd) }}
 	cmd.Stdout = out
 	cmd.Stderr = io.Discard
 	cmd.WaitDelay = 200 * time.Millisecond
+	externalSlots <- struct{}{}
+	defer func() { <-externalSlots }()
 	if err := cmd.Start(); err != nil {
 		return e.failure(in, "could not start")
 	}
@@ -254,7 +260,7 @@ func (e *External) parse(in model.Input, b []byte) ([]model.Finding, int, error)
 		if f.Title == "" || f.Target == "" {
 			return nil, n, errors.New("title and target are required")
 		}
-		if _, ok := severityRank[f.Severity]; !ok {
+		if model.SeverityRank(f.Severity) == 0 {
 			return nil, n, fmt.Errorf("severity %q is not known", f.Severity)
 		}
 		out = append(out, e.sanitize(in, f))

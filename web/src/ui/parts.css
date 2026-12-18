@@ -30,6 +30,17 @@
   color: var(--muted);
   font-size: var(--text-label);
 }
+.crash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-block-start: var(--space-2);
+}
+.crash-state.is-app {
+  align-content: center;
+  min-block-size: 100dvh;
+}
 .error-meta {
   display: flex;
   flex-wrap: wrap;

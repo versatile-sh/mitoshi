@@ -261,4 +261,4 @@ Keys are checked strictly: an unknown key, a `direct_dsn` with a password, or an
 
 ## Extending in Go
 
-`detect.Register(d)` adds a detector to the catalog next to the built-in ones (it panics on an empty or taken id). `detect.Build` returns the catalog plus extra detectors minus the disabled ones; `config.Config.Configure` applies a file to an `engine.Engine`.
+`detect.Register(d)` adds a detector to the catalog next to the built-in ones (it returns an error on an empty or taken id; check it at startup). `detect.Build` returns the catalog plus extra detectors minus the disabled ones; `config.Config.Configure` applies a file to an `engine.Engine`.

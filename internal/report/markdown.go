@@ -94,7 +94,7 @@ func topFindings(fs []model.Finding, n int) []model.Finding {
 		return fs
 	}
 	out := append([]model.Finding(nil), fs...)
-	sort.SliceStable(out, func(i, k int) bool { return severityRank[out[i].Severity] > severityRank[out[k].Severity] })
+	sort.SliceStable(out, func(i, k int) bool { return model.SeverityRank(out[i].Severity) > model.SeverityRank(out[k].Severity) })
 	return out[:n]
 }
 
