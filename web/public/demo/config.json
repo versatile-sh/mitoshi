@@ -3,6 +3,8 @@
   "repos": [
     "versatile-sh/vtc"
   ],
+  "user": null,
+  "sampler": true,
   "features": {
     "prs": true,
     "logs": true,
@@ -11,30 +13,6 @@
   },
   "dashboard": {
     "panels": [
-      {
-        "id": "running",
-        "type": "stat",
-        "metric": "running",
-        "span": 3
-      },
-      {
-        "id": "failed",
-        "type": "stat",
-        "metric": "failed_24h",
-        "span": 3
-      },
-      {
-        "id": "success",
-        "type": "stat",
-        "metric": "success_rate_7d",
-        "span": 3
-      },
-      {
-        "id": "open-prs",
-        "type": "stat",
-        "metric": "open_prs",
-        "span": 3
-      },
       {
         "id": "repos",
         "type": "repos",
@@ -53,5 +31,101 @@
         "span": 6
       }
     ]
-  }
+  },
+  "thresholds": {
+    "shard_ratio": 1.25,
+    "shard_min_gap_s": 30,
+    "timeout_ratio": 0.85,
+    "dominant_step_ratio": 0.5,
+    "queue_min_s": 60,
+    "regression_pct": 15,
+    "regression_min_s": 20,
+    "history_runs": 10,
+    "budget_usd": 0,
+    "price_per_minute": {
+      "linux": 0.008,
+      "windows": 0.016,
+      "macos": 0.08
+    }
+  },
+  "rules": [
+    {
+      "id": "CST001",
+      "name": "Runner cost",
+      "description": "Reports what a run costs in hosted runner minutes, and flags a run over the budget.",
+      "severity": "info",
+      "threshold_key": "budget_usd",
+      "threshold": 0,
+      "enabled": true
+    },
+    {
+      "id": "PAR001",
+      "name": "Shard imbalance",
+      "description": "One job of a matrix group runs far longer than the group mean, so the group waits for it.",
+      "severity": "high",
+      "threshold_key": "shard_ratio",
+      "threshold": 1.25,
+      "enabled": true
+    },
+    {
+      "id": "PAR005",
+      "name": "Repeated build step",
+      "description": "The same build step runs in many jobs of one run and could be built once and shared.",
+      "severity": "low",
+      "enabled": true
+    },
+    {
+      "id": "PAR006",
+      "name": "Queue wait",
+      "description": "Jobs spent a long time waiting for a runner before they started.",
+      "severity": "medium",
+      "threshold_key": "queue_min_s",
+      "threshold": 60,
+      "enabled": true
+    },
+    {
+      "id": "REL003",
+      "name": "Timeout risk",
+      "description": "A job has used most of its timeout and may be cancelled before it finishes.",
+      "severity": "high",
+      "threshold_key": "timeout_ratio",
+      "threshold": 0.85,
+      "enabled": true
+    },
+    {
+      "id": "RES002",
+      "name": "CPU saturation",
+      "description": "The runner CPU stayed saturated during a step, so more parallelism will not help.",
+      "severity": "medium",
+      "enabled": true
+    }
+  ],
+  "sinks": [
+    {
+      "id": "step-summary",
+      "kind": "step_summary",
+      "target": "$GITHUB_STEP_SUMMARY",
+      "enabled": true,
+      "last_delivery": {
+        "at": "2026-12-18T15:12:41Z",
+        "status": "ok"
+      }
+    },
+    {
+      "id": "pr-comment",
+      "kind": "pr_comment",
+      "target": "versatile-sh/vtc pull requests",
+      "enabled": true,
+      "last_delivery": {
+        "at": "2026-12-18T14:48:09Z",
+        "status": "ok"
+      }
+    },
+    {
+      "id": "ops-webhook",
+      "kind": "webhook",
+      "target": "https://hooks.example.com/ci-findings",
+      "enabled": false
+    }
+  ]
 }

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
 import { useRunsQuery } from '../../api/api'
 import { href } from '../../app/route'
+import { matchesRepo, useVariables } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
 import { Cell, Empty, ErrorState, Segmented, SearchField, Skeleton } from '../../ui'
 import { usePrsQuery } from '../prs/api'
@@ -19,17 +20,25 @@ export type PanelProps = { spec: PanelSpec }
 const scoped = (repos: RepoCardData[], spec: PanelSpec): RepoCardData[] =>
   spec.repo ? repos.filter((r) => r.repo === spec.repo) : repos
 
+const useFollowed = (): RepoCardData[] => {
+  const { data } = useOverview()
+  const vars = useVariables()
+  return (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars))
+}
+
 const ReposPanel = () => {
   const { data, isLoading, isError, error, refetch } = useOverview()
   const [health, setHealth] = useState<HealthFilter>('all')
   const [search, setSearch] = useState('')
-  const all = data?.repos ?? []
+  const all = useFollowed()
   const counts = healthCounts(all)
   const repos = filterRepos(all, health, search)
   return (
     <Cell
       id="repos"
       title="Repositories"
+      info="Every followed repository with its health, recent runs and open pull requests."
+      data={repos}
       meta={data ? `${repos.length} of ${all.length}` : undefined}
       actions={
         <div className="toolbar">
@@ -113,11 +122,12 @@ const statDefs: Record<StatMetric, StatDef> = {
 }
 
 const StatPanel = ({ spec }: PanelProps) => {
-  const { data, isLoading, isError } = useOverview()
+  const { isLoading, isError } = useOverview()
+  const followed = useFollowed()
   const def = statDefs[spec.metric ?? 'success_rate_7d']
-  const t = totals(scoped(data?.repos ?? [], spec))
+  const t = totals(scoped(followed, spec))
   return (
-    <Cell id={`stat-${spec.id}`} title={def.title} meta={spec.repo}>
+    <Cell id={`stat-${spec.id}`} title={def.title} info={def.hint} meta={spec.repo} data={t}>
       {isLoading ? (
         <Skeleton lines={2} />
       ) : (
@@ -158,9 +168,10 @@ const RepoPrs = ({ repo }: { repo: string }) => {
 }
 
 const PrsPanel = ({ spec }: PanelProps) => {
-  const { data, isLoading, isError, error, refetch } = useOverview()
+  const { isLoading, isError, error, refetch } = useOverview()
+  const followed = useFollowed()
   if (spec.repo) return <RepoPrs repo={spec.repo} />
-  const withPrs = (data?.repos ?? []).filter((r) => r.open_prs > 0)
+  const withPrs = followed.filter((r) => r.open_prs > 0)
   return (
     <Cell id={`prs-${spec.id}`} title="Open pull requests" meta="all repositories">
       {isLoading ? (

@@ -4,7 +4,7 @@
   gap: var(--gutter-card);
   align-items: start;
 }
-@media (max-width: 70rem) {
+@container page (max-width: 62rem) {
   .runs-grid {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -246,10 +246,6 @@
   margin: 0;
   font-size: var(--text-heading);
   font-weight: 600;
-}
-.crumb-alt {
-  display: inline-flex;
-  gap: var(--space-2);
 }
 @media (max-width: 48rem) {
   .cell-head:has(.toolbar) {

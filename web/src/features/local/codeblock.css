@@ -1,0 +1,23 @@
+.codeblock {
+  position: relative;
+  min-inline-size: 0;
+}
+.codeblock-pre {
+  margin: 0;
+  padding: var(--space-3);
+  padding-inline-end: 6.5rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
+  background: var(--sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-body);
+  tab-size: 2;
+  white-space: pre;
+}
+.codeblock-copy {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--space-2);
+}

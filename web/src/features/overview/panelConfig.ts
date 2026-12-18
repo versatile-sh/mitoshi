@@ -5,13 +5,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const isPanelType = (v: unknown): v is PanelType => panelTypes.some((t) => t === v)
 const isMetric = (v: unknown): v is StatMetric => statMetrics.some((m) => m === v)
 
-export const defaultPanels: PanelSpec[] = [
-  { id: 'running', type: 'stat', metric: 'running', span: 3 },
-  { id: 'failed', type: 'stat', metric: 'failed_24h', span: 3 },
-  { id: 'success', type: 'stat', metric: 'success_rate_7d', span: 3 },
-  { id: 'prs', type: 'stat', metric: 'open_prs', span: 3 },
-  { id: 'repos', type: 'repos', span: 12 },
-]
+export const defaultPanels: PanelSpec[] = [{ id: 'repos', type: 'repos', span: 12 }]
 
 const clampSpan = (v: unknown): number => {
   const n = typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 12

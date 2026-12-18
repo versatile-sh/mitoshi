@@ -215,7 +215,15 @@ export type RunSummary = RunRef & {
 
 export type TrendPoint = { run_id: number; created_at: string; duration_s: number; conclusion: string }
 
-export type AppConfig = { mode: 'local' | 'server' | 'demo'; repos: string[]; sampler?: boolean }
+export type AppConfig = {
+  mode: 'local' | 'server' | 'demo'
+  repos: string[]
+  sampler?: boolean
+  user?: string | null
+  linked?: boolean
+  roles?: string[]
+  version?: string
+}
 
 export type LiveEvent<T = unknown> = {
   seq: number

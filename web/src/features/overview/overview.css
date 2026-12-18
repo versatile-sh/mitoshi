@@ -225,3 +225,57 @@
 .repo-pr-list li:last-child {
   border-block-end: 0;
 }
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--gutter-card);
+}
+.tiles > .cell {
+  min-inline-size: 0;
+}
+.tile {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.tile-value {
+  font-family: var(--font-display);
+  font-size: var(--text-display);
+  font-weight: 700;
+  letter-spacing: var(--tracking-display);
+  line-height: var(--leading-tight);
+}
+.tile-value.is-bad {
+  color: var(--danger);
+}
+.tile-sub {
+  overflow: hidden;
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gutter-card);
+  align-items: stretch;
+}
+.pair > .cell {
+  min-inline-size: 0;
+}
+@container page (max-width: 70rem) {
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@container page (max-width: 56rem) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container page (max-width: 40rem) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -1,4 +1,4 @@
-import type { Conclusion, RunSummary, Status } from '../../model/types'
+import type { Conclusion, Finding, RunSummary, Status } from '../../model/types'
 
 export type PrState = 'open' | 'closed' | 'merged'
 export type RollupState = 'success' | 'failure' | 'running' | 'pending' | 'neutral'
@@ -46,4 +46,52 @@ export type Check = {
   annotations_count: number
 }
 
-export type PrDetail = { pr: PrSummary; runs: RunSummary[]; checks: Check[] }
+/** Aggregated cost and resource use of the latest runs on the head commit. */
+export type PrTotals = {
+  wall_s: number
+  queue_s: number
+  runner_s: number
+  billed_min: number
+  cost_usd: number | null
+  cpu_avg: number
+  cpu_p95: number
+  mem_peak: number
+  mem_peak_pct: number
+  read_bytes: number
+  write_bytes: number
+  has_samples: boolean
+}
+
+export type PrJob = {
+  job_id: number
+  name: string
+  status: Status
+  conclusion?: Conclusion
+  duration_s: number
+  progress_pct?: number
+}
+
+export type PrWorkflow = {
+  run_id: number
+  attempt: number
+  workflow: string
+  status: Status
+  conclusion?: Conclusion
+  duration_s: number
+  jobs_done: number
+  jobs_total: number
+  progress_pct?: number
+  jobs: PrJob[]
+}
+
+export type PrFinding = Finding & { run_id: number; attempt: number }
+
+/** Pull request dashboard payload; every field after `checks` is optional so older servers still render. */
+export type PrDetail = {
+  pr: PrSummary
+  runs: RunSummary[]
+  checks: Check[]
+  summary?: PrTotals
+  workflows?: PrWorkflow[]
+  findings?: PrFinding[]
+}

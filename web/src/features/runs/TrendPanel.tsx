@@ -1,4 +1,5 @@
 import { useTrendsQuery } from '../../api/api'
+import { timeQuery, useTimeRange } from '../../app/range'
 import { duration } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
 import { Cell, Empty, Skeleton } from '../../ui'
@@ -6,7 +7,8 @@ import { Cell, Empty, Skeleton } from '../../ui'
 const H = 120
 
 export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] }) => {
-  const { data, isLoading } = useTrendsQuery({ repo }, { skip: !repo })
+  const time = useTimeRange()
+  const { data, isLoading } = useTrendsQuery({ repo, ...timeQuery(time) }, { skip: !repo })
   const points = (data ?? []).slice(-24)
   const max = Math.max(1, ...points.map((p) => p.duration_s))
   const sorted = points.map((p) => p.duration_s).toSorted((a, b) => a - b)
@@ -17,7 +19,11 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
   const w = Math.max(1, points.length)
 
   return (
-    <Cell id="trend" title="Trend" meta={points.length ? `last ${points.length} runs` : undefined}>
+    <Cell
+      id={`trend-${repo.replaceAll('/', '-')}`}
+      title="Trend"
+      meta={points.length ? `last ${points.length} runs` : undefined}
+    >
       {isLoading ? (
         <Skeleton lines={4} />
       ) : points.length === 0 ? (

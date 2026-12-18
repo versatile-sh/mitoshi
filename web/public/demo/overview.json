@@ -1,5 +1,9 @@
 {
   "at": "2026-12-18T15:30:00Z",
+  "summary": {
+    "queue_p50_s": 58,
+    "cost_usd": 41.72
+  },
   "repos": [
     {
       "repo": "versatile-sh/vtc",

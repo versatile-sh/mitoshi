@@ -1,9 +1,15 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Button } from './Button'
 
-export type DialogProps = { open: boolean; onClose: () => void; title: string; children: ReactNode }
+export type DialogProps = {
+  open: boolean
+  onClose: () => void
+  title: string
+  size?: 'md' | 'lg'
+  children: ReactNode
+}
 
-export const Dialog = ({ open, onClose, title, children }: DialogProps) => {
+export const Dialog = ({ open, onClose, title, size = 'md', children }: DialogProps) => {
   const ref = useRef<HTMLDialogElement>(null)
   const id = useId()
   useEffect(() => {
@@ -15,7 +21,7 @@ export const Dialog = ({ open, onClose, title, children }: DialogProps) => {
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={size === 'lg' ? 'dialog dialog-lg' : 'dialog'}
       aria-labelledby={id}
       onClose={onClose}
       onClick={(e) => {

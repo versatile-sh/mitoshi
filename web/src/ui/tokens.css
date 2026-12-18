@@ -65,6 +65,10 @@
   --row-height: 2.25rem;
   --control-height: 2rem;
   --header-height: 3rem;
+  --nav-width: 16rem;
+  --nav-rail-width: 4.5rem;
+  --page-wide: 110rem;
+  --page-narrow: 60rem;
 
   --radius-bubble: 0.75rem;
   --radius-tail: 0.1875rem;

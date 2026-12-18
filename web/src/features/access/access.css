@@ -1,0 +1,28 @@
+.ac-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.ac-conds {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ac-conds li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.ac-label {
+  font-size: var(--text-meta);
+}
+.ac-nowrap {
+  white-space: nowrap;
+}
+.ac-top td {
+  vertical-align: top;
+}
