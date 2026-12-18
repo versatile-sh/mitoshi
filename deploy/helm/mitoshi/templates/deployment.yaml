@@ -1,18 +1,18 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "va.fullname" . }}
+  name: {{ include "mitoshi.fullname" . }}
   labels:
-    {{- include "va.labels" . | nindent 4 }}
+    {{- include "mitoshi.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      {{- include "va.selector" . | nindent 6 }}
+      {{- include "mitoshi.selector" . | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "va.labels" . | nindent 8 }}
+        {{- include "mitoshi.labels" . | nindent 8 }}
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- with .Values.podAnnotations }}
@@ -71,7 +71,7 @@ spec:
       volumes:
         - name: config
           configMap:
-            name: {{ include "va.fullname" . }}
+            name: {{ include "mitoshi.fullname" . }}
         - name: github-app
           secret:
             secretName: {{ .Values.secrets.privateKeySecretName }}

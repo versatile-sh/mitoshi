@@ -36,7 +36,7 @@
 ## Terminal behaviour
 
 - `NO_COLOR` (any non-empty value) and `TERM=dumb` switch colors off; the screens stay readable through glyphs and the `>` selection marker.
-- Colors come from `internal/tui/palette.go`: accent `#c6f432` on ink `#0e1116`, paper `#f5f5f2`, the same tokens as the web dashboard.
+- Colors come from `internal/tui/palette.go`: ink `#0e1116` and paper `#f5f5f2`, monochrome like the web dashboard tokens.
 - 80 columns is the design minimum; narrower terminals drop columns and clip lines but never wrap.
 - Copy uses the OSC 52 escape, so it reaches the local clipboard over SSH. Inside tmux the sequence is wrapped for passthrough (`set -g allow-passthrough on`). A payload over 100 kB is refused.
 - Text that came from CI (titles, branches, step names) has control characters and bidirectional marks replaced before drawing, so a hostile title cannot move the cursor or write to the clipboard.

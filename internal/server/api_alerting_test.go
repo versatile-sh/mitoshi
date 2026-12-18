@@ -36,7 +36,7 @@ func TestDetectorCatalogIsDescribed(t *testing.T) {
 }
 
 func TestAlertingReportsConfig(t *testing.T) {
-	t.Setenv("VA_TEST_ALERT_URL", "https://hooks.example.com/services/secret")
+	t.Setenv("MITOSHI_TEST_ALERT_URL", "https://hooks.example.com/services/secret")
 	ac := config.Default()
 	ac.Path = "/home/someone/work/mitoshi.yaml"
 	ac.Disable = []string{"PAR005"}
@@ -46,7 +46,7 @@ func TestAlertingReportsConfig(t *testing.T) {
 		StepName: "(?i)docker build", Numeric: map[string]string{"duration_s": ">120"},
 	}}
 	ac.Detectors = []config.External{{Exec: "/opt/tools/my-detector", Args: []string{"--token=abc"}, ID: "EXT:mine"}}
-	ac.Sinks = []notify.Spec{{Type: notify.TypeSlack, URLEnv: "VA_TEST_ALERT_URL", On: []string{"failure"}}}
+	ac.Sinks = []notify.Spec{{Type: notify.TypeSlack, URLEnv: "MITOSHI_TEST_ALERT_URL", On: []string{"failure"}}}
 	s := newTestServer(t, newFakeHub(), nil, Options{Actions: ac})
 	rec := do(s.Handler(), http.MethodGet, "/api/alerting", nil)
 	if rec.Code != http.StatusOK {
@@ -88,7 +88,7 @@ func TestAlertingReportsConfig(t *testing.T) {
 	if len(out.External) != 1 || out.External[0].Program != "my-detector" || out.External[0].ID != "EXT:mine" {
 		t.Fatalf("external = %+v", out.External)
 	}
-	if len(out.Sinks) != 1 || out.Sinks[0].Target != "hooks.example.com" || out.Sinks[0].URLEnv != "VA_TEST_ALERT_URL" || !strings.Contains(out.Sinks[0].YAML, "type: slack") {
+	if len(out.Sinks) != 1 || out.Sinks[0].Target != "hooks.example.com" || out.Sinks[0].URLEnv != "MITOSHI_TEST_ALERT_URL" || !strings.Contains(out.Sinks[0].YAML, "type: slack") {
 		t.Fatalf("sinks = %+v", out.Sinks)
 	}
 }

@@ -3,7 +3,7 @@ import { usePersisted } from './usePersisted'
 
 export type RunViewMode = 'timeline' | 'canvas'
 
-const KEY = 'va-run-view'
+const KEY = 'mitoshi-run-view'
 
 const MODES: readonly RunViewMode[] = ['timeline', 'canvas']
 

@@ -21,9 +21,9 @@ export type UiState = {
 }
 
 export const STORAGE = {
-  theme: 'va-theme',
-  sidebar: 'va-sidebar',
-  pins: 'va-pins',
+  theme: 'mitoshi-theme',
+  sidebar: 'mitoshi-sidebar',
+  pins: 'mitoshi-pins',
 } as const
 
 const initialTheme = (): Theme => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')

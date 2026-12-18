@@ -79,7 +79,7 @@ All success bodies are JSON in the documented shape, never wrapped. An `attempt`
 Every error is an RFC 9457 `application/problem+json` body and every response, success or error, carries `X-Request-Id` (an inbound value matching `[A-Za-z0-9._-]{8,64}` is kept, otherwise one is generated):
 
 ```json
-{"type":"https://versatile.sh/problems/<code>","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"...","retry_after_s":30}
+{"type":"https://mitoshi.versatile.sh/problems/<code>","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"...","retry_after_s":30}
 ```
 
 `code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `retry_after_s` appears only with `rate_limited` and mirrors `Retry-After`. A GitHub rate limit reached while serving a request is `429 rate_limited`; any other upstream failure is `502 upstream_unavailable`. Go: `model.Problem`, `model.NewProblem`.
@@ -132,9 +132,9 @@ The sampler writes one `model.Sample` per line to its `--out` file in every mode
 | --- | --- | --- |
 | `checkrun` | Creates its own check run named `mitoshi sampler · <job>` and updates its `output.text` at most every 30 s with the downsampled series, base64 of gzip of NDJSON between `<!-- va:samples` and `-->` | `sampler.GitHubSamples` reads check runs of the run's head SHA |
 | `otlp` | POSTs NDJSON batches to `--endpoint`/api/ingest every 5 s with the OIDC token | the server's `/api/ingest` |
-| `none` | File only; the action uploads it as artifact `va-samples-<suffix>` at the end (`<suffix>` is the action's `artifact-suffix`, default `<job>-<attempt>-<runner name>`) | `sampler.GitHubSamples` reads artifacts after the job |
+| `none` | File only; the action uploads it as artifact `mitoshi-samples-<suffix>` at the end (`<suffix>` is the action's `artifact-suffix`, default `<job>-<attempt>-<runner name>`) | `sampler.GitHubSamples` reads artifacts after the job |
 
-The sampler stops when `--stop` writes the stop file `va-sampler.stop` in `$RUNNER_TEMP`; its pid file is `va-sampler.pid` and its log `va-sampler.log` in the same directory. A `403` from the check-run API (an `APIError` with status 403) turns the relay off with one warning and keeps the file and artifact.
+The sampler stops when `--stop` writes the stop file `mitoshi-sampler.stop` in `$RUNNER_TEMP`; its pid file is `mitoshi-sampler.pid` and its log `mitoshi-sampler.log` in the same directory. A `403` from the check-run API (an `APIError` with status 403) turns the relay off with one warning and keeps the file and artifact.
 
 ## Units
 

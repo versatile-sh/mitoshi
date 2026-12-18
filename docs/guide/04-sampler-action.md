@@ -59,7 +59,7 @@ With `version` set, the action downloads the release binary, checks its SHA-256 
 
 | Relay | How the dashboard gets the samples |
 |---|---|
-| `none` | The job uploads the artifact `va-samples-<suffix>` (7 days) at `stop`; Mitoshi reads it after the job |
+| `none` | The job uploads the artifact `mitoshi-samples-<suffix>` (7 days) at `stop`; Mitoshi reads it after the job |
 | `checkrun` | A check run `mitoshi sampler · <job>` is updated every 30 s with the downsampled series, so the data is live and survives without a server |
 | `otlp` | NDJSON batches every 5 s to `<endpoint>/api/ingest`, authenticated with the job's OIDC token; for a [team server](06-team-server.md) |
 

@@ -27,7 +27,7 @@ rules:
     action: "Use cache-from"
 
 sinks:
-  - { type: slack, url_env: VA_SLACK_URL, on: [failure, "finding:high"] }
+  - { type: slack, url_env: MITOSHI_SLACK_URL, on: [failure, "finding:high"] }
 
 dashboard:
   panels:
@@ -83,7 +83,7 @@ The program receives one JSON line on stdin (`mitoshi/external/1`) and prints on
 
 ```yaml
 sinks:
-  - { type: webhook, url_env: VA_HOOK_URL, secret_env: VA_HOOK_SECRET, on: [failure, regression] }
+  - { type: webhook, url_env: MITOSHI_HOOK_URL, secret_env: MITOSHI_HOOK_SECRET, on: [failure, regression] }
 ```
 
 `type` is `webhook` (signed JSON), `slack` or `generic`. The URL is a secret, so it is read from the environment variable named by `url_env` and must be `https`. `on` takes `failure`, `regression` and `finding:<severity>`. Each event is sent once per sink and run attempt, with retries and a signature header; details and the body format are in [CONFIG.md](../CONFIG.md#sinks). `analyze` never sends notifications.

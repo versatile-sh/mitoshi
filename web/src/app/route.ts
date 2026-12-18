@@ -179,7 +179,7 @@ export const repoOf = (r: Route): string | null => ('repo' in r ? r.repo : null)
 
 export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
 
-const LAST_REPO = 'va-repo'
+const LAST_REPO = 'mitoshi-repo'
 
 const legacyHeads = new Set(Object.keys(tabAliases))
 

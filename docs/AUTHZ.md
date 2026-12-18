@@ -14,10 +14,10 @@ A person signs in with GitHub OAuth, or with a company identity provider (Okta, 
     "provider": "oidc",
     "issuer": "https://idp.example.com/realms/acme",
     "client_id": "mitoshi",
-    "client_secret_env": "VA_IDP_SECRET",
+    "client_secret_env": "MITOSHI_IDP_SECRET",
     "groups_claim": "groups",
     "scopes": ["openid", "email", "profile"],
-    "scim_token_env": "VA_SCIM_TOKEN"
+    "scim_token_env": "MITOSHI_SCIM_TOKEN"
   },
   "policy_file": "/etc/mitoshi/policy.json"
 }

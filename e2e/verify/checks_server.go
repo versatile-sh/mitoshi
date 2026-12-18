@@ -101,7 +101,7 @@ func serverChecks() []check {
 			}
 			got := map[string]float64{}
 			for _, k := range []string{"accepted", "bad_signature", "duplicate"} {
-				got[k] = metricValue(string(r.body), "va_webhook_deliveries_total", "result", k)
+				got[k] = metricValue(string(r.body), "mitoshi_webhook_deliveries_total", "result", k)
 			}
 			if got["accepted"] < 2 || got["bad_signature"] < 1 || got["duplicate"] < 1 {
 				return skip, fmt.Sprintf("counters %v: run e2e/webhook-replay first", got)

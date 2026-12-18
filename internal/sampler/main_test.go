@@ -24,10 +24,10 @@ func TestParseFlagsDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.interval != 2*time.Second || c.out != filepath.Join("/tmp/rt", "va-samples.ndjson") || c.relay != "none" || c.progressFormat != "auto" {
+	if c.interval != 2*time.Second || c.out != filepath.Join("/tmp/rt", "mitoshi-samples.ndjson") || c.relay != "none" || c.progressFormat != "auto" {
 		t.Fatalf("got %+v", c)
 	}
-	if c.pidFile(func(string) string { return "/tmp/rt" }) != filepath.Join("/tmp/rt", "va-sampler.pid") {
+	if c.pidFile(func(string) string { return "/tmp/rt" }) != filepath.Join("/tmp/rt", "mitoshi-sampler.pid") {
 		t.Fatal("pid file")
 	}
 }

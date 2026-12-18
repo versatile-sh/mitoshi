@@ -83,7 +83,7 @@ func TestExternalFindingsAreTaggedAndSanitized(t *testing.T) {
 }
 
 func TestExternalEnvironmentIsScrubbed(t *testing.T) {
-	t.Setenv("VA_SECRET_TOKEN", "hunter2")
+	t.Setenv("MITOSHI_SECRET_TOKEN", "hunter2")
 	t.Setenv("GITHUB_TOKEN", "ghs_x")
 	r := ruleRun()
 	fs := externalDetector(t, "env", 5*time.Second).Detect(model.Input{Run: r, Now: r.ObservedAt})
@@ -124,7 +124,7 @@ func TestExternalFailuresBecomeOneInfoFinding(t *testing.T) {
 
 func TestExternalMissingProgramFails(t *testing.T) {
 	t.Parallel()
-	e, err := detect.NewExternal("EXT:gone", "/nonexistent/va-detector", nil, nil)
+	e, err := detect.NewExternal("EXT:gone", "/nonexistent/mitoshi-detector", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

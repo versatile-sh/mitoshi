@@ -29,7 +29,7 @@ func TestNewProblemJSONShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]any{
-		"type": "https://versatile.sh/problems/not_found", "title": "Not Found", "status": float64(404),
+		"type": "https://mitoshi.versatile.sh/problems/not_found", "title": "Not Found", "status": float64(404),
 		"detail": "no such run", "code": "not_found", "instance": "/api/run", "request_id": "req-1",
 	}
 	for k, v := range want {

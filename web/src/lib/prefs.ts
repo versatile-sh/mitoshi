@@ -14,12 +14,12 @@ export type Prefs = {
 }
 
 export const PREF_KEYS = {
-  density: 'va-density',
-  timezone: 'va-timezone',
-  numberLocale: 'va-numbers',
-  durationFormat: 'va-duration',
-  range: 'va-range',
-  refresh: 'va-refresh',
+  density: 'mitoshi-density',
+  timezone: 'mitoshi-timezone',
+  numberLocale: 'mitoshi-numbers',
+  durationFormat: 'mitoshi-duration',
+  range: 'mitoshi-range',
+  refresh: 'mitoshi-refresh',
 } as const
 
 export const NUMBER_LOCALES = ['auto', 'en-US', 'pt-BR', 'de-DE', 'fr-FR'] as const

@@ -67,10 +67,10 @@ func newID() string {
 
 func plan(secret, id string) []step {
 	return []step{
-		{"workflow_run valid", "workflow_run.json", "workflow_run", secret, "va-e2e-run-" + id, 202, "accepted"},
-		{"workflow_job valid", "workflow_job.json", "workflow_job", secret, "va-e2e-job-" + id, 202, "accepted"},
-		{"workflow_run bad signature", "workflow_run.json", "workflow_run", secret + "-wrong", "va-e2e-bad-" + id, 401, ""},
-		{"workflow_run duplicate", "workflow_run.json", "workflow_run", secret, "va-e2e-run-" + id, 202, "duplicate"},
+		{"workflow_run valid", "workflow_run.json", "workflow_run", secret, "mitoshi-e2e-run-" + id, 202, "accepted"},
+		{"workflow_job valid", "workflow_job.json", "workflow_job", secret, "mitoshi-e2e-job-" + id, 202, "accepted"},
+		{"workflow_run bad signature", "workflow_run.json", "workflow_run", secret + "-wrong", "mitoshi-e2e-bad-" + id, 401, ""},
+		{"workflow_run duplicate", "workflow_run.json", "workflow_run", secret, "mitoshi-e2e-run-" + id, 202, "duplicate"},
 	}
 }
 

@@ -42,7 +42,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.tool_cache }}/mitoshi
-        key: va-sampler-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
+        key: mitoshi-sampler-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
     - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
@@ -51,64 +51,64 @@ runs:
     - if: inputs.command == 'start'
       shell: bash
       env:
-        VA_ACTION_ROOT: ${{ github.action_path }}/..
-        VA_VERSION: ${{ inputs.version }}
-        VA_CACHE: ${{ runner.tool_cache }}/mitoshi
-        VA_RELAY: ${{ inputs.relay }}
-        VA_ENDPOINT: ${{ inputs.endpoint }}
-        VA_INTERVAL: ${{ inputs.interval }}
-        VA_PROGRESS_FILE: ${{ inputs.progress-file }}
-        VA_PROGRESS_FORMAT: ${{ inputs.progress-format }}
+        MITOSHI_ACTION_ROOT: ${{ github.action_path }}/..
+        MITOSHI_VERSION: ${{ inputs.version }}
+        MITOSHI_CACHE: ${{ runner.tool_cache }}/mitoshi
+        MITOSHI_RELAY: ${{ inputs.relay }}
+        MITOSHI_ENDPOINT: ${{ inputs.endpoint }}
+        MITOSHI_INTERVAL: ${{ inputs.interval }}
+        MITOSHI_PROGRESS_FILE: ${{ inputs.progress-file }}
+        MITOSHI_PROGRESS_FORMAT: ${{ inputs.progress-format }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
         bin="$(command -v mitoshi || true)"
-        if [ -z "$bin" ] && [ -n "$VA_VERSION" ]; then
-          bin="$(bash "$VA_ACTION_ROOT/action/fetch.sh" "$VA_VERSION" "$VA_CACHE" || true)"
+        if [ -z "$bin" ] && [ -n "$MITOSHI_VERSION" ]; then
+          bin="$(bash "$MITOSHI_ACTION_ROOT/action/fetch.sh" "$MITOSHI_VERSION" "$MITOSHI_CACHE" || true)"
           if [ -z "$bin" ]; then
-            echo "::warning::mitoshi: could not download or verify the prebuilt sampler $VA_VERSION; building from source"
+            echo "::warning::mitoshi: could not download or verify the prebuilt sampler $MITOSHI_VERSION; building from source"
           fi
         fi
         if [ -z "$bin" ]; then
           ext=""
           if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
           bin="$RUNNER_TEMP/mitoshi$ext"
-          if ! (cd "$VA_ACTION_ROOT" && go build -trimpath -o "$bin" ./cmd/mitoshi); then
+          if ! (cd "$MITOSHI_ACTION_ROOT" && go build -trimpath -o "$bin" ./cmd/mitoshi); then
             echo "::warning::mitoshi: could not build the sampler (the job needs Go, or set setup-go: true); sampling is off"
             exit 0
           fi
-          if [ -n "$VA_VERSION" ]; then
-            slot="$(bash "$VA_ACTION_ROOT/action/fetch.sh" --slot "$VA_VERSION" "$VA_CACHE" || true)"
+          if [ -n "$MITOSHI_VERSION" ]; then
+            slot="$(bash "$MITOSHI_ACTION_ROOT/action/fetch.sh" --slot "$MITOSHI_VERSION" "$MITOSHI_CACHE" || true)"
             if [ -n "$slot" ]; then mkdir -p "$slot" && cp "$bin" "$slot/" || true; fi
           fi
         fi
-        echo "$bin" > "$RUNNER_TEMP/va-bin"
-        args=(sample --background --interval "$VA_INTERVAL" --relay "$VA_RELAY" --progress-format "$VA_PROGRESS_FORMAT")
-        if [ -n "$VA_ENDPOINT" ]; then args+=(--endpoint "$VA_ENDPOINT"); fi
-        if [ -n "$VA_PROGRESS_FILE" ]; then args+=(--progress-file "$VA_PROGRESS_FILE"); fi
+        echo "$bin" > "$RUNNER_TEMP/mitoshi-bin"
+        args=(sample --background --interval "$MITOSHI_INTERVAL" --relay "$MITOSHI_RELAY" --progress-format "$MITOSHI_PROGRESS_FORMAT")
+        if [ -n "$MITOSHI_ENDPOINT" ]; then args+=(--endpoint "$MITOSHI_ENDPOINT"); fi
+        if [ -n "$MITOSHI_PROGRESS_FILE" ]; then args+=(--progress-file "$MITOSHI_PROGRESS_FILE"); fi
         "$bin" "${args[@]}" || true
     - if: inputs.command == 'stop' && always()
       shell: bash
       env:
-        VA_SUMMARY: ${{ inputs.summary }}
+        MITOSHI_SUMMARY: ${{ inputs.summary }}
       run: |
-        if [ ! -f "$RUNNER_TEMP/va-bin" ]; then exit 0; fi
+        if [ ! -f "$RUNNER_TEMP/mitoshi-bin" ]; then exit 0; fi
         args=(sample --stop)
-        if [ "$VA_SUMMARY" = "true" ]; then args+=(--summary); fi
-        "$(cat "$RUNNER_TEMP/va-bin")" "${args[@]}" || true
+        if [ "$MITOSHI_SUMMARY" = "true" ]; then args+=(--summary); fi
+        "$(cat "$RUNNER_TEMP/mitoshi-bin")" "${args[@]}" || true
     - if: inputs.command == 'stop' && always()
       id: suffix
       shell: bash
       env:
-        VA_SUFFIX: ${{ inputs.artifact-suffix }}
-        VA_JOB: ${{ github.job }}
-        VA_ATTEMPT: ${{ github.run_attempt }}
+        MITOSHI_SUFFIX: ${{ inputs.artifact-suffix }}
+        MITOSHI_JOB: ${{ github.job }}
+        MITOSHI_ATTEMPT: ${{ github.run_attempt }}
       run: |
-        raw="${VA_SUFFIX:-$VA_JOB-$VA_ATTEMPT-${RUNNER_NAME:-runner}}"
+        raw="${MITOSHI_SUFFIX:-$MITOSHI_JOB-$MITOSHI_ATTEMPT-${RUNNER_NAME:-runner}}"
         echo "value=$(printf '%s' "$raw" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"
     - if: inputs.command == 'stop' && always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: va-samples-${{ steps.suffix.outputs.value }}
-        path: ${{ runner.temp }}/va-samples.ndjson
+        name: mitoshi-samples-${{ steps.suffix.outputs.value }}
+        path: ${{ runner.temp }}/mitoshi-samples.ndjson
         retention-days: 7
         if-no-files-found: ignore

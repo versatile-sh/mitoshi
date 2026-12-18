@@ -79,7 +79,7 @@ jobs:
           command: stop
           artifact-suffix: overhead-sampler
       - name: Keep the sampler samples
-        run: cp "$RUNNER_TEMP/va-samples.ndjson" "$RUNNER_TEMP/out/samples.ndjson"
+        run: cp "$RUNNER_TEMP/mitoshi-samples.ndjson" "$RUNNER_TEMP/out/samples.ndjson"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: overhead-sampled

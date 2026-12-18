@@ -58,7 +58,7 @@ func backends() []backend {
 		{"memory", func(t *testing.T) model.Store { return mustOpen(t, "memory") }},
 		{"file", func(t *testing.T) model.Store { return mustOpen(t, "file:"+t.TempDir()) }},
 	}
-	if dsn := os.Getenv("VA_TEST_POSTGRES_DSN"); dsn != "" {
+	if dsn := os.Getenv("MITOSHI_TEST_POSTGRES_DSN"); dsn != "" {
 		list = append(list, backend{"postgres", func(t *testing.T) model.Store { return mustOpen(t, appRoleDSN(t, dsn)) }})
 	}
 	return list

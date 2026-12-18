@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { readStored, writeStored } from '../app/persist'
 
-const KEY = 'va-nav-sections'
+const KEY = 'mitoshi-nav-sections'
 
 const CLOSED_BY_DEFAULT: ReadonlySet<string> = new Set(['admin', 'recent'])
 

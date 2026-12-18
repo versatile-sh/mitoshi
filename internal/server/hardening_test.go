@@ -37,7 +37,7 @@ func TestDiagProblemSharesTheEnvelope(t *testing.T) {
 	rec := httptest.NewRecorder()
 	problemFail(rec, req, http.StatusUnauthorized, "login required")
 	m := decode(t, rec)
-	if m["code"] != "unauthenticated" || m["type"] != "https://versatile.sh/problems/unauthenticated" {
+	if m["code"] != "unauthenticated" || m["type"] != "https://mitoshi.versatile.sh/problems/unauthenticated" {
 		t.Errorf("401 = %v", m)
 	}
 	rec = httptest.NewRecorder()

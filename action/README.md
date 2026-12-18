@@ -42,7 +42,7 @@ With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the
 | `setup-go` | `false` | install Go first, only when `version` is empty |
 | `version` | | release (`X.Y.Z`) whose prebuilt sampler is downloaded; empty builds from source |
 
-`stop` also uploads the samples as the artifact `va-samples-<suffix>` (7 days), which the dashboard reads when no live relay ran.
+`stop` also uploads the samples as the artifact `mitoshi-samples-<suffix>` (7 days), which the dashboard reads when no live relay ran.
 
 ## Permissions
 

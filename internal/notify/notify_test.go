@@ -116,8 +116,8 @@ func start(t *testing.T, specs []notify.Spec, vars map[string]string, o notify.O
 func TestWebhookIsSignedAndCarriesTheRun(t *testing.T) {
 	t.Parallel()
 	rec := newRecorder(t)
-	spec := notify.Spec{Type: notify.TypeWebhook, URLEnv: "VA_HOOK_URL", On: []string{"failure"}}
-	n, _ := start(t, []notify.Spec{spec}, map[string]string{"VA_HOOK_URL": rec.srv.URL, "VA_HOOK_URL_SECRET": "s3cret"}, notify.Options{})
+	spec := notify.Spec{Type: notify.TypeWebhook, URLEnv: "MITOSHI_HOOK_URL", On: []string{"failure"}}
+	n, _ := start(t, []notify.Spec{spec}, map[string]string{"MITOSHI_HOOK_URL": rec.srv.URL, "MITOSHI_HOOK_URL_SECRET": "s3cret"}, notify.Options{})
 	n.Observe(view(7, model.ConclusionFailure, finding("FAIL001", "high")))
 	d := rec.next(t)
 	ts := d.header.Get(notify.HeaderTimestamp)

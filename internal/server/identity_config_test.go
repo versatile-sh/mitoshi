@@ -13,12 +13,12 @@ import (
 )
 
 func oidcConfigDoc(identity string) string {
-	return strings.Replace(validConfig, `"session_key_env": "VA_SESSION_KEY"`,
-		`"session_key_env": "VA_SESSION_KEY", "policy_file": "/etc/va/policy.json", "identity": `+identity, 1)
+	return strings.Replace(validConfig, `"session_key_env": "MITOSHI_SESSION_KEY"`,
+		`"session_key_env": "MITOSHI_SESSION_KEY", "policy_file": "/etc/va/policy.json", "identity": `+identity, 1)
 }
 
 const goodIdentity = `{"provider": "oidc", "issuer": "https://idp.example.com/realms/acme", "client_id": "va",
-  "client_secret_env": "VA_IDP_SECRET", "groups_claim": "roles", "scopes": ["openid", "email"], "scim_token_env": "VA_SCIM_TOKEN"}`
+  "client_secret_env": "MITOSHI_IDP_SECRET", "groups_claim": "roles", "scopes": ["openid", "email"], "scim_token_env": "MITOSHI_SCIM_TOKEN"}`
 
 func TestIdentityDefaultsToGitHub(t *testing.T) {
 	t.Parallel()
@@ -41,19 +41,19 @@ func TestIdentityOIDCConfigAndSecrets(t *testing.T) {
 		t.Fatalf("config = %+v", c)
 	}
 	env := map[string]string{
-		"VA_WEBHOOK_SECRET": "w", "VA_CLIENT_SECRET": "c", "VA_SESSION_KEY": strings.Repeat("k", 32),
-		"VA_IDP_SECRET": "idp", "VA_SCIM_TOKEN": strings.Repeat("s", 32),
+		"MITOSHI_WEBHOOK_SECRET": "w", "MITOSHI_CLIENT_SECRET": "c", "MITOSHI_SESSION_KEY": strings.Repeat("k", 32),
+		"MITOSHI_IDP_SECRET": "idp", "MITOSHI_SCIM_TOKEN": strings.Repeat("s", 32),
 	}
 	s, err := c.Resolve(func(k string) string { return env[k] })
 	if err != nil || s.IDPSecret != "idp" || s.SCIMToken != strings.Repeat("s", 32) {
 		t.Fatalf("secrets = %+v err=%v", s, err)
 	}
-	env["VA_SCIM_TOKEN"] = "short"
+	env["MITOSHI_SCIM_TOKEN"] = "short"
 	if _, err := c.Resolve(func(k string) string { return env[k] }); err == nil {
 		t.Fatal("short SCIM token accepted")
 	}
-	env["VA_SCIM_TOKEN"] = strings.Repeat("s", 32)
-	env["VA_IDP_SECRET"] = ""
+	env["MITOSHI_SCIM_TOKEN"] = strings.Repeat("s", 32)
+	env["MITOSHI_IDP_SECRET"] = ""
 	if _, err := c.Resolve(func(k string) string { return env[k] }); err == nil {
 		t.Fatal("missing IDP secret accepted")
 	}
@@ -67,8 +67,8 @@ func TestIdentityConfigRefusals(t *testing.T) {
 		{"unknown provider", strings.Replace(goodIdentity, `"oidc"`, `"saml"`, 1), "provider"},
 		{"http issuer", strings.Replace(goodIdentity, "https://idp", "http://idp", 1), "https"},
 		{"no client id", strings.Replace(goodIdentity, `"client_id": "va"`, `"client_id": ""`, 1), "client_id"},
-		{"literal secret", strings.Replace(goodIdentity, `"VA_IDP_SECRET"`, `"s3cr3t-literal-value"`, 1), "client_secret_env"},
-		{"literal scim token", strings.Replace(goodIdentity, `"VA_SCIM_TOKEN"`, `"scim-literal"`, 1), "scim_token_env"},
+		{"literal secret", strings.Replace(goodIdentity, `"MITOSHI_IDP_SECRET"`, `"s3cr3t-literal-value"`, 1), "client_secret_env"},
+		{"literal scim token", strings.Replace(goodIdentity, `"MITOSHI_SCIM_TOKEN"`, `"scim-literal"`, 1), "scim_token_env"},
 		{"no openid scope", strings.Replace(goodIdentity, `"openid", `, "", 1), "openid"},
 	}
 	for _, tc := range tests {
@@ -81,7 +81,7 @@ func TestIdentityConfigRefusals(t *testing.T) {
 	if _, err := ParseConfig(strings.NewReader(noPolicy)); err == nil || !strings.Contains(err.Error(), "policy_file") {
 		t.Errorf("oidc without policy: %v", err)
 	}
-	scimOnGitHub := oidcConfigDoc(`{"provider": "github", "scim_token_env": "VA_SCIM_TOKEN"}`)
+	scimOnGitHub := oidcConfigDoc(`{"provider": "github", "scim_token_env": "MITOSHI_SCIM_TOKEN"}`)
 	if _, err := ParseConfig(strings.NewReader(scimOnGitHub)); err == nil {
 		t.Error("scim token accepted with provider github")
 	}

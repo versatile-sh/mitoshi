@@ -63,7 +63,7 @@ mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --
 | Flag | Default | Meaning |
 |---|---|---|
 | `--interval` | `2s` | Time between samples |
-| `--out` | `va-samples.ndjson` in the temp directory | NDJSON output file |
+| `--out` | `mitoshi-samples.ndjson` in the temp directory | NDJSON output file |
 | `--relay` | `none` | `checkrun`, `otlp` or `none` |
 | `--endpoint` | | Ingest server URL for `otlp` |
 | `--background` | `false` | Detach and return at once |

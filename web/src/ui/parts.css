@@ -248,20 +248,6 @@
   padding: var(--space-6) var(--gutter-page) var(--space-6);
   grid-template-columns: minmax(0, 1fr);
 }
-.page-fill {
-  min-inline-size: 0;
-}
-@media (min-width: 48rem) and (min-height: 36rem) {
-  .page-fit {
-    flex: 1;
-    grid-template-rows: auto minmax(0, 1fr);
-    min-block-size: 0;
-    overflow: clip;
-  }
-  .page-fill {
-    min-block-size: 0;
-  }
-}
 .page-narrow {
   max-inline-size: var(--page-narrow);
 }
