@@ -1,6 +1,7 @@
 import { api } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
+import { useScopeRepo } from '../../app/route'
 import { useVariables } from '../../app/variables'
 import { isRunSummaries } from '../../model/guards'
 import { newestFirst, scopeRuns } from './derive'
@@ -38,9 +39,11 @@ export const useRepoList = (): string[] => {
   )
 }
 
-/** Every run of every followed repository, filtered by the URL variables and, outside demo mode, the time range. */
+/** Every run of every followed repository (of the open repository inside a repository scope), filtered by the URL variables and, outside demo mode, the time range. */
 export const useFleetRuns = () => {
-  const repos = useRepoList()
+  const followed = useRepoList()
+  const scope = useScopeRepo()
+  const repos = useMemo(() => (scope ? [scope] : followed), [scope, followed])
   const vars = useVariables()
   const time = useTimeRange()
   const { mode } = useConfig()

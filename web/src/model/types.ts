@@ -207,11 +207,13 @@ export type RunSummary = RunRef & {
   conclusion?: Conclusion
   created_at: string
   duration_s: number
+  queue_s?: number
   jobs_done: number
   jobs_total: number
   findings: number
   top_severity?: Severity | ''
   trend?: Trend
+  cost_usd?: number | null
 }
 
 export type TrendPoint = { run_id: number; created_at: string; duration_s: number; conclusion: string }

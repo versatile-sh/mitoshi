@@ -1,3 +1,6 @@
+.al-page {
+  --fit-rows: auto auto minmax(0, 1fr);
+}
 .al-note {
   display: flex;
   align-items: flex-start;
@@ -13,23 +16,132 @@
   flex: none;
   margin-block-start: 2px;
 }
-.al-table.dt-wrap {
-  margin-block-start: 0;
+.al-sections {
+  display: grid;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+.al-section {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.al-h {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.al-cat {
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+.al-blurb {
+  max-inline-size: var(--measure);
+  margin: 0;
+  font-size: var(--text-label);
+}
+.al-none {
+  margin: 0;
+  font-size: var(--text-label);
+}
+.al-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--line);
+  list-style: none;
+}
+.al-item {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding-block: var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+.al-item-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.al-id {
+  flex: none;
+  min-inline-size: 4.5rem;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+.al-title {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.al-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+.al-summary,
+.al-facts {
+  max-inline-size: var(--measure);
+  margin: 0;
+  padding-inline-start: calc(4.5rem + var(--space-3));
+  font-size: var(--text-label);
+}
+.al-facts {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.al-over {
+  color: var(--fg-soft);
+}
+.al-yaml {
+  padding-inline-start: calc(4.5rem + var(--space-3));
+  font-size: var(--text-meta);
+}
+.al-yaml > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+.al-yaml > summary::-webkit-details-marker {
+  display: none;
+}
+.al-yaml > summary:hover {
+  color: var(--fg);
+}
+.al-yaml[open] > summary .icon {
+  transform: rotate(90deg);
+}
+.al-yaml .codeblock {
+  margin-block-start: var(--space-2);
 }
 .al-nowrap {
   white-space: nowrap;
-}
-.al-sub {
-  display: block;
-  font-size: var(--text-meta);
 }
 .al-what {
   min-inline-size: 16rem;
   max-inline-size: 36rem;
   overflow-wrap: anywhere;
 }
-.al-delivery {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+@media (max-width: 40rem) {
+  .al-summary,
+  .al-facts,
+  .al-yaml {
+    padding-inline-start: 0;
+  }
+  .al-item-head {
+    flex-wrap: wrap;
+  }
 }

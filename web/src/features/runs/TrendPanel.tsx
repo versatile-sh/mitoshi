@@ -1,15 +1,28 @@
 import { useTrendsQuery } from '../../api/api'
 import { timeQuery, useTimeRange } from '../../app/range'
 import { duration } from '../../lib/format'
-import type { RunSummary } from '../../model/types'
-import { Cell, Empty, Skeleton } from '../../ui'
+import type { RunSummary, TrendPoint } from '../../model/types'
+import { Cell, Empty, ErrorState, Skeleton } from '../../ui'
 
 const H = 120
 
+/** Duration of the latest completed runs of a repository, from the trend endpoint or, when it has none, the runs already loaded. */
 export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] }) => {
   const time = useTimeRange()
-  const { data, isLoading } = useTrendsQuery({ repo, ...timeQuery(time) }, { skip: !repo })
-  const points = (data ?? []).slice(-24)
+  const { data, isLoading, isError, error, refetch } = useTrendsQuery(
+    { repo, ...timeQuery(time) },
+    { skip: !repo },
+  )
+  const held: TrendPoint[] = runs
+    .filter((r) => r.status === 'completed')
+    .toSorted((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .map((r) => ({
+      run_id: r.id,
+      created_at: r.created_at,
+      duration_s: r.duration_s,
+      conclusion: r.conclusion ?? '',
+    }))
+  const points = (data && data.length > 0 ? data : held).slice(-24)
   const max = Math.max(1, ...points.map((p) => p.duration_s))
   const sorted = points.map((p) => p.duration_s).toSorted((a, b) => a - b)
   const p50 = sorted.length ? (sorted[Math.floor((sorted.length - 1) / 2)] ?? 0) : 0
@@ -26,6 +39,8 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
     >
       {isLoading ? (
         <Skeleton lines={4} />
+      ) : isError && points.length === 0 ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
       ) : points.length === 0 ? (
         <Empty title="No history yet">Duration trends appear after a few completed runs.</Empty>
       ) : (

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { RunSummary } from '../model/types'
+import { useScopeRepo } from './route'
 import { replaceSearch, useSearch } from './urlState'
 
 export const variableKeys = ['repo', 'workflow', 'branch', 'event', 'actor'] as const
@@ -41,9 +42,17 @@ export const clearVariables = (): void =>
     for (const k of variableKeys) q.delete(param(k))
   })
 
-export const useVariables = (): Variables => {
+/** The variables as written in the URL, for the controls that edit them. */
+export const useUrlVariables = (): Variables => {
   const search = useSearch()
   return useMemo(() => readVariables(search), [search])
+}
+
+/** The variables every page reads: the URL variables with the repository fixed by the open repository scope. */
+export const useVariables = (): Variables => {
+  const url = useUrlVariables()
+  const scope = useScopeRepo()
+  return useMemo(() => (scope ? { ...url, repo: [scope] } : url), [url, scope])
 }
 
 export const activeCount = (v: Variables): number => variableKeys.filter((k) => v[k].length > 0).length

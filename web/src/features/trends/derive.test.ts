@@ -1,52 +1,182 @@
 import { describe, expect, it } from 'vite-plus/test'
-import type { Conclusion, RunSummary, Status } from '../../model/types'
-import { failureByDay, trendRepos } from './derive'
+import type { RunSummary } from '../../model/types'
+import {
+  bucketRuns,
+  bucketSize,
+  bucketsFor,
+  directionOf,
+  percentile,
+  summarize,
+  workflowStats,
+} from './derive'
 
-const run = (created_at: string, conclusion: Conclusion, status: Status = 'completed'): RunSummary => ({
+const run = (over: Partial<RunSummary> & { created_at: string }): RunSummary => ({
   provider: 'github',
   repo: 'o/a',
   id: 1,
   attempt: 1,
   workflow: 'ci',
-  status,
-  conclusion,
-  created_at,
+  status: 'completed',
+  conclusion: 'success',
   duration_s: 10,
   jobs_done: 1,
   jobs_total: 1,
   findings: 0,
+  ...over,
 })
 
-describe('failureByDay', () => {
-  it('is empty without finished runs', () => {
-    expect(failureByDay([])).toEqual([])
-    expect(failureByDay([run('2026-12-18T10:00:00Z', '', 'in_progress')])).toEqual([])
-  })
-
-  it('rates failed over finished per UTC day and keeps empty days', () => {
-    const days = failureByDay([
-      run('2026-12-16T22:00:00Z', 'success'),
-      run('2026-12-18T01:00:00Z', 'failure'),
-      run('2026-12-18T09:00:00Z', 'timed_out'),
-      run('2026-12-18T12:00:00Z', 'success'),
-      run('2026-12-18T13:00:00Z', 'cancelled'),
-    ])
-    expect(days.map((d) => d.day)).toEqual(['2026-12-16', '2026-12-17', '2026-12-18'])
-    expect(days.map((d) => d.finished)).toEqual([1, 0, 3])
-    expect(days.map((d) => d.failed)).toEqual([0, 0, 2])
-    expect(days[0]?.rate).toBe(0)
-    expect(days[1]?.rate).toBeNull()
-    expect(days[2]?.rate).toBeCloseTo(66.67, 1)
-  })
-})
-
-describe('trendRepos', () => {
+describe('percentile', () => {
   it.each([
-    [['a'], ['x', 'y'], 3, ['a']],
-    [[], ['x', 'y', 'z', 'w'], 3, ['x', 'y', 'z']],
-    [[], [], 3, []],
-    [['a', 'b', 'c', 'd'], ['x'], 2, ['a', 'b']],
-  ])('picks %j over %j with limit %i', (picked, followed, limit, want) => {
-    expect(trendRepos(picked, followed, limit)).toEqual(want)
+    [[], 50, null],
+    [[7], 95, 7],
+    [[1, 2, 3, 4], 50, 2],
+    [[1, 2, 3, 4], 95, 4],
+    [[1, 2, 3], 50, 2],
+  ])('%j at p%d is %j', (xs, p, want) => {
+    expect(percentile(xs, p)).toBe(want)
+  })
+})
+
+describe('bucketSize', () => {
+  it.each([
+    [3_600_000, 300_000],
+    [6 * 3_600_000, 1_800_000],
+    [24 * 3_600_000, 7_200_000],
+    [7 * 86_400_000, 43_200_000],
+    [30 * 86_400_000, 86_400_000],
+  ])('span %d ms uses %d ms buckets', (span, want) => {
+    expect(bucketSize(span)).toBe(want)
+  })
+})
+
+describe('summarize', () => {
+  it('is empty without runs', () => {
+    expect(summarize([])).toMatchObject({ runs: 0, finished: 0, failureRate: null, p50: null, p95: null })
+  })
+
+  it('counts finished runs only for durations and the failure rate', () => {
+    const s = summarize([
+      run({ created_at: '2026-12-18T10:00:00Z', duration_s: 10 }),
+      run({
+        created_at: '2026-12-18T10:10:00Z',
+        duration_s: 30,
+        conclusion: 'failure',
+        queue_s: 4,
+        cost_usd: 0.5,
+      }),
+      run({ created_at: '2026-12-18T10:20:00Z', duration_s: 999, conclusion: 'cancelled' }),
+      run({ created_at: '2026-12-18T10:30:00Z', status: 'in_progress', conclusion: '' }),
+    ])
+    expect(s).toMatchObject({
+      runs: 4,
+      running: 1,
+      finished: 2,
+      failed: 1,
+      failureRate: 50,
+      p50: 10,
+      p95: 30,
+    })
+    expect(s.queueP50).toBe(4)
+    expect(s.costUsd).toBe(0.5)
+  })
+
+  it('reports no cost when no run is priced', () => {
+    expect(summarize([run({ created_at: '2026-12-18T10:00:00Z', cost_usd: null })]).costUsd).toBeNull()
+  })
+})
+
+describe('bucketRuns', () => {
+  const hour = 3_600_000
+
+  it('is empty without runs', () => {
+    expect(bucketRuns([], hour, null, null)).toEqual([])
+  })
+
+  it('keeps empty buckets between the first and the last run', () => {
+    const buckets = bucketRuns(
+      [
+        run({ created_at: '2026-12-18T10:10:00Z' }),
+        run({ created_at: '2026-12-18T10:20:00Z', duration_s: 30 }),
+        run({ created_at: '2026-12-18T12:05:00Z', conclusion: 'failure' }),
+      ],
+      hour,
+      null,
+      null,
+    )
+    expect(buckets.map((b) => [b.runs, b.finished, b.failed])).toEqual([
+      [2, 2, 0],
+      [0, 0, 0],
+      [1, 1, 1],
+    ])
+    expect(buckets[0]?.p95).toBe(30)
+    expect(buckets[1]?.p50).toBeNull()
+  })
+
+  it('extends to the end of the window but never starts before the first run', () => {
+    const first = Date.parse('2026-12-18T10:10:00Z')
+    const buckets = bucketRuns(
+      [run({ created_at: '2026-12-18T10:10:00Z' })],
+      hour,
+      first - 5 * hour,
+      first + 2 * hour,
+    )
+    expect(buckets).toHaveLength(3)
+    expect(buckets[0]?.start).toBe(Date.parse('2026-12-18T10:00:00Z'))
+  })
+})
+
+const at = (m: number, d: number) => run({ created_at: `2026-12-18T10:0${m}:00Z`, duration_s: d })
+
+describe('workflowStats', () => {
+  it('ranks workflows by median duration', () => {
+    const stats = workflowStats([
+      run({ created_at: '2026-12-18T10:00:00Z', workflow: 'fast', duration_s: 5 }),
+      run({ created_at: '2026-12-18T10:00:00Z', workflow: 'slow', duration_s: 50 }),
+    ])
+    expect(stats.map((s) => s.workflow)).toEqual(['slow', 'fast'])
+  })
+
+  it('reads the move of the median between the older and the newer half', () => {
+    const [slower] = workflowStats([at(1, 10), at(2, 10), at(3, 20), at(4, 20)])
+    expect(slower?.trendPct).toBe(100)
+    const [few] = workflowStats([at(1, 10), at(2, 20)])
+    expect(few?.trendPct).toBeNull()
+  })
+})
+
+describe('directionOf', () => {
+  it.each([
+    [null, 'flat'],
+    [4, 'flat'],
+    [-9.9, 'flat'],
+    [10, 'up'],
+    [-35, 'down'],
+  ] as const)('%j is %s', (pct, want) => {
+    expect(directionOf(pct)).toBe(want)
+  })
+})
+
+describe('bucketsFor', () => {
+  const runs = [
+    run({ created_at: '2026-12-18T10:10:00Z' }),
+    run({ created_at: '2026-12-18T10:50:00Z', conclusion: 'failure' }),
+  ]
+
+  it('follows the runs themselves when the data is not live', () => {
+    const { buckets, sizeMs } = bucketsFor(
+      runs,
+      { kind: 'preset', preset: '24h' },
+      false,
+      Date.parse('2026-12-20T00:00:00Z'),
+    )
+    expect(sizeMs).toBe(5 * 60_000)
+    expect(buckets.reduce((n, b) => n + b.runs, 0)).toBe(2)
+  })
+
+  it('covers the selected window up to now when live', () => {
+    const now = Date.parse('2026-12-18T12:00:00Z')
+    const { buckets, sizeMs } = bucketsFor(runs, { kind: 'preset', preset: '24h' }, true, now)
+    expect(sizeMs).toBe(2 * 3_600_000)
+    expect(buckets.at(-1)?.end).toBeGreaterThanOrEqual(now)
   })
 })

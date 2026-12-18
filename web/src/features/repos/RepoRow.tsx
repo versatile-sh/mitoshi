@@ -61,7 +61,11 @@ export const RepoRow = ({ card }: { card: RepoCardData }) => {
       <td>
         <span className="dt-name">
           <HealthDot health={card.health} />
-          <a className="rp-repo" href={href({ name: 'runs', repo: card.repo })} title={card.repo}>
+          <a
+            className="rp-repo"
+            href={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
+            title={card.repo}
+          >
             {name ? <span className="dt-owner">{owner}/</span> : null}
             {name ?? card.repo}
           </a>
@@ -98,7 +102,7 @@ export const RepoRow = ({ card }: { card: RepoCardData }) => {
       </td>
       <td className="col-num mono">
         <a
-          href={href({ name: 'prs', repo: card.repo })}
+          href={href({ name: 'repo', repo: card.repo, tab: 'prs' })}
           aria-label={`${card.open_prs} open pull requests of ${card.repo}`}
         >
           {card.open_prs}

@@ -152,7 +152,7 @@ const RepoPrs = ({ repo }: { repo: string }) => {
       id={`prs-${repo}`}
       title="Open pull requests"
       meta={repo}
-      actions={<a href={href({ name: 'prs', repo })}>All</a>}
+      actions={<a href={href({ name: 'repo', repo, tab: 'prs' })}>All</a>}
     >
       {isLoading ? (
         <Skeleton lines={4} />
@@ -184,7 +184,7 @@ const PrsPanel = ({ spec }: PanelProps) => {
         <ul className="repo-pr-list">
           {withPrs.map((r) => (
             <li key={r.repo}>
-              <a className="mono" href={href({ name: 'prs', repo: r.repo })}>
+              <a className="mono" href={href({ name: 'repo', repo: r.repo, tab: 'prs' })}>
                 {r.repo}
               </a>
               <span className="mono muted">{r.open_prs} open</span>
@@ -209,7 +209,7 @@ const RunsPanel = ({ spec }: PanelProps) => {
       id={`runs-${spec.id}`}
       title="Recent runs"
       meta={repo}
-      actions={repo ? <a href={href({ name: 'runs', repo })}>All</a> : undefined}
+      actions={repo ? <a href={href({ name: 'repo', repo, tab: 'pipelines' })}>All</a> : undefined}
     >
       {!repo || isLoading ? (
         <Skeleton lines={5} />

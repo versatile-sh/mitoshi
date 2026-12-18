@@ -1,5 +1,6 @@
 import { href, type Route } from '../app/route'
 import type { IconName } from '../ui'
+import { repoTabIcon, repoTabLabel } from '../features/scope/tabs'
 import { navItem, navIdOf } from './nav'
 
 export type Crumb = { key: string; label: string; icon: IconName; href?: string; owner?: string }
@@ -12,14 +13,27 @@ const repoCrumb = (repo: string): Crumb => {
     key: 'repo',
     label: at === -1 ? repo : repo.slice(at + 1),
     icon: 'repo',
-    href: href({ name: 'runs', repo }),
+    href: href({ name: 'repo', repo, tab: 'overview' }),
   }
   return at === -1 ? crumb : { ...crumb, owner: repo.slice(0, at + 1) }
 }
 
+const FLEET_ROUTES: ReadonlySet<Route['name']> = new Set(['overview', 'repos', 'repo', 'run', 'pr', 'local'])
+
 export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => {
-  const ws: Crumb = { key: 'ws', label: ctx.workspace, icon: 'org', href: href({ name: 'overview' }) }
+  const ws: Crumb = {
+    key: 'ws',
+    label: FLEET_ROUTES.has(route.name) ? 'Fleet' : ctx.workspace,
+    icon: 'org',
+    href: href({ name: 'overview' }),
+  }
   switch (route.name) {
+    case 'repo':
+      return [
+        ws,
+        repoCrumb(route.repo),
+        { key: 'tab', label: repoTabLabel[route.tab], icon: repoTabIcon[route.tab] },
+      ]
     case 'run': {
       const run: Crumb = { key: 'run', label: `Run #${route.id}`, icon: 'workflow' }
       const job: Crumb[] = ctx.jobName ? [{ key: 'job', label: ctx.jobName, icon: 'cpu' }] : []
@@ -33,7 +47,12 @@ export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => {
       return [
         ws,
         repoCrumb(route.repo),
-        { key: 'prs', label: 'Pull requests', icon: 'pr', href: href({ name: 'prs', repo: route.repo }) },
+        {
+          key: 'prs',
+          label: 'Pull requests',
+          icon: 'pr',
+          href: href({ name: 'repo', repo: route.repo, tab: 'prs' }),
+        },
         { key: 'pr', label: `#${route.number}`, icon: 'pr' },
       ]
     case 'runs':

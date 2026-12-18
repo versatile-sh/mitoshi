@@ -90,7 +90,7 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
           ))}
         </ul>
       )}
-      <LinkButton href={href({ name: 'failures' })} icon="arrow-right">
+      <LinkButton href={href({ name: 'repo', repo: detail.pr.repo, tab: 'failures' })} icon="arrow-right">
         Diagnose failures
       </LinkButton>
     </div>

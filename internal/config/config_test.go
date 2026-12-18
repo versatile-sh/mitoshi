@@ -320,3 +320,20 @@ rules:
 		t.Error("rule ORG020 missing")
 	}
 }
+
+func TestRuleSpecsAreKeptForDisplay(t *testing.T) {
+	t.Parallel()
+	c, err := config.Parse("x.yaml", []byte(`rules:
+  - id: ORG001
+    title: "Docker build without cache"
+    when: { step_name: "(?i)docker build", duration_s: ">120" }
+    severity: medium
+    action: "Use cache-from"
+`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Rules) != 1 || c.Rules[0].ID != "ORG001" || c.Rules[0].StepName != "(?i)docker build" || c.Rules[0].Numeric["duration_s"] != ">120" || c.Rules[0].Action != "Use cache-from" {
+		t.Fatalf("rules = %+v", c.Rules)
+	}
+}

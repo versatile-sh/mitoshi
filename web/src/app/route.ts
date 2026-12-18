@@ -1,24 +1,29 @@
 import { useSyncExternalStore } from 'react'
+import { readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
+
+export const repoTabs = ['overview', 'pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const
+export type RepoTab = (typeof repoTabs)[number]
+
+export const alertingTabs = ['rules', 'sinks', 'thresholds'] as const
+export type AlertingTab = (typeof alertingTabs)[number]
 
 export type Route =
   | { name: 'overview' }
   | { name: 'repos' }
-  | { name: 'runs'; repo: string }
+  | { name: 'repo'; repo: string; tab: RepoTab }
   | ({ name: 'run'; repo: string; id: number; attempt: number } & LogFocus)
-  | { name: 'prs'; repo: string }
   | { name: 'pr'; repo: string; number: number }
-  | { name: 'insights' }
-  | { name: 'failures' }
-  | { name: 'logs' }
-  | { name: 'trends' }
   | { name: 'local' }
-  | { name: 'rules' }
-  | { name: 'sinks' }
+  | { name: 'alerting'; tab?: AlertingTab }
   | { name: 'access' }
   | { name: 'audit' }
   | { name: 'settings' }
+  | { name: 'runs'; repo: string }
+  | { name: 'prs'; repo: string }
+  | { name: 'rules' }
+  | { name: 'sinks' }
 
 export type RouteName = Route['name']
 
@@ -39,22 +44,28 @@ const positive = (v: string | null): number | null => {
 
 const pages: Record<string, Route> = {
   repos: { name: 'repos' },
-  insights: { name: 'insights' },
-  failures: { name: 'failures' },
-  logs: { name: 'logs' },
-  trends: { name: 'trends' },
   local: { name: 'local' },
   settings: { name: 'settings' },
+}
+
+const isRepoTab = (v: string | undefined): v is RepoTab => repoTabs.some((t) => t === v)
+
+const isAlertingTab = (v: string | undefined): v is AlertingTab => alertingTabs.some((t) => t === v)
+
+const scoped = (repo: string, tab: RepoTab): Route => (repo ? { name: 'repo', repo, tab } : { name: 'repos' })
+
+const tabAliases: Record<string, RepoTab> = {
+  runs: 'pipelines',
+  prs: 'prs',
+  insights: 'insights',
+  failures: 'failures',
+  logs: 'logs',
+  trends: 'trends',
 }
 
 const adminPages: Record<string, Route> = {
   access: { name: 'access' },
   audit: { name: 'audit' },
-}
-
-const alertingPages: Record<string, Route> = {
-  rules: { name: 'rules' },
-  sinks: { name: 'sinks' },
 }
 
 export const parseRoute = (hash: string, fallbackRepo: string): Route => {
@@ -82,16 +93,19 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
       }
     }
   }
-  if (head === 'runs')
-    return { name: 'runs', repo: parts.length >= 3 ? `${parts[1]}/${parts[2]}` : fallbackRepo }
-  if (head === 'prs')
-    return { name: 'prs', repo: parts.length >= 3 ? `${parts[1]}/${parts[2]}` : fallbackRepo }
+  if (head === 'r') {
+    if (parts.length < 3) return { name: 'repos' }
+    const tab = parts[3]
+    return scoped(`${parts[1]}/${parts[2]}`, isRepoTab(tab) ? tab : 'overview')
+  }
+  const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
+  if (alias) return scoped(parts.length >= 3 ? `${parts[1]}/${parts[2]}` : fallbackRepo, alias)
   if (head === 'pr' && parts.length >= 4) {
     const number = Number(parts[3])
     if (Number.isSafeInteger(number)) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
   }
   if (head === 'admin') return adminPages[parts[1] ?? ''] ?? { name: 'overview' }
-  if (head === 'alerting') return alertingPages[parts[1] ?? ''] ?? { name: 'rules' }
+  if (head === 'alerting') return { name: 'alerting', tab: isAlertingTab(parts[1]) ? parts[1] : 'rules' }
   return pages[head] ?? { name: 'overview' }
 }
 
@@ -104,28 +118,29 @@ const focusQuery = (f: LogFocus): string => {
   return out ? `?${out}` : ''
 }
 
+const repoHref = (repo: string, tab: RepoTab): string =>
+  !repo ? '#/repos' : tab === 'overview' ? `#/r/${repo}` : `#/r/${repo}/${tab}`
+
 export const href = (r: Route): string => {
   switch (r.name) {
     case 'overview':
       return '#/'
     case 'repos':
       return '#/repos'
+    case 'repo':
+      return repoHref(r.repo, r.tab)
+    case 'runs':
+      return repoHref(r.repo, 'pipelines')
+    case 'prs':
+      return repoHref(r.repo, 'prs')
     case 'run':
       return `#/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
-    case 'prs':
-      return `#/prs/${r.repo}`
     case 'pr':
       return `#/pr/${r.repo}/${r.number}`
-    case 'insights':
-      return '#/insights'
-    case 'failures':
-      return '#/failures'
-    case 'logs':
-      return '#/logs'
-    case 'trends':
-      return '#/trends'
     case 'local':
       return '#/local'
+    case 'alerting':
+      return `#/alerting/${r.tab ?? 'rules'}`
     case 'rules':
       return '#/alerting/rules'
     case 'sinks':
@@ -137,11 +152,38 @@ export const href = (r: Route): string => {
     case 'settings':
       return '#/settings'
     default:
-      return `#/runs/${r.repo}`
+      return '#/'
   }
 }
 
 export const repoOf = (r: Route): string | null => ('repo' in r ? r.repo : null)
+
+export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
+
+const LAST_REPO = 'va-repo'
+
+const legacyHeads = new Set(Object.keys(tabAliases))
+
+let lastRepo = readStored(LAST_REPO) ?? ''
+
+const settle = (): void => {
+  const hash = location.hash
+  const head = splitHash(hash).path.split('/').find(Boolean) ?? ''
+  const route = parseRoute(hash, lastRepo)
+  const repo = repoOf(route)
+  if (repo && repo !== lastRepo) {
+    lastRepo = repo
+    writeStored(LAST_REPO, repo)
+  }
+  const next = href(route)
+  if (legacyHeads.has(head) && next !== hash)
+    history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`)
+}
+
+if (typeof window !== 'undefined') {
+  settle()
+  addEventListener('hashchange', settle)
+}
 
 const subscribe = (cb: () => void) => {
   addEventListener('hashchange', cb)
@@ -151,6 +193,8 @@ const subscribe = (cb: () => void) => {
 export const useHash = (): string => useSyncExternalStore(subscribe, () => location.hash)
 
 export const useRoute = (fallbackRepo: string): Route => parseRoute(useHash(), fallbackRepo)
+
+export const useScopeRepo = (): string | null => scopeRepoOf(parseRoute(useHash(), ''))
 
 export const runHref = (r: { repo: string; id: number; attempt: number }, focus: LogFocus = {}): string =>
   href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt, ...focus })

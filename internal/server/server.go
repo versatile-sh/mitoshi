@@ -145,6 +145,7 @@ func (discard) Write(p []byte) (int, error) { return len(p), nil }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/config", s.handleConfig)
+	mux.HandleFunc("GET /api/alerting", s.handleAlerting)
 	mux.HandleFunc("GET /api/runs", s.handleRuns)
 	mux.HandleFunc("GET /api/run", s.handleRun)
 	mux.HandleFunc("GET /api/run/samples", s.handleSamples)

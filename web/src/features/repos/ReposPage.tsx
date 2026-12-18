@@ -4,6 +4,7 @@ import { Cell, Empty, ErrorState, Page, SearchField, Segmented, Skeleton } from 
 import { useOverview } from '../overview/api'
 import { filterRepos, healthCounts, type HealthFilter } from '../overview/derive'
 import { RepoRow } from './RepoRow'
+import '../scope/fit.css'
 import './repos.css'
 
 const head = (label: string, className?: string) => (
@@ -75,39 +76,43 @@ export const ReposPage = () => {
   return (
     <Page
       title="Repositories"
-      subtitle="Every repository this server follows, worst health first."
+      subtitle="Every repository this server follows, worst health first. Select one to open it."
       width="wide"
+      className="fit"
     >
-      <Cell
-        id="repos-table"
-        title="Followed repositories"
-        info="Health, activity and the last run of each repository. Success is the share of finished runs that passed in 7 days; p50 is the median duration and how it moved against the week before."
-        meta={data ? `${rows.length} of ${scoped.length}` : undefined}
-        data={rows}
-        actions={
-          <div className="rp-toolbar">
-            <SearchField
-              label="Search repositories"
-              placeholder="Search repositories"
-              value={search}
-              onChange={setSearch}
-            />
-            <Segmented
-              label="Filter by health"
-              value={health}
-              onChange={setHealth}
-              options={[
-                option('all', 'All'),
-                option('failing', 'Failing'),
-                option('warn', 'Attention'),
-                option('ok', 'Healthy'),
-              ]}
-            />
-          </div>
-        }
-      >
-        {body()}
-      </Cell>
+      <div className="fit-body">
+        <Cell
+          id="repos-table"
+          scroll
+          title="Followed repositories"
+          info="Health, activity and the last run of each repository. Success is the share of finished runs that passed in 7 days; p50 is the median duration and how it moved against the week before."
+          meta={data ? `${rows.length} of ${scoped.length}` : undefined}
+          data={rows}
+          actions={
+            <div className="rp-toolbar">
+              <SearchField
+                label="Search repositories"
+                placeholder="Search repositories"
+                value={search}
+                onChange={setSearch}
+              />
+              <Segmented
+                label="Filter by health"
+                value={health}
+                onChange={setHealth}
+                options={[
+                  option('all', 'All'),
+                  option('failing', 'Failing'),
+                  option('warn', 'Attention'),
+                  option('ok', 'Healthy'),
+                ]}
+              />
+            </div>
+          }
+        >
+          {body()}
+        </Cell>
+      </div>
     </Page>
   )
 }

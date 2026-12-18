@@ -184,7 +184,7 @@ func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	since, until, ok := timeRange(w, r)
+	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
 		return
 	}
