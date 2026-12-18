@@ -63,10 +63,9 @@ The unit runs with `DynamicUser`, `ProtectSystem=strict`, `NoNewPrivileges`, a s
 
 ```
 cd deploy/compose
-cp server.env.example server.env       # fill in the values
-cp postgres.env.example postgres.env   # fill in the password
-cp ../config/server.example.json server.json
+cp .env.example .env                   # fill in the secrets: POSTGRES_PASSWORD and the three MITOSHI_ values
 cp /path/to/app-key.pem github-app.pem && chmod 600 github-app.pem
+$EDITOR server.json                    # public_url, app_id, installation_id, client_id, repos
 docker compose up -d
 ```
 
@@ -78,13 +77,23 @@ The image is built by `deploy/Dockerfile` (distroless, non-root). Both base imag
 
 ```
 kubectl create secret generic mitoshi-env \
-  --from-literal=VA_WEBHOOK_SECRET="$(...)" --from-literal=VA_CLIENT_SECRET="$(...)" \
-  --from-literal=VA_SESSION_KEY="$(openssl rand -hex 32)" --from-literal=PGPASSWORD="$(...)"
+  --from-literal=MITOSHI_WEBHOOK_SECRET="$(...)" --from-literal=MITOSHI_CLIENT_SECRET="$(...)" \
+  --from-literal=MITOSHI_SESSION_KEY="$(openssl rand -hex 32)" --from-literal=PGPASSWORD="$(...)"
 kubectl create secret generic mitoshi-github-app --from-file=private-key.pem=./app-key.pem
 helm install va deploy/helm/mitoshi -f my-values.yaml
 ```
 
 The chart references secrets by name only; it never renders a value. The pod runs as non-root with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile. The `NetworkPolicy` (on by default) allows ingress on 7788, DNS, Postgres and HTTPS to GitHub; set `networkPolicy.githubCIDRs` to the ranges from `https://api.github.com/meta` for a tight allow-list, otherwise it allows 443 to any public address. The Ingress is off by default; enable it and set `ingress.host`, `ingress.className` and a TLS secret.
+
+## Render
+
+The blueprint `render.yaml` at the repository root builds `deploy/Dockerfile` and creates a Postgres database. It sets the secrets as environment variable names only: fill `MITOSHI_WEBHOOK_SECRET` and `MITOSHI_CLIENT_SECRET` in the dashboard; `MITOSHI_SESSION_KEY` is generated and `PGPASSWORD` comes from the database.
+
+1. Create the blueprint from the "Deploy to Render" button of the README.
+2. In the service, add two Secret Files: `config.json` (the config of `deploy/config/server.example.json` with your `public_url`, App ids and the internal database host Render shows, `sslmode=require`) and `github-app.pem`. Set `private_key_file` to `/etc/secrets/github-app.pem`.
+3. Redeploy, then register the GitHub App with the service URL as `public_url`.
+
+The blueprint is written to Render's documented format and has not been deployed by the maintainers yet.
 
 ## Registering the GitHub App
 

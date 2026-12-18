@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: mitoshi
+    runtime: docker
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    dockerCommand: server --config /etc/secrets/config.json
+    healthCheckPath: /healthz
+    plan: starter
+    envVars:
+      - key: PORT
+        value: "7788"
+      - key: MITOSHI_WEBHOOK_SECRET
+        sync: false
+      - key: MITOSHI_CLIENT_SECRET
+        sync: false
+      - key: MITOSHI_SESSION_KEY
+        generateValue: true
+      - key: PGPASSWORD
+        fromDatabase:
+          name: mitoshi-db
+          property: password
+
+databases:
+  - name: mitoshi-db
+    databaseName: mitoshi
+    user: va_owner
+    plan: basic-256mb
+    ipAllowList: []
