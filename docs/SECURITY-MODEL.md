@@ -58,6 +58,7 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 | --- | --- | --- |
 | Runner samples | 30 days | `retention_days.samples` |
 | Analyses and run records | 365 days | `retention_days.analyses` |
+| Assistant conversations and messages | 30 days | the organization's `retention_days` setting (`PUT /api/admin/ai`); swept hourly |
 | Audit entries | Not pruned | Archive with your own policy |
 
 Zero selects the configured default. The team server currently prunes samples using the analysis interval and does not call PruneAnalyses. Neither configured deadline is guaranteed. Persistent audit has no automatic expiry. In-memory audit is capped at 10,000 entries.

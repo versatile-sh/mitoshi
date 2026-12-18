@@ -33,6 +33,9 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 | `access.bindings.replace` | `before`, `after` (counts), `before_digest`, `after_digest`, `persisted` |
 | `access.revoke`, `scim.deprovision` | sessions dropped |
 | `retention.sweep` | rows removed, outcome (actor `system`) |
+| `ai.turn` | provider, model, token counts, cost, tool-call count, stop reason, SHA-256 digests of the redacted prompt and answer (the text only with `audit_content: full`) |
+| `ai.denied`, `ai.budget` | refusal category, policy code or budget scope; no text |
+| `ai.conversation.delete` | tenant (target is the conversation id) |
 | `session.rotated`, `session.revoked` | the reason |
 
 Failed attempts are recorded too and rate limited, so a flood of denials cannot fill the log (`mitoshi_audit_denials_dropped_total` counts what was dropped): policy denials, `authz.unauthenticated`, `authz.repo-not-allowed`, `csrf.denied`, `ratelimit.auth`, `ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`. The rate limit is per person and action, or per address and action, at 1 per second with a burst of 30.

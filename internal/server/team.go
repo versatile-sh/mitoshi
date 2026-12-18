@@ -12,10 +12,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ai/conv"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform"
+	"github.com/versatile-sh/mitoshi/internal/platform/leader"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -305,11 +309,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
+	var aiProviders *provider.Set
 	if cfg.AI.Enabled {
-		if _, err := BuildAIProviders(cfg.AI, os.Getenv, log); err != nil {
+		set, err := BuildAIProviders(cfg.AI, os.Getenv, log)
+		if err != nil {
 			say(stderr, "mitoshi:", err)
 			return 2
 		}
+		aiProviders = set
 	}
 	st, err := store.OpenWith(cfg.Store, cfg.Platform.Postgres.storeOptions())
 	if err != nil {
@@ -320,6 +327,19 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if err := store.CheckIsolation(ctx, st); err != nil && os.Getenv(allowPrivilegedDBEnv) != "1" {
 		say(stderr, "mitoshi: store:", err)
 		return 1
+	}
+	pool, _ := store.PostgresPool(st)
+	rt := platform.Open(pool, cfg.Platform.runtimeConfig(func(role leader.Role, err error) {
+		log.Warn("leader duty failed", "role", string(role), "err", err.Error())
+	}))
+	rt.Start(ctx)
+	defer rt.Close()
+	var aiChats conv.Store
+	if aiProviders != nil {
+		if aiChats, err = store.Conversations(st); err != nil {
+			say(stderr, "mitoshi: assistant store:", err)
+			return 1
+		}
 	}
 	src, err := teamSource(ctx, cfg)
 	if err != nil {
@@ -384,7 +404,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
-		AI: AIOptions{Operator: cfg.AI},
+		AI: AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats},
 	}
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
@@ -416,7 +436,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {
@@ -435,6 +455,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}, hub.Add, log)
 	go sweeper.Run(ctx)
 	go platform.Run(ctx)
+	srv.StartAssistantSweeper(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1

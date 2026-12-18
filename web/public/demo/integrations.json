@@ -64,14 +64,14 @@
       "id": "claude-code",
       "label": "Claude Code",
       "language": "bash",
-      "where": "Run once in a terminal",
+      "where": "Run once in a terminal. Add --scope project to write .mcp.json, or --scope user for all projects",
       "text": "claude mcp add mitoshi -- mitoshi mcp"
     },
     {
       "id": "claude-desktop",
       "label": "Claude Desktop",
       "language": "json",
-      "where": "claude_desktop_config.json",
+      "where": "claude_desktop_config.json: ~/Library/Application Support/Claude (macOS), %APPDATA%\\Claude (Windows), ~/.config/Claude (Linux)",
       "text": "{\n  \"mcpServers\": {\n    \"mitoshi\": {\n      \"command\": \"mitoshi\",\n      \"args\": [\"mcp\"]\n    }\n  }\n}"
     },
     {

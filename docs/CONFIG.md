@@ -248,6 +248,17 @@ platform:
     migrate: auto         # auto | verify | off
     pool: { max_conns: 20, min_conns: 2, max_conn_lifetime_s: 1800 }
     partitions: { ahead_days: 7 }
+  queue:                  # job queue; off by default
+    enabled: false
+    workers: 4            # concurrent handlers per pod, 0 to 256
+    lease_s: 60           # a worker that stops heartbeating loses its job after this, 5 to 3600
+    poll_s: 5             # fallback poll and lease-reaper period, 1 to 300
+    max_attempts: 5       # runs before a job goes to the dead letters, 1 to 50
+  leader:                 # leader election by advisory lock; off by default
+    enabled: false
+    retry_s: 5            # pause between attempts to take a role, 1 to 300
+  bus:                    # LISTEN/NOTIFY bus; off by default
+    enabled: false
 ```
 
 | Key | Meaning |
@@ -256,8 +267,11 @@ platform:
 | `direct_dsn` | A `postgres://` URL without a password (use `PGPASSWORD`). `mitoshi migrate` and the dedicated session connection use it; the pool uses `store` |
 | `pool` | `max_conns`, `min_conns`, `max_conn_lifetime_s`; zero keeps the driver default |
 | `partitions.ahead_days` | Daily `samples` partitions kept ahead of today, 0 to 366; zero selects 7 |
+| `queue` | Durable job queue (`internal/platform/queue`). With a `postgres://` store it is the `jobs` table with `FOR UPDATE SKIP LOCKED` dequeue, leases, exponential backoff and dead letters; with `memory` or `file:` it is an in-process goroutine pool whose jobs do not survive a restart. Nothing enqueues work yet, so turning it on only starts idle workers |
+| `leader` | Leader election (`internal/platform/leader`) with one session advisory lock per role (`poller`, `sweeper`, `partitions`, `reconciler`). Without Postgres every role is always led by the process. Nothing consumes it yet; the poller is not tied to leadership |
+| `bus` | `LISTEN/NOTIFY` bus (`internal/platform/bus`) carrying ids only as a wake-up hint. With Postgres it also wakes idle queue workers on every pod when a job is enqueued; without it the bus is in-process |
 
-Keys are checked strictly: an unknown key, a `direct_dsn` with a password, or any `platform.postgres` key with a non-Postgres `store` fails start-up.
+Keys are checked strictly: an unknown key, a `direct_dsn` with a password, or any `platform.postgres` key with a non-Postgres `store` fails start-up. `queue`, `leader` and `bus` work with every store, and all three are off unless `enabled: true`.
 
 ### Blob store and job logs
 
