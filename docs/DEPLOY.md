@@ -113,6 +113,22 @@ The blueprint is written to Render's documented format and has not been deployed
 4. Set the webhook URL to `<public_url>/api/webhook` and a long random webhook secret; export it as the variable named in `webhook_secret_env`. Subscribe the App to `workflow_run`, `workflow_job`, `check_run` and `pull_request` (read-only permissions Actions, Checks and Pull requests): they are the primary source of run state, and a repository with a delivery in the last 15 minutes is no longer polled, only reconciled every 10 minutes. Without them the server polls with ETag and backs off while idle. **Integrations** shows per repository whether it is fed by webhook or polling, the last delivery and the API calls per hour.
 5. Install the App on the organization and note the installation id (`installation_id`).
 
+## Own GitHub App for a local `serve`
+
+`serve` can use a dedicated GitHub App instead of your personal `gh` token, so its quota is its own and is not shared with every other `gh` or agent call you make.
+
+```sh
+mitoshi app create [--org my-org]
+```
+
+1. The command listens on `127.0.0.1` on a random port and opens your browser on a page that posts the App manifest to GitHub (read-only Actions, Checks, Pull requests and Metadata; no webhook). Use `--no-open` to print the URL instead.
+2. You approve the App on GitHub. GitHub redirects to the local callback with a one-time code; the command checks the state value, exchanges the code and stores the App id and private key under `$XDG_STATE_HOME/mitoshi` (default `~/.local/state/mitoshi`) as `app.json` and `app.pem`, both mode 0600. The key is never printed or logged, and `serve` refuses a key file readable by group or others.
+3. Install the App on each organization or account you follow (the command prints the install link). The command times out after 10 minutes; `--force` replaces a stored App.
+
+From then on `mitoshi serve` mints an installation token per owner, caches it until 5 minutes before it expires and uses it for every repository of an owner where the App is installed. Owners without the App keep using your `gh` token, so both can coexist. With only the App stored and no `gh` token, `serve --repo` still works for installed owners. **Integrations** (`/api/integrations`) lists, for each repository, the identity in use (`app` or `token`) and its remaining quota. GitHub GraphQL calls and `/user` lookups still use the `gh` token.
+
+The team server keeps using `github.app_id`, `private_key_file` and `installation_id` from its config; its repositories report the `app` identity in the same view.
+
 ## Webhooks for a local `serve`
 
 A local `serve` has no public URL, so GitHub cannot call it. Without a webhook it polls (fast only while a run is in progress, backing off while idle, paused near the rate limit). To get push-first behaviour, forward deliveries from GitHub with the GitHub CLI extension:

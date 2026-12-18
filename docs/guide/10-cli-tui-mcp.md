@@ -7,6 +7,7 @@ usage: mitoshi <command> [flags]
   server   team server: webhooks, GitHub App, storage, access control
   login    sign in to a team server with GitHub (device flow)
   logout   sign out of a team server and delete the saved session
+  app      create a GitHub App for serve to use instead of your gh token
   token    print the bearer token of the local server or of a team server session
   analyze  analyze one run and print JSON or Markdown
   sample   sample the runner inside a job and relay it live

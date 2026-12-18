@@ -162,7 +162,16 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		f.slow = time.Duration(p.SlowS) * time.Second
 	}
 	f.repos = mergeRepos(f.repos, act.cfg.Repos)
+	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
+	orgs, err := loadOrgTokens(stateDir, f.apiURL)
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 2
+	}
 	token, source, err := github.TokenSource(ctx)
+	if err != nil && orgs != nil {
+		err = nil
+	}
 	if err != nil {
 		if len(f.repos) > 0 {
 			say(stderr, "mitoshi: no GitHub token found; set MITOSHI_TOKEN or run gh auth login")
@@ -182,7 +191,6 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	defer func() { _ = st.Close() }()
-	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
 	localDSN, err := openStore("file:" + stateDir)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
@@ -203,11 +211,19 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	var prs model.PRSource
 	var localLogin string
 	var probe func(context.Context) (TokenProbe, error)
-	if token != "" {
+	var identity func(ctx context.Context, repo string) identityView
+	if token != "" || orgs != nil {
 		client := github.NewClient(token, f.apiURL)
-		localLogin = localUser(ctx, client)
-		ghStatus = client.StatusFunc(source, 30*time.Second)
-		probe = probeFromStatus(ghStatus)
+		if orgs != nil {
+			client.UseApp(orgs)
+			say(stdout, "github identity:", fmt.Sprintf("app %d (%s) per organization, %s elsewhere", orgs.AppID(), orgs.Slug(), tokenFallbackName(token, source)))
+		}
+		if token != "" {
+			localLogin = localUser(ctx, client)
+			ghStatus = client.StatusFunc(source, 30*time.Second)
+			probe = probeFromStatus(ghStatus)
+		}
+		identity = identityOf(orgs, source, token != "", client.RateRemaining)
 		remoteSrc, remoteSamples, rate = github.NewDiagSource(github.NewSource(client), client, nil), sampler.GitHubSamples(client), client.RateRemaining
 		prs = github.NewPRSource(client)
 	}
@@ -256,7 +272,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			hub.SetIntervals(fast, slow)
 		},
 		Reconfigure: act.reconfigure,
-		TokenSource: tokenSourceOf(os.Getenv, token != ""),
+		TokenSource: localTokenSource(token != "", orgs != nil),
 		Probe:       probe,
 		StoreDSN:    dsn,
 		PublishToken: func(t string) (string, error) {
@@ -273,7 +289,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate,
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
-		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus,
+		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 	}, opt)
 	follow(ctx, min(f.slow, localDiscoverEvery), localRepoLister(stateDir), hub.Add, log)
 	base := "http://" + localHost(ln.Addr().String())

@@ -56,10 +56,11 @@ type cacheEntry struct {
 
 // Client calls the GitHub REST API with ETag caching and rate-limit handling.
 type Client struct {
-	token string
-	base  string
-	hc    *http.Client
-	now   func() time.Time
+	token    string
+	tokenFor func(ctx context.Context, owner string) (string, error)
+	base     string
+	hc       *http.Client
+	now      func() time.Time
 
 	mu        sync.Mutex
 	cache     map[string]cacheEntry
@@ -163,8 +164,14 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", apiVersion)
 	req.Header.Set("User-Agent", "mitoshi")
-	if c.token != "" && c.sameHost(rawURL) {
-		req.Header.Set("Authorization", "Bearer "+c.token)
+	if c.sameHost(rawURL) {
+		token, err := c.tokenForURL(ctx, rawURL)
+		if err != nil {
+			return nil, err
+		}
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")

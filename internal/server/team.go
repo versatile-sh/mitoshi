@@ -397,9 +397,13 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if cfg.ActionsConfig == "" && act.cfg.Path == "" {
 		hooks.ManagedReason = "the team server is configured by its server config file; set actions_config to a writable file to edit detectors here"
 	}
+	var identity func(context.Context, string) identityView
+	if cfg.GitHub.AppID != 0 {
+		identity = teamIdentity(cfg.GitHub.AppID, src.rate)
+	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {

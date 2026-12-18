@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"sort"
@@ -183,12 +184,13 @@ type mcpStdioView struct {
 }
 
 type sourceView struct {
-	Repo          string     `json:"repo"`
-	Source        string     `json:"source"`
-	LastDelivery  *time.Time `json:"last_delivery"`
-	PollIntervalS *float64   `json:"poll_interval_s"`
-	CallsPerHour  int        `json:"api_calls_per_hour"`
-	RateLimitLow  bool       `json:"rate_limit_low"`
+	Repo          string        `json:"repo"`
+	Source        string        `json:"source"`
+	LastDelivery  *time.Time    `json:"last_delivery"`
+	PollIntervalS *float64      `json:"poll_interval_s"`
+	CallsPerHour  int           `json:"api_calls_per_hour"`
+	RateLimitLow  bool          `json:"rate_limit_low"`
+	Identity      *identityView `json:"identity"`
 }
 
 type integrationsView struct {
@@ -225,7 +227,7 @@ func (s *Server) sinksView() []integrationSink {
 	return out
 }
 
-func (s *Server) sourcesView() []sourceView {
+func (s *Server) sourcesView(ctx context.Context) []sourceView {
 	out := []sourceView{}
 	sp, ok := s.deps.Hub.(sourcer)
 	if !ok {
@@ -244,6 +246,10 @@ func (s *Server) sourcesView() []sourceView {
 			t := in.LastDelivery
 			v.LastDelivery = &t
 		}
+		if s.deps.Identity != nil {
+			id := s.deps.Identity(ctx, in.Repo)
+			v.Identity = &id
+		}
 		out = append(out, v)
 	}
 	return out
@@ -260,7 +266,7 @@ func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
 	httpView := s.mcpHTTPView(r)
 	writeJSON(w, http.StatusOK, integrationsView{
 		Mode:    s.opt.Mode,
-		Sources: s.sourcesView(),
+		Sources: s.sourcesView(r.Context()),
 		MCP: mcpStatusView{
 			Stdio:   mcpStdioView{Command: "mitoshi mcp", Reporting: s.ingestToken() != ""},
 			HTTP:    httpView,
