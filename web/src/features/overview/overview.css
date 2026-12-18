@@ -24,16 +24,14 @@
   gap: var(--space-1);
   grid-template-columns: minmax(0, 1fr);
 }
-.ov-stat-value,
-.tile-value {
+.ov-stat-value {
   font-family: var(--font-display);
   font-size: var(--text-display);
   font-weight: 700;
   letter-spacing: var(--tracking-display);
   line-height: var(--leading-tight);
 }
-.ov-stat-value.is-bad,
-.tile-value.is-bad {
+.ov-stat-value.is-bad {
   color: var(--danger);
 }
 .ov-stat-hint {
@@ -230,25 +228,10 @@
   border-block-end: 0;
 }
 
-.tiles {
+.ov-tiles {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: var(--gutter-card);
-}
-.tiles > .cell {
-  min-inline-size: 0;
-}
-.tile {
-  display: grid;
-  gap: var(--space-1);
-  min-inline-size: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
-.tile-sub {
-  overflow: hidden;
-  font-size: var(--text-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .pair {
   display: grid;
@@ -260,7 +243,7 @@
   min-inline-size: 0;
 }
 @container page (max-width: 70rem) {
-  .tiles {
+  .ov-tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
@@ -270,7 +253,7 @@
   }
 }
 @container page (max-width: 40rem) {
-  .tiles {
+  .ov-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

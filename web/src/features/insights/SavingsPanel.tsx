@@ -1,6 +1,7 @@
 import { duration } from '../../lib/format'
-import { Cell, Empty, Meter } from '../../ui'
+import { Cell, Meter } from '../../ui'
 import { detectorNames, type DetectorGroup } from './types'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 export const SavingsPanel = ({ groups }: { groups: DetectorGroup[] }) => {
   const rows = groups.filter((g) => g.seconds > 0)
@@ -13,7 +14,11 @@ export const SavingsPanel = ({ groups }: { groups: DetectorGroup[] }) => {
       data={rows.map((g) => ({ detector: g.detector, saves_s: g.seconds, findings: g.count }))}
     >
       {rows.length === 0 ? (
-        <Empty title="No time savings reported">No finding carries a savings estimate yet.</Empty>
+        <GuidedEmpty
+          title="No time savings reported"
+          why="No finding carries a savings estimate yet."
+          action={docsAction('DIAGNOSIS.md', 'Read how savings are estimated')}
+        />
       ) : (
         <ul className="insights-bars">
           {rows.map((g) => (

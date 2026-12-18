@@ -305,9 +305,11 @@ func (s *Server) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusInternalServerError, "bindings could not be saved")
 		return
 	}
-	s.audit(r.Context(), actorOf(s.userOf(sess)), "access.bindings.replace", "",
+	if !s.auditRequired(w, r, r.Context(), actorOf(s.userOf(sess)), "access.bindings.replace", "",
 		"before="+strconv.Itoa(len(prior))+" after="+strconv.Itoa(len(body.Bindings))+
-			" before_digest="+digestOf(prior)+" after_digest="+digestOf(body.Bindings)+" persisted="+strconv.FormatBool(a.Bindings.Persistent()))
+			" before_digest="+digestOf(prior)+" after_digest="+digestOf(body.Bindings)+" persisted="+strconv.FormatBool(a.Bindings.Persistent())) {
+		return
+	}
 	writeJSON(w, http.StatusOK, s.accessDoc())
 }
 
@@ -340,6 +342,8 @@ func (s *Server) handleAccessRevoke(w http.ResponseWriter, r *http.Request) {
 	} else {
 		n = s.opt.Auth.RevokeLogin(body.Login)
 	}
-	s.audit(r.Context(), actorOf(s.userOf(sess)), "access.revoke", target, "sessions="+strconv.Itoa(n))
+	if !s.auditRequired(w, r, r.Context(), actorOf(s.userOf(sess)), "access.revoke", target, "sessions="+strconv.Itoa(n)) {
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]int{"revoked": n})
 }

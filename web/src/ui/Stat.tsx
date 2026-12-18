@@ -21,6 +21,7 @@ export type StatProps = {
   gauge?: number
   off?: string
   menu?: PanelTools
+  stale?: boolean
 }
 
 const UNIT = /(\d[\d.,]*)|([^\d]+)/g
@@ -51,6 +52,7 @@ export const Stat = ({
   gauge,
   off,
   menu,
+  stale,
 }: StatProps) => {
   const ref = useRef<HTMLElement>(null)
   const linked = panelParam() === id
@@ -67,6 +69,7 @@ export const Stat = ({
         info={info}
         variant="stat"
         menu={menu && !off ? <RunPanelMenu id={id} title={title} target={ref} tools={menu} /> : undefined}
+        stale={stale ?? false}
       />
       {off ? (
         <p className="stat-off">{off}</p>

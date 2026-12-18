@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { href } from '../../app/route'
 import { duration, pct } from '../../lib/format'
-import { Badge, Button, Empty, Icon, Meter, RouteLink, StatusIcon } from '../../ui'
+import { Badge, Button, Icon, Meter, RouteLink, StatusIcon } from '../../ui'
 import { capPassing, isFailingState, type JobNode, type WorkflowNode } from './derive'
+import { GuidedEmpty } from '../onboarding/empty'
 
 const PASSING_SHOWN = 6
 
@@ -105,9 +106,16 @@ const WorkflowSection = ({ node, repo }: { node: WorkflowNode; repo: string }) =
 export const PrWorkflows = ({ nodes, repo }: { nodes: WorkflowNode[]; repo: string }) => {
   if (nodes.length === 0)
     return (
-      <Empty title="No workflow runs on this commit yet">
-        Runs and their jobs appear here as soon as a workflow starts for the latest commit.
-      </Empty>
+      <GuidedEmpty
+        title="No workflow runs on this commit yet"
+        why="Runs and their jobs appear here as soon as a workflow starts for the latest commit."
+        action={{
+          kind: 'link',
+          href: `https://github.com/${repo}/actions`,
+          label: 'Open Actions on GitHub',
+          external: true,
+        }}
+      />
     )
   return (
     <div className="pr-wfs">

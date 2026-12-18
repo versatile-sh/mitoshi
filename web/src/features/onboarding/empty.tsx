@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { setTimeRange, useTimeRange, type Range } from '../../app/range'
 import { useConfig } from '../../app/config'
-import { href, runHref } from '../../app/route'
+import { href, runHref, type Route } from '../../app/route'
 import type { RunSummary } from '../../model/types'
 import { Button, Empty, LinkButton } from '../../ui'
 import { CodeBlock } from '../local/CodeBlock'
@@ -12,6 +12,23 @@ export type EmptyAction =
   | { kind: 'command'; code: string; label: string }
   | { kind: 'link'; href: string; label: string; external?: boolean }
   | { kind: 'button'; label: string; onClick: () => void }
+
+const DOCS_BASE = 'https://github.com/versatile-sh/mitoshi/blob/main/docs'
+
+/** An external link to one page of the project documentation. */
+export const docsAction = (file: string, label: string, anchor = ''): EmptyAction => ({
+  kind: 'link',
+  href: `${DOCS_BASE}/${file}${anchor}`,
+  label,
+  external: true,
+})
+
+/** A link to one route of the portal. */
+export const routeAction = (route: Route, label: string): EmptyAction => ({
+  kind: 'link',
+  href: href(route),
+  label,
+})
 
 const Action = ({ action }: { action: EmptyAction }) => {
   switch (action.kind) {

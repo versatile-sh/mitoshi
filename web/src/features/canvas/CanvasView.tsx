@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useHash } from '../../app/route'
 import type { Finding, JobView, RunView } from '../../model/types'
-import { Button, Empty, Skeleton, StatusIcon } from '../../ui'
+import { Button, Skeleton, StatusIcon } from '../../ui'
 import { jobs as jobsOf } from '../run/derive'
 import { Block, FoldBlock, stateOf, type NodeState } from './Block'
 import type { Crumb } from './Breadcrumb'
@@ -36,6 +36,7 @@ import { useStable } from './useStable'
 import { useNarrow, useViewport } from './useViewport'
 import { centerOn, frameRect, isVisible, union } from './viewport'
 import './canvas.css'
+import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
 const PANEL_MIN = 280
 const PANEL_MAX = 640
@@ -466,9 +467,11 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
   if (graph.nodes.length === 0)
     return (
       <div className="cv-wrap">
-        <Empty title={isError ? 'The pipeline graph could not be loaded' : 'No graph for this run'}>
-          The workflow file may be missing at this commit, or the run has no jobs yet.
-        </Empty>
+        <GuidedEmpty
+          title={isError ? 'The pipeline graph could not be loaded' : 'No graph for this run'}
+          why="The workflow file may be missing at this commit, or the run has no jobs yet."
+          action={routeAction({ name: 'run', repo, id, attempt, tab: 'jobs' }, 'Open the jobs list')}
+        />
       </div>
     )
 

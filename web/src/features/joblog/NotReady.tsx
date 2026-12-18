@@ -1,9 +1,10 @@
 import { poll, useSamplesQuery } from '../../api/api'
 import { duration } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
-import { Empty, StatusIcon } from '../../ui'
+import { StatusIcon } from '../../ui'
 import { stepDuration } from '../run/derive'
 import { Footprint } from '../run/Footprint'
+import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
 export const NotReady = ({
   view,
@@ -24,11 +25,18 @@ export const NotReady = ({
   const started = job.status === 'in_progress'
   return (
     <div className="log-wait">
-      <Empty title={started ? 'Logs are available when the step finishes' : 'This job has not started yet'}>
-        {started
-          ? 'GitHub serves a job log after the job completes. This page checks again by itself; meanwhile, here is what the job is doing.'
-          : 'The log appears here once the job runs.'}
-      </Empty>
+      <GuidedEmpty
+        title={started ? 'Logs are available when the job finishes' : 'This job has not started yet'}
+        why={
+          started
+            ? 'GitHub serves a job log after the job completes. This page checks again by itself; meanwhile, here is what the job is doing.'
+            : 'The log appears here once the job runs.'
+        }
+        action={routeAction(
+          { name: 'run', repo: view.run.repo, id: view.run.id, attempt: view.run.attempt, tab: 'jobs' },
+          'Open the jobs list',
+        )}
+      />
       {steps.length ? (
         <ol className="log-wait-steps" aria-label="Live step status">
           {steps.map((s) => (

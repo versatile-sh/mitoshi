@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import { prefersReducedMotion } from '../../lib/motion'
+import { isModalOpen } from '../../ui'
 
 export type FullPhase = 'off' | 'on' | 'leaving'
 
@@ -37,7 +38,7 @@ export const useFullscreen = (enabled: boolean, stage: RefObject<HTMLElement | n
   const onKey = useEffectEvent((e: KeyboardEvent) => {
     if (e.metaKey || e.ctrlKey || e.altKey || typing(e.target)) return
     if (e.key === 'Escape') {
-      if (phase === 'on' && !document.querySelector('dialog[open]')) {
+      if (phase === 'on' && !isModalOpen()) {
         e.preventDefault()
         leave()
       }
@@ -49,7 +50,7 @@ export const useFullscreen = (enabled: boolean, stage: RefObject<HTMLElement | n
     }
     const chorded = e.timeStamp - chord.current < CHORD_MS
     chord.current = 0
-    if (e.key !== 'f' || !enabled || chorded || document.querySelector('dialog[open]')) return
+    if (e.key !== 'f' || !enabled || chorded || isModalOpen()) return
     e.preventDefault()
     toggle()
   })

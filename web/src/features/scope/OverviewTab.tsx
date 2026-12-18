@@ -7,7 +7,6 @@ import type { RunSummary } from '../../model/types'
 import {
   Cell,
   Delta,
-  Empty,
   ErrorState,
   Icon,
   RouteLink,
@@ -23,6 +22,7 @@ import { RunsTable } from '../runs/RunsTable'
 import { useRepoRuns } from '../trends/api'
 import { summarize, TREND_MIN_PCT, workflowStats } from '../trends/derive'
 import '../runs/runs.css'
+import { NothingInRange } from '../onboarding/empty'
 
 const RECENT = 12
 const ATTENTION = 5
@@ -158,9 +158,10 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           {first ? (
             <Skeleton lines={6} />
           ) : recent.length === 0 ? (
-            <Empty title="No runs in this range">
-              Widen the time range above. Runs appear here as soon as a workflow starts.
-            </Empty>
+            <NothingInRange
+              title="No runs in this range"
+              why="Runs appear here as soon as a workflow starts inside the selected time range."
+            />
           ) : (
             <RunsTable runs={recent} />
           )}

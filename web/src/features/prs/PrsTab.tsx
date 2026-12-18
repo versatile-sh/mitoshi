@@ -1,9 +1,10 @@
 import { href, parseRoute, replaceHash, useHash } from '../../app/route'
-import { Cell, Empty, ErrorState, Segmented, Skeleton, useFirstLoad } from '../../ui'
+import { Cell, ErrorState, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { usePrsQuery } from './api'
 import { selectPrs, viewCounts, type PrView } from './derive'
 import { PrsTable } from './PrsTable'
 import './prs.css'
+import { GuidedEmpty } from '../onboarding/empty'
 
 const viewTitle: Record<PrView, string> = {
   open: 'Open',
@@ -48,11 +49,20 @@ export const PrsTab = ({ repo }: { repo: string }) => {
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : prs.length === 0 ? (
-        <Empty title={view === 'open' ? 'No open pull requests' : 'No pull requests here'}>
-          {counts.all > 0
-            ? 'Switch the state above to see the others.'
-            : 'Pull requests of this repository appear here with the state of their checks.'}
-        </Empty>
+        <GuidedEmpty
+          title={view === 'open' ? 'No open pull requests' : 'No pull requests here'}
+          why={
+            counts.all > 0
+              ? 'No pull request is in this state.'
+              : 'Pull requests of this repository appear here with the state of their checks.'
+          }
+          action={{
+            kind: 'link',
+            href: `https://github.com/${repo}/pulls`,
+            label: 'Open pull requests on GitHub',
+            external: true,
+          }}
+        />
       ) : (
         <PrsTable prs={prs} />
       )}

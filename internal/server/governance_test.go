@@ -99,6 +99,9 @@ func TestSecurityHeadersAreComplete(t *testing.T) {
 					t.Errorf("%s %s: csp lacks %q: %s", tc.name, target, want, csp)
 				}
 			}
+			if !strings.Contains(csp, "style-src 'self';") || strings.Contains(csp, "unsafe-inline") {
+				t.Errorf("%s %s: csp allows inline styles: %s", tc.name, target, csp)
+			}
 			if strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "script-src 'self' 'unsafe-inline'") {
 				t.Errorf("%s %s: csp allows inline or eval scripts: %s", tc.name, target, csp)
 			}

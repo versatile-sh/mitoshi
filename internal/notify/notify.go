@@ -370,21 +370,48 @@ func (n *Notifier) Observe(v model.RunView) {
 			if !ok {
 				continue
 			}
-			ev := kind
-			if kind == EventFinding {
-				ev = kind + ":" + sev
-			}
-			key := fmt.Sprintf("%s|%s|%d|%d|%s", s.name, v.Run.Repo, v.Run.ID, v.Run.Attempt, ev)
+			key := jobKey(s, v, kind, sev)
 			if !n.markSeen(key) {
 				continue
 			}
 			select {
 			case s.queue <- job{key: key, kind: kind, payload: payloadOf(kind, v, fs, now)}:
 			default:
-				n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", ev)
+				n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", eventName(kind, sev))
 			}
 		}
 	}
+}
+
+// Send delivers the notifications v raises to every sink before it returns, for a one-off analysis of a finished run; failures are logged, never returned.
+func (n *Notifier) Send(ctx context.Context, v model.RunView) {
+	if n == nil {
+		return
+	}
+	now := n.opt.Now()
+	for _, s := range n.sinks {
+		for kind, sev := range s.kinds {
+			fs, ok := raised(kind, sev, v)
+			if !ok {
+				continue
+			}
+			j := job{key: jobKey(s, v, kind, sev), kind: kind, payload: payloadOf(kind, v, fs, now)}
+			if err := n.send(ctx, s, j); err != nil {
+				n.opt.Logger.WarnContext(ctx, "notification not delivered", "sink", s.name, "event", eventName(kind, sev), "error", err.Error())
+			}
+		}
+	}
+}
+
+func eventName(kind, sev string) string {
+	if kind == EventFinding {
+		return kind + ":" + sev
+	}
+	return kind
+}
+
+func jobKey(s *sink, v model.RunView, kind, sev string) string {
+	return fmt.Sprintf("%s|%s|%d|%d|%s", s.name, v.Run.Repo, v.Run.ID, v.Run.Attempt, eventName(kind, sev))
 }
 
 func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {

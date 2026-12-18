@@ -1,9 +1,10 @@
 import { useConfig } from '../../app/config'
 import { Logo, Wordmark } from '../../shell/Logo'
-import { Banner, Empty, ErrorState, Icon, Skeleton, RouteLink, type IconName } from '../../ui'
+import { Banner, ErrorState, Icon, Skeleton, RouteLink, type IconName } from '../../ui'
 import { useProvidersQuery } from './api'
 import { loginErrorText, type AuthProvider } from './read'
 import './login.css'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const iconOf = (kind: string): IconName => (kind === 'github' ? 'code' : 'key')
 
@@ -39,7 +40,13 @@ const Body = ({ linkPending }: { linkPending: boolean }) => {
   if (isLoading) return <Skeleton lines={3} />
   if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (!data || data.length === 0)
-    return <Empty title="No sign-in method">This server has no identity provider configured.</Empty>
+    return (
+      <GuidedEmpty
+        title="No sign-in method"
+        why="This server has no identity provider configured."
+        action={docsAction('AUTH.md', 'Read how to add a provider')}
+      />
+    )
   return <Providers providers={data} />
 }
 

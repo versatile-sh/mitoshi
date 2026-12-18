@@ -346,3 +346,16 @@ func TestNoSinksIsHarmless(t *testing.T) {
 	none.Observe(view(1, model.ConclusionFailure))
 	none.Close()
 }
+
+func TestSendDeliversBeforeReturningForAFinishedRun(t *testing.T) {
+	t.Parallel()
+	rec := newRecorder(t)
+	spec := notify.Spec{Type: notify.TypeGeneric, URLEnv: "U", On: []string{"finding:high"}}
+	n, _ := start(t, []notify.Spec{spec}, map[string]string{"U": rec.srv.URL}, notify.Options{})
+	before := now.Add(-time.Hour)
+	done := view(9, model.ConclusionSuccess, finding("PERF001", "high"))
+	done.Run.CompletedAt = &before
+	n.Send(context.Background(), done)
+	rec.next(t)
+	rec.none(t)
+}

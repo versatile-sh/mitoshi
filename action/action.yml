@@ -6,8 +6,11 @@ branding:
   color: green
 inputs:
   command:
-    description: start at the top of the job, stop at the bottom
+    description: start at the top of the job, stop at the bottom, mark to name the step that runs next
     default: start
+  step:
+    description: with command mark, the name of the workflow step that starts now; it must equal that step's name
+    default: ""
   relay:
     description: checkrun, otlp or none
     default: none
@@ -86,6 +89,13 @@ runs:
         if [ -n "$MITOSHI_ENDPOINT" ]; then args+=(--endpoint "$MITOSHI_ENDPOINT"); fi
         if [ -n "$MITOSHI_PROGRESS_FILE" ]; then args+=(--progress-file "$MITOSHI_PROGRESS_FILE"); fi
         "$bin" "${args[@]}" || true
+    - if: inputs.command == 'mark'
+      shell: bash
+      env:
+        MITOSHI_STEP: ${{ inputs.step }}
+      run: |
+        if [ ! -f "$RUNNER_TEMP/mitoshi-bin" ] || [ -z "$MITOSHI_STEP" ]; then exit 0; fi
+        "$(cat "$RUNNER_TEMP/mitoshi-bin")" sample --mark "$MITOSHI_STEP" || true
     - if: inputs.command == 'stop' && always()
       shell: bash
       env:

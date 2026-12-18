@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useVariables, matchesRepo } from '../../app/variables'
-import { Cell, Empty, ErrorState, Page, SearchField, Segmented, Skeleton, Table, Th, Toolbar } from '../../ui'
-import { NoFollowedRepos } from '../onboarding/empty'
+import { clearVariables, useVariables, matchesRepo } from '../../app/variables'
+import { Cell, ErrorState, Page, SearchField, Segmented, Skeleton, Table, Th, Toolbar } from '../../ui'
+import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { filterRepos, healthCounts, type HealthFilter } from '../overview/derive'
 import { RepoRow } from './RepoRow'
@@ -26,12 +26,27 @@ export const ReposPage = () => {
       return (data?.repos.length ?? 0) === 0 ? (
         <NoFollowedRepos />
       ) : (
-        <Empty title="No repository matches the Repository variable">
-          Clear it in the variables bar to see every followed repository.
-        </Empty>
+        <GuidedEmpty
+          title="No repository matches the Repository variable"
+          why="The Repository variable in the variables bar excludes every followed repository."
+          action={{ kind: 'button', label: 'Clear the variables', onClick: clearVariables }}
+        />
       )
     if (rows.length === 0)
-      return <Empty title="No repository matches">Clear the search or pick another health.</Empty>
+      return (
+        <GuidedEmpty
+          title="No repository matches"
+          why="No followed repository fits this search and health filter."
+          action={{
+            kind: 'button',
+            label: 'Clear the filters',
+            onClick: () => {
+              setSearch('')
+              setHealth('all')
+            },
+          }}
+        />
+      )
     return (
       <Table className="rp-table">
         <thead>

@@ -62,8 +62,11 @@ func TestAppRoleHoldsNoSchemaPrivilegesAndNoBypass(t *testing.T) {
 			t.Errorf("migrations contain %q", banned)
 		}
 	}
-	if !strings.Contains(sql, "GRANT SELECT, INSERT ON audit TO va_app") {
+	if !strings.Contains(sql, "GRANT SELECT, INSERT ON audit TO va_"+"app") {
 		t.Error("audit must stay insert-only for the app role")
+	}
+	if !strings.Contains(sql, "ALTER ROLE va_"+"app RENAME TO mitoshi_app") {
+		t.Error("the app role must be renamed to mitoshi_app by a forward migration")
 	}
 	if strings.Contains(sql, "GRANT UPDATE") || strings.Contains(sql, "UPDATE ON audit") {
 		t.Error("audit must never be updatable by the app role")

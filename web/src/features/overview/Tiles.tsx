@@ -1,6 +1,6 @@
 import { timeLabel, useTimeRange } from '../../app/range'
 import { duration, pct, usd } from '../../lib/format'
-import { Cell, Skeleton, useFirstLoad } from '../../ui'
+import { Stat, useFirstLoad } from '../../ui'
 import { totalsOf } from '../fleet/derive'
 import { useFleetRuns } from '../fleet/api'
 import { useOverview } from './api'
@@ -20,7 +20,7 @@ export const Tiles = () => {
   const time = useTimeRange()
   const fleet = useFleetRuns()
   const runs = fleet.runs
-  const { data, currentData, isLoading, isFetching, isError } = useOverview()
+  const { data, isLoading, isError } = useOverview()
   const failed = isError && data === undefined
   const totals = totalsOf(runs)
   const summary = data?.summary
@@ -64,29 +64,20 @@ export const Tiles = () => {
     },
   ]
   const first = useFirstLoad(isLoading || fleet.isLoading, data !== undefined && fleet.data !== undefined)
-  const busy = isFetching && currentData === undefined && data !== undefined
   return (
-    <div className="tiles">
+    <div className="ov-tiles">
       {tiles.map((t) => (
-        <Cell
+        <Stat
           key={t.id}
           id={t.id}
-          body="tile"
-          busy={busy}
-          stale={isError && data !== undefined}
           title={t.title}
           info={t.info}
-          data={{ title: t.title, value: t.value, detail: t.sub }}
-        >
-          {first ? (
-            <Skeleton lines={2} />
-          ) : (
-            <div className="tile">
-              <span className={t.bad ? 'tile-value is-bad' : 'tile-value'}>{failed ? dash : t.value}</span>
-              <span className="muted tile-sub">{failed ? 'Could not load the overview.' : t.sub}</span>
-            </div>
-          )}
-        </Cell>
+          value={first || failed ? dash : t.value}
+          tone={t.bad ? 'danger' : 'neutral'}
+          sub={failed ? 'Could not load the overview.' : t.sub}
+          stale={isError && data !== undefined}
+          menu={{ data: { title: t.title, value: t.value, detail: t.sub } }}
+        />
       ))}
     </div>
   )

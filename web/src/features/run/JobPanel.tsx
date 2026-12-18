@@ -1,7 +1,7 @@
 import { poll, useSamplesQuery } from '../../api/api'
 import { bytes, duration, pct, signedDuration } from '../../lib/format'
 import type { JobView, RunView, StepView } from '../../model/types'
-import { Badge, Cell, Icon, LinkButton, Meter, Note, ShareBar, StatusIcon, Tip } from '../../ui'
+import { Badge, Cell, Icon, LinkButton, Meter, Note, ShareBar, StatusIcon, Table, Th, Tip } from '../../ui'
 import { stepDuration } from './derive'
 import { Footprint } from './Footprint'
 import { stepLabel } from '../../model/read'
@@ -100,48 +100,33 @@ export const JobPanel = ({
       ) : (
         <div className={`job-grid${showChart ? ' has-chart' : ''}`}>
           <div className="steps-box">
-            <table
-              className={`steps${running ? ' has-progress' : ''}${history ? ' has-history' : ''}${pressure ? ' has-pressure' : ''}`}
-            >
+            <Table label="Steps" bleed={false} className="job-steps">
               <thead>
                 <tr>
-                  <th scope="col">Step</th>
-                  <th scope="col" className="col-num">
-                    <Tip tip="Time the step took, or has taken so far" placement="below" align="end">
-                      Time
-                    </Tip>
-                  </th>
-                  <th scope="col" className="col-share">
-                    <Tip tip="Share of the job's time spent in this step" placement="below" align="end">
-                      Share
-                    </Tip>
-                  </th>
-                  {running ? (
-                    <th scope="col" className="col-prog">
-                      Progress
-                    </th>
-                  ) : null}
+                  <Th>Step</Th>
+                  <Th num tip="Time the step took, or has taken so far">
+                    Time
+                  </Th>
+                  <Th className="col-share" tip="Share of the job's time spent in this step">
+                    Share
+                  </Th>
+                  {running ? <Th className="col-prog">Progress</Th> : null}
                   {history ? (
-                    <th scope="col" className="col-num col-hist">
-                      <Tip
-                        tip="Change against the median of the same step in earlier runs"
-                        placement="below"
-                        align="end"
-                      >
-                        vs history
-                      </Tip>
-                    </th>
+                    <Th
+                      num
+                      className="col-hist"
+                      tip="Change against the median of the same step in earlier runs"
+                    >
+                      vs history
+                    </Th>
                   ) : null}
                   {pressure ? (
-                    <th scope="col" className="col-press">
-                      <Tip
-                        tip="The resource this step saturated: CPU p95 at 90% or more, memory at 90% or more or under pressure, disk wait at 20% or more"
-                        placement="below"
-                        align="end"
-                      >
-                        Pressure
-                      </Tip>
-                    </th>
+                    <Th
+                      className="col-press"
+                      tip="The resource this step saturated: CPU p95 at 90% or more, memory at 90% or more or under pressure, disk wait at 20% or more"
+                    >
+                      Pressure
+                    </Th>
                   ) : null}
                 </tr>
               </thead>
@@ -190,7 +175,7 @@ export const JobPanel = ({
                   )
                 })}
               </tbody>
-            </table>
+            </Table>
           </div>
           {showChart && fp ? (
             <div className="footprint">

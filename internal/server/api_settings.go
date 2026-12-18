@@ -181,8 +181,10 @@ func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	s.syncAllowlist(p)
 	if len(res.changed) > 0 {
-		s.audit(context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
-			strings.Join(res.changed, ",")+" before_digest="+res.before+" after_digest="+res.after)
+		if !s.auditRequired(w, r, context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
+			strings.Join(res.changed, ",")+" before_digest="+res.before+" after_digest="+res.after) {
+			return
+		}
 	}
 	writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 }
@@ -230,8 +232,10 @@ func (s *Server) handleRotateToken(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusInternalServerError, "the new token could not be written")
 		return
 	}
-	s.audit(context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings",
-		"outcome=ok before_digest="+before+" after_digest="+fingerprint(s.ingestToken()))
+	if !s.auditRequired(w, r, context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings",
+		"outcome=ok before_digest="+before+" after_digest="+fingerprint(s.ingestToken())) {
+		return
+	}
 	writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 }
 
@@ -244,7 +248,9 @@ func (s *Server) handleClearCache(w http.ResponseWriter, r *http.Request) {
 	s.prList.clear()
 	s.metaCache.clear()
 	s.runCache.clear()
-	s.audit(context.WithoutCancel(r.Context()), actor, "settings.cache.clear", "settings", "entries_before="+strconv.Itoa(entries)+" entries_after=0")
+	if !s.auditRequired(w, r, context.WithoutCancel(r.Context()), actor, "settings.cache.clear", "settings", "entries_before="+strconv.Itoa(entries)+" entries_after=0") {
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string][]cacheView{"caches": s.caches()})
 }
 

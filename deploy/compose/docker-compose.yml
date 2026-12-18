@@ -43,13 +43,13 @@ services:
     image: postgres:17
     restart: unless-stopped
     environment:
-      POSTGRES_USER: va_owner
+      POSTGRES_USER: mitoshi_owner
       POSTGRES_DB: mitoshi
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U va_owner -d mitoshi"]
+      test: ["CMD-SHELL", "pg_isready -U mitoshi_owner -d mitoshi"]
       interval: 5s
       timeout: 5s
       retries: 10

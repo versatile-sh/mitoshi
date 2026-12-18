@@ -2,24 +2,14 @@ import { useState } from 'react'
 import { useClipboard } from '../../lib/clipboard'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import {
-  Badge,
-  Button,
-  Cell,
-  Empty,
-  ErrorState,
-  Page,
-  Skeleton,
-  tabIds,
-  Table,
-  Tabs,
-  type TabItem,
-} from '../../ui'
+import { Badge, Button, Cell, ErrorState, Page, Skeleton, tabIds, Table, Tabs, type TabItem } from '../../ui'
 import { KeyValueList } from '../settings/KeyValue'
 import { useIntegrationsQuery } from './api'
 import { RunSources } from './Sources'
 import { deliverySummary, type IntegrationsDoc, type McpClient, type Snippet } from './read'
 import './integrations.css'
+import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
+import { MCP_COMMAND } from '../onboarding/snippets'
 
 const POLL_MS = 5000
 
@@ -52,9 +42,11 @@ const Clients = ({ clients }: { clients: McpClient[] }) => {
   const now = useNow()
   if (clients.length === 0)
     return (
-      <Empty title="No client connected">
-        A session appears here after its first message. Add the server to a client with a snippet above.
-      </Empty>
+      <GuidedEmpty
+        title="No client connected"
+        why="A session appears here after its first message."
+        action={{ kind: 'command', code: MCP_COMMAND, label: 'add the server to Claude Code' }}
+      />
     )
   return (
     <Table>
@@ -141,9 +133,11 @@ const Github = ({ doc }: { doc: IntegrationsDoc }) => {
 
 const Sinks = ({ doc }: { doc: IntegrationsDoc }) =>
   doc.sinks.length === 0 ? (
-    <Empty title="No sink configured">
-      Add sinks in the configuration file to send findings to Slack or a webhook.
-    </Empty>
+    <GuidedEmpty
+      title="No sink configured"
+      why="Add sinks in the configuration file to send findings to Slack or a webhook."
+      action={routeAction({ name: 'sinks' }, 'Open the sink settings')}
+    />
   ) : (
     <ul className="ig-sinks">
       {doc.sinks.map((s) => (
@@ -253,7 +247,11 @@ export const IntegrationsPage = () => {
       ) : data ? (
         <Body doc={data} />
       ) : (
-        <Empty title="Integrations unavailable">This server version does not expose its integrations.</Empty>
+        <GuidedEmpty
+          title="Integrations unavailable"
+          why="This server version does not expose its integrations."
+          action={docsAction('CONFIG.md', 'Read the configuration reference')}
+        />
       )}
     </Page>
   )

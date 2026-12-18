@@ -1,7 +1,8 @@
 import { approx } from '../run/insight'
-import { Cell, Empty } from '../../ui'
+import { Cell } from '../../ui'
 import { InsightItem } from './InsightItem'
 import type { FindingsCoverage, Insight } from './types'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
@@ -35,11 +36,11 @@ export const InsightsList = ({ list, coverage }: { list: Insight[]; coverage: Fi
       data={rows(list)}
     >
       {list.length === 0 ? (
-        <Empty title="Nothing to fix">
-          The detectors found nothing in the latest runs. They check shard balance, the critical path,
-          duplicate work, queue and setup time, cache misses, runner saturation, timeouts, regressions and
-          cost.
-        </Empty>
+        <GuidedEmpty
+          title="Nothing to fix"
+          why="The detectors found nothing in the latest runs."
+          action={docsAction('DIAGNOSIS.md', 'Read what the detectors check')}
+        />
       ) : (
         <>
           <p className="ins-lead">

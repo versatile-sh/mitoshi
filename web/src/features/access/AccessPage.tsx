@@ -1,4 +1,4 @@
-import { Badge, Cell, ChipList, Empty, ErrorState, NoAccess, Page, Skeleton, Table } from '../../ui'
+import { Badge, Cell, ChipList, ErrorState, NoAccess, Page, Skeleton, Table } from '../../ui'
 import { isNotFound, useAccessQuery } from './api'
 import { BindingsCell } from './BindingsCell'
 import { ProvidersCell } from './ProvidersCell'
@@ -6,6 +6,7 @@ import { ResolveCell } from './ResolveCell'
 import type { Access, Condition, PolicyRule, RoleRow } from './types'
 import { UsersCell } from './UsersCell'
 import './access.css'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const Conditions = ({ items }: { items: Condition[] }) =>
   items.length === 0 ? (
@@ -23,7 +24,11 @@ const Conditions = ({ items }: { items: Condition[] }) =>
 
 const Roles = ({ roles }: { roles: RoleRow[] }) =>
   roles.length === 0 ? (
-    <Empty title="No roles">The policy defines no role.</Empty>
+    <GuidedEmpty
+      title="No roles"
+      why="The policy defines no role, so no one can be granted access."
+      action={docsAction('AUTHZ.md', 'Read how roles work', '#policy-file')}
+    />
   ) : (
     <Table>
       <thead>
@@ -54,7 +59,11 @@ const RuleActions = ({ rule }: { rule: PolicyRule }) =>
 
 const Rules = ({ rules }: { rules: PolicyRule[] }) =>
   rules.length === 0 ? (
-    <Empty title="No rules">Without a rule every request is denied.</Empty>
+    <GuidedEmpty
+      title="No rules"
+      why="Without a rule every request is denied."
+      action={docsAction('AUTHZ.md', 'Read how rules work', '#policy-file')}
+    />
   ) : (
     <Table>
       <thead>

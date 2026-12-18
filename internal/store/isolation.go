@@ -9,7 +9,7 @@ import (
 )
 
 // ErrPrivilegedRole means the database role can bypass row-level security, so tenant isolation would not hold.
-var ErrPrivilegedRole = errors.New("store: the postgres role is a superuser or has BYPASSRLS; connect with va_role=va_app")
+var ErrPrivilegedRole = errors.New("store: the postgres role is a superuser or has BYPASSRLS; connect with mitoshi_role=mitoshi_app")
 
 // CheckIsolation fails when st is a Postgres store whose effective role can bypass row-level security; other stores pass.
 func CheckIsolation(ctx context.Context, st model.Store) error {

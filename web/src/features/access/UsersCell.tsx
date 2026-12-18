@@ -1,6 +1,7 @@
-import { Badge, Button, Cell, Empty, ErrorState, Table } from '../../ui'
+import { Badge, Button, Cell, ErrorState, Table } from '../../ui'
 import { useRevokeSessionsMutation } from './api'
 import type { UserRow } from './types'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const who = (u: UserRow): string => u.login || u.sub
 
@@ -19,7 +20,11 @@ export const UsersCell = ({ users }: { users: UserRow[] }) => {
       span="full"
     >
       {users.length === 0 ? (
-        <Empty title="Nobody is signed in">Sessions appear here after the first sign-in.</Empty>
+        <GuidedEmpty
+          title="Nobody is signed in"
+          why="Sessions appear here after the first sign-in."
+          action={docsAction('AUTH.md', 'Read how sign-in works')}
+        />
       ) : (
         <Table>
           <thead>

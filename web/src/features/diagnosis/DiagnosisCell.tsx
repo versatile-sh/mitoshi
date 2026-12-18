@@ -4,10 +4,11 @@ import { runHref } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { JobView, RunView } from '../../model/types'
-import { Cell, Empty, ErrorState, Icon, Skeleton, RouteLink } from '../../ui'
+import { Cell, ErrorState, Icon, Skeleton, RouteLink } from '../../ui'
 import { deliveryLabel, groupFailures } from './derive'
 import { FailureCard } from './FailureCard'
 import './diagnosis.css'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const failedRun = (view: RunView): boolean =>
   view.run.conclusion === 'failure' ||
@@ -78,11 +79,19 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: string }) =
           ))}
         </div>
       ) : delivery.length === 0 ? (
-        <Empty title={failed ? 'No cause found in the logs' : 'Nothing failed in this run'}>
-          {failed
-            ? 'The run failed but no known failure pattern matched. Open the job logs to read the raw output.'
-            : 'No failing step, no flaky retry and no delivery problem were found.'}
-        </Empty>
+        <GuidedEmpty
+          title={failed ? 'No cause found in the logs' : 'Nothing failed in this run'}
+          why={
+            failed
+              ? 'The run failed but no known failure pattern matched.'
+              : 'No failing step, no flaky retry and no delivery problem were found.'
+          }
+          action={
+            failed
+              ? { kind: 'link', href: runHref(key, { tab: 'jobs' }), label: 'Open the job logs' }
+              : docsAction('DIAGNOSIS.md', 'Read what is checked')
+          }
+        />
       ) : null}
     </Cell>
   )

@@ -1,0 +1,53 @@
+import { lazy, Suspense, useState, type ComponentType, type HTMLAttributes } from 'react'
+
+type Loader<P> = () => Promise<ComponentType<P>>
+
+/** Mounts a `lazyTrigger` implementation already open, so the click that loaded it is not lost. */
+export type OpenOnMount = { openOnMount?: boolean }
+
+/** What a static trigger spreads on its root (`root`) and calls on click (`open`). */
+export type Gate = {
+  root: Pick<HTMLAttributes<HTMLElement>, 'onPointerOver' | 'onFocus' | 'onTouchStart'>
+  open: () => void
+}
+
+/** An overlay driven by an `open` prop: its chunk is fetched the first time it opens, then it stays mounted for the exit. */
+export const lazyOverlay = <P extends { open: boolean }>(load: Loader<P>) => {
+  const Impl = lazy(() => load().then((component) => ({ default: component })))
+  const Overlay = (props: P) => {
+    const [armed, setArmed] = useState(props.open)
+    if (props.open && !armed) setArmed(true)
+    return armed ? (
+      <Suspense fallback={null}>
+        <Impl {...props} />
+      </Suspense>
+    ) : null
+  }
+  return Overlay
+}
+
+/** A control with its own trigger: a static trigger shows until intent, hover or focus fetches the chunk and a click mounts it open. */
+export const lazyTrigger = <P extends object>(
+  load: Loader<P & OpenOnMount>,
+  Static: ComponentType<P & { gate: Gate }>,
+  useEager: (props: P) => boolean = () => false,
+) => {
+  const Impl = lazy(() => load().then((component) => ({ default: component })))
+  const prefetch = (): void => void load().catch(() => undefined)
+  const Trigger = (props: P) => {
+    const eager = useEager(props)
+    const [armed, setArmed] = useState<'idle' | 'closed' | 'open'>(eager ? 'closed' : 'idle')
+    if (armed === 'idle' && eager) setArmed('closed')
+    const gate: Gate = {
+      root: { onPointerOver: prefetch, onFocus: prefetch, onTouchStart: prefetch },
+      open: () => setArmed('open'),
+    }
+    if (armed === 'idle') return <Static {...props} gate={gate} />
+    return (
+      <Suspense fallback={<Static {...props} gate={gate} />}>
+        <Impl {...props} openOnMount={armed === 'open'} />
+      </Suspense>
+    )
+  }
+  return Trigger
+}

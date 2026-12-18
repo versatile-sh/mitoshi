@@ -131,3 +131,47 @@ func TestLoopAttachesOverhead(t *testing.T) {
 		t.Fatalf("overhead = %+v", o)
 	}
 }
+
+func TestLoopStampsTheMarkedStepOnEverySample(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	mark := filepath.Join(dir, "step")
+	rec := &recordRelay{}
+	col := &fakeCollector{}
+	l := newTestLoop(t, dir, col, rec)
+	l.markFile = mark
+	col.onCollect = func(n int) {
+		if n == 2 {
+			if err := writeMark(mark, "  Build\n"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	l.tick()
+	l.tick()
+	l.tick()
+	if got := []string{rec.pushed[0].Step, rec.pushed[1].Step, rec.pushed[2].Step}; got[0] != "" || got[1] != "Build" || got[2] != "Build" {
+		t.Fatalf("steps = %q", got)
+	}
+}
+
+func TestMarkFlagWritesTheMarkerFile(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	cfg, err := parseFlags([]string{"--mark", "Run tests"}, func(k string) string {
+		if k == "RUNNER_TEMP" {
+			return dir
+		}
+		return ""
+	}, &bytes.Buffer{})
+	if err != nil || cfg.mark != "Run tests" {
+		t.Fatalf("cfg=%+v err=%v", cfg, err)
+	}
+	path := cfg.markFile(func(string) string { return dir })
+	if err := writeMark(path, cfg.mark); err != nil {
+		t.Fatal(err)
+	}
+	if got := readMark(path); got != "Run tests" {
+		t.Fatalf("mark = %q", got)
+	}
+}

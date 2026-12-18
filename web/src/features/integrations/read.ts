@@ -31,7 +31,7 @@ export type RunSource = {
   repo: string
   source: 'webhook' | 'polling'
   lastDelivery: string | null
-  pollIntervalS: number
+  pollIntervalS: number | null
   callsPerHour: number
   rateLimitLow: boolean
 }
@@ -67,7 +67,7 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
       repo: str(r['repo']),
       source: r['source'] === 'webhook' ? 'webhook' : 'polling',
       lastDelivery: str(r['last_delivery']) || null,
-      pollIntervalS: num(r['poll_interval_s']),
+      pollIntervalS: typeof r['poll_interval_s'] === 'number' ? r['poll_interval_s'] : null,
       callsPerHour: num(r['api_calls_per_hour']),
       rateLimitLow: r['rate_limit_low'] === true,
     })),

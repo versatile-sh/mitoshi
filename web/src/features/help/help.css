@@ -216,6 +216,21 @@ h6.md-h {
     transform: translateY(4px);
   }
 }
+.tour-pop[data-closing] {
+  animation: tour-out var(--duration-fast) var(--ease-settle) both;
+  pointer-events: none;
+}
+@keyframes tour-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-pop[data-closing] {
+    animation: none;
+  }
+}
 .tour-title {
   font-family: var(--font-display);
   font-size: var(--text-title);

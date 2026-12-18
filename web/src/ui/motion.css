@@ -46,125 +46,9 @@
     translate: 0 8px;
   }
 }
-
-.popover-pop,
-.menu,
-.combo-list {
-  animation: pop-in var(--duration-in) var(--ease-settle) both;
-  transform-origin: top left;
-  will-change: opacity, translate, scale;
-}
-.menu {
-  transform-origin: top right;
-}
-.popover-pop[data-closing],
-.menu[data-closing] {
-  animation: pop-out var(--duration-out) var(--ease-settle) both;
-  pointer-events: none;
-}
 .tip[data-closing][data-placement] {
   animation: fade-out var(--duration-out) var(--ease-settle) both;
 }
-
-.menu > .menu-item,
-.picker-list > *,
-.combo-list > * {
-  animation: item-in var(--duration-in) var(--ease-settle) both;
-}
-:is(.menu, .picker-list, .combo-list) > :nth-child(2) {
-  animation-delay: 15ms;
-}
-:is(.menu, .picker-list, .combo-list) > :nth-child(3) {
-  animation-delay: 30ms;
-}
-:is(.menu, .picker-list, .combo-list) > :nth-child(4) {
-  animation-delay: 45ms;
-}
-:is(.menu, .picker-list, .combo-list) > :nth-child(5) {
-  animation-delay: 60ms;
-}
-:is(.menu, .picker-list, .combo-list) > :nth-child(6) {
-  animation-delay: 75ms;
-}
-:is(.menu, .picker-list, .combo-list) > :nth-child(7) {
-  animation-delay: 90ms;
-}
-:is(.menu, .picker-list, .combo-list) > :nth-child(n + 8) {
-  animation-delay: 105ms;
-}
-
-dialog.dialog,
-dialog.palette {
-  opacity: 0;
-  translate: 0 -4px;
-  scale: 0.98;
-  transition:
-    opacity var(--duration-out) var(--ease-settle),
-    translate var(--duration-out) var(--ease-settle),
-    scale var(--duration-out) var(--ease-settle),
-    overlay var(--duration-out) allow-discrete,
-    display var(--duration-out) allow-discrete;
-}
-dialog.dialog[open],
-dialog.palette[open] {
-  opacity: 1;
-  translate: 0 0;
-  scale: 1;
-  transition-duration: var(--duration-in);
-}
-@starting-style {
-  dialog.dialog[open],
-  dialog.palette[open] {
-    opacity: 0;
-    translate: 0 -4px;
-    scale: 0.98;
-  }
-}
-dialog.dialog::backdrop,
-dialog.palette::backdrop,
-dialog.drawer::backdrop {
-  opacity: 0;
-  transition:
-    opacity var(--duration-out) var(--ease-settle),
-    overlay var(--duration-out) allow-discrete,
-    display var(--duration-out) allow-discrete;
-}
-dialog.dialog[open]::backdrop,
-dialog.palette[open]::backdrop,
-dialog.drawer[open]::backdrop {
-  opacity: 1;
-  transition-duration: var(--duration-in);
-}
-@starting-style {
-  dialog.dialog[open]::backdrop,
-  dialog.palette[open]::backdrop,
-  dialog.drawer[open]::backdrop {
-    opacity: 0;
-  }
-}
-dialog.drawer {
-  translate: -100% 0;
-  transition:
-    translate var(--duration-out) var(--ease-settle),
-    overlay var(--duration-out) allow-discrete,
-    display var(--duration-out) allow-discrete;
-}
-dialog.drawer[data-side='end'] {
-  translate: 100% 0;
-}
-dialog.drawer[open] {
-  translate: 0 0;
-  transition-duration: var(--duration-settle);
-}
-@starting-style {
-  dialog.drawer[open] {
-    translate: -100% 0;
-  }
-  dialog.drawer[data-side='end'][open] {
-    translate: 100% 0;
-  }
-}
-
 .shell-content > .page,
 .shell-content > main,
 [role='tabpanel'] {
@@ -230,12 +114,6 @@ html[data-vt] .shell-content > main {
 .auto-height[data-ready] {
   transition: block-size var(--duration-settle) var(--ease-settle);
 }
-
-.menu-item,
-.picker-option,
-.picker-check,
-.combo-option,
-.palette-item,
 .nav-item,
 .btn {
   transition:
@@ -249,14 +127,7 @@ html[data-vt] .shell-content > main {
 .popover-trigger[aria-expanded='true'] > svg {
   transform: rotate(180deg);
 }
-
 @media (prefers-reduced-motion: reduce) {
-  .popover-pop,
-  .menu,
-  .combo-list,
-  .menu-item,
-  .picker-list > *,
-  .combo-list > *,
   .shell-content > .page,
   .shell-content > main,
   [role='tabpanel'],
@@ -264,15 +135,7 @@ html[data-vt] .shell-content > main {
   tbody > tr {
     animation: none;
   }
-  dialog.dialog,
-  dialog.palette,
-  dialog.drawer {
-    translate: 0 0;
-    scale: 1;
-    transition-duration: 1ms;
-  }
 }
-
 .btn.is-spinning .icon {
   animation: spin 900ms linear infinite;
 }
