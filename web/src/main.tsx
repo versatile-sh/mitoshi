@@ -5,16 +5,19 @@ import { setTransport } from './api/api'
 import { createTransport, detectMode } from './api/transport'
 import { App } from './app/App'
 import { createStore } from './app/store'
+import { syncRouteToStore } from './app/routeSync'
 import { setRepo } from './app/uiSlice'
 import './ui/tokens.css'
 import './ui/base.css'
 import './ui/kit.css'
+import './ui/motion.css'
 
 const boot = async () => {
   const config = await detectMode()
   setTransport(createTransport(config.mode))
   const store = createStore()
   store.dispatch(setRepo(config.repos[0] ?? ''))
+  syncRouteToStore(store)
   const root = document.getElementById('root')
   if (!root) return
   createRoot(root).render(

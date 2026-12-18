@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
+import { useModal } from './useModal'
 import { Button } from './Button'
 
 export type DialogProps = {
@@ -10,14 +11,8 @@ export type DialogProps = {
 }
 
 export const Dialog = ({ open, onClose, title, size = 'md', children }: DialogProps) => {
-  const ref = useRef<HTMLDialogElement>(null)
+  const ref = useModal(open)
   const id = useId()
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) d.showModal()
-    if (!open && d.open) d.close()
-  }, [open])
   return (
     <dialog
       ref={ref}

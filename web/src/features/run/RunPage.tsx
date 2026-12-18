@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveRun } from '../../api/live'
-import { useRunQuery } from '../../api/api'
+import { poll, useRunQuery } from '../../api/api'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useHash, type Route } from '../../app/route'
 import { selectJob } from '../../app/uiSlice'
@@ -39,8 +39,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
   const [layout, setLayout] = useRunViewPref()
   const [withQueue, setWithQueue] = useState(false)
   const diagnosis = useDiagnosisQuery(key, {
-    skip: !view,
-    pollingInterval: !view || view.run.status === 'completed' || mode === 'demo' ? 0 : 15000,
+    ...poll(!view || view.run.status === 'completed' || mode === 'demo' ? 0 : 15000),
   })
 
   if (isLoading || !view)

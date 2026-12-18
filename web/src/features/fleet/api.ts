@@ -33,7 +33,7 @@ export const useRepoList = (): string[] => {
   const config = useConfig()
   const { data } = useOverview()
   return useMemo(
-    () => [...new Set([...config.repos, ...(data?.repos.map((r) => r.repo) ?? [])])],
+    () => [...new Set([...config.repos, ...(data?.repos.map((r) => r.repo) ?? [])])].toSorted(),
     [config.repos, data],
   )
 }

@@ -16,12 +16,15 @@ const raw = fetchBaseQuery({ baseUrl: './', headers: { accept: 'application/json
 
 const baseQuery: BaseQueryFn<Arg> = (arg, api, extra) => raw(transport.url(arg), api, extra)
 
+export const poll = (ms: number) => ({ pollingInterval: ms, skipPollingIfUnfocused: true as const })
+
 export type RunKey = { repo: string; id: number; attempt: number }
 
 export const api = createApi({
   reducerPath: 'api',
   baseQuery,
-  keepUnusedDataFor: 120,
+  keepUnusedDataFor: 300,
+  refetchOnReconnect: true,
   tagTypes: ['Live'],
   endpoints: (b) => ({
     runs: b.query<RunSummary[], { repo: string }>({
