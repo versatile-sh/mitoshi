@@ -12,7 +12,7 @@ type setupBody struct {
 
 func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Auth != nil {
-		if _, ok := s.opt.Auth.session(r); !ok {
+		if _, ok := s.liveSession(r); !ok {
 			writeProblem(w, r, http.StatusUnauthorized, "login required")
 			return
 		}

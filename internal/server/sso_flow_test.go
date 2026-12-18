@@ -293,7 +293,7 @@ func TestSessionFixationAndLinkBinding(t *testing.T) {
 		t.Fatal("login reused the planted session id")
 	}
 	f.allow("alice", "o/web")
-	if got := f.get("/api/runs?repo=o/web", attacker.session).Code; got != http.StatusForbidden {
+	if got := f.get("/api/runs?repo=o/web", attacker.session).Code; got != http.StatusUnauthorized {
 		t.Fatalf("planted session gained access: %d", got)
 	}
 	rec := do(f.h, http.MethodGet, "/auth/link", func(r *http.Request) { r.AddCookie(victim.session) })

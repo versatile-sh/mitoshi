@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -138,30 +139,7 @@ func (s *Server) ingestToken() string {
 }
 
 func (s *Server) settingsActor(w http.ResponseWriter, r *http.Request) (string, bool) {
-	if s.opt.Auth == nil {
-		return "local", true
-	}
-	sess, ok := s.opt.Auth.session(r)
-	if !ok {
-		writeProblem(w, r, http.StatusUnauthorized, "login required")
-		return "", false
-	}
-	if s.opt.Policy == nil || !sess.linked {
-		writeProblem(w, r, http.StatusNotFound, "not found")
-		return "", false
-	}
-	user := s.userOf(sess)
-	var last Decision
-	for _, tenant := range s.auditTenants() {
-		last = s.opt.Policy.Decide(subjectOf(user), Resource{Owner: tenant, Complete: true}, ActionAdminSettings)
-		if last.Allow {
-			s.auditDecision(r.Context(), user, ActionAdminSettings, "settings", last)
-			return actorOf(user), true
-		}
-	}
-	s.auditDecision(r.Context(), user, ActionAdminSettings, "settings", last)
-	writeProblem(w, r, http.StatusNotFound, "not found")
-	return "", false
+	return s.sessionActor(w, r, ActionAdminSettings, "settings")
 }
 
 func (s *Server) mutationAllowed(w http.ResponseWriter, r *http.Request) bool {
@@ -203,7 +181,8 @@ func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	s.syncAllowlist(p)
 	if len(res.changed) > 0 {
-		s.audit(context.WithoutCancel(r.Context()), actor, "settings.update", "settings", strings.Join(res.changed, ","))
+		s.audit(context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
+			strings.Join(res.changed, ",")+" before_digest="+res.before+" after_digest="+res.after)
 	}
 	writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 }
@@ -245,11 +224,14 @@ func (s *Server) handleRotateToken(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusConflict, "the sampler ingest token is managed outside this process")
 		return
 	}
+	before := fingerprint(s.ingestToken())
 	if !s.rotateIngestToken(h.PublishToken) {
+		s.audit(context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings", "outcome=failed before_digest="+before)
 		writeProblem(w, r, http.StatusInternalServerError, "the new token could not be written")
 		return
 	}
-	s.audit(context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings", "")
+	s.audit(context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings",
+		"outcome=ok before_digest="+before+" after_digest="+fingerprint(s.ingestToken()))
 	writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 }
 
@@ -258,10 +240,11 @@ func (s *Server) handleClearCache(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.mutationAllowed(w, r) {
 		return
 	}
+	entries := s.prList.size() + s.metaCache.size() + s.runCache.size()
 	s.prList.clear()
 	s.metaCache.clear()
 	s.runCache.clear()
-	s.audit(context.WithoutCancel(r.Context()), actor, "settings.cache.clear", "settings", "")
+	s.audit(context.WithoutCancel(r.Context()), actor, "settings.cache.clear", "settings", "entries_before="+strconv.Itoa(entries)+" entries_after=0")
 	writeJSON(w, http.StatusOK, map[string][]cacheView{"caches": s.caches()})
 }
 

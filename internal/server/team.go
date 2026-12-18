@@ -232,6 +232,8 @@ func expandRepos(ctx context.Context, c *github.Client, patterns []string) ([]st
 	return out, nil
 }
 
+const allowPrivilegedDBEnv = "MITOSHI_ALLOW_PRIVILEGED_DB"
+
 func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) error {
 	if cfg.Identity.Provider == "oidc" {
 		auth.IDP = &IDP{
@@ -301,6 +303,10 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 1
 	}
 	defer func() { _ = st.Close() }()
+	if err := store.CheckIsolation(ctx, st); err != nil && os.Getenv(allowPrivilegedDBEnv) != "1" {
+		say(stderr, "mitoshi: store:", err)
+		return 1
+	}
 	src, err := teamSource(ctx, cfg)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
@@ -338,6 +344,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	auth := &Auth{
 		Key: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
 		PublicURL: cfg.PublicURL, WebBase: webBase(cfg.GitHub.APIURL), Secure: secure,
+		SessionTTL: cfg.Session.TTL(), IdleTimeout: cfg.Session.Idle(),
 		NewClient: func(token string) RepoReader { return github.NewClient(token, cfg.GitHub.APIURL) },
 	}
 	policy, err := cfg.LoadedPolicy()

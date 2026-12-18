@@ -94,6 +94,23 @@ Bindings are evaluated at sign-in and again at most every 5 minutes on the next 
 
 Group changes at an OIDC provider only take effect at the next provider sign-in (at most 12 h), or at once through SCIM deprovisioning ([AUTHZ.md](AUTHZ.md#scim-deprovisioning-optional)).
 
+### Session lifetime, rotation and logout
+
+```json
+{
+  "session": {"ttl_minutes": 480, "idle_minutes": 30}
+}
+```
+
+| Setting | Meaning |
+| --- | --- |
+| `session.ttl_minutes` | Absolute lifetime of a session, 5 to 10080 minutes. Default 720 (12 hours). An OIDC session also never outlives the identity provider's authentication time plus 12 hours |
+| `session.idle_minutes` | A session with no request for this long ends. Default 0 (off). It cannot exceed `ttl_minutes` |
+
+A sign-in always creates a new session id and destroys the session the browser presented. When a refresh changes the person's roles (a binding edit, a team change), the session id is replaced and the new cookie is sent with that response; the old cookie keeps working for 2 minutes so requests already in flight finish, then it is dead. Sessions used as a bearer value (the terminal) keep their id. `POST /auth/logout`, an admin revoke, SCIM deprovisioning and a lost membership delete the session on the server; open event streams end at their next ping.
+
+Every unsafe request that carries the session cookie must come from the server's own origin; a request without a matching `Origin` header is refused with `403` and audited as `csrf.denied`. Sign-in endpoints are limited to 2 requests per second per client address (burst 60).
+
 ### Editing bindings
 
 Admins edit bindings at **Access** (`#/admin/access`) or through `PUT /api/admin/access/bindings`. The page lists the providers, the bindings, the signed-in people with their resolved role and the binding that gave it, and a dry run: enter a provider, groups, teams, organizations or a verified email (and a repository) to see who would get what without signing anyone in.

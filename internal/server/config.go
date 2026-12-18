@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Config is the JSON file of the team server; secrets are named by environment variable, never held.
@@ -30,10 +31,41 @@ type Config struct {
 	OIDC           OIDCConfig      `json:"oidc"`
 	Identity       IdentityConfig  `json:"identity"`
 	Auth           AuthConfig      `json:"auth"`
+	Session        SessionConfig   `json:"session"`
 	PolicyFile     string          `json:"policy_file"`
 	Policy         *Policy         `json:"policy,omitempty"`
 	ActionsConfig  string          `json:"actions_config"`
 }
+
+// SessionConfig bounds browser sessions; a zero value keeps the default of 12 hours absolute and no idle limit.
+type SessionConfig struct {
+	TTLMinutes  int `json:"ttl_minutes"`
+	IdleMinutes int `json:"idle_minutes"`
+}
+
+const (
+	minSessionMinutes = 5
+	maxSessionMinutes = 7 * 24 * 60
+)
+
+func (c SessionConfig) validate() error {
+	if c.TTLMinutes != 0 && (c.TTLMinutes < minSessionMinutes || c.TTLMinutes > maxSessionMinutes) {
+		return fmt.Errorf("config: session.ttl_minutes must be between %d and %d", minSessionMinutes, maxSessionMinutes)
+	}
+	if c.IdleMinutes < 0 || c.IdleMinutes > maxSessionMinutes {
+		return fmt.Errorf("config: session.idle_minutes must be between 0 and %d", maxSessionMinutes)
+	}
+	if c.TTLMinutes != 0 && c.IdleMinutes > c.TTLMinutes {
+		return errors.New("config: session.idle_minutes cannot exceed session.ttl_minutes")
+	}
+	return nil
+}
+
+// TTL is the absolute session lifetime; zero selects the default.
+func (c SessionConfig) TTL() time.Duration { return time.Duration(c.TTLMinutes) * time.Minute }
+
+// Idle is the idle timeout; zero turns it off.
+func (c SessionConfig) Idle() time.Duration { return time.Duration(c.IdleMinutes) * time.Minute }
 
 // IdentityConfig selects how people sign in: GitHub OAuth, or a generic OIDC provider linked to a GitHub login.
 type IdentityConfig struct {
@@ -227,6 +259,9 @@ func (c Config) validate() error {
 		return err
 	}
 	if err := c.Retention.validate(); err != nil {
+		return err
+	}
+	if err := c.Session.validate(); err != nil {
 		return err
 	}
 	if c.RetentionDays.Samples < 1 || c.RetentionDays.Analyses < 1 {

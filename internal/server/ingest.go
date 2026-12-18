@@ -39,10 +39,12 @@ func (s *Server) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef
 	if s.opt.OIDC != nil {
 		c, err := s.opt.OIDC.Verify(r.Context(), tok)
 		if err != nil {
+			s.auditDenied(r, "anonymous", "ingest.denied", "", "reason=invalid_oidc_token")
 			writeProblem(w, r, http.StatusUnauthorized, "invalid token")
 			return model.RunRef{}, false
 		}
 		if !s.repos.allows(c.Repository) {
+			s.auditDenied(r, "anonymous", "ingest.denied", "", "reason=repository_not_allowed")
 			writeProblem(w, r, http.StatusForbidden, "repository not allowed")
 			return model.RunRef{}, false
 		}
@@ -54,6 +56,7 @@ func (s *Server) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef
 		return ref, true
 	}
 	if !s.ingestTokenOK(r) {
+		s.auditDenied(r, "anonymous", "ingest.denied", "", "reason=invalid_token")
 		writeProblem(w, r, http.StatusUnauthorized, "invalid token")
 		return model.RunRef{}, false
 	}

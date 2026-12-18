@@ -17,7 +17,7 @@ func (s *Server) audit(ctx context.Context, actor, action, target, detail string
 	if s.deps.Store == nil {
 		return
 	}
-	e := model.AuditEntry{T: s.now(), Actor: actor, Action: action, Target: target, Detail: detail}
+	e := model.AuditEntry{T: s.now(), Actor: actor, Action: action, Target: target, Detail: joinDetail(detail, metaSuffix(ctx))}
 	if err := s.deps.Store.Audit(ctx, e); err != nil {
 		s.log.Warn("audit failed", "action", action, "err", err.Error())
 	}
@@ -42,6 +42,7 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	if !github.VerifyWebhook(s.opt.WebhookSecret, body, r.Header.Get("X-Hub-Signature-256")) {
 		s.metrics.webhook("bad_signature")
+		s.auditDenied(r, "anonymous", "webhook.denied", "", "reason=bad_signature")
 		writeProblem(w, r, http.StatusUnauthorized, "bad signature")
 		return
 	}
