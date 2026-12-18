@@ -83,7 +83,11 @@ func (s *Server) handlePRs(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusBadRequest, "invalid state")
 		return
 	}
-	limit := intParam(r, "limit", 30, 1, 100)
+	limit, ok := intParam(r, "limit", 30, 1, 100)
+	if !ok {
+		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
+		return
+	}
 	src := s.prSource(repo)
 	if src == nil {
 		writeJSON(w, http.StatusOK, []model.PRSummary{})

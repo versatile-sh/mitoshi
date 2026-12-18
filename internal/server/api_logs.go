@@ -408,7 +408,11 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusBadRequest, "query is too long")
 		return
 	}
-	limit := intParam(r, "limit", logDefaultLimit, 1, logMaxLimit)
+	limit, ok := intParam(r, "limit", logDefaultLimit, 1, logMaxLimit)
+	if !ok {
+		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
+		return
+	}
 	sc := &logScan{terms: parseLogQuery(q), since: since, until: until, limit: limit, facets: map[string]map[string]int{}}
 	refs, truncated := s.logTargets(r, sc.terms, since, until)
 	lctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)

@@ -124,12 +124,16 @@ func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail fail
 	return true
 }
 
-func intParam(r *http.Request, name string, def, lo, hi int) int {
-	v, err := strconv.Atoi(r.URL.Query().Get(name))
-	if err != nil {
-		return def
+func intParam(r *http.Request, name string, def, lo, hi int) (int, bool) {
+	raw := r.URL.Query().Get(name)
+	if raw == "" {
+		return def, true
 	}
-	return min(max(v, lo), hi)
+	v, err := strconv.Atoi(raw)
+	if err != nil {
+		return 0, false
+	}
+	return min(max(v, lo), hi), true
 }
 
 func runParams(w http.ResponseWriter, r *http.Request, fail failFunc) (repo string, id int64, attempt int, ok bool) {
@@ -160,7 +164,11 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	limit := intParam(r, "limit", 50, 1, 200)
+	limit, ok := intParam(r, "limit", 50, 1, 200)
+	if !ok {
+		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
+		return
+	}
 	workflow, branch := q.Get("workflow"), q.Get("branch")
 	out := make([]model.RunSummary, 0, limit)
 	for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
@@ -288,7 +296,11 @@ func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	limit := intParam(r, "limit", 30, 1, 100)
+	limit, ok := intParam(r, "limit", 30, 1, 100)
+	if !ok {
+		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
+		return
+	}
 	opt := model.ListOptions{Workflow: workflow, Limit: limit}
 	seen := map[model.RunRef]struct{}{}
 	var runs []model.Run
