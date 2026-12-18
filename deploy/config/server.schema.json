@@ -72,6 +72,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "mode": { "enum": ["single", "ha"], "default": "single" },
+        "settings": { "enum": ["file", "database"] },
+        "session_key_previous_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
         "postgres": {
           "type": "object",
           "additionalProperties": false,

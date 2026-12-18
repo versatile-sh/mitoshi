@@ -1,0 +1,328 @@
+package state_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/store"
+)
+
+var seq atomic.Int64
+
+func uid(prefix string) string {
+	return fmt.Sprintf("%s-%d-%d", prefix, time.Now().UnixNano(), seq.Add(1))
+}
+
+var epoch = time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+
+var testSecret = []byte("0123456789abcdef0123456789abcdef")
+
+type backend struct {
+	name string
+	mk   func(t *testing.T) *state.Stores
+}
+
+func backends() []backend {
+	return []backend{
+		{"memory", func(*testing.T) *state.Stores { return state.NewMemory() }},
+		{"postgres", postgresStores},
+	}
+}
+
+func postgresStores(t *testing.T) *state.Stores {
+	t.Helper()
+	dsn := os.Getenv("MITOSHI_TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("MITOSHI_TEST_POSTGRES_DSN not set")
+	}
+	st, err := store.Open(dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	pool, ok := store.PostgresPool(st)
+	if !ok {
+		t.Fatal("not a postgres store")
+	}
+	seal, err := state.NewSealer(testSecret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return state.NewPostgres(pool, seal, state.NewLocalNotifier())
+}
+
+func eachBackend(t *testing.T, fn func(t *testing.T, s *state.Stores)) {
+	t.Helper()
+	for _, b := range backends() {
+		t.Run(b.name, func(t *testing.T) { fn(t, b.mk(t)) })
+	}
+}
+
+func session(id string) state.Session {
+	return state.Session{ID: id, Login: "Alice-" + id, Sub: "sub-" + id, Email: id + "@example.com", Token: "gho_" + id,
+		Data: []byte(`{"role":"admin"}`), Exp: epoch.Add(time.Hour), Seen: epoch}
+}
+
+func TestSessionsLifecycle(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		id := uid("sid")
+		if err := s.Sessions.Put(ctx, session(id)); err != nil {
+			t.Fatal(err)
+		}
+		got, ok, err := s.Sessions.Get(ctx, id, epoch)
+		if err != nil || !ok || got.Token != "gho_"+id || !strings.Contains(string(got.Data), "role") {
+			t.Fatalf("Get = %+v, %v, %v", got, ok, err)
+		}
+		if _, ok, _ := s.Sessions.Get(ctx, id, epoch.Add(2*time.Hour)); ok {
+			t.Fatal("an expired session was served")
+		}
+		if _, ok, _ := s.Sessions.Get(ctx, uid("missing"), epoch); ok {
+			t.Fatal("an unknown session was served")
+		}
+		upd := session(id)
+		upd.Token = "gho_new"
+		if ok, err := s.Sessions.Update(ctx, upd); err != nil || !ok {
+			t.Fatalf("Update = %v, %v", ok, err)
+		}
+		if got, _, _ := s.Sessions.Get(ctx, id, epoch); got.Token != "gho_new" {
+			t.Fatalf("token after update = %q", got.Token)
+		}
+		if ok, _ := s.Sessions.Update(ctx, session(uid("ghost"))); ok {
+			t.Fatal("Update resurrected a missing session")
+		}
+		if _, ok, err := s.Sessions.Delete(ctx, id); err != nil || !ok {
+			t.Fatalf("Delete = %v, %v", ok, err)
+		}
+		if _, ok, _ := s.Sessions.Get(ctx, id, epoch); ok {
+			t.Fatal("a deleted session is still served")
+		}
+	})
+}
+
+func TestSessionRotationKeepsOldCookieForTheGrace(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		oldID, newID := uid("old"), uid("new")
+		_ = s.Sessions.Put(ctx, session(oldID))
+		next := session(newID)
+		next.Login, next.Seen = session(oldID).Login, epoch
+		if ok, err := s.Sessions.Rotate(ctx, oldID, next, epoch.Add(2*time.Minute)); err != nil || !ok {
+			t.Fatalf("Rotate = %v, %v", ok, err)
+		}
+		got, ok, err := s.Sessions.Get(ctx, oldID, epoch.Add(time.Minute))
+		if err != nil || !ok || got.ID != newID {
+			t.Fatalf("old cookie inside the grace = %+v, %v, %v", got, ok, err)
+		}
+		if _, ok, _ := s.Sessions.Get(ctx, oldID, epoch.Add(3*time.Minute)); ok {
+			t.Fatal("old cookie worked after the grace")
+		}
+		if _, ok, _ := s.Sessions.Get(ctx, newID, epoch.Add(3*time.Minute)); !ok {
+			t.Fatal("new session is gone")
+		}
+		if ok, _ := s.Sessions.Rotate(ctx, uid("none"), session(uid("x")), epoch); ok {
+			t.Fatal("rotated a session that does not exist")
+		}
+	})
+}
+
+func TestDeleteByLoginAndSubject(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		a, b, c := uid("a"), uid("b"), uid("c")
+		for _, id := range []string{a, b, c} {
+			_ = s.Sessions.Put(ctx, session(id))
+		}
+		out, err := s.Sessions.DeleteBy(ctx, state.Selector{Login: strings.ToUpper(session(a).Login)})
+		if err != nil || len(out) != 1 || out[0].ID != state.HashID(a) {
+			t.Fatalf("by login = %+v, %v", out, err)
+		}
+		out, _ = s.Sessions.DeleteBy(ctx, state.Selector{Subject: session(b).Email})
+		if len(out) != 1 || out[0].Sub != session(b).Sub {
+			t.Fatalf("by email = %+v", out)
+		}
+		if _, ok, _ := s.Sessions.Get(ctx, c, epoch); !ok {
+			t.Fatal("an unrelated session was removed")
+		}
+		if out, _ := s.Sessions.DeleteBy(ctx, state.Selector{}); len(out) != 0 {
+			t.Fatal("an empty selector removed sessions")
+		}
+	})
+}
+
+func TestLoginStatesAreTakenOnce(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		id := uid("state")
+		st := state.LoginState{Kind: "github", Verifier: "v-secret", Nonce: "n", SID: "s", Provider: "github"}
+		_ = s.Logins.Put(ctx, id, st, epoch.Add(time.Minute))
+		got, ok, err := s.Logins.Take(ctx, id, epoch)
+		if err != nil || !ok || got != st {
+			t.Fatalf("Take = %+v, %v, %v", got, ok, err)
+		}
+		if _, ok, _ := s.Logins.Take(ctx, id, epoch); ok {
+			t.Fatal("a login state was taken twice")
+		}
+		late := uid("late")
+		_ = s.Logins.Put(ctx, late, st, epoch.Add(time.Minute))
+		if _, ok, _ := s.Logins.Take(ctx, late, epoch.Add(2*time.Minute)); ok {
+			t.Fatal("an expired login state was taken")
+		}
+	})
+}
+
+func TestLinksArePairwiseUnique(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		sub, login := uid("sub"), uid("Login")
+		if err := s.Links.Bind(ctx, sub, login); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Links.Bind(ctx, sub, strings.ToLower(login)); err != nil {
+			t.Fatalf("rebinding the same pair: %v", err)
+		}
+		if err := s.Links.Bind(ctx, sub, uid("other")); !errors.Is(err, state.ErrLinkConflict) {
+			t.Fatalf("subject to a second login: %v", err)
+		}
+		if err := s.Links.Bind(ctx, uid("sub"), login); !errors.Is(err, state.ErrLinkConflict) {
+			t.Fatalf("login to a second subject: %v", err)
+		}
+	})
+}
+
+func TestRevocationsExpire(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		sub := uid("Sub")
+		_ = s.Revocations.Revoke(ctx, sub, epoch.Add(time.Hour))
+		if hit, _ := s.Revocations.Revoked(ctx, []string{"x", strings.ToLower(sub)}, epoch); !hit {
+			t.Fatal("revocation not found")
+		}
+		if hit, _ := s.Revocations.Revoked(ctx, []string{sub}, epoch.Add(2*time.Hour)); hit {
+			t.Fatal("revocation outlived its window")
+		}
+	})
+}
+
+func TestMCPSessionCapAndOwner(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		owner := uid("owner")
+		first := uid("m")
+		open := func(id string, at time.Time) bool {
+			ok, err := s.MCP.Open(ctx, state.MCPSession{ID: id, Owner: owner, Client: "c", ConnectedAt: at, Seen: at}, 1<<20, time.Hour)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return ok
+		}
+		if !open(first, epoch) {
+			t.Fatal("open refused")
+		}
+		got, ok, err := s.MCP.Touch(ctx, first, owner, []string{"list_runs", "get_run"}, epoch.Add(time.Minute), time.Hour)
+		if err != nil || !ok || got.Calls != 2 || got.LastTool != "get_run" {
+			t.Fatalf("Touch = %+v, %v, %v", got, ok, err)
+		}
+		if _, ok, _ := s.MCP.Touch(ctx, first, "someone-else", nil, epoch.Add(time.Minute), time.Hour); ok {
+			t.Fatal("another owner touched the session")
+		}
+		if _, ok, _ := s.MCP.Close(ctx, first, owner); ok {
+			t.Fatal("a session removed by the wrong-owner touch was still closable")
+		}
+		second := uid("m")
+		open(second, epoch)
+		if _, ok, _ := s.MCP.Close(ctx, second, owner); !ok {
+			t.Fatal("Close failed")
+		}
+	})
+}
+
+func TestMemoryMCPSessionCap(t *testing.T) {
+	t.Parallel()
+	s := state.NewMemory()
+	ctx := context.Background()
+	const limit = 3
+	opened := 0
+	for i := 0; i < limit+2; i++ {
+		if ok, _ := s.MCP.Open(ctx, state.MCPSession{ID: uid("m"), Owner: "o", ConnectedAt: epoch, Seen: epoch}, limit, time.Hour); ok {
+			opened++
+		}
+	}
+	if opened != limit {
+		t.Fatalf("opened %d sessions, want %d", opened, limit)
+	}
+}
+
+func TestDeliveriesAreClaimedOnce(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		id := uid("delivery")
+		var fresh atomic.Int32
+		var wg sync.WaitGroup
+		for i := 0; i < 8; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if ok, err := s.Deliveries.Claim(ctx, id, epoch); err == nil && ok {
+					fresh.Add(1)
+				}
+			}()
+		}
+		wg.Wait()
+		if fresh.Load() != 1 {
+			t.Fatalf("%d claims won, want 1", fresh.Load())
+		}
+	})
+}
+
+func TestDeviceFlowGateAndSettle(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		h := uid("handle")
+		step := 5 * time.Second
+		_ = s.Devices.Put(ctx, h, state.DeviceFlow{Code: "dev-code", Interval: step, Expires: epoch.Add(10 * time.Minute), Next: epoch.Add(step)}, epoch)
+		f, gate, err := s.Devices.Gate(ctx, h, epoch, step)
+		if err != nil || gate != state.DeviceSlow || f.Interval != 2*step {
+			t.Fatalf("early poll = %+v, %v, %v", f, gate, err)
+		}
+		f, gate, _ = s.Devices.Gate(ctx, h, epoch.Add(time.Minute), step)
+		if gate != state.DeviceOpen || f.Code != "dev-code" {
+			t.Fatalf("due poll = %+v, %v", f, gate)
+		}
+		if _, gate, _ := s.Devices.Gate(ctx, h, epoch.Add(time.Minute), step); gate != state.DeviceSlow {
+			t.Fatal("a second poll in the same window was not slowed")
+		}
+		_ = s.Devices.Settle(ctx, h, step, epoch.Add(time.Minute), true)
+		if _, gate, _ := s.Devices.Gate(ctx, h, epoch.Add(2*time.Minute), step); gate != state.DeviceGone {
+			t.Fatal("a settled flow is still open")
+		}
+		if _, gate, _ := s.Devices.Gate(ctx, uid("nope"), epoch, step); gate != state.DeviceGone {
+			t.Fatal("an unknown handle was open")
+		}
+	})
+}
+
+func TestSweepDropsExpiredRows(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		id := uid("sweep")
+		_ = s.Sessions.Put(ctx, session(id))
+		if err := s.Sweep(ctx, epoch.Add(24*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		list, _ := s.Sessions.List(ctx, epoch)
+		for _, x := range list {
+			if x.Login == session(id).Login {
+				t.Fatal("an expired session survived the sweep")
+			}
+		}
+	})
+}

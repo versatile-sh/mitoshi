@@ -91,24 +91,6 @@ func TestWebhookBodyLimit(t *testing.T) {
 	}
 }
 
-func TestLRUBoundedAndRecency(t *testing.T) {
-	t.Parallel()
-	l := newLRU(2)
-	if l.seen("a") || l.seen("b") {
-		t.Fatal("fresh keys reported seen")
-	}
-	if !l.seen("a") {
-		t.Fatal("a not remembered")
-	}
-	l.seen("c")
-	if !l.seen("a") {
-		t.Fatal("recent key evicted")
-	}
-	if l.seen("b") {
-		t.Fatal("least recent key kept")
-	}
-}
-
 func TestPullRequestWebhookDropsThePRCache(t *testing.T) {
 	t.Parallel()
 	hub := newFakeHub()
