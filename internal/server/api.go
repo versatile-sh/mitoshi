@@ -47,6 +47,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"sampler":   s.opt.IngestToken != "" || s.opt.OIDC != nil,
 		"features":  ac.Features,
 		"dashboard": ac.Dashboard,
+		"sinks":     maskSinks(ac.Sinks),
 	})
 }
 
@@ -270,13 +271,17 @@ func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
 	if !s.authorize(w, r, repo, ActionReadRuns) {
 		return
 	}
+	since, until, ok := timeRange(w, r)
+	if !ok {
+		return
+	}
 	limit := intParam(r, "limit", 30, 1, 100)
 	opt := model.ListOptions{Workflow: workflow, Limit: limit}
 	seen := map[model.RunRef]struct{}{}
 	var runs []model.Run
 	add := func(list []model.Run) {
 		for _, run := range list {
-			if _, dup := seen[run.RunRef]; dup || run.Status != model.StatusCompleted {
+			if _, dup := seen[run.RunRef]; dup || run.Status != model.StatusCompleted || !within(run.CreatedAt, since, until) {
 				continue
 			}
 			seen[run.RunRef] = struct{}{}

@@ -157,6 +157,7 @@ type RunSummary struct {
 	Conclusion  Conclusion `json:"conclusion,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
 	DurationS   float64    `json:"duration_s"`
+	QueueS      float64    `json:"queue_s,omitempty"`
 	JobsDone    int        `json:"jobs_done"`
 	JobsTotal   int        `json:"jobs_total"`
 	Findings    int        `json:"findings"`

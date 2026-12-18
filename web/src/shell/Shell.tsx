@@ -63,7 +63,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const closeDrawer = () => dispatch(setDrawer(false))
 
   return (
-    <div className="shell" data-nav={nav}>
+    <div className="shell" data-nav={nav} {...(variables.length > 0 ? { 'data-vars': '' } : {})}>
       <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
         Skip to content
       </button>

@@ -153,6 +153,7 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 			s.JobsDone++
 		}
 	}
+	s.QueueS = firstStartWait(run)
 	if v, ok := e.latest.get(run.RunRef); ok {
 		s.Findings, s.TopSeverity = v.findings, v.top
 	}
@@ -162,4 +163,18 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 // New returns an engine with every built-in detector and the default configuration.
 func New(src model.Source, samples model.SampleSource) *Engine {
 	return &Engine{Source: src, Samples: samples, Detectors: detect.All(), Config: detect.DefaultConfig(), Now: time.Now}
+}
+
+func firstStartWait(run model.Run) float64 {
+	start := detect.RunStart(run)
+	var first time.Time
+	for _, j := range run.Jobs {
+		if j.StartedAt != nil && (first.IsZero() || j.StartedAt.Before(first)) {
+			first = *j.StartedAt
+		}
+	}
+	if first.IsZero() || start.IsZero() {
+		return 0
+	}
+	return math.Max(0, first.Sub(start).Seconds())
 }

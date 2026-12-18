@@ -131,11 +131,11 @@ const StatPanel = ({ spec }: PanelProps) => {
       {isLoading ? (
         <Skeleton lines={2} />
       ) : (
-        <div className="stat">
-          <span className={def.bad?.(t) ? 'stat-value is-bad' : 'stat-value'}>
+        <div className="ov-stat">
+          <span className={def.bad?.(t) ? 'ov-stat-value is-bad' : 'ov-stat-value'}>
             {isError ? '–' : def.value(t)}
           </span>
-          <span className="muted stat-hint">
+          <span className="muted ov-stat-hint">
             {isError ? 'Could not load the overview.' : (def.sub?.(t) ?? def.hint)}
           </span>
         </div>

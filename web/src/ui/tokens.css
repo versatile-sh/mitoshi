@@ -65,6 +65,8 @@
   --row-height: 2.25rem;
   --control-height: 2rem;
   --header-height: 3rem;
+  --vars-height: 3.25rem;
+  --chrome-height: var(--header-height);
   --nav-width: 16rem;
   --nav-mark: 2px;
   --nav-gap: 2px;

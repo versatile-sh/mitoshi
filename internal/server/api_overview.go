@@ -73,7 +73,12 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			repos = append(repos, repo)
 		}
 	}
+	since, until, ok := timeRange(w, r)
+	if !ok {
+		return
+	}
 	cards := make([]model.RepoCard, len(repos))
+	runsOf := make([][]model.RunSummary, len(repos))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, overviewWorkers)
 	now := s.now()
@@ -83,14 +88,15 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		go func() {
 			defer func() { <-sem; wg.Done() }()
 			meta := s.repoMeta(r.Context(), repo)
-			cards[i] = buildCard(repo, providerOf(repo, s.opt.LocalRuns), meta, s.deps.Hub.Runs(repo), now)
+			runsOf[i] = inRange(s.deps.Hub.Runs(repo), since, until)
+			cards[i] = buildCard(repo, providerOf(repo, s.opt.LocalRuns), meta, runsOf[i], now)
 		}()
 	}
 	wg.Wait()
 	if cards == nil {
 		cards = []model.RepoCard{}
 	}
-	writeJSON(w, http.StatusOK, model.Overview{Repos: cards, At: now.UTC()})
+	writeJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: summarize(runsOf), At: now.UTC()})
 }
 
 func isFailure(c model.Conclusion) bool {
@@ -197,4 +203,58 @@ func healthOf(completed []model.RunSummary, card model.RepoCard) string {
 		return model.HealthWarn
 	}
 	return model.HealthOK
+}
+
+func timeRange(w http.ResponseWriter, r *http.Request) (since, until time.Time, ok bool) {
+	q := r.URL.Query()
+	parse := func(name string) (time.Time, bool) {
+		v := q.Get(name)
+		if v == "" {
+			return time.Time{}, true
+		}
+		t, err := time.Parse(time.RFC3339, v)
+		if err != nil {
+			writeProblem(w, r, http.StatusBadRequest, name+" must be an RFC3339 time")
+			return time.Time{}, false
+		}
+		return t, true
+	}
+	if since, ok = parse("since"); !ok {
+		return
+	}
+	until, ok = parse("until")
+	return
+}
+
+func within(t, since, until time.Time) bool {
+	return (since.IsZero() || !t.Before(since)) && (until.IsZero() || !t.After(until))
+}
+
+func inRange(runs []model.RunSummary, since, until time.Time) []model.RunSummary {
+	if since.IsZero() && until.IsZero() {
+		return runs
+	}
+	out := make([]model.RunSummary, 0, len(runs))
+	for _, rs := range runs {
+		if within(rs.CreatedAt, since, until) {
+			out = append(out, rs)
+		}
+	}
+	return out
+}
+
+func summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
+	var queues []float64
+	for _, runs := range runsOf {
+		for _, rs := range runs {
+			if rs.Status == model.StatusCompleted && rs.QueueS > 0 {
+				queues = append(queues, rs.QueueS)
+			}
+		}
+	}
+	var sum model.OverviewSummary
+	if len(queues) > 0 {
+		sum.QueueP50S = median(queues)
+	}
+	return sum
 }
