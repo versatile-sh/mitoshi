@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -39,14 +40,14 @@ func overallPct(v model.RunView) float64 {
 func renderRun(s state, w, h int) string {
 	t := s.th
 	if s.help {
-		return frame(append([]string{t.accent("mitoshi")}, helpLines(t, screenRun)...), w, h)
+		return frame(append([]string{brand(t)}, helpLines(t, screenRun)...), w, h)
 	}
 	if !s.loaded {
 		msg := "loading run…"
 		if s.err != "" {
 			msg = clean(s.err)
 		}
-		lines := []string{t.accent("mitoshi") + t.dim(fmt.Sprintf("  %s #%d", clean(s.ref.Repo), s.ref.ID)), "", "  " + msg}
+		lines := []string{brand(t) + t.dim(fmt.Sprintf("  %s #%d", clean(s.ref.Repo), s.ref.ID)), "", "  " + msg}
 		for len(lines) < h-1 {
 			lines = append(lines, "")
 		}
@@ -67,8 +68,16 @@ func renderRun(s state, w, h int) string {
 		"fp":     4,
 		"shards": 0,
 		"finds":  2 + len(v.Analysis.Findings),
+		"diag":   2 + len(s.failures()),
+		"prof":   0,
 	}
-	floor := map[string]int{"jobs": 4, "steps": 3, "fp": 3, "shards": 2, "finds": 3}
+	floor := map[string]int{"jobs": 4, "steps": 3, "fp": 3, "shards": 2, "finds": 3, "diag": 3, "prof": 0}
+	if n := len(profiledSteps(job)); n > 0 {
+		des["prof"], floor["prof"] = 1+min(n, profileRows), 2
+	}
+	if len(s.failures()) > 0 {
+		des["diag"]++
+	}
 	if len(v.Shards) > 0 {
 		des["shards"] = 1 + len(v.Shards)
 	} else {
@@ -77,9 +86,12 @@ func renderRun(s state, w, h int) string {
 	if len(v.Analysis.Findings) > 0 {
 		des["finds"]++
 	}
-	order := []string{"finds", "shards", "steps", "jobs", "fp"}
-	if s.pane == paneFindings {
-		order = []string{"jobs", "steps", "shards", "fp", "finds"}
+	order := []string{"finds", "shards", "prof", "steps", "jobs", "fp", "diag"}
+	switch s.pane {
+	case paneFindings:
+		order = []string{"jobs", "steps", "prof", "shards", "fp", "diag", "finds"}
+	case paneDiagnosis:
+		order = []string{"finds", "shards", "prof", "steps", "jobs", "fp", "diag"}
 	}
 	total := 0
 	for _, n := range des {
@@ -99,7 +111,9 @@ func renderRun(s state, w, h int) string {
 
 	lines := append([]string{}, head...)
 	lines = append(lines, jobsSection(s, w, des["jobs"])...)
+	lines = append(lines, diagnosisSection(s, w, des["diag"])...)
 	lines = append(lines, stepsSection(s, job, w, des["steps"])...)
+	lines = append(lines, profileSection(s, job, w, des["prof"])...)
 	lines = append(lines, footprintSection(s, job, w, des["fp"])...)
 	lines = append(lines, shardsSection(s, w, des["shards"])...)
 	lines = append(lines, findingsSection(s, w, des["finds"])...)
@@ -577,6 +591,122 @@ func findingsSection(s state, w, n int) []string {
 	if detail {
 		f := fs[s.finding]
 		out = append(out, t.dim(clip("  fix: "+clean(f.Action.Text), w)))
+	}
+	return out
+}
+
+func failureLoc(f model.Failure) string {
+	if f.File == "" {
+		return ""
+	}
+	if f.Line > 0 {
+		return fmt.Sprintf("%s:%d", clean(f.File), f.Line)
+	}
+	return clean(f.File)
+}
+
+func diagnosisSection(s state, w, n int) []string {
+	if n <= 0 {
+		return nil
+	}
+	t := s.th
+	fs := s.failures()
+	out := []string{rule(t, fmt.Sprintf("diagnosis (%d)", len(fs)), w, s.pane == paneDiagnosis)}
+	if len(fs) == 0 {
+		msg := "no failures diagnosed"
+		if s.view.Diagnosis == nil {
+			msg = "diagnosis unavailable until the job logs are read"
+		}
+		return append(out, t.dim("  "+msg))
+	}
+	rows := n - 1
+	detail := rows >= 3
+	if detail {
+		rows--
+	}
+	locW := min(max(w/3, 14), 44)
+	titleW := max(10, w-15-locW-10)
+	from, to := window(s.failure, len(fs), rows)
+	for i := from; i < to; i++ {
+		f := fs[i]
+		marker := " "
+		if i == s.failure {
+			marker = ">"
+		}
+		jobs := ""
+		if c := max(f.Count, len(f.JobIDs)); c > 1 {
+			jobs = fmt.Sprintf("in %d jobs", c)
+		}
+		line := marker + " " + t.fg(failureColor(f.Kind), fit(clean(f.Kind), 10)) + " " + fit(clean(f.Title), titleW) + " " + t.dim(fit(failureLoc(f), locW)) + " " + fitRight(jobs, 10)
+		if i == s.failure && s.pane == paneDiagnosis {
+			line = t.bold(line)
+		}
+		out = append(out, clip(line, w))
+	}
+	if detail {
+		out = append(out, t.dim(clip("  hint: "+clean(fs[s.failure].Hint), w)))
+	}
+	return out
+}
+
+const profileRows = 4
+
+func profiledSteps(job *model.JobView) []model.StepView {
+	if job == nil {
+		return nil
+	}
+	var out []model.StepView
+	for _, sv := range job.StepViews {
+		if sv.Profile != nil && len(sv.Profile.Procs) > 0 {
+			out = append(out, sv)
+		}
+	}
+	return out
+}
+
+func fmtBytes(b uint64) string {
+	const unit = 1024.0
+	v := float64(b)
+	for _, suffix := range []string{"B", "K", "M", "G"} {
+		if v < unit || suffix == "G" {
+			return fmt.Sprintf("%.0f%s", v, suffix)
+		}
+		v /= unit
+	}
+	return ""
+}
+
+func profileSection(s state, job *model.JobView, w, n int) []string {
+	steps := profiledSteps(job)
+	if n <= 1 || len(steps) == 0 {
+		return nil
+	}
+	t := s.th
+	out := []string{rule(t, "profile · top processes per step", w, false)}
+	rows := n - 1
+	if len(steps) > rows {
+		heavy := append([]model.StepView{}, steps...)
+		sort.SliceStable(heavy, func(i, j int) bool { return heavy[i].DurationS > heavy[j].DurationS })
+		keep := map[int]bool{}
+		for _, sv := range heavy[:rows] {
+			keep[sv.Number] = true
+		}
+		kept := steps[:0:0]
+		for _, sv := range steps {
+			if keep[sv.Number] {
+				kept = append(kept, sv)
+			}
+		}
+		steps = kept
+	}
+	nameW := min(max(w/4, 12), 30)
+	for _, sv := range steps {
+		procs := sv.Profile.Procs[:min(len(sv.Profile.Procs), 3)]
+		parts := make([]string, len(procs))
+		for i, p := range procs {
+			parts[i] = fmt.Sprintf("%s %.0f%% %s", clean(p.Name), p.CPUSharePct, fmtBytes(p.RSSPeak))
+		}
+		out = append(out, clip("  "+fit(clean(sv.Name), nameW)+" "+t.dim(strings.Join(parts, "  ")), w))
 	}
 	return out
 }
