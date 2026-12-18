@@ -31,11 +31,11 @@ export type ResultKindName = keyof typeof registry
 
 export const isResultKind = (name: string): name is ResultKindName => Object.hasOwn(registry, name)
 
-/** Tool name to result kind: the MCP tools of `mitoshi mcp` and the portal's own diagnosis call. */
+/** Tool name to result kind: the tools of the MCP registry. */
 export const toolKinds: Readonly<Record<string, ResultKindName>> = {
   get_findings: 'finding',
   list_runs: 'run_summary',
-  run_diagnosis: 'diagnosis',
+  get_diagnosis: 'diagnosis',
   get_insights: 'insight',
   get_trend: 'trend_series',
 }

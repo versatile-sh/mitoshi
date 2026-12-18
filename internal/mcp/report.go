@@ -55,10 +55,10 @@ type ToolInfo struct {
 
 // Tools lists the tools the server exposes, in the order tools/list returns them.
 func Tools() []ToolInfo {
-	tb := newToolbox(nil)
-	out := make([]ToolInfo, len(tb.tools))
-	for i, t := range tb.tools {
-		out[i] = ToolInfo{Name: t.name, Description: t.description}
+	all := registered()
+	out := make([]ToolInfo, len(all))
+	for i, e := range all {
+		out[i] = ToolInfo{Name: e.info.Name, Description: e.info.Description}
 	}
 	return out
 }

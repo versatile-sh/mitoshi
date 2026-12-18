@@ -40,7 +40,7 @@ type client struct {
 	done chan error
 }
 
-func start(t *testing.T, b backend) *client {
+func start(t *testing.T, b Backend) *client {
 	t.Helper()
 	inR, inW := io.Pipe()
 	outR, outW := io.Pipe()

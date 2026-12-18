@@ -75,6 +75,16 @@ type PRDetail struct {
 	Checks []Check      `json:"checks"`
 }
 
+// TrendPoint is one completed run of a workflow with the durations of its jobs and steps.
+type TrendPoint struct {
+	RunID      int64              `json:"run_id"`
+	CreatedAt  time.Time          `json:"created_at"`
+	DurationS  float64            `json:"duration_s"`
+	Conclusion Conclusion         `json:"conclusion"`
+	Jobs       map[string]float64 `json:"jobs"`
+	Steps      map[string]float64 `json:"steps"`
+}
+
 // SparkPoint is one run of a repository sparkline.
 type SparkPoint struct {
 	RunID      int64      `json:"run_id"`

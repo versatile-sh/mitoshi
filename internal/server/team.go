@@ -305,6 +305,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
+	if cfg.AI.Enabled {
+		if _, err := BuildAIProviders(cfg.AI, os.Getenv, log); err != nil {
+			say(stderr, "mitoshi:", err)
+			return 2
+		}
+	}
 	st, err := store.Open(cfg.Store)
 	if err != nil {
 		say(stderr, "mitoshi: store:", err)
@@ -372,6 +378,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
+		AI: AIOptions{Operator: cfg.AI},
 	}
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}

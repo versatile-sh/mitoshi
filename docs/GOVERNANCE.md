@@ -70,6 +70,12 @@ The format, deny-by-default and rule order are in [AUTHZ.md](AUTHZ.md). The Poli
 
 It answers `{"allow":false,"rule":"default-deny","reason":"...","roles":["admin"],"matched":{...rule}}`. It needs `admin_audit` on some tenant, requires the `Origin` of the public URL, refuses unknown fields and bodies over 64 KiB, and records `policy.check` with the action only (never the subject).
 
+## Assistant policy
+
+The embedded assistant is off by default at the operator layer (server config `ai`) and at the organization layer (`/api/admin/ai`, action `admin_ai`). Using it needs `use_ai` on the tenant. `ai/policy.Decide` is a pure function of operator config, tenant setting, caller and a usage meter: it denies on any doubt (disabled layer, provider or model outside the allowlist, spent budget, unreadable meter) and returns the data classes a provider may see. Every settings write is audited as `ai.settings.update` with before and after digests and fails closed.
+
+CI text reaches a model only inside the tool-result envelope of `internal/ai/envelope`: one JSON string under a fixed `untrusted` marker and notice, redacted by `internal/redact` first and then cut at a byte cap, so no byte of a log can open or close a section.
+
 ## Compliance
 
 `GET /api/admin/compliance` returns the build version and commit (ldflags, else Go build info), the Go version, the provenance status, the SBOM summary, the dependency policy and the review links.
