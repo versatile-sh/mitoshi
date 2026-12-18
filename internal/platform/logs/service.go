@@ -40,7 +40,8 @@ func (s *Service) now() time.Time {
 // Indexing reports whether stored jobs also feed the line index.
 func (s *Service) Indexing() bool { return s.Mode != ModeOff }
 
-func tenantOf(repo string) (string, error) {
+// TenantOf returns the tenant of a repository, its lower-cased owner.
+func TenantOf(repo string) (string, error) {
 	owner, _, ok := strings.Cut(repo, "/")
 	if !ok || owner == "" {
 		return "", fmt.Errorf("logs: invalid repository %q", repo)
@@ -65,7 +66,7 @@ func (s *Service) Ingest(ctx context.Context, run model.Run, job model.Job, jl m
 	if !s.Mode.Wants(job) {
 		return false, nil
 	}
-	tenant, err := tenantOf(run.Repo)
+	tenant, err := TenantOf(run.Repo)
 	if err != nil {
 		return false, err
 	}

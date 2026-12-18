@@ -14,6 +14,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/blob"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
+	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -35,6 +36,8 @@ type PlatformRuntime struct {
 	Logs     *logs.Service
 	Presign  PresignSettings
 
+	Queue queue.Queue
+
 	sealer  store.SampleSealer
 	sweeper *blob.Sweeper
 	source  func(repo string) (diagSource, bool)
@@ -51,8 +54,8 @@ type PresignSettings struct {
 	ProxyMaxBytes int64
 }
 
-func newPlatformRuntime(ctx context.Context, cfg Config, st model.Store, getenv func(string) string, source func(repo string) (diagSource, bool), log *slog.Logger) (*PlatformRuntime, error) {
-	p := &PlatformRuntime{log: log, source: source, tasks: make(chan func(context.Context), workerBacklog)}
+func newPlatformRuntime(ctx context.Context, cfg Config, st model.Store, q queue.Queue, getenv func(string) string, source func(repo string) (diagSource, bool), log *slog.Logger) (*PlatformRuntime, error) {
+	p := &PlatformRuntime{log: log, source: source, Queue: q, tasks: make(chan func(context.Context), workerBacklog)}
 	if s, ok := st.(store.SampleSealer); ok {
 		p.sealer = s
 	}
@@ -76,6 +79,9 @@ func newPlatformRuntime(ctx context.Context, cfg Config, st model.Store, getenv 
 	}
 	if p.sealer == nil && p.Blobs == nil {
 		return nil, nil
+	}
+	if err := p.registerHandlers(); err != nil {
+		return nil, err
 	}
 	return p, nil
 }
@@ -119,13 +125,7 @@ func (p *PlatformRuntime) submit(fn func(context.Context)) {
 func (p *PlatformRuntime) onCompleted(v model.RunView) {
 	run := v.Run
 	if p.sealer != nil {
-		p.submit(func(ctx context.Context) {
-			n, err := p.sealer.SealRun(ctx, run.RunRef)
-			p.sealed.Add(uint64(n))
-			if err != nil {
-				p.log.WarnContext(ctx, "seal samples failed", "repo", run.Repo, "run", run.ID, "err", err.Error())
-			}
-		})
+		p.dispatch(kindSealRun, run.Repo, sealKey(run.RunRef), sealPayload{Ref: run.RunRef}, func(ctx context.Context) { _ = p.sealRun(ctx, run.RunRef) })
 	}
 	if p.Logs == nil {
 		return
@@ -134,22 +134,45 @@ func (p *PlatformRuntime) onCompleted(v model.RunView) {
 		if !p.Logs.Mode.Wants(job) {
 			continue
 		}
-		p.submit(func(ctx context.Context) { p.fetchAndStore(ctx, run, job) })
+		p.dispatchFetch(run, job)
 	}
 }
 
-func (p *PlatformRuntime) fetchAndStore(ctx context.Context, run model.Run, job model.Job) {
+func (p *PlatformRuntime) dispatchFetch(run model.Run, job model.Job) {
+	slim := run
+	slim.Jobs = nil
+	p.dispatch(kindFetchLog, run.Repo, fetchKey(run.RunRef, job.ID), fetchPayload{Run: slim, Job: job}, func(ctx context.Context) { p.fetchAndStoreInline(ctx, run, job) })
+}
+
+func (p *PlatformRuntime) sealRun(ctx context.Context, ref model.RunRef) error {
+	n, err := p.sealer.SealRun(ctx, ref)
+	p.sealed.Add(uint64(n))
+	if err != nil {
+		p.log.WarnContext(ctx, "seal samples failed", "repo", ref.Repo, "run", ref.ID, "err", err.Error())
+	}
+	return err
+}
+
+func (p *PlatformRuntime) fetchOnce(ctx context.Context, run model.Run, job model.Job) error {
 	src, ok := p.source(run.Repo)
 	if !ok {
-		return
+		return nil
 	}
+	jl, err := src.JobLog(ctx, run.Repo, job.ID, true)
+	switch {
+	case err == nil:
+		return p.storeLog(ctx, run, job, jl)
+	case errors.Is(err, model.ErrLogGone):
+		return nil
+	}
+	return err
+}
+
+func (p *PlatformRuntime) fetchAndStoreInline(ctx context.Context, run model.Run, job model.Job) {
 	for attempt := 1; ; attempt++ {
-		jl, err := src.JobLog(ctx, run.Repo, job.ID, true)
+		err := p.fetchOnce(ctx, run, job)
 		switch {
-		case err == nil:
-			p.ingest(ctx, run, job, jl)
-			return
-		case errors.Is(err, model.ErrLogGone), attempt >= ingestAttempts, ctx.Err() != nil:
+		case err == nil, attempt >= ingestAttempts, ctx.Err() != nil:
 			return
 		case !errors.Is(err, model.ErrLogNotReady):
 			p.log.WarnContext(ctx, "job log fetch failed", "repo", run.Repo, "job", job.ID, "err", err.Error())
@@ -163,18 +186,24 @@ func (p *PlatformRuntime) fetchAndStore(ctx context.Context, run model.Run, job 
 	}
 }
 
-func (p *PlatformRuntime) ingest(ctx context.Context, run model.Run, job model.Job, jl model.JobLog) {
-	if _, err := p.Logs.Ingest(ctx, run, job, jl); err != nil {
+func (p *PlatformRuntime) storeLog(ctx context.Context, run model.Run, job model.Job, jl model.JobLog) error {
+	_, err := p.Logs.Ingest(ctx, run, job, jl)
+	if err != nil {
 		p.log.WarnContext(ctx, "store job log failed", "repo", run.Repo, "job", job.ID, "err", err.Error())
 	}
+	return err
 }
 
-// StoreLater stores a log that a request just fetched from the source, off the request path; it drops the work when the backlog is full.
+// StoreLater stores a log that a request just fetched from the source, off the request path. With the queue on it enqueues a fetch of the same job (the client cache serves it); otherwise it drops the work when the backlog is full.
 func (p *PlatformRuntime) StoreLater(run model.Run, job model.Job, jl model.JobLog) {
 	if p == nil || p.Logs == nil || !p.Logs.Mode.Wants(job) {
 		return
 	}
-	p.submit(func(ctx context.Context) { p.ingest(ctx, run, job, jl) })
+	if p.Queue != nil {
+		p.dispatchFetch(run, job)
+		return
+	}
+	p.submit(func(ctx context.Context) { _ = p.storeLog(ctx, run, job, jl) })
 }
 
 // Run starts the workers and the periodic sealing and sweeping, and returns when ctx ends and the workers have finished.
@@ -211,35 +240,52 @@ func (p *PlatformRuntime) maintain(ctx context.Context) {
 	defer seal.Stop()
 	sweep := time.NewTicker(blobSweepEvery)
 	defer sweep.Stop()
-	p.sealIdle(ctx)
-	p.sweepBlobs(ctx)
+	p.tickSeal(ctx)
+	p.tickSweep(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-seal.C:
-			p.sealIdle(ctx)
+			p.tickSeal(ctx)
 		case <-sweep.C:
-			p.sweepBlobs(ctx)
+			p.tickSweep(ctx)
 		}
 	}
 }
 
-func (p *PlatformRuntime) sealIdle(ctx context.Context) {
+func (p *PlatformRuntime) tickSeal(ctx context.Context) {
 	if p.sealer == nil {
 		return
 	}
+	if p.Queue != nil {
+		p.enqueue(ctx, queue.SystemTenant, kindSealIdle, bucketKey("seal", sealEvery), struct{}{})
+		return
+	}
+	_ = p.sealIdle(ctx)
+}
+
+func (p *PlatformRuntime) tickSweep(ctx context.Context) {
+	if p.sweeper == nil {
+		return
+	}
+	if p.Queue != nil {
+		p.enqueue(ctx, queue.SystemTenant, kindSweepBlobs, bucketKey("sweep", blobSweepEvery), struct{}{})
+		return
+	}
+	_ = p.sweepBlobs(ctx)
+}
+
+func (p *PlatformRuntime) sealIdle(ctx context.Context) error {
 	n, err := p.sealer.SealIdle(ctx, time.Now(), sealIdleAfter)
 	p.sealed.Add(uint64(n))
 	if err != nil && ctx.Err() == nil {
 		p.log.WarnContext(ctx, "seal idle samples failed", "err", err.Error())
 	}
+	return err
 }
 
-func (p *PlatformRuntime) sweepBlobs(ctx context.Context) {
-	if p.sweeper == nil {
-		return
-	}
+func (p *PlatformRuntime) sweepBlobs(ctx context.Context) error {
 	swept, err := p.sweeper.Sweep(ctx)
 	switch {
 	case err != nil && ctx.Err() == nil:
@@ -247,6 +293,7 @@ func (p *PlatformRuntime) sweepBlobs(ctx context.Context) {
 	case swept.Expired+swept.Orphans > 0:
 		p.log.InfoContext(ctx, "blob sweep", "expired", swept.Expired, "orphans", swept.Orphans)
 	}
+	return err
 }
 
 func (p *PlatformRuntime) writeMetrics(w io.Writer) {

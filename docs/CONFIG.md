@@ -305,7 +305,7 @@ platform:
 | `blobs.file.dir` | Required for `file`. Created `0700`; objects are `0600` and written by temp file and rename |
 | `s3.bucket`, `prefix`, `region` | Bucket, optional key prefix and region. The bucket is required |
 | `s3.endpoint`, `path_style` | An S3-compatible endpoint (MinIO, Ceph) and path-style addressing |
-| `s3.credentials` | `chain` (default) uses the AWS default chain: IRSA or web identity, instance role, environment. `static` reads the two variables named by `access_key_id_env` and `secret_access_key_env`; the config holds the names, never the values |
+| `s3.credentials` | `chain` (default) tries, in order, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (with `AWS_SESSION_TOKEN`), IRSA (`AWS_WEB_IDENTITY_TOKEN_FILE` with `AWS_ROLE_ARN`, through STS) and instance metadata (IMDSv2); temporary credentials refresh before they expire. `static` reads the two variables named by `access_key_id_env` and `secret_access_key_env`; the config holds the names, never the values |
 | `s3.sse` | `kms` sends `aws:kms` (with `kms_key_id` when set), `s3` sends `AES256`, `none` sends no header. Pair `kms` with the bucket policy in [DEPLOY.md](DEPLOY.md#blob-store) |
 | `s3.presign_ttl_s` | Lifetime of a presigned download URL; default 120, at most 300 |
 | `s3.proxy_max_bytes` | Downloads up to this size are streamed by the server; larger ones may be redirected to a presigned URL. Default 8 MiB |

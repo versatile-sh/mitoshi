@@ -112,7 +112,7 @@ Network: the pod needs egress on 443 to the S3 endpoint (and the KMS endpoint). 
 
 Downloads are streamed by the server through the same checks as before. A presigned URL (default 120 s, at most 300 s, bound to one key, `Content-Disposition: attachment`) is issued only for objects above `proxy_max_bytes`, and only after the audit row `blob.presign` is written.
 
-The sweep and the sealing of samples run inside the server process (a small bounded worker pool) until the job queue lands; nothing extra needs deploying. Metrics: `mitoshi_blob_ops_total{op,result}`, `mitoshi_blob_bytes_total{dir}`, `mitoshi_samples_sealed_total`, `mitoshi_platform_tasks_dropped_total`.
+Sealing, log storage and the sweep run as jobs (`samples.seal_run`, `samples.seal_idle`, `logs.fetch_store`, `blobs.sweep`) on the queue when `platform.queue.enabled` is true, so any replica can take them and each is retried with backoff; every replica enqueues the periodic ones with a time-bucket dedupe key. With the queue off they run in a small bounded worker pool inside the server process. Nothing extra needs deploying. Metrics: `mitoshi_blob_ops_total{op,result}`, `mitoshi_blob_bytes_total{dir}`, `mitoshi_samples_sealed_total`, `mitoshi_platform_tasks_dropped_total`.
 
 ## Single host
 

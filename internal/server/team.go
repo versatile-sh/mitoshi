@@ -20,6 +20,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform"
 	"github.com/versatile-sh/mitoshi/internal/platform/leader"
+	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -332,7 +333,6 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	rt := platform.Open(pool, cfg.Platform.runtimeConfig(func(role leader.Role, err error) {
 		log.Warn("leader duty failed", "role", string(role), "err", err.Error())
 	}))
-	rt.Start(ctx)
 	defer rt.Close()
 	var aiChats conv.Store
 	if aiProviders != nil {
@@ -355,11 +355,16 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if err != nil {
 		log.Warn("repository wildcards not fully expanded", "err", err.Error())
 	}
-	platform, err := newPlatformRuntime(ctx, cfg, st, os.Getenv, func(string) (diagSource, bool) { return src, true }, log)
+	var jobs queue.Queue
+	if rt != nil {
+		jobs = rt.Queue
+	}
+	platform, err := newPlatformRuntime(ctx, cfg, st, jobs, os.Getenv, func(string) (diagSource, bool) { return src, true }, log)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
 	}
+	rt.Start(ctx)
 	act, err := loadActions(ctx, cfg.ActionsConfig, ".", stderr)
 	if err != nil {
 		say(stderr, "mitoshi:", err)

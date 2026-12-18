@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -358,4 +359,111 @@ func TestS3StoreMeetsTheContractAgainstAnEmulator(t *testing.T) {
 		}
 		return s
 	})
+}
+
+func TestRequestsRetryOnServerErrorsAndStopOnClientErrors(t *testing.T) {
+	t.Parallel()
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := hits.Add(1)
+		switch {
+		case r.URL.Path == "/b/t/o/k/flaky" && n < 3:
+			w.WriteHeader(http.StatusServiceUnavailable)
+		case r.URL.Path == "/b/t/o/k/denied":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = io.WriteString(w, `<Error><Code>AccessDenied</Code><Message>no</Message></Error>`)
+		}
+	}))
+	defer srv.Close()
+	s := newStore(t, &stub{srv: srv}, Config{})
+	if _, err := s.Put(context.Background(), "t/o/k/flaky", strings.NewReader("x"), blob.PutOptions{}); err != nil {
+		t.Fatalf("flaky put: %v", err)
+	}
+	if hits.Load() != 3 {
+		t.Fatalf("hits = %d, want 3 (two 503 then success)", hits.Load())
+	}
+	hits.Store(0)
+	_, err := s.Put(context.Background(), "t/o/k/denied", strings.NewReader("x"), blob.PutOptions{})
+	if err == nil || !strings.Contains(err.Error(), "AccessDenied") || hits.Load() != 1 {
+		t.Fatalf("denied put: err %v after %d hits", err, hits.Load())
+	}
+}
+
+func TestVirtualHostedAddressingPutsTheBucketInTheHost(t *testing.T) {
+	t.Parallel()
+	s, err := New(context.Background(), Config{
+		Bucket: "my-bucket", Region: "eu-west-1", Credentials: CredentialsStatic, AccessKeyIDEnv: "AK", SecretAccessKeyEnv: "SK",
+		Getenv: envOf(map[string]string{"AK": "id", "SK": "secret"}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := s.Presign(context.Background(), "t/o/k/a", 0, blob.PresignOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(u, "https://my-bucket.s3.eu-west-1.amazonaws.com/t/o/k/a?") {
+		t.Fatalf("virtual-hosted URL = %s", u)
+	}
+	dotted, err := New(context.Background(), Config{
+		Bucket: "my.bucket", Region: "eu-west-1", Credentials: CredentialsStatic, AccessKeyIDEnv: "AK", SecretAccessKeyEnv: "SK",
+		Getenv: envOf(map[string]string{"AK": "id", "SK": "secret"}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ = dotted.Presign(context.Background(), "t/o/k/a", 0, blob.PresignOptions{})
+	if !strings.HasPrefix(u, "https://s3.eu-west-1.amazonaws.com/my.bucket/t/o/k/a?") {
+		t.Fatalf("a dotted bucket must use path style: %s", u)
+	}
+	custom, err := New(context.Background(), Config{
+		Bucket: "assets", Endpoint: "https://acct.r2.example.com", Region: "auto", PathStyle: true, Credentials: CredentialsStatic,
+		AccessKeyIDEnv: "AK", SecretAccessKeyEnv: "SK", Getenv: envOf(map[string]string{"AK": "id", "SK": "secret"}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, _ = custom.Presign(context.Background(), "t/o/k/a", 0, blob.PresignOptions{})
+	if !strings.HasPrefix(u, "https://acct.r2.example.com/assets/t/o/k/a?") {
+		t.Fatalf("custom endpoint URL = %s", u)
+	}
+}
+
+func TestCompleteMultipartErrorInsideA200BodyFailsThePut(t *testing.T) {
+	t.Parallel()
+	var aborted atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		_, _ = io.Copy(io.Discard, r.Body)
+		switch {
+		case r.Method == http.MethodPost && q.Has("uploads"):
+			_, _ = io.WriteString(w, `<InitiateMultipartUploadResult><UploadId>u</UploadId></InitiateMultipartUploadResult>`)
+		case r.Method == http.MethodPut:
+			w.Header().Set("ETag", `"e"`)
+		case r.Method == http.MethodPost:
+			_, _ = io.WriteString(w, `<Error><Code>InternalError</Code><Message>try again</Message></Error>`)
+		case r.Method == http.MethodDelete:
+			aborted.Store(true)
+		}
+	}))
+	defer srv.Close()
+	s := newStore(t, &stub{srv: srv}, Config{PartSize: minPartSize})
+	_, err := s.Put(context.Background(), "t/o/k/big", bytes.NewReader(make([]byte, minPartSize+1)), blob.PutOptions{})
+	if err == nil || !strings.Contains(err.Error(), "InternalError") || !aborted.Load() {
+		t.Fatalf("err = %v, aborted = %v", err, aborted.Load())
+	}
+}
+
+func TestSessionTokenIsSignedIntoRequests(t *testing.T) {
+	t.Parallel()
+	st := newStub(t)
+	s := newStore(t, st, Config{})
+	s.creds = &cachedCredentials{p: staticProvider{credentials{AccessKeyID: "ASIA", SecretAccessKey: "s", SessionToken: "sess"}}, now: time.Now}
+	if _, err := s.Put(context.Background(), "t/o/k/a", strings.NewReader("x"), blob.PutOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	h := st.all()[0].header
+	if h.Get("X-Amz-Security-Token") != "sess" || !strings.Contains(h.Get("Authorization"), "x-amz-security-token") {
+		t.Fatalf("headers = %v", h)
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"iter"
 	"log/slog"
@@ -18,6 +19,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/blob"
 	"github.com/versatile-sh/mitoshi/internal/platform/blob/file"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
+	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -326,4 +328,103 @@ func TestWriteMetricsListsTheBlobAndSealCounters(t *testing.T) {
 	}
 	var none *PlatformRuntime
 	none.writeMetrics(&b)
+}
+
+type fakeQueue struct {
+	mu       sync.Mutex
+	specs    []queue.Spec
+	handlers map[string]queue.Handler
+	full     bool
+}
+
+func newFakeQueue() *fakeQueue { return &fakeQueue{handlers: map[string]queue.Handler{}} }
+
+func (f *fakeQueue) Enqueue(_ context.Context, s queue.Spec) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.full {
+		return false, queue.ErrPayloadTooLarge
+	}
+	f.specs = append(f.specs, s)
+	return true, nil
+}
+
+func (f *fakeQueue) Handle(kind string, h queue.Handler) error {
+	f.handlers[kind] = h
+	return nil
+}
+
+func (f *fakeQueue) Run(context.Context) error                      { return nil }
+func (f *fakeQueue) Stats(context.Context) ([]queue.Depth, error)   { return nil, nil }
+func (f *fakeQueue) Dead(context.Context, int) ([]queue.Job, error) { return nil, nil }
+func (f *fakeQueue) Retry(context.Context, int64) (bool, error)     { return false, nil }
+func (f *fakeQueue) WriteMetrics(io.Writer)                         {}
+
+func TestCompletedRunsGoThroughTheQueueWhenItIsOn(t *testing.T) {
+	t.Parallel()
+	plat, idx := platformFor(t, logs.ModeFailed)
+	q := newFakeQueue()
+	plat.Queue = q
+	plat.sealer = &countingSealer{}
+	plat.source = func(string) (diagSource, bool) { return newDiagFake(), true }
+	if err := plat.registerHandlers(); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{kindSealRun, kindSealIdle, kindFetchLog, kindSweepBlobs} {
+		if q.handlers[kind] == nil {
+			t.Errorf("no handler for %s", kind)
+		}
+	}
+	plat.Completed(nil)(diagView("o/r"))
+	if len(plat.tasks) != 0 {
+		t.Fatalf("%d in-process tasks queued although the queue is on", len(plat.tasks))
+	}
+	if len(q.specs) != 2 {
+		t.Fatalf("%d jobs enqueued, want a seal and a log fetch: %+v", len(q.specs), q.specs)
+	}
+	for _, s := range q.specs {
+		if s.Tenant != "o" || s.DedupeKey == "" {
+			t.Errorf("spec = %+v", s)
+		}
+	}
+	for _, s := range q.specs {
+		if err := q.handlers[s.Kind](context.Background(), queue.Job{Kind: s.Kind, Tenant: s.Tenant, Payload: s.Payload}); err != nil {
+			t.Fatalf("handler %s: %v", s.Kind, err)
+		}
+	}
+	if _, ok := idx.recs[10]; !ok {
+		t.Fatal("the log fetch job did not store the failed job's log")
+	}
+	if plat.sealer.(*countingSealer).runs != 1 {
+		t.Fatal("the seal job did not seal the run")
+	}
+}
+
+func TestQueueRefusalFallsBackToTheInProcessWorker(t *testing.T) {
+	t.Parallel()
+	plat, _ := platformFor(t, logs.ModeFailed)
+	q := newFakeQueue()
+	q.full = true
+	plat.Queue = q
+	plat.sealer = &countingSealer{}
+	plat.Completed(nil)(diagView("o/r"))
+	if len(plat.tasks) != 2 {
+		t.Fatalf("%d in-process tasks, want 2 after the queue refused", len(plat.tasks))
+	}
+}
+
+func TestFetchJobRetriesWhenTheLogIsNotReady(t *testing.T) {
+	t.Parallel()
+	plat, _ := platformFor(t, logs.ModeFailed)
+	fake := newDiagFake()
+	fake.logErr = map[int64]error{10: model.ErrLogNotReady}
+	plat.source = func(string) (diagSource, bool) { return fake, true }
+	run := diagView("o/r").Run
+	if err := plat.fetchOnce(context.Background(), run, run.Jobs[0]); !errors.Is(err, model.ErrLogNotReady) {
+		t.Fatalf("fetchOnce = %v, want the retryable error so the queue backs off", err)
+	}
+	fake.logErr[10] = model.ErrLogGone
+	if err := plat.fetchOnce(context.Background(), run, run.Jobs[0]); err != nil {
+		t.Fatalf("a log that is gone must end the job quietly: %v", err)
+	}
 }
