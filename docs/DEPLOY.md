@@ -72,7 +72,7 @@ docker compose up -d
 
 The compose file binds the port to `127.0.0.1`: put a TLS proxy in front. Both containers drop all capabilities, forbid privilege escalation, and the server has a read-only root filesystem. The official `postgres` image creates `POSTGRES_USER` as a superuser; that is fine here because the server switches to `va_app`, but a managed Postgres with a non-superuser owner is better.
 
-The image is built by `deploy/Dockerfile` (distroless, non-root). The builder stage uses the `golang:1.27` tag, not a digest, so builds follow the newest patch release; pin the digest once releases are signed.
+The image is built by `deploy/Dockerfile` (distroless, non-root). Both base images are pinned by digest (Dependabot's docker ecosystem proposes the bumps). `--build-arg VERSION=X.Y.Z` stamps the binary. To reuse a prebuilt linux binary instead of compiling, build `--target prebuilt --build-arg BINARY=<path inside the build context>`.
 
 ## Kubernetes
 

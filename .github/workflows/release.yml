@@ -150,7 +150,7 @@ jobs:
           name: sbom
           path: sbom
       - name: build deploy/Dockerfile
-        run: docker build -f deploy/Dockerfile -t "$IMAGE:$VERSION" .
+        run: docker build -f deploy/Dockerfile --build-arg VERSION="$VERSION" -t "$IMAGE:$VERSION" .
       - name: push by version tag, never latest
         env:
           GHCR_TOKEN: ${{ github.token }}
