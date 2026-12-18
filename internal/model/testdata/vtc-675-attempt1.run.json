@@ -1,0 +1,3406 @@
+{
+ "provider": "github",
+ "repo": "versatile-sh/vtc",
+ "id": 50322554217,
+ "attempt": 1,
+ "workflow": "ci",
+ "workflow_path": ".github/workflows/ci.yml",
+ "event": "pull_request",
+ "branch": "fix/674-playwright-jest-batch",
+ "sha": "86271be4e0bd239209735b83766360d287082791",
+ "title": "fix: Playwright and Jest false passes and failures (patches 38 to 50)",
+ "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217",
+ "status": "completed",
+ "conclusion": "failure",
+ "created_at": "2026-12-18T15:06:04Z",
+ "started_at": "2026-12-18T15:38:00Z",
+ "updated_at": "2026-12-18T15:37:31Z",
+ "completed_at": "2026-12-18T15:37:31Z",
+ "jobs": [
+  {
+   "id": 155229212236,
+   "name": "changes",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046126",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:06:32Z",
+   "started_at": "2026-12-18T15:06:38Z",
+   "completed_at": "2026-12-18T15:06:45Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212236",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:39Z",
+     "completed_at": "2026-12-18T15:06:40Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:40Z",
+     "completed_at": "2026-12-18T15:06:42Z"
+    },
+    {
+     "number": 3,
+     "name": "Run e2e=true portability=false range=",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:42Z",
+     "completed_at": "2026-12-18T15:06:42Z"
+    },
+    {
+     "number": 6,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:42Z",
+     "completed_at": "2026-12-18T15:06:43Z"
+    },
+    {
+     "number": 7,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:43Z",
+     "completed_at": "2026-12-18T15:06:43Z"
+    }
+   ]
+  },
+  {
+   "id": 155229212768,
+   "name": "deps (false)",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046129",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:06:32Z",
+   "started_at": "2026-12-18T15:06:39Z",
+   "completed_at": "2026-12-18T15:08:25Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212768",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:40Z",
+     "completed_at": "2026-12-18T15:06:41Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:41Z",
+     "completed_at": "2026-12-18T15:06:42Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:42Z",
+     "completed_at": "2026-12-18T15:06:44Z"
+    },
+    {
+     "number": 4,
+     "name": "Build vtc from this commit, outside the cache it saves",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:44Z",
+     "completed_at": "2026-12-18T15:07:49Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:49Z",
+     "completed_at": "2026-12-18T15:08:22Z"
+    },
+    {
+     "number": 9,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:22Z",
+     "completed_at": "2026-12-18T15:08:22Z"
+    },
+    {
+     "number": 10,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:22Z",
+     "completed_at": "2026-12-18T15:08:22Z"
+    },
+    {
+     "number": 11,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:22Z",
+     "completed_at": "2026-12-18T15:08:22Z"
+    }
+   ]
+  },
+  {
+   "id": 155229212801,
+   "name": "check",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046128",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:06:32Z",
+   "started_at": "2026-12-18T15:06:39Z",
+   "completed_at": "2026-12-18T15:09:25Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212801",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:40Z",
+     "completed_at": "2026-12-18T15:06:42Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:42Z",
+     "completed_at": "2026-12-18T15:06:44Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:44Z",
+     "completed_at": "2026-12-18T15:06:44Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:44Z",
+     "completed_at": "2026-12-18T15:06:55Z"
+    },
+    {
+     "number": 5,
+     "name": "vxc pins are reachable from vxc main",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:55Z",
+     "completed_at": "2026-12-18T15:06:58Z"
+    },
+    {
+     "number": 6,
+     "name": "Run echo \"rev=$(sed -n 's/^VXLINT_REV = \"\\(.*\\)\"$/\\1/p' mise.toml)\" >> \"$GITHUB_OUTPUT\"",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:58Z",
+     "completed_at": "2026-12-18T15:06:58Z"
+    },
+    {
+     "number": 7,
+     "name": "Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:58Z",
+     "completed_at": "2026-12-18T15:07:00Z"
+    },
+    {
+     "number": 8,
+     "name": "Run jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:00Z",
+     "completed_at": "2026-12-18T15:07:10Z"
+    },
+    {
+     "number": 9,
+     "name": "Run git fetch --no-tags origin main:refs/remotes/origin/main",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:10Z",
+     "completed_at": "2026-12-18T15:07:11Z"
+    },
+    {
+     "number": 10,
+     "name": "Run go build ./...",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:11Z",
+     "completed_at": "2026-12-18T15:07:28Z"
+    },
+    {
+     "number": 11,
+     "name": "Run mise run lint",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:28Z",
+     "completed_at": "2026-12-18T15:07:50Z"
+    },
+    {
+     "number": 12,
+     "name": "Run tools/no-network.sh",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:50Z",
+     "completed_at": "2026-12-18T15:07:50Z"
+    },
+    {
+     "number": 13,
+     "name": "Run tools/licence-check.sh",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:50Z",
+     "completed_at": "2026-12-18T15:08:54Z"
+    },
+    {
+     "number": 14,
+     "name": "Run mise run bench:test",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:54Z",
+     "completed_at": "2026-12-18T15:08:54Z"
+    },
+    {
+     "number": 15,
+     "name": "Run pipx install semgrep",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:54Z",
+     "completed_at": "2026-12-18T15:09:05Z"
+    },
+    {
+     "number": 16,
+     "name": "Run mise run semgrep",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:05Z",
+     "completed_at": "2026-12-18T15:09:09Z"
+    },
+    {
+     "number": 28,
+     "name": "Post Run jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:09Z",
+     "completed_at": "2026-12-18T15:09:10Z"
+    },
+    {
+     "number": 29,
+     "name": "Post Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:10Z",
+     "completed_at": "2026-12-18T15:09:10Z"
+    },
+    {
+     "number": 30,
+     "name": "Post Run actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:10Z",
+     "completed_at": "2026-12-18T15:09:22Z"
+    },
+    {
+     "number": 31,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:22Z",
+     "completed_at": "2026-12-18T15:09:22Z"
+    },
+    {
+     "number": 32,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:22Z",
+     "completed_at": "2026-12-18T15:09:22Z"
+    },
+    {
+     "number": 33,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:22Z",
+     "completed_at": "2026-12-18T15:09:22Z"
+    }
+   ]
+  },
+  {
+   "id": 155229212802,
+   "name": "test-plan",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046127",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:06:32Z",
+   "started_at": "2026-12-18T15:06:37Z",
+   "completed_at": "2026-12-18T15:07:48Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212802",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:38Z",
+     "completed_at": "2026-12-18T15:06:39Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:39Z",
+     "completed_at": "2026-12-18T15:06:40Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:40Z",
+     "completed_at": "2026-12-18T15:06:41Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:41Z",
+     "completed_at": "2026-12-18T15:06:42Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:42Z",
+     "completed_at": "2026-12-18T15:06:46Z"
+    },
+    {
+     "number": 6,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:46Z",
+     "completed_at": "2026-12-18T15:07:39Z"
+    },
+    {
+     "number": 7,
+     "name": "Plan the tests the change reaches, or every test on a full run or when the change is unknown",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:39Z",
+     "completed_at": "2026-12-18T15:07:40Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:40Z",
+     "completed_at": "2026-12-18T15:07:43Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:07:43Z",
+     "completed_at": "2026-12-18T15:07:43Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:43Z",
+     "completed_at": "2026-12-18T15:07:46Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:46Z",
+     "completed_at": "2026-12-18T15:07:46Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:46Z",
+     "completed_at": "2026-12-18T15:07:46Z"
+    }
+   ]
+  },
+  {
+   "id": 155229212864,
+   "name": "deps (true)",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046125",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:06:32Z",
+   "started_at": "2026-12-18T15:06:38Z",
+   "completed_at": "2026-12-18T15:08:22Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212864",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:39Z",
+     "completed_at": "2026-12-18T15:06:40Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:40Z",
+     "completed_at": "2026-12-18T15:06:41Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:41Z",
+     "completed_at": "2026-12-18T15:06:42Z"
+    },
+    {
+     "number": 4,
+     "name": "Build vtc from this commit, outside the cache it saves",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:42Z",
+     "completed_at": "2026-12-18T15:07:45Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:45Z",
+     "completed_at": "2026-12-18T15:08:20Z"
+    },
+    {
+     "number": 9,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:20Z",
+     "completed_at": "2026-12-18T15:08:20Z"
+    },
+    {
+     "number": 10,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:20Z",
+     "completed_at": "2026-12-18T15:08:20Z"
+    },
+    {
+     "number": 11,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:20Z",
+     "completed_at": "2026-12-18T15:08:20Z"
+    }
+   ]
+  },
+  {
+   "id": 155229212958,
+   "name": "race-plan",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046130",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:06:32Z",
+   "started_at": "2026-12-18T15:06:38Z",
+   "completed_at": "2026-12-18T15:07:51Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212958",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:39Z",
+     "completed_at": "2026-12-18T15:06:40Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:40Z",
+     "completed_at": "2026-12-18T15:06:41Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:41Z",
+     "completed_at": "2026-12-18T15:06:44Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:44Z",
+     "completed_at": "2026-12-18T15:06:45Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:45Z",
+     "completed_at": "2026-12-18T15:06:48Z"
+    },
+    {
+     "number": 6,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:48Z",
+     "completed_at": "2026-12-18T15:07:42Z"
+    },
+    {
+     "number": 7,
+     "name": "Plan the race tests",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:42Z",
+     "completed_at": "2026-12-18T15:07:43Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:43Z",
+     "completed_at": "2026-12-18T15:07:47Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:07:47Z",
+     "completed_at": "2026-12-18T15:07:47Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:47Z",
+     "completed_at": "2026-12-18T15:07:48Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:48Z",
+     "completed_at": "2026-12-18T15:07:48Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:48Z",
+     "completed_at": "2026-12-18T15:07:48Z"
+    }
+   ]
+  },
+  {
+   "id": 155229365973,
+   "name": "e2e-browsers",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-24.04"
+   ],
+   "runner_name": "GitHub Actions 1000046135",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:06:45Z",
+   "started_at": "2026-12-18T15:06:47Z",
+   "completed_at": "2026-12-18T15:09:11Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229365973",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:48Z",
+     "completed_at": "2026-12-18T15:06:49Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:49Z",
+     "completed_at": "2026-12-18T15:06:50Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:50Z",
+     "completed_at": "2026-12-18T15:06:58Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:58Z",
+     "completed_at": "2026-12-18T15:07:00Z"
+    },
+    {
+     "number": 5,
+     "name": "Install Playwright browsers",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:00Z",
+     "completed_at": "2026-12-18T15:07:23Z"
+    },
+    {
+     "number": 6,
+     "name": "Jest fixture",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:23Z",
+     "completed_at": "2026-12-18T15:07:26Z"
+    },
+    {
+     "number": 7,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:26Z",
+     "completed_at": "2026-12-18T15:07:52Z"
+    },
+    {
+     "number": 8,
+     "name": "Playwright and Jest end-to-end, by vtc",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:52Z",
+     "completed_at": "2026-12-18T15:09:07Z"
+    },
+    {
+     "number": 9,
+     "name": "Failed tests and panics from the vtc step logs",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:09:07Z",
+     "completed_at": "2026-12-18T15:09:07Z"
+    },
+    {
+     "number": 10,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:09:07Z",
+     "completed_at": "2026-12-18T15:09:07Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:07Z",
+     "completed_at": "2026-12-18T15:09:08Z"
+    },
+    {
+     "number": 19,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:08Z",
+     "completed_at": "2026-12-18T15:09:09Z"
+    },
+    {
+     "number": 20,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:09Z",
+     "completed_at": "2026-12-18T15:09:09Z"
+    },
+    {
+     "number": 21,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:09Z",
+     "completed_at": "2026-12-18T15:09:09Z"
+    }
+   ]
+  },
+  {
+   "id": 155229366148,
+   "name": "portability (windows-latest, windows, 4, 0)",
+   "group": "portability (windows-latest)",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "windows-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046132",
+   "os": "windows",
+   "timeout_minutes": 30,
+   "created_at": "2026-12-18T15:06:45Z",
+   "started_at": "2026-12-18T15:06:47Z",
+   "completed_at": "2026-12-18T15:20:29Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366148",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:48Z",
+     "completed_at": "2026-12-18T15:06:49Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:49Z",
+     "completed_at": "2026-12-18T15:06:56Z"
+    },
+    {
+     "number": 3,
+     "name": "Short temp folder and long git paths, excluded from Defender",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:56Z",
+     "completed_at": "2026-12-18T15:07:01Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:01Z",
+     "completed_at": "2026-12-18T15:07:06Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:06Z",
+     "completed_at": "2026-12-18T15:07:06Z"
+    },
+    {
+     "number": 6,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:06Z",
+     "completed_at": "2026-12-18T15:07:46Z"
+    },
+    {
+     "number": 7,
+     "name": "Plan, then run shard 0 of 4",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:46Z",
+     "completed_at": "2026-12-18T15:20:21Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:20:21Z",
+     "completed_at": "2026-12-18T15:20:22Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:20:22Z",
+     "completed_at": "2026-12-18T15:20:22Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:20:22Z",
+     "completed_at": "2026-12-18T15:20:25Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:20:25Z",
+     "completed_at": "2026-12-18T15:20:27Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:20:27Z",
+     "completed_at": "2026-12-18T15:20:27Z"
+    }
+   ]
+  },
+  {
+   "id": 155229366152,
+   "name": "portability (macos-15-intel, darwin, 3, 1)",
+   "group": "portability (macos-15-intel)",
+   "index": 1,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "macos-15-intel"
+   ],
+   "runner_name": "GitHub Actions 1000046138",
+   "os": "macos",
+   "timeout_minutes": 30,
+   "created_at": "2026-12-18T15:06:45Z",
+   "started_at": "2026-12-18T15:07:12Z",
+   "completed_at": "2026-12-18T15:15:22Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366152",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:13Z",
+     "completed_at": "2026-12-18T15:07:17Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:17Z",
+     "completed_at": "2026-12-18T15:07:21Z"
+    },
+    {
+     "number": 3,
+     "name": "Short temp folder and long git paths, excluded from Defender",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:07:21Z",
+     "completed_at": "2026-12-18T15:07:21Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:21Z",
+     "completed_at": "2026-12-18T15:08:10Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:10Z",
+     "completed_at": "2026-12-18T15:08:11Z"
+    },
+    {
+     "number": 6,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:11Z",
+     "completed_at": "2026-12-18T15:09:10Z"
+    },
+    {
+     "number": 7,
+     "name": "Plan, then run shard 1 of 3",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:10Z",
+     "completed_at": "2026-12-18T15:15:04Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:04Z",
+     "completed_at": "2026-12-18T15:15:07Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:15:07Z",
+     "completed_at": "2026-12-18T15:15:07Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:07Z",
+     "completed_at": "2026-12-18T15:15:12Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:12Z",
+     "completed_at": "2026-12-18T15:15:13Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:13Z",
+     "completed_at": "2026-12-18T15:15:16Z"
+    }
+   ]
+  },
+  {
+   "id": 155229366171,
+   "name": "portability (windows-latest, windows, 4, 3)",
+   "group": "portability (windows-latest)",
+   "index": 3,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "windows-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046131",
+   "os": "windows",
+   "timeout_minutes": 30,
+   "created_at": "2026-12-18T15:06:45Z",
+   "started_at": "2026-12-18T15:06:47Z",
+   "completed_at": "2026-12-18T15:08:52Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366171",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:48Z",
+     "completed_at": "2026-12-18T15:06:49Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:49Z",
+     "completed_at": "2026-12-18T15:06:57Z"
+    },
+    {
+     "number": 3,
+     "name": "Short temp folder and long git paths, excluded from Defender",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:57Z",
+     "completed_at": "2026-12-18T15:07:03Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:03Z",
+     "completed_at": "2026-12-18T15:07:09Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:09Z",
+     "completed_at": "2026-12-18T15:07:10Z"
+    },
+    {
+     "number": 6,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:10Z",
+     "completed_at": "2026-12-18T15:07:56Z"
+    },
+    {
+     "number": 7,
+     "name": "Plan, then run shard 3 of 4",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:56Z",
+     "completed_at": "2026-12-18T15:08:45Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:45Z",
+     "completed_at": "2026-12-18T15:08:46Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:08:46Z",
+     "completed_at": "2026-12-18T15:08:46Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:46Z",
+     "completed_at": "2026-12-18T15:08:49Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:49Z",
+     "completed_at": "2026-12-18T15:08:51Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:51Z",
+     "completed_at": "2026-12-18T15:08:51Z"
+    }
+   ]
+  },
+  {
+   "id": 155229366173,
+   "name": "portability (windows-latest, windows, 4, 2)",
+   "group": "portability (windows-latest)",
+   "index": 2,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "windows-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046133",
+   "os": "windows",
+   "timeout_minutes": 30,
+   "created_at": "2026-12-18T15:06:45Z",
+   "started_at": "2026-12-18T15:06:47Z",
+   "completed_at": "2026-12-18T15:09:14Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366173",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:48Z",
+     "completed_at": "2026-12-18T15:06:50Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:50Z",
+     "completed_at": "2026-12-18T15:06:58Z"
+    },
+    {
+     "number": 3,
+     "name": "Short temp folder and long git paths, excluded from Defender",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:58Z",
+     "completed_at": "2026-12-18T15:07:02Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:02Z",
+     "completed_at": "2026-12-18T15:07:07Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:07Z",
+     "completed_at": "2026-12-18T15:07:07Z"
+    },
+    {
+     "number": 6,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:07Z",
+     "completed_at": "2026-12-18T15:07:41Z"
+    },
+    {
+     "number": 7,
+     "name": "Plan, then run shard 2 of 4",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:41Z",
+     "completed_at": "2026-12-18T15:09:09Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:09Z",
+     "completed_at": "2026-12-18T15:09:10Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:09:10Z",
+     "completed_at": "2026-12-18T15:09:10Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:10Z",
+     "completed_at": "2026-12-18T15:09:11Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:11Z",
+     "completed_at": "2026-12-18T15:09:13Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:13Z",
+     "completed_at": "2026-12-18T15:09:13Z"
+    }
+   ]
+  },
+  {
+   "id": 155229366180,
+   "name": "portability (macos-15-intel, darwin, 3, 2)",
+   "group": "portability (macos-15-intel)",
+   "index": 2,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "macos-15-intel"
+   ],
+   "runner_name": "GitHub Actions 1000046136",
+   "os": "macos",
+   "timeout_minutes": 30,
+   "created_at": "2026-12-18T15:06:45Z",
+   "started_at": "2026-12-18T15:06:49Z",
+   "completed_at": "2026-12-18T15:10:26Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366180",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:49Z",
+     "completed_at": "2026-12-18T15:06:52Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:52Z",
+     "completed_at": "2026-12-18T15:06:57Z"
+    },
+    {
+     "number": 3,
+     "name": "Short temp folder and long git paths, excluded from Defender",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:06:57Z",
+     "completed_at": "2026-12-18T15:06:57Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:57Z",
+     "completed_at": "2026-12-18T15:07:05Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:05Z",
+     "completed_at": "2026-12-18T15:07:06Z"
+    },
+    {
+     "number": 6,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:06Z",
+     "completed_at": "2026-12-18T15:08:32Z"
+    },
+    {
+     "number": 7,
+     "name": "Plan, then run shard 2 of 3",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:32Z",
+     "completed_at": "2026-12-18T15:10:18Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:10:18Z",
+     "completed_at": "2026-12-18T15:10:19Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:10:19Z",
+     "completed_at": "2026-12-18T15:10:19Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:10:19Z",
+     "completed_at": "2026-12-18T15:10:23Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:10:23Z",
+     "completed_at": "2026-12-18T15:10:24Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:10:24Z",
+     "completed_at": "2026-12-18T15:10:24Z"
+    }
+   ]
+  },
+  {
+   "id": 155229366201,
+   "name": "portability (windows-latest, windows, 4, 1)",
+   "group": "portability (windows-latest)",
+   "index": 1,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "windows-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046134",
+   "os": "windows",
+   "timeout_minutes": 30,
+   "created_at": "2026-12-18T15:06:45Z",
+   "started_at": "2026-12-18T15:06:47Z",
+   "completed_at": "2026-12-18T15:08:52Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366201",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:48Z",
+     "completed_at": "2026-12-18T15:06:49Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:49Z",
+     "completed_at": "2026-12-18T15:06:56Z"
+    },
+    {
+     "number": 3,
+     "name": "Short temp folder and long git paths, excluded from Defender",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:56Z",
+     "completed_at": "2026-12-18T15:07:00Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:00Z",
+     "completed_at": "2026-12-18T15:07:05Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:05Z",
+     "completed_at": "2026-12-18T15:07:05Z"
+    },
+    {
+     "number": 6,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:05Z",
+     "completed_at": "2026-12-18T15:07:41Z"
+    },
+    {
+     "number": 7,
+     "name": "Plan, then run shard 1 of 4",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:41Z",
+     "completed_at": "2026-12-18T15:08:43Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:43Z",
+     "completed_at": "2026-12-18T15:08:45Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:08:45Z",
+     "completed_at": "2026-12-18T15:08:45Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:45Z",
+     "completed_at": "2026-12-18T15:08:49Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:49Z",
+     "completed_at": "2026-12-18T15:08:50Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:50Z",
+     "completed_at": "2026-12-18T15:08:50Z"
+    }
+   ]
+  },
+  {
+   "id": 155229367383,
+   "name": "portability (macos-15-intel, darwin, 3, 0)",
+   "group": "portability (macos-15-intel)",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "cancelled",
+   "labels": [
+    "macos-15-intel"
+   ],
+   "runner_name": "GitHub Actions 1000046137",
+   "os": "macos",
+   "timeout_minutes": 30,
+   "created_at": "2026-12-18T15:06:46Z",
+   "started_at": "2026-12-18T15:06:49Z",
+   "completed_at": "2026-12-18T15:37:18Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229367383",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:53Z",
+     "completed_at": "2026-12-18T15:06:57Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:06:57Z",
+     "completed_at": "2026-12-18T15:07:03Z"
+    },
+    {
+     "number": 3,
+     "name": "Short temp folder and long git paths, excluded from Defender",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:07:03Z",
+     "completed_at": "2026-12-18T15:07:03Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:03Z",
+     "completed_at": "2026-12-18T15:08:28Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:28Z",
+     "completed_at": "2026-12-18T15:08:28Z"
+    },
+    {
+     "number": 6,
+     "name": "Build vtc from this commit",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:28Z",
+     "completed_at": "2026-12-18T15:10:13Z"
+    },
+    {
+     "number": 7,
+     "name": "Plan, then run shard 0 of 3",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "started_at": "2026-12-18T15:10:13Z",
+     "completed_at": "2026-12-18T15:37:02Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:02Z",
+     "completed_at": "2026-12-18T15:37:02Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:02Z",
+     "completed_at": "2026-12-18T15:37:02Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:02Z",
+     "completed_at": "2026-12-18T15:37:02Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:37:02Z",
+     "completed_at": "2026-12-18T15:37:05Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:37:05Z",
+     "completed_at": "2026-12-18T15:37:12Z"
+    }
+   ]
+  },
+  {
+   "id": 155230070721,
+   "name": "test-shard (1)",
+   "group": "test-shard",
+   "index": 1,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046146",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:48Z",
+   "started_at": "2026-12-18T15:08:32Z",
+   "completed_at": "2026-12-18T15:14:27Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230070721",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:32Z",
+     "completed_at": "2026-12-18T15:08:33Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:33Z",
+     "completed_at": "2026-12-18T15:08:35Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:35Z",
+     "completed_at": "2026-12-18T15:08:37Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:37Z",
+     "completed_at": "2026-12-18T15:08:39Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:39Z",
+     "completed_at": "2026-12-18T15:09:11Z"
+    },
+    {
+     "number": 6,
+     "name": "Run echo \"VTC_VXTEST_PARITY=$VTC_VXTEST\" >> \"$GITHUB_ENV\"",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:11Z",
+     "completed_at": "2026-12-18T15:09:11Z"
+    },
+    {
+     "number": 7,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:11Z",
+     "completed_at": "2026-12-18T15:09:12Z"
+    },
+    {
+     "number": 8,
+     "name": "Run test shard 1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:12Z",
+     "completed_at": "2026-12-18T15:14:23Z"
+    },
+    {
+     "number": 9,
+     "name": "Failed tests and panics from the shard log",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:14:23Z",
+     "completed_at": "2026-12-18T15:14:23Z"
+    },
+    {
+     "number": 10,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:23Z",
+     "completed_at": "2026-12-18T15:14:24Z"
+    },
+    {
+     "number": 11,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:14:24Z",
+     "completed_at": "2026-12-18T15:14:24Z"
+    },
+    {
+     "number": 20,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:24Z",
+     "completed_at": "2026-12-18T15:14:25Z"
+    },
+    {
+     "number": 21,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:25Z",
+     "completed_at": "2026-12-18T15:14:25Z"
+    },
+    {
+     "number": 22,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:25Z",
+     "completed_at": "2026-12-18T15:14:25Z"
+    },
+    {
+     "number": 23,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:25Z",
+     "completed_at": "2026-12-18T15:14:25Z"
+    }
+   ]
+  },
+  {
+   "id": 155230070725,
+   "name": "test-shard (2)",
+   "group": "test-shard",
+   "index": 2,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046142",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:48Z",
+   "started_at": "2026-12-18T15:07:57Z",
+   "completed_at": "2026-12-18T15:13:38Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230070725",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:58Z",
+     "completed_at": "2026-12-18T15:07:59Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:07:59Z",
+     "completed_at": "2026-12-18T15:08:00Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:00Z",
+     "completed_at": "2026-12-18T15:08:03Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:03Z",
+     "completed_at": "2026-12-18T15:08:05Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:05Z",
+     "completed_at": "2026-12-18T15:08:36Z"
+    },
+    {
+     "number": 6,
+     "name": "Run echo \"VTC_VXTEST_PARITY=$VTC_VXTEST\" >> \"$GITHUB_ENV\"",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:36Z",
+     "completed_at": "2026-12-18T15:08:36Z"
+    },
+    {
+     "number": 7,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:36Z",
+     "completed_at": "2026-12-18T15:08:37Z"
+    },
+    {
+     "number": 8,
+     "name": "Run test shard 2",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:08:37Z",
+     "completed_at": "2026-12-18T15:13:34Z"
+    },
+    {
+     "number": 9,
+     "name": "Failed tests and panics from the shard log",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:13:34Z",
+     "completed_at": "2026-12-18T15:13:34Z"
+    },
+    {
+     "number": 10,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:13:34Z",
+     "completed_at": "2026-12-18T15:13:35Z"
+    },
+    {
+     "number": 11,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:13:35Z",
+     "completed_at": "2026-12-18T15:13:35Z"
+    },
+    {
+     "number": 20,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:13:35Z",
+     "completed_at": "2026-12-18T15:13:36Z"
+    },
+    {
+     "number": 21,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:13:36Z",
+     "completed_at": "2026-12-18T15:13:36Z"
+    },
+    {
+     "number": 22,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:13:36Z",
+     "completed_at": "2026-12-18T15:13:36Z"
+    },
+    {
+     "number": 23,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:13:36Z",
+     "completed_at": "2026-12-18T15:13:36Z"
+    }
+   ]
+  },
+  {
+   "id": 155230070835,
+   "name": "test-shard (3)",
+   "group": "test-shard",
+   "index": 3,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046152",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:48Z",
+   "started_at": "2026-12-18T15:09:30Z",
+   "completed_at": "2026-12-18T15:14:10Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230070835",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:31Z",
+     "completed_at": "2026-12-18T15:09:32Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:32Z",
+     "completed_at": "2026-12-18T15:09:33Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:33Z",
+     "completed_at": "2026-12-18T15:09:36Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:36Z",
+     "completed_at": "2026-12-18T15:09:37Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:09:37Z",
+     "completed_at": "2026-12-18T15:10:03Z"
+    },
+    {
+     "number": 6,
+     "name": "Run echo \"VTC_VXTEST_PARITY=$VTC_VXTEST\" >> \"$GITHUB_ENV\"",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:10:03Z",
+     "completed_at": "2026-12-18T15:10:03Z"
+    },
+    {
+     "number": 7,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:10:03Z",
+     "completed_at": "2026-12-18T15:10:04Z"
+    },
+    {
+     "number": 8,
+     "name": "Run test shard 3",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:10:04Z",
+     "completed_at": "2026-12-18T15:14:07Z"
+    },
+    {
+     "number": 9,
+     "name": "Failed tests and panics from the shard log",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:14:07Z",
+     "completed_at": "2026-12-18T15:14:07Z"
+    },
+    {
+     "number": 10,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:07Z",
+     "completed_at": "2026-12-18T15:14:08Z"
+    },
+    {
+     "number": 11,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:14:08Z",
+     "completed_at": "2026-12-18T15:14:08Z"
+    },
+    {
+     "number": 20,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:08Z",
+     "completed_at": "2026-12-18T15:14:08Z"
+    },
+    {
+     "number": 21,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:08Z",
+     "completed_at": "2026-12-18T15:14:08Z"
+    },
+    {
+     "number": 22,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:08Z",
+     "completed_at": "2026-12-18T15:14:09Z"
+    },
+    {
+     "number": 23,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:09Z",
+     "completed_at": "2026-12-18T15:14:09Z"
+    }
+   ]
+  },
+  {
+   "id": 155230070870,
+   "name": "test-shard (0)",
+   "group": "test-shard",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046155",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:48Z",
+   "started_at": "2026-12-18T15:11:03Z",
+   "completed_at": "2026-12-18T15:15:37Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230070870",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:11:04Z",
+     "completed_at": "2026-12-18T15:11:05Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:11:05Z",
+     "completed_at": "2026-12-18T15:11:06Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:11:06Z",
+     "completed_at": "2026-12-18T15:11:08Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:11:08Z",
+     "completed_at": "2026-12-18T15:11:09Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:11:09Z",
+     "completed_at": "2026-12-18T15:11:39Z"
+    },
+    {
+     "number": 6,
+     "name": "Run echo \"VTC_VXTEST_PARITY=$VTC_VXTEST\" >> \"$GITHUB_ENV\"",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:11:39Z",
+     "completed_at": "2026-12-18T15:11:39Z"
+    },
+    {
+     "number": 7,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:11:39Z",
+     "completed_at": "2026-12-18T15:11:40Z"
+    },
+    {
+     "number": 8,
+     "name": "Run test shard 0",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:11:40Z",
+     "completed_at": "2026-12-18T15:15:34Z"
+    },
+    {
+     "number": 9,
+     "name": "Failed tests and panics from the shard log",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:15:34Z",
+     "completed_at": "2026-12-18T15:15:34Z"
+    },
+    {
+     "number": 10,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:34Z",
+     "completed_at": "2026-12-18T15:15:35Z"
+    },
+    {
+     "number": 11,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:15:35Z",
+     "completed_at": "2026-12-18T15:15:35Z"
+    },
+    {
+     "number": 20,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:35Z",
+     "completed_at": "2026-12-18T15:15:35Z"
+    },
+    {
+     "number": 21,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:35Z",
+     "completed_at": "2026-12-18T15:15:35Z"
+    },
+    {
+     "number": 22,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:35Z",
+     "completed_at": "2026-12-18T15:15:36Z"
+    },
+    {
+     "number": 23,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:36Z",
+     "completed_at": "2026-12-18T15:15:36Z"
+    }
+   ]
+  },
+  {
+   "id": 155230101903,
+   "name": "race (2)",
+   "group": "race",
+   "index": 2,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046158",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:51Z",
+   "started_at": "2026-12-18T15:12:04Z",
+   "completed_at": "2026-12-18T15:17:21Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230101903",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:12:05Z",
+     "completed_at": "2026-12-18T15:12:07Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:12:07Z",
+     "completed_at": "2026-12-18T15:12:08Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:12:08Z",
+     "completed_at": "2026-12-18T15:12:10Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:12:10Z",
+     "completed_at": "2026-12-18T15:12:12Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:12:12Z",
+     "completed_at": "2026-12-18T15:12:40Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:12:40Z",
+     "completed_at": "2026-12-18T15:12:41Z"
+    },
+    {
+     "number": 7,
+     "name": "Run race shard 2",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:12:41Z",
+     "completed_at": "2026-12-18T15:17:18Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:18Z",
+     "completed_at": "2026-12-18T15:17:19Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:17:19Z",
+     "completed_at": "2026-12-18T15:17:19Z"
+    },
+    {
+     "number": 16,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:19Z",
+     "completed_at": "2026-12-18T15:17:19Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:19Z",
+     "completed_at": "2026-12-18T15:17:19Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:19Z",
+     "completed_at": "2026-12-18T15:17:20Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:20Z",
+     "completed_at": "2026-12-18T15:17:20Z"
+    }
+   ]
+  },
+  {
+   "id": 155230101921,
+   "name": "race (1)",
+   "group": "race",
+   "index": 1,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046165",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:51Z",
+   "started_at": "2026-12-18T15:15:48Z",
+   "completed_at": "2026-12-18T15:19:56Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230101921",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:48Z",
+     "completed_at": "2026-12-18T15:15:50Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:50Z",
+     "completed_at": "2026-12-18T15:15:51Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:51Z",
+     "completed_at": "2026-12-18T15:15:53Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:53Z",
+     "completed_at": "2026-12-18T15:15:55Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:55Z",
+     "completed_at": "2026-12-18T15:15:56Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:56Z",
+     "completed_at": "2026-12-18T15:15:58Z"
+    },
+    {
+     "number": 7,
+     "name": "Run race shard 1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:58Z",
+     "completed_at": "2026-12-18T15:19:52Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:52Z",
+     "completed_at": "2026-12-18T15:19:54Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:19:54Z",
+     "completed_at": "2026-12-18T15:19:54Z"
+    },
+    {
+     "number": 16,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:54Z",
+     "completed_at": "2026-12-18T15:19:54Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:54Z",
+     "completed_at": "2026-12-18T15:19:54Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:54Z",
+     "completed_at": "2026-12-18T15:19:54Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:54Z",
+     "completed_at": "2026-12-18T15:19:54Z"
+    }
+   ]
+  },
+  {
+   "id": 155230101966,
+   "name": "race (4)",
+   "group": "race",
+   "index": 4,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046160",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:51Z",
+   "started_at": "2026-12-18T15:14:31Z",
+   "completed_at": "2026-12-18T15:18:00Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230101966",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:31Z",
+     "completed_at": "2026-12-18T15:14:34Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:34Z",
+     "completed_at": "2026-12-18T15:14:35Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:35Z",
+     "completed_at": "2026-12-18T15:14:39Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:39Z",
+     "completed_at": "2026-12-18T15:14:40Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:40Z",
+     "completed_at": "2026-12-18T15:14:41Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:41Z",
+     "completed_at": "2026-12-18T15:14:42Z"
+    },
+    {
+     "number": 7,
+     "name": "Run race shard 4",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:14:42Z",
+     "completed_at": "2026-12-18T15:17:58Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:58Z",
+     "completed_at": "2026-12-18T15:17:59Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:17:59Z",
+     "completed_at": "2026-12-18T15:17:59Z"
+    },
+    {
+     "number": 16,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:59Z",
+     "completed_at": "2026-12-18T15:17:59Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:59Z",
+     "completed_at": "2026-12-18T15:17:59Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:59Z",
+     "completed_at": "2026-12-18T15:17:59Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:17:59Z",
+     "completed_at": "2026-12-18T15:17:59Z"
+    }
+   ]
+  },
+  {
+   "id": 155230102077,
+   "name": "race (0)",
+   "group": "race",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046162",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:51Z",
+   "started_at": "2026-12-18T15:15:01Z",
+   "completed_at": "2026-12-18T15:19:11Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230102077",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:02Z",
+     "completed_at": "2026-12-18T15:15:05Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:05Z",
+     "completed_at": "2026-12-18T15:15:06Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:06Z",
+     "completed_at": "2026-12-18T15:15:13Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:13Z",
+     "completed_at": "2026-12-18T15:15:17Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:17Z",
+     "completed_at": "2026-12-18T15:15:19Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:19Z",
+     "completed_at": "2026-12-18T15:15:23Z"
+    },
+    {
+     "number": 7,
+     "name": "Run race shard 0",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:15:23Z",
+     "completed_at": "2026-12-18T15:19:06Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:06Z",
+     "completed_at": "2026-12-18T15:19:08Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:19:08Z",
+     "completed_at": "2026-12-18T15:19:08Z"
+    },
+    {
+     "number": 16,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:08Z",
+     "completed_at": "2026-12-18T15:19:08Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:08Z",
+     "completed_at": "2026-12-18T15:19:08Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:08Z",
+     "completed_at": "2026-12-18T15:19:09Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:09Z",
+     "completed_at": "2026-12-18T15:19:09Z"
+    }
+   ]
+  },
+  {
+   "id": 155230102443,
+   "name": "race (3)",
+   "group": "race",
+   "index": 3,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046170",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:51Z",
+   "started_at": "2026-12-18T15:18:19Z",
+   "completed_at": "2026-12-18T15:22:24Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230102443",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:18:20Z",
+     "completed_at": "2026-12-18T15:18:22Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:18:22Z",
+     "completed_at": "2026-12-18T15:18:24Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:18:24Z",
+     "completed_at": "2026-12-18T15:18:28Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:18:28Z",
+     "completed_at": "2026-12-18T15:18:29Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:18:29Z",
+     "completed_at": "2026-12-18T15:18:30Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:18:30Z",
+     "completed_at": "2026-12-18T15:18:31Z"
+    },
+    {
+     "number": 7,
+     "name": "Run race shard 3",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:18:31Z",
+     "completed_at": "2026-12-18T15:22:21Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:22:21Z",
+     "completed_at": "2026-12-18T15:22:22Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:22:22Z",
+     "completed_at": "2026-12-18T15:22:22Z"
+    },
+    {
+     "number": 16,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:22:22Z",
+     "completed_at": "2026-12-18T15:22:22Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:22:22Z",
+     "completed_at": "2026-12-18T15:22:22Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:22:22Z",
+     "completed_at": "2026-12-18T15:22:23Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:22:23Z",
+     "completed_at": "2026-12-18T15:22:23Z"
+    }
+   ]
+  },
+  {
+   "id": 155230102455,
+   "name": "race (5)",
+   "group": "race",
+   "index": 5,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046166",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:07:51Z",
+   "started_at": "2026-12-18T15:16:12Z",
+   "completed_at": "2026-12-18T15:21:23Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230102455",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:16:12Z",
+     "completed_at": "2026-12-18T15:16:14Z"
+    },
+    {
+     "number": 2,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:16:14Z",
+     "completed_at": "2026-12-18T15:16:16Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:16:16Z",
+     "completed_at": "2026-12-18T15:16:18Z"
+    },
+    {
+     "number": 4,
+     "name": "Run ./action/deps-cache",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:16:18Z",
+     "completed_at": "2026-12-18T15:16:20Z"
+    },
+    {
+     "number": 5,
+     "name": "Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:16:20Z",
+     "completed_at": "2026-12-18T15:16:20Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:16:20Z",
+     "completed_at": "2026-12-18T15:16:21Z"
+    },
+    {
+     "number": 7,
+     "name": "Run race shard 5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:16:21Z",
+     "completed_at": "2026-12-18T15:21:21Z"
+    },
+    {
+     "number": 8,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:21:21Z",
+     "completed_at": "2026-12-18T15:21:22Z"
+    },
+    {
+     "number": 9,
+     "name": "Run actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:21:22Z",
+     "completed_at": "2026-12-18T15:21:22Z"
+    },
+    {
+     "number": 16,
+     "name": "Post Run ./action/vxtest",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:21:22Z",
+     "completed_at": "2026-12-18T15:21:22Z"
+    },
+    {
+     "number": 17,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:21:22Z",
+     "completed_at": "2026-12-18T15:21:22Z"
+    },
+    {
+     "number": 18,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:21:22Z",
+     "completed_at": "2026-12-18T15:21:22Z"
+    },
+    {
+     "number": 19,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:21:22Z",
+     "completed_at": "2026-12-18T15:21:22Z"
+    }
+   ]
+  },
+  {
+   "id": 155235289232,
+   "name": "test",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046171",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:15:37Z",
+   "started_at": "2026-12-18T15:19:03Z",
+   "completed_at": "2026-12-18T15:19:19Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155235289232",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:04Z",
+     "completed_at": "2026-12-18T15:19:06Z"
+    },
+    {
+     "number": 2,
+     "name": "The plan and every shard succeeded",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:06Z",
+     "completed_at": "2026-12-18T15:19:06Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:06Z",
+     "completed_at": "2026-12-18T15:19:08Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:08Z",
+     "completed_at": "2026-12-18T15:19:09Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:09Z",
+     "completed_at": "2026-12-18T15:19:10Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:10Z",
+     "completed_at": "2026-12-18T15:19:12Z"
+    },
+    {
+     "number": 7,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:12Z",
+     "completed_at": "2026-12-18T15:19:13Z"
+    },
+    {
+     "number": 8,
+     "name": "Every package with tests passed in go test's own output",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:13Z",
+     "completed_at": "2026-12-18T15:19:15Z"
+    },
+    {
+     "number": 9,
+     "name": "Every planned test ran exactly once and passed",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:15Z",
+     "completed_at": "2026-12-18T15:19:15Z"
+    },
+    {
+     "number": 10,
+     "name": "Merge the timings for the next plan",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:15Z",
+     "completed_at": "2026-12-18T15:19:15Z"
+    },
+    {
+     "number": 11,
+     "name": "Run actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:15Z",
+     "completed_at": "2026-12-18T15:19:16Z"
+    },
+    {
+     "number": 21,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:16Z",
+     "completed_at": "2026-12-18T15:19:16Z"
+    },
+    {
+     "number": 22,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:16Z",
+     "completed_at": "2026-12-18T15:19:16Z"
+    },
+    {
+     "number": 23,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:19:16Z",
+     "completed_at": "2026-12-18T15:19:16Z"
+    }
+   ]
+  },
+  {
+   "id": 155239826414,
+   "name": "race-check",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "success",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046182",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:22:25Z",
+   "started_at": "2026-12-18T15:24:20Z",
+   "completed_at": "2026-12-18T15:24:37Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155239826414",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:21Z",
+     "completed_at": "2026-12-18T15:24:23Z"
+    },
+    {
+     "number": 2,
+     "name": "The plan and every shard succeeded",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:23Z",
+     "completed_at": "2026-12-18T15:24:23Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:23Z",
+     "completed_at": "2026-12-18T15:24:24Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:24Z",
+     "completed_at": "2026-12-18T15:24:24Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:24Z",
+     "completed_at": "2026-12-18T15:24:25Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:25Z",
+     "completed_at": "2026-12-18T15:24:27Z"
+    },
+    {
+     "number": 7,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:27Z",
+     "completed_at": "2026-12-18T15:24:30Z"
+    },
+    {
+     "number": 8,
+     "name": "Every package with tests passed in go test's own output",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:30Z",
+     "completed_at": "2026-12-18T15:24:33Z"
+    },
+    {
+     "number": 9,
+     "name": "Every planned test ran exactly once and passed",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:33Z",
+     "completed_at": "2026-12-18T15:24:33Z"
+    },
+    {
+     "number": 10,
+     "name": "Merge the timings for the next plan",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:33Z",
+     "completed_at": "2026-12-18T15:24:34Z"
+    },
+    {
+     "number": 11,
+     "name": "Run actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:34Z",
+     "completed_at": "2026-12-18T15:24:34Z"
+    },
+    {
+     "number": 21,
+     "name": "Post Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:34Z",
+     "completed_at": "2026-12-18T15:24:34Z"
+    },
+    {
+     "number": 22,
+     "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:34Z",
+     "completed_at": "2026-12-18T15:24:35Z"
+    },
+    {
+     "number": 23,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:24:35Z",
+     "completed_at": "2026-12-18T15:24:35Z"
+    }
+   ]
+  },
+  {
+   "id": 155249746937,
+   "name": "portability-check (darwin)",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "failure",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046193",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:37:18Z",
+   "started_at": "2026-12-18T15:37:24Z",
+   "completed_at": "2026-12-18T15:37:31Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155249746937",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:37:25Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 2,
+     "name": "The changes and the portability shards succeeded",
+     "status": "completed",
+     "conclusion": "failure",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 7,
+     "name": "Every package with tests passed in go test's own output",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 8,
+     "name": "One plan, and every planned test ran exactly once and passed",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 9,
+     "name": "Merge the timings for the next plan",
+     "status": "completed",
+     "conclusion": "failure",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 10,
+     "name": "Run actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:28Z"
+    },
+    {
+     "number": 11,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:37:28Z",
+     "completed_at": "2026-12-18T15:37:28Z"
+    }
+   ]
+  },
+  {
+   "id": 155249746959,
+   "name": "portability-check (windows)",
+   "group": "",
+   "index": 0,
+   "status": "completed",
+   "conclusion": "failure",
+   "labels": [
+    "ubuntu-latest"
+   ],
+   "runner_name": "GitHub Actions 1000046194",
+   "os": "linux",
+   "timeout_minutes": 0,
+   "created_at": "2026-12-18T15:37:18Z",
+   "started_at": "2026-12-18T15:37:24Z",
+   "completed_at": "2026-12-18T15:37:30Z",
+   "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155249746959",
+   "steps": [
+    {
+     "number": 1,
+     "name": "Set up job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:37:25Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 2,
+     "name": "The changes and the portability shards succeeded",
+     "status": "completed",
+     "conclusion": "failure",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 3,
+     "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 4,
+     "name": "Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 5,
+     "name": "Run actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 6,
+     "name": "Run actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 7,
+     "name": "Every package with tests passed in go test's own output",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 8,
+     "name": "One plan, and every planned test ran exactly once and passed",
+     "status": "completed",
+     "conclusion": "skipped",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 9,
+     "name": "Merge the timings for the next plan",
+     "status": "completed",
+     "conclusion": "failure",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 10,
+     "name": "Run actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    },
+    {
+     "number": 11,
+     "name": "Complete job",
+     "status": "completed",
+     "conclusion": "success",
+     "started_at": "2026-12-18T15:37:27Z",
+     "completed_at": "2026-12-18T15:37:27Z"
+    }
+   ]
+  }
+ ],
+ "observed_at": "2026-12-18T15:37:31Z"
+}

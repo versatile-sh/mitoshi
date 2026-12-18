@@ -1,0 +1,147 @@
+package model
+
+import "time"
+
+// Progress levels of a running step, from most to least reliable.
+const (
+	ProgressMeasured      = "measured"
+	ProgressEstimated     = "estimated"
+	ProgressIndeterminate = "indeterminate"
+	ProgressDone          = "done"
+)
+
+// StepProgress is how far a step has gone and how that number was obtained.
+type StepProgress struct {
+	Level string  `json:"level"`
+	Pct   float64 `json:"pct"`
+	Basis string  `json:"basis"`
+	ETAS  float64 `json:"eta_s"`
+}
+
+// Footprint summarizes the runner samples that fall inside one step or job.
+type Footprint struct {
+	Samples    int     `json:"samples"`
+	CPUAvg     float64 `json:"cpu_avg"`
+	CPUP95     float64 `json:"cpu_p95"`
+	MemPeak    uint64  `json:"mem_peak"`
+	MemPeakPct float64 `json:"mem_peak_pct"`
+	IOWaitAvg  float64 `json:"iowait_avg"`
+	PSICPUMax  float64 `json:"psi_cpu_max"`
+	PSIMemMax  float64 `json:"psi_mem_max"`
+	PSIIOMax   float64 `json:"psi_io_max"`
+	ReadBytes  float64 `json:"read_bytes"`
+	WriteBytes float64 `json:"write_bytes"`
+	Saturation string  `json:"saturation,omitempty"`
+}
+
+// Trend compares a duration with the same step or job in earlier comparable runs.
+type Trend struct {
+	N        int     `json:"n"`
+	P50S     float64 `json:"p50_s"`
+	P90S     float64 `json:"p90_s"`
+	DeltaS   float64 `json:"delta_s"`
+	DeltaPct float64 `json:"delta_pct"`
+	Verdict  string  `json:"verdict"`
+}
+
+// Trend verdicts.
+const (
+	TrendBetter  = "better"
+	TrendWorse   = "worse"
+	TrendSame    = "same"
+	TrendUnknown = "unknown"
+)
+
+// StepView is one step with its derived numbers for the interface and agents.
+type StepView struct {
+	Step
+	DurationS float64       `json:"duration_s"`
+	PctOfJob  float64       `json:"pct_of_job"`
+	Kind      string        `json:"kind"`
+	Progress  *StepProgress `json:"progress,omitempty"`
+	Trend     *Trend        `json:"trend,omitempty"`
+	Footprint *Footprint    `json:"footprint,omitempty"`
+}
+
+// JobView is one job with its derived numbers.
+type JobView struct {
+	Job
+	QueueS    float64       `json:"queue_s"`
+	DurationS float64       `json:"duration_s"`
+	OffsetS   float64       `json:"offset_s"`
+	Critical  bool          `json:"critical"`
+	Progress  *StepProgress `json:"progress,omitempty"`
+	Trend     *Trend        `json:"trend,omitempty"`
+	Footprint *Footprint    `json:"footprint,omitempty"`
+	BilledMin int           `json:"billed_min"`
+	StepViews []StepView    `json:"step_views"`
+}
+
+// ShardSet is a group of sibling jobs that should finish together.
+type ShardSet struct {
+	Group     string    `json:"group"`
+	JobIDs    []int64   `json:"job_ids"`
+	DurationS []float64 `json:"duration_s"`
+	MeanS     float64   `json:"mean_s"`
+	MaxS      float64   `json:"max_s"`
+	Ratio     float64   `json:"ratio"`
+	CV        float64   `json:"cv"`
+	IdealS    float64   `json:"ideal_s"`
+	Balanced  bool      `json:"balanced"`
+}
+
+// RunView is everything the interface shows for one run, recomputed on every change.
+type RunView struct {
+	Run       Run        `json:"run"`
+	Jobs      []JobView  `json:"jobs"`
+	Shards    []ShardSet `json:"shards"`
+	Analysis  Analysis   `json:"analysis"`
+	Trend     *Trend     `json:"trend,omitempty"`
+	ElapsedS  float64    `json:"elapsed_s"`
+	ETAS      float64    `json:"eta_s"`
+	HasSample bool       `json:"has_samples"`
+	Rev       int64      `json:"rev"`
+	At        time.Time  `json:"at"`
+}
+
+// RunSummary is one row of the runs list.
+type RunSummary struct {
+	RunRef
+	Workflow    string     `json:"workflow"`
+	Branch      string     `json:"branch,omitempty"`
+	Event       string     `json:"event,omitempty"`
+	Title       string     `json:"title,omitempty"`
+	Actor       string     `json:"actor,omitempty"`
+	URL         string     `json:"url,omitempty"`
+	Status      Status     `json:"status"`
+	Conclusion  Conclusion `json:"conclusion,omitempty"`
+	CreatedAt   time.Time  `json:"created_at"`
+	DurationS   float64    `json:"duration_s"`
+	JobsDone    int        `json:"jobs_done"`
+	JobsTotal   int        `json:"jobs_total"`
+	Findings    int        `json:"findings"`
+	TopSeverity string     `json:"top_severity,omitempty"`
+	Trend       *Trend     `json:"trend,omitempty"`
+}
+
+// Event is one line of the live NDJSON stream and one message of the SSE stream.
+type Event struct {
+	Seq  int64     `json:"seq"`
+	Rev  int64     `json:"rev"`
+	T    time.Time `json:"t"`
+	Type string    `json:"type"`
+	Run  *RunRef   `json:"run,omitempty"`
+	Data any       `json:"data"`
+}
+
+// Event types of the live stream.
+const (
+	EventRuns          = "runs"
+	EventRunView       = "run.view"
+	EventStepProgress  = "step.progress"
+	EventSampleBatch   = "sample.batch"
+	EventInsightRaised = "insight.raised"
+	EventInsightClear  = "insight.cleared"
+	EventFindingFinal  = "finding.final"
+	EventRunCompleted  = "run.completed"
+)
