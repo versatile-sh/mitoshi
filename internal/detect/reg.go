@@ -200,8 +200,8 @@ func regFinding(in model.Input, t *regTarget) model.Finding {
 	f.Evidence["delta_pct"] = metric(pct, "pct")
 	f.Evidence["history_runs"] = metric(float64(len(t.hist)), "count")
 	if t.tested {
-		f.Evidence["p"] = metric(t.p, "ratio")
-		f.Evidence["p_holm"] = metric(t.padj, "ratio")
+		f.Evidence["p"] = model.Metric{V: t.p, U: "ratio"}
+		f.Evidence["p_holm"] = model.Metric{V: t.padj, U: "ratio"}
 	}
 	f.Baseline = &model.Baseline{Metric: kind + "_duration", Statistic: "median", Value: round2(t.med), Unit: "s", N: len(t.hist), Cohort: "same " + kind + " name in earlier successful runs"}
 	f.Savings = model.Savings{Seconds: ptr(round2(delta)), Method: "return to the history median"}
