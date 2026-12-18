@@ -1,0 +1,59 @@
+import type { RouteName } from '../../app/route'
+
+export type GuideEntry = { slug: string; title: string }
+
+export const GUIDES: GuideEntry[] = [
+  { slug: '01-what-is-mitoshi', title: 'What is Mitoshi' },
+  { slug: '02-quick-start-local', title: 'Quick start (local)' },
+  { slug: '03-the-portal', title: 'The portal' },
+  { slug: '04-sampler-action', title: 'The sampler action' },
+  { slug: '05-local-runs', title: 'Local runs' },
+  { slug: '06-team-server', title: 'Team server' },
+  { slug: '07-auth-and-access', title: 'Authentication and access' },
+  { slug: '08-configuration', title: 'Configuration' },
+  { slug: '09-detectors-and-diagnosis', title: 'Detectors and diagnosis' },
+  { slug: '10-cli-tui-mcp', title: 'CLI, TUI and MCP' },
+  { slug: '11-api', title: 'HTTP API' },
+  { slug: '12-security-and-verification', title: 'Security and verification' },
+  { slug: '13-troubleshooting', title: 'Troubleshooting' },
+]
+
+export const guideTitle = (slug: string): string => GUIDES.find((g) => g.slug === slug)?.title ?? slug
+
+const forRoute: Record<RouteName, string> = {
+  overview: '03-the-portal',
+  repos: '03-the-portal',
+  runs: '03-the-portal',
+  run: '09-detectors-and-diagnosis',
+  prs: '03-the-portal',
+  pr: '03-the-portal',
+  insights: '09-detectors-and-diagnosis',
+  failures: '09-detectors-and-diagnosis',
+  logs: '03-the-portal',
+  trends: '03-the-portal',
+  local: '05-local-runs',
+  rules: '08-configuration',
+  sinks: '08-configuration',
+  access: '07-auth-and-access',
+  audit: '07-auth-and-access',
+  settings: '08-configuration',
+}
+
+export const guideForRoute = (route: RouteName): string => forRoute[route]
+
+const sources = import.meta.glob('../../../../docs/guide/*.md', { query: '?raw', import: 'default' })
+
+const loaders = new Map<string, () => Promise<unknown>>(
+  Object.entries(sources).map(([path, load]) => [/([^/]+)\.md$/.exec(path)?.[1] ?? path, load]),
+)
+
+export const bundledSlugs = (): string[] => [...loaders.keys()]
+
+/** Loads one bundled guide page as raw Markdown; each page is its own lazy chunk. */
+export const loadGuide = async (slug: string): Promise<string> => {
+  const load = loaders.get(slug)
+  if (!load) throw new Error(`No guide named ${slug}`)
+  const raw = await load()
+  if (typeof raw !== 'string') throw new Error(`Guide ${slug} is not text`)
+  return raw
+}

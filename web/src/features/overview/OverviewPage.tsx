@@ -1,11 +1,11 @@
 import { timeLabel, useTimeRange } from '../../app/range'
 import { Cell, Page, Row, Skeleton } from '../../ui'
+import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestPipelines } from './Attention'
 import { defaultPanels } from './panelConfig'
 import { panelRegistry } from './panels'
 import { Tiles } from './Tiles'
-import { WelcomeHint } from './WelcomeHint'
 import './overview.css'
 
 /** Home: headline tiles, what needs attention and the configured workspace panels. */
@@ -14,7 +14,7 @@ export const OverviewPage = () => {
   const time = useTimeRange()
   return (
     <Page title="Home" subtitle={`Your pipelines at a glance, ${timeLabel(time).toLowerCase()}.`}>
-      <WelcomeHint />
+      <SetupGuide />
       <Tiles />
       <Row title="Needs attention" meta="failures and slow pipelines">
         <div className="pair">

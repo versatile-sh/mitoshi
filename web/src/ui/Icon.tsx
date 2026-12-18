@@ -44,6 +44,7 @@ export type IconName =
   | 'org'
   | 'command'
   | 'info'
+  | 'help'
   | 'list'
   | 'more'
   | 'expand'
@@ -187,6 +188,12 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="8" cy="8" r="5.5" />
       <path d="M8 7.5v3.5M8 5.2v.3" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M6.4 6.3a1.7 1.7 0 113 1c-.6.6-1.4.9-1.4 1.9M8 11.3v.2" />
     </>
   ),
   list: <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" />,

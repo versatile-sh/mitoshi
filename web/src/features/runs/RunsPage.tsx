@@ -9,6 +9,7 @@ import { useVariables } from '../../app/variables'
 import { useNow } from '../../lib/now'
 import { Cell, Empty, ErrorState, Icon, Kbd, LinkButton, Page, Segmented, Skeleton } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
+import { NoRuns } from '../onboarding/empty'
 import { filterRuns } from './filter'
 import { RunsTable } from './RunsTable'
 import { TrendPanel } from './TrendPanel'
@@ -97,11 +98,13 @@ export const RunsPage = ({ repo }: { repo: string }) => {
           ) : isError ? (
             <ErrorState error={error} onRetry={() => void refetch()} />
           ) : runs.length === 0 ? (
-            <Empty title={data?.length ? 'No run matches the filters' : 'No runs yet'}>
-              {data?.length
-                ? 'Clear the search, widen the time range or reset the variables above.'
-                : 'Runs appear here as soon as a workflow starts.'}
-            </Empty>
+            data?.length ? (
+              <Empty title="No run matches the filters">
+                Clear the search, widen the time range or reset the variables above.
+              </Empty>
+            ) : (
+              <NoRuns repo={repo} />
+            )
           ) : (
             <RunsTable runs={runs} />
           )}

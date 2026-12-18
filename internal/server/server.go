@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/web"
 )
@@ -47,6 +48,7 @@ type Deps struct {
 	PRs           model.PRSource
 	Workflows     model.WorkflowSource
 	Follow        func(repo string) bool
+	GitHub        func(ctx context.Context) github.Status
 }
 
 // Options select the mode and the security posture of a Server.
@@ -153,6 +155,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/run/diagnosis", s.handleDiagnosis)
 	mux.HandleFunc("GET /api/trends", s.handleTrends)
 	mux.HandleFunc("GET /api/overview", s.handleOverview)
+	mux.HandleFunc("GET /api/setup", s.handleSetup)
 	mux.HandleFunc("GET /api/logs", s.handleLogSearch)
 	mux.HandleFunc("GET /api/findings", s.handleFindings)
 	mux.HandleFunc("GET /api/prs", s.handlePRs)

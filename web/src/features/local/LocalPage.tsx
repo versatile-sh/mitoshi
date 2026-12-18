@@ -1,7 +1,8 @@
 import { useRunsQuery } from '../../api/api'
-import { Cell, Empty, ErrorState, Page, Skeleton } from '../../ui'
+import { Cell, ErrorState, Page, Skeleton } from '../../ui'
 import { useRepoList } from '../fleet/api'
 import { isLocalRepo } from '../fleet/derive'
+import { NoLocalRuns } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { RunsTable } from '../runs/RunsTable'
 import { CodeBlock } from './CodeBlock'
@@ -34,7 +35,7 @@ const LocalRepo = ({ repo }: { repo: string }) => {
       ) : data && data.length > 0 ? (
         <RunsTable runs={data} />
       ) : (
-        <Empty title="No runs recorded">Run a command with mitoshi run to record one.</Empty>
+        <NoLocalRuns />
       )}
     </Cell>
   )
@@ -48,9 +49,9 @@ const HowTo = () => (
   >
     <div className="lc-howto">
       <p className="lc-lead">
-        No local run yet. <code>mitoshi run</code> executes a command on your machine and records it
-        as a run, so it shows here with the same step timings, runner samples and better or worse against
-        earlier runs as a GitHub run. Nothing leaves 127.0.0.1.
+        No local run yet. <code>mitoshi run</code> executes a command on your machine and records it as a run,
+        so it shows here with the same step timings, runner samples and better or worse against earlier runs
+        as a GitHub run. Nothing leaves 127.0.0.1.
       </p>
       <section className="lc-step">
         <h3 className="lc-h">Run a command</h3>
@@ -99,11 +100,7 @@ export const LocalPage = () => {
   const { isLoading } = useOverview()
   const local = repos.filter(isLocalRepo)
   return (
-    <Page
-      title="Local runs"
-      subtitle="Commands you ran on this machine with mitoshi run."
-      width="wide"
-    >
+    <Page title="Local runs" subtitle="Commands you ran on this machine with mitoshi run." width="wide">
       {isLoading && local.length === 0 ? (
         <Cell title="Local runs">
           <Skeleton lines={5} />

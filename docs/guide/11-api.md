@@ -17,6 +17,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | Endpoint | Returns |
 |---|---|
 | `GET /api/config` | Mode, followed repositories, signed-in user, features, dashboard panels, sinks |
+| `GET /api/setup` | Where the GitHub token came from, its scopes and rate limit (never the token) |
 | `GET /api/runs` | Run summaries of a repository, newest first |
 | `GET /api/run` | One run view: jobs, steps, shards, analysis |
 | `GET /api/run/samples` | Runner samples of one job |

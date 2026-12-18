@@ -4,6 +4,7 @@ import { href } from '../../app/route'
 import { matchesRepo, useVariables } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
 import { Cell, Empty, ErrorState, Segmented, SearchField, Skeleton } from '../../ui'
+import { NoFollowedRepos, NoRuns } from '../onboarding/empty'
 import { usePrsQuery } from '../prs/api'
 import { selectPrs } from '../prs/derive'
 import { PrCompactList } from '../prs/PrBits'
@@ -67,11 +68,11 @@ const ReposPanel = () => {
       ) : isError ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : repos.length === 0 ? (
-        <Empty title={all.length ? 'No repository matches the filters' : 'No repository followed yet'}>
-          {all.length
-            ? 'Clear the search or pick All.'
-            : 'Follow a repository in the configuration and its runs, pull requests and health show up here.'}
-        </Empty>
+        all.length ? (
+          <Empty title="No repository matches the filters">Clear the search or pick All.</Empty>
+        ) : (
+          <NoFollowedRepos />
+        )
       ) : (
         <div className="repo-grid">
           {repos.map((r) => (
@@ -216,7 +217,7 @@ const RunsPanel = ({ spec }: PanelProps) => {
       ) : isError ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (data ?? []).length === 0 ? (
-        <Empty title="No runs yet">Runs appear here as soon as a workflow starts.</Empty>
+        <NoRuns repo={repo} />
       ) : (
         <RunsTable runs={(data ?? []).slice(0, 8)} />
       )}

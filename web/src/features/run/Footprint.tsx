@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { bytes, clock, pct } from '../../lib/format'
 import type { Sample, StepView } from '../../model/types'
 import { Empty } from '../../ui'
+import { NoSamples } from '../onboarding/empty'
 
 const W = 600
 const H = 180
@@ -19,12 +20,7 @@ export const Footprint = ({
   hasSampler: boolean
 }) => {
   const [hover, setHover] = useState<number | null>(null)
-  if (!hasSampler)
-    return (
-      <Empty title="No runner samples for this run">
-        Add the mitoshi step to the job to see CPU, memory, disk and pressure per step, live.
-      </Empty>
-    )
+  if (!hasSampler) return <NoSamples />
   if (samples.length < 2)
     return <Empty title="Waiting for samples">The sampler reports every few seconds.</Empty>
   const t0 = Date.parse(samples[0]?.t ?? '')

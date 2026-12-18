@@ -1,6 +1,7 @@
 import { useAppDispatch } from '../app/hooks'
 import { setDrawer } from '../app/uiSlice'
 import { Button } from '../ui'
+import { HelpButton } from '../features/help/HelpButton'
 import { Breadcrumbs } from './Breadcrumbs'
 import { RefreshControl } from './RefreshControl'
 import { SearchTrigger } from './SearchTrigger'
@@ -23,6 +24,7 @@ export const TopBar = ({ menu }: { menu: boolean }) => {
         <SearchTrigger />
         <TimeRangePicker />
         <RefreshControl />
+        <HelpButton />
       </div>
     </header>
   )
