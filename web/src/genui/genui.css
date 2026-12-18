@@ -1,0 +1,56 @@
+.genui-stack,
+.genui-findings,
+.genui-failures {
+  display: grid;
+  gap: var(--gutter-card);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.genui-finding {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--pad-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
+  background: var(--raised);
+}
+.genui-finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.genui-finding-title {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.genui-finding-save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.genui-trend {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-meta);
+}
+.genui-raw {
+  max-block-size: 18rem;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
+  background: var(--sunken);
+  font-size: var(--text-meta);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
