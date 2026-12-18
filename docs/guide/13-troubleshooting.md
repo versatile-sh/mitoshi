@@ -19,7 +19,7 @@
 | Matrix samples overwrite each other | Set `artifact-suffix` from the matrix values |
 | The store directory is busy | One process may use a `file:` store. Stop the other process |
 | Local run missing from the dashboard | `mitoshi run` and `serve` must share the same `--store` (default `~/.local/state/mitoshi`) |
-| `/healthz` fails on the team server | Check the Postgres DSN and that `va_role` exists; read the server log for the migration error |
+| `/healthz` fails on the team server | Check the Postgres DSN and that `mitoshi_role` exists; read the server log for the migration error |
 | Webhooks never arrive | Check the App's recent deliveries on GitHub, the `public_url`, the webhook secret and that the repository is in `repos` |
 
 Still stuck? Open an issue with the command, the output (token redacted) and `mitoshi version`.

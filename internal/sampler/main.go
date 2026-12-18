@@ -27,6 +27,7 @@ type config struct {
 	background     bool
 	stop           bool
 	summary        bool
+	mark           string
 	progressFile   string
 	progressFormat string
 	progressPlan   string
@@ -47,6 +48,10 @@ func (c config) pidFile(getenv func(string) string) string {
 
 func (c config) stopFile(getenv func(string) string) string {
 	return filepath.Join(tempDir(getenv), "mitoshi-sampler.stop")
+}
+
+func (c config) markFile(getenv func(string) string) string {
+	return filepath.Join(tempDir(getenv), "mitoshi-sampler.step")
 }
 
 func (c config) logFile(getenv func(string) string) string {
@@ -75,6 +80,7 @@ func parseFlags(args []string, getenv func(string) string, stderr io.Writer) (co
 	fs.BoolVar(&c.background, "background", false, "detach and return at once")
 	fs.BoolVar(&c.stop, "stop", false, "stop the background sampler and flush")
 	fs.BoolVar(&c.summary, "summary", false, "with --stop, append the footprint to the step summary")
+	fs.StringVar(&c.mark, "mark", "", "name of the workflow step that starts now; later samples carry it")
 	fs.StringVar(&c.progressFile, "progress-file", "", "file the test runner tees its output into")
 	fs.StringVar(&c.progressFormat, "progress-format", "auto", "gojson, vtc, junit or auto")
 	fs.StringVar(&c.progressPlan, "progress-plan", "", "vtc plan.json, for the total of a shard")
@@ -105,6 +111,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	var runErr error
 	switch {
+	case cfg.mark != "":
+		runErr = writeMark(cfg.markFile(os.Getenv), cfg.mark)
 	case cfg.stop:
 		runErr = stopSampler(ctx, cfg, os.Getenv, stderr)
 	case cfg.background:

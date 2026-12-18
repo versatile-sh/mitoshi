@@ -35,8 +35,8 @@ func splitRole(dsn string) (clean, role string, err error) {
 		return "", "", errors.New("store: invalid postgres dsn")
 	}
 	q := u.Query()
-	role = q.Get("va_role")
-	q.Del("va_role")
+	role = q.Get("mitoshi_role")
+	q.Del("mitoshi_role")
 	u.RawQuery = q.Encode()
 	return u.String(), role, nil
 }

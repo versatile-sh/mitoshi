@@ -257,3 +257,49 @@ func TestBuildDeterministic(t *testing.T) {
 		t.Error("two builds of the same input differ")
 	}
 }
+
+func TestMarkedSamplesAttributeToTheirStepAcrossABoundary(t *testing.T) {
+	t.Parallel()
+	in := runningInput(60, nil, nil)
+	j := &in.Run.Jobs[0]
+	j.Status, j.Conclusion, j.CompletedAt = model.StatusCompleted, model.ConclusionSuccess, at(60)
+	j.Steps = []model.Step{
+		{Number: 1, Name: "Burn", Status: model.StatusCompleted, StartedAt: at(0), CompletedAt: at(30)},
+		{Number: 2, Name: "Calm", Status: model.StatusCompleted, StartedAt: at(30), CompletedAt: at(60)},
+	}
+	var samples []model.Sample
+	for i := 0; i < 30; i++ {
+		s := model.Sample{JobID: 10, Seq: int64(i), T: *at(2*i + 1), Cores: 4, CPUPct: 10, MemTotal: 8 << 30, MemUsed: 1 << 30, Step: "Calm"}
+		if i < 20 {
+			s.CPUPct, s.Step = 99, "Burn"
+		}
+		samples = append(samples, s)
+	}
+	in.Samples = map[int64][]model.Sample{10: samples}
+	v := view.Build(in, nil)
+	burn, calm := v.Jobs[0].StepViews[0].Footprint, v.Jobs[0].StepViews[1].Footprint
+	if burn.Samples != 20 || calm.Samples != 10 {
+		t.Fatalf("samples = %d / %d, want 20 / 10", burn.Samples, calm.Samples)
+	}
+	near(t, "burn cpu avg", burn.CPUAvg, 99, 0.01)
+	near(t, "calm cpu avg", calm.CPUAvg, 10, 0.01)
+}
+
+func TestSamplesWithoutAMarkKeepTimestampAttribution(t *testing.T) {
+	t.Parallel()
+	in := runningInput(60, nil, nil)
+	j := &in.Run.Jobs[0]
+	j.Steps = []model.Step{
+		{Number: 1, Name: "same", Status: model.StatusCompleted, StartedAt: at(0), CompletedAt: at(30)},
+		{Number: 2, Name: "same", Status: model.StatusCompleted, StartedAt: at(30), CompletedAt: at(60)},
+	}
+	var samples []model.Sample
+	for i := 0; i < 30; i++ {
+		samples = append(samples, model.Sample{JobID: 10, Seq: int64(i), T: *at(2*i + 1), CPUPct: 10, MemTotal: 8 << 30, MemUsed: 1 << 30, Step: "same"})
+	}
+	in.Samples = map[int64][]model.Sample{10: samples}
+	v := view.Build(in, nil)
+	if a, b := v.Jobs[0].StepViews[0].Footprint, v.Jobs[0].StepViews[1].Footprint; a.Samples != 15 || b.Samples != 15 {
+		t.Fatalf("duplicate names must fall back to timestamps: %d / %d", a.Samples, b.Samples)
+	}
+}

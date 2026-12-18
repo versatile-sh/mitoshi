@@ -43,13 +43,29 @@ func withTuning(o live.Options, p config.Polling) live.Options {
 }
 
 func (s *Server) audit(ctx context.Context, actor, action, target, detail string) {
+	_ = s.auditErr(ctx, actor, action, target, detail)
+}
+
+func (s *Server) auditErr(ctx context.Context, actor, action, target, detail string) error {
 	if s.deps.Store == nil {
-		return
+		return nil
 	}
 	e := model.AuditEntry{T: s.now(), Actor: actor, Action: action, Target: target, Detail: joinDetail(detail, metaSuffix(ctx))}
-	if err := s.deps.Store.Audit(ctx, e); err != nil {
+	err := s.deps.Store.Audit(ctx, e)
+	if err != nil {
 		s.log.Warn("audit failed", "action", action, "err", err.Error())
 	}
+	return err
+}
+
+// auditRequired records an admin or policy change and answers 500 when the audit write fails.
+func (s *Server) auditRequired(w http.ResponseWriter, r *http.Request, ctx context.Context, actor, action, target, detail string) bool {
+	if s.auditErr(ctx, actor, action, target, detail) == nil {
+		return true
+	}
+	s.metrics.auditFailed.Add(1)
+	writeProblem(w, r, http.StatusInternalServerError, "the change could not be recorded in the audit log")
+	return false
 }
 
 func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {

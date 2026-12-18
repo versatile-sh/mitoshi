@@ -70,7 +70,7 @@ func appRoleDSN(t *testing.T, dsn string) string {
 	u, err := url.Parse(dsn)
 	must(t, err)
 	q := u.Query()
-	q.Set("va_role", "va_app")
+	q.Set("mitoshi_role", "mitoshi_app")
 	u.RawQuery = q.Encode()
 	return u.String()
 }

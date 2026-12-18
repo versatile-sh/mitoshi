@@ -71,10 +71,11 @@ func (h *fakeHub) touchedCount() int {
 
 type fakeStore struct {
 	model.Store
-	mu      sync.Mutex
-	samples map[int64][]model.Sample
-	audits  []model.AuditEntry
-	runs    []model.Run
+	mu       sync.Mutex
+	samples  map[int64][]model.Sample
+	audits   []model.AuditEntry
+	auditErr error
+	runs     []model.Run
 }
 
 func (s *fakeStore) Samples(ctx context.Context, ref model.RunRef) (map[int64][]model.Sample, error) {
@@ -96,6 +97,9 @@ func (s *fakeStore) PutSamples(ctx context.Context, ref model.RunRef, in []model
 func (s *fakeStore) Audit(ctx context.Context, e model.AuditEntry) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.auditErr != nil {
+		return s.auditErr
+	}
 	s.audits = append(s.audits, e)
 	return nil
 }

@@ -131,7 +131,9 @@ func (s *Server) handleSCIMDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	n := s.opt.Auth.RevokeSubject(id)
-	s.audit(r.Context(), "scim", "scim.deprovision", id, "sessions="+strconv.Itoa(n))
+	if !s.auditRequired(w, r, r.Context(), "scim", "scim.deprovision", id, "sessions="+strconv.Itoa(n)) {
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

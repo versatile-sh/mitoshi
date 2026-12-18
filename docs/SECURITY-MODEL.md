@@ -37,7 +37,7 @@ There are no dedicated telemetry fields for workflow logs, credentials, process 
 
 The tenant is the repository owner. Runs, samples and analyses check the tenant against the owner in the repository name. Postgres forces row-level security on these tables and audit. Store transactions set `app.tenant` locally. A maintenance wildcard permits cross-tenant reads and deletes on the three non-audit tables. This design relies on the application selecting the correct scope.
 
-Configure `va_role=va_app` to switch roles after migration. The server checks at start that the effective role has neither superuser nor BYPASSRLS and refuses to run otherwise (`MITOSHI_ALLOW_PRIVILEGED_DB=1` overrides it for development). The Go guard checks contexts bound by `store.WithTenant`, but the team server does not bind incoming requests. See [the approval checklist](SECURITY-HOMOLOGATION.md) for the remaining isolation work.
+Configure `mitoshi_role=mitoshi_app` to switch roles after migration. The server checks at start that the effective role has neither superuser nor BYPASSRLS and refuses to run otherwise (`MITOSHI_ALLOW_PRIVILEGED_DB=1` overrides it for development). The Go guard checks contexts bound by `store.WithTenant`, but the team server does not bind incoming requests. See [the approval checklist](SECURITY-HOMOLOGATION.md) for the remaining isolation work.
 
 ## Retention
 

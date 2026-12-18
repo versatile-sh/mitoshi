@@ -34,19 +34,27 @@ The server listens on `127.0.0.1:7788` only. History is in memory by default and
 | `session_key_env` | Name of the variable holding at least 32 random bytes that sign session cookies |
 | `oidc` | Issuer and audience that sampler tokens must carry |
 
-The store DSN accepts one extra query parameter, `va_role=<role>`. The server connects as the owner of the schema, runs the embedded migrations, then issues `SET ROLE` to that role on every connection. Use `va_role=va_app` (created by the first migration): that role has no `BYPASSRLS`, so row-level security always applies to the server's own queries. Give the DSN no password; set `PGPASSWORD` (or a `~/.pgpass`) instead.
+The store DSN accepts one extra query parameter, `mitoshi_role=<role>`. The server connects as the owner of the schema, runs the embedded migrations, then issues `SET ROLE` to that role on every connection. Use `mitoshi_role=mitoshi_app` (created by the migrations): that role has no `BYPASSRLS`, so row-level security always applies to the server's own queries. Give the DSN no password; set `PGPASSWORD` (or a `~/.pgpass`) instead.
 
 ## Postgres
 
 - Version 14 or newer; CI tests 17.
-- Create a database and an owner role that is **not** a superuser (a superuser bypasses row-level security when it is the connected role, and the owner role needs `CREATEROLE` for the first migration to create `va_app`).
+- Create a database and an owner role that is **not** a superuser (a superuser bypasses row-level security when it is the connected role, and the owner role needs `CREATEROLE` for the first migration to create or rename `mitoshi_app`).
 - Migrations run at startup under an advisory lock, so several replicas can start together. Applied versions are in `schema_migrations`.
 - `audit` is append-only: the app role holds only `SELECT` and `INSERT` on it, and triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` even for the owner. To go further, revoke `TRUNCATE` and `DROP` from everybody except a break-glass role.
 
 ```sql
-CREATE ROLE va_owner LOGIN CREATEROLE PASSWORD '<from your secret store>';
-CREATE DATABASE mitoshi OWNER va_owner;
+CREATE ROLE mitoshi_owner LOGIN CREATEROLE PASSWORD '<from your secret store>';
+CREATE DATABASE mitoshi OWNER mitoshi_owner;
 ```
+
+### Upgrading a database that predates the role rename
+
+Releases before the rename used roles and a DSN parameter with the `va_` prefix (owner role, app role and the role query parameter). Migration `0003_rename_app_role` renames the app role to `mitoshi_app` in place, so grants and row-level security policies are kept. Do these steps in order:
+
+1. As a superuser, rename the owner role while no session uses it: `ALTER ROLE <old owner> RENAME TO mitoshi_owner;`. Postgres refuses to rename the connected role, and a password hashed with SCRAM must be set again afterwards: `ALTER ROLE mitoshi_owner PASSWORD '<from your secret store>';`.
+2. Change the DSN user to `mitoshi_owner` and the query parameter to `mitoshi_role=mitoshi_app`, and the same in compose, helm values and Render.
+3. Start the new server. The migration renames the app role under the advisory lock; stop old replicas first, because their pooled connections use the old role name.
 
 ## Single host
 
@@ -69,7 +77,7 @@ $EDITOR server.json                    # public_url, app_id, installation_id, cl
 docker compose up -d
 ```
 
-The compose file binds the port to `127.0.0.1`: put a TLS proxy in front. Both containers drop all capabilities, forbid privilege escalation, and the server has a read-only root filesystem. The official `postgres` image creates `POSTGRES_USER` as a superuser; that is fine here because the server switches to `va_app`, but a managed Postgres with a non-superuser owner is better.
+The compose file binds the port to `127.0.0.1`: put a TLS proxy in front. Both containers drop all capabilities, forbid privilege escalation, and the server has a read-only root filesystem. The official `postgres` image creates `POSTGRES_USER` as a superuser; that is fine here because the server switches to `mitoshi_app`, but a managed Postgres with a non-superuser owner is better.
 
 The image is built by `deploy/Dockerfile` (distroless, non-root). Both base images are pinned by digest (Dependabot's docker ecosystem proposes the bumps). `--build-arg VERSION=X.Y.Z` stamps the binary. To reuse a prebuilt linux binary instead of compiling, build `--target prebuilt --build-arg BINARY=<path inside the build context>`.
 

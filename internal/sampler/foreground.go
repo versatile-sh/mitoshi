@@ -38,7 +38,7 @@ func runForeground(ctx context.Context, cfg config, getenv func(string) string, 
 	relay := buildRelay(ctx, cfg, getenv, api, jobID, now, stderr)
 	l := &loop{
 		col: newCollector(getenv("GITHUB_WORKSPACE")), file: file, relay: relay, jobID: jobID,
-		stopFile: cfg.stopFile(getenv), now: now, warn: stderr, self: selfOverhead,
+		stopFile: cfg.stopFile(getenv), markFile: cfg.markFile(getenv), now: now, warn: stderr, self: selfOverhead,
 	}
 	l.w = bufio.NewWriterSize(file, 16<<10)
 	l.enc = json.NewEncoder(l.w)
@@ -54,6 +54,7 @@ func runForeground(ctx context.Context, cfg config, getenv func(string) string, 
 	defer cancel()
 	l.finish(fctx)
 	_ = os.Remove(l.stopFile)
+	_ = os.Remove(l.markFile)
 	return nil
 }
 
