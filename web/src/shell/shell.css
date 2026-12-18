@@ -6,10 +6,10 @@
   transition: grid-template-columns var(--duration-settle) var(--ease-settle);
 }
 .shell[data-nav='expanded'] {
-  --shell-nav: var(--nav-width);
+  --shell-nav: calc(var(--nav-width) + var(--cat-rail-width));
 }
 .shell[data-nav='rail'] {
-  --shell-nav: var(--nav-rail-width);
+  --shell-nav: calc(var(--nav-rail-width) + var(--cat-rail-width));
 }
 .shell[data-nav='drawer'] {
   grid-template-columns: minmax(0, 1fr);
@@ -25,6 +25,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .shell-side {
+  display: flex;
   block-size: 100%;
   min-inline-size: 0;
   overflow: clip;

@@ -24,6 +24,7 @@ describe('resolveKey', () => {
     expect(resolveKey(false, '/').action).toBe('search')
     expect(resolveKey(false, '?').action).toBe('help')
     expect(resolveKey(false, '[').action).toBe('sidebar')
+    expect(resolveKey(false, 'b').action).toBe('browse')
     expect(resolveKey(false, 'p').action).toBeNull()
   })
 })

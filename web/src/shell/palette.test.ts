@@ -12,7 +12,9 @@ const noop = () => {}
 const handlers: PaletteHandlers = {
   go: noop,
   toggleTheme: noop,
-  togglePin: noop,
+  toggleFavourite: noop,
+  browse: noop,
+  switchOrg: noop,
   toggleSidebar: noop,
   copyAnalysis: noop,
   showHelp: noop,
@@ -23,9 +25,11 @@ const handlers: PaletteHandlers = {
 const ctx = (over: Partial<PaletteContext> = {}): PaletteContext => ({
   repos: ['o/a', 'o/b'],
   repo: 'o/a',
+  orgs: ['o', 'p'],
+  org: 'o',
   isAdmin: false,
   dark: false,
-  pinned: false,
+  favourite: false,
   hasAnalysis: false,
   collapsible: true,
   ...over,
@@ -56,7 +60,8 @@ describe('numericTarget', () => {
 })
 
 const ids = (c: PaletteContext) => buildItems(c, handlers).map((i) => i.id)
-const pinLabel = (c: PaletteContext) => buildItems(c, handlers).find((i) => i.id === 'act:pin')?.label
+const favouriteLabel = (c: PaletteContext) =>
+  buildItems(c, handlers).find((i) => i.id === 'act:favourite')?.label
 
 describe('buildItems', () => {
   it('lists pages for everyone and the admin pages only for admins', () => {
@@ -67,9 +72,20 @@ describe('buildItems', () => {
     expect(buildItems(ctx(), handlers).some((i) => i.id === 'act:copy')).toBe(false)
     expect(buildItems(ctx({ hasAnalysis: true }), handlers).some((i) => i.id === 'act:copy')).toBe(true)
   })
-  it('names the pin action after the current repository', () => {
-    expect(pinLabel(ctx())).toBe('Pin o/a')
-    expect(pinLabel(ctx({ pinned: true }))).toBe('Unpin o/a')
+  it('names the favourite action after the current repository', () => {
+    expect(favouriteLabel(ctx())).toBe('Add o/a to favourites')
+    expect(favouriteLabel(ctx({ favourite: true }))).toBe('Remove o/a from favourites')
+  })
+  it('offers to browse repositories and to switch to every other organization', () => {
+    const found = buildItems(ctx({ orgs: ['o', 'p', 'local'] }), handlers)
+    expect(found.some((i) => i.id === 'act:browse')).toBe(true)
+    expect(found.filter((i) => i.id.startsWith('org:')).map((i) => i.label)).toEqual([
+      'Switch to p',
+      'Switch to Local',
+    ])
+  })
+  it('does not offer to switch to the organization already open', () => {
+    expect(ids(ctx({ orgs: ['O', 'p'], org: 'o' }))).not.toContain('org:O')
   })
 })
 

@@ -99,12 +99,24 @@ export const states: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/pipelines
     },
     { id: `${tag}-time-range-dropdown`, hash, setup: openDropdown('Time range') },
     {
-      id: `${tag}-repo-switcher-dropdown`,
+      id: `${tag}-repo-browser`,
       hash,
       skipNarrow: true,
       setup: async (page: Page) => {
-        await openDropdown('Switch repository')(page)
-        await page.getByRole('listbox').first().waitFor()
+        await page
+          .getByRole('button', { name: /^Browse repositories/ })
+          .first()
+          .click()
+        await page.getByRole('combobox', { name: 'Browse repositories' }).waitFor()
+      },
+    },
+    {
+      id: `${tag}-category-editor`,
+      hash,
+      skipNarrow: true,
+      setup: async (page: Page) => {
+        await page.getByRole('button', { name: 'New category' }).first().click()
+        await page.getByRole('dialog', { name: 'New category' }).waitFor()
       },
     },
     {

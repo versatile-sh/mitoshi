@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { href, repoOf, useRoute } from '../app/route'
-import { togglePin } from '../app/uiSlice'
+import { openBrowser, openEditor, toggleFavourite } from '../app/workspaceSlice'
+import { useActiveOrg, useLens, useLensRepos } from '../features/workspace/org'
+import { categoryById, orgLabel, sameRepo, type Lens } from '../lib/workspace'
 import type { RepoCardData } from '../features/overview/types'
 import { relative } from '../lib/format'
 import { useNow } from '../lib/now'
@@ -15,6 +17,7 @@ import {
   RouteLink,
   SideTip,
   StatusIcon,
+  iconOr,
   type IconName,
 } from '../ui'
 import type { RunSummary } from '../model/types'
@@ -23,6 +26,7 @@ import { navIdOf, navRoute, sectionOf, visibleSections, type NavItem, type NavSe
 import { isSectionOpen, setSectionOpen, useSectionChoices } from './sections'
 
 const RECENT_RUNS = 3
+const LENS_ROWS = 8
 
 type Props = {
   expanded: boolean
@@ -165,17 +169,21 @@ const FlyoutLinks = ({
   </div>
 )
 
-const PinnedFlyout = ({
-  pins,
+const RepoFlyout = ({
+  title,
+  icon,
+  repos,
   onNavigate,
   close,
 }: {
-  pins: string[]
+  title: string
+  icon: IconName
+  repos: string[]
   onNavigate: () => void
   close: () => void
 }) => (
-  <div className="flyout" role="menu" aria-label="Pinned">
-    {pins.map((repo) => (
+  <div className="flyout" role="menu" aria-label={title}>
+    {repos.map((repo) => (
       <RouteLink
         key={repo}
         role="menuitem"
@@ -186,20 +194,24 @@ const PinnedFlyout = ({
           onNavigate()
         }}
       >
-        <Icon name="star" />
-        <span>{repo}</span>
+        <Icon name={icon} />
+        <span>
+          <RepoName repo={repo} />
+        </span>
       </RouteLink>
     ))}
   </div>
 )
 
-const PinnedRepo = ({
+const LensRepo = ({
   repo,
   card,
+  favourite,
   onNavigate,
 }: {
   repo: string
   card: RepoCardData | undefined
+  favourite: boolean
   onNavigate: () => void
 }) => {
   const dispatch = useAppDispatch()
@@ -219,9 +231,10 @@ const PinnedRepo = ({
       <Button
         variant="ghost"
         icon="star"
-        className="pin-btn is-pinned"
-        aria-label={`Unpin ${repo}`}
-        onClick={() => dispatch(togglePin(repo))}
+        className={favourite ? 'pin-btn is-pinned' : 'pin-btn'}
+        aria-label={favourite ? `Remove ${repo} from favourites` : `Add ${repo} to favourites`}
+        aria-pressed={favourite}
+        onClick={() => dispatch(toggleFavourite(repo))}
       />
     </li>
   )
@@ -244,45 +257,134 @@ const RecentRun = ({ run, onNavigate }: { run: RunSummary; onNavigate: () => voi
   )
 }
 
+type LensView = { title: string; icon: IconName; category: string | null }
+
+const viewOf = (lens: Lens, name: string | undefined, icon: string | undefined): LensView =>
+  lens.kind === 'category'
+    ? { title: name ?? 'Repositories', icon: iconOr(icon ?? ''), category: lens.id }
+    : { title: 'Favourites', icon: 'star', category: null }
+
+const LensSection = ({
+  expanded,
+  view,
+  org,
+  rows,
+  total,
+  cards,
+  favourites,
+  onNavigate,
+}: {
+  expanded: boolean
+  view: LensView
+  org: string
+  rows: string[]
+  total: number
+  cards: Map<string, RepoCardData>
+  favourites: string[]
+  onNavigate: () => void
+}) => {
+  const dispatch = useAppDispatch()
+  if (!expanded)
+    return rows.length === 0 ? null : (
+      <section className="nav-group">
+        <hr className="nav-rule" />
+        <Popover
+          label={view.title}
+          tip={view.title}
+          placement="right"
+          caret={false}
+          triggerClassName="nav-item nav-group-btn"
+          trigger={<Icon name={view.icon} />}
+        >
+          {(close) => (
+            <RepoFlyout
+              title={view.title}
+              icon={view.icon}
+              repos={rows}
+              onNavigate={onNavigate}
+              close={close}
+            />
+          )}
+        </Popover>
+      </section>
+    )
+  return (
+    <section className="nav-group">
+      <div className="nav-heading-row">
+        <h3 className="nav-heading nav-title is-static">{view.title}</h3>
+        {view.category !== null ? (
+          <Button
+            variant="ghost"
+            icon="sliders"
+            className="nav-edit"
+            aria-label={`Edit ${view.title}`}
+            onClick={() => dispatch(openEditor(view.category))}
+          />
+        ) : null}
+      </div>
+      {rows.length === 0 ? (
+        <p className="nav-empty muted">
+          {view.category === null
+            ? `Star a repository of ${orgLabel(org)} to keep it here.`
+            : 'No repositories in this category yet.'}
+        </p>
+      ) : (
+        <ul className="nav-list">
+          {rows.map((r) => (
+            <LensRepo
+              key={r}
+              repo={r}
+              card={cards.get(r)}
+              favourite={favourites.some((f) => sameRepo(f, r))}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </ul>
+      )}
+      {total > rows.length ? (
+        <button type="button" className="nav-more" onClick={() => dispatch(openBrowser())}>
+          Show all {total}
+        </button>
+      ) : null}
+    </section>
+  )
+}
+
 export const SidebarNav = ({ expanded, isAdmin, repos, onNavigate }: Props) => {
   const remembered = useAppSelector((s) => s.ui.repo)
-  const pins = useAppSelector((s) => s.ui.pins)
+  const prefs = useAppSelector((s) => s.workspace.prefs)
   const route = useRoute(remembered)
   const choices = useSectionChoices()
+  const org = useActiveOrg()
+  const lens = useLens()
+  const listed = useLensRepos()
   const repo = repoOf(route) || remembered
-  const counts = navCounts(repos)
+  const category = lens.kind === 'category' ? categoryById(prefs, lens.id) : undefined
+  const view = viewOf(lens, category?.name, category?.icon)
+  const picked =
+    lens.kind === 'all' ? listed.filter((r) => prefs.favourites.some((f) => sameRepo(f, r))) : listed
+  const rows = picked.slice(0, LENS_ROWS)
+  const scoped = lens.kind === 'all' ? repos : repos.filter((r) => listed.some((x) => sameRepo(x, r.repo)))
+  const counts = navCounts(scoped)
   const active = navIdOf(route)
   const activeSection = sectionOf(active)
   const cards = new Map(repos.map((r) => [r.repo, r]))
-  const recent = recentRuns(repos, RECENT_RUNS)
+  const recent = recentRuns(scoped, RECENT_RUNS)
   const targetOf = (item: NavItem) => href(navRoute(item.id, repo))
 
   return (
     <nav className="side-scroll fade-end" aria-label="Primary">
-      {pins.length > 0 && expanded ? (
-        <section className="nav-group">
-          <h3 className="nav-heading nav-title is-static">Pinned</h3>
-          <ul className="nav-list">
-            {pins.map((p) => (
-              <PinnedRepo key={p} repo={p} card={cards.get(p)} onNavigate={onNavigate} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {pins.length > 0 && !expanded ? (
-        <section className="nav-group">
-          <hr className="nav-rule" />
-          <Popover
-            label="Pinned"
-            tip="Pinned"
-            placement="right"
-            caret={false}
-            triggerClassName="nav-item nav-group-btn"
-            trigger={<Icon name="star" />}
-          >
-            {(close) => <PinnedFlyout pins={pins} onNavigate={onNavigate} close={close} />}
-          </Popover>
-        </section>
+      {lens.kind !== 'all' || rows.length > 0 ? (
+        <LensSection
+          expanded={expanded}
+          view={view}
+          org={org}
+          rows={rows}
+          total={picked.length}
+          cards={cards}
+          favourites={prefs.favourites}
+          onNavigate={onNavigate}
+        />
       ) : null}
       {visibleSections(isAdmin).map((s) => {
         const open = isSectionOpen(choices, s.id, activeSection)

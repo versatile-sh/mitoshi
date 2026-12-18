@@ -11,6 +11,8 @@ import { restoreScroll } from './app/scroll'
 import { setRepo } from './app/uiSlice'
 import { Boundary } from './ui/Boundary'
 import { CrashState } from './ui/CrashState'
+import { setRemote } from './app/workspaceSlice'
+import { firstRepoOf, orgsOf, resolveOrg } from './lib/workspace'
 import './ui/tokens.css'
 import './ui/base.css'
 import './ui/kit.css'
@@ -26,7 +28,9 @@ const boot = async (root: Root) => {
   setTransport(createTransport(config.mode))
   const store = createStore()
   setupListeners(store.dispatch)
-  store.dispatch(setRepo(config.repos[0] ?? ''))
+  const org = resolveOrg(orgsOf(config.repos), '', store.getState().workspace.prefs.org)
+  store.dispatch(setRepo(firstRepoOf(config.repos, org) || (config.repos[0] ?? '')))
+  store.dispatch(setRemote(config.preferences === true))
   syncRouteToStore(store)
   restoreScroll()
   root.render(

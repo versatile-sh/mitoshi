@@ -33,7 +33,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 				user = "sso"
 			}
 			roles = s.rolesOf(sess)
-			repos = s.visibleRepos(r, false)
+			repos = s.visibleRepos(r, false, "")
 		}
 	} else if s.opt.LocalUser != "" {
 		user = s.opt.LocalUser
@@ -43,13 +43,14 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		ac = config.Default()
 	}
 	doc := map[string]any{
-		"mode":      s.opt.Mode,
-		"repos":     repos,
-		"user":      user,
-		"linked":    linked,
-		"roles":     roles,
-		"providers": providers,
-		"sampler":   s.ingestToken() != "" || s.opt.OIDC != nil,
+		"mode":        s.opt.Mode,
+		"repos":       repos,
+		"user":        user,
+		"linked":      linked,
+		"roles":       roles,
+		"providers":   providers,
+		"sampler":     s.ingestToken() != "" || s.opt.OIDC != nil,
+		"preferences": s.preferencesAvailable(),
 	}
 	if signedIn {
 		doc["features"] = ac.Features
@@ -60,6 +61,29 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	writeJSON(w, http.StatusOK, doc)
+}
+
+func (s *Server) configReposIn(org string) []string {
+	all := s.configRepos()
+	if org == "" {
+		return all
+	}
+	in := make([]string, 0, len(all))
+	for _, r := range all {
+		if owner, _, _ := strings.Cut(r, "/"); strings.EqualFold(owner, org) {
+			in = append(in, r)
+		}
+	}
+	return in
+}
+
+func orgParam(w http.ResponseWriter, r *http.Request) (string, bool) {
+	org := r.URL.Query().Get("org")
+	if org != "" && !tenantPattern.MatchString(org) {
+		writeProblem(w, r, http.StatusBadRequest, "invalid org")
+		return "", false
+	}
+	return org, true
 }
 
 func (s *Server) configRepos() []string {

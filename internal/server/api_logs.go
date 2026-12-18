@@ -224,13 +224,13 @@ func failedRun(c model.Conclusion) bool {
 	return c == model.ConclusionFailure || c == model.ConclusionTimedOut || c == model.ConclusionCancelled
 }
 
-func (s *Server) logTargets(r *http.Request, terms []logTerm, since, until time.Time) ([]scanRef, bool) {
+func (s *Server) logTargets(r *http.Request, terms []logTerm, since, until time.Time, org string) ([]scanRef, bool) {
 	repoTerms := positiveValues(terms, logFacetRepo)
 	wfTerms := positiveValues(terms, logFacetWorkflow)
 	runTerms := positiveValues(terms, logFieldRun)
 	var refs []scanRef
 	truncated := false
-	for _, repo := range s.configRepos() {
+	for _, repo := range s.configReposIn(org) {
 		if !anyContains(repoTerms, repo) || !s.canDo(r, repo, ActionReadRuns, ActionExport) {
 			continue
 		}
@@ -403,6 +403,10 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	org, ok := orgParam(w, r)
+	if !ok {
+		return
+	}
 	q := r.URL.Query().Get("query")
 	if len(q) > logMaxQuery {
 		writeProblem(w, r, http.StatusBadRequest, "query is too long")
@@ -414,7 +418,7 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sc := &logScan{terms: parseLogQuery(q), since: since, until: until, limit: limit, facets: map[string]map[string]int{}}
-	refs, truncated := s.logTargets(r, sc.terms, since, until)
+	refs, truncated := s.logTargets(r, sc.terms, since, until, org)
 	lctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	runs := s.loadRuns(lctx, refs)

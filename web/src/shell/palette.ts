@@ -1,14 +1,17 @@
 import { href } from '../app/route'
 import { ranges, rangeLabel, type Range } from '../app/range'
+import { orgLabel, sameOrg } from '../lib/workspace'
 import type { PaletteItem } from '../ui'
 import { navRoute, settingsItem, visibleSections } from './nav'
 
 export type PaletteContext = {
   repos: string[]
   repo: string
+  orgs: string[]
+  org: string
   isAdmin: boolean
   dark: boolean
-  pinned: boolean
+  favourite: boolean
   hasAnalysis: boolean
   collapsible: boolean
 }
@@ -16,7 +19,9 @@ export type PaletteContext = {
 export type PaletteHandlers = {
   go: (hash: string) => void
   toggleTheme: () => void
-  togglePin: (repo: string) => void
+  toggleFavourite: (repo: string) => void
+  browse: () => void
+  switchOrg: (org: string) => void
   toggleSidebar: () => void
   copyAnalysis: () => void
   showHelp: () => void
@@ -88,6 +93,24 @@ export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem
       icon: ctx.dark ? 'sun' : 'moon',
       onSelect: h.toggleTheme,
     },
+    {
+      id: 'act:browse',
+      group: 'Actions',
+      label: 'Browse repositories',
+      detail: 'b',
+      icon: 'repo',
+      onSelect: h.browse,
+    },
+    ...ctx.orgs
+      .filter((o) => !sameOrg(o, ctx.org))
+      .map((o) => ({
+        id: `org:${o}`,
+        group: 'Actions',
+        label: `Switch to ${orgLabel(o)}`,
+        detail: 'Organization',
+        icon: 'org' as const,
+        onSelect: () => h.switchOrg(o),
+      })),
     { id: 'act:refresh', group: 'Actions', label: 'Refresh data now', icon: 'refresh', onSelect: h.refresh },
     { id: 'act:help', group: 'Actions', label: 'Keyboard shortcuts', icon: 'keyboard', onSelect: h.showHelp },
     ...ranges.map((r) => ({
@@ -108,11 +131,11 @@ export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem
     })
   if (ctx.repo)
     actions.push({
-      id: 'act:pin',
+      id: 'act:favourite',
       group: 'Actions',
-      label: ctx.pinned ? `Unpin ${ctx.repo}` : `Pin ${ctx.repo}`,
+      label: ctx.favourite ? `Remove ${ctx.repo} from favourites` : `Add ${ctx.repo} to favourites`,
       icon: 'star',
-      onSelect: () => h.togglePin(ctx.repo),
+      onSelect: () => h.toggleFavourite(ctx.repo),
     })
   if (ctx.hasAnalysis)
     actions.push({
