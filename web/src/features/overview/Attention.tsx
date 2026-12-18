@@ -15,7 +15,7 @@ import {
 } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures, slowestPipelines } from '../fleet/derive'
-import { CanvasLink } from '../canvas/OpenCanvas'
+import { CanvasLink } from '../canvas/CanvasLink'
 import { NothingInRange } from '../onboarding/empty'
 
 const LIMIT = 6

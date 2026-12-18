@@ -1,8 +1,3 @@
-.cv-toggle {
-  display: flex;
-  justify-content: flex-end;
-}
-
 .cv-wrap {
   min-inline-size: 0;
 }
@@ -1206,6 +1201,9 @@
 .page.run-page .pane-pipeline {
   grid-template-rows: auto minmax(30rem, 1fr);
   overflow: visible;
+}
+.page.run-page .pane-pipeline:not(:has(> .pane-bar)) {
+  grid-template-rows: minmax(30rem, 1fr);
 }
 .page.run-page.is-fit:has(.cv-shell.is-full) {
   position: relative;

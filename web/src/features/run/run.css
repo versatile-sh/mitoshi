@@ -37,6 +37,9 @@
   align-content: stretch;
   overflow: hidden;
 }
+.pane-pipeline:not(:has(> .pane-bar)) {
+  grid-template-rows: minmax(0, 1fr);
+}
 .pane-pipeline > * {
   min-block-size: 0;
 }

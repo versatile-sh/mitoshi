@@ -1,6 +1,4 @@
 import { useSyncExternalStore } from 'react'
-import { Segmented } from '../../ui'
-
 export type RunViewMode = 'timeline' | 'canvas'
 
 const KEY = 'mitoshi-run-view'
@@ -54,23 +52,3 @@ export const useRunViewPref = (): [RunViewMode, (v: RunViewMode) => void] => [
   ),
   setRunView,
 ]
-
-export const ViewToggle = ({
-  value,
-  onChange,
-}: {
-  value: RunViewMode
-  onChange: (v: RunViewMode) => void
-}) => (
-  <div className="cv-toggle">
-    <Segmented
-      label="Run view"
-      value={value}
-      onChange={onChange}
-      options={[
-        { value: 'canvas', label: 'Canvas' },
-        { value: 'timeline', label: 'Timeline' },
-      ]}
-    />
-  </div>
-)

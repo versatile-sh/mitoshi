@@ -8,7 +8,7 @@ import { duration } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Cell, LinkButton, Note, Skeleton, Switch, Tabs, tabIds, type TabItem } from '../../ui'
 import { CanvasView } from '../canvas/CanvasView'
-import { useRunViewPref, ViewToggle } from '../canvas/viewPref'
+import { useRunViewPref } from '../canvas/viewPref'
 import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { JobLogs } from '../joblog/JobLogs'
@@ -43,7 +43,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const { data: view, isLoading, isError } = useRunQuery(key)
   useLiveRun(key)
   const now = useNow(view?.run.status === 'completed' ? null : 1000)
-  const [layout, setLayout] = useRunViewPref()
+  const [layout] = useRunViewPref()
   const [withQueue, setWithQueue] = useState(false)
   const diagnosis = useDiagnosisQuery(key, {
     ...poll(!view || view.run.status === 'completed' || mode === 'demo' ? 0 : 15000),
@@ -107,12 +107,11 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       case 'pipeline':
         return (
           <div className="pane pane-pipeline">
-            <div className="pane-bar">
-              {layout === 'timeline' ? (
+            {layout === 'timeline' ? (
+              <div className="pane-bar">
                 <Switch label="Include queue" checked={withQueue} onChange={setWithQueue} />
-              ) : null}
-              <ViewToggle value={layout} onChange={setLayout} />
-            </div>
+              </div>
+            ) : null}
             {layout === 'canvas' ? (
               <CanvasView view={view} drift={d} />
             ) : (
