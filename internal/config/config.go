@@ -48,10 +48,13 @@ type Dashboard struct {
 // PanelTypes are the panel types the UI knows.
 var PanelTypes = []string{"runs", "trend", "repos", "prs", "findings", "stat"}
 
-// Polling holds the poll intervals in seconds; zero means the command-line default.
+// Polling holds the poll intervals in seconds; zero means the command-line or built-in default.
+// ReconcileS is the slow safety poll of a repository fed by webhooks; IdleMaxS is where the idle poll backoff stops.
 type Polling struct {
-	FastS int `json:"fast_s"`
-	SlowS int `json:"slow_s"`
+	FastS      int `json:"fast_s"`
+	SlowS      int `json:"slow_s"`
+	ReconcileS int `json:"reconcile_s"`
+	IdleMaxS   int `json:"idle_max_s"`
 }
 
 // MaxPollS is the longest poll interval, in seconds, a file may set.
@@ -397,8 +400,8 @@ func (d *decoder) repos(p pair, c *Config) {
 }
 
 func (d *decoder) polling(p pair, c *Config) {
-	f := d.fields(p.val, "polling", "fast_s", "slow_s")
-	for key, dst := range map[string]*int{"fast_s": &c.Polling.FastS, "slow_s": &c.Polling.SlowS} {
+	f := d.fields(p.val, "polling", "fast_s", "slow_s", "reconcile_s", "idle_max_s")
+	for key, dst := range map[string]*int{"fast_s": &c.Polling.FastS, "slow_s": &c.Polling.SlowS, "reconcile_s": &c.Polling.ReconcileS, "idle_max_s": &c.Polling.IdleMaxS} {
 		fp, ok := f[key]
 		if !ok {
 			continue

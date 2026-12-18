@@ -469,7 +469,7 @@ func (c *settingsCtl) planPolling(pp *pollingPatch, next *config.Config, res *ap
 		ok = false
 	}
 	if ok {
-		next.Polling = config.Polling{FastS: fast, SlowS: slow}
+		next.Polling.FastS, next.Polling.SlowS = fast, slow
 		res.changed = append(res.changed, "general.polling")
 	}
 }

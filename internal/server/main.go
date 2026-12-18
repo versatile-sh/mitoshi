@@ -219,7 +219,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow})
+	poller := live.New(withTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate}, act.cfg.Polling))
 	hub := newFleet(poller, f.repos, func(repo string) pollerHub {
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
@@ -233,7 +233,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin}
+	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: localWebhookSecret(os.Getenv)}
 	if loopback {
 		opt.HostPort = port
 	} else {

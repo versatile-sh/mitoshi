@@ -25,6 +25,18 @@ const (
 	enrichPerCycle = 16
 	activeRecount  = 30 * time.Second
 	failedRecount  = 5 * time.Minute
+
+	defaultReconcile = 10 * time.Minute
+	defaultHookTTL   = 15 * time.Minute
+	defaultRateFloor = 100
+	liveIdleMax      = time.Minute
+	maxKnownRuns     = 64
+)
+
+const (
+	modeFull = iota
+	modeLight
+	modeWatch
 )
 
 type viewer interface {
@@ -44,6 +56,12 @@ type Options struct {
 	Fast   time.Duration
 	Slow   time.Duration
 	Limit  int
+
+	Reconcile time.Duration
+	HookTTL   time.Duration
+	IdleMax   time.Duration
+	RateFloor int
+	Remaining func() int
 }
 
 type watchKey struct {
@@ -64,6 +82,8 @@ type watch struct {
 	finalPending bool
 	completed    bool
 	dirty        bool
+	pushed       bool
+	stale        bool
 	lastWant     time.Time
 }
 
@@ -88,6 +108,16 @@ type repoState struct {
 	subs     map[*sub]struct{}
 	watches  map[watchKey]*watch
 	until    time.Time
+
+	lastHook    time.Time
+	known       map[model.RunRef]model.Run
+	knownOrder  []model.RunRef
+	idle        int
+	wait        time.Duration
+	kickList    bool
+	kickSamples bool
+	reconciled  time.Time
+	calls       *hourCounter
 }
 
 // Poller keeps the runs of each repository and the views of watched runs current.
@@ -119,6 +149,15 @@ func New(opt Options) *Poller {
 	if opt.Limit <= 0 {
 		opt.Limit = defaultLimit
 	}
+	if opt.Reconcile <= 0 {
+		opt.Reconcile = defaultReconcile
+	}
+	if opt.HookTTL <= 0 {
+		opt.HookTTL = defaultHookTTL
+	}
+	if opt.RateFloor <= 0 {
+		opt.RateFloor = defaultRateFloor
+	}
 	p := &Poller{
 		opt:          opt,
 		samples:      newSampleStore(),
@@ -126,25 +165,33 @@ func New(opt Options) *Poller {
 		now:          time.Now,
 		unwatchAfter: unwatchAfter,
 	}
+	if opt.Source != nil {
+		p.opt.Source = countedSource{inner: opt.Source, p: p}
+	}
 	if opt.Engine != nil {
+		if opt.Engine.Source != nil {
+			opt.Engine.Source = cacheHistory(opt.Engine.Source, p)
+		}
 		p.v = opt.Engine
 		opt.Engine.Samples = &mergedSamples{pushed: p.samples, inner: opt.Engine.Samples}
 	}
 	p.fast.Store(int64(opt.Fast))
 	p.slow.Store(int64(opt.Slow))
 	for _, r := range opt.Repos {
-		p.repos[r] = newRepoState(r)
+		p.repos[r] = newRepoState(r, p.now())
 	}
 	return p
 }
 
-func newRepoState(name string) *repoState {
+func newRepoState(name string, now time.Time) *repoState {
 	return &repoState{
 		name:    name,
 		touch:   make(chan struct{}, 1),
 		subs:    make(map[*sub]struct{}),
 		watches: make(map[watchKey]*watch),
 		counts:  make(map[model.RunRef]jobCounts),
+		known:   make(map[model.RunRef]model.Run),
+		calls:   newHourCounter(now),
 	}
 }
 
@@ -171,7 +218,7 @@ func (p *Poller) Follow(repo string) bool {
 	if _, ok := p.repos[repo]; ok {
 		return false
 	}
-	r := newRepoState(repo)
+	r := newRepoState(repo, p.now())
 	p.repos[repo] = r
 	if p.runCtx != nil {
 		p.startLocked(r)
@@ -238,38 +285,123 @@ func (p *Poller) Run(ctx context.Context) error {
 }
 
 func (p *Poller) loop(ctx context.Context, r *repoState) {
+	mode := modeFull
 	for {
-		fast := p.cycle(ctx, r)
-		wait := time.Duration(p.slow.Load())
-		if fast {
-			wait = time.Duration(p.fast.Load())
-		}
-		r.mu.Lock()
-		until := r.until
-		r.mu.Unlock()
-		if d := until.Sub(p.now()); d > wait {
-			wait = d
-		}
-		timer := time.NewTimer(wait)
+		active := p.cycle(ctx, r, mode)
+		timer := time.NewTimer(p.nextWait(r, active))
 		select {
 		case <-ctx.Done():
 			timer.Stop()
 			return
 		case <-r.touch:
 			timer.Stop()
+			mode = p.touchMode(r)
 		case <-timer.C:
+			mode = p.timerMode(r)
 		}
 	}
 }
 
-func (p *Poller) cycle(ctx context.Context, r *repoState) bool {
+func (p *Poller) touchMode(r *repoState) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	light := !r.kickList && (r.kickSamples || p.hookedLocked(r))
+	r.kickList, r.kickSamples = false, false
+	r.idle = 0
+	if light {
+		return modeLight
+	}
+	return modeFull
+}
+
+func (p *Poller) timerMode(r *repoState) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if p.hookedLocked(r) && p.now().Sub(r.reconciled) < p.opt.Reconcile {
+		return modeWatch
+	}
+	return modeFull
+}
+
+func (r *repoState) viewedRunLiveLocked() bool {
+	wanted := make(map[int64]bool, len(r.subs))
+	for s := range r.subs {
+		if s.id != 0 {
+			wanted[s.id] = true
+		}
+	}
+	for k, w := range r.watches {
+		if wanted[k.id] && !w.done {
+			return true
+		}
+	}
+	return false
+}
+
+func (p *Poller) hookedLocked(r *repoState) bool {
+	return !r.lastHook.IsZero() && p.now().Sub(r.lastHook) < p.opt.HookTTL
+}
+
+func (p *Poller) rateLow() bool {
+	if p.opt.Remaining == nil {
+		return false
+	}
+	n := p.opt.Remaining()
+	return n >= 0 && n < p.opt.RateFloor
+}
+
+func (p *Poller) nextWait(r *repoState, active bool) time.Duration {
+	slow := time.Duration(p.slow.Load())
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var wait time.Duration
+	switch {
+	case p.hookedLocked(r):
+		r.idle = 0
+		wait = max(p.opt.Reconcile-p.now().Sub(r.reconciled), time.Duration(p.fast.Load()))
+		if r.viewedRunLiveLocked() {
+			wait = time.Duration(p.fast.Load())
+		}
+	case active:
+		wait, r.idle = time.Duration(p.fast.Load()), 0
+	default:
+		wait = slow
+		if p.opt.IdleMax > 0 {
+			ceil := p.opt.IdleMax
+			if len(r.subs) > 0 {
+				ceil = min(ceil, liveIdleMax)
+			}
+			ceil = max(ceil, slow)
+			for i := 0; i < r.idle && wait < ceil; i++ {
+				wait *= 2
+			}
+			wait = min(wait, ceil)
+			r.idle = min(r.idle+1, 30)
+		}
+	}
+	if d := r.until.Sub(p.now()); d > wait {
+		wait = d
+	}
+	if p.rateLow() && wait < rateBackoff {
+		wait = rateBackoff
+	}
+	r.wait = wait
+	return wait
+}
+
+func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 	r.mu.Lock()
 	backoff := r.until.After(p.now())
 	r.mu.Unlock()
-	if backoff {
+	if backoff || p.rateLow() {
 		return false
 	}
-	p.refreshList(ctx, r)
+	if mode == modeFull {
+		p.refreshList(ctx, r)
+		r.mu.Lock()
+		r.reconciled = p.now()
+		r.mu.Unlock()
+	}
 	p.expire(r)
 	r.mu.Lock()
 	active := false
@@ -280,14 +412,16 @@ func (p *Poller) cycle(ctx context.Context, r *repoState) bool {
 	}
 	ws := make([]*watch, 0, len(r.watches))
 	for _, w := range r.watches {
-		ws = append(ws, w)
+		if mode == modeFull || mode == modeLight && (w.dirty || w.stale || !w.has) || mode == modeWatch && !w.done {
+			ws = append(ws, w)
+		}
 	}
 	r.mu.Unlock()
 	for _, w := range ws {
 		if ctx.Err() != nil {
 			return active
 		}
-		if err := p.refreshWatch(ctx, r, w); err != nil {
+		if err := p.refreshWatch(ctx, r, w, mode == modeLight); err != nil {
 			p.noteError(r, err)
 		}
 		r.mu.Lock()
@@ -371,6 +505,7 @@ func (p *Poller) storeRows(r *repoState, rows []model.RunSummary) {
 	}
 	r.hasRuns, r.runsHash, r.runs = true, h, rows
 	r.runsRev++
+	r.idle = 0
 	p.publish(r, p.event(model.EventRuns, r.runsRev, nil, rows))
 }
 
@@ -427,7 +562,7 @@ func isRateLimit(err error) bool {
 	return errors.As(err, &rl)
 }
 
-func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch) error {
+func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light bool) error {
 	if p.v == nil {
 		return errors.New("live: no engine")
 	}
@@ -437,7 +572,11 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch) error
 	skip := w.done && !w.dirty
 	run := w.run
 	fetched := !w.done || !w.has
-	w.dirty = false
+	if fetched && w.has && !w.stale && (light || w.pushed) {
+		fetched = false
+	}
+	pushed := w.pushed
+	w.dirty, w.pushed = false, false
 	r.mu.Unlock()
 	if skip {
 		return nil
@@ -454,10 +593,24 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch) error
 		return err
 	}
 	h, ok := hashView(view)
+	restale := false
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer func() {
+		if restale {
+			r.kickSamples = true
+		}
+		r.mu.Unlock()
+		if restale {
+			p.signal(r)
+		}
+	}()
 	wasCompleted := w.has && w.run.Status == model.StatusCompleted
-	w.run = run
+	if fetched {
+		w.stale = false
+	}
+	if !w.pushed {
+		w.run = run
+	}
 	if p.v != nil {
 		r.remember(p.v.Summary(run), run.Status == model.StatusCompleted, p.now().Add(activeRecount))
 	}
@@ -467,7 +620,13 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch) error
 		if !w.has || wasCompleted || w.finalPending {
 			w.done, w.finalPending = true, false
 		} else {
-			w.finalPending = true
+			w.finalPending, w.stale, restale = true, true, true
+		}
+	} else if pushed {
+		if jobsSettled(run) {
+			w.done, w.finalPending = true, false
+		} else {
+			w.stale, restale = true, true
 		}
 	}
 	if ok && (!w.has || h != w.hash) {
@@ -561,7 +720,7 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 	if has {
 		return view, nil
 	}
-	if err := p.refreshWatch(ctx, r, w); err != nil {
+	if err := p.refreshWatch(ctx, r, w, false); err != nil {
 		p.noteError(r, err)
 		return model.RunView{}, err
 	}
@@ -626,6 +785,7 @@ func (p *Poller) Ingest(ref model.RunRef, samples []model.Sample) {
 			w.dirty = true
 		}
 	}
+	r.kickSamples = true
 	r.mu.Unlock()
 	p.signal(r)
 }
@@ -639,9 +799,10 @@ func (p *Poller) Touch(repo string, id int64) {
 	r.mu.Lock()
 	for k, w := range r.watches {
 		if id == 0 || k.id == id {
-			w.done, w.finalPending = false, false
+			w.done, w.finalPending, w.stale = false, false, true
 		}
 	}
+	r.kickList = true
 	r.mu.Unlock()
 	p.signal(r)
 }

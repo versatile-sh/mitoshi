@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -131,6 +133,36 @@ func (f *fleet) Ingest(ref model.RunRef, samples []model.Sample) {
 }
 
 func (f *fleet) Touch(repo string, id int64) { f.hubFor(repo).Touch(repo, id) }
+
+func (f *fleet) ApplyHook(h github.Hook) {
+	if a, ok := f.hubFor(h.Repo).(hookApplier); ok {
+		a.ApplyHook(h)
+	}
+}
+
+type sourcer interface {
+	Sources() []live.SourceInfo
+}
+
+func (f *fleet) Sources() []live.SourceInfo {
+	var out []live.SourceInfo
+	if s, ok := f.base.(sourcer); ok {
+		out = append(out, s.Sources()...)
+	}
+	f.mu.Lock()
+	extra := make([]pollerHub, 0, len(f.extra))
+	for _, h := range f.extra {
+		extra = append(extra, h)
+	}
+	f.mu.Unlock()
+	for _, h := range extra {
+		if s, ok := h.(sourcer); ok {
+			out = append(out, s.Sources()...)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Repo < out[j].Repo })
+	return out
+}
 
 func follow(ctx context.Context, every time.Duration, list func(context.Context) ([]string, error), add func(string) bool, log *slog.Logger) {
 	pass := func() {

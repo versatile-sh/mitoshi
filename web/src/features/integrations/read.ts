@@ -26,8 +26,18 @@ export type SinkStatus = {
   signed: boolean
 }
 
+export type RunSource = {
+  repo: string
+  source: 'webhook' | 'polling'
+  lastDelivery: string | null
+  pollIntervalS: number
+  callsPerHour: number
+  rateLimitLow: boolean
+}
+
 export type IntegrationsDoc = {
   mode: string
+  sources: RunSource[]
   mcp: { command: string; reporting: boolean; httpOffered: boolean; tools: McpTool[]; clients: McpClient[] }
   snippets: Snippet[]
   github: {
@@ -59,6 +69,14 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
   for (const [k, v] of Object.entries(asRecord(hook['deliveries']))) deliveries[k] = num(v)
   return {
     mode: str(raw['mode']),
+    sources: list(raw['sources']).map((r) => ({
+      repo: str(r['repo']),
+      source: r['source'] === 'webhook' ? 'webhook' : 'polling',
+      lastDelivery: str(r['last_delivery']) || null,
+      pollIntervalS: num(r['poll_interval_s']),
+      callsPerHour: num(r['api_calls_per_hour']),
+      rateLimitLow: r['rate_limit_low'] === true,
+    })),
     mcp: {
       command: str(stdio['command']) || 'mitoshi mcp',
       reporting: stdio['reporting'] === true,

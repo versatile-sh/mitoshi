@@ -129,7 +129,7 @@ func editJSON(src []byte, p Patch) ([]byte, error) {
 		}
 	}
 	if p.Polling != nil {
-		if err := set("polling", *p.Polling, p.Polling.FastS == 0 && p.Polling.SlowS == 0); err != nil {
+		if err := set("polling", *p.Polling, *p.Polling == (Polling{})); err != nil {
 			return nil, err
 		}
 	}
@@ -248,7 +248,7 @@ func disableBlock(v *[]string) []string {
 }
 
 func pollingBlock(v *Polling) []string {
-	if v == nil || (v.FastS == 0 && v.SlowS == 0) {
+	if v == nil || *v == (Polling{}) {
 		return nil
 	}
 	out := []string{"polling:"}
@@ -257,6 +257,12 @@ func pollingBlock(v *Polling) []string {
 	}
 	if v.SlowS > 0 {
 		out = append(out, "  slow_s: "+strconv.Itoa(v.SlowS))
+	}
+	if v.ReconcileS > 0 {
+		out = append(out, "  reconcile_s: "+strconv.Itoa(v.ReconcileS))
+	}
+	if v.IdleMaxS > 0 {
+		out = append(out, "  idle_max_s: "+strconv.Itoa(v.IdleMaxS))
 	}
 	return out
 }

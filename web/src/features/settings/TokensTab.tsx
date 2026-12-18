@@ -6,6 +6,8 @@ import { useNow } from '../../lib/now'
 import { toProblem } from '../../lib/problem'
 import type { AppConfig } from '../../model/types'
 import { Badge, Banner, Button, Cell, Meter, Note } from '../../ui'
+import { useIntegrationsQuery } from '../integrations/api'
+import { RunSources } from '../integrations/Sources'
 import { useRotateIngestTokenMutation } from './api'
 import { KeyValueList, type KeyValueItem } from './KeyValue'
 import type { SettingsDoc } from './model'
@@ -170,11 +172,17 @@ const IngestToken = ({ doc }: { doc: SettingsDoc }) => {
 
 export const TokensTab = ({ doc }: { doc: SettingsDoc }) => {
   const config = useConfig()
+  const sources = useIntegrationsQuery().data?.sources
   return (
     <div className="st-cols">
       <div className="st-stack">
         <GitHubToken doc={doc} />
         <IngestToken doc={doc} />
+        {sources ? (
+          <Cell title="Run data source" info="Webhook or polling per repository, and the API calls it costs.">
+            <RunSources sources={sources} />
+          </Cell>
+        ) : null}
       </div>
       <Cell title="Session" info="Who you are and how this dashboard is served.">
         <KeyValueList items={sessionItems(config)} />

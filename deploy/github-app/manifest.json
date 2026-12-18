@@ -15,6 +15,7 @@
   "default_events": [
     "workflow_run",
     "workflow_job",
-    "check_run"
+    "check_run",
+    "pull_request"
   ]
 }

@@ -216,3 +216,68 @@ func TestTokenExpiryFallback(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestIngestBacksOffOnFailureAndResetsOnSuccess(t *testing.T) {
+	t.Parallel()
+	srv := &ingestServer{status: 503}
+	ts := httptest.NewServer(srv)
+	t.Cleanup(ts.Close)
+	r := newIngest(ts.URL, staticToken("t"), ts.Client(), newClock().now, &bytes.Buffer{})
+	for _, want := range []time.Duration{10 * time.Second, 20 * time.Second, 40 * time.Second, time.Minute, time.Minute} {
+		r.Push(mk(0, 1, 1))
+		r.flush(context.Background())
+		if r.every != want {
+			t.Fatalf("every = %v, want %v", r.every, want)
+		}
+	}
+	srv.mu.Lock()
+	srv.status = 0
+	srv.mu.Unlock()
+	r.flush(context.Background())
+	if r.every != ingestEvery || len(r.queue) != 0 {
+		t.Fatalf("every = %v queue = %d", r.every, len(r.queue))
+	}
+}
+
+func TestIngestSendsLargeQueueInBoundedChunks(t *testing.T) {
+	t.Parallel()
+	srv := &ingestServer{}
+	ts := httptest.NewServer(srv)
+	t.Cleanup(ts.Close)
+	r := newIngest(ts.URL, staticToken("t"), ts.Client(), newClock().now, &bytes.Buffer{})
+	for i := 0; i < ingestChunk*2+10; i++ {
+		r.Push(mk(i, 1, 1))
+	}
+	r.flush(context.Background())
+	srv.mu.Lock()
+	defer srv.mu.Unlock()
+	if len(srv.batches) != 3 || len(srv.batches[0]) != ingestChunk || len(srv.batches[2]) != 10 {
+		t.Fatalf("batches = %d", len(srv.batches))
+	}
+}
+
+func TestIngestKeepsUnsentChunksWhenOneFails(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	calls := 0
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		calls++
+		n := calls
+		mu.Unlock()
+		if n == 2 {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	t.Cleanup(ts.Close)
+	r := newIngest(ts.URL, staticToken("t"), ts.Client(), newClock().now, &bytes.Buffer{})
+	for i := 0; i < ingestChunk*3; i++ {
+		r.Push(mk(i, 1, 1))
+	}
+	r.flush(context.Background())
+	if len(r.queue) != ingestChunk*2 || r.queue[0].Seq != ingestChunk {
+		t.Fatalf("queue = %d first seq %d", len(r.queue), r.queue[0].Seq)
+	}
+}

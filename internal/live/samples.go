@@ -69,13 +69,14 @@ type mergedSamples struct {
 func (m *mergedSamples) Samples(ctx context.Context, run model.Run) (map[int64][]model.Sample, error) {
 	var out map[int64][]model.Sample
 	var innerErr error
-	if m.inner != nil {
+	pushed := m.pushed.get(run.RunRef)
+	if m.inner != nil && !(run.Status == model.StatusInProgress && len(pushed) > 0) {
 		out, innerErr = m.inner.Samples(ctx, run)
 	}
 	if out == nil {
 		out = make(map[int64][]model.Sample)
 	}
-	for id, extra := range m.pushed.get(run.RunRef) {
+	for id, extra := range pushed {
 		type seen struct {
 			seq int64
 			t   int64

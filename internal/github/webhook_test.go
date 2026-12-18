@@ -2,6 +2,7 @@ package github
 
 import (
 	"testing"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -84,5 +85,67 @@ func TestParseRunURL(t *testing.T) {
 		if (err != nil) != tt.wantErr || repo != tt.repo || id != tt.id || attempt != tt.attempt {
 			t.Errorf("%q: got %q %d %d %v", tt.raw, repo, id, attempt, err)
 		}
+	}
+}
+
+func TestParseHook(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name, event, body string
+		check             func(t *testing.T, h Hook)
+	}{
+		{"run", "workflow_run", `{"action":"in_progress","repository":{"full_name":"o/r"},"workflow_run":{"id":9,"name":"ci","run_attempt":2,"status":"in_progress","head_branch":"main","created_at":"2026-12-18T11:00:00Z","updated_at":"2026-12-18T11:01:00Z"}}`, func(t *testing.T, h Hook) {
+			t.Helper()
+			if h.Run == nil || h.Run.ID != 9 || h.Run.Attempt != 2 || h.Run.Repo != "o/r" || h.Run.Status != model.StatusInProgress || h.Run.Workflow != "ci" || h.Job != nil {
+				t.Fatalf("hook = %+v", h)
+			}
+		}},
+		{"job", "workflow_job", `{"action":"in_progress","repository":{"full_name":"o/r"},"workflow_job":{"id":5,"run_id":9,"run_attempt":2,"name":"test (3)","status":"in_progress","labels":["ubuntu-latest"],"steps":[{"number":1,"name":"Set up job","status":"completed","conclusion":"success"}]}}`, func(t *testing.T, h Hook) {
+			t.Helper()
+			if h.Job == nil || h.Job.ID != 5 || h.Ref.ID != 9 || h.Ref.Attempt != 2 || len(h.Job.Steps) != 1 || h.Job.Group != "test" || h.Job.Index != 3 || h.Run != nil {
+				t.Fatalf("hook = %+v", h)
+			}
+		}},
+		{"check run of actions", "check_run", `{"action":"completed","repository":{"full_name":"o/r"},"check_run":{"id":5,"name":"build","status":"completed","conclusion":"success","details_url":"https://github.com/o/r/actions/runs/9/job/5","app":{"slug":"github-actions"}}}`, func(t *testing.T, h Hook) {
+			t.Helper()
+			if h.Job == nil || h.Job.ID != 5 || h.Ref.ID != 9 || h.Job.Conclusion != model.ConclusionSuccess {
+				t.Fatalf("hook = %+v", h)
+			}
+		}},
+		{"check run of another app", "check_run", `{"repository":{"full_name":"o/r"},"check_run":{"id":5,"details_url":"https://github.com/o/r/actions/runs/9/job/5","app":{"slug":"other"}}}`, func(t *testing.T, h Hook) {
+			t.Helper()
+			if h.Job != nil || h.Repo != "o/r" {
+				t.Fatalf("hook = %+v", h)
+			}
+		}},
+		{"pull request", "pull_request", `{"action":"opened","repository":{"full_name":"o/r"}}`, func(t *testing.T, h Hook) {
+			t.Helper()
+			if h.Repo != "o/r" || h.Action != "opened" || h.Run != nil || h.Job != nil {
+				t.Fatalf("hook = %+v", h)
+			}
+		}},
+		{"job without run id", "workflow_job", `{"repository":{"full_name":"o/r"},"workflow_job":{"id":5}}`, func(t *testing.T, h Hook) {
+			t.Helper()
+			if h.Job != nil || h.Repo != "o/r" {
+				t.Fatalf("hook = %+v", h)
+			}
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			h, ok := ParseHook(tc.event, []byte(tc.body), now)
+			if !ok {
+				t.Fatal("not parsed")
+			}
+			tc.check(t, h)
+		})
+	}
+	if _, ok := ParseHook("ping", []byte(`{"zen":"x"}`), now); ok {
+		t.Fatal("payload without repository parsed")
+	}
+	if _, ok := ParseHook("push", []byte(`{`), now); ok {
+		t.Fatal("invalid JSON parsed")
 	}
 }
