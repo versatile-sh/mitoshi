@@ -202,7 +202,7 @@ func getDiagnosis(ctx context.Context, b DiagnosisReader, args json.RawMessage) 
 		"failures_total": len(d.Failures),
 		"truncated":      len(d.Failures) > len(rows),
 		"annotations":    len(d.Annotations),
-		"notice":         untrustedMsg,
+		"notice":         UntrustedNotice,
 	}, nil
 }
 
@@ -268,7 +268,7 @@ func getInsights(ctx context.Context, b InsightsReader, args json.RawMessage) (a
 		"totals":    rep.Totals,
 		"coverage":  rep.Coverage,
 		"analysed":  rep.Coverage.RunsAnalysed,
-		"notice":    untrustedMsg,
+		"notice":    UntrustedNotice,
 	}, nil
 }
 
@@ -326,7 +326,7 @@ func getTrend(ctx context.Context, b TrendReader, args json.RawMessage) (any, er
 		"values":    values,
 		"points":    rows,
 		"untrusted": map[string]string{"workflow": clipText(a.Workflow, clipLine), "job": clipText(a.Job, clipLine)},
-		"notice":    untrustedMsg,
+		"notice":    UntrustedNotice,
 	}, nil
 }
 
@@ -382,7 +382,7 @@ func searchLogs(ctx context.Context, b LogSearcher, args json.RawMessage) (any, 
 		"total":    res.Total,
 		"returned": len(rows),
 		"coverage": res.Coverage,
-		"notice":   untrustedMsg,
+		"notice":   UntrustedNotice,
 	}, nil
 }
 
@@ -444,6 +444,6 @@ func getPR(ctx context.Context, b PRReader, args json.RawMessage) (any, error) {
 		"untrusted": map[string]string{
 			"title": clipText(pr.Title, clipLine), "author": clipText(pr.Author, clipLine), "branch": clipText(pr.Branch, clipLine), "base": clipText(pr.Base, clipLine),
 		},
-		"notice": untrustedMsg,
+		"notice": UntrustedNotice,
 	}, nil
 }

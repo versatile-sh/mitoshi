@@ -14,7 +14,14 @@ const aiBlock = `"ai": {
      "models": ["claude-opus-5-5", "claude-haiku-5-5"], "fallbacks": "default"},
     {"id": "local", "kind": "openai_compat", "locality": "private", "base_url": "http://vllm.ai.svc:8000/v1", "models": ["m"]}
   ],
-  "default": {"provider": "anthropic", "model": "claude-opus-5-5", "effort": "medium", "fast_model": "claude-haiku-5-5"}
+  "default": {"provider": "anthropic", "model": "claude-opus-5-5", "effort": "medium", "fast_model": "claude-haiku-5-5"},
+  "limits": {"max_tool_calls": 8},
+  "budgets": {"user_day_micro_usd": 5000000, "tenant_day_micro_usd": 50000000},
+  "prices": {
+    "claude-opus-5-5": {"input_micro_usd": 5000000, "output_micro_usd": 25000000},
+    "claude-haiku-5-5": {"input_micro_usd": 1000000, "output_micro_usd": 5000000}
+  },
+  "egress": {"allowed_hosts": ["api.anthropic.com"]}
 }`
 
 func withAI(block string) string {
@@ -41,6 +48,10 @@ func TestParseConfigAIRejectsInvalid(t *testing.T) {
 		{"default provider missing", `"provider": "anthropic", "model"`, `"provider": "nope", "model"`, "not in ai.providers"},
 		{"default model unlisted", `"model": "claude-opus-5-5", "effort"`, `"model": "other", "effort"`, "not listed"},
 		{"bad effort", `"effort": "medium"`, `"effort": "turbo"`, "effort must be"},
+		{"no budgets", `"budgets": {"user_day_micro_usd": 5000000, "tenant_day_micro_usd": 50000000}`, `"budgets": {}`, "budgets"},
+		{"missing price", `"claude-haiku-5-5": {"input_micro_usd": 1000000, "output_micro_usd": 5000000}`, `"x": {"input_micro_usd": 1}`, "needs an entry in ai.prices"},
+		{"fake kind", `"kind": "anthropic"`, `"kind": "fake"`, "for tests only"},
+		{"external base_url off egress", `"fallbacks": "default"`, `"base_url": "https://proxy.example.com"`, "not in ai.egress.allowed_hosts"},
 		{"bad locality", `"locality": "private"`, `"locality": "lan"`, "locality must be"},
 	}
 	for _, tc := range tests {
@@ -65,11 +76,11 @@ func TestBuildProvidersNamesMissingKeyVariableOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
-	_, err = c.AI.BuildProviders(func(string) string { return "" }, slog.New(slog.NewTextHandler(&logs, nil)))
+	_, err = BuildAIProviders(c.AI, func(string) string { return "" }, slog.New(slog.NewTextHandler(&logs, nil)))
 	if err == nil || !strings.Contains(err.Error(), "ANTHROPIC_API_KEY") {
 		t.Fatalf("err = %v", err)
 	}
-	set, err := c.AI.BuildProviders(func(string) string { return "sk-ant-secret-value-123456" }, nil)
+	set, err := BuildAIProviders(c.AI, func(string) string { return "sk-ant-secret-value-123456" }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

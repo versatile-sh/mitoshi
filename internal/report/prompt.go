@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/redact"
 )
 
 const (
@@ -26,39 +27,6 @@ type PromptInput struct {
 	View         model.RunView
 	Failures     []model.Failure
 	WorkflowYAML string
-}
-
-var secretPatterns = []*regexp.Regexp{
-	regexp.MustCompile(`(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}`),
-	regexp.MustCompile(`github_pat_[A-Za-z0-9_]{20,}`),
-	regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`),
-	regexp.MustCompile(`xox[abprs]-[A-Za-z0-9-]{10,}`),
-	regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`),
-	regexp.MustCompile(`(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{16,}`),
-	regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)`),
-	regexp.MustCompile(`(?i)\b((?:[a-z0-9_.-]*)(?:token|secret|password|passwd|api[_-]?key|access[_-]?key))(\s*[:=]\s*)(?:"[^"\n]+"|'[^'\n]+'|[^\s"',;]+)`),
-	regexp.MustCompile(`(?i)(https?://[^/\s:@]+:)[^/\s@]+@`),
-}
-
-// Redact replaces anything that looks like a credential in s with [redacted].
-func Redact(s string) string {
-	for i, re := range secretPatterns {
-		switch i {
-		case 7:
-			s = re.ReplaceAllStringFunc(s, func(m string) string {
-				sub := re.FindStringSubmatch(m)
-				if strings.HasPrefix(strings.TrimSpace(m[len(sub[1])+len(sub[2]):]), "${{") {
-					return m
-				}
-				return sub[1] + sub[2] + "[redacted]"
-			})
-		case 8:
-			s = re.ReplaceAllString(s, "${1}[redacted]@")
-		default:
-			s = re.ReplaceAllString(s, "[redacted]")
-		}
-	}
-	return s
 }
 
 type promptLimits struct {
@@ -80,7 +48,7 @@ var promptLevels = []promptLimits{
 func Prompt(in PromptInput) string {
 	var out string
 	for _, lim := range promptLevels {
-		out = Redact(renderPrompt(in, lim))
+		out = redact.Redact(renderPrompt(in, lim))
 		if len(out) <= promptCharCap {
 			return out
 		}
