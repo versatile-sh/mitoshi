@@ -3,6 +3,7 @@ go = "1.27.3"
 golangci-lint = "2.15.0"
 "go:github.com/versatile-sh/go-lint/cmd/vlint" = "0.4.1"
 "go:github.com/mgechev/revive" = "1.17.1"
+actionlint = "1.7.12"
 
 [tasks.lint-fast]
 description = "Fast tier (pre-commit): goimports and revive on the staged files"
@@ -20,6 +21,15 @@ run = [
 [tasks.test]
 description = "Race tests"
 run = "go test -race -count=1 ./..."
+
+[tasks.web]
+description = "Dashboard typecheck and lint (no tests, no build); run the full pnpm check in web/ before a release"
+dir = "web"
+run = ["pnpm typecheck", "pnpm lint"]
+
+[tasks.deploy]
+description = "Helm lint and template, docker compose config, hadolint and actionlint; tools that are not installed are reported and skipped"
+run = "tools/gate/deploy.sh"
 
 [tasks.semgrep]
 description = "Semgrep on the new findings since the merge base"

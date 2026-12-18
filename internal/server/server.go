@@ -206,6 +206,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerPreferences(mux)
 	s.mountMCP(mux)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
+	mux.HandleFunc("GET /readyz", s.handleReady)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	if s.opt.Auth != nil {
 		mux.HandleFunc("GET /auth/login", s.handleLogin)

@@ -1,9 +1,13 @@
 pre-commit:
-  parallel: true
+  parallel: false
   jobs:
     - name: gofmt
       glob: "*.go"
       run: gofmt -w {staged_files}
+      stage_fixed: true
+    - name: lint-fast
+      glob: "*.go"
+      run: mise run lint-fast
       stage_fixed: true
 
 pre-push:
@@ -12,3 +16,9 @@ pre-push:
   jobs:
     - name: check
       run: mise run check
+    - name: web
+      glob: "web/**"
+      run: mise run web
+    - name: deploy
+      glob: "{deploy/**,action/**,.github/workflows/**,tools/gate/**}"
+      run: mise run deploy

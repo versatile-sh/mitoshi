@@ -79,7 +79,7 @@ claude mcp add mitoshi -- mitoshi mcp
 |---|---|
 | `serve` | Local dashboard of every run of the repositories you name, live, on `127.0.0.1:7788` |
 | `watch` | The same, opened on one run URL |
-| `analyze` | One run to JSON or Markdown; `--fail-on high` exits 1 on a finding at or above that severity |
+| `analyze` | One run to JSON or Markdown; `--fail-on high` exits 3 on a finding at or above that severity |
 | `mcp` | A read-only MCP server on stdio for agents |
 | `server` | The shared team server ([Deploy](#deploy)) |
 

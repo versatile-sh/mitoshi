@@ -193,3 +193,24 @@ func TestMainRejectsBadUsage(t *testing.T) {
 		}
 	}
 }
+
+func TestAppCopyReadsTheAnalysisBeforeTheCommandRuns(t *testing.T) {
+	t.Parallel()
+	a, _, out := testApp(t)
+	a.Init()
+	a.Update(press(a, "enter")().(viewMsg))
+	cmd := press(a, "c")
+	a.st.view = model.RunView{}
+	done := make(chan tea.Msg)
+	go func() { done <- cmd() }()
+	for i := 0; i < 200; i++ {
+		a.Update(tea.WindowSizeMsg{Width: 80 + i%5, Height: 24})
+		a.Update(tickMsg(fixedNow))
+	}
+	if msg := (<-done).(noteMsg); msg.err != "" {
+		t.Fatalf("copy result %+v", msg)
+	}
+	if !strings.HasPrefix(out.String(), "\x1b]52;c;") {
+		t.Fatal("the sequence was not written")
+	}
+}

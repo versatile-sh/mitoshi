@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -28,12 +29,18 @@ type call struct{ method, path, body string }
 type fakeAPI struct {
 	pulls    string
 	comments map[string]string
+	user     string
 	calls    []call
 }
 
 func (f *fakeAPI) GetJSON(_ context.Context, path string, v any) error {
 	raw := "[]"
 	switch {
+	case path == "/user":
+		if f.user == "" {
+			return errors.New("forbidden")
+		}
+		raw = f.user
 	case strings.Contains(path, "/pulls"):
 		raw = f.pulls
 	case strings.Contains(path, "/comments"):
@@ -178,7 +185,7 @@ func TestCommentEditsExisting(t *testing.T) {
 	api := &fakeAPI{
 		pulls: `[{"number":7}]`,
 		comments: map[string]string{
-			"/repos/o/r/issues/7/comments?per_page=100&page=1": fmt.Sprintf(`[{"id":1,"body":"hi"},{"id":42,"body":%q}]`, Marker+"\nold"),
+			"/repos/o/r/issues/7/comments?per_page=100&page=1": fmt.Sprintf(`[{"id":1,"body":"hi"},{"id":42,"body":%q,"user":{"login":"github-actions[bot]","type":"Bot"}}]`, Marker+"\nold"),
 		},
 	}
 	if err := upsertComments(context.Background(), api, "o/r", "abc123", "new"); err != nil {
@@ -239,5 +246,80 @@ func TestExecuteSendsTheRunToNotifierOnce(t *testing.T) {
 	}
 	if c.sent != 1 {
 		t.Fatalf("notifier sends = %d, want 1", c.sent)
+	}
+}
+
+func TestCommentIgnoresAMarkerFromAnotherAuthor(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{
+		pulls: `[{"number":7}]`,
+		user:  `{"login":"mitoshi-bot"}`,
+		comments: map[string]string{
+			"/repos/o/r/issues/7/comments?per_page=100&page=1": fmt.Sprintf(`[{"id":1,"body":%q,"user":{"login":"mallory","type":"User"}},{"id":2,"body":%q,"user":{"login":"mitoshi-bot","type":"Bot"}}]`, Marker+"\nspoof", Marker+"\nold"),
+		},
+	}
+	if err := upsertComments(context.Background(), api, "o/r", "abc123", "new"); err != nil {
+		t.Fatal(err)
+	}
+	if len(api.calls) != 1 || api.calls[0].path != "/repos/o/r/issues/comments/2" {
+		t.Fatalf("calls = %+v", api.calls)
+	}
+}
+
+func TestCommentPostsWhenOnlyAUserOwnsTheMarker(t *testing.T) {
+	t.Parallel()
+	api := &fakeAPI{
+		pulls: `[{"number":7}]`,
+		comments: map[string]string{
+			"/repos/o/r/issues/7/comments?per_page=100&page=1": fmt.Sprintf(`[{"id":1,"body":%q,"user":{"login":"mallory","type":"User"}}]`, Marker+"\nspoof"),
+		},
+	}
+	if err := upsertComments(context.Background(), api, "o/r", "abc123", "new"); err != nil {
+		t.Fatal(err)
+	}
+	if len(api.calls) != 1 || api.calls[0].method != "POST" {
+		t.Fatalf("calls = %+v", api.calls)
+	}
+}
+
+func TestCommentBodyIsCapped(t *testing.T) {
+	t.Parallel()
+	got := capBody(Marker + "\n" + strings.Repeat("row é\n", 30000))
+	if len(got) > maxCommentBytes || !utf8.ValidString(got) || !strings.HasSuffix(got, truncationNote) {
+		t.Fatalf("len=%d valid=%v", len(got), utf8.ValidString(got))
+	}
+	if small := Marker + "\nok"; capBody(small) != small {
+		t.Fatal("a small body changed")
+	}
+}
+
+func TestMarkdownCapsTheFindingsTable(t *testing.T) {
+	t.Parallel()
+	v := syntheticView()
+	v.Analysis.Findings = nil
+	for i := 0; i < maxFindingRows+10; i++ {
+		sev := model.SeverityLow
+		if i == maxFindingRows+9 {
+			sev = model.SeverityCritical
+		}
+		v.Analysis.Findings = append(v.Analysis.Findings, model.Finding{Severity: sev, Detector: fmt.Sprintf("d%d", i)})
+	}
+	md := Markdown(v)
+	if !strings.Contains(md, "and 10 more findings") || !strings.Contains(md, fmt.Sprintf("d%d", maxFindingRows+9)) {
+		t.Fatal("the table must keep the highest severity and report the rest")
+	}
+	if rows := strings.Count(md, "\n| low |"); rows != maxFindingRows-1 {
+		t.Fatalf("low rows = %d", rows)
+	}
+}
+
+func TestExitCodeSeparatesThresholdFromFailure(t *testing.T) {
+	t.Parallel()
+	if exitCode(fmt.Errorf("x: %w", errThreshold)) != exitThreshold || exitCode(errors.New("boom")) != exitFailure {
+		t.Fatal("exit codes mixed up")
+	}
+	var out, errb bytes.Buffer
+	if code := Main(context.Background(), []string{"-h"}, &out, &errb); code != 0 {
+		t.Fatalf("-h = %d", code)
 	}
 }

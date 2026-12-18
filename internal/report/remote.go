@@ -22,7 +22,7 @@ func remoteAnalyze(ctx context.Context, o options, server, repo string, id int64
 	}
 	if err := execute(ctx, o, repo, id, attempt, c, nil, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
-		return 1
+		return exitCode(err)
 	}
 	return 0
 }

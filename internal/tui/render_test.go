@@ -42,6 +42,10 @@ func TestRenderRunsNarrowDegrades(t *testing.T) {
 func TestRenderRunsEmptyStates(t *testing.T) {
 	t.Parallel()
 	s := newState(theme{}, []string{"o/r"})
+	if out := renderRuns(s, 80, 8); !strings.Contains(out, "loading runs") {
+		t.Errorf("unpolled list: %q", out)
+	}
+	s.setRuns("o/r", nil)
 	if out := renderRuns(s, 80, 8); !strings.Contains(out, "no runs yet") {
 		t.Errorf("empty list: %q", out)
 	}

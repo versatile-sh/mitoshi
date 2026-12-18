@@ -31,29 +31,19 @@ type remoteHub struct {
 	runsTick time.Duration
 	viewTick time.Duration
 
-	mu    sync.Mutex
-	runs  map[string][]model.RunSummary
-	tried map[string]bool
+	mu   sync.Mutex
+	runs map[string][]model.RunSummary
 }
 
 func newRemoteHub(ctx context.Context, api remoteAPI) *remoteHub {
-	return &remoteHub{ctx: ctx, api: api, runsTick: remoteRunsEvery, viewTick: remoteViewEvery, runs: map[string][]model.RunSummary{}, tried: map[string]bool{}}
+	return &remoteHub{ctx: ctx, api: api, runsTick: remoteRunsEvery, viewTick: remoteViewEvery, runs: map[string][]model.RunSummary{}}
 }
 
+// Runs returns the rows the poll loop last fetched and never does I/O.
 func (h *remoteHub) Runs(repo string) []model.RunSummary {
 	h.mu.Lock()
-	cached, ok := h.runs[repo]
-	tried := h.tried[repo]
-	h.tried[repo] = true
-	h.mu.Unlock()
-	if ok || tried {
-		return cached
-	}
-	rows, err := h.fetchRuns(h.ctx, repo)
-	if err != nil {
-		return nil
-	}
-	return rows
+	defer h.mu.Unlock()
+	return h.runs[repo]
 }
 
 func (h *remoteHub) fetchRuns(ctx context.Context, repo string) ([]model.RunSummary, error) {

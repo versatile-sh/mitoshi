@@ -32,7 +32,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/stream` | Server-Sent Events: run lists and run views as they change |
 | `POST /api/ingest` | Sampler push (NDJSON) |
 | `POST /api/webhook` | GitHub webhook, server mode only |
-| `GET /healthz`, `GET /metrics` | Liveness and Prometheus text |
+| `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text |
 
 ## Errors
 

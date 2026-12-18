@@ -2,6 +2,7 @@ package local
 
 import (
 	"errors"
+	"regexp"
 	"strconv"
 	"strings"
 )
@@ -9,11 +10,40 @@ import (
 type yamlParser struct {
 	lines []string
 	pos   int
+	tab   int
 }
 
 func parseYAML(src string) (any, error) {
 	p := &yamlParser{lines: strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")}
-	return p.node(-1)
+	if _, text, ok := p.peek(); ok && text == "---" {
+		p.pos++
+	}
+	doc, err := p.node(-1)
+	if p.tab != 0 {
+		return nil, errors.New("yaml: tab indentation is not supported at line " + strconv.Itoa(p.tab))
+	}
+	if err != nil {
+		return nil, err
+	}
+	if _, _, ok := p.peek(); ok {
+		return nil, errors.New("yaml: unexpected content at line " + strconv.Itoa(p.pos+1) + "; check the indentation")
+	}
+	return doc, nil
+}
+
+var anchorOrAlias = regexp.MustCompile(`^[&*][A-Za-z0-9_-]+$`)
+
+func unsupported(v string, line int) error {
+	at := " at line " + strconv.Itoa(line+1)
+	switch {
+	case strings.HasPrefix(v, "{") && strings.HasSuffix(v, "}"):
+		return errors.New("yaml: flow mappings are not supported" + at)
+	case strings.HasPrefix(v, "[") && !strings.HasSuffix(v, "]"):
+		return errors.New("yaml: multi-line flow sequences are not supported" + at)
+	case anchorOrAlias.MatchString(v):
+		return errors.New("yaml: anchors and aliases are not supported" + at)
+	}
+	return nil
 }
 
 func stripComment(s string) string {
@@ -45,6 +75,9 @@ func lineInfo(s string) (int, string, bool) {
 func (p *yamlParser) peek() (int, string, bool) {
 	for p.pos < len(p.lines) {
 		if ind, text, ok := lineInfo(p.lines[p.pos]); ok {
+			if p.tab == 0 && strings.HasPrefix(strings.TrimLeft(p.lines[p.pos], " "), "\t") {
+				p.tab = p.pos + 1
+			}
 			return ind, text, true
 		}
 		p.pos++
@@ -120,6 +153,9 @@ func (p *yamlParser) node(parent int) (any, error) {
 	if _, _, found := splitKey(text); found {
 		return p.mapping(ind)
 	}
+	if err := unsupported(text, p.pos); err != nil {
+		return nil, err
+	}
 	p.pos++
 	return scalar(text), nil
 }
@@ -135,7 +171,11 @@ func (p *yamlParser) mapping(ind int) (map[string]any, error) {
 		if !found {
 			return nil, errors.New("yaml: expected key: value at line " + strconv.Itoa(p.pos+1))
 		}
+		line := p.pos
 		p.pos++
+		if _, dup := m[key]; dup {
+			return nil, errors.New("yaml: duplicate key " + strconv.Quote(key) + " at line " + strconv.Itoa(line+1))
+		}
 		var v any
 		var err error
 		switch {
@@ -150,7 +190,9 @@ func (p *yamlParser) mapping(ind int) (map[string]any, error) {
 		case isBlockHeader(val):
 			v = p.block(ind, val)
 		default:
-			v = scalar(val)
+			if err = unsupported(val, line); err == nil {
+				v = scalar(val)
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -180,6 +222,9 @@ func (p *yamlParser) seq(ind int) ([]any, error) {
 			p.pos++
 			out = append(out, p.block(ind, rest))
 		default:
+			if err := unsupported(rest, p.pos); err != nil {
+				return nil, err
+			}
 			if _, _, found := splitKey(rest); found {
 				p.lines[p.pos] = strings.Repeat(" ", offset) + rest
 				m, err := p.mapping(offset)

@@ -95,6 +95,9 @@ func renderRuns(s state, w, h int) string {
 	body := h - len(lines) - 1
 	if len(rows) == 0 {
 		msg := "no runs yet"
+		if total == 0 && !s.allPolled() {
+			msg = "loading runs"
+		}
 		if total > 0 {
 			msg = "no runs match the filter"
 		}
@@ -274,4 +277,13 @@ func helpLines(t theme, sc screen) []string {
 		lines = append(lines, "  "+fit(r[0], 16)+t.dim(r[1]))
 	}
 	return lines
+}
+
+func (s state) allPolled() bool {
+	for _, r := range s.repos {
+		if !s.polled[r] {
+			return false
+		}
+	}
+	return true
 }
