@@ -79,7 +79,7 @@ from_source() {
   step "$reason; building the main branch from source with go install"
   mkdir -p "$dir" 2>/dev/null || die "cannot create $dir; pick a directory you own with -b <dir>"
   GOBIN=$dir go install "github.com/$repo/cmd/mitoshi@main" || die "go install failed"
-  ok "installed mitoshi to $shown (built from main, not a release: nothing was checksum-verified)"
+  ok "installed mitoshi to $shown (built from main: no dashboard, not a release, nothing was checksum-verified)"
 }
 
 finish() {

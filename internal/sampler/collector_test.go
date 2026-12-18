@@ -43,3 +43,13 @@ func TestCPUDelta(t *testing.T) {
 		t.Fatal("no time elapsed must be unavailable")
 	}
 }
+
+func TestCPUDeltaIgnoresCountersThatWentBackwards(t *testing.T) {
+	t.Parallel()
+	prev := cpuTimes{user: 100, system: 50, idle: 800, iowait: 60}
+	cur := cpuTimes{user: 200, system: 100, idle: 1550, iowait: 55}
+	r, ok := cpuDelta(prev, cur)
+	if !ok || r.iowait != 0 || r.busy < 0 || r.busy > 100 {
+		t.Fatalf("got %+v %v", r, ok)
+	}
+}

@@ -18,6 +18,8 @@ trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
 stamp=$(git log -1 --format=%ct "v$v")
 export SOURCE_DATE_EPOCH="$stamp"
 export GOENV=off GOWORK=off CGO_ENABLED=0 GOBIN='' GOTOOLCHAIN=local GOFLAGS=-mod=readonly GOPATH=$work/gopath GOMODCACHE=$work/modcache
+commit=$(git rev-parse "v$v^{commit}")
+ldflags="-w -X main.version=v$v -X github.com/versatile-sh/mitoshi/internal/mcp.version=v$v -X github.com/versatile-sh/mitoshi/internal/server.buildVersion=v$v -X github.com/versatile-sh/mitoshi/internal/server.buildCommit=$commit"
 host=$(go env GOHOSTOS)_$(go env GOHOSTARCH)
 mkdir -p "$work/src" "$work/stage"
 git archive "v$v" | tar -x -C "$work/src"
@@ -30,7 +32,7 @@ for os in ${RELEASE_OS:-linux darwin windows}; do
     exe=$product
     [[ $os == windows ]] && exe=$product.exe
     mkdir -p "$work/stage/$name"
-    GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-w -X main.version=v$v" -o "$work/stage/$name/$exe" ./cmd/mitoshi
+    GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "$ldflags" -o "$work/stage/$name/$exe" ./cmd/mitoshi
     for f in LICENSE README.md SECURITY.md; do git show "v$v:$f" >"$work/stage/$name/$f"; done
   done
 done

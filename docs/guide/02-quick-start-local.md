@@ -9,8 +9,11 @@ There is no published release yet. Build from source with Go 1.27:
 ```sh
 git clone https://github.com/versatile-sh/mitoshi
 cd mitoshi
+(cd web && pnpm install --frozen-lockfile && pnpm build)
 go build ./cmd/mitoshi
 ```
+
+The `pnpm build` step generates the dashboard that `mitoshi serve` embeds. Without it the binary still runs `analyze`, `run`, `tui` and `mcp`, but serves no web UI.
 
 ## 2. Give it a token
 

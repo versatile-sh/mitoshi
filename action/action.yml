@@ -17,6 +17,9 @@ inputs:
   endpoint:
     description: ingest server URL, for relay otlp
     default: ""
+  audience:
+    description: OIDC audience of the ingest token, for relay otlp; must equal oidc.audience of the server (the server default is mitoshi)
+    default: mitoshi
   interval:
     description: time between samples
     default: 2s
@@ -59,12 +62,14 @@ runs:
         MITOSHI_CACHE: ${{ runner.tool_cache }}/mitoshi
         MITOSHI_RELAY: ${{ inputs.relay }}
         MITOSHI_ENDPOINT: ${{ inputs.endpoint }}
+        MITOSHI_AUDIENCE: ${{ inputs.audience }}
         MITOSHI_INTERVAL: ${{ inputs.interval }}
         MITOSHI_PROGRESS_FILE: ${{ inputs.progress-file }}
         MITOSHI_PROGRESS_FORMAT: ${{ inputs.progress-format }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
-        bin="$(command -v mitoshi || true)"
+        bin=""
+        if [ -z "$MITOSHI_VERSION" ]; then bin="$(command -v mitoshi || true)"; fi
         if [ -z "$bin" ] && [ -n "$MITOSHI_VERSION" ]; then
           bin="$(bash "$MITOSHI_ACTION_ROOT/action/fetch.sh" "$MITOSHI_VERSION" "$MITOSHI_CACHE" || true)"
           if [ -z "$bin" ]; then
@@ -87,6 +92,7 @@ runs:
         echo "$bin" > "$RUNNER_TEMP/mitoshi-bin"
         args=(sample --background --interval "$MITOSHI_INTERVAL" --relay "$MITOSHI_RELAY" --progress-format "$MITOSHI_PROGRESS_FORMAT")
         if [ -n "$MITOSHI_ENDPOINT" ]; then args+=(--endpoint "$MITOSHI_ENDPOINT"); fi
+        if [ -n "$MITOSHI_AUDIENCE" ]; then args+=(--audience "$MITOSHI_AUDIENCE"); fi
         if [ -n "$MITOSHI_PROGRESS_FILE" ]; then args+=(--progress-file "$MITOSHI_PROGRESS_FILE"); fi
         "$bin" "${args[@]}" || true
     - if: inputs.command == 'mark'

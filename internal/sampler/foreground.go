@@ -75,7 +75,7 @@ func buildRelay(ctx context.Context, cfg config, getenv func(string) string, api
 			return noneRelay{}
 		}
 		client := &http.Client{Timeout: 10 * time.Second}
-		tokens, err := NewTokenSource(getenv, client, now)
+		tokens, err := NewTokenSource(getenv, client, now, cfg.audience)
 		if err != nil {
 			warnf(warn, "%v; using the artifact only", err)
 			return noneRelay{}

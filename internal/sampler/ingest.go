@@ -23,21 +23,22 @@ const (
 )
 
 type ingest struct {
-	url    string
-	tokens TokenSource
-	client *http.Client
-	now    func() time.Time
-	every  time.Duration
-	base   time.Duration
-	warn   io.Writer
-	max    int
-	mu     sync.Mutex
-	queue  []model.Sample
-	last   time.Time
-	failed bool
-	kick   chan struct{}
-	stop   chan struct{}
-	done   chan struct{}
+	url     string
+	tokens  TokenSource
+	client  *http.Client
+	now     func() time.Time
+	every   time.Duration
+	base    time.Duration
+	warn    io.Writer
+	max     int
+	mu      sync.Mutex
+	queue   []model.Sample
+	last    time.Time
+	failed  bool
+	lastErr string
+	kick    chan struct{}
+	stop    chan struct{}
+	done    chan struct{}
 }
 
 // NewIngestRelay returns a Relay that POSTs NDJSON batches to endpoint/api/ingest every 5 s while the job runs.
@@ -103,11 +104,12 @@ func (r *ingest) flush(ctx context.Context) {
 		if err := r.post(ctx, batch[:n]); err != nil {
 			r.requeue(batch)
 			r.mu.Lock()
-			first := !r.failed
+			changed := !r.failed || r.lastErr != err.Error()
 			r.failed = true
+			r.lastErr = err.Error()
 			r.every = min(r.every*2, ingestMaxEvery)
 			r.mu.Unlock()
-			if first {
+			if changed {
 				warnf(r.warn, "ingest push failed: %v", err)
 			}
 			return

@@ -1,0 +1,5 @@
+.git
+**/node_modules
+web/static
+**/.env*
+e2e

@@ -25,12 +25,6 @@ services:
         read_only: true
         bind:
           create_host_path: false
-      - type: bind
-        source: ${MITOSHI_APP_KEY_FILE:-./github-app.pem}
-        target: /run/secrets/github-app.pem
-        read_only: true
-        bind:
-          create_host_path: false
     read_only: true
     tmpfs:
       - /tmp
