@@ -61,7 +61,7 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.metrics.streams.Add(1) > int64(s.opt.MaxStreams) {
 		s.metrics.streams.Add(-1)
-		writeErr(w, http.StatusServiceUnavailable, "too many streams")
+		writeProblem(w, r, http.StatusServiceUnavailable, "too many streams")
 		return
 	}
 	defer s.metrics.streams.Add(-1)
@@ -70,7 +70,7 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	first, err := s.snapshot(r.Context(), repo, id, attempt)
 	if err != nil {
 		s.log.Warn("snapshot failed", "repo", repo, "run", id, "err", err.Error())
-		writeErr(w, http.StatusBadGateway, "run unavailable")
+		writeProblem(w, r, http.StatusBadGateway, "run unavailable")
 		return
 	}
 	rc := http.NewResponseController(w)

@@ -377,3 +377,39 @@ func TestServeLocalOnlyWithoutToken(t *testing.T) {
 		t.Fatalf("notice missing: %q", errb.String())
 	}
 }
+
+func TestIngestFollowsNewLocalRepoBeforeIngesting(t *testing.T) {
+	t.Parallel()
+	hub := newFakeHub()
+	var order []string
+	deps := Deps{Hub: hub, UI: testUI, Follow: func(repo string) bool {
+		order = append(order, "follow "+repo+" after "+fmt.Sprint(len(hub.ingested)))
+		return true
+	}}
+	s := New(deps, Options{Mode: ModeLocal, Repos: []string{"o/r"}, IngestToken: "secret", LocalRuns: true})
+	rec := postIngest(s.Handler(), "/api/ingest?repo=local/app&run_id=5&run_attempt=1", "secret", ndjson(`{"job_id":1,"seq":1}`))
+	if rec.Code != http.StatusAccepted || len(order) != 1 || order[0] != "follow local/app after 0" {
+		t.Fatalf("code=%d order=%v", rec.Code, order)
+	}
+	postIngest(s.Handler(), "/api/ingest?repo=o/r&run_id=5&run_attempt=1", "secret", ndjson(`{"job_id":1,"seq":1}`))
+	if len(order) != 1 {
+		t.Fatalf("github repo followed: %v", order)
+	}
+}
+
+func TestTokenNoticeHidesTokenWhenFileWritten(t *testing.T) {
+	t.Parallel()
+	if got := tokenNotice("/run/user/1/versatile-actions/ingest-token", "s3cret"); strings.Contains(got, "s3cret") || !strings.Contains(got, "/run/user/1/versatile-actions/ingest-token") {
+		t.Fatalf("notice = %q", got)
+	}
+	if got := tokenNotice("", "s3cret"); !strings.Contains(got, "s3cret") {
+		t.Fatalf("fallback notice = %q", got)
+	}
+}
+
+func TestLocalDiscoveryIsFasterThanSlowPoll(t *testing.T) {
+	t.Parallel()
+	if localDiscoverEvery > 5*time.Second {
+		t.Fatalf("local discovery every %s", localDiscoverEvery)
+	}
+}

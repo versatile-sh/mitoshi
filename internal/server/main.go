@@ -176,9 +176,11 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	var remoteSrc model.Source = disabledSource{}
 	var remoteSamples model.SampleSource = disabledSource{}
 	var rate func() int
+	var prs model.PRSource
 	if token != "" {
 		client := github.NewClient(token, f.apiURL)
 		remoteSrc, remoteSamples, rate = github.NewSource(client), sampler.GitHubSamples(client), client.RateRemaining
+		prs = github.NewPRSource(client)
 	}
 	src := sourceMux{local: localSrc, remote: remoteSrc}
 	samples := sampleMux{local: localSamples, remote: remoteSamples}
@@ -205,23 +207,24 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate,
 		Logger: newLogger(stderr), LocalStore: lst, ExtraRepos: hub.Repos,
+		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add,
 	}, opt)
 	log := newLogger(stderr)
 	tokenPath, removeToken, err := publishToken(os.Getenv, os.Getuid(), opt.IngestToken)
 	if err != nil {
 		log.Warn("ingest token file not written", "err", err.Error())
+		tokenPath = ""
 	} else {
 		defer removeToken()
-		say(stdout, "ingest token file:", tokenPath)
 	}
-	follow(ctx, f.slow, localRepoLister(stateDir), hub.Add, log)
+	follow(ctx, min(f.slow, localDiscoverEvery), localRepoLister(stateDir), hub.Add, log)
 	base := "http://" + localHost(ln.Addr().String())
 	landing := base + "/" + fragment
 	say(stdout, "versatile-actions listening on", base)
 	if opt.AccessToken != "" {
 		say(stdout, "open once to sign in this browser:", base+"/?access="+opt.AccessToken)
 	}
-	say(stdout, "sampler ingest token (set as VERSATILE_ACTIONS_INGEST_TOKEN on a self-hosted runner):", opt.IngestToken)
+	say(stdout, tokenNotice(tokenPath, opt.IngestToken))
 	if fragment != "" {
 		say(stdout, landing)
 	}
@@ -237,6 +240,20 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	return 0
+}
+
+const localDiscoverEvery = 2 * time.Second
+
+func tokenNotice(path, token string) string {
+	if path != "" {
+		return "ingest token file: " + path
+	}
+	return "sampler ingest token (set as VERSATILE_ACTIONS_INGEST_TOKEN on a self-hosted runner): " + token
+}
+
+func workflowsOf(src model.Source) model.WorkflowSource {
+	ws, _ := src.(model.WorkflowSource)
+	return ws
 }
 
 func localHost(addr string) string {

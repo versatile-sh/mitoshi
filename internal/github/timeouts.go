@@ -14,30 +14,26 @@ import (
 
 const timeoutCacheLimit = 256
 
-type jobTimeout struct {
-	id      string
-	name    string
-	minutes int
-}
+type jobDef = model.WorkflowJob
 
 type timeoutCache struct {
 	mu    sync.Mutex
-	items map[string][]jobTimeout
+	items map[string][]jobDef
 	order []string
 }
 
 func newTimeoutCache() *timeoutCache {
-	return &timeoutCache{items: make(map[string][]jobTimeout)}
+	return &timeoutCache{items: make(map[string][]jobDef)}
 }
 
-func (c *timeoutCache) get(key string) ([]jobTimeout, bool) {
+func (c *timeoutCache) get(key string) ([]jobDef, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	v, ok := c.items[key]
 	return v, ok
 }
 
-func (c *timeoutCache) put(key string, v []jobTimeout) {
+func (c *timeoutCache) put(key string, v []jobDef) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, ok := c.items[key]; !ok {
@@ -58,7 +54,7 @@ func escapePath(p string) string {
 	return strings.Join(parts, "/")
 }
 
-func (s *source) fetchTimeouts(ctx context.Context, run model.Run) ([]jobTimeout, error) {
+func (s *source) fetchDefs(ctx context.Context, run model.Run) ([]jobDef, error) {
 	if run.WorkflowPath == "" || run.SHA == "" {
 		return nil, errors.New("github: run has no workflow path or sha")
 	}
@@ -81,60 +77,60 @@ func (s *source) fetchTimeouts(ctx context.Context, run model.Run) ([]jobTimeout
 	if err != nil {
 		return nil, errors.New("github: decoding workflow content failed")
 	}
-	return parseJobTimeouts(string(raw)), nil
+	return parseJobDefs(string(raw)), nil
+}
+
+func (s *source) defs(ctx context.Context, run model.Run) ([]jobDef, error) {
+	if run.WorkflowPath == "" || run.SHA == "" {
+		return nil, errors.New("github: run has no workflow path or sha")
+	}
+	key := run.Repo + "\x00" + run.WorkflowPath + "\x00" + run.SHA
+	if defs, ok := s.tmo.get(key); ok {
+		return defs, nil
+	}
+	defs, err := s.fetchDefs(ctx, run)
+	if err != nil {
+		var api *APIError
+		if !errors.As(err, &api) || api.Status != 404 {
+			return nil, err
+		}
+		defs = nil
+	}
+	s.tmo.put(key, defs)
+	return defs, nil
 }
 
 func (s *source) applyTimeouts(ctx context.Context, r *model.Run) {
-	if len(r.Jobs) == 0 || r.WorkflowPath == "" || r.SHA == "" {
+	if len(r.Jobs) == 0 {
 		return
 	}
-	key := r.Repo + "\x00" + r.WorkflowPath + "\x00" + r.SHA
-	defs, ok := s.tmo.get(key)
-	if !ok {
-		var err error
-		defs, err = s.fetchTimeouts(ctx, *r)
-		if err != nil {
-			var api *APIError
-			if !errors.As(err, &api) || api.Status != 404 {
-				return
-			}
-			defs = nil
-		}
-		s.tmo.put(key, defs)
+	defs, err := s.defs(ctx, *r)
+	if err != nil {
+		return
 	}
+	timed := timedDefs(defs)
 	for i := range r.Jobs {
-		if m := matchTimeout(defs, r.Jobs[i].Name); m > 0 {
+		if m := matchTimeout(timed, r.Jobs[i].Name); m > 0 {
 			r.Jobs[i].TimeoutMinutes = m
 		}
 	}
 }
 
-func matchTimeout(defs []jobTimeout, jobName string) int {
-	base := jobName
-	if i := strings.Index(jobName, " ("); i > 0 && strings.HasSuffix(jobName, ")") {
-		base = jobName[:i]
-	}
+func timedDefs(defs []jobDef) []jobDef {
+	var out []jobDef
 	for _, d := range defs {
-		if d.name == jobName || d.name == base {
-			return d.minutes
+		if !d.Reusable && d.TimeoutMinutes > 0 {
+			out = append(out, d)
 		}
 	}
-	for _, d := range defs {
-		if d.id == jobName || d.id == base {
-			return d.minutes
-		}
+	return out
+}
+
+func matchTimeout(defs []jobDef, jobName string) int {
+	if d := model.MatchWorkflowJob(defs, jobName); d != nil {
+		return d.TimeoutMinutes
 	}
-	best, bestLen := 0, 0
-	for _, d := range defs {
-		pre, _, ok := strings.Cut(d.name, "${{")
-		if !ok || strings.TrimSpace(pre) == "" {
-			continue
-		}
-		if strings.HasPrefix(jobName, pre) && len(pre) > bestLen {
-			best, bestLen = d.minutes, len(pre)
-		}
-	}
-	return best
+	return 0
 }
 
 func yamlScalar(v string) string {
@@ -153,19 +149,35 @@ func lineIndent(l string) (int, string) {
 	return len(l) - len(t), strings.TrimRight(t, " \t\r")
 }
 
-func parseJobTimeouts(src string) []jobTimeout {
-	var out []jobTimeout
+func parseJobTimeouts(src string) []jobDef { return timedDefs(parseJobDefs(src)) }
+
+func parseNeedsList(v string) []string {
+	v = strings.TrimSpace(v)
+	if len(v) >= 2 && v[0] == '[' && strings.HasSuffix(v, "]") {
+		v = v[1 : len(v)-1]
+	}
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = yamlScalar(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func parseJobDefs(src string) []jobDef {
+	var out []jobDef
 	lines := strings.Split(src, "\n")
 	inJobs := false
 	jobsIndent, idIndent, keyIndent := -1, -1, -1
-	var cur *jobTimeout
-	reusable := false
+	var cur *jobDef
+	inNeeds := false
 	flush := func() {
-		if cur != nil && !reusable && cur.minutes > 0 {
+		if cur != nil {
 			out = append(out, *cur)
 		}
 		cur = nil
-		reusable = false
+		inNeeds = false
 	}
 	for _, l := range lines {
 		ind, t := lineIndent(l)
@@ -193,7 +205,7 @@ func parseJobTimeouts(src string) []jobTimeout {
 				continue
 			}
 			id = yamlScalar(id)
-			cur = &jobTimeout{id: id}
+			cur = &jobDef{ID: id}
 			keyIndent = -1
 			continue
 		}
@@ -203,22 +215,38 @@ func parseJobTimeouts(src string) []jobTimeout {
 		if keyIndent < 0 {
 			keyIndent = ind
 		}
+		if inNeeds && (ind > keyIndent || strings.HasPrefix(t, "- ")) {
+			if item, ok := strings.CutPrefix(t, "- "); ok {
+				if n := yamlScalar(item); n != "" {
+					cur.Needs = append(cur.Needs, n)
+				}
+			}
+			continue
+		}
 		if ind != keyIndent {
 			continue
 		}
+		inNeeds = false
 		k, v, ok := strings.Cut(t, ":")
 		if !ok {
 			continue
 		}
+		raw := v
 		v = yamlScalar(v)
 		switch k {
 		case "name":
-			cur.name = v
+			cur.Name = v
 		case "uses":
-			reusable = true
+			cur.Reusable = true
+		case "needs":
+			if strings.TrimSpace(raw) == "" {
+				inNeeds = true
+			} else {
+				cur.Needs = append(cur.Needs, parseNeedsList(yamlScalar(raw))...)
+			}
 		case "timeout-minutes":
 			if n, err := strconv.Atoi(v); err == nil && n > 0 {
-				cur.minutes = n
+				cur.TimeoutMinutes = n
 			}
 		}
 	}

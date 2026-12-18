@@ -36,7 +36,7 @@ func contentType(name string) string {
 
 func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/auth/") {
-		writeErr(w, http.StatusNotFound, "not found")
+		writeProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
 	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
@@ -46,12 +46,12 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	data, err := fs.ReadFile(h.fsys, name)
 	if err != nil {
 		if path.Ext(name) != "" {
-			writeErr(w, http.StatusNotFound, "not found")
+			writeProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 		name = "index.html"
 		if data, err = fs.ReadFile(h.fsys, name); err != nil {
-			writeErr(w, http.StatusNotFound, "not found")
+			writeProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 	}

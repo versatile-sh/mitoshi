@@ -42,7 +42,7 @@ func hostAllowed(host, port string) bool {
 func hostGuard(port string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !hostAllowed(r.Host, port) {
-			writeErr(w, http.StatusForbidden, "host not allowed")
+			writeProblem(w, r, http.StatusForbidden, "host not allowed")
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -114,7 +114,7 @@ func (g *accessGate) wrap(next http.Handler) http.Handler {
 				return
 			}
 		}
-		writeErr(w, http.StatusUnauthorized, "access token required")
+		writeProblem(w, r, http.StatusUnauthorized, "access token required")
 	})
 }
 

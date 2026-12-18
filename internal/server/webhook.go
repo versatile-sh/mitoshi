@@ -25,7 +25,7 @@ func (s *Server) audit(ctx context.Context, actor, action, target, detail string
 
 func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Mode != ModeServer || len(s.opt.WebhookSecret) == 0 {
-		writeErr(w, http.StatusNotFound, "not found")
+		writeProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxWebhookBody))
@@ -33,16 +33,16 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
 			s.metrics.webhook("too_large")
-			writeErr(w, http.StatusRequestEntityTooLarge, "body too large")
+			writeProblem(w, r, http.StatusRequestEntityTooLarge, "body too large")
 			return
 		}
 		s.metrics.webhook("unreadable")
-		writeErr(w, http.StatusBadRequest, "unreadable body")
+		writeProblem(w, r, http.StatusBadRequest, "unreadable body")
 		return
 	}
 	if !github.VerifyWebhook(s.opt.WebhookSecret, body, r.Header.Get("X-Hub-Signature-256")) {
 		s.metrics.webhook("bad_signature")
-		writeErr(w, http.StatusUnauthorized, "bad signature")
+		writeProblem(w, r, http.StatusUnauthorized, "bad signature")
 		return
 	}
 	delivery := r.Header.Get("X-GitHub-Delivery")

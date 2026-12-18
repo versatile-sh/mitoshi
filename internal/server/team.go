@@ -35,6 +35,7 @@ type rotating struct {
 	client  *github.Client
 	source  model.Source
 	samples model.SampleSource
+	prs     model.PRSource
 }
 
 func (r *rotating) get(ctx context.Context) (model.Source, model.SampleSource, error) {
@@ -49,8 +50,70 @@ func (r *rotating) get(ctx context.Context) (model.Source, model.SampleSource, e
 		r.client = github.NewClient(t, r.apiURL)
 		r.source = github.NewSource(r.client)
 		r.samples = sampler.GitHubSamples(r.client)
+		r.prs = github.NewPRSource(r.client)
 	}
 	return r.source, r.samples, nil
+}
+
+func (r *rotating) prSource(ctx context.Context) (model.PRSource, error) {
+	if _, _, err := r.get(ctx); err != nil {
+		return nil, err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.prs, nil
+}
+
+func (r *rotating) PullRequests(ctx context.Context, repo, state string, limit int) ([]model.PRSummary, error) {
+	p, err := r.prSource(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return p.PullRequests(ctx, repo, state, limit)
+}
+
+func (r *rotating) PullRequest(ctx context.Context, repo string, number int) (model.PRSummary, error) {
+	p, err := r.prSource(ctx)
+	if err != nil {
+		return model.PRSummary{}, err
+	}
+	return p.PullRequest(ctx, repo, number)
+}
+
+func (r *rotating) Checks(ctx context.Context, repo, sha, base string) ([]model.Check, error) {
+	p, err := r.prSource(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return p.Checks(ctx, repo, sha, base)
+}
+
+func (r *rotating) OpenPRCount(ctx context.Context, repo string) (int, error) {
+	p, err := r.prSource(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return p.OpenPRCount(ctx, repo)
+}
+
+func (r *rotating) DefaultBranch(ctx context.Context, repo string) (string, error) {
+	p, err := r.prSource(ctx)
+	if err != nil {
+		return "", err
+	}
+	return p.DefaultBranch(ctx, repo)
+}
+
+func (r *rotating) WorkflowJobs(ctx context.Context, run model.Run) ([]model.WorkflowJob, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ws, ok := src.(model.WorkflowSource)
+	if !ok {
+		return nil, nil
+	}
+	return ws.WorkflowJobs(ctx, run)
 }
 
 func (r *rotating) rate() int {
@@ -254,7 +317,10 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
 	}
-	srv := New(Deps{Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos}, opt)
+	srv := New(Deps{
+		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos,
+		PRs: src, Workflows: src,
+	}, opt)
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		say(stderr, "versatile-actions:", err)

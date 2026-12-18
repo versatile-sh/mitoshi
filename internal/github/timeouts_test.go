@@ -47,7 +47,7 @@ func TestParseJobTimeouts(t *testing.T) {
 	defs := parseJobTimeouts(timeoutWorkflow)
 	got := map[string]int{}
 	for _, d := range defs {
-		got[d.id] = d.minutes
+		got[d.ID] = d.TimeoutMinutes
 	}
 	want := map[string]int{"lint": 10, "portability": 30, "named": 45}
 	if len(got) != len(want) {
@@ -148,5 +148,103 @@ func TestApplyTimeoutsFetchErrorTolerated(t *testing.T) {
 		if len(r.Jobs) != 3 {
 			t.Fatalf("jobs lost")
 		}
+	}
+}
+
+const needsWorkflow = `name: CI
+jobs:
+  build:
+    runs-on: ubuntu-latest
+  lint:
+    needs: build
+    runs-on: ubuntu-latest
+  test:
+    needs: [build, "lint"] # both
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        shard: [1, 2]
+  integ:
+    runs-on: ubuntu-latest
+    needs:
+      - test
+      - 'lint'
+    timeout-minutes: 20
+  deploy:
+    needs:
+    - integ
+    uses: ./.github/workflows/deploy.yml
+`
+
+func TestParseJobDefsNeeds(t *testing.T) {
+	t.Parallel()
+	got := map[string][]string{}
+	for _, d := range parseJobDefs(needsWorkflow) {
+		got[d.ID] = d.Needs
+	}
+	want := map[string][]string{
+		"build": nil, "lint": {"build"}, "test": {"build", "lint"}, "integ": {"test", "lint"}, "deploy": {"integ"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v", got)
+	}
+	for id, needs := range want {
+		if len(got[id]) != len(needs) {
+			t.Errorf("%s: got %v want %v", id, got[id], needs)
+			continue
+		}
+		for i := range needs {
+			if got[id][i] != needs[i] {
+				t.Errorf("%s: got %v want %v", id, got[id], needs)
+			}
+		}
+	}
+	timed := parseJobTimeouts(needsWorkflow)
+	if len(timed) != 1 || timed[0].ID != "integ" || timed[0].TimeoutMinutes != 20 {
+		t.Fatalf("timed = %+v", timed)
+	}
+}
+
+func TestWorkflowJobsShareOneFetchWithTimeouts(t *testing.T) {
+	t.Parallel()
+	var hits atomic.Int32
+	srv := httptest.NewServer(contentsHandler(&hits, http.StatusOK))
+	t.Cleanup(srv.Close)
+	s := NewSource(NewClient("t", srv.URL)).(*source)
+	run := timeoutRun()
+	s.applyTimeouts(context.Background(), &run)
+	defs, err := s.WorkflowJobs(context.Background(), timeoutRun())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, d := range defs {
+		ids[d.ID] = true
+	}
+	if !ids["untimed"] || !ids["caller"] || !ids["lint"] {
+		t.Fatalf("defs = %+v", defs)
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("contents fetched %d times, want 1", hits.Load())
+	}
+}
+
+func TestWorkflowJobsMissingFileIsEmptyAndCached(t *testing.T) {
+	t.Parallel()
+	var hits atomic.Int32
+	srv := httptest.NewServer(contentsHandler(&hits, http.StatusNotFound))
+	t.Cleanup(srv.Close)
+	s := NewSource(NewClient("t", srv.URL)).(*source)
+	for range 2 {
+		defs, err := s.WorkflowJobs(context.Background(), timeoutRun())
+		if err != nil || len(defs) != 0 {
+			t.Fatalf("defs=%v err=%v", defs, err)
+		}
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("hits = %d", hits.Load())
+	}
+	if _, err := s.WorkflowJobs(context.Background(), model.Run{}); err == nil {
+		t.Fatal("run without workflow path accepted")
 	}
 }
