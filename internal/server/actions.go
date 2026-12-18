@@ -10,11 +10,14 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/export"
+	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
 )
 
 type actions struct {
 	n *notify.Notifier
+	x *export.Exporter
 
 	mu      sync.Mutex
 	cfg     *config.Config
@@ -30,7 +33,12 @@ func loadActions(ctx context.Context, path, dir string, stderr io.Writer) (*acti
 	if err != nil {
 		return nil, err
 	}
-	return &actions{cfg: cfg, n: n}, nil
+	x, err := cfg.Exporter(ctx, export.Options{Getenv: os.Getenv, Now: time.Now, Logger: newLogger(stderr)})
+	if err != nil {
+		n.Close()
+		return nil, err
+	}
+	return &actions{cfg: cfg, n: n, x: x}, nil
 }
 
 func (a *actions) configure(e *engine.Engine) error {
@@ -39,6 +47,13 @@ func (a *actions) configure(e *engine.Engine) error {
 	a.engines = append(a.engines, e)
 	a.mu.Unlock()
 	return cfg.Configure(e, a.n)
+}
+
+func (a *actions) completed(e *engine.Engine) func(model.RunView) {
+	if a.x == nil {
+		return nil
+	}
+	return func(v model.RunView) { a.x.Observe(v, e.Prices.Run(v.Run, v.At)) }
 }
 
 func (a *actions) reconfigure(next *config.Config) error {
@@ -58,4 +73,7 @@ func (a *actions) reconfigure(next *config.Config) error {
 	return nil
 }
 
-func (a *actions) close() { a.n.Close() }
+func (a *actions) close() {
+	a.n.Close()
+	a.x.Close()
+}

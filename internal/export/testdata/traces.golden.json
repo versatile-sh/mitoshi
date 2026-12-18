@@ -1,0 +1,417 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "mitoshi"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "mitoshi"
+          },
+          "spans": [
+            {
+              "attributes": [
+                {
+                  "key": "cicd.pipeline.name",
+                  "value": {
+                    "stringValue": "ci"
+                  }
+                },
+                {
+                  "key": "cicd.pipeline.run.id",
+                  "value": {
+                    "intValue": "4242"
+                  }
+                },
+                {
+                  "key": "cicd.pipeline.run.attempt",
+                  "value": {
+                    "intValue": "2"
+                  }
+                },
+                {
+                  "key": "cicd.pipeline.result",
+                  "value": {
+                    "stringValue": "failure"
+                  }
+                },
+                {
+                  "key": "vcs.repository.name",
+                  "value": {
+                    "stringValue": "acme/app"
+                  }
+                },
+                {
+                  "key": "vcs.ref.head.name",
+                  "value": {
+                    "stringValue": "main"
+                  }
+                },
+                {
+                  "key": "mitoshi.run.event",
+                  "value": {
+                    "stringValue": "push"
+                  }
+                },
+                {
+                  "key": "mitoshi.run.url",
+                  "value": {
+                    "stringValue": "https://github.com/acme/app/actions/runs/4242"
+                  }
+                },
+                {
+                  "key": "mitoshi.findings.count",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "mitoshi.queue.seconds",
+                  "value": {
+                    "doubleValue": 4
+                  }
+                },
+                {
+                  "key": "mitoshi.cost.minor_units",
+                  "value": {
+                    "intValue": "2"
+                  }
+                },
+                {
+                  "key": "mitoshi.cost.currency",
+                  "value": {
+                    "stringValue": "USD"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1797595330000000000",
+              "events": [
+                {
+                  "attributes": [
+                    {
+                      "key": "mitoshi.finding.rule",
+                      "value": {
+                        "stringValue": "PAR001"
+                      }
+                    },
+                    {
+                      "key": "mitoshi.finding.severity",
+                      "value": {
+                        "stringValue": "high"
+                      }
+                    },
+                    {
+                      "key": "mitoshi.finding.title",
+                      "value": {
+                        "stringValue": "Shards are unbalanced"
+                      }
+                    },
+                    {
+                      "key": "mitoshi.finding.target",
+                      "value": {
+                        "stringValue": "build"
+                      }
+                    }
+                  ],
+                  "name": "finding",
+                  "timeUnixNano": "1797595330000000000"
+                }
+              ],
+              "kind": 1,
+              "name": "ci",
+              "spanId": "1e1c76ea87167fef",
+              "startTimeUnixNano": "1797595200000000000",
+              "status": {
+                "code": 2,
+                "message": "failure"
+              },
+              "traceId": "9167fa83c48816b72cd344dfa178b895"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "mitoshi.job.id",
+                  "value": {
+                    "intValue": "11"
+                  }
+                },
+                {
+                  "key": "cicd.worker.name",
+                  "value": {
+                    "stringValue": "runner-1"
+                  }
+                },
+                {
+                  "key": "cicd.worker.group",
+                  "value": {
+                    "stringValue": "default"
+                  }
+                },
+                {
+                  "key": "os.type",
+                  "value": {
+                    "stringValue": "linux"
+                  }
+                },
+                {
+                  "key": "mitoshi.job.labels",
+                  "value": {
+                    "stringValue": "self-hosted,linux"
+                  }
+                },
+                {
+                  "key": "cicd.pipeline.task.run.result",
+                  "value": {
+                    "stringValue": "failure"
+                  }
+                },
+                {
+                  "key": "mitoshi.queue.seconds",
+                  "value": {
+                    "doubleValue": 10
+                  }
+                },
+                {
+                  "key": "mitoshi.billed.minutes",
+                  "value": {
+                    "intValue": "2"
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.samples",
+                  "value": {
+                    "intValue": "30"
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.cpu.avg_pct",
+                  "value": {
+                    "doubleValue": 71.5
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.cpu.p95_pct",
+                  "value": {
+                    "doubleValue": 93
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.memory.peak_pct",
+                  "value": {
+                    "doubleValue": 52.25
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.memory.peak_bytes",
+                  "value": {
+                    "intValue": "2147483648"
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.iowait.avg_pct",
+                  "value": {
+                    "doubleValue": 1.5
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1797595330000000000",
+              "kind": 1,
+              "name": "build",
+              "parentSpanId": "1e1c76ea87167fef",
+              "spanId": "f47c3b4f081f0cb1",
+              "startTimeUnixNano": "1797595210000000000",
+              "status": {
+                "code": 2,
+                "message": "failure"
+              },
+              "traceId": "9167fa83c48816b72cd344dfa178b895"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "mitoshi.step.number",
+                  "value": {
+                    "intValue": "1"
+                  }
+                },
+                {
+                  "key": "cicd.pipeline.task.run.result",
+                  "value": {
+                    "stringValue": "success"
+                  }
+                },
+                {
+                  "key": "cicd.worker.name",
+                  "value": {
+                    "stringValue": "runner-1"
+                  }
+                },
+                {
+                  "key": "mitoshi.step.kind",
+                  "value": {
+                    "stringValue": "setup"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1797595215000000000",
+              "kind": 1,
+              "name": "Checkout",
+              "parentSpanId": "f47c3b4f081f0cb1",
+              "spanId": "03223311ca4fb295",
+              "startTimeUnixNano": "1797595211000000000",
+              "status": {
+                "code": 1
+              },
+              "traceId": "9167fa83c48816b72cd344dfa178b895"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "mitoshi.step.number",
+                  "value": {
+                    "intValue": "2"
+                  }
+                },
+                {
+                  "key": "cicd.pipeline.task.run.result",
+                  "value": {
+                    "stringValue": "failure"
+                  }
+                },
+                {
+                  "key": "cicd.worker.name",
+                  "value": {
+                    "stringValue": "runner-1"
+                  }
+                },
+                {
+                  "key": "mitoshi.step.kind",
+                  "value": {
+                    "stringValue": "test"
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.samples",
+                  "value": {
+                    "intValue": "30"
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.cpu.avg_pct",
+                  "value": {
+                    "doubleValue": 71.5
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.cpu.p95_pct",
+                  "value": {
+                    "doubleValue": 93
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.memory.peak_pct",
+                  "value": {
+                    "doubleValue": 52.25
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.memory.peak_bytes",
+                  "value": {
+                    "intValue": "2147483648"
+                  }
+                },
+                {
+                  "key": "mitoshi.runner.iowait.avg_pct",
+                  "value": {
+                    "doubleValue": 1.5
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1797595330000000000",
+              "kind": 1,
+              "name": "Test",
+              "parentSpanId": "f47c3b4f081f0cb1",
+              "spanId": "28f66cd30bb60b63",
+              "startTimeUnixNano": "1797595215000000000",
+              "status": {
+                "code": 2,
+                "message": "failure"
+              },
+              "traceId": "9167fa83c48816b72cd344dfa178b895"
+            },
+            {
+              "attributes": [
+                {
+                  "key": "mitoshi.job.id",
+                  "value": {
+                    "intValue": "12"
+                  }
+                },
+                {
+                  "key": "cicd.worker.name",
+                  "value": {
+                    "stringValue": "runner-2"
+                  }
+                },
+                {
+                  "key": "cicd.worker.group",
+                  "value": {
+                    "stringValue": ""
+                  }
+                },
+                {
+                  "key": "os.type",
+                  "value": {
+                    "stringValue": "linux"
+                  }
+                },
+                {
+                  "key": "mitoshi.job.labels",
+                  "value": {
+                    "stringValue": ""
+                  }
+                },
+                {
+                  "key": "cicd.pipeline.task.run.result",
+                  "value": {
+                    "stringValue": "success"
+                  }
+                },
+                {
+                  "key": "mitoshi.queue.seconds",
+                  "value": {
+                    "doubleValue": 4
+                  }
+                },
+                {
+                  "key": "mitoshi.billed.minutes",
+                  "value": {
+                    "intValue": "1"
+                  }
+                }
+              ],
+              "endTimeUnixNano": "1797595240000000000",
+              "kind": 1,
+              "name": "lint",
+              "parentSpanId": "1e1c76ea87167fef",
+              "spanId": "390040cf890a7de7",
+              "startTimeUnixNano": "1797595204000000000",
+              "status": {
+                "code": 1
+              },
+              "traceId": "9167fa83c48816b72cd344dfa178b895"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

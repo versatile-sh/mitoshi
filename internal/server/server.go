@@ -15,6 +15,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/web"
@@ -45,6 +46,7 @@ type Deps struct {
 	Now           func() time.Time
 	Logger        *slog.Logger
 	RateRemaining func() int
+	Export        *export.Exporter
 	LocalStore    model.Store
 	ExtraRepos    func() []string
 	PRs           model.PRSource
@@ -152,6 +154,9 @@ func New(deps Deps, opt Options) *Server {
 		ingestTok:   opt.IngestToken,
 	}
 	s.settings = newSettingsCtl(deps.Settings, s.now)
+	if deps.Export != nil {
+		deps.Export.SetRates(func() map[string]int { return s.ciRates(context.Background()) })
+	}
 	if opt.Retention != nil {
 		opt.Retention.audit = s.audit
 	}

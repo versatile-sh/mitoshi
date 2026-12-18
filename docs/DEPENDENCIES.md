@@ -14,3 +14,7 @@ To review the dashboard, inventory all dependency sections in the manifest. For 
 ## Anthropic API client
 
 The `anthropic` provider adapter uses `net/http` and the shared SSE reader in `internal/ai/provider`; it adds no module. The official Go SDK ([anthropics/anthropic-sdk-go](https://github.com/anthropics/anthropic-sdk-go), MIT) was assessed and not adopted: the adapter needs one streaming endpoint, and a hand-written client keeps the request body, the byte-stable cache prefix, the opaque provider blocks and the credential scrubbing under review in one place, with no new transitive packages in the SBOM. Revisit if the adapter needs beta endpoints beyond `server-side-fallback`.
+
+## OTLP export (`internal/export`)
+
+The OTLP exporter has no dependency. The OpenTelemetry Go SDK (Apache-2.0) was considered and left out: its OTLP/HTTP exporters bring the SDK, protobuf and the generated collector protos into every build, which grows the binary and the SBOM for two endpoints (`/v1/traces`, `/v1/metrics`) that each take one JSON document. The hand-written exporter is under 800 lines of standard-library Go (`internal/export/otlp.go`, `exporter.go`), and its payloads are pinned by golden files (`internal/export/testdata`), so a change of shape fails a test. The cost is that it speaks only OTLP/HTTP with JSON encoding, no protobuf and no gRPC; a collector that accepts only those needs an OpenTelemetry Collector in front. If protobuf or gRPC is ever required, adopt `go.opentelemetry.io/otel` and its OTLP exporters instead of growing this one.

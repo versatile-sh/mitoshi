@@ -77,6 +77,10 @@ var sinkSummary = map[string]string{
 	notify.TypeWebhook: "Posts signed JSON to your endpoint when a run matches.",
 	notify.TypeSlack:   "Posts a message to a Slack incoming webhook when a run matches.",
 	notify.TypeGeneric: "Posts unsigned JSON to your endpoint when a run matches.",
+
+	notify.TypeIncidentIO: "Fires an incident.io alert when a run matches and resolves it when the workflow goes green.",
+	notify.TypePagerDuty:  "Triggers a PagerDuty event when a run matches and resolves it when the workflow goes green.",
+	notify.TypeOpsgenie:   "Opens an Opsgenie alert when a run matches and closes it when the workflow goes green.",
 }
 
 func (s *Server) handleAlerting(w http.ResponseWriter, r *http.Request) {
@@ -247,7 +251,13 @@ func alertSinks(ac *config.Config) []alertSink {
 		for j, e := range v.On {
 			on[j] = strconv.Quote(e)
 		}
-		parts := []string{"type: " + sp.Type, "url_env: " + sp.URLEnv, "on: [" + strings.Join(on, ", ") + "]"}
+		parts := []string{"type: " + sp.Type}
+		for _, kv := range [][2]string{{"url_env", sp.URLEnv}, {"token_env", sp.TokenEnv}, {"routing_key_env", sp.RoutingKeyEnv}} {
+			if kv[1] != "" {
+				parts = append(parts, kv[0]+": "+kv[1])
+			}
+		}
+		parts = append(parts, "on: ["+strings.Join(on, ", ")+"]")
 		if sp.Name != "" {
 			parts = append(parts, "name: "+strconv.Quote(sp.Name))
 		}

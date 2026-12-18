@@ -347,12 +347,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(withTuning(live.Options{Repos: repos, Source: src, Engine: eng, Remaining: src.rate}, act.cfg.Polling))
+	poller := live.New(withTuning(live.Options{Repos: repos, Source: src, Engine: eng, Remaining: src.rate, OnCompleted: act.completed(eng)}, act.cfg.Polling))
 	hub := newFleet(poller, repos, func(repo string) pollerHub {
 		e := engine.New(src, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e})
+		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e, OnCompleted: act.completed(e)})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	auth := &Auth{
@@ -409,7 +409,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		identity = teamIdentity(cfg.GitHub.AppID, src.rate)
 	}
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos,
+		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Logger: log, ExtraRepos: hub.Repos,
 		PRs: src, Workflows: src, Settings: hooks, Identity: identity,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)

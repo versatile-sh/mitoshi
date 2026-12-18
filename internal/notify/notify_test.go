@@ -20,6 +20,7 @@ var now = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
 type delivery struct {
 	header http.Header
 	body   []byte
+	path   string
 }
 
 type recorder struct {
@@ -43,7 +44,7 @@ func newRecorder(t *testing.T, status ...int) *recorder {
 		r.calls++
 		r.mu.Unlock()
 		w.WriteHeader(code)
-		r.got <- delivery{header: req.Header.Clone(), body: b}
+		r.got <- delivery{header: req.Header.Clone(), body: b, path: req.URL.RequestURI()}
 	}))
 	t.Cleanup(r.srv.Close)
 	return r
