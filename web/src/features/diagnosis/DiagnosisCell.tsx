@@ -40,6 +40,8 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: string }) =
   if (!failed && failures.length === 0 && delivery.length === 0 && !done) return null
 
   const groups = groupFailures(failures, view.jobs ?? [])
+  const jobNames = new Map((view.jobs ?? []).map((j) => [j.id, j.name]))
+  const titles = new Map(failures.map((f) => [f.id, f.title]))
   const meta = failures.length
     ? `${failures.length} ${failures.length === 1 ? 'failure' : 'failures'} in ${groups.length} ${groups.length === 1 ? 'job' : 'jobs'}`
     : undefined
@@ -69,7 +71,7 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: string }) =
               </h3>
               <ol className="fail-list">
                 {g.failures.map((f) => (
-                  <FailureCard key={f.id} failure={f} run={key} />
+                  <FailureCard key={f.id} failure={f} run={key} jobNames={jobNames} titles={titles} />
                 ))}
               </ol>
             </section>
