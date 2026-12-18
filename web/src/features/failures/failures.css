@@ -1,0 +1,39 @@
+.failures-body {
+  display: grid;
+  gap: var(--gutter-card);
+  align-items: start;
+  min-inline-size: 0;
+}
+@container page (min-width: 64rem) {
+  .failures-body {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+.failures-diagnosis {
+  display: grid;
+  gap: var(--space-3);
+}
+.failures-list {
+  display: grid;
+  border-block-start: 1px solid var(--line);
+  list-style: none;
+}
+.failures-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--row-height);
+  border-block-end: 1px solid var(--line);
+  color: inherit;
+  font-size: var(--text-label);
+  text-decoration: none;
+}
+.failures-link:hover .failures-name {
+  color: var(--accent);
+}
+.failures-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,37 +1,47 @@
-import { useClipboard } from '../lib/clipboard'
-import type { Problem } from '../model/problem'
+import { useState } from 'react'
+import { recoveryHint, toProblem } from '../lib/problem'
 import { Badge } from './Badge'
 import { Button } from './Button'
 import { Icon } from './Icon'
-import './errorstate.css'
 
-export const ErrorState = ({ problem }: { problem: Problem }) => {
-  const [copied, copy] = useClipboard()
-  const id = problem.request_id
+export type ErrorStateProps = { error: unknown; onRetry?: () => void }
+
+export const ErrorState = ({ error, onRetry }: ErrorStateProps) => {
+  const p = toProblem(error)
+  const [copied, setCopied] = useState(false)
+  const copy = () => {
+    void navigator.clipboard.writeText(p.requestId).then(() => {
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    })
+  }
   return (
     <div className="error-state" role="alert">
-      <Icon name="alert" size={20} className="error-state-icon" />
-      <div className="error-state-text">
-        <p className="error-state-title">{problem.title}</p>
-        {problem.detail ? <p className="error-state-detail">{problem.detail}</p> : null}
-        {problem.retry_after_s ? (
-          <p className="error-state-detail">Try again in {problem.retry_after_s} s.</p>
+      <span className="error-icon" aria-hidden>
+        <Icon name="alert" size={20} />
+      </span>
+      <p className="error-title">{p.title}</p>
+      {p.detail ? <p className="error-detail">{p.detail}</p> : null}
+      <p className="error-hint">
+        {recoveryHint(p.code)}
+        {p.retryAfterS ? ` Retry in ${p.retryAfterS}s.` : ''}
+      </p>
+      <div className="error-meta">
+        <Badge tone="danger">{p.code}</Badge>
+        {p.status > 0 ? <span className="mono muted">HTTP {p.status}</span> : null}
+        {p.requestId ? (
+          <button type="button" className="error-reqid mono" onClick={copy} title="Copy the request id">
+            <span className="muted">request id</span> {p.requestId}
+            <Icon name={copied ? 'check' : 'copy'} size={12} />
+            <span className="visually-hidden">{copied ? 'Copied' : 'Copy request id'}</span>
+          </button>
         ) : null}
-        <div className="error-state-meta">
-          <Badge tone="danger">{problem.code}</Badge>
-          <span className="mono muted">HTTP {problem.status}</span>
-          {id ? (
-            <Button
-              variant="ghost"
-              icon={copied ? 'check' : 'copy'}
-              onClick={() => void copy(id)}
-              aria-label={`Copy request id ${id}`}
-            >
-              <span className="mono">{id}</span>
-            </Button>
-          ) : null}
-        </div>
       </div>
+      {onRetry ? (
+        <Button onClick={onRetry} icon="clock">
+          Try again
+        </Button>
+      ) : null}
     </div>
   )
 }

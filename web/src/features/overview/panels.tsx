@@ -1,0 +1,248 @@
+import type { ComponentType } from 'react'
+import { useRunsQuery } from '../../api/api'
+import { href } from '../../app/route'
+import { matchesRepo, useVariables } from '../../app/variables'
+import { duration, pct } from '../../lib/format'
+import { Cell, Empty, ErrorState, Segmented, SearchField, Skeleton } from '../../ui'
+import { usePrsQuery } from '../prs/api'
+import { selectPrs } from '../prs/derive'
+import { PrCompactList } from '../prs/PrBits'
+import { RunsTable } from '../runs/RunsTable'
+import { TrendPanel } from '../runs/TrendPanel'
+import { useState } from 'react'
+import { useOverview } from './api'
+import { filterRepos, healthCounts, totals, type HealthFilter, type Totals } from './derive'
+import { RepoCard } from './RepoCard'
+import type { PanelSpec, PanelType, RepoCardData, StatMetric } from './types'
+
+export type PanelProps = { spec: PanelSpec }
+
+const scoped = (repos: RepoCardData[], spec: PanelSpec): RepoCardData[] =>
+  spec.repo ? repos.filter((r) => r.repo === spec.repo) : repos
+
+const useFollowed = (): RepoCardData[] => {
+  const { data } = useOverview()
+  const vars = useVariables()
+  return (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars))
+}
+
+const ReposPanel = () => {
+  const { data, isLoading, isError, error, refetch } = useOverview()
+  const [health, setHealth] = useState<HealthFilter>('all')
+  const [search, setSearch] = useState('')
+  const all = useFollowed()
+  const counts = healthCounts(all)
+  const repos = filterRepos(all, health, search)
+  return (
+    <Cell
+      id="repos"
+      title="Repositories"
+      info="Every followed repository with its health, recent runs and open pull requests."
+      data={repos}
+      meta={data ? `${repos.length} of ${all.length}` : undefined}
+      actions={
+        <div className="toolbar">
+          <SearchField
+            label="Search repositories"
+            placeholder="owner/name"
+            value={search}
+            onChange={setSearch}
+          />
+          <Segmented
+            label="Health"
+            value={health}
+            options={[
+              { value: 'all', label: `All ${counts.all}` },
+              { value: 'failing', label: `Failing ${counts.failing}` },
+              { value: 'warn', label: `Attention ${counts.warn}` },
+              { value: 'ok', label: `Healthy ${counts.ok}` },
+            ]}
+            onChange={setHealth}
+          />
+        </div>
+      }
+    >
+      {isLoading ? (
+        <Skeleton lines={6} />
+      ) : isError ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : repos.length === 0 ? (
+        <Empty title={all.length ? 'No repository matches the filters' : 'No repository followed yet'}>
+          {all.length
+            ? 'Clear the search or pick All.'
+            : 'Follow a repository in the configuration and its runs, pull requests and health show up here.'}
+        </Empty>
+      ) : (
+        <div className="repo-grid">
+          {repos.map((r) => (
+            <RepoCard key={r.repo} card={r} />
+          ))}
+        </div>
+      )}
+    </Cell>
+  )
+}
+
+type StatDef = {
+  title: string
+  hint: string
+  value: (t: Totals) => string
+  sub?: (t: Totals) => string
+  bad?: (t: Totals) => boolean
+}
+
+const statDefs: Record<StatMetric, StatDef> = {
+  running: {
+    title: 'Running now',
+    hint: 'Runs executing at this moment.',
+    value: (t) => String(t.running),
+    sub: (t) => `${t.queued} waiting for a runner`,
+  },
+  failed_24h: {
+    title: 'Failed, 24 h',
+    hint: 'Runs that failed or timed out in the last day.',
+    value: (t) => String(t.failed_24h),
+    bad: (t) => t.failed_24h > 0,
+  },
+  success_rate_7d: {
+    title: 'Success rate, 7 d',
+    hint: 'Finished runs that passed in the last week.',
+    value: (t) => pct(t.success_rate_7d),
+  },
+  p50_duration: {
+    title: 'Median duration',
+    hint: 'Half of the runs finish faster than this.',
+    value: (t) => duration(t.p50_duration_s),
+  },
+  open_prs: {
+    title: 'Open pull requests',
+    hint: 'Waiting for checks or review.',
+    value: (t) => String(t.open_prs),
+  },
+}
+
+const StatPanel = ({ spec }: PanelProps) => {
+  const { isLoading, isError } = useOverview()
+  const followed = useFollowed()
+  const def = statDefs[spec.metric ?? 'success_rate_7d']
+  const t = totals(scoped(followed, spec))
+  return (
+    <Cell id={`stat-${spec.id}`} title={def.title} info={def.hint} meta={spec.repo} data={t}>
+      {isLoading ? (
+        <Skeleton lines={2} />
+      ) : (
+        <div className="stat">
+          <span className={def.bad?.(t) ? 'stat-value is-bad' : 'stat-value'}>
+            {isError ? '–' : def.value(t)}
+          </span>
+          <span className="muted stat-hint">
+            {isError ? 'Could not load the overview.' : (def.sub?.(t) ?? def.hint)}
+          </span>
+        </div>
+      )}
+    </Cell>
+  )
+}
+
+const RepoPrs = ({ repo }: { repo: string }) => {
+  const { data, isLoading, isError, error, refetch } = usePrsQuery({ repo })
+  const open = selectPrs(data ?? [], repo, 'open').slice(0, 6)
+  return (
+    <Cell
+      id={`prs-${repo}`}
+      title="Open pull requests"
+      meta={repo}
+      actions={<a href={href({ name: 'prs', repo })}>All</a>}
+    >
+      {isLoading ? (
+        <Skeleton lines={4} />
+      ) : isError ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : open.length === 0 ? (
+        <Empty title="No open pull requests">Nothing is waiting on checks or review.</Empty>
+      ) : (
+        <PrCompactList prs={open} />
+      )}
+    </Cell>
+  )
+}
+
+const PrsPanel = ({ spec }: PanelProps) => {
+  const { isLoading, isError, error, refetch } = useOverview()
+  const followed = useFollowed()
+  if (spec.repo) return <RepoPrs repo={spec.repo} />
+  const withPrs = followed.filter((r) => r.open_prs > 0)
+  return (
+    <Cell id={`prs-${spec.id}`} title="Open pull requests" meta="all repositories">
+      {isLoading ? (
+        <Skeleton lines={4} />
+      ) : isError ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : withPrs.length === 0 ? (
+        <Empty title="No open pull requests">Nothing is waiting on checks or review.</Empty>
+      ) : (
+        <ul className="repo-pr-list">
+          {withPrs.map((r) => (
+            <li key={r.repo}>
+              <a className="mono" href={href({ name: 'prs', repo: r.repo })}>
+                {r.repo}
+              </a>
+              <span className="mono muted">{r.open_prs} open</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Cell>
+  )
+}
+
+const useScopedRepo = (spec: PanelSpec): string => {
+  const { data } = useOverview()
+  return spec.repo ?? data?.repos[0]?.repo ?? ''
+}
+
+const RunsPanel = ({ spec }: PanelProps) => {
+  const repo = useScopedRepo(spec)
+  const { data, isLoading, isError, error, refetch } = useRunsQuery({ repo }, { skip: !repo })
+  return (
+    <Cell
+      id={`runs-${spec.id}`}
+      title="Recent runs"
+      meta={repo}
+      actions={repo ? <a href={href({ name: 'runs', repo })}>All</a> : undefined}
+    >
+      {!repo || isLoading ? (
+        <Skeleton lines={5} />
+      ) : isError ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : (data ?? []).length === 0 ? (
+        <Empty title="No runs yet">Runs appear here as soon as a workflow starts.</Empty>
+      ) : (
+        <RunsTable runs={(data ?? []).slice(0, 8)} />
+      )}
+    </Cell>
+  )
+}
+
+const TrendBlock = ({ spec }: PanelProps) => {
+  const repo = useScopedRepo(spec)
+  const { data } = useRunsQuery({ repo }, { skip: !repo })
+  return <TrendPanel repo={repo} runs={data ?? []} />
+}
+
+const PendingPanel = ({ spec }: PanelProps) => (
+  <Cell id={`pending-${spec.id}`} title={spec.type}>
+    <Empty title="Not available in this build">
+      This panel type is accepted in the configuration and will render here once it ships.
+    </Empty>
+  </Cell>
+)
+
+export const panelRegistry: Record<PanelType, ComponentType<PanelProps>> = {
+  repos: ReposPanel,
+  stat: StatPanel,
+  prs: PrsPanel,
+  runs: RunsPanel,
+  trend: TrendBlock,
+  findings: PendingPanel,
+}

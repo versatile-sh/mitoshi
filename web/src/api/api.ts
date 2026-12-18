@@ -22,9 +22,11 @@ export const api = createApi({
   reducerPath: 'api',
   baseQuery,
   keepUnusedDataFor: 120,
+  tagTypes: ['Live'],
   endpoints: (b) => ({
     runs: b.query<RunSummary[], { repo: string }>({
       query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),
+      providesTags: ['Live'],
     }),
     run: b.query<RunView, RunKey>({
       query: ({ repo, id, attempt }) => ({ path: 'run', params: { repo, id, attempt } }),
@@ -32,8 +34,12 @@ export const api = createApi({
     samples: b.query<Sample[], RunKey & { job: number }>({
       query: ({ repo, id, attempt, job }) => ({ path: 'run/samples', params: { repo, id, attempt, job } }),
     }),
-    trends: b.query<TrendPoint[], { repo: string; workflow?: string }>({
-      query: ({ repo, workflow }) => ({ path: 'trends', params: { repo, workflow, limit: 30 } }),
+    trends: b.query<TrendPoint[], { repo: string; workflow?: string; since?: string; until?: string }>({
+      query: ({ repo, workflow, since, until }) => ({
+        path: 'trends',
+        params: { repo, workflow, since, until, limit: 30 },
+      }),
+      providesTags: ['Live'],
     }),
   }),
 })

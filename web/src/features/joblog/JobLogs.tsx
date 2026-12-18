@@ -45,7 +45,7 @@ export const JobLogs = ({
     const problem = problemOf(error)
     if (problem.code === 'not_ready' || (waiting && problem.status === 404))
       return <NotReady view={view} job={job} drift={drift} mode={mode} />
-    return <ErrorState problem={problem} />
+    return <ErrorState error={error} />
   }
   if (!parsed) return <Skeleton lines={8} />
   if (parsed.lines.length === 0) return <Empty title="This log is empty">The job produced no output.</Empty>

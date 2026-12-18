@@ -2,7 +2,6 @@ import { useDiagnosisQuery } from './api'
 import { runHref } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { problemOf } from '../../model/problem'
 import type { JobView, RunView } from '../../model/types'
 import { Cell, Empty, ErrorState, Icon, Skeleton } from '../../ui'
 import { deliveryLabel, groupFailures } from './derive'
@@ -34,7 +33,7 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: string }) =
   if (error)
     return failed ? (
       <Cell id="why" span="full" title="Why it failed">
-        <ErrorState problem={problemOf(error)} />
+        <ErrorState error={error} />
       </Cell>
     ) : null
   if (!failed && failures.length === 0 && delivery.length === 0 && !done) return null

@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from 'react'
 import { Icon, type IconName } from './Icon'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost'
@@ -29,7 +29,7 @@ export const Button = ({
   </button>
 )
 
-export type LinkButtonProps = {
+export type LinkButtonProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'children'> & {
   href: string
   icon?: IconName
   children?: ReactNode
@@ -37,11 +37,12 @@ export type LinkButtonProps = {
   label?: string
 }
 
-export const LinkButton = ({ href, icon, children, external, label }: LinkButtonProps) => (
+export const LinkButton = ({ href, icon, children, external, label, ...rest }: LinkButtonProps) => (
   <a
     className={['btn', 'btn-ghost', children ? '' : 'btn-icon'].filter(Boolean).join(' ')}
     href={href}
     aria-label={label}
+    {...rest}
     {...(external ? { target: '_blank', rel: 'noreferrer noopener' } : {})}
   >
     {icon ? <Icon name={icon} /> : null}

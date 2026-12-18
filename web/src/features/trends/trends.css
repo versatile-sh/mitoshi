@@ -1,0 +1,94 @@
+.trends-repos,
+.trends-pipelines {
+  display: grid;
+  gap: var(--gutter-card);
+  min-inline-size: 0;
+}
+@container page (min-width: 56rem) {
+  .trends-repos,
+  .trends-pipelines {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container page (min-width: 90rem) {
+  .trends-repos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.trends-repo {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.trends-repo-name {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trends-name {
+  display: grid;
+  min-inline-size: 8rem;
+  max-inline-size: 16rem;
+}
+.trends-name a {
+  overflow: hidden;
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trends-name a:hover {
+  color: var(--accent);
+}
+.trends-name .dt-owner {
+  overflow: hidden;
+  font-size: var(--text-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trends-bar {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) 5rem;
+  align-items: center;
+  gap: var(--space-2);
+}
+.trends-bar .mono {
+  text-align: end;
+  white-space: nowrap;
+}
+.trends-bar-cell {
+  min-inline-size: 10rem;
+}
+.trends-days {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+.trends-days svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 6rem;
+}
+.trends-grid {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.trends-day-bar {
+  fill: var(--danger);
+}
+.trends-hit {
+  fill: transparent;
+}
+.trends-hit:hover {
+  fill: var(--sunken);
+}
+.trends-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-micro);
+}

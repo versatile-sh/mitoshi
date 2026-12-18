@@ -1,0 +1,38 @@
+.au-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.cell-head:has(.au-toolbar) {
+  flex-wrap: wrap;
+}
+.cell-actions:has(.au-toolbar) {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+}
+.cell-actions:has(.au-toolbar) .au-toolbar {
+  flex: 1;
+}
+.au-nowrap {
+  white-space: nowrap;
+}
+.au-cut {
+  max-inline-size: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.au-detail {
+  max-inline-size: 30rem;
+  overflow: hidden;
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.au-more {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-meta);
+}

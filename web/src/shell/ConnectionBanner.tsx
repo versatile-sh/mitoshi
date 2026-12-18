@@ -1,0 +1,38 @@
+import { useState } from 'react'
+import { useConfig } from '../app/config'
+import { useAppSelector } from '../app/hooks'
+import { clock } from '../lib/format'
+import { useOverview } from '../features/overview/api'
+import { Banner } from '../ui'
+
+export type Outage = 'reconnecting' | 'offline'
+
+export const outageOf = (mode: string, live: string, unreachable: boolean): Outage | null => {
+  if (mode === 'demo') return null
+  if (live === 'retrying') return 'reconnecting'
+  if (unreachable) return 'offline'
+  return null
+}
+
+const isUnreachable = (error: unknown): boolean =>
+  typeof error === 'object' && error !== null && 'status' in error && error.status === 'FETCH_ERROR'
+
+export const ConnectionBanner = () => {
+  const { mode } = useConfig()
+  const live = useAppSelector((s) => s.ui.live)
+  const { error, fulfilledTimeStamp } = useOverview()
+  const outage = outageOf(mode, live.state, isUnreachable(error))
+  const [dismissed, setDismissed] = useState<Outage | null>(null)
+  if (outage === null && dismissed !== null) setDismissed(null)
+  if (outage === null || dismissed === outage) return null
+  const last = fulfilledTimeStamp ?? live.at
+  return (
+    <Banner tone={outage === 'offline' ? 'danger' : 'warn'} onDismiss={() => setDismissed(outage)}>
+      {outage === 'reconnecting'
+        ? 'Reconnecting… data may be stale.'
+        : last
+          ? `Offline, showing the last snapshot at ${clock(new Date(last).toISOString())}.`
+          : 'Offline, no snapshot available yet.'}
+    </Banner>
+  )
+}

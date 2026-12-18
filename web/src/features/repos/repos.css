@@ -1,0 +1,101 @@
+.rp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.cell-head:has(.rp-toolbar) {
+  flex-wrap: wrap;
+}
+.cell-actions:has(.rp-toolbar) {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+}
+.cell-actions:has(.rp-toolbar) .rp-toolbar {
+  flex: 1;
+}
+.rp-table td {
+  white-space: nowrap;
+}
+.rp-pin-cell {
+  inline-size: 2.5rem;
+  padding-inline-end: 0;
+}
+.rp-pin {
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--control-height);
+  block-size: var(--control-height);
+  margin-inline: calc(var(--space-2) * -1);
+  border: 0;
+  border-radius: var(--radius-key);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.rp-pin:hover {
+  background: var(--sunken);
+  color: var(--fg);
+}
+.rp-pin.is-pinned {
+  color: var(--warn);
+}
+.rp-pin.is-pinned .icon {
+  fill: currentColor;
+}
+.rp-repo {
+  max-inline-size: 20rem;
+  min-inline-size: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+.rp-repo:hover {
+  color: var(--accent);
+}
+.rp-runs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.rp-active {
+  font-size: var(--text-meta);
+}
+.rp-spark {
+  display: block;
+  inline-size: 5rem;
+  flex: none;
+}
+.rp-trend {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-micro);
+}
+.rp-trend.is-ok,
+.rp-table .is-ok {
+  color: var(--ok);
+}
+.rp-trend.is-bad,
+.rp-table .is-bad {
+  color: var(--danger);
+}
+.rp-table .is-warn {
+  color: var(--warn);
+}
+.rp-last {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.rp-last-title {
+  max-inline-size: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rp-when {
+  font-size: var(--text-meta);
+}
