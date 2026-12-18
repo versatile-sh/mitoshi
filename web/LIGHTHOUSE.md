@@ -19,3 +19,7 @@ Chromium is not available in CI or on the build machines, so this was done stati
 4. Run on Home and on a run page (`#/run/<owner>/<repo>/<id>/0`).
 
 SEO may report "blocked from indexing" on purpose.
+
+## CI gate
+
+The manual `ci` workflow runs `lighthouse-portal` (this dashboard in demo mode over Home, a repository, a run, Trends, Alerting and Settings) and `lighthouse-site` (the docs site), each with the mobile and desktop presets, and asserts Performance, Accessibility, Best practices and SEO at 100. Config: `web/lighthouserc.json`, `docs/site/lighthouserc.json`; reports are uploaded as artifacts. The portal config skips the `is-crawlable` audit because the dashboard is `noindex` on purpose.
