@@ -37,7 +37,7 @@ type outcome struct {
 func main() {
 	target := flag.String("url", "http://127.0.0.1:8080/api/webhook", "webhook URL of the server")
 	dir := flag.String("testdata", "e2e/webhook-replay/testdata", "folder with workflow_run.json and workflow_job.json")
-	secretEnv := flag.String("secret-env", "VA_WEBHOOK_SECRET", "environment variable that holds the webhook secret")
+	secretEnv := flag.String("secret-env", "MITOSHI_WEBHOOK_SECRET", "environment variable that holds the webhook secret")
 	flag.Parse()
 	secret := os.Getenv(*secretEnv)
 	if secret == "" {
