@@ -1,4 +1,11 @@
-# mitoshi sampler
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/brand/lockup-dark.svg">
+    <img src="../docs/assets/brand/lockup-light.svg" alt="Mitoshi" width="240">
+  </picture>
+</p>
+
+# Mitoshi sampler
 
 Samples the runner for the whole job (CPU, memory, disk, network, pressure, test progress) every 2 s, costs under 1% of one core and under 20 MB, and never fails the job.
 
