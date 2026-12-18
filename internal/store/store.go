@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform/pg"
 )
 
 var (
@@ -42,6 +43,11 @@ type Pruner interface {
 	PruneAnalyses(ctx context.Context, before time.Time) (int, error)
 }
 
+// SamplePartitioner keeps sample partitions ahead of now and drops the ones that end before cutoff; a zero cutoff drops nothing. It returns the rows dropped.
+type SamplePartitioner interface {
+	MaintainSamples(ctx context.Context, now, cutoff time.Time) (int, error)
+}
+
 // Retention is how long samples, runs with their analyses, and audit rows are kept; a zero duration keeps that kind forever.
 type Retention struct {
 	Samples  time.Duration
@@ -63,7 +69,16 @@ func (w Swept) Total() int { return w.Samples + w.Runs + w.Audit }
 func (r Retention) Sweep(ctx context.Context, s model.Store, now time.Time) (Swept, error) {
 	var out Swept
 	var err error
-	if r.Samples > 0 {
+	switch sp, partitioned := s.(SamplePartitioner); {
+	case partitioned:
+		var cutoff time.Time
+		if r.Samples > 0 {
+			cutoff = now.Add(-r.Samples)
+		}
+		if out.Samples, err = sp.MaintainSamples(ctx, now, cutoff); err != nil {
+			return out, err
+		}
+	case r.Samples > 0:
 		if out.Samples, err = s.Prune(ctx, now.Add(-r.Samples)); err != nil {
 			return out, err
 		}
@@ -95,15 +110,39 @@ func (r Retention) Apply(ctx context.Context, s model.Store, now time.Time) (int
 	return w.Total(), err
 }
 
+// Options tune the Postgres store; the zero value migrates at start-up and keeps seven days of sample partitions ahead.
+type Options struct {
+	Migrate         pg.Mode
+	DirectDSN       string
+	Pool            pg.PoolConfig
+	PartitionsAhead int
+}
+
+const defaultPartitionsAhead = 7
+
+func (o Options) partitionsAhead() int {
+	if o.PartitionsAhead <= 0 {
+		return defaultPartitionsAhead
+	}
+	return o.PartitionsAhead
+}
+
+func isPostgres(dsn string) bool {
+	return strings.HasPrefix(dsn, "postgres://") || strings.HasPrefix(dsn, "postgresql://")
+}
+
 // Open returns the store named by dsn: "memory", "file:<dir>" or a postgres:// URL.
-func Open(dsn string) (model.Store, error) {
+func Open(dsn string) (model.Store, error) { return OpenWith(dsn, Options{}) }
+
+// OpenWith is Open with Postgres options; the other stores ignore them.
+func OpenWith(dsn string, opt Options) (model.Store, error) {
 	switch {
 	case dsn == "memory":
 		return newMemory(), nil
 	case strings.HasPrefix(dsn, "file:"):
 		return openFile(strings.TrimPrefix(dsn, "file:"))
-	case strings.HasPrefix(dsn, "postgres://"), strings.HasPrefix(dsn, "postgresql://"):
-		return openPostgres(dsn)
+	case isPostgres(dsn):
+		return openPostgres(dsn, opt)
 	}
 	return nil, fmt.Errorf("store: unsupported dsn scheme (use memory, file:<dir> or postgres://)")
 }

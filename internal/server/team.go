@@ -311,7 +311,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			return 2
 		}
 	}
-	st, err := store.Open(cfg.Store)
+	st, err := store.OpenWith(cfg.Store, cfg.Platform.Postgres.storeOptions())
 	if err != nil {
 		say(stderr, "mitoshi: store:", err)
 		return 1

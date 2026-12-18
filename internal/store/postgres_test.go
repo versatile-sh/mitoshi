@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform/pg"
 )
 
 func openAppRoleStore(t *testing.T) *postgres {
@@ -137,7 +138,11 @@ func TestPostgresMigrationsAreIdempotent(t *testing.T) {
 		must(t, rows.Scan(&v))
 		versions = append(versions, v)
 	}
-	if strings.Join(versions, ",") != "0001_init" {
-		t.Fatalf("versions=%v", versions)
+	src, err := migrationSource()
+	must(t, err)
+	want, err := pg.Versions(src)
+	must(t, err)
+	if strings.Join(versions, ",") != strings.Join(want, ",") {
+		t.Fatalf("versions=%v want %v", versions, want)
 	}
 }

@@ -52,6 +52,8 @@ Postgres rows are append-only by trigger. Retention deletes pass only when the s
 
 A field left out or `0` takes the default (the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`). `-1` keeps that kind forever. Every other value must be at least 1, and `audit_days` at least 30. `runs_days` also removes the analyses of the runs.
 
+In Postgres `samples` is partitioned by day (UTC): the sweeper creates `platform.postgres.partitions.ahead_days` (default 7) partitions ahead and drops each partition whose whole day ends at or before the `samples_days` cutoff, so expiry costs no row deletes and leaves no bloat. A sample therefore lives up to one day longer than `samples_days`. A sample whose day has no partition (a skewed runner clock, or a day before the first partition) goes to the `samples_default` partition; the sweeper deletes the rows of that partition older than the cutoff. The maintainer runs at start and daily on every pod; both calls take an advisory lock, so it is idempotent and safe to run concurrently. File and memory stores still prune rows. `audit` and `runs` are not partitioned: the audit chain must not be dropped by partition and the `runs` primary key has no time column.
+
 A daily sweeper (first run at start) applies it in the file and Postgres stores and records the last outcome. The memory store is never swept. `logs_days` is shown for completeness: raw job logs are never stored, only a bounded in-memory cache holds them. `GET /api/retention` (any signed-in user) reports the settings, whether the sweeper is enforced and the last sweep; it is also the `retention` block of `GET /api/config`, which the Settings page reads.
 
 ## Policy as code

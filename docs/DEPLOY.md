@@ -41,13 +41,30 @@ The store DSN accepts one extra query parameter, `mitoshi_role=<role>`. The serv
 
 - Version 14 or newer; CI tests 17.
 - Create a database and an owner role that is **not** a superuser (a superuser bypasses row-level security when it is the connected role, and the owner role needs `CREATEROLE` for the first migration to create or rename `mitoshi_app`).
-- Migrations run at startup under an advisory lock, so several replicas can start together. Applied versions are in `schema_migrations`.
+- Migrations run at startup under an advisory lock (mode `auto`), so several replicas can start together; see [Migration modes](#migration-modes-and-the-migrate-command) to run them as a job instead. Applied versions are in `schema_migrations`.
 - `audit` is append-only: the app role holds only `SELECT` and `INSERT` on it, and triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` even for the owner. To go further, revoke `TRUNCATE` and `DROP` from everybody except a break-glass role.
 
 ```sql
 CREATE ROLE mitoshi_owner LOGIN CREATEROLE PASSWORD '<from your secret store>';
 CREATE DATABASE mitoshi OWNER mitoshi_owner;
 ```
+
+### Migration modes and the migrate command
+
+`platform.postgres.migrate` picks what a server does about the schema: `auto` (default, the behaviour above), `verify` or `off`. In `verify` the pods never run DDL: run `mitoshi migrate --config server.json` (or `--store <dsn>`, or `MITOSHI_STORE`) as a job with the schema-owner credential before the rollout. It takes the same advisory lock, applies what is pending, prints the versions it applied and exits 0; a second run is a no-op and two concurrent runs apply each version once. Use `direct_dsn` when `store` goes through a transaction pooler, because the advisory lock needs one session.
+
+A migration file named `NNNN_name.notx.sql` runs statement by statement outside a transaction, so it can hold `CREATE INDEX CONCURRENTLY` or a table copy-and-swap. It must be safe to run again (`IF NOT EXISTS`, or its own `BEGIN` … `COMMIT` that also inserts its row into `schema_migrations`). Do not run `.notx.sql` migrations from `auto` on a large table: the pod waits for them.
+
+### Runtime login role
+
+To keep the owner credential out of the pods, run migrations as a job and let the pods connect as a login role that holds no DDL:
+
+```sql
+CREATE ROLE mitoshi_runtime LOGIN PASSWORD '<from your secret store>';
+GRANT mitoshi_app TO mitoshi_runtime;
+```
+
+Point `store` at that user with `mitoshi_role=mitoshi_app` and set `migrate: verify`. The role can read and write the tables only through `mitoshi_app` (row-level security applies), reads `schema_migrations`, and runs the partition functions, which are `SECURITY DEFINER`. Behind a transaction pooler leave `mitoshi_role` out and rely on the membership alone, because `SET ROLE` is session state; tenant scope uses `set_config(..., true)` per transaction and survives a pooler.
 
 ### Upgrading a database that predates the role rename
 
