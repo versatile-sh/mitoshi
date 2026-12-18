@@ -1,0 +1,35 @@
+{
+  "ci": {
+    "collect": {
+      "numberOfRuns": 3,
+      "startServerCommand": "../mitoshi serve --open=false --addr 127.0.0.1:7788",
+      "startServerReadyPattern": "mitoshi listening on",
+      "startServerReadyTimeout": 30000,
+      "url": [
+        "http://127.0.0.1:7788/?demo#/",
+        "http://127.0.0.1:7788/?demo#/r/versatile-sh/vtc",
+        "http://127.0.0.1:7788/?demo#/run/versatile-sh/vtc/50322554217/0",
+        "http://127.0.0.1:7788/?demo#/trends/versatile-sh/vtc",
+        "http://127.0.0.1:7788/?demo#/alerting/rules",
+        "http://127.0.0.1:7788/?demo#/settings"
+      ],
+      "settings": {
+        "onlyCategories": ["performance", "accessibility", "best-practices", "seo"],
+        "skipAudits": ["is-crawlable"],
+        "chromeFlags": "--no-sandbox --headless=new"
+      }
+    },
+    "assert": {
+      "assertions": {
+        "categories:performance": ["error", { "minScore": 1, "aggregationMethod": "median-run" }],
+        "categories:accessibility": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
+        "categories:best-practices": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }],
+        "categories:seo": ["error", { "minScore": 1, "aggregationMethod": "pessimistic" }]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": ".lighthouseci"
+    }
+  }
+}

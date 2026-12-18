@@ -1,0 +1,601 @@
+package store
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const (
+	fileMode = 0o600
+	dirMode  = 0o700
+)
+
+type repoIndex struct {
+	runs  map[model.RunRef]model.Run
+	lines int
+}
+
+type fileStore struct {
+	mu    sync.Mutex
+	dir   string
+	repos map[string]*repoIndex
+	heads map[string]auditHead
+}
+
+type fileAudit struct {
+	Tenant string `json:"tenant"`
+	model.AuditEntry
+	Seq  int64  `json:"seq,omitempty"`
+	Prev string `json:"prev,omitempty"`
+	Hash string `json:"hash,omitempty"`
+}
+
+func openFile(dir string) (*fileStore, error) {
+	if dir == "" {
+		return nil, errors.New("store: file dsn needs a directory")
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(abs, dirMode); err != nil {
+		return nil, err
+	}
+	return &fileStore{dir: abs, repos: map[string]*repoIndex{}}, nil
+}
+
+func (f *fileStore) repoDir(repo string) (string, error) {
+	owner, name, err := splitRepo(repo)
+	if err != nil {
+		return "", err
+	}
+	return f.contained(filepath.Join(f.dir, owner, strings.ToLower(name)))
+}
+
+func (f *fileStore) contained(path string) (string, error) {
+	rel, err := filepath.Rel(f.dir, path)
+	if err != nil || rel == ".." || rel == "." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", ErrInvalidRef
+	}
+	return path, nil
+}
+
+func (f *fileStore) samplesPath(ref model.RunRef) (string, error) {
+	d, err := f.repoDir(ref.Repo)
+	if err != nil {
+		return "", err
+	}
+	if !validName(ref.Provider) {
+		return "", ErrInvalidRef
+	}
+	return f.contained(filepath.Join(d, "samples", fmt.Sprintf("%s-%d-%d.ndjson", ref.Provider, ref.ID, ref.Attempt)))
+}
+
+func appendLine(path string, v any) error {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return appendRaw(path, [][]byte{raw})
+}
+
+func appendRaw(path string, lines [][]byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+		return err
+	}
+	var buf bytes.Buffer
+	for _, l := range lines {
+		buf.Write(l)
+		buf.WriteByte('\n')
+	}
+	fh, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	if err != nil {
+		return err
+	}
+	_, err = fh.Write(buf.Bytes())
+	if cerr := fh.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+func readLines(path string, fn func(line []byte)) error {
+	fh, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer func() { _ = fh.Close() }()
+	rd := bufio.NewReader(fh)
+	for {
+		line, err := rd.ReadBytes('\n')
+		if t := bytes.TrimSpace(line); len(t) > 0 && err == nil {
+			fn(t)
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}
+
+func writeAtomic(path string, lines [][]byte) error {
+	if len(lines) == 0 {
+		err := os.Remove(path)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".compact-*")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	if err := fillTemp(tmp, lines); err != nil {
+		_ = os.Remove(name)
+		return err
+	}
+	if err := os.Rename(name, path); err != nil {
+		_ = os.Remove(name)
+		return err
+	}
+	return nil
+}
+
+func fillTemp(tmp *os.File, lines [][]byte) (err error) {
+	defer func() {
+		if cerr := tmp.Close(); err == nil {
+			err = cerr
+		}
+	}()
+	var buf bytes.Buffer
+	for _, l := range lines {
+		buf.Write(l)
+		buf.WriteByte('\n')
+	}
+	if _, err = tmp.Write(buf.Bytes()); err != nil {
+		return err
+	}
+	if err = tmp.Chmod(fileMode); err != nil {
+		return err
+	}
+	return tmp.Sync()
+}
+
+func filterLines(path string, keep func(line []byte) bool) (int, error) {
+	var kept [][]byte
+	removed := 0
+	err := readLines(path, func(line []byte) {
+		if keep(line) {
+			kept = append(kept, append([]byte(nil), line...))
+		} else {
+			removed++
+		}
+	})
+	if err != nil || removed == 0 {
+		return 0, err
+	}
+	return removed, writeAtomic(path, kept)
+}
+
+func (f *fileStore) index(repo string) (*repoIndex, error) {
+	dir, err := f.repoDir(repo)
+	if err != nil {
+		return nil, err
+	}
+	if idx, ok := f.repos[dir]; ok {
+		return idx, nil
+	}
+	idx := &repoIndex{runs: map[model.RunRef]model.Run{}}
+	err = readLines(filepath.Join(dir, "runs.jsonl"), func(line []byte) {
+		var r model.Run
+		if json.Unmarshal(line, &r) == nil && validRef(r.RunRef) == nil {
+			idx.runs[r.RunRef] = r
+			idx.lines++
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	f.repos[dir] = idx
+	return idx, nil
+}
+
+func (f *fileStore) PutRun(ctx context.Context, r model.Run) error {
+	if err := validRef(r.RunRef); err != nil {
+		return err
+	}
+	if _, err := tenantForRepo(ctx, r.Repo); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	idx, err := f.index(r.Repo)
+	if err != nil {
+		return err
+	}
+	dir, _ := f.repoDir(r.Repo)
+	if err := appendLine(filepath.Join(dir, "runs.jsonl"), r); err != nil {
+		return err
+	}
+	var cp model.Run
+	raw, _ := json.Marshal(r)
+	if err := json.Unmarshal(raw, &cp); err != nil {
+		return err
+	}
+	idx.runs[r.RunRef] = cp
+	idx.lines++
+	return nil
+}
+
+func cloneRun(r model.Run) (model.Run, error) {
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return model.Run{}, err
+	}
+	var out model.Run
+	return out, json.Unmarshal(raw, &out)
+}
+
+func (f *fileStore) GetRun(ctx context.Context, ref model.RunRef) (model.Run, bool, error) {
+	if err := validRef(ref); err != nil {
+		return model.Run{}, false, err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return model.Run{}, false, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	idx, err := f.index(ref.Repo)
+	if err != nil {
+		return model.Run{}, false, err
+	}
+	r, ok := idx.runs[ref]
+	if !ok {
+		return model.Run{}, false, nil
+	}
+	cp, err := cloneRun(r)
+	return cp, err == nil, err
+}
+
+func (f *fileStore) ListRuns(ctx context.Context, repo string, opt model.ListOptions) ([]model.Run, error) {
+	if _, err := tenantForRepo(ctx, repo); err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	idx, err := f.index(repo)
+	if err != nil {
+		return nil, err
+	}
+	var out []model.Run
+	for _, r := range idx.runs {
+		if r.Repo == repo && matchesRun(opt, r) {
+			cp, err := cloneRun(r)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, cp)
+		}
+	}
+	return limitRuns(out, opt.Limit), nil
+}
+
+func (f *fileStore) PutSamples(ctx context.Context, ref model.RunRef, s []model.Sample) error {
+	if err := validRef(ref); err != nil {
+		return err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return err
+	}
+	if len(s) == 0 {
+		return nil
+	}
+	lines := make([][]byte, 0, len(s))
+	for _, x := range s {
+		raw, err := json.Marshal(x)
+		if err != nil {
+			return err
+		}
+		lines = append(lines, raw)
+	}
+	path, err := f.samplesPath(ref)
+	if err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return appendRaw(path, lines)
+}
+
+func (f *fileStore) Samples(ctx context.Context, ref model.RunRef) (map[int64][]model.Sample, error) {
+	if err := validRef(ref); err != nil {
+		return nil, err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return nil, err
+	}
+	path, err := f.samplesPath(ref)
+	if err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	seen := map[sampleKey]model.Sample{}
+	err = readLines(path, func(line []byte) {
+		var s model.Sample
+		if json.Unmarshal(line, &s) == nil {
+			seen[keyOf(s)] = s
+		}
+	})
+	if err != nil {
+		return nil, err
+	}
+	all := make([]model.Sample, 0, len(seen))
+	for _, s := range seen {
+		all = append(all, s)
+	}
+	return groupSamples(all), nil
+}
+
+func (f *fileStore) PutAnalysis(ctx context.Context, a model.Analysis) error {
+	if err := validRef(a.Run); err != nil {
+		return err
+	}
+	if _, err := tenantForRepo(ctx, a.Run.Repo); err != nil {
+		return err
+	}
+	dir, err := f.repoDir(a.Run.Repo)
+	if err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return appendLine(filepath.Join(dir, "analyses.jsonl"), a)
+}
+
+func (f *fileStore) Analyses(ctx context.Context, ref model.RunRef) ([]model.Analysis, error) {
+	if err := validRef(ref); err != nil {
+		return nil, err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return nil, err
+	}
+	dir, err := f.repoDir(ref.Repo)
+	if err != nil {
+		return nil, err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []model.Analysis
+	err = readLines(filepath.Join(dir, "analyses.jsonl"), func(line []byte) {
+		var a model.Analysis
+		if json.Unmarshal(line, &a) == nil && a.Run == ref {
+			out = append(out, a)
+		}
+	})
+	return out, err
+}
+
+func (f *fileStore) Audit(ctx context.Context, e model.AuditEntry) error {
+	tenant, err := tenantForAudit(ctx, e)
+	if err != nil {
+		return err
+	}
+	e = normalizeAudit(e)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	path := filepath.Join(f.dir, "audit.jsonl")
+	if f.heads == nil {
+		if f.heads, err = loadAuditHeads(path); err != nil {
+			return err
+		}
+	}
+	head := f.heads[tenant]
+	row := fileAudit{Tenant: tenant, AuditEntry: e, Seq: head.seq + 1, Prev: head.hash, Hash: ChainHash(head.hash, tenant, e)}
+	if err := appendLine(path, row); err != nil {
+		return err
+	}
+	f.heads[tenant] = auditHead{seq: row.Seq, hash: row.Hash}
+	return nil
+}
+
+func loadAuditHeads(path string) (map[string]auditHead, error) {
+	heads := map[string]auditHead{}
+	err := readLines(path, func(line []byte) {
+		var a fileAudit
+		if json.Unmarshal(line, &a) != nil {
+			return
+		}
+		if a.Seq == 0 {
+			h := heads[a.Tenant]
+			h.seq++
+			heads[a.Tenant] = h
+			return
+		}
+		if a.Seq >= heads[a.Tenant].seq {
+			heads[a.Tenant] = auditHead{seq: a.Seq, hash: a.Hash}
+		}
+	})
+	return heads, err
+}
+
+func (f *fileStore) ScanAudit(ctx context.Context, tenant string, after int64, desc bool, limit int) ([]ChainedEntry, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var rows []ChainedEntry
+	var legacy int64
+	err := readLines(filepath.Join(f.dir, "audit.jsonl"), func(line []byte) {
+		var a fileAudit
+		if json.Unmarshal(line, &a) != nil || a.Tenant != tenant {
+			return
+		}
+		if a.Seq == 0 {
+			legacy++
+			a.Seq = legacy
+		}
+		rows = append(rows, ChainedEntry{Seq: a.Seq, Tenant: a.Tenant, AuditEntry: a.AuditEntry, Prev: a.Prev, Hash: a.Hash})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return window(rows, after, desc, limit), nil
+}
+
+func window(rows []ChainedEntry, after int64, desc bool, limit int) []ChainedEntry {
+	var out []ChainedEntry
+	for i := range rows {
+		r := rows[i]
+		if desc {
+			r = rows[len(rows)-1-i]
+		}
+		if (desc && after > 0 && r.Seq >= after) || (!desc && r.Seq <= after) {
+			continue
+		}
+		out = append(out, r)
+		if len(out) == limit {
+			break
+		}
+	}
+	return out
+}
+
+func (f *fileStore) PruneAudit(ctx context.Context, before time.Time) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return filterLines(filepath.Join(f.dir, "audit.jsonl"), func(line []byte) bool {
+		var a fileAudit
+		return json.Unmarshal(line, &a) != nil || !a.T.Before(before)
+	})
+}
+
+func (f *fileStore) AuditEntries(ctx context.Context, tenant string) ([]model.AuditEntry, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []model.AuditEntry
+	err := readLines(filepath.Join(f.dir, "audit.jsonl"), func(line []byte) {
+		var a fileAudit
+		if json.Unmarshal(line, &a) == nil && a.Tenant == tenant {
+			out = append(out, a.AuditEntry)
+		}
+	})
+	return out, err
+}
+
+func (f *fileStore) eachRepo(fn func(repo, dir string) error) error {
+	owners, err := os.ReadDir(f.dir)
+	if err != nil {
+		return err
+	}
+	for _, o := range owners {
+		if !o.IsDir() || !validName(o.Name()) {
+			continue
+		}
+		names, err := os.ReadDir(filepath.Join(f.dir, o.Name()))
+		if err != nil {
+			return err
+		}
+		for _, n := range names {
+			if !n.IsDir() || !validName(n.Name()) {
+				continue
+			}
+			if err := fn(o.Name()+"/"+n.Name(), filepath.Join(f.dir, o.Name(), n.Name())); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func (f *fileStore) Prune(ctx context.Context, before time.Time) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	cutoff := before.UnixNano()
+	total := 0
+	err := f.eachRepo(func(_, dir string) error {
+		files, err := os.ReadDir(filepath.Join(dir, "samples"))
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		for _, fe := range files {
+			if fe.IsDir() || !strings.HasSuffix(fe.Name(), ".ndjson") {
+				continue
+			}
+			n, err := filterLines(filepath.Join(dir, "samples", fe.Name()), func(line []byte) bool {
+				var s model.Sample
+				return json.Unmarshal(line, &s) != nil || s.T.UnixNano() >= cutoff
+			})
+			if err != nil {
+				return err
+			}
+			total += n
+		}
+		return nil
+	})
+	return total, err
+}
+
+func (f *fileStore) PruneAnalyses(ctx context.Context, before time.Time) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	total := 0
+	err := f.eachRepo(func(repo, dir string) error {
+		n, err := filterLines(filepath.Join(dir, "analyses.jsonl"), func(line []byte) bool {
+			var a model.Analysis
+			return json.Unmarshal(line, &a) != nil || !a.At.Before(before)
+		})
+		if err != nil {
+			return err
+		}
+		total += n
+		delete(f.repos, dir)
+		idx, err := f.index(repo)
+		if err != nil {
+			return err
+		}
+		dropped := 0
+		for ref, r := range idx.runs {
+			if r.CreatedAt.Before(before) {
+				delete(idx.runs, ref)
+				dropped++
+			}
+		}
+		total += dropped
+		if dropped == 0 && idx.lines == len(idx.runs) {
+			return nil
+		}
+		lines := make([][]byte, 0, len(idx.runs))
+		for _, r := range idx.runs {
+			raw, err := json.Marshal(r)
+			if err != nil {
+				return err
+			}
+			lines = append(lines, raw)
+		}
+		idx.lines = len(idx.runs)
+		return writeAtomic(filepath.Join(dir, "runs.jsonl"), lines)
+	})
+	return total, err
+}
+
+func (f *fileStore) Close() error { return nil }

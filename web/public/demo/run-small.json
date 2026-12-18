@@ -1,0 +1,319 @@
+{
+  "run": {
+    "provider": "github",
+    "repo": "versatile-sh/mitoshi",
+    "id": 50418800123,
+    "attempt": 1,
+    "workflow": "ci",
+    "workflow_path": ".github/workflows/ci.yml",
+    "event": "pull_request",
+    "branch": "feat/37-run-page",
+    "sha": "9c4d1e7a52b08f36d1a4c7be90e5f2a3b6d8c014",
+    "title": "docs: describe the workflow checks",
+    "url": "https://github.com/versatile-sh/mitoshi/actions/runs/50418800123",
+    "status": "completed",
+    "conclusion": "success",
+    "created_at": "2026-12-18T14:02:10Z",
+    "started_at": "2026-12-18T14:02:11Z",
+    "updated_at": "2026-12-18T14:05:38Z",
+    "completed_at": "2026-12-18T14:05:37Z",
+    "observed_at": "2026-12-18T14:05:40Z",
+    "actor": "maintainer"
+  },
+  "jobs": [
+    {
+      "id": 160100000001,
+      "name": "workflows",
+      "group": "",
+      "index": 0,
+      "status": "completed",
+      "conclusion": "success",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_name": "GitHub Actions 1000050211",
+      "os": "linux",
+      "timeout_minutes": 0,
+      "created_at": "2026-12-18T14:02:11Z",
+      "started_at": "2026-12-18T14:05:33Z",
+      "completed_at": "2026-12-18T14:05:37Z",
+      "url": "https://github.com/versatile-sh/mitoshi/actions/runs/50418800123/job/160100000001",
+      "queue_s": 202,
+      "duration_s": 4,
+      "offset_s": 203,
+      "critical": true,
+      "billed_min": 1,
+      "progress": {
+        "level": "done",
+        "pct": 100,
+        "basis": "completed",
+        "eta_s": 0
+      },
+      "trend": {
+        "n": 8,
+        "p50_s": 5,
+        "p90_s": 7,
+        "delta_s": -1,
+        "delta_pct": -20,
+        "verdict": "same"
+      },
+      "step_views": [
+        {
+          "number": 1,
+          "name": "Set up job",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-18T14:05:33Z",
+          "completed_at": "2026-12-18T14:05:34Z",
+          "duration_s": 1,
+          "pct_of_job": 25,
+          "kind": "setup",
+          "progress": {
+            "level": "done",
+            "pct": 100,
+            "basis": "completed",
+            "eta_s": 0
+          },
+          "trend": {
+            "n": 8,
+            "p50_s": 1,
+            "p90_s": 2,
+            "delta_s": 0,
+            "delta_pct": 0,
+            "verdict": "same"
+          }
+        },
+        {
+          "number": 2,
+          "name": "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-18T14:05:34Z",
+          "completed_at": "2026-12-18T14:05:35Z",
+          "duration_s": 1,
+          "pct_of_job": 25,
+          "kind": "checkout",
+          "progress": {
+            "level": "done",
+            "pct": 100,
+            "basis": "completed",
+            "eta_s": 0
+          },
+          "trend": {
+            "n": 8,
+            "p50_s": 1,
+            "p90_s": 2,
+            "delta_s": 0,
+            "delta_pct": 0,
+            "verdict": "same"
+          }
+        },
+        {
+          "number": 3,
+          "name": "Run bash scripts/check-workflows.sh --strict --format github --all-files .github/workflows",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-18T14:05:35Z",
+          "completed_at": "2026-12-18T14:05:36Z",
+          "duration_s": 1,
+          "pct_of_job": 25,
+          "kind": "lint",
+          "progress": {
+            "level": "done",
+            "pct": 100,
+            "basis": "completed",
+            "eta_s": 0
+          },
+          "trend": {
+            "n": 8,
+            "p50_s": 1,
+            "p90_s": 1,
+            "delta_s": 0,
+            "delta_pct": 0,
+            "verdict": "same"
+          }
+        },
+        {
+          "number": 4,
+          "name": "Run actions/upload-artifact@6f51ac03b9356f520e9adb1b1b7802705f340c2b",
+          "status": "completed",
+          "conclusion": "skipped",
+          "started_at": "2026-12-18T14:05:36Z",
+          "completed_at": "2026-12-18T14:05:36Z",
+          "duration_s": 0,
+          "pct_of_job": 0,
+          "kind": "upload",
+          "progress": {
+            "level": "done",
+            "pct": 100,
+            "basis": "completed",
+            "eta_s": 0
+          }
+        },
+        {
+          "number": 5,
+          "name": "Post Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-18T14:05:36Z",
+          "completed_at": "2026-12-18T14:05:37Z",
+          "duration_s": 1,
+          "pct_of_job": 25,
+          "kind": "checkout",
+          "progress": {
+            "level": "done",
+            "pct": 100,
+            "basis": "completed",
+            "eta_s": 0
+          },
+          "trend": {
+            "n": 8,
+            "p50_s": 1,
+            "p90_s": 1,
+            "delta_s": 0,
+            "delta_pct": 0,
+            "verdict": "same"
+          }
+        },
+        {
+          "number": 6,
+          "name": "Complete job",
+          "status": "completed",
+          "conclusion": "success",
+          "started_at": "2026-12-18T14:05:37Z",
+          "completed_at": "2026-12-18T14:05:37Z",
+          "duration_s": 0,
+          "pct_of_job": 0,
+          "kind": "setup",
+          "progress": {
+            "level": "done",
+            "pct": 100,
+            "basis": "completed",
+            "eta_s": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": 160100000002,
+      "name": "pr-body",
+      "group": "",
+      "index": 0,
+      "status": "completed",
+      "conclusion": "skipped",
+      "labels": [
+        "ubuntu-latest"
+      ],
+      "runner_name": "",
+      "os": "linux",
+      "timeout_minutes": 0,
+      "created_at": "2026-12-18T14:02:11Z",
+      "started_at": "2026-12-18T14:02:11Z",
+      "completed_at": "2026-12-18T14:02:11Z",
+      "url": "https://github.com/versatile-sh/mitoshi/actions/runs/50418800123/job/160100000002",
+      "queue_s": 0,
+      "duration_s": 0,
+      "offset_s": 1,
+      "critical": false,
+      "billed_min": 0,
+      "progress": {
+        "level": "done",
+        "pct": 100,
+        "basis": "completed",
+        "eta_s": 0
+      },
+      "step_views": []
+    }
+  ],
+  "shards": [],
+  "analysis": {
+    "schema": "mitoshi.analysis/1",
+    "run": {
+      "provider": "github",
+      "repo": "versatile-sh/mitoshi",
+      "id": 50418800123,
+      "attempt": 1
+    },
+    "url": "https://github.com/versatile-sh/mitoshi/actions/runs/50418800123",
+    "status": "completed",
+    "totals": {
+      "wall_s": 207,
+      "runner_s": 4,
+      "queue_s": 202,
+      "billed_min": {
+        "linux": 1
+      },
+      "cost_usd": 0.01,
+      "saved_s": null,
+      "saved_usd": null,
+      "critical_path": [
+        160100000001
+      ]
+    },
+    "coverage": {
+      "sources": [
+        "jobs",
+        "history"
+      ],
+      "skipped": [
+        {
+          "id": "RES001",
+          "reason": "no runner samples"
+        },
+        {
+          "id": "CAC001",
+          "reason": "no cache steps"
+        }
+      ]
+    },
+    "findings": [
+      {
+        "id": "PAR006:run",
+        "detector": "PAR006",
+        "target": "run",
+        "title": "1 job waited for a runner: 202 s in total",
+        "severity": "medium",
+        "confidence": "high",
+        "provisional": false,
+        "vs": "60 s per job threshold",
+        "evidence": {
+          "jobs": {
+            "v": 1,
+            "u": "count"
+          },
+          "total_s": {
+            "v": 202,
+            "u": "s"
+          },
+          "worst_s": {
+            "v": 202,
+            "u": "s"
+          }
+        },
+        "savings": {
+          "seconds": null,
+          "usd": null
+        },
+        "action": {
+          "kind": "concurrency",
+          "text": "Add runner capacity, or start fewer jobs at once, so jobs do not wait for a free runner."
+        }
+      }
+    ],
+    "engine": "mitoshi/demo",
+    "at": "2026-12-18T14:05:40Z"
+  },
+  "trend": {
+    "n": 8,
+    "p50_s": 214,
+    "p90_s": 231,
+    "delta_s": -7,
+    "delta_pct": -3.3,
+    "verdict": "same"
+  },
+  "elapsed_s": 207,
+  "eta_s": 0,
+  "has_samples": false,
+  "rev": 7,
+  "at": "2026-12-18T14:05:40Z"
+}

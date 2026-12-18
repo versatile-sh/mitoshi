@@ -1,0 +1,947 @@
+{
+  "pr": {
+    "repo": "versatile-sh/vtc",
+    "number": 712,
+    "title": "Batch Playwright and Jest suites",
+    "author": "dev",
+    "branch": "fix/674-playwright-jest-batch",
+    "base": "main",
+    "state": "open",
+    "draft": false,
+    "url": "https://github.com/versatile-sh/vtc/pull/712",
+    "updated_at": "2026-12-18T15:18:00Z",
+    "head_sha": "9f3c2ab41d7e0c5b8a61f4d92e7b30c1a5d8e6f2",
+    "checks": {
+      "total": 31,
+      "success": 20,
+      "failure": 2,
+      "running": 6,
+      "queued": 2,
+      "skipped": 0,
+      "cancelled": 1,
+      "state": "failure",
+      "required_failing": [
+        "portability-check (darwin)",
+        "portability-check (windows)"
+      ]
+    }
+  },
+  "runs": [
+    {
+      "provider": "github",
+      "repo": "versatile-sh/vtc",
+      "id": 50322554217,
+      "attempt": 1,
+      "workflow": "ci",
+      "branch": "fix/674-playwright-jest-batch",
+      "event": "pull_request",
+      "title": "Batch Playwright and Jest suites",
+      "actor": "dev",
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217",
+      "status": "in_progress",
+      "conclusion": "",
+      "created_at": "2026-12-18T15:05:00Z",
+      "duration_s": 1180,
+      "jobs_done": 20,
+      "jobs_total": 28,
+      "findings": 7,
+      "top_severity": "high"
+    },
+    {
+      "provider": "github",
+      "repo": "versatile-sh/vtc",
+      "id": 50322554390,
+      "attempt": 1,
+      "workflow": "lint",
+      "branch": "fix/674-playwright-jest-batch",
+      "event": "pull_request",
+      "title": "Batch Playwright and Jest suites",
+      "actor": "dev",
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554390",
+      "status": "completed",
+      "conclusion": "success",
+      "created_at": "2026-12-18T15:05:00Z",
+      "duration_s": 142,
+      "jobs_done": 3,
+      "jobs_total": 3,
+      "findings": 0,
+      "top_severity": ""
+    }
+  ],
+  "checks": [
+    {
+      "id": 155229212236,
+      "name": "changes",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 7,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212236",
+      "run_id": 50322554217,
+      "job_id": 155229212236,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229212768,
+      "name": "deps (false)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 106,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212768",
+      "run_id": 50322554217,
+      "job_id": 155229212768,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229212801,
+      "name": "check",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 166,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212801",
+      "run_id": 50322554217,
+      "job_id": 155229212801,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229212802,
+      "name": "test-plan",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 71,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212802",
+      "run_id": 50322554217,
+      "job_id": 155229212802,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229212864,
+      "name": "deps (true)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 104,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212864",
+      "run_id": 50322554217,
+      "job_id": 155229212864,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229212958,
+      "name": "race-plan",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 73,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229212958",
+      "run_id": 50322554217,
+      "job_id": 155229212958,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229365973,
+      "name": "e2e-browsers",
+      "app": "GitHub Actions",
+      "status": "in_progress",
+      "duration_s": 144,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229365973",
+      "run_id": 50322554217,
+      "job_id": 155229365973,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229366148,
+      "name": "portability (windows-latest, windows, 4, 0)",
+      "app": "GitHub Actions",
+      "status": "in_progress",
+      "duration_s": 822,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366148",
+      "run_id": 50322554217,
+      "job_id": 155229366148,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229366152,
+      "name": "portability (macos-15-intel, darwin, 3, 1)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 490,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366152",
+      "run_id": 50322554217,
+      "job_id": 155229366152,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229366171,
+      "name": "portability (windows-latest, windows, 4, 3)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 125,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366171",
+      "run_id": 50322554217,
+      "job_id": 155229366171,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229366173,
+      "name": "portability (windows-latest, windows, 4, 2)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 147,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366173",
+      "run_id": 50322554217,
+      "job_id": 155229366173,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229366180,
+      "name": "portability (macos-15-intel, darwin, 3, 2)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 217,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366180",
+      "run_id": 50322554217,
+      "job_id": 155229366180,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229366201,
+      "name": "portability (windows-latest, windows, 4, 1)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 125,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229366201",
+      "run_id": 50322554217,
+      "job_id": 155229366201,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155229367383,
+      "name": "portability (macos-15-intel, darwin, 3, 0)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "duration_s": 1829,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155229367383",
+      "run_id": 50322554217,
+      "job_id": 155229367383,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230070721,
+      "name": "test-shard (1)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 355,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230070721",
+      "run_id": 50322554217,
+      "job_id": 155230070721,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230070725,
+      "name": "test-shard (2)",
+      "app": "GitHub Actions",
+      "status": "in_progress",
+      "duration_s": 341,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230070725",
+      "run_id": 50322554217,
+      "job_id": 155230070725,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230070835,
+      "name": "test-shard (3)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 280,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230070835",
+      "run_id": 50322554217,
+      "job_id": 155230070835,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230070870,
+      "name": "test-shard (0)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 274,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230070870",
+      "run_id": 50322554217,
+      "job_id": 155230070870,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230101903,
+      "name": "race (2)",
+      "app": "GitHub Actions",
+      "status": "in_progress",
+      "duration_s": 317,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230101903",
+      "run_id": 50322554217,
+      "job_id": 155230101903,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230101921,
+      "name": "race (1)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 248,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230101921",
+      "run_id": 50322554217,
+      "job_id": 155230101921,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230101966,
+      "name": "race (4)",
+      "app": "GitHub Actions",
+      "status": "queued",
+      "duration_s": 0,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230101966",
+      "run_id": 50322554217,
+      "job_id": 155230101966,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230102077,
+      "name": "race (0)",
+      "app": "GitHub Actions",
+      "status": "queued",
+      "duration_s": 0,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230102077",
+      "run_id": 50322554217,
+      "job_id": 155230102077,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230102443,
+      "name": "race (3)",
+      "app": "GitHub Actions",
+      "status": "in_progress",
+      "duration_s": 245,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230102443",
+      "run_id": 50322554217,
+      "job_id": 155230102443,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155230102455,
+      "name": "race (5)",
+      "app": "GitHub Actions",
+      "status": "in_progress",
+      "duration_s": 311,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155230102455",
+      "run_id": 50322554217,
+      "job_id": 155230102455,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155235289232,
+      "name": "test",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 16,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155235289232",
+      "run_id": 50322554217,
+      "job_id": 155235289232,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155239826414,
+      "name": "race-check",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 17,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155239826414",
+      "run_id": 50322554217,
+      "job_id": 155239826414,
+      "required": false,
+      "annotations_count": 0
+    },
+    {
+      "id": 155249746937,
+      "name": "portability-check (darwin)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "failure",
+      "duration_s": 7,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155249746937",
+      "run_id": 50322554217,
+      "job_id": 155249746937,
+      "required": true,
+      "annotations_count": 2
+    },
+    {
+      "id": 155249746959,
+      "name": "portability-check (windows)",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "failure",
+      "duration_s": 6,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554217/job/155249746959",
+      "run_id": 50322554217,
+      "job_id": 155249746959,
+      "required": true,
+      "annotations_count": 1
+    },
+    {
+      "id": 155240000001,
+      "name": "golangci-lint",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 61,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554390/job/155240000001",
+      "run_id": 50322554390,
+      "job_id": 155240000001,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 155240000002,
+      "name": "go vet",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 38,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554390/job/155240000002",
+      "run_id": 50322554390,
+      "job_id": 155240000002,
+      "required": true,
+      "annotations_count": 0
+    },
+    {
+      "id": 155240000003,
+      "name": "typecheck",
+      "app": "GitHub Actions",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 43,
+      "url": "https://github.com/versatile-sh/vtc/actions/runs/50322554390/job/155240000003",
+      "run_id": 50322554390,
+      "job_id": 155240000003,
+      "required": true,
+      "annotations_count": 0
+    }
+  ],
+  "summary": {
+    "wall_s": 1180,
+    "queue_s": 3450,
+    "runner_s": 7302,
+    "billed_min": 210,
+    "cost_usd": 3.39,
+    "cpu_avg": 54.0,
+    "cpu_p95": 100,
+    "mem_peak": 14581413969,
+    "mem_peak_pct": 97.0,
+    "read_bytes": 14750356600,
+    "write_bytes": 30463720700,
+    "has_samples": true
+  },
+  "workflows": [
+    {
+      "run_id": 50322554217,
+      "attempt": 1,
+      "workflow": "ci",
+      "status": "in_progress",
+      "duration_s": 1180,
+      "jobs_done": 20,
+      "jobs_total": 28,
+      "progress_pct": 71,
+      "jobs": [
+        {
+          "job_id": 155229212236,
+          "name": "changes",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 7
+        },
+        {
+          "job_id": 155229212768,
+          "name": "deps (false)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 106
+        },
+        {
+          "job_id": 155229212801,
+          "name": "check",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 166
+        },
+        {
+          "job_id": 155229212802,
+          "name": "test-plan",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 71
+        },
+        {
+          "job_id": 155229212864,
+          "name": "deps (true)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 104
+        },
+        {
+          "job_id": 155229212958,
+          "name": "race-plan",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 73
+        },
+        {
+          "job_id": 155229365973,
+          "name": "e2e-browsers",
+          "status": "in_progress",
+          "duration_s": 144,
+          "progress_pct": 27
+        },
+        {
+          "job_id": 155229366148,
+          "name": "portability (windows-latest, windows, 4, 0)",
+          "status": "in_progress",
+          "duration_s": 822,
+          "progress_pct": 55
+        },
+        {
+          "job_id": 155229366152,
+          "name": "portability (macos-15-intel, darwin, 3, 1)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 490
+        },
+        {
+          "job_id": 155229366171,
+          "name": "portability (windows-latest, windows, 4, 3)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 125
+        },
+        {
+          "job_id": 155229366173,
+          "name": "portability (windows-latest, windows, 4, 2)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 147
+        },
+        {
+          "job_id": 155229366180,
+          "name": "portability (macos-15-intel, darwin, 3, 2)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 217
+        },
+        {
+          "job_id": 155229366201,
+          "name": "portability (windows-latest, windows, 4, 1)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 125
+        },
+        {
+          "job_id": 155229367383,
+          "name": "portability (macos-15-intel, darwin, 3, 0)",
+          "status": "completed",
+          "conclusion": "cancelled",
+          "duration_s": 1829
+        },
+        {
+          "job_id": 155230070721,
+          "name": "test-shard (1)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 355
+        },
+        {
+          "job_id": 155230070725,
+          "name": "test-shard (2)",
+          "status": "in_progress",
+          "duration_s": 341,
+          "progress_pct": 81
+        },
+        {
+          "job_id": 155230070835,
+          "name": "test-shard (3)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 280
+        },
+        {
+          "job_id": 155230070870,
+          "name": "test-shard (0)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 274
+        },
+        {
+          "job_id": 155230101903,
+          "name": "race (2)",
+          "status": "in_progress",
+          "duration_s": 317,
+          "progress_pct": 92
+        },
+        {
+          "job_id": 155230101921,
+          "name": "race (1)",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 248
+        },
+        {
+          "job_id": 155230101966,
+          "name": "race (4)",
+          "status": "queued",
+          "duration_s": 0
+        },
+        {
+          "job_id": 155230102077,
+          "name": "race (0)",
+          "status": "queued",
+          "duration_s": 0
+        },
+        {
+          "job_id": 155230102443,
+          "name": "race (3)",
+          "status": "in_progress",
+          "duration_s": 245,
+          "progress_pct": 38
+        },
+        {
+          "job_id": 155230102455,
+          "name": "race (5)",
+          "status": "in_progress",
+          "duration_s": 311,
+          "progress_pct": 64
+        },
+        {
+          "job_id": 155235289232,
+          "name": "test",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 16
+        },
+        {
+          "job_id": 155239826414,
+          "name": "race-check",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 17
+        },
+        {
+          "job_id": 155249746937,
+          "name": "portability-check (darwin)",
+          "status": "completed",
+          "conclusion": "failure",
+          "duration_s": 7
+        },
+        {
+          "job_id": 155249746959,
+          "name": "portability-check (windows)",
+          "status": "completed",
+          "conclusion": "failure",
+          "duration_s": 6
+        }
+      ]
+    },
+    {
+      "run_id": 50322554390,
+      "attempt": 1,
+      "workflow": "lint",
+      "status": "completed",
+      "conclusion": "success",
+      "duration_s": 142,
+      "jobs_done": 3,
+      "jobs_total": 3,
+      "jobs": [
+        {
+          "job_id": 155240000001,
+          "name": "golangci-lint",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 61
+        },
+        {
+          "job_id": 155240000002,
+          "name": "go vet",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 38
+        },
+        {
+          "job_id": 155240000003,
+          "name": "typecheck",
+          "status": "completed",
+          "conclusion": "success",
+          "duration_s": 43
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "PAR001:9f2a",
+      "detector": "PAR001",
+      "target": "portability (windows-latest)",
+      "title": "Shard imbalance: one Windows shard runs 2.70\u00d7 the mean",
+      "severity": "high",
+      "confidence": "high",
+      "provisional": false,
+      "vs": "siblings mean 305 s",
+      "evidence": {
+        "max": {
+          "v": 822,
+          "u": "s"
+        },
+        "mean": {
+          "v": 304.8,
+          "u": "s"
+        },
+        "ratio": {
+          "v": 2.7,
+          "u": "ratio"
+        }
+      },
+      "savings": {
+        "seconds": 517,
+        "usd": null,
+        "method": "max minus ideal (sum/n)"
+      },
+      "action": {
+        "kind": "split",
+        "text": "Split the heaviest package of shard 1 by test, or rebalance with timing data."
+      },
+      "untrusted": {
+        "job": "portability (windows-latest, windows, 4, 1)"
+      },
+      "run_id": 50322554217,
+      "attempt": 1
+    },
+    {
+      "id": "PAR001:41c0",
+      "detector": "PAR001",
+      "target": "portability (macos-15-intel)",
+      "title": "Shard imbalance: one macOS shard runs 2.16\u00d7 the mean",
+      "severity": "high",
+      "confidence": "high",
+      "provisional": true,
+      "vs": "siblings mean 845 s",
+      "evidence": {
+        "max": {
+          "v": 1180,
+          "u": "s"
+        },
+        "ratio": {
+          "v": 2.16,
+          "u": "ratio"
+        }
+      },
+      "savings": {
+        "seconds": 984,
+        "usd": 0.79,
+        "method": "max minus ideal (sum/n)"
+      },
+      "action": {
+        "kind": "split",
+        "text": "Split the package that holds most tests across the three shards."
+      },
+      "untrusted": {},
+      "run_id": 50322554217,
+      "attempt": 1
+    },
+    {
+      "id": "REL003:77aa",
+      "detector": "REL003",
+      "target": "portability (macos-15-intel) \u00b7 shard 2",
+      "title": "Shard is on course to reach its 30 min timeout",
+      "severity": "high",
+      "confidence": "medium",
+      "provisional": true,
+      "vs": "timeout 30 min, 85% threshold",
+      "evidence": {
+        "elapsed": {
+          "v": 1180,
+          "u": "s"
+        },
+        "median": {
+          "v": 1829,
+          "u": "s"
+        }
+      },
+      "savings": {
+        "seconds": null,
+        "usd": null
+      },
+      "action": {
+        "kind": "timeout",
+        "text": "Rebalance before raising the timeout."
+      },
+      "untrusted": {},
+      "run_id": 50322554217,
+      "attempt": 1
+    },
+    {
+      "id": "RES002:0b11",
+      "detector": "RES002",
+      "target": "portability (macos-15-intel) \u00b7 shard 2 \u00b7 Run tests",
+      "title": "CPU saturated during the test step",
+      "severity": "medium",
+      "confidence": "high",
+      "provisional": true,
+      "vs": "p95 \u2265 90% for 2+ samples",
+      "evidence": {
+        "cpu_p95": {
+          "v": 99.1,
+          "u": "pct"
+        },
+        "psi_cpu": {
+          "v": 32.4,
+          "u": "pct"
+        }
+      },
+      "savings": {
+        "seconds": null,
+        "usd": null
+      },
+      "action": {
+        "kind": "runner",
+        "text": "Lower test parallelism to the core count or use a larger runner."
+      },
+      "untrusted": {},
+      "run_id": 50322554217,
+      "attempt": 1
+    },
+    {
+      "id": "PAR006:12ef",
+      "detector": "PAR006",
+      "target": "run",
+      "title": "Jobs waited 57.5 min in queue in total",
+      "severity": "medium",
+      "confidence": "high",
+      "provisional": true,
+      "vs": "60 s per job threshold",
+      "evidence": {
+        "total": {
+          "v": 3450,
+          "u": "s"
+        },
+        "worst": {
+          "v": 628,
+          "u": "s"
+        }
+      },
+      "savings": {
+        "seconds": null,
+        "usd": null
+      },
+      "action": {
+        "kind": "concurrency",
+        "text": "Cap matrix fan-out or add runner capacity."
+      },
+      "untrusted": {},
+      "run_id": 50322554217,
+      "attempt": 1
+    },
+    {
+      "id": "PAR005:3c3c",
+      "detector": "PAR005",
+      "target": "build",
+      "title": "The same build step runs in 12 jobs",
+      "severity": "low",
+      "confidence": "medium",
+      "provisional": false,
+      "vs": "3 jobs and 120 s rule",
+      "evidence": {
+        "jobs": {
+          "v": 12,
+          "u": "count"
+        },
+        "total": {
+          "v": 412,
+          "u": "s"
+        }
+      },
+      "savings": {
+        "seconds": 343,
+        "usd": null,
+        "method": "keep one build, share the artifact"
+      },
+      "action": {
+        "kind": "artifact",
+        "text": "Build once and pass the binary as an artifact."
+      },
+      "untrusted": {},
+      "run_id": 50322554217,
+      "attempt": 1
+    },
+    {
+      "id": "CST001:aa01",
+      "detector": "CST001",
+      "target": "run",
+      "title": "This run costs $3.39 in hosted runner minutes so far",
+      "severity": "info",
+      "confidence": "high",
+      "provisional": true,
+      "vs": "GitHub list price",
+      "evidence": {
+        "usd": {
+          "v": 3.39,
+          "u": "usd"
+        }
+      },
+      "savings": {
+        "seconds": null,
+        "usd": null
+      },
+      "action": {
+        "kind": "info",
+        "text": ""
+      },
+      "untrusted": {},
+      "run_id": 50322554217,
+      "attempt": 1
+    }
+  ]
+}

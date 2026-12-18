@@ -1,0 +1,321 @@
+// Package diag turns the log text and the job and step metadata of a failed job into diagnosed failures.
+// It is pure: no network, no clock, no logging of log content.
+package diag
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"regexp"
+	"strconv"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const (
+	maxExcerpt   = 30
+	maxLineBytes = 400
+	maxTitle     = 140
+	maxPerTool   = 25
+)
+
+// Input is one failed job with its log, its annotations and optional JUnit XML artifacts.
+type Input struct {
+	Job         model.Job
+	Log         model.JobLog
+	Annotations []model.Annotation
+	JUnit       [][]byte
+}
+
+type parser func(Segment) []model.Failure
+
+var parsers = []parser{
+	parseGoTest, parseGoBuild, parseJest, parsePytest, parseGolangci, parseESLint, parseTSC, parseNPM, parseDocker,
+	parseInfra, parsePermission,
+}
+
+func isFailed(c model.Conclusion) bool {
+	return c == model.ConclusionFailure || c == model.ConclusionTimedOut || c == model.ConclusionCancelled
+}
+
+// Diagnose returns the failures of one job: parsers run over the log of each failed step, then annotations and JUnit add what the log lacks.
+func Diagnose(in Input) []model.Failure {
+	var out []model.Failure
+	segs := Split(in.Log.Text, in.Log.SkippedLines, in.Job.Steps)
+	anyFailed := false
+	for _, seg := range segs {
+		anyFailed = anyFailed || seg.Failed
+	}
+	for _, seg := range segs {
+		if !seg.Failed && (anyFailed || !isFailed(in.Job.Conclusion)) {
+			continue
+		}
+		out = append(out, diagnoseSegment(seg)...)
+	}
+	out = append(out, onlyNew(out, fromAnnotations(in))...)
+	for _, x := range in.JUnit {
+		out = append(out, ParseJUnit(x)...)
+	}
+	if in.Job.Conclusion == model.ConclusionTimedOut && !hasKind(out, model.FailTimeout) {
+		out = append(out, timeoutFailure(in.Job))
+	}
+	if len(out) == 0 && in.Job.Conclusion == model.ConclusionCancelled {
+		out = append(out, cancelledFailure(in.Job))
+	}
+	if len(out) == 0 && isFailed(in.Job.Conclusion) {
+		out = append(out, jobFailure(in))
+	}
+	return finalize(in.Job, dedupe(out))
+}
+
+func hasKind(fs []model.Failure, kind string) bool {
+	for _, f := range fs {
+		if f.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
+func diagnoseSegment(seg Segment) []model.Failure {
+	var out []model.Failure
+	for _, p := range parsers {
+		out = append(out, p(seg)...)
+	}
+	for i := range out {
+		if out[i].StepNumber == 0 {
+			out[i].StepNumber = seg.Step
+		}
+	}
+	out = dropWeak(out)
+	if len(out) == 0 && seg.Conclusion != model.ConclusionCancelled {
+		out = append(out, genericFailure(seg))
+	}
+	return out
+}
+
+func onlyNew(have, extra []model.Failure) []model.Failure {
+	seen := map[string]bool{}
+	for _, f := range have {
+		seen[f.Kind+"|"+f.Tool+"|"+f.Title] = true
+	}
+	var out []model.Failure
+	for _, f := range extra {
+		if !seen[f.Kind+"|"+f.Tool+"|"+f.Title] {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+func jobFailure(in Input) model.Failure {
+	f := model.Failure{
+		Kind: model.FailUnknown, Title: "Job failed", Message: "no log or annotation explains the failure",
+		Hint: "Open the job on GitHub: its log was not available here, so the cause is unknown.",
+	}
+	for _, a := range in.Annotations {
+		if a.Level == "failure" && a.Message != "" {
+			f.Message, f.Excerpt = a.Message, strings.Split(a.Message, "\n")
+			break
+		}
+	}
+	return f
+}
+
+func dropWeak(fs []model.Failure) []model.Failure {
+	strong := false
+	for _, f := range fs {
+		if !weak(f) {
+			strong = true
+		}
+	}
+	if !strong {
+		return fs
+	}
+	out := fs[:0]
+	for _, f := range fs {
+		if weak(f) {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+var reExit = regexp.MustCompile(`exit code (\d+)`)
+
+func stepKindOf(name string) string {
+	n := strings.ToLower(name)
+	switch {
+	case strings.Contains(n, "lint") || strings.Contains(n, "vet") || strings.Contains(n, "format"):
+		return model.FailLint
+	case strings.Contains(n, "test") || strings.Contains(n, "e2e"):
+		return model.FailTest
+	case strings.Contains(n, "build") || strings.Contains(n, "compile"):
+		return model.FailBuild
+	case strings.Contains(n, "install") || strings.Contains(n, "dependenc"):
+		return model.FailDependency
+	}
+	return model.FailUnknown
+}
+
+func genericFailure(seg Segment) model.Failure {
+	last := -1
+	for i, l := range seg.Lines {
+		if strings.HasPrefix(l, "##[error]") {
+			last = i
+		}
+	}
+	f := model.Failure{
+		Kind:  stepKindOf(seg.Name),
+		Title: "Step \"" + seg.Name + "\" failed",
+		Hint:  "Read the excerpt, then run the command of this step locally to reproduce the failure.",
+	}
+	if seg.Name == "" {
+		f.Title = "Job failed"
+	}
+	if last < 0 {
+		f.Message = "the step failed without an error line"
+		f.Excerpt = tail(seg.Lines, 15)
+		f.LogLine = seg.First + max(len(seg.Lines)-1, 0)
+		return f
+	}
+	f.Message = strings.TrimSpace(strings.TrimPrefix(seg.Lines[last], "##[error]"))
+	if m := reExit.FindStringSubmatch(f.Message); m != nil {
+		f.Title += " with exit code " + m[1]
+	}
+	from := max(0, last-15)
+	f.Excerpt = append([]string(nil), seg.Lines[from:last+1]...)
+	f.LogLine = seg.First + last
+	if code, ok := exitCodeOf(f.Message); ok {
+		return classifyExit(f, seg, code)
+	}
+	return f
+}
+
+func timeoutFailure(j model.Job) model.Failure {
+	f := model.Failure{Kind: model.FailTimeout, Title: "Job timed out", Message: "the job hit its time limit", Hint: "Find the slowest step in the step view and fix it, or raise timeout-minutes if the work is legitimately long."}
+	if j.TimeoutMinutes > 0 {
+		f.Message = "the job hit its limit of " + strconv.Itoa(j.TimeoutMinutes) + " minutes"
+		f.Hint = "Find the slowest step in the step view and fix it; the limit is " + strconv.Itoa(j.TimeoutMinutes) + " minutes, raise timeout-minutes only if the work is legitimately long."
+	}
+	return f
+}
+
+func cancelledFailure(_ model.Job) model.Failure {
+	return model.Failure{
+		Kind: model.FailCancelled, Title: "Job was cancelled", Message: "the job was cancelled before it finished",
+		Hint: "Check for a newer run that cancelled it (concurrency group with cancel-in-progress), a failed sibling job with fail-fast, or a manual cancel.",
+	}
+}
+
+func tail(lines []string, n int) []string {
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return append([]string(nil), lines...)
+}
+
+func window(lines []string, from, to int) []string {
+	from, to = max(from, 0), min(to, len(lines))
+	if from >= to {
+		return nil
+	}
+	return append([]string(nil), lines[from:to]...)
+}
+
+func cleanText(s string, limit int) string {
+	s = strings.Map(func(r rune) rune {
+		if r == '\t' {
+			return ' '
+		}
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+	s = strings.TrimSpace(s)
+	if len(s) > limit {
+		s = s[:limit]
+		for !utf8.ValidString(s) {
+			s = s[:len(s)-1]
+		}
+		s += "..."
+	}
+	return s
+}
+
+func cleanExcerpt(lines []string) []string {
+	for len(lines) > 0 && strings.TrimSpace(lines[0]) == "" {
+		lines = lines[1:]
+	}
+	for len(lines) > 0 && strings.TrimSpace(lines[len(lines)-1]) == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if len(lines) > maxExcerpt {
+		lines = lines[:maxExcerpt]
+	}
+	out := make([]string, len(lines))
+	for i, l := range lines {
+		out[i] = cleanText(l, maxLineBytes)
+	}
+	return out
+}
+
+func failureKey(f model.Failure) string {
+	id := f.Test
+	if id == "" {
+		id = f.File + ":" + strconv.Itoa(f.Line)
+	}
+	return strings.Join([]string{f.Kind, f.Tool, id, f.Title}, "|")
+}
+
+// Key identifies a failure across attempts and runs: kind, tool, test or location, and title; never the job or the log position.
+func Key(f model.Failure) string { return failureKey(f) }
+
+func failureID(job int64, f model.Failure) string {
+	h := sha256.Sum256([]byte(strconv.FormatInt(job, 10) + "|" + strconv.Itoa(f.StepNumber) + "|" + failureKey(f)))
+	return "f:" + hex.EncodeToString(h[:6])
+}
+
+func dedupe(fs []model.Failure) []model.Failure {
+	seen := map[string]bool{}
+	out := make([]model.Failure, 0, len(fs))
+	for _, f := range fs {
+		k := strconv.Itoa(f.StepNumber) + "|" + failureKey(f)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, f)
+	}
+	return out
+}
+
+func finalize(j model.Job, fs []model.Failure) []model.Failure {
+	for i := range fs {
+		f := &fs[i]
+		f.JobID = j.ID
+		f.Title = cleanText(f.Title, maxTitle)
+		f.Test = cleanText(f.Test, maxTitle*2)
+		f.File = cleanText(f.File, 300)
+		f.Message = cleanText(f.Message, 600)
+		f.Excerpt = cleanExcerpt(f.Excerpt)
+		f.ID = failureID(j.ID, *f)
+	}
+	return fs
+}
+
+func unprefix(l string) string {
+	l = strings.TrimPrefix(l, "##[error]")
+	l = strings.TrimPrefix(l, "##[warning]")
+	return strings.TrimPrefix(l, "Error: ")
+}
+
+func shortMsg(s string) string { return cleanText(s, 100) }
+
+func weak(f model.Failure) bool {
+	return (f.Tool == "npm" || f.Tool == "pnpm") && f.Kind == model.FailUnknown
+}

@@ -1,0 +1,45 @@
+[Unit]
+Description=mitoshi server
+Documentation=https://github.com/versatile-sh/mitoshi/blob/main/docs/DEPLOY.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/mitoshi server --config /etc/mitoshi/config.json
+EnvironmentFile=/etc/mitoshi/server.env
+Restart=on-failure
+RestartSec=5s
+DynamicUser=yes
+StateDirectory=mitoshi
+ConfigurationDirectory=mitoshi
+LoadCredential=github-app.pem:/etc/mitoshi/github-app.pem
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

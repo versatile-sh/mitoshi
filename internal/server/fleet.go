@@ -1,0 +1,190 @@
+package server
+
+import (
+	"context"
+	"log/slog"
+	"sort"
+	"sync"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/live"
+	"github.com/versatile-sh/mitoshi/internal/local"
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const maxFollowed = 200
+
+type pollerHub interface {
+	Hub
+	Run(ctx context.Context) error
+}
+
+type fleet struct {
+	base Hub
+	mk   func(repo string) pollerHub
+
+	mu      sync.Mutex
+	known   map[string]struct{}
+	extra   map[string]pollerHub
+	started map[string]struct{}
+	ctx     context.Context
+	wg      sync.WaitGroup
+}
+
+func newFleet(base Hub, baseRepos []string, mk func(repo string) pollerHub) *fleet {
+	f := &fleet{
+		base: base, mk: mk,
+		known:   map[string]struct{}{},
+		extra:   map[string]pollerHub{},
+		started: map[string]struct{}{},
+	}
+	for _, r := range baseRepos {
+		f.known[r] = struct{}{}
+	}
+	return f
+}
+
+func (f *fleet) Add(repo string) bool {
+	repo = local.NormalizeRepo(repo)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.known[repo]; ok || len(f.extra) >= maxFollowed {
+		return false
+	}
+	f.known[repo] = struct{}{}
+	f.extra[repo] = f.mk(repo)
+	f.startLocked(repo)
+	return true
+}
+
+func (f *fleet) startLocked(repo string) {
+	if f.ctx == nil {
+		return
+	}
+	if _, ok := f.started[repo]; ok {
+		return
+	}
+	f.started[repo] = struct{}{}
+	h := f.extra[repo]
+	ctx := f.ctx
+	f.wg.Add(1)
+	go func() {
+		defer f.wg.Done()
+		_ = h.Run(ctx)
+	}()
+}
+
+func (f *fleet) Run(ctx context.Context) {
+	f.mu.Lock()
+	f.ctx = ctx
+	for repo := range f.extra {
+		f.startLocked(repo)
+	}
+	f.mu.Unlock()
+	<-ctx.Done()
+	f.wg.Wait()
+}
+
+func (f *fleet) SetIntervals(fast, slow time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, h := range f.extra {
+		if si, ok := h.(interface {
+			SetIntervals(fast, slow time.Duration)
+		}); ok {
+			si.SetIntervals(fast, slow)
+		}
+	}
+}
+
+func (f *fleet) Repos() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]string, 0, len(f.extra))
+	for r := range f.extra {
+		out = append(out, r)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (f *fleet) hubFor(repo string) Hub {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if h, ok := f.extra[local.NormalizeRepo(repo)]; ok {
+		return h
+	}
+	return f.base
+}
+
+func (f *fleet) Runs(repo string) []model.RunSummary { return f.hubFor(repo).Runs(repo) }
+
+func (f *fleet) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+	return f.hubFor(repo).View(ctx, repo, id, attempt)
+}
+
+func (f *fleet) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
+	return f.hubFor(repo).Subscribe(repo, id)
+}
+
+func (f *fleet) Ingest(ref model.RunRef, samples []model.Sample) {
+	f.hubFor(ref.Repo).Ingest(ref, samples)
+}
+
+func (f *fleet) Touch(repo string, id int64) { f.hubFor(repo).Touch(repo, id) }
+
+func (f *fleet) ApplyHook(h github.Hook) {
+	if a, ok := f.hubFor(h.Repo).(hookApplier); ok {
+		a.ApplyHook(h)
+	}
+}
+
+type sourcer interface {
+	Sources() []live.SourceInfo
+}
+
+func (f *fleet) Sources() []live.SourceInfo {
+	var out []live.SourceInfo
+	if s, ok := f.base.(sourcer); ok {
+		out = append(out, s.Sources()...)
+	}
+	f.mu.Lock()
+	extra := make([]pollerHub, 0, len(f.extra))
+	for _, h := range f.extra {
+		extra = append(extra, h)
+	}
+	f.mu.Unlock()
+	for _, h := range extra {
+		if s, ok := h.(sourcer); ok {
+			out = append(out, s.Sources()...)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Repo < out[j].Repo })
+	return out
+}
+
+func follow(ctx context.Context, every time.Duration, list func(context.Context) ([]string, error), add func(string) bool, log *slog.Logger) {
+	pass := func() {
+		repos, err := list(ctx)
+		if err != nil {
+			log.Warn("repository discovery failed", "err", err.Error())
+		}
+		for _, r := range repos {
+			add(r)
+		}
+	}
+	pass()
+	go func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				pass()
+			}
+		}
+	}()
+}

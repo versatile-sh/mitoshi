@@ -6,7 +6,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const (
@@ -205,7 +205,7 @@ func regFinding(in model.Input, t *regTarget) model.Finding {
 	}
 	f.Baseline = &model.Baseline{Metric: kind + "_duration", Statistic: "median", Value: round2(t.med), Unit: "s", N: len(t.hist), Cohort: "same " + kind + " name in earlier successful runs"}
 	f.Savings = model.Savings{Seconds: ptr(round2(delta)), Method: "return to the history median"}
-	f.Action = model.Action{Kind: "investigate_regression", Text: "Compare this run with an earlier one to find what made it slower."}
+	f.Action = model.Action{Kind: "investigate_regression", Text: "Compare this run with an earlier one to find what made it slower: it took " + f0(t.cur) + " s against a median of " + f0(t.med) + " s. Start with the commits between the two."}
 	f.Untrusted = map[string]string{"job": t.job.Name}
 	if t.step != nil {
 		f.Step = t.step.Number

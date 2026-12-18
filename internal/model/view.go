@@ -35,6 +35,7 @@ type Footprint struct {
 }
 
 // Trend compares a duration with the same step or job in earlier comparable runs.
+// P50S, P90S and DeltaS are seconds; DeltaPct is percent (15 means 15% slower).
 type Trend struct {
 	N        int     `json:"n"`
 	P50S     float64 `json:"p50_s"`
@@ -52,15 +53,50 @@ const (
 	TrendUnknown = "unknown"
 )
 
-// StepView is one step with its derived numbers for the interface and agents.
+// ProcProfile is one normalized process group of a step (CmdShort names its heaviest member); the last row may be "other".
+// CPUS is CPU-seconds, CPUSharePct a percent of the step, RSSPeak, IORead and IOWrite are bytes.
+type ProcProfile struct {
+	Name        string  `json:"name"`
+	CmdShort    string  `json:"cmd_short"`
+	CPUS        float64 `json:"cpu_s"`
+	CPUSharePct float64 `json:"cpu_share_pct"`
+	RSSPeak     uint64  `json:"rss_peak"`
+	IORead      uint64  `json:"io_read"`
+	IOWrite     uint64  `json:"io_write"`
+}
+
+// StepTask is one package, test or plan target that ran during a step, slowest first; Kind is package, test or target.
+type StepTask struct {
+	Name      string  `json:"name"`
+	Kind      string  `json:"kind"`
+	DurationS float64 `json:"duration_s"`
+	Status    string  `json:"status"`
+}
+
+// StepProfile says where a step spent its time: the top 8 process groups plus other, and the tasks the progress adapters reported.
+type StepProfile struct {
+	Procs []ProcProfile `json:"procs"`
+	Tasks []StepTask    `json:"tasks"`
+}
+
+// StepView is one step with its derived numbers; PctOfJob is 0-100 and Findings holds the ids of its findings.
+// With runner samples CPUAvg and MemAvgPct are percents, MemPeak, DiskRead and DiskWrite bytes, Saturation memory, cpu or io.
 type StepView struct {
 	Step
-	DurationS float64       `json:"duration_s"`
-	PctOfJob  float64       `json:"pct_of_job"`
-	Kind      string        `json:"kind"`
-	Progress  *StepProgress `json:"progress,omitempty"`
-	Trend     *Trend        `json:"trend,omitempty"`
-	Footprint *Footprint    `json:"footprint,omitempty"`
+	DurationS  float64       `json:"duration_s"`
+	PctOfJob   float64       `json:"pct_of_job"`
+	Kind       string        `json:"kind"`
+	Progress   *StepProgress `json:"progress,omitempty"`
+	Trend      *Trend        `json:"trend,omitempty"`
+	Footprint  *Footprint    `json:"footprint,omitempty"`
+	Profile    *StepProfile  `json:"profile,omitempty"`
+	CPUAvg     float64       `json:"cpu_avg,omitempty"`
+	MemAvgPct  float64       `json:"mem_avg_pct,omitempty"`
+	MemPeak    uint64        `json:"mem_peak,omitempty"`
+	DiskRead   float64       `json:"disk_read,omitempty"`
+	DiskWrite  float64       `json:"disk_write,omitempty"`
+	Saturation string        `json:"saturation,omitempty"`
+	Findings   []string      `json:"findings"`
 }
 
 // JobView is one job with its derived numbers.
@@ -91,6 +127,7 @@ type ShardSet struct {
 }
 
 // RunView is everything the interface shows for one run, recomputed on every change.
+// Diagnosis is the failure diagnosis for in-process callers such as the prompt builders; it is nil when unavailable and never serialized.
 type RunView struct {
 	Run       Run        `json:"run"`
 	Jobs      []JobView  `json:"jobs"`
@@ -102,6 +139,7 @@ type RunView struct {
 	HasSample bool       `json:"has_samples"`
 	Rev       int64      `json:"rev"`
 	At        time.Time  `json:"at"`
+	Diagnosis *Diagnosis `json:"-"`
 }
 
 // RunSummary is one row of the runs list.
@@ -117,11 +155,13 @@ type RunSummary struct {
 	Conclusion  Conclusion `json:"conclusion,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
 	DurationS   float64    `json:"duration_s"`
+	QueueS      float64    `json:"queue_s,omitempty"`
 	JobsDone    int        `json:"jobs_done"`
 	JobsTotal   int        `json:"jobs_total"`
 	Findings    int        `json:"findings"`
 	TopSeverity string     `json:"top_severity,omitempty"`
 	Trend       *Trend     `json:"trend,omitempty"`
+	CostUSD     *float64   `json:"cost_usd"`
 }
 
 // Event is one line of the live NDJSON stream and one message of the SSE stream.

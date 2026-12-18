@@ -1,0 +1,72 @@
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { groups, routeOf } from '../src/nav';
+import { describe, dropMissingImages, escapeMdx, escapeTablePipes, rewriteLinks, sections, stripComments, stripTitle, titleOf, type Registry } from '../src/markdown';
+import { schemaPage } from '../src/schema-page';
+
+const site = join(import.meta.dir, '..');
+const repo = join(site, '../..');
+const out = join(site, 'content/docs');
+
+const dropped = [/^Screenshots are placeholders\b/];
+
+const registry: Registry = new Map();
+for (const group of groups) for (const entry of group.entries) if (!entry.section) registry.set(entry.source, routeOf(group, entry));
+
+function front(title: string, description: string): string {
+  return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n\n`;
+}
+
+function body(source: string, raw: string, section?: string): { title: string; text: string } {
+  const title = titleOf(raw);
+  let text = raw;
+  if (section) text = sections(raw, 2).get(section) ?? '';
+  if (section && !text) throw new Error(`${source}: no section "${section}"`);
+  text = section ? text.replace(/^## .+\n+/, '') : stripTitle(text);
+  text = stripComments(text);
+  text = text
+    .split(/\n{2,}/)
+    .filter((block) => !dropped.some((pattern) => pattern.test(block.trim())))
+    .join('\n\n');
+  text = dropMissingImages(text, source, (path) => existsSync(join(repo, path)));
+  return { title, text: escapeMdx(rewriteLinks(escapeTablePipes(text), source, registry)).replace(/\n{3,}/g, '\n\n') };
+}
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+
+const index = readFileSync(join(site, 'content/pages/index.mdx'), 'utf8');
+writeFileSync(join(out, 'index.mdx'), index);
+writeFileSync(join(out, 'meta.json'), `${JSON.stringify({ pages: ['index', ...groups.map((g) => g.id)] }, null, 2)}\n`);
+
+let pages = 1;
+for (const group of groups) {
+  const dir = join(out, group.id);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'meta.json'), `${JSON.stringify({ title: group.title, defaultOpen: group.open ?? false, pages: group.entries.map((e) => e.slug) }, null, 2)}\n`);
+  for (const entry of group.entries) {
+    const path = join(repo, entry.source);
+    if (!existsSync(path)) throw new Error(`${entry.source} is listed in src/nav.ts but does not exist`);
+    const raw = readFileSync(path, 'utf8');
+    let title: string;
+    let text: string;
+    let description: string;
+    if (entry.kind === 'schema') {
+      const page = schemaPage(JSON.parse(raw));
+      title = entry.title ?? page.title;
+      text = escapeMdx(page.text);
+      description = entry.description ?? page.description;
+    } else {
+      const made = body(entry.source, raw, entry.section);
+      title = entry.title ?? made.title;
+      text = made.text;
+      description = entry.description ?? describe(raw);
+    }
+    if (!title || !description) throw new Error(`${entry.source}: needs a title and a description`);
+    writeFileSync(join(dir, `${entry.slug}.mdx`), `${front(title, description)}${text.trim()}\n`);
+    pages++;
+  }
+}
+mkdirSync(join(site, 'public'), { recursive: true });
+copyFileSync(join(repo, 'docs/assets/brand/favicon.svg'), join(site, 'public/favicon.svg'));
+console.log(`generate: ${pages} docs pages in content/docs`);

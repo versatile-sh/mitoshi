@@ -1,0 +1,116 @@
+name: e2e-overhead
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: timed runs per job
+        type: string
+        default: "5"
+      iters:
+        description: hash iterations per worker in each run
+        type: string
+        default: "120000"
+      budget-pct:
+        description: fail the report when the median wall delta exceeds this percent (0 only reports)
+        type: string
+        default: "0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-overhead-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build the workload
+        run: go build -o "$RUNNER_TEMP/workload" ./e2e/overhead-workload
+      - name: Run without the sampler
+        env:
+          RUNS: ${{ inputs.runs }}
+          ITERS: ${{ inputs.iters }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          "$RUNNER_TEMP/workload" -mode bare -runs "$RUNS" -iters "$ITERS" -out "$RUNNER_TEMP/out/result.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: overhead-bare
+          path: ${{ runner.temp }}/out/result.json
+          retention-days: 7
+
+  sampled:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Build the workload
+        run: go build -o "$RUNNER_TEMP/workload" ./e2e/overhead-workload
+      - uses: ./action
+        with:
+          command: start
+          artifact-suffix: overhead-sampler
+      - name: Run with the sampler
+        env:
+          RUNS: ${{ inputs.runs }}
+          ITERS: ${{ inputs.iters }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          "$RUNNER_TEMP/workload" -mode sampled -runs "$RUNS" -iters "$ITERS" -out "$RUNNER_TEMP/out/result.json"
+      - uses: ./action
+        with:
+          command: stop
+          artifact-suffix: overhead-sampler
+      - name: Keep the sampler samples
+        run: cp "$RUNNER_TEMP/mitoshi-samples.ndjson" "$RUNNER_TEMP/out/samples.ndjson"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: overhead-sampled
+          path: |
+            ${{ runner.temp }}/out/result.json
+            ${{ runner.temp }}/out/samples.ndjson
+          retention-days: 7
+
+  report:
+    needs: [bare, sampled]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: overhead-*
+          path: overhead
+      - name: Compare
+        shell: bash
+        env:
+          BUDGET: ${{ inputs.budget-pct }}
+        run: |
+          go run ./e2e/overhead-report \
+            -bare overhead/overhead-bare/result.json \
+            -sampled overhead/overhead-sampled/result.json \
+            -samples overhead/overhead-sampled/samples.ndjson \
+            -budget-pct "$BUDGET" | tee -a "$GITHUB_STEP_SUMMARY"

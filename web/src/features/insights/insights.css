@@ -1,0 +1,223 @@
+.insights-body {
+  display: grid;
+  gap: var(--gutter-card);
+  align-items: start;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+@container page (min-width: 56rem) {
+  .insights-body {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+}
+.ins-lead {
+  max-inline-size: var(--measure);
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-label);
+  text-wrap: pretty;
+}
+.ins-lead b {
+  color: var(--fg);
+}
+.ins-list {
+  display: grid;
+  gap: var(--gutter-card);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ins {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-bubble);
+  border-end-start-radius: var(--radius-tail);
+  background: var(--canvas);
+}
+.ins-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.ins-id {
+  font-size: var(--text-meta);
+}
+.ins-impact {
+  margin-inline-start: auto;
+  font-size: var(--text-label);
+}
+.ins-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+.ins-rows {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  font-size: var(--text-label);
+}
+.ins-rows > dt {
+  padding-block: var(--space-2) 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+.ins-rows > dd {
+  max-inline-size: var(--measure);
+  min-inline-size: 0;
+  margin: 0;
+  padding-block: var(--space-1) var(--space-2);
+  text-wrap: pretty;
+}
+.ins-rows > dt:not(:first-of-type) {
+  border-block-start: 1px solid var(--line);
+  padding-block-start: var(--space-3);
+}
+@container page (min-width: 40rem) {
+  .ins-rows {
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+  }
+  .ins-rows > dt,
+  .ins-rows > dd {
+    padding-block: var(--space-3);
+  }
+  .ins-rows > dt:not(:first-of-type) {
+    padding-block-start: var(--space-3);
+  }
+  .ins-rows > dd:not(:first-of-type) {
+    border-block-start: 1px solid var(--line);
+  }
+}
+.ins-seen,
+.ins-links,
+.ins-fix {
+  margin: var(--space-2) 0 0;
+}
+.ins-seen {
+  font-size: var(--text-meta);
+}
+.ins-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--text-meta);
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.facts li {
+  display: grid;
+  gap: 2px;
+}
+.facts .muted {
+  font-size: var(--text-meta);
+}
+.conf-tip {
+  display: grid;
+  gap: var(--space-1);
+  max-inline-size: 22rem;
+}
+.fix {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+.fix-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.fix-note {
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-wrap: pretty;
+}
+.fix-code {
+  max-block-size: 18rem;
+  margin: 0;
+  overflow: auto;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
+  background: var(--sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  line-height: 1.5;
+  tab-size: 2;
+  white-space: pre;
+}
+.insights-bars {
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.insights-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+}
+.insights-bar-name {
+  display: flex;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.insights-bar-name .muted {
+  overflow: hidden;
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+}
+.insights-bar-value {
+  grid-column: 2;
+  grid-row: 1;
+}
+.insights-bar .meter {
+  grid-column: 1 / -1;
+}
+.insight-happened {
+  margin: 0;
+  font-size: var(--text-label);
+  text-wrap: pretty;
+}
+.insight-why {
+  margin: 0;
+  color: var(--fg-soft);
+  font-size: var(--text-label);
+  text-wrap: pretty;
+}
+.insight-why b {
+  margin-inline-end: var(--space-1);
+}
+.insight-todo {
+  display: grid;
+  gap: var(--space-2);
+}
+.insight-todo p {
+  margin: 0;
+}
+.insight-where {
+  margin: 0;
+  font-size: var(--text-meta);
+}
+.insight-todo .fix-code {
+  background: var(--raised);
+}

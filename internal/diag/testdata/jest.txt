@@ -1,0 +1,25 @@
+FAIL src/cart/cart.test.ts
+  ● Cart › applies coupon
+
+    expect(received).toBe(expected) // Object.is equality
+
+    Expected: 90
+    Received: 100
+
+      21 |     cart.add({ sku: 'a', price: 100 });
+      22 |     cart.applyCoupon('TEN');
+    > 23 |     expect(cart.total()).toBe(90);
+         |                          ^
+      24 |   });
+
+      at Object.<anonymous> (src/cart/cart.test.ts:23:26)
+
+  ● Cart › removes item
+
+    TypeError: Cannot read properties of undefined (reading 'qty')
+
+      at Cart.remove (src/cart/cart.ts:31:20)
+      at Object.<anonymous> (src/cart/cart.test.ts:40:10)
+
+Test Suites: 1 failed, 1 total
+Tests:       2 failed, 2 total

@@ -1,0 +1,54 @@
+# HTTP API
+
+The portal uses the same JSON API that you can call. The reference with every shape is [CONTRACT.md](../CONTRACT.md#http-api); this page is how to use it.
+
+## Try it
+
+```sh
+mitoshi serve --repo owner/name &
+curl -s "http://127.0.0.1:7788/api/runs?repo=owner/name&limit=5"
+curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0"
+```
+
+`attempt=0` means the latest attempt. Success bodies are plain JSON, never wrapped.
+
+## Endpoints
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/config` | Mode, followed repositories, signed-in user, features, dashboard panels, sinks |
+| `GET /api/setup` | Where the GitHub token came from, its scopes and rate limit (never the token) |
+| `GET /api/runs` | Run summaries of a repository, newest first |
+| `GET /api/run` | One run view: jobs, steps, shards, analysis |
+| `GET /api/run/samples` | Runner samples of one job |
+| `GET /api/run/analysis` | The analysis as JSON, or `format=md` or `format=prompt` |
+| `GET /api/run/logs` | The log of a completed job, as text |
+| `GET /api/run/diagnosis` | Failures, annotations and delivery issues |
+| `GET /api/run/graph` | Jobs and `needs:` edges for the canvas |
+| `GET /api/trends` | Duration points per run, oldest first |
+| `GET /api/overview` | Repository cards and a summary |
+| `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
+| `GET /api/stream` | Server-Sent Events: run lists and run views as they change |
+| `POST /api/ingest` | Sampler push (NDJSON) |
+| `POST /api/webhook` | GitHub webhook, server mode only |
+| `GET /healthz`, `GET /metrics` | Liveness and Prometheus text |
+
+## Errors
+
+Every error is `application/problem+json` (RFC 9457) and every response carries `X-Request-Id`:
+
+```json
+{"type":"https://mitoshi.versatile.sh/problems/not_found","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"..."}
+```
+
+`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md).
+
+## Authentication
+
+| Mode | How a call is authorized |
+|---|---|
+| `serve`, `watch` | No sign-in, loopback only. With `--allow-remote`, open the one-time URL once to get a cookie |
+| `server` | A session cookie from `/auth/login`. Without a valid session the answer is `401`. With an identity provider, until the GitHub account is linked the answer is `403`. Each endpoint needs an action of the policy ([auth and access](07-auth-and-access.md)) |
+| Sampler ingest | `Authorization: Bearer <OIDC token>` in server mode; a per-process token in local mode |
+
+The GitHub token never leaves the server and no endpoint returns it.

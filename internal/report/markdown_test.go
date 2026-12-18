@@ -1,0 +1,127 @@
+package report
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+func ptr(v float64) *float64 { return &v }
+
+func syntheticView() model.RunView {
+	return model.RunView{
+		Run: model.Run{
+			RunRef:     model.RunRef{Provider: "github", Repo: "o/r", ID: 1, Attempt: 1},
+			Workflow:   "CI",
+			SHA:        "abc123",
+			Status:     model.StatusCompleted,
+			Conclusion: model.ConclusionFailure,
+		},
+		Jobs: []model.JobView{
+			{Job: model.Job{Name: "build"}, StepViews: []model.StepView{
+				{Step: model.Step{Number: 1, Name: "Run tests"}, DurationS: 200, PctOfJob: 80, Trend: &model.Trend{Verdict: model.TrendWorse, DeltaS: 30}},
+				{Step: model.Step{Number: 2, Name: "Checkout"}, DurationS: 5, PctOfJob: 2},
+			}},
+			{Job: model.Job{Name: "lint"}, StepViews: []model.StepView{
+				{Step: model.Step{Number: 1, Name: "Lint"}, DurationS: 50, PctOfJob: 100, Trend: &model.Trend{Verdict: model.TrendBetter, DeltaS: -10}},
+				{Step: model.Step{Number: 2, Name: "Idle"}, DurationS: 0},
+			}},
+		},
+		Shards: []model.ShardSet{{Group: "portability (windows)", DurationS: []float64{822, 301}, Ratio: 2.7, IdealS: 305}},
+		Analysis: model.Analysis{
+			Totals: model.Totals{WallS: 723, RunnerS: 2460, CostUSD: ptr(1.2), SavedS: ptr(180), SavedUSD: ptr(0.4)},
+			Coverage: model.Coverage{
+				Sources: []string{"github", "samples"},
+				Skipped: []model.Skipped{{ID: "RES001", Reason: "no samples"}},
+			},
+			Findings: []model.Finding{{
+				Detector: "PAR001", Target: "portability (windows)", Severity: model.SeverityHigh, Vs: "sibling mean",
+				Evidence: map[string]model.Metric{"ratio": {V: 2.7, U: "ratio"}, "max": {V: 822, U: "s"}, "extra": {V: 1, U: "count"}},
+				Savings:  model.Savings{Seconds: ptr(120), USD: ptr(0.1)},
+			}},
+		},
+	}
+}
+
+func TestMarkdownGolden(t *testing.T) {
+	t.Parallel()
+	want, err := os.ReadFile("testdata/summary.golden.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := Markdown(syntheticView()); got != string(want) {
+		t.Fatalf("markdown differs from golden\n--- got ---\n%s\n--- want ---\n%s", got, want)
+	}
+}
+
+func TestMarkdownNoFindings(t *testing.T) {
+	t.Parallel()
+	got := Markdown(model.RunView{Run: model.Run{Workflow: "CI", Status: model.StatusInProgress}})
+	for _, want := range []string{"### **CI** · in_progress · wall 0s · runner 0s", "No findings.", "Coverage: sources none."} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in\n%s", want, got)
+		}
+	}
+}
+
+func TestMarkdownEscapesHostileText(t *testing.T) {
+	t.Parallel()
+	v := syntheticView()
+	v.Run.Workflow = "x\n# @org `rm`"
+	v.Jobs[0].StepViews[0].Name = "a|b\n| fake | row |"
+	v.Analysis.Findings[0].Target = "@everyone fixes #12"
+	got := Markdown(v)
+	for _, bad := range []string{"\n# @org", "a|b", "`rm`", "@everyone", "#12"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("unescaped %q in\n%s", bad, got)
+		}
+	}
+	for _, line := range strings.Split(got, "\n") {
+		if strings.HasPrefix(line, "| fake") {
+			t.Errorf("injected table row: %q", line)
+		}
+	}
+}
+
+func TestEsc(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name  string
+		in    string
+		limit int
+		want  string
+	}{
+		{"pipe", "a|b", 50, `a\|b`},
+		{"backtick", "`x`", 50, "'x'"},
+		{"newline", "line1\nline2", 50, "line1 line2"},
+		{"mention", "@team", 50, "@\u200bteam"},
+		{"issue ref", "fix #12", 50, "fix #\u200b12"},
+		{"html", "<script>", 50, "&lt;script&gt;"},
+		{"emphasis", "a_b*c", 50, `a\_b\*c`},
+		{"link", "[x](y)", 50, `\[x\](y)`},
+		{"bidi", "\u202eevil", 50, "evil"},
+		{"control", "a\x00b", 50, "ab"},
+		{"cap", "aaaaaaaaaa", 5, "aaaaa…"},
+		{"cap multibyte", "ááááááá", 3, "ááá…"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := esc(tc.in, tc.limit); got != tc.want {
+				t.Errorf("esc(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestFmtDur(t *testing.T) {
+	t.Parallel()
+	cases := map[float64]string{0: "0s", 59.4: "59s", 60: "1m00s", 723: "12m03s", 3600: "1h00m", 7260: "2h01m", -5: "0s"}
+	for in, want := range cases {
+		if got := fmtDur(in); got != want {
+			t.Errorf("fmtDur(%v) = %q, want %q", in, got, want)
+		}
+	}
+}

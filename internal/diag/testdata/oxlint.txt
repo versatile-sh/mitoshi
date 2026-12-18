@@ -1,0 +1,20 @@
+  × eslint(no-unused-vars): Variable 'x' is declared but never used. Unused variables should start with a '_'.
+   ╭─[src/util.ts:3:7]
+ 2 │
+ 3 │ const x = 1;
+   ·       ┬
+   ·       ╰── 'x' is declared here
+ 4 │
+   ╰────
+  help: Consider removing this declaration.
+
+  × eslint(no-debugger): `debugger` statement is not allowed
+   ╭─[src/util.ts:8:3]
+ 7 │ function f() {
+ 8 │   debugger;
+   ·   ─────────
+ 9 │ }
+   ╰────
+
+Found 0 warnings and 2 errors.
+Finished in 4ms on 12 files with 90 rules using 8 threads.

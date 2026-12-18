@@ -1,0 +1,274 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/diag"
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const (
+	defaultDiagTimeout = 10 * time.Second
+	diagJobCap         = 12
+	diagConcurrency    = 4
+	diagMaxAttempts    = 4
+	diagKnownHistory   = 10
+	diagCacheCap       = 2048
+)
+
+type diagSource interface {
+	JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error)
+	Annotations(ctx context.Context, repo string, jobID int64) ([]model.Annotation, error)
+}
+
+type jobDiag struct {
+	failures    []model.Failure
+	annotations []model.Annotation
+}
+
+type diagKey struct {
+	ref model.RunRef
+	rev string
+}
+
+type diagCache struct {
+	mu    sync.Mutex
+	runs  map[diagKey]*model.Diagnosis
+	jobs  map[int64]jobDiag
+	known map[model.RunRef][]model.Failure
+	runQ  []diagKey
+	jobQ  []int64
+	knowQ []model.RunRef
+}
+
+func evict[K comparable](q []K, limit int, drop func(K)) []K {
+	for len(q) > limit {
+		drop(q[0])
+		q = q[1:]
+	}
+	return q
+}
+
+func (c *diagCache) run(k diagKey) (*model.Diagnosis, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	d, ok := c.runs[k]
+	return d, ok
+}
+
+func (c *diagCache) putRun(k diagKey, d *model.Diagnosis) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.runs == nil {
+		c.runs = map[diagKey]*model.Diagnosis{}
+	}
+	if _, ok := c.runs[k]; !ok {
+		c.runQ = append(c.runQ, k)
+	}
+	c.runs[k] = d
+	c.runQ = evict(c.runQ, diagCacheCap, func(o diagKey) { delete(c.runs, o) })
+}
+
+func (c *diagCache) job(id int64) (jobDiag, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	j, ok := c.jobs[id]
+	return j, ok
+}
+
+func (c *diagCache) putJob(id int64, j jobDiag) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.jobs == nil {
+		c.jobs = map[int64]jobDiag{}
+	}
+	if _, ok := c.jobs[id]; !ok {
+		c.jobQ = append(c.jobQ, id)
+	}
+	c.jobs[id] = j
+	c.jobQ = evict(c.jobQ, diagCacheCap*diagJobCap, func(o int64) { delete(c.jobs, o) })
+}
+
+func (c *diagCache) knownFailures(ref model.RunRef) ([]model.Failure, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	f, ok := c.known[ref]
+	return f, ok
+}
+
+func (c *diagCache) putKnown(ref model.RunRef, f []model.Failure) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.known == nil {
+		c.known = map[model.RunRef][]model.Failure{}
+	}
+	if _, ok := c.known[ref]; !ok {
+		c.knowQ = append(c.knowQ, ref)
+	}
+	c.known[ref] = f
+	c.knowQ = evict(c.knowQ, diagCacheCap, func(o model.RunRef) { delete(c.known, o) })
+}
+
+func isFailedConclusion(c model.Conclusion) bool {
+	return c == model.ConclusionFailure || c == model.ConclusionTimedOut || c == model.ConclusionCancelled
+}
+
+func failedCompleted(run model.Run) []model.Job {
+	var jobs []model.Job
+	for _, j := range run.Jobs {
+		if j.Status == model.StatusCompleted && isFailedConclusion(j.Conclusion) {
+			jobs = append(jobs, j)
+		}
+	}
+	if len(jobs) > diagJobCap {
+		jobs = jobs[:diagJobCap]
+	}
+	return jobs
+}
+
+func revOf(jobs []model.Job) string {
+	parts := make([]string, len(jobs))
+	for i, j := range jobs {
+		parts[i] = fmt.Sprintf("%d:%s", j.ID, j.Conclusion)
+	}
+	slices.Sort(parts)
+	return strings.Join(parts, ",")
+}
+
+func (e *Engine) diagTimeout() time.Duration {
+	if e.DiagTimeout > 0 {
+		return e.DiagTimeout
+	}
+	return defaultDiagTimeout
+}
+
+func (e *Engine) diagnoseJob(ctx context.Context, src diagSource, repo string, job model.Job) (jobDiag, bool) {
+	if j, ok := e.diags.job(job.ID); ok {
+		return j, true
+	}
+	in := diag.Input{Job: job}
+	jl, err := src.JobLog(ctx, repo, job.ID, true)
+	switch {
+	case err == nil:
+		in.Log = jl
+	case errors.Is(err, model.ErrLogNotReady), errors.Is(err, model.ErrLogGone):
+	default:
+		return jobDiag{}, false
+	}
+	anns, err := src.Annotations(ctx, repo, job.ID)
+	if err != nil {
+		return jobDiag{}, false
+	}
+	in.Annotations = anns
+	out := jobDiag{failures: diag.Diagnose(in), annotations: anns}
+	e.diags.putJob(job.ID, out)
+	return out, true
+}
+
+func (e *Engine) diagnoseJobs(ctx context.Context, src diagSource, repo string, jobs []model.Job) ([]jobDiag, bool) {
+	results := make([]jobDiag, len(jobs))
+	oks := make([]bool, len(jobs))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, diagConcurrency)
+	for i := range jobs {
+		wg.Add(1)
+		sem <- struct{}{}
+		go func(i int) {
+			defer wg.Done()
+			defer func() { <-sem }()
+			results[i], oks[i] = e.diagnoseJob(ctx, src, repo, jobs[i])
+		}(i)
+	}
+	wg.Wait()
+	if ctx.Err() != nil {
+		return nil, false
+	}
+	var kept []jobDiag
+	for i, ok := range oks {
+		if ok {
+			kept = append(kept, results[i])
+		}
+	}
+	return kept, len(kept) > 0
+}
+
+func (e *Engine) flakyContext(ctx context.Context, run model.Run, history []model.Run) diag.FlakyInput {
+	in := diag.FlakyInput{Run: run, History: history, KnownRuns: map[int64][]model.Failure{}}
+	if e.Source != nil {
+		if latest, err := e.Source.GetRun(ctx, run.Repo, run.ID, 0); err == nil {
+			for a := run.Attempt + 1; a <= latest.Attempt && a <= run.Attempt+diagMaxAttempts; a++ {
+				r, err := e.Source.GetRun(ctx, run.Repo, run.ID, a)
+				if err != nil {
+					continue
+				}
+				in.Attempts = append(in.Attempts, r)
+				if fs, ok := e.diags.knownFailures(r.RunRef); ok {
+					if in.AttemptFailures == nil {
+						in.AttemptFailures = map[int][]model.Failure{}
+					}
+					in.AttemptFailures[a] = fs
+				}
+			}
+		}
+	}
+	seen := 0
+	for _, h := range history {
+		if seen >= diagKnownHistory {
+			break
+		}
+		if h.Workflow != run.Workflow || h.ID == run.ID {
+			continue
+		}
+		seen++
+		if fs, ok := e.diags.knownFailures(h.RunRef); ok {
+			in.KnownRuns[h.ID] = append(in.KnownRuns[h.ID], fs...)
+		}
+	}
+	return in
+}
+
+func (e *Engine) diagnosis(ctx context.Context, run model.Run, history []model.Run) *model.Diagnosis {
+	src, ok := e.Source.(diagSource)
+	if !ok {
+		return nil
+	}
+	jobs := failedCompleted(run)
+	if len(jobs) == 0 {
+		return nil
+	}
+	key := diagKey{ref: run.RunRef, rev: revOf(jobs)}
+	if d, ok := e.diags.run(key); ok {
+		return d
+	}
+	ctx, cancel := context.WithTimeout(ctx, e.diagTimeout())
+	defer cancel()
+	results, ok := e.diagnoseJobs(ctx, src, run.Repo, jobs)
+	if !ok {
+		return nil
+	}
+	res := &model.Diagnosis{Failures: []model.Failure{}, Annotations: []model.Annotation{}, Delivery: []model.DeliveryIssue{}}
+	var failures []model.Failure
+	for _, r := range results {
+		failures = append(failures, r.failures...)
+		res.Annotations = append(res.Annotations, r.annotations...)
+	}
+	if len(failures) > 0 {
+		failures = diag.Refine(diag.RefineInput{Run: run, History: history, Failures: failures})
+		in := e.flakyContext(ctx, run, history)
+		in.Failures = failures
+		failures = diag.MarkFlaky(in)
+		res.Failures = failures
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	e.diags.putKnown(run.RunRef, res.Failures)
+	e.diags.putRun(key, res)
+	return res
+}

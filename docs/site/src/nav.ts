@@ -1,0 +1,125 @@
+export type Entry = {
+  slug: string;
+  source: string;
+  title?: string;
+  description?: string;
+  section?: string;
+  kind?: 'schema';
+};
+
+export type Group = { id: string; title: string; open?: boolean; entries: Entry[] };
+
+/** The documentation map: each group is a folder of the sidebar, each entry one repository file rendered as a page. */
+export const groups: Group[] = [
+  {
+    id: 'start',
+    title: 'Getting started',
+    open: true,
+    entries: [
+      { slug: 'what-is-mitoshi', source: 'docs/guide/01-what-is-mitoshi.md', description: 'What Mitoshi shows about a GitHub Actions run, what it does not do, and where each view comes from.' },
+      { slug: 'quick-start-local', source: 'docs/guide/02-quick-start-local.md', title: 'Quick start (local)', description: 'Build the CLI, give it a token and follow your repository runs on 127.0.0.1:7788 in a few minutes.' },
+      { slug: 'local-runs', source: 'docs/guide/05-local-runs.md', description: 'Run commands or a workflow job on your machine with mitoshi run and see them in the same portal.' },
+      { slug: 'sampler', source: 'docs/guide/04-sampler-action.md', title: 'Add the sampler', description: 'Add the sampler action to a job to record CPU, memory, disk and processes by step, with the permissions it needs.' },
+      { slug: 'troubleshooting', source: 'docs/guide/13-troubleshooting.md', description: 'Common first-run problems with tokens, empty dashboards and missing samples, and what to check.' },
+    ],
+  },
+  {
+    id: 'guides',
+    title: 'Guides',
+    entries: [
+      { slug: 'portal', source: 'docs/guide/03-the-portal.md', description: 'A tour of the portal pages: pipelines, pull requests, a run, insights, failures, logs explorer and trends.' },
+      { slug: 'detectors-and-diagnosis', source: 'docs/guide/09-detectors-and-diagnosis.md', description: 'The detector catalog, how findings are compared with an ideal, and how failed jobs become diagnoses.' },
+      { slug: 'cli-tui-mcp', source: 'docs/guide/10-cli-tui-mcp.md', description: 'Every mitoshi command and flag, the terminal dashboard keys and the tools of the read-only MCP server.' },
+      { slug: 'terminal-dashboard', source: 'docs/TUI.md', description: 'The screens and keys of mitoshi tui, the live terminal view of runs and findings.' },
+    ],
+  },
+  {
+    id: 'concepts',
+    title: 'Concepts',
+    entries: [
+      { slug: 'concepts', source: 'docs/guide/14-concepts.md', description: 'Runs, jobs, steps, samples, findings, insights, fleet and repository scope, local and team, polling and webhooks.' },
+    ],
+  },
+  {
+    id: 'deploy',
+    title: 'Deploy and operate',
+    entries: [
+      { slug: 'deploy', source: 'docs/DEPLOY.md', title: 'Deploy Mitoshi', description: 'Run Mitoshi locally, on one host with Postgres, or on Kubernetes with Helm, with configuration and prerequisites.' },
+      { slug: 'team-server', source: 'docs/guide/06-team-server.md', description: 'Run one shared Mitoshi for a team: webhooks, a read-only GitHub App, storage, sign-in and the audit log.' },
+    ],
+  },
+  {
+    id: 'agents',
+    title: 'Agents',
+    entries: [
+      { slug: 'agents-and-mcp', source: 'docs/guide/15-agents.md', description: 'The read-only MCP tools, how to register the server in Claude Code, Claude Desktop, Cursor and VS Code, the setup skill and the setup prompt.' },
+    ],
+  },
+  {
+    id: 'security',
+    title: 'Security',
+    entries: [
+      { slug: 'security-and-verification', source: 'docs/guide/12-security-and-verification.md', description: 'What Mitoshi reads and stores, how releases are verified and where to report a vulnerability.' },
+      { slug: 'auth-and-access', source: 'docs/guide/07-auth-and-access.md', description: 'How sign-in, single sign-on and repository access work in the team server.' },
+      { slug: 'authorization-model', source: 'docs/AUTHZ.md', description: 'Who may see which repository in the team server, how the policy is checked and the bypasses it blocks.' },
+      { slug: 'security-model', source: 'docs/SECURITY-MODEL.md', description: 'The data inventory, permissions per mode, token handling, tenant isolation, retention and the threat model.' },
+      { slug: 'governance', source: 'docs/GOVERNANCE.md', description: 'Audit log filters and export, the hash chain, retention sweeps, policy and the compliance page of the team server.' },
+      { slug: 'verify-a-release', source: 'docs/VERIFY.md', description: 'Check the checksums, signatures, provenance attestations and SBOMs of a Mitoshi release.' },
+    ],
+  },
+  {
+    id: 'config',
+    title: 'Configuration',
+    entries: [
+      { slug: 'configuration', source: 'docs/guide/08-configuration.md', description: 'Tune thresholds, rules, external detectors, sinks and the dashboard with mitoshi.yaml.' },
+      { slug: 'config-reference', source: 'docs/CONFIG.md', title: 'Configuration reference', description: 'Every section of mitoshi.yaml with its keys, defaults and an example.' },
+      { slug: 'schema', source: 'docs/config.schema.json', title: 'Configuration schema', kind: 'schema', description: 'Every key of mitoshi.yaml with its type, default, allowed values and meaning, generated from the JSON Schema.' },
+    ],
+  },
+  {
+    id: 'reference',
+    title: 'Reference',
+    entries: [
+      { slug: 'api', source: 'docs/guide/11-api.md', title: 'HTTP API', description: 'Call the same JSON API the portal uses: runs, analyses, diagnosis, logs and overview.' },
+      { slug: 'contract', source: 'docs/CONTRACT.md', title: 'Contract', description: 'The packages, signatures, commands, HTTP API, sample transport and detectors of Mitoshi.' },
+      { slug: 'diagnosis', source: 'docs/DIAGNOSIS.md', title: 'Logs and diagnosis', description: 'How a failed job log becomes a list of failures with a hint: endpoints, parsers, flaky marking and delivery issues.' },
+      { slug: 'dependencies', source: 'docs/DEPENDENCIES.md', description: 'The reviewed direct dependencies of the application and how the release SBOMs cover the rest.' },
+    ],
+  },
+  {
+    id: 'releases',
+    title: 'Releases',
+    entries: [
+      { slug: 'releases', source: 'docs/guide/16-releases.md', description: 'No release is published yet: install from source today, and what a release will carry and how you verify it.' },
+    ],
+  },
+];
+
+/** The site route of one page. */
+export const routeOf = (group: Group, entry: Entry): string => `/docs/${group.id}/${entry.slug}`;
+
+/** The pages the landing page and the footer link to by name. */
+export const docRoutes = {
+  home: '/docs',
+  quickStart: '/docs/start/quick-start-local',
+  localRuns: '/docs/start/local-runs',
+  sampler: '/docs/start/sampler',
+  deploy: '/docs/deploy/deploy',
+  teamServer: '/docs/deploy/team-server',
+  security: '/docs/security/security-and-verification',
+  securityModel: '/docs/security/security-model',
+  authModel: '/docs/security/authorization-model',
+  governance: '/docs/security/governance',
+  verify: '/docs/security/verify-a-release',
+  mcp: '/docs/guides/cli-tui-mcp#mcp',
+  tui: '/docs/guides/terminal-dashboard',
+  diagnosis: '/docs/guides/detectors-and-diagnosis',
+  portal: '/docs/guides/portal',
+  config: '/docs/config/configuration',
+  schema: '/docs/config/schema',
+  api: '/docs/reference/api',
+  troubleshooting: '/docs/start/troubleshooting',
+  concepts: '/docs/concepts/concepts',
+  agents: '/docs/agents/agents-and-mcp',
+  releases: '/docs/releases/releases',
+} as const;

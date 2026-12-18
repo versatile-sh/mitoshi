@@ -1,0 +1,24 @@
+ ❯ src/math/sum.test.ts (3 tests | 1 failed) 8ms
+   × sum > adds negatives 3ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/math/sum.test.ts > sum > adds negatives
+AssertionError: expected -1 to be -3 // Object.is equality
+
+- Expected
++ Received
+
+- -3
++ -1
+
+ ❯ src/math/sum.test.ts:12:22
+     10|   it('adds negatives', () => {
+     11|     const total = sum(-1, 0)
+     12|     expect(total).toBe(-3)
+       |                      ^
+     13|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)

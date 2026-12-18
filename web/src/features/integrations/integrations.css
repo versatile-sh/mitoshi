@@ -1,0 +1,65 @@
+.ig-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
+  gap: var(--gutter-card);
+  align-items: start;
+}
+.ig-stack {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.ig-snippets {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.ig-code-wrap {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+.ig-where {
+  margin: 0;
+  font-size: var(--text-meta);
+}
+.ig-code {
+  inline-size: 100%;
+  margin: 0;
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
+  background: var(--canvas);
+  font-size: var(--text-label);
+}
+.ig-client {
+  font-weight: 600;
+}
+.ig-tools,
+.ig-sinks {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ig-tools li,
+.ig-sinks li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--line);
+  font-size: var(--text-label);
+}
+.ig-tools li:last-child,
+.ig-sinks li:last-child {
+  border-block-end: 0;
+}
+.ig-tool {
+  min-inline-size: 9rem;
+}
+.ig-tools li > span:last-child {
+  flex: 1 1 18rem;
+}

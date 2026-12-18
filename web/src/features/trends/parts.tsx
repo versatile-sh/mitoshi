@@ -1,0 +1,40 @@
+import { Chart } from './charts'
+import type { Frame } from './derive'
+
+/** What a chart means and what a good reading looks like, as a two-row definition aligned to the plot's left edge. */
+export const Note = ({ means, good }: { means: string; good: string }) => (
+  <dl className="tr-note">
+    <div>
+      <dt>Means</dt>
+      <dd>{means}</dd>
+    </div>
+    <div>
+      <dt>Good</dt>
+      <dd>{good}</dd>
+    </div>
+  </dl>
+)
+
+const rate = (v: number): string => `${Number(v.toFixed(1))}%`
+
+/** The share of finished runs that failed in each interval, as bars from a zero baseline. */
+export const FailureRateChart = ({ frame }: { frame: Frame }) => (
+  <Chart
+    label="Failure rate per interval"
+    frame={frame}
+    axis="percent"
+    floor={10}
+    series={[
+      {
+        id: 'rate',
+        kind: 'bar',
+        tone: 'failed',
+        label: 'failed',
+        values: frame.buckets.map((b) => (b.finished === 0 ? null : (100 * b.failed) / b.finished)),
+        format: rate,
+      },
+    ]}
+    detail={(b) => (b.finished === 0 ? null : `${b.failed} of ${b.finished} finished runs failed`)}
+    vacant={(b) => (b.runs === 0 ? 'No run in this interval' : 'No run finished in this interval')}
+  />
+)

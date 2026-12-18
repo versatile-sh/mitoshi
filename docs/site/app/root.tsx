@@ -1,0 +1,66 @@
+import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router';
+import { RootProvider } from 'fumadocs-ui/provider/react-router';
+import type { Route } from './+types/root';
+import './app.css';
+import displayLatin from '@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff2?url';
+import bodyLatin from '@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff2?url';
+import bodyBoldLatin from '@fontsource/noto-sans/files/noto-sans-latin-600-normal.woff2?url';
+import { PrefetchLink } from '@/components/prefetch-link';
+import { SkipLink } from '@/components/skip-link';
+import { InputModality } from '@/components/input-modality';
+import SearchDialog from '@/components/search';
+import NotFound, { NotFoundMeta } from './routes/not-found';
+
+export const links: Route.LinksFunction = () => [
+  { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+  { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: '/llms.txt' },
+  ...[displayLatin, bodyLatin, bodyBoldLatin].map((href) => ({ rel: 'preload', href, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const })),
+];
+
+export function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <meta charSet="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+        <Meta />
+        <Links />
+      </head>
+      <body className="flex flex-col min-h-screen">
+        <SkipLink />
+        <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }}>
+          {children}
+        </RootProvider>
+        <ScrollRestoration />
+        <Scripts />
+      </body>
+    </html>
+  );
+}
+
+/** Keeps the SPA fallback out of search results while the router loads. */
+export function HydrateFallback() {
+  return <NotFoundMeta />;
+}
+
+export default function App() {
+  return (
+    <>
+      <InputModality />
+      <Outlet />
+    </>
+  );
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
+  const details = isRouteErrorResponse(error) ? error.statusText : import.meta.env.DEV && error instanceof Error ? error.message : 'An unexpected error occurred.';
+  return (
+    <main className="frame page-main">
+      <h1>Error</h1>
+      <p>{details}</p>
+    </main>
+  );
+}

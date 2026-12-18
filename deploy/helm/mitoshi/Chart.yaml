@@ -1,0 +1,15 @@
+apiVersion: v2
+name: mitoshi
+description: Live GitHub Actions runs, runner footprint and findings for teams
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.27.0-0"
+license: MIT
+home: https://github.com/versatile-sh/mitoshi
+sources:
+  - https://github.com/versatile-sh/mitoshi
+keywords:
+  - github-actions
+  - ci
+  - observability

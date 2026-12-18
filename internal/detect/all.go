@@ -1,3 +1,4 @@
+// Package detect holds the rule engine that turns a run into findings.
 package detect
 
 import (
@@ -8,17 +9,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // All returns every built-in detector in a stable order.
 func All() []model.Detector {
-	return []model.Detector{
+	return append([]model.Detector{
 		shardImbalance{}, criticalPath{}, dominantStep{}, duplicateWork{}, queueWait{},
 		setupOverhead{}, cacheCost{},
 		underusedRunner{}, cpuSaturation{}, memoryPressure{}, ioBound{},
 		timeoutProximity{}, regression{}, cost{},
-	}
+	}, failureDetectors()...)
 }
 
 // CriticalPath returns the job IDs, in time order, of the chain that sets the run end.
@@ -91,7 +92,7 @@ func engineID(ds []model.Detector) string {
 		ids[i] = d.ID()
 	}
 	h := sha256.Sum256([]byte(strings.Join(ids, ",")))
-	return "versatile-actions/" + hex.EncodeToString(h[:4])
+	return "mitoshi/" + hex.EncodeToString(h[:4])
 }
 
 func missingInput(in model.Input, d model.Detector) string {

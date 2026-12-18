@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://versatile.sh/schemas/mitoshi-config.json",
+  "title": "mitoshi configuration",
+  "description": "mitoshi.yaml or mitoshi.json at the repository root, or the file given to --config.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "thresholds": {
+      "description": "Per detector overrides. Every detector also accepts min_saving_s: findings that save fewer seconds are dropped.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "PAR001": { "type": "object", "additionalProperties": false, "properties": {
+          "ratio": { "type": "number", "minimum": 1, "maximum": 1000, "default": 1.25 },
+          "gap_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 30 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "PAR004": { "type": "object", "additionalProperties": false, "properties": {
+          "ratio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.5 },
+          "min_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 120 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "PAR006": { "type": "object", "additionalProperties": false, "properties": {
+          "min_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 60 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "REL003": { "type": "object", "additionalProperties": false, "properties": {
+          "ratio": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.85 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "REG001": { "type": "object", "additionalProperties": false, "properties": {
+          "pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100000, "default": 15 },
+          "min_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 86400, "default": 20 },
+          "history_runs": { "type": "integer", "minimum": 1, "maximum": 100, "default": 10 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "CST001": { "type": "object", "additionalProperties": false, "properties": {
+          "budget_usd": { "type": "number", "minimum": 0, "default": 0 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "CAC001": { "type": "object", "additionalProperties": false, "properties": {
+          "step_min_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 30 },
+          "total_min_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 60 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "RES001": { "type": "object", "additionalProperties": false, "properties": {
+          "min_job_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 120 },
+          "cpu_avg_pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100, "default": 25 },
+          "min_cores": { "type": "integer", "minimum": 1, "maximum": 1024, "default": 4 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "SET001": { "type": "object", "additionalProperties": false, "properties": {
+          "share": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.25 },
+          "min_job_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 60 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } }
+      },
+      "patternProperties": {
+        "^(PAR002|PAR005|RES00[234]|FAIL00[1-7]|OPS00[12])$": {
+          "type": "object", "additionalProperties": false,
+          "properties": { "min_saving_s": { "$ref": "#/$defs/minSaving" } }
+        }
+      }
+    },
+    "repos": {
+      "description": "Repositories a local serve follows at start, as owner/name. Merged with --repo.",
+      "type": "array",
+      "maxItems": 200,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" }
+    },
+    "polling": {
+      "description": "Poll intervals in seconds for running runs (fast_s) and idle repositories (slow_s), used when --fast and --slow are not set; reconcile_s is the slow safety poll of a repository fed by webhooks (default 600); idle_max_s is where the idle backoff stops (default 300).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "fast_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "slow_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "reconcile_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "idle_max_s": { "type": "integer", "minimum": 1, "maximum": 3600 }
+      }
+    },
+    "disable": {
+      "description": "Detector ids to switch off.",
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "rules": {
+      "description": "User rules, evaluated per step (when step_name or pct_of_job is used) or per job.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "when", "severity"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9_-]{1,31}$" },
+          "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+          "action": { "type": "string", "maxLength": 300 },
+          "when": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "properties": {
+              "step_name": { "type": "string", "maxLength": 256, "description": "Regular expression (RE2) matched anywhere in the step name." },
+              "job_name": { "type": "string", "maxLength": 256, "description": "Regular expression (RE2) matched anywhere in the job name." },
+              "conclusion": {
+                "oneOf": [
+                  { "$ref": "#/$defs/conclusion" },
+                  { "type": "array", "items": { "$ref": "#/$defs/conclusion" } }
+                ]
+              },
+              "duration_s": { "$ref": "#/$defs/comparison" },
+              "pct_of_job": { "$ref": "#/$defs/comparison" },
+              "cpu_p95": { "$ref": "#/$defs/comparison" },
+              "mem_peak_pct": { "$ref": "#/$defs/comparison" },
+              "queue_s": { "$ref": "#/$defs/comparison" }
+            }
+          }
+        }
+      }
+    },
+    "detectors": {
+      "description": "External detector programs: ExternalInput JSON on stdin, one finding per stdout line, 5 s budget.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["exec"],
+        "properties": {
+          "exec": { "type": "string", "minLength": 1 },
+          "args": { "type": "array", "items": { "type": "string" } },
+          "id": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,39}$" }
+        }
+      }
+    },
+    "sinks": {
+      "description": "Notifications. URLs and secrets come from environment variables, never from this file.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "url_env"],
+        "properties": {
+          "type": { "enum": ["webhook", "slack", "generic"] },
+          "name": { "type": "string" },
+          "url_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+          "secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "Webhook only; defaults to <url_env>_SECRET." },
+          "on": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^(failure|regression|finding:(critical|high|medium|low|info))$" }
+          }
+        }
+      }
+    },
+    "dashboard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "panels": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "type"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,39}$" },
+              "type": { "enum": ["runs", "trend", "repos", "prs", "findings", "stat"] },
+              "repo": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" },
+              "span": { "type": "integer", "minimum": 1, "maximum": 12, "default": 12 }
+            }
+          }
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prs": { "type": "boolean", "default": true },
+        "logs": { "type": "boolean", "default": true },
+        "diagnosis": { "type": "boolean", "default": true },
+        "graph": { "type": "boolean", "default": true }
+      }
+    }
+  },
+  "$defs": {
+    "minSaving": { "type": "number", "minimum": 0 },
+    "comparison": {
+      "type": "string",
+      "pattern": "^\\s*(>=|<=|==|!=|>|<)\\s*-?[0-9]+(\\.[0-9]+)?\\s*$",
+      "description": "An operator and a number, quoted: \">120\"."
+    },
+    "conclusion": { "enum": ["success", "failure", "cancelled", "skipped", "timed_out", "neutral"] }
+  }
+}

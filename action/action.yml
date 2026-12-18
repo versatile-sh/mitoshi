@@ -1,0 +1,114 @@
+name: mitoshi sampler
+description: Samples CPU, memory, disk, network, pressure and test progress of the runner for the whole job, and shows them live.
+author: versatile-sh
+branding:
+  icon: activity
+  color: green
+inputs:
+  command:
+    description: start at the top of the job, stop at the bottom
+    default: start
+  relay:
+    description: checkrun, otlp or none
+    default: none
+  endpoint:
+    description: ingest server URL, for relay otlp
+    default: ""
+  interval:
+    description: time between samples
+    default: 2s
+  progress-file:
+    description: file the test runner tees its output into
+    default: ""
+  progress-format:
+    description: gojson, vtc, junit or auto
+    default: auto
+  summary:
+    description: append the footprint table to the job summary on stop
+    default: "true"
+  artifact-suffix:
+    description: unique suffix of the uploaded artifact name; matrix jobs must set it from their matrix values
+    default: ""
+  setup-go:
+    description: install Go before building the sampler, when the job has none
+    default: "false"
+  version:
+    description: release of the prebuilt sampler to download (X.Y.Z); empty builds from source with Go
+    default: ""
+runs:
+  using: composite
+  steps:
+    - if: inputs.command == 'start' && inputs.version != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.tool_cache }}/mitoshi
+        key: mitoshi-sampler-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
+    - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: ${{ github.action_path }}/../go.mod
+        cache: false
+    - if: inputs.command == 'start'
+      shell: bash
+      env:
+        MITOSHI_ACTION_ROOT: ${{ github.action_path }}/..
+        MITOSHI_VERSION: ${{ inputs.version }}
+        MITOSHI_CACHE: ${{ runner.tool_cache }}/mitoshi
+        MITOSHI_RELAY: ${{ inputs.relay }}
+        MITOSHI_ENDPOINT: ${{ inputs.endpoint }}
+        MITOSHI_INTERVAL: ${{ inputs.interval }}
+        MITOSHI_PROGRESS_FILE: ${{ inputs.progress-file }}
+        MITOSHI_PROGRESS_FORMAT: ${{ inputs.progress-format }}
+        GITHUB_TOKEN: ${{ github.token }}
+      run: |
+        bin="$(command -v mitoshi || true)"
+        if [ -z "$bin" ] && [ -n "$MITOSHI_VERSION" ]; then
+          bin="$(bash "$MITOSHI_ACTION_ROOT/action/fetch.sh" "$MITOSHI_VERSION" "$MITOSHI_CACHE" || true)"
+          if [ -z "$bin" ]; then
+            echo "::warning::mitoshi: could not download or verify the prebuilt sampler $MITOSHI_VERSION; building from source"
+          fi
+        fi
+        if [ -z "$bin" ]; then
+          ext=""
+          if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
+          bin="$RUNNER_TEMP/mitoshi$ext"
+          if ! (cd "$MITOSHI_ACTION_ROOT" && go build -trimpath -o "$bin" ./cmd/mitoshi); then
+            echo "::warning::mitoshi: could not build the sampler (the job needs Go, or set setup-go: true); sampling is off"
+            exit 0
+          fi
+          if [ -n "$MITOSHI_VERSION" ]; then
+            slot="$(bash "$MITOSHI_ACTION_ROOT/action/fetch.sh" --slot "$MITOSHI_VERSION" "$MITOSHI_CACHE" || true)"
+            if [ -n "$slot" ]; then mkdir -p "$slot" && cp "$bin" "$slot/" || true; fi
+          fi
+        fi
+        echo "$bin" > "$RUNNER_TEMP/mitoshi-bin"
+        args=(sample --background --interval "$MITOSHI_INTERVAL" --relay "$MITOSHI_RELAY" --progress-format "$MITOSHI_PROGRESS_FORMAT")
+        if [ -n "$MITOSHI_ENDPOINT" ]; then args+=(--endpoint "$MITOSHI_ENDPOINT"); fi
+        if [ -n "$MITOSHI_PROGRESS_FILE" ]; then args+=(--progress-file "$MITOSHI_PROGRESS_FILE"); fi
+        "$bin" "${args[@]}" || true
+    - if: inputs.command == 'stop' && always()
+      shell: bash
+      env:
+        MITOSHI_SUMMARY: ${{ inputs.summary }}
+      run: |
+        if [ ! -f "$RUNNER_TEMP/mitoshi-bin" ]; then exit 0; fi
+        args=(sample --stop)
+        if [ "$MITOSHI_SUMMARY" = "true" ]; then args+=(--summary); fi
+        "$(cat "$RUNNER_TEMP/mitoshi-bin")" "${args[@]}" || true
+    - if: inputs.command == 'stop' && always()
+      id: suffix
+      shell: bash
+      env:
+        MITOSHI_SUFFIX: ${{ inputs.artifact-suffix }}
+        MITOSHI_JOB: ${{ github.job }}
+        MITOSHI_ATTEMPT: ${{ github.run_attempt }}
+      run: |
+        raw="${MITOSHI_SUFFIX:-$MITOSHI_JOB-$MITOSHI_ATTEMPT-${RUNNER_NAME:-runner}}"
+        echo "value=$(printf '%s' "$raw" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"
+    - if: inputs.command == 'stop' && always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: mitoshi-samples-${{ steps.suffix.outputs.value }}
+        path: ${{ runner.temp }}/mitoshi-samples.ndjson
+        retention-days: 7
+        if-no-files-found: ignore

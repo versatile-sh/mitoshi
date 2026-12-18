@@ -1,0 +1,175 @@
+{
+  "failures": [
+    {
+      "id": "f-test-1",
+      "job_id": 155230101903,
+      "step_number": 7,
+      "kind": "test",
+      "tool": "go test",
+      "title": "TestPlanRebalance panics in the shard balancer",
+      "test": "TestPlanRebalance/two_shards_uneven",
+      "file": "internal/plan/balance.go",
+      "line": 131,
+      "message": "The test expected 12 tests on shard 1 and got 14, then the balancer indexed past the end of its shard slice (index 3, length 3).",
+      "excerpt": [
+        "--- PASS: TestPlanSuite/case_039 (0.00s)",
+        "=== RUN   TestPlanRebalance/two_shards_uneven",
+        "    plan_test.go:218: shard 1 got 14 tests, want 12",
+        "--- FAIL: TestPlanRebalance (0.01s)",
+        "    --- FAIL: TestPlanRebalance/two_shards_uneven (0.00s)",
+        "panic: runtime error: index out of range [3] with length 3 [recovered]",
+        "\tpanic: runtime error: index out of range [3] with length 3",
+        "",
+        "goroutine 41 [running]:",
+        "testing.tRunner.func1.2({0x7f3a40, 0xc0000b8030})",
+        "\t/usr/local/go/src/testing/testing.go:1872 +0x237",
+        "testing.tRunner.func1()",
+        "\t/usr/local/go/src/testing/testing.go:1875 +0x35e",
+        "panic({0x7f3a40?, 0xc0000b8030?})",
+        "\t/usr/local/go/src/runtime/panic.go:783 +0x132",
+        "github.com/versatile-sh/vtc/internal/plan.(*Balancer).pick(...)",
+        "\t/home/runner/work/vtc/vtc/internal/plan/balance.go:131",
+        "github.com/versatile-sh/vtc/internal/plan.TestPlanRebalance.func2(0xc0001a2000)",
+        "\t/home/runner/work/vtc/vtc/internal/plan/plan_test.go:221 +0x2a5",
+        "FAIL\tgithub.com/versatile-sh/vtc/internal/plan\t0.231s"
+      ],
+      "log_line": 2232,
+      "first_seen_run": 50318812340,
+      "flaky": false,
+      "hint": "Guard the index in Balancer.pick when a shard has fewer slots than tests, then re-run: go test -race -run TestPlanRebalance ./internal/plan"
+    },
+    {
+      "id": "f-lint-1",
+      "job_id": 155229212801,
+      "step_number": 11,
+      "kind": "lint",
+      "tool": "oxlint",
+      "title": "no-floating-promises: clipboard write is not awaited",
+      "file": "site/src/components/Bench.tsx",
+      "line": 57,
+      "message": "Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+      "excerpt": [
+        "[lint:web]   x typescript-eslint(no-floating-promises): Promises must be awaited, end with a call to .catch, or end with a call to .then with a rejection handler.",
+        "[lint:web]    ,-[site/src/components/Bench.tsx:57:5]",
+        "[lint:web]  55 |   const onShare = () => {",
+        "[lint:web]  56 |     setBusy(true)",
+        "[lint:web]  57 |     navigator.clipboard.writeText(link)",
+        "[lint:web]     :     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
+        "[lint:web]  58 |     setBusy(false)",
+        "[lint:web]  59 |   }",
+        "[lint:web]    `----",
+        "[lint:web]   help: Add `await`, or prefix the call with `void` if the result is deliberately ignored.",
+        "[lint:web]",
+        "[lint:web] Found 0 warnings and 1 error."
+      ],
+      "log_line": 32,
+      "first_seen_run": 50321904412,
+      "flaky": false,
+      "hint": "Prefix the call with `void`, or await it inside an async handler and show the failure to the user. Check locally: npx oxlint site/src"
+    },
+    {
+      "id": "f-build-1",
+      "job_id": 155229212801,
+      "step_number": 11,
+      "kind": "build",
+      "tool": "tsc",
+      "title": "Type 'string | undefined' is not assignable to type 'string'",
+      "file": "site/src/lib/grid.ts",
+      "line": 41,
+      "message": "2 type errors in site/src/lib/grid.ts. Line 41 assigns a possibly undefined value; line 58 reads a possibly undefined object.",
+      "excerpt": [
+        "[lint:web] site/src/lib/grid.ts(41,17): error TS2322: Type 'string | undefined' is not assignable to type 'string'.",
+        "[lint:web]   Type 'undefined' is not assignable to type 'string'.",
+        "[lint:web] site/src/lib/grid.ts(58,9): error TS2532: Object is possibly 'undefined'.",
+        "[lint:web] Found 2 errors in 1 file.",
+        "[lint:web] Errors  Files",
+        "[lint:web]      2  site/src/lib/grid.ts:41",
+        "##[error]mise ERROR task lint:web failed",
+        "##[error]Process completed with exit code 1."
+      ],
+      "log_line": 46,
+      "hint": "Narrow the value before use (an early return or `?? fallback`). Check locally: npx tsc --noEmit -p site"
+    },
+    {
+      "id": "f-flaky-1",
+      "job_id": 155230070721,
+      "step_number": 8,
+      "kind": "test",
+      "tool": "go test",
+      "title": "TestWatcher_Debounce failed once and passed on retry",
+      "test": "TestWatcher_Debounce",
+      "file": "internal/watch/watcher_test.go",
+      "line": 96,
+      "message": "The debounce test counts events inside a 300 ms window and depends on timer scheduling on a loaded runner. It failed in 3 of the last 20 runs.",
+      "excerpt": [
+        "=== RUN   TestWatcher_Debounce",
+        "    watcher_test.go:96: expected 1 event after the debounce window, got 2",
+        "--- FAIL: TestWatcher_Debounce (0.31s)",
+        "FAIL\tgithub.com/versatile-sh/vtc/internal/watch\t0.412s",
+        "##[warning]1 test failed in shard 1 and passed on retry: TestWatcher_Debounce. Treating it as flaky.",
+        "=== RUN   TestWatcher_Debounce"
+      ],
+      "log_line": 39,
+      "first_seen_run": 50291377801,
+      "flaky": true,
+      "hint": "Drive the debounce with an injected clock instead of real timers, then drop the retry for this test."
+    },
+    {
+      "id": "f-infra-1",
+      "job_id": 155229367383,
+      "step_number": 7,
+      "kind": "infra",
+      "tool": "runner",
+      "title": "macOS runner lost communication after 27 minutes",
+      "message": "The hosted runner stopped answering while shard 0 was running, so the job was cancelled. The portability gate failed because this shard never reported.",
+      "excerpt": [
+        "ok  \tgithub.com/versatile-sh/vtc/internal/pkg319\t7.036s",
+        "=== RUN   TestPortability_LongPaths",
+        "Received shutdown signal from the hosted compute agent",
+        "##[error]The hosted runner lost communication with the server. Verify the machine is running and has a healthy network connection. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or blocks its network access can cause this error.",
+        "##[error]The operation was canceled."
+      ],
+      "log_line": 343,
+      "hint": "Re-run the failed jobs. If it repeats, move this shard to macos-15 (arm64), since Intel macOS runners are scarce and often evicted."
+    }
+  ],
+  "annotations": [
+    {
+      "job_id": 155230101903,
+      "level": "failure",
+      "path": "internal/plan/plan_test.go",
+      "start_line": 218,
+      "end_line": 218,
+      "title": "TestPlanRebalance/two_shards_uneven",
+      "message": "shard 1 got 14 tests, want 12"
+    },
+    {
+      "job_id": 155229212801,
+      "level": "failure",
+      "path": "site/src/lib/grid.ts",
+      "start_line": 41,
+      "end_line": 41,
+      "title": "TS2322",
+      "message": "Type 'string | undefined' is not assignable to type 'string'."
+    },
+    {
+      "job_id": 155229212801,
+      "level": "warning",
+      "title": "Node.js 20 actions are deprecated",
+      "message": "actions/cache@55cc8345 runs on Node.js 20, which GitHub is retiring. Update to a release that runs on Node.js 24."
+    }
+  ],
+  "delivery": [
+    {
+      "kind": "webhook_failed",
+      "detail": "GitHub could not deliver workflow_run.completed to the server: connection timed out after 10 s (HTTP 502). 3 redeliveries also failed, so the live view relied on polling for this run.",
+      "at": "2026-12-18T15:38:02Z",
+      "delivery_id": "514022871"
+    },
+    {
+      "kind": "queued_too_long",
+      "detail": "Job portability (macos-15-intel, darwin, 3, 0) waited 14 min for a runner before it started.",
+      "at": "2026-12-18T15:06:49Z"
+    }
+  ]
+}

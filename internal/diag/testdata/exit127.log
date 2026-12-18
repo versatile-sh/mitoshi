@@ -1,0 +1,13 @@
+2026-12-01T10:00:00.1000000Z Current runner version: '2.321.0'
+2026-12-01T10:00:01.0000000Z ##[group]Run actions/checkout@v4
+2026-12-01T10:00:01.0000000Z ##[endgroup]
+2026-12-01T10:00:09.0000000Z ##[group]Run actions/download-artifact@v4
+2026-12-01T10:00:09.0000000Z ##[endgroup]
+2026-12-01T10:00:12.0000000Z ##[group]Run vtc plan merge --out plan.json timings/*.json
+2026-12-01T10:00:12.0000000Z vtc plan merge --out plan.json timings/*.json
+2026-12-01T10:00:12.0000000Z shell: /usr/bin/bash -e {0}
+2026-12-01T10:00:12.0000000Z ##[endgroup]
+2026-12-01T10:00:12.2000000Z /home/runner/work/_temp/4f1c2a7e-9b0d.sh: line 1: vtc: command not found
+2026-12-01T10:00:12.2000000Z ##[error]Process completed with exit code 127.
+2026-12-01T10:00:12.5000000Z Post job cleanup.
+2026-12-01T10:00:13.0000000Z Cleaning up orphan processes

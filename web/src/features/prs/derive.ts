@@ -1,0 +1,309 @@
+import type { Tone } from '../../ui'
+import { bytes, duration, pct, usd } from '../../lib/format'
+import type { Conclusion, Severity, RunSummary, Status } from '../../model/types'
+import type { Check, CheckRollup, PrDetail, PrFinding, PrState, PrSummary } from './types'
+
+export type PrView = 'open' | 'closed' | 'all'
+
+export const matchesView = (state: PrState, view: PrView): boolean =>
+  view === 'all' || (view === 'open' ? state === 'open' : state !== 'open')
+
+export const selectPrs = (prs: PrSummary[], repo: string, view: PrView): PrSummary[] =>
+  prs
+    .filter((p) => p.repo === repo && matchesView(p.state, view))
+    .toSorted((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+
+export const viewCounts = (prs: PrSummary[], repo: string): Record<PrView, number> => ({
+  open: selectPrs(prs, repo, 'open').length,
+  closed: selectPrs(prs, repo, 'closed').length,
+  all: selectPrs(prs, repo, 'all').length,
+})
+
+export type RollupPart = { tone: Tone; count: number; label: string }
+
+export const rollupParts = (r: CheckRollup): RollupPart[] => [
+  { tone: 'ok', count: r.success, label: 'passed' },
+  { tone: 'danger', count: r.failure, label: 'failed' },
+  { tone: 'accent', count: r.running, label: 'running' },
+  { tone: 'info', count: r.queued, label: 'queued' },
+  { tone: 'neutral', count: r.skipped + r.cancelled, label: 'skipped or cancelled' },
+]
+
+export const rollupText = (r: CheckRollup): string => `${r.success}/${r.total}`
+
+export const rollupSummary = (r: CheckRollup): string => {
+  if (r.total === 0) return 'No checks reported yet'
+  const parts = rollupParts(r)
+    .filter((p) => p.count > 0)
+    .map((p) => `${p.count} ${p.label}`)
+  return `${r.total} checks: ${parts.join(', ')}`
+}
+
+export type CheckGroup = {
+  key: string
+  label: string
+  run: RunSummary | null
+  checks: Check[]
+  failing: number
+}
+
+/** True when a finished status and conclusion mean the job failed. */
+export const isFailingState = (status: Status, conclusion?: Conclusion): boolean =>
+  status === 'completed' && (conclusion === 'failure' || conclusion === 'timed_out')
+
+const isFailing = (c: Check): boolean => isFailingState(c.status, c.conclusion)
+
+export const groupChecks = (checks: Check[], runs: RunSummary[]): CheckGroup[] => {
+  const byRun = new Map(runs.map((r) => [r.id, r]))
+  const groups = new Map<string, CheckGroup>()
+  for (const c of checks) {
+    const run = c.run_id === undefined ? null : (byRun.get(c.run_id) ?? null)
+    const key = run ? `run:${run.id}` : `app:${c.app}`
+    const label = run ? run.workflow : c.app || 'Other checks'
+    const g = groups.get(key) ?? { key, label, run, checks: [], failing: 0 }
+    g.checks.push(c)
+    if (isFailing(c)) g.failing += 1
+    groups.set(key, g)
+  }
+  const sorted = [...groups.values()]
+  for (const g of sorted)
+    g.checks.sort((a, b) => Number(isFailing(b)) - Number(isFailing(a)) || a.name.localeCompare(b.name))
+  return sorted.toSorted((a, b) => Number(b.failing > 0) - Number(a.failing > 0))
+}
+
+export type StatKey = 'wall' | 'queue' | 'runner' | 'billed' | 'cpu' | 'memory' | 'disk'
+
+export type StatCell = {
+  key: StatKey
+  label: string
+  value: string
+  detail: string | null
+  hint: string
+  group: 'time' | 'resource'
+  quiet: boolean
+}
+
+const timeCell = (key: StatKey, label: string, hint: string, seconds: number | null): StatCell => ({
+  key,
+  label,
+  value: duration(seconds),
+  detail: null,
+  hint,
+  group: 'time',
+  quiet: seconds === null,
+})
+
+/** The compact stat strip of a pull request: time cells first, then the sampled resource cells. */
+export const statCells = (detail: PrDetail): StatCell[] => {
+  const s = detail.summary
+  const wall = s
+    ? s.wall_s
+    : detail.runs.length > 0
+      ? Math.max(...detail.runs.map((r) => r.duration_s))
+      : null
+  const sampled = s?.has_samples === true
+  const resource = (
+    key: StatKey,
+    label: string,
+    hint: string,
+    value: string,
+    detailText: string,
+  ): StatCell => ({
+    key,
+    label,
+    value: sampled ? value : '–',
+    detail: sampled ? detailText : null,
+    hint,
+    group: 'resource',
+    quiet: !sampled,
+  })
+  return [
+    timeCell('wall', 'Wall time', 'Longest of the latest workflow runs on the head commit', wall),
+    timeCell('queue', 'Queue', 'Time jobs waited for a runner, summed', s ? s.queue_s : null),
+    timeCell('runner', 'Runner time', 'Time jobs ran on runners, summed', s ? s.runner_s : null),
+    {
+      key: 'billed',
+      label: 'Billed',
+      value: s ? `${s.billed_min} min` : '–',
+      detail: s && s.cost_usd !== null ? usd(s.cost_usd) : null,
+      hint: 'Hosted runner minutes and their cost',
+      group: 'time',
+      quiet: s === undefined,
+    },
+    resource(
+      'cpu',
+      'CPU',
+      'Average CPU use of the sampled jobs; the 95th percentile is the busiest job',
+      pct(s?.cpu_avg),
+      `p95 ${pct(s?.cpu_p95)}`,
+    ),
+    resource(
+      'memory',
+      'Memory peak',
+      'Highest resident memory of any sampled job',
+      bytes(s?.mem_peak),
+      `${pct(s?.mem_peak_pct)} of total`,
+    ),
+    resource(
+      'disk',
+      'Disk I/O',
+      'Bytes read from and written to disk by the sampled jobs',
+      `${bytes(s?.read_bytes)} read`,
+      `${bytes(s?.write_bytes)} written`,
+    ),
+  ]
+}
+
+export const hasQuietResources = (cells: StatCell[]): boolean =>
+  cells.some((c) => c.group === 'resource' && c.quiet)
+
+export type JobNode = {
+  key: string
+  jobId: number | null
+  name: string
+  status: Status
+  conclusion: Conclusion | undefined
+  duration_s: number
+  progressPct: number | null
+  url: string | null
+}
+
+export type WorkflowNode = {
+  key: string
+  runId: number | null
+  attempt: number
+  name: string
+  status: Status
+  conclusion: Conclusion | undefined
+  duration_s: number
+  jobsDone: number
+  jobsTotal: number
+  progressPct: number | null
+  failing: number
+  jobs: JobNode[]
+}
+
+const PASSING_RANK = 4
+
+/** Display order of a job: failed 0, running 1, waiting 2, cancelled or other 3, passing 4. */
+export const jobRank = (status: Status, conclusion?: Conclusion): number => {
+  if (isFailingState(status, conclusion)) return 0
+  if (status === 'in_progress') return 1
+  if (status !== 'completed') return 2
+  return conclusion === 'success' || conclusion === 'skipped' || conclusion === 'neutral' ? PASSING_RANK : 3
+}
+
+const byName = (a: string, b: string): number => a.localeCompare(b, undefined, { numeric: true })
+
+const sortJobs = (jobs: JobNode[]): JobNode[] =>
+  jobs.toSorted(
+    (a, b) => jobRank(a.status, a.conclusion) - jobRank(b.status, b.conclusion) || byName(a.name, b.name),
+  )
+
+const workflowRank = (w: WorkflowNode): number => (w.failing > 0 ? 0 : w.status === 'in_progress' ? 1 : 2)
+
+const sortWorkflows = (nodes: WorkflowNode[]): WorkflowNode[] =>
+  nodes.toSorted((a, b) => workflowRank(a) - workflowRank(b) || byName(a.name, b.name))
+
+const runPct = (status: Status, done: number, total: number, reported?: number): number | null => {
+  if (reported !== undefined) return reported
+  return status === 'in_progress' && total > 0 ? Math.round((done / total) * 100) : null
+}
+
+const aggregateStatus = (checks: Check[]): Status => {
+  if (checks.some((c) => c.status === 'in_progress')) return 'in_progress'
+  return checks.every((c) => c.status === 'completed') ? 'completed' : 'queued'
+}
+
+const fromChecks = (detail: PrDetail): WorkflowNode[] =>
+  groupChecks(detail.checks, detail.runs).map((g) => {
+    const jobs = sortJobs(
+      g.checks.map((c) => ({
+        key: `check:${c.id}`,
+        jobId: c.job_id ?? null,
+        name: c.name,
+        status: c.status,
+        conclusion: c.conclusion,
+        duration_s: c.duration_s,
+        progressPct: null,
+        url: c.url || null,
+      })),
+    )
+    const status = g.run?.status ?? aggregateStatus(g.checks)
+    const jobsDone = g.checks.filter((c) => c.status === 'completed').length
+    return {
+      key: g.key,
+      runId: g.run?.id ?? null,
+      attempt: g.run?.attempt ?? 0,
+      name: g.label,
+      status,
+      conclusion: g.run ? g.run.conclusion : g.failing > 0 ? 'failure' : 'success',
+      duration_s: g.run?.duration_s ?? Math.max(0, ...g.checks.map((c) => c.duration_s)),
+      jobsDone,
+      jobsTotal: g.checks.length,
+      progressPct: runPct(status, jobsDone, g.checks.length),
+      failing: g.failing,
+      jobs,
+    }
+  })
+
+/** Workflow runs with their jobs, failing first; falls back to the checks when the server sends no tree. */
+export const workflowTree = (detail: PrDetail): WorkflowNode[] => {
+  if (!detail.workflows) return sortWorkflows(fromChecks(detail))
+  return sortWorkflows(
+    detail.workflows.map((w) => {
+      const jobs = sortJobs(
+        w.jobs.map((j) => ({
+          key: `job:${j.job_id}`,
+          jobId: j.job_id,
+          name: j.name,
+          status: j.status,
+          conclusion: j.conclusion,
+          duration_s: j.duration_s,
+          progressPct: j.status === 'in_progress' ? (j.progress_pct ?? null) : null,
+          url: null,
+        })),
+      )
+      return {
+        key: `run:${w.run_id}`,
+        runId: w.run_id,
+        attempt: w.attempt,
+        name: w.workflow,
+        status: w.status,
+        conclusion: w.conclusion,
+        duration_s: w.duration_s,
+        jobsDone: w.jobs_done,
+        jobsTotal: w.jobs_total,
+        progressPct: runPct(w.status, w.jobs_done, w.jobs_total, w.progress_pct),
+        failing: jobs.filter((j) => isFailingState(j.status, j.conclusion)).length,
+        jobs,
+      }
+    }),
+  )
+}
+
+/** Splits sorted jobs into the rows always shown and the passing ones folded behind a button. */
+export const capPassing = (jobs: JobNode[], cap: number): { head: JobNode[]; rest: JobNode[] } => {
+  const first = jobs.findIndex((j) => jobRank(j.status, j.conclusion) === PASSING_RANK)
+  if (first === -1) return { head: jobs, rest: [] }
+  return { head: jobs.slice(0, first + cap), rest: jobs.slice(first + cap) }
+}
+
+const severityRank: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
+
+/** The most severe findings across the runs, then the largest time savings first. */
+export const topFindings = (detail: PrDetail, limit: number): PrFinding[] =>
+  (detail.findings ?? [])
+    .toSorted(
+      (a, b) =>
+        severityRank[a.severity] - severityRank[b.severity] ||
+        (b.savings.seconds ?? 0) - (a.savings.seconds ?? 0) ||
+        a.id.localeCompare(b.id),
+    )
+    .slice(0, limit)
+
+/** Failing checks of the head commit, required ones first. */
+export const failingChecks = (detail: PrDetail): Check[] =>
+  detail.checks
+    .filter(isFailing)
+    .toSorted((a, b) => Number(b.required) - Number(a.required) || byName(a.name, b.name))

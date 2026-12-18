@@ -1,0 +1,9 @@
+--- FAIL: TestRetry (0.10s)
+    retry_test.go:42: expected 3 attempts, got 2
+--- FAIL: TestCache (0.01s)
+    --- FAIL: TestCache/evicts_oldest (0.00s)
+        cache_test.go:77: want key "a" evicted
+FAIL
+FAIL	github.com/acme/svc/internal/cache	0.152s
+ok  	github.com/acme/svc/internal/api	0.034s
+FAIL

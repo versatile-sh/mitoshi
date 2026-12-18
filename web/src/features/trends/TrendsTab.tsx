@@ -1,0 +1,375 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { useConfig } from '../../app/config'
+import { timeLabel, useTimeRange } from '../../app/range'
+import { duration, pct, usd } from '../../lib/format'
+import type { RunSummary } from '../../model/types'
+import { Cell, Delta, Empty, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
+import { RUN_LIMIT, useRepoRuns } from './api'
+import { FEW_RUNS } from './chartKit'
+import { Chart, ChartKey, type Series } from './charts'
+import { FailureRateChart, Note } from './parts'
+import {
+  bucketsFor,
+  summarize,
+  TREND_MIN_PCT,
+  workflowStats,
+  type Bucket,
+  type Frame,
+  type Summary,
+} from './derive'
+import './trends.css'
+
+type View = 'charts' | 'workflows'
+
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
+
+const Waiting = ({ summary }: { summary: Summary }) => (
+  <Empty title="No run has finished yet">
+    {count(summary.runs, 'run is', 'runs are')} in this range and still running. This chart fills in as soon
+    as one completes.
+  </Empty>
+)
+
+type Metric = {
+  id: string
+  title: string
+  meta: ReactNode
+  info: string
+  means: string
+  good: string
+  wide?: boolean
+  needsFinished: boolean
+  chart: ReactNode
+}
+
+const runsLine = (b: Bucket): string => count(b.runs, 'run', 'runs')
+
+const line = (
+  id: string,
+  tone: Series['tone'],
+  label: string,
+  values: (number | null)[],
+  extra: Partial<Series> = {},
+): Series => ({ id, kind: 'line', tone, label, values, format: (v) => duration(v), ...extra })
+const bars = (
+  id: string,
+  tone: Series['tone'],
+  label: string,
+  values: (number | null)[],
+  format: (v: number) => string,
+): Series => ({ id, kind: 'bar', tone, label, values, format })
+
+const metricsOf = (frame: Frame, summary: Summary): Metric[] => {
+  const { buckets } = frame
+  return [
+    {
+      id: 'trends-runs',
+      title: 'Runs',
+      meta: `${summary.runs} in range`,
+      info: 'How many runs were created in each interval, including runs still going and cancelled ones.',
+      means: 'The activity behind the other charts: how many runs each interval holds.',
+      good: 'Enough runs per interval to trust the charts below. A few runs make a percentile jump.',
+      wide: true,
+      needsFinished: false,
+      chart: (
+        <Chart
+          label="Runs per interval"
+          frame={frame}
+          axis="count"
+          series={[
+            bars(
+              'runs',
+              'count',
+              'runs',
+              buckets.map((b) => b.runs),
+              (v) => String(v),
+            ),
+          ]}
+          detail={(b) => (b.runs === 0 ? null : `${b.finished} finished, ${b.failed} failed`)}
+          vacant={() => 'No run started in this interval'}
+        />
+      ),
+    },
+    {
+      id: 'trends-duration',
+      title: 'Duration',
+      meta: (
+        <ChartKey
+          items={[
+            { tone: 'p50', label: 'p50', value: duration(summary.p50) },
+            { tone: 'p95', label: 'p95', value: duration(summary.p95), dashed: true },
+          ]}
+        />
+      ),
+      info: 'How long finished runs took in each interval: the median (p50) and the slow tail (p95).',
+      means: 'p50 is the typical run. p95 is the slow tail that one run in twenty reaches.',
+      good: 'Both lines flat and low. A p95 that climbs while p50 holds means a few runs got very slow.',
+      needsFinished: true,
+      chart: (
+        <Chart
+          label="Duration p50 and p95 per interval"
+          frame={frame}
+          axis="seconds"
+          series={[
+            line(
+              'p95',
+              'p95',
+              'p95',
+              buckets.map((b) => b.p95),
+              { dashed: true },
+            ),
+            line(
+              'p50',
+              'p50',
+              'p50',
+              buckets.map((b) => b.p50),
+            ),
+          ]}
+          detail={(b) =>
+            b.finished === 0
+              ? runsLine(b)
+              : b.finished < FEW_RUNS
+                ? `${count(b.finished, 'finished run', 'finished runs')}. With under ${FEW_RUNS}, p95 is the slowest one.`
+                : count(b.finished, 'finished run', 'finished runs')
+          }
+          vacant={(b) => (b.runs === 0 ? 'No run in this interval' : 'No run finished in this interval')}
+        />
+      ),
+    },
+    {
+      id: 'trends-failures',
+      title: 'Failure rate',
+      meta: `${pct(summary.failureRate, 0)} overall`,
+      info: 'Failed and timed-out runs over finished runs in each interval. Cancelled runs are left out.',
+      means: 'The share of finished runs that failed in each interval.',
+      good: 'At or near 0%. A single spike is a bad commit; a steady climb is a flaky pipeline.',
+      needsFinished: true,
+      chart: <FailureRateChart frame={frame} />,
+    },
+    {
+      id: 'trends-queue',
+      title: 'Queue time',
+      meta: `p50 ${duration(summary.queueP50)}`,
+      info: 'Median time a run waited for a runner before it started, per interval.',
+      means: 'How long runs waited for a runner before any job started.',
+      good: 'Seconds. Minutes of waiting mean the runners are saturated or the queue is stuck.',
+      needsFinished: true,
+      chart: (
+        <Chart
+          label="Median queue time per interval"
+          frame={frame}
+          axis="seconds"
+          series={[
+            line(
+              'queue',
+              'queue',
+              'queue p50',
+              buckets.map((b) => b.queueP50),
+            ),
+          ]}
+          detail={(b) => (b.runs === 0 ? null : runsLine(b))}
+          vacant={(b) => (b.runs === 0 ? 'No run in this interval' : 'No queue time measured')}
+        />
+      ),
+    },
+    {
+      id: 'trends-cost',
+      title: 'Cost',
+      meta: `${usd(summary.costUsd)} in range`,
+      info: 'Estimated billed runner cost of the runs created in each interval, from list prices.',
+      means: 'What the runs of each interval cost to run, from list prices.',
+      good: 'Steady. A step up right after a change usually means a new or slower job.',
+      needsFinished: false,
+      chart: (
+        <Chart
+          label="Cost per interval"
+          frame={frame}
+          axis="usd"
+          series={[
+            bars(
+              'cost',
+              'cost',
+              'cost',
+              buckets.map((b) => b.costUsd),
+              (v) => usd(v),
+            ),
+          ]}
+          detail={(b) => (b.runs === 0 ? null : runsLine(b))}
+          vacant={(b) => (b.runs === 0 ? 'No run in this interval' : 'No priced run in this interval')}
+        />
+      ),
+    },
+  ]
+}
+
+const Charts = ({ frame, summary }: { frame: Frame; summary: Summary }) => {
+  const priced = frame.buckets.some((b) => b.costUsd !== null)
+  const metrics = metricsOf(frame, summary)
+  return (
+    <div className="tr-grid">
+      {metrics.map((m) => (
+        <Cell
+          key={m.id}
+          id={m.id}
+          title={m.title}
+          info={m.info}
+          meta={m.meta}
+          span={m.wide ? 'full' : 'narrow'}
+          data={frame.buckets.map((b) => ({
+            from: new Date(b.start).toISOString(),
+            runs: b.runs,
+            finished: b.finished,
+            failed: b.failed,
+            p50_s: b.p50,
+            p95_s: b.p95,
+            queue_p50_s: b.queueP50,
+            cost_usd: b.costUsd,
+          }))}
+        >
+          <div className={`tr-metric${m.wide ? ' is-slim' : ''}`}>
+            {m.id === 'trends-cost' && !priced ? (
+              <Empty title="No priced runs">
+                Cost needs a runner label with a known price. Set <code>cost.prices</code> in mitoshi.yaml for
+                custom runners.
+              </Empty>
+            ) : summary.finished === 0 && m.needsFinished ? (
+              <Waiting summary={summary} />
+            ) : (
+              m.chart
+            )}
+            <Note means={m.means} good={m.good} />
+          </div>
+        </Cell>
+      ))}
+    </div>
+  )
+}
+
+const Workflows = ({ runs }: { runs: RunSummary[] }) => {
+  const stats = useMemo(() => workflowStats(runs), [runs])
+  const top = Math.max(1, ...stats.map((s) => s.p95 ?? 0))
+  return (
+    <Cell
+      id="trends-workflows"
+      title="Slowest workflows"
+      info="Workflows ranked by the median duration of their finished runs in the range. The move compares the older half of their runs with the newer half."
+      meta={count(stats.length, 'workflow', 'workflows')}
+      data={stats}
+    >
+      {stats.length === 0 ? (
+        <Empty title="No workflows in this range">Workflows appear here as soon as they run.</Empty>
+      ) : (
+        <>
+          <Table>
+            <thead>
+              <tr>
+                <th scope="col">Workflow</th>
+                <th scope="col" className="col-num">
+                  Runs
+                </th>
+                <th scope="col">Duration p50 and p95</th>
+                <th scope="col" className="col-num">
+                  Failed
+                </th>
+                <th scope="col" className="col-num">
+                  Move
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {stats.map((s) => (
+                <tr key={s.workflow}>
+                  <td className="trends-name">
+                    <span className="dt-name" title={s.workflow}>
+                      {s.workflow}
+                    </span>
+                  </td>
+                  <td className="col-num mono">{s.runs}</td>
+                  <td className="trends-bar-cell">
+                    <span className="trends-bar">
+                      <Meter label={`p95 ${duration(s.p95)}`} value={(100 * (s.p95 ?? 0)) / top} />
+                      <span className="mono">
+                        {duration(s.p50)} · {duration(s.p95)}
+                      </span>
+                    </span>
+                  </td>
+                  <td className="col-num mono">{s.finished === 0 ? '–' : `${s.failed} of ${s.finished}`}</td>
+                  <td className="col-num">
+                    <Delta pct={s.trendPct} floor={TREND_MIN_PCT} steady />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+          <Note
+            means="The bar is the p95. The numbers beside it are p50 and p95."
+            good="A short bar and a move that is steady or pointing down."
+          />
+        </>
+      )}
+    </Cell>
+  )
+}
+
+/** How a repository's duration, reliability, queue time and cost moved over the selected range. */
+export const TrendsTab = ({ repo }: { repo: string }) => {
+  const { mode } = useConfig()
+  const time = useTimeRange()
+  const [view, setView] = useState<View>('charts')
+  const { data, runs, held, isLoading, isError, error, refetch } = useRepoRuns(repo)
+  const first = useFirstLoad(isLoading, data !== undefined)
+  const summary = useMemo(() => summarize(runs), [runs])
+  const cutOff = held >= RUN_LIMIT
+  const frame = useMemo(
+    () => bucketsFor(runs, time, mode !== 'demo', Date.now(), cutOff),
+    [runs, time, mode, cutOff],
+  )
+
+  if (isError && data === undefined)
+    return (
+      <Cell id="trends-error" title="Trends" body="chart">
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      </Cell>
+    )
+  if (first)
+    return (
+      <Cell id="trends-loading" title="Trends" body="chart" data={[]}>
+        <Skeleton lines={6} />
+      </Cell>
+    )
+  return (
+    <div className="tr-root">
+      <div className="tr-bar">
+        <p className="tr-count">
+          <strong className="mono">{summary.runs}</strong> {summary.runs === 1 ? 'run' : 'runs'} in range
+          <span className="muted">
+            {' '}
+            · {timeLabel(time).toLowerCase()} · {summary.finished} finished, {summary.failed} failed
+            {summary.running > 0 ? `, ${summary.running} running` : ''}
+            {cutOff ? ` · the newest ${RUN_LIMIT} runs of the range` : ''}
+          </span>
+        </p>
+        <Segmented
+          label="Trends view"
+          value={view}
+          options={[
+            { value: 'charts', label: 'Charts' },
+            { value: 'workflows', label: 'Workflows' },
+          ]}
+          onChange={setView}
+        />
+      </div>
+      {runs.length === 0 ? (
+        <Cell id="trends-empty" title="Trends" data={[]}>
+          <Empty title="No runs in this range">
+            Widen the time range above, or clear the variables, to see this repository&apos;s history.
+          </Empty>
+        </Cell>
+      ) : view === 'charts' ? (
+        <Charts frame={frame} summary={summary} />
+      ) : (
+        <Workflows runs={runs} />
+      )}
+    </div>
+  )
+}

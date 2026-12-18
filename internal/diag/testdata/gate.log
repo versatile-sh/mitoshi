@@ -1,0 +1,9 @@
+2026-12-01T10:05:00.1000000Z Current runner version: '2.321.0'
+2026-12-01T10:05:01.0000000Z ##[group]Run if [ "${{ needs.changes.result }}" != "success" ] || [ "${{ needs.portability.result }}" != "success" ]; then
+2026-12-01T10:05:01.0000000Z if [ "failure" != "success" ] || [ "failure" != "success" ]; then
+2026-12-01T10:05:01.0000000Z   exit 1
+2026-12-01T10:05:01.0000000Z fi
+2026-12-01T10:05:01.0000000Z shell: /usr/bin/bash -e {0}
+2026-12-01T10:05:01.0000000Z ##[endgroup]
+2026-12-01T10:05:01.3000000Z ##[error]Process completed with exit code 1.
+2026-12-01T10:05:01.5000000Z Cleaning up orphan processes

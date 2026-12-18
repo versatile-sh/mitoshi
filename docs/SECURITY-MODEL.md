@@ -1,0 +1,85 @@
+# Security model
+
+What mitoshi stores, who can read it, what can go wrong and which control answers each risk. To report a vulnerability, follow [SECURITY.md](../SECURITY.md).
+
+The storage controls (row-level security, tenant guard, append-only audit, retention) live in `internal/store`. The HTTP-layer controls (sessions, webhook and OIDC checks, limits, audit events) are requirements `internal/server` must meet and are tested there.
+
+## Data inventory
+
+| Data handled or modeled | Where it comes from | Why |
+| --- | --- | --- |
+| Run metadata: workflow, branch, commit SHA, title, actor login, status, timestamps, URLs | GitHub API and webhooks | The runs list and trends |
+| Job and step names, timings, conclusions, runner labels | GitHub API | Durations, shard balance, critical path |
+| Runner samples: CPU, memory, disk and network counters, pressure stall figures, the **executable names** of the heaviest processes, test progress counters | The `sample` command in the job | Footprint per step, saturation findings |
+| Analyses: the findings and their evidence numbers | Computed by the server | History, "better or worse than before" |
+| Audit entries: time, actor, action, target | The server | Accountability |
+
+There are no dedicated telemetry fields for workflow logs, credentials, process arguments, environment, source code or artifacts. Titles and other free text can still contain sensitive information. Treat them as untrusted. The run table exists, but no production caller of PutRun was identified. The sampler records a process name only; it drops everything after the executable. Review dashboard escaping when the React sources are available.
+
+## Permissions per mode
+
+| Mode | Credential | Can read | Can write to GitHub |
+| --- | --- | --- | --- |
+| `serve` and `watch` | The user's own token (`GH_TOKEN`, `gh auth token`) | What that token can read | Nothing |
+| `server` | GitHub App installation (read-only permissions) and the visitor's OAuth identity | Repositories where the App is installed **and** the visitor has access | Nothing by default; opt-in per feature |
+| `sample` in a job | The job's OIDC token, audience-bound | Nothing | Pushes its own samples to the server |
+| `analyze`, `mcp` | The caller's token | Same as `serve` | `analyze --comment` only when asked |
+
+## Token handling
+
+- In local mode the token lives in the process. The browser talks to the local server; it never receives the token, and the server never echoes it.
+- In server mode the App private key is read from a file, installation tokens are minted in memory and expire in an hour, the webhook secret and OAuth client secret come from the environment. None is written to the store, to logs or to error messages.
+- GitHub OAuth authenticates visitors. Repository read decisions are cached for up to 60 seconds. A live event stream checks access only when opened.
+- Sampler OIDC verifies the configured issuer, audience, repository, run and attempt. The sampler supplies the job ID. Webhooks use constant-time HMAC verification.
+- Session cookies are signed, HttpOnly and SameSite=Lax. Configure the public URL with HTTPS to enable Secure and HSTS. Sessions end at an absolute limit (12 hours by default) and, when configured, after an idle period; the id is replaced at sign-in and when roles change. Writes that carry the cookie must come from the server's own origin.
+
+## Tenant isolation
+
+The tenant is the repository owner. Runs, samples and analyses check the tenant against the owner in the repository name. Postgres forces row-level security on these tables and audit. Store transactions set `app.tenant` locally. A maintenance wildcard permits cross-tenant reads and deletes on the three non-audit tables. This design relies on the application selecting the correct scope.
+
+Configure `va_role=va_app` to switch roles after migration. The server checks at start that the effective role has neither superuser nor BYPASSRLS and refuses to run otherwise (`MITOSHI_ALLOW_PRIVILEGED_DB=1` overrides it for development). The Go guard checks contexts bound by `store.WithTenant`, but the team server does not bind incoming requests. See [the approval checklist](SECURITY-HOMOLOGATION.md) for the remaining isolation work.
+
+## Retention
+
+| Data | Configured default | Setting |
+| --- | --- | --- |
+| Runner samples | 30 days | `retention_days.samples` |
+| Analyses and run records | 365 days | `retention_days.analyses` |
+| Audit entries | Not pruned | Archive with your own policy |
+
+Zero selects the configured default. The team server currently prunes samples using the analysis interval and does not call PruneAnalyses. Neither configured deadline is guaranteed. Persistent audit has no automatic expiry. In-memory audit is capped at 10,000 entries.
+
+## Audit log
+
+Authentication, policy decisions, admin changes, denied credentials, cross-site write refusals, throttling, retention sweeps and webhook events attempt audit writes, each with the request id and the client address. Denials are rate limited. Failed writes log warnings. See [GOVERNANCE.md](GOVERNANCE.md#what-is-recorded). The table is append-only for the app role (no `UPDATE` or `DELETE` grant) and guarded by triggers that refuse changes and truncation. Entries carry the actor login, never a token; the client address is the one the trusted proxies forward.
+
+## Threat model (STRIDE)
+
+| Threat | Example | Control |
+| --- | --- | --- |
+| Spoofing | Forged webhook; a job pushing samples for another run; stolen session | Webhook HMAC checked in constant time; OIDC token with issuer and audience pinned, run identity from claims; signed cookies with Secure under HTTPS; short-lived installation tokens |
+| Tampering | Editing history or audit rows; a malicious step name altering the UI | Append-only audit with grants and triggers; the app role cannot rewrite the audit table; dashboard rendering requires review |
+| Repudiation | A user denies viewing a private run | Partial event history only. Individual run views cannot be reconstructed |
+| Information disclosure | Tenant A reads tenant B; secrets in samples; token to the browser | Forced RLS with maintenance exception; samples hold process names only; no logs stored; token never leaves the server |
+| Denial of service | Flooding ingest or the webhook | Body size limits, per-run sample caps, per-token rate limits, bounded in-memory store, request timeouts |
+| Elevation of privilege | App role writes everywhere; a compromised pod | Read-only GitHub permissions; app role without `BYPASSRLS`; non-root, read-only filesystem, no capabilities, seccomp, configure explicit GitHub CIDRs for egress |
+
+## Supply chain
+
+- GitHub Actions in this repository are pinned to commit SHAs.
+- Dependencies are permissive only (MIT, BSD, Apache-2.0, ISC); a copyleft dependency fails review. The Postgres driver is `pgx` (MIT).
+- Binaries are static (`CGO_ENABLED=0`, `-trimpath`) in a distroless non-root image. The manual release requires dashboard sources and produces signed archives, image signatures, provenance and application SBOMs. [Verify the evidence](VERIFY.md) before use.
+- Dependabot updates are reviewed and merged by the maintainers.
+
+## Control mapping
+
+| Framework | Requirement | Where it is met |
+| --- | --- | --- |
+| SOC 2 CC6 (logical access) | Least privilege, authentication, tenant separation | Read-only App permissions, OAuth identity checked against GitHub, OIDC for machines, forced RLS, app role without bypass |
+| SOC 2 CC7 (operations and monitoring) | Detect and respond to anomalies | Append-only audit log, `/healthz` and `/metrics`, vulnerability reporting through SECURITY.md |
+| SOC 2 CC8 (change management) | Controlled, reviewed changes | Manual CI with race detector and Postgres suite, pinned actions, forward-only versioned migrations, tagged releases |
+| LGPD art. 6 (minimisation, purpose) | Collect only what is needed | No logs, arguments, secrets or source; process names only; logins, free text and identifiers may contain personal data |
+| LGPD art. 15-16 (end of processing) | Delete when the purpose ends | Retention enforcement remains incomplete |
+| LGPD art. 18 and 46 (rights, security) | Access, deletion, safeguards | Operators must assess access and deletion requests against the append-only audit and backup policies |
+
+These mappings describe how the controls line up; they are not a certification.

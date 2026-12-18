@@ -1,0 +1,154 @@
+package github
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"sync"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const (
+	maxLogBytes     = 5 << 20
+	maxLogRead      = 256 << 20
+	logCacheBudget  = 64 << 20
+	deliveriesTTL   = time.Minute
+	readChunk       = 64 << 10
+	errNoLogMessage = "github: reading job log failed"
+)
+
+type logCache struct {
+	mu    sync.Mutex
+	items map[string]model.JobLog
+	order []string
+	bytes int
+}
+
+func newLogCache() *logCache { return &logCache{items: map[string]model.JobLog{}} }
+
+func (c *logCache) get(key string) (model.JobLog, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	l, ok := c.items[key]
+	return l, ok
+}
+
+func (c *logCache) put(key string, l model.JobLog) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, ok := c.items[key]; ok {
+		return
+	}
+	for c.bytes+len(l.Text) > logCacheBudget && len(c.order) > 0 {
+		old := c.order[0]
+		c.order = c.order[1:]
+		c.bytes -= len(c.items[old].Text)
+		delete(c.items, old)
+	}
+	c.items[key] = l
+	c.order = append(c.order, key)
+	c.bytes += len(l.Text)
+}
+
+// DiagSource is a model.Source that can also read job logs, annotations, check suites and webhook deliveries.
+// Logs of completed jobs are cached by job ID; the cache never holds a running job.
+type DiagSource struct {
+	model.Source
+	c    *Client
+	app  *AppTokens
+	now  func() time.Time
+	logs *logCache
+
+	dmu      sync.Mutex
+	dFetched time.Time
+	dSince   time.Time
+	dCache   []Delivery
+}
+
+// NewDiagSource wraps src with the log and diagnosis calls of c; app may be nil, which disables webhook deliveries.
+func NewDiagSource(src model.Source, c *Client, app *AppTokens) *DiagSource {
+	return &DiagSource{Source: src, c: c, app: app, now: time.Now, logs: newLogCache()}
+}
+
+func readTail(r io.Reader, limit int) (model.JobLog, error) {
+	buf := make([]byte, 0, readChunk)
+	chunk := make([]byte, readChunk)
+	skipped := 0
+	total := 0
+	truncated := false
+	drop := func(n int) {
+		skipped += bytes.Count(buf[:n], []byte("\n"))
+		buf = append(buf[:0], buf[n:]...)
+		truncated = true
+	}
+	for {
+		n, err := r.Read(chunk)
+		buf = append(buf, chunk[:n]...)
+		total += n
+		if len(buf) > 2*limit {
+			drop(len(buf) - limit)
+		}
+		if total > maxLogRead {
+			return model.JobLog{}, errors.New(errNoLogMessage)
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return model.JobLog{}, errors.New(errNoLogMessage)
+		}
+	}
+	if len(buf) > limit {
+		drop(len(buf) - limit)
+	}
+	if truncated {
+		if i := bytes.IndexByte(buf, '\n'); i >= 0 {
+			drop(i + 1)
+		}
+	}
+	return model.JobLog{Text: string(buf), SkippedLines: skipped, Truncated: truncated}, nil
+}
+
+// JobLog returns a job log; it fails with model.ErrLogNotReady while the job runs and model.ErrLogGone when GitHub dropped it.
+// Under model.WithCachedLogsOnly it never fetches and returns model.ErrLogNotCached on a miss.
+func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
+	if !completed {
+		return model.JobLog{}, model.ErrLogNotReady
+	}
+	key := repo + "#" + strconv.FormatInt(jobID, 10)
+	if l, ok := d.logs.get(key); ok {
+		return l, nil
+	}
+	if model.CachedLogsOnly(ctx) {
+		return model.JobLog{}, model.ErrLogNotCached
+	}
+	base, err := repoPath(repo)
+	if err != nil {
+		return model.JobLog{}, err
+	}
+	resp, err := d.c.Get(ctx, base+"/actions/jobs/"+strconv.FormatInt(jobID, 10)+"/logs")
+	if err != nil {
+		var ae *APIError
+		if errors.As(err, &ae) {
+			switch ae.Status {
+			case http.StatusNotFound, http.StatusGone:
+				return model.JobLog{}, model.ErrLogGone
+			case http.StatusConflict:
+				return model.JobLog{}, model.ErrLogNotReady
+			}
+		}
+		return model.JobLog{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	l, err := readTail(resp.Body, maxLogBytes)
+	if err != nil {
+		return model.JobLog{}, err
+	}
+	d.logs.put(key, l)
+	return l, nil
+}

@@ -1,0 +1,3 @@
+go: downloading github.com/acme/lib v1.4.0
+internal/api/api.go:6:2: missing go.sum entry for module providing package github.com/acme/lib (imported by github.com/acme/svc/internal/api); to add:
+	go get github.com/acme/svc/internal/api

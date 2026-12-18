@@ -1,6 +1,6 @@
 package detect
 
-import "github.com/versatile-sh/versatile-actions/internal/model"
+import "github.com/versatile-sh/mitoshi/internal/model"
 
 // DefaultConfig returns the documented default thresholds and prices.
 func DefaultConfig() model.Config {

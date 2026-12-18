@@ -1,0 +1,112 @@
+import { useAppDispatch, useAppSelector } from '../../app/hooks'
+import { href } from '../../app/route'
+import { togglePin } from '../../app/uiSlice'
+import { duration, pct, relative } from '../../lib/format'
+import { useNow } from '../../lib/now'
+import { Badge, Delta, Icon, RepoName, RouteLink, Sparkline, StatusIcon } from '../../ui'
+import { HealthDot, healthText } from '../overview/RepoCard'
+import { sparkLabel, sparkTone } from '../overview/derive'
+import type { RepoCardData } from '../overview/types'
+import { rateTone } from '../fleet/derive'
+import { RepoMark } from '../fleet/RepoMark'
+
+const healthTone = { ok: 'ok', warn: 'warn', failing: 'danger', unknown: 'neutral' } as const
+
+const PinToggle = ({ repo }: { repo: string }) => {
+  const dispatch = useAppDispatch()
+  const pinned = useAppSelector((s) => s.ui.pins.includes(repo))
+  return (
+    <button
+      type="button"
+      className={pinned ? 'rp-pin is-pinned' : 'rp-pin'}
+      aria-pressed={pinned}
+      aria-label={`Pin ${repo}`}
+      title={pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar'}
+      onClick={() => dispatch(togglePin(repo))}
+    >
+      <Icon name="star" size={16} />
+    </button>
+  )
+}
+
+export const RepoRow = ({ card }: { card: RepoCardData }) => {
+  const now = useNow()
+  const last = card.last_run
+  const failed = card.sparkline.filter(
+    (p) => p.conclusion === 'failure' || p.conclusion === 'timed_out',
+  ).length
+  return (
+    <tr>
+      <td className="rp-pin-cell">
+        <PinToggle repo={card.repo} />
+      </td>
+      <td>
+        <span className="dt-name">
+          <RepoMark repo={card.repo} size="sm" />
+          <HealthDot health={card.health} />
+          <RouteLink
+            className="rp-repo"
+            to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
+            title={card.repo}
+          >
+            <RepoName repo={card.repo} />
+          </RouteLink>
+          <Badge tone="neutral" title="Default branch">
+            {card.default_branch}
+          </Badge>
+        </span>
+      </td>
+      <td>
+        <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
+      </td>
+      <td>
+        <span className="rp-runs">
+          <span className="mono rp-active">
+            {card.running} running · {card.queued} queued
+          </span>
+          {card.sparkline.length > 0 ? (
+            <span className="rp-spark">
+              <Sparkline
+                label={`Last ${card.sparkline.length} runs, ${failed} failed`}
+                points={card.sparkline.map((p) => ({
+                  value: p.duration_s,
+                  tone: sparkTone(p.conclusion),
+                  label: sparkLabel(p),
+                }))}
+              />
+            </span>
+          ) : null}
+        </span>
+      </td>
+      <td className={`col-num mono ${rateTone(card.success_rate_7d)}`}>{pct(card.success_rate_7d)}</td>
+      <td className="col-num mono">
+        {duration(card.p50_duration_s)} <Delta pct={card.p50_trend_pct} />
+      </td>
+      <td className="col-num mono">
+        <RouteLink
+          to={href({ name: 'repo', repo: card.repo, tab: 'prs' })}
+          aria-label={`${card.open_prs} open pull requests of ${card.repo}`}
+        >
+          {card.open_prs}
+        </RouteLink>
+      </td>
+      <td>
+        {last ? (
+          <span className="rp-last">
+            <StatusIcon status={last.status} conclusion={last.conclusion} />
+            <RouteLink
+              className="rp-last-title"
+              to={href({ name: 'run', repo: last.repo, id: last.id, attempt: last.attempt })}
+              title={last.title || last.workflow}
+            >
+              {last.title || last.workflow}
+            </RouteLink>
+            <span className="muted mono rp-when">{relative(last.created_at, now)}</span>
+          </span>
+        ) : (
+          <span className="muted">No runs yet</span>
+        )}
+      </td>
+    </tr>
+  )
+}

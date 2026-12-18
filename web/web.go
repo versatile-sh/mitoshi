@@ -1,4 +1,4 @@
-// Package web embeds the dashboard served by every mode of versatile-actions.
+// Package web embeds the dashboard served by every mode of mitoshi.
 package web
 
 import (
@@ -6,10 +6,10 @@ import (
 	"io/fs"
 )
 
-//go:embed static
+//go:embed all:static
 var static embed.FS
 
-// FS returns the dashboard files rooted at the static directory.
+// FS returns the built dashboard; `pnpm build` in web/ fills static before go build.
 func FS() fs.FS {
 	sub, err := fs.Sub(static, "static")
 	if err != nil {

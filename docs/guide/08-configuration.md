@@ -1,0 +1,93 @@
+# Configuration
+
+Mitoshi works with no configuration. Add `mitoshi.yaml` (or `.yml`, `.json`) to the repository root, or pass any file with `--config`, to tune detectors, add your own rules, plug in external detectors, send notifications and lay out the dashboard. The full reference is [CONFIG.md](../CONFIG.md); the JSON Schema for editor completion is [config.schema.json](../config.schema.json).
+
+## Where the file is read
+
+| Command | How |
+|---|---|
+| `serve`, `watch`, `analyze` | `--config <file>`, else `mitoshi.yaml`, `.yml` or `.json` in the working directory |
+| `server` | The `actions_config` key of the server's JSON config |
+
+Decoding is strict. An unknown key, a wrong type or an invalid value stops start-up and lists every problem as `file:line: message`. The YAML dialect is a subset: block and flow mappings and sequences, plain and quoted scalars, comments; no anchors, tags, block scalars or tabs.
+
+## Example
+
+```yaml
+thresholds:
+  PAR001: { ratio: 1.5, gap_s: 45 }
+  REG001: { pct: 25 }
+disable: [PAR004]
+
+rules:
+  - id: ORG001
+    title: "Docker build without cache"
+    when: { step_name: "(?i)docker build", duration_s: ">120" }
+    severity: medium
+    action: "Use cache-from"
+
+sinks:
+  - { type: slack, url_env: MITOSHI_SLACK_URL, on: [failure, "finding:high"] }
+
+dashboard:
+  panels:
+    - { id: runs, type: runs, span: 8 }
+    - { id: trend, type: trend, repo: acme/app, span: 4 }
+
+features: { prs: true, logs: true, diagnosis: true, graph: true }
+```
+
+Check it without starting anything long:
+
+```sh
+mitoshi analyze <run-url> --config mitoshi.yaml
+```
+
+A bad file exits with status 2 and the list of problems.
+
+## Thresholds
+
+`thresholds.<DETECTOR>.<key>` overrides one number; keys you omit keep their defaults.
+
+| Detector | Keys | Default |
+|---|---|---|
+| PAR001 shard imbalance | `ratio`, `gap_s` | 1.25, 30 |
+| PAR004 dominant step | `ratio`, `min_s` | 0.5, 120 |
+| PAR006 queue wait | `min_s` | 60 |
+| REL003 timeout proximity | `ratio` | 0.85 |
+| REG001 regression | `pct`, `min_s`, `history_runs` | 15, 20, 10 |
+| CST001 cost | `budget_usd` (0 is off) | 0 |
+| CAC001 cache cost | `step_min_s`, `total_min_s` | 30, 60 |
+| RES001 idle runner | `min_job_s`, `cpu_avg_pct`, `min_cores` | 120, 25, 4 |
+| SET001 setup overhead | `share`, `min_job_s` | 0.25, 60 |
+| any detector | `min_saving_s`: drop findings that save fewer seconds | off |
+
+`disable` takes detector ids, including your own rules and external detectors.
+
+## Rules
+
+A rule compiles to a detector; no code runs. `when` fields: `step_name`, `job_name` (RE2 regular expression), `conclusion`, `duration_s`, `pct_of_job`, `cpu_p95`, `mem_peak_pct`, `queue_s`. Numeric fields take a quoted comparison such as `">120"` or `"<=5"`. All fields of one `when` must hold. `id` starts with a capital letter and must not collide with a built-in detector. `severity` is `critical`, `high`, `medium`, `low` or `info`. Findings carry `"source": "rule"`.
+
+## External detectors
+
+```yaml
+detectors:
+  - exec: ./tools/my-detector
+    args: ["--strict"]
+    id: EXT:mine
+```
+
+The program receives one JSON line on stdin (`mitoshi/external/1`) and prints one finding JSON object per line. Limits: 5 s, 1 MiB of output, 500 findings, no shell, a minimal environment with no token. They run only from a file passed with `--config`, so cloning a repository never runs its programs.
+
+## Sinks
+
+```yaml
+sinks:
+  - { type: webhook, url_env: MITOSHI_HOOK_URL, secret_env: MITOSHI_HOOK_SECRET, on: [failure, regression] }
+```
+
+`type` is `webhook` (signed JSON), `slack` or `generic`. The URL is a secret, so it is read from the environment variable named by `url_env` and must be `https`. `on` takes `failure`, `regression` and `finding:<severity>`. Each event is sent once per sink and run attempt, with retries and a signature header; details and the body format are in [CONFIG.md](../CONFIG.md#sinks). `analyze` never sends notifications.
+
+## Dashboard and features
+
+`dashboard.panels` lays out Home. A panel has a lowercase unique `id`, a `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), an optional `repo` (`owner/name`) and a `span` of 1 to 12 (default 12); at most 50 panels. `features` turns pages off: `prs`, `logs`, `diagnosis`, `graph`, all true by default.

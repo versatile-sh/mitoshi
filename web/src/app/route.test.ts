@@ -1,0 +1,190 @@
+import { describe, expect, it } from 'vite-plus/test'
+import { href, parseRoute, repoOf, repoTabs, scopeRepoOf, type Route } from './route'
+
+describe('parseRoute', () => {
+  it('reads a run route', () => {
+    expect(parseRoute('#/run/versatile-sh/vtc/123/2', 'a/b')).toEqual({
+      name: 'run',
+      repo: 'versatile-sh/vtc',
+      id: 123,
+      attempt: 2,
+    })
+  })
+  it('defaults the attempt to the latest', () => {
+    expect(parseRoute('#/run/o/r/9', 'a/b')).toEqual({ name: 'run', repo: 'o/r', id: 9, attempt: 0 })
+  })
+  it('reads the job of a run route from the hash query', () => {
+    expect(parseRoute('#/run/o/r/9/1?job=44', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      job: 44,
+    })
+    expect(parseRoute('#/run/o/r/9?job=44', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 0,
+      job: 44,
+    })
+  })
+  it('drops a job that is not a positive number', () => {
+    expect(parseRoute('#/run/o/r/9/1?job=x', '')).toEqual({ name: 'run', repo: 'o/r', id: 9, attempt: 1 })
+    expect(parseRoute('#/run/o/r/9/1?job=0', '')).toEqual({ name: 'run', repo: 'o/r', id: 9, attempt: 1 })
+  })
+  it('opens the fleet overview by default', () => {
+    expect(parseRoute('', 'a/b')).toEqual({ name: 'overview' })
+    expect(parseRoute('#/', 'a/b')).toEqual({ name: 'overview' })
+    expect(parseRoute('#/run/o/r/x', 'a/b')).toEqual({ name: 'overview' })
+    expect(parseRoute('#/nowhere', 'a/b')).toEqual({ name: 'overview' })
+  })
+  it('reads pull request routes', () => {
+    expect(parseRoute('#/pr/o/r/12', '')).toEqual({ name: 'pr', repo: 'o/r', number: 12 })
+    expect(parseRoute('#/pr/o/r/x', '')).toEqual({ name: 'overview' })
+  })
+  it('reads the portal pages', () => {
+    expect(parseRoute('#/repos', '')).toEqual({ name: 'repos' })
+    expect(parseRoute('#/local', '')).toEqual({ name: 'local' })
+    expect(parseRoute('#/settings', '')).toEqual({ name: 'settings' })
+    expect(parseRoute('#/integrations', '')).toEqual({ name: 'integrations' })
+    expect(parseRoute('#/admin/audit', '')).toEqual({ name: 'audit' })
+    expect(parseRoute('#/admin/access', '')).toEqual({ name: 'access' })
+    expect(parseRoute('#/admin/policy', '')).toEqual({ name: 'policy' })
+    expect(parseRoute('#/admin/compliance', '')).toEqual({ name: 'compliance' })
+    expect(parseRoute('#/admin', '')).toEqual({ name: 'overview' })
+  })
+})
+
+describe('repository scope', () => {
+  it('opens the overview tab of a repository by default', () => {
+    expect(parseRoute('#/r/o/r', '')).toEqual({ name: 'repo', repo: 'o/r', tab: 'overview' })
+    expect(parseRoute('#/r/o/r/nowhere', '')).toEqual({ name: 'repo', repo: 'o/r', tab: 'overview' })
+  })
+  it.each(repoTabs)('reads the %s tab', (tab) => {
+    expect(parseRoute(`#/r/o/r/${tab}`, '')).toEqual({ name: 'repo', repo: 'o/r', tab })
+  })
+  it('falls back to the repository list without a full repository name', () => {
+    expect(parseRoute('#/r', '')).toEqual({ name: 'repos' })
+    expect(parseRoute('#/r/o', '')).toEqual({ name: 'repos' })
+  })
+  it('redirects the old repository pages to their tab', () => {
+    expect(parseRoute('#/runs/o/r', '')).toEqual({ name: 'repo', repo: 'o/r', tab: 'pipelines' })
+    expect(parseRoute('#/prs/o/r', '')).toEqual({ name: 'repo', repo: 'o/r', tab: 'prs' })
+    expect(parseRoute('#/insights/o/r', '')).toEqual({ name: 'repo', repo: 'o/r', tab: 'insights' })
+  })
+  it('sends an old page with no repository to the remembered one', () => {
+    expect(parseRoute('#/runs', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'pipelines' })
+    expect(parseRoute('#/prs', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'prs' })
+    expect(parseRoute('#/insights', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'insights' })
+    expect(parseRoute('#/failures', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'failures' })
+    expect(parseRoute('#/logs', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'logs' })
+    expect(parseRoute('#/trends', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'trends' })
+  })
+  it('lists the repositories when an old page has no repository to fall back to', () => {
+    expect(parseRoute('#/trends', '')).toEqual({ name: 'repos' })
+  })
+})
+
+describe('alerting', () => {
+  it('reads each tab and defaults to the rules', () => {
+    expect(parseRoute('#/alerting', '')).toEqual({ name: 'alerting', tab: 'rules' })
+    expect(parseRoute('#/alerting/rules', '')).toEqual({ name: 'alerting', tab: 'rules' })
+    expect(parseRoute('#/alerting/sinks', '')).toEqual({ name: 'alerting', tab: 'sinks' })
+    expect(parseRoute('#/alerting/thresholds', '')).toEqual({ name: 'alerting', tab: 'thresholds' })
+    expect(parseRoute('#/alerting/nowhere', '')).toEqual({ name: 'alerting', tab: 'rules' })
+  })
+})
+
+describe('settings', () => {
+  it('reads each tab and keeps the bare page for the first one', () => {
+    expect(parseRoute('#/settings', '')).toEqual({ name: 'settings' })
+    expect(parseRoute('#/settings/detectors', '')).toEqual({ name: 'settings', tab: 'detectors' })
+    expect(parseRoute('#/settings/tokens', '')).toEqual({ name: 'settings', tab: 'tokens' })
+    expect(parseRoute('#/settings/nowhere', '')).toEqual({ name: 'settings' })
+  })
+})
+
+describe('run focus', () => {
+  it('reads the tab, the job, the log position and the pane of a run route', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=jobs&job=44&pane=logs', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      tab: 'jobs',
+      job: 44,
+      pane: 'logs',
+    })
+    expect(parseRoute('#/run/o/r/9/1?job=44&step=2&line=88', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      job: 44,
+      step: 2,
+      line: 88,
+    })
+  })
+  it('drops a tab or a pane it does not know', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=nope&pane=nope', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+    })
+  })
+})
+
+describe('href', () => {
+  it('round-trips the routes the app emits', () => {
+    const routes: Route[] = [
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1 },
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1, job: 77 },
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'jobs', job: 77, pane: 'logs' },
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'failures', job: 77, step: 3, line: 120 },
+      { name: 'pr', repo: 'o/r', number: 3 },
+      { name: 'overview' },
+      { name: 'repos' },
+      { name: 'local' },
+      { name: 'access' },
+      { name: 'audit' },
+      { name: 'policy' },
+      { name: 'compliance' },
+      { name: 'integrations' },
+      { name: 'settings' },
+      { name: 'settings', tab: 'detectors' },
+      { name: 'login' },
+      { name: 'login', error: 'denied' },
+      { name: 'alerting', tab: 'rules' },
+      { name: 'alerting', tab: 'sinks' },
+      { name: 'alerting', tab: 'thresholds' },
+      ...repoTabs.map((tab): Route => ({ name: 'repo', repo: 'o/r', tab })),
+    ]
+    for (const route of routes) expect(parseRoute(href(route), 'x')).toEqual(route)
+  })
+  it('writes the canonical form of an old route', () => {
+    expect(href({ name: 'runs', repo: 'o/r' })).toBe('#/r/o/r/pipelines')
+    expect(href({ name: 'prs', repo: 'o/r' })).toBe('#/r/o/r/prs')
+    expect(href({ name: 'rules' })).toBe('#/alerting/rules')
+    expect(href({ name: 'sinks' })).toBe('#/alerting/sinks')
+    expect(href({ name: 'alerting' })).toBe('#/alerting/rules')
+  })
+  it('writes the repository overview without a tab and a repository-less scope as the list', () => {
+    expect(href({ name: 'repo', repo: 'o/r', tab: 'overview' })).toBe('#/r/o/r')
+    expect(href({ name: 'repo', repo: '', tab: 'trends' })).toBe('#/repos')
+  })
+})
+
+describe('repoOf and scopeRepoOf', () => {
+  it('names the repository of a repository route', () => {
+    expect(repoOf({ name: 'repo', repo: 'o/r', tab: 'logs' })).toBe('o/r')
+    expect(repoOf({ name: 'pr', repo: 'o/r', number: 1 })).toBe('o/r')
+    expect(repoOf({ name: 'overview' })).toBeNull()
+  })
+  it('opens a scope for a repository page only, not for a run or a pull request', () => {
+    expect(scopeRepoOf({ name: 'repo', repo: 'o/r', tab: 'logs' })).toBe('o/r')
+    expect(scopeRepoOf({ name: 'run', repo: 'o/r', id: 1, attempt: 1 })).toBeNull()
+    expect(scopeRepoOf({ name: 'repos' })).toBeNull()
+  })
+})

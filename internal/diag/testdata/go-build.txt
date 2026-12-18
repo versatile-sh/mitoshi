@@ -1,0 +1,5 @@
+# github.com/acme/svc/internal/store
+internal/store/store.go:41:2: declared and not used: tmp
+internal/store/store.go:57:18: undefined: ErrMissing
+FAIL	github.com/acme/svc/internal/store [build failed]
+FAIL

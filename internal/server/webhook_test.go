@@ -1,0 +1,108 @@
+package server
+
+import (
+	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+var webhookSecret = []byte("whsec-test")
+
+func sign(secret, body []byte) string {
+	m := hmac.New(sha256.New, secret)
+	m.Write(body)
+	return "sha256=" + hex.EncodeToString(m.Sum(nil))
+}
+
+const runPayload = `{"action":"requested","workflow_run":{"id":42,"run_attempt":1},"repository":{"full_name":"o/r"}}`
+
+func postWebhook(h http.Handler, event, delivery, sig string, body string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/webhook", bytes.NewReader([]byte(body)))
+	req.Header.Set("X-GitHub-Event", event)
+	req.Header.Set("X-GitHub-Delivery", delivery)
+	req.Header.Set("X-Hub-Signature-256", sig)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestWebhook(t *testing.T) {
+	t.Parallel()
+	hub := newFakeHub()
+	st := &fakeStore{}
+	s := newTestServer(t, hub, st, Options{Mode: ModeServer, WebhookSecret: webhookSecret})
+	h := s.Handler()
+	good := sign(webhookSecret, []byte(runPayload))
+
+	if rec := postWebhook(h, "workflow_run", "d-bad", sign([]byte("other"), []byte(runPayload)), runPayload); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("bad signature: %d", rec.Code)
+	}
+	if rec := postWebhook(h, "workflow_run", "d-none", "", runPayload); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("missing signature: %d", rec.Code)
+	}
+	if hub.touchedCount() != 0 {
+		t.Fatal("touched on rejected delivery")
+	}
+
+	rec := postWebhook(h, "workflow_run", "d-1", good, runPayload)
+	if rec.Code != http.StatusAccepted || hub.touchedCount() != 1 {
+		t.Fatalf("good delivery: %d touched=%d", rec.Code, hub.touchedCount())
+	}
+	rec = postWebhook(h, "workflow_run", "d-1", good, runPayload)
+	if rec.Code != http.StatusAccepted || !strings.Contains(rec.Body.String(), "duplicate") || hub.touchedCount() != 1 {
+		t.Fatalf("duplicate delivery: %d %s touched=%d", rec.Code, rec.Body.String(), hub.touchedCount())
+	}
+	if got := st.auditActions(); len(got) != 1 || got[0] != "webhook.workflow_run" {
+		t.Fatalf("audit = %v", got)
+	}
+}
+
+func TestWebhookIgnoresRepoOutsideAllowlist(t *testing.T) {
+	t.Parallel()
+	hub := newFakeHub()
+	s := newTestServer(t, hub, nil, Options{Mode: ModeServer, WebhookSecret: webhookSecret, Repos: []string{"other/*"}})
+	rec := postWebhook(s.Handler(), "workflow_run", "d-9", sign(webhookSecret, []byte(runPayload)), runPayload)
+	if rec.Code != http.StatusAccepted || hub.touchedCount() != 0 {
+		t.Fatalf("%d touched=%d", rec.Code, hub.touchedCount())
+	}
+}
+
+func TestWebhookDisabledInLocalMode(t *testing.T) {
+	t.Parallel()
+	s := newTestServer(t, newFakeHub(), nil, Options{})
+	if rec := postWebhook(s.Handler(), "workflow_run", "d", "x", runPayload); rec.Code != http.StatusNotFound {
+		t.Fatalf("code %d", rec.Code)
+	}
+}
+
+func TestWebhookBodyLimit(t *testing.T) {
+	t.Parallel()
+	s := newTestServer(t, newFakeHub(), nil, Options{Mode: ModeServer, WebhookSecret: webhookSecret})
+	big := strings.Repeat("a", maxWebhookBody+1)
+	if rec := postWebhook(s.Handler(), "workflow_run", "d", "x", big); rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("code %d", rec.Code)
+	}
+}
+
+func TestLRUBoundedAndRecency(t *testing.T) {
+	t.Parallel()
+	l := newLRU(2)
+	if l.seen("a") || l.seen("b") {
+		t.Fatal("fresh keys reported seen")
+	}
+	if !l.seen("a") {
+		t.Fatal("a not remembered")
+	}
+	l.seen("c")
+	if !l.seen("a") {
+		t.Fatal("recent key evicted")
+	}
+	if l.seen("b") {
+		t.Fatal("least recent key kept")
+	}
+}

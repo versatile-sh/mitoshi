@@ -7,9 +7,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/detect"
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/view"
+	"github.com/versatile-sh/mitoshi/internal/cost"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/view"
 )
 
 var severityRank = map[string]int{
@@ -21,15 +22,64 @@ var severityRank = map[string]int{
 }
 
 // Engine computes run views; every field but Source may be nil or zero.
+// When Source also serves job logs and annotations, DiagTimeout (default 10 s) bounds the failure diagnosis of a view.
 type Engine struct {
-	Source    model.Source
-	Samples   model.SampleSource
-	Detectors []model.Detector
-	Store     model.Store
-	Config    model.Config
-	Now       func() time.Time
+	Source      model.Source
+	Samples     model.SampleSource
+	Detectors   []model.Detector
+	Store       model.Store
+	Config      model.Config
+	Now         func() time.Time
+	DiagTimeout time.Duration
+	OnView      func(model.RunView)
+	Prices      cost.Table
 
-	latest sync.Map
+	diags  diagCache
+	latest latestSummaries
+	detMu  sync.RWMutex
+}
+
+const latestCap = 4096
+
+type summaryOf struct {
+	findings int
+	top      string
+	cost     *float64
+}
+
+type latestSummaries struct {
+	mu    sync.Mutex
+	byRun map[model.RunRef]summaryOf
+	order []model.RunRef
+}
+
+func (l *latestSummaries) put(ref model.RunRef, a model.Analysis, usd *float64) {
+	top := ""
+	for _, f := range a.Findings {
+		if top == "" || severityRank[f.Severity] < severityRank[top] {
+			top = f.Severity
+		}
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.byRun == nil {
+		l.byRun = map[model.RunRef]summaryOf{}
+	}
+	if _, ok := l.byRun[ref]; !ok {
+		if len(l.order) >= latestCap {
+			delete(l.byRun, l.order[0])
+			l.order = l.order[1:]
+		}
+		l.order = append(l.order, ref)
+	}
+	l.byRun[ref] = summaryOf{findings: len(a.Findings), top: top, cost: usd}
+}
+
+func (l *latestSummaries) get(ref model.RunRef) (summaryOf, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	v, ok := l.byRun[ref]
+	return v, ok
 }
 
 func (e *Engine) now() time.Time {
@@ -39,17 +89,27 @@ func (e *Engine) now() time.Time {
 	return time.Now()
 }
 
-func (e *Engine) detectors() []model.Detector {
+func (e *Engine) detection() ([]model.Detector, model.Config) {
+	e.detMu.RLock()
+	defer e.detMu.RUnlock()
 	if e.Detectors != nil {
-		return e.Detectors
+		return e.Detectors, e.Config
 	}
-	return detect.All()
+	return detect.All(), e.Config
+}
+
+// Reconfigure swaps the detectors and the thresholds used by the next View; it is safe while views are being built.
+func (e *Engine) Reconfigure(ds []model.Detector, cfg model.Config) {
+	e.detMu.Lock()
+	e.Detectors, e.Config = ds, cfg
+	e.detMu.Unlock()
 }
 
 // View fetches history and samples for run, runs every detector and builds the RunView.
 // A failing history or sample source never fails the view: it is recorded in Coverage.Skipped.
 func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error) {
-	cfg := detect.Resolve(e.Config)
+	ds, raw := e.detection()
+	cfg := detect.Resolve(raw)
 	in := model.Input{Run: run, Now: e.now(), Config: cfg}
 	var notes []model.Skipped
 	if e.Source != nil {
@@ -66,20 +126,25 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 		}
 		in.Samples = s
 	}
-	analysis := detect.Analyze(in, e.detectors())
+	in.Diagnosis = e.diagnosis(ctx, run, in.History)
+	analysis := detect.Analyze(in, ds)
 	analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, notes...)
 	if e.Store != nil {
 		if err := e.Store.PutAnalysis(ctx, analysis); err != nil {
 			analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, model.Skipped{ID: "store", Reason: "analysis not persisted"})
 		}
 	}
-	e.latest.Store(run.RunRef, analysis)
+	e.latest.put(run.RunRef, analysis, e.Prices.Run(run, e.now()))
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
+	rv.Diagnosis = in.Diagnosis
+	if e.OnView != nil {
+		e.OnView(rv)
+	}
 	return rv, nil
 }
 
-// Summary builds the runs-list row of run without fetching anything.
+// Summary builds the runs-list row of run without fetching anything; CostUSD is priced from the jobs of run, else from the latest view.
 // Findings and TopSeverity come from the latest analysis View computed for the same run, and stay zero before that.
 func (e *Engine) Summary(run model.Run) model.RunSummary {
 	s := model.RunSummary{
@@ -102,16 +167,12 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 			s.JobsDone++
 		}
 	}
-	if v, ok := e.latest.Load(run.RunRef); ok {
-		a := v.(model.Analysis)
-		s.Findings = len(a.Findings)
-		top := ""
-		for _, f := range a.Findings {
-			if top == "" || severityRank[f.Severity] < severityRank[top] {
-				top = f.Severity
-			}
-		}
-		s.TopSeverity = top
+	s.QueueS = firstStartWait(run)
+	if v, ok := e.latest.get(run.RunRef); ok {
+		s.Findings, s.TopSeverity, s.CostUSD = v.findings, v.top, v.cost
+	}
+	if len(run.Jobs) > 0 {
+		s.CostUSD = e.Prices.Run(run, now)
 	}
 	return s
 }
@@ -119,4 +180,18 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 // New returns an engine with every built-in detector and the default configuration.
 func New(src model.Source, samples model.SampleSource) *Engine {
 	return &Engine{Source: src, Samples: samples, Detectors: detect.All(), Config: detect.DefaultConfig(), Now: time.Now}
+}
+
+func firstStartWait(run model.Run) float64 {
+	start := detect.RunStart(run)
+	var first time.Time
+	for _, j := range run.Jobs {
+		if j.StartedAt != nil && (first.IsZero() || j.StartedAt.Before(first)) {
+			first = *j.StartedAt
+		}
+	}
+	if first.IsZero() || start.IsZero() {
+		return 0
+	}
+	return math.Max(0, first.Sub(start).Seconds())
 }

@@ -1,0 +1,38 @@
+.ac-conds {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ac-conds li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.ac-label {
+  font-size: var(--text-meta);
+}
+.ac-nowrap {
+  white-space: nowrap;
+}
+.ac-top td {
+  vertical-align: top;
+}
+.ac-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+}
+.ac-result {
+  display: grid;
+  gap: var(--space-3);
+  padding-block-start: var(--space-3);
+}
+.ac-result p {
+  margin: 0;
+}

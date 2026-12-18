@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/detect"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const (
@@ -49,7 +49,7 @@ func Build(in model.Input, findings []model.Finding) model.RunView {
 			Totals:   detect.TotalsOf(in, findings),
 			Coverage: model.Coverage{Sources: []string{"jobs"}, Skipped: []model.Skipped{}},
 			Findings: findings,
-			Engine:   "versatile-actions/view",
+			Engine:   "mitoshi/view",
 			At:       now,
 		},
 	}
@@ -61,7 +61,7 @@ func Build(in model.Input, findings []model.Finding) model.RunView {
 	}
 
 	for _, j := range run.Jobs {
-		jv := jobView(in, j, start, now, critical[j.ID], hist)
+		jv := jobView(in, j, start, now, critical[j.ID], hist, findings)
 		if jv.Progress != nil && j.Status == model.StatusInProgress && jv.Progress.ETAS > v.ETAS {
 			v.ETAS = jv.Progress.ETAS
 		}
@@ -79,7 +79,7 @@ func hasSamples(m map[int64][]model.Sample) bool {
 	return false
 }
 
-func jobView(in model.Input, j model.Job, runStart, now time.Time, critical bool, hist detect.History) model.JobView {
+func jobView(in model.Input, j model.Job, runStart, now time.Time, critical bool, hist detect.History, findings []model.Finding) model.JobView {
 	dur := detect.JobDurationS(j, now)
 	all := detect.OrderedSamples(in.Samples[j.ID])
 	jv := model.JobView{
@@ -107,7 +107,9 @@ func jobView(in model.Input, j model.Job, runStart, now time.Time, critical bool
 		jv.Progress = estimate(dur, jobHist)
 	}
 	for _, s := range j.Steps {
-		jv.StepViews = append(jv.StepViews, stepView(s, dur, now, all, hist.Steps[detect.StepKey(j.Name, s.Name)]))
+		sv := stepView(s, dur, now, all, hist.Steps[detect.StepKey(j.Name, s.Name)])
+		sv.Findings = stepFindings(findings, j.ID, s.Number)
+		jv.StepViews = append(jv.StepViews, sv)
 	}
 	return jv
 }
@@ -121,6 +123,7 @@ func stepView(s model.Step, jobDur float64, now time.Time, all []model.Sample, h
 	from, to, started := detect.StepWindow(s, now)
 	if started {
 		sv.Footprint = detect.WindowFootprint(all, from, to)
+		stepStats(&sv, all, from, to)
 	}
 	switch s.Status {
 	case model.StatusCompleted:
@@ -132,6 +135,16 @@ func stepView(s model.Step, jobDur float64, now time.Time, all []model.Sample, h
 		sv.Progress = runningStep(s, d, all, hist)
 	}
 	return sv
+}
+
+func stepFindings(findings []model.Finding, jobID int64, step int) []string {
+	out := []string{}
+	for _, f := range findings {
+		if f.JobID == jobID && f.Step > 0 && f.Step == step {
+			out = append(out, f.ID)
+		}
+	}
+	return out
 }
 
 func runningStep(s model.Step, elapsed float64, all []model.Sample, hist []float64) *model.StepProgress {

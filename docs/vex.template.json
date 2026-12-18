@@ -1,0 +1,27 @@
+{
+  "@context": "https://openvex.dev/ns/v0.2.0",
+  "@id": "https://github.com/versatile-sh/mitoshi/releases/download/v${VERSION}/${ADVISORY_ID}.openvex.json",
+  "author": "${ISSUER}",
+  "timestamp": "${ISSUED_AT_RFC3339}",
+  "version": 1,
+  "statements": [
+    {
+      "vulnerability": {
+        "@id": "${ADVISORY_URL}",
+        "name": "${ADVISORY_ID}"
+      },
+      "products": [
+        {
+          "@id": "pkg:github/versatile-sh/mitoshi@v${VERSION}",
+          "subcomponents": [
+            {
+              "@id": "${COMPONENT_PURL_FROM_SBOM}"
+            }
+          ]
+        }
+      ],
+      "status": "under_investigation",
+      "status_notes": "${ASSESSMENT_EVIDENCE_AND_SCOPE}"
+    }
+  ]
+}

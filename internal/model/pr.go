@@ -1,0 +1,199 @@
+package model
+
+import (
+	"context"
+	"slices"
+	"time"
+)
+
+// Pull request states.
+const (
+	PRStateOpen   = "open"
+	PRStateClosed = "closed"
+	PRStateMerged = "merged"
+)
+
+// Check rollup states.
+const (
+	RollupSuccess = "success"
+	RollupFailure = "failure"
+	RollupRunning = "running"
+	RollupPending = "pending"
+	RollupNeutral = "neutral"
+)
+
+// CheckRollup counts the check runs of one commit and summarizes them in State.
+type CheckRollup struct {
+	Total           int      `json:"total"`
+	Success         int      `json:"success"`
+	Failure         int      `json:"failure"`
+	Running         int      `json:"running"`
+	Queued          int      `json:"queued"`
+	Skipped         int      `json:"skipped"`
+	Cancelled       int      `json:"cancelled"`
+	State           string   `json:"state"`
+	RequiredFailing []string `json:"required_failing"`
+}
+
+// PRSummary is one pull request with the rollup of the checks on its head commit.
+type PRSummary struct {
+	Repo      string      `json:"repo"`
+	Number    int         `json:"number"`
+	Title     string      `json:"title"`
+	Author    string      `json:"author"`
+	Branch    string      `json:"branch"`
+	Base      string      `json:"base"`
+	State     string      `json:"state"`
+	Draft     bool        `json:"draft"`
+	URL       string      `json:"url"`
+	UpdatedAt time.Time   `json:"updated_at"`
+	HeadSHA   string      `json:"head_sha"`
+	Checks    CheckRollup `json:"checks"`
+}
+
+// Check is one check run; the jobs of Actions runs are check runs.
+type Check struct {
+	ID               int64      `json:"id"`
+	Name             string     `json:"name"`
+	App              string     `json:"app"`
+	Status           Status     `json:"status"`
+	Conclusion       Conclusion `json:"conclusion,omitempty"`
+	StartedAt        *time.Time `json:"started_at,omitempty"`
+	CompletedAt      *time.Time `json:"completed_at,omitempty"`
+	DurationS        float64    `json:"duration_s"`
+	URL              string     `json:"url"`
+	RunID            int64      `json:"run_id,omitempty"`
+	JobID            int64      `json:"job_id,omitempty"`
+	Required         bool       `json:"required"`
+	AnnotationsCount int        `json:"annotations_count"`
+}
+
+// PRDetail is the body of GET /api/pr.
+type PRDetail struct {
+	PR     PRSummary    `json:"pr"`
+	Runs   []RunSummary `json:"runs"`
+	Checks []Check      `json:"checks"`
+}
+
+// SparkPoint is one run of a repository sparkline.
+type SparkPoint struct {
+	RunID      int64      `json:"run_id"`
+	DurationS  float64    `json:"duration_s"`
+	Conclusion Conclusion `json:"conclusion"`
+}
+
+// Repository health values of a RepoCard.
+const (
+	HealthOK      = "ok"
+	HealthWarn    = "warn"
+	HealthFailing = "failing"
+	HealthUnknown = "unknown"
+)
+
+// RepoCard is one repository on the overview.
+type RepoCard struct {
+	Repo          string       `json:"repo"`
+	Provider      string       `json:"provider"`
+	DefaultBranch string       `json:"default_branch"`
+	Health        string       `json:"health"`
+	Running       int          `json:"running"`
+	Queued        int          `json:"queued"`
+	Failed24h     int          `json:"failed_24h"`
+	SuccessRate7d *float64     `json:"success_rate_7d"`
+	P50DurationS  *float64     `json:"p50_duration_s"`
+	P50TrendPct   *float64     `json:"p50_trend_pct"`
+	OpenPRs       int          `json:"open_prs"`
+	LastRun       *RunSummary  `json:"last_run,omitempty"`
+	Sparkline     []SparkPoint `json:"sparkline"`
+}
+
+// OverviewSummary aggregates the completed runs in the overview window across the visible repositories.
+type OverviewSummary struct {
+	QueueP50S float64  `json:"queue_p50_s"`
+	CostUSD   *float64 `json:"cost_usd"`
+	CostRuns  int      `json:"cost_runs"`
+}
+
+// Overview is the body of GET /api/overview.
+type Overview struct {
+	Repos   []RepoCard      `json:"repos"`
+	Summary OverviewSummary `json:"summary"`
+	At      time.Time       `json:"at"`
+}
+
+// PRSource reads pull requests and their checks; every method is read-only.
+type PRSource interface {
+	PullRequests(ctx context.Context, repo, state string, limit int) ([]PRSummary, error)
+	PullRequest(ctx context.Context, repo string, number int) (PRSummary, error)
+	Checks(ctx context.Context, repo, sha, base string) ([]Check, error)
+	OpenPRCount(ctx context.Context, repo string) (int, error)
+	DefaultBranch(ctx context.Context, repo string) (string, error)
+}
+
+// CheckState classifies one check as success, failure, running, queued, skipped or cancelled.
+func CheckState(c Check) string {
+	switch c.Status {
+	case StatusCompleted:
+	case StatusInProgress:
+		return "running"
+	default:
+		return "queued"
+	}
+	switch c.Conclusion {
+	case ConclusionSuccess:
+		return "success"
+	case ConclusionFailure, ConclusionTimedOut, "action_required", "startup_failure":
+		return "failure"
+	case ConclusionCancelled:
+		return "cancelled"
+	}
+	return "skipped"
+}
+
+// MarkRequired sets Required on every check whose name is in names.
+func MarkRequired(checks []Check, names []string) {
+	for i := range checks {
+		checks[i].Required = slices.Contains(names, checks[i].Name)
+	}
+}
+
+// Rollup counts checks and derives the state: failure, running, pending, success, else neutral.
+func Rollup(checks []Check) CheckRollup {
+	r := CheckRollup{Total: len(checks), RequiredFailing: []string{}}
+	for _, c := range checks {
+		switch CheckState(c) {
+		case "success":
+			r.Success++
+		case "failure":
+			r.Failure++
+			if c.Required {
+				r.RequiredFailing = append(r.RequiredFailing, c.Name)
+			}
+		case "running":
+			r.Running++
+		case "queued":
+			r.Queued++
+		case "cancelled":
+			r.Cancelled++
+			if c.Required {
+				r.RequiredFailing = append(r.RequiredFailing, c.Name)
+			}
+		default:
+			r.Skipped++
+		}
+	}
+	slices.Sort(r.RequiredFailing)
+	switch {
+	case r.Failure > 0:
+		r.State = RollupFailure
+	case r.Running > 0:
+		r.State = RollupRunning
+	case r.Queued > 0:
+		r.State = RollupPending
+	case r.Success > 0:
+		r.State = RollupSuccess
+	default:
+		r.State = RollupNeutral
+	}
+	return r
+}

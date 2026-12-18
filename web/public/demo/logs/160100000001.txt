@@ -1,0 +1,20 @@
+2026-12-18T14:05:33.1000000Z ##[group]Set up job
+2026-12-18T14:05:33.1000000Z Current runner version: '2.329.0'
+2026-12-18T14:05:33.1000000Z Runner Image: ubuntu-24.04 (20260210.1.0)
+2026-12-18T14:05:33.1000000Z Runner name: 'GitHub Actions 1000050211'
+2026-12-18T14:05:33.1000000Z ##[endgroup]
+2026-12-18T14:05:34.0000000Z ##[group]Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+2026-12-18T14:05:34.0000000Z with:
+2026-12-18T14:05:34.0000000Z   repository: versatile-sh/mitoshi
+2026-12-18T14:05:34.0000000Z   fetch-depth: 1
+2026-12-18T14:05:34.0000000Z ##[endgroup]
+2026-12-18T14:05:34.4000000Z Syncing repository: versatile-sh/mitoshi
+2026-12-18T14:05:35.0000000Z Checking out the ref
+2026-12-18T14:05:35.2000000Z ##[group]Run bash scripts/check-workflows.sh --strict --format github --all-files .github/workflows
+2026-12-18T14:05:35.2000000Z bash scripts/check-workflows.sh --strict --format github --all-files .github/workflows
+2026-12-18T14:05:35.2000000Z shell: /usr/bin/bash -e {0}
+2026-12-18T14:05:35.2000000Z ##[endgroup]
+2026-12-18T14:05:35.6000000Z checked 4 workflow files
+2026-12-18T14:05:35.9000000Z no problems found
+2026-12-18T14:05:36.4000000Z Post job cleanup.
+2026-12-18T14:05:36.9000000Z Cleaning up orphan processes

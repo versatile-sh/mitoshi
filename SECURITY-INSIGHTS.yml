@@ -1,0 +1,124 @@
+header:
+  schema-version: 2.2.0
+  last-updated: "2026-12-18"
+  last-reviewed: "2026-12-18"
+  url: https://github.com/versatile-sh/mitoshi/blob/main/SECURITY-INSIGHTS.yml
+  comment: Self-assessment of configured controls. Workflows require manual dispatch. Verify each release against docs/VERIFY.md before deployment.
+project:
+  name: mitoshi
+  homepage: https://github.com/versatile-sh/mitoshi
+  administrators:
+    - name: javabetatester
+      primary: true
+      affiliation: Versatile
+    - name: gtkatakura
+      primary: false
+      affiliation: Versatile
+  repositories:
+    - name: mitoshi
+      url: https://github.com/versatile-sh/mitoshi
+      comment: Live GitHub Actions run analysis and release tooling.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/versatile-sh/mitoshi/blob/main/SECURITY.md
+    comment: Report privately through GitHub private vulnerability reporting (Security tab, Report a vulnerability).
+  documentation:
+    code-of-conduct: https://github.com/versatile-sh/mitoshi/blob/main/CODE_OF_CONDUCT.md
+    detailed-guide: https://github.com/versatile-sh/mitoshi/blob/main/README.md
+    release-process: https://github.com/versatile-sh/mitoshi/blob/main/docs/VERIFY.md
+    signature-verification: https://github.com/versatile-sh/mitoshi/blob/main/docs/VERIFY.md
+    support-policy: https://github.com/versatile-sh/mitoshi/blob/main/SECURITY.md
+repository:
+  url: https://github.com/versatile-sh/mitoshi
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  bug-fixes-only: false
+  no-third-party-packages: false
+  core-team:
+    - name: javabetatester
+      primary: true
+      affiliation: Versatile
+    - name: gtkatakura
+      primary: false
+      affiliation: Versatile
+  license:
+    expression: MIT
+    url: https://github.com/versatile-sh/mitoshi/blob/main/LICENSE
+  documentation:
+    contributing-guide: https://github.com/versatile-sh/mitoshi/blob/main/CONTRIBUTING.md
+    dependency-management-policy: https://github.com/versatile-sh/mitoshi/blob/main/docs/SECURITY-HOMOLOGATION.md
+    governance: https://github.com/versatile-sh/mitoshi/blob/main/CONTRIBUTING.md
+    review-policy: https://github.com/versatile-sh/mitoshi/blob/main/CONTRIBUTING.md
+    security-policy: https://github.com/versatile-sh/mitoshi/blob/main/SECURITY.md
+  release:
+    automated-pipeline: true
+    license:
+      expression: MIT
+      url: https://github.com/versatile-sh/mitoshi/blob/main/LICENSE
+    distribution-points:
+      - uri: https://github.com/versatile-sh/mitoshi/releases
+        comment: Target for signed Linux, macOS and Windows archives, checksums, SBOMs, third-party notices and provenance.
+      - uri: https://github.com/versatile-sh/mitoshi/pkgs/container/mitoshi
+        comment: Target for the signed image ghcr.io/versatile-sh/mitoshi and its attestations.
+    attestations:
+      - name: SLSA build provenance
+        location: https://github.com/versatile-sh/mitoshi/attestations
+        predicate-uri: https://slsa.dev/provenance/v1
+        comment: Configured in .github/workflows/release.yml on a GitHub-hosted runner. Verify with gh attestation verify.
+      - name: SPDX SBOM
+        location: https://github.com/versatile-sh/mitoshi/attestations
+        predicate-uri: https://spdx.dev/Document/v2.3
+      - name: CycloneDX SBOM
+        location: https://github.com/versatile-sh/mitoshi/attestations
+        predicate-uri: https://cyclonedx.org/bom
+  security:
+    assessments:
+      self:
+        comment: Review the checklist for evidence commands, operator responsibilities and gaps. This assessment does not establish certification.
+        date: "2026-12-18"
+        evidence: https://github.com/versatile-sh/mitoshi/blob/main/docs/SECURITY-HOMOLOGATION.md
+    tools:
+      - name: Semgrep
+        type: SAST
+        rulesets: [custom]
+        integration: {adhoc: true, ci: false, release: false}
+        results: {}
+        comment: Findings appear in the security.yml run log.
+      - name: CodeQL
+        type: SAST
+        rulesets: [default]
+        integration: {adhoc: true, ci: false, release: false}
+        results:
+          adhoc:
+            name: codeql workflow
+            location: https://github.com/versatile-sh/mitoshi/actions/workflows/codeql.yml
+            predicate-uri: https://docs.oasis-open.org/sarif/sarif/v2.1.0
+      - name: govulncheck
+        type: SCA
+        rulesets: [default]
+        integration: {adhoc: true, ci: false, release: true}
+        results: {}
+        comment: Review the logs of security.yml and release.yml for source and binary findings.
+      - name: OSV-Scanner
+        type: SCA
+        rulesets: [default]
+        integration: {adhoc: false, ci: false, release: true}
+        results: {}
+        comment: See the release workflow log for the selected tag.
+      - name: OpenSSF Scorecard
+        type: other
+        rulesets: [default]
+        integration: {adhoc: true, ci: false, release: false}
+        results:
+          adhoc:
+            name: scorecard workflow
+            location: https://scorecard.dev/viewer/?uri=github.com/versatile-sh/mitoshi
+            predicate-uri: https://scorecard.dev
+      - name: Dependabot
+        type: SCA
+        rulesets: [default]
+        integration: {adhoc: true, ci: false, release: false}
+        comment: Weekly checks for Go, GitHub Actions, Docker and npm where a manifest exists.
+        results: {}

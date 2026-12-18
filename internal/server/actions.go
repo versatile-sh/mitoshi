@@ -1,0 +1,60 @@
+package server
+
+import (
+	"context"
+	"io"
+	"os"
+	"sync"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/notify"
+)
+
+type actions struct {
+	n *notify.Notifier
+
+	mu      sync.Mutex
+	cfg     *config.Config
+	engines []*engine.Engine
+}
+
+func loadActions(ctx context.Context, path, dir string, stderr io.Writer) (*actions, error) {
+	cfg, err := config.Open(path, dir, os.Getenv)
+	if err != nil {
+		return nil, err
+	}
+	n, err := cfg.Notifier(ctx, notify.Options{Getenv: os.Getenv, Now: time.Now, Logger: newLogger(stderr)})
+	if err != nil {
+		return nil, err
+	}
+	return &actions{cfg: cfg, n: n}, nil
+}
+
+func (a *actions) configure(e *engine.Engine) error {
+	a.mu.Lock()
+	cfg := a.cfg
+	a.engines = append(a.engines, e)
+	a.mu.Unlock()
+	return cfg.Configure(e, a.n)
+}
+
+func (a *actions) reconfigure(next *config.Config) error {
+	ds, err := next.DetectorSet()
+	if err != nil {
+		return err
+	}
+	applied := next.Apply(detect.DefaultConfig())
+	a.mu.Lock()
+	a.cfg = next
+	engines := append([]*engine.Engine(nil), a.engines...)
+	a.mu.Unlock()
+	for _, e := range engines {
+		e.Reconfigure(ds, applied)
+	}
+	return nil
+}
+
+func (a *actions) close() { a.n.Close() }

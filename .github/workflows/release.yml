@@ -1,0 +1,267 @@
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: X.Y.Z of the pushed tag vX.Y.Z whose draft release receives the assets and whose image is pushed
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  web:
+    name: dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: version names a pushed tag
+        run: |
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must be X.Y.Z, got '$VERSION'"; exit 1; }
+          [[ $GITHUB_REF == "refs/tags/v$VERSION" ]] || { echo "::error::dispatch this workflow on the tag v$VERSION (gh workflow run release.yml --ref v$VERSION -f version=$VERSION)"; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: verify action tags and dashboard inputs
+        run: |
+          python3 tools/release/verify-actions.py
+          test -s web/package.json && test -s web/pnpm-lock.yaml || { echo "::error::Missing dashboard manifest or lockfile"; exit 1; }
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: OSV-Scanner gate for Go and npm
+        run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1 scan source --lockfile=go.mod --lockfile=web/pnpm-lock.yaml
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: pnpm from the packageManager field of web/package.json
+        run: corepack enable
+      - name: install and build with the committed lockfile
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts
+          mkdir -p "$RUNNER_TEMP/web-sbom"
+          prefix="$RUNNER_TEMP/web-sbom/mitoshi_${VERSION}_web_sbom"
+          npm sbom --sbom-format=spdx > "$prefix.spdx.json"
+          npm sbom --sbom-format=cyclonedx > "$prefix.cdx.json"
+          jq -e '.components | length > 0' "$prefix.cdx.json"
+          jq -e '
+            .documentDescribes[0] as $root |
+            [.packages[] | select(.SPDXID != $root)] as $packages |
+            ($packages | length > 0) and all($packages[];
+              .licenseDeclared as $id |
+              if (["MIT","BSD-2-Clause","BSD-3-Clause","Apache-2.0","ISC"] | index($id)) != null
+              then true else error("Rejected licence for \(.name)@\(.versionInfo): \($id)") end)
+          ' "$prefix.spdx.json"
+          if [[ -d static ]]; then mv static "$RUNNER_TEMP/previous-static"; fi
+          pnpm build
+          test -s static/index.html
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-sbom
+          path: ${{ runner.temp }}/web-sbom
+          if-no-files-found: error
+          retention-days: 5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-static
+          path: web/static
+          if-no-files-found: error
+          retention-days: 5
+
+  build:
+    name: build, attest and upload
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: the draft release of the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            draft=$(gh release view "v$VERSION" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)
+            [[ $draft == true ]] || { echo "::error::release v$VERSION is not a draft; published assets are never replaced"; exit 1; }
+          else
+            gh release create "v$VERSION" --draft --verify-tag --title "v$VERSION" --notes "Draft: assets are attached by the release workflow." -R "$GITHUB_REPOSITORY"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: confirm the checked-out tag before packaging
+        run: test "$(git rev-parse "v$VERSION^{commit}")" = "$GITHUB_SHA"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-static
+          path: web/static
+      - name: build archives and enforce Go licence allowlist
+        run: tools/release/archives.sh "$VERSION" dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-sbom
+          path: ${{ runner.temp }}/web-sbom
+      - name: cover both dashboard SBOMs in checksums
+        working-directory: dist
+        run: |
+          for format in spdx cdx; do
+            file="mitoshi_${VERSION}_web_sbom.$format.json"
+            cp "$RUNNER_TEMP/web-sbom/$file" .
+            sha256sum "$file" >> checksums.txt
+          done
+      - name: govulncheck source and Linux binary gates
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+          bin=$(mktemp -d)
+          tar -xzf "dist/mitoshi_${VERSION}_linux_amd64.tar.gz" -C "$bin"
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode=binary "$bin/mitoshi_${VERSION}_linux_amd64/mitoshi"
+      - id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.json
+            dist/checksums.txt
+            dist/THIRD_PARTY_NOTICES.txt
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+          sbom-path: dist/mitoshi_${{ inputs.version }}_sbom.spdx.json
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+          sbom-path: dist/mitoshi_${{ inputs.version }}_sbom.cdx.json
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+          sbom-path: dist/mitoshi_${{ inputs.version }}_web_sbom.spdx.json
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-path: |
+            dist/*.tar.gz
+            dist/*.zip
+          sbom-path: dist/mitoshi_${{ inputs.version }}_web_sbom.cdx.json
+      - name: keyless cosign signatures for archives and checksums
+        run: |
+          go install github.com/sigstore/cosign/v3/cmd/cosign@v3.1.4
+          for file in dist/*.tar.gz dist/*.zip dist/checksums.txt; do
+            cosign sign-blob --yes --bundle "$file.sigstore.json" "$file"
+          done
+      - name: the provenance bundle as a release asset, for offline verification
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: cp "$BUNDLE" "dist/mitoshi_${VERSION}_provenance.sigstore.json"
+      - name: upload to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "v$VERSION" dist/* --clobber -R "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-inputs
+          path: |
+            dist/*_sbom.*.json
+            dist/*_linux_amd64.tar.gz
+            dist/checksums.txt
+          if-no-files-found: error
+          retention-days: 5
+
+  image:
+    name: container image, attested
+    needs: [web, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      IMAGE: ghcr.io/versatile-sh/mitoshi
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image-inputs
+          path: sbom
+      - name: package the scanned Linux amd64 binary in deploy/Dockerfile
+        run: |
+          archive="mitoshi_${VERSION}_linux_amd64"
+          (cd sbom && sha256sum --check --ignore-missing checksums.txt)
+          mkdir -p "$RUNNER_TEMP/image"
+          tar -xzf "sbom/$archive.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/image" "$archive/mitoshi"
+          epoch=$(git log -1 --format=%ct)
+          docker build --target prebuilt --build-arg BINARY=mitoshi --build-arg SOURCE_DATE_EPOCH="$epoch" -f deploy/Dockerfile -t "$IMAGE:$VERSION" "$RUNNER_TEMP/image"
+          go install github.com/sigstore/cosign/v3/cmd/cosign@v3.1.4
+      - name: push by version tag, never latest
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE:$VERSION")
+          echo "DIGEST=${digest#*@}" >>"$GITHUB_ENV"
+      - name: keyless cosign signature for the registry digest
+        run: cosign sign --yes "$IMAGE@$DIGEST"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          push-to-registry: true
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          sbom-path: sbom/mitoshi_${{ inputs.version }}_sbom.cdx.json
+          push-to-registry: true
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          sbom-path: sbom/mitoshi_${{ inputs.version }}_sbom.spdx.json
+          push-to-registry: true
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          sbom-path: sbom/mitoshi_${{ inputs.version }}_web_sbom.cdx.json
+          push-to-registry: true
+      - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ env.DIGEST }}
+          sbom-path: sbom/mitoshi_${{ inputs.version }}_web_sbom.spdx.json
+          push-to-registry: true

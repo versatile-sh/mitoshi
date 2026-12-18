@@ -1,0 +1,293 @@
+{
+  "config_file": "mitoshi.yaml",
+  "sampler": true,
+  "detectors": [
+    {
+      "id": "PAR001",
+      "category": "sharding",
+      "title": "Shard imbalance",
+      "summary": "Flags parallel shards where the slowest job runs far longer than the group mean, so the run waits on one straggler.",
+      "needs": [],
+      "state": "active",
+      "enabled": true,
+      "params": [
+        {
+          "key": "ratio",
+          "value": 1.5,
+          "default": 1.25,
+          "overridden": true,
+          "unit": "x",
+          "meaning": "Slowest job over the group mean that counts as imbalanced."
+        },
+        {
+          "key": "gap_s",
+          "value": 30,
+          "default": 30,
+          "overridden": false,
+          "unit": "s",
+          "meaning": "Smallest gap between the slowest job and the mean worth reporting."
+        }
+      ],
+      "min_saving_s": null,
+      "yaml": "thresholds:\n  PAR001: { ratio: 1.5, gap_s: 30 }",
+      "disable_yaml": "disable: [PAR001]"
+    },
+    {
+      "id": "PAR002",
+      "category": "duration",
+      "title": "Critical path",
+      "summary": "Names the chain of jobs that sets the end of the run; speeding up a job off that chain saves nothing.",
+      "needs": [],
+      "state": "active",
+      "enabled": true,
+      "params": [],
+      "min_saving_s": null,
+      "yaml": "thresholds:\n  PAR002: { min_saving_s: 0 }",
+      "disable_yaml": "disable: [PAR002]"
+    },
+    {
+      "id": "PAR006",
+      "category": "duration",
+      "title": "Queue wait",
+      "summary": "Flags runs whose jobs waited a long time for a runner before they started.",
+      "needs": [],
+      "state": "active",
+      "enabled": true,
+      "params": [
+        {
+          "key": "min_s",
+          "value": 60,
+          "default": 60,
+          "overridden": false,
+          "unit": "s",
+          "meaning": "Total queue wait before it is reported."
+        }
+      ],
+      "min_saving_s": null,
+      "yaml": "thresholds:\n  PAR006: { min_s: 60 }",
+      "disable_yaml": "disable: [PAR006]"
+    },
+    {
+      "id": "REG001",
+      "category": "duration",
+      "title": "Regression",
+      "summary": "Flags steps that got slower than their own recent history by a set percentage.",
+      "needs": [],
+      "state": "active",
+      "enabled": true,
+      "params": [
+        {
+          "key": "pct",
+          "value": 15,
+          "default": 15,
+          "overridden": false,
+          "unit": "%",
+          "meaning": "How much slower than the baseline counts as a regression."
+        },
+        {
+          "key": "min_s",
+          "value": 20,
+          "default": 20,
+          "overridden": false,
+          "unit": "s",
+          "meaning": "Smallest slowdown worth reporting."
+        },
+        {
+          "key": "history_runs",
+          "value": 10,
+          "default": 10,
+          "overridden": false,
+          "unit": "runs",
+          "meaning": "Earlier runs of the same workflow that form the baseline."
+        }
+      ],
+      "min_saving_s": 15,
+      "yaml": "thresholds:\n  REG001: { pct: 15, min_s: 20, history_runs: 10, min_saving_s: 15 }",
+      "disable_yaml": "disable: [REG001]"
+    },
+    {
+      "id": "CAC001",
+      "category": "cache",
+      "title": "Cache cost",
+      "summary": "Flags cache restore or save steps that take long enough to cost more than they save.",
+      "needs": [],
+      "state": "active",
+      "enabled": true,
+      "params": [
+        {
+          "key": "step_min_s",
+          "value": 30,
+          "default": 30,
+          "overridden": false,
+          "unit": "s",
+          "meaning": "Shortest single cache step worth reporting."
+        },
+        {
+          "key": "total_min_s",
+          "value": 60,
+          "default": 60,
+          "overridden": false,
+          "unit": "s",
+          "meaning": "Shortest total cache time of a job worth reporting."
+        }
+      ],
+      "min_saving_s": null,
+      "yaml": "thresholds:\n  CAC001: { step_min_s: 30, total_min_s: 60 }",
+      "disable_yaml": "disable: [CAC001]"
+    },
+    {
+      "id": "RES001",
+      "category": "resources",
+      "title": "Idle runner",
+      "summary": "Flags large runners that stayed mostly idle, so a smaller one would do the same job for less.",
+      "needs": [
+        "samples"
+      ],
+      "state": "active",
+      "enabled": true,
+      "params": [
+        {
+          "key": "min_job_s",
+          "value": 120,
+          "default": 120,
+          "overridden": false,
+          "unit": "s",
+          "meaning": "Shortest job worth checking."
+        },
+        {
+          "key": "cpu_avg_pct",
+          "value": 25,
+          "default": 25,
+          "overridden": false,
+          "unit": "%",
+          "meaning": "Average CPU below which the runner counts as idle."
+        },
+        {
+          "key": "min_cores",
+          "value": 4,
+          "default": 4,
+          "overridden": false,
+          "unit": "cores",
+          "meaning": "Smallest runner worth checking."
+        }
+      ],
+      "min_saving_s": null,
+      "yaml": "thresholds:\n  RES001: { min_job_s: 120, cpu_avg_pct: 25, min_cores: 4 }",
+      "disable_yaml": "disable: [RES001]"
+    },
+    {
+      "id": "RES002",
+      "category": "resources",
+      "title": "CPU saturation",
+      "summary": "Flags jobs whose CPU stayed pinned, where a bigger runner or more parallelism would shorten them.",
+      "needs": [
+        "samples"
+      ],
+      "state": "active",
+      "enabled": true,
+      "params": [],
+      "min_saving_s": null,
+      "yaml": "thresholds:\n  RES002: { min_saving_s: 0 }",
+      "disable_yaml": "disable: [RES002]"
+    },
+    {
+      "id": "FAIL001",
+      "category": "failures",
+      "title": "Test failure",
+      "summary": "Reports failed tests found in the job logs.",
+      "needs": [],
+      "state": "active",
+      "enabled": true,
+      "params": [],
+      "min_saving_s": null,
+      "yaml": "thresholds:\n  FAIL001: { min_saving_s: 0 }",
+      "disable_yaml": "disable: [FAIL001]"
+    },
+    {
+      "id": "FAIL004",
+      "category": "failures",
+      "title": "Infrastructure failure",
+      "summary": "Reports runner shutdowns, lost communication, full disks and out-of-memory kills.",
+      "needs": [],
+      "state": "disabled",
+      "enabled": false,
+      "params": [],
+      "min_saving_s": null,
+      "yaml": "thresholds:\n  FAIL004: { min_saving_s: 0 }",
+      "disable_yaml": "disable: [FAIL004]"
+    },
+    {
+      "id": "CST001",
+      "category": "ops",
+      "title": "Cost budget",
+      "summary": "Flags runs whose billed runner cost passes a budget you set; off until a budget is set.",
+      "needs": [],
+      "state": "active",
+      "enabled": true,
+      "params": [
+        {
+          "key": "budget_usd",
+          "value": 0,
+          "default": 0,
+          "overridden": false,
+          "unit": "usd",
+          "meaning": "Runner cost of one run above which a finding is raised. 0 turns it off."
+        }
+      ],
+      "min_saving_s": null,
+      "yaml": "thresholds:\n  CST001: { budget_usd: 0 }",
+      "disable_yaml": "disable: [CST001]"
+    }
+  ],
+  "rules": [
+    {
+      "id": "SLOW-LINT",
+      "title": "Lint step is slow",
+      "severity": "medium",
+      "action": "Run lint only on changed files",
+      "scope": "step",
+      "when": [
+        "step_name \"lint\"",
+        "pct_of_job > 40"
+      ],
+      "enabled": true,
+      "yaml": "rules:\n  - id: SLOW-LINT\n    title: \"Lint step is slow\"\n    when: { step_name: \"lint\", pct_of_job: \"> 40\" }\n    severity: medium\n    action: \"Run lint only on changed files\""
+    }
+  ],
+  "external": [
+    {
+      "id": "LICENSE-CHECK",
+      "program": "license-check",
+      "enabled": true,
+      "yaml": "detectors:\n  - exec: \"license-check\"\n    id: LICENSE-CHECK"
+    }
+  ],
+  "sinks": [
+    {
+      "id": "webhook-1",
+      "kind": "webhook",
+      "target": "hooks.example.com",
+      "on": [
+        "failure",
+        "regression"
+      ],
+      "url_env": "MITOSHI_HOOK_URL",
+      "summary": "Posts signed JSON to your endpoint when a run matches.",
+      "enabled": true,
+      "yaml": "sinks:\n  - { type: webhook, url_env: MITOSHI_HOOK_URL, on: [\"failure\", \"regression\"] }"
+    },
+    {
+      "id": "team-slack",
+      "kind": "slack",
+      "target": "hooks.slack.com",
+      "on": [
+        "failure",
+        "finding:high"
+      ],
+      "url_env": "MITOSHI_SLACK_URL",
+      "summary": "Posts a message to a Slack incoming webhook when a run matches.",
+      "enabled": true,
+      "yaml": "sinks:\n  - { type: slack, url_env: MITOSHI_SLACK_URL, on: [\"failure\", \"finding:high\"], name: \"team-slack\" }"
+    }
+  ]
+}

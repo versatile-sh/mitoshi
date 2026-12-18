@@ -27,12 +27,14 @@ type SampleSource interface {
 }
 
 // Input is everything a detector or the view builder may read; Now is explicit so results are reproducible.
+// Diagnosis is nil until logs were diagnosed; the FAIL and OPS detectors report nothing without it.
 type Input struct {
-	Run     Run
-	History []Run
-	Samples map[int64][]Sample
-	Now     time.Time
-	Config  Config
+	Run       Run
+	History   []Run
+	Samples   map[int64][]Sample
+	Now       time.Time
+	Config    Config
+	Diagnosis *Diagnosis
 }
 
 // Detector turns an Input into findings without side effects.
@@ -54,9 +56,11 @@ type Config struct {
 	HistoryRuns       int                `json:"history_runs"`
 	PricePerMinute    map[string]float64 `json:"price_per_minute"`
 	BudgetUSD         float64            `json:"budget_usd"`
+
+	Thresholds map[string]map[string]float64 `json:"thresholds,omitempty"`
 }
 
-// Store keeps runs, samples and findings; implementations are in-memory, SQLite or Postgres.
+// Store keeps runs, samples and findings; implementations are in-memory, file-backed or Postgres.
 type Store interface {
 	PutRun(ctx context.Context, r Run) error
 	GetRun(ctx context.Context, ref RunRef) (Run, bool, error)

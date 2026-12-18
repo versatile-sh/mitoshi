@@ -1,6 +1,6 @@
 # Contract
 
-How the packages of versatile-actions fit together. Change this file in the same pull request as any change to a signature it lists.
+How the packages of mitoshi fit together. Change this file in the same pull request as any change to a signature it lists.
 
 ## Packages
 
@@ -10,45 +10,58 @@ How the packages of versatile-actions fit together. Change this file in the same
 | `internal/github` | The GitHub REST client, the `model.Source` for GitHub, conversion from API JSON to `model.Run`, webhook HMAC verification, GitHub App JWT and installation tokens, token discovery | `model` |
 | `internal/live` | The adaptive poller, the per-run state with a monotonic revision and the event fan-out used by SSE | `model`, `engine` |
 | `internal/detect` | Every detector and `detect.All()`; the default `model.Config` and the price table | `model` |
-| `internal/view` | `view.Build(in model.Input, findings []model.Finding) model.RunView`: job and step durations, % of job, progress level, footprint per step, trends against history, shard sets, critical path | `model`, `detect` |
+| `internal/diag` | `diag.Diagnose`: the log text and the job and step metadata of a failed job in, `[]model.Failure` out; step splitting, one parser per tool, flaky detection, inferred delivery issues; pure, no network | `model` |
+| `internal/view` | `view.Build(in model.Input, findings []model.Finding) model.RunView`: job and step durations, % of job (0-100), progress level, footprint per step, trends against history, shard sets, critical path | `model`, `detect` |
 | `internal/engine` | `Engine.View` and `Engine.Summary`, joining source, samples, detectors and view | `model`, `detect`, `view` |
 | `internal/sampler` | The runner sampler (`sample` command) for Linux, macOS and Windows, its wire format, the check-run relay, the OTLP/HTTP push, the artifact file, and the `model.SampleSource` that reads samples back from GitHub | `model`, `github`, `progress` |
 | `internal/progress` | Test-runner adapters that turn `go test -json`, vtc and JUnit output into `model.TestProgress` | `model` |
-| `internal/store` | `model.Store` in memory, in SQLite and in Postgres; retention | `model` |
+| `internal/store` | `model.Store` in memory, in local files and in Postgres (row-level security per tenant); retention | `model` |
 | `internal/server` | The `serve`, `watch` and `server` commands: HTTP API, SSE, static UI, webhooks, OIDC ingest, sessions, access checks, audit | everything above |
-| `internal/report` | The `analyze` command, Markdown and JSON renderers, the step summary and the pull request comment | `model`, `engine`, `github` |
-| `internal/mcp` | The `mcp` command: a read-only MCP server on stdio | `model`, `engine`, `github` |
+| `internal/report` | The `analyze` command, Markdown and JSON renderers, the step summary and the pull request comment | `model`, `engine`, `github`, `sampler` |
+| `internal/mcp` | The `mcp` command (stdio) and `Core`, the transport-free JSON-RPC dispatcher and tool registry that the stdio server and the HTTP endpoint share | `model`, `engine`, `github`, `sampler` |
+| `internal/remote` | The session `mitoshi login` saves (`Credential`, keyring file) and `Client`, the REST reader of a team server used by `tui --server` and `analyze --server` | `model` |
 | `web` | The embedded dashboard (`web.FS()`) | none |
 | `action` | The GitHub Action that starts the sampler in a job | the binary |
 
 ## Commands
 
-Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/versatile-actions/main.go`.
+Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mitoshi/main.go`.
 
 | Command | Does |
 | --- | --- |
-| `serve --repo owner/name [--repo …] [--addr 127.0.0.1:7788] [--open]` | Local dashboard of every run of the repositories, live |
+| `serve --repo owner/name [--repo …] [--addr 127.0.0.1:7788] [--open] [--config file]` | Local dashboard of every run of the repositories, live |
 | `watch <run-url>` | Same as `serve` for the run's repository, opened on that run |
-| `server --config file` | Team server: webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
-| `analyze <run-url> [--format json\|md] [--summary] [--comment]` | One run to JSON or Markdown; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
-| `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--stop]` | Starts or stops the sampler in a job |
+| `server --config file` | Team server (its JSON file may name a `mitoshi.yaml` in `actions_config`): webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
+| `analyze <run-url> [--format json\|md\|prompt] [--summary] [--comment] [--config file] [--server url]` | One run to JSON, Markdown or the AI fix prompt; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
+| `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--background] [--progress-file f] [--progress-format gojson\|vtc\|junit\|auto] [--progress-plan plan.json] [--progress-shard n] [--progress-total n] [--stop [--summary]]` | Starts or stops the sampler in a job; `--summary` only with `--stop`; always exits 0 |
 | `mcp` | MCP server on stdio |
+| `logout --server url` | Calls `POST /auth/logout` with the saved session when the server has it, then deletes `$XDG_CONFIG_HOME/mitoshi/keyring/<server>.json`; idempotent |
+| `token [--server url]` | Prints the saved session of a team server, or the local server token without `--server`; the secret goes to stdout only on this command |
+| `tui --server url [--repo owner/name ...] [<run-url>]` | The terminal dashboard reading a team server with the saved session; without `--repo` it lists the repositories the server shows to that account |
 
 ## Entry points
 
 | Package | Exported entry points |
 | --- | --- |
-| `internal/github` | `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `AppTokens.Token` |
-| `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…` |
-| `internal/detect` | `All`, `DefaultConfig` |
+| `internal/model` | `Problem`, `NewProblem`, `Rollup`, `MarkRequired`, `CheckState`, `PRSource`, `RepoCard`, `Overview`, `WorkflowJob`, `WorkflowSource`, `MatchWorkflowJob`, `BuildGraph` |
+| `internal/github` | `NewPRSource`, `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ParseHook`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError`, `NewDiagSource`, `DiagSource.JobLog`, `DiagSource.Annotations`, `DiagSource.CheckSuites`, `DiagSource.Deliveries`, `DiagSource.WorkflowJobs`, `AppTokens.Deliveries`, `DeliveryIssues` |
+| `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…`; `WithTenant`, `Retention.Apply`, `Reader`, `Pruner`, `ErrInvalidRef`, `ErrTenantMismatch` |
+| `internal/detect` | `Register`, `Catalog`, `Build`, `ApplyThresholds`, `CheckThreshold`, `Tunables`, `Param`, `CompileRule`, `ParseCond`, `NewExternal`, `All`, `DefaultConfig`, `Resolve`, `Analyze`, `TotalsOf`, `CriticalPath`, `ShardSets`, `Imbalanced`, `StepKind`, `StepWindow`, `WindowFootprint`, `Saturation`, `HistoryDurations` |
+| `internal/diag` | `Diagnose`, `Split`, `Lines`, `StripANSI`, `ParseJUnit`, `MarkFlaky`, `Refine`, `Inferred`, `Key` |
 | `internal/view` | `Build` |
 | `internal/engine` | `New`, `Engine.View`, `Engine.Summary` |
-| `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch` |
-| `internal/sampler` | `Main`, `GitHubSamples` |
+| `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch`, `ApplyHook`, `Sources` |
+| `internal/sampler` | `Main`, `GitHubSamples`, `ResolveJobID`, `NewCheckRunRelay`, `NewIngestRelay`, `NewTokenSource`, `EncodeText`, `DecodeText`, `ReadNDJSON`, `Downsample`, `Summarize` |
+| `internal/progress` | `NewTailer`, `Tailer.Poll` |
+| `internal/config` | `Open`, `Load`, `Parse`, `Find`, `Default`, `Config.Apply`, `Config.DetectorSet`, `Config.Configure`, `Config.Notifier`, `Errors` |
+| `internal/notify` | `New`, `Notifier.Observe`, `Notifier.Close`, `Spec`, `Sign`, `Verify` |
+| `internal/report` | `Main`, `Markdown`, `Marker` |
+| `internal/mcp` | `Main`, `NewCore`, `Core.Handle`, `Backend`, `Observer`, `Negotiate`, `SupportedVersions`, `Tools`, `ServerVersion` |
+| `internal/remote` | `Open`, `New`, `Client.Repos`, `Client.Runs`, `Client.RunView`, `Client.PullRequests`, `Client.PullRequest`, `Client.Logout`, `Client.Token`, `LoadCredential`, `DeleteCredential`, `CredentialDir`, `NormalizeServer`, `StatusError`, `ErrUnauthorized` |
 
 ## Token
 
-`github.Token(ctx)` returns, in order: `VERSATILE_ACTIONS_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then the output of `gh auth token`. The token never reaches the browser: the local server calls GitHub itself.
+`github.Token(ctx)` returns, in order: `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then the output of `gh auth token`. The token never reaches the browser: the local server calls GitHub itself.
 
 ## GitHub client
 
@@ -64,20 +77,70 @@ func (c *Client) RateRemaining() int
 
 ## HTTP API
 
-All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status.
+All success bodies are JSON in the documented shape, never wrapped. An `attempt` of `0` means the latest attempt.
+
+### Error envelope
+
+Every error is an RFC 9457 `application/problem+json` body and every response, success or error, carries `X-Request-Id` (an inbound value matching `[A-Za-z0-9._-]{8,64}` is kept, otherwise one is generated):
+
+```json
+{"type":"https://mitoshi.versatile.sh/problems/<code>","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"...","retry_after_s":30}
+```
+
+`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `retry_after_s` appears only with `rate_limited` and mirrors `Retry-After`. A GitHub rate limit reached while serving a request is `429 rate_limited`; any other upstream failure is `502 upstream_unavailable`. Go: `model.Problem`, `model.NewProblem`.
 
 | Method and path | Returns |
 | --- | --- |
-| `GET /api/config` | `{"mode":"local"|"server","repos":[…],"user":…,"sampler":bool}` |
-| `GET /api/runs?repo=o/r&limit=50&workflow=&branch=` | `[]model.RunSummary`, newest first |
+| `GET /api/config` | `{"mode":"local"|"server","repos":[…],"user":…,"linked":bool,"sampler":bool,"features":{"prs":bool,"logs":bool,"diagnosis":bool,"graph":bool},"dashboard":{"panels":[{"id","type","repo"?,"span"}]},"sinks":[{"id","kind","target","on":[…],"enabled"}]}`; `sinks` lists the configured notification sinks and `target` is the host of the sink URL only (never scheme, path, query or credentials; empty when the variable is unset); `features` and `dashboard` come from the configuration file ([CONFIG.md](CONFIG.md)); `repos` is the configured entries plus the repositories followed so far; `linked` is false for an SSO session not yet linked to GitHub. In server mode `repos` lists only the repositories the caller may read (none when signed out); `roles[]` is the caller's resolved roles; `providers[]` is as in `GET /api/auth/providers`. In local mode `user` is the GitHub login behind the token, when it can be read |
+| `GET /api/setup` | `{"github":{"source","connected":bool,"scopes":[…]|null,"rate":{"limit","remaining","reset"}|null,"problem"?}}`; `source` names where the token was found (`MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, `gh` or `none`) and never carries the token; `connected` is true when GitHub accepted it; `scopes` is the `X-OAuth-Scopes` list, null when GitHub does not report it (fine-grained tokens); `rate` is the core REST limit, null before it is known; `problem` is `bad_credentials`, `rate_limited`, `http_<status>` or `unreachable` when the probe failed. The probe is `GET /rate_limit` on GitHub, which GitHub does not count, and its answer is kept 30 s. Team mode answers `source: "none"` |
+| `GET /api/runs?repo=o/r&limit=50&workflow=&branch=` | `[]model.RunSummary`, newest first; `cost_usd` (USD or null) prices the jobs of the run with `internal/cost` once they are known (a run never viewed has null): each started job bills its duration rounded up to a whole minute, at least one, at the list price of its runner label (GitHub hosted linux, windows and macos, larger runners by `N-cores`, arm, macOS large and xlarge; `cost.prices` of the configuration file overrides a label or the family), self-hosted runners cost 0 unless a label is priced; public repository discounts are not applied |
 | `GET /api/run?repo=o/r&id=N&attempt=A` | `model.RunView` |
 | `GET /api/run/samples?repo=o/r&id=N&attempt=A&job=J` | `[]model.Sample` of one job |
-| `GET /api/run/analysis?repo=o/r&id=N&attempt=A&format=json\|md` | `model.Analysis` or Markdown |
-| `GET /api/trends?repo=o/r&workflow=path&limit=30` | `[]TrendPoint`: `{run_id, created_at, duration_s, conclusion, jobs: {name: duration_s}, steps: {"job/step": duration_s}}` |
-| `GET /api/stream?repo=o/r[&id=N&attempt=A]` | Server-Sent Events; each message is one `model.Event` as JSON. Without `id`: `runs` events with `[]model.RunSummary`. With `id`: `run.view` events with `model.RunView`. A `: ping` comment every 15 s |
-| `POST /api/webhook` | Server mode only: GitHub webhook, HMAC checked |
-| `POST /api/ingest` | Sampler push: NDJSON of `model.Sample`, `Authorization: Bearer <OIDC token>` in server mode, a per-process random token in local mode |
+| `GET /api/run/analysis?repo=o/r&id=N&attempt=A&format=json\|md\|prompt` | `model.Analysis`, Markdown rendered by the server, or the AI fix prompt (Markdown, capped at 12000 tokens, credentials redacted; needs the `export` action like `md`) |
+| `GET /api/trends?repo=o/r&workflow=path&limit=30&since=&until=` | `[]TrendPoint`, oldest first, completed runs only, optionally created within `since`..`until` (RFC3339 or a span such as `24h`, `7d`, `30m` counted back from now, inclusive; a bad value is a 400): `{run_id, created_at, duration_s, conclusion, jobs: {name: duration_s}, steps: {"job/step": duration_s}}` |
+| `GET /api/overview?since=&until=` | `{"repos":[RepoCard],"summary":{"queue_p50_s","cost_usd"},"at":t}`; `since` and `until` (RFC3339 or a span such as `24h`, `7d`, inclusive) keep only runs created in that window before cards and summary are built; `summary.queue_p50_s` is the median wait for the first job to start over the completed runs in the window (0 when none), `cost_usd` is the USD cost of the completed runs in the window whose jobs are known (null when none; `cost_runs` counts them), priced by `internal/cost`; only the repositories the caller may read (`read_runs`, same policy path as `/api/run`). `RepoCard`: `repo, provider, default_branch, health ("ok", "warn", "failing" or "unknown"), running, queued, failed_24h, success_rate_7d (pct or null), p50_duration_s, p50_trend_pct (null until 3 runs on each side), open_prs, last_run, sparkline[{run_id,duration_s,conclusion}]` (last 20 completed, oldest first). Built from the live poller state; health, rates and sparkline look at runs on the default branch when there are any. Default branch and open PR count are cached 30 s per repository (open PRs count up to 100). `local/` repositories report `open_prs` 0 and health from local runs |
+| `GET /api/prs?repo=o/r&state=open\|closed\|all&limit=30` | `[PRSummary]` newest updated first, cached 30 s per `(repo,state,limit)`; `limit` 1-100. `PRSummary`: `repo, number, title, author, branch, base, state ("open", "closed" or "merged"), draft, url, updated_at, head_sha, checks: CheckRollup`. `CheckRollup`: `total, success, failure, running, queued, skipped, cancelled, state ("success", "failure", "running", "pending" or "neutral"), required_failing[]`. Failure wins over running, running over queued (`pending`), then success, else neutral. `failure` counts failure, timed_out, action_required and startup_failure; skipped counts skipped, neutral and stale. Required checks come from branch protection when readable (403 and 404 are ignored). Check runs of the sampler relay are not counted. `local/` repositories return `[]` |
+| `GET /api/pr?repo=o/r&number=N` | `{"pr":PRSummary,"runs":[RunSummary],"checks":[Check]}`; `runs` are the followed runs that own a check of the head commit. `Check`: `id, name, app, status, conclusion?, started_at?, completed_at?, duration_s, url, run_id?, job_id?, required, annotations_count`. `local/` repositories answer `404 not_found` |
+| `GET /api/logs?query=&since=&until=&limit=` | Search of the job logs already cached by the server, across the followed repositories the caller may read (`read_runs` and `export`; `limit` 1-5000, default 1000; `since`/`until` RFC3339 or a span such as `24h`, `7d`). It never fetches a log: only completed jobs whose log is in the diagnosis cache are searched, so it can miss jobs. `query` is free text (case-insensitive substring, all terms must hit) plus `repo:`, `workflow:`, `job:`, `step:` (substring), `level:error\|warn\|info` and `run:<id>` (exact); `"quoted value"` keeps spaces, a leading `-` excludes, several values of one field are alternatives. Answer `{"lines":[LogLine],"total","histogram":[{"t","count","errors"}],"fields":{"repo"\|"workflow"\|"job"\|"step"\|"level":[{"value","count"}]},"coverage":{"source":"cache","runs_scanned","jobs_searched","jobs_not_cached","truncated"}}`. `LogLine`: `t, repo, workflow, run_id, attempt, job, job_id, step, level, text` (text is untrusted CI output, ANSI stripped, timestamp removed). `lines` are the newest `limit` matches, newest first; `total`, `histogram` (48 buckets over `since..until`, else over the matches) and `fields` (top 10 values) count every match. `level` is `error` for `##[error]`, `error`, `fatal`, `panic:`, `--- FAIL` and `FAIL` lines, `warn` for `##[warning]` and `warn` lines. Scans the newest 30 completed runs per repository (failed first), 150 overall, and at most 200000 matching lines (`truncated`) |
+| `GET /api/findings?since=&until=&repo=` | Findings aggregated across the analysed completed runs of the window (up to 25 per repository, 150 overall, `coverage.truncated` says when cut). `{"groups":[FindingGroup],"totals":{"findings","groups","saving_s","saving_usd"},"coverage":{"runs_considered","runs_analysed","runs_failed","truncated"}}`; biggest `saving_s` first. `FindingGroup`: `detector, target, repo, workflow, title` (the worst occurrence, untrusted), `severity` (the highest), `count` (occurrences), `runs` (distinct runs), `saving_s, saving_usd` (sums, unknown counts as 0), `first_seen, last_seen` (run creation times), `trend` (`new`, `rising`, `falling` or `steady`: runs with the finding before and after the midpoint of the analysed window), `worst{repo,run_id,attempt,url,saving_s}`, `confidence` (the lowest of its occurrences), `occurrence` (the full `Finding` of the worst one: evidence, action, `rule`, untrusted names), `per_week_s` and `per_week_usd` (the sums scaled to a week over the days observed; null until at least 24 hours were observed, and for a repository whose scan was cut the days run from its oldest analysed run) and `basis_days` (the days they were scaled from). Savings of different groups can overlap, so a client must not add them into one claim; `totals` stays an observed sum. `Finding.rule` names the rule and the thresholds in force that raised a finding. Needs `read_runs` and `read_analysis`; a repository the caller cannot read is left out, `repo=` of one is 404 |
+| `GET /api/run/graph?repo=o/r&id=N&attempt=A` | `{"nodes":[GraphNode],"edges":[{"from","to"}],"lanes":[{"id","label"}]}`. Node id is the workflow job id, a matrix expansion is `id#index`; edges come from `needs:` of the workflow file at the run SHA (one fetch per SHA, shared with job timeouts); every node of a needed job precedes every node of the job that needs it. Lanes are `stage-N`, the longest needs chain. No `needs` or an unreadable workflow file gives one lane and no edges, nodes from the jobs; `local/` runs have no workflow file. `GraphNode`: `id, label, job_ids[], status, conclusion?, pct (null until known), duration_s, queue_s, cpu_avg, mem_peak_pct (null without samples), findings, top_severity?, lane, matrix?{group,index,total}` |
+| `GET /api/run/logs?repo=o/r&id=N&attempt=A&job=J[&step=S]` | `text/plain`: the log of a completed job, ANSI stripped, at most 5 MB (the tail when longer; `X-Log-Truncated` and `X-Log-Skipped-Lines` say so), `Range` supported; `step` returns only that step. Needs `read_runs` and `export`. A running job answers `409` with problem code `not_ready` |
+| `GET /api/run/diagnosis?repo=o/r&id=N&attempt=A` | `model.Diagnosis`: `{failures, annotations, delivery}`; needs `read_runs`. See [DIAGNOSIS.md](DIAGNOSIS.md) |
+| `GET /api/stream?repo=o/r[&id=N&attempt=A]` | Server-Sent Events; each message is one `model.Event` as JSON. Without `id`: `runs` events with `[]model.RunSummary`. With `id`: `run.view` events with `model.RunView`. A `: ping` comment every 15 s. Webhook deliveries and sampler batches are pushed to the stream as they arrive, with no GitHub call |
+| `POST /api/webhook` | GitHub webhook, HMAC-SHA256 checked in constant time, duplicate `X-GitHub-Delivery` ids ignored. Server mode with a webhook secret, or local `serve` when `MITOSHI_WEBHOOK_SECRET` (at least 16 bytes) is set, for `gh webhook forward`; otherwise `404`. `workflow_run`, `workflow_job` and Actions `check_run` update the runs list and the watched run views at once (see Data path); `pull_request` and `push` only mark the repository as webhook-fed |
+| `POST /api/ingest` | Sampler push: NDJSON of `model.Sample`. Server mode: `Authorization: Bearer <OIDC token>`, the run comes from the token claims. Local mode: a per-process random bearer token and the run in the query: `?repo=o/r&run_id=N&run_attempt=A` |
+| `GET /auth/login[/{provider}]`, `GET /auth/callback[/{provider}]`, `POST /auth/logout` | Server mode with sessions: sign-in and sign-out. `/auth/login` alone goes to the only provider, or to `/#/login` when several are configured. GitHub uses `/auth/callback`; an OIDC provider `p` uses `/auth/callback/p`. A failed browser sign-in redirects to `/#/login?error=login_failed\|no_access\|link_refused`; any other client gets problem+json. `POST /auth/logout` needs a same-origin `Origin` or a bearer session |
+| `GET /api/auth/providers` | Server mode, public: `[{"id","kind","display_name","login_url"}]`, the buttons of the login page; never a secret or an issuer |
+| `POST /auth/device/start`, `POST /auth/device/poll` | Server mode, GitHub device flow for the CLI. `start` returns `{handle,user_code,verification_uri,expires_in,interval}`; the device code stays on the server. `poll` takes `{"handle"}` and returns `{status:"pending"\|"slow_down"\|"denied"\|"expired"}`, or `{status:"authorized",login,session,expires_at}` once; `session` goes back as `Authorization: Bearer <session>` on any `/api` call. Polling faster than `interval` answers `slow_down` without calling GitHub |
+| `GET /auth/link`, `GET /auth/link/callback` | Only with an OIDC identity provider: link the SSO session to a GitHub account so the policy can check repository access |
+| `GET /api/admin/audit` | Filtered, cursor-paged audit rows for admins; needs `admin_audit`. Also `/audit/verify`, `/audit/export`, `/policy/rules`, `POST /policy/check`, `/compliance` and `GET /api/retention`: see [GOVERNANCE.md](GOVERNANCE.md) |
+| `GET /api/admin/access` | Needs `admin_access` (else `404`): `{providers[],bindings[],users[{login,sub,email,provider,roles[],grants[{role,repos[],source}],since,expires}],policy?{roles,rules},role_names[],editable,persistent}` |
+| `GET /api/admin/access/resolve?provider=p[&login=&email=&email_verified=true&group=a,b&team=org/t&org=o&repo=o/r]` | Needs `admin_access`: the dry run, `{provider,grants[],roles[],access,repo?,decisions?[{action,allow,rule}],note}`. Bindings and policy only; GitHub still decides per request |
+| `PUT /api/admin/access/bindings` | Needs `admin_access` and a same-origin `Origin` or bearer session. Body `{"bindings":[Binding]}` replaces the list; `400` for an invalid binding or unknown provider, `409` when it would remove the caller's own admin binding or when bindings are not enabled. Audited as `access.bindings.replace` |
+| `POST /api/admin/access/revoke` | Needs `admin_access`. Body `{"login"}` or `{"sub"}` ends that person's sessions; answers `{"revoked":n}`. Audited as `access.revoke` |
+| `DELETE /scim/v2/Users/{id}` | Only with a SCIM token: deprovisions a user and ends their sessions; bearer SCIM token |
 | `GET /healthz`, `GET /metrics` | Liveness and Prometheus text |
+
+### Local runs and the token file
+
+`serve` and `watch` read runs recorded by `run` from `local.StateDir` (a `file:` store reopened on every call). Repositories named `local/<name>` go to the local source and local samples; everything else goes to GitHub. The local-run repositories found in that store are followed and re-listed every `--slow` interval, and listed in `/api/config`. Ingest accepts `local/*` in local mode and stamps the run with provider `local`; such samples are also persisted in the local store.
+
+Ingest of a new `local/` repository follows it at once (before the samples reach the poller), and the store is scanned for new `local/` repositories every 2 s or `--slow`, whichever is shorter. Local mode prints the token file path only; the token itself is printed only when the file could not be written.
+
+Local mode writes its ingest token to `$XDG_RUNTIME_DIR/mitoshi/ingest-token` (directory 0700, file 0600), or `<tmp>/mitoshi-<uid>/ingest-token` when `XDG_RUNTIME_DIR` is unset, and removes it on shutdown. In server mode `owner/*` entries are re-expanded every 15 s; new repositories are followed without a restart.
+
+## Data path
+
+Push first, polling as the fallback, decided per repository by `live.Poller`:
+
+| Source | When | What it costs |
+| --- | --- | --- |
+| `webhook` | a verified delivery for the repository was seen within the last 15 minutes | No run-list polling. `workflow_run` replaces the run, `workflow_job` and Actions `check_run` replace one job (with its steps) of a known run; the list row, the watched view and the SSE subscribers update from the payload. A safety reconcile lists runs every `polling.reconcile_s` (default 600 s, conditional request). A job of a run the server does not know yet asks for one list refresh. A completed run whose jobs are not all completed is fetched once to settle it. GitHub sends no event per step, so while a browser views a run that is still running, that run alone is fetched every `polling.fast_s` (conditional request); the run list is not |
+| `polling` | no delivery within 15 minutes | Every `polling.fast_s` (3 s) while a run is in progress; when idle the interval doubles from `polling.slow_s` (15 s) up to `polling.idle_max_s` (300 s), or 60 s while a browser is subscribed, and resets on any change. Conditional requests with ETag, so a `304` is not charged to the rate limit |
+
+Both paths pause for a minute while `X-RateLimit-Remaining` is under 100, and after a rate-limit error until its reset. A `Hook` is the parsed delivery (`github.ParseHook`); `live.Poller.ApplyHook` applies it and `live.Poller.Sources` reports, per repository, `Source` (`webhook` or `polling`), the last delivery, the interval now and the poller's API calls per hour (a sliding hour, scaled while younger than an hour). A view of a run is recomputed without refetching the run when samples arrive, and a run that is in progress and has pushed samples no longer reads the check-run series back from GitHub; the history of a run is cached for 5 minutes. `api_calls_per_hour` counts the poller's run, job and history reads only (not logs, annotations, pull requests or sample readbacks), so it is a lower bound, scaled up while the process is younger than an hour.
+
+`GET /api/integrations` carries `sources: [{repo, source, last_delivery|null, poll_interval_s, api_calls_per_hour, rate_limit_low}]`; the dashboard shows it in Integrations and in Settings, Tokens and connection.
 
 ## Sample transport
 
@@ -85,13 +148,19 @@ The sampler writes one `model.Sample` per line to its `--out` file in every mode
 
 | Relay | How | Reader |
 | --- | --- | --- |
-| `checkrun` | Creates its own check run named `versatile-actions sampler · <job>` and updates its `output.text` at most every 30 s with the downsampled series, base64 of gzip of NDJSON between `<!-- va:samples` and `-->` | `sampler.GitHubSamples` reads check runs of the run's head SHA |
-| `otlp` | POSTs NDJSON batches to `--endpoint`/api/ingest every 5 s with the OIDC token | the server's `/api/ingest` |
-| `none` | File only; the action uploads it as artifact `va-samples-<job>` at the end | `sampler.GitHubSamples` reads artifacts after the job |
+| `checkrun` | Creates its own check run named `mitoshi sampler · <job>` and updates its `output.text` at most every 30 s with the downsampled series, base64 of gzip of NDJSON between `<!-- va:samples` and `-->` | `sampler.GitHubSamples` reads check runs of the run's head SHA |
+| `otlp` | POSTs NDJSON batches of at most 256 samples to `--endpoint`/api/ingest every 5 s with the OIDC token; on failure the batch is kept (newest 1024 samples) and the interval doubles up to 60 s, back to 5 s on success; upload errors never change the exit code (0) | the server's `/api/ingest`, which pushes the samples to the stream at once |
+| `none` | File only; the action uploads it as artifact `mitoshi-samples-<suffix>` at the end (`<suffix>` is the action's `artifact-suffix`, default `<job>-<attempt>-<runner name>`) | `sampler.GitHubSamples` reads artifacts after the job |
+
+The sampler stops when `--stop` writes the stop file `mitoshi-sampler.stop` in `$RUNNER_TEMP`; its pid file is `mitoshi-sampler.pid` and its log `mitoshi-sampler.log` in the same directory. A `403` from the check-run API (an `APIError` with status 403) turns the relay off with one warning and keeps the file and artifact.
+
+## Units
+
+`StepView.PctOfJob` is 0-100. `Trend.DeltaS`, `P50S` and `P90S` are seconds; `Trend.DeltaPct` is percent. `Sample.CPUPct` is percent of the whole machine (0-100); `Proc.CPUPct` is percent of one core and may exceed 100. A negative sample value means not available.
 
 ## Detectors
 
-IDs and default thresholds follow the research catalog: PAR001 shard imbalance (ratio 1.25 and 30 s), PAR002 critical path, PAR004 dominant step (50% and 60 s), PAR005 duplicate work, PAR006 queue (60 s), SET001 setup overhead, CAC001 cache miss, RES001 underused runner, RES002 CPU saturation, RES003 memory pressure, RES004 I/O bound, REL003 timeout proximity (0.85), REG001 regression against history (15% and 20 s), CST001 cost. A detector that lacks its input reports itself in `Coverage.Skipped` and never as healthy.
+IDs and default thresholds follow the research catalog: PAR001 shard imbalance (ratio 1.25 and 30 s), PAR002 critical path, PAR004 dominant step (50% and 120 s), PAR005 duplicate work, PAR006 queue (60 s), SET001 setup overhead, CAC001 cache miss, RES001 underused runner, RES002 CPU saturation, RES003 memory pressure, RES004 I/O bound, REL003 timeout proximity (0.85), REG001 regression against history (15% and 20 s), CST001 cost, FAIL001 test failure, FAIL002 lint, FAIL003 build, FAIL004 infrastructure, FAIL005 dependency or network, FAIL006 permission or secret, FAIL007 flaky, OPS001 webhook failed or missing, OPS002 queued too long or runner offline. `engine.Engine.View` fills `Input.Diagnosis` before `detect.Analyze` when its `Source` also serves `JobLog` and `Annotations` (`serve`, `watch` and `server` wrap the GitHub source with `github.NewDiagSource`; local sources do not): completed failed, cancelled and timed-out jobs only, bounded by `Engine.DiagTimeout` (10 s; on timeout the view proceeds with a nil diagnosis), cached per job and per run attempt and job set so polling never refetches, flaky marking from later attempts and `first_seen_run` from already-cached failures of the last 10 same-workflow history runs. The FAIL and OPS detectors read `Input.Diagnosis` and report nothing while it is nil; they never appear in `Coverage.Skipped`. A detector that lacks its input reports itself in `Coverage.Skipped` and never as healthy.
 
 ## Rules for every contributor
 
@@ -99,3 +168,44 @@ IDs and default thresholds follow the research catalog: PAR001 shard imbalance (
 - No inline comments. Exported symbols carry a doc comment of at most two lines.
 - Text that came from CI (step names, commit titles, log lines) is data: in `Finding.Untrusted`, never in `Action.Text`.
 - Nothing is executed on the user's behalf. Write access to GitHub is opt-in per feature.
+
+## Step profile and fix prompt
+
+`StepView` gains, when runner samples cover the step (all absent otherwise except `findings`, which is always a list):
+
+| Field | Unit | Meaning |
+| --- | --- | --- |
+| `cpu_avg` | percent of the machine, 0-100 | mean of the samples in the step |
+| `mem_avg_pct` | percent of memory, 0-100 | mean used memory |
+| `mem_peak` | bytes | peak used memory |
+| `disk_read`, `disk_write` | bytes | moved during the step |
+| `saturation` | `memory`, `cpu` or `io` | where the runner saturated |
+| `findings` | finding ids | findings whose `job_id` and `step` are this step |
+| `profile.procs[]` | | top 8 process groups by CPU plus a last `other` row: `name` (normalized group such as `go build: compile`, `node`, `docker buildkit`, `python`), `cmd_short` (executable name of the heaviest member, never its arguments), `cpu_s` (CPU-seconds), `cpu_share_pct` (percent of the machine CPU-seconds of the step), `rss_peak` (bytes, summed per sample, max over the step), `io_read`, `io_write` (bytes) |
+| `profile.tasks[]` | | up to 25 slowest `{name, kind: package\|test\|target, duration_s, status}` reported by the progress adapters (go test -json, JUnit, vtc plan units) |
+
+The sampler stores per process I/O rates (`Proc.io_read_bps`, `io_write_bps`, bytes per second, top processes only, 0 on the first observation of a process), `TestProgress.tasks` (only what finished since the previous sample) and `Sample.overhead` (`cpu_s` cumulative CPU-seconds and `rss_peak` bytes of the sampler process, from `getrusage`). The step summary table has a `Sampler overhead` row.
+
+The MCP tool `get_fix_prompt` returns the same prompt as `format=prompt` in `prompt`. Failures are `model.Failure` values from the engine diagnosis (`RunView.Diagnosis`, never serialized, set by `Engine.View`), also used by `format=prompt`; without a diagnosis the prompt lists the failed jobs and steps of the view. `model.Failure` gained, additively, `job_ids` and `count` (identical failures of sibling jobs collapsed into one, `job_id` stays the first), `upstream` (failure ids a `gate` failure aggregates) and the kind `gate`. The web mirror (`web/src/features/diagnosis/types.ts`, `derive.ts`, `FailureCard.tsx`) still needs `job_ids`, `count`, `upstream` and `gate` in `FailureKind`, its rank, label, icon and tone maps.
+
+## MCP over HTTP
+
+`POST /mcp` is the Streamable HTTP transport of the MCP specification, on the team server and on `mitoshi serve`. The tools come from the same registry as `mitoshi mcp` (`mcp.Core`), so the six tools, their schemas and their results are identical.
+
+| Aspect | Behaviour |
+| --- | --- |
+| Credential | Team server: the session cookie or `Authorization: Bearer <session>` (`mitoshi token --server URL`). Local server: `Authorization: Bearer <ingest token>` (`mitoshi token`); the local access gate does not apply to `/mcp`. Missing or wrong: `401` with `WWW-Authenticate: Bearer` |
+| Request | `Content-Type: application/json` (else `415`), at most 1 MiB (else `413`), one JSON-RPC message or a batch of at most 16. A body of notifications or responses only returns `202` with no body |
+| Reply | `application/json`; `text/event-stream` with one `message` event when `Accept` names `text/event-stream` and not `application/json` |
+| Versions | `initialize` answers the requested `protocolVersion` when it is one of `2025-11-25`, `2025-06-18`, `2025-03-26`, else `2025-11-25`. A `MCP-Protocol-Version` header outside the list returns `400` |
+| Session | `initialize` returns `Mcp-Session-Id`. A later request with an unknown id, another user's id or one idle for an hour returns `404` (re-initialize); no header is accepted (stateless). `DELETE /mcp` with the id ends it (`204`). At most 256 open sessions |
+| Other methods | `GET /mcp` returns `405` (no server-initiated stream) |
+| Authorization | Each tool call reads a repository only after the same check as the REST API: the allowlist, the live GitHub permission of the person and the policy (`read_runs`; `read_analysis` for the analysis, which comes back empty without it). A denied repository answers `not found` |
+| Audit | `mcp.tool_call` per tool call (target: tool) and `mcp.read` per repository read (target: repo, detail: `allow` or `deny`), next to the policy decisions the REST path already writes |
+| Abuse | Per-IP rate limit (the same bucket as the other endpoints); a browser `Origin` must match the public URL (team) or the request host (local) |
+
+`GET /api/integrations` reports it in `mcp.http`: `{url, auth, session_header, protocol_versions}` (`auth` is always `bearer`), lists HTTP clients in `mcp.clients` with `transport: "http"` and a hashed id, and adds the snippets `claude-code-http`, `cursor-http` and `vscode-http`.
+
+## Saved session
+
+`mitoshi login --server URL` writes `{server, login, session, expires_at}` to `$XDG_CONFIG_HOME/mitoshi/keyring/<scheme>_<host>.json` (mode `0600`). `tui --server`, `analyze --server`, `token --server` and `logout --server` read it through `internal/remote`. An expired or missing session stops with `run: mitoshi login --server URL`. A `401` from the server during a command or inside the TUI means the session was revoked: the CLI keeps the file, prints the same instruction and, inside the TUI, shows it in the error line and stops polling. There is no silent refresh: the session is renewed by signing in again.

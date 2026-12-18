@@ -1,0 +1,94 @@
+import { useCallback, type ReactNode } from 'react'
+import { useConfig } from '../app/config'
+import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { go } from '../app/navigate'
+import { href, repoOf, scopeRepoOf, useHash, parseRoute } from '../app/route'
+import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
+import { MOTION } from '../lib/motion'
+import { Drawer, useLinger } from '../ui'
+import { HelpLayer } from '../features/help/HelpLayer'
+import { CommandPalette } from './CommandPalette'
+import { ConnectionBanner } from './ConnectionBanner'
+import { navRoute } from './nav'
+import { useAnyFetching, useRefreshTimer } from './refresh'
+import { ShortcutsSheet } from './ShortcutsSheet'
+import { Sidebar } from './Sidebar'
+import { useShortcuts, type ShortcutAction } from './shortcuts'
+import { useInputModality } from './useInputModality'
+import { useOverflowGuard } from './useOverflowGuard'
+import { useScrollbarSize } from './useScrollbarSize'
+import { TopBar } from './TopBar'
+import { useViewport } from './useViewport'
+import { VariablesBar, variablesFor } from './VariablesBar'
+import './shell.css'
+
+export const Shell = ({ children }: { children: ReactNode }) => {
+  const dispatch = useAppDispatch()
+  const { mode } = useConfig()
+  const viewport = useViewport()
+  const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed)
+  const drawerOpen = useAppSelector((s) => s.ui.drawerOpen)
+  const help = useAppSelector((s) => s.ui.helpOpen)
+  const remembered = useAppSelector((s) => s.ui.repo)
+  const hash = useHash()
+  const route = parseRoute(hash, remembered)
+  const routeRepo = repoOf(route)
+  const repo = routeRepo || remembered
+  const scopedRepo = scopeRepoOf(route) ?? ''
+  const variables = variablesFor(route)
+  const expanded = viewport === 'wide' ? !collapsed : viewport === 'narrow'
+  const nav = viewport === 'narrow' ? 'drawer' : expanded ? 'expanded' : 'rail'
+  const shown = useLinger(expanded, MOTION.settle)
+
+  useRefreshTimer(mode)
+  useInputModality()
+  useOverflowGuard()
+  useScrollbarSize()
+  const fetching = useAnyFetching()
+
+  const onAction = useCallback(
+    (a: ShortcutAction) => {
+      if (a === 'search' || a === 'palette') dispatch(setPalette(true))
+      else if (a === 'help') dispatch(setHelp(true))
+      else if (a === 'sidebar') {
+        if (viewport === 'wide') dispatch(toggleSidebar())
+      } else go(href(navRoute(a, repo)))
+    },
+    [dispatch, viewport, repo],
+  )
+  useShortcuts(onAction)
+
+  const closeDrawer = () => dispatch(setDrawer(false))
+
+  return (
+    <div className="shell" data-nav={nav}>
+      <button type="button" className="skip-link" onClick={() => document.getElementById('content')?.focus()}>
+        Skip to content
+      </button>
+      {viewport === 'narrow' ? (
+        <Drawer open={drawerOpen} onClose={closeDrawer} label="Menu">
+          <Sidebar expanded collapsible={false} onNavigate={closeDrawer} onClose={closeDrawer} />
+        </Drawer>
+      ) : (
+        <aside className="shell-side">
+          <Sidebar expanded={shown} collapsible={viewport === 'wide'} onNavigate={() => {}} />
+        </aside>
+      )}
+      <div className="shell-main">
+        <div className="shell-top" {...(fetching ? { 'data-fetching': '' } : {})}>
+          <TopBar menu={viewport === 'narrow'} />
+          <ConnectionBanner />
+        </div>
+        <div id="content" tabIndex={-1} className="shell-content fade-end">
+          {variables.length > 0 ? (
+            <VariablesBar keys={variables} {...(scopedRepo ? { repo: scopedRepo } : {})} />
+          ) : null}
+          {children}
+        </div>
+      </div>
+      <CommandPalette />
+      <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
+      <HelpLayer />
+    </div>
+  )
+}

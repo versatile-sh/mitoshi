@@ -1,0 +1,6 @@
+node_modules
+build/
+.react-router/
+.lighthouseci/
+content/docs/
+public/favicon.svg

@@ -1,0 +1,306 @@
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+    scale: 0.98;
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    translate: 0 -4px;
+    scale: 0.98;
+  }
+}
+@keyframes item-in {
+  from {
+    opacity: 0;
+    translate: 0 -2px;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes row-in {
+  from {
+    opacity: 0;
+    translate: 0 -2px;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.popover-pop,
+.menu,
+.combo-list {
+  animation: pop-in var(--duration-in) var(--ease-settle) both;
+  transform-origin: top left;
+  will-change: opacity, translate, scale;
+}
+.menu {
+  transform-origin: top right;
+}
+.popover-pop[data-closing],
+.menu[data-closing] {
+  animation: pop-out var(--duration-out) var(--ease-settle) both;
+  pointer-events: none;
+}
+.tip[data-closing][data-placement] {
+  animation: fade-out var(--duration-out) var(--ease-settle) both;
+}
+
+.menu > .menu-item,
+.picker-list > *,
+.combo-list > * {
+  animation: item-in var(--duration-in) var(--ease-settle) both;
+}
+:is(.menu, .picker-list, .combo-list) > :nth-child(2) {
+  animation-delay: 15ms;
+}
+:is(.menu, .picker-list, .combo-list) > :nth-child(3) {
+  animation-delay: 30ms;
+}
+:is(.menu, .picker-list, .combo-list) > :nth-child(4) {
+  animation-delay: 45ms;
+}
+:is(.menu, .picker-list, .combo-list) > :nth-child(5) {
+  animation-delay: 60ms;
+}
+:is(.menu, .picker-list, .combo-list) > :nth-child(6) {
+  animation-delay: 75ms;
+}
+:is(.menu, .picker-list, .combo-list) > :nth-child(7) {
+  animation-delay: 90ms;
+}
+:is(.menu, .picker-list, .combo-list) > :nth-child(n + 8) {
+  animation-delay: 105ms;
+}
+
+dialog.dialog,
+dialog.palette {
+  opacity: 0;
+  translate: 0 -4px;
+  scale: 0.98;
+  transition:
+    opacity var(--duration-out) var(--ease-settle),
+    translate var(--duration-out) var(--ease-settle),
+    scale var(--duration-out) var(--ease-settle),
+    overlay var(--duration-out) allow-discrete,
+    display var(--duration-out) allow-discrete;
+}
+dialog.dialog[open],
+dialog.palette[open] {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+  transition-duration: var(--duration-in);
+}
+@starting-style {
+  dialog.dialog[open],
+  dialog.palette[open] {
+    opacity: 0;
+    translate: 0 -4px;
+    scale: 0.98;
+  }
+}
+dialog.dialog::backdrop,
+dialog.palette::backdrop,
+dialog.drawer::backdrop {
+  opacity: 0;
+  transition:
+    opacity var(--duration-out) var(--ease-settle),
+    overlay var(--duration-out) allow-discrete,
+    display var(--duration-out) allow-discrete;
+}
+dialog.dialog[open]::backdrop,
+dialog.palette[open]::backdrop,
+dialog.drawer[open]::backdrop {
+  opacity: 1;
+  transition-duration: var(--duration-in);
+}
+@starting-style {
+  dialog.dialog[open]::backdrop,
+  dialog.palette[open]::backdrop,
+  dialog.drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+dialog.drawer {
+  translate: -100% 0;
+  transition:
+    translate var(--duration-out) var(--ease-settle),
+    overlay var(--duration-out) allow-discrete,
+    display var(--duration-out) allow-discrete;
+}
+dialog.drawer[data-side='end'] {
+  translate: 100% 0;
+}
+dialog.drawer[open] {
+  translate: 0 0;
+  transition-duration: var(--duration-settle);
+}
+@starting-style {
+  dialog.drawer[open] {
+    translate: -100% 0;
+  }
+  dialog.drawer[data-side='end'][open] {
+    translate: 100% 0;
+  }
+}
+
+.shell-content > .page,
+.shell-content > main,
+[role='tabpanel'] {
+  animation: page-in var(--duration-page) var(--ease-settle) both;
+}
+.cell-body > * {
+  animation: fade-up var(--duration-in) var(--ease-settle) both;
+}
+tbody > tr {
+  animation: row-in var(--duration-in) var(--ease-settle) both;
+}
+html[data-vt] {
+  view-transition-name: none;
+}
+html[data-vt] .shell-content {
+  view-transition-name: content;
+}
+html[data-vt] .shell-content > .page,
+html[data-vt] .shell-content > main {
+  animation: none;
+}
+::view-transition-group(content) {
+  animation-duration: 0s;
+}
+::view-transition-old(content) {
+  animation: fade-out var(--duration-out) var(--ease-settle) both;
+}
+::view-transition-new(content) {
+  animation: view-in var(--duration-page) var(--ease-settle) var(--duration-out) both;
+}
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--duration-settle) var(--ease-settle);
+}
+.collapse[data-open='true'] {
+  grid-template-rows: 1fr;
+}
+@starting-style {
+  .collapse[data-appear][data-open='true'] {
+    grid-template-rows: 0fr;
+  }
+}
+.collapse-inner {
+  min-block-size: 0;
+  overflow: clip;
+  visibility: hidden;
+  transition:
+    visibility 0s var(--duration-settle),
+    overflow 0s 0s allow-discrete;
+}
+.collapse[data-open='true'] > .collapse-inner {
+  overflow: visible;
+  visibility: visible;
+  transition:
+    visibility 0s 0s,
+    overflow 0s var(--duration-settle) allow-discrete;
+}
+.auto-height {
+  overflow: clip;
+  overflow-clip-margin: var(--space-1);
+}
+.auto-height[data-ready] {
+  transition: block-size var(--duration-settle) var(--ease-settle);
+}
+
+.menu-item,
+.picker-option,
+.picker-check,
+.combo-option,
+.palette-item,
+.nav-item,
+.btn {
+  transition:
+    background-color var(--duration-out) var(--ease-settle),
+    border-color var(--duration-out) var(--ease-settle),
+    color var(--duration-out) var(--ease-settle);
+}
+.popover-trigger > svg {
+  transition: transform var(--duration-in) var(--ease-settle);
+}
+.popover-trigger[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover-pop,
+  .menu,
+  .combo-list,
+  .menu-item,
+  .picker-list > *,
+  .combo-list > *,
+  .shell-content > .page,
+  .shell-content > main,
+  [role='tabpanel'],
+  .cell-body > *,
+  tbody > tr {
+    animation: none;
+  }
+  dialog.dialog,
+  dialog.palette,
+  dialog.drawer {
+    translate: 0 0;
+    scale: 1;
+    transition-duration: 1ms;
+  }
+}
+
+.btn.is-spinning .icon {
+  animation: spin 900ms linear infinite;
+}
+.shell-top {
+  position: relative;
+}
+.shell-top::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: 0;
+  block-size: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transform-origin: left;
+  transform: scaleX(0);
+  pointer-events: none;
+  transition: opacity var(--duration-out) var(--ease-settle);
+}
+.shell-top[data-fetching]::after {
+  opacity: 1;
+  animation: fetch-line 1.2s var(--ease-settle) infinite;
+}
+@keyframes fetch-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

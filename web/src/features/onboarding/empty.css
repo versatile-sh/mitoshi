@@ -1,0 +1,20 @@
+.ge {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding-block-end: var(--space-8);
+}
+.ge .empty {
+  padding-block-end: 0;
+}
+.ge-action {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  inline-size: min(100%, 40rem);
+  padding-inline: var(--space-4);
+  text-align: start;
+}
+.ge-action .codeblock {
+  inline-size: 100%;
+}

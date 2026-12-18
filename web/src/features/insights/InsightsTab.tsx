@@ -1,0 +1,39 @@
+import { useMemo } from 'react'
+import { Cell, ErrorState, Skeleton, useFirstLoad } from '../../ui'
+import { useInsights } from './api'
+import { groupByDetector, rankInsights } from './derive'
+import { InsightsList } from './InsightsList'
+import { SavingsPanel } from './SavingsPanel'
+import './insights.css'
+
+/** Findings of the open repository merged, ranked by the time they cost and each explained with a fix. */
+export const InsightsTab = () => {
+  const { data, isLoading, isError, error, refetch } = useInsights()
+  const first = useFirstLoad(isLoading, data !== undefined)
+  const insights = useMemo(() => rankInsights(data?.groups ?? []), [data])
+  const detectors = useMemo(() => groupByDetector(data?.groups ?? []), [data])
+
+  if (isError && data === undefined)
+    return (
+      <Cell id="insights-error" body="list" title="Insights by impact">
+        <ErrorState error={error} onRetry={refetch} />
+      </Cell>
+    )
+  if (first)
+    return (
+      <Cell id="insights-loading" body="list" title="Insights by impact" data={[]}>
+        <Skeleton lines={8} />
+      </Cell>
+    )
+  return (
+    <div className="insights-body">
+      <InsightsList
+        list={insights}
+        coverage={
+          data?.coverage ?? { runs_considered: 0, runs_analysed: 0, runs_failed: 0, truncated: false }
+        }
+      />
+      <SavingsPanel groups={detectors} />
+    </div>
+  )
+}

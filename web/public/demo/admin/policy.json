@@ -1,0 +1,35 @@
+{
+  "roles": {
+    "viewer": ["read_runs", "read_samples", "read_analysis"],
+    "maintainer": ["read_runs", "read_samples", "read_analysis", "export"],
+    "admin": ["read_runs", "read_samples", "read_analysis", "export", "admin_audit"],
+    "auditor": ["admin_audit"]
+  },
+  "rules": [
+    {
+      "id": "infra-platform-only",
+      "effect": "deny",
+      "subject": { "not_groups": ["platform"] },
+      "resource": { "repos": ["infra-*", "terraform-*"] }
+    },
+    {
+      "id": "engineering",
+      "effect": "allow",
+      "subject": { "roles": ["maintainer"] },
+      "resource": { "owners": ["versatile-sh"] }
+    },
+    {
+      "id": "contractors-public-ci",
+      "effect": "allow",
+      "subject": { "groups": ["contractors"] },
+      "resource": { "owners": ["versatile-sh"], "topics": ["public-ci"] },
+      "actions": ["read_runs", "read_samples", "read_analysis"]
+    },
+    {
+      "id": "audit-only",
+      "effect": "allow",
+      "subject": { "roles": ["auditor"] },
+      "resource": { "owners": ["versatile-sh"] }
+    }
+  ]
+}

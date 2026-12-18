@@ -1,0 +1,21 @@
+thresholds:
+  REL003: { ratio: 0.2 }
+  PAR001: { ratio: 1.25, gap_s: 15 }
+
+rules:
+  - id: ORG001
+    title: "Disk write step is slow"
+    when: { step_name: "^Disk write$", duration_s: ">1" }
+    severity: low
+    action: "Write less data or use a faster disk"
+
+detectors:
+  - exec: ./ext-detector.sh
+    id: EXT:e2e
+
+sinks:
+  - { type: webhook, name: e2e-hook, url_env: MITOSHI_E2E_HOOK, secret_env: MITOSHI_E2E_HOOK_SECRET, on: [failure] }
+  - { type: slack, name: e2e-slack, url_env: MITOSHI_E2E_SLACK, on: [failure] }
+  - { type: generic, name: e2e-generic, url_env: MITOSHI_E2E_GENERIC, on: [failure] }
+
+features: { prs: true, logs: true, diagnosis: true, graph: true }

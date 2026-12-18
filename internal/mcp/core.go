@@ -1,0 +1,113 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+)
+
+// Backend reads runs for the tools; the stdio server reads GitHub, the HTTP endpoint reads the team server.
+type Backend = backend
+
+// Observer learns who connected and which tools they called.
+type Observer interface {
+	Initialized(name, version, protocol string)
+	Called(tool string)
+}
+
+// SupportedVersions lists the MCP protocol versions the server speaks, newest first.
+var SupportedVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26"}
+
+// Negotiate returns the requested protocol version when supported, else the newest one.
+func Negotiate(requested string) string {
+	for _, v := range SupportedVersions {
+		if v == requested {
+			return v
+		}
+	}
+	return SupportedVersions[0]
+}
+
+// Core is the transport-free JSON-RPC dispatcher shared by the stdio server and the HTTP endpoint.
+type Core struct {
+	tools   *toolbox
+	version string
+}
+
+// NewCore builds a dispatcher whose tools read through b.
+func NewCore(b Backend, version string) *Core {
+	return &Core{tools: newToolbox(b), version: version}
+}
+
+// Handle answers one JSON-RPC message; it returns nil for a notification.
+func (c *Core) Handle(ctx context.Context, line []byte, obs Observer) []byte {
+	var req request
+	if err := json.Unmarshal(line, &req); err != nil {
+		return fail(json.RawMessage("null"), codeParse, "parse error")
+	}
+	if req.JSONRPC != "2.0" || req.Method == "" {
+		return fail(idOrNull(req.ID), codeInvalidRequest, "invalid request")
+	}
+	if len(req.ID) == 0 {
+		return nil
+	}
+	switch req.Method {
+	case "initialize":
+		var p struct {
+			ProtocolVersion string `json:"protocolVersion"`
+			ClientInfo      struct {
+				Name    string `json:"name"`
+				Version string `json:"version"`
+			} `json:"clientInfo"`
+		}
+		_ = json.Unmarshal(req.Params, &p)
+		if obs != nil {
+			obs.Initialized(p.ClientInfo.Name, p.ClientInfo.Version, p.ProtocolVersion)
+		}
+		return reply(req.ID, map[string]any{
+			"protocolVersion": Negotiate(p.ProtocolVersion),
+			"capabilities":    map[string]any{"tools": map[string]any{}},
+			"serverInfo":      map[string]any{"name": serverName, "version": c.version},
+		})
+	case "ping":
+		return reply(req.ID, map[string]any{})
+	case "tools/list":
+		return reply(req.ID, map[string]any{"tools": c.tools.list()})
+	case "tools/call":
+		var p struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		}
+		if err := json.Unmarshal(req.Params, &p); err != nil || p.Name == "" {
+			return fail(req.ID, codeInvalidParams, "invalid params")
+		}
+		res, ok := c.tools.call(ctx, p.Name, p.Arguments)
+		if !ok {
+			return fail(req.ID, codeInvalidParams, "unknown tool")
+		}
+		if obs != nil {
+			obs.Called(p.Name)
+		}
+		return reply(req.ID, res)
+	}
+	return fail(req.ID, codeMethodNotFound, "method not found")
+}
+
+func idOrNull(id json.RawMessage) json.RawMessage {
+	if len(id) == 0 {
+		return json.RawMessage("null")
+	}
+	return id
+}
+
+func reply(id json.RawMessage, result any) []byte {
+	b, err := json.Marshal(response{JSONRPC: "2.0", ID: id, Result: result})
+	if err != nil {
+		return fail(id, codeInvalidRequest, "encode result")
+	}
+	return b
+}
+
+func fail(id json.RawMessage, code int, msg string) []byte {
+	b, _ := json.Marshal(response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: msg}})
+	return b
+}

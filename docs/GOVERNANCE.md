@@ -1,0 +1,81 @@
+# Governance: audit, retention, policy, compliance
+
+Team server only. Every admin endpoint answers `401` without a session and `404` when the policy denies the caller, so the endpoint's existence is not revealed.
+
+## Audit log
+
+`GET /api/admin/audit` needs `admin_audit` on a tenant (the repository owner, or `_system`). Without `tenant` it merges every tenant the caller may audit.
+
+| Parameter | Meaning |
+| --- | --- |
+| `actor` | Case-insensitive substring of the actor (`<idp subject>/<github login>`) |
+| `action` | Exact action, such as `read_runs`, `login`, `audit.export` |
+| `decision` | `allow` or `deny`, read from the detail of policy decisions |
+| `resource` | Case-insensitive substring of the target (`owner/name`) |
+| `since`, `until` | RFC 3339 or `YYYY-MM-DD`; `until` as a date includes that day |
+| `order` | `desc` (default) or `asc` |
+| `limit`, `cursor` | Page size (1 to 500, default 100) and the opaque `next` of the previous page |
+
+The answer is `{"entries":[{seq,tenant,t,actor,action,target,detail,decision,prev,hash}],"next":"...","more":true}`. A malformed filter or cursor is `400`.
+
+`GET /api/admin/audit/export?format=csv|ndjson` takes the same filters and streams every match, per tenant, oldest first. It needs both `admin_audit` and `export`, which only the `admin` role holds, and writes an `audit.export` row (format, tenants, filters) to the `_system` chain before the first byte. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'`. A store failure mid-stream aborts the connection instead of ending a truncated file as if complete.
+
+### What is recorded
+
+Every row has an actor, an action, a target and a detail. The detail of every row ends with `req=<request id> ip=<client address>`; the request id is the `X-Request-Id` of the response, so a row can be matched to a client report. Admin changes carry before and after digests (the first 16 hex characters of a SHA-256 over the canonical JSON), never the values:
+
+| Action | Detail |
+| --- | --- |
+| `settings.update` | changed fields, `before_digest`, `after_digest` |
+| `settings.ingest_token.rotate` | `outcome`, `before_digest`, `after_digest` (a truncated hash of each token, never the token) |
+| `settings.cache.clear` | `entries_before`, `entries_after` |
+| `access.bindings.replace` | `before`, `after` (counts), `before_digest`, `after_digest`, `persisted` |
+| `access.revoke`, `scim.deprovision` | sessions dropped |
+| `retention.sweep` | rows removed, outcome (actor `system`) |
+| `session.rotated`, `session.revoked` | the reason |
+
+Failed attempts are recorded too and rate limited, so a flood of denials cannot fill the log (`mitoshi_audit_denials_dropped_total` counts what was dropped): policy denials, `authz.unauthenticated`, `authz.repo-not-allowed`, `csrf.denied`, `ratelimit.auth`, `ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`. The rate limit is per person and action, or per address and action, at 1 per second with a burst of 30.
+
+### Tamper evidence
+
+Each tenant has its own chain: a row's `hash` is SHA-256 over its `prev` (the previous row's hash), the tenant and the row's time (microseconds), actor, action, target and detail, each length-prefixed. `GET /api/admin/audit/verify` walks every allowed tenant and answers `{"ok":bool,"tenants":[{tenant,ok,entries,legacy,anchored,broken_seq,reason,head}]}`. It reports the first row whose hash does not match its content (an edit), or whose `prev` does not match the row before it (a deletion or reorder), or an unhashed row after the chain started.
+
+What it does not prove: a writer that can rewrite the whole store can recompute every hash. Store `head` outside the server (a ticket, a log line, a second system) at known times; a later chain that no longer contains that head was rewritten. Rows pruned by retention make the first remaining row an anchor (`anchored: true`); its `prev` is trusted, not checked. Rows written before the chain existed are `legacy` and are not covered.
+
+Postgres rows are append-only by trigger. Retention deletes pass only when the sweeper sets `app.audit_prune` inside its transaction, with the admin tenant. Row-level security still isolates tenants.
+
+## Retention
+
+```json
+"retention": {"runs_days": 365, "samples_days": 30, "logs_days": 7, "audit_days": 365}
+```
+
+A field left out or `0` takes the default (the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`). `-1` keeps that kind forever. Every other value must be at least 1, and `audit_days` at least 30. `runs_days` also removes the analyses of the runs.
+
+A daily sweeper (first run at start) applies it in the file and Postgres stores and records the last outcome. The memory store is never swept. `logs_days` is shown for completeness: raw job logs are never stored, only a bounded in-memory cache holds them. `GET /api/retention` (any signed-in user) reports the settings, whether the sweeper is enforced and the last sweep; it is also the `retention` block of `GET /api/config`, which the Settings page reads.
+
+## Policy as code
+
+Access rules live in the server config, inline, or in `policy_file`; the two together are refused.
+
+```json
+"policy": {"version": 1, "roles": {"admin": ["platform"]}, "rules": [{"id": "admins", "effect": "allow", "subject": {"roles": ["admin"]}}]}
+```
+
+The format, deny-by-default and rule order are in [AUTHZ.md](AUTHZ.md). The Policy page reads `GET /api/admin/policy/rules` (roles, what each role grants, rules in order; account links are left out). `POST /api/admin/policy/check` evaluates a made-up request without changing anything:
+
+```json
+{"subject":{"login":"ana","email":"ana@corp.example","groups":["platform"],"claims":{}},"action":"export","resource":{"owner":"o","name":"web","topics":["x"],"visibility":"private"}}
+```
+
+It answers `{"allow":false,"rule":"default-deny","reason":"...","roles":["admin"],"matched":{...rule}}`. It needs `admin_audit` on some tenant, requires the `Origin` of the public URL, refuses unknown fields and bodies over 64 KiB, and records `policy.check` with the action only (never the subject).
+
+## Compliance
+
+`GET /api/admin/compliance` returns the build version and commit (ldflags, else Go build info), the Go version, the provenance status, the SBOM summary, the dependency policy and the review links.
+
+- Version, commit and provenance: set at link time with `-ldflags "-X github.com/versatile-sh/mitoshi/internal/server.buildVersion=1.2.3 -X .../server.buildCommit=<sha> -X .../server.buildProvenance=<attestation url>"`. `declared` means the build says it has provenance; verify it with [VERIFY.md](VERIFY.md). The server cannot verify itself.
+- SBOM: a release build copies its CycloneDX file to `internal/server/sbom.cdx.json` and builds with `-tags sbom`, which embeds it. The summary counts components and licences. Without the tag the page says "not embedded in dev builds".
+- Dependency policy: permissive licences only (MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC), no copyleft, standard library first. The module list comes from the binary's build information; the per-package review is [DEPENDENCIES.md](DEPENDENCIES.md).
+
+This is evidence to review, not a certification; see [SECURITY-HOMOLOGATION.md](SECURITY-HOMOLOGATION.md).

@@ -1,0 +1,65 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/brand/lockup-dark.svg">
+    <img src="../docs/assets/brand/lockup-light.svg" alt="Mitoshi" width="240">
+  </picture>
+</p>
+
+# Mitoshi sampler
+
+Samples the runner for the whole job (CPU, memory, disk, network, pressure, test progress) every 2 s and records its own CPU time and peak memory. By design it exits 0 on its own errors, so a sampler fault does not fail the step.
+
+```yaml
+permissions:
+  contents: read
+  actions: read
+
+steps:
+  - uses: versatile-sh/mitoshi/action@main
+    with:
+      setup-go: "true"
+  - run: go test -json ./... | tee test.json
+  - uses: versatile-sh/mitoshi/action@main
+    if: always()
+    with:
+      command: stop
+```
+
+With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the release, checks its SHA-256 against `checksums.txt`, runs `gh attestation verify` when `gh` is installed, and caches the binary in the tool cache keyed by version and platform. It builds from source only when the download or a check fails. Without `version` the action builds the sampler with Go. The job needs Go on the path, or set `setup-go: "true"`. With a prebuilt `mitoshi` on `PATH` it builds nothing.
+
+## Inputs
+
+| Input | Default | Meaning |
+| --- | --- | --- |
+| `command` | `start` | `start` at the top of the job, `stop` at the bottom |
+| `relay` | `none` | `checkrun`, `otlp` or `none` |
+| `endpoint` | | ingest server URL, for `otlp` |
+| `interval` | `2s` | time between samples |
+| `progress-file` | | file the test runner tees its output into |
+| `progress-format` | `auto` | `gojson`, `vtc`, `junit` or `auto` |
+| `summary` | `true` | append the footprint table to the job summary on `stop` |
+| `artifact-suffix` | `<job>-<attempt>-<runner name>` | unique suffix of the artifact name; matrix jobs must set it from their matrix values |
+| `setup-go` | `false` | install Go first, only when `version` is empty |
+| `version` | | release (`X.Y.Z`) whose prebuilt sampler is downloaded; empty builds from source |
+
+`stop` also uploads the samples as the artifact `mitoshi-samples-<suffix>` (7 days), which the dashboard reads when no live relay ran.
+
+## Permissions
+
+| Permission | Needed for |
+| --- | --- |
+| `actions: read` | resolving the numeric job id; always |
+| `checks: write` | relay `checkrun` only; without it the sampler warns once and keeps the artifact |
+| `id-token: write` | relay `otlp` only, for the OIDC token |
+
+## Relays
+
+- `none`: the NDJSON file and the artifact only.
+- `checkrun`: one check run per job named `mitoshi sampler · <job>`, updated every 30 s with the downsampled series (peaks kept).
+- `otlp`: NDJSON batches every 5 s to `<endpoint>/api/ingest`, authenticated with the job's OIDC token (audience `mitoshi`).
+
+The sampler reads counters, the name of each process and its memory. It never records process arguments or environment.
+
+## Cost
+
+The sampler adds no wall time after start except the one-time download (a few MB) or build; with the cache hit it adds none. While it runs it reads `/proc` every interval. No overhead figure is published yet: the benchmark of `docs/E2E.md` (`e2e-overhead`) has not produced a measured result. Each sample records `overhead` (its own CPU-seconds and peak RSS), and the job summary shows it as the `Sampler overhead` row so the cost is measured on your runners, not assumed.

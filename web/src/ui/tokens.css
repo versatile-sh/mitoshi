@@ -1,0 +1,219 @@
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 500;
+  src: url('/fonts/space-grotesk-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600 800;
+  src: url('/fonts/space-grotesk-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 500;
+  src: url('/fonts/noto-sans-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Noto Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600 900;
+  src: url('/fonts/noto-sans-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 800;
+  src: url('/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+:root {
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Noto Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --text-micro: 0.6875rem;
+  --text-meta: 0.75rem;
+  --text-label: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-title: 1rem;
+  --text-heading: 1.25rem;
+  --text-display: 1.75rem;
+  --leading-tight: 1.2;
+  --leading-body: 1.5;
+  --tracking-display: -0.02em;
+  --tracking-caps: 0.06em;
+
+  --space-0: 0.125rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --gutter-page: var(--space-6);
+  --gutter-card: var(--space-4);
+  --pad-card: var(--space-4);
+  --row-height: 2.25rem;
+  --control-height: 2rem;
+  --header-height: 3rem;
+  --vars-height: 3.25rem;
+  --fade-size: 3rem;
+  --nav-width: 16rem;
+  --nav-mark: 2px;
+  --nav-gap: 2px;
+  --search-width: 14rem;
+  --key-col: 7rem;
+  --nav-rail-width: 3.5rem;
+  --nav-row: 2.25rem;
+  --segment-width: 5rem;
+  --panel-tile: 4.5rem;
+  --panel-list: 16rem;
+  --panel-chart: 12rem;
+  --count-width: 22ch;
+  --page-wide: 110rem;
+  --page-narrow: 60rem;
+
+  --radius-bubble: 0.75rem;
+  --radius-tail: 0.1875rem;
+  --radius-key: 0.375rem;
+  --radius-bar: 2px;
+  --radius-round: 9999px;
+
+  --duration-out: 120ms;
+  --duration-in: 160ms;
+  --duration-fast: 150ms;
+  --duration-settle: 220ms;
+  --duration-page: 260ms;
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-glide: cubic-bezier(0.45, 0, 0.15, 1);
+
+  --z-below: 0;
+  --z-raise: 1;
+  --z-float: 2;
+  --z-lift: 3;
+  --z-sticky: 10;
+  --z-popover: 40;
+  --z-tooltip: 50;
+  --z-toast: 60;
+
+  --measure: 70ch;
+
+  --brand-ink: #0e1116;
+  --brand-paper: #f5f5f2;
+  --scrim: rgb(14 17 22 / 0.5);
+  --tip-delay: 600ms;
+  --scroll-thumb: var(--line-strong);
+}
+
+:root,
+[data-theme='light'] {
+  --canvas: #f5f5f2;
+  --raised: #fbfbf9;
+  --sunken: #ebebe6;
+  --fg: #0e1116;
+  --fg-soft: #262b33;
+  --muted: #5a6270;
+  --line: rgb(14 17 22 / 0.12);
+  --line-strong: rgb(14 17 22 / 0.22);
+  --rail: rgb(14 17 22 / 0.12);
+  --rail-mark: rgb(14 17 22 / 0.42);
+  --dot: rgb(14 17 22 / 0.08);
+  --accent: #0e1116;
+  --accent-fill: #0e1116;
+  --accent-on-fill: #f5f5f2;
+  --accent-soft: rgb(14 17 22 / 0.07);
+  --accent-line: #0e1116;
+  --focus: #0e1116;
+  --ok: #2f6b0a;
+  --ok-soft: #e4f2b8;
+  --warn: #8a5300;
+  --warn-soft: #f6e8c4;
+  --danger: #b3261e;
+  --danger-soft: #f8dcd8;
+  --info: #0b4a6b;
+  --info-soft: #d8ecf7;
+  --neutral-soft: #e6e6e1;
+  --tip-bg: #0e1116;
+  --tip-fg: #f5f5f2;
+  --shadow-pop: 0 8px 24px rgb(14 17 22 / 0.14), 0 1px 2px rgb(14 17 22 / 0.08);
+  --shadow-key: 0 1px 2px rgb(14 17 22 / 0.12);
+  --shimmer: rgb(255 255 255 / 0.35);
+  --chart-cpu: #0e1116;
+  --chart-cpu-fill: rgb(14 17 22 / 0.1);
+  --chart-mem: #0b62b8;
+  --chart-mem-fill: rgb(11 98 184 / 0.1);
+  --chart-io: #a15c07;
+  --chart-grid: rgb(14 17 22 / 0.07);
+  --kind-setup: #c9c9c2;
+  --kind-checkout: #b7bdb0;
+  --kind-cache: #a8c4d4;
+  --kind-install: #d9c48e;
+  --kind-build: #5a6270;
+  --kind-test: #0e1116;
+  --kind-lint: #7e9ab0;
+  --kind-upload: #c4b3e0;
+  --kind-other: #a3a8b0;
+  --queue: rgb(14 17 22 / 0.18);
+  --selection: rgb(14 17 22 / 0.18);
+}
+
+[data-theme='dark'] {
+  --canvas: #0e1116;
+  --raised: #151a22;
+  --sunken: #0a0d11;
+  --fg: #f5f5f2;
+  --fg-soft: #dcdcd6;
+  --muted: #8a919c;
+  --line: rgb(245 245 242 / 0.1);
+  --line-strong: rgb(245 245 242 / 0.18);
+  --rail: rgb(245 245 242 / 0.1);
+  --rail-mark: rgb(245 245 242 / 0.4);
+  --dot: rgb(245 245 242 / 0.06);
+  --accent: #f5f5f2;
+  --accent-fill: #f5f5f2;
+  --accent-on-fill: #0e1116;
+  --accent-soft: rgb(245 245 242 / 0.1);
+  --accent-line: #f5f5f2;
+  --focus: #f5f5f2;
+  --ok: #a9dc6f;
+  --ok-soft: rgb(169 220 111 / 0.14);
+  --warn: #f0b44c;
+  --warn-soft: rgb(240 180 76 / 0.14);
+  --danger: #ff7b72;
+  --danger-soft: rgb(255 123 114 / 0.14);
+  --info: #7cc8ff;
+  --info-soft: rgb(124 200 255 / 0.14);
+  --neutral-soft: rgb(245 245 242 / 0.08);
+  --tip-bg: #f5f5f2;
+  --tip-fg: #0e1116;
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 0.5), 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-key: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shimmer: rgb(255 255 255 / 0.2);
+  --chart-cpu: #f5f5f2;
+  --chart-cpu-fill: rgb(245 245 242 / 0.1);
+  --chart-mem: #7cc8ff;
+  --chart-mem-fill: rgb(124 200 255 / 0.08);
+  --chart-io: #f0b44c;
+  --chart-grid: rgb(245 245 242 / 0.06);
+  --kind-setup: #3a404a;
+  --kind-checkout: #4a5146;
+  --kind-cache: #3d5a6b;
+  --kind-install: #6b5a2e;
+  --kind-build: #8a919c;
+  --kind-test: #f5f5f2;
+  --kind-lint: #50677a;
+  --kind-upload: #5d4f7a;
+  --kind-other: #565c66;
+  --queue: rgb(245 245 242 / 0.16);
+  --selection: rgb(245 245 242 / 0.22);
+}

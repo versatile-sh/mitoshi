@@ -1,0 +1,76 @@
+.lc-howto {
+  display: grid;
+  gap: var(--space-5);
+  max-inline-size: var(--measure);
+  grid-template-columns: minmax(0, 1fr);
+}
+.lc-lead {
+  margin: 0;
+  color: var(--fg-soft);
+}
+.lc-step {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lc-h {
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.lc-note {
+  margin: 0;
+  font-size: var(--text-meta);
+}
+.lc-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font-size: var(--text-label);
+  grid-template-columns: minmax(0, 1fr);
+}
+.lc-nowrap {
+  white-space: nowrap;
+}
+.lc-name {
+  min-inline-size: 8rem;
+  max-inline-size: 18rem;
+}
+.lc-name .dt-name {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-latest {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.lc-failed {
+  color: var(--danger);
+}
+.lc-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-meta);
+  list-style: none;
+}
+.lc-step-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.lc-step-name {
+  max-inline-size: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

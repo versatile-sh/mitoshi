@@ -1,0 +1,30 @@
+.au-nowrap {
+  white-space: nowrap;
+}
+.au-cut {
+  max-inline-size: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.au-detail {
+  max-inline-size: 30rem;
+  overflow: hidden;
+  font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.au-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  margin-block-end: var(--space-4);
+}
+.au-filter-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+.au-loadmore {
+  text-align: center;
+}

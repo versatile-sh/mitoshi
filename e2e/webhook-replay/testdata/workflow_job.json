@@ -1,0 +1,28 @@
+{
+  "action": "in_progress",
+  "workflow_job": {
+    "id": 61000000001,
+    "run_id": 50322554217,
+    "run_attempt": 1,
+    "name": "test-shard (1)",
+    "status": "in_progress",
+    "conclusion": null,
+    "head_sha": "0123456789abcdef0123456789abcdef01234567",
+    "workflow_name": "ci",
+    "started_at": "2026-12-01T10:00:20Z",
+    "labels": ["ubuntu-latest"],
+    "runner_name": "GitHub Actions 1",
+    "steps": [
+      {"name": "Set up job", "status": "completed", "conclusion": "success", "number": 1},
+      {"name": "Run shard 1", "status": "in_progress", "conclusion": null, "number": 2}
+    ]
+  },
+  "repository": {
+    "id": 123456789,
+    "name": "vtc",
+    "full_name": "versatile-sh/vtc",
+    "private": false
+  },
+  "organization": {"login": "versatile-sh", "id": 1},
+  "sender": {"login": "octocat", "id": 583231, "type": "User"}
+}

@@ -1,0 +1,52 @@
+.lg-page {
+  display: grid;
+  place-items: center;
+  min-block-size: 100dvh;
+  padding: var(--space-6);
+  background: var(--canvas);
+}
+.lg-card {
+  display: grid;
+  gap: var(--space-4);
+  inline-size: min(100%, 26rem);
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-bubble);
+  background: var(--raised);
+}
+.lg-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.lg-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-heading);
+  letter-spacing: var(--tracking-display);
+}
+.lg-providers {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lg-provider {
+  inline-size: 100%;
+  justify-content: center;
+  text-decoration: none;
+}
+.lg-link {
+  display: grid;
+  gap: var(--space-3);
+}
+.lg-link p,
+.lg-note {
+  margin: 0;
+  font-size: var(--text-label);
+  line-height: var(--leading-body);
+}
+.lg-note code {
+  overflow-wrap: anywhere;
+}
