@@ -1,0 +1,36 @@
+name: CI
+on:
+  push:
+    branches: [main]
+env:
+  GLOBAL: one
+  TOKEN: ${{ secrets.TOKEN }}
+defaults:
+  run:
+    shell: bash
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    env:
+      LEVEL: ${{ env.GLOBAL }}-job
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build   # trailing comment
+        run: go build ./...
+        working-directory: cmd
+      - run: |
+          echo "a: b"
+          go test ./...
+        env:
+          MODE: fast
+      - name: Only windows
+        if: runner.os == 'Windows'
+        run: echo win
+      - name: Cleanup
+        if: always()
+        run: echo done
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - run: golangci-lint run
