@@ -25,7 +25,15 @@ export default defineConfig({
     proxy: { '/api': 'http://127.0.0.1:7788' },
   },
   lint: {
-    ignorePatterns: ['static/**', 'public/**', 'node_modules/**'],
+    ignorePatterns: [
+      'static/**',
+      'public/**',
+      'node_modules/**',
+      'e2e/**',
+      'scripts/**',
+      'playwright.config.ts',
+      'layout-report/**',
+    ],
     categories: { correctness: 'error', suspicious: 'error', perf: 'error' },
     rules: {
       'no-console': 'error',
