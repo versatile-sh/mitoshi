@@ -120,3 +120,14 @@ func TestLoopAttachesTestProgress(t *testing.T) {
 		t.Fatalf("progress = %+v", p)
 	}
 }
+
+func TestLoopAttachesOverhead(t *testing.T) {
+	t.Parallel()
+	relay := &recordRelay{}
+	l := newTestLoop(t, t.TempDir(), &fakeCollector{}, relay)
+	l.self = func() *model.Overhead { return &model.Overhead{CPUS: 0.2, RSSPeak: 1 << 20} }
+	l.tick()
+	if o := relay.pushed[0].Overhead; o == nil || o.CPUS != 0.2 {
+		t.Fatalf("overhead = %+v", o)
+	}
+}

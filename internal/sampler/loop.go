@@ -25,6 +25,7 @@ type loop struct {
 	now      func() time.Time
 	warn     io.Writer
 	writeBad bool
+	self     func() *model.Overhead
 }
 
 func (l *loop) tick() {
@@ -33,6 +34,9 @@ func (l *loop) tick() {
 	l.seq++
 	if l.tail != nil {
 		s.Progress = l.tail.Poll()
+	}
+	if l.self != nil {
+		s.Overhead = l.self()
 	}
 	if err := l.write(s); err != nil && !l.writeBad {
 		l.writeBad = true

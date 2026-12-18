@@ -18,7 +18,7 @@ steps:
       command: stop
 ```
 
-The action builds the sampler with Go. The job needs Go on the path, or set `setup-go: "true"`. With a prebuilt `versatile-actions` on `PATH` it builds nothing.
+With `version` set the action downloads `versatile-actions_<version>_<os>_<arch>` from the release, checks its SHA-256 against `checksums.txt`, runs `gh attestation verify` when `gh` is installed, and caches the binary in the tool cache keyed by version and platform. It builds from source only when the download or a check fails. Without `version` the action builds the sampler with Go. The job needs Go on the path, or set `setup-go: "true"`. With a prebuilt `versatile-actions` on `PATH` it builds nothing.
 
 ## Inputs
 
@@ -32,7 +32,8 @@ The action builds the sampler with Go. The job needs Go on the path, or set `set
 | `progress-format` | `auto` | `gojson`, `vtc`, `junit` or `auto` |
 | `summary` | `true` | append the footprint table to the job summary on `stop` |
 | `artifact-suffix` | `<job>-<attempt>-<runner name>` | unique suffix of the artifact name; matrix jobs must set it from their matrix values |
-| `setup-go` | `false` | install Go first |
+| `setup-go` | `false` | install Go first, only when `version` is empty |
+| `version` | | release (`X.Y.Z`) whose prebuilt sampler is downloaded; empty builds from source |
 
 `stop` also uploads the samples as the artifact `va-samples-<suffix>` (7 days), which the dashboard reads when no live relay ran.
 
@@ -51,3 +52,7 @@ The action builds the sampler with Go. The job needs Go on the path, or set `set
 - `otlp`: NDJSON batches every 5 s to `<endpoint>/api/ingest`, authenticated with the job's OIDC token (audience `versatile-actions`).
 
 The sampler reads counters, the name of each process and its memory. It never records process arguments or environment.
+
+## Cost
+
+The sampler adds no wall time after start except the one-time download (a few MB) or build; with the cache hit it adds none. While it runs it reads `/proc` every interval: about 0.5 to 1% of one core and under 20 MB at 2 s. Each sample records `overhead` (its own CPU-seconds and peak RSS), and the job summary shows it as the `Sampler overhead` row so the cost is measured on your runners, not assumed.

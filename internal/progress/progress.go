@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"strconv"
 	"time"
 
 	"github.com/versatile-sh/versatile-actions/internal/model"
@@ -48,6 +49,8 @@ type Tailer struct {
 	size    int64
 	last    model.TestProgress
 	have    bool
+	seen    map[string]bool
+	junit   taskBuffer
 }
 
 // NewTailer returns a Tailer for o; the file may not exist yet.
@@ -60,7 +63,22 @@ func NewTailer(o Options) *Tailer {
 }
 
 // Poll reads what was appended since the last call and returns the latest progress, or nil before any test output was seen.
+// Tasks holds only the packages, tests and targets that finished since the previous call, at most 100, slowest kept.
 func (t *Tailer) Poll() *model.TestProgress {
+	p := t.poll()
+	if p == nil {
+		return nil
+	}
+	if src, ok := t.parser.(taskSource); ok {
+		p.Tasks = src.drainTasks()
+	}
+	if t.format == FormatJUnit {
+		p.Tasks = t.junit.drain()
+	}
+	return p
+}
+
+func (t *Tailer) poll() *model.TestProgress {
 	if t.opts.Path == "" {
 		return nil
 	}
@@ -98,6 +116,7 @@ func (t *Tailer) reset() {
 	t.partial = t.partial[:0]
 	t.parser = nil
 	t.have = false
+	t.seen = nil
 	if t.opts.Format == "" || t.opts.Format == FormatAuto {
 		t.format = ""
 	}
@@ -189,5 +208,16 @@ func (t *Tailer) pollJUnit(st os.FileInfo) {
 		return
 	}
 	t.last = parseJUnit(data, t.opts.Total)
+	if t.seen == nil {
+		t.seen = map[string]bool{}
+	}
+	for _, task := range t.last.Tasks {
+		key := task.Name + "\x00" + strconv.FormatFloat(task.DurationS, 'g', -1, 64)
+		if !t.seen[key] {
+			t.seen[key] = true
+			t.junit.add(task)
+		}
+	}
+	t.last.Tasks = nil
 	t.have = true
 }

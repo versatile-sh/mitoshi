@@ -44,6 +44,14 @@ type engineViewer struct {
 	eng *engine.Engine
 }
 
+func (e engineViewer) WorkflowText(ctx context.Context, run model.Run) (string, error) {
+	ws, ok := e.src.(model.WorkflowTextSource)
+	if !ok {
+		return "", errors.New("the source cannot read workflow files")
+	}
+	return ws.WorkflowText(ctx, run)
+}
+
 func (e engineViewer) RunView(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
 	run, err := e.src.GetRun(ctx, repo, id, attempt)
 	if err != nil {
@@ -58,7 +66,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var apiURL string
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&o.format, "format", "json", "output format: json or md")
+	fs.StringVar(&o.format, "format", "json", "output format: json, md or prompt")
 	fs.BoolVar(&o.summary, "summary", false, "append the Markdown to $GITHUB_STEP_SUMMARY")
 	fs.BoolVar(&o.comment, "comment", false, "upsert one pull request comment (needs pull-requests: write)")
 	fs.StringVar(&o.failOn, "fail-on", "", "exit 1 when a finding at or above this severity exists")
@@ -75,7 +83,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		extra--
 	}
 	if o.url == "" || extra > 0 {
-		_, _ = fmt.Fprintln(stderr, "usage: versatile-actions analyze <run-url> [--format json|md] [--summary] [--comment] [--fail-on severity] [--api-url url]")
+		_, _ = fmt.Fprintln(stderr, "usage: versatile-actions analyze <run-url> [--format json|md|prompt] [--summary] [--comment] [--fail-on severity] [--api-url url]")
 		return 2
 	}
 	if err := o.validate(); err != nil {
@@ -103,7 +111,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 }
 
 func (o options) validate() error {
-	if o.format != "json" && o.format != "md" {
+	if o.format != "json" && o.format != "md" && o.format != "prompt" {
 		return fmt.Errorf("unknown --format %q", o.format)
 	}
 	if _, ok := severityRank[o.failOn]; o.failOn != "" && !ok {
@@ -118,7 +126,17 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 		return err
 	}
 	md := Markdown(view)
-	if o.format == "md" {
+	if o.format == "prompt" {
+		in := PromptInput{View: view}
+		if wt, ok := v.(interface {
+			WorkflowText(context.Context, model.Run) (string, error)
+		}); ok {
+			in.WorkflowYAML, _ = wt.WorkflowText(ctx, view.Run)
+		}
+		if _, err := io.WriteString(stdout, Prompt(in)); err != nil {
+			return err
+		}
+	} else if o.format == "md" {
 		if _, err := io.WriteString(stdout, md); err != nil {
 			return err
 		}

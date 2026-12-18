@@ -118,14 +118,24 @@ type Sample struct {
 	OOMKills     int           `json:"oom_kills"`
 	Top          []Proc        `json:"top,omitempty"`
 	Progress     *TestProgress `json:"progress,omitempty"`
+	Overhead     *Overhead     `json:"overhead,omitempty"`
+}
+
+// Overhead is what the sampler process itself has used so far: CPUS is cumulative CPU seconds and RSSPeak is peak resident bytes.
+type Overhead struct {
+	CPUS    float64 `json:"cpu_s"`
+	RSSPeak uint64  `json:"rss_peak"`
 }
 
 // Proc is one of the heaviest processes at sample time; Name is the executable name only, never its arguments.
-// CPUPct is percent of one core (may exceed 100) and RSS is bytes.
+// CPUPct is percent of one core (may exceed 100), RSS is bytes and the I/O rates are bytes per second (0 when unknown).
 type Proc struct {
-	Name   string  `json:"name"`
-	CPUPct float64 `json:"cpu_pct"`
-	RSS    uint64  `json:"rss"`
+	Name       string  `json:"name"`
+	CPUPct     float64 `json:"cpu_pct"`
+	RSS        uint64  `json:"rss"`
+	IOReadBps  float64 `json:"io_read_bps,omitempty"`
+	IOWriteBps float64 `json:"io_write_bps,omitempty"`
+	PID        int     `json:"-"`
 }
 
 // TestProgress is what a test runner adapter reports about the step under way.
@@ -135,6 +145,22 @@ type TestProgress struct {
 	Total   int    `json:"total"`
 	Failed  int    `json:"failed"`
 	Current string `json:"current,omitempty"`
+	Tasks   []Task `json:"tasks,omitempty"`
+}
+
+// Task kinds a test runner adapter reports.
+const (
+	TaskPackage = "package"
+	TaskTest    = "test"
+	TaskTarget  = "target"
+)
+
+// Task is one package, test or plan target that finished since the previous sample; DurationS is its elapsed seconds.
+type Task struct {
+	Name      string  `json:"name"`
+	Kind      string  `json:"kind"`
+	DurationS float64 `json:"duration_s"`
+	Status    string  `json:"status"`
 }
 
 // Metric is one number with its unit: s, ms, ratio, pct, bytes, bps, count, usd or cores.

@@ -26,6 +26,7 @@ type Footprint struct {
 	OOMKills                    int
 	DiskFreeMin                 uint64
 	Test                        *model.TestProgress
+	Overhead                    *model.Overhead
 }
 
 type acc struct {
@@ -86,6 +87,9 @@ func Summarize(samples []model.Sample) Footprint {
 		if s.Progress != nil {
 			f.Test = s.Progress
 		}
+		if s.Overhead != nil {
+			f.Overhead = s.Overhead
+		}
 	}
 	if f.DiskFreeMin == ^uint64(0) {
 		f.DiskFreeMin = 0
@@ -144,6 +148,9 @@ func (f Footprint) Markdown(job string) string {
 	fmt.Fprintf(&b, "| Pressure (some avg10) | | %s |\n", pctCell(f.PSIPeak))
 	if f.DiskFreeMin > 0 {
 		fmt.Fprintf(&b, "| Disk free (lowest) | | %s |\n", humanBytes(f.DiskFreeMin))
+	}
+	if o := f.Overhead; o != nil {
+		fmt.Fprintf(&b, "| Sampler overhead | %.1f CPU s | peak %s |\n", o.CPUS, humanBytes(o.RSSPeak))
 	}
 	if f.OOMKills > 0 {
 		fmt.Fprintf(&b, "| OOM kills | | %d |\n", f.OOMKills)

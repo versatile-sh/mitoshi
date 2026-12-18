@@ -72,6 +72,7 @@ type linuxCollector struct {
 	prevRx    uint64
 	prevTx    uint64
 	prevProcs map[int]uint64
+	prevIO    map[int]procIO
 	curProcs  map[int]uint64
 	procBuf   []byte
 	have      bool
@@ -84,7 +85,7 @@ func newCollector(workspace string) Collector {
 		disk: openProc("/proc/diskstats"), net: openProc("/proc/net/dev"),
 		cgEvents: openProc("/sys/fs/cgroup/memory.events"), vmstat: openProc("/proc/vmstat"),
 		workspace: workspace, pageSize: uint64(os.Getpagesize()), clkTck: 100,
-		prevProcs: map[int]uint64{}, curProcs: map[int]uint64{}, first: true, procBuf: make([]byte, 2048),
+		prevProcs: map[int]uint64{}, prevIO: map[int]procIO{}, curProcs: map[int]uint64{}, first: true, procBuf: make([]byte, 2048),
 	}
 	for i, n := range []string{"cpu", "memory", "io"} {
 		c.psi[i] = openProc("/proc/pressure/" + n)
@@ -221,13 +222,38 @@ func (c *linuxCollector) topProcs(dt float64) []model.Proc {
 		if prev, seen := c.prevProcs[pid]; seen && dt > 0 && ps.ticks >= prev {
 			cpu = float64(ps.ticks-prev) / c.clkTck / dt * 100
 		}
-		n = insertTop(&top, n, model.Proc{Name: ps.comm, CPUPct: cpu, RSS: ps.rss})
+		n = insertTop(&top, n, model.Proc{Name: ps.comm, CPUPct: cpu, RSS: ps.rss, PID: pid})
 	}
 	c.prevProcs, c.curProcs = c.curProcs, c.prevProcs
+	c.readTopIO(top[:n], dt)
 	if !c.have {
 		return nil
 	}
 	return append([]model.Proc(nil), top[:n]...)
+}
+
+func (c *linuxCollector) readTopIO(top []model.Proc, dt float64) {
+	cur := make(map[int]procIO, len(top))
+	path := make([]byte, 0, 32)
+	for i := range top {
+		pid := top[i].PID
+		top[i].PID = 0
+		path = append(append(append(path[:0], "/proc/"...), strconv.Itoa(pid)...), "/io"...)
+		b, err := os.ReadFile(string(path))
+		if err != nil {
+			continue
+		}
+		pio, ok := parseProcIO(b)
+		if !ok {
+			continue
+		}
+		cur[pid] = pio
+		if prev, seen := c.prevIO[pid]; seen && dt > 0 && pio.read >= prev.read && pio.write >= prev.write {
+			top[i].IOReadBps = float64(pio.read-prev.read) / dt
+			top[i].IOWriteBps = float64(pio.write-prev.write) / dt
+		}
+	}
+	c.prevIO = cur
 }
 
 func insertTop(top *[topN]model.Proc, n int, p model.Proc) int {

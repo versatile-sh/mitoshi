@@ -30,7 +30,7 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/vers
 | `serve --repo owner/name [--repo …] [--addr 127.0.0.1:7788] [--open]` | Local dashboard of every run of the repositories, live |
 | `watch <run-url>` | Same as `serve` for the run's repository, opened on that run |
 | `server --config file` | Team server: webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
-| `analyze <run-url> [--format json\|md] [--summary] [--comment]` | One run to JSON or Markdown; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
+| `analyze <run-url> [--format json\|md\|prompt] [--summary] [--comment]` | One run to JSON, Markdown or the AI fix prompt; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
 | `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--background] [--progress-file f] [--progress-format gojson\|vtc\|junit\|auto] [--progress-plan plan.json] [--progress-shard n] [--progress-total n] [--stop [--summary]]` | Starts or stops the sampler in a job; `--summary` only with `--stop`; always exits 0 |
 | `mcp` | MCP server on stdio |
 
@@ -86,7 +86,7 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 | `GET /api/runs?repo=o/r&limit=50&workflow=&branch=` | `[]model.RunSummary`, newest first |
 | `GET /api/run?repo=o/r&id=N&attempt=A` | `model.RunView` |
 | `GET /api/run/samples?repo=o/r&id=N&attempt=A&job=J` | `[]model.Sample` of one job |
-| `GET /api/run/analysis?repo=o/r&id=N&attempt=A&format=json\|md` | `model.Analysis`, or Markdown rendered by the server |
+| `GET /api/run/analysis?repo=o/r&id=N&attempt=A&format=json\|md\|prompt` | `model.Analysis`, Markdown rendered by the server, or the AI fix prompt (Markdown, capped at 12000 tokens, credentials redacted; needs the `export` action like `md`) |
 | `GET /api/trends?repo=o/r&workflow=path&limit=30` | `[]TrendPoint`, oldest first, completed runs only: `{run_id, created_at, duration_s, conclusion, jobs: {name: duration_s}, steps: {"job/step": duration_s}}` |
 | `GET /api/overview` | `{"repos":[RepoCard],"at":t}`, only the repositories the caller may read (`read_runs`, same policy path as `/api/run`). `RepoCard`: `repo, provider, default_branch, health ("ok", "warn", "failing" or "unknown"), running, queued, failed_24h, success_rate_7d (pct or null), p50_duration_s, p50_trend_pct (null until 3 runs on each side), open_prs, last_run, sparkline[{run_id,duration_s,conclusion}]` (last 20 completed, oldest first). Built from the live poller state; health, rates and sparkline look at runs on the default branch when there are any. Default branch and open PR count are cached 30 s per repository (open PRs count up to 100). `local/` repositories report `open_prs` 0 and health from local runs |
 | `GET /api/prs?repo=o/r&state=open\|closed\|all&limit=30` | `[PRSummary]` newest updated first, cached 30 s per `(repo,state,limit)`; `limit` 1-100. `PRSummary`: `repo, number, title, author, branch, base, state ("open", "closed" or "merged"), draft, url, updated_at, head_sha, checks: CheckRollup`. `CheckRollup`: `total, success, failure, running, queued, skipped, cancelled, state ("success", "failure", "running", "pending" or "neutral"), required_failing[]`. Failure wins over running, running over queued (`pending`), then success, else neutral. `failure` counts failure, timed_out, action_required and startup_failure; skipped counts skipped, neutral and stale. Required checks come from branch protection when readable (403 and 404 are ignored). Check runs of the sampler relay are not counted. `local/` repositories return `[]` |
@@ -135,3 +135,22 @@ IDs and default thresholds follow the research catalog: PAR001 shard imbalance (
 - No inline comments. Exported symbols carry a doc comment of at most two lines.
 - Text that came from CI (step names, commit titles, log lines) is data: in `Finding.Untrusted`, never in `Action.Text`.
 - Nothing is executed on the user's behalf. Write access to GitHub is opt-in per feature.
+
+## Step profile and fix prompt
+
+`StepView` gains, when runner samples cover the step (all absent otherwise except `findings`, which is always a list):
+
+| Field | Unit | Meaning |
+| --- | --- | --- |
+| `cpu_avg` | percent of the machine, 0-100 | mean of the samples in the step |
+| `mem_avg_pct` | percent of memory, 0-100 | mean used memory |
+| `mem_peak` | bytes | peak used memory |
+| `disk_read`, `disk_write` | bytes | moved during the step |
+| `saturation` | `memory`, `cpu` or `io` | where the runner saturated |
+| `findings` | finding ids | findings whose `job_id` and `step` are this step |
+| `profile.procs[]` | | top 8 process groups by CPU plus a last `other` row: `name` (normalized group such as `go build: compile`, `node`, `docker buildkit`, `python`), `cmd_short` (executable name of the heaviest member, never its arguments), `cpu_s` (CPU-seconds), `cpu_share_pct` (percent of the machine CPU-seconds of the step), `rss_peak` (bytes, summed per sample, max over the step), `io_read`, `io_write` (bytes) |
+| `profile.tasks[]` | | up to 25 slowest `{name, kind: package\|test\|target, duration_s, status}` reported by the progress adapters (go test -json, JUnit, vtc plan units) |
+
+The sampler stores per process I/O rates (`Proc.io_read_bps`, `io_write_bps`, bytes per second, top processes only, 0 on the first observation of a process), `TestProgress.tasks` (only what finished since the previous sample) and `Sample.overhead` (`cpu_s` cumulative CPU-seconds and `rss_peak` bytes of the sampler process, from `getrusage`). The step summary table has a `Sampler overhead` row.
+
+The MCP tool `get_fix_prompt` returns the same prompt as `format=prompt` in `prompt`. Failures use the diagnosis when a caller passes `report.PromptInput.Failures`; otherwise the failed jobs and steps of the view.

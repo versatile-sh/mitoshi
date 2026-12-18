@@ -246,3 +246,32 @@ func cpuDelta(prev, cur cpuTimes) (cpuRates, bool) {
 		steal:  pct(float64(cur.steal-prev.steal), total),
 	}, true
 }
+
+type procIO struct{ read, write uint64 }
+
+func parseProcIO(b []byte) (procIO, bool) {
+	var out procIO
+	found := 0
+	for _, line := range bytes.Split(b, []byte{'\n'}) {
+		k, v, ok := bytes.Cut(line, []byte{':'})
+		if !ok {
+			continue
+		}
+		var dst *uint64
+		switch string(k) {
+		case "read_bytes":
+			dst = &out.read
+		case "write_bytes":
+			dst = &out.write
+		default:
+			continue
+		}
+		n, err := strconv.ParseUint(string(bytes.TrimSpace(v)), 10, 64)
+		if err != nil {
+			return procIO{}, false
+		}
+		*dst = n
+		found++
+	}
+	return out, found == 2
+}

@@ -194,12 +194,12 @@ func (s *Server) loadSamples(ctx context.Context, run model.Run) map[int64][]mod
 
 func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 	format := r.URL.Query().Get("format")
-	if format != "" && format != "json" && format != "md" {
+	if format != "" && format != "json" && format != "md" && format != "prompt" {
 		writeProblem(w, r, http.StatusBadRequest, "invalid format")
 		return
 	}
 	action := ActionReadAnalysis
-	if format == "md" {
+	if format == "md" || format == "prompt" {
 		action = ActionExport
 	}
 	v, ok := s.view(w, r, action)
@@ -209,6 +209,19 @@ func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 	if format == "md" {
 		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
 		_, _ = w.Write([]byte(report.Markdown(v)))
+		return
+	}
+	if format == "prompt" {
+		in := report.PromptInput{View: v}
+		if wt, ok := s.deps.Workflows.(model.WorkflowTextSource); ok && !(s.opt.LocalRuns && isLocalRepo(v.Run.Repo)) {
+			text, err := wt.WorkflowText(r.Context(), v.Run)
+			if err != nil {
+				s.log.Warn("workflow text unavailable", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
+			}
+			in.WorkflowYAML = text
+		}
+		w.Header().Set("Content-Type", "text/markdown; charset=utf-8")
+		_, _ = w.Write([]byte(report.Prompt(in)))
 		return
 	}
 	writeJSON(w, http.StatusOK, v.Analysis)

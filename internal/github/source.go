@@ -22,6 +22,7 @@ type source struct {
 	c   *Client
 	now func() time.Time
 	tmo *timeoutCache
+	txt textCache
 }
 
 // NewSource returns the model.Source for GitHub backed by c.
