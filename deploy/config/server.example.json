@@ -22,7 +22,7 @@
   "session_key_env": "MITOSHI_SESSION_KEY",
   "oidc": {
     "issuer": "https://token.actions.githubusercontent.com",
-    "audience": "https://actions.example.org"
+    "audience": "mitoshi"
   },
   "ai": {
     "enabled": false,

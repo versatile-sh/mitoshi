@@ -15,17 +15,17 @@ permissions:
   actions: read
 
 steps:
-  - uses: versatile-sh/mitoshi/action@main
+  - uses: versatile-sh/mitoshi/action@<commit-sha>
     with:
       setup-go: "true"
   - run: go test -json ./... | tee test.json
-  - uses: versatile-sh/mitoshi/action@main
+  - uses: versatile-sh/mitoshi/action@<commit-sha>
     if: always()
     with:
       command: stop
 ```
 
-With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the release, checks its SHA-256 against `checksums.txt`, runs `gh attestation verify` when `gh` is installed, and caches the binary in the tool cache keyed by version and platform. It builds from source only when the download or a check fails. Without `version` the action builds the sampler with Go. The job needs Go on the path, or set `setup-go: "true"`. With a prebuilt `mitoshi` on `PATH` it builds nothing.
+With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the release, checks its SHA-256 against `checksums.txt`, runs `gh attestation verify` when `gh` is installed, and caches the binary in the tool cache keyed by version and platform. It builds from source only when the download or a check fails. Without `version` the action builds the sampler with Go. The job needs Go on the path, or set `setup-go: "true"`. With `version` empty and a prebuilt `mitoshi` on `PATH` it builds nothing; with `version` set, the requested release always wins over `PATH`. Pin the action to a full commit SHA (or a release tag once one exists), never to a branch: the action runs with your job token and `id-token: write`. When `gh` is not installed the download is checked against `checksums.txt` only (integrity, not authenticity).
 
 ## Inputs
 
@@ -35,6 +35,7 @@ With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the
 | `step` | empty | with `command: mark`, the exact name of the step that runs next; its samples carry the name and the footprint per step uses it instead of GitHub timestamps |
 | `relay` | `none` | `checkrun`, `otlp` or `none` |
 | `endpoint` | | ingest server URL, for `otlp` |
+| `audience` | `mitoshi` | OIDC audience of the token, for `otlp`; must equal `oidc.audience` of the server |
 | `interval` | `2s` | time between samples |
 | `progress-file` | | file the test runner tees its output into |
 | `progress-format` | `auto` | `gojson`, `vtc`, `junit` or `auto` |
@@ -57,7 +58,7 @@ With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the
 
 - `none`: the NDJSON file and the artifact only.
 - `checkrun`: one check run per job named `mitoshi sampler · <job>`, updated every 30 s with the downsampled series (peaks kept).
-- `otlp`: NDJSON batches every 5 s to `<endpoint>/api/ingest`, authenticated with the job's OIDC token (audience `mitoshi`).
+- `otlp`: NDJSON batches every 5 s to `<endpoint>/api/ingest`, authenticated with the job's OIDC token. Its audience is the `audience` input (default `mitoshi`) and must equal `oidc.audience` of the server, or every batch gets a 401.
 
 The sampler reads counters, the name of each process and its memory. It never records process arguments or environment.
 

@@ -17,7 +17,10 @@ import (
 // IngestTokenEnv names the variable that replaces the OIDC token in local mode.
 const IngestTokenEnv = "MITOSHI_INGEST_TOKEN"
 
-// Audience is the OIDC audience the ingest endpoint expects.
+// AudienceEnv names the variable that overrides the OIDC audience of the sampler token.
+const AudienceEnv = "MITOSHI_AUDIENCE"
+
+// Audience is the default OIDC audience, equal to the server default of oidc.audience.
 const Audience = "mitoshi"
 
 const refreshBefore = 60 * time.Second
@@ -34,6 +37,7 @@ func (t staticToken) Token(context.Context) (string, error) { return string(t), 
 type oidcToken struct {
 	requestURL   string
 	requestToken string
+	audience     string
 	client       *http.Client
 	now          func() time.Time
 	mu           sync.Mutex
@@ -41,8 +45,8 @@ type oidcToken struct {
 	exp          time.Time
 }
 
-// NewTokenSource returns the token from IngestTokenEnv when set, else an OIDC source for the Actions runtime variables.
-func NewTokenSource(getenv func(string) string, client *http.Client, now func() time.Time) (TokenSource, error) {
+// NewTokenSource returns the token from IngestTokenEnv when set, else an OIDC source for the Actions runtime variables; an empty audience means Audience.
+func NewTokenSource(getenv func(string) string, client *http.Client, now func() time.Time, audience string) (TokenSource, error) {
 	if t := getenv(IngestTokenEnv); t != "" {
 		return staticToken(t), nil
 	}
@@ -50,7 +54,10 @@ func NewTokenSource(getenv func(string) string, client *http.Client, now func() 
 	if u == "" || rt == "" {
 		return nil, errors.New("no OIDC token available: grant id-token: write or set " + IngestTokenEnv)
 	}
-	return &oidcToken{requestURL: u, requestToken: rt, client: client, now: now}, nil
+	if audience == "" {
+		audience = Audience
+	}
+	return &oidcToken{requestURL: u, requestToken: rt, audience: audience, client: client, now: now}, nil
 }
 
 func (o *oidcToken) Token(ctx context.Context) (string, error) {
@@ -63,7 +70,7 @@ func (o *oidcToken) Token(ctx context.Context) (string, error) {
 	if strings.Contains(o.requestURL, "?") {
 		sep = "&"
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, o.requestURL+sep+"audience="+url.QueryEscape(Audience), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, o.requestURL+sep+"audience="+url.QueryEscape(o.audience), nil)
 	if err != nil {
 		return "", err
 	}

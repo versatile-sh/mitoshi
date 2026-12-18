@@ -24,6 +24,7 @@ type config struct {
 	out            string
 	relay          string
 	endpoint       string
+	audience       string
 	background     bool
 	stop           bool
 	summary        bool
@@ -61,7 +62,7 @@ func (c config) logFile(getenv func(string) string) string {
 func (c config) childArgs() []string {
 	a := []string{"--interval", c.interval.String(), "--out", c.out, "--relay", c.relay, "--progress-format", c.progressFormat,
 		"--progress-total", strconv.Itoa(c.progressTotal), "--progress-shard", strconv.Itoa(c.progressShard)}
-	for _, kv := range [][2]string{{"--endpoint", c.endpoint}, {"--progress-file", c.progressFile}, {"--progress-plan", c.progressPlan}} {
+	for _, kv := range [][2]string{{"--endpoint", c.endpoint}, {"--audience", c.audience}, {"--progress-file", c.progressFile}, {"--progress-plan", c.progressPlan}} {
 		if kv[1] != "" {
 			a = append(a, kv[0], kv[1])
 		}
@@ -77,6 +78,7 @@ func parseFlags(args []string, getenv func(string) string, stderr io.Writer) (co
 	fs.StringVar(&c.out, "out", filepath.Join(tempDir(getenv), "mitoshi-samples.ndjson"), "NDJSON file the samples are written to")
 	fs.StringVar(&c.relay, "relay", "none", "live relay: checkrun, otlp or none")
 	fs.StringVar(&c.endpoint, "endpoint", "", "ingest server URL for the otlp relay")
+	fs.StringVar(&c.audience, "audience", getenv(AudienceEnv), "OIDC audience of the ingest token; must equal oidc.audience of the server (default mitoshi)")
 	fs.BoolVar(&c.background, "background", false, "detach and return at once")
 	fs.BoolVar(&c.stop, "stop", false, "stop the background sampler and flush")
 	fs.BoolVar(&c.summary, "summary", false, "with --stop, append the footprint to the step summary")

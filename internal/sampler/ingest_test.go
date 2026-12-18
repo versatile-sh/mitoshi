@@ -155,7 +155,7 @@ func TestOIDCTokenFetchCachesAndRefreshesBeforeExpiry(t *testing.T) {
 	}))
 	t.Cleanup(ts.Close)
 	env := map[string]string{"ACTIONS_ID_TOKEN_REQUEST_URL": ts.URL + "/token?api-version=2", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "req-tok"}
-	src, err := NewTokenSource(func(k string) string { return env[k] }, ts.Client(), clk.now)
+	src, err := NewTokenSource(func(k string) string { return env[k] }, ts.Client(), clk.now, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,14 +187,14 @@ func TestTokenSourceEnvOverrideAndMissing(t *testing.T) {
 			return "local"
 		}
 		return ""
-	}, nil, newClock().now)
+	}, nil, newClock().now, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if tok, _ := src.Token(context.Background()); tok != "local" {
 		t.Fatalf("token = %q", tok)
 	}
-	if _, err := NewTokenSource(func(string) string { return "" }, nil, newClock().now); err == nil {
+	if _, err := NewTokenSource(func(string) string { return "" }, nil, newClock().now, ""); err == nil {
 		t.Fatal("missing OIDC variables accepted")
 	}
 }
@@ -279,5 +279,31 @@ func TestIngestKeepsUnsentChunksWhenOneFails(t *testing.T) {
 	r.flush(context.Background())
 	if len(r.queue) != ingestChunk*2 || r.queue[0].Seq != ingestChunk {
 		t.Fatalf("queue = %d first seq %d", len(r.queue), r.queue[0].Seq)
+	}
+}
+
+func TestTokenSourceUsesConfiguredAudience(t *testing.T) {
+	t.Parallel()
+	var mu sync.Mutex
+	var query string
+	ts := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		query = r.URL.RawQuery
+		mu.Unlock()
+		fmt.Fprintf(w, `{"value":%q}`, jwt(time.Now().Add(10*time.Minute).Unix()))
+	}))
+	t.Cleanup(ts.Close)
+	env := map[string]string{"ACTIONS_ID_TOKEN_REQUEST_URL": ts.URL + "/token", "ACTIONS_ID_TOKEN_REQUEST_TOKEN": "req-tok"}
+	src, err := NewTokenSource(func(k string) string { return env[k] }, ts.Client(), time.Now, "https://mitoshi.example.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := src.Token(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !strings.Contains(query, "audience=https%3A%2F%2Fmitoshi.example.org") {
+		t.Fatalf("query = %q", query)
 	}
 }

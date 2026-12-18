@@ -28,6 +28,6 @@ data:
       "session_key_env": "MITOSHI_SESSION_KEY",
       "oidc": {
         "issuer": {{ .Values.config.oidc.issuer | quote }},
-        "audience": {{ .Values.config.oidc.audience | default .Values.config.publicURL | quote }}
+        "audience": {{ .Values.config.oidc.audience | default "mitoshi" | quote }}
       }
     }

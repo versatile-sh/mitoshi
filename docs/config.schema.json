@@ -54,6 +54,14 @@
         }
       }
     },
+    "cost": {
+      "description": "Price per runner-minute by runner label, in your currency; used by the cost estimates.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prices": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } }
+      }
+    },
     "repos": {
       "description": "Repositories a local serve follows at start, as owner/name. Merged with --repo.",
       "type": "array",

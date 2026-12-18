@@ -81,7 +81,7 @@ CI text reaches a model only inside the tool-result envelope of `internal/ai/env
 `GET /api/admin/compliance` returns the build version and commit (ldflags, else Go build info), the Go version, the provenance status, the SBOM summary, the dependency policy and the review links.
 
 - Version, commit and provenance: set at link time with `-ldflags "-X github.com/versatile-sh/mitoshi/internal/server.buildVersion=1.2.3 -X .../server.buildCommit=<sha> -X .../server.buildProvenance=<attestation url>"`. `declared` means the build says it has provenance; verify it with [VERIFY.md](VERIFY.md). The server cannot verify itself.
-- SBOM: a release build copies its CycloneDX file to `internal/server/sbom.cdx.json` and builds with `-tags sbom`, which embeds it. The summary counts components and licences. Without the tag the page says "not embedded in dev builds".
+- SBOM: a build with `-tags sbom` and the CycloneDX file at `internal/server/sbom.cdx.json` embeds it and the summary counts components and licences. The release archives do not do this yet: they ship the SBOM files next to the binary, and the page says "not embedded" for them.
 - Dependency policy: permissive licences only (MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC), no copyleft, standard library first. The module list comes from the binary's build information; the per-package review is [DEPENDENCIES.md](DEPENDENCIES.md).
 
 This is evidence to review, not a certification; see [SECURITY-HOMOLOGATION.md](SECURITY-HOMOLOGATION.md).
