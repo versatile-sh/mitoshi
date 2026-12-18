@@ -1,0 +1,79 @@
+package model
+
+import (
+	"context"
+	"time"
+)
+
+// ListOptions filters a runs listing.
+type ListOptions struct {
+	Workflow string
+	Branch   string
+	Status   string
+	Limit    int
+}
+
+// Source reads runs from one CI provider; every method is read-only and safe to poll.
+type Source interface {
+	Provider() string
+	ListRuns(ctx context.Context, repo string, opt ListOptions) ([]Run, error)
+	GetRun(ctx context.Context, repo string, id int64, attempt int) (Run, error)
+	History(ctx context.Context, run Run, n int) ([]Run, error)
+}
+
+// SampleSource returns the runner samples of the jobs of a run, possibly empty.
+type SampleSource interface {
+	Samples(ctx context.Context, run Run) (map[int64][]Sample, error)
+}
+
+// Input is everything a detector or the view builder may read; Now is explicit so results are reproducible.
+type Input struct {
+	Run     Run
+	History []Run
+	Samples map[int64][]Sample
+	Now     time.Time
+	Config  Config
+}
+
+// Detector turns an Input into findings without side effects.
+type Detector interface {
+	ID() string
+	Needs() []string
+	Detect(in Input) []Finding
+}
+
+// Config holds detector thresholds and prices; zero values mean the documented defaults.
+type Config struct {
+	ShardRatio        float64            `json:"shard_ratio"`
+	ShardMinGapS      float64            `json:"shard_min_gap_s"`
+	TimeoutRatio      float64            `json:"timeout_ratio"`
+	DominantStepRatio float64            `json:"dominant_step_ratio"`
+	QueueMinS         float64            `json:"queue_min_s"`
+	RegressionPct     float64            `json:"regression_pct"`
+	RegressionMinS    float64            `json:"regression_min_s"`
+	HistoryRuns       int                `json:"history_runs"`
+	PricePerMinute    map[string]float64 `json:"price_per_minute"`
+	BudgetUSD         float64            `json:"budget_usd"`
+}
+
+// Store keeps runs, samples and findings; implementations are in-memory, SQLite or Postgres.
+type Store interface {
+	PutRun(ctx context.Context, r Run) error
+	GetRun(ctx context.Context, ref RunRef) (Run, bool, error)
+	ListRuns(ctx context.Context, repo string, opt ListOptions) ([]Run, error)
+	PutSamples(ctx context.Context, ref RunRef, s []Sample) error
+	Samples(ctx context.Context, ref RunRef) (map[int64][]Sample, error)
+	PutAnalysis(ctx context.Context, a Analysis) error
+	Audit(ctx context.Context, e AuditEntry) error
+	Prune(ctx context.Context, before time.Time) (int, error)
+	Close() error
+}
+
+// AuditEntry records who did what in server mode.
+type AuditEntry struct {
+	T      time.Time `json:"t"`
+	Actor  string    `json:"actor"`
+	Action string    `json:"action"`
+	Target string    `json:"target"`
+	Detail string    `json:"detail,omitempty"`
+}
