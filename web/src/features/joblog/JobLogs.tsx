@@ -5,7 +5,7 @@ import { problemOf } from '../../model/problem'
 import type { JobView, RunView } from '../../model/types'
 import { ErrorState, Skeleton } from '../../ui'
 import { useDiagnosisQuery } from '../diagnosis/api'
-import { useLogsQuery } from './api'
+import { useJobLogQuery } from './api'
 import { LogView, type LogLink } from './LogView'
 import { NotReady } from './NotReady'
 import { parseLog } from './parse'
@@ -29,7 +29,7 @@ export const JobLogs = ({
   const runKey = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const running = job.status === 'in_progress'
   const waiting = job.status !== 'completed'
-  const { data, error, isLoading } = useLogsQuery(
+  const { data, error, isLoading } = useJobLogQuery(
     { ...runKey, job: job.id, phase: waiting ? 'running' : 'done' },
     { ...poll(waiting && mode !== 'demo' ? 5000 : 0) },
   )

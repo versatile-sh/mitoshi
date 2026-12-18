@@ -8,7 +8,7 @@ type LogsArg = { query: string; since: string; until?: string; limit: number }
 
 const logsApi = api.injectEndpoints({
   endpoints: (b) => ({
-    logs: b.query<LogSearch, LogsArg>({
+    logSearch: b.query<LogSearch, LogsArg>({
       query: ({ query, since, until, limit }) => ({ path: 'logs', params: { query, since, until, limit } }),
       transformResponse: (body: unknown) => readLogSearch(body),
       providesTags: ['Live'],
@@ -16,9 +16,9 @@ const logsApi = api.injectEndpoints({
   }),
 })
 
-export const { useLogsQuery } = logsApi
+export const { useLogSearchQuery } = logsApi
 
 export const useLogs = (query: string) => {
   const time = useTimeRange()
-  return useLogsQuery({ query, ...timeQuery(time), limit: LOG_LIMIT })
+  return useLogSearchQuery({ query, ...timeQuery(time), limit: LOG_LIMIT })
 }

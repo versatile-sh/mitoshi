@@ -1,6 +1,13 @@
 import { lazy, Suspense, useState, type ComponentType, type HTMLAttributes } from 'react'
+import { Boundary } from './Boundary'
 
 type Loader<P> = () => Promise<ComponentType<P>>
+
+const retryable = <P extends object>(load: Loader<P>) => {
+  const make = () => lazy(() => load().then((component) => ({ default: component })))
+  let current = make()
+  return { get: () => current, renew: (): void => void (current = make()) }
+}
 
 /** Mounts a `lazyTrigger` implementation already open, so the click that loaded it is not lost. */
 export type OpenOnMount = { openOnMount?: boolean }
@@ -13,14 +20,17 @@ export type Gate = {
 
 /** An overlay driven by an `open` prop: its chunk is fetched the first time it opens, then it stays mounted for the exit. */
 export const lazyOverlay = <P extends { open: boolean }>(load: Loader<P>) => {
-  const Impl = lazy(() => load().then((component) => ({ default: component })))
+  const impl = retryable(load)
   const Overlay = (props: P) => {
     const [armed, setArmed] = useState(props.open)
     if (props.open && !armed) setArmed(true)
+    const Impl = impl.get()
     return armed ? (
-      <Suspense fallback={null}>
-        <Impl {...props} />
-      </Suspense>
+      <Boundary fallback={null} resetKey={props.open} onError={impl.renew}>
+        <Suspense fallback={null}>
+          <Impl {...props} />
+        </Suspense>
+      </Boundary>
     ) : null
   }
   return Overlay
@@ -32,7 +42,7 @@ export const lazyTrigger = <P extends object>(
   Static: ComponentType<P & { gate: Gate }>,
   useEager: (props: P) => boolean = () => false,
 ) => {
-  const Impl = lazy(() => load().then((component) => ({ default: component })))
+  const impl = retryable(load)
   const prefetch = (): void => void load().catch(() => undefined)
   const Trigger = (props: P) => {
     const eager = useEager(props)
@@ -43,10 +53,14 @@ export const lazyTrigger = <P extends object>(
       open: () => setArmed('open'),
     }
     if (armed === 'idle') return <Static {...props} gate={gate} />
+    const Impl = impl.get()
+    const fallback = <Static {...props} gate={gate} />
     return (
-      <Suspense fallback={<Static {...props} gate={gate} />}>
-        <Impl {...props} openOnMount={armed === 'open'} />
-      </Suspense>
+      <Boundary fallback={fallback} resetKey={armed} onError={impl.renew}>
+        <Suspense fallback={fallback}>
+          <Impl {...props} openOnMount={armed === 'open'} />
+        </Suspense>
+      </Boundary>
     )
   }
   return Trigger

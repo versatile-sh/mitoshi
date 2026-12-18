@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import { Provider } from 'react-redux'
+import { setupListeners } from '@reduxjs/toolkit/query'
 import { setTransport } from './api/api'
 import { createTransport, detectMode } from './api/transport'
 import { App } from './app/App'
@@ -8,27 +9,39 @@ import { createStore } from './app/store'
 import { syncRouteToStore } from './app/routeSync'
 import { restoreScroll } from './app/scroll'
 import { setRepo } from './app/uiSlice'
+import { Boundary } from './ui/Boundary'
+import { CrashState } from './ui/CrashState'
 import './ui/tokens.css'
 import './ui/base.css'
 import './ui/kit.css'
 import './ui/motion.css'
 
-const boot = async () => {
+const mount = () => {
+  const el = document.getElementById('root')
+  return el ? createRoot(el) : null
+}
+
+const boot = async (root: Root) => {
   const config = await detectMode()
   setTransport(createTransport(config.mode))
   const store = createStore()
+  setupListeners(store.dispatch)
   store.dispatch(setRepo(config.repos[0] ?? ''))
   syncRouteToStore(store)
   restoreScroll()
-  const root = document.getElementById('root')
-  if (!root) return
-  createRoot(root).render(
+  root.render(
     <StrictMode>
-      <Provider store={store}>
-        <App config={config} />
-      </Provider>
+      <Boundary fallback={({ error }) => <CrashState error={error} scope="app" />}>
+        <Provider store={store}>
+          <App config={config} />
+        </Provider>
+      </Boundary>
     </StrictMode>,
   )
 }
 
-void boot()
+const root = mount()
+if (root)
+  boot(root).catch((error: unknown) => {
+    root.render(<CrashState error={error} scope="app" />)
+  })
