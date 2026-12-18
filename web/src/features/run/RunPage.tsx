@@ -6,6 +6,8 @@ import { selectJob } from '../../app/uiSlice'
 import { useNow } from '../../lib/now'
 import { Header, LivePill } from '../../shell/Header'
 import { Cell, Empty, Skeleton } from '../../ui'
+import { CanvasView } from '../canvas/CanvasView'
+import { useRunViewPref, ViewToggle } from '../canvas/viewPref'
 import { Coverage } from './Coverage'
 import { drift, jobs } from './derive'
 import { Findings } from './Findings'
@@ -24,6 +26,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
   const live = useLiveRun(key)
   const now = useNow()
   const selected = useAppSelector((s) => s.ui.selectedJob)
+  const [layout, setLayout] = useRunViewPref()
 
   const crumbs = (
     <>
@@ -65,18 +68,29 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
       <Header crumbs={crumbs} live={<LivePill state={live} mode={mode} />} />
       <main className="page run-page">
         <RunHead view={view} drift={d} />
-        <div className="bento">
-          <Timeline
-            view={view}
-            drift={d}
-            selected={job?.id ?? null}
-            onSelect={(id) => dispatch(selectJob(id))}
-          />
-          <Findings view={view} onSelect={(id) => dispatch(selectJob(id))} />
-          {job ? <JobPanel key={job.id} view={view} job={job} drift={d} mode={mode} /> : null}
-          <Shards view={view} />
-          <Coverage view={view} />
-        </div>
+        <ViewToggle value={layout} onChange={setLayout} />
+        {layout === 'canvas' ? (
+          <>
+            <CanvasView view={view} drift={d} />
+            <div className="bento">
+              <Shards view={view} />
+              <Coverage view={view} />
+            </div>
+          </>
+        ) : (
+          <div className="bento">
+            <Timeline
+              view={view}
+              drift={d}
+              selected={job?.id ?? null}
+              onSelect={(id) => dispatch(selectJob(id))}
+            />
+            <Findings view={view} onSelect={(id) => dispatch(selectJob(id))} />
+            {job ? <JobPanel key={job.id} view={view} job={job} drift={d} mode={mode} /> : null}
+            <Shards view={view} />
+            <Coverage view={view} />
+          </div>
+        )}
       </main>
     </>
   )
