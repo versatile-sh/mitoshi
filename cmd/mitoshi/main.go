@@ -30,6 +30,7 @@ func commands() []command {
 		{"serve", "local live dashboard for one or more repositories", server.MainServe},
 		{"watch", "local live dashboard opened on one run URL", server.MainWatch},
 		{"server", "team server: webhooks, GitHub App, storage, access control", server.MainServer},
+		{"login", "sign in to a team server with GitHub (device flow)", server.MainLogin},
 		{"analyze", "analyze one run and print JSON or Markdown", report.Main},
 		{"sample", "sample the runner inside a job and relay it live", sampler.Main},
 		{"run", "run commands or a workflow job locally and record them", local.Main},

@@ -69,6 +69,7 @@ type Options struct {
 	LocalRuns      bool
 	Actions        *config.Config
 	Retention      *Sweeper
+	LocalUser      string
 }
 
 // Server is the HTTP surface of mitoshi.
@@ -167,10 +168,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	if s.opt.Auth != nil {
 		mux.HandleFunc("GET /auth/login", s.handleLogin)
+		mux.HandleFunc("GET /auth/login/{provider}", s.handleLogin)
 		mux.HandleFunc("GET /auth/callback", s.handleCallback)
+		mux.HandleFunc("GET /auth/callback/{provider}", s.handleCallback)
 		mux.HandleFunc("POST /auth/logout", s.handleLogout)
 		s.governanceRoutes(mux)
-		if s.opt.Auth.IDP != nil {
+		s.mountAccess(mux)
+		if s.opt.Auth.hasIDP() {
 			mux.HandleFunc("GET /auth/link", s.handleLink)
 			mux.HandleFunc("GET /auth/link/callback", s.handleLinkCallback)
 		}

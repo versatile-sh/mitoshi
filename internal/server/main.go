@@ -185,8 +185,10 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	var remoteSamples model.SampleSource = disabledSource{}
 	var rate func() int
 	var prs model.PRSource
+	var localLogin string
 	if token != "" {
 		client := github.NewClient(token, f.apiURL)
+		localLogin = localUser(ctx, client)
 		remoteSrc, remoteSamples, rate = github.NewDiagSource(github.NewSource(client), client, nil), sampler.GitHubSamples(client), client.RateRemaining
 		prs = github.NewPRSource(client)
 	}
@@ -211,7 +213,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true, Actions: act.cfg}
+	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin}
 	if loopback {
 		opt.HostPort = port
 	} else {

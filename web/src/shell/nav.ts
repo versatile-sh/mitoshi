@@ -189,6 +189,8 @@ export const navIdOf = (r: Route): NavId => {
       return 'runs'
     case 'pr':
       return 'prs'
+    case 'login':
+      return 'overview'
     default:
       return r.name
   }

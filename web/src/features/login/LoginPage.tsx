@@ -1,0 +1,77 @@
+import { useConfig } from '../../app/config'
+import { Logo, Wordmark } from '../../shell/Logo'
+import { Banner, Empty, ErrorState, Icon, Skeleton, type IconName } from '../../ui'
+import { useProvidersQuery } from './api'
+import { loginErrorText, type AuthProvider } from './read'
+import './login.css'
+
+const iconOf = (kind: string): IconName => (kind === 'github' ? 'code' : 'key')
+
+const Providers = ({ providers }: { providers: AuthProvider[] }) => (
+  <ul className="lg-providers">
+    {providers.map((p) => (
+      <li key={p.id}>
+        <a className="btn btn-secondary lg-provider" href={p.url}>
+          <Icon name={iconOf(p.kind)} />
+          <span className="btn-label">Continue with {p.name}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+)
+
+const Link = () => (
+  <div className="lg-link">
+    <p>
+      You are signed in with your company identity. Link your GitHub account so mitoshi can show only the
+      repositories you can read.
+    </p>
+    <a className="btn btn-primary lg-provider" href="/auth/link">
+      <Icon name="link" />
+      <span className="btn-label">Link GitHub account</span>
+    </a>
+  </div>
+)
+
+const Body = ({ linkPending }: { linkPending: boolean }) => {
+  const { data, isLoading, isError, error, refetch } = useProvidersQuery()
+  if (linkPending) return <Link />
+  if (isLoading) return <Skeleton lines={3} />
+  if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />
+  if (!data || data.length === 0)
+    return <Empty title="No sign-in method">This server has no identity provider configured.</Empty>
+  return <Providers providers={data} />
+}
+
+/** Full-page sign-in: the product mark, one button per configured identity provider and the reason of a failed attempt. */
+export const LoginPage = ({ error }: { error?: string }) => {
+  const config = useConfig()
+  const reason = loginErrorText(error)
+  const signedIn = Boolean(config.user) && config.user !== 'sso'
+  return (
+    <main className="lg-page">
+      <section className="lg-card" aria-labelledby="lg-title">
+        <header className="lg-head">
+          <Logo size={40} />
+          <Wordmark />
+        </header>
+        <h1 id="lg-title" className="lg-title">
+          {signedIn ? `Signed in as ${config.user}` : 'Sign in'}
+        </h1>
+        {reason ? <Banner tone="danger">{reason}</Banner> : null}
+        {signedIn ? (
+          <a className="btn btn-primary lg-provider" href="#/">
+            <Icon name="arrow-right" />
+            <span className="btn-label">Open the dashboard</span>
+          </a>
+        ) : (
+          <Body linkPending={config.user === 'sso'} />
+        )}
+        <p className="lg-note muted">
+          You see the repositories your GitHub account can read, and nothing else. From a terminal, run{' '}
+          <code className="mono">mitoshi login --server {location.origin}</code>.
+        </p>
+      </section>
+    </main>
+  )
+}

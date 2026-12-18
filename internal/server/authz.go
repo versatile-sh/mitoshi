@@ -19,7 +19,7 @@ type PolicyAuthorizer struct {
 }
 
 func subjectOf(u User) Subject {
-	return Subject{Login: u.Login, Email: u.Email, Groups: u.Groups, Claims: u.Claims}
+	return Subject{Login: u.Login, Email: u.Email, Groups: u.Groups, Claims: u.Claims, Grants: u.Grants}
 }
 
 // Authorize applies the live GitHub permission first, then the policy; both must allow.
@@ -56,11 +56,15 @@ func (s *Server) auditDecision(ctx context.Context, u User, action Action, targe
 }
 
 func (s *Server) userOf(sess *session) User {
-	return User{Login: sess.login, Sub: sess.sub, Email: sess.email, Groups: sess.groups, Claims: sess.claims, token: sess.token}
+	return User{Login: sess.login, Sub: sess.sub, Email: sess.email, Groups: sess.groups, Claims: sess.claims, Grants: sess.grants, token: sess.token}
 }
 
 func (s *Server) check(r *http.Request, repo string, actions ...Action) (int, string) {
-	sess, ok := s.opt.Auth.session(r)
+	return s.checkWith(r, repo, true, actions...)
+}
+
+func (s *Server) checkWith(r *http.Request, repo string, audit bool, actions ...Action) (int, string) {
+	sess, ok := s.liveSession(r)
 	if !ok {
 		return http.StatusUnauthorized, "login required"
 	}
@@ -88,7 +92,9 @@ func (s *Server) check(r *http.Request, repo string, actions ...Action) (int, st
 		if err != nil {
 			d = Decision{Rule: "authorizer-error", Reason: "authorizer failed"}
 		}
-		s.auditDecision(r.Context(), user, a, repo, d)
+		if audit {
+			s.auditDecision(r.Context(), user, a, repo, d)
+		}
 		if !d.Allow {
 			return http.StatusNotFound, "not found"
 		}

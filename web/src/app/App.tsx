@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import type { AppConfig } from '../model/types'
+import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
@@ -25,6 +26,7 @@ const FailuresPage = lazy(() =>
 const InsightsPage = lazy(() =>
   import('../features/insights/InsightsPage').then((m) => ({ default: m.InsightsPage })),
 )
+const LoginPage = lazy(() => import('../features/login/LoginPage').then((m) => ({ default: m.LoginPage })))
 const LocalPage = lazy(() => import('../features/local/LocalPage').then((m) => ({ default: m.LocalPage })))
 const LogsPage = lazy(() => import('../features/logs/LogsPage').then((m) => ({ default: m.LogsPage })))
 const PrPage = lazy(() => import('../features/prs/PrPage').then((m) => ({ default: m.PrPage })))
@@ -86,6 +88,14 @@ export const App = ({ config }: { config: AppConfig }) => {
   const hash = useHash()
   const fallback = useAppSelector((s) => s.ui.repo)
   const route = parseRoute(hash, fallback)
+  if (route.name === 'login' || loginRequired(config))
+    return (
+      <ConfigProvider value={config}>
+        <Suspense fallback={<RouteFallback />}>
+          <LoginPage {...(route.name === 'login' && route.error ? { error: route.error } : {})} />
+        </Suspense>
+      </ConfigProvider>
+    )
   return (
     <ConfigProvider value={config}>
       <Shell>

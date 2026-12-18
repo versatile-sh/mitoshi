@@ -1,0 +1,86 @@
+import { Badge, Button, Cell, Empty, ErrorState } from '../../ui'
+import { useRevokeSessionsMutation } from './api'
+import type { UserRow } from './types'
+
+const who = (u: UserRow): string => u.login || u.sub
+
+const since = (iso: string): string => (iso ? iso.slice(0, 16).replace('T', ' ') : '–')
+
+/** People with a live session, the role their bindings resolved to and why; an admin can end a session. */
+export const UsersCell = ({ users }: { users: UserRow[] }) => {
+  const [revoke, { isLoading, isError, error }] = useRevokeSessionsMutation()
+  return (
+    <Cell
+      id="access-users"
+      title="Signed-in people"
+      info="Live sessions only. The role is the highest one the bindings resolved; the sources say which binding gave it."
+      meta={`${users.length} people`}
+      data={users}
+      span="full"
+    >
+      {users.length === 0 ? (
+        <Empty title="Nobody is signed in">Sessions appear here after the first sign-in.</Empty>
+      ) : (
+        <div className="dt-wrap">
+          <table className="dt">
+            <thead>
+              <tr>
+                <th scope="col">Person</th>
+                <th scope="col">Provider</th>
+                <th scope="col">Role</th>
+                <th scope="col">Source</th>
+                <th scope="col">Since (UTC)</th>
+                <th scope="col" />
+              </tr>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={`${u.provider}-${u.login}-${u.sub}`} className="ac-top">
+                  <td>
+                    <span className="mono">{who(u)}</span>
+                    {u.email ? <span className="muted ac-label"> {u.email}</span> : null}
+                  </td>
+                  <td className="mono">{u.provider}</td>
+                  <td>
+                    {u.roles.length > 0 ? (
+                      u.roles.map((r) => (
+                        <Badge key={r} tone={r === 'admin' ? 'accent' : 'neutral'}>
+                          {r}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="muted">Policy only</span>
+                    )}
+                  </td>
+                  <td>
+                    <ul className="ac-conds">
+                      {u.grants.map((g) => (
+                        <li key={g.source}>
+                          <span className="mono">{g.source}</span>
+                          {g.repos.length > 0 ? (
+                            <span className="muted"> limited to {g.repos.join(', ')}</span>
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
+                  <td className="mono ac-nowrap">{since(u.since)}</td>
+                  <td>
+                    <Button
+                      variant="ghost"
+                      icon="x-circle"
+                      disabled={isLoading}
+                      aria-label={`End sessions of ${who(u)}`}
+                      onClick={() => void revoke(u.login ? { login: u.login } : { sub: u.sub })}
+                    />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {isError ? <ErrorState error={error} /> : null}
+    </Cell>
+  )
+}

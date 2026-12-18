@@ -1,5 +1,6 @@
 import { createApi, fetchBaseQuery, type BaseQueryFn } from '@reduxjs/toolkit/query/react'
 import type { RunSummary, RunView, Sample, TrendPoint } from '../model/types'
+import { redirectToLogin } from '../features/login/redirect'
 import { createTransport, type Transport } from './transport'
 
 let transport: Transport = createTransport('demo')
@@ -19,9 +20,11 @@ type Arg = {
 
 const raw = fetchBaseQuery({ baseUrl: './', headers: { accept: 'application/json' } })
 
-const baseQuery: BaseQueryFn<Arg> = (arg, api, extra) => {
+const baseQuery: BaseQueryFn<Arg> = async (arg, api, extra) => {
   const url = transport.url(arg)
-  return raw(arg.method ? { url, method: arg.method, body: arg.body } : url, api, extra)
+  const result = await raw(arg.method ? { url, method: arg.method, body: arg.body } : url, api, extra)
+  if (result.error) redirectToLogin(result.error.status, transport.mode)
+  return result
 }
 
 export const poll = (ms: number) => ({ pollingInterval: ms, skipPollingIfUnfocused: true as const })
@@ -33,7 +36,7 @@ export const api = createApi({
   baseQuery,
   keepUnusedDataFor: 300,
   refetchOnReconnect: true,
-  tagTypes: ['Live'],
+  tagTypes: ['Live', 'Access'],
   endpoints: (b) => ({
     runs: b.query<RunSummary[], { repo: string }>({
       query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),
