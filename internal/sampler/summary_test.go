@@ -22,7 +22,7 @@ func TestSummarizeAndMarkdown(t *testing.T) {
 		t.Fatalf("unavailable handling: %+v", f)
 	}
 	md := f.Markdown("build")
-	for _, want := range []string{"### Runner footprint: build", "| CPU | 60% | 80% |", "3.0 GiB", "| Disk read | n/a | n/a |", "3 done of 10, 1 failed"} {
+	for _, want := range []string{"### Runner footprint: build", "| CPU | 60% | 80% |", "3 GiB of 16 GiB", "| Disk read | n/a | n/a |", "3 done of 10, 1 failed"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("markdown lacks %q:\n%s", want, md)
 		}

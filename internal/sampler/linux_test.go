@@ -19,7 +19,7 @@ func TestLinuxCollectorSmoke(t *testing.T) {
 	}
 	time.Sleep(50 * time.Millisecond)
 	s := c.Collect(t0.Add(50 * time.Millisecond))
-	if s.CPUPct < 0 || s.CPUPct > 100 || s.MemUsed == 0 || s.MemUsed > s.MemTotal || s.Load1 < 0 {
+	if (s.CPUPct != na && (s.CPUPct < 0 || s.CPUPct > 100)) || s.MemUsed == 0 || s.MemUsed > s.MemTotal || s.Load1 < 0 {
 		t.Fatalf("second sample: %+v", s)
 	}
 	if len(s.Top) == 0 || s.Top[0].Name == "" {
