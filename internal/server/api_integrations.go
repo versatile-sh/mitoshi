@@ -189,6 +189,9 @@ type sourceView struct {
 	LastDelivery  *time.Time    `json:"last_delivery"`
 	PollIntervalS *float64      `json:"poll_interval_s"`
 	CallsPerHour  int           `json:"api_calls_per_hour"`
+	BilledPerHour int           `json:"billed_calls_per_hour"`
+	CondPerHour   int           `json:"conditional_hits_per_hour"`
+	CacheHits     int           `json:"cache_hits_per_hour"`
 	RateLimitLow  bool          `json:"rate_limit_low"`
 	Identity      *identityView `json:"identity"`
 }
@@ -237,7 +240,7 @@ func (s *Server) sourcesView(ctx context.Context) []sourceView {
 		if isLocalRepo(in.Repo) {
 			continue
 		}
-		v := sourceView{Repo: in.Repo, Source: in.Source, CallsPerHour: in.CallsPerHour, RateLimitLow: in.RateLimitLow}
+		v := sourceView{Repo: in.Repo, Source: in.Source, CallsPerHour: in.CallsPerHour, BilledPerHour: in.BilledPerHour, CondPerHour: in.ConditionalPerHour, CacheHits: in.CacheHitsPerHour, RateLimitLow: in.RateLimitLow}
 		if in.PollInterval > 0 {
 			sec := in.PollInterval.Seconds()
 			v.PollIntervalS = &sec

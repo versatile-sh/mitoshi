@@ -31,7 +31,7 @@ usage: mitoshi <command> [flags]
 | `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 | `--fast` | `3s` | Poll interval of running runs |
 | `--slow` | `15s` | Poll interval of idle repositories |
-| `--store` | `memory` | `memory` or `file:<dir>` |
+| `--store` | `file:$XDG_STATE_HOME/mitoshi/store` | `memory`, `file:<dir>` or `postgres://` (or `MITOSHI_DATABASE_URL`) |
 | `--allow-remote` | `false` | Allow a non-loopback `--addr` and require an access token |
 | `--config` | | `mitoshi.yaml` or `.json` ([configuration](08-configuration.md)) |
 

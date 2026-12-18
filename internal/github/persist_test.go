@@ -1,0 +1,183 @@
+package github
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+type memCache struct {
+	mu sync.Mutex
+	m  map[string]model.CacheEntry
+}
+
+func (c *memCache) GetCache(_ context.Context, kind, key string) (model.CacheEntry, bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[kind+"|"+key]
+	return e, ok, nil
+}
+
+func (c *memCache) PutCache(_ context.Context, kind, key string, e model.CacheEntry) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m = map[string]model.CacheEntry{}
+	}
+	c.m[kind+"|"+key] = e
+	return nil
+}
+
+func TestCompletedRunAndJobsAreFetchedOnceAcrossRestarts(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/jobs"):
+			_, _ = fmt.Fprint(w, `{"jobs":[{"id":1,"status":"completed"}]}`)
+		default:
+			_, _ = fmt.Fprint(w, `{"id":5,"status":"completed","conclusion":"success"}`)
+		}
+	}))
+	defer srv.Close()
+	cache := &memCache{}
+	for i := 0; i < 2; i++ {
+		c := NewClient("tok", srv.URL)
+		c.SetCache(cache)
+		var hits atomic.Int32
+		c.OnRead(func(repo string, kind ReadKind) {
+			if repo == "o/r" && kind == ReadCached {
+				hits.Add(1)
+			}
+		})
+		var out map[string]any
+		if err := c.GetJSON(context.Background(), "/repos/o/r/actions/runs/5/attempts/1", &out); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.GetJSON(context.Background(), "/repos/o/r/actions/runs/5/attempts/1/jobs?per_page=100", &out); err != nil {
+			t.Fatal(err)
+		}
+		if i == 1 && hits.Load() != 2 {
+			t.Fatalf("restart hits = %d, want 2", hits.Load())
+		}
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("GitHub calls = %d, want 2 (one per URL, none after the restart)", calls.Load())
+	}
+}
+
+func TestRunningRunIsRevalidatedNotFrozen(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("ETag", `"a"`)
+		_, _ = fmt.Fprint(w, `{"id":5,"status":"in_progress"}`)
+	}))
+	defer srv.Close()
+	c := NewClient("tok", srv.URL)
+	c.SetCache(&memCache{})
+	var out map[string]any
+	for i := 0; i < 2; i++ {
+		if err := c.GetJSON(context.Background(), "/repos/o/r/actions/runs/5/attempts/1", &out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("calls = %d, want 2", calls.Load())
+	}
+}
+
+func TestHistoryJobsAreImmutableOnceTheListMarkedTheRunDone(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if strings.HasSuffix(r.URL.Path, "/runs") {
+			w.Header().Set("ETag", `"l"`)
+			_, _ = fmt.Fprint(w, `{"workflow_runs":[{"id":7,"run_attempt":1,"status":"completed","conclusion":"success"}]}`)
+			return
+		}
+		_, _ = fmt.Fprint(w, `{"jobs":[{"id":1,"status":"completed"}]}`)
+	}))
+	defer srv.Close()
+	cache := &memCache{}
+	for i := 0; i < 2; i++ {
+		c := NewClient("tok", srv.URL)
+		c.SetCache(cache)
+		var out map[string]any
+		if i == 0 {
+			if err := c.GetJSON(context.Background(), "/repos/o/r/actions/workflows/ci.yml/runs?per_page=5", &out); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := c.GetJSON(context.Background(), "/repos/o/r/actions/runs/7/attempts/1/jobs?per_page=100", &out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("calls = %d, want 2 (list once, jobs once)", calls.Load())
+	}
+}
+
+func TestStaleReadServesPersistedBodyAndRevalidates(t *testing.T) {
+	var calls atomic.Int32
+	done := make(chan struct{}, 4)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		defer func() { done <- struct{}{} }()
+		if r.Header.Get("If-None-Match") == `"a"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("ETag", `"a"`)
+		_, _ = fmt.Fprint(w, `{"n":1}`)
+	}))
+	defer srv.Close()
+	cache := &memCache{}
+	first := NewClient("tok", srv.URL)
+	first.SetCache(cache)
+	var out map[string]any
+	if err := first.GetJSON(context.Background(), "/repos/o/r", &out); err != nil {
+		t.Fatal(err)
+	}
+	<-done
+	second := NewClient("tok", srv.URL)
+	second.SetCache(cache)
+	if err := second.GetJSON(WithStale(context.Background()), "/repos/o/r", &out); err != nil {
+		t.Fatal(err)
+	}
+	if out["n"] != float64(1) {
+		t.Fatalf("stale body = %v", out)
+	}
+	<-done
+	if calls.Load() != 2 {
+		t.Fatalf("calls = %d, want 2 (one fetch, one background revalidation)", calls.Load())
+	}
+}
+
+func TestNotFoundIsRemembered(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	c := NewClient("tok", srv.URL)
+	var out map[string]any
+	for i := 0; i < 3; i++ {
+		var ae *APIError
+		if err := c.GetJSON(context.Background(), "/repos/o/r/branches/main/protection/required_status_checks", &out); !errors.As(err, &ae) || ae.Status != 404 {
+			t.Fatalf("err = %v", err)
+		}
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("calls = %d, want 1", calls.Load())
+	}
+}

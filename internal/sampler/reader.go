@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -50,7 +51,38 @@ type artifactsPage struct {
 	} `json:"artifacts"`
 }
 
+type saver interface {
+	Saved(ctx context.Context, kind, key string) ([]byte, bool)
+	Save(ctx context.Context, kind, key string, body []byte)
+}
+
+const savedKind = "samples"
+
+func sampleKey(run model.Run) string {
+	return run.Repo + "#" + strconv.FormatInt(run.ID, 10) + "#" + strconv.Itoa(run.Attempt)
+}
+
 func (g githubSamples) Samples(ctx context.Context, run model.Run) (map[int64][]model.Sample, error) {
+	sv, persist := g.api.(saver)
+	settled := persist && run.Status == model.StatusCompleted && run.Conclusion != "" && run.Attempt > 0
+	if settled {
+		if raw, ok := sv.Saved(ctx, savedKind, sampleKey(run)); ok {
+			var stored map[int64][]model.Sample
+			if json.Unmarshal(raw, &stored) == nil {
+				return stored, nil
+			}
+		}
+	}
+	out, err := g.fetch(ctx, run)
+	if settled && err == nil && len(out) > 0 {
+		if raw, merr := json.Marshal(out); merr == nil {
+			sv.Save(ctx, savedKind, sampleKey(run), raw)
+		}
+	}
+	return out, err
+}
+
+func (g githubSamples) fetch(ctx context.Context, run model.Run) (map[int64][]model.Sample, error) {
 	out := map[int64][]model.Sample{}
 	if run.SHA != "" {
 		_ = g.fromCheckRuns(ctx, run, out)

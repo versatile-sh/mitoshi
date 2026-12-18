@@ -61,7 +61,7 @@ func newLocalFlags(name string, openDefault bool, stderr io.Writer) (*flag.FlagS
 	fs.StringVar(&f.apiURL, "api-url", "", "GitHub API URL for GitHub Enterprise Server")
 	fs.DurationVar(&f.fast, "fast", 3*time.Second, "poll interval of running runs")
 	fs.DurationVar(&f.slow, "slow", 15*time.Second, "poll interval of idle repositories")
-	fs.StringVar(&f.storeDSN, "store", "memory", `history store: "memory" or "file:<dir>"`)
+	fs.StringVar(&f.storeDSN, "store", "", `store: "memory", "file:<dir>" or a postgres:// URL (default: $MITOSHI_DATABASE_URL, else file:$XDG_STATE_HOME/mitoshi/store)`)
 	fs.BoolVar(&f.allowRemote, "allow-remote", false, "allow a non-loopback --addr (adds an access token)")
 	fs.StringVar(&f.configPath, "config", "", "mitoshi.yaml or .json (default: the file in the working directory, if any)")
 	return fs, f
@@ -129,6 +129,16 @@ func isLoopbackAddr(addr string) bool {
 	return err == nil && ip.IsLoopback()
 }
 
+func resolveStoreDSN(flagDSN string, getenv func(string) string, stateDir string) string {
+	if flagDSN != "" {
+		return flagDSN
+	}
+	if v := strings.TrimSpace(getenv("MITOSHI_DATABASE_URL")); v != "" {
+		return v
+	}
+	return "file:" + filepath.Join(stateDir, "store")
+}
+
 func openStore(dsn string) (string, error) {
 	dir, ok := strings.CutPrefix(dsn, "file:")
 	if !ok {
@@ -180,7 +190,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		token = ""
 		say(stderr, "mitoshi: no GitHub token and no --repo; showing local runs only")
 	}
-	dsn, err := openStore(f.storeDSN)
+	dsn, err := openStore(resolveStoreDSN(f.storeDSN, os.Getenv, stateDir))
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
@@ -210,10 +220,13 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	var ghStatus func(context.Context) github.Status
 	var prs model.PRSource
 	var localLogin string
+	var client *github.Client
+	cache, _ := st.(model.Cache)
 	var probe func(context.Context) (TokenProbe, error)
 	var identity func(ctx context.Context, repo string) identityView
 	if token != "" || orgs != nil {
-		client := github.NewClient(token, f.apiURL)
+		client = github.NewClient(token, f.apiURL)
+		client.SetCache(cache)
 		if orgs != nil {
 			client.UseApp(orgs)
 			say(stdout, "github identity:", fmt.Sprintf("app %d (%s) per organization, %s elsewhere", orgs.AppID(), orgs.Slug(), tokenFallbackName(token, source)))
@@ -235,7 +248,11 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(withTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, OnCompleted: act.completed(eng)}, act.cfg.Polling))
+	log := newLogger(stderr)
+	poller := live.New(withTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, OnCompleted: act.completed(eng), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+	if client != nil {
+		client.OnRead(poller.Read)
+	}
 	hub := newFleet(poller, f.repos, func(repo string) pollerHub {
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
@@ -255,7 +272,6 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	} else {
 		opt.AccessToken = randomToken(24)
 	}
-	log := newLogger(stderr)
 	tokenPath, removeToken, err := publishToken(os.Getenv, os.Getuid(), opt.IngestToken)
 	if err != nil {
 		log.Warn("ingest token file not written", "err", err.Error())

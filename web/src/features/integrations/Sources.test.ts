@@ -8,6 +8,9 @@ const base: RunSource = {
   lastDelivery: null,
   pollIntervalS: 600,
   callsPerHour: 6,
+  billedPerHour: 6,
+  conditionalPerHour: 0,
+  cacheHitsPerHour: 0,
   rateLimitLow: false,
 }
 
@@ -16,7 +19,7 @@ describe('sourceHint', () => {
     const hint = sourceHint(base, Date.parse('2026-12-18T12:00:00Z'))
     expect(hint).toContain('no delivery seen')
     expect(hint).toContain('safety poll every 10 min')
-    expect(hint).toContain('about 6 API calls/h')
+    expect(hint).toContain('6 billed calls/h')
   })
 
   it('shows seconds, the pause and the plain poll of a polled repository', () => {
@@ -26,6 +29,16 @@ describe('sourceHint', () => {
     )
     expect(hint).toContain(', poll every 3 s')
     expect(hint).toContain('paused near the rate limit')
+  })
+
+  it('splits billed from free conditional reads', () => {
+    expect(sourceHint({ ...base, billedPerHour: 2, conditionalPerHour: 300 }, 0)).toContain(
+      '2 billed calls/h, 300 free conditional/h',
+    )
+  })
+
+  it('adds the cache hits when the store served reads', () => {
+    expect(sourceHint({ ...base, cacheHitsPerHour: 40 }, 0)).toContain('40 from the store/h')
   })
 
   it('says when a repository was not polled yet', () => {

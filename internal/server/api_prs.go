@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -116,7 +117,7 @@ func (s *Server) handlePRs(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, v)
 		return
 	}
-	list, err := src.PullRequests(r.Context(), repo, state, limit)
+	list, err := src.PullRequests(github.WithStale(r.Context()), repo, state, limit)
 	if err != nil {
 		s.log.Warn("pull requests failed", "repo", repo, "err", err.Error())
 		s.upstreamProblem(w, r, err, "pull requests unavailable")
@@ -145,13 +146,13 @@ func (s *Server) handlePR(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	pr, err := src.PullRequest(r.Context(), repo, number)
+	pr, err := src.PullRequest(github.WithStale(r.Context()), repo, number)
 	if err != nil {
 		s.log.Warn("pull request failed", "repo", repo, "number", number, "err", err.Error())
 		s.upstreamProblem(w, r, err, "pull request unavailable")
 		return
 	}
-	checks, err := src.Checks(r.Context(), repo, pr.HeadSHA, pr.Base)
+	checks, err := src.Checks(github.WithStale(r.Context()), repo, pr.HeadSHA, pr.Base)
 	if err != nil {
 		s.log.Warn("checks failed", "repo", repo, "number", number, "err", err.Error())
 		s.upstreamProblem(w, r, err, "checks unavailable")

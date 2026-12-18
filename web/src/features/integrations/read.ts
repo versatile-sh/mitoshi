@@ -33,6 +33,9 @@ export type RunSource = {
   lastDelivery: string | null
   pollIntervalS: number | null
   callsPerHour: number
+  billedPerHour: number
+  conditionalPerHour: number
+  cacheHitsPerHour: number
   rateLimitLow: boolean
 }
 
@@ -69,6 +72,9 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
       lastDelivery: str(r['last_delivery']) || null,
       pollIntervalS: typeof r['poll_interval_s'] === 'number' ? r['poll_interval_s'] : null,
       callsPerHour: num(r['api_calls_per_hour']),
+      billedPerHour: num(r['billed_calls_per_hour']),
+      conditionalPerHour: num(r['conditional_hits_per_hour']),
+      cacheHitsPerHour: num(r['cache_hits_per_hour']),
       rateLimitLow: r['rate_limit_low'] === true,
     })),
     mcp: {
