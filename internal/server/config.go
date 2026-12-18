@@ -133,8 +133,8 @@ func (c Config) validate() error {
 	if c.GitHub.ClientID == "" {
 		return errors.New("config: github.client_id is required")
 	}
-	app := []bool{c.GitHub.AppID != 0, c.GitHub.PrivateKeyFile != "", c.GitHub.InstallationID != 0}
-	if (app[0] || app[1] || app[2]) && !(app[0] && app[1] && app[2]) {
+	hasID, hasKey, hasInstall := c.GitHub.AppID != 0, c.GitHub.PrivateKeyFile != "", c.GitHub.InstallationID != 0
+	if (hasID || hasKey || hasInstall) && (!hasID || !hasKey || !hasInstall) {
 		return errors.New("config: github app_id, private_key_file and installation_id go together")
 	}
 	if iu, err := url.Parse(c.OIDC.Issuer); err != nil || iu.Scheme != "https" || iu.Host == "" {

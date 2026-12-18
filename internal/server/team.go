@@ -169,35 +169,35 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	if *path == "" {
-		fmt.Fprintln(stderr, "usage: versatile-actions server --config file")
+		say(stderr, "usage: versatile-actions server --config file")
 		return 2
 	}
 	cfg, err := LoadConfig(*path)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions:", err)
+		say(stderr, "versatile-actions:", err)
 		return 2
 	}
 	secrets, err := cfg.Resolve(os.Getenv)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions:", err)
+		say(stderr, "versatile-actions:", err)
 		return 2
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
 	st, err := store.Open(cfg.Store)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions: store:", err)
+		say(stderr, "versatile-actions: store:", err)
 		return 1
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	src, err := teamSource(ctx, cfg)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions:", err)
+		say(stderr, "versatile-actions:", err)
 		return 1
 	}
 	client, err := src.apiClient(ctx)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions: github:", err)
+		say(stderr, "versatile-actions: github:", err)
 		return 1
 	}
 	repos, err := expandRepos(ctx, client, cfg.Repos)
@@ -220,14 +220,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	})
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions:", err)
+		say(stderr, "versatile-actions:", err)
 		return 1
 	}
-	fmt.Fprintln(stdout, "versatile-actions server listening on", ln.Addr().String())
-	go poller.Run(ctx)
+	say(stdout, "versatile-actions server listening on", ln.Addr().String())
+	go func() { _ = poller.Run(ctx) }()
 	go retain(ctx, st, cfg.RetentionDays.Analyses, log)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
-		fmt.Fprintln(stderr, "versatile-actions:", err)
+		say(stderr, "versatile-actions:", err)
 		return 1
 	}
 	return 0

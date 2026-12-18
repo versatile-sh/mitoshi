@@ -178,7 +178,7 @@ func (v *OIDCVerifier) fetchJWKS(ctx context.Context) (map[string]*rsa.PublicKey
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("jwks status %d", resp.StatusCode)
 	}

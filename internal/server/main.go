@@ -79,7 +79,7 @@ func MainServe(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		return 2
 	}
 	if len(rest) > 0 || len(f.repos) == 0 {
-		fmt.Fprintln(stderr, "versatile-actions serve: at least one --repo owner/name is required")
+		say(stderr, "versatile-actions serve: at least one --repo owner/name is required")
 		return 2
 	}
 	return runLocal(ctx, f, "", stdout, stderr)
@@ -93,12 +93,12 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		return 2
 	}
 	if len(rest) != 1 {
-		fmt.Fprintln(stderr, "usage: versatile-actions watch <run-url>")
+		say(stderr, "usage: versatile-actions watch <run-url>")
 		return 2
 	}
 	repo, id, attempt, err := github.ParseRunURL(rest[0])
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions watch: not a GitHub Actions run URL")
+		say(stderr, "versatile-actions watch: not a GitHub Actions run URL")
 		return 2
 	}
 	f.repos = stringList{repo}
@@ -134,25 +134,25 @@ func openStore(dsn string) (string, error) {
 func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stderr io.Writer) int {
 	loopback := isLoopbackAddr(f.addr)
 	if !loopback && !f.allowRemote {
-		fmt.Fprintln(stderr, "versatile-actions: a non-loopback --addr needs --allow-remote")
+		say(stderr, "versatile-actions: a non-loopback --addr needs --allow-remote")
 		return 2
 	}
 	token, err := github.Token(ctx)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions: no GitHub token found; set VERSATILE_ACTIONS_TOKEN or run gh auth login")
+		say(stderr, "versatile-actions: no GitHub token found; set VERSATILE_ACTIONS_TOKEN or run gh auth login")
 		return 1
 	}
 	dsn, err := openStore(f.storeDSN)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions:", err)
+		say(stderr, "versatile-actions:", err)
 		return 2
 	}
 	st, err := store.Open(dsn)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions: store:", err)
+		say(stderr, "versatile-actions: store:", err)
 		return 1
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	client := github.NewClient(token, f.apiURL)
 	src := github.NewSource(client)
 	samples := sampler.GitHubSamples(client)
@@ -161,7 +161,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	poller := live.New(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow})
 	ln, err := net.Listen("tcp", f.addr)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions:", err)
+		say(stderr, "versatile-actions:", err)
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
@@ -177,22 +177,22 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}, opt)
 	base := "http://" + localHost(ln.Addr().String())
 	landing := base + "/" + fragment
-	fmt.Fprintln(stdout, "versatile-actions listening on", base)
+	say(stdout, "versatile-actions listening on", base)
 	if opt.AccessToken != "" {
-		fmt.Fprintln(stdout, "open once to sign in this browser:", base+"/?access="+opt.AccessToken)
+		say(stdout, "open once to sign in this browser:", base+"/?access="+opt.AccessToken)
 	}
-	fmt.Fprintln(stdout, "sampler ingest token (set as VERSATILE_ACTIONS_INGEST_TOKEN on a self-hosted runner):", opt.IngestToken)
+	say(stdout, "sampler ingest token (set as VERSATILE_ACTIONS_INGEST_TOKEN on a self-hosted runner):", opt.IngestToken)
 	if fragment != "" {
-		fmt.Fprintln(stdout, landing)
+		say(stdout, landing)
 	}
 	if f.open && opt.AccessToken == "" {
 		if err := openBrowser(landing); err != nil {
-			fmt.Fprintln(stderr, "versatile-actions: could not open the browser:", err)
+			say(stderr, "versatile-actions: could not open the browser:", err)
 		}
 	}
-	go poller.Run(ctx)
+	go func() { _ = poller.Run(ctx) }()
 	if err := serveHTTP(ctx, srv.Handler(), ln, "", ""); err != nil {
-		fmt.Fprintln(stderr, "versatile-actions:", err)
+		say(stderr, "versatile-actions:", err)
 		return 1
 	}
 	return 0
@@ -253,3 +253,5 @@ func serveHTTP(ctx context.Context, h http.Handler, ln net.Listener, certFile, k
 	}
 	return nil
 }
+
+func say(w io.Writer, a ...any) { _, _ = fmt.Fprintln(w, a...) }

@@ -1,7 +1,7 @@
 package server
 
 import (
-	"bufio"
+	"bytes"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,12 +17,11 @@ type reqKey struct {
 }
 
 type metrics struct {
-	mu       sync.Mutex
-	reqs     map[reqKey]uint64
-	hooks    map[string]uint64
-	streams  atomic.Int64
-	samples  atomic.Uint64
-	rejected atomic.Uint64
+	mu      sync.Mutex
+	reqs    map[reqKey]uint64
+	hooks   map[string]uint64
+	streams atomic.Int64
+	samples atomic.Uint64
 }
 
 func newMetrics() *metrics {
@@ -42,8 +41,8 @@ func (m *metrics) webhook(result string) {
 }
 
 func (m *metrics) write(w io.Writer, rate int) {
-	bw := bufio.NewWriter(w)
-	defer bw.Flush()
+	bw := &bytes.Buffer{}
+	defer func() { _, _ = w.Write(bw.Bytes()) }()
 	m.mu.Lock()
 	keys := make([]reqKey, 0, len(m.reqs))
 	for k := range m.reqs {

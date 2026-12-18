@@ -335,7 +335,7 @@ func (a *Auth) exchange(ctx context.Context, code, verifier string) (string, err
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	var out struct {
 		AccessToken string `json:"access_token"`
 		Error       string `json:"error"`
