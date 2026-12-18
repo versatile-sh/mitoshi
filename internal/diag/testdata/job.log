@@ -1,0 +1,26 @@
+2026-12-01T10:00:00.1000000Z Current runner version: '2.321.0'
+2026-12-01T10:00:00.1000000Z ##[group]Runner Image Provisioner
+2026-12-01T10:00:00.1000000Z Hosted Compute Agent
+2026-12-01T10:00:00.1000000Z ##[endgroup]
+2026-12-01T10:00:01.0000000Z ##[group]Run actions/checkout@v4
+2026-12-01T10:00:01.0000000Z with:
+2026-12-01T10:00:01.0000000Z   repository: acme/svc
+2026-12-01T10:00:01.0000000Z ##[endgroup]
+2026-12-01T10:00:02.0000000Z Syncing repository: acme/svc
+2026-12-01T10:00:05.0000000Z ##[group]Run actions/setup-go@v5
+2026-12-01T10:00:05.0000000Z ##[endgroup]
+2026-12-01T10:00:06.0000000Z [36;1mSetup go version spec 1.23[0m
+2026-12-01T10:00:09.0000000Z ##[group]Run go test ./...
+2026-12-01T10:00:09.0000000Z go test ./...
+2026-12-01T10:00:09.0000000Z shell: /usr/bin/bash -e {0}
+2026-12-01T10:00:09.0000000Z ##[endgroup]
+2026-12-01T10:00:20.0000000Z --- FAIL: TestRetry (0.10s)
+2026-12-01T10:00:20.0000000Z     retry_test.go:42: expected 3 attempts, got 2
+2026-12-01T10:00:20.0000000Z FAIL
+2026-12-01T10:00:20.0000000Z FAIL	github.com/acme/svc/internal/retry	0.152s
+2026-12-01T10:00:21.0000000Z ok  	github.com/acme/svc/internal/api	0.034s
+2026-12-01T10:00:21.0000000Z FAIL
+2026-12-01T10:00:21.0000000Z ##[error]Process completed with exit code 1.
+2026-12-01T10:00:21.5000000Z Post job cleanup.
+2026-12-01T10:00:22.0000000Z [command]/usr/bin/git version
+2026-12-01T10:00:23.0000000Z Cleaning up orphan processes

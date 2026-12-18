@@ -1,0 +1,13 @@
+==================
+WARNING: DATA RACE
+Write at 0x00c0001b2010 by goroutine 8:
+  github.com/acme/svc/internal/counter.(*C).Inc()
+	/home/runner/work/svc/svc/internal/counter/counter.go:17 +0x3c
+
+Previous read at 0x00c0001b2010 by goroutine 7:
+  github.com/acme/svc/internal/counter.(*C).Get()
+	/home/runner/work/svc/svc/internal/counter/counter.go:23 +0x31
+==================
+--- FAIL: TestCounter (0.00s)
+    testing.go:1398: race detected during execution of test
+FAIL	github.com/acme/svc/internal/counter	0.021s

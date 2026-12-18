@@ -13,12 +13,12 @@ import (
 
 // All returns every built-in detector in a stable order.
 func All() []model.Detector {
-	return []model.Detector{
+	return append([]model.Detector{
 		shardImbalance{}, criticalPath{}, dominantStep{}, duplicateWork{}, queueWait{},
 		setupOverhead{}, cacheCost{},
 		underusedRunner{}, cpuSaturation{}, memoryPressure{}, ioBound{},
 		timeoutProximity{}, regression{}, cost{},
-	}
+	}, failureDetectors()...)
 }
 
 // CriticalPath returns the job IDs, in time order, of the chain that sets the run end.

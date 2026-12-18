@@ -1,0 +1,6 @@
+src/a.ts:5:3 - error TS2304: Cannot find name 'foo'.
+
+5   foo();
+    ~~~
+
+Found 1 error in src/a.ts:5

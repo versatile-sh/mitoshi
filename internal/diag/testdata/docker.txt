@@ -1,0 +1,16 @@
+#9 [build 4/6] RUN npm ci
+#9 2.314 npm error code E404
+#9 2.315 npm error 404 Not Found - GET https://registry.npmjs.org/@acme%2fprivate-lib
+#9 ERROR: process "/bin/sh -c npm ci" did not complete successfully: exit code: 1
+------
+ > [build 4/6] RUN npm ci:
+2.314 npm error code E404
+------
+Dockerfile:12
+--------------------
+  10 |     COPY package*.json ./
+  11 |
+  12 | >>> RUN npm ci
+--------------------
+ERROR: failed to solve: process "/bin/sh -c npm ci" did not complete successfully: exit code: 1
+##[error]Process completed with exit code 1.

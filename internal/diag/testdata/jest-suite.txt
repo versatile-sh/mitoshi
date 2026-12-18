@@ -1,0 +1,12 @@
+FAIL src/legacy/old.test.js
+  ● Test suite failed to run
+
+    Cannot find module './missing' from 'src/legacy/old.test.js'
+
+      1 | const m = require('./missing');
+        |                   ^
+
+      at Resolver.resolveModule (node_modules/jest-resolve/build/resolver.js:324:11)
+      at Object.<anonymous> (src/legacy/old.test.js:1:19)
+
+Test Suites: 1 failed, 1 total

@@ -1,0 +1,4 @@
+/home/runner/work/web/web/src/a.js:3:7: 'x' is defined but never used. [Error/no-unused-vars]
+/home/runner/work/web/web/src/a.js:9:1: Unexpected console statement. [Warning/no-console]
+
+2 problems

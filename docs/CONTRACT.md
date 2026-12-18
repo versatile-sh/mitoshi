@@ -10,6 +10,7 @@ How the packages of versatile-actions fit together. Change this file in the same
 | `internal/github` | The GitHub REST client, the `model.Source` for GitHub, conversion from API JSON to `model.Run`, webhook HMAC verification, GitHub App JWT and installation tokens, token discovery | `model` |
 | `internal/live` | The adaptive poller, the per-run state with a monotonic revision and the event fan-out used by SSE | `model`, `engine` |
 | `internal/detect` | Every detector and `detect.All()`; the default `model.Config` and the price table | `model` |
+| `internal/diag` | `diag.Diagnose`: the log text and the job and step metadata of a failed job in, `[]model.Failure` out; step splitting, one parser per tool, flaky detection, inferred delivery issues; pure, no network | `model` |
 | `internal/view` | `view.Build(in model.Input, findings []model.Finding) model.RunView`: job and step durations, % of job (0-100), progress level, footprint per step, trends against history, shard sets, critical path | `model`, `detect` |
 | `internal/engine` | `Engine.View` and `Engine.Summary`, joining source, samples, detectors and view | `model`, `detect`, `view` |
 | `internal/sampler` | The runner sampler (`sample` command) for Linux, macOS and Windows, its wire format, the check-run relay, the OTLP/HTTP push, the artifact file, and the `model.SampleSource` that reads samples back from GitHub | `model`, `github`, `progress` |
@@ -38,9 +39,10 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/vers
 
 | Package | Exported entry points |
 | --- | --- |
-| `internal/github` | `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError` |
+| `internal/github` | `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError`, `NewDiagSource`, `DiagSource.JobLog`, `DiagSource.Annotations`, `DiagSource.CheckSuites`, `DiagSource.Deliveries`, `AppTokens.Deliveries`, `DeliveryIssues` |
 | `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…`; `WithTenant`, `Retention.Apply`, `Reader`, `Pruner`, `ErrInvalidRef`, `ErrTenantMismatch` |
 | `internal/detect` | `All`, `DefaultConfig`, `Resolve`, `Analyze`, `TotalsOf`, `CriticalPath`, `ShardSets`, `Imbalanced`, `StepKind`, `StepWindow`, `WindowFootprint`, `Saturation`, `HistoryDurations` |
+| `internal/diag` | `Diagnose`, `Split`, `Lines`, `StripANSI`, `ParseJUnit`, `MarkFlaky`, `Inferred`, `Key` |
 | `internal/view` | `Build` |
 | `internal/engine` | `New`, `Engine.View`, `Engine.Summary` |
 | `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch` |
@@ -77,6 +79,8 @@ All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status. 
 | `GET /api/run/samples?repo=o/r&id=N&attempt=A&job=J` | `[]model.Sample` of one job |
 | `GET /api/run/analysis?repo=o/r&id=N&attempt=A&format=json\|md` | `model.Analysis`, or Markdown rendered by the server |
 | `GET /api/trends?repo=o/r&workflow=path&limit=30` | `[]TrendPoint`, oldest first, completed runs only: `{run_id, created_at, duration_s, conclusion, jobs: {name: duration_s}, steps: {"job/step": duration_s}}` |
+| `GET /api/run/logs?repo=o/r&id=N&attempt=A&job=J[&step=S]` | `text/plain`: the log of a completed job, ANSI stripped, at most 5 MB (the tail when longer; `X-Log-Truncated` and `X-Log-Skipped-Lines` say so), `Range` supported; `step` returns only that step. Needs `read_runs` and `export`. A running job answers `409` with problem code `not_ready` |
+| `GET /api/run/diagnosis?repo=o/r&id=N&attempt=A` | `model.Diagnosis`: `{failures, annotations, delivery}`; needs `read_runs`. See [DIAGNOSIS.md](DIAGNOSIS.md) |
 | `GET /api/stream?repo=o/r[&id=N&attempt=A]` | Server-Sent Events; each message is one `model.Event` as JSON. Without `id`: `runs` events with `[]model.RunSummary`. With `id`: `run.view` events with `model.RunView`. A `: ping` comment every 15 s |
 | `POST /api/webhook` | Server mode only: GitHub webhook, HMAC checked |
 | `POST /api/ingest` | Sampler push: NDJSON of `model.Sample`. Server mode: `Authorization: Bearer <OIDC token>`, the run comes from the token claims. Local mode: a per-process random bearer token and the run in the query: `?repo=o/r&run_id=N&run_attempt=A` |
@@ -110,7 +114,7 @@ The sampler stops when `--stop` writes the stop file `va-sampler.stop` in `$RUNN
 
 ## Detectors
 
-IDs and default thresholds follow the research catalog: PAR001 shard imbalance (ratio 1.25 and 30 s), PAR002 critical path, PAR004 dominant step (50% and 120 s), PAR005 duplicate work, PAR006 queue (60 s), SET001 setup overhead, CAC001 cache miss, RES001 underused runner, RES002 CPU saturation, RES003 memory pressure, RES004 I/O bound, REL003 timeout proximity (0.85), REG001 regression against history (15% and 20 s), CST001 cost. A detector that lacks its input reports itself in `Coverage.Skipped` and never as healthy.
+IDs and default thresholds follow the research catalog: PAR001 shard imbalance (ratio 1.25 and 30 s), PAR002 critical path, PAR004 dominant step (50% and 120 s), PAR005 duplicate work, PAR006 queue (60 s), SET001 setup overhead, CAC001 cache miss, RES001 underused runner, RES002 CPU saturation, RES003 memory pressure, RES004 I/O bound, REL003 timeout proximity (0.85), REG001 regression against history (15% and 20 s), CST001 cost, FAIL001 test failure, FAIL002 lint, FAIL003 build, FAIL004 infrastructure, FAIL005 dependency or network, FAIL006 permission or secret, FAIL007 flaky, OPS001 webhook failed or missing, OPS002 queued too long or runner offline. The FAIL and OPS detectors read `Input.Diagnosis` and report nothing while it is nil; they never appear in `Coverage.Skipped`. A detector that lacks its input reports itself in `Coverage.Skipped` and never as healthy.
 
 ## Rules for every contributor
 

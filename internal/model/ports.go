@@ -27,12 +27,14 @@ type SampleSource interface {
 }
 
 // Input is everything a detector or the view builder may read; Now is explicit so results are reproducible.
+// Diagnosis is nil until logs were diagnosed; the FAIL and OPS detectors report nothing without it.
 type Input struct {
-	Run     Run
-	History []Run
-	Samples map[int64][]Sample
-	Now     time.Time
-	Config  Config
+	Run       Run
+	History   []Run
+	Samples   map[int64][]Sample
+	Now       time.Time
+	Config    Config
+	Diagnosis *Diagnosis
 }
 
 // Detector turns an Input into findings without side effects.
