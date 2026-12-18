@@ -94,16 +94,7 @@ func plainFail(w http.ResponseWriter, r *http.Request, code int, msg string) {
 }
 
 func problemFail(w http.ResponseWriter, r *http.Request, code int, msg string) {
-	kind := "bad_request"
-	switch code {
-	case http.StatusUnauthorized:
-		kind = "unauthorized"
-	case http.StatusForbidden:
-		kind = "forbidden"
-	case http.StatusNotFound:
-		kind = "not_found"
-	}
-	diagProblem(w, r, code, kind, http.StatusText(code), msg, 0)
+	diagProblem(w, r, code, model.ProblemCodeFor(code), http.StatusText(code), msg, 0)
 }
 
 func (s *Server) authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...Action) bool {
@@ -112,7 +103,7 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request, repo string, 
 
 func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail failFunc, repo string, actions ...Action) bool {
 	if !validRepo(repo) {
-		writeProblem(w, r, http.StatusBadRequest, "invalid repo")
+		fail(w, r, http.StatusBadRequest, "invalid repo")
 		return false
 	}
 	if s.opt.Auth != nil {
@@ -120,14 +111,14 @@ func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail fail
 			if msg == msgLinkRequired {
 				writeProblemCode(w, r, code, model.CodeNotLinked, msg)
 			} else {
-				writeProblem(w, r, code, msg)
+				fail(w, r, code, msg)
 			}
 			return false
 		}
 		return true
 	}
 	if !s.repos.allows(repo) {
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		fail(w, r, http.StatusNotFound, "not found")
 		return false
 	}
 	return true
@@ -146,13 +137,13 @@ func runParams(w http.ResponseWriter, r *http.Request, fail failFunc) (repo stri
 	repo = q.Get("repo")
 	id, err := strconv.ParseInt(q.Get("id"), 10, 64)
 	if err != nil || id <= 0 {
-		writeProblem(w, r, http.StatusBadRequest, "invalid id")
+		fail(w, r, http.StatusBadRequest, "invalid id")
 		return "", 0, 0, false
 	}
 	if a := q.Get("attempt"); a != "" {
 		attempt, err = strconv.Atoi(a)
 		if err != nil || attempt < 0 {
-			writeProblem(w, r, http.StatusBadRequest, "invalid attempt")
+			fail(w, r, http.StatusBadRequest, "invalid attempt")
 			return "", 0, 0, false
 		}
 	}

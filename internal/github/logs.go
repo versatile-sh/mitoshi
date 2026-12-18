@@ -114,8 +114,7 @@ func readTail(r io.Reader, limit int) (model.JobLog, error) {
 	return model.JobLog{Text: string(buf), SkippedLines: skipped, Truncated: truncated}, nil
 }
 
-// JobLog returns the log of a job; completed says whether the caller knows the job has finished.
-// It returns model.ErrLogNotReady while the job runs and model.ErrLogGone when GitHub no longer has the log.
+// JobLog returns a job log; it fails with model.ErrLogNotReady while the job runs and model.ErrLogGone when GitHub dropped it.
 // Under model.WithCachedLogsOnly it never fetches and returns model.ErrLogNotCached on a miss.
 func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
 	if !completed {

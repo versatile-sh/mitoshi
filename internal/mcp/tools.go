@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -169,7 +170,7 @@ func textResult(v any, isErr bool) callResult {
 
 func decode(args json.RawMessage, v any) error {
 	if err := json.Unmarshal(args, v); err != nil {
-		return fmt.Errorf("invalid arguments: %w", err)
+		return errors.New("invalid arguments")
 	}
 	return nil
 }
@@ -181,9 +182,11 @@ func requireURL(name, v string) error {
 	return nil
 }
 
+var repoPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+
 func validRepo(repo string) bool {
-	owner, name, ok := strings.Cut(repo, "/")
-	return ok && owner != "" && name != "" && !strings.ContainsAny(repo[len(owner)+1:], "/") && !strings.ContainsAny(repo, " \t\r\n")
+	owner, name, _ := strings.Cut(repo, "/")
+	return len(repo) <= 140 && repoPattern.MatchString(repo) && owner != "." && owner != ".." && name != "." && name != ".."
 }
 
 type runRow struct {

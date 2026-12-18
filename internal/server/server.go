@@ -91,6 +91,7 @@ type Server struct {
 	runCache   *ttlCache[model.Run]
 	settings   *settingsCtl
 	mcpClients *mcpRegistry
+	rotateMu   sync.Mutex
 	tokenMu    sync.RWMutex
 	ingestTok  string
 }
@@ -193,7 +194,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("DELETE /scim/v2/Users/{id}", s.handleSCIMDelete)
 	}
 	mux.Handle("GET /", s.ui)
-	var h http.Handler = mux
+	h := methodProblems(mux)
 	if s.gate != nil {
 		h = s.gate.wrap(h)
 	}

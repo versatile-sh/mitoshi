@@ -241,9 +241,12 @@ func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, erro
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return nil, "", c.failure(resp)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
 	if err != nil {
 		return nil, "", errors.New("github: reading response failed")
+	}
+	if len(body) > maxBody {
+		return nil, "", errors.New("github: response too large")
 	}
 	next := nextLink(resp.Header.Get("Link"))
 	if tag := resp.Header.Get("ETag"); tag != "" {

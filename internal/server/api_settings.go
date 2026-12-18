@@ -3,8 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -185,27 +183,13 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 }
 
-func decodePatch(r *http.Request) (settingsPatch, error) {
-	var p settingsPatch
-	dec := json.NewDecoder(io.LimitReader(r.Body, maxSettingsBody))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&p); err != nil {
-		return p, err
-	}
-	if dec.More() {
-		return p, errors.New("trailing data")
-	}
-	return p, nil
-}
-
 func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 	actor, ok := s.settingsActor(w, r)
 	if !ok || !s.mutationAllowed(w, r) {
 		return
 	}
-	p, err := decodePatch(r)
-	if err != nil {
-		writeProblem(w, r, http.StatusBadRequest, "the body is not a valid settings patch")
+	var p settingsPatch
+	if !decodeJSON(w, r, maxSettingsBody, true, &p, "the body is not a valid settings patch") {
 		return
 	}
 	res := s.settings.apply(r.Context(), p)
@@ -261,15 +245,10 @@ func (s *Server) handleRotateToken(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusConflict, "the sampler ingest token is managed outside this process")
 		return
 	}
-	next := randomToken(24)
-	if _, err := h.PublishToken(next); err != nil {
-		s.log.Warn("ingest token rotation failed", "err", err.Error())
+	if !s.rotateIngestToken(h.PublishToken) {
 		writeProblem(w, r, http.StatusInternalServerError, "the new token could not be written")
 		return
 	}
-	s.tokenMu.Lock()
-	s.ingestTok = next
-	s.tokenMu.Unlock()
 	s.audit(context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings", "")
 	writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 }
@@ -284,4 +263,18 @@ func (s *Server) handleClearCache(w http.ResponseWriter, r *http.Request) {
 	s.runCache.clear()
 	s.audit(context.WithoutCancel(r.Context()), actor, "settings.cache.clear", "settings", "")
 	writeJSON(w, http.StatusOK, map[string][]cacheView{"caches": s.caches()})
+}
+
+func (s *Server) rotateIngestToken(publish func(string) (string, error)) bool {
+	s.rotateMu.Lock()
+	defer s.rotateMu.Unlock()
+	next := randomToken(24)
+	if _, err := publish(next); err != nil {
+		s.log.Warn("ingest token rotation failed", "err", err.Error())
+		return false
+	}
+	s.tokenMu.Lock()
+	s.ingestTok = next
+	s.tokenMu.Unlock()
+	return true
 }

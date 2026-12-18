@@ -58,22 +58,15 @@ func requestID(w http.ResponseWriter, r *http.Request) string {
 }
 
 func diagProblem(w http.ResponseWriter, r *http.Request, status int, code, title, detail string, retryAfter int) {
-	body := map[string]any{
-		"type":       "https://versatile.sh/problems/" + code,
-		"title":      title,
-		"status":     status,
-		"detail":     detail,
-		"code":       code,
-		"instance":   r.URL.Path,
-		"request_id": requestID(w, r),
-	}
+	p := model.NewProblem(status, code, detail, r.URL.Path, requestID(w, r))
+	p.Title = title
 	if retryAfter > 0 {
-		body["retry_after_s"] = retryAfter
+		p.RetryAfterS = retryAfter
 		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 	}
-	w.Header().Set("Content-Type", "application/problem+json")
+	w.Header().Set("Content-Type", problemType)
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(body)
+	_ = json.NewEncoder(w).Encode(p)
 }
 
 func (s *Server) retryAfter(err error) int {

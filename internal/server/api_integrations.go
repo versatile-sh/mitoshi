@@ -1,8 +1,6 @@
 package server
 
 import (
-	"encoding/json"
-	"io"
 	"net/http"
 	"os"
 	"sort"
@@ -58,7 +56,7 @@ func cleanField(s string) string {
 		return r
 	}, s)
 	if len(s) > maxMCPField {
-		s = s[:maxMCPField]
+		s = strings.ToValidUTF8(s[:maxMCPField], "")
 	}
 	return s
 }
@@ -117,8 +115,7 @@ func (s *Server) handleMCPReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var sess mcp.Session
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxMCPBody)).Decode(&sess); err != nil {
-		writeProblem(w, r, http.StatusBadRequest, "invalid session")
+	if !decodeJSON(w, r, maxMCPBody, false, &sess, "invalid session") {
 		return
 	}
 	if !s.mcpClients.put(sess) {

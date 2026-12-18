@@ -386,7 +386,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos,
 		PRs: src, Workflows: src, Settings: hooks,
 	}, opt)
-	ln, err := net.Listen("tcp", cfg.Listen)
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
