@@ -15,6 +15,8 @@ export type NavId =
   | 'sinks'
   | 'access'
   | 'audit'
+  | 'policy'
+  | 'compliance'
   | 'settings'
 
 export type NavItem = {
@@ -148,6 +150,22 @@ export const navSections: NavSection[] = [
         short: 'Audit',
         description: 'Who read what and who signed in, in team mode.',
         icon: 'shield',
+        admin: true,
+      },
+      {
+        id: 'policy',
+        label: 'Policy',
+        short: 'Policy',
+        description: 'The access rules as code, with a dry run for any subject, action and repository.',
+        icon: 'code',
+        admin: true,
+      },
+      {
+        id: 'compliance',
+        label: 'Compliance',
+        short: 'Compliance',
+        description: 'Build version, provenance, SBOM and dependency policy of this server.',
+        icon: 'book',
         admin: true,
       },
       {

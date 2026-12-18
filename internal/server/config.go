@@ -24,11 +24,13 @@ type Config struct {
 	Store          string          `json:"store"`
 	Repos          []string        `json:"repos"`
 	RetentionDays  RetentionConfig `json:"retention_days"`
+	Retention      Retention       `json:"retention"`
 	GitHub         GitHubConfig    `json:"github"`
 	SessionKeyEnv  string          `json:"session_key_env"`
 	OIDC           OIDCConfig      `json:"oidc"`
 	Identity       IdentityConfig  `json:"identity"`
 	PolicyFile     string          `json:"policy_file"`
+	Policy         *Policy         `json:"policy,omitempty"`
 	ActionsConfig  string          `json:"actions_config"`
 }
 
@@ -106,6 +108,7 @@ func ParseConfig(r io.Reader) (Config, error) {
 	if len(c.Identity.Scopes) == 0 {
 		c.Identity.Scopes = []string{"openid", "email", "profile"}
 	}
+	c.Retention = c.Retention.withDefaults(c.RetentionDays)
 	if c.OIDC.Issuer == "" {
 		c.OIDC.Issuer = defaultIssuer
 	}
@@ -166,7 +169,14 @@ func (c Config) validate() error {
 	if iu, err := url.Parse(c.OIDC.Issuer); err != nil || iu.Scheme != "https" || iu.Host == "" {
 		return errors.New("config: oidc.issuer must be an https URL")
 	}
-	if err := c.Identity.validate(c.PolicyFile); err != nil {
+	policySource, err := c.policySource()
+	if err != nil {
+		return err
+	}
+	if err := c.Identity.validate(policySource); err != nil {
+		return err
+	}
+	if err := c.Retention.validate(); err != nil {
 		return err
 	}
 	if c.RetentionDays.Samples < 1 || c.RetentionDays.Analyses < 1 {

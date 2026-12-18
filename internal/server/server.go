@@ -68,6 +68,7 @@ type Options struct {
 	MaxStreams     int
 	LocalRuns      bool
 	Actions        *config.Config
+	Retention      *Sweeper
 }
 
 // Server is the HTTP surface of mitoshi.
@@ -158,6 +159,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/prs", s.handlePRs)
 	mux.HandleFunc("GET /api/pr", s.handlePR)
 	mux.HandleFunc("GET /api/run/graph", s.handleGraph)
+	mux.HandleFunc("GET /api/retention", s.handleRetention)
 	mux.HandleFunc("GET /api/stream", s.handleStream)
 	mux.HandleFunc("POST /api/webhook", s.handleWebhook)
 	mux.HandleFunc("POST /api/ingest", s.handleIngest)
@@ -167,7 +169,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /auth/login", s.handleLogin)
 		mux.HandleFunc("GET /auth/callback", s.handleCallback)
 		mux.HandleFunc("POST /auth/logout", s.handleLogout)
-		mux.HandleFunc("GET /api/admin/audit", s.handleAdminAudit)
+		s.governanceRoutes(mux)
 		if s.opt.Auth.IDP != nil {
 			mux.HandleFunc("GET /auth/link", s.handleLink)
 			mux.HandleFunc("GET /auth/link/callback", s.handleLinkCallback)

@@ -39,7 +39,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	if ac == nil {
 		ac = config.Default()
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	doc := map[string]any{
 		"mode":      s.opt.Mode,
 		"repos":     repos,
 		"user":      user,
@@ -48,7 +48,11 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"features":  ac.Features,
 		"dashboard": ac.Dashboard,
 		"sinks":     maskSinks(ac.Sinks),
-	})
+	}
+	if s.opt.Retention != nil {
+		doc["retention"] = s.opt.Retention.view()
+	}
+	writeJSON(w, http.StatusOK, doc)
 }
 
 func (s *Server) configRepos() []string {

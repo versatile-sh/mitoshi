@@ -249,8 +249,8 @@ func TestAdminAuditEndpoint(t *testing.T) {
 	}
 	for name, c := range map[string]*http.Cookie{"admin": alice, "auditor": dave} {
 		rec := f.get("/api/admin/audit?tenant=o&limit=50", c)
-		var rows []model.AuditEntry
-		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &rows) != nil || len(rows) == 0 {
+		var page auditPageView
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &page) != nil || len(page.Entries) == 0 {
 			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body.String())
 		}
 	}

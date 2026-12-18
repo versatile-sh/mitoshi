@@ -4,13 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"net/http"
-	"regexp"
-	"sort"
 	"strconv"
-	"strings"
-
-	"github.com/versatile-sh/mitoshi/internal/model"
-	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
 // ActionAuthorizer decides one action on one repository and explains the decision.
@@ -103,72 +97,6 @@ func (s *Server) check(r *http.Request, repo string, actions ...Action) (int, st
 }
 
 const msgLinkRequired = "account link required"
-
-var tenantPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}$`)
-
-const maxAuditRows = 1000
-
-func (s *Server) auditTenants() []string {
-	seen := map[string]bool{"_system": true}
-	for _, p := range s.opt.Repos {
-		owner, _, _ := strings.Cut(strings.ToLower(p), "/")
-		seen[owner] = true
-	}
-	out := make([]string, 0, len(seen))
-	for t := range seen {
-		out = append(out, t)
-	}
-	sort.Strings(out)
-	return out
-}
-
-func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
-	sess, ok := s.opt.Auth.session(r)
-	if !ok {
-		writeProblem(w, r, http.StatusUnauthorized, "login required")
-		return
-	}
-	reader, canRead := s.deps.Store.(store.Reader)
-	if s.opt.Policy == nil || s.deps.Store == nil || !canRead {
-		writeProblem(w, r, http.StatusNotFound, "not found")
-		return
-	}
-	user := s.userOf(sess)
-	tenants := s.auditTenants()
-	if t := r.URL.Query().Get("tenant"); t != "" {
-		if !tenantPattern.MatchString(t) {
-			writeProblem(w, r, http.StatusBadRequest, "invalid tenant")
-			return
-		}
-		tenants = []string{strings.ToLower(t)}
-	}
-	limit := intParam(r, "limit", 200, 1, maxAuditRows)
-	out := []model.AuditEntry{}
-	allowedAny := false
-	for _, t := range tenants {
-		d := s.opt.Policy.Decide(subjectOf(user), Resource{Owner: t, Complete: true}, ActionAdminAudit)
-		s.auditDecision(r.Context(), user, ActionAdminAudit, t, d)
-		if !d.Allow {
-			continue
-		}
-		allowedAny = true
-		rows, err := reader.AuditEntries(r.Context(), t)
-		if err != nil {
-			writeProblem(w, r, http.StatusBadGateway, "audit unavailable")
-			return
-		}
-		out = append(out, rows...)
-	}
-	if !allowedAny {
-		writeProblem(w, r, http.StatusNotFound, "not found")
-		return
-	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].T.Before(out[j].T) })
-	if len(out) > limit {
-		out = out[len(out)-limit:]
-	}
-	writeJSON(w, http.StatusOK, out)
-}
 
 func (s *Server) handleSCIMDelete(w http.ResponseWriter, r *http.Request) {
 	if !s.limiter.allow(s.clientIP(r)) {

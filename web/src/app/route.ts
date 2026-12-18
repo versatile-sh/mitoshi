@@ -18,6 +18,8 @@ export type Route =
   | { name: 'sinks' }
   | { name: 'access' }
   | { name: 'audit' }
+  | { name: 'policy' }
+  | { name: 'compliance' }
   | { name: 'settings' }
 
 export type RouteName = Route['name']
@@ -50,6 +52,8 @@ const pages: Record<string, Route> = {
 const adminPages: Record<string, Route> = {
   access: { name: 'access' },
   audit: { name: 'audit' },
+  policy: { name: 'policy' },
+  compliance: { name: 'compliance' },
 }
 
 const alertingPages: Record<string, Route> = {
@@ -134,6 +138,10 @@ export const href = (r: Route): string => {
       return '#/admin/access'
     case 'audit':
       return '#/admin/audit'
+    case 'policy':
+      return '#/admin/policy'
+    case 'compliance':
+      return '#/admin/compliance'
     case 'settings':
       return '#/settings'
     default:

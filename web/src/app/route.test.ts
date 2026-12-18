@@ -82,6 +82,8 @@ describe('parseRoute', () => {
       'sinks',
       'access',
       'audit',
+      'policy',
+      'compliance',
       'settings',
     ] as const)
       expect(parseRoute(href({ name }), 'x')).toEqual({ name })

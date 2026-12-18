@@ -10,6 +10,12 @@ import { RouteFallback } from './RouteFallback'
 const AccessPage = lazy(() =>
   import('../features/access/AccessPage').then((m) => ({ default: m.AccessPage })),
 )
+const PolicyPage = lazy(() =>
+  import('../features/policy/PolicyPage').then((m) => ({ default: m.PolicyPage })),
+)
+const CompliancePage = lazy(() =>
+  import('../features/compliance/CompliancePage').then((m) => ({ default: m.CompliancePage })),
+)
 const RulesPage = lazy(() => import('../features/alerting/RulesPage').then((m) => ({ default: m.RulesPage })))
 const SinksPage = lazy(() => import('../features/alerting/SinksPage').then((m) => ({ default: m.SinksPage })))
 const AuditPage = lazy(() => import('../features/audit/AuditPage').then((m) => ({ default: m.AuditPage })))
@@ -65,6 +71,10 @@ const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
       return <AccessPage />
     case 'audit':
       return <AuditPage />
+    case 'policy':
+      return <PolicyPage />
+    case 'compliance':
+      return <CompliancePage />
     case 'settings':
       return <SettingsPage />
     default:
