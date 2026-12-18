@@ -232,35 +232,6 @@ func expandRepos(ctx context.Context, c *github.Client, patterns []string) ([]st
 	return out, nil
 }
 
-func retain(ctx context.Context, st model.Store, ret store.Retention, log *slog.Logger, now func() time.Time) {
-	run := func() {
-		n, err := ret.Apply(ctx, st, now())
-		if err != nil {
-			log.Warn("retention failed", "err", err.Error())
-			return
-		}
-		log.Info("retention applied", "rows", n)
-	}
-	run()
-	t := time.NewTicker(24 * time.Hour)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			run()
-		}
-	}
-}
-
-func retentionOf(c RetentionConfig) store.Retention {
-	return store.Retention{
-		Samples:  time.Duration(c.Samples) * 24 * time.Hour,
-		Analyses: time.Duration(c.Analyses) * 24 * time.Hour,
-	}
-}
-
 func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) {
 	if cfg.Identity.Provider != "oidc" {
 		return
@@ -341,18 +312,17 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		PublicURL: cfg.PublicURL, WebBase: webBase(cfg.GitHub.APIURL), Secure: secure,
 		NewClient: func(token string) RepoReader { return github.NewClient(token, cfg.GitHub.APIURL) },
 	}
-	var policy *Policy
-	if cfg.PolicyFile != "" {
-		if policy, err = LoadPolicy(cfg.PolicyFile); err != nil {
-			say(stderr, "mitoshi:", err)
-			return 2
-		}
+	policy, err := cfg.LoadedPolicy()
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 2
 	}
+	sweeper := newSweeper(st, cfg.Retention, cfg.Store != "memory", log, time.Now)
 	newIdentity(cfg, secrets, policy, auth)
 	opt := Options{
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
-		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg,
+		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
 	}
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
@@ -376,7 +346,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		}
 		return expandRepos(ctx, c, cfg.Repos)
 	}, hub.Add, log)
-	go retain(ctx, st, retentionOf(cfg.RetentionDays), log, time.Now)
+	go sweeper.Run(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1

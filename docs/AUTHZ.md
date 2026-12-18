@@ -145,7 +145,7 @@ The role `auditor` grants `admin_audit` and nothing else, so an auditor reads `/
 
 Every repository read decision (allow and deny) is written to the audit store with the actor (`<idp subject>/<github login>`), the action, the repository as target and `allow|deny rule=<id> reason=<text>` as detail. Sign-in, failed sign-in, link, refused link, logout, webhook purges, SCIM deprovisioning and audit reads are written too. A failed audit write is logged and does not block the read.
 
-`GET /api/admin/audit?tenant=<owner>&limit=<n>` (at most 1000, oldest first) needs `admin_audit` on that tenant; without `tenant` it returns the tenants the caller may audit. A caller without the right gets `404`. It does not require the GitHub link, because audit data belongs to this server and not to GitHub.
+`GET /api/admin/audit?tenant=<owner>&limit=<n>` (at most 500, newest first, cursor pages) needs `admin_audit` on that tenant; without `tenant` it returns the tenants the caller may audit. A caller without the right gets `404`. Filters, export, the hash chain and its verification are in [GOVERNANCE.md](GOVERNANCE.md). It does not require the GitHub link, because audit data belongs to this server and not to GitHub.
 
 ## SCIM deprovisioning (optional)
 

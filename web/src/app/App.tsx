@@ -3,6 +3,7 @@ import { AccessPage } from '../features/access/AccessPage'
 import { RulesPage } from '../features/alerting/RulesPage'
 import { SinksPage } from '../features/alerting/SinksPage'
 import { AuditPage } from '../features/audit/AuditPage'
+import { CompliancePage } from '../features/compliance/CompliancePage'
 import { FailuresPage } from '../features/failures/FailuresPage'
 import { InsightsPage } from '../features/insights/InsightsPage'
 import { LocalPage } from '../features/local/LocalPage'
@@ -13,6 +14,7 @@ import { PrsPage } from '../features/prs/PrsPage'
 import { ReposPage } from '../features/repos/ReposPage'
 import { RunPage } from '../features/run/RunPage'
 import { RunsPage } from '../features/runs/RunsPage'
+import { PolicyPage } from '../features/policy/PolicyPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
 import { TrendsPage } from '../features/trends/TrendsPage'
 import { Shell } from '../shell/Shell'
@@ -52,6 +54,10 @@ const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
       return <AccessPage />
     case 'audit':
       return <AuditPage />
+    case 'policy':
+      return <PolicyPage />
+    case 'compliance':
+      return <CompliancePage />
     case 'settings':
       return <SettingsPage />
     default:

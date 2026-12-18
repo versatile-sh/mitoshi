@@ -345,11 +345,64 @@ func (p *postgres) Audit(ctx context.Context, e model.AuditEntry) error {
 	if err != nil {
 		return err
 	}
+	e = normalizeAudit(e)
 	return p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `INSERT INTO audit (tenant, t, actor, action, target, detail)
-			VALUES ($1,$2,$3,$4,$5,$6)`, tenant, e.T, e.Actor, e.Action, e.Target, e.Detail)
+		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "audit:"+tenant); err != nil {
+			return err
+		}
+		var prev string
+		err := tx.QueryRow(ctx, "SELECT hash FROM audit WHERE tenant = $1 ORDER BY id DESC LIMIT 1", tenant).Scan(&prev)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		_, err = tx.Exec(ctx, `INSERT INTO audit (tenant, t, actor, action, target, detail, prev_hash, hash)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+			tenant, e.T, e.Actor, e.Action, e.Target, e.Detail, prev, ChainHash(prev, tenant, e))
 		return err
 	})
+}
+
+func (p *postgres) ScanAudit(ctx context.Context, tenant string, after int64, desc bool, limit int) ([]ChainedEntry, error) {
+	if t, ok := scopedTenant(ctx); ok && t != tenant {
+		return nil, ErrTenantMismatch
+	}
+	query := `SELECT id, t, actor, action, target, detail, prev_hash, hash FROM audit
+		WHERE tenant = $1 AND id > $2 ORDER BY id LIMIT $3`
+	if desc {
+		query = `SELECT id, t, actor, action, target, detail, prev_hash, hash FROM audit
+			WHERE tenant = $1 AND ($2 = 0 OR id < $2) ORDER BY id DESC LIMIT $3`
+	}
+	var out []ChainedEntry
+	err := p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, query, tenant, after, limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			c := ChainedEntry{Tenant: tenant}
+			if err := rows.Scan(&c.Seq, &c.T, &c.Actor, &c.Action, &c.Target, &c.Detail, &c.Prev, &c.Hash); err != nil {
+				return err
+			}
+			c.T = c.T.UTC()
+			out = append(out, c)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+func (p *postgres) PruneAudit(ctx context.Context, before time.Time) (int, error) {
+	n := 0
+	err := p.withTenant(ctx, adminTenant, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config('app.audit_prune', 'on', true)"); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, "DELETE FROM audit WHERE t < $1", before)
+		n = int(tag.RowsAffected())
+		return err
+	})
+	return n, err
 }
 
 func (p *postgres) AuditEntries(ctx context.Context, tenant string) ([]model.AuditEntry, error) {

@@ -103,7 +103,7 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 | `POST /api/ingest` | Sampler push: NDJSON of `model.Sample`. Server mode: `Authorization: Bearer <OIDC token>`, the run comes from the token claims. Local mode: a per-process random bearer token and the run in the query: `?repo=o/r&run_id=N&run_attempt=A` |
 | `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout` | Server mode with sessions: GitHub sign-in and sign-out |
 | `GET /auth/link`, `GET /auth/link/callback` | Only with an OIDC identity provider: link the SSO session to a GitHub account so the policy can check repository access |
-| `GET /api/admin/audit` | Audit entries for admins; needs the admin action in the policy |
+| `GET /api/admin/audit` | Filtered, cursor-paged audit rows for admins; needs `admin_audit`. Also `/audit/verify`, `/audit/export`, `/policy/rules`, `POST /policy/check`, `/compliance` and `GET /api/retention`: see [GOVERNANCE.md](GOVERNANCE.md) |
 | `DELETE /scim/v2/Users/{id}` | Only with a SCIM token: deprovisions a user and ends their sessions; bearer SCIM token |
 | `GET /healthz`, `GET /metrics` | Liveness and Prometheus text |
 

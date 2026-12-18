@@ -1,0 +1,163 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/store"
+)
+
+const (
+	keepForever         = -1
+	defaultRunsDays     = 365
+	defaultSamplesDays  = 30
+	defaultLogsDays     = 7
+	defaultAuditDays    = 365
+	minAuditDays        = 30
+	retentionSweepEvery = 24 * time.Hour
+)
+
+// Retention sets how many days each kind of data is kept; 0 selects the default and -1 keeps it forever.
+type Retention struct {
+	RunsDays    int `json:"runs_days"`
+	SamplesDays int `json:"samples_days"`
+	LogsDays    int `json:"logs_days"`
+	AuditDays   int `json:"audit_days"`
+}
+
+func orDefault(v, def int) int {
+	if v == 0 {
+		return def
+	}
+	return v
+}
+
+func (r Retention) withDefaults(legacy RetentionConfig) Retention {
+	r.RunsDays = orDefault(r.RunsDays, orDefault(legacy.Analyses, defaultRunsDays))
+	r.SamplesDays = orDefault(r.SamplesDays, orDefault(legacy.Samples, defaultSamplesDays))
+	r.LogsDays = orDefault(r.LogsDays, defaultLogsDays)
+	r.AuditDays = orDefault(r.AuditDays, defaultAuditDays)
+	return r
+}
+
+func (r Retention) validate() error {
+	for name, v := range map[string]int{"runs_days": r.RunsDays, "samples_days": r.SamplesDays, "logs_days": r.LogsDays, "audit_days": r.AuditDays} {
+		if v != keepForever && v < 1 {
+			return errors.New("config: retention." + name + " must be at least 1, or -1 to keep forever")
+		}
+	}
+	if r.AuditDays != keepForever && r.AuditDays < minAuditDays {
+		return errors.New("config: retention.audit_days must be at least 30, or -1 to keep forever")
+	}
+	return nil
+}
+
+func days(n int) time.Duration {
+	if n == keepForever {
+		return 0
+	}
+	return time.Duration(n) * 24 * time.Hour
+}
+
+// Store converts the settings to the durations the store sweeps with; a kept-forever kind is zero.
+func (r Retention) Store() store.Retention {
+	return store.Retention{Samples: days(r.SamplesDays), Analyses: days(r.RunsDays), Audit: days(r.AuditDays)}
+}
+
+// SweepStatus is the outcome of the latest retention sweep.
+type SweepStatus struct {
+	At    time.Time   `json:"at"`
+	Swept store.Swept `json:"swept"`
+	Error string      `json:"error,omitempty"`
+}
+
+// Sweeper applies retention to a store once a day and remembers the last outcome.
+type Sweeper struct {
+	st       model.Store
+	settings Retention
+	enforced bool
+	log      *slog.Logger
+	now      func() time.Time
+	mu       sync.Mutex
+	last     *SweepStatus
+}
+
+func newSweeper(st model.Store, settings Retention, enforced bool, log *slog.Logger, now func() time.Time) *Sweeper {
+	return &Sweeper{st: st, settings: settings, enforced: enforced, log: log, now: now}
+}
+
+// Sweep prunes the store as of now and records the outcome; it does nothing when retention is not enforced.
+func (w *Sweeper) Sweep(ctx context.Context) SweepStatus {
+	at := w.now()
+	if !w.enforced {
+		return SweepStatus{At: at}
+	}
+	swept, err := w.settings.Store().Sweep(ctx, w.st, at)
+	status := SweepStatus{At: at.UTC(), Swept: swept}
+	if err != nil {
+		status.Error = "sweep failed"
+		w.log.Warn("retention failed", "err", err.Error())
+	} else {
+		w.log.Info("retention applied", "rows", swept.Total())
+	}
+	w.mu.Lock()
+	w.last = &status
+	w.mu.Unlock()
+	return status
+}
+
+// Run sweeps now and then every day until ctx ends.
+func (w *Sweeper) Run(ctx context.Context) {
+	if !w.enforced {
+		return
+	}
+	w.Sweep(ctx)
+	t := time.NewTicker(retentionSweepEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			w.Sweep(ctx)
+		}
+	}
+}
+
+type retentionView struct {
+	Retention
+	Enforced      bool         `json:"enforced"`
+	LogsPersisted bool         `json:"logs_persisted"`
+	LastSweep     *SweepStatus `json:"last_sweep"`
+}
+
+func (w *Sweeper) view() retentionView {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	v := retentionView{Retention: w.settings, Enforced: w.enforced}
+	if w.last != nil {
+		last := *w.last
+		v.LastSweep = &last
+	}
+	return v
+}
+
+func (s *Server) handleRetention(w http.ResponseWriter, r *http.Request) {
+	if s.opt.Auth != nil {
+		if _, ok := s.opt.Auth.session(r); !ok {
+			writeProblem(w, r, http.StatusUnauthorized, "login required")
+			return
+		}
+	}
+	if s.opt.Retention == nil {
+		writeProblem(w, r, http.StatusNotFound, "not found")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, s.opt.Retention.view())
+}
