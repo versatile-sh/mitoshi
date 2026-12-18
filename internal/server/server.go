@@ -43,6 +43,9 @@ type Deps struct {
 	RateRemaining func() int
 	LocalStore    model.Store
 	ExtraRepos    func() []string
+	PRs           model.PRSource
+	Workflows     model.WorkflowSource
+	Follow        func(repo string) bool
 }
 
 // Options select the mode and the security posture of a Server.
@@ -77,6 +80,8 @@ type Server struct {
 	metrics    *metrics
 	log        *slog.Logger
 	now        func() time.Time
+	prList     *ttlCache[[]model.PRSummary]
+	metaCache  *ttlCache[repoMeta]
 }
 
 // New builds a Server; it panics only when Hub is nil.
@@ -112,6 +117,8 @@ func New(deps Deps, opt Options) *Server {
 		metrics:    newMetrics(),
 		log:        deps.Logger,
 		now:        deps.Now,
+		prList:     newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
+		metaCache:  newTTLCache[repoMeta](apiCacheTTL, deps.Now),
 	}
 	if opt.AccessToken != "" {
 		s.gate = newAccessGate(opt.AccessToken, opt.SecureCookies)
@@ -139,6 +146,10 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/run/samples", s.handleSamples)
 	mux.HandleFunc("GET /api/run/analysis", s.handleAnalysis)
 	mux.HandleFunc("GET /api/trends", s.handleTrends)
+	mux.HandleFunc("GET /api/overview", s.handleOverview)
+	mux.HandleFunc("GET /api/prs", s.handlePRs)
+	mux.HandleFunc("GET /api/pr", s.handlePR)
+	mux.HandleFunc("GET /api/run/graph", s.handleGraph)
 	mux.HandleFunc("GET /api/stream", s.handleStream)
 	mux.HandleFunc("POST /api/webhook", s.handleWebhook)
 	mux.HandleFunc("POST /api/ingest", s.handleIngest)
@@ -169,7 +180,7 @@ func (s *Server) Handler() http.Handler {
 		h = normalizeLocalRepo(h)
 	}
 	h = s.instrument(h)
-	return secureHeaders(h)
+	return withRequestID(secureHeaders(h))
 }
 
 var repoPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
@@ -214,8 +225,4 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
-}
-
-func writeErr(w http.ResponseWriter, code int, msg string) {
-	writeJSON(w, code, map[string]string{"error": msg})
 }

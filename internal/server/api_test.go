@@ -40,8 +40,8 @@ func TestStaticServing(t *testing.T) {
 		{"asset js", "/assets/app.js", "text/javascript; charset=utf-8", 200},
 		{"asset css", "/assets/a.css", "text/css; charset=utf-8", 200},
 		{"spa fallback", "/run/o/r/1", "text/html; charset=utf-8", 200},
-		{"missing asset", "/assets/gone.js", "application/json; charset=utf-8", 404},
-		{"unknown api", "/api/unknown", "application/json; charset=utf-8", 404},
+		{"missing asset", "/assets/gone.js", "application/problem+json", 404},
+		{"unknown api", "/api/unknown", "application/problem+json", 404},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -1,0 +1,160 @@
+package github
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/versatile-sh/versatile-actions/internal/model"
+)
+
+const (
+	requiredTTL   = 5 * time.Minute
+	samplerPrefix = "versatile-actions sampler"
+)
+
+var (
+	shaPattern = regexp.MustCompile(`^[0-9a-fA-F]{7,64}$`)
+	jobURL     = regexp.MustCompile(`/actions/runs/(\d+)/job/(\d+)`)
+)
+
+type wireCheck struct {
+	ID          int64      `json:"id"`
+	Name        string     `json:"name"`
+	Status      string     `json:"status"`
+	Conclusion  string     `json:"conclusion"`
+	StartedAt   *time.Time `json:"started_at"`
+	CompletedAt *time.Time `json:"completed_at"`
+	HTMLURL     string     `json:"html_url"`
+	DetailsURL  string     `json:"details_url"`
+	App         struct {
+		Name string `json:"name"`
+		Slug string `json:"slug"`
+	} `json:"app"`
+	Output struct {
+		AnnotationsCount int `json:"annotations_count"`
+	} `json:"output"`
+}
+
+func normalizeCheckStatus(s string) model.Status {
+	switch s {
+	case "completed":
+		return model.StatusCompleted
+	case "in_progress":
+		return model.StatusInProgress
+	case "waiting":
+		return model.StatusWaiting
+	case "pending":
+		return model.StatusPending
+	}
+	return model.StatusQueued
+}
+
+func convertCheck(w wireCheck, now time.Time) model.Check {
+	c := model.Check{
+		ID: w.ID, Name: w.Name, App: w.App.Name, Status: normalizeCheckStatus(w.Status),
+		Conclusion: model.Conclusion(w.Conclusion), StartedAt: w.StartedAt, CompletedAt: w.CompletedAt,
+		URL: w.HTMLURL, AnnotationsCount: w.Output.AnnotationsCount,
+	}
+	if c.App == "" {
+		c.App = w.App.Slug
+	}
+	if c.URL == "" {
+		c.URL = w.DetailsURL
+	}
+	if m := jobURL.FindStringSubmatch(c.URL); m != nil {
+		c.RunID, _ = strconv.ParseInt(m[1], 10, 64)
+		c.JobID, _ = strconv.ParseInt(m[2], 10, 64)
+	}
+	if w.StartedAt != nil {
+		end := now
+		if w.CompletedAt != nil {
+			end = *w.CompletedAt
+		}
+		if end.After(*w.StartedAt) {
+			c.DurationS = end.Sub(*w.StartedAt).Seconds()
+		}
+	}
+	return c
+}
+
+type requiredEntry struct {
+	names []string
+	until time.Time
+}
+
+func (p *prSource) required(ctx context.Context, repo, branch string) []string {
+	if branch == "" {
+		return nil
+	}
+	key := repo + "\x00" + branch
+	p.mu.Lock()
+	e, ok := p.req[key]
+	p.mu.Unlock()
+	if ok && p.now().Before(e.until) {
+		return e.names
+	}
+	root, err := repoPath(repo)
+	if err != nil {
+		return nil
+	}
+	var doc struct {
+		Contexts []string `json:"contexts"`
+		Checks   []struct {
+			Context string `json:"context"`
+		} `json:"checks"`
+	}
+	err = p.c.GetJSON(ctx, root+"/branches/"+escapePath(branch)+"/protection/required_status_checks", &doc)
+	if err != nil {
+		var api *APIError
+		if !errors.As(err, &api) || (api.Status != 403 && api.Status != 404) {
+			return nil
+		}
+		doc.Contexts, doc.Checks = nil, nil
+	}
+	names := append([]string(nil), doc.Contexts...)
+	for _, c := range doc.Checks {
+		names = append(names, c.Context)
+	}
+	p.mu.Lock()
+	p.req[key] = requiredEntry{names: names, until: p.now().Add(requiredTTL)}
+	p.mu.Unlock()
+	return names
+}
+
+func (p *prSource) Checks(ctx context.Context, repo, sha, base string) ([]model.Check, error) {
+	if !shaPattern.MatchString(sha) {
+		return nil, errors.New("github: invalid commit sha")
+	}
+	root, err := repoPath(repo)
+	if err != nil {
+		return nil, err
+	}
+	out := []model.Check{}
+	now := p.now()
+	err = p.c.GetPages(ctx, root+"/commits/"+url.PathEscape(sha)+"/check-runs?per_page=100", func(body []byte) error {
+		var page struct {
+			CheckRuns []wireCheck `json:"check_runs"`
+		}
+		if err := json.Unmarshal(body, &page); err != nil {
+			return errors.New("github: decoding check runs failed")
+		}
+		for _, w := range page.CheckRuns {
+			if strings.HasPrefix(w.Name, samplerPrefix) {
+				continue
+			}
+			out = append(out, convertCheck(w, now))
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	model.MarkRequired(out, p.required(ctx, repo, base))
+	return out, nil
+}

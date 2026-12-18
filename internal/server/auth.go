@@ -586,7 +586,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		target, err := s.opt.Auth.beginIDP(r.Context(), w)
 		if err != nil {
 			s.log.Warn("idp discovery failed", "err", err.Error())
-			writeErr(w, http.StatusBadGateway, "identity provider unavailable")
+			writeProblem(w, r, http.StatusBadGateway, "identity provider unavailable")
 			return
 		}
 		http.Redirect(w, r, target, http.StatusFound)
@@ -603,7 +603,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 	who, err := finish(r.Context(), w, r)
 	if err != nil {
 		s.audit(r.Context(), "anonymous", "login.failed", "", "")
-		writeErr(w, http.StatusBadRequest, "login failed")
+		writeProblem(w, r, http.StatusBadRequest, "login failed")
 		return
 	}
 	s.audit(r.Context(), who, "login", "", "")
@@ -617,7 +617,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLink(w http.ResponseWriter, r *http.Request) {
 	target, err := s.opt.Auth.beginLink(w, r)
 	if err != nil {
-		writeErr(w, http.StatusUnauthorized, "sign in with the identity provider first")
+		writeProblem(w, r, http.StatusUnauthorized, "sign in with the identity provider first")
 		return
 	}
 	http.Redirect(w, r, target, http.StatusFound)
@@ -627,7 +627,7 @@ func (s *Server) handleLinkCallback(w http.ResponseWriter, r *http.Request) {
 	sub, login, err := s.opt.Auth.finishLink(r.Context(), w, r)
 	if err != nil {
 		s.audit(r.Context(), sub, "link.refused", login, "")
-		writeErr(w, http.StatusForbidden, "account link refused")
+		writeProblem(w, r, http.StatusForbidden, "account link refused")
 		return
 	}
 	s.audit(r.Context(), sub, "link", login, "")
@@ -648,7 +648,7 @@ func (s *Server) originOK(r *http.Request) bool {
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if !s.originOK(r) {
-		writeErr(w, http.StatusForbidden, "origin not allowed")
+		writeProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
 	if login := s.opt.Auth.dropSession(r); login != "" {

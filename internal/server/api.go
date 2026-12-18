@@ -63,18 +63,22 @@ func (s *Server) configRepos() []string {
 
 func (s *Server) authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...Action) bool {
 	if !validRepo(repo) {
-		writeErr(w, http.StatusBadRequest, "invalid repo")
+		writeProblem(w, r, http.StatusBadRequest, "invalid repo")
 		return false
 	}
 	if s.opt.Auth != nil {
 		if code, msg := s.check(r, repo, actions...); code != 0 {
-			writeErr(w, code, msg)
+			if msg == msgLinkRequired {
+				writeProblemCode(w, r, code, model.CodeNotLinked, msg)
+			} else {
+				writeProblem(w, r, code, msg)
+			}
 			return false
 		}
 		return true
 	}
 	if !s.repos.allows(repo) {
-		writeErr(w, http.StatusNotFound, "not found")
+		writeProblem(w, r, http.StatusNotFound, "not found")
 		return false
 	}
 	return true
@@ -93,13 +97,13 @@ func runParams(w http.ResponseWriter, r *http.Request) (repo string, id int64, a
 	repo = q.Get("repo")
 	id, err := strconv.ParseInt(q.Get("id"), 10, 64)
 	if err != nil || id <= 0 {
-		writeErr(w, http.StatusBadRequest, "invalid id")
+		writeProblem(w, r, http.StatusBadRequest, "invalid id")
 		return "", 0, 0, false
 	}
 	if a := q.Get("attempt"); a != "" {
 		attempt, err = strconv.Atoi(a)
 		if err != nil || attempt < 0 {
-			writeErr(w, http.StatusBadRequest, "invalid attempt")
+			writeProblem(w, r, http.StatusBadRequest, "invalid attempt")
 			return "", 0, 0, false
 		}
 	}
@@ -138,7 +142,7 @@ func (s *Server) view(w http.ResponseWriter, r *http.Request, actions ...Action)
 	v, err := s.deps.Hub.View(r.Context(), repo, id, attempt)
 	if err != nil {
 		s.log.Warn("view failed", "repo", repo, "run", id, "err", err.Error())
-		writeErr(w, http.StatusBadGateway, "run unavailable")
+		s.upstreamProblem(w, r, err, "run unavailable")
 		return model.RunView{}, false
 	}
 	return v, true
@@ -160,7 +164,7 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSamples(w http.ResponseWriter, r *http.Request) {
 	job, err := strconv.ParseInt(r.URL.Query().Get("job"), 10, 64)
 	if err != nil || job <= 0 {
-		writeErr(w, http.StatusBadRequest, "invalid job")
+		writeProblem(w, r, http.StatusBadRequest, "invalid job")
 		return
 	}
 	v, ok := s.view(w, r, ActionReadSamples)
@@ -191,7 +195,7 @@ func (s *Server) loadSamples(ctx context.Context, run model.Run) map[int64][]mod
 func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 	format := r.URL.Query().Get("format")
 	if format != "" && format != "json" && format != "md" {
-		writeErr(w, http.StatusBadRequest, "invalid format")
+		writeProblem(w, r, http.StatusBadRequest, "invalid format")
 		return
 	}
 	action := ActionReadAnalysis

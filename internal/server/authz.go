@@ -71,7 +71,7 @@ func (s *Server) check(r *http.Request, repo string, actions ...Action) (int, st
 		return http.StatusUnauthorized, "login required"
 	}
 	if !sess.linked {
-		return http.StatusForbidden, "account link required"
+		return http.StatusForbidden, msgLinkRequired
 	}
 	if !s.repos.allows(repo) {
 		return http.StatusNotFound, "not found"
@@ -102,6 +102,8 @@ func (s *Server) check(r *http.Request, repo string, actions ...Action) (int, st
 	return 0, ""
 }
 
+const msgLinkRequired = "account link required"
+
 var tenantPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}$`)
 
 const maxAuditRows = 1000
@@ -123,19 +125,19 @@ func (s *Server) auditTenants() []string {
 func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 	sess, ok := s.opt.Auth.session(r)
 	if !ok {
-		writeErr(w, http.StatusUnauthorized, "login required")
+		writeProblem(w, r, http.StatusUnauthorized, "login required")
 		return
 	}
 	reader, canRead := s.deps.Store.(store.Reader)
 	if s.opt.Policy == nil || s.deps.Store == nil || !canRead {
-		writeErr(w, http.StatusNotFound, "not found")
+		writeProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
 	user := s.userOf(sess)
 	tenants := s.auditTenants()
 	if t := r.URL.Query().Get("tenant"); t != "" {
 		if !tenantPattern.MatchString(t) {
-			writeErr(w, http.StatusBadRequest, "invalid tenant")
+			writeProblem(w, r, http.StatusBadRequest, "invalid tenant")
 			return
 		}
 		tenants = []string{strings.ToLower(t)}
@@ -152,13 +154,13 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 		allowedAny = true
 		rows, err := reader.AuditEntries(r.Context(), t)
 		if err != nil {
-			writeErr(w, http.StatusBadGateway, "audit unavailable")
+			writeProblem(w, r, http.StatusBadGateway, "audit unavailable")
 			return
 		}
 		out = append(out, rows...)
 	}
 	if !allowedAny {
-		writeErr(w, http.StatusNotFound, "not found")
+		writeProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].T.Before(out[j].T) })
@@ -171,17 +173,17 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleSCIMDelete(w http.ResponseWriter, r *http.Request) {
 	if !s.limiter.allow(s.clientIP(r)) {
 		w.Header().Set("Retry-After", "1")
-		writeErr(w, http.StatusTooManyRequests, "rate limited")
+		writeProblem(w, r, http.StatusTooManyRequests, "rate limited")
 		return
 	}
 	tok := bearer(r)
 	if s.opt.SCIMToken == "" || tok == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(s.opt.SCIMToken)) != 1 {
-		writeErr(w, http.StatusUnauthorized, "invalid token")
+		writeProblem(w, r, http.StatusUnauthorized, "invalid token")
 		return
 	}
 	id := r.PathValue("id")
 	if id == "" || len(id) > maxClaimLen {
-		writeErr(w, http.StatusBadRequest, "invalid id")
+		writeProblem(w, r, http.StatusBadRequest, "invalid id")
 		return
 	}
 	n := s.opt.Auth.RevokeSubject(id)

@@ -38,7 +38,8 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/vers
 
 | Package | Exported entry points |
 | --- | --- |
-| `internal/github` | `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError` |
+| `internal/model` | `Problem`, `NewProblem`, `Rollup`, `MarkRequired`, `CheckState`, `PRSource`, `RepoCard`, `Overview`, `WorkflowJob`, `WorkflowSource`, `MatchWorkflowJob`, `BuildGraph` |
+| `internal/github` | `NewPRSource`, `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError` |
 | `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…`; `WithTenant`, `Retention.Apply`, `Reader`, `Pruner`, `ErrInvalidRef`, `ErrTenantMismatch` |
 | `internal/detect` | `All`, `DefaultConfig`, `Resolve`, `Analyze`, `TotalsOf`, `CriticalPath`, `ShardSets`, `Imbalanced`, `StepKind`, `StepWindow`, `WindowFootprint`, `Saturation`, `HistoryDurations` |
 | `internal/view` | `Build` |
@@ -67,7 +68,17 @@ func (c *Client) RateRemaining() int
 
 ## HTTP API
 
-All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status. An `attempt` of `0` means the latest attempt.
+All success bodies are JSON in the documented shape, never wrapped. An `attempt` of `0` means the latest attempt.
+
+### Error envelope
+
+Every error is an RFC 9457 `application/problem+json` body and every response, success or error, carries `X-Request-Id` (an inbound value matching `[A-Za-z0-9._-]{8,64}` is kept, otherwise one is generated):
+
+```json
+{"type":"https://versatile.sh/problems/<code>","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"...","retry_after_s":30}
+```
+
+`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `retry_after_s` appears only with `rate_limited` and mirrors `Retry-After`. A GitHub rate limit reached while serving a request is `429 rate_limited`; any other upstream failure is `502 upstream_unavailable`. Go: `model.Problem`, `model.NewProblem`.
 
 | Method and path | Returns |
 | --- | --- |
@@ -77,6 +88,10 @@ All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status. 
 | `GET /api/run/samples?repo=o/r&id=N&attempt=A&job=J` | `[]model.Sample` of one job |
 | `GET /api/run/analysis?repo=o/r&id=N&attempt=A&format=json\|md` | `model.Analysis`, or Markdown rendered by the server |
 | `GET /api/trends?repo=o/r&workflow=path&limit=30` | `[]TrendPoint`, oldest first, completed runs only: `{run_id, created_at, duration_s, conclusion, jobs: {name: duration_s}, steps: {"job/step": duration_s}}` |
+| `GET /api/overview` | `{"repos":[RepoCard],"at":t}`, only the repositories the caller may read (`read_runs`, same policy path as `/api/run`). `RepoCard`: `repo, provider, default_branch, health ("ok", "warn", "failing" or "unknown"), running, queued, failed_24h, success_rate_7d (pct or null), p50_duration_s, p50_trend_pct (null until 3 runs on each side), open_prs, last_run, sparkline[{run_id,duration_s,conclusion}]` (last 20 completed, oldest first). Built from the live poller state; health, rates and sparkline look at runs on the default branch when there are any. Default branch and open PR count are cached 30 s per repository (open PRs count up to 100). `local/` repositories report `open_prs` 0 and health from local runs |
+| `GET /api/prs?repo=o/r&state=open\|closed\|all&limit=30` | `[PRSummary]` newest updated first, cached 30 s per `(repo,state,limit)`; `limit` 1-100. `PRSummary`: `repo, number, title, author, branch, base, state ("open", "closed" or "merged"), draft, url, updated_at, head_sha, checks: CheckRollup`. `CheckRollup`: `total, success, failure, running, queued, skipped, cancelled, state ("success", "failure", "running", "pending" or "neutral"), required_failing[]`. Failure wins over running, running over queued (`pending`), then success, else neutral. `failure` counts failure, timed_out, action_required and startup_failure; skipped counts skipped, neutral and stale. Required checks come from branch protection when readable (403 and 404 are ignored). Check runs of the sampler relay are not counted. `local/` repositories return `[]` |
+| `GET /api/pr?repo=o/r&number=N` | `{"pr":PRSummary,"runs":[RunSummary],"checks":[Check]}`; `runs` are the followed runs that own a check of the head commit. `Check`: `id, name, app, status, conclusion?, started_at?, completed_at?, duration_s, url, run_id?, job_id?, required, annotations_count`. `local/` repositories answer `404 not_found` |
+| `GET /api/run/graph?repo=o/r&id=N&attempt=A` | `{"nodes":[GraphNode],"edges":[{"from","to"}],"lanes":[{"id","label"}]}`. Node id is the workflow job id, a matrix expansion is `id#index`; edges come from `needs:` of the workflow file at the run SHA (one fetch per SHA, shared with job timeouts); every node of a needed job precedes every node of the job that needs it. Lanes are `stage-N`, the longest needs chain. No `needs` or an unreadable workflow file gives one lane and no edges, nodes from the jobs; `local/` runs have no workflow file. `GraphNode`: `id, label, job_ids[], status, conclusion?, pct (null until known), duration_s, queue_s, cpu_avg, mem_peak_pct (null without samples), findings, top_severity?, lane, matrix?{group,index,total}` |
 | `GET /api/stream?repo=o/r[&id=N&attempt=A]` | Server-Sent Events; each message is one `model.Event` as JSON. Without `id`: `runs` events with `[]model.RunSummary`. With `id`: `run.view` events with `model.RunView`. A `: ping` comment every 15 s |
 | `POST /api/webhook` | Server mode only: GitHub webhook, HMAC checked |
 | `POST /api/ingest` | Sampler push: NDJSON of `model.Sample`. Server mode: `Authorization: Bearer <OIDC token>`, the run comes from the token claims. Local mode: a per-process random bearer token and the run in the query: `?repo=o/r&run_id=N&run_attempt=A` |
@@ -89,6 +104,8 @@ All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status. 
 ### Local runs and the token file
 
 `serve` and `watch` read runs recorded by `run` from `local.StateDir` (a `file:` store reopened on every call). Repositories named `local/<name>` go to the local source and local samples; everything else goes to GitHub. The local-run repositories found in that store are followed and re-listed every `--slow` interval, and listed in `/api/config`. Ingest accepts `local/*` in local mode and stamps the run with provider `local`; such samples are also persisted in the local store.
+
+Ingest of a new `local/` repository follows it at once (before the samples reach the poller), and the store is scanned for new `local/` repositories every 2 s or `--slow`, whichever is shorter. Local mode prints the token file path only; the token itself is printed only when the file could not be written.
 
 Local mode writes its ingest token to `$XDG_RUNTIME_DIR/versatile-actions/ingest-token` (directory 0700, file 0600), or `<tmp>/versatile-actions-<uid>/ingest-token` when `XDG_RUNTIME_DIR` is unset, and removes it on shutdown. In server mode `owner/*` entries are re-expanded every 15 s; new repositories are followed without a restart.
 
