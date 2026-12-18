@@ -454,3 +454,17 @@ func TestSettingsTeamModeIsAdminOnly(t *testing.T) {
 func sessionNamed(id string) mcp.Session {
 	return mcp.Session{ID: id, ClientName: "c", ConnectedAt: time.Unix(1700000000, 0)}
 }
+
+func TestSettingsPatchFailsClosedWhenTheAuditWriteFails(t *testing.T) {
+	t.Parallel()
+	fk := &liveFake{repos: []string{"o/r"}, fast: 3 * time.Second, slow: 15 * time.Second}
+	s, st := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: ModeLocal})
+	st.auditErr = errors.New("audit store down")
+	rec := send(s.Handler(), http.MethodPatch, "/api/settings", `{"general":{"history_runs":12}}`)
+	if rec.Code < 500 {
+		t.Fatalf("status %d, want 5xx: %s", rec.Code, rec.Body.String())
+	}
+	if s.metrics.auditFailed.Load() != 1 {
+		t.Fatalf("auditFailed = %d", s.metrics.auditFailed.Load())
+	}
+}
