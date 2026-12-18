@@ -234,7 +234,7 @@ func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, erro
 	if err != nil {
 		return nil, "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotModified && hit {
 		return cached.body, cached.next, nil
 	}
@@ -291,7 +291,7 @@ func (c *Client) Get(ctx context.Context, path string) (*http.Response, error) {
 		return nil, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		return nil, c.failure(resp)
 	}
 	return resp, nil
@@ -313,7 +313,7 @@ func (c *Client) Send(ctx context.Context, method, path string, body, v any) err
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return c.failure(resp)
 	}
