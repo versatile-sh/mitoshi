@@ -63,7 +63,10 @@ func cleanField(s string) string {
 
 func (g *mcpRegistry) put(s mcp.Session) bool {
 	s.ID, s.ClientName, s.ClientVersion = cleanField(s.ID), cleanField(s.ClientName), cleanField(s.ClientVersion)
-	s.Protocol, s.LastTool, s.Transport = cleanField(s.Protocol), cleanField(s.LastTool), "stdio"
+	s.Protocol, s.LastTool = cleanField(s.Protocol), cleanField(s.LastTool)
+	if s.Transport != "http" {
+		s.Transport = "stdio"
+	}
 	if s.ID == "" || s.Calls < 0 {
 		return false
 	}
@@ -169,7 +172,7 @@ type appView struct {
 
 type mcpStatusView struct {
 	Stdio   mcpStdioView    `json:"stdio"`
-	HTTP    *struct{}       `json:"http"`
+	HTTP    *mcpHTTPView    `json:"http"`
 	Tools   []mcp.ToolInfo  `json:"tools"`
 	Clients []mcpClientView `json:"clients"`
 }
@@ -220,14 +223,16 @@ func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
 	if a := s.settings.h.App; a != nil {
 		app.Configured, app.AppID, app.InstallationID = true, a.AppID, a.InstallationID
 	}
+	httpView := s.mcpHTTPView(r)
 	writeJSON(w, http.StatusOK, integrationsView{
 		Mode: s.opt.Mode,
 		MCP: mcpStatusView{
 			Stdio:   mcpStdioView{Command: "mitoshi mcp", Reporting: s.ingestToken() != ""},
+			HTTP:    httpView,
 			Tools:   mcp.Tools(),
 			Clients: s.mcpClients.list(),
 		},
-		Snippets: mcpSnippets(),
+		Snippets: append(mcpSnippets(), mcpHTTPSnippets(httpView)...),
 		GitHub:   app,
 		Sinks:    s.sinksView(),
 	})

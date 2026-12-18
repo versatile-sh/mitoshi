@@ -95,6 +95,7 @@ type Server struct {
 	runCache    *ttlCache[model.Run]
 	settings    *settingsCtl
 	mcpClients  *mcpRegistry
+	mcpSessions *mcpSessions
 	rotateMu    sync.Mutex
 	tokenMu     sync.RWMutex
 	ingestTok   string
@@ -139,6 +140,7 @@ func New(deps Deps, opt Options) *Server {
 		metaCache:   newTTLCache[repoMeta](apiCacheTTL, deps.Now),
 		runCache:    newTTLCache[model.Run](runCacheTTL, deps.Now),
 		mcpClients:  newMCPRegistry(deps.Now),
+		mcpSessions: newMCPSessions(deps.Now),
 		ingestTok:   opt.IngestToken,
 	}
 	s.settings = newSettingsCtl(deps.Settings, s.now)
@@ -186,6 +188,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/webhook", s.handleWebhook)
 	mux.HandleFunc("POST /api/ingest", s.handleIngest)
 	s.registerSettings(mux)
+	s.mountMCP(mux)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	if s.opt.Auth != nil {

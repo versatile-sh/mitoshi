@@ -31,11 +31,13 @@ func commands() []command {
 		{"watch", "local live dashboard opened on one run URL", server.MainWatch},
 		{"server", "team server: webhooks, GitHub App, storage, access control", server.MainServer},
 		{"login", "sign in to a team server with GitHub (device flow)", server.MainLogin},
+		{"logout", "sign out of a team server and delete the saved session", server.MainLogout},
+		{"token", "print the bearer token of the local server or of a team server session", server.MainToken},
 		{"analyze", "analyze one run and print JSON or Markdown", report.Main},
 		{"sample", "sample the runner inside a job and relay it live", sampler.Main},
 		{"run", "run commands or a workflow job locally and record them", local.Main},
 		{"mcp", "MCP server on stdio for agents", mcp.Main},
-		{"tui", "terminal dashboard for one or more repositories or one run", tui.Main},
+		{"tui", "terminal dashboard for one or more repositories or one run, locally or from a team server", tui.Main},
 	}
 }
 

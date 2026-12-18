@@ -5,6 +5,9 @@ usage: mitoshi <command> [flags]
   serve    local live dashboard for one or more repositories
   watch    local live dashboard opened on one run URL
   server   team server: webhooks, GitHub App, storage, access control
+  login    sign in to a team server with GitHub (device flow)
+  logout   sign out of a team server and delete the saved session
+  token    print the bearer token of the local server or of a team server session
   analyze  analyze one run and print JSON or Markdown
   sample   sample the runner inside a job and relay it live
   run      run commands or a workflow job locally and record them
@@ -81,7 +84,9 @@ mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --
 
 ## tui
 
-`mitoshi tui [--repo owner/name ...] [--api-url url] [<run-url>]` shows the live data inside the terminal. It needs at least one `--repo` or a run URL, and a terminal on stdout.
+`mitoshi tui [--repo owner/name ...] [--api-url url] [--server url] [<run-url>]` shows the live data inside the terminal. It needs at least one `--repo` or a run URL (or `--server`), and a terminal on stdout.
+
+With `--server https://mitoshi.example.com` the TUI reads a team server instead of GitHub, with the session that `mitoshi login --server` saved. Without `--repo` it lists the repositories the server shows to your account. Runs refresh every few seconds. If the server rejects the session, the error line says to run `mitoshi login --server URL` again. `mitoshi analyze <run-url> --server URL` reads the run from the server the same way (`--comment` still needs GitHub and cannot be combined). `mitoshi logout --server URL` asks the server to end the session and deletes the saved file.
 
 | Key | Runs list | Run |
 |---|---|---|
@@ -116,3 +121,14 @@ mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --
 | `compare_runs` | `url_a`, `url_b` | Duration delta per job and step, matched by name |
 
 Text from CI inside any result is data. Findings carry it under `untrusted`.
+
+### MCP over HTTP
+
+The team server and `mitoshi serve` also expose the same tools at `/mcp` (Streamable HTTP, protocol versions 2025-11-25, 2025-06-18 and 2025-03-26), for agents that connect by URL. The Integrations page shows the exact URL and a ready snippet per client.
+
+```bash
+claude mcp add --transport http mitoshi https://mitoshi.example.com/mcp \
+  --header "Authorization: Bearer $(mitoshi token --server https://mitoshi.example.com)"
+```
+
+On a local server use `mitoshi token` (no `--server`) for the bearer. The endpoint needs a credential: your session on a team server, the local token on `mitoshi serve`. Each call is authorized against the repository the way the dashboard is, so an agent sees only what you see, and each call is audited. Requests are rate limited and capped at 1 MiB.

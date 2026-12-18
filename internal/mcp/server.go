@@ -11,9 +11,8 @@ import (
 )
 
 const (
-	protocolVersion = "2025-06-18"
-	serverName      = "mitoshi"
-	maxLineBytes    = 4 << 20
+	serverName   = "mitoshi"
+	maxLineBytes = 4 << 20
 )
 
 const (
@@ -43,18 +42,25 @@ type response struct {
 }
 
 type server struct {
-	tools   *toolbox
-	version string
-	out     *json.Encoder
-	track   *tracker
+	core  *Core
+	out   *json.Encoder
+	track *tracker
 }
+
+type trackObserver struct{ t *tracker }
+
+func (o trackObserver) Initialized(name, version, protocol string) {
+	o.t.initialized(name, version, protocol)
+}
+
+func (o trackObserver) Called(tool string) { o.t.called(tool) }
 
 func serve(ctx context.Context, in io.Reader, out io.Writer, b backend, version string) error {
 	return serveWith(ctx, in, out, b, version, nil)
 }
 
 func serveWith(ctx context.Context, in io.Reader, out io.Writer, b backend, version string, rep Reporter) error {
-	s := &server{tools: newToolbox(b), version: version, out: json.NewEncoder(out), track: newTracker(time.Now, rep)}
+	s := &server{core: NewCore(b, version), out: json.NewEncoder(out), track: newTracker(time.Now, rep)}
 	defer s.track.close()
 	r := bufio.NewReaderSize(in, 64<<10)
 	for {
@@ -99,65 +105,9 @@ func trimLine(b []byte) []byte {
 }
 
 func (s *server) handle(ctx context.Context, line []byte) error {
-	var req request
-	if err := json.Unmarshal(line, &req); err != nil {
-		return s.fail(json.RawMessage("null"), codeParse, "parse error")
-	}
-	if req.JSONRPC != "2.0" || req.Method == "" {
-		return s.fail(idOrNull(req.ID), codeInvalidRequest, "invalid request")
-	}
-	if len(req.ID) == 0 {
+	resp := s.core.Handle(ctx, line, trackObserver{s.track})
+	if resp == nil {
 		return nil
 	}
-	switch req.Method {
-	case "initialize":
-		var p struct {
-			ProtocolVersion string `json:"protocolVersion"`
-			ClientInfo      struct {
-				Name    string `json:"name"`
-				Version string `json:"version"`
-			} `json:"clientInfo"`
-		}
-		_ = json.Unmarshal(req.Params, &p)
-		s.track.initialized(p.ClientInfo.Name, p.ClientInfo.Version, p.ProtocolVersion)
-		return s.reply(req.ID, map[string]any{
-			"protocolVersion": protocolVersion,
-			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": serverName, "version": s.version},
-		})
-	case "ping":
-		return s.reply(req.ID, map[string]any{})
-	case "tools/list":
-		return s.reply(req.ID, map[string]any{"tools": s.tools.list()})
-	case "tools/call":
-		var p struct {
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
-		}
-		if err := json.Unmarshal(req.Params, &p); err != nil || p.Name == "" {
-			return s.fail(req.ID, codeInvalidParams, "invalid params")
-		}
-		res, ok := s.tools.call(ctx, p.Name, p.Arguments)
-		if !ok {
-			return s.fail(req.ID, codeInvalidParams, "unknown tool")
-		}
-		s.track.called(p.Name)
-		return s.reply(req.ID, res)
-	}
-	return s.fail(req.ID, codeMethodNotFound, "method not found")
-}
-
-func idOrNull(id json.RawMessage) json.RawMessage {
-	if len(id) == 0 {
-		return json.RawMessage("null")
-	}
-	return id
-}
-
-func (s *server) reply(id json.RawMessage, result any) error {
-	return s.out.Encode(response{JSONRPC: "2.0", ID: id, Result: result})
-}
-
-func (s *server) fail(id json.RawMessage, code int, msg string) error {
-	return s.out.Encode(response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: msg}})
+	return s.out.Encode(json.RawMessage(resp))
 }

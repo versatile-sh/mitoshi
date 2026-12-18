@@ -1,0 +1,160 @@
+package remote
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const maxBody = 32 << 20
+
+// ErrUnauthorized marks a session the server no longer accepts.
+var ErrUnauthorized = errors.New("remote: session rejected")
+
+// StatusError is a non-success answer of the server.
+type StatusError struct {
+	Code   int
+	Detail string
+}
+
+func (e *StatusError) Error() string { return fmt.Sprintf("server answered %d: %s", e.Code, e.Detail) }
+
+// Client reads the REST API of a team server as the signed-in person.
+type Client struct {
+	Server string
+	Login  string
+	token  string
+	HTTP   *http.Client
+}
+
+// Open loads the session saved by mitoshi login for server and refuses an expired one.
+func Open(server string, getenv func(string) string, home func() (string, error), now time.Time) (*Client, error) {
+	base, err := NormalizeServer(server)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := CredentialDir(getenv, home)
+	if err != nil {
+		return nil, err
+	}
+	cred, err := LoadCredential(dir, base)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("not signed in to %s; run: mitoshi login --server %s", base, base)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if cred.Session == "" || cred.Expired(now) {
+		return nil, fmt.Errorf("the session for %s expired; run: mitoshi login --server %s", base, base)
+	}
+	return New(base, cred), nil
+}
+
+// New builds a client from a credential.
+func New(base string, cred Credential) *Client {
+	return &Client{Server: base, Login: cred.Login, token: cred.Session, HTTP: &http.Client{Timeout: 30 * time.Second}}
+}
+
+// Token returns the bearer secret; callers print it only on explicit request.
+func (c *Client) Token() string { return c.token }
+
+func (c *Client) rejected() error {
+	return fmt.Errorf("%w: %s no longer accepts the session (expired or revoked); run: mitoshi login --server %s", ErrUnauthorized, c.Server, c.Server)
+}
+
+func (c *Client) do(ctx context.Context, method, path string, q url.Values, out any) error {
+	u := c.Server + path
+	if len(q) > 0 {
+		u += "?" + q.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("Accept", "application/json")
+	resp, err := c.HTTP.Do(req)
+	if err != nil {
+		return fmt.Errorf("server %s not reachable", c.Server)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized:
+		return c.rejected()
+	case resp.StatusCode == http.StatusNoContent && out == nil:
+		return nil
+	case resp.StatusCode < 200 || resp.StatusCode > 299:
+		var p model.Problem
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 1<<16)).Decode(&p)
+		if p.Detail == "" {
+			p.Detail = http.StatusText(resp.StatusCode)
+		}
+		return &StatusError{Code: resp.StatusCode, Detail: p.Detail}
+	}
+	if out == nil {
+		return nil
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(out)
+}
+
+// Repos lists the repositories the signed-in person can see.
+func (c *Client) Repos(ctx context.Context) ([]string, error) {
+	var doc struct {
+		Repos []string `json:"repos"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/api/config", nil, &doc); err != nil {
+		return nil, err
+	}
+	return doc.Repos, nil
+}
+
+// Runs lists the recent runs of one repository.
+func (c *Client) Runs(ctx context.Context, repo string) ([]model.RunSummary, error) {
+	var out []model.RunSummary
+	err := c.do(ctx, http.MethodGet, "/api/runs", url.Values{"repo": {repo}, "limit": {"200"}}, &out)
+	return out, err
+}
+
+// RunView reads one run with its analysis.
+func (c *Client) RunView(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+	q := url.Values{"repo": {repo}, "id": {strconv.FormatInt(id, 10)}}
+	if attempt > 0 {
+		q.Set("attempt", strconv.Itoa(attempt))
+	}
+	var v model.RunView
+	err := c.do(ctx, http.MethodGet, "/api/run", q, &v)
+	return v, err
+}
+
+// PullRequests lists pull requests in one state.
+func (c *Client) PullRequests(ctx context.Context, repo, state string, limit int) ([]model.PRSummary, error) {
+	var out []model.PRSummary
+	err := c.do(ctx, http.MethodGet, "/api/prs", url.Values{"repo": {repo}, "state": {state}, "limit": {strconv.Itoa(limit)}}, &out)
+	return out, err
+}
+
+// PullRequest reads one pull request with its checks.
+func (c *Client) PullRequest(ctx context.Context, repo string, number int) (model.PRDetail, error) {
+	var d model.PRDetail
+	err := c.do(ctx, http.MethodGet, "/api/pr", url.Values{"repo": {repo}, "number": {strconv.Itoa(number)}}, &d)
+	return d, err
+}
+
+// Logout asks the server to drop the session; a server without the endpoint is not an error.
+func (c *Client) Logout(ctx context.Context) error {
+	err := c.do(ctx, http.MethodPost, "/auth/logout", nil, nil)
+	var se *StatusError
+	if err == nil || errors.Is(err, ErrUnauthorized) || (errors.As(err, &se) && (se.Code == http.StatusNotFound || se.Code == http.StatusMethodNotAllowed)) {
+		return nil
+	}
+	return err
+}

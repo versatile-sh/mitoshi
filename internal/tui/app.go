@@ -18,6 +18,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/remote"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
 
@@ -190,13 +191,19 @@ func (a *app) reload() {
 
 func (s *state) applyEvent(repo string, e model.Event) {
 	switch e.Type {
+	case eventError:
+		if msg, ok := e.Data.(string); ok {
+			s.err = msg
+		}
 	case model.EventRuns:
 		if rows, ok := e.Data.([]model.RunSummary); ok {
 			s.setRuns(repo, rows)
+			s.err = ""
 		}
 	case model.EventRunView, model.EventRunCompleted:
 		if v, ok := e.Data.(model.RunView); ok {
 			s.setView(v)
+			s.err = ""
 		}
 	}
 }
@@ -282,6 +289,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var repos repoList
 	fs.Var(&repos, "repo", "repository owner/name to list (repeatable)")
 	apiURL := fs.String("api-url", "", "GitHub API base URL (GitHub Enterprise Server)")
+	server := fs.String("server", "", "team server URL: read runs with the session saved by mitoshi login")
 	var rest []string
 	for {
 		if err := fs.Parse(args); err != nil {
@@ -293,8 +301,8 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		rest = append(rest, fs.Arg(0))
 		args = fs.Args()[1:]
 	}
-	if len(rest) > 1 || (len(rest) == 0 && len(repos) == 0) {
-		fmt.Fprintln(stderr, "usage: mitoshi tui [--repo owner/name ...] [<run-url>]")
+	if len(rest) > 1 || (len(rest) == 0 && len(repos) == 0 && *server == "") {
+		fmt.Fprintln(stderr, "usage: mitoshi tui [--server url] [--repo owner/name ...] [<run-url>]")
 		return 2
 	}
 	var start *model.RunRef
@@ -313,6 +321,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "mitoshi tui: stdout is not a terminal")
 		return 1
 	}
+	if *server != "" {
+		return mainRemote(ctx, *server, repos, start, stdout, stderr)
+	}
 	token, err := github.Token(ctx)
 	if err != nil {
 		fmt.Fprintln(stderr, "mitoshi: no GitHub token found; set MITOSHI_TOKEN or run gh auth login")
@@ -326,6 +337,27 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	defer cancel()
 	go func() { _ = poller.Run(pctx) }()
 	return run(pctx, poller, github.NewPRSource(client), repos, start, stdout, stderr)
+}
+
+func mainRemote(ctx context.Context, server string, repos []string, start *model.RunRef, stdout, stderr io.Writer) int {
+	c, err := remote.Open(server, os.Getenv, os.UserHomeDir, time.Now())
+	if err != nil {
+		fmt.Fprintln(stderr, "mitoshi tui:", err)
+		return 1
+	}
+	if len(repos) == 0 {
+		if repos, err = c.Repos(ctx); err != nil {
+			fmt.Fprintln(stderr, "mitoshi tui:", err)
+			return 1
+		}
+		if len(repos) == 0 {
+			fmt.Fprintln(stderr, "mitoshi tui: the server shows no repositories to this account")
+			return 1
+		}
+	}
+	pctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	return run(pctx, newRemoteHub(pctx, c), remotePRs{api: c}, repos, start, stdout, stderr)
 }
 
 func run(ctx context.Context, hub Hub, prs model.PRSource, repos []string, start *model.RunRef, stdout, stderr io.Writer) int {
