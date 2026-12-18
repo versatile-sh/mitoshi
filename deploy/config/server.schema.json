@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://versatile.sh/schemas/mitoshi-server-config.json",
+  "title": "mitoshi server configuration",
+  "description": "The file given to mitoshi server --config, as JSON or as YAML in the mitoshi.yaml subset. Secrets are environment variable names, never values.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["public_url", "repos", "github", "session_key_env"],
+  "properties": {
+    "listen": { "type": "string" },
+    "public_url": { "type": "string", "format": "uri" },
+    "tls_cert": { "type": "string" },
+    "tls_key": { "type": "string" },
+    "trusted_proxies": { "type": "array", "items": { "type": "string" } },
+    "store": { "type": "string", "description": "memory, file:<dir> or a postgres:// URL without a password; mitoshi_role=<role> selects the runtime role." },
+    "repos": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "retention_days": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "samples": { "type": "integer", "minimum": 0 },
+        "analyses": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "retention": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "runs_days": { "type": "integer", "minimum": -1 },
+        "samples_days": { "type": "integer", "minimum": -1 },
+        "logs_days": { "type": "integer", "minimum": -1 },
+        "audit_days": { "type": "integer", "minimum": -1 }
+      }
+    },
+    "github": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["client_id", "webhook_secret_env", "client_secret_env"],
+      "properties": {
+        "api_url": { "type": "string" },
+        "app_id": { "type": "integer" },
+        "private_key_file": { "type": "string" },
+        "installation_id": { "type": "integer" },
+        "webhook_secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+        "client_id": { "type": "string" },
+        "client_secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" }
+      }
+    },
+    "session_key_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+    "session": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "ttl_minutes": { "type": "integer", "minimum": 5, "maximum": 10080 },
+        "idle_minutes": { "type": "integer", "minimum": 0, "maximum": 10080 }
+      }
+    },
+    "oidc": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issuer": { "type": "string", "format": "uri" },
+        "audience": { "type": "string" }
+      }
+    },
+    "identity": { "type": "object" },
+    "auth": { "type": "object" },
+    "policy_file": { "type": "string" },
+    "policy": { "type": "object" },
+    "actions_config": { "type": "string" },
+    "platform": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "postgres": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "direct_dsn": { "type": "string", "pattern": "^$|^postgres(ql)?://[^:@/]*@?[^:@]*(/.*)?$", "description": "Session-mode endpoint; no password in it." },
+            "migrate": { "enum": ["auto", "verify", "off"], "default": "auto" },
+            "pool": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "max_conns": { "type": "integer", "minimum": 0 },
+                "min_conns": { "type": "integer", "minimum": 0 },
+                "max_conn_lifetime_s": { "type": "integer", "minimum": 0 }
+              }
+            },
+            "partitions": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "ahead_days": { "type": "integer", "minimum": 0, "maximum": 366, "default": 7 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

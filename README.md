@@ -45,7 +45,7 @@ Mitoshi is one static binary, `mitoshi`. Linux and macOS, amd64 and arm64, for t
 
    Pick the directory or the version with `curl -fsSL mitoshi.versatile.sh/install | sh -s -- -b /usr/local/bin v0.1.0`.
 2. Release archive, by hand, once a release exists: download `mitoshi_<version>_<os>_<arch>.tar.gz` and `checksums.txt` from [Releases](https://github.com/versatile-sh/mitoshi/releases), check the hash, and verify the provenance as in [docs/VERIFY.md](docs/VERIFY.md).
-3. `go install` compiles `main` from source:
+3. `go install` compiles `main` from source. The dashboard (`web/static`) is generated and not committed, so a `go install` or a plain `go build` binary has no web UI; the terminal views, `analyze`, `run` and the MCP server work. Use a release, the container image, or build the dashboard first (`cd web && pnpm install --frozen-lockfile && pnpm build`):
 
    ```sh
    go install github.com/versatile-sh/mitoshi/cmd/mitoshi@main
@@ -55,9 +55,10 @@ Mitoshi is one static binary, `mitoshi`. Linux and macOS, amd64 and arm64, for t
    ```sh
    git clone https://github.com/versatile-sh/mitoshi
    cd mitoshi
+   (cd web && pnpm install --frozen-lockfile && pnpm build)
    go build ./cmd/mitoshi
    ```
-5. Container, from a clone, until an image is published: `docker build -f deploy/Dockerfile -t mitoshi:local .`
+5. Container, from a clone, until an image is published (it builds the dashboard): `docker build -f deploy/Dockerfile --target source -t mitoshi:local .`
 6. Let an agent do it: [AI setup](#ai-setup).
 
 <a id="quick-start"></a>
@@ -159,12 +160,12 @@ permissions:
   checks: write
 
 steps:
-  - uses: versatile-sh/mitoshi/action@main
+  - uses: versatile-sh/mitoshi/action@<commit-sha>
     with:
       relay: checkrun
       setup-go: "true"
   - run: go test -json ./... | tee test.json
-  - uses: versatile-sh/mitoshi/action@main
+  - uses: versatile-sh/mitoshi/action@<commit-sha>
     if: always()
     with:
       command: stop

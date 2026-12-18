@@ -26,6 +26,7 @@ func TestOIDCLoginRejectsBadIDTokens(t *testing.T) {
 		{"multi audience without azp", func(c map[string]any) { c["aud"] = []string{ssoClientID, "other"} }},
 		{"foreign azp", func(c map[string]any) { c["azp"] = "other" }},
 		{"stale auth_time", func(c map[string]any) { c["auth_time"] = time.Unix(1700000000, 0).Add(-13 * time.Hour).Unix() }},
+		{"missing auth_time", func(c map[string]any) { delete(c, "auth_time") }},
 		{"not yet valid", func(c map[string]any) { c["nbf"] = time.Unix(1700000000, 0).Add(time.Hour).Unix() }},
 	}
 	for _, tc := range tests {

@@ -91,7 +91,17 @@ func appendLine(path string, v any) error {
 	return appendRaw(path, [][]byte{raw})
 }
 
-func appendRaw(path string, lines [][]byte) error {
+func appendRaw(path string, lines [][]byte) error { return appendTo(path, lines, false) }
+
+func appendDurable(path string, v any) error {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return appendTo(path, [][]byte{raw}, true)
+}
+
+func appendTo(path string, lines [][]byte, durable bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
 		return err
 	}
@@ -100,15 +110,46 @@ func appendRaw(path string, lines [][]byte) error {
 		buf.Write(l)
 		buf.WriteByte('\n')
 	}
-	fh, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, fileMode)
+	fh, err := os.OpenFile(path, os.O_RDWR|os.O_APPEND|os.O_CREATE, fileMode)
 	if err != nil {
 		return err
 	}
-	_, err = fh.Write(buf.Bytes())
+	err = trimTornTail(fh)
+	if err == nil {
+		_, err = fh.Write(buf.Bytes())
+	}
+	if err == nil && durable {
+		err = fh.Sync()
+	}
 	if cerr := fh.Close(); err == nil {
 		err = cerr
 	}
 	return err
+}
+
+func trimTornTail(fh *os.File) error {
+	st, err := fh.Stat()
+	if err != nil || st.Size() == 0 {
+		return err
+	}
+	last := make([]byte, 1)
+	if _, err := fh.ReadAt(last, st.Size()-1); err != nil || last[0] == '\n' {
+		return err
+	}
+	const chunk = 4096
+	end := st.Size()
+	for end > 0 {
+		start := max(end-chunk, 0)
+		buf := make([]byte, end-start)
+		if _, err := fh.ReadAt(buf, start); err != nil {
+			return err
+		}
+		if i := bytes.LastIndexByte(buf, '\n'); i >= 0 {
+			return fh.Truncate(start + int64(i) + 1)
+		}
+		end = start
+	}
+	return fh.Truncate(0)
 }
 
 func readLines(path string, fn func(line []byte)) error {
@@ -214,7 +255,9 @@ func (f *fileStore) index(repo string) (*repoIndex, error) {
 	if err != nil {
 		return nil, err
 	}
-	f.repos[dir] = idx
+	if idx.lines > 0 {
+		f.repos[dir] = idx
+	}
 	return idx, nil
 }
 
@@ -242,6 +285,7 @@ func (f *fileStore) PutRun(ctx context.Context, r model.Run) error {
 	}
 	idx.runs[r.RunRef] = cp
 	idx.lines++
+	f.repos[dir] = idx
 	return nil
 }
 
@@ -430,7 +474,7 @@ func (f *fileStore) Audit(ctx context.Context, e model.AuditEntry) error {
 	}
 	head := f.heads[tenant]
 	row := fileAudit{Tenant: tenant, AuditEntry: e, Seq: head.seq + 1, Prev: head.hash, Hash: ChainHash(head.hash, tenant, e)}
-	if err := appendLine(path, row); err != nil {
+	if err := appendDurable(path, row); err != nil {
 		return err
 	}
 	f.heads[tenant] = auditHead{seq: row.Seq, hash: row.Hash}
@@ -458,6 +502,9 @@ func loadAuditHeads(path string) (map[string]auditHead, error) {
 }
 
 func (f *fileStore) ScanAudit(ctx context.Context, tenant string, after int64, desc bool, limit int) ([]ChainedEntry, error) {
+	if err := guardTenant(ctx, tenant); err != nil {
+		return nil, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var rows []ChainedEntry
@@ -507,6 +554,9 @@ func (f *fileStore) PruneAudit(ctx context.Context, before time.Time) (int, erro
 }
 
 func (f *fileStore) AuditEntries(ctx context.Context, tenant string) ([]model.AuditEntry, error) {
+	if err := guardTenant(ctx, tenant); err != nil {
+		return nil, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []model.AuditEntry

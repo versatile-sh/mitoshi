@@ -86,7 +86,7 @@ func TestWebhookBodyLimit(t *testing.T) {
 	t.Parallel()
 	s := newTestServer(t, newFakeHub(), nil, Options{Mode: ModeServer, WebhookSecret: webhookSecret})
 	big := strings.Repeat("a", maxWebhookBody+1)
-	if rec := postWebhook(s.Handler(), "workflow_run", "d", "x", big); rec.Code != http.StatusRequestEntityTooLarge {
+	if rec := postWebhook(s.Handler(), "workflow_run", "d", sign(webhookSecret, []byte("x")), big); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("code %d", rec.Code)
 	}
 }
@@ -131,5 +131,28 @@ func TestPullRequestWebhookDropsThePRCache(t *testing.T) {
 	}
 	if hub.touchedCount() != 1 {
 		t.Fatalf("touched = %d, want the runs list refreshed once", hub.touchedCount())
+	}
+}
+
+func TestWebhookRejectsMalformedSignatureBeforeReadingTheBody(t *testing.T) {
+	t.Parallel()
+	s := newTestServer(t, newFakeHub(), nil, Options{Mode: ModeServer, WebhookSecret: webhookSecret})
+	big := strings.Repeat("a", maxWebhookBody+1)
+	for _, sig := range []string{"", "x", "sha256=zz", "sha1=" + strings.Repeat("a", 40)} {
+		if rec := postWebhook(s.Handler(), "workflow_run", "d", sig, big); rec.Code != http.StatusUnauthorized {
+			t.Errorf("signature %q: %d, want 401", sig, rec.Code)
+		}
+	}
+}
+
+func TestWebhookIsRateLimitedPerClient(t *testing.T) {
+	t.Parallel()
+	s := newTestServer(t, newFakeHub(), nil, Options{Mode: ModeServer, WebhookSecret: webhookSecret})
+	limited := false
+	for i := 0; i < 100 && !limited; i++ {
+		limited = postWebhook(s.Handler(), "workflow_run", "d", "", runPayload).Code == http.StatusTooManyRequests
+	}
+	if !limited {
+		t.Fatal("a flood of webhook posts from one client must be rate limited")
 	}
 }

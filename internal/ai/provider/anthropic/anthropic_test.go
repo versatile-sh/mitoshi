@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
-	"github.com/versatile-sh/mitoshi/internal/report"
+	"github.com/versatile-sh/mitoshi/internal/redact"
 )
 
 const testKey = "sk-ant-api03-NOT-A-REAL-KEY-0123456789"
@@ -44,7 +44,7 @@ func start(t *testing.T, fallbacks string, handler func(w http.ResponseWriter, c
 		ID: "anthropic", Kind: Kind, Locality: provider.External, BaseURL: srv.URL, APIKeyEnv: "ANTHROPIC_API_KEY",
 		Models: []string{ModelQuality}, Fallbacks: fallbacks,
 	}, provider.Deps{
-		Getenv: func(string) string { return testKey }, HTTP: srv.Client(), Redact: report.Redact,
+		Getenv: func(string) string { return testKey }, HTTP: srv.Client(), Redact: redact.Redact,
 		Log: slog.New(slog.NewTextHandler(&logs, nil)),
 	})
 	if err != nil {
@@ -436,7 +436,7 @@ func TestLiveSmoke(t *testing.T) {
 		t.Skip("ANTHROPIC_API_KEY is not set")
 	}
 	p, err := New(provider.Entry{ID: "anthropic", Kind: Kind, Locality: provider.External, APIKeyEnv: "ANTHROPIC_API_KEY", Models: []string{ModelCheap}},
-		provider.Deps{Getenv: os.Getenv, HTTP: http.DefaultClient, Redact: report.Redact})
+		provider.Deps{Getenv: os.Getenv, HTTP: http.DefaultClient, Redact: redact.Redact})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -460,5 +460,21 @@ func TestLiveSmoke(t *testing.T) {
 	}
 	if stop != provider.StopEndTurn {
 		t.Fatalf("stop = %q", stop)
+	}
+}
+
+func TestMapStopAcceptsPauseAndContextWindowReasons(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]provider.StopReason{
+		"pause_turn":                    provider.StopEndTurn,
+		"model_context_window_exceeded": provider.StopMaxTokens,
+		"end_turn":                      provider.StopEndTurn,
+	} {
+		if got, ok := mapStop(in); !ok || got != want {
+			t.Errorf("mapStop(%q) = %q, %v; want %q", in, got, ok, want)
+		}
+	}
+	if _, ok := mapStop("nope"); ok {
+		t.Error("an unknown reason must stay unknown")
 	}
 }

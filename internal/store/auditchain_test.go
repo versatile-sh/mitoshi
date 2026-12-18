@@ -189,3 +189,84 @@ func TestRetentionSweepCountsEachKindAndSkipsDisabled(t *testing.T) {
 		t.Fatalf("disabled sweep = %+v err=%v", swept, err)
 	}
 }
+
+type anchoredScanner struct {
+	AuditScanner
+	head  AuditHead
+	found bool
+}
+
+func (a anchoredScanner) AuditHead(context.Context, string) (AuditHead, bool, error) {
+	return a.head, a.found, nil
+}
+
+func TestVerifyAuditDetectsTailTruncationAgainstTheAnchor(t *testing.T) {
+	t.Parallel()
+	s := mustOpen(t, "memory")
+	tenant := freshOwner()
+	seedAudit(t, s, tenant, 5, base)
+	full, err := VerifyAudit(context.Background(), scanner(t, s), tenant)
+	if err != nil || !full.OK {
+		t.Fatalf("baseline = %+v err=%v", full, err)
+	}
+	cases := []struct {
+		name string
+		head AuditHead
+		ok   bool
+	}{
+		{"matching head", AuditHead{Seq: 5, Hash: full.Head}, true},
+		{"tail truncated", AuditHead{Seq: 7, Hash: "x"}, false},
+		{"head hash differs", AuditHead{Seq: 5, Hash: "x"}, false},
+		{"chain past head", AuditHead{Seq: 3, Hash: "x"}, false},
+	}
+	for _, c := range cases {
+		st, err := VerifyAudit(context.Background(), anchoredScanner{AuditScanner: scanner(t, s), head: c.head, found: true}, tenant)
+		if err != nil || st.OK != c.ok {
+			t.Errorf("%s: status = %+v err=%v", c.name, st, err)
+		}
+	}
+	wiped := mustOpen(t, "memory")
+	st, err := VerifyAudit(context.Background(), anchoredScanner{AuditScanner: scanner(t, wiped), head: AuditHead{Seq: 5, Hash: full.Head}, found: true}, tenant)
+	if err != nil || st.OK {
+		t.Fatalf("a wiped chain with an unpruned anchor must fail: %+v err=%v", st, err)
+	}
+	st, err = VerifyAudit(context.Background(), anchoredScanner{AuditScanner: scanner(t, wiped), head: AuditHead{Seq: 5, Hash: full.Head, PrunedSeq: 5}, found: true}, tenant)
+	if err != nil || !st.OK {
+		t.Fatalf("a fully pruned chain must pass: %+v err=%v", st, err)
+	}
+}
+
+func TestMemoryAndFileAuditReadsRefuseAForeignTenant(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"memory", "file:" + t.TempDir()} {
+		s := mustOpen(t, name)
+		seedAudit(t, s, "acme", 1, base)
+		ctx := WithTenant(context.Background(), "other")
+		if _, err := scanner(t, s).ScanAudit(ctx, "acme", 0, false, 10); err == nil {
+			t.Errorf("%s: ScanAudit must refuse a foreign tenant", name)
+		}
+		if _, err := s.(interface {
+			AuditEntries(context.Context, string) ([]model.AuditEntry, error)
+		}).AuditEntries(ctx, "acme"); err == nil {
+			t.Errorf("%s: AuditEntries must refuse a foreign tenant", name)
+		}
+	}
+}
+
+func TestFileAppendRepairsATornLine(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	s := mustOpen(t, "file:"+dir)
+	seedAudit(t, s, "acme", 2, base)
+	path := filepath.Join(dir, "audit.jsonl")
+	fh, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	must(t, err)
+	_, err = fh.WriteString(`{"tenant":"acme","t":"2020`)
+	must(t, err)
+	must(t, fh.Close())
+	seedAudit(t, s, "acme", 1, base.Add(48*time.Hour))
+	st, err := VerifyAudit(context.Background(), scanner(t, s), "acme")
+	if err != nil || !st.OK || st.Entries != 3 {
+		t.Fatalf("status = %+v err=%v", st, err)
+	}
+}

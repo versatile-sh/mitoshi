@@ -680,3 +680,52 @@ func TestAdminRoutesApplyBindingEditsAtOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestAdminOfOneOrganizationCannotReachGlobalAdminRoutes(t *testing.T) {
+	t.Parallel()
+	f := newBindingFixture(t, []Binding{
+		{Provider: "github", GitHubTeam: "acme/platform", Role: "admin", Repos: GlobList{"acme/*"}},
+		{Provider: "github", GitHubOrg: "acme", Role: "viewer"},
+	}, "acme/web", "other/api")
+	f.setMember(Membership{Orgs: []string{"acme"}, Teams: []string{"acme/platform"}}, nil)
+	f.readable["tok-alice|acme/web"] = true
+	c := login(t, f.authFixture, f.h)
+	for _, w := range govWrites {
+		if w.path == "/auth/logout" || w.path == "/api/admin/ai" {
+			continue
+		}
+		if code, _ := doBody(f.h, w.method, w.path, w.body, govWrite(c, govOrigin)); code != http.StatusNotFound {
+			t.Errorf("org admin %s %s: %d, want 404", w.method, w.path, code)
+		}
+	}
+	for _, target := range []string{"/api/admin/access", "/api/admin/compliance", "/api/settings", "/metrics"} {
+		if code := f.get(target, c); code != http.StatusNotFound && code != http.StatusUnauthorized {
+			t.Errorf("org admin GET %s: %d, want 404", target, code)
+		}
+	}
+}
+
+func TestAnonymousConfigOmitsOperationalDetail(t *testing.T) {
+	t.Parallel()
+	f, c := govViewer(t)
+	read := func(withCookie bool) map[string]any {
+		var mutate func(*http.Request)
+		if withCookie {
+			mutate = func(r *http.Request) { r.AddCookie(c) }
+		}
+		var cfg map[string]any
+		if err := json.Unmarshal(do(f.h, http.MethodGet, "/api/config", mutate).Body.Bytes(), &cfg); err != nil {
+			t.Fatal(err)
+		}
+		return cfg
+	}
+	anon := read(false)
+	for _, k := range []string{"sinks", "retention", "features", "dashboard"} {
+		if _, ok := anon[k]; ok {
+			t.Errorf("anonymous config exposes %q", k)
+		}
+	}
+	if _, ok := read(true)["sinks"]; !ok {
+		t.Error("a signed-in config must carry sinks")
+	}
+}

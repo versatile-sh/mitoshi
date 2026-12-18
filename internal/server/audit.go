@@ -329,6 +329,8 @@ func exportSummary(q url.Values, format string, tenants []string) string {
 	return strings.Join(parts, " ")
 }
 
+const exportPageDeadline = 30 * time.Second
+
 func (s *Server) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) {
 	user, tenants, sc, ok := s.auditAccess(w, r, ActionAdminAudit, ActionExport)
 	if !ok {
@@ -344,7 +346,10 @@ func (s *Server) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) 
 		writeProblem(w, r, http.StatusBadRequest, "invalid audit query")
 		return
 	}
-	s.audit(r.Context(), actorOf(user), "audit.export", "audit", exportSummary(q, format, tenants))
+	if !s.auditRequired(w, r, r.Context(), actorOf(user), "audit.export", "audit", exportSummary(q, format, tenants)) {
+		return
+	}
+	rc := http.NewResponseController(w)
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("Content-Disposition", `attachment; filename="audit.`+format+`"`)
@@ -364,6 +369,7 @@ func (s *Server) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) 
 	for _, t := range tenants {
 		var cursor int64
 		for more := true; more; {
+			_ = rc.SetWriteDeadline(time.Now().Add(exportPageDeadline))
 			var rows []store.ChainedEntry
 			if rows, cursor, more, err = store.PageAudit(r.Context(), sc, t, filter, cursor, false, exportPageSize); err != nil {
 				panic(http.ErrAbortHandler)

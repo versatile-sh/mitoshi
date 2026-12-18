@@ -30,6 +30,10 @@ const (
 	TypeWebhook = "webhook"
 	TypeSlack   = "slack"
 	TypeGeneric = "generic"
+
+	TypeIncidentIO = "incident_io"
+	TypePagerDuty  = "pagerduty"
+	TypeOpsgenie   = "opsgenie"
 )
 
 // Event kinds.
@@ -62,21 +66,23 @@ var severityRank = map[string]int{
 
 // Spec declares one sink; the URL and the signing secret live in the environment variables it names.
 type Spec struct {
-	Type      string
-	URLEnv    string
-	SecretEnv string
-	On        []string
-	Name      string
+	Type          string
+	URLEnv        string
+	SecretEnv     string
+	TokenEnv      string
+	RoutingKeyEnv string
+	On            []string
+	Name          string
 }
 
 // Validate checks the shape of s without reading the environment.
 func (s Spec) Validate() error {
 	switch s.Type {
-	case TypeWebhook, TypeSlack, TypeGeneric:
+	case TypeWebhook, TypeSlack, TypeGeneric, TypeIncidentIO, TypePagerDuty, TypeOpsgenie:
 	default:
-		return fmt.Errorf("type %q must be webhook, slack or generic", s.Type)
+		return fmt.Errorf("type %q must be webhook, slack, generic, incident_io, pagerduty or opsgenie", s.Type)
 	}
-	if !envName.MatchString(s.URLEnv) {
+	if (s.URLEnv != "" || !s.urlOptional()) && !envName.MatchString(s.URLEnv) {
 		return errors.New("url_env must name an environment variable such as MITOSHI_HOOK_URL")
 	}
 	if s.SecretEnv != "" {
@@ -86,6 +92,9 @@ func (s Spec) Validate() error {
 		if !envName.MatchString(s.SecretEnv) {
 			return errors.New("secret_env must name an environment variable")
 		}
+	}
+	if err := s.validateCredentials(); err != nil {
+		return err
 	}
 	for _, o := range s.On {
 		if _, _, err := parseOn(o); err != nil {
@@ -177,6 +186,7 @@ type job struct {
 	key     string
 	kind    string
 	payload Payload
+	alert   alert
 }
 
 type sink struct {
@@ -186,6 +196,9 @@ type sink struct {
 	secret []byte
 	kinds  map[string]string
 	queue  chan job
+	token  string
+	route  string
+	open   map[string]openAlert
 }
 
 // Notifier fans completed runs out to its sinks; Observe never blocks and never fails.
@@ -262,14 +275,20 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 	if name == "" {
 		name = sp.Type + "-" + strconv.Itoa(i+1)
 	}
-	raw := o.Getenv(sp.URLEnv)
-	if raw == "" {
-		return nil, fmt.Errorf("sink %s: environment variable %s is empty", name, sp.URLEnv)
+	raw := defaultURL(sp.Type)
+	if sp.URLEnv != "" {
+		raw = o.Getenv(sp.URLEnv)
+		if raw == "" {
+			return nil, fmt.Errorf("sink %s: environment variable %s is empty", name, sp.URLEnv)
+		}
+		if err := CheckURL(raw); err != nil {
+			return nil, fmt.Errorf("sink %s: %s: %w", name, sp.URLEnv, err)
+		}
 	}
-	if err := checkURL(raw); err != nil {
-		return nil, fmt.Errorf("sink %s: %s: %w", name, sp.URLEnv, err)
+	s := &sink{spec: sp, name: name, url: raw, kinds: map[string]string{}, queue: make(chan job, o.Queue), open: map[string]openAlert{}}
+	if err := s.loadCredentials(o.Getenv); err != nil {
+		return nil, fmt.Errorf("sink %s: %w", name, err)
 	}
-	s := &sink{spec: sp, name: name, url: raw, kinds: map[string]string{}, queue: make(chan job, o.Queue)}
 	on := sp.On
 	if len(on) == 0 {
 		on = []string{EventFailure}
@@ -290,7 +309,8 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 	return s, nil
 }
 
-func checkURL(raw string) error {
+// CheckURL accepts an https URL without credentials, or http only for loopback.
+func CheckURL(raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" || u.User != nil {
 		return errors.New("is not a usable URL")
@@ -365,6 +385,10 @@ func (n *Notifier) Observe(v model.RunView) {
 	}
 	now := n.opt.Now()
 	for _, s := range n.sinks {
+		if s.incident() {
+			n.enqueueAll(s, n.incidentJobs(s, v, now))
+			continue
+		}
 		for kind, sev := range s.kinds {
 			fs, ok := raised(kind, sev, v)
 			if !ok {
@@ -390,6 +414,14 @@ func (n *Notifier) Send(ctx context.Context, v model.RunView) {
 	}
 	now := n.opt.Now()
 	for _, s := range n.sinks {
+		if s.incident() {
+			for _, j := range n.incidentJobs(s, v, now) {
+				if err := n.send(ctx, s, j); err != nil {
+					n.opt.Logger.WarnContext(ctx, "notification not delivered", "sink", s.name, "event", j.kind, "error", err.Error())
+				}
+			}
+			continue
+		}
 		for kind, sev := range s.kinds {
 			fs, ok := raised(kind, sev, v)
 			if !ok {
@@ -453,6 +485,9 @@ func (n *Notifier) deliver(ctx context.Context, s *sink) {
 }
 
 func (n *Notifier) body(s *sink, j job) ([]byte, string) {
+	if s.incident() {
+		return incidentBody(s, j), "application/json"
+	}
 	if s.spec.Type == TypeSlack {
 		b, _ := json.Marshal(map[string]string{"text": slackText(j.payload)})
 		return b, "application/json"
@@ -505,15 +540,18 @@ func (n *Notifier) send(ctx context.Context, s *sink, j job) error {
 func (n *Notifier) post(ctx context.Context, s *sink, j job, body []byte, ctype, delivery string) (time.Duration, error) {
 	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(rctx, http.MethodPost, s.url, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(rctx, http.MethodPost, s.target(j), bytes.NewReader(body))
 	if err != nil {
 		return 0, errors.New("request could not be built")
 	}
 	req.Header.Set("Content-Type", ctype)
 	req.Header.Set("User-Agent", "mitoshi")
-	if s.spec.Type != TypeSlack {
+	if s.spec.Type == TypeWebhook || s.spec.Type == TypeGeneric {
 		req.Header.Set(HeaderEvent, j.kind)
 		req.Header.Set(HeaderDelivery, delivery)
+	}
+	if name, value := s.auth(); name != "" {
+		req.Header.Set(name, value)
 	}
 	if s.secret != nil {
 		ts := strconv.FormatInt(n.opt.Now().Unix(), 10)

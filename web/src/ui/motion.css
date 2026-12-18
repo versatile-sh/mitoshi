@@ -115,7 +115,8 @@ html[data-vt] .shell-content > main {
   transition: block-size var(--duration-settle) var(--ease-settle);
 }
 .nav-item,
-.btn {
+.btn,
+.tab {
   transition:
     background-color var(--duration-out) var(--ease-settle),
     border-color var(--duration-out) var(--ease-settle),

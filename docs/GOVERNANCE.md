@@ -18,7 +18,7 @@ Team server only. Every admin endpoint answers `401` without a session and `404`
 
 The answer is `{"entries":[{seq,tenant,t,actor,action,target,detail,decision,prev,hash}],"next":"...","more":true}`. A malformed filter or cursor is `400`.
 
-`GET /api/admin/audit/export?format=csv|ndjson` takes the same filters and streams every match, per tenant, oldest first. It needs both `admin_audit` and `export`, which only the `admin` role holds, and writes an `audit.export` row (format, tenants, filters) to the `_system` chain before the first byte. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'`. A store failure mid-stream aborts the connection instead of ending a truncated file as if complete.
+`GET /api/admin/audit/export?format=csv|ndjson` takes the same filters and streams every match, per tenant, oldest first. It needs both `admin_audit` and `export`, which only the `admin` role holds, and writes an `audit.export` row (format, tenants, filters) to the `_system` chain before the first byte (a failed audit write refuses the export). CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'`. A store failure mid-stream aborts the connection instead of ending a truncated file as if complete.
 
 ### What is recorded
 
@@ -42,7 +42,7 @@ Each tenant has its own chain: a row's `hash` is SHA-256 over its `prev` (the pr
 
 What it does not prove: a writer that can rewrite the whole store can recompute every hash. Store `head` outside the server (a ticket, a log line, a second system) at known times; a later chain that no longer contains that head was rewritten. Rows pruned by retention make the first remaining row an anchor (`anchored: true`); its `prev` is trusted, not checked. Rows written before the chain existed are `legacy` and are not covered.
 
-Postgres rows are append-only by trigger. Retention deletes pass only when the sweeper sets `app.audit_prune` inside its transaction, with the admin tenant. Row-level security still isolates tenants.
+Postgres rows are append-only by trigger, and the application role holds no `DELETE` on `audit`. Retention runs through the `audit_prune(cutoff)` function, which executes as the migration role, refuses a cutoff newer than one day and records the highest pruned sequence per tenant. A trigger keeps `audit_head` (newest sequence and hash per tenant) outside the application role's reach (`SELECT` only); `GET /api/admin/audit/verify` compares the walked chain with it, so a truncated tail or a wiped chain is reported, and only rows removed by `audit_prune` are accepted as gone. The memory and file stores have no such anchor. Row-level security still isolates tenants.
 
 ## Retention
 
@@ -51,6 +51,8 @@ Postgres rows are append-only by trigger. Retention deletes pass only when the s
 ```
 
 A field left out or `0` takes the default (the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`). `-1` keeps that kind forever. Every other value must be at least 1, and `audit_days` at least 30. `runs_days` also removes the analyses of the runs.
+
+In Postgres `samples` is partitioned by day (UTC): the sweeper creates `platform.postgres.partitions.ahead_days` (default 7) partitions ahead and drops each partition whose whole day ends at or before the `samples_days` cutoff, so expiry costs no row deletes and leaves no bloat. A sample therefore lives up to one day longer than `samples_days`. A sample whose day has no partition (a skewed runner clock, or a day before the first partition) goes to the `samples_default` partition; the sweeper deletes the rows of that partition older than the cutoff. The maintainer runs at start and daily on every pod; both calls take an advisory lock, so it is idempotent and safe to run concurrently. File and memory stores still prune rows. `audit` and `runs` are not partitioned: the audit chain must not be dropped by partition and the `runs` primary key has no time column.
 
 A daily sweeper (first run at start) applies it in the file and Postgres stores and records the last outcome. The memory store is never swept. `logs_days` is shown for completeness: raw job logs are never stored, only a bounded in-memory cache holds them. `GET /api/retention` (any signed-in user) reports the settings, whether the sweeper is enforced and the last sweep; it is also the `retention` block of `GET /api/config`, which the Settings page reads.
 
@@ -81,7 +83,7 @@ CI text reaches a model only inside the tool-result envelope of `internal/ai/env
 `GET /api/admin/compliance` returns the build version and commit (ldflags, else Go build info), the Go version, the provenance status, the SBOM summary, the dependency policy and the review links.
 
 - Version, commit and provenance: set at link time with `-ldflags "-X github.com/versatile-sh/mitoshi/internal/server.buildVersion=1.2.3 -X .../server.buildCommit=<sha> -X .../server.buildProvenance=<attestation url>"`. `declared` means the build says it has provenance; verify it with [VERIFY.md](VERIFY.md). The server cannot verify itself.
-- SBOM: a release build copies its CycloneDX file to `internal/server/sbom.cdx.json` and builds with `-tags sbom`, which embeds it. The summary counts components and licences. Without the tag the page says "not embedded in dev builds".
+- SBOM: a build with `-tags sbom` and the CycloneDX file at `internal/server/sbom.cdx.json` embeds it and the summary counts components and licences. The release archives do not do this yet: they ship the SBOM files next to the binary, and the page says "not embedded" for them.
 - Dependency policy: permissive licences only (MIT, BSD-2-Clause, BSD-3-Clause, Apache-2.0, ISC), no copyleft, standard library first. The module list comes from the binary's build information; the per-package review is [DEPENDENCIES.md](DEPENDENCIES.md).
 
 This is evidence to review, not a certification; see [SECURITY-HOMOLOGATION.md](SECURITY-HOMOLOGATION.md).

@@ -166,13 +166,11 @@ func (s *Server) adminAccess(w http.ResponseWriter, r *http.Request) (*session, 
 		return nil, false
 	}
 	user := s.userOf(sess)
-	for _, t := range s.auditTenants() {
-		d := s.opt.Policy.Decide(subjectOf(user), Resource{Owner: t, Complete: true}, ActionAdminAccess)
-		if d.Allow {
-			return sess, true
-		}
+	d := s.systemDecision(user, ActionAdminAccess)
+	if d.Allow {
+		return sess, true
 	}
-	s.auditDecision(r.Context(), user, ActionAdminAccess, r.URL.Path, Decision{Rule: "default-deny", Reason: "no rule allows this"})
+	s.auditDecision(r.Context(), user, ActionAdminAccess, r.URL.Path, d)
 	writeProblem(w, r, http.StatusNotFound, "not found")
 	return nil, false
 }

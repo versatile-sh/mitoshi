@@ -22,7 +22,15 @@
   "session_key_env": "MITOSHI_SESSION_KEY",
   "oidc": {
     "issuer": "https://token.actions.githubusercontent.com",
-    "audience": "https://actions.example.org"
+    "audience": "mitoshi"
+  },
+  "platform": {
+    "postgres": {
+      "direct_dsn": "",
+      "migrate": "auto",
+      "pool": { "max_conns": 20, "min_conns": 2, "max_conn_lifetime_s": 1800 },
+      "partitions": { "ahead_days": 7 }
+    }
   },
   "ai": {
     "enabled": false,

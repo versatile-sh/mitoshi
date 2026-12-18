@@ -232,18 +232,27 @@ type cpuRates struct {
 	busy, user, system, iowait, steal float64
 }
 
+func monotonic(cur, prev uint64) float64 {
+	if cur < prev {
+		return 0
+	}
+	return float64(cur - prev)
+}
+
 func cpuDelta(prev, cur cpuTimes) (cpuRates, bool) {
-	if cur.total() <= prev.total() {
+	user, nice, system := monotonic(cur.user, prev.user), monotonic(cur.nice, prev.nice), monotonic(cur.system, prev.system)
+	idle, iowait := monotonic(cur.idle, prev.idle), monotonic(cur.iowait, prev.iowait)
+	irq, softirq, steal := monotonic(cur.irq, prev.irq), monotonic(cur.softirq, prev.softirq), monotonic(cur.steal, prev.steal)
+	total := user + nice + system + idle + iowait + irq + softirq + steal
+	if total <= 0 {
 		return cpuRates{}, false
 	}
-	total := float64(cur.total() - prev.total())
-	idle := float64(cur.idle-prev.idle) + float64(cur.iowait-prev.iowait)
 	return cpuRates{
-		busy:   pct(total-idle, total),
-		user:   pct(float64(cur.user-prev.user)+float64(cur.nice-prev.nice), total),
-		system: pct(float64(cur.system-prev.system)+float64(cur.irq-prev.irq)+float64(cur.softirq-prev.softirq), total),
-		iowait: pct(float64(cur.iowait-prev.iowait), total),
-		steal:  pct(float64(cur.steal-prev.steal), total),
+		busy:   pct(total-idle-iowait, total),
+		user:   pct(user+nice, total),
+		system: pct(system+irq+softirq, total),
+		iowait: pct(iowait, total),
+		steal:  pct(steal, total),
 	}, true
 }
 

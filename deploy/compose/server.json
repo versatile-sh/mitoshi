@@ -10,16 +10,13 @@
   },
   "github": {
     "api_url": "https://api.github.com",
-    "app_id": 0,
-    "private_key_file": "/run/secrets/github-app.pem",
-    "installation_id": 0,
     "webhook_secret_env": "MITOSHI_WEBHOOK_SECRET",
-    "client_id": "",
+    "client_id": "replace-with-the-oauth-client-id",
     "client_secret_env": "MITOSHI_CLIENT_SECRET"
   },
   "session_key_env": "MITOSHI_SESSION_KEY",
   "oidc": {
     "issuer": "https://token.actions.githubusercontent.com",
-    "audience": "https://mitoshi.example.org"
+    "audience": "mitoshi"
   }
 }

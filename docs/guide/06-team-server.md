@@ -24,7 +24,7 @@ The full reference with every command is [DEPLOY.md](../DEPLOY.md). This page is
     "client_secret_env": "MITOSHI_CLIENT_SECRET"
   },
   "session_key_env": "MITOSHI_SESSION_KEY",
-  "oidc": { "issuer": "https://token.actions.githubusercontent.com", "audience": "https://actions.example.org" },
+  "oidc": { "issuer": "https://token.actions.githubusercontent.com", "audience": "mitoshi" },
   "actions_config": "/etc/mitoshi/mitoshi.yaml"
 }
 ```
@@ -33,14 +33,14 @@ Secrets are never in the file. It names the environment variable (`*_env`) or a 
 
 | Key | Meaning |
 |---|---|
-| `listen`, `public_url` | Bind address and external HTTPS URL (OAuth callbacks, OIDC audience) |
+| `listen`, `public_url` | Bind address and external HTTPS URL (OAuth callbacks) |
 | `tls_cert`, `tls_key` | Serve TLS directly; leave empty behind a TLS proxy |
 | `trusted_proxies` | CIDRs whose `X-Forwarded-*` headers are believed |
 | `store` | `memory`, `file:<dir>` or a `postgres://` URL |
 | `repos` | Repositories (or owners) the server accepts events for |
 | `retention_days` | `samples` (default 30) and `analyses` (default 365) |
 | `github` | API URL, App id and key, installation id, webhook secret, OAuth client |
-| `oidc` | Issuer and audience that sampler tokens must carry |
+| `oidc` | Issuer and audience that sampler tokens must carry; the action input `audience` must equal it (default `mitoshi`) |
 | `identity`, `policy_file` | Sign-in provider and access policy: [auth and access](07-auth-and-access.md) |
 | `actions_config` | Path of a `mitoshi.yaml` for [detectors, rules and sinks](08-configuration.md) |
 
@@ -84,7 +84,7 @@ curl -fsS https://actions.example.org/healthz
 ```yaml
 permissions: { contents: read, actions: read, id-token: write }
 steps:
-  - uses: versatile-sh/mitoshi/action@main
+  - uses: versatile-sh/mitoshi/action@<commit-sha>
     with:
       relay: otlp
       endpoint: https://actions.example.org

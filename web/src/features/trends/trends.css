@@ -98,7 +98,7 @@
   touch-action: pan-y;
   cursor: crosshair;
 }
-.tc-plot:focus-visible {
+.tc-plot[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
   border-radius: var(--radius-bar);
 }

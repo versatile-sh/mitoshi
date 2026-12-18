@@ -16,7 +16,7 @@
   "session_key_env" "MITOSHI_SESSION_KEY"
   "oidc" (dict
     "issuer" .Values.config.oidc.issuer
-    "audience" (.Values.config.oidc.audience | default .Values.config.publicURL)) -}}
+    "audience" (.Values.config.oidc.audience | default "mitoshi")) -}}
 {{- $cfg = mustMergeOverwrite $cfg (deepCopy .Values.config.extra) -}}
 apiVersion: v1
 kind: ConfigMap

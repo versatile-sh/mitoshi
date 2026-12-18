@@ -339,6 +339,28 @@ func TestRuleSpecsAreKeptForDisplay(t *testing.T) {
 	}
 }
 
+func TestPlatformKeysAreNotReadFromARepositoryFile(t *testing.T) {
+	t.Parallel()
+	_, err := config.Parse("mitoshi.yaml", []byte("platform:\n  postgres:\n    migrate: off\n"), nil)
+	if err == nil || !strings.Contains(err.Error(), "platform") {
+		t.Fatalf("a platform key in mitoshi.yaml must be an unknown key, got %v", err)
+	}
+}
+
+func TestToJSONKeepsTypes(t *testing.T) {
+	t.Parallel()
+	out, err := config.ToJSON([]byte("a: 1\nb: \"1\"\nc: true\nd: ~\ne: [x, 2.5]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(out), `{"a":1,"b":"1","c":true,"d":null,"e":["x",2.5]}`; got != want {
+		t.Fatalf("got %s, want %s", got, want)
+	}
+	if _, err := config.ToJSON([]byte("a: 1\na: 2\n")); err == nil {
+		t.Fatal("a duplicate key must be refused")
+	}
+}
+
 func TestRepositoryConfigRefusesAIBlock(t *testing.T) {
 	t.Parallel()
 	_, err := config.Parse("mitoshi.yaml", []byte(`{"ai": {"enabled": true, "providers": []}}`), nil)

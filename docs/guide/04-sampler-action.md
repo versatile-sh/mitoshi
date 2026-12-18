@@ -14,11 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: versatile-sh/mitoshi/action@main
+      - uses: versatile-sh/mitoshi/action@<commit-sha>
         with:
           setup-go: "true"
       - run: go test -json ./... | tee test.json
-      - uses: versatile-sh/mitoshi/action@main
+      - uses: versatile-sh/mitoshi/action@<commit-sha>
         if: always()
         with:
           command: stop
@@ -42,6 +42,7 @@ Counters read from `/proc` (or the platform equivalent on macOS and Windows) per
 | `progress-format` | `auto` | `gojson`, `vtc`, `junit` or `auto` |
 | `summary` | `true` | append the footprint table to the job summary on `stop` |
 | `artifact-suffix` | `<job>-<attempt>-<runner name>` | unique artifact suffix; matrix jobs must set it from their matrix values |
+| `audience` | `mitoshi` | OIDC audience for `otlp`; equal to `oidc.audience` of the server |
 | `setup-go` | `false` | install Go first, only when `version` is empty |
 | `version` | | release (`X.Y.Z`) whose prebuilt sampler is downloaded; empty builds from source |
 
@@ -53,7 +54,7 @@ With `version` set, the action downloads the release binary, checks its SHA-256 
 |---|---|
 | `actions: read` | resolving the numeric job id; always |
 | `checks: write` | relay `checkrun` only; without it the sampler warns once and keeps the artifact |
-| `id-token: write` | relay `otlp` only, for the OIDC token (audience `mitoshi`) |
+| `id-token: write` | relay `otlp` only, for the OIDC token (audience from the `audience` input, default `mitoshi`; it must equal `oidc.audience` of the server) |
 
 ## Relays
 
@@ -68,7 +69,7 @@ With `version` set, the action downloads the release binary, checks its SHA-256 
 Tee the test runner output to a file and name it:
 
 ```yaml
-- uses: versatile-sh/mitoshi/action@main
+- uses: versatile-sh/mitoshi/action@<commit-sha>
   with:
     progress-file: test.json
     progress-format: gojson
