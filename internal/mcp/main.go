@@ -17,6 +17,9 @@ import (
 
 var version = "dev"
 
+// ServerVersion is the version the server reports to MCP clients.
+func ServerVersion() string { return version }
+
 // Main runs the mcp command and returns the process exit code.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)

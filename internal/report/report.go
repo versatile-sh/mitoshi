@@ -64,7 +64,7 @@ func (e engineViewer) RunView(ctx context.Context, repo string, id int64, attemp
 // Main runs the analyze command and returns the process exit code.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var o options
-	var apiURL, configPath string
+	var apiURL, configPath, serverURL string
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&o.format, "format", "json", "output format: json, md or prompt")
@@ -72,6 +72,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.comment, "comment", false, "upsert one pull request comment (needs pull-requests: write)")
 	fs.StringVar(&o.failOn, "fail-on", "", "exit 1 when a finding at or above this severity exists")
 	fs.StringVar(&apiURL, "api-url", "", "GitHub API base URL, for GitHub Enterprise Server")
+	fs.StringVar(&serverURL, "server", "", "read the run from a team server with the session saved by mitoshi login")
 	fs.StringVar(&configPath, "config", "", "mitoshi.yaml or .json (default: the file in the working directory, if any)")
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		o.url, args = args[0], args[1:]
@@ -85,7 +86,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		extra--
 	}
 	if o.url == "" || extra > 0 {
-		_, _ = fmt.Fprintln(stderr, "usage: mitoshi analyze <run-url> [--format json|md|prompt] [--summary] [--comment] [--fail-on severity] [--api-url url] [--config file]")
+		_, _ = fmt.Fprintln(stderr, "usage: mitoshi analyze <run-url> [--format json|md|prompt] [--summary] [--comment] [--fail-on severity] [--api-url url] [--config file] [--server url]")
 		return 2
 	}
 	if err := o.validate(); err != nil {
@@ -96,6 +97,9 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return 2
+	}
+	if serverURL != "" {
+		return remoteAnalyze(ctx, o, serverURL, repo, id, attempt, stdout, stderr)
 	}
 	token, err := github.Token(ctx)
 	if err != nil {

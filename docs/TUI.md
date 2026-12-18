@@ -2,6 +2,8 @@
 
 `mitoshi tui [--repo owner/name ...] [--api-url url] [<run-url>]` shows the same live data as `serve`, inside the terminal. It runs the GitHub source, the engine and the poller in process: no HTTP server, no port, and the token never leaves the binary.
 
+`--server URL` swaps the source: the TUI reads a team server with the session saved by `mitoshi login --server URL` (REST polling every 2 to 4 seconds; `internal/tui/remote.go`) and shows a rejected session in the error line.
+
 - `--repo` repeats; a run URL adds its repository and opens that run.
 - At least one `--repo` or a run URL is required. Without a terminal on stdout the command exits with an error.
 

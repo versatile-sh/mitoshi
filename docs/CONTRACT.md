@@ -18,7 +18,8 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/store` | `model.Store` in memory, in local files and in Postgres (row-level security per tenant); retention | `model` |
 | `internal/server` | The `serve`, `watch` and `server` commands: HTTP API, SSE, static UI, webhooks, OIDC ingest, sessions, access checks, audit | everything above |
 | `internal/report` | The `analyze` command, Markdown and JSON renderers, the step summary and the pull request comment | `model`, `engine`, `github`, `sampler` |
-| `internal/mcp` | The `mcp` command: a read-only MCP server on stdio | `model`, `engine`, `github`, `sampler` |
+| `internal/mcp` | The `mcp` command (stdio) and `Core`, the transport-free JSON-RPC dispatcher and tool registry that the stdio server and the HTTP endpoint share | `model`, `engine`, `github`, `sampler` |
+| `internal/remote` | The session `mitoshi login` saves (`Credential`, keyring file) and `Client`, the REST reader of a team server used by `tui --server` and `analyze --server` | `model` |
 | `web` | The embedded dashboard (`web.FS()`) | none |
 | `action` | The GitHub Action that starts the sampler in a job | the binary |
 
@@ -31,9 +32,12 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | `serve --repo owner/name [--repo …] [--addr 127.0.0.1:7788] [--open] [--config file]` | Local dashboard of every run of the repositories, live |
 | `watch <run-url>` | Same as `serve` for the run's repository, opened on that run |
 | `server --config file` | Team server (its JSON file may name a `mitoshi.yaml` in `actions_config`): webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
-| `analyze <run-url> [--format json\|md\|prompt] [--summary] [--comment] [--config file]` | One run to JSON, Markdown or the AI fix prompt; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
+| `analyze <run-url> [--format json\|md\|prompt] [--summary] [--comment] [--config file] [--server url]` | One run to JSON, Markdown or the AI fix prompt; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
 | `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--background] [--progress-file f] [--progress-format gojson\|vtc\|junit\|auto] [--progress-plan plan.json] [--progress-shard n] [--progress-total n] [--stop [--summary]]` | Starts or stops the sampler in a job; `--summary` only with `--stop`; always exits 0 |
 | `mcp` | MCP server on stdio |
+| `logout --server url` | Calls `POST /auth/logout` with the saved session when the server has it, then deletes `$XDG_CONFIG_HOME/mitoshi/keyring/<server>.json`; idempotent |
+| `token [--server url]` | Prints the saved session of a team server, or the local server token without `--server`; the secret goes to stdout only on this command |
+| `tui --server url [--repo owner/name ...] [<run-url>]` | The terminal dashboard reading a team server with the saved session; without `--repo` it lists the repositories the server shows to that account |
 
 ## Entry points
 
@@ -52,7 +56,8 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | `internal/config` | `Open`, `Load`, `Parse`, `Find`, `Default`, `Config.Apply`, `Config.DetectorSet`, `Config.Configure`, `Config.Notifier`, `Errors` |
 | `internal/notify` | `New`, `Notifier.Observe`, `Notifier.Close`, `Spec`, `Sign`, `Verify` |
 | `internal/report` | `Main`, `Markdown`, `Marker` |
-| `internal/mcp` | `Main` |
+| `internal/mcp` | `Main`, `NewCore`, `Core.Handle`, `Backend`, `Observer`, `Negotiate`, `SupportedVersions`, `Tools`, `ServerVersion` |
+| `internal/remote` | `Open`, `New`, `Client.Repos`, `Client.Runs`, `Client.RunView`, `Client.PullRequests`, `Client.PullRequest`, `Client.Logout`, `Client.Token`, `LoadCredential`, `DeleteCredential`, `CredentialDir`, `NormalizeServer`, `StatusError`, `ErrUnauthorized` |
 
 ## Token
 
@@ -169,3 +174,25 @@ IDs and default thresholds follow the research catalog: PAR001 shard imbalance (
 The sampler stores per process I/O rates (`Proc.io_read_bps`, `io_write_bps`, bytes per second, top processes only, 0 on the first observation of a process), `TestProgress.tasks` (only what finished since the previous sample) and `Sample.overhead` (`cpu_s` cumulative CPU-seconds and `rss_peak` bytes of the sampler process, from `getrusage`). The step summary table has a `Sampler overhead` row.
 
 The MCP tool `get_fix_prompt` returns the same prompt as `format=prompt` in `prompt`. Failures are `model.Failure` values from the engine diagnosis (`RunView.Diagnosis`, never serialized, set by `Engine.View`), also used by `format=prompt`; without a diagnosis the prompt lists the failed jobs and steps of the view. `model.Failure` gained, additively, `job_ids` and `count` (identical failures of sibling jobs collapsed into one, `job_id` stays the first), `upstream` (failure ids a `gate` failure aggregates) and the kind `gate`. The web mirror (`web/src/features/diagnosis/types.ts`, `derive.ts`, `FailureCard.tsx`) still needs `job_ids`, `count`, `upstream` and `gate` in `FailureKind`, its rank, label, icon and tone maps.
+
+## MCP over HTTP
+
+`POST /mcp` is the Streamable HTTP transport of the MCP specification, on the team server and on `mitoshi serve`. The tools come from the same registry as `mitoshi mcp` (`mcp.Core`), so the six tools, their schemas and their results are identical.
+
+| Aspect | Behaviour |
+| --- | --- |
+| Credential | Team server: the session cookie or `Authorization: Bearer <session>` (`mitoshi token --server URL`). Local server: `Authorization: Bearer <ingest token>` (`mitoshi token`); the local access gate does not apply to `/mcp`. Missing or wrong: `401` with `WWW-Authenticate: Bearer` |
+| Request | `Content-Type: application/json` (else `415`), at most 1 MiB (else `413`), one JSON-RPC message or a batch of at most 16. A body of notifications or responses only returns `202` with no body |
+| Reply | `application/json`; `text/event-stream` with one `message` event when `Accept` names `text/event-stream` and not `application/json` |
+| Versions | `initialize` answers the requested `protocolVersion` when it is one of `2025-11-25`, `2025-06-18`, `2025-03-26`, else `2025-11-25`. A `MCP-Protocol-Version` header outside the list returns `400` |
+| Session | `initialize` returns `Mcp-Session-Id`. A later request with an unknown id, another user's id or one idle for an hour returns `404` (re-initialize); no header is accepted (stateless). `DELETE /mcp` with the id ends it (`204`). At most 256 open sessions |
+| Other methods | `GET /mcp` returns `405` (no server-initiated stream) |
+| Authorization | Each tool call reads a repository only after the same check as the REST API: the allowlist, the live GitHub permission of the person and the policy (`read_runs`; `read_analysis` for the analysis, which comes back empty without it). A denied repository answers `not found` |
+| Audit | `mcp.tool_call` per tool call (target: tool) and `mcp.read` per repository read (target: repo, detail: `allow` or `deny`), next to the policy decisions the REST path already writes |
+| Abuse | Per-IP rate limit (the same bucket as the other endpoints); a browser `Origin` must match the public URL (team) or the request host (local) |
+
+`GET /api/integrations` reports it in `mcp.http`: `{url, auth, session_header, protocol_versions}` (`auth` is always `bearer`), lists HTTP clients in `mcp.clients` with `transport: "http"` and a hashed id, and adds the snippets `claude-code-http`, `cursor-http` and `vscode-http`.
+
+## Saved session
+
+`mitoshi login --server URL` writes `{server, login, session, expires_at}` to `$XDG_CONFIG_HOME/mitoshi/keyring/<scheme>_<host>.json` (mode `0600`). `tui --server`, `analyze --server`, `token --server` and `logout --server` read it through `internal/remote`. An expired or missing session stops with `run: mitoshi login --server URL`. A `401` from the server during a command or inside the TUI means the session was revoked: the CLI keeps the file, prints the same instruction and, inside the TUI, shows it in the error line and stops polling. There is no silent refresh: the session is renewed by signing in again.

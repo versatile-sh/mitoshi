@@ -9,60 +9,24 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/netip"
-	"net/url"
 	"os"
-	"path/filepath"
-	"regexp"
-	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/remote"
 )
 
-var hostFile = regexp.MustCompile(`[^a-z0-9._-]+`)
-
 // Credential is the session a CLI keeps for one team server.
-type Credential struct {
-	Server    string    `json:"server"`
-	Login     string    `json:"login"`
-	Session   string    `json:"session"`
-	ExpiresAt time.Time `json:"expires_at"`
-}
-
-// Expired reports whether the session is past its expiry at now.
-func (c Credential) Expired(now time.Time) bool { return !now.Before(c.ExpiresAt) }
+type Credential = remote.Credential
 
 // CredentialDir is where the CLI keeps sessions: mitoshi/keyring under XDG_CONFIG_HOME, else ~/.config.
 func CredentialDir(getenv func(string) string, home func() (string, error)) (string, error) {
-	base := getenv("XDG_CONFIG_HOME")
-	if base == "" {
-		h, err := home()
-		if err != nil {
-			return "", err
-		}
-		base = filepath.Join(h, ".config")
-	}
-	return filepath.Join(base, "mitoshi", "keyring"), nil
+	return remote.CredentialDir(getenv, home)
 }
 
-func normalizeServer(raw string) (string, error) {
-	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") {
-		return "", errors.New("--server must be the base URL of the team server")
-	}
-	ip, perr := netip.ParseAddr(u.Hostname())
-	loopback := u.Hostname() == "localhost" || (perr == nil && ip.IsLoopback())
-	if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
-		return "", errors.New("--server must use https (http only on loopback)")
-	}
-	return u.Scheme + "://" + u.Host, nil
-}
+func normalizeServer(raw string) (string, error) { return remote.NormalizeServer(raw) }
 
-func credentialFile(dir, server string) string {
-	u, _ := url.Parse(server)
-	return filepath.Join(dir, hostFile.ReplaceAllString(strings.ToLower(u.Scheme+"_"+u.Host), "_")+".json")
-}
+func credentialFile(dir, server string) string { return remote.CredentialFile(dir, server) }
 
 // SaveCredential writes the credential with mode 0600 inside a 0700 directory.
 func SaveCredential(dir string, c Credential) error {
@@ -94,27 +58,7 @@ func SaveCredential(dir string, c Credential) error {
 
 // LoadCredential reads the stored session of one server; it refuses a file other users can read.
 func LoadCredential(dir, server string) (Credential, error) {
-	server, err := normalizeServer(server)
-	if err != nil {
-		return Credential{}, err
-	}
-	file := credentialFile(dir, server)
-	fi, err := os.Stat(file)
-	if err != nil {
-		return Credential{}, err
-	}
-	if fi.Mode().Perm()&0o077 != 0 {
-		return Credential{}, errors.New("credential file is readable by others; run mitoshi login again")
-	}
-	b, err := os.ReadFile(file)
-	if err != nil {
-		return Credential{}, err
-	}
-	var c Credential
-	if err := json.Unmarshal(b, &c); err != nil {
-		return Credential{}, err
-	}
-	return c, nil
+	return remote.LoadCredential(dir, server)
 }
 
 type deviceClient struct {

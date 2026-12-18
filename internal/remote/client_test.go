@@ -1,0 +1,138 @@
+package remote
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+var now = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+
+func saved(t *testing.T, server string, exp time.Time) (home func() (string, error), getenv func(string) string) {
+	t.Helper()
+	xdg := t.TempDir()
+	dir, _ := CredentialDir(func(string) string { return xdg }, nil)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := json.Marshal(Credential{Server: server, Login: "alice", Session: "sess-1", ExpiresAt: exp})
+	if err := os.WriteFile(CredentialFile(dir, server), b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return func() (string, error) { return "", errors.New("no home") }, func(k string) string {
+		if k == "XDG_CONFIG_HOME" {
+			return xdg
+		}
+		return ""
+	}
+}
+
+func TestOpenReadsTheSavedSession(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer sess-1" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"repos": []string{"o/r"}})
+	}))
+	defer srv.Close()
+	home, getenv := saved(t, srv.URL, now.Add(time.Hour))
+	c, err := Open(srv.URL, getenv, home, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repos, err := c.Repos(context.Background())
+	if err != nil || len(repos) != 1 || repos[0] != "o/r" {
+		t.Fatalf("repos = %v err=%v", repos, err)
+	}
+}
+
+func TestOpenExplainsMissingAndExpiredSessions(t *testing.T) {
+	t.Parallel()
+	const server = "http://127.0.0.1:9"
+	if _, err := Open(server, func(string) string { return t.TempDir() }, nil, now); err == nil || !contains(err.Error(), "mitoshi login --server "+server) {
+		t.Fatalf("missing: %v", err)
+	}
+	home, getenv := saved(t, server, now.Add(-time.Minute))
+	if _, err := Open(server, getenv, home, now); err == nil || !contains(err.Error(), "expired") {
+		t.Fatalf("expired: %v", err)
+	}
+}
+
+func contains(s, sub string) bool {
+	for i := 0; i+len(sub) <= len(s); i++ {
+		if s[i:i+len(sub)] == sub {
+			return true
+		}
+	}
+	return false
+}
+
+func TestA401BecomesAClearLoginInstruction(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	defer srv.Close()
+	c := New(srv.URL, Credential{Session: "old"})
+	_, err := c.Runs(context.Background(), "o/r")
+	if !errors.Is(err, ErrUnauthorized) || !contains(err.Error(), "mitoshi login --server "+srv.URL) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestOtherFailuresCarryTheServerDetail(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"detail":"not found"}`))
+	}))
+	defer srv.Close()
+	_, err := New(srv.URL, Credential{Session: "s"}).RunView(context.Background(), "o/r", 1, 2)
+	var se *StatusError
+	if !errors.As(err, &se) || se.Code != http.StatusNotFound {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestLogoutToleratesServersWithoutTheEndpoint(t *testing.T) {
+	t.Parallel()
+	var method, path, auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method, path, auth = r.Method, r.URL.Path, r.Header.Get("Authorization")
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	defer srv.Close()
+	if err := New(srv.URL, Credential{Session: "s"}).Logout(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if method != http.MethodPost || path != "/auth/logout" || auth != "Bearer s" {
+		t.Fatalf("request = %s %s %s", method, path, auth)
+	}
+}
+
+func TestDeleteCredentialIsIdempotent(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	server := "https://mitoshi.example.com"
+	file := CredentialFile(dir, server)
+	if err := os.WriteFile(file, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := DeleteCredential(dir, server); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Fatalf("file still there: %v", err)
+	}
+	if filepath.Dir(file) != dir {
+		t.Fatalf("file outside dir: %s", file)
+	}
+}

@@ -78,24 +78,25 @@ type Options struct {
 
 // Server is the HTTP surface of mitoshi.
 type Server struct {
-	deps       Deps
-	opt        Options
-	repos      allowlist
-	gate       *accessGate
-	ui         *staticHandler
-	deliveries *lru
-	limiter    *limiter
-	metrics    *metrics
-	log        *slog.Logger
-	now        func() time.Time
-	prList     *ttlCache[[]model.PRSummary]
-	metaCache  *ttlCache[repoMeta]
-	runCache   *ttlCache[model.Run]
-	settings   *settingsCtl
-	mcpClients *mcpRegistry
-	rotateMu   sync.Mutex
-	tokenMu    sync.RWMutex
-	ingestTok  string
+	deps        Deps
+	opt         Options
+	repos       allowlist
+	gate        *accessGate
+	ui          *staticHandler
+	deliveries  *lru
+	limiter     *limiter
+	metrics     *metrics
+	log         *slog.Logger
+	now         func() time.Time
+	prList      *ttlCache[[]model.PRSummary]
+	metaCache   *ttlCache[repoMeta]
+	runCache    *ttlCache[model.Run]
+	settings    *settingsCtl
+	mcpClients  *mcpRegistry
+	mcpSessions *mcpSessions
+	rotateMu    sync.Mutex
+	tokenMu     sync.RWMutex
+	ingestTok   string
 }
 
 // New builds a Server; it panics only when Hub is nil.
@@ -122,20 +123,21 @@ func New(deps Deps, opt Options) *Server {
 		opt.MaxStreams = 512
 	}
 	s := &Server{
-		deps:       deps,
-		opt:        opt,
-		repos:      newAllowlist(allowedPatterns(opt)),
-		ui:         &staticHandler{fsys: deps.UI},
-		deliveries: newLRU(10000),
-		limiter:    newLimiter(10, 20, deps.Now),
-		metrics:    newMetrics(),
-		log:        deps.Logger,
-		now:        deps.Now,
-		prList:     newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
-		metaCache:  newTTLCache[repoMeta](apiCacheTTL, deps.Now),
-		runCache:   newTTLCache[model.Run](runCacheTTL, deps.Now),
-		mcpClients: newMCPRegistry(deps.Now),
-		ingestTok:  opt.IngestToken,
+		deps:        deps,
+		opt:         opt,
+		repos:       newAllowlist(allowedPatterns(opt)),
+		ui:          &staticHandler{fsys: deps.UI},
+		deliveries:  newLRU(10000),
+		limiter:     newLimiter(10, 20, deps.Now),
+		metrics:     newMetrics(),
+		log:         deps.Logger,
+		now:         deps.Now,
+		prList:      newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
+		metaCache:   newTTLCache[repoMeta](apiCacheTTL, deps.Now),
+		runCache:    newTTLCache[model.Run](runCacheTTL, deps.Now),
+		mcpClients:  newMCPRegistry(deps.Now),
+		mcpSessions: newMCPSessions(deps.Now),
+		ingestTok:   opt.IngestToken,
 	}
 	s.settings = newSettingsCtl(deps.Settings, s.now)
 	if opt.AccessToken != "" {
@@ -179,6 +181,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/webhook", s.handleWebhook)
 	mux.HandleFunc("POST /api/ingest", s.handleIngest)
 	s.registerSettings(mux)
+	s.mountMCP(mux)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	if s.opt.Auth != nil {
