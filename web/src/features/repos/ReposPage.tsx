@@ -15,7 +15,7 @@ const head = (label: string, className?: string) => (
 const Guidance = () => (
   <Empty title="No repository followed yet">
     <p>
-      Follow one by starting the server with <code>versatile-actions serve --repo owner/name</code>. Repeat{' '}
+      Follow one by starting the server with <code>mitoshi serve --repo owner/name</code>. Repeat{' '}
       <code>--repo</code> for more.
     </p>
   </Empty>

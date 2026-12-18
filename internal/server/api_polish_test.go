@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 )
 
 func TestHostOnlyDropsPathQueryAndUserinfo(t *testing.T) {

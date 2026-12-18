@@ -24,7 +24,7 @@ func TestParseConfigDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.Store != "memory" || c.RetentionDays.Samples != 30 || c.RetentionDays.Analyses != 365 ||
-		c.OIDC.Issuer != defaultIssuer || c.OIDC.Audience != "versatile-actions" {
+		c.OIDC.Issuer != defaultIssuer || c.OIDC.Audience != "mitoshi" {
 		t.Fatalf("defaults = %+v", c)
 	}
 	p, err := c.Prefixes()

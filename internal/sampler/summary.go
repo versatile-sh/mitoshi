@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // Footprint is the runner usage of one job reduced to the numbers the step summary shows; unavailable values are -1.

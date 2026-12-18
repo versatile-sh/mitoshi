@@ -1,11 +1,11 @@
 # End-to-end validation
 
-Acceptance matrix of versatile-actions with light workloads only. Rows marked **Dispatch** need one run of
+Acceptance matrix of mitoshi with light workloads only. Rows marked **Dispatch** need one run of
 [e2e-synthetic.yml](../.github/workflows/e2e-synthetic.yml) (`workflow_dispatch` only, about 3 minutes, five small jobs);
 every other row runs from a laptop or a scratch server and needs only a read token (`GITHUB_TOKEN` or `gh auth login`).
 No heavy action is ever used: the synthetic workflow sleeps, burns CPU for 25 s and holds memory for 20 s.
 
-Build once: `go build -o /tmp/va ./cmd/versatile-actions`, then use `/tmp/va` below.
+Build once: `go build -o /tmp/va ./cmd/mitoshi`, then use `/tmp/va` below.
 
 ## The synthetic workflow
 
@@ -15,7 +15,7 @@ Build once: `go build -o /tmp/va ./cmd/versatile-actions`, then use `/tmp/va` be
 | `burn` step `CPU burn` | one `yes` per core for 25 s | `RES002` on that step only |
 | `burn` step `Memory alloc` | touches memory up to 92% used for 20 s | `RES003` on that step only |
 | `burn` step `Idle` | `sleep 15` | nothing |
-| `oidc-self-test` | requests an OIDC token for audience `versatile-actions` and validates it with `e2e/oidccheck` | job green |
+| `oidc-self-test` | requests an OIDC token for audience `mitoshi` and validates it with `e2e/oidccheck` | job green |
 | `darwin` | `sleep 10` on `macos-latest` with the sampler | samples collected on darwin |
 
 Inputs: `slow=true` adds 20 s to shard 1; `relay=checkrun` makes the sampler publish live check runs.
@@ -32,10 +32,10 @@ it. The allocation is capped at 85% of total RAM and at `MemAvailable` minus 8% 
 | 1 | Golden numbers on a real public run | read token | `/tmp/va analyze https://github.com/versatile-sh/vtc/actions/runs/50322554217 --format json` | `PAR001` for `portability (windows-latest)` ratio 2.70 (4 jobs, slowest 822 s, mean about 305 s) and for `portability (macos-15-intel)` ratio 2.16 (3 jobs); `REL003` on the macOS shard (1829 s of a 30 min timeout); no `PAR001` on `test-shard` (1.14) nor `race` (1.20) |
 | 2 | Same, as Markdown | read token | `/tmp/va analyze <url> --format md` | The same findings as a table, ratios to two decimals |
 | 3 | Runs list live | read token | `/tmp/va serve --repo versatile-sh/vtc --addr 127.0.0.1:7788 --open=false`, then `curl -s '127.0.0.1:7788/api/runs?repo=versatile-sh/vtc'` and open `http://127.0.0.1:7788/#/` | JSON list of recent runs; the dashboard shows the same list and updates a running run within the `--fast` interval (3 s) without a reload |
-| 4 | Step % live against final timings | **Dispatch** | While the run is in progress open `http://127.0.0.1:7788/#/run/versatile-sh/versatile-actions/<id>/1` (serve started with `--repo versatile-sh/versatile-actions`); afterwards `/tmp/va analyze <run-url> --format json` | Live: `Run shard 4` grows to the largest share and the shares of a job sum to about 100%. Final: step durations match the GitHub UI to the second and the final percentages equal those computed from them |
+| 4 | Step % live against final timings | **Dispatch** | While the run is in progress open `http://127.0.0.1:7788/#/run/versatile-sh/mitoshi/<id>/1` (serve started with `--repo versatile-sh/mitoshi`); afterwards `/tmp/va analyze <run-url> --format json` | Live: `Run shard 4` grows to the largest share and the shares of a job sum to about 100%. Final: step durations match the GitHub UI to the second and the final percentages equal those computed from them |
 | 5 | Detectors fire exactly where expected | **Dispatch** | `/tmp/va analyze <run-url> --format json` | `PAR001` on group `shards`; `RES002` targets `burn` / `CPU burn` only; `RES003` targets `burn` / `Memory alloc` only; no `RES002` or `RES003` on `Idle`, on any shard job, on `oidc-self-test` or on `darwin` |
 | 6 | Regression delta | **Dispatch** twice | Dispatch once with `slow=false` (`<run>`), once with `slow=true` (`<slow-run>`), then `/tmp/va analyze <slow-run-url> --format md` and the `compare_runs` MCP tool on both | Shard 1 is about 20 s slower (`Run shard 1` 20 s to 40 s), reported as worse than history; the other shards and the `burn` steps are within noise; the `PAR001` ratio drops (about 1.9x to 1.6x) because the mean rises |
-| 7 | CPU history kept in the local file store | **Dispatch** + read token | `/tmp/va serve --repo versatile-sh/versatile-actions --store file:/tmp/va-store --open=false`, wait for the run to finish, stop, start again with the same `--store`, then `ls /tmp/va-store /tmp/va-store/samples` | `runs.jsonl` and `samples/github-<id>-<attempt>.ndjson` exist; after the restart `GET /api/trends?repo=versatile-sh/versatile-actions` still returns the run and `GET /api/run/samples` returns its CPU samples |
+| 7 | CPU history kept in the local file store | **Dispatch** + read token | `/tmp/va serve --repo versatile-sh/mitoshi --store file:/tmp/va-store --open=false`, wait for the run to finish, stop, start again with the same `--store`, then `ls /tmp/va-store /tmp/va-store/samples` | `runs.jsonl` and `samples/github-<id>-<attempt>.ndjson` exist; after the restart `GET /api/trends?repo=versatile-sh/mitoshi` still returns the run and `GET /api/run/samples` returns its CPU samples |
 | 8 | Enterprise webhook with HMAC | scratch server | See "Row 8" | `202 accepted`, `202 accepted`, `401`, `202 duplicate`; the metrics counters move |
 | 9 | OIDC self-test | **Dispatch** | Job `oidc-self-test` | Log lines `claim iss: pass`, `claim aud: pass`, `claim exp: pass`, `claim repository: pass`, `claim run_id: pass`, `signature RS256: pass`; the token never appears in the log |
 | 10 | Darwin collection | **Dispatch** | `/tmp/va analyze <run-url> --format json` and open the `darwin` job | The job has samples (CPU, memory, disk) and no "no samples" finding |

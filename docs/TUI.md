@@ -1,6 +1,6 @@
 # Terminal dashboard
 
-`versatile-actions tui [--repo owner/name ...] [--api-url url] [<run-url>]` shows the same live data as `serve`, inside the terminal. It runs the GitHub source, the engine and the poller in process: no HTTP server, no port, and the token never leaves the binary.
+`mitoshi tui [--repo owner/name ...] [--api-url url] [<run-url>]` shows the same live data as `serve`, inside the terminal. It runs the GitHub source, the engine and the poller in process: no HTTP server, no port, and the token never leaves the binary.
 
 - `--repo` repeats; a run URL adds its repository and opens that run.
 - At least one `--repo` or a run URL is required. Without a terminal on stdout the command exits with an error.

@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 var deliveryNow = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)

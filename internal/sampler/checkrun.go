@@ -9,12 +9,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/github"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // CheckRunPrefix starts the name of every check run the sampler creates; the reader filters on it.
-const CheckRunPrefix = "versatile-actions sampler · "
+const CheckRunPrefix = "mitoshi sampler · "
 
 const checkRunEvery = 30 * time.Second
 

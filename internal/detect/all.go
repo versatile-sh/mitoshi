@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // All returns every built-in detector in a stable order.
@@ -91,7 +91,7 @@ func engineID(ds []model.Detector) string {
 		ids[i] = d.ID()
 	}
 	h := sha256.Sum256([]byte(strings.Join(ids, ",")))
-	return "versatile-actions/" + hex.EncodeToString(h[:4])
+	return "mitoshi/" + hex.EncodeToString(h[:4])
 }
 
 func missingInput(in model.Input, d model.Detector) string {

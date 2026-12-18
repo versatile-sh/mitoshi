@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/versatile-sh/versatile-actions/internal/detect"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func mkStep(n int, name string, from, to int, c model.Conclusion) model.Step {

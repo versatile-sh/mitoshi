@@ -10,7 +10,7 @@ Set `VERSION` to the approved numeric version without the leading v. Confirm tha
 set -euo pipefail
 : "${VERSION:?Set VERSION to the reviewed X.Y.Z}"
 [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-repo=versatile-sh/versatile-actions
+repo=versatile-sh/mitoshi
 tag="v$VERSION"
 commit=$(git rev-parse HEAD)
 test "$(git rev-parse "$tag^{commit}")" = "$commit"
@@ -18,7 +18,7 @@ workflow="$repo/.github/workflows/release.yml"
 identity="https://github.com/$workflow@refs/tags/$tag"
 issuer=https://token.actions.githubusercontent.com
 policy=(-R "$repo" --signer-workflow "$workflow" --source-ref "refs/tags/$tag" --source-digest "$commit" --deny-self-hosted-runners)
-prefix="versatile-actions_$VERSION"
+prefix="mitoshi_$VERSION"
 archive="${prefix}_linux_amd64.tar.gz"
 bundle="${prefix}_provenance.sigstore.json"
 mkdir "verify-$tag"

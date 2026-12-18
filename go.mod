@@ -1,4 +1,4 @@
-module github.com/versatile-sh/versatile-actions
+module github.com/versatile-sh/mitoshi
 
 go 1.27.3
 

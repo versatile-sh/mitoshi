@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const checkRunsBody = `{"total_count":5,"check_runs":[
@@ -18,7 +18,7 @@ const checkRunsBody = `{"total_count":5,"check_runs":[
 {"id":12,"name":"lint","status":"completed","conclusion":"success","started_at":"2026-01-01T00:00:00Z","completed_at":"2026-01-01T00:00:10Z","html_url":"https://github.com/o/r/actions/runs/700/job/12","app":{"name":"GitHub Actions"}},
 {"id":13,"name":"build","status":"in_progress","started_at":"2026-01-01T00:00:00Z","html_url":"https://github.com/o/r/actions/runs/700/job/13","app":{"name":"GitHub Actions"}},
 {"id":14,"name":"deploy","status":"queued","html_url":"https://github.com/o/r/actions/runs/700/job/14","app":{"name":"GitHub Actions"}},
-{"id":15,"name":"versatile-actions sampler · test","status":"completed","conclusion":"neutral","app":{"name":"versatile"}}
+{"id":15,"name":"mitoshi sampler · test","status":"completed","conclusion":"neutral","app":{"name":"versatile"}}
 ]}`
 
 func prHandler(t *testing.T, protection int) http.Handler {

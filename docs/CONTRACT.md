@@ -1,6 +1,6 @@
 # Contract
 
-How the packages of versatile-actions fit together. Change this file in the same pull request as any change to a signature it lists.
+How the packages of mitoshi fit together. Change this file in the same pull request as any change to a signature it lists.
 
 ## Packages
 
@@ -24,13 +24,13 @@ How the packages of versatile-actions fit together. Change this file in the same
 
 ## Commands
 
-Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/versatile-actions/main.go`.
+Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mitoshi/main.go`.
 
 | Command | Does |
 | --- | --- |
 | `serve --repo owner/name [--repo …] [--addr 127.0.0.1:7788] [--open] [--config file]` | Local dashboard of every run of the repositories, live |
 | `watch <run-url>` | Same as `serve` for the run's repository, opened on that run |
-| `server --config file` | Team server (its JSON file may name a `versatile-actions.yaml` in `actions_config`): webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
+| `server --config file` | Team server (its JSON file may name a `mitoshi.yaml` in `actions_config`): webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
 | `analyze <run-url> [--format json\|md\|prompt] [--summary] [--comment] [--config file]` | One run to JSON, Markdown or the AI fix prompt; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
 | `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--background] [--progress-file f] [--progress-format gojson\|vtc\|junit\|auto] [--progress-plan plan.json] [--progress-shard n] [--progress-total n] [--stop [--summary]]` | Starts or stops the sampler in a job; `--summary` only with `--stop`; always exits 0 |
 | `mcp` | MCP server on stdio |
@@ -56,7 +56,7 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/vers
 
 ## Token
 
-`github.Token(ctx)` returns, in order: `VERSATILE_ACTIONS_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then the output of `gh auth token`. The token never reaches the browser: the local server calls GitHub itself.
+`github.Token(ctx)` returns, in order: `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then the output of `gh auth token`. The token never reaches the browser: the local server calls GitHub itself.
 
 ## GitHub client
 
@@ -113,7 +113,7 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 
 Ingest of a new `local/` repository follows it at once (before the samples reach the poller), and the store is scanned for new `local/` repositories every 2 s or `--slow`, whichever is shorter. Local mode prints the token file path only; the token itself is printed only when the file could not be written.
 
-Local mode writes its ingest token to `$XDG_RUNTIME_DIR/versatile-actions/ingest-token` (directory 0700, file 0600), or `<tmp>/versatile-actions-<uid>/ingest-token` when `XDG_RUNTIME_DIR` is unset, and removes it on shutdown. In server mode `owner/*` entries are re-expanded every 15 s; new repositories are followed without a restart.
+Local mode writes its ingest token to `$XDG_RUNTIME_DIR/mitoshi/ingest-token` (directory 0700, file 0600), or `<tmp>/mitoshi-<uid>/ingest-token` when `XDG_RUNTIME_DIR` is unset, and removes it on shutdown. In server mode `owner/*` entries are re-expanded every 15 s; new repositories are followed without a restart.
 
 ## Sample transport
 
@@ -121,7 +121,7 @@ The sampler writes one `model.Sample` per line to its `--out` file in every mode
 
 | Relay | How | Reader |
 | --- | --- | --- |
-| `checkrun` | Creates its own check run named `versatile-actions sampler · <job>` and updates its `output.text` at most every 30 s with the downsampled series, base64 of gzip of NDJSON between `<!-- va:samples` and `-->` | `sampler.GitHubSamples` reads check runs of the run's head SHA |
+| `checkrun` | Creates its own check run named `mitoshi sampler · <job>` and updates its `output.text` at most every 30 s with the downsampled series, base64 of gzip of NDJSON between `<!-- va:samples` and `-->` | `sampler.GitHubSamples` reads check runs of the run's head SHA |
 | `otlp` | POSTs NDJSON batches to `--endpoint`/api/ingest every 5 s with the OIDC token | the server's `/api/ingest` |
 | `none` | File only; the action uploads it as artifact `va-samples-<suffix>` at the end (`<suffix>` is the action's `artifact-suffix`, default `<job>-<attempt>-<runner name>`) | `sampler.GitHubSamples` reads artifacts after the job |
 

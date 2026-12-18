@@ -11,7 +11,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func testApp(t *testing.T) (*app, *fakeHub, *bytes.Buffer) {

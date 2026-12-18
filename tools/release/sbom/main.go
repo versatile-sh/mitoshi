@@ -1,4 +1,4 @@
-// Command sbom writes the third-party notices and the SPDX 2.3 and CycloneDX 1.6 documents of a versatile-actions release, from the
+// Command sbom writes the third-party notices and the SPDX 2.3 and CycloneDX 1.6 documents of a mitoshi release, from the
 // build info and symbol tables of the released binaries, and refuses a licence or a copied code it cannot account for.
 package main
 
@@ -29,13 +29,13 @@ import (
 )
 
 const (
-	product      = "versatile-actions"
-	repo         = "github.com/versatile-sh/versatile-actions"
+	product      = "mitoshi"
+	repo         = "github.com/versatile-sh/mitoshi"
 	copyright    = "Copyright (c) 2026 versatile.sh"
 	supplierNote = "The supplier of a third-party component is its module path namespace, not a verified legal entity."
 )
 
-var firstParty = []string{"github.com/versatile-sh/versatile-actions"}
+var firstParty = []string{"github.com/versatile-sh/mitoshi"}
 
 var allowed = map[string]bool{"MIT": true, "BSD-2-Clause": true, "BSD-3-Clause": true, "Apache-2.0": true, "ISC": true}
 
@@ -111,7 +111,7 @@ func run(ctx context.Context, args []string, stdout io.Writer) error {
 	set.StringVar(&o.src, "src", "", "the source tree the binaries were built from")
 	set.StringVar(&o.modcache, "modcache", "", "the GOMODCACHE the binaries were built from")
 	set.StringVar(&o.goroot, "goroot", "", "GOROOT of the toolchain that built the binaries")
-	set.StringVar(&o.stage, "stage", "", "folder that holds one versatile-actions_<version>_<os>_<arch> folder per platform")
+	set.StringVar(&o.stage, "stage", "", "folder that holds one mitoshi_<version>_<os>_<arch> folder per platform")
 	set.StringVar(&o.dist, "dist", "", "folder that holds the archives; the documents are written here")
 	set.StringVar(&o.platform, "platform", "", "the <os>_<arch> whose notices to print; every platform when empty")
 	set.StringVar(&o.copiedPath, "copied", "", "the copied-code manifest; tools/release/copied-code.json of -src by default")

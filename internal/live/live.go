@@ -10,8 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/engine"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const (

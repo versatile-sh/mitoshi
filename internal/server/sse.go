@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func (s *Server) snapshot(ctx context.Context, repo string, id int64, attempt int) (model.Event, error) {

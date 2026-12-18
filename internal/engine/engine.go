@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/detect"
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/view"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/view"
 )
 
 var severityRank = map[string]int{

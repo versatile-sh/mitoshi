@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/github"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func decodeProblem(t *testing.T, rec *httptest.ResponseRecorder) model.Problem {

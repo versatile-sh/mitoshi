@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/detect"
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/view"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/view"
 )
 
 var fixedNow = time.Date(2026, 12, 18, 16, 0, 0, 0, time.UTC)

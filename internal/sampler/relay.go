@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // Relay forwards samples to a live transport; Push never blocks on the network and Close flushes once.
@@ -20,5 +20,5 @@ func (noneRelay) Push(model.Sample)     {}
 func (noneRelay) Close(context.Context) {}
 
 func warnf(w io.Writer, format string, args ...any) {
-	fmt.Fprintf(w, "::warning::versatile-actions sampler: "+format+"\n", args...)
+	fmt.Fprintf(w, "::warning::mitoshi sampler: "+format+"\n", args...)
 }

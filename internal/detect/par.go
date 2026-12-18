@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 type shardImbalance struct{}

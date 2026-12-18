@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const pushTimeout = 1500 * time.Millisecond
@@ -72,7 +72,7 @@ func (s *sampling) flush(ctx context.Context) {
 	if s.d.Store != nil {
 		if err := s.d.Store.PutSamples(ctx, s.ref, batch); err != nil && !s.badSave {
 			s.badSave = true
-			fmt.Fprintf(s.d.Stderr, "versatile-actions: cannot record samples: %v\n", err)
+			fmt.Fprintf(s.d.Stderr, "mitoshi: cannot record samples: %v\n", err)
 		}
 	}
 	if s.d.Pusher == nil || s.pushOff {
@@ -83,7 +83,7 @@ func (s *sampling) flush(ctx context.Context) {
 	if err := s.d.Pusher.Push(pctx, s.ref, batch); err != nil {
 		s.pushOff = true
 		if s.d.PushWarn {
-			fmt.Fprintf(s.d.Stderr, "versatile-actions: live push to the local server stopped: %v\n", err)
+			fmt.Fprintf(s.d.Stderr, "mitoshi: live push to the local server stopped: %v\n", err)
 		}
 	}
 }

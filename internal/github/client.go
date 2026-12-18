@@ -1,4 +1,4 @@
-// Package github is the GitHub provider of versatile-actions: REST client, run source, webhooks and app auth.
+// Package github is the GitHub provider of mitoshi: REST client, run source, webhooks and app auth.
 package github
 
 import (
@@ -115,7 +115,7 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", apiVersion)
-	req.Header.Set("User-Agent", "versatile-actions")
+	req.Header.Set("User-Agent", "mitoshi")
 	if c.token != "" && c.sameHost(rawURL) {
 		req.Header.Set("Authorization", "Bearer "+c.token)
 	}

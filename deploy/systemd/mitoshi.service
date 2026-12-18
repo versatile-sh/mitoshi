@@ -1,18 +1,18 @@
 [Unit]
-Description=versatile-actions server
+Description=mitoshi server
 After=network-online.target postgresql.service
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/local/bin/versatile-actions server --config /etc/versatile-actions/config.json
-EnvironmentFile=/etc/versatile-actions/server.env
+ExecStart=/usr/local/bin/mitoshi server --config /etc/mitoshi/config.json
+EnvironmentFile=/etc/mitoshi/server.env
 Restart=on-failure
 RestartSec=5s
 DynamicUser=yes
-StateDirectory=versatile-actions
-ConfigurationDirectory=versatile-actions
-LoadCredential=github-app.pem:/etc/versatile-actions/github-app.pem
+StateDirectory=mitoshi
+ConfigurationDirectory=mitoshi
+LoadCredential=github-app.pem:/etc/mitoshi/github-app.pem
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

@@ -4,7 +4,7 @@
   "tls_cert": "",
   "tls_key": "",
   "trusted_proxies": ["10.0.0.0/8"],
-  "store": "postgres://va_owner@postgres:5432/versatile_actions?sslmode=verify-full&va_role=va_app",
+  "store": "postgres://va_owner@postgres:5432/mitoshi?sslmode=verify-full&va_role=va_app",
   "repos": ["example-org/example-repo"],
   "retention_days": {
     "samples": 30,

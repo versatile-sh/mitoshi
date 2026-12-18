@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func fptr(v float64) *float64 { return &v }

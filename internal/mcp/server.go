@@ -11,7 +11,7 @@ import (
 
 const (
 	protocolVersion = "2025-06-18"
-	serverName      = "versatile-actions"
+	serverName      = "mitoshi"
 	maxLineBytes    = 4 << 20
 )
 

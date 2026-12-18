@@ -3,7 +3,7 @@ package sampler
 import (
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // Collector reads the runner once per call, filling the metric fields of a Sample and leaving JobID, Seq and Progress to the caller.

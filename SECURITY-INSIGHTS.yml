@@ -2,11 +2,11 @@ header:
   schema-version: 2.2.0
   last-updated: "2026-12-18"
   last-reviewed: "2026-12-18"
-  url: https://github.com/versatile-sh/versatile-actions/blob/main/SECURITY-INSIGHTS.yml
+  url: https://github.com/versatile-sh/mitoshi/blob/main/SECURITY-INSIGHTS.yml
   comment: Self-assessment of configured controls. Workflows require manual dispatch. Verify each release against docs/VERIFY.md before deployment.
 project:
-  name: versatile-actions
-  homepage: https://github.com/versatile-sh/versatile-actions
+  name: mitoshi
+  homepage: https://github.com/versatile-sh/mitoshi
   administrators:
     - name: javabetatester
       primary: true
@@ -15,22 +15,22 @@ project:
       primary: false
       affiliation: Versatile
   repositories:
-    - name: versatile-actions
-      url: https://github.com/versatile-sh/versatile-actions
+    - name: mitoshi
+      url: https://github.com/versatile-sh/mitoshi
       comment: Live GitHub Actions run analysis and release tooling.
   vulnerability-reporting:
     reports-accepted: true
     bug-bounty-available: false
-    policy: https://github.com/versatile-sh/versatile-actions/blob/main/SECURITY.md
+    policy: https://github.com/versatile-sh/mitoshi/blob/main/SECURITY.md
     comment: Report privately through GitHub private vulnerability reporting (Security tab, Report a vulnerability).
   documentation:
-    code-of-conduct: https://github.com/versatile-sh/versatile-actions/blob/main/CODE_OF_CONDUCT.md
-    detailed-guide: https://github.com/versatile-sh/versatile-actions/blob/main/README.md
-    release-process: https://github.com/versatile-sh/versatile-actions/blob/main/docs/VERIFY.md
-    signature-verification: https://github.com/versatile-sh/versatile-actions/blob/main/docs/VERIFY.md
-    support-policy: https://github.com/versatile-sh/versatile-actions/blob/main/SECURITY.md
+    code-of-conduct: https://github.com/versatile-sh/mitoshi/blob/main/CODE_OF_CONDUCT.md
+    detailed-guide: https://github.com/versatile-sh/mitoshi/blob/main/README.md
+    release-process: https://github.com/versatile-sh/mitoshi/blob/main/docs/VERIFY.md
+    signature-verification: https://github.com/versatile-sh/mitoshi/blob/main/docs/VERIFY.md
+    support-policy: https://github.com/versatile-sh/mitoshi/blob/main/SECURITY.md
 repository:
-  url: https://github.com/versatile-sh/versatile-actions
+  url: https://github.com/versatile-sh/mitoshi
   status: active
   accepts-change-request: true
   accepts-automated-change-request: true
@@ -45,40 +45,40 @@ repository:
       affiliation: Versatile
   license:
     expression: MIT
-    url: https://github.com/versatile-sh/versatile-actions/blob/main/LICENSE
+    url: https://github.com/versatile-sh/mitoshi/blob/main/LICENSE
   documentation:
-    contributing-guide: https://github.com/versatile-sh/versatile-actions/blob/main/CONTRIBUTING.md
-    dependency-management-policy: https://github.com/versatile-sh/versatile-actions/blob/main/docs/SECURITY-HOMOLOGATION.md
-    governance: https://github.com/versatile-sh/versatile-actions/blob/main/CONTRIBUTING.md
-    review-policy: https://github.com/versatile-sh/versatile-actions/blob/main/CONTRIBUTING.md
-    security-policy: https://github.com/versatile-sh/versatile-actions/blob/main/SECURITY.md
+    contributing-guide: https://github.com/versatile-sh/mitoshi/blob/main/CONTRIBUTING.md
+    dependency-management-policy: https://github.com/versatile-sh/mitoshi/blob/main/docs/SECURITY-HOMOLOGATION.md
+    governance: https://github.com/versatile-sh/mitoshi/blob/main/CONTRIBUTING.md
+    review-policy: https://github.com/versatile-sh/mitoshi/blob/main/CONTRIBUTING.md
+    security-policy: https://github.com/versatile-sh/mitoshi/blob/main/SECURITY.md
   release:
     automated-pipeline: true
     license:
       expression: MIT
-      url: https://github.com/versatile-sh/versatile-actions/blob/main/LICENSE
+      url: https://github.com/versatile-sh/mitoshi/blob/main/LICENSE
     distribution-points:
-      - uri: https://github.com/versatile-sh/versatile-actions/releases
+      - uri: https://github.com/versatile-sh/mitoshi/releases
         comment: Target for signed Linux, macOS and Windows archives, checksums, SBOMs, third-party notices and provenance.
-      - uri: https://github.com/versatile-sh/versatile-actions/pkgs/container/versatile-actions
-        comment: Target for the signed image ghcr.io/versatile-sh/versatile-actions and its attestations.
+      - uri: https://github.com/versatile-sh/mitoshi/pkgs/container/mitoshi
+        comment: Target for the signed image ghcr.io/versatile-sh/mitoshi and its attestations.
     attestations:
       - name: SLSA build provenance
-        location: https://github.com/versatile-sh/versatile-actions/attestations
+        location: https://github.com/versatile-sh/mitoshi/attestations
         predicate-uri: https://slsa.dev/provenance/v1
         comment: Configured in .github/workflows/release.yml on a GitHub-hosted runner. Verify with gh attestation verify.
       - name: SPDX SBOM
-        location: https://github.com/versatile-sh/versatile-actions/attestations
+        location: https://github.com/versatile-sh/mitoshi/attestations
         predicate-uri: https://spdx.dev/Document/v2.3
       - name: CycloneDX SBOM
-        location: https://github.com/versatile-sh/versatile-actions/attestations
+        location: https://github.com/versatile-sh/mitoshi/attestations
         predicate-uri: https://cyclonedx.org/bom
   security:
     assessments:
       self:
         comment: Review the checklist for evidence commands, operator responsibilities and gaps. This assessment does not establish certification.
         date: "2026-12-18"
-        evidence: https://github.com/versatile-sh/versatile-actions/blob/main/docs/SECURITY-HOMOLOGATION.md
+        evidence: https://github.com/versatile-sh/mitoshi/blob/main/docs/SECURITY-HOMOLOGATION.md
     tools:
       - name: Semgrep
         type: SAST
@@ -93,7 +93,7 @@ repository:
         results:
           adhoc:
             name: codeql workflow
-            location: https://github.com/versatile-sh/versatile-actions/actions/workflows/codeql.yml
+            location: https://github.com/versatile-sh/mitoshi/actions/workflows/codeql.yml
             predicate-uri: https://docs.oasis-open.org/sarif/sarif/v2.1.0
       - name: govulncheck
         type: SCA
@@ -114,7 +114,7 @@ repository:
         results:
           adhoc:
             name: scorecard workflow
-            location: https://scorecard.dev/viewer/?uri=github.com/versatile-sh/versatile-actions
+            location: https://scorecard.dev/viewer/?uri=github.com/versatile-sh/mitoshi
             predicate-uri: https://scorecard.dev
       - name: Dependabot
         type: SCA

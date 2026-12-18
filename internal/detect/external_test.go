@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/detect"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func helperMode() string {
@@ -90,7 +90,7 @@ func TestExternalEnvironmentIsScrubbed(t *testing.T) {
 	if len(fs) != 1 {
 		t.Fatalf("findings = %+v", fs)
 	}
-	if strings.Contains(fs[0].Title, "hunter2") || strings.Contains(fs[0].Title, "ghs_x") || !strings.Contains(fs[0].Title, "VERSATILE_ACTIONS_EXTERNAL=1") {
+	if strings.Contains(fs[0].Title, "hunter2") || strings.Contains(fs[0].Title, "ghs_x") || !strings.Contains(fs[0].Title, "MITOSHI_EXTERNAL=1") {
 		t.Errorf("environment seen by the program: %s", fs[0].Title)
 	}
 }

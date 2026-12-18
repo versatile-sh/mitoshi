@@ -110,7 +110,7 @@ jobs:
           go-version-file: go.mod
           cache: false
       - name: Validate the OIDC token
-        run: go run ./e2e/oidccheck -audience versatile-actions
+        run: go run ./e2e/oidccheck -audience mitoshi
 
   darwin:
     runs-on: macos-latest

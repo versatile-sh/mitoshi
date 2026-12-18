@@ -5,7 +5,7 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/versatile-sh/versatile-actions/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 )
 
 type sinkView struct {

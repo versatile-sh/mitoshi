@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/versatile-sh/versatile-actions/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/config"
 )
 
 func TestConfigEndpointServesFeaturesAndDashboard(t *testing.T) {

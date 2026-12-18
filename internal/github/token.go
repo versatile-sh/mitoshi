@@ -9,9 +9,9 @@ import (
 	"time"
 )
 
-// Token finds a token in VERSATILE_ACTIONS_TOKEN, GH_TOKEN, GITHUB_TOKEN or `gh auth token`.
+// Token finds a token in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or `gh auth token`.
 func Token(ctx context.Context) (string, error) {
-	for _, name := range []string{"VERSATILE_ACTIONS_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"} {
+	for _, name := range []string{"MITOSHI_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"} {
 		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
 			return v, nil
 		}
@@ -24,5 +24,5 @@ func Token(ctx context.Context) (string, error) {
 			return v, nil
 		}
 	}
-	return "", errors.New("github: no token found in VERSATILE_ACTIONS_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token")
+	return "", errors.New("github: no token found in MITOSHI_TOKEN, GH_TOKEN, GITHUB_TOKEN or gh auth token")
 }

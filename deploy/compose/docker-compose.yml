@@ -1,8 +1,8 @@
-name: versatile-actions
+name: mitoshi
 
 services:
   server:
-    image: ghcr.io/versatile-sh/versatile-actions:latest
+    image: ghcr.io/versatile-sh/mitoshi:latest
     build:
       context: ../..
       dockerfile: deploy/Dockerfile
@@ -15,7 +15,7 @@ services:
     env_file:
       - ./server.env
     volumes:
-      - ./server.json:/etc/versatile-actions/config.json:ro
+      - ./server.json:/etc/mitoshi/config.json:ro
       - ./github-app.pem:/run/secrets/github-app.pem:ro
     read_only: true
     tmpfs:

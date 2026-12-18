@@ -3,7 +3,7 @@ package github
 import (
 	"context"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // WorkflowJobs forwards to the wrapped source so the pipeline graph keeps working behind diagnosis.

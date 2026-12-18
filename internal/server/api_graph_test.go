@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 type fakeWorkflows struct {

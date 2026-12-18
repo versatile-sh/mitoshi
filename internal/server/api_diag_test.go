@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const diagLog = "2026-12-01T10:00:00.0000000Z Current runner version: '2.321.0'\n" +

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func ptrEq(p *float64, want float64) bool { return p != nil && *p > want-0.01 && *p < want+0.01 }

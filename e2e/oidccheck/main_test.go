@@ -36,11 +36,11 @@ func TestVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0)
-	want := expected{Issuer: issuer, Audience: "versatile-actions", Repository: "versatile-sh/versatile-actions", RunID: "42", Now: now}
+	want := expected{Issuer: issuer, Audience: "mitoshi", Repository: "versatile-sh/mitoshi", RunID: "42", Now: now}
 	good := func() map[string]any {
 		return map[string]any{
-			"iss": issuer, "aud": "versatile-actions", "exp": float64(now.Add(time.Hour).Unix()),
-			"repository": "versatile-sh/versatile-actions", "run_id": "42",
+			"iss": issuer, "aud": "mitoshi", "exp": float64(now.Add(time.Hour).Unix()),
+			"repository": "versatile-sh/mitoshi", "run_id": "42",
 		}
 	}
 	mutate := func(k string, v any) map[string]any {
@@ -56,7 +56,7 @@ func TestVerify(t *testing.T) {
 		failed  string
 	}{
 		{"valid", sign(t, key, "k1", good()), false, ""},
-		{"audience as array", sign(t, key, "k1", mutate("aud", []any{"x", "versatile-actions"})), false, ""},
+		{"audience as array", sign(t, key, "k1", mutate("aud", []any{"x", "mitoshi"})), false, ""},
 		{"wrong audience", sign(t, key, "k1", mutate("aud", "other")), true, "aud"},
 		{"wrong issuer", sign(t, key, "k1", mutate("iss", "https://evil.example")), true, "iss"},
 		{"expired", sign(t, key, "k1", mutate("exp", float64(now.Add(-time.Minute).Unix()))), true, "exp"},

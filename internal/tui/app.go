@@ -1,4 +1,4 @@
-// Package tui is the terminal dashboard of versatile-actions: a runs list and a live run screen over the same engine and poller as serve.
+// Package tui is the terminal dashboard of mitoshi: a runs list and a live run screen over the same engine and poller as serve.
 package tui
 
 import (
@@ -14,11 +14,11 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	xterm "github.com/charmbracelet/x/term"
 
-	"github.com/versatile-sh/versatile-actions/internal/engine"
-	"github.com/versatile-sh/versatile-actions/internal/github"
-	"github.com/versatile-sh/versatile-actions/internal/live"
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/live"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
 
 const (
@@ -256,14 +256,14 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		args = fs.Args()[1:]
 	}
 	if len(rest) > 1 || (len(rest) == 0 && len(repos) == 0) {
-		fmt.Fprintln(stderr, "usage: versatile-actions tui [--repo owner/name ...] [<run-url>]")
+		fmt.Fprintln(stderr, "usage: mitoshi tui [--repo owner/name ...] [<run-url>]")
 		return 2
 	}
 	var start *model.RunRef
 	if len(rest) == 1 {
 		repo, id, attempt, err := github.ParseRunURL(rest[0])
 		if err != nil {
-			fmt.Fprintln(stderr, "versatile-actions tui: not a GitHub Actions run URL")
+			fmt.Fprintln(stderr, "mitoshi tui: not a GitHub Actions run URL")
 			return 2
 		}
 		start = &model.RunRef{Provider: "github", Repo: repo, ID: id, Attempt: attempt}
@@ -272,12 +272,12 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if f, ok := stdout.(*os.File); ok && !xterm.IsTerminal(f.Fd()) {
-		fmt.Fprintln(stderr, "versatile-actions tui: stdout is not a terminal")
+		fmt.Fprintln(stderr, "mitoshi tui: stdout is not a terminal")
 		return 1
 	}
 	token, err := github.Token(ctx)
 	if err != nil {
-		fmt.Fprintln(stderr, "versatile-actions: no GitHub token found; set VERSATILE_ACTIONS_TOKEN or run gh auth login")
+		fmt.Fprintln(stderr, "mitoshi: no GitHub token found; set MITOSHI_TOKEN or run gh auth login")
 		return 1
 	}
 	client := github.NewClient(token, *apiURL)
@@ -296,7 +296,7 @@ func run(ctx context.Context, hub Hub, repos []string, start *model.RunRef, stdo
 	a.feed = &feed{hub: hub, send: p.Send}
 	a.feed.listen(repos)
 	if _, err := p.Run(); err != nil && ctx.Err() == nil {
-		fmt.Fprintln(stderr, "versatile-actions tui:", err)
+		fmt.Fprintln(stderr, "mitoshi tui:", err)
 		return 1
 	}
 	return 0

@@ -47,7 +47,7 @@ export const toProblem = (error: unknown): Problem => {
   if (status === 'FETCH_ERROR')
     return synthetic(
       'Cannot reach the server',
-      'The request got no answer. Check that versatile-actions is running and that your network is up.',
+      'The request got no answer. Check that mitoshi is running and that your network is up.',
       'upstream_unavailable',
       0,
     )

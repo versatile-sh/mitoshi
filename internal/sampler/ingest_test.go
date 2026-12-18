@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 type ingestServer struct {
@@ -166,7 +166,7 @@ func TestOIDCTokenFetchCachesAndRefreshesBeforeExpiry(t *testing.T) {
 	mu.Lock()
 	auth, query := gotAuth, gotQuery
 	mu.Unlock()
-	if auth != "Bearer req-tok" || !strings.Contains(query, "audience=versatile-actions") || !strings.Contains(query, "api-version=2") {
+	if auth != "Bearer req-tok" || !strings.Contains(query, "audience=mitoshi") || !strings.Contains(query, "api-version=2") {
 		t.Fatalf("request: %q %q", auth, query)
 	}
 	b, _ := src.Token(context.Background())

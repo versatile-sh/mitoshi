@@ -23,7 +23,7 @@ const (
 	jwksTTL          = time.Hour
 	jwksMinRefetch   = 10 * time.Second
 	defaultIssuer    = "https://token.actions.githubusercontent.com"
-	defaultAudience  = "versatile-actions"
+	defaultAudience  = "mitoshi"
 	maxJWKSBodyBytes = 1 << 20
 )
 

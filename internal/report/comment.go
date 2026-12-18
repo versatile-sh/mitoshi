@@ -7,7 +7,7 @@ import (
 )
 
 // Marker is the first line of the pull request comment this tool owns.
-const Marker = "<!-- versatile-actions -->"
+const Marker = "<!-- mitoshi -->"
 
 const maxCommentPages = 5
 

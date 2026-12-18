@@ -1,6 +1,6 @@
 {
-  "name": "versatile-actions",
-  "url": "https://github.com/versatile-sh/versatile-actions",
+  "name": "mitoshi",
+  "url": "https://github.com/versatile-sh/mitoshi",
   "hook_attributes": {
     "url": "https://YOUR-HOST/api/webhook",
     "active": true

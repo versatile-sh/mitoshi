@@ -6,7 +6,7 @@ import { useNow } from '../lib/now'
 import { Avatar, Badge, Button, LinkButton, SideTip } from '../ui'
 import { sessionOf } from './session'
 
-const DOCS = 'https://github.com/versatile-sh/versatile-actions#readme'
+const DOCS = 'https://github.com/versatile-sh/mitoshi#readme'
 
 const Updated = ({ at }: { at: number | undefined }) => {
   const now = useNow()

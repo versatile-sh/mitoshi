@@ -6,9 +6,9 @@ import (
 	"os"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/config"
-	"github.com/versatile-sh/versatile-actions/internal/engine"
-	"github.com/versatile-sh/versatile-actions/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 )
 
 type actions struct {

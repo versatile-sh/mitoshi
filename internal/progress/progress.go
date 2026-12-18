@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // Supported formats of Options.Format; empty or auto detects from the first bytes.

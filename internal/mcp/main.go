@@ -8,10 +8,10 @@ import (
 	"os"
 	"sync"
 
-	"github.com/versatile-sh/versatile-actions/internal/engine"
-	"github.com/versatile-sh/versatile-actions/internal/github"
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
 
 var version = "dev"
@@ -25,7 +25,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if err := serve(ctx, os.Stdin, stdout, &githubBackend{apiURL: *apiURL}, version); err != nil {
-		_, _ = fmt.Fprintf(stderr, "versatile-actions: mcp: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "mitoshi: mcp: %v\n", err)
 		return 1
 	}
 	return 0

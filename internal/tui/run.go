@@ -5,7 +5,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func elapsed(s state) float64 {
@@ -39,14 +39,14 @@ func overallPct(v model.RunView) float64 {
 func renderRun(s state, w, h int) string {
 	t := s.th
 	if s.help {
-		return frame(append([]string{t.accent("versatile-actions")}, helpLines(t, screenRun)...), w, h)
+		return frame(append([]string{t.accent("mitoshi")}, helpLines(t, screenRun)...), w, h)
 	}
 	if !s.loaded {
 		msg := "loading run…"
 		if s.err != "" {
 			msg = clean(s.err)
 		}
-		lines := []string{t.accent("versatile-actions") + t.dim(fmt.Sprintf("  %s #%d", clean(s.ref.Repo), s.ref.ID)), "", "  " + msg}
+		lines := []string{t.accent("mitoshi") + t.dim(fmt.Sprintf("  %s #%d", clean(s.ref.Repo), s.ref.ID)), "", "  " + msg}
 		for len(lines) < h-1 {
 			lines = append(lines, "")
 		}

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // RuleFields are the numeric fields a user rule may compare.

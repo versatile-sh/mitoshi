@@ -4,7 +4,7 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func itoa(i int) string { return strconv.Itoa(i) }

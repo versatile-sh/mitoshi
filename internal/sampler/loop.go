@@ -8,8 +8,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/progress"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/progress"
 )
 
 type loop struct {

@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/local"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/local"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const maxFollowed = 200

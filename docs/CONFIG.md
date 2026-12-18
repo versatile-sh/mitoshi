@@ -1,8 +1,8 @@
 # Configuration
 
-versatile-actions works with no configuration. Add `versatile-actions.yaml` (or `.json`) to the repository root, or pass any file with `--config`, to tune detectors, add your own rules, plug in external detectors, send notifications and lay out the dashboard.
+mitoshi works with no configuration. Add `mitoshi.yaml` (or `.json`) to the repository root, or pass any file with `--config`, to tune detectors, add your own rules, plug in external detectors, send notifications and lay out the dashboard.
 
-- `serve`, `watch` and `analyze` read `--config <file>`; without it they use `versatile-actions.yaml`, `.yml` or `.json` in the working directory when one exists.
+- `serve`, `watch` and `analyze` read `--config <file>`; without it they use `mitoshi.yaml`, `.yml` or `.json` in the working directory when one exists.
 - `server` reads the path from the `actions_config` key of its JSON config file (it already uses `--config` for that file).
 - Editor completion: point your editor at [`config.schema.json`](config.schema.json).
 - Decoding is strict. An unknown key, a wrong type or an invalid value stops start-up with every problem listed as `file:line: message`.
@@ -80,9 +80,9 @@ detectors:
     id: EXT:mine
 ```
 
-- The program gets one JSON line on stdin: `{"schema":"versatile-actions/external/1","run":...,"history":[...],"samples":{...},"now":...,"config":...}` (types of `internal/model`).
+- The program gets one JSON line on stdin: `{"schema":"mitoshi/external/1","run":...,"history":[...],"samples":{...},"now":...,"config":...}` (types of `internal/model`).
 - It prints one finding JSON object per stdout line (`target`, `title` and `severity` are required; unknown fields are rejected).
-- Budget 5 s, stdout at most 1 MiB, at most 500 findings. No shell. The environment holds only `PATH`, `LANG`, `LC_ALL`, `TZ` and `VERSATILE_ACTIONS_EXTERNAL=1`; no token reaches it.
+- Budget 5 s, stdout at most 1 MiB, at most 500 findings. No shell. The environment holds only `PATH`, `LANG`, `LC_ALL`, `TZ` and `MITOSHI_EXTERNAL=1`; no token reaches it.
 - Findings are tagged `"source": "external"`; links and action params are dropped, strings are clipped, ids are recomputed.
 - A timeout, a non-zero exit or invalid output produces one `info` finding that says why, and no other output of that run. Results are cached per distinct input.
 - A relative `exec` with a path separator is resolved from the directory of the config file.
@@ -106,10 +106,10 @@ Delivery:
 - Logs name the sink, never the URL.
 - `analyze` does not send notifications.
 
-Webhook body (`versatile-actions/notify/1`):
+Webhook body (`mitoshi/notify/1`):
 
 ```json
-{"schema":"versatile-actions/notify/1","event":"failure","sent_at":"2026-12-18T12:00:00Z",
+{"schema":"mitoshi/notify/1","event":"failure","sent_at":"2026-12-18T12:00:00Z",
  "run":{"repo":"acme/app","id":7,"attempt":1,"workflow":"ci","branch":"main","conclusion":"failure","url":"https://github.com/acme/app/actions/runs/7"},
  "findings":[{"id":"FAIL001:ab12cd34","detector":"FAIL001","severity":"high","title":"...","target":"build/2"}]}
 ```

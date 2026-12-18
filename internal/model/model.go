@@ -1,4 +1,4 @@
-// Package model holds the CI-neutral types every other package of versatile-actions shares.
+// Package model holds the CI-neutral types every other package of mitoshi shares.
 // It has no dependencies beyond the standard library and never talks to a provider.
 package model
 
@@ -249,7 +249,7 @@ type Totals struct {
 }
 
 // SchemaVersion is the version of the Analysis and Event JSON contracts.
-const SchemaVersion = "versatile-actions/1"
+const SchemaVersion = "mitoshi/1"
 
 // Analysis is the AI-ready snapshot of one run.
 type Analysis struct {

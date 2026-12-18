@@ -7,15 +7,15 @@ import { RunsTable } from '../runs/RunsTable'
 import { CodeBlock } from './CodeBlock'
 import './local.css'
 
-const single = `versatile-actions run -- go test ./...
-versatile-actions run --name unit -- make test`
+const single = `mitoshi run -- go test ./...
+mitoshi run --name unit -- make test`
 
-const steps = `versatile-actions run --name ci \\
+const steps = `mitoshi run --name ci \\
   --step "build=go build ./..." \\
   --step "test=go test ./..." \\
   --step "lint=golangci-lint run"`
 
-const workflow = `versatile-actions run --workflow .github/workflows/ci.yml --job test`
+const workflow = `mitoshi run --workflow .github/workflows/ci.yml --job test`
 
 const LocalRepo = ({ repo }: { repo: string }) => {
   const { data, isLoading, isError, error, refetch } = useRunsQuery({ repo })
@@ -23,7 +23,7 @@ const LocalRepo = ({ repo }: { repo: string }) => {
     <Cell
       id={`local-${repo.replaceAll('/', '-')}`}
       title={repo}
-      info="Runs recorded on this machine by versatile-actions run."
+      info="Runs recorded on this machine by mitoshi run."
       meta={data ? `${data.length} runs` : undefined}
       data={data}
     >
@@ -34,7 +34,7 @@ const LocalRepo = ({ repo }: { repo: string }) => {
       ) : data && data.length > 0 ? (
         <RunsTable runs={data} />
       ) : (
-        <Empty title="No runs recorded">Run a command with versatile-actions run to record one.</Empty>
+        <Empty title="No runs recorded">Run a command with mitoshi run to record one.</Empty>
       )}
     </Cell>
   )
@@ -44,11 +44,11 @@ const HowTo = () => (
   <Cell
     id="local-howto"
     title="Record your first local run"
-    info="versatile-actions run records a command as a run of the provider local. Nothing leaves 127.0.0.1."
+    info="mitoshi run records a command as a run of the provider local. Nothing leaves 127.0.0.1."
   >
     <div className="lc-howto">
       <p className="lc-lead">
-        No local run yet. <code>versatile-actions run</code> executes a command on your machine and records it
+        No local run yet. <code>mitoshi run</code> executes a command on your machine and records it
         as a run, so it shows here with the same step timings, runner samples and better or worse against
         earlier runs as a GitHub run. Nothing leaves 127.0.0.1.
       </p>
@@ -84,7 +84,7 @@ const HowTo = () => (
             the job.
           </li>
           <li>
-            Runs and samples are kept in <code>~/.local/state/versatile-actions</code> unless you pass{' '}
+            Runs and samples are kept in <code>~/.local/state/mitoshi</code> unless you pass{' '}
             <code>--store</code>.
           </li>
         </ul>
@@ -93,7 +93,7 @@ const HowTo = () => (
   </Cell>
 )
 
-/** Runs recorded by versatile-actions run, one panel per local repository. */
+/** Runs recorded by mitoshi run, one panel per local repository. */
 export const LocalPage = () => {
   const repos = useRepoList()
   const { isLoading } = useOverview()
@@ -101,7 +101,7 @@ export const LocalPage = () => {
   return (
     <Page
       title="Local runs"
-      subtitle="Commands you ran on this machine with versatile-actions run."
+      subtitle="Commands you ran on this machine with mitoshi run."
       width="wide"
     >
       {isLoading && local.length === 0 ? (

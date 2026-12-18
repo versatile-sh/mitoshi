@@ -10,8 +10,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
 
 const (
@@ -71,7 +71,7 @@ func (r *recorder) save(ctx context.Context) {
 	}
 	if err := r.d.Store.PutRun(ctx, r.run); err != nil && !r.bad {
 		r.bad = true
-		fmt.Fprintf(r.d.Stderr, "versatile-actions: cannot record run: %v\n", err)
+		fmt.Fprintf(r.d.Stderr, "mitoshi: cannot record run: %v\n", err)
 	}
 }
 
@@ -130,7 +130,7 @@ func runStep(ctx context.Context, p Plan, spec StepSpec, shell []string, d Deps)
 		}
 		return 1, false
 	}
-	fmt.Fprintf(d.Stderr, "versatile-actions: cannot start step %q: %v\n", spec.Name, err)
+	fmt.Fprintf(d.Stderr, "mitoshi: cannot start step %q: %v\n", spec.Name, err)
 	return exitNotFound, false
 }
 
@@ -173,7 +173,7 @@ func Execute(ctx context.Context, p Plan, d Deps) (model.Run, int) {
 		}
 		if failed || reason != "" {
 			if reason != "" && !failed {
-				fmt.Fprintf(d.Stderr, "versatile-actions: skipped %q (%s)\n", spec.Name, reason)
+				fmt.Fprintf(d.Stderr, "mitoshi: skipped %q (%s)\n", spec.Name, reason)
 			}
 			st.Status, st.Conclusion = model.StatusCompleted, model.ConclusionSkipped
 			rec.save(bctx)

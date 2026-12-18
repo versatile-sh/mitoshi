@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // QueuedTooLong is how long a run or job may wait for a runner before it is reported.

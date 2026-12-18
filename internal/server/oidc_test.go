@@ -89,7 +89,7 @@ var oidcNow = time.Unix(1700000000, 0)
 
 func goodClaims(issuer string) map[string]any {
 	return map[string]any{
-		"iss": issuer, "aud": "versatile-actions",
+		"iss": issuer, "aud": "mitoshi",
 		"exp": oidcNow.Add(5 * time.Minute).Unix(), "nbf": oidcNow.Add(-time.Minute).Unix(), "iat": oidcNow.Add(-time.Minute).Unix(),
 		"repository": "o/r", "run_id": "42", "run_attempt": "2",
 	}
@@ -112,7 +112,7 @@ func TestOIDCVerify(t *testing.T) {
 	t.Parallel()
 	a, b := testKeys(t)
 	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
-	v := &OIDCVerifier{Issuer: js.URL, Audience: "versatile-actions", Now: func() time.Time { return oidcNow }}
+	v := &OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
 	base := goodClaims(js.URL)
 	tests := []struct {
 		name  string
@@ -120,7 +120,7 @@ func TestOIDCVerify(t *testing.T) {
 		ok    bool
 	}{
 		{"valid", mint(t, a, "kid-a", base), true},
-		{"audience list", mint(t, a, "kid-a", with(base, "aud", []string{"x", "versatile-actions"})), true},
+		{"audience list", mint(t, a, "kid-a", with(base, "aud", []string{"x", "mitoshi"})), true},
 		{"wrong audience", mint(t, a, "kid-a", with(base, "aud", "other")), false},
 		{"wrong issuer", mint(t, a, "kid-a", with(base, "iss", "https://evil.example")), false},
 		{"expired beyond skew", mint(t, a, "kid-a", with(base, "exp", oidcNow.Add(-2*time.Minute).Unix())), false},
@@ -149,7 +149,7 @@ func TestOIDCRejectsNonRS256(t *testing.T) {
 	t.Parallel()
 	a, _ := testKeys(t)
 	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
-	v := &OIDCVerifier{Issuer: js.URL, Audience: "versatile-actions", Now: func() time.Time { return oidcNow }}
+	v := &OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
 	for _, alg := range []string{"none", "HS256"} {
 		hdr, _ := json.Marshal(map[string]string{"alg": alg, "kid": "kid-a"})
 		pl, _ := json.Marshal(goodClaims(js.URL))
@@ -164,7 +164,7 @@ func TestOIDCJWKSCacheAndRotation(t *testing.T) {
 	a, b := testKeys(t)
 	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
 	now := oidcNow
-	v := &OIDCVerifier{Issuer: js.URL, Audience: "versatile-actions", Now: func() time.Time { return now }}
+	v := &OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return now }}
 	ctx := context.Background()
 	tokA := mint(t, a, "kid-a", goodClaims(js.URL))
 	for range 3 {
@@ -203,7 +203,7 @@ func ingestServer(t *testing.T, js *jwksServer, repos ...string) (*Server, *fake
 	t.Helper()
 	hub := newFakeHub()
 	st := &fakeStore{}
-	v := &OIDCVerifier{Issuer: js.URL, Audience: "versatile-actions", Now: func() time.Time { return oidcNow }}
+	v := &OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
 	s := newTestServer(t, hub, st, Options{Mode: ModeServer, OIDC: v, Repos: repos})
 	return s, hub, st
 }

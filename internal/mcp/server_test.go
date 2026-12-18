@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 type fakeBackend struct {
@@ -144,7 +144,7 @@ func TestInitializeAndList(t *testing.T) {
 	if _, ok := caps["tools"]; !ok || len(caps) != 1 {
 		t.Errorf("capabilities = %v", caps)
 	}
-	if res["serverInfo"].(map[string]any)["name"] != "versatile-actions" {
+	if res["serverInfo"].(map[string]any)["name"] != "mitoshi" {
 		t.Errorf("serverInfo = %v", res["serverInfo"])
 	}
 

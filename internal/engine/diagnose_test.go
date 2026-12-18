@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/engine"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const goFailLog = "2024-01-01T00:00:00.0000000Z ##[group]Run go test ./...\n" +

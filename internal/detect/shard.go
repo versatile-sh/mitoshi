@@ -5,7 +5,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // Imbalanced is the PAR001 rule: max/mean above ShardRatio and max-mean at least ShardMinGapS seconds.

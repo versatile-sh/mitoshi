@@ -15,10 +15,10 @@ import (
 )
 
 // IngestTokenEnv names the variable that replaces the OIDC token in local mode.
-const IngestTokenEnv = "VERSATILE_ACTIONS_INGEST_TOKEN"
+const IngestTokenEnv = "MITOSHI_INGEST_TOKEN"
 
 // Audience is the OIDC audience the ingest endpoint expects.
-const Audience = "versatile-actions"
+const Audience = "mitoshi"
 
 const refreshBefore = 60 * time.Second
 

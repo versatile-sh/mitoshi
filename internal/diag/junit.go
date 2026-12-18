@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const maxJUnitBytes = 5 << 20

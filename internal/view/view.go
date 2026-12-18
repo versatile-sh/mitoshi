@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/detect"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const (
@@ -49,7 +49,7 @@ func Build(in model.Input, findings []model.Finding) model.RunView {
 			Totals:   detect.TotalsOf(in, findings),
 			Coverage: model.Coverage{Sources: []string{"jobs"}, Skipped: []model.Skipped{}},
 			Findings: findings,
-			Engine:   "versatile-actions/view",
+			Engine:   "mitoshi/view",
 			At:       now,
 		},
 	}

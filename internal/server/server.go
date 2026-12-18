@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/config"
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/web"
+	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/web"
 )
 
 // Hub is what the server needs from the live poller; *live.Poller satisfies it.
@@ -70,7 +70,7 @@ type Options struct {
 	Actions        *config.Config
 }
 
-// Server is the HTTP surface of versatile-actions.
+// Server is the HTTP surface of mitoshi.
 type Server struct {
 	deps       Deps
 	opt        Options

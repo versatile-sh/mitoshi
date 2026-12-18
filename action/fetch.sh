@@ -11,7 +11,7 @@ version=${1:?usage: fetch.sh [--slot] <version> <cache dir>}
 dest=${2:?usage: fetch.sh [--slot] <version> <cache dir>}
 version=${version#v}
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "version must be X.Y.Z" >&2; exit 1; }
-repo=${VA_REPOSITORY:-versatile-sh/versatile-actions}
+repo=${VA_REPOSITORY:-versatile-sh/mitoshi}
 case "${RUNNER_OS:-$(uname -s)}" in
   Linux) os=linux ;;
   macOS | Darwin) os=darwin ;;
@@ -23,13 +23,13 @@ case "${RUNNER_ARCH:-$(uname -m)}" in
   ARM64 | arm64 | aarch64) arch=arm64 ;;
   *) echo "unsupported architecture" >&2; exit 1 ;;
 esac
-exe=versatile-actions
+exe=mitoshi
 ext=tar.gz
-if [[ $os == windows ]]; then exe=versatile-actions.exe; ext=zip; fi
+if [[ $os == windows ]]; then exe=mitoshi.exe; ext=zip; fi
 target=$dest/$version/${os}_$arch
 if [[ $slot_only == true ]]; then echo "$target"; exit 0; fi
 if [[ -x $target/$exe ]]; then echo "$target/$exe"; exit 0; fi
-name=versatile-actions_${version}_${os}_$arch
+name=mitoshi_${version}_${os}_$arch
 base=https://github.com/$repo/releases/download/v$version
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT

@@ -3,7 +3,7 @@ package server
 import (
 	"net/http"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {

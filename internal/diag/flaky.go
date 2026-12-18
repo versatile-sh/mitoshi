@@ -3,7 +3,7 @@ package diag
 import (
 	"strings"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // FlakyInput is what MarkFlaky compares: the failures of one attempt against later attempts of the same run and earlier runs of the same commit.

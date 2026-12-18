@@ -17,7 +17,7 @@ func TestGetJSONETag304(t *testing.T) {
 	var calls, conditional atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
-		if r.Header.Get("User-Agent") != "versatile-actions" || r.Header.Get("X-GitHub-Api-Version") != "2022-11-28" ||
+		if r.Header.Get("User-Agent") != "mitoshi" || r.Header.Get("X-GitHub-Api-Version") != "2022-11-28" ||
 			r.Header.Get("Accept") != "application/vnd.github+json" || r.Header.Get("Authorization") != "Bearer tok" {
 			http.Error(w, "bad headers", http.StatusBadRequest)
 			return

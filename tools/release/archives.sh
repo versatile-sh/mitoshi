@@ -3,7 +3,7 @@ set -euo pipefail
 v=${1:?usage: archives.sh X.Y.Z <out dir>}
 out=${2:?usage: archives.sh X.Y.Z <out dir>}
 [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]] || { echo "version must be X.Y.Z" >&2; exit 2; }
-product=versatile-actions
+product=mitoshi
 cd "$(git rev-parse --show-toplevel)"
 [[ $(git rev-parse HEAD) == "$(git rev-parse "v$v^{commit}")" ]] || { echo "HEAD is not v$v" >&2; exit 1; }
 [[ -f web/static/index.html ]] || { echo "web/static/index.html is missing: build the dashboard first" >&2; exit 1; }
@@ -30,7 +30,7 @@ for os in ${RELEASE_OS:-linux darwin windows}; do
     exe=$product
     [[ $os == windows ]] && exe=$product.exe
     mkdir -p "$work/stage/$name"
-    GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-w -X main.version=v$v" -o "$work/stage/$name/$exe" ./cmd/versatile-actions
+    GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false -ldflags "-w -X main.version=v$v" -o "$work/stage/$name/$exe" ./cmd/mitoshi
     for f in LICENSE README.md SECURITY.md; do git show "v$v:$f" >"$work/stage/$name/$f"; done
   done
 done

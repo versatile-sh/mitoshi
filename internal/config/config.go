@@ -1,4 +1,4 @@
-// Package config loads versatile-actions.yaml or .json: thresholds, disabled detectors, user rules, external detectors, sinks and the dashboard layout.
+// Package config loads mitoshi.yaml or .json: thresholds, disabled detectors, user rules, external detectors, sinks and the dashboard layout.
 // Decoding is strict: an unknown key or a wrong type is an error that names the file and the line.
 package config
 
@@ -14,14 +14,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/versatile-sh/versatile-actions/internal/detect"
-	"github.com/versatile-sh/versatile-actions/internal/engine"
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/notify"
 )
 
 // FileNames are the names Find looks for in a repository root, in order.
-var FileNames = []string{"versatile-actions.yaml", "versatile-actions.yml", "versatile-actions.json"}
+var FileNames = []string{"mitoshi.yaml", "mitoshi.yml", "mitoshi.json"}
 
 // Features switches parts of the dashboard on or off; every feature is on unless the file turns it off.
 type Features struct {

@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const (
 	requiredTTL   = 5 * time.Minute
-	samplerPrefix = "versatile-actions sampler"
+	samplerPrefix = "mitoshi sampler"
 )
 
 var (

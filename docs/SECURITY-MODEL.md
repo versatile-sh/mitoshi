@@ -1,6 +1,6 @@
 # Security model
 
-What versatile-actions stores, who can read it, what can go wrong and which control answers each risk. To report a vulnerability, follow [SECURITY.md](../SECURITY.md).
+What mitoshi stores, who can read it, what can go wrong and which control answers each risk. To report a vulnerability, follow [SECURITY.md](../SECURITY.md).
 
 The storage controls (row-level security, tenant guard, append-only audit, retention) live in `internal/store`. The HTTP-layer controls (sessions, webhook and OIDC checks, limits, audit events) are requirements `internal/server` must meet and are tested there.
 

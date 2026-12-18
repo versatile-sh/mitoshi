@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/engine"
-	"github.com/versatile-sh/versatile-actions/internal/github"
-	"github.com/versatile-sh/versatile-actions/internal/live"
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/sampler"
-	"github.com/versatile-sh/versatile-actions/internal/store"
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/live"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
 const expandEvery = 15 * time.Second
@@ -281,35 +281,35 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	if *path == "" {
-		say(stderr, "usage: versatile-actions server --config file")
+		say(stderr, "usage: mitoshi server --config file")
 		return 2
 	}
 	cfg, err := LoadConfig(*path)
 	if err != nil {
-		say(stderr, "versatile-actions:", err)
+		say(stderr, "mitoshi:", err)
 		return 2
 	}
 	secrets, err := cfg.Resolve(os.Getenv)
 	if err != nil {
-		say(stderr, "versatile-actions:", err)
+		say(stderr, "mitoshi:", err)
 		return 2
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
 	st, err := store.Open(cfg.Store)
 	if err != nil {
-		say(stderr, "versatile-actions: store:", err)
+		say(stderr, "mitoshi: store:", err)
 		return 1
 	}
 	defer func() { _ = st.Close() }()
 	src, err := teamSource(ctx, cfg)
 	if err != nil {
-		say(stderr, "versatile-actions:", err)
+		say(stderr, "mitoshi:", err)
 		return 1
 	}
 	client, err := src.apiClient(ctx)
 	if err != nil {
-		say(stderr, "versatile-actions: github:", err)
+		say(stderr, "mitoshi: github:", err)
 		return 1
 	}
 	repos, err := expandRepos(ctx, client, cfg.Repos)
@@ -318,14 +318,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	act, err := loadActions(ctx, cfg.ActionsConfig, ".", stderr)
 	if err != nil {
-		say(stderr, "versatile-actions:", err)
+		say(stderr, "mitoshi:", err)
 		return 2
 	}
 	defer act.close()
 	eng := engine.New(src, src)
 	eng.Store = st
 	if err := act.configure(eng); err != nil {
-		say(stderr, "versatile-actions:", err)
+		say(stderr, "mitoshi:", err)
 		return 2
 	}
 	poller := live.New(live.Options{Repos: repos, Source: src, Engine: eng})
@@ -344,7 +344,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	var policy *Policy
 	if cfg.PolicyFile != "" {
 		if policy, err = LoadPolicy(cfg.PolicyFile); err != nil {
-			say(stderr, "versatile-actions:", err)
+			say(stderr, "mitoshi:", err)
 			return 2
 		}
 	}
@@ -363,10 +363,10 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}, opt)
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
-		say(stderr, "versatile-actions:", err)
+		say(stderr, "mitoshi:", err)
 		return 1
 	}
-	say(stdout, "versatile-actions server listening on", ln.Addr().String())
+	say(stdout, "mitoshi server listening on", ln.Addr().String())
 	go func() { _ = poller.Run(ctx) }()
 	go hub.Run(ctx)
 	follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
@@ -378,7 +378,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}, hub.Add, log)
 	go retain(ctx, st, retentionOf(cfg.RetentionDays), log, time.Now)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
-		say(stderr, "versatile-actions:", err)
+		say(stderr, "mitoshi:", err)
 		return 1
 	}
 	return 0

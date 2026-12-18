@@ -1,4 +1,4 @@
-// Command versatile-actions shows GitHub Actions runs live and turns them into AI-ready findings.
+// Command mitoshi shows GitHub Actions runs live and turns them into AI-ready findings.
 package main
 
 import (
@@ -9,12 +9,12 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/versatile-sh/versatile-actions/internal/local"
-	"github.com/versatile-sh/versatile-actions/internal/mcp"
-	"github.com/versatile-sh/versatile-actions/internal/report"
-	"github.com/versatile-sh/versatile-actions/internal/sampler"
-	"github.com/versatile-sh/versatile-actions/internal/server"
-	"github.com/versatile-sh/versatile-actions/internal/tui"
+	"github.com/versatile-sh/mitoshi/internal/local"
+	"github.com/versatile-sh/mitoshi/internal/mcp"
+	"github.com/versatile-sh/mitoshi/internal/report"
+	"github.com/versatile-sh/mitoshi/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/server"
+	"github.com/versatile-sh/mitoshi/internal/tui"
 )
 
 var version = "dev"
@@ -50,7 +50,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 	if args[0] == "version" || args[0] == "--version" {
-		fmt.Fprintln(stdout, "versatile-actions", version)
+		fmt.Fprintln(stdout, "mitoshi", version)
 		return 0
 	}
 	for _, c := range commands() {
@@ -58,13 +58,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 			return c.run(ctx, args[1:], stdout, stderr)
 		}
 	}
-	fmt.Fprintf(stderr, "versatile-actions: unknown command %q\n", args[0])
+	fmt.Fprintf(stderr, "mitoshi: unknown command %q\n", args[0])
 	usage(stderr)
 	return 2
 }
 
 func usage(w io.Writer) {
-	fmt.Fprintln(w, "usage: versatile-actions <command> [flags]")
+	fmt.Fprintln(w, "usage: mitoshi <command> [flags]")
 	fmt.Fprintln(w)
 	for _, c := range commands() {
 		fmt.Fprintf(w, "  %-8s %s\n", c.name, c.summary)

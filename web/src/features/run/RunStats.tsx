@@ -4,7 +4,7 @@ import type { RunView } from '../../model/types'
 import { Icon, Row, Stat, type StatTone } from '../../ui'
 import { didRun, jobs, longestQueue, resources, wallOf } from './derive'
 
-export const SAMPLER_DOCS = 'https://github.com/versatile-sh/versatile-actions/blob/main/action/README.md'
+export const SAMPLER_DOCS = 'https://github.com/versatile-sh/mitoshi/blob/main/action/README.md'
 
 const NEEDS_SAMPLER = 'needs the sampler step'
 const HISTORY_RUNS = 20

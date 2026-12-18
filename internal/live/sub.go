@@ -3,7 +3,7 @@ package live
 import (
 	"sync"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const outBuffer = 8

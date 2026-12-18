@@ -22,7 +22,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // Sink types.
@@ -40,7 +40,7 @@ const (
 )
 
 // Schema is the value of Payload.Schema.
-const Schema = "versatile-actions/notify/1"
+const Schema = "mitoshi/notify/1"
 
 // Header names of a signed delivery.
 const (
@@ -483,7 +483,7 @@ func (n *Notifier) post(ctx context.Context, s *sink, j job, body []byte, ctype,
 		return 0, errors.New("request could not be built")
 	}
 	req.Header.Set("Content-Type", ctype)
-	req.Header.Set("User-Agent", "versatile-actions")
+	req.Header.Set("User-Agent", "mitoshi")
 	if s.spec.Type != TypeSlack {
 		req.Header.Set(HeaderEvent, j.kind)
 		req.Header.Set(HeaderDelivery, delivery)

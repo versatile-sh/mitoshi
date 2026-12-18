@@ -1,22 +1,22 @@
-# Deploying versatile-actions
+# Deploying mitoshi
 
 Three ways to run it, from one person to a team. Every example uses placeholder hosts and empty secrets: fill them in your own secret store, never in a file you commit.
 
 | Mode | Command | Storage | Auth |
 | --- | --- | --- | --- |
-| Local | `versatile-actions serve --repo owner/name` or `watch <run-url>` | memory, or `file:<dir>` for history | your own token, kept inside the binary, never sent to the browser |
-| Single host | `versatile-actions server --config config.json` | Postgres | GitHub App, sessions, OIDC for samples |
-| Kubernetes | Helm chart `deploy/helm/versatile-actions` | Postgres | same |
+| Local | `mitoshi serve --repo owner/name` or `watch <run-url>` | memory, or `file:<dir>` for history | your own token, kept inside the binary, never sent to the browser |
+| Single host | `mitoshi server --config config.json` | Postgres | GitHub App, sessions, OIDC for samples |
+| Kubernetes | Helm chart `deploy/helm/mitoshi` | Postgres | same |
 
 ## Local
 
 ```
 export GH_TOKEN=...            # or rely on `gh auth token`
-versatile-actions serve --repo example-org/example-repo --open
-versatile-actions watch https://github.com/example-org/example-repo/actions/runs/123
+mitoshi serve --repo example-org/example-repo --open
+mitoshi watch https://github.com/example-org/example-repo/actions/runs/123
 ```
 
-The server listens on `127.0.0.1:7788` only. History is in memory by default and gone on exit. To keep it, give the store a directory: `file:/home/me/.local/share/versatile-actions`. The directory holds one folder per `owner/name` with append-only JSONL files (`runs.jsonl`, `analyses.jsonl`, `samples/`), plus `audit.jsonl` at the root. Files are `0600`, directories `0700`. One process at a time may use a directory.
+The server listens on `127.0.0.1:7788` only. History is in memory by default and gone on exit. To keep it, give the store a directory: `file:/home/me/.local/share/mitoshi`. The directory holds one folder per `owner/name` with append-only JSONL files (`runs.jsonl`, `analyses.jsonl`, `samples/`), plus `audit.jsonl` at the root. Files are `0600`, directories `0700`. One process at a time may use a directory.
 
 ## Configuration
 
@@ -45,17 +45,17 @@ The store DSN accepts one extra query parameter, `va_role=<role>`. The server co
 
 ```sql
 CREATE ROLE va_owner LOGIN CREATEROLE PASSWORD '<from your secret store>';
-CREATE DATABASE versatile_actions OWNER va_owner;
+CREATE DATABASE mitoshi OWNER va_owner;
 ```
 
 ## Single host
 
 ### Binary and systemd
 
-1. Install the binary at `/usr/local/bin/versatile-actions` (build with `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" ./cmd/versatile-actions`).
-2. Put the configuration at `/etc/versatile-actions/config.json`, the secrets as `NAME=value` lines in `/etc/versatile-actions/server.env` (`0600`, root-owned) and the App key at `/etc/versatile-actions/github-app.pem` (`0600`).
-3. In `config.json` set `private_key_file` to `/run/credentials/versatile-actions.service/github-app.pem`: the unit passes the key through `LoadCredential`, so the service user never needs read access to `/etc`.
-4. Install `deploy/systemd/versatile-actions.service`, then `systemctl enable --now versatile-actions`.
+1. Install the binary at `/usr/local/bin/mitoshi` (build with `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" ./cmd/mitoshi`).
+2. Put the configuration at `/etc/mitoshi/config.json`, the secrets as `NAME=value` lines in `/etc/mitoshi/server.env` (`0600`, root-owned) and the App key at `/etc/mitoshi/github-app.pem` (`0600`).
+3. In `config.json` set `private_key_file` to `/run/credentials/mitoshi.service/github-app.pem`: the unit passes the key through `LoadCredential`, so the service user never needs read access to `/etc`.
+4. Install `deploy/systemd/mitoshi.service`, then `systemctl enable --now mitoshi`.
 
 The unit runs with `DynamicUser`, `ProtectSystem=strict`, `NoNewPrivileges`, a system-call filter and no capabilities.
 
@@ -77,11 +77,11 @@ The image is built by `deploy/Dockerfile` (distroless, non-root). Both base imag
 ## Kubernetes
 
 ```
-kubectl create secret generic versatile-actions-env \
+kubectl create secret generic mitoshi-env \
   --from-literal=VA_WEBHOOK_SECRET="$(...)" --from-literal=VA_CLIENT_SECRET="$(...)" \
   --from-literal=VA_SESSION_KEY="$(openssl rand -hex 32)" --from-literal=PGPASSWORD="$(...)"
-kubectl create secret generic versatile-actions-github-app --from-file=private-key.pem=./app-key.pem
-helm install va deploy/helm/versatile-actions -f my-values.yaml
+kubectl create secret generic mitoshi-github-app --from-file=private-key.pem=./app-key.pem
+helm install va deploy/helm/mitoshi -f my-values.yaml
 ```
 
 The chart references secrets by name only; it never renders a value. The pod runs as non-root with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile. The `NetworkPolicy` (on by default) allows ingress on 7788, DNS, Postgres and HTTPS to GitHub; set `networkPolicy.githubCIDRs` to the ranges from `https://api.github.com/meta` for a tight allow-list, otherwise it allows 443 to any public address. The Ingress is off by default; enable it and set `ingress.host`, `ingress.className` and a TLS secret.
@@ -109,7 +109,7 @@ Either terminate TLS in front (Ingress, Caddy, nginx) and list the proxy in `tru
 
 ## Backups
 
-- Postgres is the only state. Use `pg_dump -Fc versatile_actions` on a schedule, or your provider's point-in-time recovery; restore into a fresh database and start the server, which runs any missing migration.
+- Postgres is the only state. Use `pg_dump -Fc mitoshi` on a schedule, or your provider's point-in-time recovery; restore into a fresh database and start the server, which runs any missing migration.
 - The data is derived from GitHub: losing it loses history and trends, not source or logs. Monitor growth and verify deletion independently. Sample pruning uses the analysis interval and the server does not schedule analysis or run pruning.
 - Back up the `audit` table with the same schedule and keep the dump at least as long as your audit policy.
 - A `file:` store is a directory: copy it while the process is stopped, or use a filesystem snapshot.

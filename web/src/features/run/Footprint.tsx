@@ -22,7 +22,7 @@ export const Footprint = ({
   if (!hasSampler)
     return (
       <Empty title="No runner samples for this run">
-        Add the versatile-actions step to the job to see CPU, memory, disk and pressure per step, live.
+        Add the mitoshi step to the job to see CPU, memory, disk and pressure per step, live.
       </Empty>
     )
   if (samples.length < 2)

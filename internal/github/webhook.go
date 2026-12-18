@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // VerifyWebhook reports whether signature (X-Hub-Signature-256) matches body under secret.

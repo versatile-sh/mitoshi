@@ -3,7 +3,7 @@ package progress
 import (
 	"sort"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const maxTasksPerPoll = 100

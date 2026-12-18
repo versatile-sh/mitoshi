@@ -14,8 +14,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
 
 // DefaultServer is where `serve` listens by default.
@@ -84,9 +84,9 @@ func ValidateServer(raw string) (string, error) {
 // IngestTokenDir is the private directory of the ingest token: under XDG_RUNTIME_DIR, else a per-uid directory in the temp dir.
 func IngestTokenDir(getenv func(string) string, uid int) string {
 	if xdg := getenv("XDG_RUNTIME_DIR"); xdg != "" {
-		return filepath.Join(xdg, "versatile-actions")
+		return filepath.Join(xdg, "mitoshi")
 	}
-	return filepath.Join(os.TempDir(), fmt.Sprintf("versatile-actions-%d", uid))
+	return filepath.Join(os.TempDir(), fmt.Sprintf("mitoshi-%d", uid))
 }
 
 // IngestTokenPath is where the local server publishes its ingest token for the user with this uid.
@@ -99,7 +99,7 @@ func TokenFile(getenv func(string) string) string {
 	return IngestTokenPath(getenv, os.Getuid())
 }
 
-// ResolveToken returns the flag value, then VERSATILE_ACTIONS_INGEST_TOKEN, then the token file; empty when none exists.
+// ResolveToken returns the flag value, then MITOSHI_INGEST_TOKEN, then the token file; empty when none exists.
 func ResolveToken(flagValue string, getenv func(string) string, readFile func(string) ([]byte, error)) string {
 	if flagValue != "" {
 		return flagValue

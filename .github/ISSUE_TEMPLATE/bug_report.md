@@ -14,7 +14,7 @@ Commands, a minimal input, and the output.
 
 ## Environment
 
-- versatile-actions version (`versatile-actions version`):
+- mitoshi version (`mitoshi version`):
 - Go version (`go version`):
 - OS and architecture:
 - The run URL, if public:

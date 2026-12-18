@@ -36,7 +36,7 @@ const sessionItems = (c: AppConfig): KeyValueItem[] => [
 const Repos = ({ repos }: { repos: string[] }) =>
   repos.length === 0 ? (
     <Empty title="No followed repositories">
-      Start the server with <code>versatile-actions serve --repo owner/name</code>.
+      Start the server with <code>mitoshi serve --repo owner/name</code>.
     </Empty>
   ) : (
     <ul className="st-list">

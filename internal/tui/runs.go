@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const minTitle = 14
@@ -86,7 +86,7 @@ func renderRuns(s state, w, h int) string {
 	for _, r := range s.repos {
 		total += len(s.runs[r])
 	}
-	lines = append(lines, clip(t.accent("versatile-actions")+t.dim("  "+clean(strings.Join(s.repos, ", ")))+t.dim(fmt.Sprintf("  %d/%d runs", len(rows), total)), w))
+	lines = append(lines, clip(t.accent("mitoshi")+t.dim("  "+clean(strings.Join(s.repos, ", ")))+t.dim(fmt.Sprintf("  %d/%d runs", len(rows), total)), w))
 	lines = append(lines, filterLine(s, w))
 	if s.help {
 		return frame(append(lines, helpLines(t, screenRuns)...), w, h)

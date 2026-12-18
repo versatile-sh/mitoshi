@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/store"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
 func TestMain(m *testing.M) {
@@ -384,7 +384,7 @@ func TestValidateServerAndToken(t *testing.T) {
 	}
 	env := map[string]string{"XDG_RUNTIME_DIR": "/run/user/1"}
 	read := func(p string) ([]byte, error) {
-		if p != "/run/user/1/versatile-actions/ingest-token" {
+		if p != "/run/user/1/mitoshi/ingest-token" {
 			return nil, os.ErrNotExist
 		}
 		return []byte("filetoken\n"), nil
@@ -396,7 +396,7 @@ func TestValidateServerAndToken(t *testing.T) {
 	if got := ResolveToken("flag", getenv, read); got != "flag" {
 		t.Fatalf("flag token = %q", got)
 	}
-	env["VERSATILE_ACTIONS_INGEST_TOKEN"] = "env"
+	env["MITOSHI_INGEST_TOKEN"] = "env"
 	if got := ResolveToken("", getenv, read); got != "env" {
 		t.Fatalf("env token = %q", got)
 	}
@@ -448,7 +448,7 @@ func TestDetectGitLowercasesName(t *testing.T) {
 func TestIngestTokenPathFallsBackToTempDir(t *testing.T) {
 	t.Parallel()
 	none := func(string) string { return "" }
-	want := filepath.Join(os.TempDir(), "versatile-actions-7", "ingest-token")
+	want := filepath.Join(os.TempDir(), "mitoshi-7", "ingest-token")
 	if got := IngestTokenPath(none, 7); got != want {
 		t.Fatalf("fallback = %q, want %q", got, want)
 	}
@@ -458,7 +458,7 @@ func TestIngestTokenPathFallsBackToTempDir(t *testing.T) {
 		}
 		return ""
 	}
-	if got := IngestTokenPath(xdg, 7); got != "/run/user/7/versatile-actions/ingest-token" {
+	if got := IngestTokenPath(xdg, 7); got != "/run/user/7/mitoshi/ingest-token" {
 		t.Fatalf("xdg = %q", got)
 	}
 }

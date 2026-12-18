@@ -47,7 +47,7 @@ type header struct {
 var claimNames = []string{"iss", "aud", "exp", "repository", "run_id"}
 
 func main() {
-	audience := flag.String("audience", "versatile-actions", "audience to request and require")
+	audience := flag.String("audience", "mitoshi", "audience to request and require")
 	flag.Parse()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()

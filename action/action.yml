@@ -1,4 +1,4 @@
-name: versatile-actions sampler
+name: mitoshi sampler
 description: Samples CPU, memory, disk, network, pressure and test progress of the runner for the whole job, and shows them live.
 author: versatile-sh
 branding:
@@ -41,7 +41,7 @@ runs:
     - if: inputs.command == 'start' && inputs.version != ''
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ${{ runner.tool_cache }}/versatile-actions
+        path: ${{ runner.tool_cache }}/mitoshi
         key: va-sampler-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}
     - if: inputs.command == 'start' && inputs.setup-go == 'true' && inputs.version == ''
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -53,7 +53,7 @@ runs:
       env:
         VA_ACTION_ROOT: ${{ github.action_path }}/..
         VA_VERSION: ${{ inputs.version }}
-        VA_CACHE: ${{ runner.tool_cache }}/versatile-actions
+        VA_CACHE: ${{ runner.tool_cache }}/mitoshi
         VA_RELAY: ${{ inputs.relay }}
         VA_ENDPOINT: ${{ inputs.endpoint }}
         VA_INTERVAL: ${{ inputs.interval }}
@@ -61,19 +61,19 @@ runs:
         VA_PROGRESS_FORMAT: ${{ inputs.progress-format }}
         GITHUB_TOKEN: ${{ github.token }}
       run: |
-        bin="$(command -v versatile-actions || true)"
+        bin="$(command -v mitoshi || true)"
         if [ -z "$bin" ] && [ -n "$VA_VERSION" ]; then
           bin="$(bash "$VA_ACTION_ROOT/action/fetch.sh" "$VA_VERSION" "$VA_CACHE" || true)"
           if [ -z "$bin" ]; then
-            echo "::warning::versatile-actions: could not download or verify the prebuilt sampler $VA_VERSION; building from source"
+            echo "::warning::mitoshi: could not download or verify the prebuilt sampler $VA_VERSION; building from source"
           fi
         fi
         if [ -z "$bin" ]; then
           ext=""
           if [ "$RUNNER_OS" = "Windows" ]; then ext=".exe"; fi
-          bin="$RUNNER_TEMP/versatile-actions$ext"
-          if ! (cd "$VA_ACTION_ROOT" && go build -trimpath -o "$bin" ./cmd/versatile-actions); then
-            echo "::warning::versatile-actions: could not build the sampler (the job needs Go, or set setup-go: true); sampling is off"
+          bin="$RUNNER_TEMP/mitoshi$ext"
+          if ! (cd "$VA_ACTION_ROOT" && go build -trimpath -o "$bin" ./cmd/mitoshi); then
+            echo "::warning::mitoshi: could not build the sampler (the job needs Go, or set setup-go: true); sampling is off"
             exit 0
           fi
           if [ -n "$VA_VERSION" ]; then

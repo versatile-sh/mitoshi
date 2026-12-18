@@ -3,8 +3,8 @@ package view_test
 import (
 	"testing"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/view"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/view"
 )
 
 func TestGroupProc(t *testing.T) {

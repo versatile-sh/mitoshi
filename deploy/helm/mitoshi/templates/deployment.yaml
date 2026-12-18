@@ -31,7 +31,7 @@ spec:
         - name: server
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          args: ["server", "--config", "/etc/versatile-actions/config.json"]
+          args: ["server", "--config", "/etc/mitoshi/config.json"]
           ports:
             - name: http
               containerPort: 7788
@@ -61,7 +61,7 @@ spec:
             {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - name: config
-              mountPath: /etc/versatile-actions
+              mountPath: /etc/mitoshi
               readOnly: true
             - name: github-app
               mountPath: /run/secrets/github-app

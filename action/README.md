@@ -1,4 +1,4 @@
-# versatile-actions sampler
+# mitoshi sampler
 
 Samples the runner for the whole job (CPU, memory, disk, network, pressure, test progress) every 2 s, costs under 1% of one core and under 20 MB, and never fails the job.
 
@@ -8,17 +8,17 @@ permissions:
   actions: read
 
 steps:
-  - uses: versatile-sh/versatile-actions/action@main
+  - uses: versatile-sh/mitoshi/action@main
     with:
       setup-go: "true"
   - run: go test -json ./... | tee test.json
-  - uses: versatile-sh/versatile-actions/action@main
+  - uses: versatile-sh/mitoshi/action@main
     if: always()
     with:
       command: stop
 ```
 
-With `version` set the action downloads `versatile-actions_<version>_<os>_<arch>` from the release, checks its SHA-256 against `checksums.txt`, runs `gh attestation verify` when `gh` is installed, and caches the binary in the tool cache keyed by version and platform. It builds from source only when the download or a check fails. Without `version` the action builds the sampler with Go. The job needs Go on the path, or set `setup-go: "true"`. With a prebuilt `versatile-actions` on `PATH` it builds nothing.
+With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the release, checks its SHA-256 against `checksums.txt`, runs `gh attestation verify` when `gh` is installed, and caches the binary in the tool cache keyed by version and platform. It builds from source only when the download or a check fails. Without `version` the action builds the sampler with Go. The job needs Go on the path, or set `setup-go: "true"`. With a prebuilt `mitoshi` on `PATH` it builds nothing.
 
 ## Inputs
 
@@ -48,8 +48,8 @@ With `version` set the action downloads `versatile-actions_<version>_<os>_<arch>
 ## Relays
 
 - `none`: the NDJSON file and the artifact only.
-- `checkrun`: one check run per job named `versatile-actions sampler · <job>`, updated every 30 s with the downsampled series (peaks kept).
-- `otlp`: NDJSON batches every 5 s to `<endpoint>/api/ingest`, authenticated with the job's OIDC token (audience `versatile-actions`).
+- `checkrun`: one check run per job named `mitoshi sampler · <job>`, updated every 30 s with the downsampled series (peaks kept).
+- `otlp`: NDJSON batches every 5 s to `<endpoint>/api/ingest`, authenticated with the job's OIDC token (audience `mitoshi`).
 
 The sampler reads counters, the name of each process and its memory. It never records process arguments or environment.
 

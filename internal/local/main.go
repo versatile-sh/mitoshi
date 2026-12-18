@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
-	"github.com/versatile-sh/versatile-actions/internal/store"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
 type stepFlags []string
@@ -33,16 +33,16 @@ type options struct {
 	command  []string
 }
 
-// StateDir returns $XDG_STATE_HOME/versatile-actions, or ~/.local/state/versatile-actions.
+// StateDir returns $XDG_STATE_HOME/mitoshi, or ~/.local/state/mitoshi.
 func StateDir(getenv func(string) string, home func() (string, error)) string {
 	if d := getenv("XDG_STATE_HOME"); d != "" {
-		return filepath.Join(d, "versatile-actions")
+		return filepath.Join(d, "mitoshi")
 	}
 	h, err := home()
 	if err != nil {
-		return filepath.Join(os.TempDir(), "versatile-actions")
+		return filepath.Join(os.TempDir(), "mitoshi")
 	}
-	return filepath.Join(h, ".local", "state", "versatile-actions")
+	return filepath.Join(h, ".local", "state", "mitoshi")
 }
 
 func parseOptions(args []string, stderr io.Writer) (options, error) {
@@ -53,7 +53,7 @@ func parseOptions(args []string, stderr io.Writer) (options, error) {
 	fs.Var(&o.steps, "step", `step as "name=command"; repeatable`)
 	fs.StringVar(&o.workflow, "workflow", "", "GitHub workflow file whose run: steps are executed")
 	fs.StringVar(&o.job, "job", "", "job id inside --workflow")
-	fs.StringVar(&o.store, "store", "", "store DSN; default file:$XDG_STATE_HOME/versatile-actions")
+	fs.StringVar(&o.store, "store", "", "store DSN; default file:$XDG_STATE_HOME/mitoshi")
 	fs.StringVar(&o.server, "server", "", "local server to push live samples to; default "+DefaultServer)
 	fs.StringVar(&o.token, "ingest-token", "", "ingest token of the local server; default read from the runtime token file")
 	fs.StringVar(&o.fromAct, "from-act", "", "file or - with the output of act --json")
@@ -129,7 +129,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	st, err := store.Open(dsn)
 	if err != nil {
-		fmt.Fprintf(stderr, "versatile-actions: %v\n", err)
+		fmt.Fprintf(stderr, "mitoshi: %v\n", err)
 		return 1
 	}
 	defer st.Close()
@@ -139,16 +139,16 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	plan, err := buildPlan(o, dir, os.ReadFile)
 	if err != nil {
-		fmt.Fprintf(stderr, "versatile-actions: %v\n", err)
+		fmt.Fprintf(stderr, "mitoshi: %v\n", err)
 		return 2
 	}
 	for _, w := range plan.Warnings {
-		fmt.Fprintf(stderr, "versatile-actions: %s\n", w)
+		fmt.Fprintf(stderr, "mitoshi: %s\n", w)
 	}
 	d := Deps{Store: st, Now: time.Now, Env: os.Environ(), Interval: o.interval, Git: git, Stdin: os.Stdin, Stdout: stdout, Stderr: stderr}
 	pusher, warn, err := buildPusher(o, os.Getenv)
 	if err != nil {
-		fmt.Fprintf(stderr, "versatile-actions: %v\n", err)
+		fmt.Fprintf(stderr, "mitoshi: %v\n", err)
 		return 2
 	}
 	d.Pusher, d.PushWarn = pusher, warn
@@ -179,7 +179,7 @@ func importAct(ctx context.Context, o options, st model.Store, git GitInfo, stdi
 	if o.fromAct != "-" {
 		f, err := os.Open(o.fromAct)
 		if err != nil {
-			fmt.Fprintf(stderr, "versatile-actions: %v\n", err)
+			fmt.Fprintf(stderr, "mitoshi: %v\n", err)
 			return 2
 		}
 		defer f.Close()
@@ -187,12 +187,12 @@ func importAct(ctx context.Context, o options, st model.Store, git GitInfo, stdi
 	}
 	run, err := ParseAct(in, git.Repo)
 	if err != nil {
-		fmt.Fprintf(stderr, "versatile-actions: %v\n", err)
+		fmt.Fprintf(stderr, "mitoshi: %v\n", err)
 		return 2
 	}
 	run.Branch, run.SHA = git.Branch, git.SHA
 	if err := st.PutRun(context.WithoutCancel(ctx), run); err != nil {
-		fmt.Fprintf(stderr, "versatile-actions: cannot record run: %v\n", err)
+		fmt.Fprintf(stderr, "mitoshi: cannot record run: %v\n", err)
 		return 1
 	}
 	summarize(stderr, run)
@@ -207,5 +207,5 @@ func summarize(w io.Writer, run model.Run) {
 	if run.StartedAt != nil && run.CompletedAt != nil {
 		dur = run.CompletedAt.Sub(*run.StartedAt).Round(time.Millisecond)
 	}
-	fmt.Fprintf(w, "versatile-actions: local run %d %s in %s (%s)\n", run.ID, run.Conclusion, dur, run.Repo)
+	fmt.Fprintf(w, "mitoshi: local run %d %s in %s (%s)\n", run.ID, run.Conclusion, dur, run.Repo)
 }

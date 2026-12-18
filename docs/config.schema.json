@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://versatile.sh/schemas/versatile-actions-config.json",
-  "title": "versatile-actions configuration",
-  "description": "versatile-actions.yaml or versatile-actions.json at the repository root, or the file given to --config.",
+  "$id": "https://versatile.sh/schemas/mitoshi-config.json",
+  "title": "mitoshi configuration",
+  "description": "mitoshi.yaml or mitoshi.json at the repository root, or the file given to --config.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

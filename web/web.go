@@ -1,4 +1,4 @@
-// Package web embeds the dashboard served by every mode of versatile-actions.
+// Package web embeds the dashboard served by every mode of mitoshi.
 package web
 
 import (

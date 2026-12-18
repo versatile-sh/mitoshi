@@ -16,7 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // External limits: the time one run of the subprocess may take, and the bytes and findings it may print.
@@ -45,7 +45,7 @@ type ExternalInput struct {
 }
 
 // ExternalSchema is the value of ExternalInput.Schema.
-const ExternalSchema = "versatile-actions/external/1"
+const ExternalSchema = "mitoshi/external/1"
 
 // External runs a program as a detector: ExternalInput on stdin, one Finding JSON per stdout line, no shell.
 type External struct {
@@ -90,7 +90,7 @@ func ExternalID(path string) string {
 }
 
 func scrubbedEnv(get func(string) string) []string {
-	env := []string{"VERSATILE_ACTIONS_EXTERNAL=1"}
+	env := []string{"MITOSHI_EXTERNAL=1"}
 	for _, k := range []string{"PATH", "LANG", "LC_ALL", "TZ", "SYSTEMROOT"} {
 		if v := get(k); v != "" {
 			env = append(env, k+"="+v)

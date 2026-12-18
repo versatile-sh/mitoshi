@@ -9,11 +9,11 @@ const sampler = `permissions:
   actions: read
 
 steps:
-  - uses: versatile-sh/versatile-actions/action@main
+  - uses: versatile-sh/mitoshi/action@main
     with:
       setup-go: "true"
   - run: go test -json ./... | tee test.json
-  - uses: versatile-sh/versatile-actions/action@main
+  - uses: versatile-sh/mitoshi/action@main
     if: always()
     with:
       command: stop`
@@ -22,10 +22,10 @@ const sso = `{
   "identity": {
     "provider": "oidc",
     "issuer": "https://idp.example.com/realms/acme",
-    "client_id": "versatile-actions",
+    "client_id": "mitoshi",
     "client_secret_env": "VA_IDP_SECRET"
   },
-  "policy_file": "/etc/versatile-actions/policy.json"
+  "policy_file": "/etc/mitoshi/policy.json"
 }`
 
 /** First visit guide with three steps; hidden for good once dismissed. */
@@ -67,7 +67,7 @@ export const WelcomeHint = () => {
         <li className="wl-step">
           <h3 className="wl-h">Connect SSO for your team</h3>
           <p className="wl-text">
-            In team mode, <code>versatile-actions server --config config.json</code> signs people in through
+            In team mode, <code>mitoshi server --config config.json</code> signs people in through
             your identity provider and applies a policy file. See <code>docs/AUTHZ.md</code> for the policy
             and the sign-in flow.
           </p>

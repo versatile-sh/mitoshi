@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Report a vulnerability privately through GitHub: open the repository's **Security** tab and choose **Report a
-vulnerability** ([private vulnerability reporting](https://github.com/versatile-sh/versatile-actions/security/advisories/new)).
+vulnerability** ([private vulnerability reporting](https://github.com/versatile-sh/mitoshi/security/advisories/new)).
 Do not open a public issue, discussion or pull request for it. If the form is unavailable, open a public issue that asks
 a maintainer to contact you, with no detail of the problem.
 
@@ -29,12 +29,12 @@ Only the latest release receives security fixes. Until the first release, only `
 
 ## Scope
 
-In scope: the `versatile-actions` binary and every package of this repository, including the local server, the team
+In scope: the `mitoshi` binary and every package of this repository, including the local server, the team
 server, the sampler, the MCP server and the `analyze` command.
 
 What the tool reads and keeps:
 
-- **GitHub token.** It is read from `VERSATILE_ACTIONS_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`. In local
+- **GitHub token.** It is read from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`. In local
   mode it stays inside the binary: the dashboard never receives it, and it is never written to disk, logged or sent
   anywhere but the GitHub API host you configure. A report that shows a token reaching a browser, a log line, an error
   message, a stored record or a third party is in scope and treated as high severity.

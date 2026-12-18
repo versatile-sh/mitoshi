@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/github"
 )
 
 var params = CheckRunParams{Repo: "o/r", SHA: "abc123", Job: "test", ExternalID: "99/1/7/test"}
@@ -35,7 +35,7 @@ func TestCheckRunCreatesInProgressRun(t *testing.T) {
 		t.Fatalf("calls = %+v", calls)
 	}
 	b := decodeBody(t, calls[0])
-	if b.Name != "versatile-actions sampler · test" || b.HeadSHA != "abc123" || b.Status != "in_progress" || b.ExternalID != "99/1/7/test" || b.StartedAt == "" {
+	if b.Name != "mitoshi sampler · test" || b.HeadSHA != "abc123" || b.Status != "in_progress" || b.ExternalID != "99/1/7/test" || b.StartedAt == "" {
 		t.Fatalf("body = %+v", b)
 	}
 	if r.id != 42 {

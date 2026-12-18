@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/versatile-sh/versatile-actions/internal/local"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/local"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 type tagSource struct {
@@ -87,7 +87,7 @@ func TestPublishTokenPrivateAndRemoved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if path != filepath.Join(xdg, "versatile-actions", "ingest-token") {
+	if path != filepath.Join(xdg, "mitoshi", "ingest-token") {
 		t.Fatalf("path = %q", path)
 	}
 	raw, err := os.ReadFile(path)
@@ -112,7 +112,7 @@ func TestPublishTokenPrivateAndRemoved(t *testing.T) {
 func TestTokenDirFallbackUsesUID(t *testing.T) {
 	t.Parallel()
 	got := local.IngestTokenDir(func(string) string { return "" }, 42)
-	if filepath.Base(got) != "versatile-actions-42" || filepath.Dir(got) != os.TempDir() {
+	if filepath.Base(got) != "mitoshi-42" || filepath.Dir(got) != os.TempDir() {
 		t.Fatalf("fallback = %q", got)
 	}
 }
@@ -120,7 +120,7 @@ func TestTokenDirFallbackUsesUID(t *testing.T) {
 func TestPublishTokenTightensLooseDir(t *testing.T) {
 	t.Parallel()
 	xdg := t.TempDir()
-	dir := filepath.Join(xdg, "versatile-actions")
+	dir := filepath.Join(xdg, "mitoshi")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func (l *lockedBuf) String() string {
 }
 
 func TestServeLocalOnlyWithoutToken(t *testing.T) {
-	t.Setenv("VERSATILE_ACTIONS_TOKEN", "")
+	t.Setenv("MITOSHI_TOKEN", "")
 	t.Setenv("GH_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
 	t.Setenv("PATH", t.TempDir())
@@ -399,7 +399,7 @@ func TestIngestFollowsNewLocalRepoBeforeIngesting(t *testing.T) {
 
 func TestTokenNoticeHidesTokenWhenFileWritten(t *testing.T) {
 	t.Parallel()
-	if got := tokenNotice("/run/user/1/versatile-actions/ingest-token", "s3cret"); strings.Contains(got, "s3cret") || !strings.Contains(got, "/run/user/1/versatile-actions/ingest-token") {
+	if got := tokenNotice("/run/user/1/mitoshi/ingest-token", "s3cret"); strings.Contains(got, "s3cret") || !strings.Contains(got, "/run/user/1/mitoshi/ingest-token") {
 		t.Fatalf("notice = %q", got)
 	}
 	if got := tokenNotice("", "s3cret"); !strings.Contains(got, "s3cret") {

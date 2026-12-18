@@ -54,7 +54,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts
           mkdir -p "$RUNNER_TEMP/web-sbom"
-          prefix="$RUNNER_TEMP/web-sbom/versatile-actions_${VERSION}_web_sbom"
+          prefix="$RUNNER_TEMP/web-sbom/mitoshi_${VERSION}_web_sbom"
           npm sbom --sbom-format=spdx > "$prefix.spdx.json"
           npm sbom --sbom-format=cyclonedx > "$prefix.cdx.json"
           jq -e '.components | length > 0' "$prefix.cdx.json"
@@ -126,7 +126,7 @@ jobs:
         working-directory: dist
         run: |
           for format in spdx cdx; do
-            file="versatile-actions_${VERSION}_web_sbom.$format.json"
+            file="mitoshi_${VERSION}_web_sbom.$format.json"
             cp "$RUNNER_TEMP/web-sbom/$file" .
             sha256sum "$file" >> checksums.txt
           done
@@ -134,8 +134,8 @@ jobs:
         run: |
           go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           bin=$(mktemp -d)
-          tar -xzf "dist/versatile-actions_${VERSION}_linux_amd64.tar.gz" -C "$bin"
-          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode=binary "$bin/versatile-actions_${VERSION}_linux_amd64/versatile-actions"
+          tar -xzf "dist/mitoshi_${VERSION}_linux_amd64.tar.gz" -C "$bin"
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode=binary "$bin/mitoshi_${VERSION}_linux_amd64/mitoshi"
       - id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
@@ -150,25 +150,25 @@ jobs:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
-          sbom-path: dist/versatile-actions_${{ inputs.version }}_sbom.spdx.json
+          sbom-path: dist/mitoshi_${{ inputs.version }}_sbom.spdx.json
       - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
-          sbom-path: dist/versatile-actions_${{ inputs.version }}_sbom.cdx.json
+          sbom-path: dist/mitoshi_${{ inputs.version }}_sbom.cdx.json
       - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
-          sbom-path: dist/versatile-actions_${{ inputs.version }}_web_sbom.spdx.json
+          sbom-path: dist/mitoshi_${{ inputs.version }}_web_sbom.spdx.json
       - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
-          sbom-path: dist/versatile-actions_${{ inputs.version }}_web_sbom.cdx.json
+          sbom-path: dist/mitoshi_${{ inputs.version }}_web_sbom.cdx.json
       - name: keyless cosign signatures for archives and checksums
         run: |
           go install github.com/sigstore/cosign/v3/cmd/cosign@v3.1.4
@@ -178,7 +178,7 @@ jobs:
       - name: the provenance bundle as a release asset, for offline verification
         env:
           BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
-        run: cp "$BUNDLE" "dist/versatile-actions_${VERSION}_provenance.sigstore.json"
+        run: cp "$BUNDLE" "dist/mitoshi_${VERSION}_provenance.sigstore.json"
       - name: upload to the draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -204,7 +204,7 @@ jobs:
       id-token: write
       attestations: write
     env:
-      IMAGE: ghcr.io/versatile-sh/versatile-actions
+      IMAGE: ghcr.io/versatile-sh/mitoshi
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,12 +219,12 @@ jobs:
           path: sbom
       - name: package the scanned Linux amd64 binary in deploy/Dockerfile
         run: |
-          archive="versatile-actions_${VERSION}_linux_amd64"
+          archive="mitoshi_${VERSION}_linux_amd64"
           (cd sbom && sha256sum --check --ignore-missing checksums.txt)
           mkdir -p "$RUNNER_TEMP/image"
-          tar -xzf "sbom/$archive.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/image" "$archive/versatile-actions"
+          tar -xzf "sbom/$archive.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/image" "$archive/mitoshi"
           epoch=$(git log -1 --format=%ct)
-          docker build --target prebuilt --build-arg BINARY=versatile-actions --build-arg SOURCE_DATE_EPOCH="$epoch" -f deploy/Dockerfile -t "$IMAGE:$VERSION" "$RUNNER_TEMP/image"
+          docker build --target prebuilt --build-arg BINARY=mitoshi --build-arg SOURCE_DATE_EPOCH="$epoch" -f deploy/Dockerfile -t "$IMAGE:$VERSION" "$RUNNER_TEMP/image"
           go install github.com/sigstore/cosign/v3/cmd/cosign@v3.1.4
       - name: push by version tag, never latest
         env:
@@ -245,23 +245,23 @@ jobs:
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ env.DIGEST }}
-          sbom-path: sbom/versatile-actions_${{ inputs.version }}_sbom.cdx.json
+          sbom-path: sbom/mitoshi_${{ inputs.version }}_sbom.cdx.json
           push-to-registry: true
       - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ env.DIGEST }}
-          sbom-path: sbom/versatile-actions_${{ inputs.version }}_sbom.spdx.json
+          sbom-path: sbom/mitoshi_${{ inputs.version }}_sbom.spdx.json
           push-to-registry: true
       - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ env.DIGEST }}
-          sbom-path: sbom/versatile-actions_${{ inputs.version }}_web_sbom.cdx.json
+          sbom-path: sbom/mitoshi_${{ inputs.version }}_web_sbom.cdx.json
           push-to-registry: true
       - uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ env.DIGEST }}
-          sbom-path: sbom/versatile-actions_${{ inputs.version }}_web_sbom.spdx.json
+          sbom-path: sbom/mitoshi_${{ inputs.version }}_web_sbom.spdx.json
           push-to-registry: true

@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-dark.svg">
-    <img src="docs/assets/banner-hero-light.svg" alt="versatile-actions: a live x-ray of GitHub Actions runs. Every job and step with its share of the run, resource use per step, shard balance, trends against history, and findings an AI agent can act on." width="100%">
+    <img src="docs/assets/banner-hero-light.svg" alt="mitoshi: a live x-ray of GitHub Actions runs. Every job and step with its share of the run, resource use per step, shard balance, trends against history, and findings an AI agent can act on." width="100%">
   </picture>
 </p>
 
@@ -18,7 +18,7 @@
   <a href="docs/CONTRACT.md">Contract</a>
 </p>
 
-versatile-actions is a live x-ray of GitHub Actions runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on. **It has no published release yet: see [Install](#install).**
+mitoshi is a live x-ray of GitHub Actions runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on. **It has no published release yet: see [Install](#install).**
 
 <a id="what-it-is"></a>
 
@@ -27,7 +27,7 @@ versatile-actions is a live x-ray of GitHub Actions runs for developers and the 
   <img src="docs/assets/section-what-it-is-light.svg" alt="What it is" width="100%">
 </picture>
 
-versatile-actions reads a run while it executes and after it ends, and shows what the GitHub run page does not: the percent of each job a step took, a progress estimate for the step under way, resource use per step, the sibling jobs of a matrix that finish far apart, and the trend of every step against earlier comparable runs. Detectors turn that into deterministic findings, each with its evidence, its baseline and a suggested fix.
+mitoshi reads a run while it executes and after it ends, and shows what the GitHub run page does not: the percent of each job a step took, a progress estimate for the step under way, resource use per step, the sibling jobs of a matrix that finish far apart, and the trend of every step against earlier comparable runs. Detectors turn that into deterministic findings, each with its evidence, its baseline and a suggested fix.
 
 It does not run anything for you, change your workflows or write to GitHub unless you opt in to a feature that does.
 
@@ -53,7 +53,7 @@ It does not run anything for you, change your workflows or write to GitHub unles
 
 A run page tells you that a step took 14 minutes. It does not tell you what share of the job that was, whether the runner was out of memory or CPU while it ran, whether one shard of the matrix carried the others, or whether the step was already slower last week. Reading logs to answer those is manual and does not scale to a matrix of jobs or to an agent.
 
-versatile-actions computes those answers once, from the run, the optional in-job readings and the history of the same workflow, and gives every consumer (dashboard, report, agent) the same view of them.
+mitoshi computes those answers once, from the run, the optional in-job readings and the history of the same workflow, and gives every consumer (dashboard, report, agent) the same view of them.
 
 <a id="how-it-works"></a>
 
@@ -76,12 +76,12 @@ The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
   <img src="docs/assets/section-install-light.svg" alt="Install" width="100%">
 </picture>
 
-There is no published release yet, so `go install github.com/versatile-sh/versatile-actions/cmd/versatile-actions@latest` is not available. Build from source with Go 1.27:
+There is no published release yet, so `go install github.com/versatile-sh/mitoshi/cmd/mitoshi@latest` is not available. Build from source with Go 1.27:
 
 ```sh
-git clone https://github.com/versatile-sh/versatile-actions
-cd versatile-actions
-go build ./cmd/versatile-actions
+git clone https://github.com/versatile-sh/mitoshi
+cd mitoshi
+go build ./cmd/mitoshi
 ```
 
 Releases will carry checksums, SBOMs and provenance; how to check them is in [docs/VERIFY.md](docs/VERIFY.md).
@@ -94,10 +94,10 @@ Releases will carry checksums, SBOMs and provenance; how to check them is in [do
 </picture>
 
 ```sh
-./versatile-actions serve --repo owner/name
-./versatile-actions watch <run-url>
-./versatile-actions analyze <run-url> --format md
-./versatile-actions mcp
+./mitoshi serve --repo owner/name
+./mitoshi watch <run-url>
+./mitoshi analyze <run-url> --format md
+./mitoshi mcp
 ```
 
 | Command | Does |
@@ -107,7 +107,7 @@ Releases will carry checksums, SBOMs and provenance; how to check them is in [do
 | `analyze` | One run to JSON or Markdown; `--fail-on high` exits 1 on a finding at or above that severity |
 | `mcp` | A read-only MCP server on stdio for agents |
 
-The token comes from `VERSATILE_ACTIONS_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`, in that order, and stays in the process. `serve` and `watch` print the local address of the dashboard.
+The token comes from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`, in that order, and stays in the process. `serve` and `watch` print the local address of the dashboard.
 
 <a id="modes"></a>
 
@@ -158,7 +158,7 @@ Who may see which repository, and how roles are granted, is specified in [docs/A
 
 | Variable | Default | What it does |
 |---|---|---|
-| `VERSATILE_ACTIONS_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` | none | The GitHub token, read in this order; then `gh auth token` |
+| `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` | none | The GitHub token, read in this order; then `gh auth token` |
 | `--api-url` | `https://api.github.com` | A GitHub Enterprise Server API URL |
 | `server --config` | none | The team server's JSON config; an example is in `deploy/config/server.example.json` |
 

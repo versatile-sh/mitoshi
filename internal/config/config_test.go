@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/versatile-sh/versatile-actions/internal/config"
-	"github.com/versatile-sh/versatile-actions/internal/detect"
-	"github.com/versatile-sh/versatile-actions/internal/engine"
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const fixture = "../model/testdata/vtc-675-attempt1.run.json"
@@ -273,19 +273,19 @@ func TestOpenFindsTheFileAndRefusesExternalDetectorsFromIt(t *testing.T) {
 	if _, err := config.Open(filepath.Join(dir, "missing.yaml"), dir, nil); err == nil {
 		t.Error("an explicit path that does not exist must fail")
 	}
-	if err := os.WriteFile(filepath.Join(dir, "versatile-actions.yaml"), []byte("disable: [PAR004]\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "mitoshi.yaml"), []byte("disable: [PAR004]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if c, err = config.Open("", dir, nil); err != nil || len(c.Disable) != 1 {
 		t.Fatalf("found file: %+v %v", c, err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "versatile-actions.yaml"), []byte("detectors:\n  - exec: ./x\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "mitoshi.yaml"), []byte("detectors:\n  - exec: ./x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := config.Open("", dir, nil); err == nil || !strings.Contains(err.Error(), "--config") {
 		t.Errorf("auto-discovered file with detectors: err = %v", err)
 	}
-	if _, err := config.Open(filepath.Join(dir, "versatile-actions.yaml"), dir, nil); err != nil {
+	if _, err := config.Open(filepath.Join(dir, "mitoshi.yaml"), dir, nil); err != nil {
 		t.Errorf("explicit path may declare detectors: %v", err)
 	}
 }

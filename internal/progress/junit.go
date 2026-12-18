@@ -5,7 +5,7 @@ import (
 	"encoding/xml"
 	"strconv"
 
-	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 func parseJUnit(data []byte, total int) model.TestProgress {

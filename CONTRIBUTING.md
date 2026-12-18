@@ -42,7 +42,7 @@ with a merge commit after the check is green. Never push to `main`. Use the
 
 ## Licence
 
-versatile-actions is published under the MIT License. By submitting a contribution you agree that it is licensed under
+mitoshi is published under the MIT License. By submitting a contribution you agree that it is licensed under
 the same terms. No contributor licence agreement is required.
 
 ## Security

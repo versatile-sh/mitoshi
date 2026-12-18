@@ -1,6 +1,6 @@
 package sampler
 
-import "github.com/versatile-sh/versatile-actions/internal/model"
+import "github.com/versatile-sh/mitoshi/internal/model"
 
 const seriesCap = 4096
 
