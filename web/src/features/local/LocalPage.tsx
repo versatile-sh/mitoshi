@@ -219,9 +219,9 @@ export const LocalPage = () => {
   const active = local.includes(picked) ? picked : (local[0] ?? '')
   const rows =
     local.length > 1
-      ? 'auto minmax(0, 2fr) minmax(0, 3fr)'
+      ? 'auto minmax(min-content, 2fr) minmax(min-content, 3fr)'
       : local.length === 1
-        ? 'minmax(0, 2fr) minmax(0, 3fr)'
+        ? 'minmax(min-content, 2fr) minmax(min-content, 3fr)'
         : ''
   return (
     <Page

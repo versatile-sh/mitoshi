@@ -1,5 +1,5 @@
 .scope {
-  --fit-rows: auto auto minmax(0, 1fr);
+  --fit-rows: auto auto minmax(min-content, 1fr);
 }
 .scope-head {
   align-items: center;
@@ -42,7 +42,7 @@
 }
 .scope-overview {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(min-content, 1fr);
   gap: var(--gutter-card);
   min-block-size: 0;
   min-inline-size: 0;
@@ -61,7 +61,7 @@
 @container page (min-width: 56rem) {
   .scope-panels {
     grid-template-columns: minmax(0, 1fr) 22rem;
-    grid-template-rows: minmax(0, 1fr);
+    grid-template-rows: minmax(min-content, 1fr);
   }
 }
 .scope-attention {

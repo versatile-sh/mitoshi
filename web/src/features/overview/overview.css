@@ -314,7 +314,7 @@
 }
 
 .home {
-  --fit-body-rows: auto minmax(0, 1fr);
+  --fit-body-rows: auto minmax(min-content, 1fr);
 }
 .home-top {
   display: grid;

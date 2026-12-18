@@ -1,5 +1,5 @@
 .al-page {
-  --fit-rows: auto auto minmax(0, 1fr);
+  --fit-rows: auto auto minmax(min-content, 1fr);
 }
 .al-note {
   display: flex;
