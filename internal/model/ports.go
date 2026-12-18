@@ -56,6 +56,8 @@ type Config struct {
 	HistoryRuns       int                `json:"history_runs"`
 	PricePerMinute    map[string]float64 `json:"price_per_minute"`
 	BudgetUSD         float64            `json:"budget_usd"`
+
+	Thresholds map[string]map[string]float64 `json:"thresholds,omitempty"`
 }
 
 // Store keeps runs, samples and findings; implementations are in-memory, file-backed or Postgres.

@@ -42,6 +42,7 @@ type localFlags struct {
 	fast, slow  time.Duration
 	storeDSN    string
 	allowRemote bool
+	configPath  string
 }
 
 func newLocalFlags(name string, openDefault bool, stderr io.Writer) (*flag.FlagSet, *localFlags) {
@@ -56,6 +57,7 @@ func newLocalFlags(name string, openDefault bool, stderr io.Writer) (*flag.FlagS
 	fs.DurationVar(&f.slow, "slow", 15*time.Second, "poll interval of idle repositories")
 	fs.StringVar(&f.storeDSN, "store", "memory", `history store: "memory" or "file:<dir>"`)
 	fs.BoolVar(&f.allowRemote, "allow-remote", false, "allow a non-loopback --addr (adds an access token)")
+	fs.StringVar(&f.configPath, "config", "", "versatile-actions.yaml or .json (default: the file in the working directory, if any)")
 	return fs, f
 }
 
@@ -148,6 +150,12 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		token = ""
 		say(stderr, "versatile-actions: no GitHub token and no --repo; showing local runs only")
 	}
+	act, err := loadActions(ctx, f.configPath, ".", stderr)
+	if err != nil {
+		say(stderr, "versatile-actions:", err)
+		return 2
+	}
+	defer act.close()
 	dsn, err := openStore(f.storeDSN)
 	if err != nil {
 		say(stderr, "versatile-actions:", err)
@@ -186,10 +194,15 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	samples := sampleMux{local: localSamples, remote: remoteSamples}
 	eng := engine.New(src, samples)
 	eng.Store = st
+	if err := act.configure(eng); err != nil {
+		say(stderr, "versatile-actions:", err)
+		return 2
+	}
 	poller := live.New(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow})
 	hub := newFleet(poller, f.repos, func(repo string) pollerHub {
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
+		_ = act.configure(e)
 		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: f.fast, Slow: f.slow})
 	})
 	ln, err := net.Listen("tcp", f.addr)
@@ -198,7 +211,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true}
+	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true, Actions: act.cfg}
 	if loopback {
 		opt.HostPort = port
 	} else {

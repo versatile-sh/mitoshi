@@ -1,0 +1,35 @@
+# Example configuration used by the tests.
+thresholds:
+  PAR001: { ratio: 2.5, gap_s: 30 }
+  REG001:
+    pct: 25
+    history_runs: 20
+  SET001: { share: 0.4 }
+disable: [PAR004]
+rules:
+  - id: ORG001
+    title: "Docker build without cache"
+    when: { step_name: "(?i)docker build", duration_s: ">120" }
+    severity: medium
+    action: "Use cache-from"
+  - id: ORG002
+    title: Slow queue on the big runners
+    when:
+      job_name: "^big-"
+      queue_s: ">=90"
+    severity: low
+detectors:
+  - exec: ./bin/my-detector
+    args: ["--fast"]
+sinks:
+  - { type: webhook, url_env: VA_HOOK_URL, on: [failure, regression] }
+  - type: slack
+    url_env: VA_SLACK_URL
+    on:
+      - failure
+      - "finding:high"
+dashboard:
+  panels:
+    - { id: runs, type: runs, span: 8 }
+    - { id: trend, type: trend, repo: acme/app, span: 4 }
+features: { prs: false }

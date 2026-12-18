@@ -194,6 +194,7 @@ type Finding struct {
 	Action      Action            `json:"action"`
 	Links       []string          `json:"links,omitempty"`
 	Untrusted   map[string]string `json:"untrusted,omitempty"`
+	Source      string            `json:"source,omitempty"`
 }
 
 // Coverage says which data sources fed an analysis and which detectors were skipped and why.

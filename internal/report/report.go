@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/versatile-sh/versatile-actions/internal/config"
 	"github.com/versatile-sh/versatile-actions/internal/engine"
 	"github.com/versatile-sh/versatile-actions/internal/github"
 	"github.com/versatile-sh/versatile-actions/internal/model"
@@ -55,7 +56,7 @@ func (e engineViewer) RunView(ctx context.Context, repo string, id int64, attemp
 // Main runs the analyze command and returns the process exit code.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var o options
-	var apiURL string
+	var apiURL, configPath string
 	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.StringVar(&o.format, "format", "json", "output format: json or md")
@@ -63,6 +64,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.comment, "comment", false, "upsert one pull request comment (needs pull-requests: write)")
 	fs.StringVar(&o.failOn, "fail-on", "", "exit 1 when a finding at or above this severity exists")
 	fs.StringVar(&apiURL, "api-url", "", "GitHub API base URL, for GitHub Enterprise Server")
+	fs.StringVar(&configPath, "config", "", "versatile-actions.yaml or .json (default: the file in the working directory, if any)")
 	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
 		o.url, args = args[0], args[1:]
 	}
@@ -75,7 +77,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		extra--
 	}
 	if o.url == "" || extra > 0 {
-		_, _ = fmt.Fprintln(stderr, "usage: versatile-actions analyze <run-url> [--format json|md] [--summary] [--comment] [--fail-on severity] [--api-url url]")
+		_, _ = fmt.Fprintln(stderr, "usage: versatile-actions analyze <run-url> [--format json|md] [--summary] [--comment] [--fail-on severity] [--api-url url] [--config file]")
 		return 2
 	}
 	if err := o.validate(); err != nil {
@@ -94,7 +96,17 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	c := github.NewClient(token, apiURL)
 	src := github.NewSource(c)
-	v := engineViewer{src: src, eng: engine.New(src, sampler.GitHubSamples(c))}
+	cfg, err := config.Open(configPath, ".", os.Getenv)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "versatile-actions: analyze: %v\n", err)
+		return 2
+	}
+	eng := engine.New(src, sampler.GitHubSamples(c))
+	if err := cfg.Configure(eng, nil); err != nil {
+		_, _ = fmt.Fprintf(stderr, "versatile-actions: analyze: %v\n", err)
+		return 2
+	}
+	v := engineViewer{src: src, eng: eng}
 	if err := execute(ctx, o, repo, id, attempt, v, c, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
 		_, _ = fmt.Fprintf(stderr, "versatile-actions: analyze: %v\n", err)
 		return 1

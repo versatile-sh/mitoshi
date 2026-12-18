@@ -159,6 +159,7 @@ export type Finding = {
   savings: { seconds: number | null; usd: number | null; method?: string }
   action: { kind: string; text: string }
   untrusted?: Record<string, string>
+  source?: 'rule' | 'external'
 }
 
 export type Analysis = {

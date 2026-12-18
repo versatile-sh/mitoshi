@@ -29,6 +29,7 @@ type Config struct {
 	OIDC           OIDCConfig      `json:"oidc"`
 	Identity       IdentityConfig  `json:"identity"`
 	PolicyFile     string          `json:"policy_file"`
+	ActionsConfig  string          `json:"actions_config"`
 }
 
 // IdentityConfig selects how people sign in: GitHub OAuth, or a generic OIDC provider linked to a GitHub login.

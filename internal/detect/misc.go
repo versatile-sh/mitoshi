@@ -17,10 +17,12 @@ func (setupOverhead) Needs() []string { return []string{"jobs"} }
 
 func (setupOverhead) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
+	cfg := Resolve(in.Config)
+	minJob, share := Param(cfg, "SET001", "min_job_s", 60), Param(cfg, "SET001", "share", 0.25)
 	var out []model.Finding
 	for _, j := range in.Run.Jobs {
 		jd := JobDurationS(j, now)
-		if jd < 60 {
+		if jd < minJob {
 			continue
 		}
 		var setup float64
@@ -29,12 +31,12 @@ func (setupOverhead) Detect(in model.Input) []model.Finding {
 				setup += StepDurationS(s, now)
 			}
 		}
-		if setup <= 0.25*jd {
+		if setup <= share*jd {
 			continue
 		}
 		f := newFinding(in, "SET001", jobTarget(j), "Setup steps take "+f0(setup/jd*100)+"% of the job", model.SeverityLow, "low")
 		f.JobID = j.ID
-		f.Vs = "job duration " + f0(jd) + " s; rule: setup above 25% of a job of at least 60 s"
+		f.Vs = "job duration " + f0(jd) + " s; rule: setup above " + f0(share*100) + "% of a job of at least " + f0(minJob) + " s"
 		f.Evidence["setup_s"] = metric(setup, "s")
 		f.Evidence["job_s"] = metric(jd, "s")
 		f.Evidence["share"] = metric(setup/jd, "ratio")
@@ -69,11 +71,13 @@ type cacheEntry struct {
 
 func (cacheCost) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
+	cfg := Resolve(in.Config)
+	stepMin, totalMin := Param(cfg, "CAC001", "step_min_s", CacheStepMinS), Param(cfg, "CAC001", "total_min_s", CacheTotalMinS)
 	entries := map[string]*cacheEntry{}
 	for _, j := range CurrentJobs(in.Run) {
 		for _, s := range j.Steps {
 			d := StepDurationS(s, now)
-			if StepKind(s.Name) != KindCache || d < CacheStepMinS {
+			if StepKind(s.Name) != KindCache || d < stepMin {
 				continue
 			}
 			key := family(j) + "|" + normalizeName(s.Name)
@@ -97,7 +101,7 @@ func (cacheCost) Detect(in model.Input) []model.Finding {
 	var out []model.Finding
 	for _, k := range keys {
 		e := entries[k]
-		if e.totalS < CacheTotalMinS {
+		if e.totalS < totalMin {
 			continue
 		}
 		title := "Cache step took " + f0(e.maxS) + " s"
@@ -106,7 +110,7 @@ func (cacheCost) Detect(in model.Input) []model.Finding {
 		}
 		f := newFinding(in, "CAC001", k, title, model.SeverityLow, "low")
 		f.JobID, f.Step = e.worst.ID, e.number
-		f.Vs = "rule: cache step of at least " + f0(CacheStepMinS) + " s and " + f0(CacheTotalMinS) + " s in total, one finding per step name and job group"
+		f.Vs = "rule: cache step of at least " + f0(stepMin) + " s and " + f0(totalMin) + " s in total, one finding per step name and job group"
 		f.Evidence["jobs"] = metric(float64(len(e.jobs)), "count")
 		f.Evidence["step_s"] = metric(e.maxS, "s")
 		f.Evidence["total_step_s"] = metric(e.totalS, "s")

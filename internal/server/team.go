@@ -316,12 +316,23 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if err != nil {
 		log.Warn("repository wildcards not fully expanded", "err", err.Error())
 	}
+	act, err := loadActions(ctx, cfg.ActionsConfig, ".", stderr)
+	if err != nil {
+		say(stderr, "versatile-actions:", err)
+		return 2
+	}
+	defer act.close()
 	eng := engine.New(src, src)
 	eng.Store = st
+	if err := act.configure(eng); err != nil {
+		say(stderr, "versatile-actions:", err)
+		return 2
+	}
 	poller := live.New(live.Options{Repos: repos, Source: src, Engine: eng})
 	hub := newFleet(poller, repos, func(repo string) pollerHub {
 		e := engine.New(src, src)
 		e.Store = st
+		_ = act.configure(e)
 		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
@@ -341,7 +352,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	opt := Options{
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
-		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken,
+		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg,
 	}
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}

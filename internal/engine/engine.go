@@ -30,6 +30,7 @@ type Engine struct {
 	Config      model.Config
 	Now         func() time.Time
 	DiagTimeout time.Duration
+	OnView      func(model.RunView)
 
 	diags  diagCache
 	latest latestSummaries
@@ -122,6 +123,9 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	e.latest.put(run.RunRef, analysis)
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
+	if e.OnView != nil {
+		e.OnView(rv)
+	}
 	return rv, nil
 }
 
