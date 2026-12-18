@@ -30,7 +30,7 @@
 
 ## HTTP API (serve, watch, server)
 
-`GET /api/config`, `/api/runs?repo=`, `/api/run`, `/api/run/analysis` (`format=md|prompt`), `/api/run/samples`, `/api/run/logs`, `/api/run/diagnosis`, `/api/run/graph`, `/api/trends`, `/api/overview`, `/api/prs`, `/api/findings`, `/api/stream` (SSE), `/healthz`, `/metrics`; `POST /api/ingest`, `/api/webhook`. Errors are `application/problem+json`. Reference: [docs/CONTRACT.md](docs/CONTRACT.md#http-api).
+`GET /api/config`, `/api/runs?repo=`, `/api/run`, `/api/run/analysis` (`format=md|prompt`), `/api/run/samples`, `/api/run/logs`, `/api/run/diagnosis`, `/api/run/graph`, `/api/trends`, `/api/overview`, `/api/prs`, `/api/findings`, `/api/me/preferences` (`GET`, `PUT`), `/api/stream` (SSE), `/healthz`, `/metrics`; `POST /api/ingest`, `/api/webhook`. Errors are `application/problem+json`. Reference: [docs/CONTRACT.md](docs/CONTRACT.md#http-api).
 
 ## Configuration
 

@@ -14,6 +14,7 @@ export type ShortcutAction =
   | 'search'
   | 'palette'
   | 'sidebar'
+  | 'browse'
   | 'help'
 
 export type Resolved = { action: ShortcutAction | null; armed: boolean }
@@ -36,6 +37,7 @@ export const resolveKey = (armed: boolean, key: string): Resolved => {
   if (key === 'g') return { action: null, armed: true }
   if (key === '/') return { action: 'search', armed: false }
   if (key === '[') return { action: 'sidebar', armed: false }
+  if (key === 'b') return { action: 'browse', armed: false }
   if (key === '?') return { action: 'help', armed: false }
   return { action: null, armed: false }
 }

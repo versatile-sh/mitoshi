@@ -15,6 +15,12 @@ const rows: Row[] = [
   { keys: ['g', 't'], text: 'Go to Trends' },
   { keys: ['g', 'm'], text: 'Go to Local runs' },
   { keys: ['g', 's'], text: 'Go to Settings' },
+  { keys: ['b'], text: 'Browse the repositories of the organization' },
+  {
+    keys: ['Alt', 'S'],
+    text: 'In the browser, add or remove the highlighted repository from favourites',
+    join: '+',
+  },
   { keys: ['['], text: 'Collapse or expand the sidebar' },
   { keys: ['?'], text: 'Show this sheet' },
   { keys: ['Esc'], text: 'Close a sheet or a menu' },

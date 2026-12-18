@@ -52,7 +52,7 @@ export const ReposPage = () => {
         <thead>
           <tr>
             <th scope="col" className="rp-pin-cell">
-              <span className="visually-hidden">Pin</span>
+              <span className="visually-hidden">Favourite</span>
             </th>
             <Th>Repository</Th>
             <Th>Health</Th>

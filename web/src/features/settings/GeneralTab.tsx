@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
-import { togglePin } from '../../app/uiSlice'
+import { toggleFavourite } from '../../app/workspaceSlice'
 import { Button, Cell, Field, RouteLink } from '../../ui'
 import { Feedback } from './Feedback'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
@@ -12,7 +12,7 @@ import { SERVE_COMMAND } from '../onboarding/snippets'
 const Repos = ({ doc }: { doc: SettingsDoc }) => {
   const saver = useSave()
   const dispatch = useAppDispatch()
-  const pins = useAppSelector((s) => s.ui.pins)
+  const favourites = useAppSelector((s) => s.workspace.prefs.favourites)
   const [name, setName] = useState('')
   const editable = doc.writable && doc.general.canFollow
   const add = async () => {
@@ -64,7 +64,7 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
         ) : (
           <ul className="st-repos">
             {doc.general.repos.map((r) => {
-              const pinned = pins.includes(r)
+              const favourite = favourites.some((f) => f.toLowerCase() === r.toLowerCase())
               return (
                 <li key={r}>
                   <RouteLink className="mono st-repo" to={href({ name: 'runs', repo: r })} title={r}>
@@ -73,10 +73,10 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
                   <Button
                     variant="ghost"
                     icon="star"
-                    className={pinned ? 'pin-btn is-pinned' : 'pin-btn'}
-                    aria-label={pinned ? `Unpin ${r}` : `Pin ${r}`}
-                    aria-pressed={pinned}
-                    onClick={() => dispatch(togglePin(r))}
+                    className={favourite ? 'pin-btn is-pinned' : 'pin-btn'}
+                    aria-label={favourite ? `Remove ${r} from favourites` : `Add ${r} to favourites`}
+                    aria-pressed={favourite}
+                    onClick={() => dispatch(toggleFavourite(r))}
                   />
                   <Button
                     variant="ghost"

@@ -90,6 +90,7 @@ type Server struct {
 	limiter     *limiter
 	authLimit   *limiter
 	denyLimiter *limiter
+	prefLimit   *limiter
 	metrics     *metrics
 	log         *slog.Logger
 	now         func() time.Time
@@ -140,6 +141,7 @@ func New(deps Deps, opt Options) *Server {
 		limiter:     newLimiter(10, 20, deps.Now),
 		authLimit:   newLimiter(authRate, authBurst, deps.Now),
 		denyLimiter: newLimiter(denyAuditRate, denyAuditBurst, deps.Now),
+		prefLimit:   newLimiter(preferencesRate, preferencesBurst, deps.Now),
 		metrics:     newMetrics(),
 		log:         deps.Logger,
 		now:         deps.Now,
@@ -196,6 +198,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/webhook", s.handleWebhook)
 	mux.HandleFunc("POST /api/ingest", s.handleIngest)
 	s.registerSettings(mux)
+	s.registerPreferences(mux)
 	s.mountMCP(mux)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)

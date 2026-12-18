@@ -246,6 +246,10 @@ func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
+	org, ok := orgParam(w, r)
+	if !ok {
+		return
+	}
 	var repos []string
 	if one := r.URL.Query().Get("repo"); one != "" {
 		if !s.canDo(r, one, ActionReadRuns, ActionReadAnalysis) {
@@ -254,7 +258,7 @@ func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
 		}
 		repos = []string{one}
 	} else {
-		for _, repo := range s.configRepos() {
+		for _, repo := range s.configReposIn(org) {
 			if s.canDo(r, repo, ActionReadRuns, ActionReadAnalysis) {
 				repos = append(repos, repo)
 			}
