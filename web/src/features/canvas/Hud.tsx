@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Button } from '../../ui'
 import { Breadcrumb, type Crumb } from './Breadcrumb'
 import type { FullPhase } from './useFullscreen'
@@ -17,6 +18,7 @@ export type HudProps = {
   crumbs: Crumb[]
   phase: FullPhase
   onFull: () => void
+  corner?: ReactNode
 }
 
 const ZoomLabel = ({ vp }: { vp: Viewport }) => {
@@ -47,6 +49,7 @@ export const Hud = ({
   crumbs,
   phase,
   onFull,
+  corner,
 }: HudProps) => (
   <div className="cv-hud" data-cv-ui>
     <div className="cv-tools" data-cv-ui>
@@ -116,5 +119,6 @@ export const Hud = ({
       </Button>
     </div>
     <Breadcrumb crumbs={crumbs} />
+    {corner ? <div className="cv-corner">{corner}</div> : null}
   </div>
 )

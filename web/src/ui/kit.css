@@ -742,3 +742,54 @@
   background: var(--accent-soft);
   color: var(--accent);
 }
+.pill-switch {
+  --pill-pad: 2px;
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: repeat(var(--pill-count), 1fr);
+  flex: none;
+  block-size: var(--control-height);
+  padding: var(--pill-pad);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-round);
+  background: var(--sunken);
+}
+.pill-switch-thumb {
+  position: absolute;
+  inset-block: var(--pill-pad);
+  inset-inline-start: var(--pill-pad);
+  inline-size: calc((100% - 2 * var(--pill-pad)) / var(--pill-count));
+  border-radius: var(--radius-round);
+  background: var(--raised);
+  box-shadow: var(--shadow-key);
+  transform: translateX(calc(var(--pill-index) * 100%));
+  transition: transform var(--duration-settle) var(--ease-settle);
+}
+.pill-switch-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-round);
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-settle);
+}
+.pill-switch-item input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.pill-switch-item.is-active {
+  color: var(--accent);
+}
+.pill-switch-item:has(input[data-keyboard-focus]:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}

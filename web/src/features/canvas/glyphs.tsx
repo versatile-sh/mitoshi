@@ -13,6 +13,7 @@ export type GlyphName =
   | 'collapse-all'
   | 'no-samples'
   | 'canvas'
+  | 'timeline'
   | 'fullscreen'
   | 'exit-full'
 
@@ -60,6 +61,7 @@ const paths: Record<GlyphName, ReactNode> = {
       <path d="M5.5 8H8M8 8V4h2.5M8 8v4h2.5" />
     </>
   ),
+  timeline: <path d="M2 4.5h6M5 8h8M3.5 11.5h7" />,
   fullscreen: <path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" />,
   'exit-full': <path d="M13.5 6.5h-4v-4M9.5 6.5l4-4M2.5 9.5h4v4M6.5 9.5l-4 4" />,
 }
