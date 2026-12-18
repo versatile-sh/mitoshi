@@ -25,12 +25,15 @@ const (
 
 // PlatformConfig holds the team-platform settings; they are read from the server config only, never from a mitoshi.yaml found by name.
 type PlatformConfig struct {
-	Postgres PostgresConfig `json:"postgres"`
-	Queue    QueueConfig    `json:"queue"`
-	Leader   LeaderConfig   `json:"leader"`
-	Bus      BusConfig      `json:"bus"`
-	Blobs    BlobsConfig    `json:"blobs"`
-	Logs     LogsConfig     `json:"logs"`
+	Mode                  string         `json:"mode"`
+	Settings              string         `json:"settings"`
+	SessionKeyPreviousEnv string         `json:"session_key_previous_env"`
+	Postgres              PostgresConfig `json:"postgres"`
+	Queue                 QueueConfig    `json:"queue"`
+	Leader                LeaderConfig   `json:"leader"`
+	Bus                   BusConfig      `json:"bus"`
+	Blobs                 BlobsConfig    `json:"blobs"`
+	Logs                  LogsConfig     `json:"logs"`
 }
 
 // QueueConfig turns the job queue on (off by default) and tunes its workers; zero values select the defaults of the queue package.

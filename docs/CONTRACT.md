@@ -15,7 +15,9 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/engine` | `Engine.View` and `Engine.Summary`, joining source, samples, detectors and view | `model`, `detect`, `view` |
 | `internal/sampler` | The runner sampler (`sample` command) for Linux, macOS and Windows, its wire format, the check-run relay, the OTLP/HTTP push, the artifact file, and the `model.SampleSource` that reads samples back from GitHub | `model`, `github`, `progress` |
 | `internal/progress` | Test-runner adapters that turn `go test -json`, vtc and JUnit output into `model.TestProgress` | `model` |
-| `internal/store` | `model.Store` in memory, in local files and in Postgres (row-level security per tenant); retention | `model`, `platform/pg` |
+| `internal/store` | `model.Store` in memory, in local files and in Postgres (row-level security per tenant); retention; `PGPool` | `model`, `platform/pg` |
+| `internal/platform/state` | Ports and memory and Postgres adapters for sessions, pending sign-ins, identity links, revocations, MCP sessions, webhook de-duplication and device flows; `Sealer`, `Notifier`, the 5 s session cache | `platform/pg`, `store` |
+| `internal/settings` | Versioned settings store (memory, file, Postgres): `Get`, `Put`, `PutAll`, `History`, `Rollback`, `ErrConflict`; the AI policy adapter | `platform/pg`, `ai/policy` |
 | `internal/platform/pg` | Postgres pool, per-transaction tenant scope, dedicated session connection, migration runner and modes | none |
 | `internal/platform/blob` | `Store` port (put, ranged get, head, delete, list, presign), content-addressed tenant keys, the orphan `Sweeper`; adapters `file` and `s3`; the shared contract suite `blobtest` | none (the `s3` adapter is standard library only) |
 | `internal/platform/logs` | Job log excerpt (`Cut`), the `Index` port and `Service` that stores a log in the blob store and indexes it | `model`, `diag`, `platform/blob` |
