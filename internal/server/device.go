@@ -117,7 +117,7 @@ func (d *DeviceFlow) sweep(now time.Time) {
 		}
 	}
 	if len(d.flows) >= maxDeviceFlows {
-		clear(d.flows)
+		evictSoonest(d.flows, func(f *deviceState) time.Time { return f.expires })
 	}
 }
 

@@ -157,7 +157,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `use_ai` | `maintainer`, `admin` |
 | `admin_ai` | `admin` |
 
-**Repository scope** is the intersection of four checks, all on every request: the server allowlist (`repos`), the person's own GitHub read permission, the policy rules (owners, repository globs, topics, visibility, groups) and the repository globs of the person's binding grants. Any failure answers `404`. Admin routes check the action against each tenant (repository owner and `_system`) and pass when one allows it.
+**Repository scope** is the intersection of four checks, all on every request: the server allowlist (`repos`), the person's own GitHub read permission, the policy rules (owners, repository globs, topics, visibility, groups) and the repository globs of the person's binding grants. Any failure answers `404`. Audit routes check `admin_audit` against each tenant (repository owner and `_system`) and list only the tenants that allow it. Global admin routes (bindings, revoke, settings, ingest token, cache, metrics, policy check, compliance) check the action against `_system` only, so an admin whose grants are scoped to one organization's repositories never reaches them; grant the role with no `repos` globs, or write a rule whose resource covers `_system`.
 
 | Route | Authentication | Action | Repository scope | Audited |
 | --- | --- | --- | --- | --- |

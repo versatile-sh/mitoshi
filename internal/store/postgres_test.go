@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -144,5 +145,46 @@ func TestPostgresMigrationsAreIdempotent(t *testing.T) {
 	must(t, err)
 	if strings.Join(versions, ",") != strings.Join(want, ",") {
 		t.Fatalf("versions=%v want %v", versions, want)
+	}
+}
+
+func TestPostgresAppRoleCannotForgePrune(t *testing.T) {
+	p := openAppRoleStore(t)
+	tenant := freshOwner()
+	ctx := WithTenant(context.Background(), tenant)
+	must(t, p.Audit(ctx, model.AuditEntry{T: base, Actor: "x", Action: "y", Target: tenant + "/web"}))
+	err := p.withTenant(ctx, adminTenant, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT set_config('app.audit_prune', 'on', true)"); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, "DELETE FROM audit")
+		return err
+	})
+	if err == nil {
+		t.Fatal("the app role must not delete audit rows even with the prune flag set")
+	}
+	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, "UPDATE audit_head SET seq = 0")
+		return err
+	})
+	if err == nil {
+		t.Fatal("the app role must not rewrite the audit head")
+	}
+}
+
+func TestPostgresPruneAuditHonoursTheFloorAndKeepsTheAnchor(t *testing.T) {
+	p := openAppRoleStore(t)
+	tenant := freshOwner()
+	ctx := WithTenant(context.Background(), tenant)
+	seedAudit(t, p, tenant, 3, time.Date(1991, 1, 1, 0, 0, 0, 0, time.UTC))
+	if _, err := p.PruneAudit(context.Background(), time.Now()); err == nil {
+		t.Fatal("a cutoff inside the retention floor must be refused")
+	}
+	if n, err := p.PruneAudit(context.Background(), time.Date(1992, 1, 1, 0, 0, 0, 0, time.UTC)); err != nil || n < 3 {
+		t.Fatalf("pruned = %d err=%v", n, err)
+	}
+	st, err := VerifyAudit(ctx, p, tenant)
+	if err != nil || !st.OK {
+		t.Fatalf("a fully pruned chain must verify: %+v err=%v", st, err)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
@@ -68,9 +69,26 @@ func (s *Server) auditRequired(w http.ResponseWriter, r *http.Request, ctx conte
 	return false
 }
 
+func signatureShaped(v string) bool {
+	hexSig, ok := strings.CutPrefix(v, "sha256=")
+	return ok && len(hexSig) == 64
+}
+
 func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	if len(s.opt.WebhookSecret) == 0 {
 		writeProblem(w, r, http.StatusNotFound, "not found")
+		return
+	}
+	if !s.limiter.allow(s.clientIP(r)) {
+		w.Header().Set("Retry-After", "1")
+		s.metrics.webhook("rate_limited")
+		writeProblem(w, r, http.StatusTooManyRequests, "rate limited")
+		return
+	}
+	if !signatureShaped(r.Header.Get("X-Hub-Signature-256")) {
+		s.metrics.webhook("bad_signature")
+		s.auditDenied(r, "anonymous", "webhook.denied", "", "reason=bad_signature")
+		writeProblem(w, r, http.StatusUnauthorized, "bad signature")
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxWebhookBody))

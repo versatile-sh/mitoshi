@@ -182,6 +182,13 @@ func scopedTenant(ctx context.Context) (string, bool) {
 	return t, ok
 }
 
+func guardTenant(ctx context.Context, tenant string) error {
+	if t, ok := scopedTenant(ctx); ok && t != tenant {
+		return ErrTenantMismatch
+	}
+	return nil
+}
+
 func tenantForRepo(ctx context.Context, repo string) (string, error) {
 	owner, _, err := splitRepo(repo)
 	if err != nil {

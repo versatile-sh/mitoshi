@@ -18,7 +18,7 @@ Team server only. Every admin endpoint answers `401` without a session and `404`
 
 The answer is `{"entries":[{seq,tenant,t,actor,action,target,detail,decision,prev,hash}],"next":"...","more":true}`. A malformed filter or cursor is `400`.
 
-`GET /api/admin/audit/export?format=csv|ndjson` takes the same filters and streams every match, per tenant, oldest first. It needs both `admin_audit` and `export`, which only the `admin` role holds, and writes an `audit.export` row (format, tenants, filters) to the `_system` chain before the first byte. CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'`. A store failure mid-stream aborts the connection instead of ending a truncated file as if complete.
+`GET /api/admin/audit/export?format=csv|ndjson` takes the same filters and streams every match, per tenant, oldest first. It needs both `admin_audit` and `export`, which only the `admin` role holds, and writes an `audit.export` row (format, tenants, filters) to the `_system` chain before the first byte (a failed audit write refuses the export). CSV cells that start with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'`. A store failure mid-stream aborts the connection instead of ending a truncated file as if complete.
 
 ### What is recorded
 
@@ -42,7 +42,7 @@ Each tenant has its own chain: a row's `hash` is SHA-256 over its `prev` (the pr
 
 What it does not prove: a writer that can rewrite the whole store can recompute every hash. Store `head` outside the server (a ticket, a log line, a second system) at known times; a later chain that no longer contains that head was rewritten. Rows pruned by retention make the first remaining row an anchor (`anchored: true`); its `prev` is trusted, not checked. Rows written before the chain existed are `legacy` and are not covered.
 
-Postgres rows are append-only by trigger. Retention deletes pass only when the sweeper sets `app.audit_prune` inside its transaction, with the admin tenant. Row-level security still isolates tenants.
+Postgres rows are append-only by trigger, and the application role holds no `DELETE` on `audit`. Retention runs through the `audit_prune(cutoff)` function, which executes as the migration role, refuses a cutoff newer than one day and records the highest pruned sequence per tenant. A trigger keeps `audit_head` (newest sequence and hash per tenant) outside the application role's reach (`SELECT` only); `GET /api/admin/audit/verify` compares the walked chain with it, so a truncated tail or a wiped chain is reported, and only rows removed by `audit_prune` are accepted as gone. The memory and file stores have no such anchor. Row-level security still isolates tenants.
 
 ## Retention
 
