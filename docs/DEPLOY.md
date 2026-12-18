@@ -55,6 +55,15 @@ CREATE DATABASE mitoshi OWNER mitoshi_owner;
 
 A migration file named `NNNN_name.notx.sql` runs statement by statement outside a transaction, so it can hold `CREATE INDEX CONCURRENTLY` or a table copy-and-swap. It must be safe to run again (`IF NOT EXISTS`, or its own `BEGIN` … `COMMIT` that also inserts its row into `schema_migrations`). Do not run `.notx.sql` migrations from `auto` on a large table: the pod waits for them.
 
+### Queue, leader election and bus
+
+`platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. None is wired to a duty yet.
+
+- **Session connections.** `LISTEN` and session advisory locks live on one connection. Behind PgBouncer in transaction mode they fail silently, so set `platform.postgres.direct_dsn` to a session-mode or direct endpoint. The bus holds one such connection per pod and the elector one per role it contends for. The queue itself uses the normal pool and works behind a pooler.
+- **Queue.** Table `jobs`, migration `0011_jobs.sql`. It is a *system* table: forced row-level security with a policy that admits only the `_system` and `*` scopes, because its rows hold ids and opaque payloads (at most 64 KiB), never run content. A worker re-enters the job's tenant through the context before it touches tenant data. Delivery is at least once: a worker that dies, or stops heartbeating for `lease_s`, has its job rerun by another worker, so every handler must be idempotent. A failing job retries with exponential backoff (5 s doubling to 1 h) and becomes `dead` after `max_attempts`; dead jobs are kept 14 days. A job that succeeds is deleted. Metrics: `mitoshi_queue_depth{queue,state}`, `mitoshi_queue_job_seconds{kind}`, `mitoshi_queue_dead_total{kind}`.
+- **Leader election.** Losing the connection frees the role at once on the server side, but the old leader notices only at its next health check (at most `retry_s` plus the ping timeout), so a deposed leader can still act for a moment. Leader duties must be idempotent and guarded by a revision. Metric: `mitoshi_leader{role}`.
+- **Bus.** `NOTIFY` is a hint, delivered at most once, only to connected listeners and only when the publishing transaction commits. Payloads carry ids only and are capped at 2 KiB, far below the 8 KB limit of `NOTIFY`. A subscriber always re-reads through its normal authorized path, and treats a `resync` event, sent after the listener reconnects, as "re-read everything". Metrics: `mitoshi_bus_notifications_total{kind}`, `mitoshi_bus_resyncs_total`.
+
 ### Runtime login role
 
 To keep the owner credential out of the pods, run migrations as a job and let the pods connect as a login role that holds no DDL:

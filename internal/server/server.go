@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -55,6 +56,8 @@ type Deps struct {
 	Settings      *SettingsHooks
 	GitHub        func(ctx context.Context) github.Status
 	Identity      func(ctx context.Context, repo string) identityView
+
+	PlatformMetrics func(w io.Writer)
 }
 
 // Options select the mode and the security posture of a Server.
