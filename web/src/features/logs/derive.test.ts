@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { readVariables } from '../../app/variables'
-import { bucketize, extent, facetValues, filterLines, firstLine, narrowByVariables } from './derive'
+import {
+  bucketize,
+  bucketsFromHistogram,
+  extent,
+  facetValues,
+  filterLines,
+  firstLine,
+  narrowByVariables,
+} from './derive'
 import type { LogLine } from './types'
-import { isLogLine, readLogLines } from './types'
+import { isLogLine, readLogLines, readLogSearch } from './types'
 
 const line = (over: Partial<LogLine>): LogLine => ({
   t: '2026-12-18T15:10:00Z',
@@ -98,5 +106,39 @@ describe('readLogLines', () => {
     expect(readLogLines([line({}), { t: 'x' }, null])).toHaveLength(1)
     expect(readLogLines({ nope: true })).toEqual([])
     expect(isLogLine({ ...line({}), level: 'debug' })).toBe(false)
+  })
+})
+
+describe('readLogSearch', () => {
+  it('reads the contract object', () => {
+    const r = readLogSearch({
+      lines: [line({}), { t: 'x' }],
+      total: 40,
+      histogram: [{ t: '2026-12-18T15:00:00Z', count: 3, errors: 1 }, { t: 'bad' }],
+      fields: { job: [{ value: 'test', count: 3 }, { value: 1 }] },
+      coverage: { source: 'cache', runs_scanned: 5, jobs_searched: 4, jobs_not_cached: 1, truncated: false },
+    })
+    expect(r.lines).toHaveLength(1)
+    expect(r.total).toBe(40)
+    expect(r.histogram).toHaveLength(1)
+    expect(r.fields['job']).toEqual([{ value: 'test', count: 3 }])
+    expect(r.coverage).toMatchObject({ jobs_searched: 4, jobs_not_cached: 1 })
+  })
+
+  it('accepts a bare array of lines as the demo fixture', () => {
+    const r = readLogSearch([line({})])
+    expect(r).toMatchObject({ total: 1, histogram: [], fields: {}, coverage: null })
+  })
+})
+
+describe('bucketsFromHistogram', () => {
+  it('maps counts and gives each bucket an end', () => {
+    const b = bucketsFromHistogram([
+      { t: '2026-12-18T15:00:00Z', count: 2, errors: 1 },
+      { t: '2026-12-18T15:01:00Z', count: 0, errors: 0 },
+    ])
+    expect(b.map((x) => x.total)).toEqual([2, 0])
+    expect(b[0]?.to).toBe(b[1]?.from)
+    expect((b[1]?.to ?? 0) - (b[1]?.from ?? 0)).toBe(60000)
   })
 })

@@ -1,6 +1,6 @@
 import type { Variables } from '../../app/variables'
 import { fields, parseQuery, type Field, type Term } from './query'
-import type { LogLine } from './types'
+import type { HistogramBucket, LogLine } from './types'
 
 const lower = (s: string): string => s.toLowerCase()
 
@@ -97,4 +97,16 @@ const pad = (n: number): string => String(n).padStart(2, '0')
 export const timeOfDay = (ms: number, seconds: boolean): string => {
   const d = new Date(ms)
   return `${pad(d.getHours())}:${pad(d.getMinutes())}${seconds ? `:${pad(d.getSeconds())}` : ''}`
+}
+
+/** Turns the server histogram into the buckets the chart draws; the last bucket is as wide as the one before. */
+export const bucketsFromHistogram = (h: HistogramBucket[]): Bucket[] => {
+  const starts = h.map((b) => Date.parse(b.t))
+  const width = starts.length > 1 ? (starts[starts.length - 1] ?? 0) - (starts[starts.length - 2] ?? 0) : 1000
+  return h.map((b, i) => ({
+    from: starts[i] ?? 0,
+    to: starts[i + 1] ?? (starts[i] ?? 0) + width,
+    total: b.count,
+    errors: b.errors,
+  }))
 }

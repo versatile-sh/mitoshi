@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"math"
 	"net/http"
 	"slices"
 	"sync"
@@ -255,6 +256,19 @@ func summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
 	var sum model.OverviewSummary
 	if len(queues) > 0 {
 		sum.QueueP50S = median(queues)
+	}
+	var usd float64
+	for _, runs := range runsOf {
+		for _, rs := range runs {
+			if rs.Status == model.StatusCompleted && rs.CostUSD != nil {
+				usd += *rs.CostUSD
+				sum.CostRuns++
+			}
+		}
+	}
+	if sum.CostRuns > 0 {
+		usd = math.Round(usd*1000) / 1000
+		sum.CostUSD = &usd
 	}
 	return sum
 }

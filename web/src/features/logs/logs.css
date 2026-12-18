@@ -239,3 +239,6 @@
 .logs-example:hover {
   border-color: var(--accent-line);
 }
+.logs-coverage {
+  font-size: var(--text-meta);
+}

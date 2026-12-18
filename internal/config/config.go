@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -63,6 +64,7 @@ type Config struct {
 	Sinks      []notify.Spec
 	Dashboard  Dashboard
 	Features   Features
+	CostPrices map[string]float64
 
 	extra []model.Detector
 }
@@ -274,7 +276,10 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "dashboard", "features")
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "dashboard", "features", "cost")
+	if p, ok := f["cost"]; ok {
+		d.cost(p, c)
+	}
 	if p, ok := f["thresholds"]; ok {
 		d.thresholds(p, c)
 	}
@@ -295,6 +300,27 @@ func (d *decoder) top(root *node, c *Config) {
 	}
 	if p, ok := f["features"]; ok {
 		d.features(p, c)
+	}
+}
+
+func (d *decoder) cost(p pair, c *Config) {
+	f := d.fields(p.val, "cost", "prices")
+	pp, ok := f["prices"]
+	if !ok {
+		return
+	}
+	c.CostPrices = map[string]float64{}
+	for _, kp := range d.fields(pp.val, "cost.prices", keysOf(pp.val)...) {
+		ctx := "cost.prices." + kp.key
+		v, ok := d.number(kp, ctx)
+		if !ok {
+			continue
+		}
+		if v < 0 {
+			d.fail(kp.line, "%s must be >= 0", ctx)
+			continue
+		}
+		c.CostPrices[kp.key] = v
 	}
 }
 
@@ -622,6 +648,7 @@ func (c *Config) Configure(e *engine.Engine, n *notify.Notifier) error {
 	}
 	e.Detectors = ds
 	e.Config = c.Apply(e.Config)
+	e.Prices = cost.New(c.CostPrices)
 	if n != nil {
 		e.OnView = n.Observe
 	}

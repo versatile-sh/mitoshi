@@ -11,14 +11,14 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 
 export const InsightsPage = () => {
   const { data, isLoading, isError, error, refetch } = useInsights()
-  const groups = useMemo(() => groupByDetector(data?.findings ?? []), [data])
+  const groups = useMemo(() => groupByDetector(data?.groups ?? []), [data])
   const totals = totalsOf(groups)
-  const analysed = data?.analysed ?? 0
+  const analysed = data?.coverage.runs_analysed ?? 0
   const subtitle = isLoading
-    ? 'Reading the latest analysed runs.'
+    ? 'Reading the analysed runs.'
     : totals.findings === 0
-      ? `No findings in the last ${plural(analysed, 'analysed run', 'analysed runs')}.`
-      : `${plural(totals.findings, 'finding', 'findings')} across ${plural(totals.detectors, 'detector', 'detectors')} in the last ${plural(analysed, 'analysed run', 'analysed runs')}${totals.seconds > 0 ? `, could save ${duration(totals.seconds)}` : ''}.`
+      ? `No findings in ${plural(analysed, 'analysed run', 'analysed runs')} of the selected range.`
+      : `${plural(totals.findings, 'finding', 'findings')} across ${plural(totals.detectors, 'detector', 'detectors')} in ${plural(analysed, 'analysed run', 'analysed runs')}${totals.seconds > 0 ? `, could save ${duration(totals.seconds)}` : ''}.`
 
   return (
     <Page title="Insights" subtitle={subtitle} width="full">

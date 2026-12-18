@@ -163,6 +163,7 @@ type RunSummary struct {
 	Findings    int        `json:"findings"`
 	TopSeverity string     `json:"top_severity,omitempty"`
 	Trend       *Trend     `json:"trend,omitempty"`
+	CostUSD     *float64   `json:"cost_usd"`
 }
 
 // Event is one line of the live NDJSON stream and one message of the SSE stream.
