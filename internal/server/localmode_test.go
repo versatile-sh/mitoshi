@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/versatile-actions/internal/local"
 	"github.com/versatile-sh/versatile-actions/internal/model"
 )
 
@@ -110,7 +111,7 @@ func TestPublishTokenPrivateAndRemoved(t *testing.T) {
 
 func TestTokenDirFallbackUsesUID(t *testing.T) {
 	t.Parallel()
-	got := tokenDir(func(string) string { return "" }, 42)
+	got := local.IngestTokenDir(func(string) string { return "" }, 42)
 	if filepath.Base(got) != "versatile-actions-42" || filepath.Dir(got) != os.TempDir() {
 		t.Fatalf("fallback = %q", got)
 	}
@@ -279,5 +280,100 @@ func TestFleetCapsFollowedRepos(t *testing.T) {
 	}
 	if added != maxFollowed {
 		t.Fatalf("added = %d", added)
+	}
+}
+
+func TestMixedCaseLocalRepoResolves(t *testing.T) {
+	t.Parallel()
+	hub := newFakeHub()
+	hub.runs["local/myapp"] = []model.RunSummary{{RunRef: model.RunRef{ID: 1}}}
+	s := New(Deps{Hub: hub, UI: testUI}, Options{Mode: ModeLocal, LocalRuns: true})
+	rec := do(s.Handler(), http.MethodGet, "/api/runs?repo=local/MyApp", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"id":1`) {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestFleetRoutesMixedCaseLocalRepo(t *testing.T) {
+	t.Parallel()
+	base := newFakeHub()
+	extra := &fakePoller{fakeHub: newFakeHub(), ran: make(chan struct{})}
+	extra.runs["local/myapp"] = []model.RunSummary{{RunRef: model.RunRef{ID: 9}}}
+	f := newFleet(base, nil, func(string) pollerHub { return extra })
+	if !f.Add("local/MyApp") || f.Add("local/myapp") {
+		t.Fatal("mixed-case repo must be followed once")
+	}
+	if got := f.Runs("local/MyApp"); len(got) != 1 || got[0].ID != 9 {
+		t.Fatalf("runs = %v", got)
+	}
+	if got := f.Repos(); len(got) != 1 || got[0] != "local/myapp" {
+		t.Fatalf("repos = %v", got)
+	}
+}
+
+func TestDisabledSourceFailsClosed(t *testing.T) {
+	t.Parallel()
+	var src model.Source = disabledSource{}
+	if _, err := src.ListRuns(context.Background(), "o/r", model.ListOptions{}); err == nil {
+		t.Fatal("disabled source listed runs")
+	}
+	mux := sourceMux{local: tagSource{tag: "local", calls: &[]string{}, mu: &sync.Mutex{}}, remote: src}
+	if _, err := mux.ListRuns(context.Background(), "o/r", model.ListOptions{}); err == nil {
+		t.Fatal("remote repo must fail without a token")
+	}
+	if _, err := mux.ListRuns(context.Background(), "local/app", model.ListOptions{}); err != nil {
+		t.Fatalf("local repo failed: %v", err)
+	}
+}
+
+func TestConfigWorksWithoutRepos(t *testing.T) {
+	t.Parallel()
+	s := New(Deps{Hub: newFakeHub(), UI: testUI, ExtraRepos: func() []string { return nil }}, Options{Mode: ModeLocal, LocalRuns: true})
+	rec := do(s.Handler(), http.MethodGet, "/api/config", nil)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"repos":[]`) {
+		t.Fatalf("config = %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+type lockedBuf struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *lockedBuf) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *lockedBuf) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+func TestServeLocalOnlyWithoutToken(t *testing.T) {
+	t.Setenv("VERSATILE_ACTIONS_TOKEN", "")
+	t.Setenv("GH_TOKEN", "")
+	t.Setenv("GITHUB_TOKEN", "")
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	ctx, cancel := context.WithCancel(context.Background())
+	out, errb := &lockedBuf{}, &lockedBuf{}
+	done := make(chan int, 1)
+	go func() {
+		done <- MainServe(ctx, []string{"--addr", "127.0.0.1:0", "--open=false"}, out, errb)
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for !strings.Contains(out.String(), "listening on") && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	cancel()
+	if code := <-done; code != 0 {
+		t.Fatalf("exit %d: %s", code, errb.String())
+	}
+	if !strings.Contains(errb.String(), "local runs only") {
+		t.Fatalf("notice missing: %q", errb.String())
 	}
 }

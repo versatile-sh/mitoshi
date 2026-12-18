@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -360,7 +361,7 @@ func TestDetectGit(t *testing.T) {
 		return "", fmt.Errorf("unexpected")
 	}
 	got := detectGit("/home/dev/My Project/sub", fake)
-	if got.Repo != "local/My-Project" || got.Branch != "feat/x" || got.SHA != "abc123" {
+	if got.Repo != "local/my-project" || got.Branch != "feat/x" || got.SHA != "abc123" {
 		t.Fatalf("git = %+v", got)
 	}
 	none := detectGit("/tmp/plain", func(string, ...string) (string, error) { return "", fmt.Errorf("not a repo") })
@@ -417,5 +418,61 @@ func TestBuildPlan(t *testing.T) {
 	}
 	if _, err := buildPlan(options{}, "/w", read); err == nil {
 		t.Fatal("empty plan accepted")
+	}
+}
+
+func TestNormalizeRepo(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"local/MyApp": "local/myapp",
+		"Local/MyApp": "local/myapp",
+		"local/app":   "local/app",
+		"Acme/Repo":   "Acme/Repo",
+		"localx/Repo": "localx/Repo",
+		"":            "",
+	} {
+		if got := NormalizeRepo(in); got != want {
+			t.Errorf("NormalizeRepo(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestDetectGitLowercasesName(t *testing.T) {
+	t.Parallel()
+	got := detectGit("/tmp/MyApp", func(string, ...string) (string, error) { return "", fmt.Errorf("not a repo") })
+	if got.Repo != "local/myapp" {
+		t.Fatalf("repo = %q", got.Repo)
+	}
+}
+
+func TestIngestTokenPathFallsBackToTempDir(t *testing.T) {
+	t.Parallel()
+	none := func(string) string { return "" }
+	want := filepath.Join(os.TempDir(), "versatile-actions-7", "ingest-token")
+	if got := IngestTokenPath(none, 7); got != want {
+		t.Fatalf("fallback = %q, want %q", got, want)
+	}
+	xdg := func(k string) string {
+		if k == "XDG_RUNTIME_DIR" {
+			return "/run/user/7"
+		}
+		return ""
+	}
+	if got := IngestTokenPath(xdg, 7); got != "/run/user/7/versatile-actions/ingest-token" {
+		t.Fatalf("xdg = %q", got)
+	}
+}
+
+func TestResolveTokenReadsTempFallback(t *testing.T) {
+	t.Parallel()
+	none := func(string) string { return "" }
+	read := func(p string) ([]byte, error) {
+		if p != TokenFile(none) {
+			return nil, os.ErrNotExist
+		}
+		return []byte("fallback\n"), nil
+	}
+	if got := ResolveToken("", none, read); got != "fallback" {
+		t.Fatalf("token = %q", got)
 	}
 }

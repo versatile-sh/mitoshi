@@ -81,13 +81,22 @@ func ValidateServer(raw string) (string, error) {
 	return strings.TrimRight(u.String(), "/"), nil
 }
 
-// TokenFile is where the local server publishes its ingest token for this user.
-func TokenFile(getenv func(string) string) string {
-	dir := getenv("XDG_RUNTIME_DIR")
-	if dir == "" {
-		return ""
+// IngestTokenDir is the private directory of the ingest token: under XDG_RUNTIME_DIR, else a per-uid directory in the temp dir.
+func IngestTokenDir(getenv func(string) string, uid int) string {
+	if xdg := getenv("XDG_RUNTIME_DIR"); xdg != "" {
+		return filepath.Join(xdg, "versatile-actions")
 	}
-	return filepath.Join(dir, "versatile-actions", "ingest-token")
+	return filepath.Join(os.TempDir(), fmt.Sprintf("versatile-actions-%d", uid))
+}
+
+// IngestTokenPath is where the local server publishes its ingest token for the user with this uid.
+func IngestTokenPath(getenv func(string) string, uid int) string {
+	return filepath.Join(IngestTokenDir(getenv, uid), "ingest-token")
+}
+
+// TokenFile is where the local server publishes its ingest token for the current user.
+func TokenFile(getenv func(string) string) string {
+	return IngestTokenPath(getenv, os.Getuid())
 }
 
 // ResolveToken returns the flag value, then VERSATILE_ACTIONS_INGEST_TOKEN, then the token file; empty when none exists.
@@ -98,11 +107,7 @@ func ResolveToken(flagValue string, getenv func(string) string, readFile func(st
 	if t := getenv(sampler.IngestTokenEnv); t != "" {
 		return t
 	}
-	path := TokenFile(getenv)
-	if path == "" {
-		return ""
-	}
-	raw, err := readFile(path)
+	raw, err := readFile(TokenFile(getenv))
 	if err != nil {
 		return ""
 	}

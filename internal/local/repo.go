@@ -32,11 +32,19 @@ func safeName(s string) string {
 			b.WriteByte('-')
 		}
 	}
-	out := strings.Trim(b.String(), ".-")
+	out := strings.ToLower(strings.Trim(b.String(), ".-"))
 	if out == "" || len(out) > 100 {
 		return "workspace"
 	}
 	return out
+}
+
+// NormalizeRepo lowercases a local/ repository name, the form the file store keeps; other repositories are returned unchanged.
+func NormalizeRepo(repo string) string {
+	if len(repo) > len(Provider) && strings.EqualFold(repo[:len(Provider)+1], Provider+"/") {
+		return strings.ToLower(repo)
+	}
+	return repo
 }
 
 func detectGit(dir string, git gitRunner) GitInfo {

@@ -165,6 +165,9 @@ func (s *Server) Handler() http.Handler {
 	if s.opt.HostPort != "" {
 		h = hostGuard(s.opt.HostPort, h)
 	}
+	if s.opt.LocalRuns {
+		h = normalizeLocalRepo(h)
+	}
 	h = s.instrument(h)
 	return secureHeaders(h)
 }

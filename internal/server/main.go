@@ -20,6 +20,7 @@ import (
 	"github.com/versatile-sh/versatile-actions/internal/github"
 	"github.com/versatile-sh/versatile-actions/internal/live"
 	"github.com/versatile-sh/versatile-actions/internal/local"
+	"github.com/versatile-sh/versatile-actions/internal/model"
 	"github.com/versatile-sh/versatile-actions/internal/sampler"
 	"github.com/versatile-sh/versatile-actions/internal/store"
 )
@@ -79,8 +80,8 @@ func MainServe(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	if err != nil {
 		return 2
 	}
-	if len(rest) > 0 || len(f.repos) == 0 {
-		say(stderr, "versatile-actions serve: at least one --repo owner/name is required")
+	if len(rest) > 0 {
+		say(stderr, "usage: versatile-actions serve [--repo owner/name]...")
 		return 2
 	}
 	return runLocal(ctx, f, "", stdout, stderr)
@@ -140,8 +141,12 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}
 	token, err := github.Token(ctx)
 	if err != nil {
-		say(stderr, "versatile-actions: no GitHub token found; set VERSATILE_ACTIONS_TOKEN or run gh auth login")
-		return 1
+		if len(f.repos) > 0 {
+			say(stderr, "versatile-actions: no GitHub token found; set VERSATILE_ACTIONS_TOKEN or run gh auth login")
+			return 1
+		}
+		token = ""
+		say(stderr, "versatile-actions: no GitHub token and no --repo; showing local runs only")
 	}
 	dsn, err := openStore(f.storeDSN)
 	if err != nil {
@@ -166,11 +171,17 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	defer func() { _ = lst.Close() }()
-	client := github.NewClient(token, f.apiURL)
 	localSrc := local.NewSourceFromDSN(localDSN)
 	localSamples := local.NewSampleSourceFromDSN(localDSN)
-	src := sourceMux{local: localSrc, remote: github.NewSource(client)}
-	samples := sampleMux{local: localSamples, remote: sampler.GitHubSamples(client)}
+	var remoteSrc model.Source = disabledSource{}
+	var remoteSamples model.SampleSource = disabledSource{}
+	var rate func() int
+	if token != "" {
+		client := github.NewClient(token, f.apiURL)
+		remoteSrc, remoteSamples, rate = github.NewSource(client), sampler.GitHubSamples(client), client.RateRemaining
+	}
+	src := sourceMux{local: localSrc, remote: remoteSrc}
+	samples := sampleMux{local: localSamples, remote: remoteSamples}
 	eng := engine.New(src, samples)
 	eng.Store = st
 	poller := live.New(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow})
@@ -192,7 +203,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		opt.AccessToken = randomToken(24)
 	}
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: client.RateRemaining,
+		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate,
 		Logger: newLogger(stderr), LocalStore: lst, ExtraRepos: hub.Repos,
 	}, opt)
 	log := newLogger(stderr)

@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/versatile-actions/internal/local"
 	"github.com/versatile-sh/versatile-actions/internal/model"
 )
 
@@ -43,6 +44,7 @@ func newFleet(base Hub, baseRepos []string, mk func(repo string) pollerHub) *fle
 }
 
 func (f *fleet) Add(repo string) bool {
+	repo = local.NormalizeRepo(repo)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.known[repo]; ok || len(f.extra) >= maxFollowed {
@@ -96,7 +98,7 @@ func (f *fleet) Repos() []string {
 func (f *fleet) hubFor(repo string) Hub {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if h, ok := f.extra[repo]; ok {
+	if h, ok := f.extra[local.NormalizeRepo(repo)]; ok {
 		return h
 	}
 	return f.base

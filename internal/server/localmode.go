@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,7 +67,7 @@ func localRepoLister(stateDir string) func(context.Context) ([]string, error) {
 		}
 		var out []string
 		for _, e := range entries {
-			repo := local.Provider + "/" + e.Name()
+			repo := local.NormalizeRepo(local.Provider + "/" + e.Name())
 			if e.IsDir() && validRepo(repo) {
 				out = append(out, repo)
 			}
@@ -75,11 +76,39 @@ func localRepoLister(stateDir string) func(context.Context) ([]string, error) {
 	}
 }
 
-func tokenDir(getenv func(string) string, uid int) string {
-	if xdg := getenv("XDG_RUNTIME_DIR"); xdg != "" {
-		return filepath.Join(xdg, "versatile-actions")
-	}
-	return filepath.Join(os.TempDir(), fmt.Sprintf("versatile-actions-%d", uid))
+func normalizeLocalRepo(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if repo := q.Get("repo"); repo != "" {
+			if n := local.NormalizeRepo(repo); n != repo {
+				q.Set("repo", n)
+				r.URL.RawQuery = q.Encode()
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+var errGitHubDisabled = errors.New("github source disabled: no token")
+
+type disabledSource struct{}
+
+func (disabledSource) Provider() string { return "github" }
+
+func (disabledSource) ListRuns(context.Context, string, model.ListOptions) ([]model.Run, error) {
+	return nil, errGitHubDisabled
+}
+
+func (disabledSource) GetRun(context.Context, string, int64, int) (model.Run, error) {
+	return model.Run{}, errGitHubDisabled
+}
+
+func (disabledSource) History(context.Context, model.Run, int) ([]model.Run, error) {
+	return nil, errGitHubDisabled
+}
+
+func (disabledSource) Samples(context.Context, model.Run) (map[int64][]model.Sample, error) {
+	return nil, errGitHubDisabled
 }
 
 func privateDir(dir string) error {
@@ -102,7 +131,7 @@ func privateDir(dir string) error {
 }
 
 func publishToken(getenv func(string) string, uid int, token string) (string, func(), error) {
-	dir := tokenDir(getenv, uid)
+	dir := local.IngestTokenDir(getenv, uid)
 	if err := privateDir(dir); err != nil {
 		return "", func() {}, err
 	}

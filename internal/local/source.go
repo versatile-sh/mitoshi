@@ -47,7 +47,7 @@ func (s *source) ListRuns(ctx context.Context, repo string, opt model.ListOption
 		return nil, err
 	}
 	defer done()
-	return localRuns(ctx, st, repo, opt)
+	return localRuns(ctx, st, NormalizeRepo(repo), opt)
 }
 
 func localRuns(ctx context.Context, st model.Store, repo string, opt model.ListOptions) ([]model.Run, error) {
@@ -73,7 +73,7 @@ func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int)
 	if attempt <= 0 {
 		attempt = 1
 	}
-	r, ok, err := st.GetRun(ctx, model.RunRef{Provider: Provider, Repo: repo, ID: id, Attempt: attempt})
+	r, ok, err := st.GetRun(ctx, model.RunRef{Provider: Provider, Repo: NormalizeRepo(repo), ID: id, Attempt: attempt})
 	if err != nil {
 		return model.Run{}, err
 	}
@@ -93,7 +93,7 @@ func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run
 		return nil, err
 	}
 	defer done()
-	all, err := localRuns(ctx, st, run.Repo, model.ListOptions{Limit: listCap})
+	all, err := localRuns(ctx, st, NormalizeRepo(run.Repo), model.ListOptions{Limit: listCap})
 	if err != nil {
 		return nil, err
 	}
