@@ -36,6 +36,12 @@ export default defineConfig({
       'typescript/consistent-type-definitions': ['error', 'type'],
       'typescript/no-floating-promises': 'error',
     },
+    overrides: [
+      {
+        files: ['src/shell/useOverflowGuard.ts'],
+        rules: { 'no-console': ['error', { allow: ['warn'] }] },
+      },
+    ],
     options: { typeAware: true, typeCheck: true },
   },
   fmt: {

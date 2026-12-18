@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { timeLabel, useTimeRange } from '../../app/range'
-import { Cell, Page, Segmented, Skeleton } from '../../ui'
+import { Cell, Page, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestPipelines } from './Attention'
@@ -15,9 +15,10 @@ type View = 'fleet' | 'dashboard'
 
 const Dashboard = () => {
   const { data: panels, isLoading } = usePanelsQuery()
-  if (isLoading)
+  const first = useFirstLoad(isLoading, panels !== undefined)
+  if (first)
     return (
-      <Cell title="Dashboard">
+      <Cell title="Dashboard" body="list">
         <Skeleton lines={6} />
       </Cell>
     )

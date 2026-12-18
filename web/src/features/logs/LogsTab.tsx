@@ -3,7 +3,7 @@ import { useConfig } from '../../app/config'
 import { rangeSeconds, useTimeRange } from '../../app/range'
 import { replaceSearch, useSearch } from '../../app/urlState'
 import { useVariables } from '../../app/variables'
-import { Button, Cell, Empty, ErrorState, Skeleton } from '../../ui'
+import { Button, Cell, Empty, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { useLogs } from './api'
 import {
   bucketize,
@@ -73,6 +73,7 @@ export const LogsTab = () => {
   const { data, isLoading, isFetching, error, refetch } = useLogs(
     scope ? `${query} repo:${scope}`.trim() : query,
   )
+  const first = useFirstLoad(isLoading, data !== undefined)
   const [shown, setShown] = useState(PAGE)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
 
@@ -131,6 +132,7 @@ export const LogsTab = () => {
         <>
           <Cell
             id="logs-histogram"
+            body="chart"
             title="Matching lines over time"
             info="Lines that match the query, grouped in equal time buckets. The red part of a bar is the share of error lines."
             meta={`${total} lines · ${errors} errors`}
@@ -140,17 +142,18 @@ export const LogsTab = () => {
               errors: b.errors,
             }))}
           >
-            {isLoading ? <Skeleton lines={3} /> : <Histogram buckets={buckets} total={total} />}
+            {first ? <Skeleton lines={3} /> : <Histogram buckets={buckets} total={total} />}
           </Cell>
           <div className="logs-body">
             <Cell
               id="logs-fields"
+              body="list"
               scroll
               title="Fields"
               info="The most frequent values of each field among the matching lines. Click a value to add it to the query, click it again to remove it."
               data={lines.slice(0, PAGE)}
             >
-              {isLoading ? (
+              {first ? (
                 <Skeleton lines={6} />
               ) : (
                 <Facets facets={facets} query={query} onToggle={toggleField} />
@@ -158,17 +161,18 @@ export const LogsTab = () => {
             </Cell>
             <Cell
               id="logs-lines"
+              body="list"
               scroll
               title="Lines"
               info="Newest first. Select a line to see its full text and the run it came from."
               meta={
-                isLoading
+                first
                   ? undefined
                   : `${lines.length} lines${lines.length > shown ? ` · showing first ${shown}` : ''}${isFetching ? ' · updating' : ''}`
               }
               data={visible}
             >
-              {isLoading ? (
+              {first ? (
                 <Skeleton lines={8} />
               ) : lines.length === 0 ? (
                 <Examples />

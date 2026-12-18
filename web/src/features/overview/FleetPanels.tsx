@@ -4,7 +4,7 @@ import { timeLabel, useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
 import { useVariables, matchesRepo } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
-import { Cell, Empty, ErrorState, Skeleton, Sparkline } from '../../ui'
+import { Cell, Empty, ErrorState, Skeleton, Sparkline, useFirstLoad } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { Chart, bucketTime } from '../trends/charts'
 import { bucketsFor, summarize } from '../trends/derive'
@@ -66,6 +66,7 @@ const RepoTile = ({ card }: { card: RepoCardData }) => {
 /** One tile per followed repository, worst health first; each opens the repository. */
 export const RepoHealth = () => {
   const { data, isLoading, isError, error, refetch } = useOverview()
+  const first = useFirstLoad(isLoading, data !== undefined)
   const vars = useVariables()
   const repos = useMemo(
     () =>
@@ -77,6 +78,8 @@ export const RepoHealth = () => {
   return (
     <Cell
       id="home-health"
+      body="list"
+      stale={isError && data !== undefined}
       title="Health by repository"
       info="Every followed repository with its success rate and median duration over 7 days, failures of the last 24 hours and its recent runs. Worst health first. Select one to open it."
       meta={data ? `${repos.length} repositories` : undefined}
@@ -84,9 +87,9 @@ export const RepoHealth = () => {
       scroll
       data={repos}
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={6} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : repos.length === 0 ? (
         <Empty title="No repository followed yet">
@@ -107,7 +110,8 @@ export const RepoHealth = () => {
 export const FleetFailureRate = () => {
   const { mode } = useConfig()
   const time = useTimeRange()
-  const { runs, isLoading, isError, error, refetch } = useFleetRuns()
+  const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
+  const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
   const { buckets, sizeMs } = useMemo(
     () => bucketsFor(runs, time, mode !== 'demo', Date.now()),
@@ -117,6 +121,8 @@ export const FleetFailureRate = () => {
   return (
     <Cell
       id="home-failure-rate"
+      body="chart"
+      stale={isError && data !== undefined}
       title="Failure rate"
       info="Failed and timed-out runs over finished runs of every followed repository, per interval of the selected range. Cancelled runs are left out."
       meta={`${pct(summary.failureRate, 0)} over ${timeLabel(time).toLowerCase()}`}
@@ -128,9 +134,9 @@ export const FleetFailureRate = () => {
         failed: b.failed,
       }))}
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={5} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : summary.finished === 0 ? (
         <Empty title="No finished runs in this range">

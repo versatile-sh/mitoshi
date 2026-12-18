@@ -80,7 +80,8 @@ export const TimeRangePicker = () => {
   return (
     <Popover
       label="Time range"
-      title={timeLabel(time)}
+      tip={timeLabel(time)}
+      tipPlacement="below"
       placement="end"
       triggerClassName="topbar-btn"
       trigger={

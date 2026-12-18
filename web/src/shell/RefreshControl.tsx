@@ -1,6 +1,6 @@
 import { useConfig } from '../app/config'
 import { refreshIntervals, refreshLabel, setRefresh, useRefresh, isRefresh } from '../app/refresh'
-import { Button, Picker } from '../ui'
+import { Button, Picker, Tooltip } from '../ui'
 import { defaultRefresh, useAnyFetching, useRefreshNow } from './refresh'
 
 export const RefreshControl = () => {
@@ -10,18 +10,23 @@ export const RefreshControl = () => {
   const fetching = useAnyFetching()
   return (
     <div className="refresh">
-      <Button
-        variant="ghost"
-        icon="refresh"
-        aria-label="Refresh now"
-        title="Refresh now"
-        className={fetching ? 'is-spinning' : ''}
-        aria-busy={fetching}
-        onClick={refreshNow}
-      />
+      <Tooltip title="Refresh now" placement="below">
+        {(bind) => (
+          <Button
+            {...bind}
+            variant="ghost"
+            icon="refresh"
+            aria-label="Refresh now"
+            className={fetching ? 'is-spinning' : ''}
+            aria-busy={fetching}
+            onClick={refreshNow}
+          />
+        )}
+      </Tooltip>
       <Picker
         label="Refresh interval"
-        title={interval === 'off' ? 'Auto refresh is off' : `Refreshes every ${refreshLabel[interval]}`}
+        tip={interval === 'off' ? 'Auto refresh is off' : `Refreshes every ${refreshLabel[interval]}`}
+        tipPlacement="below"
         triggerClassName="topbar-btn"
         placement="end"
         value={interval}

@@ -4,7 +4,17 @@ import { href } from '../../app/route'
 import { duration, pct, relative, signedPct, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Cell, Empty, ErrorState, Icon, Skeleton, Stat, StatusIcon, type StatTone } from '../../ui'
+import {
+  Cell,
+  Empty,
+  ErrorState,
+  Icon,
+  Skeleton,
+  Stat,
+  StatusIcon,
+  type StatTone,
+  useFirstLoad,
+} from '../../ui'
 import { isFailed, newestFirst } from '../fleet/derive'
 import { useOverview } from '../overview/api'
 import { RunsTable } from '../runs/RunsTable'
@@ -68,16 +78,17 @@ const Slowest = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
 /** The repository at a glance: headline numbers of the range, the latest runs and what needs attention. */
 export const OverviewTab = ({ repo }: { repo: string }) => {
   const time = useTimeRange()
-  const { runs, isLoading, isError, error, refetch } = useRepoRuns(repo, false)
+  const { data, runs, isLoading, isError, error, refetch } = useRepoRuns(repo, false)
+  const first = useFirstLoad(isLoading, data !== undefined)
   const { data: overview } = useOverview()
   const card = overview?.repos.find((r) => r.repo === repo)
   const s = useMemo(() => summarize(runs), [runs])
   const recent = useMemo(() => newestFirst(runs).slice(0, RECENT), [runs])
   const range = timeLabel(time).toLowerCase()
 
-  if (isError)
+  if (isError && data === undefined)
     return (
-      <Cell id="repo-overview-error" title="Overview">
+      <Cell id="repo-overview-error" title="Overview" body="list">
         <ErrorState error={error} onRetry={() => void refetch()} />
       </Cell>
     )
@@ -89,14 +100,14 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           id="repo-runs"
           title="Runs"
           info="Workflow runs of this repository that started in the selected time range."
-          value={isLoading ? '–' : String(s.runs)}
+          value={first ? '–' : String(s.runs)}
           sub={`${s.finished} finished, ${s.failed} failed`}
         />
         <Stat
           id="repo-failure-rate"
           title="Failure rate"
           info="Failed and timed-out runs as a share of the runs that finished in the range."
-          value={isLoading ? '–' : pct(s.failureRate, 0)}
+          value={first ? '–' : pct(s.failureRate, 0)}
           tone={rateTone(s.failureRate)}
           sub={range}
         />
@@ -104,7 +115,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           id="repo-p50"
           title="Median duration"
           info="Half of the finished runs complete faster than this. The arrow is the move against the week before."
-          value={isLoading ? '–' : duration(s.p50)}
+          value={first ? '–' : duration(s.p50)}
           sub={`p95 ${duration(s.p95)}`}
           {...(trend !== null && Math.abs(trend) >= 2
             ? {
@@ -120,28 +131,30 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           id="repo-queue"
           title="Queue time"
           info="Median wait between a run being queued and a runner picking it up."
-          value={isLoading ? '–' : duration(s.queueP50)}
+          value={first ? '–' : duration(s.queueP50)}
           sub="p50 wait for a runner"
         />
         <Stat
           id="repo-cost"
           title="Cost"
           info="Estimated billed runner cost of the runs in the range, from list prices."
-          value={isLoading ? '–' : usd(s.costUsd)}
+          value={first ? '–' : usd(s.costUsd)}
           sub="estimated, list price"
         />
       </div>
       <div className="scope-panels">
         <Cell
           id="repo-recent"
+          body="list"
+          stale={isError && data !== undefined}
           title="Recent runs"
           info="The newest runs of this repository in the selected range."
-          meta={isLoading ? undefined : `${recent.length} of ${runs.length}`}
+          meta={first ? undefined : `${recent.length} of ${runs.length}`}
           actions={<a href={href({ name: 'repo', repo, tab: 'pipelines' })}>All pipelines</a>}
           scroll
           data={recent}
         >
-          {isLoading ? (
+          {first ? (
             <Skeleton lines={6} />
           ) : recent.length === 0 ? (
             <Empty title="No runs in this range">
@@ -153,12 +166,14 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
         </Cell>
         <Cell
           id="repo-attention"
+          body="list"
+          stale={isError && data !== undefined}
           title="Needs attention"
           info="The newest failures and the slowest workflows of the range."
           scroll
           data={{ failures: runs.filter(isFailed).length, slowest: workflowStats(runs).slice(0, 3) }}
         >
-          {isLoading ? (
+          {first ? (
             <Skeleton lines={6} />
           ) : (
             <div className="scope-attention">

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { href } from '../../app/route'
-import { Badge, Cell, Empty, ErrorState, Skeleton } from '../../ui'
+import { Badge, Cell, Empty, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { kindLabel } from '../diagnosis/derive'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures } from '../fleet/derive'
@@ -14,20 +14,24 @@ const LIMIT = 20
 
 /** Failed runs of the open repository and the causes found in their logs. */
 export const FailuresTab = () => {
-  const { runs, isLoading, isError, error, refetch } = useFleetRuns()
+  const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
+  const first = useFirstLoad(isLoading, data !== undefined)
   const diagnosis = useFailureDiagnosis()
   const causes = useMemo(() => groupCauses(diagnosis.results), [diagnosis.results])
   const failures = useMemo(() => recentFailures(runs, LIMIT), [runs])
+  const firstDiagnosis = useFirstLoad(diagnosis.isLoading, causes.length > 0 || diagnosis.runs > 0)
   const failedTotal = useMemo(() => recentFailures(runs, runs.length).length, [runs])
 
   return (
     <div className="failures-body">
       <Cell
         id="failures-recent"
+        body="list"
+        stale={isError && data !== undefined}
         scroll
         title="Recent failures"
         info="Runs that failed or timed out, newest first, for the repositories, workflows and time range selected above."
-        meta={isLoading ? undefined : `${failures.length} of ${failedTotal}`}
+        meta={first ? undefined : `${failures.length} of ${failedTotal}`}
         data={failures.map((r) => ({
           repo: r.repo,
           run: r.id,
@@ -38,9 +42,9 @@ export const FailuresTab = () => {
           findings: r.findings,
         }))}
       >
-        {isError ? (
+        {isError && data === undefined ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
-        ) : isLoading ? (
+        ) : first ? (
           <Skeleton lines={8} />
         ) : failures.length === 0 ? (
           <Empty title="No failures">Failed and timed out runs appear here as they happen.</Empty>
@@ -50,6 +54,8 @@ export const FailuresTab = () => {
       </Cell>
       <Cell
         id="failures-diagnosis"
+        body="list"
+        stale={diagnosis.isError && causes.length > 0}
         scroll
         title="Diagnosis"
         info="The causes found in the logs of the most recent failing runs, grouped by kind and title. A cause that repeats across runs comes first."
@@ -62,9 +68,9 @@ export const FailuresTab = () => {
           flaky: c.flaky,
         }))}
       >
-        {diagnosis.isError ? (
+        {diagnosis.isError && causes.length === 0 ? (
           <Empty title="Diagnosis unavailable">The server could not diagnose the failing runs.</Empty>
-        ) : diagnosis.isLoading ? (
+        ) : firstDiagnosis ? (
           <Skeleton lines={4} />
         ) : causes.length === 0 ? (
           <Empty title="No cause found">

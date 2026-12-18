@@ -72,7 +72,13 @@
   --nav-gap: 2px;
   --search-width: 14rem;
   --key-col: 7rem;
-  --nav-rail-width: 4.5rem;
+  --nav-rail-width: 3.5rem;
+  --nav-row: 2.25rem;
+  --segment-width: 5rem;
+  --panel-tile: 4.5rem;
+  --panel-list: 16rem;
+  --panel-chart: 12rem;
+  --count-width: 22ch;
   --page-wide: 110rem;
   --page-narrow: 60rem;
 
@@ -98,6 +104,8 @@
   --brand-lime: #c6f432;
   --brand-paper: #f5f5f2;
   --scrim: rgb(14 17 22 / 0.5);
+  --tip-delay: 600ms;
+  --scroll-thumb: var(--line-strong);
 }
 
 :root,

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Badge } from './Badge'
 import { Icon } from './Icon'
 import { Tip } from './Tip'
 
@@ -9,10 +10,20 @@ export type PanelHeadProps = {
   meta?: ReactNode
   actions?: ReactNode
   menu?: ReactNode
+  stale?: boolean
   variant?: 'cell' | 'stat'
 }
 
-export const PanelHead = ({ id, title, info, meta, actions, menu, variant = 'cell' }: PanelHeadProps) => {
+export const PanelHead = ({
+  id,
+  title,
+  info,
+  meta,
+  actions,
+  menu,
+  stale = false,
+  variant = 'cell',
+}: PanelHeadProps) => {
   const Title = variant === 'stat' ? 'h3' : 'h2'
   return (
     <header className={variant === 'stat' ? 'stat-head' : 'cell-head'}>
@@ -25,6 +36,15 @@ export const PanelHead = ({ id, title, info, meta, actions, menu, variant = 'cel
         </Tip>
       ) : null}
       {meta ? <span className="cell-meta">{meta}</span> : null}
+      {stale ? (
+        <Tip
+          tip="The last refresh failed. The data shown is from the previous one."
+          placement="below"
+          align="start"
+        >
+          <Badge tone="warn">stale</Badge>
+        </Tip>
+      ) : null}
       {actions || menu ? (
         <span className="cell-actions">
           {actions}

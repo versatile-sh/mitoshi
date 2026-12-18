@@ -34,6 +34,7 @@
   gap: var(--space-2);
   block-size: 100%;
   min-block-size: 9rem;
+  min-inline-size: 0;
 }
 .tr-caption {
   max-inline-size: var(--measure);

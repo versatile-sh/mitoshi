@@ -6,7 +6,7 @@ import { useTimeRange } from '../../app/range'
 import { setSearch, setStatusFilter, type StatusFilter } from '../../app/uiSlice'
 import { useVariables } from '../../app/variables'
 import { useNow } from '../../lib/now'
-import { Cell, Empty, ErrorState, Icon, Segmented, Skeleton } from '../../ui'
+import { Cell, Empty, ErrorState, SearchField, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
 import { NoRuns } from '../onboarding/empty'
 import { filterRuns } from './filter'
@@ -30,6 +30,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
   const time = useTimeRange()
   const now = useNow()
   const { data, isLoading, isError, error, refetch } = useRunsQuery({ repo }, { skip: !repo })
+  const first = useFirstLoad(isLoading, data !== undefined)
   useLiveRuns(repo)
   const scoped = scopeRuns(data ?? [], { ...vars, repo: [] }, mode === 'demo' ? null : time, now)
   const runs = filterRuns(scoped, filter, search)
@@ -38,6 +39,8 @@ export const RunsTab = ({ repo }: { repo: string }) => {
   return (
     <Cell
       id="runs"
+      body="list"
+      stale={isError && data !== undefined}
       scroll
       title="Workflow runs"
       info="Every run of this repository in the selected time range, newest first."
@@ -45,16 +48,12 @@ export const RunsTab = ({ repo }: { repo: string }) => {
       meta={data ? `${runs.length} of ${data.length} · ${active} running` : undefined}
       actions={
         <div className="toolbar">
-          <label className="search">
-            <Icon name="search" />
-            <span className="visually-hidden">Search runs</span>
-            <input
-              type="search"
-              placeholder="Title, branch, workflow, actor"
-              value={search}
-              onChange={(e) => dispatch(setSearch(e.target.value))}
-            />
-          </label>
+          <SearchField
+            label="Search runs"
+            placeholder="Title, branch, workflow, actor"
+            value={search}
+            onChange={(v) => dispatch(setSearch(v))}
+          />
           <Segmented
             label="Status"
             value={filter}
@@ -64,9 +63,9 @@ export const RunsTab = ({ repo }: { repo: string }) => {
         </div>
       }
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={8} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : runs.length === 0 ? (
         data?.length ? (

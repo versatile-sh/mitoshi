@@ -45,6 +45,7 @@
 .ov-stat {
   display: grid;
   gap: var(--space-1);
+  grid-template-columns: minmax(0, 1fr);
 }
 .ov-stat-value {
   font-family: var(--font-display);
@@ -70,15 +71,31 @@
   align-content: start;
   gap: var(--space-3);
   min-inline-size: 0;
+  overflow: clip;
   padding: var(--pad-card);
   border: 1px solid var(--line);
   border-radius: var(--radius-bubble);
   border-end-start-radius: var(--radius-tail);
   background: var(--canvas);
   transition: border-color var(--duration-fast) var(--ease-settle);
+  grid-template-columns: minmax(0, 1fr);
+}
+.repo-card > * {
+  min-inline-size: 0;
 }
 .repo-card:hover {
   border-color: var(--accent-line);
+}
+.repo-card-head .badge {
+  flex: none;
+  max-inline-size: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+  line-height: 1.25rem;
+}
+.repo-card-head .health-dot {
+  flex: none;
 }
 .repo-card-head {
   display: flex;
@@ -120,7 +137,7 @@
 }
 .repo-stats {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
   gap: var(--space-3) var(--space-4);
   margin: 0;
 }
@@ -128,6 +145,7 @@
   display: grid;
   gap: 2px;
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .repo-stat dt {
   color: var(--muted);
@@ -175,6 +193,9 @@
 .repo-spark {
   display: grid;
   gap: var(--space-1);
+  min-inline-size: 0;
+  overflow: clip;
+  grid-template-columns: minmax(0, 1fr);
 }
 .repo-spark-empty {
   display: grid;
@@ -183,6 +204,7 @@
   border: 1px dashed var(--line);
   border-radius: var(--radius-bar);
   font-size: var(--text-meta);
+  grid-template-columns: minmax(0, 1fr);
 }
 .repo-spark-caption {
   font-size: var(--text-micro);
@@ -204,6 +226,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.repo-last > .status-icon,
+.repo-last > svg {
+  flex: none;
+}
+.repo-last-time {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .repo-last-title:hover {
   color: var(--accent);
 }
@@ -213,6 +244,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .repo-pr-list li {
   display: flex;
@@ -238,6 +270,7 @@
   display: grid;
   gap: var(--space-1);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .tile-value {
   font-family: var(--font-display);

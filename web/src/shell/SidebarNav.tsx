@@ -5,10 +5,13 @@ import { togglePin } from '../app/uiSlice'
 import type { RepoCardData } from '../features/overview/types'
 import { relative } from '../lib/format'
 import { useNow } from '../lib/now'
-import { Avatar, Badge, Button, Icon, SideTip, StatusIcon } from '../ui'
+import { Badge, Button, Icon, Popover, SideTip, StatusIcon, type IconName } from '../ui'
 import type { RunSummary } from '../model/types'
 import { navCounts, recentRuns, type NavCount } from './counts'
-import { navIdOf, navRoute, visibleSections, type NavItem } from './nav'
+import { navIdOf, navRoute, sectionOf, visibleSections, type NavItem, type NavSection } from './nav'
+import { isSectionOpen, setSectionOpen, useSectionChoices } from './sections'
+
+const RECENT_RUNS = 3
 
 type Props = {
   expanded: boolean
@@ -17,20 +20,70 @@ type Props = {
   onNavigate: () => void
 }
 
-const Group = ({
-  title,
-  expanded,
-  children,
-}: {
+type SectionProps = {
+  id: string
   title: string | null
+  icon: IconName
+  open: boolean
+  locked: boolean
   expanded: boolean
+  flyout: (close: () => void) => ReactNode
   children: ReactNode
-}) => (
-  <section className="nav-group">
-    {title ? expanded ? <h3 className="nav-title">{title}</h3> : <hr className="nav-rule" /> : null}
-    <ul className="nav-list">{children}</ul>
-  </section>
-)
+}
+
+const Section = ({ id, title, icon, open, locked, expanded, flyout, children }: SectionProps) => {
+  const bodyId = `nav-${id}`
+  if (!title) {
+    return (
+      <section className="nav-group">
+        <ul className="nav-list">{children}</ul>
+      </section>
+    )
+  }
+  if (!expanded) {
+    return (
+      <section className="nav-group">
+        <hr className="nav-rule" />
+        {locked ? (
+          <ul className="nav-list">{children}</ul>
+        ) : (
+          <Popover
+            label={title}
+            tip={title}
+            placement="right"
+            caret={false}
+            triggerClassName="nav-item nav-group-btn"
+            trigger={<Icon name={icon} />}
+          >
+            {flyout}
+          </Popover>
+        )}
+      </section>
+    )
+  }
+  return (
+    <section className="nav-group">
+      <h3 className="nav-heading">
+        <button
+          type="button"
+          className="nav-title"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          disabled={locked}
+          onClick={() => setSectionOpen(id, !open)}
+        >
+          <Icon name="chevron-down" size={12} />
+          <span>{title}</span>
+        </button>
+      </h3>
+      {open ? (
+        <ul className="nav-list" id={bodyId}>
+          {children}
+        </ul>
+      ) : null}
+    </section>
+  )
+}
 
 const NavLink = ({
   item,
@@ -48,7 +101,7 @@ const NavLink = ({
   onNavigate: () => void
 }) => (
   <li>
-    <SideTip title={item.label} description={item.description}>
+    <SideTip title={item.label} description={item.description} disabled={expanded}>
       {(bind) => (
         <a
           {...bind}
@@ -59,7 +112,7 @@ const NavLink = ({
           onClick={onNavigate}
         >
           <Icon name={item.icon} />
-          <span className="nav-label">{expanded ? item.label : item.short}</span>
+          {expanded ? <span className="nav-label">{item.label}</span> : null}
           {count ? (
             <span className="nav-count">
               <Badge tone={count.tone}>{count.value}</Badge>
@@ -71,52 +124,94 @@ const NavLink = ({
   </li>
 )
 
+const FlyoutLinks = ({
+  section,
+  route,
+  active,
+  onNavigate,
+  close,
+}: {
+  section: NavSection
+  route: (item: NavItem) => string
+  active: string
+  onNavigate: () => void
+  close: () => void
+}) => (
+  <div className="flyout" role="menu" aria-label={section.title ?? undefined}>
+    {section.items.map((item) => (
+      <a
+        key={item.id}
+        role="menuitem"
+        className={item.id === active ? 'menu-item is-active' : 'menu-item'}
+        href={route(item)}
+        onClick={() => {
+          close()
+          onNavigate()
+        }}
+      >
+        <Icon name={item.icon} />
+        <span>{item.label}</span>
+      </a>
+    ))}
+  </div>
+)
+
 const nameOf = (repo: string): string => repo.slice(repo.indexOf('/') + 1)
+
+const PinnedFlyout = ({
+  pins,
+  onNavigate,
+  close,
+}: {
+  pins: string[]
+  onNavigate: () => void
+  close: () => void
+}) => (
+  <div className="flyout" role="menu" aria-label="Pinned">
+    {pins.map((repo) => (
+      <a
+        key={repo}
+        role="menuitem"
+        className="menu-item"
+        href={href({ name: 'runs', repo })}
+        onClick={() => {
+          close()
+          onNavigate()
+        }}
+      >
+        <Icon name="star" />
+        <span>{repo}</span>
+      </a>
+    ))}
+  </div>
+)
 
 const PinnedRepo = ({
   repo,
   card,
-  expanded,
   onNavigate,
 }: {
   repo: string
   card: RepoCardData | undefined
-  expanded: boolean
   onNavigate: () => void
 }) => {
   const dispatch = useAppDispatch()
-  const target = href({ name: 'runs', repo })
   return (
     <li className="nav-pin">
-      <SideTip title={repo} description="Pipelines of this repository">
-        {(bind) => (
-          <a {...bind} className="nav-item" href={target} onClick={onNavigate} aria-label={repo}>
-            {expanded ? (
-              <>
-                <span className={`health-dot is-${card?.health ?? 'unknown'}`} aria-hidden />
-                <span className="nav-label">
-                  <span className="dt-owner">{repo.slice(0, repo.indexOf('/') + 1)}</span>
-                  {nameOf(repo)}
-                </span>
-              </>
-            ) : (
-              <>
-                <Avatar name={nameOf(repo)} size="sm" />
-                <span className="nav-label">{nameOf(repo)}</span>
-              </>
-            )}
-          </a>
-        )}
-      </SideTip>
-      {expanded ? (
-        <Button
-          variant="ghost"
-          icon="star"
-          className="pin-btn is-pinned"
-          aria-label={`Unpin ${repo}`}
-          onClick={() => dispatch(togglePin(repo))}
-        />
-      ) : null}
+      <a className="nav-item" href={href({ name: 'runs', repo })} onClick={onNavigate} aria-label={repo}>
+        <span className={`health-dot is-${card?.health ?? 'unknown'}`} aria-hidden />
+        <span className="nav-label">
+          <span className="dt-owner">{repo.slice(0, repo.indexOf('/') + 1)}</span>
+          {nameOf(repo)}
+        </span>
+      </a>
+      <Button
+        variant="ghost"
+        icon="star"
+        className="pin-btn is-pinned"
+        aria-label={`Unpin ${repo}`}
+        onClick={() => dispatch(togglePin(repo))}
+      />
     </li>
   )
 }
@@ -129,7 +224,6 @@ const RecentRun = ({ run, onNavigate }: { run: RunSummary; onNavigate: () => voi
         className="nav-item nav-run"
         href={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
         onClick={onNavigate}
-        title={`${run.repo} · ${run.title || run.workflow}`}
       >
         <StatusIcon status={run.status} conclusion={run.conclusion} />
         <span className="nav-label">{run.title || run.workflow}</span>
@@ -143,46 +237,91 @@ export const SidebarNav = ({ expanded, isAdmin, repos, onNavigate }: Props) => {
   const remembered = useAppSelector((s) => s.ui.repo)
   const pins = useAppSelector((s) => s.ui.pins)
   const route = useRoute(remembered)
+  const choices = useSectionChoices()
   const repo = repoOf(route) || remembered
   const counts = navCounts(repos)
   const active = navIdOf(route)
+  const activeSection = sectionOf(active)
   const cards = new Map(repos.map((r) => [r.repo, r]))
-  const recent = recentRuns(repos, 4)
+  const recent = recentRuns(repos, RECENT_RUNS)
+  const targetOf = (item: NavItem) => href(navRoute(item.id, repo))
 
   return (
     <nav className="side-scroll" aria-label="Primary">
-      {pins.length > 0 || expanded ? (
-        <Group title="Pinned" expanded={expanded}>
-          {pins.length === 0 ? (
-            <li className="nav-hint">Pin a repository from the Repositories page.</li>
-          ) : (
-            pins.map((p) => (
-              <PinnedRepo key={p} repo={p} card={cards.get(p)} expanded={expanded} onNavigate={onNavigate} />
-            ))
-          )}
-        </Group>
+      {pins.length > 0 && expanded ? (
+        <section className="nav-group">
+          <h3 className="nav-heading nav-title is-static">Pinned</h3>
+          <ul className="nav-list">
+            {pins.map((p) => (
+              <PinnedRepo key={p} repo={p} card={cards.get(p)} onNavigate={onNavigate} />
+            ))}
+          </ul>
+        </section>
       ) : null}
-      {visibleSections(isAdmin).map((s) => (
-        <Group key={s.id} title={s.title} expanded={expanded}>
-          {s.items.map((item) => (
-            <NavLink
-              key={item.id}
-              item={item}
-              active={item.id === active}
-              target={href(navRoute(item.id, repo))}
-              count={counts[item.id]}
-              expanded={expanded}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </Group>
-      ))}
+      {pins.length > 0 && !expanded ? (
+        <section className="nav-group">
+          <hr className="nav-rule" />
+          <Popover
+            label="Pinned"
+            tip="Pinned"
+            placement="right"
+            caret={false}
+            triggerClassName="nav-item nav-group-btn"
+            trigger={<Icon name="star" />}
+          >
+            {(close) => <PinnedFlyout pins={pins} onNavigate={onNavigate} close={close} />}
+          </Popover>
+        </section>
+      ) : null}
+      {visibleSections(isAdmin).map((s) => {
+        const open = isSectionOpen(choices, s.id, activeSection)
+        return (
+          <Section
+            key={s.id}
+            id={s.id}
+            title={s.title}
+            icon={s.icon}
+            open={open}
+            locked={s.id === activeSection}
+            expanded={expanded}
+            flyout={(close) => (
+              <FlyoutLinks
+                section={s}
+                route={targetOf}
+                active={active}
+                onNavigate={onNavigate}
+                close={close}
+              />
+            )}
+          >
+            {s.items.map((item) => (
+              <NavLink
+                key={item.id}
+                item={item}
+                active={item.id === active}
+                target={targetOf(item)}
+                count={counts[item.id]}
+                expanded={expanded}
+                onNavigate={onNavigate}
+              />
+            ))}
+          </Section>
+        )
+      })}
       {expanded && recent.length > 0 ? (
-        <Group title="Recent runs" expanded>
+        <Section
+          id="recent"
+          title="Recent runs"
+          icon="clock"
+          open={isSectionOpen(choices, 'recent', activeSection)}
+          locked={false}
+          expanded
+          flyout={() => null}
+        >
           {recent.map((r) => (
             <RecentRun key={`${r.repo}/${r.id}/${r.attempt}`} run={r} onNavigate={onNavigate} />
           ))}
-        </Group>
+        </Section>
       ) : null}
     </nav>
   )

@@ -20,7 +20,11 @@ export const Segmented = <T extends string>({ label, value, options, onChange }:
       className="segmented"
       role="radiogroup"
       aria-label={label}
-      style={{ ['--seg-count' as string]: options.length, ['--seg-index' as string]: index }}
+      style={{
+        ['--seg-count' as string]: options.length,
+        ['--seg-index' as string]: index,
+        ['--seg-fit' as string]: `${Math.max(...options.map((o) => o.label.length))}ch`,
+      }}
     >
       <span className="segmented-thumb" aria-hidden />
       {options.map((o) => (

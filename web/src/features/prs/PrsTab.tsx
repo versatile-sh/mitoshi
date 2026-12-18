@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Cell, Empty, ErrorState, Segmented, Skeleton } from '../../ui'
+import { Cell, Empty, ErrorState, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { usePrsQuery } from './api'
 import { selectPrs, viewCounts, type PrView } from './derive'
 import { PrsTable } from './PrsTable'
@@ -15,12 +15,15 @@ const viewTitle: Record<PrView, string> = {
 export const PrsTab = ({ repo }: { repo: string }) => {
   const [view, setView] = useState<PrView>('open')
   const { data, isLoading, isError, error, refetch } = usePrsQuery({ repo }, { skip: !repo })
+  const first = useFirstLoad(isLoading, data !== undefined)
   const counts = viewCounts(data ?? [], repo)
   const prs = selectPrs(data ?? [], repo, view)
 
   return (
     <Cell
       id="prs"
+      body="list"
+      stale={isError && data !== undefined}
       title={viewTitle[view]}
       meta={data ? `${prs.length} shown` : undefined}
       scroll
@@ -37,9 +40,9 @@ export const PrsTab = ({ repo }: { repo: string }) => {
         />
       }
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={8} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : prs.length === 0 ? (
         <Empty title={view === 'open' ? 'No open pull requests' : 'No pull requests here'}>

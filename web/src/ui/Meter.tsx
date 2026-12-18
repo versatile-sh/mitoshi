@@ -17,7 +17,7 @@ export const Meter = ({ value, label, tone = 'accent', indeterminate, marker }: 
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : Math.round(v)}
     >
-      <span className="meter-fill" style={{ inlineSize: indeterminate ? undefined : `${v}%` }} />
+      <span className="meter-fill" style={indeterminate ? undefined : { ['--fill' as string]: v / 100 }} />
       {marker !== undefined ? (
         <span className="meter-marker" style={{ insetInlineStart: `${Math.min(100, marker)}%` }} />
       ) : null}

@@ -475,3 +475,38 @@ func TestViewErrors(t *testing.T) {
 		t.Error("want no source error")
 	}
 }
+
+func TestListRowsCarryJobCountsFetchedOnce(t *testing.T) {
+	t.Parallel()
+	src := newFakeSource()
+	src.setList(mkRun(1, model.StatusCompleted, 0), mkRun(2, model.StatusCompleted, 0))
+	src.setRun(mkRun(1, model.StatusCompleted, 3))
+	src.setRun(mkRun(2, model.StatusCompleted, 5))
+	p := start(t, src, 2*time.Millisecond, 2*time.Millisecond)
+	waitFor(t, func() bool {
+		rows := p.Runs(repo)
+		return len(rows) == 2 && rows[0].JobsTotal == 3 && rows[1].JobsTotal == 5
+	})
+	gets := src.getN.Load()
+	n := src.listN.Load()
+	waitFor(t, func() bool { return src.listN.Load() >= n+3 })
+	if src.getN.Load() != gets {
+		t.Fatalf("completed runs refetched: %d -> %d", gets, src.getN.Load())
+	}
+}
+
+func TestListRowsKeepZeroCountsWhenRunIsUnavailable(t *testing.T) {
+	t.Parallel()
+	src := newFakeSource()
+	src.setList(mkRun(1, model.StatusCompleted, 0))
+	p := start(t, src, 2*time.Millisecond, 2*time.Millisecond)
+	waitFor(t, func() bool { return src.getN.Load() >= 1 })
+	n := src.listN.Load()
+	waitFor(t, func() bool { return src.listN.Load() >= n+3 })
+	if got := src.getN.Load(); got != 1 {
+		t.Fatalf("failed fetch retried %d times", got)
+	}
+	if rows := p.Runs(repo); len(rows) != 1 || rows[0].JobsTotal != 0 {
+		t.Fatalf("rows %+v", rows)
+	}
+}

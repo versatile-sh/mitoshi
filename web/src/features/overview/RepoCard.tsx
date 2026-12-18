@@ -138,7 +138,7 @@ export const RepoCard = ({ card }: { card: RepoCardData }) => {
             >
               {last.title || last.workflow}
             </a>
-            <span className="muted mono">{relative(last.created_at, now)}</span>
+            <span className="muted mono repo-last-time">{relative(last.created_at, now)}</span>
           </>
         ) : (
           <span className="muted">Runs will show here once a workflow starts.</span>

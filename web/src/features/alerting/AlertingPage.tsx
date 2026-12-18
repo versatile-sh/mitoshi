@@ -1,5 +1,5 @@
 import { href, type AlertingTab } from '../../app/route'
-import { Cell, ErrorState, Page, Skeleton, Tabs, tabIds } from '../../ui'
+import { Cell, ErrorState, Page, Skeleton, Tabs, tabIds, useFirstLoad } from '../../ui'
 import '../scope/fit.css'
 import { useAlertingQuery } from './api'
 import { RulesTab } from './RulesTab'
@@ -16,6 +16,7 @@ const order: AlertingTab[] = ['rules', 'sinks', 'thresholds']
 /** What raises findings and where they go: detectors by category, sinks by kind and their thresholds. */
 export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
   const { data, isLoading, isError, error, refetch } = useAlertingQuery()
+  const first = useFirstLoad(isLoading, data !== undefined)
   const ids = tabIds(BASE, tab)
   return (
     <Page
@@ -44,12 +45,12 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
         }}
       />
       <div className="fit-body" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-        {isError ? (
-          <Cell id="alerting-error" title={labels[tab]}>
+        {isError && data === undefined ? (
+          <Cell id="alerting-error" title={labels[tab]} body="list">
             <ErrorState error={error} onRetry={() => void refetch()} />
           </Cell>
-        ) : isLoading || !data ? (
-          <Cell id="alerting-loading" title={labels[tab]} data={[]}>
+        ) : first || !data ? (
+          <Cell id="alerting-loading" title={labels[tab]} body="list" data={[]}>
             <Skeleton lines={8} />
           </Cell>
         ) : tab === 'sinks' ? (

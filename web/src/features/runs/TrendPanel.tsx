@@ -4,7 +4,7 @@ import { inTimeRange, timeQuery, useTimeRange } from '../../app/range'
 import { duration } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary, TrendPoint } from '../../model/types'
-import { Cell, ErrorState, Skeleton } from '../../ui'
+import { Cell, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { NoHistory } from '../onboarding/empty'
 
 const H = 120
@@ -27,6 +27,7 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
       duration_s: r.duration_s,
       conclusion: r.conclusion ?? '',
     }))
+  const first = useFirstLoad(isLoading, data !== undefined)
   const points = (data && data.length > 0 ? data : held).slice(-24)
   const max = Math.max(1, ...points.map((p) => p.duration_s))
   const sorted = points.map((p) => p.duration_s).toSorted((a, b) => a - b)
@@ -41,10 +42,12 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
   return (
     <Cell
       id={`trend-${repo.replaceAll('/', '-')}`}
+      body="chart"
+      stale={isError && data !== undefined}
       title="Trend"
       meta={points.length ? `last ${points.length} runs` : undefined}
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={4} />
       ) : isError && points.length === 0 ? (
         <ErrorState error={error} onRetry={() => void refetch()} />

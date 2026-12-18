@@ -2,7 +2,7 @@ import { href, type RepoTab } from '../../app/route'
 import { duration, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Cell, ErrorState, Icon, Skeleton, StatusIcon } from '../../ui'
+import { Cell, ErrorState, Icon, Skeleton, StatusIcon, useFirstLoad } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures, slowestPipelines } from '../fleet/derive'
 import { NothingInRange } from '../onboarding/empty'
@@ -31,11 +31,14 @@ const Owner = ({ repo, tab = 'overview' }: { repo: string; tab?: RepoTab }) => {
 
 export const RecentFailures = () => {
   const now = useNow()
-  const { runs, isLoading, isError, error, refetch } = useFleetRuns()
+  const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
+  const first = useFirstLoad(isLoading, data !== undefined)
   const failures = recentFailures(runs, LIMIT)
   return (
     <Cell
       id="recent-failures"
+      body="list"
+      stale={isError && data !== undefined}
       title="Recent failures"
       info="The newest failed or timed-out runs in the selected range, across the followed repositories."
       scroll
@@ -47,9 +50,9 @@ export const RecentFailures = () => {
         at: r.created_at,
       }))}
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={5} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : failures.length === 0 ? (
         <NothingInRange
@@ -92,11 +95,14 @@ export const RecentFailures = () => {
 }
 
 export const SlowestPipelines = () => {
-  const { runs, isLoading, isError, error, refetch } = useFleetRuns()
+  const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
+  const first = useFirstLoad(isLoading, data !== undefined)
   const slow = slowestPipelines(runs, LIMIT)
   return (
     <Cell
       id="slowest-pipelines"
+      body="list"
+      stale={isError && data !== undefined}
       title="Slowest pipelines"
       info="Workflows ranked by the median duration of their finished runs in the selected range."
       scroll
@@ -108,9 +114,9 @@ export const SlowestPipelines = () => {
         max_s: p.max_s,
       }))}
     >
-      {isLoading ? (
+      {first ? (
         <Skeleton lines={5} />
-      ) : isError ? (
+      ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : slow.length === 0 ? (
         <NothingInRange

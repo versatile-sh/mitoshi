@@ -3,7 +3,7 @@ import { useConfig } from '../../app/config'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { duration, pct, usd } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
-import { Cell, Empty, ErrorState, Meter, Segmented, Skeleton } from '../../ui'
+import { Cell, Empty, ErrorState, Meter, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { useRepoRuns } from './api'
 import { bucketTime, Chart } from './charts'
 import { bucketsFor, summarize, workflowStats, type Bucket, type Summary } from './derive'
@@ -249,22 +249,23 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
   const { mode } = useConfig()
   const time = useTimeRange()
   const [view, setView] = useState<View>('charts')
-  const { runs, isLoading, isError, error, refetch } = useRepoRuns(repo)
+  const { data, runs, isLoading, isError, error, refetch } = useRepoRuns(repo)
+  const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
   const { buckets, sizeMs } = useMemo(
     () => bucketsFor(runs, time, mode !== 'demo', Date.now()),
     [runs, time, mode],
   )
 
-  if (isError)
+  if (isError && data === undefined)
     return (
-      <Cell id="trends-error" title="Trends">
+      <Cell id="trends-error" title="Trends" body="chart">
         <ErrorState error={error} onRetry={() => void refetch()} />
       </Cell>
     )
-  if (isLoading)
+  if (first)
     return (
-      <Cell id="trends-loading" title="Trends" data={[]}>
+      <Cell id="trends-loading" title="Trends" body="chart" data={[]}>
         <Skeleton lines={6} />
       </Cell>
     )

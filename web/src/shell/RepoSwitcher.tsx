@@ -49,7 +49,7 @@ export const RepoSwitcher = ({ expanded, onNavigate }: { expanded: boolean; onNa
   return (
     <Picker
       label="Switch repository"
-      title={current || 'Switch repository'}
+      {...(expanded ? {} : { tip: current || 'Switch repository' })}
       triggerClassName="switcher-btn"
       options={options}
       value={current || ALL}

@@ -22,23 +22,22 @@ export type NavId =
 export type NavItem = {
   id: NavId
   label: string
-  short: string
   description: string
   icon: IconName
   admin?: boolean
 }
 
-export type NavSection = { id: string; title: string | null; items: NavItem[] }
+export type NavSection = { id: string; title: string | null; icon: IconName; items: NavItem[] }
 
 export const navSections: NavSection[] = [
   {
     id: 'home',
     title: null,
+    icon: 'home',
     items: [
       {
         id: 'overview',
         label: 'Home',
-        short: 'Home',
         description: 'Runs, failures, duration and cost of every followed repository at a glance.',
         icon: 'home',
       },
@@ -47,32 +46,29 @@ export const navSections: NavSection[] = [
   {
     id: 'observe',
     title: 'Observe',
+    icon: 'grid',
     items: [
       {
         id: 'runs',
         label: 'Pipelines',
-        short: 'Pipelines',
         description: 'Workflow runs of one repository, live, with jobs and steps.',
         icon: 'workflow',
       },
       {
         id: 'prs',
         label: 'Pull requests',
-        short: 'PRs',
         description: 'Pull requests with the state of their checks, wall time and resources.',
         icon: 'pr',
       },
       {
         id: 'repos',
         label: 'Repositories',
-        short: 'Repos',
         description: 'Followed repositories with health, success rate and median duration.',
         icon: 'repo',
       },
       {
         id: 'local',
         label: 'Local runs',
-        short: 'Local',
         description: 'Commands you ran on this machine, measured like any other pipeline.',
         icon: 'terminal',
       },
@@ -81,45 +77,35 @@ export const navSections: NavSection[] = [
   {
     id: 'analyze',
     title: 'Analyze',
+    icon: 'chart',
     items: [
       {
         id: 'insights',
         label: 'Insights',
-        short: 'Insights',
         description: 'Findings of every detector, grouped, with the time they could save.',
         icon: 'chart',
       },
       {
         id: 'failures',
         label: 'Failures',
-        short: 'Failures',
         description: 'Failed runs and what went wrong, ready to diagnose.',
         icon: 'alert',
       },
       {
         id: 'logs',
         label: 'Logs explorer',
-        short: 'Logs',
         description: 'Search log lines across runs with filters, facets and a histogram.',
         icon: 'logs',
       },
       {
         id: 'trends',
         label: 'Trends',
-        short: 'Trends',
         description: 'How duration and failure rate move over time, per repository and workflow.',
         icon: 'trend',
       },
-    ],
-  },
-  {
-    id: 'alerting',
-    title: 'Alerting',
-    items: [
       {
         id: 'alerting',
         label: 'Alerting',
-        short: 'Alerting',
         description: 'Detector rules, notification sinks and the thresholds that raise findings.',
         icon: 'bell',
       },
@@ -128,11 +114,11 @@ export const navSections: NavSection[] = [
   {
     id: 'admin',
     title: 'Administration',
+    icon: 'sliders',
     items: [
       {
         id: 'access',
         label: 'Access',
-        short: 'Access',
         description: 'Roles and policy: who may read which repository.',
         icon: 'key',
         admin: true,
@@ -140,7 +126,6 @@ export const navSections: NavSection[] = [
       {
         id: 'audit',
         label: 'Audit log',
-        short: 'Audit',
         description: 'Who read what and who signed in, in team mode.',
         icon: 'shield',
         admin: true,
@@ -148,7 +133,6 @@ export const navSections: NavSection[] = [
       {
         id: 'policy',
         label: 'Policy',
-        short: 'Policy',
         description: 'The access rules as code, with a dry run for any subject, action and repository.',
         icon: 'code',
         admin: true,
@@ -156,7 +140,6 @@ export const navSections: NavSection[] = [
       {
         id: 'compliance',
         label: 'Compliance',
-        short: 'Compliance',
         description: 'Build version, provenance, SBOM and dependency policy of this server.',
         icon: 'book',
         admin: true,
@@ -164,22 +147,21 @@ export const navSections: NavSection[] = [
       {
         id: 'integrations',
         label: 'Integrations',
-        short: 'Integr.',
         description: 'MCP server and its connected clients, GitHub App and webhook, notification sinks.',
         icon: 'code',
-      },
-      {
-        id: 'settings',
-        label: 'Settings',
-        short: 'Settings',
-        description: 'Followed repositories, polling, detectors, display, data and tokens.',
-        icon: 'sliders',
       },
     ],
   },
 ]
 
-export const allNavItems: NavItem[] = navSections.flatMap((s) => s.items)
+export const settingsItem: NavItem = {
+  id: 'settings',
+  label: 'Settings',
+  description: 'Followed repositories, polling, detectors, display, data and tokens.',
+  icon: 'sliders',
+}
+
+export const allNavItems: NavItem[] = [...navSections.flatMap((s) => s.items), settingsItem]
 
 export const navItem = (id: NavId): NavItem | undefined => allNavItems.find((i) => i.id === id)
 
@@ -199,13 +181,14 @@ export const navIdOf = (r: Route): NavId => {
       return 'runs'
     case 'pr':
       return 'prs'
+    case 'alerting':
+    case 'rules':
+    case 'sinks':
+      return 'alerting'
     case 'login':
       return 'overview'
     case 'repo':
       return tabNav[r.tab]
-    case 'rules':
-    case 'sinks':
-      return 'alerting'
     default:
       return r.name
   }
@@ -230,5 +213,8 @@ export const navRoute = (id: NavId, repo: string): Route => {
 export const visibleSections = (isAdmin: boolean): NavSection[] =>
   navSections.flatMap((s) => {
     const items = s.items.filter((i) => !i.admin || isAdmin)
-    return items.length > 0 ? [{ id: s.id, title: s.title, items }] : []
+    return items.length > 0 ? [{ ...s, items }] : []
   })
+
+export const sectionOf = (id: NavId): string | undefined =>
+  navSections.find((s) => s.items.some((i) => i.id === id))?.id

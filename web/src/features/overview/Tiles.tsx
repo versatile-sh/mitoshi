@@ -1,6 +1,6 @@
 import { timeLabel, useTimeRange } from '../../app/range'
 import { duration, pct, usd } from '../../lib/format'
-import { Cell, Skeleton } from '../../ui'
+import { Cell, Skeleton, useFirstLoad } from '../../ui'
 import { totalsOf } from '../fleet/derive'
 import { useFleetRuns } from '../fleet/api'
 import { useOverview } from './api'
@@ -18,8 +18,10 @@ const dash = '–'
 
 export const Tiles = () => {
   const time = useTimeRange()
-  const { runs, isLoading: fleetLoading } = useFleetRuns()
-  const { data, isLoading, isError } = useOverview()
+  const fleet = useFleetRuns()
+  const runs = fleet.runs
+  const { data, currentData, isLoading, isFetching, isError } = useOverview()
+  const failed = isError && data === undefined
   const totals = totalsOf(runs)
   const summary = data?.summary
   const range = timeLabel(time).toLowerCase()
@@ -61,23 +63,27 @@ export const Tiles = () => {
       sub: summary ? 'estimated, list price' : 'not reported by this server',
     },
   ]
-  const loading = isLoading || fleetLoading
+  const first = useFirstLoad(isLoading || fleet.isLoading, data !== undefined && fleet.data !== undefined)
+  const busy = isFetching && currentData === undefined && data !== undefined
   return (
     <div className="tiles">
       {tiles.map((t) => (
         <Cell
           key={t.id}
           id={t.id}
+          body="tile"
+          busy={busy}
+          stale={isError && data !== undefined}
           title={t.title}
           info={t.info}
           data={{ title: t.title, value: t.value, detail: t.sub }}
         >
-          {loading ? (
+          {first ? (
             <Skeleton lines={2} />
           ) : (
             <div className="tile">
-              <span className={t.bad ? 'tile-value is-bad' : 'tile-value'}>{isError ? dash : t.value}</span>
-              <span className="muted tile-sub">{isError ? 'Could not load the overview.' : t.sub}</span>
+              <span className={t.bad ? 'tile-value is-bad' : 'tile-value'}>{failed ? dash : t.value}</span>
+              <span className="muted tile-sub">{failed ? 'Could not load the overview.' : t.sub}</span>
             </div>
           )}
         </Cell>
