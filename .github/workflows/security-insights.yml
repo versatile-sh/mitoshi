@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   validate:
-    name: security-insights.yml matches the 2.2.0 schema
+    name: SECURITY-INSIGHTS.yml matches the 2.2.0 schema
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -24,7 +24,7 @@ jobs:
           cache: false
       - name: the schema of the v2.2.0 tag, checked by hash
         run: |
-          curl -fsSL "https://raw.githubusercontent.com/ossf/security-insights-spec/$SCHEMA_COMMIT/spec/schema.cue" -o "$RUNNER_TEMP/schema.cue"
+          curl -fsSL "https://raw.githubusercontent.com/ossf/security-insights/$SCHEMA_COMMIT/spec/schema.cue" -o "$RUNNER_TEMP/schema.cue"
           echo "$SCHEMA_SHA256  $RUNNER_TEMP/schema.cue" | sha256sum -c -
       - name: validate
-        run: go run cuelang.org/go/cmd/cue@v0.13.2 vet -d '#SecurityInsights' "$RUNNER_TEMP/schema.cue" security-insights.yml
+        run: go run cuelang.org/go/cmd/cue@v0.13.2 vet -d '#SecurityInsights' "$RUNNER_TEMP/schema.cue" SECURITY-INSIGHTS.yml

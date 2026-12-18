@@ -37,7 +37,7 @@ const (
 
 var firstParty = []string{"github.com/versatile-sh/versatile-actions"}
 
-var allowed = map[string]bool{"MIT": true, "BSD-2-Clause": true, "BSD-3-Clause": true, "Apache-2.0": true, "ISC": true, "Unlicense": true, "0BSD": true}
+var allowed = map[string]bool{"MIT": true, "BSD-2-Clause": true, "BSD-3-Clause": true, "Apache-2.0": true, "ISC": true}
 
 var (
 	licenceName = regexp.MustCompile(`(?i)^(licen[cs]e|copying|unlicense)([-._].*)?$`)
