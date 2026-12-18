@@ -3,7 +3,7 @@ import { duration, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Chip, Delta, Meter, RouteLink, SeverityBadge, StatusIcon, Table, Th } from '../../ui'
-import { CanvasLink } from '../canvas/OpenCanvas'
+import { CanvasLink } from '../canvas/CanvasLink'
 
 export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
   const now = useNow()

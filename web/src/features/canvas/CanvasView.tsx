@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useHash } from '../../app/route'
 import type { Finding, JobView, RunView } from '../../model/types'
 import { Button, Skeleton, StatusIcon } from '../../ui'
@@ -138,7 +138,7 @@ const selectLocal = (item: string, mode: 'push' | 'replace' = 'push'): void => {
   writeFocus({ node: item }, mode)
 }
 
-export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) => {
+export const CanvasView = ({ view, drift, corner }: { view: RunView; drift: number; corner?: ReactNode }) => {
   const { repo, id, attempt } = view.run
   const { data: graph = emptyGraph, isError, isLoading } = useGraphQuery({ repo, id, attempt, rev: view.rev })
   const hash = useHash()
@@ -671,11 +671,14 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
         <div className="cv-split" style={{ ['--cv-panel-w' as string]: `${panelW}px` }}>
           {narrow ? (
             <div className="cv-list">
-              {groups.length ? (
+              {groups.length || corner ? (
                 <div className="cv-list-tools">
-                  <Button variant="ghost" onClick={toggleGroups}>
-                    {allOpen ? 'Collapse matrices' : 'Expand matrices'}
-                  </Button>
+                  {groups.length ? (
+                    <Button variant="ghost" onClick={toggleGroups}>
+                      {allOpen ? 'Collapse matrices' : 'Expand matrices'}
+                    </Button>
+                  ) : null}
+                  {corner ? <div className="cv-corner">{corner}</div> : null}
                 </div>
               ) : null}
               <StackedList
@@ -799,6 +802,7 @@ export const CanvasView = ({ view, drift }: { view: RunView; drift: number }) =>
                 crumbs={crumbs}
                 phase={full.phase}
                 onFull={full.toggle}
+                corner={corner}
               />
 
               <Legend />
