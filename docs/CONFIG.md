@@ -148,6 +148,30 @@ The Settings page edits `repos`, `polling`, `thresholds` and `disable` of the fi
 - Team `server` mode: needs the `admin_settings` action (role `admin`), every change is audited, repository edits are refused and detector edits need an `actions_config` file.
 - `GET /api/integrations`: MCP status, connected clients, setup snippets, GitHub App and webhook status, sinks. `POST /api/mcp/report` takes session reports from `mitoshi mcp` with the ingest bearer token (`--no-report` or an unreachable server turns it off).
 
+## ai (server config only)
+
+The assistant is off at two layers. The operator block `ai` of the server config (never `mitoshi.yaml`, which refuses the key) sets the ceiling; each organization (the repository owner) opts in below it through `GET` and `PUT /api/admin/ai`. Unknown fields are refused.
+
+```json
+"ai": {
+  "enabled": true, "default": "anthropic",
+  "providers": [
+    {"id": "anthropic", "kind": "anthropic", "locality": "external", "key_env": "ANTHROPIC_API_KEY", "models": ["claude-opus-5-5"]},
+    {"id": "vllm", "kind": "openai_compat", "locality": "private", "base_url": "http://vllm.ai.svc:8000/v1", "models": ["llama"]}
+  ],
+  "limits": {"max_tool_calls": 8, "turn_seconds": 120, "max_turn_tokens": 16000, "requests_per_minute": 20, "active_turns": 2},
+  "budgets": {"user_day_micro_usd": 5000000, "tenant_day_micro_usd": 50000000},
+  "prices": {"claude-opus-5-5": {"input_micro_usd": 5000000, "output_micro_usd": 25000000, "cache_read_micro_usd": 500000}},
+  "egress": {"allowed_hosts": ["api.anthropic.com"]}
+}
+```
+
+- `kind` is `anthropic` or `openai_compat`. `locality` is `external` (needs `key_env`, a price for every model, https, and a `base_url` host listed in `egress.allowed_hosts`) or `private` (cluster internal, http allowed, every data class may be sent). `base_url` and `key_env` are operator-only: a tenant never sets a URL or a key.
+- `budgets` are required and positive while `enabled` is true; limits default as shown.
+- Tenant setting: `enabled`, `provider`, `model` (from the allowlist), `classes` (`run_metadata`, `findings`, `diagnostics`, `log_excerpts`, `samples`; an external provider sees only the ticked ones), `budgets` (only lower than the operator's; `0` inherits), `retention_days` (default 30, at most 365) and `audit_content` (`digest` by default, or `full`).
+- `PUT` takes `{"version": n, "setting": {...}}`: a stale version is `409`, an invalid setting `422` with `errors[{field,message}]`, and a write whose audit row cannot be written answers `500` and changes nothing.
+- Settings live in a process-local store until the versioned settings store of the platform replaces it.
+
 ## dashboard and features
 
 `GET /api/config` returns `features` (`prs`, `logs`, `diagnosis`, `graph`; all true unless the file turns one off) and `dashboard.panels`.

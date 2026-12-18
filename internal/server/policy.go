@@ -23,18 +23,20 @@ const (
 	ActionAdminAudit    Action = "admin_audit"
 	ActionAdminAccess   Action = "admin_access"
 	ActionAdminSettings Action = "admin_settings"
+	ActionUseAI         Action = "use_ai"
+	ActionAdminAI       Action = "admin_ai"
 )
 
 var roleActions = map[string][]Action{
 	"viewer":     {ActionReadRuns, ActionReadSamples, ActionReadAnalysis},
-	"maintainer": {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport},
-	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings},
+	"maintainer": {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionUseAI},
+	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI},
 	"auditor":    {ActionAdminAudit},
 }
 
 func validAction(a Action) bool {
 	switch a {
-	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings:
+	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI:
 		return true
 	}
 	return false

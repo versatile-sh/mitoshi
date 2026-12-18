@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -74,6 +75,7 @@ type Options struct {
 	Actions        *config.Config
 	Retention      *Sweeper
 	LocalUser      string
+	AI             AIOptions
 }
 
 // Server is the HTTP surface of mitoshi.
@@ -117,6 +119,9 @@ func New(deps Deps, opt Options) *Server {
 	}
 	if opt.Mode == "" {
 		opt.Mode = ModeLocal
+	}
+	if opt.AI.Store == nil {
+		opt.AI.Store = policy.NewMemoryStore()
 	}
 	if opt.PingEvery <= 0 {
 		opt.PingEvery = 15 * time.Second
@@ -198,6 +203,7 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /auth/callback/{provider}", s.handleCallback)
 		mux.HandleFunc("POST /auth/logout", s.handleLogout)
 		s.governanceRoutes(mux)
+		s.mountAI(mux)
 		s.mountAccess(mux)
 		if s.opt.Auth.hasIDP() {
 			mux.HandleFunc("GET /auth/link", s.handleLink)
