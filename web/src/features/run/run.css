@@ -879,52 +879,36 @@
   container: steps / inline-size;
   min-inline-size: 0;
 }
-.steps {
-  inline-size: 100%;
+.job-steps {
   table-layout: fixed;
-  border-collapse: collapse;
   font-size: var(--text-label);
 }
-.steps th {
+.job-steps th,
+.job-steps td {
   block-size: var(--control-height);
-  padding-inline: var(--space-2);
-  border-block-end: 1px solid var(--line);
-  color: var(--muted);
-  font-size: var(--text-micro);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-align: start;
-  text-transform: uppercase;
-  white-space: nowrap;
 }
-.steps td {
-  block-size: var(--control-height);
-  padding-inline: var(--space-2);
-  border-block-end: 1px solid var(--line);
+.job-steps td {
   overflow: hidden;
-  vertical-align: middle;
 }
-.steps .col-num {
+.job-steps .col-num {
   inline-size: 4.5rem;
-  text-align: end;
-  white-space: nowrap;
 }
-.steps .col-share {
+.job-steps .col-share {
   inline-size: 7.5rem;
 }
-.steps .col-prog {
+.job-steps .col-prog {
   inline-size: 10rem;
 }
-.steps .col-hist {
+.job-steps .col-hist {
   inline-size: 6rem;
 }
-.steps .col-press {
+.job-steps .col-press {
   inline-size: 5.5rem;
 }
-.steps tr.is-running {
+.job-steps tr.is-running {
   background: var(--accent-soft);
 }
-.steps tr.is-skipped td {
+.job-steps tr.is-skipped td {
   color: var(--muted);
 }
 .step-name {
@@ -956,13 +940,13 @@
   white-space: nowrap;
 }
 @container steps (max-width: 38rem) {
-  .steps .col-hist,
-  .steps .col-press {
+  .job-steps .col-hist,
+  .job-steps .col-press {
     display: none;
   }
 }
 @container steps (max-width: 26rem) {
-  .steps .col-share {
+  .job-steps .col-share {
     display: none;
   }
 }
