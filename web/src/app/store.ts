@@ -1,15 +1,7 @@
 import { configureStore, createListenerMiddleware, isAnyOf } from '@reduxjs/toolkit'
 import { api } from '../api/api'
 import { writeStored } from './persist'
-import {
-  dismissWelcome,
-  STORAGE,
-  toggleSidebar,
-  togglePin,
-  toggleTheme,
-  uiSlice,
-  type UiState,
-} from './uiSlice'
+import { STORAGE, toggleSidebar, togglePin, toggleTheme, uiSlice, type UiState } from './uiSlice'
 
 const listener = createListenerMiddleware()
 const listen = listener.startListening.withTypes<{ ui: UiState }>()
@@ -24,12 +16,11 @@ listen({
 })
 
 listen({
-  matcher: isAnyOf(toggleSidebar, togglePin, dismissWelcome),
+  matcher: isAnyOf(toggleSidebar, togglePin),
   effect: (_, l) => {
     const ui = l.getState().ui
     writeStored(STORAGE.sidebar, ui.sidebarCollapsed ? 'collapsed' : null)
     writeStored(STORAGE.pins, JSON.stringify(ui.pins))
-    writeStored(STORAGE.welcome, ui.welcomeDismissed ? '1' : null)
   },
 })
 

@@ -2,9 +2,10 @@ import { href } from '../../app/route'
 import { duration, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Cell, Empty, ErrorState, Icon, Skeleton, StatusIcon } from '../../ui'
+import { Cell, ErrorState, Icon, Skeleton, StatusIcon } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures, slowestPipelines } from '../fleet/derive'
+import { NothingInRange } from '../onboarding/empty'
 
 const LIMIT = 6
 
@@ -51,7 +52,10 @@ export const RecentFailures = () => {
       ) : isError ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : failures.length === 0 ? (
-        <Empty title="No failures in this range">Failed and timed-out runs land here as they happen.</Empty>
+        <NothingInRange
+          title="No failures in this range"
+          why="No run failed or timed out in this time range. A failure lands here as it happens."
+        />
       ) : (
         <div className="dt-wrap">
           <table className="dt">
@@ -109,7 +113,10 @@ export const SlowestPipelines = () => {
       ) : isError ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : slow.length === 0 ? (
-        <Empty title="No finished runs in this range">Pipelines are ranked once a run completes.</Empty>
+        <NothingInRange
+          title="No finished runs in this range"
+          why={`${runs.length} ${runs.length === 1 ? 'run' : 'runs'} in this time range, none finished. Pipelines are ranked once a run completes.`}
+        />
       ) : (
         <div className="dt-wrap">
           <table className="dt">

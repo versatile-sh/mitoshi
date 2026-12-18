@@ -4,6 +4,17 @@ The dashboard served by `serve`, `watch` and `server`. Navigation is on the left
 
 Every page follows the repositories, time range and variables chosen in the top bar. Text that comes from CI (step names, titles, log lines) is shown escaped.
 
+## Help and setup
+
+The **?** button in the top bar opens Help on the right. It explains the page you are on and how to read it, defines the terms (shard imbalance, critical path, saturation, queue time, gate failure, flaky) and shows these guides, which are bundled into the binary and work offline.
+
+From Help you can:
+
+- Reopen the **setup guide**. Home shows it on the first visit: connect GitHub (the token source, scopes and rate limit are shown), follow repositories, add the sampler to a workflow, try a local run and connect your AI. Each step checks itself against the API; your progress and the dismissal stay in this browser.
+- Start a four-stop **page tour** of Home or of a run. Skip it at any time.
+
+The empty panels of first use say why they are empty and give the one command or button that fills them.
+
 ## Observe
 
 | Page | What it shows |

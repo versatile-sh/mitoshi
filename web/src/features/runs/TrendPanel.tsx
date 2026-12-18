@@ -1,19 +1,29 @@
 import { useTrendsQuery } from '../../api/api'
-import { timeQuery, useTimeRange } from '../../app/range'
+import { useConfig } from '../../app/config'
+import { inTimeRange, timeQuery, useTimeRange } from '../../app/range'
 import { duration } from '../../lib/format'
+import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Cell, Empty, Skeleton } from '../../ui'
+import { Cell, ErrorState, Skeleton } from '../../ui'
+import { NoHistory } from '../onboarding/empty'
 
 const H = 120
 
 export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] }) => {
   const time = useTimeRange()
-  const { data, isLoading } = useTrendsQuery({ repo, ...timeQuery(time) }, { skip: !repo })
+  const { mode } = useConfig()
+  const now = useNow()
+  const { data, isLoading, isError, error, refetch } = useTrendsQuery(
+    { repo, ...timeQuery(time) },
+    { skip: !repo },
+  )
   const points = (data ?? []).slice(-24)
   const max = Math.max(1, ...points.map((p) => p.duration_s))
   const sorted = points.map((p) => p.duration_s).toSorted((a, b) => a - b)
   const p50 = sorted.length ? (sorted[Math.floor((sorted.length - 1) / 2)] ?? 0) : 0
   const done = runs.filter((r) => r.status === 'completed')
+  const inRange =
+    mode === 'demo' ? done.length : done.filter((r) => inTimeRange(r.created_at, time, now)).length
   const failed = done.filter((r) => r.conclusion === 'failure' || r.conclusion === 'timed_out').length
   const findings = runs.reduce((n, r) => n + r.findings, 0)
   const w = Math.max(1, points.length)
@@ -26,8 +36,16 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
     >
       {isLoading ? (
         <Skeleton lines={4} />
+      ) : isError ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
       ) : points.length === 0 ? (
-        <Empty title="No history yet">Duration trends appear after a few completed runs.</Empty>
+        <NoHistory
+          repo={repo}
+          listed={runs.length}
+          completed={done.length}
+          inRange={inRange}
+          newest={runs[0]}
+        />
       ) : (
         <div className="trend">
           <figure className="trend-chart">

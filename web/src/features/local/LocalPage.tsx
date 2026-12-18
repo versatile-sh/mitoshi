@@ -1,7 +1,8 @@
 import { useRunsQuery } from '../../api/api'
-import { Cell, Empty, ErrorState, Page, Skeleton } from '../../ui'
+import { Cell, ErrorState, Page, Skeleton } from '../../ui'
 import { useRepoList } from '../fleet/api'
 import { isLocalRepo } from '../fleet/derive'
+import { NoLocalRuns } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { RunsTable } from '../runs/RunsTable'
 import { CodeBlock } from './CodeBlock'
@@ -34,7 +35,7 @@ const LocalRepo = ({ repo }: { repo: string }) => {
       ) : data && data.length > 0 ? (
         <RunsTable runs={data} />
       ) : (
-        <Empty title="No runs recorded">Run a command with mitoshi run to record one.</Empty>
+        <NoLocalRuns />
       )}
     </Cell>
   )

@@ -162,7 +162,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		f.slow = time.Duration(p.SlowS) * time.Second
 	}
 	f.repos = mergeRepos(f.repos, act.cfg.Repos)
-	token, err := github.Token(ctx)
+	token, source, err := github.TokenSource(ctx)
 	if err != nil {
 		if len(f.repos) > 0 {
 			say(stderr, "mitoshi: no GitHub token found; set MITOSHI_TOKEN or run gh auth login")
@@ -199,13 +199,15 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	var remoteSrc model.Source = disabledSource{}
 	var remoteSamples model.SampleSource = disabledSource{}
 	var rate func() int
+	var ghStatus func(context.Context) github.Status
 	var prs model.PRSource
 	var localLogin string
 	var probe func(context.Context) (TokenProbe, error)
 	if token != "" {
 		client := github.NewClient(token, f.apiURL)
 		localLogin = localUser(ctx, client)
-		probe = githubProbe(client)
+		ghStatus = client.StatusFunc(source, 30*time.Second)
+		probe = probeFromStatus(ghStatus)
 		remoteSrc, remoteSamples, rate = github.NewDiagSource(github.NewSource(client), client, nil), sampler.GitHubSamples(client), client.RateRemaining
 		prs = github.NewPRSource(client)
 	}
@@ -271,7 +273,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate,
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
-		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks,
+		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus,
 	}, opt)
 	follow(ctx, min(f.slow, localDiscoverEvery), localRepoLister(stateDir), hub.Add, log)
 	base := "http://" + localHost(ln.Addr().String())

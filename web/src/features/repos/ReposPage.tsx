@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useVariables, matchesRepo } from '../../app/variables'
 import { Cell, Empty, ErrorState, Page, SearchField, Segmented, Skeleton } from '../../ui'
+import { NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { filterRepos, healthCounts, type HealthFilter } from '../overview/derive'
 import { RepoRow } from './RepoRow'
@@ -10,15 +11,6 @@ const head = (label: string, className?: string) => (
   <th scope="col" className={className}>
     {label}
   </th>
-)
-
-const Guidance = () => (
-  <Empty title="No repository followed yet">
-    <p>
-      Follow one by starting the server with <code>mitoshi serve --repo owner/name</code>. Repeat{' '}
-      <code>--repo</code> for more.
-    </p>
-  </Empty>
 )
 
 /** Followed repositories with health, activity and the last run of each. */
@@ -37,7 +29,7 @@ export const ReposPage = () => {
     if (isError) return <ErrorState error={error} onRetry={() => void refetch()} />
     if (scoped.length === 0)
       return (data?.repos.length ?? 0) === 0 ? (
-        <Guidance />
+        <NoFollowedRepos />
       ) : (
         <Empty title="No repository matches the Repository variable">
           Clear it in the variables bar to see every followed repository.

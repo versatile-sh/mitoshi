@@ -49,3 +49,17 @@ func githubProbe(c *github.Client) func(ctx context.Context) (TokenProbe, error)
 		return p, nil
 	}
 }
+
+func probeFromStatus(status func(context.Context) github.Status) func(context.Context) (TokenProbe, error) {
+	return func(ctx context.Context) (TokenProbe, error) {
+		st := status(ctx)
+		if !st.Connected {
+			return TokenProbe{}, errors.New(st.Problem)
+		}
+		p := TokenProbe{Scopes: st.Scopes, ScopesKnown: st.Scopes != nil}
+		if st.Rate != nil {
+			p.Limit, p.Remaining, p.Reset = st.Rate.Limit, st.Rate.Remaining, st.Rate.Reset
+		}
+		return p, nil
+	}
+}

@@ -14,7 +14,6 @@ export type UiState = {
   repo: string
   sidebarCollapsed: boolean
   pins: string[]
-  welcomeDismissed: boolean
   paletteOpen: boolean
   helpOpen: boolean
   drawerOpen: boolean
@@ -25,7 +24,6 @@ export const STORAGE = {
   theme: 'va-theme',
   sidebar: 'va-sidebar',
   pins: 'va-pins',
-  welcome: 'va-welcome',
 } as const
 
 const initialTheme = (): Theme => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
@@ -38,7 +36,6 @@ const initialState = (): UiState => ({
   repo: '',
   sidebarCollapsed: readStored(STORAGE.sidebar) === 'collapsed',
   pins: readList(STORAGE.pins),
-  welcomeDismissed: readStored(STORAGE.welcome) === '1',
   paletteOpen: false,
   helpOpen: false,
   drawerOpen: false,
@@ -70,9 +67,6 @@ export const uiSlice = createSlice({
     togglePin: (s, a: PayloadAction<string>) => {
       s.pins = s.pins.includes(a.payload) ? s.pins.filter((p) => p !== a.payload) : [...s.pins, a.payload]
     },
-    dismissWelcome: (s) => {
-      s.welcomeDismissed = true
-    },
     setPalette: (s, a: PayloadAction<boolean>) => {
       s.paletteOpen = a.payload
     },
@@ -96,7 +90,6 @@ export const {
   setRepo,
   toggleSidebar,
   togglePin,
-  dismissWelcome,
   setPalette,
   setHelp,
   setDrawer,

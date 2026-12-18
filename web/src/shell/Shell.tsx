@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { href, repoOf, useHash, parseRoute } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { Drawer } from '../ui'
+import { HelpLayer } from '../features/help/HelpLayer'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { navRoute } from './nav'
@@ -78,6 +79,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
       </div>
       <CommandPalette />
       <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
+      <HelpLayer />
     </div>
   )
 }
