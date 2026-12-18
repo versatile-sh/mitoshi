@@ -4,10 +4,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/versatile-actions/internal/github"
 )
 
 var params = CheckRunParams{Repo: "o/r", SHA: "abc123", Job: "test", ExternalID: "99/1/7/test"}
@@ -103,7 +104,7 @@ func TestCheckRunForbiddenFallsBackWithOneWarning(t *testing.T) {
 	t.Parallel()
 	api := &fakeSender{id: 1, err: func(method, _ string) error {
 		if method == "POST" {
-			return errors.New("github: 403 Resource not accessible by integration")
+			return &github.APIError{Status: 403, Message: "Resource not accessible by integration"}
 		}
 		return nil
 	}}
@@ -126,7 +127,7 @@ func TestCheckRunPatchForbiddenDisablesFurtherPatches(t *testing.T) {
 	t.Parallel()
 	api := &fakeSender{id: 3, err: func(method, _ string) error {
 		if method == "PATCH" {
-			return errors.New("403 forbidden")
+			return &github.APIError{Status: 403, Message: "forbidden"}
 		}
 		return nil
 	}}

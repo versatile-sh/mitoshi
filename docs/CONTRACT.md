@@ -10,14 +10,14 @@ How the packages of versatile-actions fit together. Change this file in the same
 | `internal/github` | The GitHub REST client, the `model.Source` for GitHub, conversion from API JSON to `model.Run`, webhook HMAC verification, GitHub App JWT and installation tokens, token discovery | `model` |
 | `internal/live` | The adaptive poller, the per-run state with a monotonic revision and the event fan-out used by SSE | `model`, `engine` |
 | `internal/detect` | Every detector and `detect.All()`; the default `model.Config` and the price table | `model` |
-| `internal/view` | `view.Build(in model.Input, findings []model.Finding) model.RunView`: job and step durations, % of job, progress level, footprint per step, trends against history, shard sets, critical path | `model`, `detect` |
+| `internal/view` | `view.Build(in model.Input, findings []model.Finding) model.RunView`: job and step durations, % of job (0-100), progress level, footprint per step, trends against history, shard sets, critical path | `model`, `detect` |
 | `internal/engine` | `Engine.View` and `Engine.Summary`, joining source, samples, detectors and view | `model`, `detect`, `view` |
 | `internal/sampler` | The runner sampler (`sample` command) for Linux, macOS and Windows, its wire format, the check-run relay, the OTLP/HTTP push, the artifact file, and the `model.SampleSource` that reads samples back from GitHub | `model`, `github`, `progress` |
 | `internal/progress` | Test-runner adapters that turn `go test -json`, vtc and JUnit output into `model.TestProgress` | `model` |
-| `internal/store` | `model.Store` in memory, in SQLite and in Postgres; retention | `model` |
+| `internal/store` | `model.Store` in memory, in local files and in Postgres (row-level security per tenant); retention | `model` |
 | `internal/server` | The `serve`, `watch` and `server` commands: HTTP API, SSE, static UI, webhooks, OIDC ingest, sessions, access checks, audit | everything above |
-| `internal/report` | The `analyze` command, Markdown and JSON renderers, the step summary and the pull request comment | `model`, `engine`, `github` |
-| `internal/mcp` | The `mcp` command: a read-only MCP server on stdio | `model`, `engine`, `github` |
+| `internal/report` | The `analyze` command, Markdown and JSON renderers, the step summary and the pull request comment | `model`, `engine`, `github`, `sampler` |
+| `internal/mcp` | The `mcp` command: a read-only MCP server on stdio | `model`, `engine`, `github`, `sampler` |
 | `web` | The embedded dashboard (`web.FS()`) | none |
 | `action` | The GitHub Action that starts the sampler in a job | the binary |
 
@@ -31,20 +31,23 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/vers
 | `watch <run-url>` | Same as `serve` for the run's repository, opened on that run |
 | `server --config file` | Team server: webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
 | `analyze <run-url> [--format json\|md] [--summary] [--comment]` | One run to JSON or Markdown; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
-| `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--stop]` | Starts or stops the sampler in a job |
+| `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--background] [--progress-file f] [--progress-format gojson\|vtc\|junit\|auto] [--progress-plan plan.json] [--progress-shard n] [--progress-total n] [--stop [--summary]]` | Starts or stops the sampler in a job; `--summary` only with `--stop`; always exits 0 |
 | `mcp` | MCP server on stdio |
 
 ## Entry points
 
 | Package | Exported entry points |
 | --- | --- |
-| `internal/github` | `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `AppTokens.Token` |
-| `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…` |
-| `internal/detect` | `All`, `DefaultConfig` |
+| `internal/github` | `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError` |
+| `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…`; `WithTenant`, `Retention.Apply`, `Reader`, `Pruner`, `ErrInvalidRef`, `ErrTenantMismatch` |
+| `internal/detect` | `All`, `DefaultConfig`, `Resolve`, `Analyze`, `TotalsOf`, `CriticalPath`, `ShardSets`, `Imbalanced`, `StepKind`, `StepWindow`, `WindowFootprint`, `Saturation`, `HistoryDurations` |
 | `internal/view` | `Build` |
 | `internal/engine` | `New`, `Engine.View`, `Engine.Summary` |
 | `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch` |
-| `internal/sampler` | `Main`, `GitHubSamples` |
+| `internal/sampler` | `Main`, `GitHubSamples`, `ResolveJobID`, `NewCheckRunRelay`, `NewIngestRelay`, `NewTokenSource`, `EncodeText`, `DecodeText`, `ReadNDJSON`, `Downsample`, `Summarize` |
+| `internal/progress` | `NewTailer`, `Tailer.Poll` |
+| `internal/report` | `Main`, `Markdown`, `Marker` |
+| `internal/mcp` | `Main` |
 
 ## Token
 
@@ -64,7 +67,7 @@ func (c *Client) RateRemaining() int
 
 ## HTTP API
 
-All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status.
+All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status. An `attempt` of `0` means the latest attempt.
 
 | Method and path | Returns |
 | --- | --- |
@@ -72,11 +75,11 @@ All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status.
 | `GET /api/runs?repo=o/r&limit=50&workflow=&branch=` | `[]model.RunSummary`, newest first |
 | `GET /api/run?repo=o/r&id=N&attempt=A` | `model.RunView` |
 | `GET /api/run/samples?repo=o/r&id=N&attempt=A&job=J` | `[]model.Sample` of one job |
-| `GET /api/run/analysis?repo=o/r&id=N&attempt=A&format=json\|md` | `model.Analysis` or Markdown |
-| `GET /api/trends?repo=o/r&workflow=path&limit=30` | `[]TrendPoint`: `{run_id, created_at, duration_s, conclusion, jobs: {name: duration_s}, steps: {"job/step": duration_s}}` |
+| `GET /api/run/analysis?repo=o/r&id=N&attempt=A&format=json\|md` | `model.Analysis`, or Markdown rendered by the server |
+| `GET /api/trends?repo=o/r&workflow=path&limit=30` | `[]TrendPoint`, oldest first, completed runs only: `{run_id, created_at, duration_s, conclusion, jobs: {name: duration_s}, steps: {"job/step": duration_s}}` |
 | `GET /api/stream?repo=o/r[&id=N&attempt=A]` | Server-Sent Events; each message is one `model.Event` as JSON. Without `id`: `runs` events with `[]model.RunSummary`. With `id`: `run.view` events with `model.RunView`. A `: ping` comment every 15 s |
 | `POST /api/webhook` | Server mode only: GitHub webhook, HMAC checked |
-| `POST /api/ingest` | Sampler push: NDJSON of `model.Sample`, `Authorization: Bearer <OIDC token>` in server mode, a per-process random token in local mode |
+| `POST /api/ingest` | Sampler push: NDJSON of `model.Sample`. Server mode: `Authorization: Bearer <OIDC token>`, the run comes from the token claims. Local mode: a per-process random bearer token and the run in the query: `?repo=o/r&run_id=N&run_attempt=A` |
 | `GET /healthz`, `GET /metrics` | Liveness and Prometheus text |
 
 ## Sample transport
@@ -87,7 +90,13 @@ The sampler writes one `model.Sample` per line to its `--out` file in every mode
 | --- | --- | --- |
 | `checkrun` | Creates its own check run named `versatile-actions sampler · <job>` and updates its `output.text` at most every 30 s with the downsampled series, base64 of gzip of NDJSON between `<!-- va:samples` and `-->` | `sampler.GitHubSamples` reads check runs of the run's head SHA |
 | `otlp` | POSTs NDJSON batches to `--endpoint`/api/ingest every 5 s with the OIDC token | the server's `/api/ingest` |
-| `none` | File only; the action uploads it as artifact `va-samples-<job>` at the end | `sampler.GitHubSamples` reads artifacts after the job |
+| `none` | File only; the action uploads it as artifact `va-samples-<suffix>` at the end (`<suffix>` is the action's `artifact-suffix`, default `<job>-<attempt>-<runner name>`) | `sampler.GitHubSamples` reads artifacts after the job |
+
+The sampler stops when `--stop` writes the stop file `va-sampler.stop` in `$RUNNER_TEMP`; its pid file is `va-sampler.pid` and its log `va-sampler.log` in the same directory. A `403` from the check-run API (an `APIError` with status 403) turns the relay off with one warning and keeps the file and artifact.
+
+## Units
+
+`StepView.PctOfJob` is 0-100. `Trend.DeltaS`, `P50S` and `P90S` are seconds; `Trend.DeltaPct` is percent. `Sample.CPUPct` is percent of the whole machine (0-100); `Proc.CPUPct` is percent of one core and may exceed 100. A negative sample value means not available.
 
 ## Detectors
 

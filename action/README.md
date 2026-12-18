@@ -31,9 +31,10 @@ The action builds the sampler with Go. The job needs Go on the path, or set `set
 | `progress-file` | | file the test runner tees its output into |
 | `progress-format` | `auto` | `gojson`, `vtc`, `junit` or `auto` |
 | `summary` | `true` | append the footprint table to the job summary on `stop` |
+| `artifact-suffix` | `<job>-<attempt>-<runner name>` | unique suffix of the artifact name; matrix jobs must set it from their matrix values |
 | `setup-go` | `false` | install Go first |
 
-`stop` also uploads the samples as the artifact `va-samples-<job>-<index>` (7 days), which the dashboard reads when no live relay ran.
+`stop` also uploads the samples as the artifact `va-samples-<suffix>` (7 days), which the dashboard reads when no live relay ran.
 
 ## Permissions
 
