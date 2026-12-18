@@ -1,6 +1,17 @@
 import type { ReactNode } from 'react'
 
-export type GlyphName = 'plus' | 'minus' | 'fit' | 'stack' | 'unstack' | 'collapse'
+export type GlyphName =
+  | 'plus'
+  | 'minus'
+  | 'fit'
+  | 'stack'
+  | 'unstack'
+  | 'collapse'
+  | 'chevron'
+  | 'flow-right'
+  | 'flow-down'
+  | 'collapse-all'
+  | 'no-samples'
 
 const paths: Record<GlyphName, ReactNode> = {
   plus: <path d="M8 3.5v9M3.5 8h9" />,
@@ -21,6 +32,23 @@ const paths: Record<GlyphName, ReactNode> = {
     </>
   ),
   collapse: <path d="M4 10l4-4 4 4" />,
+  chevron: <path d="M6 4l4 4-4 4" />,
+  'flow-right': (
+    <>
+      <rect x="1.5" y="5.5" width="3.5" height="5" rx="1" />
+      <rect x="11" y="5.5" width="3.5" height="5" rx="1" />
+      <path d="M5 8h6" />
+    </>
+  ),
+  'flow-down': (
+    <>
+      <rect x="5.5" y="1.5" width="5" height="3.5" rx="1" />
+      <rect x="5.5" y="11" width="5" height="3.5" rx="1" />
+      <path d="M8 5v6" />
+    </>
+  ),
+  'collapse-all': <path d="M4 6.5l4-4 4 4M4 13l4-4 4 4" />,
+  'no-samples': <path d="M1.5 8.5h2.5M6.75 8.5h2.5M12 8.5h2.5" />,
 }
 
 export const Glyph = ({ name, size = 16 }: { name: GlyphName; size?: number }) => (

@@ -1,5 +1,6 @@
-import type { Conclusion, Finding, JobView, Severity, Status } from '../../model/types'
-import { jobDuration } from '../run/derive'
+import type { Conclusion, Finding, JobView, Saturation, Severity, Status, StepView } from '../../model/types'
+import { jobDuration, stepDuration } from '../run/derive'
+import { findingIdsOf, jobMetrics, stepMetrics, type MemKind, type Metrics } from './profile'
 import type { GraphNode } from './types'
 
 export const severityRank: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
@@ -12,6 +13,13 @@ export type NodeStats = {
   queue_s: number
   cpu_avg: number | null
   mem_peak_pct: number | null
+  mem_pct: number | null
+  mem_kind: MemKind
+  saturation: Saturation
+  disk_read: number
+  disk_write: number
+  sampled: boolean
+  share: number | null
   findings: number
   top_severity: Severity | null
   count: number
@@ -19,10 +27,22 @@ export type NodeStats = {
   running: number
 }
 
-type One = Omit<NodeStats, 'findings' | 'top_severity' | 'count' | 'failed' | 'running'>
+type One = Omit<NodeStats, 'findings' | 'top_severity' | 'count' | 'failed' | 'running' | 'share'>
+
+const metricFields = (m: Metrics) => ({
+  cpu_avg: m.cpu,
+  mem_peak_pct: m.memPeakPct,
+  mem_pct: m.mem,
+  mem_kind: m.memKind,
+  saturation: m.saturation,
+  disk_read: m.diskRead,
+  disk_write: m.diskWrite,
+  sampled: m.sampled,
+})
 
 const one = (n: GraphNode, jobs: ReadonlyMap<number, JobView>, drift: number): One => {
   const job = n.job_ids.map((id) => jobs.get(id)).find((j) => j !== undefined)
+  const metrics = metricFields(jobMetrics(job, n))
   if (!job)
     return {
       status: n.status,
@@ -30,8 +50,7 @@ const one = (n: GraphNode, jobs: ReadonlyMap<number, JobView>, drift: number): O
       pct: n.pct,
       duration_s: n.duration_s,
       queue_s: n.queue_s,
-      cpu_avg: n.cpu_avg,
-      mem_peak_pct: n.mem_peak_pct,
+      ...metrics,
     }
   return {
     status: job.status,
@@ -39,8 +58,7 @@ const one = (n: GraphNode, jobs: ReadonlyMap<number, JobView>, drift: number): O
     pct: job.status === 'completed' ? 100 : (job.progress?.pct ?? null),
     duration_s: jobDuration(job, drift),
     queue_s: job.queue_s,
-    cpu_avg: job.footprint?.cpu_avg ?? n.cpu_avg,
-    mem_peak_pct: job.footprint?.mem_peak_pct ?? n.mem_peak_pct,
+    ...metrics,
   }
 }
 
@@ -68,29 +86,89 @@ export const topSeverity = (fs: Finding[]): Severity | null =>
     null,
   )
 
+const SATURATION_ORDER: Saturation[] = ['cpu', 'memory', 'io']
+
+const worstSaturation = (parts: One[]): Saturation =>
+  SATURATION_ORDER.find((sat) => parts.some((p) => p.saturation === sat)) ?? ''
+
+const memOf = (parts: One[]): { mem_pct: number | null; mem_kind: MemKind } => {
+  const avgs = parts.flatMap((p) => (p.mem_kind === 'avg' && p.mem_pct !== null ? [p.mem_pct] : []))
+  if (avgs.length > 0 && avgs.length === parts.length) return { mem_pct: mean(avgs), mem_kind: 'avg' }
+  return {
+    mem_pct: maxOf(parts.flatMap((p) => (p.mem_peak_pct === null ? [] : [p.mem_peak_pct]))),
+    mem_kind: 'peak',
+  }
+}
+
+const shareOf = (duration: number, parent: number | null): number | null =>
+  parent !== null && parent > 0 ? Math.min(100, (duration / parent) * 100) : null
+
 export const statsOf = (
   members: GraphNode[],
   jobs: ReadonlyMap<number, JobView>,
   findings: Finding[],
   drift: number,
+  wall: number | null = null,
 ): NodeStats => {
   const parts = members.map((m) => one(m, jobs, drift))
   const pcts = parts.map((p) => p.pct ?? 0)
   const { status, conclusion } = combined(parts)
+  const duration = maxOf(parts.map((p) => p.duration_s)) ?? 0
   return {
     status,
     conclusion,
     pct: status === 'in_progress' ? (mean(pcts) ?? null) : status === 'completed' ? 100 : null,
-    duration_s: maxOf(parts.map((p) => p.duration_s)) ?? 0,
+    duration_s: duration,
     queue_s: maxOf(parts.map((p) => p.queue_s)) ?? 0,
     cpu_avg: mean(parts.flatMap((p) => (p.cpu_avg === null ? [] : [p.cpu_avg]))),
     mem_peak_pct: maxOf(parts.flatMap((p) => (p.mem_peak_pct === null ? [] : [p.mem_peak_pct]))),
+    ...memOf(parts),
+    saturation: worstSaturation(parts),
+    disk_read: parts.reduce((n, p) => n + p.disk_read, 0),
+    disk_write: parts.reduce((n, p) => n + p.disk_write, 0),
+    sampled: parts.some((p) => p.sampled),
+    share: shareOf(duration, wall),
     findings: findings.length,
     top_severity: topSeverity(findings),
     count: members.length,
     failed: parts.filter((p) => isFailure(p.conclusion)).length,
     running: parts.filter((p) => p.status === 'in_progress').length,
   }
+}
+
+export const statsOfStep = (
+  step: StepView,
+  drift: number,
+  parent: number | null,
+  findings: Finding[],
+): NodeStats => {
+  const m = stepMetrics(step)
+  const duration = stepDuration(step, drift)
+  const conclusion = step.conclusion ?? ''
+  return {
+    status: step.status,
+    conclusion,
+    pct:
+      step.status === 'completed'
+        ? 100
+        : step.progress && step.progress.level !== 'indeterminate'
+          ? step.progress.pct
+          : null,
+    duration_s: duration,
+    queue_s: 0,
+    ...metricFields(m),
+    share: shareOf(duration, parent),
+    findings: findings.length,
+    top_severity: topSeverity(findings),
+    count: 1,
+    failed: isFailure(conclusion) ? 1 : 0,
+    running: step.status === 'in_progress' ? 1 : 0,
+  }
+}
+
+export const findingsForStep = (all: Finding[], job: JobView, step: StepView): Finding[] => {
+  const ids = new Set(findingIdsOf(step))
+  return all.filter((f) => ids.has(f.id) || (f.job_id === job.id && f.step === step.number))
 }
 
 const named = (target: string, name: string): boolean => target === name || target.startsWith(`${name} ·`)

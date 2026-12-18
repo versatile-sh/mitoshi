@@ -1,3 +1,5 @@
+import type { Rect } from './types'
+
 export type Transform = { x: number; y: number; k: number }
 export type Size = { w: number; h: number }
 export type Bounds = { width: number; height: number }
@@ -41,4 +43,23 @@ export const isVisible = (
 ): boolean => {
   const v = visibleRect(t, s)
   return r.x >= v.x && r.y >= v.y && r.x + r.w <= v.x + v.w && r.y + r.h <= v.y + v.h
+}
+
+export const FRAME_MIN_K = 0.6
+
+export const frameRect = (s: Size, r: Rect, margin = 32): Transform => {
+  if (s.w <= 0 || s.h <= 0) return { x: 0, y: 0, k: 1 }
+  const k = clamp(Math.min((s.w - margin * 2) / r.w, (s.h - margin * 2) / r.h), FRAME_MIN_K, 1)
+  const fits = (extent: number, room: number): boolean => extent * k <= room - margin * 2
+  return {
+    k,
+    x: fits(r.w, s.w) ? (s.w - r.w * k) / 2 - r.x * k : margin - r.x * k,
+    y: fits(r.h, s.h) ? (s.h - r.h * k) / 2 - r.y * k : margin - r.y * k,
+  }
+}
+
+export const union = (a: Rect, b: Rect): Rect => {
+  const x = Math.min(a.x, b.x)
+  const y = Math.min(a.y, b.y)
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }
 }

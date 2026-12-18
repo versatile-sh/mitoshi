@@ -1,6 +1,6 @@
 import type { PointerEvent } from 'react'
 import type { Layout } from './layout'
-import type { NodeState } from './NodeCard'
+import type { NodeState } from './Block'
 import { visibleRect, type Size, type Transform } from './viewport'
 
 const W = 168
@@ -40,7 +40,18 @@ export const Minimap = ({ layout, states, t, size, onCenter }: MinimapProps) => 
       }}
       onPointerMove={(e) => e.buttons === 1 && point(e)}
     >
-      {layout.items.map((i) => (
+      {layout.regions.map((r) => (
+        <rect
+          key={r.id}
+          className="cv-mm-region"
+          x={ox + r.x * s}
+          y={oy + r.y * s}
+          width={r.w * s}
+          height={r.h * s}
+          rx={2}
+        />
+      ))}
+      {[...layout.items, ...layout.steps].map((i) => (
         <rect
           key={i.id}
           className={`cv-mm-node is-${states.get(i.id) ?? 'queued'}`}
@@ -48,6 +59,17 @@ export const Minimap = ({ layout, states, t, size, onCenter }: MinimapProps) => 
           y={oy + i.y * s}
           width={i.w * s}
           height={i.h * s}
+          rx={2}
+        />
+      ))}
+      {layout.profiles.map((p) => (
+        <rect
+          key={`profile:${p.id}`}
+          className="cv-mm-profile"
+          x={ox + p.x * s}
+          y={oy + p.y * s}
+          width={p.w * s}
+          height={p.h * s}
           rx={2}
         />
       ))}
