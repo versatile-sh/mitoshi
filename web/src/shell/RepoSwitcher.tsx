@@ -2,7 +2,7 @@ import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { repoOf, useRoute } from '../app/route'
 import { openBrowser } from '../app/workspaceSlice'
 import { RepoMark } from '../features/fleet/RepoMark'
-import { Icon, Kbd, RepoName, SideTip } from '../ui'
+import { Icon, Kbd, RepoName } from '../ui'
 
 const LABEL = 'Browse repositories'
 
@@ -13,34 +13,29 @@ export const RepoSwitcher = ({ expanded, onNavigate }: { expanded: boolean; onNa
   const route = useRoute(remembered)
   const current = repoOf(route) ?? ''
   return (
-    <SideTip title={current || LABEL} {...(current ? { description: LABEL } : {})} disabled={expanded}>
-      {(bind) => (
-        <button
-          {...bind}
-          type="button"
-          className="popover-trigger switcher-btn"
-          aria-label={current ? `${LABEL}, open: ${current}` : LABEL}
-          aria-haspopup="dialog"
-          onClick={() => {
-            onNavigate?.()
-            dispatch(openBrowser())
-          }}
-        >
-          {current ? (
-            <RepoMark repo={current} />
-          ) : (
-            <span className="avatar avatar-md" aria-hidden>
-              <Icon name="search" size={14} />
-            </span>
-          )}
-          {expanded ? (
-            <>
-              <span className="switcher-name">{current ? <RepoName repo={current} /> : LABEL}</span>
-              <Kbd>b</Kbd>
-            </>
-          ) : null}
-        </button>
+    <button
+      type="button"
+      className="popover-trigger switcher-btn"
+      aria-label={current ? `${LABEL}, open: ${current}` : LABEL}
+      aria-haspopup="dialog"
+      onClick={() => {
+        onNavigate?.()
+        dispatch(openBrowser())
+      }}
+    >
+      {current ? (
+        <RepoMark repo={current} />
+      ) : (
+        <span className="avatar avatar-md" aria-hidden>
+          <Icon name="search" size={14} />
+        </span>
       )}
-    </SideTip>
+      {expanded ? (
+        <>
+          <span className="switcher-name">{current ? <RepoName repo={current} /> : LABEL}</span>
+          <Kbd>b</Kbd>
+        </>
+      ) : null}
+    </button>
   )
 }

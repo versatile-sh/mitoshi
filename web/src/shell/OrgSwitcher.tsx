@@ -33,7 +33,6 @@ export const OrgSwitcher = () => {
   return (
     <Picker
       label="Switch organization"
-      tip={`Organization: ${orgLabel(org)}`}
       tipPlacement="right"
       triggerClassName="rail-org"
       options={options}

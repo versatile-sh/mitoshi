@@ -15,7 +15,6 @@ import {
   Popover,
   RepoName,
   RouteLink,
-  SideTip,
   StatusIcon,
   iconOr,
   type IconName,
@@ -64,7 +63,6 @@ const Section = ({ id, title, icon, open, locked, expanded, flyout, children }: 
         ) : (
           <Popover
             label={title}
-            tip={title}
             placement="right"
             caret={false}
             triggerClassName="nav-item nav-group-btn"
@@ -114,26 +112,21 @@ const NavLink = ({
   onNavigate: () => void
 }) => (
   <li>
-    <SideTip title={item.label} description={item.description} disabled={expanded}>
-      {(bind) => (
-        <RouteLink
-          {...bind}
-          className={active ? 'nav-item is-active' : 'nav-item'}
-          to={target}
-          current={active}
-          aria-label={count ? `${item.label}, ${count.value} ${count.label}` : item.label}
-          onNavigate={onNavigate}
-        >
-          <Icon name={item.icon} />
-          {expanded ? <span className="nav-label">{item.label}</span> : null}
-          {count ? (
-            <span className="nav-count">
-              <Badge tone={count.tone}>{count.value}</Badge>
-            </span>
-          ) : null}
-        </RouteLink>
-      )}
-    </SideTip>
+    <RouteLink
+      className={active ? 'nav-item is-active' : 'nav-item'}
+      to={target}
+      current={active}
+      aria-label={count ? `${item.label}, ${count.value} ${count.label}` : item.label}
+      onNavigate={onNavigate}
+    >
+      <Icon name={item.icon} />
+      {expanded ? <span className="nav-label">{item.label}</span> : null}
+      {count ? (
+        <span className="nav-count">
+          <Badge tone={count.tone}>{count.value}</Badge>
+        </span>
+      ) : null}
+    </RouteLink>
   </li>
 )
 
@@ -290,7 +283,6 @@ const LensSection = ({
         <hr className="nav-rule" />
         <Popover
           label={view.title}
-          tip={view.title}
           placement="right"
           caret={false}
           triggerClassName="nav-item nav-group-btn"
