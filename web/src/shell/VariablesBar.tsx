@@ -14,22 +14,29 @@ import { facets } from '../features/fleet/derive'
 import type { Facets } from '../features/fleet/types'
 import { Button, MultiSelect } from '../ui'
 
-const scopeKeys: VarKey[] = variableKeys.filter((k) => k !== 'repo')
+/** The variable keys of one open repository: every key but the repository itself. */
+export const repoVariableKeys: VarKey[] = variableKeys.filter((k) => k !== 'repo')
 
 const filtered: ReadonlySet<RepoTab> = new Set(['pipelines', 'insights', 'failures', 'logs', 'trends'])
 
+/** Whether a tab of an open repository reads the variables, so its header shows the chips. */
+export const readsVariables = (tab: RepoTab): boolean => filtered.has(tab)
+
+/** The variable keys the shell bar offers for a route; an open repository carries its own in its header. */
 export const variablesFor = (route: Route): VarKey[] => {
   if (route.name === 'repos') return ['repo']
   if (route.name === 'overview') return [...variableKeys]
-  return route.name === 'repo' && filtered.has(route.tab) ? scopeKeys : []
+  return []
 }
 
 type Options = Record<VarKey, string[]>
 
-const Chips = ({ keys, options }: { keys: VarKey[]; options: Options }) => {
+type BarProps = { keys: VarKey[]; disabled?: boolean }
+
+const Chips = ({ keys, options, disabled }: BarProps & { options: Options }) => {
   const vars = useUrlVariables()
   return (
-    <div className="vars" role="group" aria-label="Dashboard variables">
+    <div className="vars" role="group" aria-label="Dashboard variables" inert={disabled === true}>
       {keys.map((k) => (
         <MultiSelect
           key={k}
@@ -50,16 +57,16 @@ const Chips = ({ keys, options }: { keys: VarKey[]; options: Options }) => {
 
 const optionsOf = (repos: string[], f: Facets): Options => ({ repo: repos.toSorted(), ...f })
 
-const FleetBar = ({ keys }: { keys: VarKey[] }) => {
+const FleetBar = ({ keys }: BarProps) => {
   const { all, repos } = useFleetRuns()
   return <Chips keys={keys} options={optionsOf(repos, facets(all))} />
 }
 
-const RepoBar = ({ keys, repo }: { keys: VarKey[]; repo: string }) => {
-  const { data } = useRunsQuery({ repo })
-  return <Chips keys={keys} options={optionsOf([repo], facets(data ?? []))} />
+const RepoBar = ({ keys, repo, disabled }: BarProps & { repo: string }) => {
+  const { data } = useRunsQuery({ repo }, { skip: disabled === true })
+  return <Chips keys={keys} disabled={disabled === true} options={optionsOf([repo], facets(data ?? []))} />
 }
 
-/** Variable chips; with a repository the options come from that repository only. */
-export const VariablesBar = ({ keys, repo }: { keys: VarKey[]; repo?: string }) =>
-  repo ? <RepoBar keys={keys} repo={repo} /> : <FleetBar keys={keys} />
+/** Variable chips; with a repository the options come from that repository only, and `disabled` makes the chips inert and stops their query. */
+export const VariablesBar = ({ keys, repo, disabled }: BarProps & { repo?: string }) =>
+  repo ? <RepoBar keys={keys} repo={repo} disabled={disabled === true} /> : <FleetBar keys={keys} />

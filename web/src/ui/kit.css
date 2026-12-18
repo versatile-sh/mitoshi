@@ -157,7 +157,7 @@
 .segmented-item.is-active {
   color: var(--accent);
 }
-.segmented-item:has(input:focus-visible) {
+.segmented-item:has(input[data-keyboard-focus]:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
   border-radius: calc(var(--radius-key) - 2px);
@@ -443,6 +443,7 @@
   padding-inline: var(--space-2);
   border: 0;
   border-block-end: 2px solid transparent;
+  border-radius: var(--radius-key) var(--radius-key) 0 0;
   background: transparent;
   color: var(--muted);
   font-size: var(--text-label);
@@ -452,6 +453,9 @@
 }
 .tab:hover {
   color: var(--fg);
+}
+.tab[data-keyboard-focus]:focus-visible {
+  outline-offset: -2px;
 }
 .tab.is-active {
   border-block-end-color: var(--accent-fill);
@@ -511,7 +515,7 @@
 .switch input:checked + .switch-track .switch-thumb {
   transform: translateX(0.75rem);
 }
-.switch input:focus-visible + .switch-track {
+.switch input[data-keyboard-focus]:focus-visible + .switch-track {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }

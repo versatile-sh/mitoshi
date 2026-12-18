@@ -54,6 +54,7 @@ a:hover {
 :where(.route-link) {
   padding: 0;
   border: 0;
+  border-radius: var(--radius-key);
   background: none;
   color: inherit;
   font: inherit;
@@ -80,13 +81,12 @@ select {
   color: var(--fg);
 }
 
-:focus-visible {
+:where(:focus-visible) {
   outline: none;
 }
-html[data-input='keyboard'] :focus-visible {
+:where([data-keyboard-focus]:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
-  border-radius: var(--radius-key);
 }
 
 * {
