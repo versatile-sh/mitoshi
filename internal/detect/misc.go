@@ -71,11 +71,13 @@ type cacheEntry struct {
 
 func (cacheCost) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
+	cfg := Resolve(in.Config)
+	stepMin, totalMin := Param(cfg, "CAC001", "step_min_s", CacheStepMinS), Param(cfg, "CAC001", "total_min_s", CacheTotalMinS)
 	entries := map[string]*cacheEntry{}
 	for _, j := range CurrentJobs(in.Run) {
 		for _, s := range j.Steps {
 			d := StepDurationS(s, now)
-			if StepKind(s.Name) != KindCache || d < CacheStepMinS {
+			if StepKind(s.Name) != KindCache || d < stepMin {
 				continue
 			}
 			key := family(j) + "|" + normalizeName(s.Name)
@@ -99,7 +101,7 @@ func (cacheCost) Detect(in model.Input) []model.Finding {
 	var out []model.Finding
 	for _, k := range keys {
 		e := entries[k]
-		if e.totalS < CacheTotalMinS {
+		if e.totalS < totalMin {
 			continue
 		}
 		title := "Cache step took " + f0(e.maxS) + " s"
@@ -108,7 +110,7 @@ func (cacheCost) Detect(in model.Input) []model.Finding {
 		}
 		f := newFinding(in, "CAC001", k, title, model.SeverityLow, "low")
 		f.JobID, f.Step = e.worst.ID, e.number
-		f.Vs = "rule: cache step of at least " + f0(CacheStepMinS) + " s and " + f0(CacheTotalMinS) + " s in total, one finding per step name and job group"
+		f.Vs = "rule: cache step of at least " + f0(stepMin) + " s and " + f0(totalMin) + " s in total, one finding per step name and job group"
 		f.Evidence["jobs"] = metric(float64(len(e.jobs)), "count")
 		f.Evidence["step_s"] = metric(e.maxS, "s")
 		f.Evidence["total_step_s"] = metric(e.totalS, "s")

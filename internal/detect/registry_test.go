@@ -27,7 +27,9 @@ func ids(ds []model.Detector) map[string]bool {
 
 func TestRegisterAddsToCatalogAndRejectsDuplicates(t *testing.T) {
 	t.Parallel()
-	detect.Register(fakeDetector{id: "REGTEST1"})
+	if !ids(detect.Catalog())["REGTEST1"] {
+		detect.Register(fakeDetector{id: "REGTEST1"})
+	}
 	if !ids(detect.Catalog())["REGTEST1"] {
 		t.Fatal("registered detector missing from the catalog")
 	}

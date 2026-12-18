@@ -33,13 +33,22 @@
         "CST001": { "type": "object", "additionalProperties": false, "properties": {
           "budget_usd": { "type": "number", "minimum": 0, "default": 0 },
           "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "CAC001": { "type": "object", "additionalProperties": false, "properties": {
+          "step_min_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 30 },
+          "total_min_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 60 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
+        "RES001": { "type": "object", "additionalProperties": false, "properties": {
+          "min_job_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 120 },
+          "cpu_avg_pct": { "type": "number", "exclusiveMinimum": 0, "maximum": 100, "default": 25 },
+          "min_cores": { "type": "integer", "minimum": 1, "maximum": 1024, "default": 4 },
+          "min_saving_s": { "$ref": "#/$defs/minSaving" } } },
         "SET001": { "type": "object", "additionalProperties": false, "properties": {
           "share": { "type": "number", "exclusiveMinimum": 0, "maximum": 1, "default": 0.25 },
           "min_job_s": { "type": "number", "minimum": 0, "maximum": 86400, "default": 60 },
           "min_saving_s": { "$ref": "#/$defs/minSaving" } } }
       },
       "patternProperties": {
-        "^(PAR002|PAR005|CAC001|RES00[1-4]|FAIL00[1-7]|OPS00[12])$": {
+        "^(PAR002|PAR005|RES00[234]|FAIL00[1-7]|OPS00[12])$": {
           "type": "object", "additionalProperties": false,
           "properties": { "min_saving_s": { "$ref": "#/$defs/minSaving" } }
         }

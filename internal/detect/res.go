@@ -56,11 +56,13 @@ func (underusedRunner) Needs() []string { return []string{"jobs", "samples"} }
 
 func (underusedRunner) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
+	cfg := Resolve(in.Config)
+	minJob, cpuBelow, minCores := Param(cfg, "RES001", "min_job_s", 120), Param(cfg, "RES001", "cpu_avg_pct", 25), Param(cfg, "RES001", "min_cores", 4)
 	var out []model.Finding
 	for _, j := range in.Run.Jobs {
 		all := OrderedSamples(in.Samples[j.ID])
 		d := JobDurationS(j, now)
-		if len(all) < 3 || d < 120 {
+		if len(all) < 3 || d < minJob {
 			continue
 		}
 		fp := WindowFootprint(all, time.Time{}, time.Time{})
@@ -70,12 +72,12 @@ func (underusedRunner) Detect(in model.Input) []model.Finding {
 				cores = s.Cores
 			}
 		}
-		if cores < 4 || fp.CPUAvg >= 25 {
+		if float64(cores) < minCores || fp.CPUAvg >= cpuBelow {
 			continue
 		}
 		f := newFinding(in, "RES001", jobTarget(j), "Runner mostly idle: "+f0(fp.CPUAvg)+"% CPU on "+itoa(cores)+" cores", model.SeverityLow, "medium")
 		f.JobID = j.ID
-		f.Vs = "rule: average CPU below 25% on at least 4 cores over a job of at least 120 s"
+		f.Vs = "rule: average CPU below " + f0(cpuBelow) + "% on at least " + f0(minCores) + " cores over a job of at least " + f0(minJob) + " s"
 		f.Evidence["cpu_avg"] = metric(fp.CPUAvg, "pct")
 		f.Evidence["cores"] = metric(float64(cores), "cores")
 		f.Evidence["job_s"] = metric(d, "s")

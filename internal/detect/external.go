@@ -166,7 +166,13 @@ func (e *External) Detect(in model.Input) []model.Finding {
 	if err != nil {
 		return e.failure(in, "input could not be encoded")
 	}
-	k := e.key(payload)
+	stable := ExternalInput{Schema: ExternalSchema, Run: in.Run, History: in.History, Samples: in.Samples, Config: in.Config}
+	stable.Run.ObservedAt = time.Time{}
+	keyed, err := json.Marshal(stable)
+	if err != nil {
+		return e.failure(in, "input could not be encoded")
+	}
+	k := e.key(keyed)
 	if fs, ok := e.recall(k); ok {
 		return fs
 	}

@@ -27,10 +27,10 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/vers
 
 | Command | Does |
 | --- | --- |
-| `serve --repo owner/name [--repo …] [--addr 127.0.0.1:7788] [--open]` | Local dashboard of every run of the repositories, live |
+| `serve --repo owner/name [--repo …] [--addr 127.0.0.1:7788] [--open] [--config file]` | Local dashboard of every run of the repositories, live |
 | `watch <run-url>` | Same as `serve` for the run's repository, opened on that run |
-| `server --config file` | Team server: webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
-| `analyze <run-url> [--format json\|md] [--summary] [--comment]` | One run to JSON or Markdown; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
+| `server --config file` | Team server (its JSON file may name a `versatile-actions.yaml` in `actions_config`): webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
+| `analyze <run-url> [--format json\|md] [--summary] [--comment] [--config file]` | One run to JSON or Markdown; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
 | `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--background] [--progress-file f] [--progress-format gojson\|vtc\|junit\|auto] [--progress-plan plan.json] [--progress-shard n] [--progress-total n] [--stop [--summary]]` | Starts or stops the sampler in a job; `--summary` only with `--stop`; always exits 0 |
 | `mcp` | MCP server on stdio |
 
@@ -40,12 +40,14 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/vers
 | --- | --- |
 | `internal/github` | `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError` |
 | `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…`; `WithTenant`, `Retention.Apply`, `Reader`, `Pruner`, `ErrInvalidRef`, `ErrTenantMismatch` |
-| `internal/detect` | `All`, `DefaultConfig`, `Resolve`, `Analyze`, `TotalsOf`, `CriticalPath`, `ShardSets`, `Imbalanced`, `StepKind`, `StepWindow`, `WindowFootprint`, `Saturation`, `HistoryDurations` |
+| `internal/detect` | `Register`, `Catalog`, `Build`, `ApplyThresholds`, `CheckThreshold`, `Tunables`, `Param`, `CompileRule`, `ParseCond`, `NewExternal`, `All`, `DefaultConfig`, `Resolve`, `Analyze`, `TotalsOf`, `CriticalPath`, `ShardSets`, `Imbalanced`, `StepKind`, `StepWindow`, `WindowFootprint`, `Saturation`, `HistoryDurations` |
 | `internal/view` | `Build` |
 | `internal/engine` | `New`, `Engine.View`, `Engine.Summary` |
 | `internal/live` | `New`, `Poller.Run`, `Runs`, `View`, `Subscribe`, `Ingest`, `Touch` |
 | `internal/sampler` | `Main`, `GitHubSamples`, `ResolveJobID`, `NewCheckRunRelay`, `NewIngestRelay`, `NewTokenSource`, `EncodeText`, `DecodeText`, `ReadNDJSON`, `Downsample`, `Summarize` |
 | `internal/progress` | `NewTailer`, `Tailer.Poll` |
+| `internal/config` | `Open`, `Load`, `Parse`, `Find`, `Default`, `Config.Apply`, `Config.DetectorSet`, `Config.Configure`, `Config.Notifier`, `Errors` |
+| `internal/notify` | `New`, `Notifier.Observe`, `Notifier.Close`, `Spec`, `Sign`, `Verify` |
 | `internal/report` | `Main`, `Markdown`, `Marker` |
 | `internal/mcp` | `Main` |
 
@@ -71,7 +73,7 @@ All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status. 
 
 | Method and path | Returns |
 | --- | --- |
-| `GET /api/config` | `{"mode":"local"|"server","repos":[…],"user":…,"linked":bool,"sampler":bool}`; `repos` is the configured entries plus the repositories followed so far; `linked` is false for an SSO session not yet linked to GitHub |
+| `GET /api/config` | `{"mode":"local"|"server","repos":[…],"user":…,"linked":bool,"sampler":bool,"features":{"prs":bool,"logs":bool,"diagnosis":bool,"graph":bool},"dashboard":{"panels":[{"id","type","repo"?,"span"}]}}`; `features` and `dashboard` come from the configuration file ([CONFIG.md](CONFIG.md)); `repos` is the configured entries plus the repositories followed so far; `linked` is false for an SSO session not yet linked to GitHub |
 | `GET /api/runs?repo=o/r&limit=50&workflow=&branch=` | `[]model.RunSummary`, newest first |
 | `GET /api/run?repo=o/r&id=N&attempt=A` | `model.RunView` |
 | `GET /api/run/samples?repo=o/r&id=N&attempt=A&job=J` | `[]model.Sample` of one job |

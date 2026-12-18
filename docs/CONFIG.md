@@ -47,10 +47,12 @@ features: { prs: true, logs: true, diagnosis: true, graph: true }
 | REL003 timeout proximity | `ratio` (0 to 1) | 0.85 |
 | REG001 regression | `pct`, `min_s`, `history_runs` (whole, 1 to 100) | 15, 20, 10 |
 | CST001 cost | `budget_usd` (>= 0, 0 is off) | 0 |
+| CAC001 cache cost | `step_min_s`, `total_min_s` (>= 0) | 30, 60 |
+| RES001 idle runner | `min_job_s` (>= 0), `cpu_avg_pct` (0 to 100), `min_cores` (whole, >= 1) | 120, 25, 4 |
 | SET001 setup overhead | `share` (0 to 1), `min_job_s` (>= 0) | 0.25, 60 |
 | any detector | `min_saving_s`: drop findings that save fewer seconds (findings with unknown savings stay) | off |
 
-An unknown detector or key is an error that lists the allowed keys. `disable` takes detector ids, including your own rules and external detectors.
+RES002, RES003 and RES004 (saturation) and PAR002, PAR005 have no tunable number yet: they accept only `min_saving_s`, and `disable` switches them off. An unknown detector or key is an error that lists the allowed keys. `disable` takes detector ids, including your own rules and external detectors.
 
 ## rules
 

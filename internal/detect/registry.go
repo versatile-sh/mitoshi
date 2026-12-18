@@ -84,6 +84,15 @@ var tunables = map[string][]tunable{
 	"CST001": {
 		{key: "budget_usd", lo: 0, hi: 1e9, set: func(c *model.Config, v float64) { c.BudgetUSD = v }},
 	},
+	"CAC001": {
+		{key: "step_min_s", lo: 0, hi: 86400},
+		{key: "total_min_s", lo: 0, hi: 86400},
+	},
+	"RES001": {
+		{key: "min_job_s", lo: 0, hi: 86400},
+		{key: "cpu_avg_pct", lo: 0, loOpen: true, hi: 100},
+		{key: "min_cores", lo: 1, hi: 1024, integer: true},
+	},
 	"SET001": {
 		{key: "share", lo: 0, loOpen: true, hi: 1},
 		{key: "min_job_s", lo: 0, hi: 86400},

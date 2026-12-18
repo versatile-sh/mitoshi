@@ -102,7 +102,7 @@ func TestExternalFailuresBecomeOneInfoFinding(t *testing.T) {
 		mode, want string
 		budget     time.Duration
 	}{
-		{"sleep", "no answer within", 150 * time.Millisecond},
+		{"sleep", "no answer within", 50 * time.Millisecond},
 		{"garbage", "invalid output at line 2", 5 * time.Second},
 		{"badseverity", "severity", 5 * time.Second},
 		{"unknownfield", "not a finding object", 5 * time.Second},
