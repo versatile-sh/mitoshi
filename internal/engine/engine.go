@@ -28,6 +28,7 @@ type Engine struct {
 	Store     model.Store
 	Config    model.Config
 	Now       func() time.Time
+	OnView    func(model.RunView)
 
 	latest latestSummaries
 }
@@ -118,6 +119,9 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	e.latest.put(run.RunRef, analysis)
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
+	if e.OnView != nil {
+		e.OnView(rv)
+	}
 	return rv, nil
 }
 

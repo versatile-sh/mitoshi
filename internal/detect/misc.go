@@ -17,10 +17,12 @@ func (setupOverhead) Needs() []string { return []string{"jobs"} }
 
 func (setupOverhead) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
+	cfg := Resolve(in.Config)
+	minJob, share := Param(cfg, "SET001", "min_job_s", 60), Param(cfg, "SET001", "share", 0.25)
 	var out []model.Finding
 	for _, j := range in.Run.Jobs {
 		jd := JobDurationS(j, now)
-		if jd < 60 {
+		if jd < minJob {
 			continue
 		}
 		var setup float64
@@ -29,12 +31,12 @@ func (setupOverhead) Detect(in model.Input) []model.Finding {
 				setup += StepDurationS(s, now)
 			}
 		}
-		if setup <= 0.25*jd {
+		if setup <= share*jd {
 			continue
 		}
 		f := newFinding(in, "SET001", jobTarget(j), "Setup steps take "+f0(setup/jd*100)+"% of the job", model.SeverityLow, "low")
 		f.JobID = j.ID
-		f.Vs = "job duration " + f0(jd) + " s; rule: setup above 25% of a job of at least 60 s"
+		f.Vs = "job duration " + f0(jd) + " s; rule: setup above " + f0(share*100) + "% of a job of at least " + f0(minJob) + " s"
 		f.Evidence["setup_s"] = metric(setup, "s")
 		f.Evidence["job_s"] = metric(jd, "s")
 		f.Evidence["share"] = metric(setup/jd, "ratio")

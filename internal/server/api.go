@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/versatile-actions/internal/config"
 	"github.com/versatile-sh/versatile-actions/internal/model"
 	"github.com/versatile-sh/versatile-actions/internal/report"
 )
@@ -34,12 +35,18 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	repos := s.configRepos()
+	ac := s.opt.Actions
+	if ac == nil {
+		ac = config.Default()
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"mode":    s.opt.Mode,
-		"repos":   repos,
-		"user":    user,
-		"linked":  linked,
-		"sampler": s.opt.IngestToken != "" || s.opt.OIDC != nil,
+		"mode":      s.opt.Mode,
+		"repos":     repos,
+		"user":      user,
+		"linked":    linked,
+		"sampler":   s.opt.IngestToken != "" || s.opt.OIDC != nil,
+		"features":  ac.Features,
+		"dashboard": ac.Dashboard,
 	})
 }
 

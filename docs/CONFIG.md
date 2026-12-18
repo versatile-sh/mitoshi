@@ -1,0 +1,129 @@
+# Configuration
+
+versatile-actions works with no configuration. Add `versatile-actions.yaml` (or `.json`) to the repository root, or pass any file with `--config`, to tune detectors, add your own rules, plug in external detectors, send notifications and lay out the dashboard.
+
+- `serve`, `watch` and `analyze` read `--config <file>`; without it they use `versatile-actions.yaml`, `.yml` or `.json` in the working directory when one exists.
+- `server` reads the path from the `actions_config` key of its JSON config file (it already uses `--config` for that file).
+- Editor completion: point your editor at [`config.schema.json`](config.schema.json).
+- Decoding is strict. An unknown key, a wrong type or an invalid value stops start-up with every problem listed as `file:line: message`.
+- The YAML dialect is a strict subset: block mappings and sequences, flow `{}` and `[]` (also over several lines), plain, single and double quoted scalars, comments. Anchors, tags, block scalars (`|`, `>`) and tabs are rejected. A value that starts with `>` or `|` must be quoted. JSON is accepted unchanged.
+
+## Example
+
+```yaml
+thresholds:
+  PAR001: { ratio: 1.5, gap_s: 45 }
+  REG001: { pct: 25 }
+disable: [PAR004]
+
+rules:
+  - id: ORG001
+    title: "Docker build without cache"
+    when: { step_name: "(?i)docker build", duration_s: ">120" }
+    severity: medium
+    action: "Use cache-from"
+
+sinks:
+  - { type: webhook, url_env: VA_HOOK_URL, on: [failure, regression] }
+  - { type: slack, url_env: VA_SLACK_URL, on: [failure, "finding:high"] }
+
+dashboard:
+  panels:
+    - { id: runs, type: runs, span: 8 }
+    - { id: trend, type: trend, repo: acme/app, span: 4 }
+
+features: { prs: true, logs: true, diagnosis: true, graph: true }
+```
+
+## thresholds
+
+`thresholds.<DETECTOR>.<key>` overrides one number. A key that is not named keeps its default, and a file without `thresholds` changes nothing.
+
+| Detector | Keys | Default |
+| --- | --- | --- |
+| PAR001 shard imbalance | `ratio` (>= 1), `gap_s` (> 0) | 1.25, 30 |
+| PAR004 dominant step | `ratio` (0 to 1), `min_s` (>= 0) | 0.5, 120 |
+| PAR006 queue wait | `min_s` (> 0) | 60 |
+| REL003 timeout proximity | `ratio` (0 to 1) | 0.85 |
+| REG001 regression | `pct`, `min_s`, `history_runs` (whole, 1 to 100) | 15, 20, 10 |
+| CST001 cost | `budget_usd` (>= 0, 0 is off) | 0 |
+| SET001 setup overhead | `share` (0 to 1), `min_job_s` (>= 0) | 0.25, 60 |
+| any detector | `min_saving_s`: drop findings that save fewer seconds (findings with unknown savings stay) | off |
+
+An unknown detector or key is an error that lists the allowed keys. `disable` takes detector ids, including your own rules and external detectors.
+
+## rules
+
+A rule compiles to a detector. No code runs.
+
+| `when` field | Meaning |
+| --- | --- |
+| `step_name`, `job_name` | RE2 regular expression, matched anywhere in the name (max 256 characters) |
+| `conclusion` | one value or a list: `success`, `failure`, `cancelled`, `skipped`, `timed_out`, `neutral` |
+| `duration_s` | seconds of the step, or of the job in a job rule |
+| `pct_of_job` | step seconds over job seconds, times 100 (step rule only) |
+| `cpu_p95`, `mem_peak_pct` | from runner samples, inside the step window (or the whole job in a job rule); a rule that uses them needs samples |
+| `queue_s` | seconds the job waited for a runner |
+
+Numeric fields take a quoted comparison: `">120"`, `">=10"`, `"<5"`, `"<=5"`, `"=="`, `"!="`. A bare number is an error. All fields of one `when` must hold.
+
+A rule is a step rule when it uses `step_name` or `pct_of_job`, else a job rule. `id` must start with a capital letter and not collide with a built-in detector. `severity` is `critical`, `high`, `medium`, `low` or `info`. Findings carry `"source": "rule"`.
+
+## detectors (external)
+
+```yaml
+detectors:
+  - exec: ./tools/my-detector
+    args: ["--strict"]
+    id: EXT:mine
+```
+
+- The program gets one JSON line on stdin: `{"schema":"versatile-actions/external/1","run":...,"history":[...],"samples":{...},"now":...,"config":...}` (types of `internal/model`).
+- It prints one finding JSON object per stdout line (`target`, `title` and `severity` are required; unknown fields are rejected).
+- Budget 5 s, stdout at most 1 MiB, at most 500 findings. No shell. The environment holds only `PATH`, `LANG`, `LC_ALL`, `TZ` and `VERSATILE_ACTIONS_EXTERNAL=1`; no token reaches it.
+- Findings are tagged `"source": "external"`; links and action params are dropped, strings are clipped, ids are recomputed.
+- A timeout, a non-zero exit or invalid output produces one `info` finding that says why, and no other output of that run. Results are cached per distinct input.
+- A relative `exec` with a path separator is resolved from the directory of the config file.
+- External detectors run only from a file passed with `--config`. A file found by name in the working directory that declares them is refused, so cloning a repository never runs its programs.
+
+## sinks
+
+| Key | Meaning |
+| --- | --- |
+| `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`) or `generic` (unsigned JSON) |
+| `url_env` | name of the environment variable that holds the URL. The URL is a secret and cannot be written in the file. It must be `https` (`http` only for loopback) |
+| `secret_env` | webhook only: variable with the signing secret, default `<url_env>_SECRET`. Start-up fails when it is empty |
+| `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it); default `failure` |
+| `name` | label in logs |
+
+Delivery:
+
+- Only runs that complete after the process started notify, each event once per sink and run attempt, so a restart does not replay history.
+- Analysis never waits for a sink: events go to a bounded queue per sink and are dropped when it is full.
+- Up to 4 attempts, backoff 1 s, 2 s, 4 s (`Retry-After` honoured, capped at 30 s) on network errors, 408, 425, 429 and 5xx; other 4xx are final. Redirects are not followed. Each attempt has a 10 s timeout.
+- Logs name the sink, never the URL.
+- `analyze` does not send notifications.
+
+Webhook body (`versatile-actions/notify/1`):
+
+```json
+{"schema":"versatile-actions/notify/1","event":"failure","sent_at":"2026-12-18T12:00:00Z",
+ "run":{"repo":"acme/app","id":7,"attempt":1,"workflow":"ci","branch":"main","conclusion":"failure","url":"https://github.com/acme/app/actions/runs/7"},
+ "findings":[{"id":"FAIL001:ab12cd34","detector":"FAIL001","severity":"high","title":"...","target":"build/2"}]}
+```
+
+Headers: `X-Versatile-Event`, `X-Versatile-Delivery` (same value on every retry, use it to deduplicate), `X-Versatile-Timestamp` (Unix seconds) and `X-Versatile-Signature: sha256=<hex>`, the HMAC-SHA256 of `<timestamp>.<body>` with the secret. Verify in constant time and reject old timestamps:
+
+```go
+ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Header.Get("X-Versatile-Signature"))
+```
+
+## dashboard and features
+
+`GET /api/config` returns `features` (`prs`, `logs`, `diagnosis`, `graph`; all true unless the file turns one off) and `dashboard.panels`.
+
+A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), optional `repo` (`owner/name`) and `span` (1 to 12, default 12). At most 50 panels.
+
+## Extending in Go
+
+`detect.Register(d)` adds a detector to the catalog next to the built-in ones (it panics on an empty or taken id). `detect.Build` returns the catalog plus extra detectors minus the disabled ones; `config.Config.Configure` applies a file to an `engine.Engine`.

@@ -44,16 +44,17 @@ type Detector interface {
 
 // Config holds detector thresholds and prices; zero values mean the documented defaults.
 type Config struct {
-	ShardRatio        float64            `json:"shard_ratio"`
-	ShardMinGapS      float64            `json:"shard_min_gap_s"`
-	TimeoutRatio      float64            `json:"timeout_ratio"`
-	DominantStepRatio float64            `json:"dominant_step_ratio"`
-	QueueMinS         float64            `json:"queue_min_s"`
-	RegressionPct     float64            `json:"regression_pct"`
-	RegressionMinS    float64            `json:"regression_min_s"`
-	HistoryRuns       int                `json:"history_runs"`
-	PricePerMinute    map[string]float64 `json:"price_per_minute"`
-	BudgetUSD         float64            `json:"budget_usd"`
+	ShardRatio        float64                       `json:"shard_ratio"`
+	ShardMinGapS      float64                       `json:"shard_min_gap_s"`
+	TimeoutRatio      float64                       `json:"timeout_ratio"`
+	DominantStepRatio float64                       `json:"dominant_step_ratio"`
+	QueueMinS         float64                       `json:"queue_min_s"`
+	RegressionPct     float64                       `json:"regression_pct"`
+	RegressionMinS    float64                       `json:"regression_min_s"`
+	HistoryRuns       int                           `json:"history_runs"`
+	PricePerMinute    map[string]float64            `json:"price_per_minute"`
+	BudgetUSD         float64                       `json:"budget_usd"`
+	Thresholds        map[string]map[string]float64 `json:"thresholds,omitempty"`
 }
 
 // Store keeps runs, samples and findings; implementations are in-memory, file-backed or Postgres.

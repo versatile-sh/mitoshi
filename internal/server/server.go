@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/versatile-actions/internal/config"
 	"github.com/versatile-sh/versatile-actions/internal/model"
 	"github.com/versatile-sh/versatile-actions/web"
 )
@@ -63,6 +64,7 @@ type Options struct {
 	PingEvery      time.Duration
 	MaxStreams     int
 	LocalRuns      bool
+	Actions        *config.Config
 }
 
 // Server is the HTTP surface of versatile-actions.

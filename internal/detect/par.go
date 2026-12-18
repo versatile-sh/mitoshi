@@ -118,12 +118,13 @@ type domEntry struct {
 func (dominantStep) Detect(in model.Input) []model.Finding {
 	now := Clock(in)
 	cfg := Resolve(in.Config)
+	domMin := Param(cfg, "PAR004", "min_s", DominantStepMinS)
 	entries := map[string]*domEntry{}
 	for _, j := range CurrentJobs(in.Run) {
 		jd := JobDurationS(j, now)
 		for _, s := range j.Steps {
 			sd := StepDurationS(s, now)
-			if s.Conclusion == model.ConclusionSkipped || sd < DominantStepMinS || sd <= cfg.DominantStepRatio*jd {
+			if s.Conclusion == model.ConclusionSkipped || sd < domMin || sd <= cfg.DominantStepRatio*jd {
 				continue
 			}
 			key := family(j) + "|" + normalizeName(s.Name)
@@ -154,7 +155,7 @@ func (dominantStep) Detect(in model.Input) []model.Finding {
 		}
 		f := newFinding(in, "PAR004", k, title, model.SeverityInfo, "medium")
 		f.JobID, f.Step = e.worst.ID, e.number
-		f.Vs = "worst job duration " + f0(e.maxJob) + " s; rule: more than " + f0(cfg.DominantStepRatio*100) + "% of the job and at least " + f0(DominantStepMinS) + " s, one finding per step name and job group"
+		f.Vs = "worst job duration " + f0(e.maxJob) + " s; rule: more than " + f0(cfg.DominantStepRatio*100) + "% of the job and at least " + f0(domMin) + " s, one finding per step name and job group"
 		f.Evidence["jobs"] = metric(float64(n), "count")
 		f.Evidence["step_s"] = metric(e.maxS, "s")
 		f.Evidence["total_step_s"] = metric(e.totalS, "s")

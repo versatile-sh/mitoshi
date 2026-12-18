@@ -1,0 +1,629 @@
+// Package config loads versatile-actions.yaml or .json: thresholds, disabled detectors, user rules, external detectors, sinks and the dashboard layout.
+// Decoding is strict: an unknown key or a wrong type is an error that names the file and the line.
+package config
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/versatile-sh/versatile-actions/internal/detect"
+	"github.com/versatile-sh/versatile-actions/internal/engine"
+	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/versatile-actions/internal/notify"
+)
+
+// FileNames are the names Find looks for in a repository root, in order.
+var FileNames = []string{"versatile-actions.yaml", "versatile-actions.yml", "versatile-actions.json"}
+
+// Features switches parts of the dashboard on or off; every feature is on unless the file turns it off.
+type Features struct {
+	PRs       bool `json:"prs"`
+	Logs      bool `json:"logs"`
+	Diagnosis bool `json:"diagnosis"`
+	Graph     bool `json:"graph"`
+}
+
+// Panel is one tile of the dashboard layout.
+type Panel struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
+	Repo string `json:"repo,omitempty"`
+	Span int    `json:"span"`
+}
+
+// Dashboard is the panel layout the UI renders on the overview.
+type Dashboard struct {
+	Panels []Panel `json:"panels"`
+}
+
+// PanelTypes are the panel types the UI knows.
+var PanelTypes = []string{"runs", "trend", "repos", "prs", "findings", "stat"}
+
+// External declares one external detector program.
+type External struct {
+	Exec string
+	Args []string
+	ID   string
+}
+
+// Config is a validated configuration; the zero value is not usable, call Default.
+type Config struct {
+	Path       string
+	Thresholds map[string]map[string]float64
+	Disable    []string
+	Detectors  []External
+	Sinks      []notify.Spec
+	Dashboard  Dashboard
+	Features   Features
+
+	extra []model.Detector
+}
+
+// Default returns the configuration used when no file exists: no overrides, every feature on.
+func Default() *Config {
+	return &Config{Features: Features{PRs: true, Logs: true, Diagnosis: true, Graph: true}, Dashboard: Dashboard{Panels: []Panel{}}}
+}
+
+// Error is one problem of a configuration file.
+type Error struct {
+	File string
+	Line int
+	Msg  string
+}
+
+// Error formats the problem as file:line: message.
+func (e *Error) Error() string {
+	if e.Line > 0 {
+		return fmt.Sprintf("%s:%d: %s", e.File, e.Line, e.Msg)
+	}
+	return e.File + ": " + e.Msg
+}
+
+// Errors is every problem found in one file, in line order.
+type Errors []*Error
+
+// Error joins the problems, one per line.
+func (es Errors) Error() string {
+	parts := make([]string, len(es))
+	for i, e := range es {
+		parts[i] = e.Error()
+	}
+	return strings.Join(parts, "\n")
+}
+
+// Find returns the configuration file in dir, if there is one.
+func Find(dir string) (string, bool) {
+	for _, n := range FileNames {
+		p := filepath.Join(dir, n)
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+			return p, true
+		}
+	}
+	return "", false
+}
+
+// Env reads one environment variable; the configuration never reads the process environment itself.
+type Env func(string) string
+
+// Open loads path when given, else the file Find returns for dir, else Default.
+// An explicit path that does not exist is an error.
+func Open(path, dir string, env Env) (*Config, error) {
+	if path != "" {
+		return Load(path, env)
+	}
+	p, ok := Find(dir)
+	if !ok {
+		return Default(), nil
+	}
+	c, err := Load(p, env)
+	if err != nil {
+		return nil, err
+	}
+	if len(c.Detectors) > 0 {
+		return nil, fmt.Errorf("config: %s declares external detectors; pass it with --config to allow running programs from it", p)
+	}
+	return c, nil
+}
+
+// Load reads and validates the file at path; .json and .yaml/.yml share one strict decoder.
+func Load(path string, env Env) (*Config, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("config: %w", err)
+	}
+	return Parse(path, b, env)
+}
+
+type decoder struct {
+	file string
+	dir  string
+	env  Env
+	errs Errors
+}
+
+func (d *decoder) fail(line int, format string, a ...any) {
+	d.errs = append(d.errs, &Error{File: d.file, Line: line, Msg: fmt.Sprintf(format, a...)})
+}
+
+// Parse validates src, read from the file called name, and returns the configuration or every Error found.
+func Parse(name string, src []byte, env Env) (*Config, error) {
+	d := &decoder{file: name, dir: filepath.Dir(name), env: env}
+	root, err := parseDocument(src)
+	if err != nil {
+		var se *syntaxError
+		if errors.As(err, &se) {
+			d.fail(se.line, "%s", se.msg)
+		} else {
+			d.fail(0, "%v", err)
+		}
+		return nil, d.errs
+	}
+	c := Default()
+	c.Path = name
+	d.top(root, c)
+	if len(d.errs) > 0 {
+		sort.SliceStable(d.errs, func(i, j int) bool { return d.errs[i].Line < d.errs[j].Line })
+		return nil, d.errs
+	}
+	return c, nil
+}
+
+func (d *decoder) fields(n *node, ctx string, allowed ...string) map[string]pair {
+	out := map[string]pair{}
+	if n.isNull() {
+		return out
+	}
+	if n.kind != kindMap {
+		d.fail(n.line, "%s must be a mapping", ctx)
+		return out
+	}
+	for _, p := range n.pairs {
+		ok := false
+		for _, a := range allowed {
+			ok = ok || a == p.key
+		}
+		if !ok {
+			hint := ""
+			if p.key == "url" {
+				hint = "; the URL is a secret: put it in an environment variable and name it with url_env"
+			}
+			d.fail(p.line, "unknown key %q in %s (allowed: %s)%s", p.key, ctx, strings.Join(allowed, ", "), hint)
+			continue
+		}
+		out[p.key] = p
+	}
+	return out
+}
+
+func (d *decoder) text(p pair, ctx string) (string, bool) {
+	if p.val.kind != kindScalar || p.val.isNull() {
+		d.fail(p.line, "%s must be text", ctx)
+		return "", false
+	}
+	return p.val.str, true
+}
+
+func (d *decoder) number(p pair, ctx string) (float64, bool) {
+	n := p.val
+	if n.kind != kindScalar || n.quoted {
+		d.fail(p.line, "%s must be a number", ctx)
+		return 0, false
+	}
+	v, err := parseNumber(n.str)
+	if err != nil {
+		d.fail(n.line, "%s must be a number, got %q", ctx, n.str)
+		return 0, false
+	}
+	return v, true
+}
+
+func (d *decoder) integer(p pair, ctx string) (int, bool) {
+	v, ok := d.number(p, ctx)
+	if !ok {
+		return 0, false
+	}
+	if v != float64(int(v)) {
+		d.fail(p.line, "%s must be a whole number", ctx)
+		return 0, false
+	}
+	return int(v), true
+}
+
+func (d *decoder) boolean(p pair, ctx string) (bool, bool) {
+	n := p.val
+	if n.kind == kindScalar && !n.quoted && (n.str == "true" || n.str == "false") {
+		return n.str == "true", true
+	}
+	d.fail(p.line, "%s must be true or false", ctx)
+	return false, false
+}
+
+func (d *decoder) list(p pair, ctx string) ([]*node, bool) {
+	if p.val.isNull() {
+		return nil, true
+	}
+	if p.val.kind != kindSeq {
+		d.fail(p.line, "%s must be a list", ctx)
+		return nil, false
+	}
+	return p.val.items, true
+}
+
+func (d *decoder) texts(p pair, ctx string) []string {
+	items, ok := d.list(p, ctx)
+	if !ok {
+		return nil
+	}
+	var out []string
+	for _, it := range items {
+		if it.kind != kindScalar || it.isNull() {
+			d.fail(it.line, "%s must hold text values", ctx)
+			continue
+		}
+		out = append(out, it.str)
+	}
+	return out
+}
+
+func (d *decoder) top(root *node, c *Config) {
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "dashboard", "features")
+	if p, ok := f["thresholds"]; ok {
+		d.thresholds(p, c)
+	}
+	if p, ok := f["rules"]; ok {
+		d.rules(p, c)
+	}
+	if p, ok := f["detectors"]; ok {
+		d.detectors(p, c)
+	}
+	if p, ok := f["disable"]; ok {
+		d.disable(p, c)
+	}
+	if p, ok := f["sinks"]; ok {
+		d.sinks(p, c)
+	}
+	if p, ok := f["dashboard"]; ok {
+		d.dashboard(p, c)
+	}
+	if p, ok := f["features"]; ok {
+		d.features(p, c)
+	}
+}
+
+func (d *decoder) thresholds(p pair, c *Config) {
+	c.Thresholds = map[string]map[string]float64{}
+	for _, dp := range d.fields(p.val, "thresholds", keysOf(p.val)...) {
+		inner := d.fields(dp.val, "thresholds."+dp.key, keysOf(dp.val)...)
+		c.Thresholds[dp.key] = map[string]float64{}
+		for _, kp := range inner {
+			ctx := "thresholds." + dp.key + "." + kp.key
+			v, ok := d.number(kp, ctx)
+			if !ok {
+				continue
+			}
+			if err := detect.CheckThreshold(dp.key, kp.key, v); err != nil {
+				d.fail(kp.line, "%s: %v", ctx, err)
+				continue
+			}
+			c.Thresholds[dp.key][kp.key] = v
+		}
+	}
+}
+
+func parseNumber(s string) (float64, error) {
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) {
+		return 0, errors.New("not a finite number")
+	}
+	return v, nil
+}
+
+func keysOf(n *node) []string {
+	var ks []string
+	if n.kind == kindMap {
+		for _, p := range n.pairs {
+			ks = append(ks, p.key)
+		}
+	}
+	return ks
+}
+
+func (d *decoder) disable(p pair, c *Config) {
+	known := map[string]bool{}
+	for _, det := range detect.Catalog() {
+		known[det.ID()] = true
+	}
+	for _, det := range c.extra {
+		known[det.ID()] = true
+	}
+	items, ok := d.list(p, "disable")
+	if !ok {
+		return
+	}
+	for _, it := range items {
+		if it.kind != kindScalar || it.isNull() {
+			d.fail(it.line, "disable must hold detector ids")
+			continue
+		}
+		if !known[it.str] {
+			d.fail(it.line, "cannot disable unknown detector %q", it.str)
+			continue
+		}
+		c.Disable = append(c.Disable, it.str)
+	}
+}
+
+var ruleWhen = []string{"step_name", "job_name", "conclusion", "duration_s", "pct_of_job", "cpu_p95", "mem_peak_pct", "queue_s"}
+
+func (d *decoder) rules(p pair, c *Config) {
+	items, ok := d.list(p, "rules")
+	if !ok {
+		return
+	}
+	taken := map[string]bool{}
+	for _, det := range detect.Catalog() {
+		taken[det.ID()] = true
+	}
+	for _, it := range items {
+		f := d.fields(it, "a rule", "id", "title", "when", "severity", "action")
+		spec := detect.RuleSpec{Numeric: map[string]string{}}
+		for key, dst := range map[string]*string{"id": &spec.ID, "title": &spec.Title, "severity": &spec.Severity, "action": &spec.Action} {
+			if fp, ok := f[key]; ok {
+				if v, ok := d.text(fp, "rule "+key); ok {
+					*dst = v
+				}
+			}
+		}
+		if wp, ok := f["when"]; ok {
+			d.when(wp, &spec)
+		} else if it.kind == kindMap {
+			d.fail(it.line, "a rule needs a when mapping")
+		}
+		if it.kind != kindMap {
+			continue
+		}
+		if taken[spec.ID] {
+			d.fail(it.line, "rule id %q is already used by a detector or another rule", spec.ID)
+			continue
+		}
+		det, err := detect.CompileRule(spec)
+		if err != nil {
+			d.fail(it.line, "rule %s: %v", spec.ID, err)
+			continue
+		}
+		taken[spec.ID] = true
+		c.extra = append(c.extra, det)
+	}
+}
+
+func (d *decoder) when(p pair, spec *detect.RuleSpec) {
+	f := d.fields(p.val, "when", ruleWhen...)
+	for _, key := range []string{"step_name", "job_name"} {
+		if fp, ok := f[key]; ok {
+			if v, ok := d.text(fp, "when."+key); ok {
+				if key == "step_name" {
+					spec.StepName = v
+				} else {
+					spec.JobName = v
+				}
+			}
+		}
+	}
+	if fp, ok := f["conclusion"]; ok {
+		if fp.val.kind == kindSeq {
+			spec.Conclusion = d.texts(fp, "when.conclusion")
+		} else if v, ok := d.text(fp, "when.conclusion"); ok {
+			spec.Conclusion = []string{v}
+		}
+	}
+	for _, field := range detect.RuleFields {
+		fp, ok := f[field]
+		if !ok {
+			continue
+		}
+		if fp.val.kind == kindScalar && !fp.val.quoted && !fp.val.isNull() {
+			if _, err := detect.ParseCond(fp.val.str); err != nil {
+				d.fail(fp.line, "when.%s: write a comparison as text such as \">120\" (%v)", field, err)
+				continue
+			}
+		}
+		if v, ok := d.text(fp, "when."+field); ok {
+			spec.Numeric[field] = v
+		}
+	}
+}
+
+func (d *decoder) detectors(p pair, c *Config) {
+	items, ok := d.list(p, "detectors")
+	if !ok {
+		return
+	}
+	ids := map[string]bool{}
+	for _, it := range items {
+		f := d.fields(it, "a detector", "exec", "args", "id")
+		var e External
+		if fp, ok := f["exec"]; ok {
+			e.Exec, _ = d.text(fp, "detector exec")
+		} else if it.kind == kindMap {
+			d.fail(it.line, "a detector needs exec")
+		}
+		if fp, ok := f["args"]; ok {
+			e.Args = d.texts(fp, "detector args")
+		}
+		if fp, ok := f["id"]; ok {
+			e.ID, _ = d.text(fp, "detector id")
+		}
+		if e.Exec == "" {
+			continue
+		}
+		if e.ID == "" {
+			e.ID = detect.ExternalID(e.Exec)
+		}
+		if ids[e.ID] {
+			d.fail(it.line, "detector id %q is used twice; set id to tell them apart", e.ID)
+			continue
+		}
+		path := e.Exec
+		if strings.ContainsRune(path, filepath.Separator) || strings.Contains(path, "/") {
+			if !filepath.IsAbs(path) {
+				path = filepath.Join(d.dir, path)
+			}
+		}
+		det, err := detect.NewExternal(e.ID, path, e.Args, d.env)
+		if err != nil {
+			d.fail(it.line, "detector %s: %v", e.ID, err)
+			continue
+		}
+		ids[e.ID] = true
+		c.Detectors = append(c.Detectors, e)
+		c.extra = append(c.extra, det)
+	}
+}
+
+func (d *decoder) sinks(p pair, c *Config) {
+	items, ok := d.list(p, "sinks")
+	if !ok {
+		return
+	}
+	for _, it := range items {
+		f := d.fields(it, "a sink", "type", "url_env", "secret_env", "on", "name")
+		var s notify.Spec
+		for key, dst := range map[string]*string{"type": &s.Type, "url_env": &s.URLEnv, "secret_env": &s.SecretEnv, "name": &s.Name} {
+			if fp, ok := f[key]; ok {
+				if v, ok := d.text(fp, "sink "+key); ok {
+					*dst = v
+				}
+			}
+		}
+		if fp, ok := f["on"]; ok {
+			s.On = d.texts(fp, "sink on")
+		}
+		if err := s.Validate(); err != nil {
+			d.fail(it.line, "sink: %v", err)
+			continue
+		}
+		c.Sinks = append(c.Sinks, s)
+	}
+}
+
+var (
+	panelID  = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,39}$`)
+	repoName = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
+)
+
+const maxPanels = 50
+
+func (d *decoder) dashboard(p pair, c *Config) {
+	f := d.fields(p.val, "dashboard", "panels")
+	pp, ok := f["panels"]
+	if !ok {
+		return
+	}
+	items, ok := d.list(pp, "dashboard.panels")
+	if !ok {
+		return
+	}
+	if len(items) > maxPanels {
+		d.fail(pp.line, "dashboard.panels holds %d panels, the limit is %d", len(items), maxPanels)
+		return
+	}
+	seen := map[string]bool{}
+	for _, it := range items {
+		pf := d.fields(it, "a panel", "id", "type", "repo", "span")
+		panel := Panel{Span: 12}
+		bad := false
+		if fp, ok := pf["id"]; ok {
+			panel.ID, _ = d.text(fp, "panel id")
+		}
+		if fp, ok := pf["type"]; ok {
+			panel.Type, _ = d.text(fp, "panel type")
+		}
+		if fp, ok := pf["repo"]; ok {
+			panel.Repo, _ = d.text(fp, "panel repo")
+		}
+		if fp, ok := pf["span"]; ok {
+			if v, ok := d.integer(fp, "panel span"); ok {
+				panel.Span = v
+			} else {
+				bad = true
+			}
+		}
+		switch {
+		case bad:
+		case !panelID.MatchString(panel.ID):
+			d.fail(it.line, "panel id %q must match %s", panel.ID, panelID)
+		case seen[panel.ID]:
+			d.fail(it.line, "panel id %q is used twice", panel.ID)
+		case !contains(PanelTypes, panel.Type):
+			d.fail(it.line, "panel %s: type %q must be one of %s", panel.ID, panel.Type, strings.Join(PanelTypes, ", "))
+		case panel.Span < 1 || panel.Span > 12:
+			d.fail(it.line, "panel %s: span must be between 1 and 12", panel.ID)
+		case panel.Repo != "" && !repoName.MatchString(panel.Repo):
+			d.fail(it.line, "panel %s: repo must look like owner/name", panel.ID)
+		default:
+			seen[panel.ID] = true
+			c.Dashboard.Panels = append(c.Dashboard.Panels, panel)
+		}
+	}
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *decoder) features(p pair, c *Config) {
+	f := d.fields(p.val, "features", "prs", "logs", "diagnosis", "graph")
+	for key, dst := range map[string]*bool{"prs": &c.Features.PRs, "logs": &c.Features.Logs, "diagnosis": &c.Features.Diagnosis, "graph": &c.Features.Graph} {
+		if fp, ok := f[key]; ok {
+			if v, ok := d.boolean(fp, "features."+key); ok {
+				*dst = v
+			}
+		}
+	}
+}
+
+// Apply returns base with the file's thresholds set; with no thresholds it returns base unchanged.
+func (c *Config) Apply(base model.Config) model.Config {
+	out, err := detect.ApplyThresholds(base, c.Thresholds)
+	if err != nil {
+		return base
+	}
+	return out
+}
+
+// DetectorSet returns the built-in and registered detectors, plus the file's rules and external detectors, minus the disabled ones.
+func (c *Config) DetectorSet() ([]model.Detector, error) {
+	return detect.Build(detect.BuildSpec{Disable: c.Disable, Extra: c.extra, Thresholds: c.Thresholds})
+}
+
+// Notifier starts the sinks of the file; it returns nil when the file declares none.
+func (c *Config) Notifier(ctx context.Context, o notify.Options) (*notify.Notifier, error) {
+	return notify.New(ctx, c.Sinks, o)
+}
+
+// Configure sets the thresholds, the detectors and the notifier of e; n may be nil.
+func (c *Config) Configure(e *engine.Engine, n *notify.Notifier) error {
+	ds, err := c.DetectorSet()
+	if err != nil {
+		return err
+	}
+	e.Detectors = ds
+	e.Config = c.Apply(e.Config)
+	if n != nil {
+		e.OnView = n.Observe
+	}
+	return nil
+}
