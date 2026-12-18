@@ -1,0 +1,25 @@
+{
+  "listen": ":7788",
+  "public_url": "https://mitoshi.example.org",
+  "trusted_proxies": ["172.16.0.0/12"],
+  "store": "postgres://va_owner@postgres:5432/mitoshi?sslmode=disable&va_role=va_app",
+  "repos": ["example-org/example-repo"],
+  "retention_days": {
+    "samples": 30,
+    "analyses": 365
+  },
+  "github": {
+    "api_url": "https://api.github.com",
+    "app_id": 0,
+    "private_key_file": "/run/secrets/github-app.pem",
+    "installation_id": 0,
+    "webhook_secret_env": "MITOSHI_WEBHOOK_SECRET",
+    "client_id": "",
+    "client_secret_env": "MITOSHI_CLIENT_SECRET"
+  },
+  "session_key_env": "MITOSHI_SESSION_KEY",
+  "oidc": {
+    "issuer": "https://token.actions.githubusercontent.com",
+    "audience": "https://mitoshi.example.org"
+  }
+}

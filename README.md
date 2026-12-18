@@ -8,87 +8,25 @@
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-informational" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/go-1.27-informational" alt="Go 1.27">
+  <img src="https://img.shields.io/badge/release-none%20yet-lightgrey" alt="Release: none yet">
+  <a href="https://github.com/versatile-sh"><img src="https://img.shields.io/badge/github-versatile--sh-informational" alt="GitHub: versatile-sh"></a>
+  <a href="https://github.com/versatile-sh/mitoshi/stargazers"><img src="https://img.shields.io/github/stars/versatile-sh/mitoshi?style=flat&label=stars" alt="GitHub stars"></a>
 </p>
 
 <p align="center">
+  <b><a href="#install">Install</a></b> &nbsp;·&nbsp;
   <b><a href="#quick-start">Quick start</a></b> &nbsp;·&nbsp;
-  <b><a href="#what-it-shows">What it shows</a></b> &nbsp;·&nbsp;
-  <a href="#modes">Modes</a> &nbsp;·&nbsp;
-  <a href="#team-server">Team server</a> &nbsp;·&nbsp;
-  <a href="docs/README.md">Docs</a> &nbsp;·&nbsp;
-  <a href="docs/CONTRACT.md">Contract</a>
+  <b><a href="#results">What you see</a></b> &nbsp;·&nbsp;
+  <a href="#how-it-works">How it works</a> &nbsp;·&nbsp;
+  <a href="#hotplug">Hotplug</a> &nbsp;·&nbsp;
+  <a href="#deploy">Deploy</a> &nbsp;·&nbsp;
+  <a href="#ai-setup">AI setup</a> &nbsp;·&nbsp;
+  <a href="docs/README.md">Docs</a>
 </p>
 
-Mitoshi (見通し, Japanese for visibility and foresight) lets you see every GitHub Actions run, before it ends. It is a live x-ray of runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on. **Pre-release: no published release yet, see [Status](#status).**
+Mitoshi (見通し, Japanese for visibility and foresight) lets you see every GitHub Actions run, before it ends. It is a live x-ray of runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on.
 
-<a id="what-it-is"></a>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-what-it-is-dark.svg">
-  <img src="docs/assets/section-what-it-is-light.svg" alt="What it is" width="100%">
-</picture>
-
-Mitoshi reads a run while it executes and after it ends, and shows what the GitHub run page does not: the percent of each job a step took, a progress estimate for the step under way, resource use per step, the sibling jobs of a matrix that finish far apart, and the trend of every step against earlier comparable runs. Detectors turn that into deterministic findings, each with its evidence, its baseline and a suggested fix.
-
-It does not run anything for you, change your workflows or write to GitHub unless you opt in to a feature that does.
-
-| For | You get | Start with |
-|---|---|---|
-| **A developer watching a run** | A live dashboard on your machine; the token stays in the binary | [Quick start](#quick-start) |
-| **A team** | One server with webhooks, a GitHub App, storage, sign-in and an audit log | [Team server](#team-server) |
-| **An agent or a pull request** | JSON, Markdown, a step summary, a comment and an MCP server | [Outputs](#outputs) |
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-architecture-dark.svg">
-    <img src="docs/assets/diagram-architecture-light.svg" alt="How the parts connect. A GitHub source feeds a live poller. The poller feeds the engine, which runs the detectors and builds one view per run. The serve, watch, server, analyze and mcp commands all read that view. A sampler inside the job sends readings through a relay to the ingest of the poller or the server." width="100%">
-  </picture>
-</p>
-
-<a id="what-it-shows"></a>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-what-it-shows-dark.svg">
-  <img src="docs/assets/section-what-it-shows-light.svg" alt="What it shows" width="100%">
-</picture>
-
-| Page | What you see |
-|---|---|
-| **Live runs** | Every run, job and step as it executes, with the percent of the job each step took and an ETA for the one under way |
-| **Per-step CPU, RAM and disk** | With the sampler: CPU average and p95, memory peak, disk I/O wait and pressure per step, and where the runner saturated |
-| **Diagnosis** | Failures cut out of the job logs with a hint each, and deterministic findings with their evidence and baseline |
-| **Pipeline canvas** | Jobs as nodes joined by `needs:` edges in lanes, with the critical path marked |
-| **Pull requests** | The state of each pull request's checks, wall time and resources, with its top findings |
-| **Insights, now versus ideal** | Each finding says what happened, what it is compared with and the time or cost you would recover |
-| **Cost** | Billed minutes at the hosted list price, per run, repository and time range |
-| **Logs explorer** | Search the logs of completed jobs, ANSI stripped, and jump from a failure to its line |
-
-Every page follows the repositories and time range chosen in the top bar. The tour of each page is in [the portal](docs/guide/03-the-portal.md).
-
-<a id="why"></a>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-why-dark.svg">
-  <img src="docs/assets/section-why-light.svg" alt="Why not read the logs" width="100%">
-</picture>
-
-A run page tells you that a step took 14 minutes. It does not tell you what share of the job that was, whether the runner was out of memory or CPU while it ran, whether one shard of the matrix carried the others, or whether the step was already slower last week. Reading logs to answer those is manual and does not scale to a matrix of jobs or to an agent.
-
-Mitoshi computes those answers once, from the run, the optional in-job readings and the history of the same workflow, and gives every consumer (dashboard, report, agent) the same view of them.
-
-<a id="how-it-works"></a>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-how-it-works-dark.svg">
-  <img src="docs/assets/section-how-it-works-light.svg" alt="How it works" width="100%">
-</picture>
-
-1. A source reads runs, jobs and steps from the GitHub API, with ETag caching and rate-limit handling.
-2. Optionally, a sampler inside the job records CPU, memory, disk and pressure readings and relays them live to the ingest.
-3. The engine joins both with the history of the same workflow and runs every detector.
-4. The result is one view per run: the dashboard, the JSON analysis, the Markdown and the MCP tools all read the same one.
-
-The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
+**Status: there is no published release yet.** Every path below works from source today; the installer and the action switch to release archives, with checksums and provenance, the day a tag exists.
 
 <a id="install"></a>
 
@@ -97,15 +35,30 @@ The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
   <img src="docs/assets/section-install-light.svg" alt="Install" width="100%">
 </picture>
 
-There is no published release yet, so `go install github.com/versatile-sh/mitoshi/cmd/mitoshi@latest` is not available. Build from source with Go 1.27:
+Mitoshi is one static binary, `mitoshi`. Linux and macOS, amd64 and arm64, for the installer; Windows builds from source.
 
-```sh
-git clone https://github.com/versatile-sh/mitoshi
-cd mitoshi
-go build ./cmd/mitoshi
-```
+1. One line. With no release it builds the `main` branch with `go install` (needs Go 1.27.3 or later) and says so; with a release it downloads the archive for your platform, checks it against the release `checksums.txt`, runs `gh attestation verify` when `gh` is signed in, and installs into `~/.local/bin` (no sudo):
 
-Releases will carry checksums, SBOMs and provenance; how to check them is in [docs/VERIFY.md](docs/VERIFY.md).
+   ```sh
+   curl -fsSL mitoshi.versatile.sh/install | sh
+   ```
+
+   Pick the directory or the version with `curl -fsSL mitoshi.versatile.sh/install | sh -s -- -b /usr/local/bin v0.1.0`.
+2. Release archive, by hand, once a release exists: download `mitoshi_<version>_<os>_<arch>.tar.gz` and `checksums.txt` from [Releases](https://github.com/versatile-sh/mitoshi/releases), check the hash, and verify the provenance as in [docs/VERIFY.md](docs/VERIFY.md).
+3. `go install` compiles `main` from source:
+
+   ```sh
+   go install github.com/versatile-sh/mitoshi/cmd/mitoshi@main
+   ```
+4. From a clone:
+
+   ```sh
+   git clone https://github.com/versatile-sh/mitoshi
+   cd mitoshi
+   go build ./cmd/mitoshi
+   ```
+5. Container, from a clone, until an image is published: `docker build -f deploy/Dockerfile -t mitoshi:local .`
+6. Let an agent do it: [AI setup](#ai-setup).
 
 <a id="quick-start"></a>
 
@@ -115,23 +68,68 @@ Releases will carry checksums, SBOMs and provenance; how to check them is in [do
 </picture>
 
 ```sh
-./mitoshi serve --repo owner/name
-./mitoshi watch <run-url>
-./mitoshi analyze <run-url> --format md
-./mitoshi tui --repo owner/name
-./mitoshi mcp
+mitoshi serve --repo owner/name --open
+mitoshi watch <run-url>
+mitoshi analyze <run-url> --format md
+claude mcp add mitoshi -- mitoshi mcp
 ```
 
 | Command | Does |
 |---|---|
-| `serve` | Local dashboard of every run of the repositories you name, live |
+| `serve` | Local dashboard of every run of the repositories you name, live, on `127.0.0.1:7788` |
 | `watch` | The same, opened on one run URL |
 | `analyze` | One run to JSON or Markdown; `--fail-on high` exits 1 on a finding at or above that severity |
-| `tui` | The same live data inside the terminal |
 | `mcp` | A read-only MCP server on stdio for agents |
-| `run` | Records a local command as a run, see [local runs](#local-runs) |
+| `server` | The shared team server ([Deploy](#deploy)) |
 
-The token comes from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`, in that order, and stays in the process. `serve` and `watch` print the local address of the dashboard.
+The token comes from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth token`, in that order, and stays in the process. Nothing is needed in your workflows.
+
+<a id="results"></a>
+
+## What you see
+
+A run page says a step took 14 minutes. Mitoshi adds what it does not: the percent of each job a step took, a progress estimate for the step under way, CPU, memory and disk per step, the sibling jobs of a matrix that finish far apart, and the trend of every step against earlier comparable runs.
+
+From a real public run of 28 jobs kept as the test fixture `internal/model/testdata/vtc-675-attempt1.run.json`, the shard balance Mitoshi computes:
+
+| Job group | Jobs | Slowest vs mean | Reading |
+|---|---|---|---|
+| `portability (windows-latest)` | 4 | 2.70 (822 s vs about 305 s) | one shard carries the others |
+| `portability (macos-15-intel)` | 3 | 2.16 (1829 s, timeout 30 min) | one shard near its timeout |
+| `test-shard` | 4 | 1.14 | balanced |
+| `race` | 6 | 1.20 | balanced |
+
+Every finding is deterministic, with its evidence, its baseline and a suggested fix, as JSON, Markdown, a step summary, a pull request comment or over MCP.
+
+| Output | How |
+|---|---|
+| JSON | `analyze <run-url>` |
+| Markdown | `analyze <run-url> --format md` |
+| Step summary | `analyze <run-url> --summary` appends it to `$GITHUB_STEP_SUMMARY` |
+| Pull request comment | `analyze <run-url> --comment` keeps one comment up to date; needs `pull-requests: write` |
+| Exit status | `--fail-on <severity>` |
+| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs` |
+
+<a id="how-it-works"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-how-it-works-dark.svg">
+  <img src="docs/assets/section-how-it-works-light.svg" alt="How it works" width="100%">
+</picture>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-architecture-dark.svg">
+    <img src="docs/assets/diagram-architecture-light.svg" alt="How the parts connect. A GitHub source feeds a live poller. The poller feeds the engine, which runs the detectors and builds one view per run. The serve, watch, server, analyze and mcp commands all read that view. A sampler inside the job sends readings through a relay to the ingest of the poller or the server." width="100%">
+  </picture>
+</p>
+
+1. A source reads runs, jobs and steps from the GitHub API, with ETag caching and rate-limit handling.
+2. Optionally, a sampler inside the job records CPU, memory, disk and pressure readings and relays them live to the ingest.
+3. The engine joins both with the history of the same workflow and runs every detector.
+4. The result is one view per run: the dashboard, the JSON analysis, the Markdown and the MCP tools all read the same one.
+
+The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
 
 <a id="modes"></a>
 
@@ -142,26 +140,29 @@ The token comes from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` or `gh auth tok
 
 | Mode | Command | What it does |
 |---|---|---|
-| **Low-profile polling** | `serve`, `watch` | Polls the GitHub API at the pace GitHub allows. Needs nothing in your workflows. Shows runs, jobs, steps, shares, trends and shard balance |
-| **Expert, in-job sampler** | `sample` | Runs inside a job and adds CPU, memory, disk and pressure per step, saturation and the live progress of supported test runners. The [action](action/README.md) starts it |
+| **Low-profile polling** | `serve`, `watch` | Polls the GitHub API at the pace GitHub allows. Needs nothing in your workflows |
+| **Expert, in-job sampler** | `sample` | Runs inside a job and adds CPU, memory, disk and pressure per step, saturation and the live progress of supported test runners |
 | **Team server** | `server` | Webhooks, a GitHub App, memory, local-file or Postgres storage, SSO, OIDC sample ingest and an audit log |
 
-<a id="sampler-action"></a>
+<a id="hotplug"></a>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-sampler-action-dark.svg">
-  <img src="docs/assets/section-sampler-action-light.svg" alt="Sampler action" width="100%">
-</picture>
+## Hotplug: two ways, you choose
 
-Add the sampler to a job to get CPU, memory, disk, network and pressure per step. Start it first, stop it last:
+**Zero change.** Run `mitoshi serve --repo owner/name`. Mitoshi polls the GitHub API; no workflow is touched.
+
+**One line.** Add the sampler as the first step of a job, and a stop step as the last, to get CPU, memory and disk per step:
 
 ```yaml
 permissions:
   contents: read
   actions: read
+  checks: write
 
 steps:
   - uses: versatile-sh/mitoshi/action@main
+    with:
+      relay: checkrun
+      setup-go: "true"
   - run: go test -json ./... | tee test.json
   - uses: versatile-sh/mitoshi/action@main
     if: always()
@@ -169,65 +170,47 @@ steps:
       command: stop
 ```
 
-It samples every 2 s, costs under 1% of one core and under 20 MB, and never fails the job. Inputs, relays and permissions are in [the action README](action/README.md); pin the action to a commit SHA in your own workflows.
+The sampler costs under 1% of one core and under 20 MB, and never fails the job. Without the `stop` step the live relay still works but the job summary and the artifact are not written. `checks: write` and `relay: checkrun` publish the live series as a check run; without them you get the summary and the artifact. `setup-go: "true"` builds the sampler from source and is only needed in a job without Go: once a release exists, set `version: X.Y.Z` to download, verify and cache the prebuilt binary instead. Every input, relay and permission: [action/README.md](action/README.md).
 
-<a id="local-runs"></a>
+<a id="deploy"></a>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-local-runs-dark.svg">
-  <img src="docs/assets/section-local-runs-light.svg" alt="Local runs" width="100%">
-</picture>
+## Deploy a team server
 
-```sh
-mitoshi run -- go test ./...
-mitoshi run --name ci --step "build=go build ./..." --step "test=go test ./..."
-mitoshi run --workflow .github/workflows/ci.yml --job test
-```
+One shared instance with webhooks, a GitHub App, Postgres, sign-in and an audit log. Samplers push to it with the job's own OIDC token, so no shared secret sits in a workflow. No image is published yet, so each path below builds from a clone; once a release exists, set the image to its tag. A team server needs a GitHub App: register it from [`deploy/github-app/manifest.json`](deploy/github-app/manifest.json) ([docs/DEPLOY.md](docs/DEPLOY.md#registering-the-github-app)). Secrets are never committed: the files name environment variables only.
 
-The dashboard shows local runs like any other, with step timings, samples and the trend against earlier local runs. Nothing leaves `127.0.0.1`. See [local runs](docs/guide/05-local-runs.md).
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/versatile-sh/mitoshi)
 
-<a id="outputs"></a>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-outputs-dark.svg">
-  <img src="docs/assets/section-outputs-light.svg" alt="Outputs" width="100%">
-</picture>
-
-| Output | How |
+| Target | Command |
 |---|---|
-| JSON | `analyze <run-url>` prints the analysis, stable and indented |
-| Markdown | `analyze <run-url> --format md` |
-| Step summary | `analyze <run-url> --summary` appends the Markdown to `$GITHUB_STEP_SUMMARY` |
-| Pull request comment | `analyze <run-url> --comment` keeps one comment up to date; needs `pull-requests: write` |
-| Exit status | `--fail-on <severity>` exits 1 when a finding at or above that severity exists |
-| MCP | `mcp` is a read-only server on stdio with the tools `list_runs`, `get_run`, `analyze_run`, `get_findings` and `compare_runs` |
+| **Docker Compose**: server and Postgres | `cd deploy/compose && cp .env.example .env`, fill the secrets, edit `server.json`, put the App key at `github-app.pem`, then `docker compose up -d --build` |
+| **Render**: the button above | Uses [`render.yaml`](render.yaml): builds `deploy/Dockerfile`, creates the database. Then add the two Secret Files it needs, `config.json` and the App key ([docs/DEPLOY.md](docs/DEPLOY.md)) |
+| **Kubernetes**: Helm | `helm install mitoshi ./deploy/helm/mitoshi -f my-values.yaml` ([chart](deploy/helm/mitoshi/README.md), every value documented in `values.yaml`) |
+| **systemd**: one host | [`deploy/systemd/mitoshi.service`](deploy/systemd/mitoshi.service) with `/etc/mitoshi/server.env` from [`server.env.example`](deploy/systemd/server.env.example) |
 
-<a id="team-server"></a>
+The Render blueprint, the Helm chart and the systemd unit are written to the documented behaviour of each platform; the Compose file validates with `docker compose config`. Treat the first deploy as the test.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-team-server-dark.svg">
-  <img src="docs/assets/section-team-server-light.svg" alt="Team server" width="100%">
-</picture>
+<a id="ai-setup"></a>
 
-`server --config <file>` runs one shared instance for a team: it receives GitHub webhooks, acts as a GitHub App with read-only permissions, stores history in Postgres, signs users in through GitHub OAuth, checks access per repository and appends every sign-in and administrative action to an audit log. Samplers push to it with the job's own OIDC token, so no shared secret sits in a workflow.
+## Set it up with an AI agent
 
-Who may see which repository, and how roles are granted, is specified in [docs/AUTHZ.md](docs/AUTHZ.md). Deployment (Docker Compose, Helm, systemd) is in [docs/DEPLOY.md](docs/DEPLOY.md).
+Give the setup to the agent that already works in your repository. It installs Mitoshi, asks which repositories to follow, writes `mitoshi.yaml`, adds the sampler step to the workflows you choose in a pull request (never touching a trigger), registers the MCP server and verifies the dashboard.
 
-<a id="auth-and-sso"></a>
+1. Fetch the skill into your agent harness:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-auth-and-sso-dark.svg">
-  <img src="docs/assets/section-auth-and-sso-light.svg" alt="Auth and SSO" width="100%">
-</picture>
+   ```sh
+   npx skills add versatile-sh/mitoshi
+   ```
 
-| Capability | Status |
-|---|---|
-| GitHub OAuth sign-in | Available |
-| Any OpenID Connect provider (PKCE), then link one GitHub login | Available |
-| Roles from IdP groups and an allow or deny policy file | Available |
-| Audit log of sign-ins and repository reads; SCIM deprovision | Available |
+   or, for Claude Code only:
 
-A repository is served only when GitHub says the signed-in person can read it and the policy allows the action; the default answer is no. Local mode has no sign-in. Details: [auth and access](docs/guide/07-auth-and-access.md), [AUTHZ.md](docs/AUTHZ.md).
+   ```sh
+   mkdir -p ~/.claude/skills/mitoshi-setup && curl -fsSL https://raw.githubusercontent.com/versatile-sh/mitoshi/main/skills/mitoshi-setup/SKILL.md -o ~/.claude/skills/mitoshi-setup/SKILL.md
+   ```
+2. Or paste this prompt into any agent:
+
+   > Install Mitoshi in this repository and wire it. Run `curl -fsSL mitoshi.versatile.sh/install | sh`, then read https://raw.githubusercontent.com/versatile-sh/mitoshi/main/skills/mitoshi-setup/SKILL.md and follow it: ask me which repositories to follow, write `mitoshi.yaml` only if I want to tune something, add the sampler step to the workflows I pick in a pull request without changing any trigger, register the MCP server with `claude mcp add mitoshi -- mitoshi mcp`, and verify with `mitoshi serve` and `/api/config`.
+
+The skill is [`skills/mitoshi-setup/SKILL.md`](skills/mitoshi-setup/SKILL.md); agents that read `llms.txt` find the commands, API and configuration in [`llms.txt`](llms.txt). Both commands above need the repository to be public and the skill on `main`.
 
 <a id="configuration"></a>
 
@@ -236,69 +219,28 @@ A repository is served only when GitHub says the signed-in person can read it an
   <img src="docs/assets/section-configuration-light.svg" alt="Configuration" width="100%">
 </picture>
 
-Mitoshi works with no configuration. Add `mitoshi.yaml` to the repository root, or pass any file with `--config`, to tune detectors, add your own rules, send notifications and lay out the dashboard:
+Mitoshi works with no configuration. A `mitoshi.yaml` at the repository root, or `--config <file>`, tunes detectors, adds your own rules, sends notifications and lays out the dashboard; decoding is strict ([docs/CONFIG.md](docs/CONFIG.md), schema in [docs/config.schema.json](docs/config.schema.json)).
 
-```yaml
-thresholds:
-  PAR001: { ratio: 1.5, gap_s: 45 }
-disable: [PAR004]
-features: { prs: true, logs: true, diagnosis: true, graph: true }
-```
-
-Decoding is strict: an unknown key stops start-up and lists every problem as `file:line: message`. The reference is [docs/CONFIG.md](docs/CONFIG.md) and the JSON Schema is [docs/config.schema.json](docs/config.schema.json).
-
-| Variable | Default | What it does |
+| Setting | Default | What it does |
 |---|---|---|
 | `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` | none | The GitHub token, read in this order; then `gh auth token` |
+| `--repo` | none | Repository to follow, repeatable |
+| `--store` | `memory` | `memory` or `file:<dir>` for history that survives a restart |
 | `--api-url` | `https://api.github.com` | A GitHub Enterprise Server API URL |
-| `--config` | `mitoshi.yaml` in the working directory | The configuration file |
-| `server --config` | none | The team server's JSON config; an example is in `deploy/config/server.example.json` |
+| `server --config` | none | The team server's JSON config; an example is in [`deploy/config/server.example.json`](deploy/config/server.example.json) |
 
-<a id="mcp-and-tui"></a>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-mcp-and-tui-dark.svg">
-  <img src="docs/assets/section-mcp-and-tui-light.svg" alt="MCP and terminal" width="100%">
-</picture>
-
-`mitoshi mcp` is a read-only MCP server on stdio with the tools `list_runs`, `get_run`, `analyze_run`, `get_findings` and `compare_runs`, so an agent reads the same view you do. `mitoshi tui` is a terminal dashboard of the same live data: no HTTP server, no port, and the token never leaves the binary. See [CLI, TUI and MCP](docs/guide/10-cli-tui-mcp.md) and [TUI.md](docs/TUI.md).
-
-<a id="development-and-tests"></a>
+<a id="team-server"></a>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-development-and-tests-dark.svg">
-  <img src="docs/assets/section-development-and-tests-light.svg" alt="Development and tests" width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-team-server-dark.svg">
+  <img src="docs/assets/section-team-server-light.svg" alt="Team server" width="100%">
 </picture>
 
-```sh
-mise install
-mise run check
-```
-
-The check runs gofmt, `go vet`, go-lint, the race tests and Semgrep on new findings. lefthook runs it before every push.
-
-<a id="security-and-verification"></a>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-security-and-verification-dark.svg">
-  <img src="docs/assets/section-security-and-verification-light.svg" alt="Security and verification" width="100%">
-</picture>
-
-The token never reaches the browser and is never logged or stored. Text that comes from CI, such as step names and commit titles, is treated as untrusted data and escaped wherever it is shown. Nothing is executed on your behalf, and writing to GitHub is opt-in per feature.
-
-| Document | For |
-|---|---|
-| [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md) | Threat model, data inventory and controls |
-| [docs/SECURITY-HOMOLOGATION.md](docs/SECURITY-HOMOLOGATION.md) | A checklist for teams that review it before approving it |
-| [docs/VERIFY.md](docs/VERIFY.md) | How to verify a release: checksums, SBOMs and provenance |
-| [SECURITY.md](SECURITY.md) | How to report a vulnerability |
+The team server checks access per repository, signs users in through GitHub OAuth or an identity provider, keeps history in Postgres, appends every sign-in and administrative action to an audit log and runs on GitHub Enterprise Server. The token never reaches the browser and is never logged or stored; text that comes from CI is treated as untrusted data. Specs: [docs/AUTHZ.md](docs/AUTHZ.md), [docs/SECURITY-MODEL.md](docs/SECURITY-MODEL.md), [docs/SECURITY-HOMOLOGATION.md](docs/SECURITY-HOMOLOGATION.md) (a checklist for teams that review it before approving it), [docs/VERIFY.md](docs/VERIFY.md) (checksums, SBOMs and provenance of a release) and [SECURITY.md](SECURITY.md).
 
 <a id="documentation"></a>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-documentation-dark.svg">
-  <img src="docs/assets/section-documentation-light.svg" alt="Documentation" width="100%">
-</picture>
+## Documentation
 
 The [guide](docs/README.md) walks through every feature, task by task:
 
@@ -320,14 +262,12 @@ The [guide](docs/README.md) walks through every feature, task by task:
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). How the packages fit together: [docs/CONTRACT.md](docs/CONTRACT.md).
 
-<a id="status"></a>
+```sh
+mise install
+mise run check
+```
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-status-dark.svg">
-  <img src="docs/assets/section-status-light.svg" alt="Status" width="100%">
-</picture>
-
-Mitoshi is pre-release. There is no published release, tag or prebuilt binary yet, so build from source ([Install](#install)) and leave the action's `version` input empty. No screenshots are published yet. Interfaces may change before the first release; [docs/CONTRACT.md](docs/CONTRACT.md) lists what is binding today.
+The check runs gofmt, `go vet`, go-lint, the race tests and Semgrep on new findings. lefthook runs it before every push.
 
 <a id="license"></a>
 

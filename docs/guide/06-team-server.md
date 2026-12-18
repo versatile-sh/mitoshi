@@ -19,11 +19,11 @@ The full reference with every command is [DEPLOY.md](../DEPLOY.md). This page is
     "app_id": 123456,
     "private_key_file": "/run/secrets/github-app.pem",
     "installation_id": 7890123,
-    "webhook_secret_env": "VA_WEBHOOK_SECRET",
+    "webhook_secret_env": "MITOSHI_WEBHOOK_SECRET",
     "client_id": "Iv1.0000000000000000",
-    "client_secret_env": "VA_CLIENT_SECRET"
+    "client_secret_env": "MITOSHI_CLIENT_SECRET"
   },
-  "session_key_env": "VA_SESSION_KEY",
+  "session_key_env": "MITOSHI_SESSION_KEY",
   "oidc": { "issuer": "https://token.actions.githubusercontent.com", "audience": "https://actions.example.org" },
   "actions_config": "/etc/mitoshi/mitoshi.yaml"
 }

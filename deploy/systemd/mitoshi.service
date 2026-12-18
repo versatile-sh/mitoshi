@@ -1,5 +1,6 @@
 [Unit]
 Description=mitoshi server
+Documentation=https://github.com/versatile-sh/mitoshi/blob/main/docs/DEPLOY.md
 After=network-online.target postgresql.service
 Wants=network-online.target
 
