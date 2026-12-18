@@ -16,6 +16,8 @@ const maxPartitionsAhead = 366
 // PlatformConfig holds the team-platform settings; they are read from the server config only, never from a mitoshi.yaml found by name.
 type PlatformConfig struct {
 	Postgres PostgresConfig `json:"postgres"`
+	Blobs    BlobsConfig    `json:"blobs"`
+	Logs     LogsConfig     `json:"logs"`
 }
 
 // PostgresConfig tunes the Postgres connection, the migration mode and the sample partitions.
@@ -65,7 +67,10 @@ func (p PlatformConfig) validate(storeDSN string) error {
 	if a := pc.Partitions.AheadDays; a < 0 || a > maxPartitionsAhead {
 		return fmt.Errorf("config: platform.postgres.partitions.ahead_days must be between 0 and %d", maxPartitionsAhead)
 	}
-	return nil
+	if err := p.Blobs.validate(postgres); err != nil {
+		return err
+	}
+	return p.Logs.validate(postgres, p.Blobs.enabled())
 }
 
 func (p PostgresConfig) storeOptions() store.Options {

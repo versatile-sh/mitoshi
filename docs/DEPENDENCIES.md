@@ -11,6 +11,14 @@ The Go version comes from [go.mod](../go.mod). [The PostgreSQL store](../interna
 
 To review the dashboard, inventory all dependency sections in the manifest. For each package, use `npm view "$name" dist-tags.latest time.modified repository.url` and `npm view "$name@$version" version license deprecated engines peerDependencies` for both the pinned and candidate versions. Check upstream support and licence text before changing a pin. Require the matching lockfile and both web SBOMs before approving a dashboard change.
 
+## S3 blob store (`internal/platform/blob/s3`)
+
+The S3 adapter uses [aws-sdk-go-v2](https://github.com/aws/aws-sdk-go-v2) (`aws-sdk-go-v2`, `config`, `credentials`, `service/s3`) and [smithy-go](https://github.com/aws/smithy-go), all Apache-2.0, with about 13 further indirect modules of the same SDK (SSO, STS, IMDS, internal helpers). The licences pass the release gate (MIT, BSD, Apache-2.0, ISC).
+
+Why not a hand-written client, as for the Anthropic and OTLP code above: a bucket client needs SigV4 for PUT, GET, HEAD, DELETE, list and presign, multipart upload with retries, SSE-KMS headers, and, the costly part, the credential chain. In Kubernetes the credential is IRSA (web identity through STS) or an instance role (IMDS); writing and then maintaining those flows by hand is security-sensitive code with no upside. The SDK is the maintained implementation, and its signing is exercised by every AWS user.
+
+Cost, measured with `go build ./cmd/mitoshi` before and after this change: 27.9 MB to 38.9 MB (about +11 MB, +40%). That is the price of the SDK; the binary the server and the CLI share carries it even where blobs are off. Two mitigations stay open if it matters: put the adapter behind a build tag (the port and the file adapter need no SDK), or replace it with a stdlib SigV4 client limited to static credentials. The SDK is configured with `RequestChecksumCalculation` and `ResponseChecksumValidation` set to `when_required`, so S3-compatible stores that reject the newer default checksums work.
+
 ## Anthropic API client
 
 The `anthropic` provider adapter uses `net/http` and the shared SSE reader in `internal/ai/provider`; it adds no module. The official Go SDK ([anthropics/anthropic-sdk-go](https://github.com/anthropics/anthropic-sdk-go), MIT) was assessed and not adopted: the adapter needs one streaming endpoint, and a hand-written client keeps the request body, the byte-stable cache prefix, the opaque provider blocks and the credential scrubbing under review in one place, with no new transitive packages in the SBOM. Revisit if the adapter needs beta endpoints beyond `server-side-fallback`.

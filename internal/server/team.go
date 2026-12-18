@@ -335,6 +335,11 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if err != nil {
 		log.Warn("repository wildcards not fully expanded", "err", err.Error())
 	}
+	platform, err := newPlatformRuntime(ctx, cfg, st, os.Getenv, func(string) (diagSource, bool) { return src, true }, log)
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 1
+	}
 	act, err := loadActions(ctx, cfg.ActionsConfig, ".", stderr)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
@@ -347,12 +352,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(withTuning(live.Options{Repos: repos, Source: src, Engine: eng, Remaining: src.rate, OnCompleted: act.completed(eng)}, act.cfg.Polling))
+	poller := live.New(withTuning(live.Options{Repos: repos, Source: src, Engine: eng, Remaining: src.rate, OnCompleted: platform.Completed(act.completed(eng))}, act.cfg.Polling))
 	hub := newFleet(poller, repos, func(repo string) pollerHub {
 		e := engine.New(src, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e, OnCompleted: act.completed(e)})
+		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e, OnCompleted: platform.Completed(act.completed(e))})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	auth := &Auth{
@@ -367,6 +372,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	sweeper := newSweeper(st, cfg.Retention, cfg.Store != "memory", log, time.Now)
+	sweeper.logsPersisted = platform != nil && platform.Logs != nil
 	if err := newIdentity(cfg, secrets, policy, auth); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
@@ -410,7 +416,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {
@@ -428,6 +434,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return expandRepos(ctx, c, cfg.Repos)
 	}, hub.Add, log)
 	go sweeper.Run(ctx)
+	go platform.Run(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1

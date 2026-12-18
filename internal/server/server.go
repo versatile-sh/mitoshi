@@ -55,6 +55,7 @@ type Deps struct {
 	Settings      *SettingsHooks
 	GitHub        func(ctx context.Context) github.Status
 	Identity      func(ctx context.Context, repo string) identityView
+	Platform      *PlatformRuntime
 }
 
 // Options select the mode and the security posture of a Server.

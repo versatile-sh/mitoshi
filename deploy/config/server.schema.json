@@ -95,6 +95,45 @@
               }
             }
           }
+        },
+        "blobs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["none", "file", "s3"], "default": "none" },
+            "file": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "dir": { "type": "string", "description": "Directory holding the objects; created 0700." }
+              }
+            },
+            "s3": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "bucket": { "type": "string" },
+                "prefix": { "type": "string" },
+                "region": { "type": "string" },
+                "endpoint": { "type": "string", "format": "uri" },
+                "path_style": { "type": "boolean", "default": false },
+                "credentials": { "enum": ["chain", "static"], "default": "chain" },
+                "access_key_id_env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+                "secret_access_key_env": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$" },
+                "sse": { "enum": ["none", "s3", "kms"], "default": "none" },
+                "kms_key_id": { "type": "string" },
+                "presign_ttl_s": { "type": "integer", "minimum": 0, "maximum": 300, "default": 120 },
+                "proxy_max_bytes": { "type": "integer", "minimum": 0, "default": 8388608 }
+              }
+            }
+          }
+        },
+        "logs": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "index": { "enum": ["off", "failed", "all"], "default": "failed", "description": "Which finished jobs have their log stored and indexed; needs platform.blobs and a postgres:// store." }
+          }
         }
       }
     }

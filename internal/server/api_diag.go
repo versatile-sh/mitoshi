@@ -113,27 +113,31 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 		diagProblem(w, r, http.StatusNotFound, "not_found", "Job not found", "this run has no such job", 0)
 		return
 	}
-	src, ok := s.diagSource(repo)
-	if !ok {
-		diagProblem(w, r, http.StatusNotFound, "not_found", "Logs unavailable", "this source does not serve job logs", 0)
-		return
-	}
-	jl, err := src.JobLog(r.Context(), repo, job.ID, job.Status == model.StatusCompleted)
-	switch {
-	case errors.Is(err, model.ErrLogNotReady):
-		diagProblem(w, r, http.StatusConflict, "not_ready", "Log not ready", "GitHub serves the log after the job completes; use the step status while it runs", 0)
-		return
-	case errors.Is(err, model.ErrLogGone):
-		diagProblem(w, r, http.StatusNotFound, "not_found", "Log not found", "the log expired or was never produced", 0)
-		return
-	case err != nil:
-		s.log.WarnContext(r.Context(), "job log failed", "repo", repo, "job", job.ID, "err", err.Error())
-		if ra := s.retryAfter(err); ra > 0 {
-			diagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "GitHub rate limit", "the GitHub API budget is exhausted", ra)
+	jl, fromStore := s.storedJobLog(r.Context(), v.Run, job)
+	if !fromStore {
+		src, ok := s.diagSource(repo)
+		if !ok {
+			diagProblem(w, r, http.StatusNotFound, "not_found", "Logs unavailable", "this source does not serve job logs", 0)
 			return
 		}
-		diagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
-		return
+		jl, err = src.JobLog(r.Context(), repo, job.ID, job.Status == model.StatusCompleted)
+		switch {
+		case errors.Is(err, model.ErrLogNotReady):
+			diagProblem(w, r, http.StatusConflict, "not_ready", "Log not ready", "GitHub serves the log after the job completes; use the step status while it runs", 0)
+			return
+		case errors.Is(err, model.ErrLogGone):
+			diagProblem(w, r, http.StatusNotFound, "not_found", "Log not found", "the log expired or was never produced", 0)
+			return
+		case err != nil:
+			s.log.WarnContext(r.Context(), "job log failed", "repo", repo, "job", job.ID, "err", err.Error())
+			if ra := s.retryAfter(err); ra > 0 {
+				diagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "GitHub rate limit", "the GitHub API budget is exhausted", ra)
+				return
+			}
+			diagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
+			return
+		}
+		s.deps.Platform.StoreLater(v.Run, job, jl)
 	}
 	body := diag.StripANSI(jl.Text)
 	if step > 0 {

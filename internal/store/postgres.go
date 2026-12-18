@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -28,6 +29,9 @@ type postgres struct {
 	db    *pg.Pool
 	pool  *pgxpool.Pool
 	ahead int
+
+	chunkDays sync.Map
+	logDays   sync.Map
 }
 
 func migrationSource() (fs.FS, error) { return fs.Sub(migrationFS, "migrations") }
@@ -84,6 +88,10 @@ func openPostgres(dsn string, opt Options) (*postgres, error) {
 		if _, err := p.EnsureSamplePartitions(ctx, time.Now()); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("store: sample partitions: %w", err)
+		}
+		if err := p.ensureChunkPartitions(ctx, time.Now()); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("store: chunk partitions: %w", err)
 		}
 	}
 	return p, nil
@@ -233,7 +241,7 @@ func (p *postgres) Samples(ctx context.Context, ref model.RunRef) (map[int64][]m
 	if err != nil {
 		return nil, err
 	}
-	var all []model.Sample
+	var hot, sealed []model.Sample
 	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT data FROM samples
 			WHERE provider = $1 AND repo = $2 AND run_id = $3 AND attempt = $4
@@ -251,14 +259,19 @@ func (p *postgres) Samples(ctx context.Context, ref model.RunRef) (map[int64][]m
 			if err := json.Unmarshal(raw, &smp); err != nil {
 				return err
 			}
-			all = append(all, smp)
+			hot = append(hot, smp)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		sealed, err = chunkSamples(ctx, tx, ref, -1)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return groupSamples(all), nil
+	return groupSamples(mergeSamples(sealed, hot)), nil
 }
 
 func (p *postgres) PutAnalysis(ctx context.Context, a model.Analysis) error {

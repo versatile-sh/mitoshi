@@ -41,6 +41,17 @@ The tenant is the repository owner. Runs, samples and analyses check the tenant 
 
 Configure `mitoshi_role=mitoshi_app` to switch roles after migration. The server checks at start that the effective role has neither superuser nor BYPASSRLS and refuses to run otherwise (`MITOSHI_ALLOW_PRIVILEGED_DB=1` overrides it for development). The Go guard checks contexts bound by `store.WithTenant`, but the team server does not bind incoming requests. See [the approval checklist](SECURITY-HOMOLOGATION.md) for the remaining isolation work.
 
+## Blob store, logs and sealed samples
+
+Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-store-and-job-logs)); off by default.
+
+- **Tenancy.** An object key is `t/<tenant>/<kind>/<sha256>`; the key is content-addressed, so two tenants never share an object, and the reference row in `blob_refs` carries the tenant. `blob_refs`, `job_logs`, `log_chunks` and `sample_chunks` force row-level security with the tenant policy like the other tables; the maintenance wildcard is used only by the sweepers, which then act per tenant.
+- **Log content.** Job logs are untrusted CI output and may hold secrets the runner failed to mask. By default (`failed`) only the logs of failed jobs are stored. The object is the log as the diagnosis path already reads it (ANSI stripped, at most 5 MB), gzipped; the search index holds an excerpt of it (step names, error and warning lines and failure excerpts; every line with `all`), cut at 2048 bytes per line and 20000 lines per job. On S3 the object is encrypted with SSE-KMS (the bucket policy in [DEPLOY.md](DEPLOY.md#blob-store) refuses unencrypted writes and plain HTTP). Search is scoped to the repositories the caller may read, per tenant, and never crosses a tenant.
+- **Presigned downloads.** At most 300 s, bound to one key, `attachment` disposition, issued only for large objects and only after an audit row (`blob.presign`) is written. The server never logs a URL.
+- **Credentials.** The S3 settings hold the names of environment variables, never values; the error for a missing variable names the variable only.
+- **Partitions.** `sample_chunks` and `log_chunks` are partitioned like `samples`, created and dropped through `SECURITY DEFINER` functions with a fixed `search_path`, `EXECUTE` granted to `mitoshi_app` only.
+- **Known limit.** An object whose reference was renewed while the sweeper was deleting it can leave a reference with no object; readers fall back to the source (GitHub) when the object is missing, so nothing is returned wrongly.
+
 ## Retention
 
 | Data | Configured default | Setting |
@@ -62,7 +73,7 @@ Authentication, policy decisions, admin changes, denied credentials, cross-site 
 | Spoofing | Forged webhook; a job pushing samples for another run; stolen session | Webhook HMAC checked in constant time; OIDC token with issuer and audience pinned, run identity from claims; signed cookies with Secure under HTTPS; short-lived installation tokens |
 | Tampering | Editing history or audit rows; a malicious step name altering the UI | Append-only audit with grants and triggers; the app role cannot rewrite the audit table; dashboard rendering requires review |
 | Repudiation | A user denies viewing a private run | Partial event history only. Individual run views cannot be reconstructed |
-| Information disclosure | Tenant A reads tenant B; secrets in samples; token to the browser | Forced RLS with maintenance exception; samples hold process names only; no logs stored; token never leaves the server |
+| Information disclosure | Tenant A reads tenant B; secrets in samples; token to the browser | Forced RLS with maintenance exception; samples hold process names only; job logs are stored only when `platform.logs.index` is on, under a tenant-scoped key, KMS-encrypted on S3, with only an excerpt indexed; token never leaves the server |
 | Denial of service | Flooding ingest or the webhook | Body size limits, per-run sample caps, per-token rate limits, bounded in-memory store, request timeouts |
 | Elevation of privilege | App role writes everywhere; a compromised pod | Read-only GitHub permissions; app role without `BYPASSRLS`; non-root, read-only filesystem, no capabilities, seccomp, configure explicit GitHub CIDRs for egress |
 
