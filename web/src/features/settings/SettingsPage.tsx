@@ -1,5 +1,5 @@
 import { href, type SettingsTab } from '../../app/route'
-import { Cell, Empty, ErrorState, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
+import { Cell, ErrorState, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { useSettingsQuery } from './api'
 import { DataTab } from './DataTab'
 import { DetectorsTab } from './DetectorsTab'
@@ -8,6 +8,7 @@ import { GeneralTab } from './GeneralTab'
 import type { SettingsDoc } from './model'
 import { TokensTab } from './TokensTab'
 import './settings.css'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const tabs: TabItem<SettingsTab>[] = [
   { value: 'general', label: 'General' },
@@ -64,7 +65,11 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
         ) : data ? (
           panel(tab, data)
         ) : (
-          <Empty title="Settings unavailable">This server version does not expose its settings.</Empty>
+          <GuidedEmpty
+            title="Settings unavailable"
+            why="This server version does not expose its settings."
+            action={docsAction('CONFIG.md', 'Read the configuration reference')}
+          />
         )}
       </div>
     </Page>

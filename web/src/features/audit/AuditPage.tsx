@@ -5,7 +5,6 @@ import {
   Badge,
   Button,
   Cell,
-  Empty,
   ErrorState,
   LinkButton,
   NoAccess,
@@ -28,6 +27,7 @@ import {
   type Decision,
 } from './filters'
 import './audit.css'
+import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 
 const COLUMNS = 5
 
@@ -201,11 +201,19 @@ const Events = ({ filters }: { filters: AuditFilters }) => {
   ) : isError || !data ? (
     <ErrorState error={error} onRetry={() => void refetch()} />
   ) : data.entries.length === 0 ? (
-    <Empty title={isFiltered(filters) ? 'No event matches' : 'No events yet'}>
-      {isFiltered(filters)
-        ? 'Clear the filters or widen the dates.'
-        : 'Decisions and sign-ins are recorded here as they happen.'}
-    </Empty>
+    <GuidedEmpty
+      title={isFiltered(filters) ? 'No event matches' : 'No events yet'}
+      why={
+        isFiltered(filters)
+          ? 'No recorded event fits these filters.'
+          : 'Decisions and sign-ins are recorded here as they happen.'
+      }
+      action={
+        isFiltered(filters)
+          ? routeAction({ name: 'audit' }, 'Clear the filters')
+          : docsAction('AUTHZ.md', 'Read what is recorded', '#audit')
+      }
+    />
   ) : (
     <AuditTable filters={filters} rows={data.entries} next={data.more ? data.next : ''} />
   )

@@ -4,11 +4,11 @@ import { useConfig } from '../../app/config'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useTimeRange } from '../../app/range'
 import { selectRunFilter, setRunFilter, type StatusFilter } from '../../app/uiSlice'
-import { useVariables } from '../../app/variables'
+import { clearVariables, useVariables } from '../../app/variables'
 import { useNow } from '../../lib/now'
-import { Cell, Empty, ErrorState, SearchField, Segmented, Skeleton, Toolbar, useFirstLoad } from '../../ui'
+import { Cell, ErrorState, SearchField, Segmented, Skeleton, Toolbar, useFirstLoad } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
-import { NoRuns } from '../onboarding/empty'
+import { GuidedEmpty, NoRuns } from '../onboarding/empty'
 import { filterRuns } from './filter'
 import { RunsTable } from './RunsTable'
 import './runs.css'
@@ -68,9 +68,18 @@ export const RunsTab = ({ repo }: { repo: string }) => {
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : runs.length === 0 ? (
         data?.length ? (
-          <Empty title="No run matches the filters">
-            Clear the search, widen the time range or reset the variables above.
-          </Empty>
+          <GuidedEmpty
+            title="No run matches the filters"
+            why="No run in the selected time range fits this search, status and variables."
+            action={{
+              kind: 'button',
+              label: 'Clear the filters',
+              onClick: () => {
+                dispatch(setRunFilter({ repo, search: '', status: 'all' }))
+                clearVariables()
+              },
+            }}
+          />
         ) : (
           <NoRuns repo={repo} />
         )

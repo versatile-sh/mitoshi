@@ -5,7 +5,7 @@ import { go as navigate } from '../../app/navigate'
 import { href } from '../../app/route'
 import { duration } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Cell, Empty, LinkButton, Note, Skeleton, Switch, Tabs, tabIds, type TabItem } from '../../ui'
+import { Cell, LinkButton, Note, Skeleton, Switch, Tabs, tabIds, type TabItem } from '../../ui'
 import { CanvasView } from '../canvas/CanvasView'
 import { useRunViewPref, ViewToggle } from '../canvas/viewPref'
 import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
@@ -30,6 +30,7 @@ import {
 } from './tabs'
 import { Timeline } from './Timeline'
 import './run.css'
+import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
 const go = (next: RunRoute): void => navigate(href(next))
 
@@ -53,9 +54,14 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: string }) => {
         <main className="page">
           {isError ? (
             <Cell title="Run">
-              <Empty title="This run could not be loaded">
-                It may be private to you, deleted, or the link is wrong.
-              </Empty>
+              <GuidedEmpty
+                title="This run could not be loaded"
+                why="It may be private to you, deleted, or the link is wrong."
+                action={routeAction(
+                  { name: 'repo', repo: route.repo, tab: 'pipelines' },
+                  'Open the repository runs',
+                )}
+              />
             </Cell>
           ) : (
             <Cell title="Run">

@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { href } from '../../app/route'
-import { Badge, Cell, Empty, ErrorState, Skeleton, useFirstLoad, RouteLink } from '../../ui'
+import { Badge, Cell, ErrorState, Skeleton, useFirstLoad, RouteLink } from '../../ui'
 import { kindLabel } from '../diagnosis/derive'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures } from '../fleet/derive'
@@ -9,6 +9,7 @@ import { useFailureDiagnosis } from './api'
 import { groupCauses } from './derive'
 import '../runs/runs.css'
 import './failures.css'
+import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 
 const LIMIT = 20
 
@@ -47,7 +48,11 @@ export const FailuresTab = () => {
         ) : first ? (
           <Skeleton lines={8} />
         ) : failures.length === 0 ? (
-          <Empty title="No failures">Failed and timed out runs appear here as they happen.</Empty>
+          <GuidedEmpty
+            title="No failures"
+            why="Failed and timed out runs appear here as they happen."
+            action={routeAction({ name: 'overview' }, 'Open the overview')}
+          />
         ) : (
           <RunsTable runs={failures} />
         )}
@@ -69,15 +74,23 @@ export const FailuresTab = () => {
         }))}
       >
         {diagnosis.isError && causes.length === 0 ? (
-          <Empty title="Diagnosis unavailable">The server could not diagnose the failing runs.</Empty>
+          <GuidedEmpty
+            title="Diagnosis unavailable"
+            why="The server could not diagnose the failing runs."
+            action={docsAction('DIAGNOSIS.md', 'Read how failures are diagnosed')}
+          />
         ) : firstDiagnosis ? (
           <Skeleton lines={4} />
         ) : causes.length === 0 ? (
-          <Empty title="No cause found">
-            {diagnosis.runs === 0
-              ? 'Failing runs are diagnosed here as they happen.'
-              : 'The logs of the failing runs did not name a cause.'}
-          </Empty>
+          <GuidedEmpty
+            title="No cause found"
+            why={
+              diagnosis.runs === 0
+                ? 'Failing runs are diagnosed here as they happen.'
+                : 'The logs of the failing runs did not name a cause.'
+            }
+            action={docsAction('DIAGNOSIS.md', 'Read how failures are diagnosed')}
+          />
         ) : (
           <ul className="failures-list" aria-label="Failure causes">
             {causes.map((c) => (

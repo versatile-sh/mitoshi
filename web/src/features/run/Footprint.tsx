@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { bytes, clock, pct } from '../../lib/format'
 import type { Sample, StepView } from '../../model/types'
-import { Empty } from '../../ui'
-import { NoSamples } from '../onboarding/empty'
+import { GuidedEmpty, NoSamples } from '../onboarding/empty'
+import { SAMPLER_DOCS } from './RunStats'
 
 const W = 600
 const H = 180
@@ -22,7 +22,13 @@ export const Footprint = ({
   const [hover, setHover] = useState<number | null>(null)
   if (!hasSampler) return <NoSamples />
   if (samples.length < 2)
-    return <Empty title="Waiting for samples">The sampler reports every few seconds.</Empty>
+    return (
+      <GuidedEmpty
+        title="Waiting for samples"
+        why="The sampler reports every few seconds."
+        action={{ kind: 'link', href: SAMPLER_DOCS, label: 'Read the sampler docs', external: true }}
+      />
+    )
   const t0 = Date.parse(samples[0]?.t ?? '')
   const t1 = Date.parse(samples[samples.length - 1]?.t ?? '')
   const span = Math.max(1, t1 - t0)

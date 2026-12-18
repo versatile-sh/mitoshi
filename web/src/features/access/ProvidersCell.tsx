@@ -1,5 +1,6 @@
-import { Cell, Empty, Table } from '../../ui'
+import { Cell, Table } from '../../ui'
 import type { ProviderRow } from './types'
+import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 /** The sign-in methods the server offers; secrets are never part of this list. */
 export const ProvidersCell = ({ providers }: { providers: ProviderRow[] }) => (
@@ -11,7 +12,11 @@ export const ProvidersCell = ({ providers }: { providers: ProviderRow[] }) => (
     data={providers}
   >
     {providers.length === 0 ? (
-      <Empty title="No providers">The server config lists no identity provider.</Empty>
+      <GuidedEmpty
+        title="No providers"
+        why="The server config lists no identity provider, so nobody can sign in."
+        action={docsAction('AUTH.md', 'Read how to add a provider')}
+      />
     ) : (
       <Table>
         <thead>
