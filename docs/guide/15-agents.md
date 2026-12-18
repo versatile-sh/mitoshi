@@ -19,6 +19,18 @@ It reads GitHub with the same token as the other commands: `MITOSHI_TOKEN`, `GH_
 | `get_findings` | `url`, `min_severity` (`info`, `low`, `medium`, `high`, `critical`) | Only the findings at or above the severity |
 | `compare_runs` | `url_a`, `url_b` | The duration of every job and step in both runs, matched by name, with the delta in seconds and percent |
 
+The HTTP endpoint of a server (`POST /mcp`) adds five read-only tools that read the data the server holds:
+
+| Tool | Input | Returns |
+|---|---|---|
+| `get_diagnosis` | `url` | The failures of the run's failed jobs: kind, location, excerpt, flaky mark and hint |
+| `get_insights` | `repo` (optional), `since` (default `7d`), `until`, `limit` (1 to 100, default 25) | Findings grouped by detector, workflow and target, with savings per week and trend |
+| `get_trend` | `repo` (required), `workflow`, `job`, `limit` (1 to 100, default 30), `since`, `until` | The duration series of completed runs, oldest first |
+| `search_logs` | `query`, `repo`, `limit` (1 to 200, default 50), `since`, `until` | Matching log lines of the cached job logs, same query language as the Logs page |
+| `get_pr` | `repo`, `number` | One pull request with its checks and the runs behind them |
+
+A repository you cannot read answers `not found`, as in the portal. Text from CI in these results sits under `untrusted` keys.
+
 `url` is a GitHub Actions run URL, `https://github.com/<owner>/<repo>/actions/runs/<id>`. Unknown arguments are refused.
 
 ### What a result looks like

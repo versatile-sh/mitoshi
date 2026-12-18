@@ -56,7 +56,7 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | `internal/config` | `Open`, `Load`, `Parse`, `Find`, `Default`, `Config.Apply`, `Config.DetectorSet`, `Config.Configure`, `Config.Notifier`, `Errors` |
 | `internal/notify` | `New`, `Notifier.Observe`, `Notifier.Close`, `Spec`, `Sign`, `Verify` |
 | `internal/report` | `Main`, `Markdown`, `Marker` |
-| `internal/mcp` | `Main`, `NewCore`, `Core.Handle`, `Backend`, `Observer`, `Negotiate`, `SupportedVersions`, `Tools`, `ServerVersion` |
+| `internal/mcp` | `Main`, `NewCore`, `Core.Handle`, `Core.Tools`, `Core.Call`, `Register`, `Spec`, `Annotations`, `Backend`, `RunLister`, `RunViewer`, `Observer`, `Negotiate`, `SupportedVersions`, `Tools`, `ServerVersion` |
 | `internal/remote` | `Open`, `New`, `Client.Repos`, `Client.Runs`, `Client.RunView`, `Client.PullRequests`, `Client.PullRequest`, `Client.Logout`, `Client.Token`, `LoadCredential`, `DeleteCredential`, `CredentialDir`, `NormalizeServer`, `StatusError`, `ErrUnauthorized` |
 
 ## Token
@@ -192,7 +192,7 @@ The MCP tool `get_fix_prompt` returns the same prompt as `format=prompt` in `pro
 
 ## MCP over HTTP
 
-`POST /mcp` is the Streamable HTTP transport of the MCP specification, on the team server and on `mitoshi serve`. The tools come from the same registry as `mitoshi mcp` (`mcp.Core`), so the six tools, their schemas and their results are identical.
+`POST /mcp` is the Streamable HTTP transport of the MCP specification, on the team server and on `mitoshi serve`. The tools come from the same registry as `mitoshi mcp` (`mcp.Core`), so the shared tools, their schemas and their results are identical. The stdio server offers the six GitHub-direct tools (`list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`); the HTTP endpoint adds `get_diagnosis`, `get_insights`, `get_trend`, `search_logs` and `get_pr`, which read the team server through the same handlers as `GET /api/run/diagnosis`, `/api/findings`, `/api/trends`, `/api/logs` and `/api/pr`. Each of the five checks the repository through the caller's policy first (`read_runs`, plus `read_analysis` for insights and `export` for log search), answers `not found` when denied, and writes `mcp.read`; without a `repo` argument, insights and log search cover the repositories the caller can read and write `mcp.read` per repository in the result. Results are size-capped and text from CI sits under `untrusted` keys. A tool declares the backend interface it needs (`mcp.Register`) and a transport whose backend lacks it omits the tool from `tools/list`. Each tool carries annotations (`read_only`, `data_class`, `ui_kind`) that an in-process caller reads through `Core.Tools` and runs through `Core.Call`; the JSON-RPC listing is unchanged.
 
 | Aspect | Behaviour |
 | --- | --- |

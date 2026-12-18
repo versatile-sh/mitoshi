@@ -5,9 +5,6 @@ import (
 	"encoding/json"
 )
 
-// Backend reads runs for the tools; the stdio server reads GitHub, the HTTP endpoint reads the team server.
-type Backend = backend
-
 // Observer learns who connected and which tools they called.
 type Observer interface {
 	Initialized(name, version, protocol string)
@@ -36,6 +33,14 @@ type Core struct {
 // NewCore builds a dispatcher whose tools read through b.
 func NewCore(b Backend, version string) *Core {
 	return &Core{tools: newToolbox(b), version: version}
+}
+
+// Tools lists the tools this dispatcher's backend can back, with their annotations.
+func (c *Core) Tools() []ToolDef { return c.tools.infos() }
+
+// Call runs one tool in process and returns what the JSON-RPC tools/call returns; false means the tool is unknown or not backed.
+func (c *Core) Call(ctx context.Context, name string, args json.RawMessage) (CallResult, bool) {
+	return c.tools.call(ctx, name, args)
 }
 
 // Handle answers one JSON-RPC message; it returns nil for a notification.
