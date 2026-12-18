@@ -1,4 +1,5 @@
-import { asRecord, isRecord, str, type Json } from './read'
+import { isPlainRecord } from '../../lib/record'
+import { asRecord, str, type Json } from './read'
 
 export type Threshold = {
   key: string
@@ -65,7 +66,7 @@ const num = (v: unknown, fallback = 0): number => (typeof v === 'number' && Numb
 
 const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 
-const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isRecord) : [])
+const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isPlainRecord) : [])
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
@@ -83,13 +84,13 @@ const readThreshold = (t: Json): Threshold => ({
 
 /** Reads the `/api/settings` body defensively; null when the body is not a settings document. */
 export const readSettings = (raw: unknown): SettingsDoc | null => {
-  if (!isRecord(raw) || !isRecord(raw['general']) || !Array.isArray(raw['detectors'])) return null
+  if (!isPlainRecord(raw) || !isPlainRecord(raw['general']) || !Array.isArray(raw['detectors'])) return null
   const general = asRecord(raw['general'])
   const polling = asRecord(general['polling'])
   const hist = asRecord(general['history_runs'])
   const data = asRecord(raw['data'])
   const store = asRecord(data['store'])
-  const retention = isRecord(data['retention']) ? data['retention'] : null
+  const retention = isPlainRecord(data['retention']) ? data['retention'] : null
   const tokens = asRecord(raw['tokens'])
   const gh = asRecord(tokens['github'])
   const ingest = asRecord(tokens['ingest'])
@@ -159,11 +160,11 @@ export const readSettings = (raw: unknown): SettingsDoc | null => {
 
 /** Field path to message, read from the `errors` list of a validation problem; empty for any other error. */
 export const fieldErrors = (error: unknown): Record<string, string> => {
-  const data = isRecord(error) ? error['data'] : null
-  const items = isRecord(data) && Array.isArray(data['errors']) ? data['errors'] : []
+  const data = isPlainRecord(error) ? error['data'] : null
+  const items = isPlainRecord(data) && Array.isArray(data['errors']) ? data['errors'] : []
   const out: Record<string, string> = {}
   for (const e of items) {
-    if (isRecord(e) && typeof e['field'] === 'string' && typeof e['message'] === 'string')
+    if (isPlainRecord(e) && typeof e['field'] === 'string' && typeof e['message'] === 'string')
       out[e['field']] ??= e['message']
   }
   return out

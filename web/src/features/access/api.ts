@@ -1,7 +1,7 @@
 import { api, currentTransport } from '../../api/api'
 import { redirectToLogin } from '../login/redirect'
 import { toProblem } from '../../lib/problem'
-import { isRecord } from '../settings/read'
+import { isPlainRecord } from '../../lib/record'
 import { bindingToWire, readAccess, readResolution } from './read'
 import type { Access, BindingRow, Resolution, ResolveArgs } from './types'
 
@@ -66,7 +66,7 @@ const accessApi = api.injectEndpoints({
       queryFn: async (who) => {
         const out = await send('POST', 'admin/access/revoke', who)
         if ('error' in out) return { error: out.error }
-        const n = isRecord(out.data) ? out.data['revoked'] : 0
+        const n = isPlainRecord(out.data) ? out.data['revoked'] : 0
         return { data: typeof n === 'number' ? n : 0 }
       },
       invalidatesTags: ['Access'],

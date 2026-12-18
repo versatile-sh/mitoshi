@@ -1,9 +1,3 @@
-.ac-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  min-inline-size: 0;
-}
 .ac-conds {
   display: grid;
   gap: var(--space-1);
@@ -33,26 +27,6 @@
   align-items: end;
   gap: var(--space-3);
   padding-block-start: var(--space-3);
-}
-.ac-field {
-  display: grid;
-  gap: var(--space-1);
-  min-inline-size: 9rem;
-}
-.ac-field-label {
-  font-size: var(--text-meta);
-}
-.ac-input {
-  block-size: var(--control-height);
-  padding-inline: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--canvas);
-  color: var(--fg);
-  font-size: var(--text-label);
-}
-.ac-input:focus {
-  border-color: var(--accent-line);
 }
 .ac-result {
   display: grid;

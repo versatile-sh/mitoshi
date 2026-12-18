@@ -1,3 +1,4 @@
+import { go } from '../../app/navigate'
 import { href, type AlertingTab } from '../../app/route'
 import { Cell, ErrorState, Page, Skeleton, Tabs, tabIds, useFirstLoad } from '../../ui'
 import '../scope/fit.css'
@@ -41,7 +42,7 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
             : undefined,
         }))}
         onChange={(t) => {
-          location.hash = href({ name: 'alerting', tab: t })
+          go(href({ name: 'alerting', tab: t }))
         }}
       />
       <div className="fit-body" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>

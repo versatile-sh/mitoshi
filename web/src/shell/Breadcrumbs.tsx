@@ -3,7 +3,7 @@ import { useRunQuery } from '../api/api'
 import { useConfig } from '../app/config'
 import { useAppSelector } from '../app/hooks'
 import { parseRoute, useHash } from '../app/route'
-import { Icon } from '../ui'
+import { Icon, RouteLink } from '../ui'
 import { crumbsOf, type Crumb } from './crumbs'
 import { sessionOf, workspaceName } from './session'
 
@@ -23,9 +23,9 @@ const Segment = ({ crumb, current }: { crumb: Crumb; current: boolean }) => {
       {inner}
     </span>
   ) : (
-    <a className="crumb" href={crumb.href} title={full}>
+    <RouteLink className="crumb" to={crumb.href} title={full}>
       {inner}
-    </a>
+    </RouteLink>
   )
 }
 

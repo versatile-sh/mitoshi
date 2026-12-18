@@ -4,14 +4,6 @@
   border-inline-end: 0;
   border-inline-start: 1px solid var(--line-strong);
 }
-.drawer.help-drawer[open] {
-  animation-name: help-in;
-}
-@keyframes help-in {
-  from {
-    transform: translateX(100%);
-  }
-}
 
 .help {
   display: flex;
@@ -188,9 +180,6 @@ h6.md-h {
   inline-size: 100%;
   border: 0;
   border-block-start: 1px solid var(--line);
-}
-.md .dt-wrap {
-  overflow-x: auto;
 }
 
 .tour-ring {

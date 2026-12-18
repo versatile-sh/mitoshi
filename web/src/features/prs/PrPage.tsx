@@ -1,7 +1,7 @@
 import type { Route } from '../../app/route'
 import { relative, shortSha } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Cell, ErrorState, Icon, LinkButton, Page, RollupBar, Skeleton } from '../../ui'
+import { Cell, Chip, ErrorState, Icon, LinkButton, Page, RollupBar, Skeleton } from '../../ui'
 import { usePrQuery } from './api'
 import { rollupParts, rollupSummary, rollupText, statCells, workflowTree } from './derive'
 import { PrFailing, PrFindings } from './PrAside'
@@ -17,16 +17,12 @@ const Subtitle = ({ pr, now }: { pr: PrSummary; now: number }) => (
   <span className="pr-meta">
     <PrStateBadge pr={pr} />
     <span>{pr.author}</span>
-    <span className="chip">
-      <Icon name="branch" size={12} />
+    <Chip icon="branch">
       {pr.branch}
       <Icon name="arrow-right" size={12} />
       {pr.base}
-    </span>
-    <span className="chip">
-      <Icon name="commit" size={12} />
-      {shortSha(pr.head_sha)}
-    </span>
+    </Chip>
+    <Chip icon="commit">{shortSha(pr.head_sha)}</Chip>
     <span>updated {relative(pr.updated_at, now)}</span>
     <span className="pr-sub-rollup" title={rollupSummary(pr.checks)}>
       <span className="mono">{pr.checks.total === 0 ? 'no checks' : `${rollupText(pr.checks)} checks`}</span>

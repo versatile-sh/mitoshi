@@ -1,8 +1,7 @@
-import { useEffect, useRef } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { parseRoute, useHash } from '../../app/route'
 import { setHelp } from '../../app/uiSlice'
-import { Button, Tabs, tabIds, type TabItem } from '../../ui'
+import { Button, Drawer, Tabs, tabIds, type TabItem } from '../../ui'
 import { showSetupGuide } from '../onboarding/setupState'
 import { GLOSSARY } from './glossary'
 import { GuideView } from './GuideView'
@@ -119,24 +118,9 @@ const Content = () => {
 /** Right drawer with the current page explained, the glossary and the bundled guides. */
 export const HelpDrawer = () => {
   const { open } = useHelp()
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) d.showModal()
-    if (!open && d.open) d.close()
-  }, [open])
   return (
-    <dialog
-      ref={ref}
-      className="drawer help-drawer"
-      aria-label="Help"
-      onClose={closeHelp}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) closeHelp()
-      }}
-    >
-      {open ? <Content /> : null}
-    </dialog>
+    <Drawer open={open} onClose={closeHelp} label="Help" side="end" className="help-drawer">
+      <Content />
+    </Drawer>
   )
 }

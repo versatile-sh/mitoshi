@@ -1,4 +1,5 @@
 import { href, type Route } from '../app/route'
+import { nameOf, ownerOf } from '../lib/repo'
 import type { IconName } from '../ui'
 import { repoTabIcon, repoTabLabel } from '../features/scope/tabs'
 import { navItem, navIdOf } from './nav'
@@ -8,14 +9,13 @@ export type Crumb = { key: string; label: string; icon: IconName; href?: string;
 export type CrumbContext = { workspace: string; jobName?: string | undefined }
 
 const repoCrumb = (repo: string): Crumb => {
-  const at = repo.indexOf('/')
   const crumb: Crumb = {
     key: 'repo',
-    label: at === -1 ? repo : repo.slice(at + 1),
+    label: nameOf(repo),
     icon: 'repo',
     href: href({ name: 'repo', repo, tab: 'overview' }),
   }
-  return at === -1 ? crumb : { ...crumb, owner: repo.slice(0, at + 1) }
+  return repo.includes('/') ? { ...crumb, owner: `${ownerOf(repo)}/` } : crumb
 }
 
 const FLEET_ROUTES: ReadonlySet<Route['name']> = new Set(['overview', 'repos', 'repo', 'run', 'pr', 'local'])

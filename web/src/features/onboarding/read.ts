@@ -1,5 +1,4 @@
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v)
+import { isPlainRecord } from '../../lib/record'
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
@@ -16,14 +15,14 @@ export type GithubStatus = {
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
 const readRate = (v: unknown): RateLimit | null =>
-  isRecord(v) && num(v['limit']) > 0
+  isPlainRecord(v) && num(v['limit']) > 0
     ? { limit: num(v['limit']), remaining: num(v['remaining']), reset: str(v['reset']) }
     : null
 
 /** Reads the `github` object of GET /api/setup; null when the server does not report it. */
 export const readGithubStatus = (body: unknown): GithubStatus | null => {
-  const gh = isRecord(body) ? body['github'] : null
-  if (!isRecord(gh) || typeof gh['connected'] !== 'boolean') return null
+  const gh = isPlainRecord(body) ? body['github'] : null
+  if (!isPlainRecord(gh) || typeof gh['connected'] !== 'boolean') return null
   const scopes = gh['scopes']
   return {
     source: str(gh['source']) || 'none',

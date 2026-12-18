@@ -1,6 +1,6 @@
 import { href } from '../../app/route'
 import { duration, usd } from '../../lib/format'
-import { Badge, Empty, LinkButton, SeverityBadge, StatusIcon } from '../../ui'
+import { Badge, Empty, LinkButton, RouteLink, SeverityBadge, StatusIcon } from '../../ui'
 import { failingChecks, topFindings } from './derive'
 import type { PrDetail, PrFinding } from './types'
 
@@ -34,9 +34,9 @@ export const PrFindings = ({ detail }: { detail: PrDetail }) => {
               <span className="mono muted">{f.detector}</span>
               {note ? <span className="pr-finding-save mono muted">{note}</span> : null}
             </span>
-            <a
+            <RouteLink
               className="pr-finding-title"
-              href={href({
+              to={href({
                 name: 'run',
                 repo: detail.pr.repo,
                 id: f.run_id,
@@ -45,7 +45,7 @@ export const PrFindings = ({ detail }: { detail: PrDetail }) => {
               })}
             >
               {f.title}
-            </a>
+            </RouteLink>
           </li>
         )
       })}
@@ -69,9 +69,9 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
               {c.run_id === undefined ? (
                 <span className="pr-failing-name">{c.name}</span>
               ) : (
-                <a
+                <RouteLink
                   className="pr-failing-name"
-                  href={href({
+                  to={href({
                     name: 'run',
                     repo: detail.pr.repo,
                     id: c.run_id,
@@ -80,7 +80,7 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
                   })}
                 >
                   {c.name}
-                </a>
+                </RouteLink>
               )}
               {c.required ? <Badge tone="info">required</Badge> : null}
             </li>

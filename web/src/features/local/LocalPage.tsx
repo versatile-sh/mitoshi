@@ -3,8 +3,9 @@ import { useRunQuery, useRunsQuery } from '../../api/api'
 import { href } from '../../app/route'
 import { duration, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { nameOf } from '../../lib/repo'
 import type { RunSummary } from '../../model/types'
-import { Cell, ErrorState, Page, Skeleton, StatusIcon, Tabs } from '../../ui'
+import { Cell, ErrorState, Page, RouteLink, Skeleton, StatusIcon, Table, Tabs } from '../../ui'
 import { useRepoList } from '../fleet/api'
 import { isLocalRepo } from '../fleet/derive'
 import { NoLocalRuns } from '../onboarding/empty'
@@ -55,61 +56,59 @@ const Steps = ({ run }: { run: RunSummary }) => {
 const Commands = ({ groups }: { groups: CommandGroup[] }) => {
   const now = useNow()
   return (
-    <div className="dt-wrap">
-      <table className="dt">
-        <thead>
-          <tr>
-            <th scope="col">Command</th>
-            <th scope="col">Latest</th>
-            <th scope="col" className="col-num">
-              Duration
-            </th>
-            <th scope="col" className="col-num">
-              Runs
-            </th>
-            <th scope="col" className="col-num">
-              Median
-            </th>
-            <th scope="col">Steps of the latest run</th>
+    <Table>
+      <thead>
+        <tr>
+          <th scope="col">Command</th>
+          <th scope="col">Latest</th>
+          <th scope="col" className="col-num">
+            Duration
+          </th>
+          <th scope="col" className="col-num">
+            Runs
+          </th>
+          <th scope="col" className="col-num">
+            Median
+          </th>
+          <th scope="col">Steps of the latest run</th>
+        </tr>
+      </thead>
+      <tbody>
+        {groups.map((g) => (
+          <tr key={g.name}>
+            <td className="lc-name">
+              <RouteLink
+                className="dt-name"
+                to={href({
+                  name: 'run',
+                  repo: g.latest.repo,
+                  id: g.latest.id,
+                  attempt: g.latest.attempt,
+                })}
+                title={g.name}
+              >
+                {g.name}
+              </RouteLink>
+            </td>
+            <td className="lc-nowrap">
+              <span className="lc-latest">
+                <StatusIcon status={g.latest.status} conclusion={g.latest.conclusion} />
+                <span className="muted mono">{relative(g.latest.created_at, now)}</span>
+              </span>
+            </td>
+            <td className="col-num mono">{duration(g.latest.duration_s)}</td>
+            <td className="col-num mono">
+              {g.runs}
+              {g.failed > 0 ? <span className="lc-failed"> · {g.failed} failed</span> : null}
+            </td>
+            <td className="col-num mono">{duration(g.p50)}</td>
+            <td>
+              <Steps run={g.latest} />
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          {groups.map((g) => (
-            <tr key={g.name}>
-              <td className="lc-name">
-                <a
-                  className="dt-name"
-                  href={href({
-                    name: 'run',
-                    repo: g.latest.repo,
-                    id: g.latest.id,
-                    attempt: g.latest.attempt,
-                  })}
-                  title={g.name}
-                >
-                  {g.name}
-                </a>
-              </td>
-              <td className="lc-nowrap">
-                <span className="lc-latest">
-                  <StatusIcon status={g.latest.status} conclusion={g.latest.conclusion} />
-                  <span className="muted mono">{relative(g.latest.created_at, now)}</span>
-                </span>
-              </td>
-              <td className="col-num mono">{duration(g.latest.duration_s)}</td>
-              <td className="col-num mono">
-                {g.runs}
-                {g.failed > 0 ? <span className="lc-failed"> · {g.failed} failed</span> : null}
-              </td>
-              <td className="col-num mono">{duration(g.p50)}</td>
-              <td>
-                <Steps run={g.latest} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   )
 }
 
@@ -208,8 +207,6 @@ const HowTo = () => (
   </Cell>
 )
 
-const dirName = (repo: string): string => repo.slice(repo.indexOf('/') + 1)
-
 /** Runs recorded by mitoshi run, grouped by the directory and the command they ran in. */
 export const LocalPage = () => {
   const repos = useRepoList()
@@ -244,7 +241,7 @@ export const LocalPage = () => {
                 label="Local directories"
                 base="local"
                 value={active}
-                tabs={local.map((r) => ({ value: r, label: dirName(r) }))}
+                tabs={local.map((r) => ({ value: r, label: nameOf(r) }))}
                 onChange={setPicked}
               />
             ) : null}

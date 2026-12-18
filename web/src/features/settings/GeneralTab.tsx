@@ -2,34 +2,10 @@ import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { togglePin } from '../../app/uiSlice'
-import { Button, Cell, Empty } from '../../ui'
+import { Button, Cell, Empty, Field, RouteLink } from '../../ui'
 import { Feedback } from './Feedback'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
 import { useSave } from './useSave'
-
-const Field = ({
-  label,
-  hint,
-  error,
-  children,
-}: {
-  label: string
-  hint?: string
-  error?: string | undefined
-  children: React.ReactNode
-}) => (
-  <label className="st-field">
-    <span className="st-field-label">{label}</span>
-    {children}
-    {error ? (
-      <span className="st-field-error" role="alert">
-        {error}
-      </span>
-    ) : hint ? (
-      <span className="st-field-hint muted">{hint}</span>
-    ) : null}
-  </label>
-)
 
 const Repos = ({ doc }: { doc: SettingsDoc }) => {
   const saver = useSave()
@@ -59,7 +35,7 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
         >
           <Field label="Add by owner/repo" error={error}>
             <input
-              className="st-input mono"
+              className="field-input mono"
               value={name}
               placeholder="owner/repo"
               disabled={!editable || saver.saving}
@@ -87,9 +63,9 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
               const pinned = pins.includes(r)
               return (
                 <li key={r}>
-                  <a className="mono st-repo" href={href({ name: 'runs', repo: r })} title={r}>
+                  <RouteLink className="mono st-repo" to={href({ name: 'runs', repo: r })} title={r}>
                     {r}
-                  </a>
+                  </RouteLink>
                   <Button
                     variant="ghost"
                     icon="star"
@@ -160,7 +136,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
             error={saver.errors['general.polling.fast_s']}
           >
             <input
-              className="st-input mono"
+              className="field-input mono"
               inputMode="numeric"
               value={fast}
               disabled={disabled}
@@ -173,7 +149,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
             error={saver.errors['general.polling.slow_s']}
           >
             <input
-              className="st-input mono"
+              className="field-input mono"
               inputMode="numeric"
               value={slow}
               disabled={disabled}
@@ -186,7 +162,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
             error={saver.errors['general.history_runs']}
           >
             <input
-              className="st-input mono"
+              className="field-input mono"
               inputMode="numeric"
               value={depth}
               disabled={disabled}

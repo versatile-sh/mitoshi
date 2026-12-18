@@ -1,5 +1,5 @@
-import type { MouseEvent } from 'react'
 import { parseRoute, runHref, useHash } from '../../app/route'
+import { RouteLink } from '../../ui'
 import { Glyph } from './glyphs'
 import { setRunView, useRunViewPref } from './viewPref'
 import './openCanvas.css'
@@ -9,10 +9,6 @@ export type CanvasTarget = { repo: string; id: number; attempt: number }
 export const canvasHref = (r: CanvasTarget): string => runHref(r, { tab: 'pipeline' })
 
 const arm = () => setRunView('canvas')
-
-const armMiddle = (e: MouseEvent<HTMLAnchorElement>) => {
-  if (e.button === 1) arm()
-}
 
 const onPipeline = (hash: string): boolean => {
   const r = parseRoute(hash, '')
@@ -24,29 +20,27 @@ export const OpenCanvas = ({ run, name }: { run: CanvasTarget; name: string }) =
   const [view] = useRunViewPref()
   const here = view === 'canvas' && onPipeline(hash)
   return (
-    <a
+    <RouteLink
       className={`btn btn-secondary cv-open${here ? ' is-on' : ''}`}
-      href={canvasHref(run)}
+      to={canvasHref(run)}
       aria-label={`Open the canvas of ${name}`}
-      aria-current={here ? 'page' : undefined}
-      onClick={arm}
-      onAuxClick={armMiddle}
+      current={here}
+      onNavigate={arm}
     >
       <Glyph name="canvas" />
       <span className="btn-label">Open canvas</span>
-    </a>
+    </RouteLink>
   )
 }
 
 export const CanvasLink = ({ run, name }: { run: CanvasTarget; name: string }) => (
-  <a
+  <RouteLink
     className="btn btn-ghost btn-icon cv-open"
-    href={canvasHref(run)}
+    to={canvasHref(run)}
     aria-label={`Open the canvas of ${name}`}
     title="Open canvas"
-    onClick={arm}
-    onAuxClick={armMiddle}
+    onNavigate={arm}
   >
     <Glyph name="canvas" />
-  </a>
+  </RouteLink>
 )

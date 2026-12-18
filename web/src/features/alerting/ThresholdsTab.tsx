@@ -1,4 +1,4 @@
-import { Badge, Cell, Empty } from '../../ui'
+import { Badge, Cell, Empty, Table } from '../../ui'
 import { CodeBlock } from '../local/CodeBlock'
 import { categoryLabel, overrides, tunable, unitText } from './derive'
 import { ConfigHint } from './Item'
@@ -10,52 +10,50 @@ const Detector = ({ d }: { d: AlertDetector }) => (
       <span className="mono">{d.id}</span> {d.title}{' '}
       <span className="muted al-cat">{categoryLabel[d.category]}</span>
     </h3>
-    <div className="dt-wrap">
-      <table className="dt">
-        <thead>
-          <tr>
-            <th scope="col">Parameter</th>
-            <th scope="col" className="col-num">
-              Value
-            </th>
-            <th scope="col" className="col-num">
-              Default
-            </th>
-            <th scope="col">What it does</th>
-          </tr>
-        </thead>
-        <tbody>
-          {d.params.map((p) => (
-            <tr key={p.key}>
-              <td className="mono al-nowrap">{p.key}</td>
-              <td className="col-num mono">
-                {unitText(p.value, p.unit)}{' '}
-                {p.overridden ? (
-                  <Badge tone="accent" title="Set in your file">
-                    yours
-                  </Badge>
-                ) : null}
-              </td>
-              <td className="col-num mono muted">{unitText(p.default, p.unit)}</td>
-              <td className="al-what">{p.meaning}</td>
-            </tr>
-          ))}
-          {d.min_saving_s !== null ? (
-            <tr>
-              <td className="mono al-nowrap">min_saving_s</td>
-              <td className="col-num mono">
-                {unitText(d.min_saving_s, 's')}{' '}
+    <Table>
+      <thead>
+        <tr>
+          <th scope="col">Parameter</th>
+          <th scope="col" className="col-num">
+            Value
+          </th>
+          <th scope="col" className="col-num">
+            Default
+          </th>
+          <th scope="col">What it does</th>
+        </tr>
+      </thead>
+      <tbody>
+        {d.params.map((p) => (
+          <tr key={p.key}>
+            <td className="mono al-nowrap">{p.key}</td>
+            <td className="col-num mono">
+              {unitText(p.value, p.unit)}{' '}
+              {p.overridden ? (
                 <Badge tone="accent" title="Set in your file">
                   yours
                 </Badge>
-              </td>
-              <td className="col-num mono muted">0s</td>
-              <td className="al-what">Findings that would save less than this are not reported.</td>
-            </tr>
-          ) : null}
-        </tbody>
-      </table>
-    </div>
+              ) : null}
+            </td>
+            <td className="col-num mono muted">{unitText(p.default, p.unit)}</td>
+            <td className="al-what">{p.meaning}</td>
+          </tr>
+        ))}
+        {d.min_saving_s !== null ? (
+          <tr>
+            <td className="mono al-nowrap">min_saving_s</td>
+            <td className="col-num mono">
+              {unitText(d.min_saving_s, 's')}{' '}
+              <Badge tone="accent" title="Set in your file">
+                yours
+              </Badge>
+            </td>
+            <td className="col-num mono muted">0s</td>
+            <td className="al-what">Findings that would save less than this are not reported.</td>
+          </tr>
+        ) : null}
+      </tbody>
+    </Table>
     <details className="al-yaml">
       <summary>YAML snippet</summary>
       <CodeBlock code={d.yaml} label={`${d.id} thresholds YAML`} />

@@ -128,9 +128,9 @@
   outline: 0;
   transform-origin: var(--transform-origin, top left);
   transition:
-    opacity var(--motion-out) var(--ease-out-quart),
-    translate var(--motion-out) var(--ease-out-quart),
-    scale var(--motion-out) var(--ease-out-quart);
+    opacity var(--duration-out) var(--ease-settle),
+    translate var(--duration-out) var(--ease-settle),
+    scale var(--duration-out) var(--ease-settle);
 }
 [data-slot='popover-content']:is([data-starting-style], [data-ending-style]),
 [data-slot='combobox-content']:is([data-starting-style], [data-ending-style]),

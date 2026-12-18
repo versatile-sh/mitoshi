@@ -2,7 +2,19 @@ import { useState } from 'react'
 import { useClipboard } from '../../lib/clipboard'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Badge, Button, Cell, Empty, ErrorState, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
+import {
+  Badge,
+  Button,
+  Cell,
+  Empty,
+  ErrorState,
+  Page,
+  Skeleton,
+  tabIds,
+  Table,
+  Tabs,
+  type TabItem,
+} from '../../ui'
 import { KeyValueList } from '../settings/KeyValue'
 import { useIntegrationsQuery } from './api'
 import { RunSources } from './Sources'
@@ -45,46 +57,40 @@ const Clients = ({ clients }: { clients: McpClient[] }) => {
       </Empty>
     )
   return (
-    <div className="dt-wrap">
-      <table className="dt">
-        <thead>
-          <tr>
-            <th scope="col">Client</th>
-            <th scope="col">Transport</th>
-            <th scope="col">Connected</th>
-            <th scope="col">Last tool call</th>
-            <th scope="col" className="col-num">
-              Calls
-            </th>
-            <th scope="col">State</th>
+    <Table>
+      <thead>
+        <tr>
+          <th scope="col">Client</th>
+          <th scope="col">Transport</th>
+          <th scope="col">Connected</th>
+          <th scope="col">Last tool call</th>
+          <th scope="col" className="col-num">
+            Calls
+          </th>
+          <th scope="col">State</th>
+        </tr>
+      </thead>
+      <tbody>
+        {clients.map((c) => (
+          <tr key={c.id}>
+            <td>
+              <span className="ig-client">{c.name || 'Unnamed client'}</span>
+              {c.version ? <span className="mono muted"> {c.version}</span> : null}
+            </td>
+            <td className="mono">{c.transport}</td>
+            <td title={c.connectedAt}>{c.connectedAt ? relative(c.connectedAt, now) : '–'}</td>
+            <td>
+              {c.lastTool ? <span className="mono">{c.lastTool}</span> : <span className="muted">none</span>}
+              <span className="muted"> {c.lastTool ? ago(c.lastCallAt, now) : ''}</span>
+            </td>
+            <td className="col-num mono">{c.calls}</td>
+            <td>
+              <Badge tone={c.active ? 'ok' : 'neutral'}>{c.active ? 'Connected' : 'Closed'}</Badge>
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          {clients.map((c) => (
-            <tr key={c.id}>
-              <td>
-                <span className="ig-client">{c.name || 'Unnamed client'}</span>
-                {c.version ? <span className="mono muted"> {c.version}</span> : null}
-              </td>
-              <td className="mono">{c.transport}</td>
-              <td title={c.connectedAt}>{c.connectedAt ? relative(c.connectedAt, now) : '–'}</td>
-              <td>
-                {c.lastTool ? (
-                  <span className="mono">{c.lastTool}</span>
-                ) : (
-                  <span className="muted">none</span>
-                )}
-                <span className="muted"> {c.lastTool ? ago(c.lastCallAt, now) : ''}</span>
-              </td>
-              <td className="col-num mono">{c.calls}</td>
-              <td>
-                <Badge tone={c.active ? 'ok' : 'neutral'}>{c.active ? 'Connected' : 'Closed'}</Badge>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   )
 }
 

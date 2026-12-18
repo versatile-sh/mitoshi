@@ -1,6 +1,21 @@
 import { useState, type FormEvent } from 'react'
+import { go } from '../../app/navigate'
 import { useHash } from '../../app/route'
-import { Badge, Button, Cell, Empty, ErrorState, LinkButton, Page, Segmented, Skeleton } from '../../ui'
+import {
+  Badge,
+  Button,
+  Cell,
+  Empty,
+  ErrorState,
+  LinkButton,
+  NoAccess,
+  Page,
+  Segmented,
+  Skeleton,
+  Table,
+  TextField,
+  Toolbar,
+} from '../../ui'
 import { isNotFound } from '../access/api'
 import { exportUrl, useAuditChainQuery, useAuditPageQuery } from './api'
 import { actionTone, chainLook, stamp, type AuditEntry } from './derive'
@@ -15,14 +30,6 @@ import {
 import './audit.css'
 
 const COLUMNS = 5
-
-const NoAccess = () => (
-  <Cell title="Events">
-    <Empty title="You do not have access to the audit log">
-      Reading the audit log needs the admin or auditor role on this server. Ask an administrator for access.
-    </Empty>
-  </Cell>
-)
 
 const ChainBadge = () => {
   const { data, isError } = useAuditChainQuery()
@@ -100,24 +107,22 @@ const OlderPage = ({ filters, cursor }: { filters: AuditFilters; cursor: string 
   )
 }
 
-const Table = ({ filters, rows, next }: { filters: AuditFilters; rows: AuditEntry[]; next: string }) => (
-  <div className="dt-wrap">
-    <table className="dt">
-      <thead>
-        <tr>
-          <th scope="col">Time (UTC)</th>
-          <th scope="col">Actor</th>
-          <th scope="col">Action</th>
-          <th scope="col">Target</th>
-          <th scope="col">Detail</th>
-        </tr>
-      </thead>
-      <tbody>
-        <Rows rows={rows} />
-      </tbody>
-      {next ? <Older filters={filters} cursor={next} /> : null}
-    </table>
-  </div>
+const AuditTable = ({ filters, rows, next }: { filters: AuditFilters; rows: AuditEntry[]; next: string }) => (
+  <Table>
+    <thead>
+      <tr>
+        <th scope="col">Time (UTC)</th>
+        <th scope="col">Actor</th>
+        <th scope="col">Action</th>
+        <th scope="col">Target</th>
+        <th scope="col">Detail</th>
+      </tr>
+    </thead>
+    <tbody>
+      <Rows rows={rows} />
+    </tbody>
+    {next ? <Older filters={filters} cursor={next} /> : null}
+  </Table>
 )
 
 const decisions: { value: Decision; label: string }[] = [
@@ -126,54 +131,35 @@ const decisions: { value: Decision; label: string }[] = [
   { value: 'deny', label: 'Denied' },
 ]
 
-const Field = ({
-  label,
-  value,
-  onChange,
-  type = 'text',
-  placeholder,
-}: {
-  label: string
-  value: string
-  onChange: (v: string) => void
-  type?: 'text' | 'date'
-  placeholder?: string
-}) => (
-  <label className="au-field">
-    <span className="muted">{label}</span>
-    <input type={type} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
-  </label>
-)
-
 const FilterForm = ({ applied }: { applied: AuditFilters }) => {
   const [draft, setDraft] = useState(applied)
   const set = (patch: Partial<AuditFilters>) => setDraft((d) => ({ ...d, ...patch }))
   const apply = (e: FormEvent) => {
     e.preventDefault()
-    location.hash = filtersHash(draft)
+    go(filtersHash(draft))
   }
   return (
     <form className="au-filters" onSubmit={apply} aria-label="Filter the audit log">
-      <Field
+      <TextField
         label="Actor"
         value={draft.actor}
         onChange={(actor) => set({ actor })}
         placeholder="login or subject"
       />
-      <Field
+      <TextField
         label="Action"
         value={draft.action}
         onChange={(action) => set({ action })}
         placeholder="read_runs"
       />
-      <Field
+      <TextField
         label="Resource"
         value={draft.resource}
         onChange={(resource) => set({ resource })}
         placeholder="owner/name"
       />
-      <Field label="Since" type="date" value={draft.since} onChange={(since) => set({ since })} />
-      <Field label="Until" type="date" value={draft.until} onChange={(until) => set({ until })} />
+      <TextField label="Since" type="date" value={draft.since} onChange={(since) => set({ since })} />
+      <TextField label="Until" type="date" value={draft.until} onChange={(until) => set({ until })} />
       <Segmented
         label="Decision"
         value={draft.decision}
@@ -195,7 +181,7 @@ const FilterForm = ({ applied }: { applied: AuditFilters }) => {
 }
 
 const Exports = ({ filters }: { filters: AuditFilters }) => (
-  <div className="au-toolbar">
+  <Toolbar>
     <ChainBadge />
     <LinkButton href={exportUrl(filters, 'csv')} icon="download" download>
       CSV
@@ -203,7 +189,7 @@ const Exports = ({ filters }: { filters: AuditFilters }) => (
     <LinkButton href={exportUrl(filters, 'ndjson')} icon="download" download>
       NDJSON
     </LinkButton>
-  </div>
+  </Toolbar>
 )
 
 const Events = ({ filters }: { filters: AuditFilters }) => {
@@ -211,7 +197,7 @@ const Events = ({ filters }: { filters: AuditFilters }) => {
   const body = isLoading ? (
     <Skeleton lines={8} />
   ) : isError && isNotFound(error) ? (
-    <NoAccess />
+    <NoAccess cell="Events" what="the audit log" need="Reading the audit log" roles="admin or auditor" />
   ) : isError || !data ? (
     <ErrorState error={error} onRetry={() => void refetch()} />
   ) : data.entries.length === 0 ? (
@@ -221,7 +207,7 @@ const Events = ({ filters }: { filters: AuditFilters }) => {
         : 'Decisions and sign-ins are recorded here as they happen.'}
     </Empty>
   ) : (
-    <Table filters={filters} rows={data.entries} next={data.more ? data.next : ''} />
+    <AuditTable filters={filters} rows={data.entries} next={data.more ? data.next : ''} />
   )
   return (
     <Cell

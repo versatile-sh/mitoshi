@@ -1,4 +1,5 @@
-import { asRecord, isRecord, str, type Json } from '../settings/read'
+import { asRecord, str, type Json } from '../settings/read'
+import { isPlainRecord } from '../../lib/record'
 
 export type McpClient = {
   id: string
@@ -51,7 +52,7 @@ export type IntegrationsDoc = {
   sinks: SinkStatus[]
 }
 
-const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isRecord) : [])
+const list = (v: unknown): Json[] => (Array.isArray(v) ? v.filter(isPlainRecord) : [])
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
@@ -60,7 +61,7 @@ const texts = (v: unknown): string[] =>
 
 /** Reads the `/api/integrations` body defensively; null when it is not an integrations document. */
 export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
-  if (!isRecord(raw) || !isRecord(raw['mcp'])) return null
+  if (!isPlainRecord(raw) || !isPlainRecord(raw['mcp'])) return null
   const mcp = asRecord(raw['mcp'])
   const stdio = asRecord(mcp['stdio'])
   const gh = asRecord(raw['github'])
@@ -80,7 +81,7 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
     mcp: {
       command: str(stdio['command']) || 'mitoshi mcp',
       reporting: stdio['reporting'] === true,
-      httpOffered: isRecord(mcp['http']),
+      httpOffered: isPlainRecord(mcp['http']),
       tools: list(mcp['tools']).map((t) => ({ name: str(t['name']), description: str(t['description']) })),
       clients: list(mcp['clients']).map((c) => ({
         id: str(c['id']),

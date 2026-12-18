@@ -1,5 +1,5 @@
 import { href } from '../../app/route'
-import { Badge, Icon, RollupBar } from '../../ui'
+import { Badge, Icon, RollupBar, RouteLink } from '../../ui'
 import { rollupParts, rollupSummary, rollupText } from './derive'
 import type { CheckRollup, PrSummary } from './types'
 
@@ -58,9 +58,9 @@ export const PrCompactList = ({ prs }: { prs: PrSummary[] }) => (
     {prs.map((p) => (
       <li key={`${p.repo}#${p.number}`} className="pr-compact-row">
         <div className="pr-text">
-          <a className="pr-title" href={href({ name: 'pr', repo: p.repo, number: p.number })}>
+          <RouteLink className="pr-title" to={href({ name: 'pr', repo: p.repo, number: p.number })}>
             {p.title}
-          </a>
+          </RouteLink>
           <span className="pr-meta">
             <PrStateBadge pr={p} />
             <span className="mono">#{p.number}</span>

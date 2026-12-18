@@ -4,7 +4,7 @@ import { href, useRoute } from '../app/route'
 import { setHelp, toggleTheme } from '../app/uiSlice'
 import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
-import { Avatar, Badge, Button, Icon, Kbd, LinkButton, Popover, SideTip } from '../ui'
+import { Avatar, Badge, Button, Icon, Kbd, LinkButton, Popover, RouteLink, SideTip } from '../ui'
 import { sessionOf } from './session'
 
 const DOCS = 'https://github.com/versatile-sh/mitoshi#readme'
@@ -114,15 +114,15 @@ const RailMenu = ({ a }: { a: Actions }) => (
           <span>Documentation</span>
           <Icon name="external" size={12} />
         </a>
-        <a
+        <RouteLink
           role="menuitem"
           className={a.onSettings ? 'menu-item is-active' : 'menu-item'}
-          href={SETTINGS}
-          onClick={close}
+          to={SETTINGS}
+          onNavigate={close}
         >
           <Icon name="sliders" />
           <span>Settings</span>
-        </a>
+        </RouteLink>
       </div>
     )}
   </Popover>
@@ -150,7 +150,7 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
         <SideTip title={session.name} description={demo ? 'Bundled sample data' : `${session.mode} mode`}>
           {(bind) => (
             <div className="side-user" {...bind}>
-              <Avatar name={session.name} />
+              <Avatar name={session.name} github={session.signedIn} />
             </div>
           )}
         </SideTip>
@@ -162,7 +162,7 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
   return (
     <footer className="side-foot">
       <div className="side-user">
-        <Avatar name={session.name} />
+        <Avatar name={session.name} github={session.signedIn} />
         <div className="side-user-text">
           <span className="side-user-name">{session.name}</span>
           <span className="side-user-sub">

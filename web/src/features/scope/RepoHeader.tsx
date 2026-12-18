@@ -2,15 +2,10 @@ import { useConfig } from '../../app/config'
 import { href } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Badge, Icon, LinkButton, StatusIcon } from '../../ui'
+import { Badge, Icon, LinkButton, RepoName, RouteLink, StatusIcon } from '../../ui'
 import { useOverview } from '../overview/api'
 import { HealthDot, healthText } from '../overview/RepoCard'
 import { isLocalRepo } from '../fleet/derive'
-
-const split = (repo: string): { owner: string; name: string } => {
-  const at = repo.indexOf('/')
-  return at === -1 ? { owner: '', name: repo } : { owner: repo.slice(0, at + 1), name: repo.slice(at + 1) }
-}
 
 /** Name, health, default branch, open pull requests, last run and follow state of the open repository. */
 export const RepoHeader = ({ repo }: { repo: string }) => {
@@ -20,13 +15,11 @@ export const RepoHeader = ({ repo }: { repo: string }) => {
   const card = data?.repos.find((r) => r.repo === repo)
   const followed = card !== undefined || config.repos.includes(repo)
   const last = card?.last_run
-  const { owner, name } = split(repo)
   return (
     <header className="page-head scope-head">
       <div className="page-titles">
         <h1 className="page-title scope-title" title={repo}>
-          {owner ? <span className="dt-owner">{owner}</span> : null}
-          {name}
+          <RepoName repo={repo} />
         </h1>
         <ul className="scope-facts" aria-label="Repository facts">
           <li>
@@ -42,17 +35,17 @@ export const RepoHeader = ({ repo }: { repo: string }) => {
           {card ? (
             <li>
               <Icon name="pr" size={14} />
-              <a href={href({ name: 'repo', repo, tab: 'prs' })}>
+              <RouteLink to={href({ name: 'repo', repo, tab: 'prs' })}>
                 {card.open_prs} open {card.open_prs === 1 ? 'pull request' : 'pull requests'}
-              </a>
+              </RouteLink>
             </li>
           ) : null}
           {last ? (
             <li>
               <StatusIcon status={last.status} conclusion={last.conclusion} size={14} />
-              <a href={href({ name: 'run', repo, id: last.id, attempt: last.attempt })}>
+              <RouteLink to={href({ name: 'run', repo, id: last.id, attempt: last.attempt })}>
                 Last run {relative(last.created_at, now)}
-              </a>
+              </RouteLink>
             </li>
           ) : null}
           <li>

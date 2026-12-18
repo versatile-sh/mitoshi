@@ -1,6 +1,5 @@
 import type { AppConfig, LiveEvent, RunSummary, RunView } from './types'
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+import { isRecord } from '../lib/record'
 
 export const isLiveEvent = (v: unknown): v is LiveEvent =>
   isRecord(v) && typeof v['type'] === 'string' && typeof v['rev'] === 'number'

@@ -1,8 +1,17 @@
 import { useState } from 'react'
-import { Badge, Button, Cell, Empty, ErrorState, Note } from '../../ui'
+import {
+  Badge,
+  Button,
+  Cell,
+  ChipList,
+  Empty,
+  ErrorState,
+  Note,
+  SelectField,
+  Table,
+  TextField,
+} from '../../ui'
 import { useSaveBindingsMutation } from './api'
-import { Chips } from './Chips'
-import { SelectField, TextField } from './fields'
 import { bindingKinds } from './read'
 import type { Access, BindingKind, BindingRow } from './types'
 
@@ -30,48 +39,46 @@ const same = (a: BindingRow[], b: BindingRow[]): boolean => JSON.stringify(a) ==
 
 type DraftProps = { access: Access; draft: BindingRow[]; onChange: (next: BindingRow[]) => void }
 
-const Table = ({ access, draft, onChange }: DraftProps) =>
+const BindingsTable = ({ access, draft, onChange }: DraftProps) =>
   draft.length === 0 ? (
     <Empty title="No bindings">Nobody gets a role at sign-in until a binding matches them.</Empty>
   ) : (
-    <div className="dt-wrap">
-      <table className="dt">
-        <thead>
-          <tr>
-            <th scope="col">Provider</th>
-            <th scope="col">When</th>
-            <th scope="col">Role</th>
-            <th scope="col">Repositories</th>
-            {access.editable ? <th scope="col" /> : null}
+    <Table>
+      <thead>
+        <tr>
+          <th scope="col">Provider</th>
+          <th scope="col">When</th>
+          <th scope="col">Role</th>
+          <th scope="col">Repositories</th>
+          {access.editable ? <th scope="col" /> : null}
+        </tr>
+      </thead>
+      <tbody>
+        {draft.map((b, i) => (
+          <tr key={`${b.provider}-${b.kind}-${b.value}-${i}`} className="ac-top">
+            <td className="mono">{b.provider}</td>
+            <td>
+              <span className="muted ac-label">{kindLabel[b.kind]}</span>{' '}
+              <span className="mono">{b.value}</span>
+            </td>
+            <td>
+              <Badge tone={b.role === 'admin' ? 'accent' : 'neutral'}>{b.role}</Badge>
+            </td>
+            <td>{b.repos.length > 0 ? <ChipList values={b.repos} /> : <span className="muted">All</span>}</td>
+            {access.editable ? (
+              <td>
+                <Button
+                  variant="ghost"
+                  icon="x"
+                  aria-label={`Remove binding ${i + 1}`}
+                  onClick={() => onChange(draft.filter((_, at) => at !== i))}
+                />
+              </td>
+            ) : null}
           </tr>
-        </thead>
-        <tbody>
-          {draft.map((b, i) => (
-            <tr key={`${b.provider}-${b.kind}-${b.value}-${i}`} className="ac-top">
-              <td className="mono">{b.provider}</td>
-              <td>
-                <span className="muted ac-label">{kindLabel[b.kind]}</span>{' '}
-                <span className="mono">{b.value}</span>
-              </td>
-              <td>
-                <Badge tone={b.role === 'admin' ? 'accent' : 'neutral'}>{b.role}</Badge>
-              </td>
-              <td>{b.repos.length > 0 ? <Chips values={b.repos} /> : <span className="muted">All</span>}</td>
-              {access.editable ? (
-                <td>
-                  <Button
-                    variant="ghost"
-                    icon="x"
-                    aria-label={`Remove binding ${i + 1}`}
-                    onClick={() => onChange(draft.filter((_, at) => at !== i))}
-                  />
-                </td>
-              ) : null}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   )
 
 const AddForm = ({ access, draft, onChange }: DraftProps) => {
@@ -166,7 +173,7 @@ export const BindingsCell = ({ access }: { access: Access }) => {
         ) : undefined
       }
     >
-      <Table access={access} draft={draft} onChange={setDraft} />
+      <BindingsTable access={access} draft={draft} onChange={setDraft} />
       {access.editable ? <AddForm access={access} draft={draft} onChange={setDraft} /> : null}
       {access.editable && !access.persistent ? (
         <Note>Saved bindings last until the server restarts. Set auth.bindings_file to keep them.</Note>

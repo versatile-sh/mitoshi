@@ -1,7 +1,7 @@
 import { runHref } from '../../app/route'
 import { usd } from '../../lib/format'
 import type { Finding, RunRef, RunView, Severity } from '../../model/types'
-import { Badge, Note, Row, SeverityBadge, Tip } from '../../ui'
+import { Badge, Note, RouteLink, Row, SeverityBadge, Tip } from '../../ui'
 import { costOf, fixOf, happenedOf, matterOf } from '../insights/explain'
 import { ConfidenceBadge, FixBlock } from '../insights/parts'
 import { approx, byImpact, compareOf, detailsOf, plainTitle, savingOf, type Compare } from './insight'
@@ -102,7 +102,7 @@ export const InsightCard = ({
       ) : null}
       {stepHref ? (
         <p className="insight-where">
-          <a href={stepHref}>Open the step log</a>
+          <RouteLink to={stepHref}>Open the step log</RouteLink>
         </p>
       ) : null}
       <details className="insight-details">

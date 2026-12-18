@@ -1,39 +1,28 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import type { AppConfig } from '../model/types'
 import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
 import { useAppSelector } from './hooks'
+import {
+  AccessPage,
+  AlertingPage,
+  AuditPage,
+  CompliancePage,
+  IntegrationsPage,
+  LocalPage,
+  LoginPage,
+  PolicyPage,
+  PrPage,
+  RepoScope,
+  ReposPage,
+  RunPage,
+  SettingsPage,
+} from './pages'
 import { PageTitle } from './PageTitle'
 import { parseRoute, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
-
-const AccessPage = lazy(() =>
-  import('../features/access/AccessPage').then((m) => ({ default: m.AccessPage })),
-)
-const PolicyPage = lazy(() =>
-  import('../features/policy/PolicyPage').then((m) => ({ default: m.PolicyPage })),
-)
-const CompliancePage = lazy(() =>
-  import('../features/compliance/CompliancePage').then((m) => ({ default: m.CompliancePage })),
-)
-const AlertingPage = lazy(() =>
-  import('../features/alerting/AlertingPage').then((m) => ({ default: m.AlertingPage })),
-)
-const AuditPage = lazy(() => import('../features/audit/AuditPage').then((m) => ({ default: m.AuditPage })))
-const LoginPage = lazy(() => import('../features/login/LoginPage').then((m) => ({ default: m.LoginPage })))
-const IntegrationsPage = lazy(() =>
-  import('../features/integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })),
-)
-const LocalPage = lazy(() => import('../features/local/LocalPage').then((m) => ({ default: m.LocalPage })))
-const PrPage = lazy(() => import('../features/prs/PrPage').then((m) => ({ default: m.PrPage })))
-const ReposPage = lazy(() => import('../features/repos/ReposPage').then((m) => ({ default: m.ReposPage })))
-const RepoScope = lazy(() => import('../features/scope/RepoScope').then((m) => ({ default: m.RepoScope })))
-const RunPage = lazy(() => import('../features/run/RunPage').then((m) => ({ default: m.RunPage })))
-const SettingsPage = lazy(() =>
-  import('../features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
-)
 
 const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
   switch (route.name) {

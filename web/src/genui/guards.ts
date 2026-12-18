@@ -1,5 +1,6 @@
 import type { Finding, RunSummary, Severity } from '../model/types'
 import { isRunSummaries } from '../model/guards'
+import { isRecord } from '../lib/record'
 import type { Failure, FailureKind } from '../features/diagnosis/types'
 import { isFindingGroup } from '../features/insights/types'
 import type { FindingGroup } from '../features/insights/types'
@@ -10,8 +11,6 @@ export type DiagnosisResult = { run: { repo: string; id: number; attempt: number
 export type RunSummaryResult = { runs: RunSummary[] }
 export type TrendTone = 'neutral' | 'ok' | 'warn' | 'danger'
 export type TrendSeriesResult = { label: string; values: number[]; mark?: number; tone?: TrendTone }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 

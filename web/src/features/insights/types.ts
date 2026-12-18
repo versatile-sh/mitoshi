@@ -1,4 +1,5 @@
 import type { Finding, Metric, Severity } from '../../model/types'
+import { isRecord } from '../../lib/record'
 
 export type Trend = 'new' | 'rising' | 'falling' | 'steady'
 
@@ -75,8 +76,6 @@ export type DetectorGroup = {
 }
 
 export type InsightTotals = { findings: number; detectors: number; seconds: number; usd: number }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 const severities: ReadonlySet<string> = new Set(['critical', 'high', 'medium', 'low', 'info'])
 const trends: ReadonlySet<string> = new Set(['new', 'rising', 'falling', 'steady'])

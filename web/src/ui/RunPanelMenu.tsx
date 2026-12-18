@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { useClipboard } from '../lib/clipboard'
+import { MOTION } from '../lib/motion'
 import { shareLink } from '../lib/panelLink'
 import { Button } from './Button'
+import { Dialog } from './Dialog'
 import { Icon } from './Icon'
+import { useLinger } from './useLinger'
 
 export type PanelTools = { data?: unknown; ai?: string }
 
@@ -17,6 +20,7 @@ const json = (data: unknown): string => JSON.stringify(data ?? null, null, 2)
 
 export const RunPanelMenu = ({ id, title, target, tools }: RunPanelMenuProps) => {
   const [open, setOpen] = useState(false)
+  const menuShown = useLinger(open, MOTION.out)
   const [inspecting, setInspecting] = useState(false)
   const [aiCopied, copyAi] = useClipboard()
   const [linkCopied, copyLink] = useClipboard()
@@ -58,8 +62,13 @@ export const RunPanelMenu = ({ id, title, target, tools }: RunPanelMenuProps) =>
         className="panel-menu-btn"
         onClick={() => setOpen((v) => !v)}
       />
-      {open ? (
-        <span className="menu" role="menu" aria-label={`${title} actions`}>
+      {menuShown ? (
+        <span
+          className="menu"
+          role="menu"
+          aria-label={`${title} actions`}
+          {...(open ? {} : { 'data-closing': '' })}
+        >
           <button type="button" role="menuitem" className="menu-item" onClick={toggleFull}>
             <Icon name="expand" />
             {full ? 'Exit fullscreen' : 'View fullscreen'}
@@ -91,29 +100,18 @@ export const RunPanelMenu = ({ id, title, target, tools }: RunPanelMenuProps) =>
           </button>
         </span>
       ) : null}
-      {inspecting ? (
-        <dialog
-          className="inspect"
-          aria-label={`Inspect ${title}`}
-          ref={(el) => {
-            if (el && !el.open) el.showModal()
-          }}
-          onClose={() => setInspecting(false)}
-        >
-          <header className="inspect-head">
-            <h3 className="inspect-title">{title}</h3>
-            <Button
-              variant="secondary"
-              icon={jsonCopied ? 'check' : 'copy'}
-              onClick={() => void copyJson(json(tools.data))}
-            >
-              {jsonCopied ? 'Copied' : 'Copy JSON'}
-            </Button>
-            <Button variant="ghost" icon="x" aria-label="Close" onClick={() => setInspecting(false)} />
-          </header>
-          <pre className="inspect-body mono">{json(tools.data)}</pre>
-        </dialog>
-      ) : null}
+      <Dialog open={inspecting} onClose={() => setInspecting(false)} title={`Inspect: ${title}`} size="lg">
+        <div className="inspect-bar">
+          <Button
+            variant="secondary"
+            icon={jsonCopied ? 'check' : 'copy'}
+            onClick={() => void copyJson(json(tools.data))}
+          >
+            {jsonCopied ? 'Copied' : 'Copy JSON'}
+          </Button>
+        </div>
+        <pre className="inspect-json mono">{json(tools.data)}</pre>
+      </Dialog>
     </span>
   )
 }

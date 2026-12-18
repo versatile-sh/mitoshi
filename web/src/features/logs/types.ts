@@ -1,3 +1,5 @@
+import { isRecord } from '../../lib/record'
+
 export type LogLevel = 'info' | 'warn' | 'error'
 
 /** One CI log line of `GET /api/logs?query=&since=&until=&limit=`. */
@@ -15,8 +17,6 @@ export type LogLine = {
 }
 
 export const levels: LogLevel[] = ['info', 'warn', 'error']
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 const isLevel = (v: unknown): v is LogLevel => levels.some((l) => l === v)
 

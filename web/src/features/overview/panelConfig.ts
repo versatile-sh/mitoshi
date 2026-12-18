@@ -1,6 +1,5 @@
 import { panelTypes, statMetrics, type PanelSpec, type PanelType, type StatMetric } from './types'
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+import { isRecord } from '../../lib/record'
 
 const isPanelType = (v: unknown): v is PanelType => panelTypes.some((t) => t === v)
 const isMetric = (v: unknown): v is StatMetric => statMetrics.some((m) => m === v)

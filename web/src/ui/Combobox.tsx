@@ -60,7 +60,7 @@ export const Combobox = ({
 
   return (
     <div className="combo">
-      <label className="combo-field">
+      <label className="search-field combo-field">
         <Icon name="search" />
         <span className="visually-hidden">{label}</span>
         <input

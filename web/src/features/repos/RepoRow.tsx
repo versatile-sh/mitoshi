@@ -1,33 +1,16 @@
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { togglePin } from '../../app/uiSlice'
-import { duration, pct, relative, signedPct } from '../../lib/format'
+import { duration, pct, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Badge, Icon, Sparkline, StatusIcon } from '../../ui'
-import { HealthDot } from '../overview/RepoCard'
+import { Badge, Delta, Icon, RepoName, RouteLink, Sparkline, StatusIcon } from '../../ui'
+import { HealthDot, healthText } from '../overview/RepoCard'
 import { sparkLabel, sparkTone } from '../overview/derive'
-import type { Health, RepoCardData } from '../overview/types'
-import { rateTone } from './derive'
-
-const healthLabel: Record<Health, string> = {
-  ok: 'Healthy',
-  warn: 'Needs attention',
-  failing: 'Failing',
-  unknown: 'Not enough data',
-}
+import type { RepoCardData } from '../overview/types'
+import { rateTone } from '../fleet/derive'
+import { RepoMark } from '../fleet/RepoMark'
 
 const healthTone = { ok: 'ok', warn: 'warn', failing: 'danger', unknown: 'neutral' } as const
-
-const P50Trend = ({ value }: { value: number | null }) => {
-  if (value === null || Math.abs(value) < 2) return null
-  const worse = value > 0
-  return (
-    <span className={worse ? 'rp-trend is-bad' : 'rp-trend is-ok'}>
-      <Icon name={worse ? 'arrow-up' : 'arrow-down'} size={12} />
-      {signedPct(value)}
-    </span>
-  )
-}
 
 const PinToggle = ({ repo }: { repo: string }) => {
   const dispatch = useAppDispatch()
@@ -48,7 +31,6 @@ const PinToggle = ({ repo }: { repo: string }) => {
 
 export const RepoRow = ({ card }: { card: RepoCardData }) => {
   const now = useNow()
-  const [owner, name] = card.repo.split('/')
   const last = card.last_run
   const failed = card.sparkline.filter(
     (p) => p.conclusion === 'failure' || p.conclusion === 'timed_out',
@@ -60,22 +42,22 @@ export const RepoRow = ({ card }: { card: RepoCardData }) => {
       </td>
       <td>
         <span className="dt-name">
+          <RepoMark repo={card.repo} size="sm" />
           <HealthDot health={card.health} />
-          <a
+          <RouteLink
             className="rp-repo"
-            href={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
+            to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
             title={card.repo}
           >
-            {name ? <span className="dt-owner">{owner}/</span> : null}
-            {name ?? card.repo}
-          </a>
+            <RepoName repo={card.repo} />
+          </RouteLink>
           <Badge tone="neutral" title="Default branch">
             {card.default_branch}
           </Badge>
         </span>
       </td>
       <td>
-        <Badge tone={healthTone[card.health]}>{healthLabel[card.health]}</Badge>
+        <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
       </td>
       <td>
         <span className="rp-runs">
@@ -98,27 +80,27 @@ export const RepoRow = ({ card }: { card: RepoCardData }) => {
       </td>
       <td className={`col-num mono ${rateTone(card.success_rate_7d)}`}>{pct(card.success_rate_7d)}</td>
       <td className="col-num mono">
-        {duration(card.p50_duration_s)} <P50Trend value={card.p50_trend_pct} />
+        {duration(card.p50_duration_s)} <Delta pct={card.p50_trend_pct} />
       </td>
       <td className="col-num mono">
-        <a
-          href={href({ name: 'repo', repo: card.repo, tab: 'prs' })}
+        <RouteLink
+          to={href({ name: 'repo', repo: card.repo, tab: 'prs' })}
           aria-label={`${card.open_prs} open pull requests of ${card.repo}`}
         >
           {card.open_prs}
-        </a>
+        </RouteLink>
       </td>
       <td>
         {last ? (
           <span className="rp-last">
             <StatusIcon status={last.status} conclusion={last.conclusion} />
-            <a
+            <RouteLink
               className="rp-last-title"
-              href={href({ name: 'run', repo: last.repo, id: last.id, attempt: last.attempt })}
+              to={href({ name: 'run', repo: last.repo, id: last.id, attempt: last.attempt })}
               title={last.title || last.workflow}
             >
               {last.title || last.workflow}
-            </a>
+            </RouteLink>
             <span className="muted mono rp-when">{relative(last.created_at, now)}</span>
           </span>
         ) : (

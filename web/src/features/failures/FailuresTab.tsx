@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { href } from '../../app/route'
-import { Badge, Cell, Empty, ErrorState, Skeleton, useFirstLoad } from '../../ui'
+import { Badge, Cell, Empty, ErrorState, Skeleton, useFirstLoad, RouteLink } from '../../ui'
 import { kindLabel } from '../diagnosis/derive'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures } from '../fleet/derive'
@@ -94,13 +94,13 @@ export const FailuresTab = () => {
                 {c.hint ? <span className="failures-hint muted">{c.hint}</span> : null}
                 <span className="failures-runs">
                   {c.runs.slice(0, 4).map((r) => (
-                    <a
+                    <RouteLink
                       key={r.id}
                       className="mono"
-                      href={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
+                      to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
                     >
                       #{r.id}
-                    </a>
+                    </RouteLink>
                   ))}
                 </span>
               </li>

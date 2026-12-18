@@ -19,42 +19,21 @@
     grid-column: span 6;
   }
 }
-.toolbar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-@media (max-width: 48rem) {
-  .cell-head:has(.toolbar) {
-    flex-wrap: wrap;
-  }
-  .cell-head .cell-actions {
-    inline-size: 100%;
-    margin-inline-start: 0;
-  }
-  .toolbar {
-    flex-wrap: wrap;
-    inline-size: 100%;
-  }
-  .toolbar .segmented {
-    max-inline-size: 100%;
-    overflow-x: auto;
-  }
-}
-
 .ov-stat {
   display: grid;
   gap: var(--space-1);
   grid-template-columns: minmax(0, 1fr);
 }
-.ov-stat-value {
+.ov-stat-value,
+.tile-value {
   font-family: var(--font-display);
   font-size: var(--text-display);
   font-weight: 700;
   letter-spacing: var(--tracking-display);
   line-height: var(--leading-tight);
 }
-.ov-stat-value.is-bad {
+.ov-stat-value.is-bad,
+.tile-value.is-bad {
   color: var(--danger);
 }
 .ov-stat-hint {
@@ -113,10 +92,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.repo-name a {
+.repo-name :is(a, .route-link) {
   text-decoration: none;
 }
-.repo-name a:hover {
+.repo-name :is(a, .route-link):hover {
   color: var(--accent);
 }
 .health-dot {
@@ -164,18 +143,16 @@
   font-size: var(--text-title);
   font-weight: 600;
 }
-.repo-stat dd a {
+.repo-stat dd :is(a, .route-link) {
   text-decoration-color: var(--line-strong);
 }
-.repo-stat dd.is-ok,
-.trend-arrow.is-ok {
+.repo-stat dd.is-ok {
   color: var(--ok);
 }
 .repo-stat dd.is-warn {
   color: var(--warn);
 }
-.repo-stat dd.is-bad,
-.trend-arrow.is-bad {
+.repo-stat dd.is-bad {
   color: var(--danger);
 }
 .repo-stat dd.muted {
@@ -184,11 +161,6 @@
 .repo-stat-sub {
   font-size: var(--text-meta);
   font-weight: 400;
-}
-.trend-arrow {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--text-micro);
 }
 .repo-spark {
   display: grid;
@@ -271,16 +243,6 @@
   gap: var(--space-1);
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
-}
-.tile-value {
-  font-family: var(--font-display);
-  font-size: var(--text-display);
-  font-weight: 700;
-  letter-spacing: var(--tracking-display);
-  line-height: var(--leading-tight);
-}
-.tile-value.is-bad {
-  color: var(--danger);
 }
 .tile-sub {
   overflow: hidden;

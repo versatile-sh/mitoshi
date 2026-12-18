@@ -2,7 +2,7 @@ import type { ComponentType, ReactNode } from 'react'
 import { useConfig } from '../../app/config'
 import { href } from '../../app/route'
 import { duration } from '../../lib/format'
-import { Badge, Button, Icon, LinkButton, Meter, Note, Skeleton } from '../../ui'
+import { Badge, Button, Icon, LinkButton, Meter, Note, Skeleton, RouteLink } from '../../ui'
 import { CodeBlock } from '../local/CodeBlock'
 import { openHelp } from '../help/helpStore'
 import { confirmStep } from './setupState'
@@ -157,9 +157,9 @@ const FollowBody = ({ facts }: BodyProps) => (
       <ul className="su-repos">
         {facts.followed.map((r) => (
           <li key={r}>
-            <a className="mono" href={href({ name: 'runs', repo: r })}>
+            <RouteLink className="mono" to={href({ name: 'runs', repo: r })}>
               {r}
-            </a>
+            </RouteLink>
           </li>
         ))}
       </ul>

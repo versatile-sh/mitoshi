@@ -1,5 +1,6 @@
 import type { Tone } from '../../ui'
-import { isRecord, str } from '../settings/read'
+import { str } from '../settings/read'
+import { isPlainRecord } from '../../lib/record'
 
 export type AuditEntry = {
   seq: number
@@ -29,7 +30,7 @@ export type ChainReport = { ok: boolean; tenants: TenantChain[] }
 const int = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 
 const readEntry = (v: unknown): AuditEntry | null => {
-  if (!isRecord(v) || typeof v['t'] !== 'string' || Number.isNaN(Date.parse(v['t']))) return null
+  if (!isPlainRecord(v) || typeof v['t'] !== 'string' || Number.isNaN(Date.parse(v['t']))) return null
   const detail = str(v['detail'])
   const decision = v['decision'] === 'allow' || v['decision'] === 'deny' ? v['decision'] : ''
   return {
@@ -47,15 +48,15 @@ const readEntry = (v: unknown): AuditEntry | null => {
 
 /** Reads one page of the audit endpoint, dropping rows without a valid time. */
 export const readAuditPage = (body: unknown): AuditPageData => {
-  if (!isRecord(body) || !Array.isArray(body['entries'])) return { entries: [], next: '', more: false }
+  if (!isPlainRecord(body) || !Array.isArray(body['entries'])) return { entries: [], next: '', more: false }
   const entries = body['entries'].map(readEntry).filter((e): e is AuditEntry => e !== null)
   return { entries, next: str(body['next']), more: body['more'] === true }
 }
 
 /** Reads the chain verification report. */
 export const readChain = (body: unknown): ChainReport | null => {
-  if (!isRecord(body) || !Array.isArray(body['tenants'])) return null
-  const tenants = body['tenants'].filter(isRecord).map((t): TenantChain => ({
+  if (!isPlainRecord(body) || !Array.isArray(body['tenants'])) return null
+  const tenants = body['tenants'].filter(isPlainRecord).map((t): TenantChain => ({
     tenant: str(t['tenant']),
     ok: t['ok'] === true,
     entries: int(t['entries']),

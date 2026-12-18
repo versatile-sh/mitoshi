@@ -67,14 +67,10 @@
 
 .settings-page {
   grid-template-rows: auto auto minmax(0, 1fr);
-  block-size: calc(100dvh - var(--chrome-height));
-  padding-block-end: var(--space-4);
-  overflow: hidden;
+  flex: 1 0 auto;
 }
 .st-panel {
   min-block-size: 0;
-  overflow: auto;
-  padding-inline-end: var(--space-1);
 }
 .st-cols {
   display: grid;
@@ -97,47 +93,11 @@
   align-items: flex-start;
   gap: var(--space-2);
 }
-.st-inline .st-field {
+.st-inline .field {
   flex: 1;
 }
 .st-inline .btn {
   margin-block-start: 1.35rem;
-}
-.st-field {
-  display: grid;
-  gap: var(--space-1);
-  min-inline-size: 0;
-}
-.st-field-label {
-  color: var(--fg);
-  font-size: var(--text-label);
-}
-.st-field-hint,
-.st-field-error {
-  font-size: var(--text-meta);
-}
-.st-field-error {
-  color: var(--danger);
-}
-.st-input {
-  inline-size: 100%;
-  min-inline-size: 0;
-  block-size: var(--control-height);
-  padding-inline: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--canvas);
-  font-size: var(--text-label);
-}
-.st-input:focus-visible {
-  border-color: var(--accent-line);
-  outline-offset: 0;
-}
-.st-input:disabled {
-  opacity: 0.6;
-}
-.st-input[aria-invalid='true'] {
-  border-color: var(--danger);
 }
 .st-actions,
 .st-bar {
@@ -245,7 +205,7 @@
   align-items: flex-start;
   gap: var(--space-1);
 }
-.st-th .st-field {
+.st-th .field {
   flex: 1;
 }
 .st-th .btn {
@@ -273,11 +233,6 @@
   color: var(--muted);
   font-size: var(--text-label);
   overflow-wrap: anywhere;
-}
-.st-chips {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
 }
 .st-rate {
   display: grid;

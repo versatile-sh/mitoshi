@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { Collapse } from './Collapse'
 import { Icon } from './Icon'
 
 export type RowProps = {
@@ -22,15 +23,15 @@ export const Row = ({ title, meta, count, hint, defaultOpen = true, children }: 
         aria-controls={bodyId}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon name={open ? 'chevron-down' : 'chevron-right'} />
+        <Icon name="chevron-down" className={open ? 'row-caret' : 'row-caret is-closed'} />
         <span className="panel-row-title">{title}</span>
         {count ? <span className="row-count mono">{count}</span> : null}
         {hint ? <span className="row-hint">{hint}</span> : null}
         {meta ? <span className="cell-meta">{meta}</span> : null}
       </button>
-      <div id={bodyId} className="panel-row-body" hidden={!open}>
-        {children}
-      </div>
+      <Collapse open={open} id={bodyId}>
+        <div className="panel-row-body">{children}</div>
+      </Collapse>
     </section>
   )
 }

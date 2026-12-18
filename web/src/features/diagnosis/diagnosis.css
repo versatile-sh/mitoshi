@@ -49,10 +49,10 @@
   font-size: var(--text-title);
   font-weight: 600;
 }
-.fail-group-head a {
+.fail-group-head :is(a, .route-link) {
   text-decoration-color: transparent;
 }
-.fail-group-head a:hover {
+.fail-group-head :is(a, .route-link):hover {
   color: var(--accent);
   text-decoration-color: var(--accent-line);
 }

@@ -1,7 +1,6 @@
 import type { Conclusion, JobView, Saturation, Status, StepView } from '../../model/types'
 import type { GraphNode, ProcRow, StepProfile, TaskKind, TaskRow } from './types'
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
+import { isRecord } from '../../lib/record'
 
 const field = (o: object | undefined, key: string): unknown => (o ? Reflect.get(o, key) : undefined)
 

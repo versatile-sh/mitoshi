@@ -1,4 +1,5 @@
-import { isRecord, str } from '../settings/read'
+import { str } from '../settings/read'
+import { isPlainRecord } from '../../lib/record'
 
 export type PolicyRuleView = {
   id: string
@@ -20,11 +21,11 @@ const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 
 const describe = (v: unknown): string[] => {
-  if (!isRecord(v)) return []
+  if (!isPlainRecord(v)) return []
   const out: string[] = []
   for (const [k, x] of Object.entries(v)) {
     if (Array.isArray(x) && x.length > 0) out.push(`${k}: ${strings(x).join(', ')}`)
-    else if (isRecord(x) && Object.keys(x).length > 0)
+    else if (isPlainRecord(x) && Object.keys(x).length > 0)
       out.push(
         `${k}: ${Object.entries(x)
           .map(([n, vals]) => `${n}=${strings(vals).join('|')}`)
@@ -36,14 +37,14 @@ const describe = (v: unknown): string[] => {
 
 /** Reads GET /api/admin/policy/rules; null when the body is not a policy view. */
 export const readPolicyView = (body: unknown): PolicyView | null => {
-  if (!isRecord(body) || !Array.isArray(body['rules'])) return null
-  const roles = isRecord(body['roles']) ? body['roles'] : {}
-  const grants = isRecord(body['grants']) ? body['grants'] : {}
+  if (!isPlainRecord(body) || !Array.isArray(body['rules'])) return null
+  const roles = isPlainRecord(body['roles']) ? body['roles'] : {}
+  const grants = isPlainRecord(body['grants']) ? body['grants'] : {}
   const names = [...new Set([...Object.keys(roles), ...Object.keys(grants)])].toSorted()
   return {
     version: int(body['version']),
     roles: names.map((name) => ({ name, groups: strings(roles[name]), grants: strings(grants[name]) })),
-    rules: body['rules'].filter(isRecord).map((r) => ({
+    rules: body['rules'].filter(isPlainRecord).map((r) => ({
       id: str(r['id']),
       effect: r['effect'] === 'deny' ? 'deny' : 'allow',
       subject: describe(r['subject']),
@@ -86,14 +87,14 @@ export const checkBody = (i: CheckInput): Record<string, unknown> => ({
 })
 
 export const readCheck = (body: unknown): CheckResult | null => {
-  if (!isRecord(body) || typeof body['allow'] !== 'boolean') return null
+  if (!isPlainRecord(body) || typeof body['allow'] !== 'boolean') return null
   const m = body['matched']
   return {
     allow: body['allow'],
     rule: str(body['rule']),
     reason: str(body['reason']),
     roles: strings(body['roles']),
-    matched: isRecord(m)
+    matched: isPlainRecord(m)
       ? {
           id: str(m['id']),
           effect: m['effect'] === 'deny' ? 'deny' : 'allow',

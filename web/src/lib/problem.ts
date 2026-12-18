@@ -1,3 +1,5 @@
+import { isRecord } from './record'
+
 export type Problem = {
   title: string
   detail: string
@@ -6,8 +8,6 @@ export type Problem = {
   requestId: string
   retryAfterS: number | null
 }
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 

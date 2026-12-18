@@ -34,8 +34,8 @@ const durationLabel: Record<DurationFormat, string> = { short: '1h 02m', clock: 
 const Row = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
   <div className="st-row">
     <div className="st-row-text">
-      <span className="st-field-label">{label}</span>
-      {hint ? <span className="st-field-hint muted">{hint}</span> : null}
+      <span className="field-label">{label}</span>
+      {hint ? <span className="field-hint muted">{hint}</span> : null}
     </div>
     <div className="st-row-control">{children}</div>
   </div>
@@ -96,7 +96,7 @@ const Formats = () => {
       <div className="st-stack">
         <Row label="Time zone" hint="Used for clock times and custom ranges.">
           <select
-            className="st-input"
+            className="field-input"
             aria-label="Time zone"
             value={prefs.timezone}
             onChange={(e) => setPref('timezone', e.target.value)}
@@ -110,7 +110,7 @@ const Formats = () => {
         </Row>
         <Row label="Numbers" hint="Decimal and group separators.">
           <select
-            className="st-input"
+            className="field-input"
             aria-label="Number format"
             value={prefs.numberLocale}
             onChange={(e) => setPref('numberLocale', e.target.value)}
@@ -132,7 +132,7 @@ const Formats = () => {
         </Row>
         <Row label="Default time range" hint="When the URL names no range.">
           <select
-            className="st-input"
+            className="field-input"
             aria-label="Default time range"
             value={prefs.range ?? ''}
             onChange={(e) => setPref('range', e.target.value === '' ? null : e.target.value)}
@@ -147,7 +147,7 @@ const Formats = () => {
         </Row>
         <Row label="Default refresh" hint="When the URL names no refresh interval.">
           <select
-            className="st-input"
+            className="field-input"
             aria-label="Default refresh"
             value={prefs.refresh ?? ''}
             onChange={(e) => setPref('refresh', e.target.value === '' ? null : e.target.value)}

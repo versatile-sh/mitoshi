@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Icon } from '../../ui'
+import { Icon, Table } from '../../ui'
 import { CodeBlock } from '../local/CodeBlock'
 import { linkTarget, type Block, type Inline } from './markdown'
 
@@ -97,30 +97,28 @@ export const Markdown = ({ blocks, onGuide }: MarkdownProps) => (
         }
         case 'table':
           return (
-            <div key={i} className="dt-wrap">
-              <table className="dt">
-                <thead>
-                  <tr>
-                    {b.head.map((cell, j) => (
-                      <th key={j} scope="col">
+            <Table key={i} bleed={false}>
+              <thead>
+                <tr>
+                  {b.head.map((cell, j) => (
+                    <th key={j} scope="col">
+                      <Nodes nodes={cell} onGuide={onGuide} />
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {b.rows.map((row, r) => (
+                  <tr key={r}>
+                    {row.map((cell, j) => (
+                      <td key={j}>
                         <Nodes nodes={cell} onGuide={onGuide} />
-                      </th>
+                      </td>
                     ))}
                   </tr>
-                </thead>
-                <tbody>
-                  {b.rows.map((row, r) => (
-                    <tr key={r}>
-                      {row.map((cell, j) => (
-                        <td key={j}>
-                          <Nodes nodes={cell} onGuide={onGuide} />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                ))}
+              </tbody>
+            </Table>
           )
         case 'quote':
           return (

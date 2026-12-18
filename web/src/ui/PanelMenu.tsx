@@ -1,15 +1,17 @@
 import { useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { replaceSearch, useSearch } from '../app/urlState'
+import { MOTION } from '../lib/motion'
 import { Button } from './Button'
+import { Table } from './Table'
 import { Dialog } from './Dialog'
 import { Icon, type IconName } from './Icon'
 import { Segmented } from './Segmented'
+import { useLinger } from './useLinger'
+import { isRecord } from '../lib/record'
 
 export type PanelMenuProps = { id: string; title: string; data?: unknown; children: ReactNode }
 
 type Flat = Record<string, string>
-
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null
 
 const cellText = (v: unknown): string => {
   if (v === null || v === undefined) return ''
@@ -27,30 +29,28 @@ const flatten = (data: unknown): Flat[] | null => {
 const InspectTable = ({ rows }: { rows: Flat[] }) => {
   const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))]
   return (
-    <div className="inspect-wrap">
-      <table className="inspect-table">
-        <thead>
-          <tr>
+    <Table bleed={false} density="tight">
+      <thead>
+        <tr>
+          {columns.map((c) => (
+            <th key={c} scope="col">
+              {c}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i}>
             {columns.map((c) => (
-              <th key={c} scope="col">
-                {c}
-              </th>
+              <td key={c} className="mono">
+                {r[c] ?? ''}
+              </td>
             ))}
           </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
-              {columns.map((c) => (
-                <td key={c} className="mono">
-                  {r[c] ?? ''}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+        ))}
+      </tbody>
+    </Table>
   )
 }
 
@@ -74,6 +74,7 @@ const Item = ({ icon, onClick, children }: { icon: IconName; onClick: () => void
 export const PanelMenu = ({ id, title, data, children }: PanelMenuProps) => {
   const viewing = new URLSearchParams(useSearch()).get('viewPanel') === id
   const [open, setOpen] = useState(false)
+  const menuShown = useLinger(open, MOTION.out)
   const [inspect, setInspect] = useState(false)
   const [view, setView] = useState<InspectView>('data')
   const [note, setNote] = useState('')
@@ -113,8 +114,13 @@ export const PanelMenu = ({ id, title, data, children }: PanelMenuProps) => {
           {note}
         </span>
       ) : null}
-      {open ? (
-        <div className="cell-menu-pop" role="menu" aria-label={`Actions of ${title}`}>
+      {menuShown ? (
+        <div
+          className="menu"
+          role="menu"
+          aria-label={`Actions of ${title}`}
+          {...(open ? {} : { 'data-closing': '' })}
+        >
           <Item
             icon="expand"
             onClick={() => {
@@ -154,33 +160,29 @@ export const PanelMenu = ({ id, title, data, children }: PanelMenuProps) => {
         </div>
       ) : null}
       <Dialog open={viewing} onClose={closeView} title={title} size="lg">
-        {viewing ? children : null}
+        {children}
       </Dialog>
       <Dialog open={inspect} onClose={() => setInspect(false)} title={`Inspect: ${title}`} size="lg">
-        {inspect ? (
-          <>
-            <div className="inspect-bar">
-              <Segmented
-                label="Inspect view"
-                value={rows ? view : 'json'}
-                options={
-                  rows
-                    ? [
-                        { value: 'data', label: 'Data' },
-                        { value: 'json', label: 'JSON' },
-                      ]
-                    : [{ value: 'json', label: 'JSON' }]
-                }
-                onChange={setView}
-              />
-            </div>
-            {rows && view === 'data' ? (
-              <InspectTable rows={rows} />
-            ) : (
-              <pre className="inspect-json mono">{JSON.stringify(data, null, 2)}</pre>
-            )}
-          </>
-        ) : null}
+        <div className="inspect-bar">
+          <Segmented
+            label="Inspect view"
+            value={rows ? view : 'json'}
+            options={
+              rows
+                ? [
+                    { value: 'data', label: 'Data' },
+                    { value: 'json', label: 'JSON' },
+                  ]
+                : [{ value: 'json', label: 'JSON' }]
+            }
+            onChange={setView}
+          />
+        </div>
+        {rows && view === 'data' ? (
+          <InspectTable rows={rows} />
+        ) : (
+          <pre className="inspect-json mono">{JSON.stringify(data, null, 2)}</pre>
+        )}
       </Dialog>
     </div>
   )

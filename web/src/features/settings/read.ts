@@ -1,8 +1,8 @@
+import { isPlainRecord } from '../../lib/record'
+
 export type Json = Record<string, unknown>
 
-export const isRecord = (v: unknown): v is Json => typeof v === 'object' && v !== null && !Array.isArray(v)
-
-export const asRecord = (v: unknown): Json => (isRecord(v) ? v : {})
+export const asRecord = (v: unknown): Json => (isPlainRecord(v) ? v : {})
 
 export const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
@@ -26,7 +26,7 @@ export type ThresholdRow = { key: string; value: string; meaning: string }
 export const formatValue = (v: unknown): string => {
   if (typeof v === 'number' || typeof v === 'boolean') return String(v)
   if (typeof v === 'string') return v
-  if (isRecord(v))
+  if (isPlainRecord(v))
     return Object.entries(v)
       .map(([k, x]) => `${k} ${formatValue(x)}`)
       .join(', ')
@@ -45,7 +45,7 @@ const byKnownOrder = (a: string, b: string): number => {
 
 export const readThresholds = (config: unknown): ThresholdRow[] | null => {
   const raw = asRecord(config)['thresholds']
-  if (!isRecord(raw)) return null
+  if (!isPlainRecord(raw)) return null
   return Object.keys(raw)
     .toSorted(byKnownOrder)
     .map((key) => ({ key, value: formatValue(raw[key]), meaning: thresholdMeaning[key] ?? '' }))
@@ -55,9 +55,9 @@ export type PanelRow = { id: string; type: string; span: string; target: string 
 
 export const readPanelRows = (config: unknown): PanelRow[] | null => {
   const dashboard = asRecord(config)['dashboard']
-  const panels = isRecord(dashboard) ? dashboard['panels'] : null
+  const panels = isPlainRecord(dashboard) ? dashboard['panels'] : null
   if (!Array.isArray(panels)) return null
-  return panels.filter(isRecord).map((p, i) => ({
+  return panels.filter(isPlainRecord).map((p, i) => ({
     id: str(p['id']) || `panel-${i + 1}`,
     type: str(p['type']) || '–',
     span: typeof p['span'] === 'number' ? String(p['span']) : '–',
@@ -69,7 +69,7 @@ export type FeatureRow = { name: string; enabled: boolean }
 
 export const readFeatures = (config: unknown): FeatureRow[] | null => {
   const raw = asRecord(config)['features']
-  if (!isRecord(raw)) return null
+  if (!isPlainRecord(raw)) return null
   return Object.keys(raw)
     .toSorted((a, b) => a.localeCompare(b))
     .map((name) => ({ name, enabled: raw[name] === true }))

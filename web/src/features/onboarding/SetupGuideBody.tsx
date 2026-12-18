@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { go } from '../../app/navigate'
 import { Button, Cell, Icon, Meter } from '../../ui'
 import { StepBody } from './StepBodies'
 import { dismissSetup } from './setupState'
@@ -10,7 +11,7 @@ type Picked = StepId | 'done' | 'none' | null
 
 const finish = (): void => {
   dismissSetup()
-  location.hash = '#/'
+  go('#/')
   document.getElementById('content')?.focus()
 }
 
