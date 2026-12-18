@@ -3,7 +3,7 @@ import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { openEditor, setLens } from '../app/workspaceSlice'
 import { useActiveOrg, useAllRepos, useCategories, useLens } from '../features/workspace/org'
 import { ALL_LENS, inOrg, isFavourite, lensKey, orgLabel, sameRepo, type Lens } from '../lib/workspace'
-import { Icon, SideTip, iconOr, type IconName } from '../ui'
+import { Icon, iconOr, type IconName } from '../ui'
 import { OrgSwitcher } from './OrgSwitcher'
 
 type Stop = { key: string; lens: Lens; icon: IconName; title: string; description: string }
@@ -85,39 +85,29 @@ export const WorkspaceRail = () => {
         {stops.map((s) => {
           const active = s.key === current
           return (
-            <SideTip key={s.key} title={s.title} description={s.description}>
-              {(bind) => (
-                <button
-                  {...bind}
-                  type="button"
-                  data-stop=""
-                  className={active ? 'rail-btn is-active' : 'rail-btn'}
-                  aria-pressed={active}
-                  aria-label={`${s.title}, ${s.description}`}
-                  tabIndex={active ? 0 : -1}
-                  onClick={() => dispatch(setLens(s.lens))}
-                >
-                  <Icon name={s.icon} />
-                </button>
-              )}
-            </SideTip>
-          )
-        })}
-        <SideTip title="New category" description="Group repositories under an icon">
-          {(bind) => (
             <button
-              {...bind}
               type="button"
               data-stop=""
-              className="rail-btn rail-add"
-              aria-label="New category"
-              tabIndex={-1}
-              onClick={() => dispatch(openEditor(null))}
+              className={active ? 'rail-btn is-active' : 'rail-btn'}
+              aria-pressed={active}
+              aria-label={`${s.title}, ${s.description}`}
+              tabIndex={active ? 0 : -1}
+              onClick={() => dispatch(setLens(s.lens))}
             >
-              <Icon name="plus" />
+              <Icon name={s.icon} />
             </button>
-          )}
-        </SideTip>
+          )
+        })}
+        <button
+          type="button"
+          data-stop=""
+          className="rail-btn rail-add"
+          aria-label="New category"
+          tabIndex={-1}
+          onClick={() => dispatch(openEditor(null))}
+        >
+          <Icon name="plus" />
+        </button>
       </div>
     </nav>
   )

@@ -5,7 +5,7 @@ import { setHelp, toggleTheme } from '../app/uiSlice'
 import { useLogoutMutation } from '../features/login/api'
 import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
-import { Avatar, Button, Icon, Kbd, LinkButton, Popover, RouteLink, SideTip } from '../ui'
+import { Avatar, Button, Icon, Kbd, LinkButton, Popover, RouteLink } from '../ui'
 import { sessionOf } from './session'
 
 const DOCS = 'https://github.com/versatile-sh/mitoshi#readme'
@@ -31,49 +31,21 @@ const Tools = ({ a }: { a: Actions }) => {
   const signOut = a.signOut
   return (
     <div className="side-tools">
-      <SideTip title={a.dark ? 'Light theme' : 'Dark theme'}>
-        {(bind) => (
-          <Button
-            {...bind}
-            variant="ghost"
-            icon={a.dark ? 'sun' : 'moon'}
-            aria-label={a.dark ? 'Switch to light theme' : 'Switch to dark theme'}
-            onClick={a.toggleTheme}
-          />
-        )}
-      </SideTip>
-      <SideTip title="Keyboard shortcuts">
-        {(bind) => (
-          <Button
-            {...bind}
-            variant="ghost"
-            icon="keyboard"
-            aria-label="Keyboard shortcuts"
-            onClick={a.showHelp}
-          />
-        )}
-      </SideTip>
-      <SideTip title="Documentation" description="Opens the project readme in a new tab.">
-        {(bind) => <LinkButton {...bind} href={DOCS} icon="book" external label="Documentation" />}
-      </SideTip>
-      <SideTip title="Settings">
-        {(bind) => (
-          <LinkButton
-            {...bind}
-            href={SETTINGS}
-            icon="sliders"
-            label="Settings"
-            {...(a.onSettings ? { 'aria-current': 'page' as const } : {})}
-          />
-        )}
-      </SideTip>
-      {signOut ? (
-        <SideTip title="Sign out">
-          {(bind) => (
-            <Button {...bind} variant="ghost" icon="logout" aria-label="Sign out" onClick={signOut} />
-          )}
-        </SideTip>
-      ) : null}
+      <Button
+        variant="ghost"
+        icon={a.dark ? 'sun' : 'moon'}
+        aria-label={a.dark ? 'Switch to light theme' : 'Switch to dark theme'}
+        onClick={a.toggleTheme}
+      />
+      <Button variant="ghost" icon="keyboard" aria-label="Keyboard shortcuts" onClick={a.showHelp} />
+      <LinkButton href={DOCS} icon="book" external label="Documentation" />
+      <LinkButton
+        href={SETTINGS}
+        icon="sliders"
+        label="Settings"
+        {...(a.onSettings ? { 'aria-current': 'page' as const } : {})}
+      />
+      {signOut ? <Button variant="ghost" icon="logout" aria-label="Sign out" onClick={signOut} /> : null}
     </div>
   )
 }
@@ -81,7 +53,6 @@ const Tools = ({ a }: { a: Actions }) => {
 const RailMenu = ({ a }: { a: Actions }) => (
   <Popover
     label="Menu"
-    tip="Menu"
     placement="right-end"
     caret={false}
     triggerClassName="side-menu-btn"
@@ -181,13 +152,9 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
   if (!expanded) {
     return (
       <footer className="side-foot">
-        <SideTip title={session.name} description={demo ? 'Bundled sample data' : `${session.mode} mode`}>
-          {(bind) => (
-            <div className="side-user" {...bind}>
-              <Avatar name={session.name} github={session.signedIn} />
-            </div>
-          )}
-        </SideTip>
+        <div className="side-user">
+          <Avatar name={session.name} github={session.signedIn} />
+        </div>
         <RailMenu a={actions} />
       </footer>
     )

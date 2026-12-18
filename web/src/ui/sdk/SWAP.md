@@ -20,7 +20,7 @@ The kit exports in `web/src/ui/index.ts` keep their names and props. Nine of the
 
 ## What stays in-house
 
-`Switch`, `Tabs`, `Segmented`, `Avatar`, `Meter`, and everything not listed above (Button, Badge, Banner, Note, Cell, Row, Page, Stat, Sparkline, Icon, Kbd, Skeleton, Tooltip, Tip, SideTip, SearchField, ...).
+`Switch`, `Tabs`, `Segmented`, `Avatar`, `Meter`, and everything not listed above (Button, Badge, Banner, Note, Cell, Row, Page, Stat, Sparkline, Icon, Kbd, Skeleton, Tooltip, Tip, SearchField, ...).
 
 Measured on 2026-12-18 with `pnpm build`, initial JS (entry plus its modulepreloads), gzip, baseline 152,776 bytes, each swapped statically into the entry:
 

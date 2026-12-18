@@ -2,7 +2,7 @@ import { useConfig } from '../app/config'
 import { useAppDispatch } from '../app/hooks'
 import { toggleSidebar } from '../app/uiSlice'
 import { useOverview } from '../features/overview/api'
-import { Button, RouteLink, SideTip } from '../ui'
+import { Button, RouteLink } from '../ui'
 import { Logo, Wordmark } from './Logo'
 import { RepoSwitcher } from './RepoSwitcher'
 import { sessionOf } from './session'
@@ -23,18 +23,13 @@ export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarP
   const dispatch = useAppDispatch()
   const label = expanded ? 'Collapse sidebar' : 'Expand sidebar'
   const toggle = collapsible ? (
-    <SideTip title={label}>
-      {(bind) => (
-        <Button
-          {...bind}
-          variant="ghost"
-          icon="sidebar"
-          aria-label={label}
-          aria-expanded={expanded}
-          onClick={() => dispatch(toggleSidebar())}
-        />
-      )}
-    </SideTip>
+    <Button
+      variant="ghost"
+      icon="sidebar"
+      aria-label={label}
+      aria-expanded={expanded}
+      onClick={() => dispatch(toggleSidebar())}
+    />
   ) : null
   return (
     <div className="sidebar" data-nav={expanded ? 'expanded' : 'rail'}>
