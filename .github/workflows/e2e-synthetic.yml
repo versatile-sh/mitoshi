@@ -1,0 +1,132 @@
+name: e2e-synthetic
+
+on:
+  workflow_dispatch:
+    inputs:
+      slow:
+        description: add 20 s to shard 1 for the regression check
+        type: boolean
+        default: false
+      relay:
+        description: live relay of the sampler
+        type: choice
+        options:
+          - none
+          - checkrun
+        default: none
+
+permissions:
+  contents: read
+  actions: read
+  checks: write
+  id-token: write
+
+concurrency:
+  group: e2e-synthetic
+  cancel-in-progress: true
+
+jobs:
+  shards:
+    name: shards (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            seconds: 20
+          - shard: 2
+            seconds: 25
+          - shard: 3
+            seconds: 30
+          - shard: 4
+            seconds: 70
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./action
+        with:
+          command: start
+          relay: ${{ inputs.relay }}
+          setup-go: "true"
+      - name: Run shard ${{ matrix.shard }}
+        env:
+          SECONDS_BASE: ${{ matrix.seconds }}
+          SLOW_EXTRA: ${{ inputs.slow && matrix.shard == 1 && 20 || 0 }}
+        run: sleep $((SECONDS_BASE + SLOW_EXTRA))
+      - if: always()
+        uses: ./action
+        with:
+          command: stop
+
+  burn:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./action
+        with:
+          command: start
+          relay: ${{ inputs.relay }}
+          setup-go: "true"
+      - name: CPU burn
+        run: timeout 25 sh -c 'for i in $(seq $(nproc)); do yes > /dev/null & done; wait' || true
+      - name: Memory alloc
+        run: |
+          python3 -c '
+          import time
+          total = avail = 0
+          for line in open("/proc/meminfo"):
+              k, v = line.split(":")
+              if k == "MemTotal":
+                  total = int(v.split()[0]) * 1024
+              if k == "MemAvailable":
+                  avail = int(v.split()[0]) * 1024
+          n = max(0, min(avail - int(total * 0.08), int(total * 0.85)))
+          b = bytearray(n)
+          b[::4096] = bytes([1]) * len(range(0, n, 4096))
+          time.sleep(20)
+          '
+      - name: Idle
+        run: sleep 15
+      - if: always()
+        uses: ./action
+        with:
+          command: stop
+
+  oidc-self-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Validate the OIDC token
+        run: go run ./e2e/oidccheck -audience versatile-actions
+
+  darwin:
+    runs-on: macos-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./action
+        with:
+          command: start
+          relay: ${{ inputs.relay }}
+          setup-go: "true"
+      - name: Idle on darwin
+        run: sleep 10
+      - if: always()
+        uses: ./action
+        with:
+          command: stop
