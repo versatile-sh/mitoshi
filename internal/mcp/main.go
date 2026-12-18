@@ -2,12 +2,84 @@ package mcp
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"io"
+	"os"
+	"sync"
+
+	"github.com/versatile-sh/versatile-actions/internal/engine"
+	"github.com/versatile-sh/versatile-actions/internal/github"
+	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/versatile-actions/internal/sampler"
 )
+
+const version = "dev"
 
 // Main runs the mcp command and returns the process exit code.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fmt.Fprintln(stderr, "versatile-actions: mcp is not built yet")
-	return 1
+	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	apiURL := fs.String("api-url", "", "GitHub API base URL, for GitHub Enterprise Server")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if err := serve(ctx, os.Stdin, stdout, &githubBackend{apiURL: *apiURL}, version); err != nil {
+		_, _ = fmt.Fprintf(stderr, "versatile-actions: mcp: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+type githubBackend struct {
+	apiURL string
+	mu     sync.Mutex
+	src    model.Source
+	eng    *engine.Engine
+}
+
+func (g *githubBackend) init(ctx context.Context) error {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.src != nil {
+		return nil
+	}
+	token, err := github.Token(ctx)
+	if err != nil {
+		return err
+	}
+	c := github.NewClient(token, g.apiURL)
+	g.src = github.NewSource(c)
+	g.eng = engine.New(g.src, sampler.GitHubSamples(c))
+	return nil
+}
+
+func (g *githubBackend) ListRuns(ctx context.Context, repo string, opt model.ListOptions) ([]model.RunSummary, error) {
+	if err := g.init(ctx); err != nil {
+		return nil, err
+	}
+	runs, err := g.src.ListRuns(ctx, repo, opt)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.RunSummary, len(runs))
+	for i, r := range runs {
+		out[i] = g.eng.Summary(r)
+	}
+	return out, nil
+}
+
+func (g *githubBackend) RunView(ctx context.Context, url string) (model.RunView, error) {
+	if err := g.init(ctx); err != nil {
+		return model.RunView{}, err
+	}
+	repo, id, attempt, err := github.ParseRunURL(url)
+	if err != nil {
+		return model.RunView{}, err
+	}
+	run, err := g.src.GetRun(ctx, repo, id, attempt)
+	if err != nil {
+		return model.RunView{}, err
+	}
+	return g.eng.View(ctx, run)
 }
