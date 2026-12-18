@@ -1,0 +1,79 @@
+package server
+
+import (
+	"bytes"
+	"log/slog"
+	"strings"
+	"testing"
+)
+
+const aiBlock = `"ai": {
+  "enabled": true,
+  "providers": [
+    {"id": "anthropic", "kind": "anthropic", "locality": "external", "api_key_env": "ANTHROPIC_API_KEY",
+     "models": ["claude-opus-5-5", "claude-haiku-5-5"], "fallbacks": "default"},
+    {"id": "local", "kind": "openai_compat", "locality": "private", "base_url": "http://vllm.ai.svc:8000/v1", "models": ["m"]}
+  ],
+  "default": {"provider": "anthropic", "model": "claude-opus-5-5", "effort": "medium", "fast_model": "claude-haiku-5-5"}
+}`
+
+func withAI(block string) string {
+	return strings.Replace(validConfig, `"session_key_env": "MITOSHI_SESSION_KEY"`, `"session_key_env": "MITOSHI_SESSION_KEY", `+block, 1)
+}
+
+func TestParseConfigAI(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig(strings.NewReader(withAI(aiBlock)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.AI.Enabled || len(c.AI.Providers) != 2 || c.AI.Default.Model != "claude-opus-5-5" {
+		t.Fatalf("ai = %+v", c.AI)
+	}
+}
+
+func TestParseConfigAIRejectsInvalid(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ name, from, to, want string }{
+		{"unknown kind", `"kind": "anthropic"`, `"kind": "gpt-magic"`, `unknown kind "gpt-magic"`},
+		{"literal key", `"api_key_env": "ANTHROPIC_API_KEY"`, `"api_key_env": "sk-ant-abc123"`, "never hold the key"},
+		{"unknown field", `"fallbacks": "default"`, `"api_key": "x"`, "unknown field"},
+		{"default provider missing", `"provider": "anthropic", "model"`, `"provider": "nope", "model"`, "not in ai.providers"},
+		{"default model unlisted", `"model": "claude-opus-5-5", "effort"`, `"model": "other", "effort"`, "not listed"},
+		{"bad effort", `"effort": "medium"`, `"effort": "turbo"`, "effort must be"},
+		{"bad locality", `"locality": "private"`, `"locality": "lan"`, "locality must be"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			block := strings.Replace(aiBlock, tc.from, tc.to, 1)
+			if block == aiBlock {
+				t.Fatal("replacement did not apply")
+			}
+			_, err := ParseConfig(strings.NewReader(withAI(block)))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestBuildProvidersNamesMissingKeyVariableOnly(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig(strings.NewReader(withAI(aiBlock)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	_, err = c.AI.BuildProviders(func(string) string { return "" }, slog.New(slog.NewTextHandler(&logs, nil)))
+	if err == nil || !strings.Contains(err.Error(), "ANTHROPIC_API_KEY") {
+		t.Fatalf("err = %v", err)
+	}
+	set, err := c.AI.BuildProviders(func(string) string { return "sk-ant-secret-value-123456" }, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := set.Embedder("local"); !ok {
+		t.Fatal("openai_compat provider must embed")
+	}
+}

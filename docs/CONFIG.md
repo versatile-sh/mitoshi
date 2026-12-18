@@ -148,6 +148,27 @@ The Settings page edits `repos`, `polling`, `thresholds` and `disable` of the fi
 - Team `server` mode: needs the `admin_settings` action (role `admin`), every change is audited, repository edits are refused and detector edits need an `actions_config` file.
 - `GET /api/integrations`: MCP status, connected clients, setup snippets, GitHub App and webhook status, sinks. `POST /api/mcp/report` takes session reports from `mitoshi mcp` with the ingest bearer token (`--no-report` or an unreachable server turns it off).
 
+## Server `ai` block (assistant providers)
+
+Read only from the team server's JSON file (`mitoshi server --config`). A `mitoshi.yaml` in a repository can never set it: its decoder rejects the `ai` key.
+
+| Key | Meaning |
+| --- | --- |
+| `ai.enabled` | Turns the assistant on. With `false` the providers are still validated but never built |
+| `ai.providers[].id` | Lowercase name used by `ai.default.provider` |
+| `ai.providers[].kind` | `anthropic`, `openai_compat` or `fake` (tests). An unknown kind stops start-up and lists the known ones |
+| `ai.providers[].locality` | `external` (prompts leave your network) or `private` |
+| `ai.providers[].base_url` | `openai_compat`: the API root including `/v1` (`/chat/completions` and `/embeddings` are appended). `anthropic`: optional, default `https://api.anthropic.com` |
+| `ai.providers[].api_key_env` | Name of the environment variable that holds the key. Required for `anthropic`, optional for `openai_compat`. The key is read once, never logged, and masked in provider errors |
+| `ai.providers[].models` | Model ids the provider may be asked for. Anthropic ids are exact: `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` |
+| `ai.providers[].fallbacks` | `anthropic` only: `default` asks the API to retry a refused request on a fallback model (beta `server-side-fallback-2026-07-01`) |
+| `ai.providers[].api_version` | `anthropic` only: the `anthropic-version` header, default `2026-10-21` |
+| `ai.providers[].dimensions` | `openai_compat`: vector size when the endpoint is known to return a fixed one; otherwise learned from the first call |
+| `ai.default.provider`, `model`, `fast_model` | The provider and models a turn uses; `fast_model` serves titles and cheap classification. Both must be listed in the provider's `models` |
+| `ai.default.effort` | `low`, `medium` (default), `high`, `xhigh` or `max`. Sent on every Anthropic request as `output_config.effort` |
+
+Anthropic requests never send `thinking`, `budget_tokens`, `temperature` or a forced `tool_choice`; tools use `strict` schemas and `eager_input_streaming`, and every tool input is validated against its schema before it is returned as a call.
+
 ## dashboard and features
 
 `GET /api/config` returns `features` (`prs`, `logs`, `diagnosis`, `graph`; all true unless the file turns one off) and `dashboard.panels`.
