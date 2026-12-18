@@ -1,6 +1,6 @@
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
-import { togglePin } from '../../app/uiSlice'
+import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { duration, pct, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Badge, Delta, Icon, RepoName, RouteLink, Sparkline, StatusIcon } from '../../ui'
@@ -12,17 +12,17 @@ import { RepoMark } from '../fleet/RepoMark'
 
 const healthTone = { ok: 'ok', warn: 'warn', failing: 'danger', unknown: 'neutral' } as const
 
-const PinToggle = ({ repo }: { repo: string }) => {
+const FavouriteToggle = ({ repo }: { repo: string }) => {
   const dispatch = useAppDispatch()
-  const pinned = useAppSelector((s) => s.ui.pins.includes(repo))
+  const favourite = useAppSelector((s) => selectFavourite(s, repo))
   return (
     <button
       type="button"
-      className={pinned ? 'rp-pin is-pinned' : 'rp-pin'}
-      aria-pressed={pinned}
-      aria-label={`Pin ${repo}`}
-      title={pinned ? 'Unpin from the sidebar' : 'Pin to the sidebar'}
-      onClick={() => dispatch(togglePin(repo))}
+      className={favourite ? 'rp-pin is-pinned' : 'rp-pin'}
+      aria-pressed={favourite}
+      aria-label={`Favourite ${repo}`}
+      title={favourite ? 'Remove from favourites' : 'Add to favourites'}
+      onClick={() => dispatch(toggleFavourite(repo))}
     >
       <Icon name="star" size={16} />
     </button>
@@ -38,7 +38,7 @@ export const RepoRow = ({ card }: { card: RepoCardData }) => {
   return (
     <tr>
       <td className="rp-pin-cell">
-        <PinToggle repo={card.repo} />
+        <FavouriteToggle repo={card.repo} />
       </td>
       <td>
         <span className="dt-name">

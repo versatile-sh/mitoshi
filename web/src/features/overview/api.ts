@@ -1,12 +1,15 @@
 import { api } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
+import { sameOrg } from '../../lib/workspace'
+import { ownerOf } from '../../lib/repo'
+import { useActiveOrg } from '../workspace/org'
 import { readPanels } from './panelConfig'
 import type { Overview, PanelSpec } from './types'
 
 const overviewApi = api.injectEndpoints({
   endpoints: (b) => ({
-    overview: b.query<Overview, TimeQuery>({
-      query: ({ since, until }) => ({ path: 'overview', params: { since, until } }),
+    overview: b.query<Overview, TimeQuery & { org: string }>({
+      query: ({ since, until, org }) => ({ path: 'overview', params: { since, until, org } }),
       providesTags: ['Live'],
     }),
     panels: b.query<PanelSpec[], void>({
@@ -18,4 +21,21 @@ const overviewApi = api.injectEndpoints({
 
 export const { useOverviewQuery, usePanelsQuery } = overviewApi
 
-export const useOverview = () => useOverviewQuery(timeQuery(useTimeRange()))
+const scopes = new WeakMap<Overview, Map<string, Overview>>()
+
+const scoped = (data: Overview, org: string): Overview => {
+  const known = scopes.get(data)?.get(org)
+  if (known) return known
+  const next = { ...data, repos: data.repos.filter((r) => sameOrg(ownerOf(r.repo), org)) }
+  const byOrg = scopes.get(data) ?? new Map<string, Overview>()
+  byOrg.set(org, next)
+  scopes.set(data, byOrg)
+  return next
+}
+
+/** The overview of the organization the portal is working in; the server already scopes it, and a server that does not is scoped here. */
+export const useOverview = () => {
+  const org = useActiveOrg()
+  const result = useOverviewQuery({ ...timeQuery(useTimeRange()), org })
+  return { ...result, data: result.data ? scoped(result.data, org) : result.data }
+}

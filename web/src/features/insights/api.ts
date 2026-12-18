@@ -1,15 +1,16 @@
 import { api } from '../../api/api'
 import { timeQuery, useTimeRange } from '../../app/range'
 import { useVariables } from '../../app/variables'
+import { useActiveOrg } from '../workspace/org'
 import { narrowGroups } from './derive'
 import { readFindings, type FindingsReport } from './types'
 
-type FindingsArg = { since: string; until?: string }
+type FindingsArg = { since: string; until?: string; org: string }
 
 const insightsApi = api.injectEndpoints({
   endpoints: (b) => ({
     findings: b.query<FindingsReport, FindingsArg>({
-      query: ({ since, until }) => ({ path: 'findings', params: { since, until } }),
+      query: ({ since, until, org }) => ({ path: 'findings', params: { since, until, org } }),
       transformResponse: (body: unknown) => readFindings(body),
       providesTags: ['Live'],
     }),
@@ -22,7 +23,8 @@ export const { useFindingsQuery } = insightsApi
 export const useInsights = () => {
   const time = useTimeRange()
   const vars = useVariables()
-  const result = useFindingsQuery(timeQuery(time))
+  const org = useActiveOrg()
+  const result = useFindingsQuery({ ...timeQuery(time), org })
   return {
     data:
       result.data === undefined

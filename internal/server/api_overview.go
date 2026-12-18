@@ -29,8 +29,8 @@ type repoMeta struct {
 	openPRs       int
 }
 
-func (s *Server) visibleRepos(r *http.Request, audit bool) []string {
-	all := s.configRepos()
+func (s *Server) visibleRepos(r *http.Request, audit bool, org string) []string {
+	all := s.configReposIn(org)
 	if s.opt.Auth == nil {
 		return all
 	}
@@ -94,7 +94,11 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	repos := s.visibleRepos(r, true)
+	org, ok := orgParam(w, r)
+	if !ok {
+		return
+	}
+	repos := s.visibleRepos(r, true, org)
 	now := s.now()
 	since, until, ok := timeRange(w, r, now)
 	if !ok {

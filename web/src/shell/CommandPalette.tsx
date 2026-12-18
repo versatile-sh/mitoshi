@@ -5,8 +5,10 @@ import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { setTimeRange } from '../app/range'
 import { go } from '../app/navigate'
 import { parseRoute, repoOf, useHash } from '../app/route'
-import { setHelp, setPalette, setRepo, toggleSidebar, togglePin, toggleTheme } from '../app/uiSlice'
+import { setHelp, setPalette, setRepo, toggleSidebar, toggleTheme } from '../app/uiSlice'
+import { openBrowser, selectFavourite, toggleFavourite } from '../app/workspaceSlice'
 import { useRepoList } from '../features/fleet/api'
+import { useActiveOrg, useOrgs, useSwitchOrg } from '../features/workspace/org'
 import { MOTION } from '../lib/motion'
 import { Palette, useLinger } from '../ui'
 import { buildItems, searchItems, type PaletteHandlers } from './palette'
@@ -19,16 +21,19 @@ export const CommandPalette = () => {
   const config = useConfig()
   const open = useAppSelector((s) => s.ui.paletteOpen)
   const remembered = useAppSelector((s) => s.ui.repo)
-  const pins = useAppSelector((s) => s.ui.pins)
   const dark = useAppSelector((s) => s.ui.theme) === 'dark'
   const route = parseRoute(useHash(), remembered)
   const repos = useRepoList()
+  const orgs = useOrgs()
+  const org = useActiveOrg()
+  const switchOrg = useSwitchOrg()
   const refresh = useRefreshNow()
   const wide = useViewport() === 'wide'
   const [query, setQuery] = useState('')
   const shown = useLinger(open, MOTION.out)
   if (!shown && query !== '') setQuery('')
   const repo = repoOf(route) || remembered
+  const favourite = useAppSelector((s) => selectFavourite(s, repo))
   const key = route.name === 'run' ? { repo: route.repo, id: route.id, attempt: route.attempt } : null
   const { currentData: run } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, {
     skip: !open || key === null,
@@ -42,7 +47,9 @@ export const CommandPalette = () => {
       go(hash)
     },
     toggleTheme: () => dispatch(toggleTheme()),
-    togglePin: (r) => dispatch(togglePin(r)),
+    toggleFavourite: (r) => dispatch(toggleFavourite(r)),
+    browse: () => dispatch(openBrowser()),
+    switchOrg,
     toggleSidebar: () => dispatch(toggleSidebar()),
     copyAnalysis: () => {
       if (run) void navigator.clipboard.writeText(JSON.stringify(run.analysis, null, 2))
@@ -54,9 +61,11 @@ export const CommandPalette = () => {
   const ctx = {
     repos,
     repo,
+    orgs,
+    org,
     isAdmin: sessionOf(config).isAdmin,
     dark,
-    pinned: pins.includes(repo),
+    favourite,
     hasAnalysis: run !== undefined,
     collapsible: wide,
   }

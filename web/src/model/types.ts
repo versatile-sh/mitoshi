@@ -224,6 +224,7 @@ export type AppConfig = {
   mode: 'local' | 'server' | 'demo'
   repos: string[]
   sampler?: boolean
+  preferences?: boolean
   user?: string | null
   linked?: boolean
   roles?: string[]

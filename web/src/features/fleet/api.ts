@@ -7,7 +7,8 @@ import { isRunSummaries } from '../../model/guards'
 import { newestFirst, scopeRuns } from './derive'
 import type { FleetData } from './types'
 import { useMemo } from 'react'
-import { useOverview } from '../overview/api'
+import { inOrg } from '../../lib/workspace'
+import { useActiveOrg, useAllRepos } from '../workspace/org'
 
 const fleetApi = api.injectEndpoints({
   endpoints: (b) => ({
@@ -30,13 +31,11 @@ const fleetApi = api.injectEndpoints({
 
 export const { useFleetQuery } = fleetApi
 
+/** The followed repositories of the organization the portal is working in. */
 export const useRepoList = (): string[] => {
-  const config = useConfig()
-  const { data } = useOverview()
-  return useMemo(
-    () => [...new Set([...config.repos, ...(data?.repos.map((r) => r.repo) ?? [])])].toSorted(),
-    [config.repos, data],
-  )
+  const all = useAllRepos()
+  const org = useActiveOrg()
+  return useMemo(() => inOrg(all, org), [all, org])
 }
 
 /** Every run of every followed repository (of the open repository inside a repository scope), filtered by the URL variables and, outside demo mode, the time range. */

@@ -1,6 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import type { LiveState } from '../api/live'
-import { readList, readStored } from './persist'
+import { readStored } from './persist'
 
 export type Theme = 'light' | 'dark'
 export type StatusFilter = 'all' | 'running' | 'failed' | 'success'
@@ -14,7 +14,6 @@ export type UiState = {
   runFilters: Record<string, RunFilter>
   repo: string
   sidebarCollapsed: boolean
-  pins: string[]
   paletteOpen: boolean
   helpOpen: boolean
   drawerOpen: boolean
@@ -24,7 +23,6 @@ export type UiState = {
 export const STORAGE = {
   theme: 'mitoshi-theme',
   sidebar: 'mitoshi-sidebar',
-  pins: 'mitoshi-pins',
 } as const
 
 const initialTheme = (): Theme =>
@@ -35,7 +33,6 @@ const initialState = (): UiState => ({
   runFilters: {},
   repo: '',
   sidebarCollapsed: readStored(STORAGE.sidebar) === 'collapsed',
-  pins: readList(STORAGE.pins),
   paletteOpen: false,
   helpOpen: false,
   drawerOpen: false,
@@ -59,9 +56,6 @@ export const uiSlice = createSlice({
     toggleSidebar: (s) => {
       s.sidebarCollapsed = !s.sidebarCollapsed
     },
-    togglePin: (s, a: PayloadAction<string>) => {
-      s.pins = s.pins.includes(a.payload) ? s.pins.filter((p) => p !== a.payload) : [...s.pins, a.payload]
-    },
     setPalette: (s, a: PayloadAction<boolean>) => {
       s.paletteOpen = a.payload
     },
@@ -77,17 +71,8 @@ export const uiSlice = createSlice({
   },
 })
 
-export const {
-  toggleTheme,
-  setRunFilter,
-  setRepo,
-  toggleSidebar,
-  togglePin,
-  setPalette,
-  setHelp,
-  setDrawer,
-  setLive,
-} = uiSlice.actions
+export const { toggleTheme, setRunFilter, setRepo, toggleSidebar, setPalette, setHelp, setDrawer, setLive } =
+  uiSlice.actions
 
 /** The status and search filter of one repository's runs; every repository starts unfiltered. */
 export const selectRunFilter = (s: { ui: UiState }, repo: string): RunFilter =>
