@@ -1,0 +1,123 @@
+# Deploying versatile-actions
+
+Three ways to run it, from one person to a team. Every example uses placeholder hosts and empty secrets: fill them in your own secret store, never in a file you commit.
+
+| Mode | Command | Storage | Auth |
+| --- | --- | --- | --- |
+| Local | `versatile-actions serve --repo owner/name` or `watch <run-url>` | memory, or `file:<dir>` for history | your own token, kept inside the binary, never sent to the browser |
+| Single host | `versatile-actions server --config config.json` | Postgres | GitHub App, sessions, OIDC for samples |
+| Kubernetes | Helm chart `deploy/helm/versatile-actions` | Postgres | same |
+
+## Local
+
+```
+export GH_TOKEN=...            # or rely on `gh auth token`
+versatile-actions serve --repo example-org/example-repo --open
+versatile-actions watch https://github.com/example-org/example-repo/actions/runs/123
+```
+
+The server listens on `127.0.0.1:7788` only. History is in memory by default and gone on exit. To keep it, give the store a directory: `file:/home/me/.local/share/versatile-actions`. The directory holds one folder per `owner/name` with append-only JSONL files (`runs.jsonl`, `analyses.jsonl`, `samples/`), plus `audit.jsonl` at the root. Files are `0600`, directories `0700`. One process at a time may use a directory.
+
+## Configuration
+
+`deploy/config/server.example.json` lists every key. Values that are secrets are never in the file: the file names the environment variable (`webhook_secret_env`, `client_secret_env`, `session_key_env`) or a file path (`private_key_file`).
+
+| Key | Meaning |
+| --- | --- |
+| `listen`, `public_url` | Bind address and the external HTTPS URL (used for OAuth callbacks and as the OIDC audience) |
+| `tls_cert`, `tls_key` | Serve TLS directly. Leave empty behind a TLS-terminating proxy |
+| `trusted_proxies` | CIDRs whose `X-Forwarded-*` headers are believed |
+| `store` | `memory`, `file:<dir>` or a `postgres://` URL |
+| `repos` | Repositories (or owners) the server accepts events for |
+| `retention_days` | `samples` (default 30) and `analyses` (default 365); `0` keeps forever |
+| `github` | API URL, App id, private key file, installation id, webhook secret and OAuth client |
+| `session_key_env` | Name of the variable holding at least 32 random bytes that sign session cookies |
+| `oidc` | Issuer and audience that sampler tokens must carry |
+
+The store DSN accepts one extra query parameter, `va_role=<role>`. The server connects as the owner of the schema, runs the embedded migrations, then issues `SET ROLE` to that role on every connection. Use `va_role=va_app` (created by the first migration): that role has no `BYPASSRLS`, so row-level security always applies to the server's own queries. Give the DSN no password; set `PGPASSWORD` (or a `~/.pgpass`) instead.
+
+## Postgres
+
+- Version 14 or newer; CI tests 17.
+- Create a database and an owner role that is **not** a superuser (a superuser bypasses row-level security when it is the connected role, and the owner role needs `CREATEROLE` for the first migration to create `va_app`).
+- Migrations run at startup under an advisory lock, so several replicas can start together. Applied versions are in `schema_migrations`.
+- `audit` is append-only: the app role holds only `SELECT` and `INSERT` on it, and triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` even for the owner. To go further, revoke `TRUNCATE` and `DROP` from everybody except a break-glass role.
+
+```sql
+CREATE ROLE va_owner LOGIN CREATEROLE PASSWORD '<from your secret store>';
+CREATE DATABASE versatile_actions OWNER va_owner;
+```
+
+## Single host
+
+### Binary and systemd
+
+1. Install the binary at `/usr/local/bin/versatile-actions` (build with `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" ./cmd/versatile-actions`).
+2. Put the configuration at `/etc/versatile-actions/config.json`, the secrets as `NAME=value` lines in `/etc/versatile-actions/server.env` (`0600`, root-owned) and the App key at `/etc/versatile-actions/github-app.pem` (`0600`).
+3. In `config.json` set `private_key_file` to `/run/credentials/versatile-actions.service/github-app.pem`: the unit passes the key through `LoadCredential`, so the service user never needs read access to `/etc`.
+4. Install `deploy/systemd/versatile-actions.service`, then `systemctl enable --now versatile-actions`.
+
+The unit runs with `DynamicUser`, `ProtectSystem=strict`, `NoNewPrivileges`, a system-call filter and no capabilities.
+
+### Docker Compose
+
+```
+cd deploy/compose
+cp server.env.example server.env       # fill in the values
+cp postgres.env.example postgres.env   # fill in the password
+cp ../config/server.example.json server.json
+cp /path/to/app-key.pem github-app.pem && chmod 600 github-app.pem
+docker compose up -d
+```
+
+The compose file binds the port to `127.0.0.1`: put a TLS proxy in front. Both containers drop all capabilities, forbid privilege escalation, and the server has a read-only root filesystem. The official `postgres` image creates `POSTGRES_USER` as a superuser; that is fine here because the server switches to `va_app`, but a managed Postgres with a non-superuser owner is better.
+
+The image is built by `deploy/Dockerfile` (distroless, non-root). The builder stage uses the `golang:1.27` tag, not a digest, so builds follow the newest patch release; pin the digest once releases are signed.
+
+## Kubernetes
+
+```
+kubectl create secret generic versatile-actions-env \
+  --from-literal=VA_WEBHOOK_SECRET="$(...)" --from-literal=VA_CLIENT_SECRET="$(...)" \
+  --from-literal=VA_SESSION_KEY="$(openssl rand -hex 32)" --from-literal=PGPASSWORD="$(...)"
+kubectl create secret generic versatile-actions-github-app --from-file=private-key.pem=./app-key.pem
+helm install va deploy/helm/versatile-actions -f my-values.yaml
+```
+
+The chart references secrets by name only; it never renders a value. The pod runs as non-root with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile. The `NetworkPolicy` (on by default) allows ingress on 7788, DNS, Postgres and HTTPS to GitHub; set `networkPolicy.githubCIDRs` to the ranges from `https://api.github.com/meta` for a tight allow-list, otherwise it allows 443 to any public address. The Ingress is off by default; enable it and set `ingress.host`, `ingress.className` and a TLS secret.
+
+## Registering the GitHub App
+
+`deploy/github-app/manifest.json` is the App manifest. Its permissions are read-only; any feature that writes to GitHub (a check run with the sampler series, a pull request comment) is a separate opt-in permission that is off in the manifest. Review the manifest's permission list before you submit it.
+
+1. Replace the placeholder URLs in a copy of the manifest with your `public_url`.
+2. Open `https://github.com/settings/apps/new?state=<random>` (or the organization equivalent) and submit the manifest, or paste its fields in the form.
+3. Generate a private key, store it as the secret `github-app.pem` above, and set `app_id` and `client_id` in the config.
+4. Set the webhook URL to `<public_url>/api/webhook` and a long random webhook secret; export it as the variable named in `webhook_secret_env`.
+5. Install the App on the organization and note the installation id (`installation_id`).
+
+## GitHub Enterprise Server
+
+- Set `github.api_url` to `https://<ghes-host>/api/v3`.
+- Set `oidc.issuer` to `https://<ghes-host>/_services/token` (the GHES OIDC issuer) and keep `oidc.audience` equal to `public_url`.
+- Register the App on the GHES instance, not on github.com. The server needs egress to the GHES host instead of `api.github.com`: change `networkPolicy.githubCIDRs` accordingly.
+- A GHES version older than the one that introduced OIDC for Actions cannot use the OIDC sample relay; use the `checkrun` or `none` relays.
+
+## TLS
+
+Either terminate TLS in front (Ingress, Caddy, nginx) and list the proxy in `trusted_proxies`, or set `tls_cert` and `tls_key`. Sessions and the sampler's bearer tokens must never cross plain HTTP. Webhooks require HTTPS on GitHub's side when the host is public.
+
+## Backups
+
+- Postgres is the only state. Use `pg_dump -Fc versatile_actions` on a schedule, or your provider's point-in-time recovery; restore into a fresh database and start the server, which runs any missing migration.
+- The data is derived from GitHub: losing it loses history and trends, not source or logs. Retention (30 days of samples, 365 of analyses by default) bounds both the database and the exposure.
+- Back up the `audit` table with the same schedule and keep the dump at least as long as your audit policy.
+- A `file:` store is a directory: copy it while the process is stopped, or use a filesystem snapshot.
+
+## Upgrades
+
+1. Read the release notes for schema changes.
+2. Take a database backup.
+3. Roll out the new image or binary. Migrations are forward-only and run at startup; with several replicas the first one migrates under an advisory lock and the rest wait.
+4. Roll back by redeploying the previous version only if the release notes say the migration is backward compatible; otherwise restore the backup.
+5. Check `GET /healthz` and the audit log for the restart.

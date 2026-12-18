@@ -1,0 +1,63 @@
+image:
+  repository: ghcr.io/versatile-sh/versatile-actions
+  tag: ""
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+config:
+  listen: ":7788"
+  publicURL: "https://actions.example.org"
+  trustedProxies: ["10.0.0.0/8"]
+  store: "postgres://va_owner@postgres:5432/versatile_actions?sslmode=verify-full&va_role=va_app"
+  repos: []
+  retentionDays:
+    samples: 30
+    analyses: 365
+  github:
+    apiURL: "https://api.github.com"
+    appID: 0
+    installationID: 0
+    clientID: ""
+  oidc:
+    issuer: "https://token.actions.githubusercontent.com"
+    audience: ""
+
+secrets:
+  envSecretName: versatile-actions-env
+  privateKeySecretName: versatile-actions-github-app
+  privateKeySecretKey: private-key.pem
+
+service:
+  type: ClusterIP
+  port: 7788
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  host: actions.example.org
+  tlsSecretName: ""
+
+networkPolicy:
+  enabled: true
+  githubCIDRs: []
+  githubPort: 443
+  postgres:
+    podSelector:
+      matchLabels:
+        app.kubernetes.io/name: postgresql
+    port: 5432
+  ingressFrom: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

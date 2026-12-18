@@ -1,0 +1,7 @@
+apiVersion: v2
+name: versatile-actions
+description: Live GitHub Actions runs, runner footprint and findings for teams
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+license: MIT
