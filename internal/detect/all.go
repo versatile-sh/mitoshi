@@ -134,7 +134,8 @@ func sortFindings(fs []model.Finding) {
 	})
 }
 
-func totalsOf(in model.Input, fs []model.Finding) model.Totals {
+// TotalsOf sums a run into wall clock, runner time, queue, billed minutes, cost, critical path and the savings of fs without counting a job twice.
+func TotalsOf(in model.Input, fs []model.Finding) model.Totals {
 	now := Clock(in)
 	t := model.Totals{CriticalPath: CriticalPath(in.Run)}
 	if t.CriticalPath == nil {
@@ -212,7 +213,7 @@ func Analyze(in model.Input, ds []model.Detector) model.Analysis {
 		Run:      in.Run.RunRef,
 		URL:      in.Run.URL,
 		Status:   in.Run.Status,
-		Totals:   totalsOf(in, findings),
+		Totals:   TotalsOf(in, findings),
 		Coverage: cov,
 		Findings: findings,
 		Engine:   engineID(ds),

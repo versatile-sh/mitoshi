@@ -39,15 +39,23 @@ func (regression) ID() string { return "REG001" }
 
 func (regression) Needs() []string { return []string{"jobs", "history"} }
 
-func historyIndex(in model.Input) (jobs, steps map[string][]histPoint) {
-	jobs, steps = map[string][]histPoint{}, map[string][]histPoint{}
+func comparableRuns(in model.Input) []model.Run {
+	var out []model.Run
 	for _, hr := range in.History {
-		if hr.Status != model.StatusCompleted || (hr.RunRef == in.Run.RunRef) {
+		if hr.Status != model.StatusCompleted || hr.RunRef == in.Run.RunRef {
 			continue
 		}
 		if in.Run.Workflow != "" && hr.Workflow != "" && hr.Workflow != in.Run.Workflow {
 			continue
 		}
+		out = append(out, hr)
+	}
+	return out
+}
+
+func historyIndex(in model.Input) (jobs, steps map[string][]histPoint) {
+	jobs, steps = map[string][]histPoint{}, map[string][]histPoint{}
+	for _, hr := range comparableRuns(in) {
 		seenJob := map[string]bool{}
 		for _, j := range hr.Jobs {
 			if j.Status != model.StatusCompleted || j.Conclusion != model.ConclusionSuccess || seenJob[j.Name] {
@@ -204,4 +212,39 @@ func regFinding(in model.Input, t *regTarget) model.Finding {
 		f.Untrusted["step"] = t.step.Name
 	}
 	return f
+}
+
+// History holds the durations in seconds of earlier comparable runs, oldest first: whole runs, jobs by name and steps by StepKey.
+type History struct {
+	Runs  []float64
+	Jobs  map[string][]float64
+	Steps map[string][]float64
+}
+
+// StepKey is the key of History.Steps for a step of a named job.
+func StepKey(job, step string) string { return job + "\x00" + step }
+
+// HistoryDurations extracts from in.History the durations of earlier completed runs of the same workflow;
+// jobs and steps count only when they succeeded.
+func HistoryDurations(in model.Input) History {
+	h := History{Jobs: map[string][]float64{}, Steps: map[string][]float64{}}
+	runs := comparableRuns(in)
+	sort.SliceStable(runs, func(a, b int) bool { return runs[a].CreatedAt.Before(runs[b].CreatedAt) })
+	for _, r := range runs {
+		if w := RunEnd(r, time.Time{}).Sub(RunStart(r)).Seconds(); w > 0 {
+			h.Runs = append(h.Runs, w)
+		}
+	}
+	jobs, steps := historyIndex(in)
+	for k, ps := range jobs {
+		for _, p := range ps {
+			h.Jobs[k] = append(h.Jobs[k], p.v)
+		}
+	}
+	for k, ps := range steps {
+		for _, p := range ps {
+			h.Steps[k] = append(h.Steps[k], p.v)
+		}
+	}
+	return h
 }

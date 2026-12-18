@@ -1,7 +1,197 @@
 // Package view derives the RunView the dashboard and agents read from a run, its history, samples and findings.
 package view
 
-import "github.com/versatile-sh/versatile-actions/internal/model"
+import (
+	"math"
+	"sort"
+	"strconv"
+	"time"
 
-// Build computes the RunView of in.Run.
-func Build(in model.Input, findings []model.Finding) model.RunView { return model.RunView{Run: in.Run} }
+	"github.com/versatile-sh/versatile-actions/internal/detect"
+	"github.com/versatile-sh/versatile-actions/internal/model"
+)
+
+const (
+	trendMinPoints = 3
+	trendPct       = 10
+	trendMinS      = 10
+)
+
+// Build computes the RunView of in.Run; it is pure, and Analysis carries the findings passed in with totals and no coverage.
+func Build(in model.Input, findings []model.Finding) model.RunView {
+	in.Config = detect.Resolve(in.Config)
+	now := detect.Clock(in)
+	in.Now = now
+	run := in.Run
+	start := detect.RunStart(run)
+	hist := detect.HistoryDurations(in)
+
+	critical := map[int64]bool{}
+	for _, id := range detect.CriticalPath(run) {
+		critical[id] = true
+	}
+
+	if findings == nil {
+		findings = []model.Finding{}
+	}
+	v := model.RunView{
+		Run:       run,
+		Jobs:      make([]model.JobView, 0, len(run.Jobs)),
+		Shards:    detect.ShardSets(run, now, in.Config),
+		ElapsedS:  math.Max(0, detect.RunEnd(run, now).Sub(start).Seconds()),
+		HasSample: hasSamples(in.Samples),
+		At:        now,
+		Analysis: model.Analysis{
+			Schema:   model.SchemaVersion,
+			Run:      run.RunRef,
+			URL:      run.URL,
+			Status:   run.Status,
+			Totals:   detect.TotalsOf(in, findings),
+			Coverage: model.Coverage{Sources: []string{"jobs"}, Skipped: []model.Skipped{}},
+			Findings: findings,
+			Engine:   "versatile-actions/view",
+			At:       now,
+		},
+	}
+	if v.Shards == nil {
+		v.Shards = []model.ShardSet{}
+	}
+	if run.Status == model.StatusCompleted {
+		v.Trend = trend(v.ElapsedS, hist.Runs)
+	}
+
+	for _, j := range run.Jobs {
+		jv := jobView(in, j, start, now, critical[j.ID], hist)
+		if jv.Progress != nil && j.Status == model.StatusInProgress && jv.Progress.ETAS > v.ETAS {
+			v.ETAS = jv.Progress.ETAS
+		}
+		v.Jobs = append(v.Jobs, jv)
+	}
+	return v
+}
+
+func hasSamples(m map[int64][]model.Sample) bool {
+	for _, s := range m {
+		if len(s) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func jobView(in model.Input, j model.Job, runStart, now time.Time, critical bool, hist detect.History) model.JobView {
+	dur := detect.JobDurationS(j, now)
+	all := detect.OrderedSamples(in.Samples[j.ID])
+	jv := model.JobView{
+		Job:       j,
+		QueueS:    detect.QueueS(j, now),
+		DurationS: dur,
+		Critical:  critical,
+		BilledMin: detect.BilledMinutes(j, now),
+		Footprint: detect.WindowFootprint(all, time.Time{}, time.Time{}),
+		StepViews: make([]model.StepView, 0, len(j.Steps)),
+	}
+	at := j.CreatedAt
+	if j.StartedAt != nil {
+		at = *j.StartedAt
+	}
+	jv.OffsetS = math.Max(0, at.Sub(runStart).Seconds())
+	jobHist := hist.Jobs[j.Name]
+	switch j.Status {
+	case model.StatusCompleted:
+		jv.Progress = &model.StepProgress{Level: model.ProgressDone, Pct: 100, Basis: "completed"}
+		if j.StartedAt != nil && j.Conclusion != model.ConclusionSkipped {
+			jv.Trend = trend(dur, jobHist)
+		}
+	case model.StatusInProgress:
+		jv.Progress = estimate(dur, jobHist)
+	}
+	for _, s := range j.Steps {
+		jv.StepViews = append(jv.StepViews, stepView(s, dur, now, all, hist.Steps[detect.StepKey(j.Name, s.Name)]))
+	}
+	return jv
+}
+
+func stepView(s model.Step, jobDur float64, now time.Time, all []model.Sample, hist []float64) model.StepView {
+	d := detect.StepDurationS(s, now)
+	sv := model.StepView{Step: s, DurationS: d, Kind: detect.StepKind(s.Name)}
+	if jobDur > 0 {
+		sv.PctOfJob = d / jobDur * 100
+	}
+	from, to, started := detect.StepWindow(s, now)
+	if started {
+		sv.Footprint = detect.WindowFootprint(all, from, to)
+	}
+	switch s.Status {
+	case model.StatusCompleted:
+		sv.Progress = &model.StepProgress{Level: model.ProgressDone, Pct: 100, Basis: "completed"}
+		if started && s.Conclusion != model.ConclusionSkipped {
+			sv.Trend = trend(d, hist)
+		}
+	case model.StatusInProgress:
+		sv.Progress = runningStep(s, d, all, hist)
+	}
+	return sv
+}
+
+func runningStep(s model.Step, elapsed float64, all []model.Sample, hist []float64) *model.StepProgress {
+	if s.StartedAt != nil && len(all) > 0 {
+		last := all[len(all)-1]
+		if p := last.Progress; p != nil && p.Total > 0 && !last.T.Before(*s.StartedAt) {
+			done := math.Min(float64(p.Done), float64(p.Total))
+			sp := &model.StepProgress{
+				Level: model.ProgressMeasured,
+				Pct:   done / float64(p.Total) * 100,
+				Basis: p.Runner + ": " + strconv.Itoa(p.Done) + " of " + strconv.Itoa(p.Total),
+			}
+			if done > 0 {
+				sp.ETAS = elapsed * (float64(p.Total) - done) / done
+			}
+			return sp
+		}
+	}
+	return estimate(elapsed, hist)
+}
+
+func estimate(elapsed float64, hist []float64) *model.StepProgress {
+	if len(hist) == 0 {
+		return &model.StepProgress{Level: model.ProgressIndeterminate, Basis: "no measurement and no history"}
+	}
+	med := detect.Median(hist)
+	sp := &model.StepProgress{
+		Level: model.ProgressEstimated,
+		Basis: "median of " + strconv.Itoa(len(hist)) + " earlier runs",
+		ETAS:  math.Max(0, med-elapsed),
+	}
+	if med > 0 {
+		sp.Pct = math.Min(99, elapsed/med*100)
+	}
+	return sp
+}
+
+func trend(cur float64, hist []float64) *model.Trend {
+	t := &model.Trend{N: len(hist), Verdict: model.TrendUnknown}
+	if len(hist) == 0 {
+		return t
+	}
+	sorted := append([]float64(nil), hist...)
+	sort.Float64s(sorted)
+	t.P50S = detect.Percentile(sorted, 50)
+	t.P90S = detect.Percentile(sorted, 90)
+	t.DeltaS = cur - t.P50S
+	if t.P50S > 0 {
+		t.DeltaPct = t.DeltaS / t.P50S * 100
+	}
+	if len(hist) < trendMinPoints {
+		return t
+	}
+	switch {
+	case t.DeltaPct >= trendPct && t.DeltaS >= trendMinS:
+		t.Verdict = model.TrendWorse
+	case t.DeltaPct <= -trendPct && t.DeltaS <= -trendMinS:
+		t.Verdict = model.TrendBetter
+	default:
+		t.Verdict = model.TrendSame
+	}
+	return t
+}
