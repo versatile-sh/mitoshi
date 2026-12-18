@@ -11,8 +11,7 @@ const locked = lock.patchedDependencies ?? {};
 const problems: string[] = [];
 
 const router = "@react-router/dev";
-const mdx = "fumadocs-mdx";
-for (const name of [router, mdx]) {
+for (const name of [router]) {
   const version = lock.packages[name]?.[0];
   if (!version || !declared[version]) problems.push(`Missing patch for ${version ?? name}`);
 }
@@ -41,11 +40,6 @@ if (!process.argv.includes("--static")) {
   if (!existsSync(vite)) problems.push(`Missing ${router}/dist/vite.js; run 'bun install'`);
   else if (!/\bretryCount = 2\b[^}\n]*\btimeout = 6e4\b/.test(readFileSync(vite, "utf8"))) {
     problems.push(`${router}/dist/vite.js: expected retryCount = 2 and timeout = 6e4 in prerender defaults`);
-  }
-  const macro = join(root, "node_modules", mdx, "dist/runtime/macro.js");
-  if (!existsSync(macro)) problems.push(`Missing ${mdx}/dist/runtime/macro.js; run 'bun install'`);
-  else if (!readFileSync(macro, "utf8").includes("void Object.assign(promise")) {
-    problems.push(`${mdx}/dist/runtime/macro.js: expected void Object.assign(promise in the rejection handler`);
   }
 }
 

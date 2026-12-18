@@ -40,6 +40,7 @@ export type Access = {
   roleNames: string[]
   editable: boolean
   persistent: boolean
+  version: number
 }
 
 export type DecisionRow = { action: string; allow: boolean; rule: string }

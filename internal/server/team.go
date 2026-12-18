@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,11 +13,17 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ai/conv"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform"
+	"github.com/versatile-sh/mitoshi/internal/platform/leader"
+	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -242,7 +249,7 @@ func expandRepos(ctx context.Context, c *github.Client, patterns []string) ([]st
 
 const allowPrivilegedDBEnv = "MITOSHI_ALLOW_PRIVILEGED_DB"
 
-func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) error {
+func newIdentity(ctx context.Context, cfg Config, secrets Secrets, policy *Policy, auth *Auth, bindings settings.Store) error {
 	if cfg.Identity.Provider == "oidc" {
 		auth.IDP = &IDP{
 			Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
@@ -266,8 +273,17 @@ func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) error 
 			}
 		}
 	}
-	if cfg.Auth.enforced() {
-		store, err := NewBindingStore(cfg.Auth.Bindings, cfg.Auth.BindingsFile)
+	stored, err := storedBindings(ctx, bindings)
+	if err != nil {
+		return err
+	}
+	if cfg.Auth.enforced() || stored {
+		var store *BindingStore
+		if bindings != nil {
+			store, err = NewBindingStoreOn(ctx, cfg.Auth.Bindings, bindings)
+		} else {
+			store, err = NewBindingStore(cfg.Auth.Bindings, cfg.Auth.BindingsFile)
+		}
 		if err != nil {
 			return err
 		}
@@ -277,8 +293,56 @@ func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) error 
 			auth.Scope = strings.TrimSpace(auth.Scope + " read:org")
 		}
 	}
-	auth.Device = &DeviceFlow{ClientID: cfg.GitHub.ClientID, WebBase: auth.WebBase, Scope: auth.Scope}
+	auth.Device = &DeviceFlow{ClientID: cfg.GitHub.ClientID, WebBase: auth.WebBase, Scope: auth.Scope, Store: auth.State.Devices}
 	return nil
+}
+
+func storedBindings(ctx context.Context, st settings.Store) (bool, error) {
+	if st == nil {
+		return false, nil
+	}
+	_, ok, err := st.Get(ctx, settings.GlobalScope, settings.KeyBindings)
+	return ok, err
+}
+
+type platformState struct {
+	stores   *state.Stores
+	settings settings.Store
+}
+
+func openPlatformState(ctx context.Context, cfg Config, secrets Secrets, st model.Store, rt *platform.Runtime) (platformState, error) {
+	out := platformState{stores: state.NewMemory()}
+	pool, isPostgres := store.PostgresPool(st)
+	if cfg.Platform.sharedState() {
+		if !isPostgres {
+			return out, errors.New("platform.mode ha needs a postgres:// store")
+		}
+		var previous [][]byte
+		if env := cfg.Platform.SessionKeyPreviousEnv; env != "" {
+			prev := os.Getenv(env)
+			if len(prev) < 32 {
+				return out, fmt.Errorf("%s must hold at least 32 bytes", env)
+			}
+			previous = append(previous, []byte(prev))
+		}
+		sealer, err := state.NewSealer(secrets.Session, previous...)
+		if err != nil {
+			return out, err
+		}
+		if rt == nil || rt.Bus == nil {
+			return out, errors.New("platform.mode ha needs platform.bus.enabled")
+		}
+		notifier := state.NewBusNotifier(ctx, rt.Bus)
+		out.stores = state.NewPostgres(pool, sealer, notifier)
+		out.stores.Sessions = state.NewCachedSessions(out.stores.Sessions, notifier, state.SessionCacheTTL, time.Now)
+	}
+	if cfg.Platform.settingsInDatabase() {
+		if !isPostgres {
+			return out, errors.New("platform.settings database needs a postgres:// store")
+		}
+		out.settings = settings.WithValidation(settings.NewPostgres(pool), SettingsValidators(os.Getenv))
+	}
+	return out, nil
 }
 
 // MainServer runs the team server with webhooks, storage and access control.
@@ -305,11 +369,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
+	var aiProviders *provider.Set
 	if cfg.AI.Enabled {
-		if _, err := BuildAIProviders(cfg.AI, os.Getenv, log); err != nil {
+		set, err := BuildAIProviders(cfg.AI, os.Getenv, log)
+		if err != nil {
 			say(stderr, "mitoshi:", err)
 			return 2
 		}
+		aiProviders = set
 	}
 	st, err := store.OpenWith(cfg.Store, cfg.Platform.Postgres.storeOptions())
 	if err != nil {
@@ -320,6 +387,19 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if err := store.CheckIsolation(ctx, st); err != nil && os.Getenv(allowPrivilegedDBEnv) != "1" {
 		say(stderr, "mitoshi: store:", err)
 		return 1
+	}
+	pool, _ := store.PostgresPool(st)
+	rt := platform.Open(pool, cfg.Platform.runtimeConfig(func(role leader.Role, err error) {
+		log.Warn("leader duty failed", "role", string(role), "err", err.Error())
+	}))
+	rt.Start(ctx)
+	defer rt.Close()
+	var aiChats conv.Store
+	if aiProviders != nil {
+		if aiChats, err = store.Conversations(st); err != nil {
+			say(stderr, "mitoshi: assistant store:", err)
+			return 1
+		}
 	}
 	src, err := teamSource(ctx, cfg)
 	if err != nil {
@@ -341,6 +421,19 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	defer act.close()
+	ps, err := openPlatformState(ctx, cfg, secrets, st, rt)
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 1
+	}
+	fileCfg := act.cfg
+	var settingsVersions map[string]int
+	if ps.settings != nil {
+		if act.cfg, settingsVersions, err = LoadSettings(ctx, ps.settings, fileCfg, os.Getenv); err != nil {
+			say(stderr, "mitoshi: settings:", err)
+			return 2
+		}
+	}
 	eng := engine.New(src, src)
 	eng.Store = st
 	if err := act.configure(eng); err != nil {
@@ -358,7 +451,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	auth := &Auth{
 		Key: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
 		PublicURL: cfg.PublicURL, WebBase: webBase(cfg.GitHub.APIURL), Secure: secure,
-		SessionTTL: cfg.Session.TTL(), IdleTimeout: cfg.Session.Idle(),
+		SessionTTL: cfg.Session.TTL(), IdleTimeout: cfg.Session.Idle(), State: ps.stores, Log: log,
 		NewClient: func(token string) RepoReader {
 			c := github.NewClient(token, cfg.GitHub.APIURL)
 			c.Strict()
@@ -371,7 +464,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	sweeper := newSweeper(st, cfg.Retention, cfg.Store != "memory", log, time.Now)
-	if err := newIdentity(cfg, secrets, policy, auth); err != nil {
+	if err := newIdentity(ctx, cfg, secrets, policy, auth, ps.settings); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
@@ -382,7 +475,10 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
-		AI: AIOptions{Operator: cfg.AI},
+		AI: AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores,
+	}
+	if ps.settings != nil {
+		opt.AI.Store = settings.AIPolicy(ps.settings, actorFrom)
 	}
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
@@ -405,7 +501,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		hooks.TokenSource = "app"
 		hooks.App = &AppInfo{AppID: cfg.GitHub.AppID, InstallationID: cfg.GitHub.InstallationID}
 	}
-	if cfg.ActionsConfig == "" && act.cfg.Path == "" {
+	if ps.settings != nil {
+		hooks.Store, hooks.Base, hooks.Versions, hooks.Notify = ps.settings, fileCfg, settingsVersions, ps.stores.Notify
+	} else if cfg.ActionsConfig == "" && act.cfg.Path == "" {
 		hooks.ManagedReason = "the team server is configured by its server config file; set actions_config to a writable file to edit detectors here"
 	}
 	var identity func(context.Context, string) identityView
@@ -414,7 +512,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, PlatformMetrics: rt.WriteMetrics,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {
@@ -422,6 +520,11 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 1
 	}
 	say(stdout, "mitoshi server listening on", ln.Addr().String())
+	go ps.stores.Run(ctx, time.Now, func(err error) { log.Warn("state sweep failed", "err", err.Error()) })
+	go srv.settings.Watch(ctx, func(err error) { log.Warn("settings reload failed", "err", err.Error()) })
+	if auth.Bindings != nil {
+		go auth.Bindings.Watch(ctx, ps.stores.Notify, func(err error) { log.Warn("bindings reload failed", "err", err.Error()) })
+	}
 	go func() { _ = poller.Run(ctx) }()
 	go hub.Run(ctx)
 	follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
@@ -432,6 +535,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return expandRepos(ctx, c, cfg.Repos)
 	}, hub.Add, log)
 	go sweeper.Run(ctx)
+	srv.StartAssistantSweeper(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1

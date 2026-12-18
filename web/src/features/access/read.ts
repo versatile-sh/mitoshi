@@ -117,6 +117,7 @@ export const readAccess = (body: unknown): Access | null => {
     roleNames: strings(body['role_names']),
     editable: body['editable'] === true,
     persistent: body['persistent'] === true,
+    version: typeof body['version'] === 'number' ? body['version'] : 0,
   }
 }
 

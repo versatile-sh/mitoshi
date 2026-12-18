@@ -22,6 +22,7 @@ const doc = {
   role_names: ['viewer', 'admin'],
   editable: true,
   persistent: false,
+  version: 3,
 }
 
 describe('readAccess', () => {
@@ -41,6 +42,7 @@ describe('readAccess', () => {
     expect(got?.users[0]?.grants[0]?.source).toContain('github_team')
     expect(got?.editable).toBe(true)
     expect(got?.persistent).toBe(false)
+    expect(got?.version).toBe(3)
     expect(got?.policy).toBeNull()
   })
   it.each([['text'], [null], [{ bindings: [] }]])('is null for %j', (body) => {

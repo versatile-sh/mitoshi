@@ -72,6 +72,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "mode": { "enum": ["single", "ha"], "default": "single" },
+        "settings": { "enum": ["file", "database"] },
+        "session_key_previous_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
         "postgres": {
           "type": "object",
           "additionalProperties": false,
@@ -94,6 +97,32 @@
                 "ahead_days": { "type": "integer", "minimum": 0, "maximum": 366, "default": 7 }
               }
             }
+          }
+        },
+        "queue": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "workers": { "type": "integer", "minimum": 0, "maximum": 256, "default": 4 },
+            "lease_s": { "type": "integer", "minimum": 0, "maximum": 3600, "default": 60, "description": "0 selects the default; otherwise at least 5." },
+            "poll_s": { "type": "integer", "minimum": 0, "maximum": 300, "default": 5 },
+            "max_attempts": { "type": "integer", "minimum": 0, "maximum": 50, "default": 5 }
+          }
+        },
+        "leader": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "retry_s": { "type": "integer", "minimum": 0, "maximum": 300, "default": 5 }
+          }
+        },
+        "bus": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false }
           }
         }
       }

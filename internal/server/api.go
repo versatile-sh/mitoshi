@@ -53,8 +53,11 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"preferences": s.preferencesAvailable(),
 	}
 	if signedIn {
-		doc["features"] = ac.Features
+		doc["features"] = featuresView{Features: ac.Features, AI: s.opt.AI.assistant()}
 		doc["dashboard"] = ac.Dashboard
+		if live, ok := s.settings.liveDashboard(); ok {
+			doc["dashboard"] = live
+		}
 		doc["sinks"] = maskSinks(ac.Sinks)
 		if s.opt.Retention != nil {
 			doc["retention"] = s.opt.Retention.view()

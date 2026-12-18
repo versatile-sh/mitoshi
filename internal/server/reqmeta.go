@@ -17,6 +17,8 @@ type reqMeta struct {
 
 type reqMetaKey struct{}
 
+type viaKey struct{}
+
 func (s *Server) withRequestMeta(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		m := reqMeta{id: w.Header().Get(requestIDHeader), ip: s.clientIP(r)}
@@ -25,11 +27,14 @@ func (s *Server) withRequestMeta(next http.Handler) http.Handler {
 }
 
 func metaSuffix(ctx context.Context) string {
-	m, ok := ctx.Value(reqMetaKey{}).(reqMeta)
-	if !ok {
-		return ""
+	out := ""
+	if m, ok := ctx.Value(reqMetaKey{}).(reqMeta); ok {
+		out = "req=" + m.id + " ip=" + m.ip
 	}
-	return "req=" + m.id + " ip=" + m.ip
+	if via, ok := ctx.Value(viaKey{}).(string); ok {
+		out = joinDetail(out, via)
+	}
+	return out
 }
 
 func joinDetail(detail, suffix string) string {

@@ -47,25 +47,33 @@ While an MCP client is connected, the server tells the local `mitoshi serve` (de
 
 ## Register the server in a client
 
-The server entry is the same everywhere: command `mitoshi`, argument `mcp`. The file that holds it differs by client. The Claude Code command comes from the setup skill. The other file locations and key names below are those clients' own conventions and were not tested against each client for this page, so check the client's documentation if a step does not match.
+The server entry is the same everywhere: command `mitoshi`, argument `mcp`. The file that holds it differs by client, and each location below follows that client's own documentation.
 
-Claude Code:
+Claude Code ([MCP docs](https://code.claude.com/docs/en/mcp)). The default scope is local to your user and the current project, stored in `~/.claude.json`:
 
 ```sh
 claude mcp add mitoshi -- mitoshi mcp
 ```
 
-Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json` in the project) and other clients that use the `mcpServers` key:
+`--scope project` writes the project file `.mcp.json` at the repository root, shared through version control, in the `mcpServers` format. `--scope user` registers it for all your projects, stored in `~/.claude.json`. Put the options before the name: `claude mcp add --scope project mitoshi -- mitoshi mcp`.
+
+Claude Desktop ([MCP quickstart](https://modelcontextprotocol.io/docs/develop/connect-local-servers)) reads `claude_desktop_config.json` from `~/Library/Application Support/Claude/` on macOS, `%APPDATA%\Claude\` on Windows and `~/.config/Claude/` on Linux. Open it from Settings, Developer, Edit Config, then restart the app. The `mcpServers` key:
 
 ```json
 { "mcpServers": { "mitoshi": { "command": "mitoshi", "args": ["mcp"] } } }
 ```
 
-VS Code (`.vscode/mcp.json`) names the key `servers` and states the transport:
+Cursor (`.cursor/mcp.json` in the project, or `~/.cursor/mcp.json` for every project; [Cursor docs](https://cursor.com/docs/mcp)) uses the same `mcpServers` entry as above.
+
+VS Code (`.vscode/mcp.json` in the workspace, or the `mcp.json` of your profile; [VS Code docs](https://code.visualstudio.com/docs/copilot/customization/mcp-servers)) names the key `servers` and states the transport:
 
 ```json
 { "servers": { "mitoshi": { "type": "stdio", "command": "mitoshi", "args": ["mcp"] } } }
 ```
+
+VS Code's newer Copilot files (`.mcp.json` in the workspace, `~/.copilot/mcp-config.json`) use `mcpServers` and `${NAME}` variables, and VS Code lists `.vscode/mcp.json` as deprecated for new Copilot setups ([reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)).
+
+For HTTP (`/mcp`), the Integrations page shows the exact snippets: `claude mcp add --transport http`, a Cursor entry with `url` and `headers`, and a VS Code entry with `"type": "http"`, `url` and `headers`. Cursor and VS Code read the token from the environment as `${env:MITOSHI_TOKEN}`. Claude Desktop's config file holds local stdio servers only in this guide; add a remote server there through its Connectors settings.
 
 Prefer a project file over a user file, so the server is registered only where you want it. Never put a token in a tracked file: the token comes from the environment or from `gh`.
 

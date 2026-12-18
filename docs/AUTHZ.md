@@ -178,6 +178,9 @@ Every route the team server registers, what it requires and who gets through. "S
 | `PATCH /api/settings`, `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear` | session, linked, same-origin, JSON | `admin_settings` | none | yes, with digests |
 | `GET /api/admin/ai` | session, linked | `admin_ai` | one tenant (`?tenant=`, implied when only one is allowed) | decisions |
 | `PUT /api/admin/ai` | session, linked, same-origin, JSON | `admin_ai` | one tenant | yes, `ai.settings.update` with digests; fails when the audit row cannot be written |
+| `POST /api/assistant/chat` | session, linked, same-origin, JSON | `read_runs` and `use_ai` on the context repository, then the AI policy decision | the conversation's tenant; every tool call re-checks the repository through the caller's own session | yes: `ai.turn`, `ai.denied`, `ai.budget`, and `mcp.tool_call` / `mcp.read` with `via=assistant` |
+| `GET /api/assistant/conversations`, `GET /api/assistant/conversations/{id}` | session, linked | `use_ai` per tenant | the caller's own conversations only | no |
+| `DELETE /api/assistant/conversations/{id}` | session, linked, same-origin | `use_ai` per tenant, owner only | one conversation | yes, `ai.conversation.delete`; fails when the audit row cannot be written |
 | `GET /api/admin/audit`, `/api/admin/audit/verify` | session | `admin_audit` | tenants the person may audit | decisions |
 | `GET /api/admin/audit/export` | session | `admin_audit` and `export` | tenants the person may audit | yes |
 | `GET /api/admin/policy/rules`, `/api/admin/compliance` | session | `admin_audit` | none | decisions |
@@ -225,6 +228,6 @@ Every repository read decision (allow and deny) is written to the audit store wi
 
 ## Known limits
 
-- Links and sessions are in memory: a restart signs everyone out and forgets the link table, so pin important pairs with `links` in the policy file.
+- With `platform.mode: single` (the default) links, sessions, MCP sessions, device flows and webhook de-duplication are in memory: a restart signs everyone out and forgets the link table, so pin important pairs with `links` in the policy file. With `platform.mode: ha` they live in Postgres and survive restarts; see [AUTH.md](AUTH.md#shared-state-platformmode-ha).
 - Group changes at the provider take effect at the next sign-in, not live. There is no refresh token and no back-channel logout.
 - Audit writes are best effort; use the Postgres store for the append-only guarantees described in `SECURITY-MODEL.md`.

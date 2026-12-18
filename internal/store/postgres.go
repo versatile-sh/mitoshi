@@ -30,6 +30,15 @@ type postgres struct {
 	ahead int
 }
 
+// PostgresPool returns the platform pool behind st, and false when st is not a Postgres store.
+func PostgresPool(st model.Store) (*pg.Pool, bool) {
+	p, ok := st.(*postgres)
+	if !ok {
+		return nil, false
+	}
+	return p.db, true
+}
+
 func migrationSource() (fs.FS, error) { return fs.Sub(migrationFS, "migrations") }
 
 func migrationDSN(dsn string, opt Options) string {

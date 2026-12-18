@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -17,6 +18,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/platform/state"
 )
 
 const (
@@ -25,12 +28,12 @@ const (
 	sessionTTL     = 12 * time.Hour
 	oauthTTL       = 10 * time.Minute
 	readCacheTTL   = 60 * time.Second
-	maxSessions    = 10000
 	maxReadCache   = 10000
 	maxReaders     = 256
 	readerTTL      = 10 * time.Minute
-	maxOAuthStates = 1000
 	rotateGrace    = 2 * time.Minute
+	deprovisionTTL = 30 * 24 * time.Hour
+	stateTimeout   = 5 * time.Second
 )
 
 // RepoReader reads the GitHub API with one user token; *github.Client satisfies it.
@@ -38,7 +41,7 @@ type RepoReader interface {
 	GetJSON(ctx context.Context, path string, v any) error
 }
 
-// Auth runs the GitHub OAuth web flow and keeps sessions and user tokens in memory.
+// Auth runs the GitHub OAuth web flow; sessions, pending sign-ins and links live in State, in memory unless a shared store is set.
 type Auth struct {
 	Key          []byte
 	ClientID     string
@@ -60,22 +63,14 @@ type Auth struct {
 	StaticLinks  map[string]string
 	SessionTTL   time.Duration
 	IdleTimeout  time.Duration
+	State        *state.Stores
+	Log          *slog.Logger
 
 	refreshMu sync.Mutex
 	mu        sync.Mutex
-	sessions  map[string]*session
-	pending   map[string]pendingAuth
+	once      sync.Once
 	reads     map[string]readEntry
 	readers   map[string]readerEntry
-	subLogin  map[string]string
-	loginSub  map[string]string
-	revoked   map[string]time.Time
-	rotated   map[string]rotation
-}
-
-type rotation struct {
-	sid   string
-	until time.Time
 }
 
 type session struct {
@@ -98,6 +93,7 @@ type session struct {
 	refreshed time.Time
 	seen      time.Time
 	gen       uint64
+	retryAt   time.Time
 }
 
 const (
@@ -126,6 +122,9 @@ func (a *Auth) readerFor(token string) RepoReader {
 	now := a.now()
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.readers == nil {
+		a.readers = map[string]readerEntry{}
+	}
 	if e, ok := a.readers[id]; ok && now.Before(e.exp) {
 		return e.r
 	}
@@ -135,6 +134,14 @@ func (a *Auth) readerFor(token string) RepoReader {
 	r := a.NewClient(token)
 	a.readers[id] = readerEntry{r: r, exp: now.Add(readerTTL)}
 	return r
+}
+
+func (p pendingAuth) loginState() state.LoginState {
+	return state.LoginState{Kind: p.kind, Verifier: p.verifier, Nonce: p.nonce, SID: p.sid, Provider: p.provider}
+}
+
+func pendingOf(l state.LoginState) pendingAuth {
+	return pendingAuth{kind: l.Kind, verifier: l.Verifier, nonce: l.Nonce, sid: l.SID, provider: l.Provider}
 }
 
 type readEntry struct {
@@ -160,18 +167,26 @@ func (a *Auth) now() time.Time {
 }
 
 func (a *Auth) init() {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if a.sessions == nil {
-		a.sessions = map[string]*session{}
-		a.pending = map[string]pendingAuth{}
+	a.once.Do(func() {
+		a.mu.Lock()
 		a.reads = map[string]readEntry{}
-		a.readers = map[string]readerEntry{}
-		a.subLogin = map[string]string{}
-		a.loginSub = map[string]string{}
-		a.revoked = map[string]time.Time{}
-		a.rotated = map[string]rotation{}
+		if a.State == nil {
+			a.State = state.NewMemory()
+		}
+		a.mu.Unlock()
+		a.State.Notify.Subscribe(state.TopicPermissions, a.purgeNotified)
+	})
+}
+
+func (a *Auth) logger() *slog.Logger {
+	if a.Log != nil {
+		return a.Log
 	}
+	return slog.New(slog.NewJSONHandler(discard{}, nil))
+}
+
+func (a *Auth) stateCtx(parent context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(parent), stateTimeout)
 }
 
 func (a *Auth) sign(payload string) string {
@@ -246,52 +261,46 @@ func (a *Auth) session(r *http.Request) (*session, bool) {
 		return nil, false
 	}
 	a.init()
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	ctx, cancel := a.stateCtx(r.Context())
+	defer cancel()
 	now := a.now()
-	s, ok := a.sessions[sid]
+	s, ok := a.load(ctx, sid)
 	if !ok {
-		if rot, moved := a.rotated[sid]; moved && now.Before(rot.until) {
-			s, ok = a.sessions[rot.sid]
-		}
-	}
-	if !ok || !now.Before(s.exp) {
 		return nil, false
 	}
 	if a.IdleTimeout > 0 && !now.Before(s.seen.Add(a.IdleTimeout)) {
-		delete(a.sessions, s.sid)
+		_, _, _ = a.State.Sessions.Delete(ctx, s.sid)
 		return nil, false
 	}
 	s.seen = now
+	if err := a.State.Sessions.Touch(ctx, s.sid, now); err != nil {
+		a.logger().Warn("session touch failed", "err", err.Error())
+	}
 	return s, true
 }
 
-func evictSoonest[V any](m map[string]V, expiry func(V) time.Time) {
-	var victim string
-	var soonest time.Time
-	for k, v := range m {
-		if e := expiry(v); soonest.IsZero() || e.Before(soonest) {
-			victim, soonest = k, e
-		}
+func (a *Auth) load(ctx context.Context, sid string) (*session, bool) {
+	rec, ok, err := a.State.Sessions.Get(ctx, sid, a.now())
+	if err != nil {
+		a.logger().Warn("session read failed", "err", err.Error())
+		return nil, false
 	}
-	delete(m, victim)
+	if !ok {
+		return nil, false
+	}
+	s, err := sessionOf(rec)
+	if err != nil {
+		a.logger().Warn("session unreadable", "err", err.Error())
+		return nil, false
+	}
+	return s, true
 }
 
-func (a *Auth) putSession(s *session) (string, time.Time) {
+func (a *Auth) putSession(ctx context.Context, s *session) (string, time.Time, error) {
 	a.init()
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	ctx, cancel := a.stateCtx(ctx)
+	defer cancel()
 	now := a.now()
-	if len(a.sessions) >= maxSessions {
-		for k, o := range a.sessions {
-			if !now.Before(o.exp) {
-				delete(a.sessions, k)
-			}
-		}
-		if len(a.sessions) >= maxSessions {
-			evictSoonest(a.sessions, func(o *session) time.Time { return o.exp })
-		}
-	}
 	s.sid = randomToken(24)
 	if s.exp.IsZero() {
 		s.exp = now.Add(a.ttl())
@@ -304,8 +313,14 @@ func (a *Auth) putSession(s *session) (string, time.Time) {
 	if a.Bindings != nil {
 		s.gen = a.Bindings.Gen()
 	}
-	a.sessions[s.sid] = s
-	return s.sid + "|" + strconv.FormatInt(s.exp.Unix(), 10), s.exp
+	rec, err := s.record()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	if err := a.State.Sessions.Put(ctx, rec); err != nil {
+		return "", time.Time{}, err
+	}
+	return s.sid + "|" + strconv.FormatInt(s.exp.Unix(), 10), s.exp, nil
 }
 
 func (a *Auth) setSessionCookie(w http.ResponseWriter, value string, exp time.Time) {
@@ -318,18 +333,17 @@ func (a *Auth) dropSession(r *http.Request) (actor, login string) {
 		return "", ""
 	}
 	a.init()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if rot, moved := a.rotated[sid]; moved {
-		delete(a.rotated, sid)
-		sid = rot.sid
-	}
-	s := a.sessions[sid]
-	delete(a.sessions, sid)
-	if s == nil {
+	ctx, cancel := a.stateCtx(r.Context())
+	defer cancel()
+	gone, ok, err := a.State.Sessions.Delete(ctx, sid)
+	if err != nil {
+		a.logger().Warn("session delete failed", "err", err.Error())
 		return "", ""
 	}
-	return actorOf(User{Login: s.login, Sub: s.sub}), s.login
+	if !ok {
+		return "", ""
+	}
+	return actorOf(User{Login: gone.Login, Sub: gone.Sub}), gone.Login
 }
 
 // User identifies a logged-in person and carries the token of their own session.
@@ -393,11 +407,27 @@ func (a *Auth) RepoInfo(ctx context.Context, u User, repo string) (RepoMeta, boo
 	return meta, ok
 }
 
-// PurgeUser forgets the cached repository permissions of one user.
+// PurgeUser forgets the cached repository permissions of one user on every replica.
 func (a *Auth) PurgeUser(login string) {
 	a.init()
+	a.purgeNotified(login)
+	a.State.Notify.Publish(state.TopicPermissions, login)
+}
+
+// PurgeAll forgets every cached repository permission on every replica.
+func (a *Auth) PurgeAll() {
+	a.init()
+	a.purgeNotified(state.AllIDs)
+	a.State.Notify.Publish(state.TopicPermissions, state.AllIDs)
+}
+
+func (a *Auth) purgeNotified(login string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if login == state.AllIDs {
+		clear(a.reads)
+		return
+	}
 	for k := range a.reads {
 		if strings.HasPrefix(k, login+"\x00") {
 			delete(a.reads, k)
@@ -405,40 +435,24 @@ func (a *Auth) PurgeUser(login string) {
 	}
 }
 
-// PurgeAll forgets every cached repository permission.
-func (a *Auth) PurgeAll() {
-	a.init()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	clear(a.reads)
-}
-
 func pkceChallenge(verifier string) string {
 	sum := sha256.Sum256([]byte(verifier))
 	return base64.RawURLEncoding.EncodeToString(sum[:])
 }
 
-func (a *Auth) startFlow(w http.ResponseWriter, p pendingAuth) (state string, out pendingAuth) {
+func (a *Auth) startFlow(ctx context.Context, w http.ResponseWriter, p pendingAuth) (st string, out pendingAuth, err error) {
 	a.init()
-	state = randomToken(24)
+	st = randomToken(24)
 	now := a.now()
 	p.verifier = randomToken(48)
 	p.exp = now.Add(oauthTTL)
-	a.mu.Lock()
-	if len(a.pending) >= maxOAuthStates {
-		for k, o := range a.pending {
-			if !now.Before(o.exp) {
-				delete(a.pending, k)
-			}
-		}
-		if len(a.pending) >= maxOAuthStates {
-			evictSoonest(a.pending, func(o pendingAuth) time.Time { return o.exp })
-		}
+	sctx, cancel := a.stateCtx(ctx)
+	defer cancel()
+	if err := a.State.Logins.Put(sctx, st, p.loginState(), p.exp); err != nil {
+		return "", pendingAuth{}, err
 	}
-	a.pending[state] = p
-	a.mu.Unlock()
-	http.SetCookie(w, a.cookie(oauthCookie, a.sign(state+"|"+strconv.FormatInt(p.exp.Unix(), 10)), oauthTTL))
-	return state, p
+	http.SetCookie(w, a.cookie(oauthCookie, a.sign(st+"|"+strconv.FormatInt(p.exp.Unix(), 10)), oauthTTL))
+	return st, p, nil
 }
 
 func (a *Auth) githubURL(state, verifier, callback string) string {
@@ -454,13 +468,19 @@ func (a *Auth) githubURL(state, verifier, callback string) string {
 	return strings.TrimRight(a.WebBase, "/") + "/login/oauth/authorize?" + q.Encode()
 }
 
-func (a *Auth) begin(w http.ResponseWriter) string {
-	state, p := a.startFlow(w, pendingAuth{kind: kindGitHub})
-	return a.githubURL(state, p.verifier, "/auth/callback")
+func (a *Auth) begin(ctx context.Context, w http.ResponseWriter) (string, error) {
+	state, p, err := a.startFlow(ctx, w, pendingAuth{kind: kindGitHub})
+	if err != nil {
+		return "", err
+	}
+	return a.githubURL(state, p.verifier, "/auth/callback"), nil
 }
 
 func (a *Auth) beginIDP(ctx context.Context, w http.ResponseWriter, idp *IDP, id string) (string, error) {
-	state, p := a.startFlow(w, pendingAuth{kind: kindIDP, nonce: randomToken(24), provider: id})
+	state, p, err := a.startFlow(ctx, w, pendingAuth{kind: kindIDP, nonce: randomToken(24), provider: id})
+	if err != nil {
+		return "", err
+	}
 	return idp.AuthorizeURL(ctx, state, p.nonce, p.verifier)
 }
 
@@ -490,11 +510,15 @@ func (a *Auth) takePending(w http.ResponseWriter, r *http.Request, kind string) 
 		return pendingAuth{}, nil, errOAuth
 	}
 	a.init()
-	a.mu.Lock()
-	p, ok := a.pending[state]
-	delete(a.pending, state)
-	a.mu.Unlock()
-	if !ok || p.kind != kind || !a.now().Before(p.exp) {
+	sctx, cancel := a.stateCtx(r.Context())
+	defer cancel()
+	ls, ok, err := a.State.Logins.Take(sctx, state, a.now())
+	if err != nil {
+		a.logger().Warn("login state read failed", "err", err.Error())
+		return pendingAuth{}, nil, errOAuth
+	}
+	p := pendingOf(ls)
+	if !ok || p.kind != kind {
 		return pendingAuth{}, nil, errOAuth
 	}
 	http.SetCookie(w, &http.Cookie{Name: oauthCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.Secure})
@@ -528,7 +552,11 @@ func (a *Auth) finish(ctx context.Context, w http.ResponseWriter, r *http.Reques
 	if err := a.admit(ctx, s); err != nil {
 		return login, err
 	}
-	value, exp := a.putSession(s)
+	value, exp, err := a.putSession(ctx, s)
+	if err != nil {
+		a.logger().Warn("session not stored", "err", err.Error())
+		return login, errOAuth
+	}
 	a.setSessionCookie(w, value, exp)
 	return login, nil
 }
@@ -559,7 +587,7 @@ func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Req
 	if err != nil {
 		return "", errOAuth
 	}
-	if a.isRevoked(ident.Subject) {
+	if a.isRevoked(ctx, ident.Subject, ident.Email) {
 		return "", errLinkDenied
 	}
 	now := a.now()
@@ -572,7 +600,11 @@ func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Req
 			return ident.Subject, errNoAccess
 		}
 	}
-	value, exp := a.putSession(s)
+	value, exp, err := a.putSession(ctx, s)
+	if err != nil {
+		a.logger().Warn("session not stored", "err", err.Error())
+		return ident.Subject, errOAuth
+	}
 	a.setSessionCookie(w, value, exp)
 	return ident.Subject, nil
 }
@@ -584,21 +616,28 @@ func minTime(a, b time.Time) time.Time {
 	return a
 }
 
-func (a *Auth) isRevoked(sub string) bool {
+func (a *Auth) isRevoked(ctx context.Context, subjects ...string) bool {
 	a.init()
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	until, ok := a.revoked[sub]
-	return ok && a.now().Before(until)
+	sctx, cancel := a.stateCtx(ctx)
+	defer cancel()
+	hit, err := a.State.Revocations.Revoked(sctx, subjects, a.now())
+	if err != nil {
+		a.logger().Warn("revocation check failed", "err", err.Error())
+		return true
+	}
+	return hit
 }
 
-func (a *Auth) beginLink(w http.ResponseWriter, r *http.Request) (string, error) {
+func (a *Auth) beginLink(ctx context.Context, w http.ResponseWriter, r *http.Request) (string, error) {
 	sess, ok := a.session(r)
 	if !ok || sess.sub == "" || sess.linked {
 		return "", errLinkNeeded
 	}
-	state, p := a.startFlow(w, pendingAuth{kind: kindLink, sid: sess.sid})
-	return a.githubURL(state, p.verifier, "/auth/link/callback"), nil
+	st, p, err := a.startFlow(ctx, w, pendingAuth{kind: kindLink, sid: sess.sid})
+	if err != nil {
+		return "", err
+	}
+	return a.githubURL(st, p.verifier, "/auth/link/callback"), nil
 }
 
 func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Request) (sub, login string, err error) {
@@ -614,7 +653,7 @@ func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Re
 	if err != nil {
 		return "", "", err
 	}
-	if err := a.bindLink(sess, login); err != nil {
+	if err := a.bindLink(ctx, sess, login); err != nil {
 		return sess.sub, login, err
 	}
 	linked := &session{
@@ -624,17 +663,21 @@ func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Re
 	if err := a.admit(ctx, linked); err != nil {
 		return sess.sub, login, err
 	}
-	value, exp := a.putSession(linked)
-	a.mu.Lock()
-	delete(a.sessions, sess.sid)
-	a.mu.Unlock()
+	value, exp, err := a.putSession(ctx, linked)
+	if err != nil {
+		a.logger().Warn("session not stored", "err", err.Error())
+		return sess.sub, login, errOAuth
+	}
+	sctx, cancel := a.stateCtx(ctx)
+	defer cancel()
+	_, _, _ = a.State.Sessions.Delete(sctx, sess.sid)
 	a.setSessionCookie(w, value, exp)
 	return sess.sub, login, nil
 }
 
-func (a *Auth) bindLink(sess *session, login string) error {
+func (a *Auth) bindLink(ctx context.Context, sess *session, login string) error {
 	lower := strings.ToLower(login)
-	if a.isRevoked(sess.sub) {
+	if a.isRevoked(ctx, sess.sub, sess.email) {
 		return errLinkDenied
 	}
 	for _, key := range []string{strings.ToLower(sess.sub), sess.email} {
@@ -642,49 +685,48 @@ func (a *Auth) bindLink(sess *session, login string) error {
 			return errLinkDenied
 		}
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	if cur, ok := a.subLogin[sess.sub]; ok && cur != lower {
+	sctx, cancel := a.stateCtx(ctx)
+	defer cancel()
+	if err := a.State.Links.Bind(sctx, sess.sub, lower); err != nil {
+		if !errors.Is(err, state.ErrLinkConflict) {
+			a.logger().Warn("identity link not stored", "err", err.Error())
+		}
 		return errLinkDenied
 	}
-	if cur, ok := a.loginSub[lower]; ok && cur != sess.sub {
-		return errLinkDenied
-	}
-	a.subLogin[sess.sub] = lower
-	a.loginSub[lower] = sess.sub
 	return nil
 }
 
-// RevokeSubject drops every session of an IDP user (by subject or email) and forgets their cached permissions.
-func (a *Auth) RevokeSubject(id string) int {
+// RevokeSubject drops every session of an IDP user (by subject or email), blocks their sign-in for ten minutes and forgets their cached permissions.
+func (a *Auth) RevokeSubject(id string) int { return a.revokeSubject(id, oauthTTL) }
+
+// DeprovisionSubject is RevokeSubject for an identity provider deprovision call: the sign-in stays blocked for 30 days, even when the person had no live session.
+func (a *Auth) DeprovisionSubject(id string) int { return a.revokeSubject(id, deprovisionTTL) }
+
+func (a *Auth) revokeSubject(id string, block time.Duration) int {
 	a.init()
 	id = strings.ToLower(strings.TrimSpace(id))
 	if id == "" {
 		return 0
 	}
-	a.mu.Lock()
-	var logins []string
-	n := 0
-	for sid, s := range a.sessions {
-		if s.sub != "" && (strings.ToLower(s.sub) == id || s.email == id) {
-			if s.login != "" {
-				logins = append(logins, s.login)
-			}
-			a.revoked[s.sub] = a.now().Add(oauthTTL)
-			delete(a.sessions, sid)
-			n++
+	ctx, cancel := a.stateCtx(context.Background())
+	defer cancel()
+	until := a.now().Add(block)
+	if err := a.State.Revocations.Revoke(ctx, id, until); err != nil {
+		a.logger().Warn("revocation not stored", "err", err.Error())
+	}
+	gone, err := a.State.Sessions.DeleteBy(ctx, state.Selector{Subject: id})
+	if err != nil {
+		a.logger().Warn("sessions not revoked", "err", err.Error())
+	}
+	for _, s := range gone {
+		if s.Sub != "" {
+			_ = a.State.Revocations.Revoke(ctx, s.Sub, until)
+		}
+		if s.Login != "" {
+			a.PurgeUser(s.Login)
 		}
 	}
-	for sub := range a.subLogin {
-		if strings.ToLower(sub) == id {
-			a.revoked[sub] = a.now().Add(oauthTTL)
-		}
-	}
-	a.mu.Unlock()
-	for _, l := range logins {
-		a.PurgeUser(l)
-	}
-	return n
+	return len(gone)
 }
 
 func (a *Auth) exchange(ctx context.Context, code, verifier, callback string) (string, error) {
@@ -771,7 +813,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if idp, ok := a.idpOf(id); ok {
 		target, err := a.beginIDP(r.Context(), w, idp, id)
 		if err != nil {
-			s.log.Warn("idp discovery failed", "provider", id, "err", err.Error())
+			s.log.Warn("idp sign-in not started", "provider", id, "err", err.Error())
 			writeProblem(w, r, http.StatusBadGateway, "identity provider unavailable")
 			return
 		}
@@ -779,7 +821,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if id == githubProvider && a.githubLoginAllowed() {
-		http.Redirect(w, r, a.begin(w), http.StatusFound)
+		target, err := a.begin(r.Context(), w)
+		if err != nil {
+			s.log.Warn("login state not stored", "err", err.Error())
+			writeProblem(w, r, http.StatusServiceUnavailable, "sign-in unavailable")
+			return
+		}
+		http.Redirect(w, r, target, http.StatusFound)
 		return
 	}
 	writeProblem(w, r, http.StatusNotFound, "unknown provider")
@@ -833,7 +881,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLink(w http.ResponseWriter, r *http.Request) {
-	target, err := s.opt.Auth.beginLink(w, r)
+	target, err := s.opt.Auth.beginLink(r.Context(), w, r)
 	if err != nil {
 		writeProblem(w, r, http.StatusUnauthorized, "sign in with the identity provider first")
 		return
