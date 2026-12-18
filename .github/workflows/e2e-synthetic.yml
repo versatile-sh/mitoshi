@@ -7,6 +7,10 @@ on:
         description: add 20 s to shard 1 for the regression check
         type: boolean
         default: false
+      failures:
+        description: run the jobs that fail on purpose; off gives a green baseline
+        type: boolean
+        default: true
       relay:
         description: live relay of the sampler
         type: choice
@@ -22,12 +26,20 @@ permissions:
   id-token: write
 
 concurrency:
-  group: e2e-synthetic
+  group: e2e-synthetic-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Prepare
+        run: sleep 3
+
   shards:
     name: shards (${{ matrix.shard }})
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
@@ -51,6 +63,7 @@ jobs:
           command: start
           relay: ${{ inputs.relay }}
           setup-go: "true"
+          artifact-suffix: shards-${{ matrix.shard }}-${{ github.run_attempt }}
       - name: Run shard ${{ matrix.shard }}
         env:
           SECONDS_BASE: ${{ matrix.seconds }}
@@ -60,8 +73,10 @@ jobs:
         uses: ./action
         with:
           command: stop
+          artifact-suffix: shards-${{ matrix.shard }}-${{ github.run_attempt }}
 
   burn:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -91,12 +106,169 @@ jobs:
           b[::4096] = bytes([1]) * len(range(0, n, 4096))
           time.sleep(20)
           '
+      - name: Disk write
+        run: |
+          dd if=/dev/zero of="$RUNNER_TEMP/e2e-disk.bin" bs=1M count=1024 conv=fsync status=none
+          rm -f "$RUNNER_TEMP/e2e-disk.bin"
       - name: Idle
         run: sleep 15
       - if: always()
         uses: ./action
         with:
           command: stop
+
+  profile:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./action
+        with:
+          command: start
+          relay: ${{ inputs.relay }}
+          setup-go: "true"
+          progress-file: ${{ runner.temp }}/go-test.json
+          progress-format: gojson
+      - name: Go tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/profmod"
+          cd "$RUNNER_TEMP/profmod"
+          printf 'module profmod\n\ngo 1.21\n' > go.mod
+          for p in alpha beta gamma; do
+            mkdir -p "$p"
+            cat > "$p/burn_test.go" <<EOT
+          package $p
+
+          import (
+          	"testing"
+          	"time"
+          )
+
+          func TestBurn(t *testing.T) {
+          	end := time.Now().Add(6 * time.Second)
+          	for time.Now().Before(end) {
+          	}
+          }
+
+          func TestWait(t *testing.T) {
+          	t.Parallel()
+          	time.Sleep(3 * time.Second)
+          }
+          EOT
+          done
+          go test -json -count=1 ./... | tee "$RUNNER_TEMP/go-test.json" > /dev/null
+      - if: always()
+        uses: ./action
+        with:
+          command: stop
+
+  go-test-fail:
+    needs: prepare
+    if: ${{ inputs.failures }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Mask check
+        run: |
+          v=$(printf 'mitoshi-e2e-%s' secret)
+          echo "::add-mask::$v"
+          echo "value $v"
+      - name: Unit tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/failmod"
+          cd "$RUNNER_TEMP/failmod"
+          printf 'module e2efail\n\ngo 1.21\n' > go.mod
+          cat > fail_test.go <<'EOT'
+          package e2efail
+
+          import "testing"
+
+          func TestE2EFail(t *testing.T) {
+          	t.Fatalf("got 3, want 2")
+          }
+          EOT
+          go test ./...
+
+  lint-fail:
+    needs: prepare
+    if: ${{ inputs.failures }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Lint
+        run: |
+          printf '%s:7:2: ineffectual assignment to x (%s)\n' main.go ineffassign
+          printf '%s:12:6: func helper is unused (%s)\n' main.go unused
+          exit 1
+
+  tsc-fail:
+    needs: prepare
+    if: ${{ inputs.failures }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Type check
+        run: |
+          printf '%s(3,7): error %s: Type string is not assignable to type number.\n' src/index.ts TS2322
+          exit 2
+
+  missing-tool:
+    needs: prepare
+    if: ${{ inputs.failures }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run a tool that is not installed
+        run: mitoshi-e2e-missing-tool --version
+
+  oom-kill:
+    needs: prepare
+    if: ${{ inputs.failures }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Simulated out-of-memory kill
+        run: sh -c 'kill -9 $$'
+
+  flaky:
+    needs: prepare
+    if: ${{ inputs.failures }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Flaky check
+        env:
+          ATTEMPT: ${{ github.run_attempt }}
+        run: |
+          if [ "$ATTEMPT" = "1" ]; then
+            echo "fails on the first attempt only"
+            exit 1
+          fi
+          echo "passes on attempt $ATTEMPT"
+
+  failfast:
+    name: failfast (${{ matrix.member }})
+    needs: prepare
+    if: ${{ inputs.failures }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: true
+      matrix:
+        member: [boom, slow]
+    steps:
+      - name: Run member
+        env:
+          MEMBER: ${{ matrix.member }}
+        run: |
+          if [ "$MEMBER" = "boom" ]; then
+            sleep 6
+            exit 1
+          fi
+          sleep 120
 
   oidc-self-test:
     runs-on: ubuntu-latest
@@ -130,3 +302,26 @@ jobs:
         uses: ./action
         with:
           command: stop
+
+  ci-ok:
+    needs:
+      - shards
+      - burn
+      - profile
+      - go-test-fail
+      - lint-fail
+      - tsc-fail
+      - missing-tool
+      - oom-kill
+      - flaky
+      - failfast
+      - oidc-self-test
+      - darwin
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All checks succeeded
+        env:
+          BAD: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: test "$BAD" = "false"
