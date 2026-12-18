@@ -1,0 +1,139 @@
+import { useState } from 'react'
+import { bytes, clock, pct } from '../../lib/format'
+import type { Sample, StepView } from '../../model/types'
+import { Empty } from '../../ui'
+
+const W = 600
+const H = 180
+const PAD = { t: 10, r: 8, b: 20, l: 30 }
+
+type Pt = { x: number; cpu: number; mem: number; io: number; s: Sample }
+
+export const Footprint = ({
+  samples,
+  steps,
+  hasSampler,
+}: {
+  samples: Sample[]
+  steps: StepView[]
+  hasSampler: boolean
+}) => {
+  const [hover, setHover] = useState<number | null>(null)
+  if (!hasSampler)
+    return (
+      <Empty title="No runner samples for this run">
+        Add the versatile-actions step to the job to see CPU, memory, disk and pressure per step, live.
+      </Empty>
+    )
+  if (samples.length < 2)
+    return <Empty title="Waiting for samples">The sampler reports every few seconds.</Empty>
+  const t0 = Date.parse(samples[0]?.t ?? '')
+  const t1 = Date.parse(samples[samples.length - 1]?.t ?? '')
+  const span = Math.max(1, t1 - t0)
+  const iw = W - PAD.l - PAD.r
+  const ih = H - PAD.t - PAD.b
+  const X = (t: number) => PAD.l + ((t - t0) / span) * iw
+  const Y = (v: number) => PAD.t + ih - (Math.max(0, Math.min(100, v)) / 100) * ih
+  const pts: Pt[] = samples.map((s) => ({
+    x: X(Date.parse(s.t)),
+    cpu: s.cpu_pct,
+    mem: s.mem_total > 0 ? (100 * s.mem_used) / s.mem_total : 0,
+    io: s.cpu_iowait,
+    s,
+  }))
+  const line = (k: 'cpu' | 'mem' | 'io') =>
+    pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)},${Y(p[k]).toFixed(1)}`).join('')
+  const area = (k: 'cpu' | 'mem') =>
+    `${line(k)}L${pts[pts.length - 1]?.x.toFixed(1)},${PAD.t + ih}L${pts[0]?.x.toFixed(1)},${PAD.t + ih}Z`
+  const bands = steps
+    .filter((s) => s.started_at)
+    .map((s) => {
+      const a = X(Date.parse(s.started_at ?? ''))
+      const b = s.completed_at ? X(Date.parse(s.completed_at)) : X(t1)
+      return { s, a: Math.max(PAD.l, a), b: Math.min(W - PAD.r, b) }
+    })
+    .filter((b) => b.b - b.a > 0.5)
+  const h = hover !== null ? pts[hover] : undefined
+  const onMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const x = ((e.clientX - r.left) / r.width) * W
+    let best = 0
+    for (let i = 1; i < pts.length; i++)
+      if (Math.abs((pts[i]?.x ?? 0) - x) < Math.abs((pts[best]?.x ?? 0) - x)) best = i
+    setHover(best)
+  }
+  const hoverStep = h ? bands.find((b) => h.x >= b.a && h.x <= b.b)?.s : undefined
+  return (
+    <figure className="fp-chart">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        aria-label="CPU, memory and I/O wait over the job, with step boundaries"
+        onPointerMove={onMove}
+        onPointerLeave={() => setHover(null)}
+      >
+        {bands.map((b, i) => (
+          <rect
+            key={b.s.number}
+            x={b.a}
+            y={PAD.t}
+            width={b.b - b.a}
+            height={ih}
+            className={`fp-band${i % 2 ? ' is-odd' : ''}${b.s.footprint?.saturation ? ` is-sat-${b.s.footprint.saturation}` : ''}`}
+          />
+        ))}
+        {[0, 50, 100].map((v) => (
+          <g key={v}>
+            <line x1={PAD.l} x2={W - PAD.r} y1={Y(v)} y2={Y(v)} className="fp-grid" />
+            <text x={PAD.l - 6} y={Y(v) + 3} className="fp-tick" textAnchor="end">
+              {v}%
+            </text>
+          </g>
+        ))}
+        <line x1={PAD.l} x2={W - PAD.r} y1={Y(90)} y2={Y(90)} className="fp-limit" />
+        <path d={area('mem')} className="fp-mem-area" />
+        <path d={area('cpu')} className="fp-cpu-area" />
+        <path d={line('mem')} className="fp-mem" />
+        <path d={line('cpu')} className="fp-cpu" />
+        <path d={line('io')} className="fp-io" />
+        <text x={PAD.l} y={H - 4} className="fp-tick">
+          {clock(samples[0]?.t ?? '')}
+        </text>
+        <text x={W - PAD.r} y={H - 4} className="fp-tick" textAnchor="end">
+          {clock(samples[samples.length - 1]?.t ?? '')}
+        </text>
+        {h ? (
+          <g>
+            <line x1={h.x} x2={h.x} y1={PAD.t} y2={PAD.t + ih} className="fp-cursor" />
+            <circle cx={h.x} cy={Y(h.cpu)} r={3} className="fp-dot-cpu" />
+            <circle cx={h.x} cy={Y(h.mem)} r={3} className="fp-dot-mem" />
+          </g>
+        ) : null}
+      </svg>
+      <figcaption className="fp-legend">
+        {h ? (
+          <span className="fp-readout mono">
+            {clock(h.s.t)} · {hoverStep ? hoverStep.name : ''} · cpu {pct(h.cpu)} · mem {bytes(h.s.mem_used)}{' '}
+            ({pct(h.mem)}) · iowait {pct(h.io, 1)}
+            {h.s.top?.[0] ? ` · top ${h.s.top[0].name}` : ''}
+          </span>
+        ) : (
+          <>
+            <span>
+              <i className="swatch swatch-cpu" /> CPU
+            </span>
+            <span>
+              <i className="swatch swatch-mem" /> memory
+            </span>
+            <span>
+              <i className="swatch swatch-io" /> I/O wait
+            </span>
+            <span>
+              <i className="swatch swatch-limit" /> 90% saturation line
+            </span>
+          </>
+        )}
+      </figcaption>
+    </figure>
+  )
+}
