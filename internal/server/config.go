@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -26,6 +27,19 @@ type Config struct {
 	GitHub         GitHubConfig    `json:"github"`
 	SessionKeyEnv  string          `json:"session_key_env"`
 	OIDC           OIDCConfig      `json:"oidc"`
+	Identity       IdentityConfig  `json:"identity"`
+	PolicyFile     string          `json:"policy_file"`
+}
+
+// IdentityConfig selects how people sign in: GitHub OAuth, or a generic OIDC provider linked to a GitHub login.
+type IdentityConfig struct {
+	Provider        string   `json:"provider"`
+	Issuer          string   `json:"issuer"`
+	ClientID        string   `json:"client_id"`
+	ClientSecretEnv string   `json:"client_secret_env"`
+	GroupsClaim     string   `json:"groups_claim"`
+	Scopes          []string `json:"scopes"`
+	SCIMTokenEnv    string   `json:"scim_token_env"`
 }
 
 // RetentionConfig sets how many days samples and analyses are kept.
@@ -56,6 +70,8 @@ type Secrets struct {
 	Webhook      []byte
 	Session      []byte
 	ClientSecret string
+	IDPSecret    string
+	SCIMToken    string
 }
 
 var envName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
@@ -79,6 +95,15 @@ func ParseConfig(r io.Reader) (Config, error) {
 	}
 	if c.RetentionDays.Analyses == 0 {
 		c.RetentionDays.Analyses = 365
+	}
+	if c.Identity.Provider == "" {
+		c.Identity.Provider = "github"
+	}
+	if c.Identity.GroupsClaim == "" {
+		c.Identity.GroupsClaim = "groups"
+	}
+	if len(c.Identity.Scopes) == 0 {
+		c.Identity.Scopes = []string{"openid", "email", "profile"}
 	}
 	if c.OIDC.Issuer == "" {
 		c.OIDC.Issuer = defaultIssuer
@@ -140,8 +165,43 @@ func (c Config) validate() error {
 	if iu, err := url.Parse(c.OIDC.Issuer); err != nil || iu.Scheme != "https" || iu.Host == "" {
 		return errors.New("config: oidc.issuer must be an https URL")
 	}
+	if err := c.Identity.validate(c.PolicyFile); err != nil {
+		return err
+	}
 	if c.RetentionDays.Samples < 1 || c.RetentionDays.Analyses < 1 {
 		return errors.New("config: retention_days must be positive")
+	}
+	return nil
+}
+
+func (i IdentityConfig) validate(policyFile string) error {
+	switch i.Provider {
+	case "github":
+		if i.SCIMTokenEnv != "" {
+			return errors.New("config: identity.scim_token_env needs provider oidc")
+		}
+		return nil
+	case "oidc":
+	default:
+		return errors.New("config: identity.provider must be github or oidc")
+	}
+	if iu, err := url.Parse(i.Issuer); err != nil || iu.Scheme != "https" || iu.Host == "" {
+		return errors.New("config: identity.issuer must be an https URL")
+	}
+	if i.ClientID == "" {
+		return errors.New("config: identity.client_id is required")
+	}
+	if !envName.MatchString(i.ClientSecretEnv) {
+		return errors.New("config: identity.client_secret_env must name an environment variable, never hold the secret")
+	}
+	if i.SCIMTokenEnv != "" && !envName.MatchString(i.SCIMTokenEnv) {
+		return errors.New("config: identity.scim_token_env must name an environment variable, never hold the secret")
+	}
+	if !slices.Contains(i.Scopes, "openid") {
+		return errors.New("config: identity.scopes must include openid")
+	}
+	if policyFile == "" {
+		return errors.New("config: policy_file is required with provider oidc (deny by default)")
 	}
 	return nil
 }
@@ -188,7 +248,21 @@ func (c Config) Resolve(getenv func(string) string) (Secrets, error) {
 	if err != nil {
 		return s, err
 	}
-	return Secrets{Webhook: []byte(w), Session: []byte(k), ClientSecret: cs}, nil
+	out := Secrets{Webhook: []byte(w), Session: []byte(k), ClientSecret: cs}
+	if c.Identity.Provider == "oidc" {
+		if out.IDPSecret, err = read(c.Identity.ClientSecretEnv); err != nil {
+			return s, err
+		}
+		if c.Identity.SCIMTokenEnv != "" {
+			if out.SCIMToken, err = read(c.Identity.SCIMTokenEnv); err != nil {
+				return s, err
+			}
+			if len(out.SCIMToken) < 32 {
+				return s, fmt.Errorf("config: %s must hold at least 32 bytes", c.Identity.SCIMTokenEnv)
+			}
+		}
+	}
+	return out, nil
 }
 
 func webBase(apiURL string) string {

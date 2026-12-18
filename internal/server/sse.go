@@ -48,7 +48,7 @@ func writeEvent(w http.ResponseWriter, ev model.Event) error {
 func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo := q.Get("repo")
-	if !s.authorize(w, r, repo) {
+	if !s.authorize(w, r, repo, ActionReadRuns, ActionReadSamples, ActionReadAnalysis) {
 		return
 	}
 	var id int64

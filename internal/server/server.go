@@ -41,6 +41,8 @@ type Deps struct {
 	Now           func() time.Time
 	Logger        *slog.Logger
 	RateRemaining func() int
+	LocalStore    model.Store
+	ExtraRepos    func() []string
 }
 
 // Options select the mode and the security posture of a Server.
@@ -54,10 +56,13 @@ type Options struct {
 	Auth           *Auth
 	Authz          Authorizer
 	OIDC           *OIDCVerifier
+	Policy         *Policy
+	SCIMToken      string
 	TrustedProxies []netip.Prefix
 	SecureCookies  bool
 	PingEvery      time.Duration
 	MaxStreams     int
+	LocalRuns      bool
 }
 
 // Server is the HTTP surface of versatile-actions.
@@ -100,7 +105,7 @@ func New(deps Deps, opt Options) *Server {
 	s := &Server{
 		deps:       deps,
 		opt:        opt,
-		repos:      newAllowlist(opt.Repos),
+		repos:      newAllowlist(allowedPatterns(opt)),
 		ui:         &staticHandler{fsys: deps.UI},
 		deliveries: newLRU(10000),
 		limiter:    newLimiter(10, 20, deps.Now),
@@ -112,6 +117,13 @@ func New(deps Deps, opt Options) *Server {
 		s.gate = newAccessGate(opt.AccessToken, opt.SecureCookies)
 	}
 	return s
+}
+
+func allowedPatterns(opt Options) []string {
+	if !opt.LocalRuns {
+		return opt.Repos
+	}
+	return append(append([]string(nil), opt.Repos...), "local/*")
 }
 
 type discard struct{}
@@ -136,6 +148,14 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("GET /auth/login", s.handleLogin)
 		mux.HandleFunc("GET /auth/callback", s.handleCallback)
 		mux.HandleFunc("POST /auth/logout", s.handleLogout)
+		mux.HandleFunc("GET /api/admin/audit", s.handleAdminAudit)
+		if s.opt.Auth.IDP != nil {
+			mux.HandleFunc("GET /auth/link", s.handleLink)
+			mux.HandleFunc("GET /auth/link/callback", s.handleLinkCallback)
+		}
+	}
+	if s.opt.SCIMToken != "" && s.opt.Auth != nil {
+		mux.HandleFunc("DELETE /scim/v2/Users/{id}", s.handleSCIMDelete)
 	}
 	mux.Handle("GET /", s.ui)
 	var h http.Handler = mux
@@ -145,13 +165,22 @@ func (s *Server) Handler() http.Handler {
 	if s.opt.HostPort != "" {
 		h = hostGuard(s.opt.HostPort, h)
 	}
+	if s.opt.LocalRuns {
+		h = normalizeLocalRepo(h)
+	}
 	h = s.instrument(h)
 	return secureHeaders(h)
 }
 
 var repoPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 
-func validRepo(repo string) bool { return len(repo) <= 140 && repoPattern.MatchString(repo) }
+func validRepo(repo string) bool {
+	if len(repo) > 140 || !repoPattern.MatchString(repo) {
+		return false
+	}
+	owner, name, _ := strings.Cut(repo, "/")
+	return owner != "." && owner != ".." && name != "." && name != ".."
+}
 
 type allowlist struct {
 	exact  map[string]struct{}

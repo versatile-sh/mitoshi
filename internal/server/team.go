@@ -20,6 +20,8 @@ import (
 	"github.com/versatile-sh/versatile-actions/internal/store"
 )
 
+const expandEvery = 15 * time.Second
+
 func newLogger(w io.Writer) *slog.Logger {
 	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo}))
 }
@@ -138,14 +140,14 @@ func expandRepos(ctx context.Context, c *github.Client, patterns []string) ([]st
 	return out, nil
 }
 
-func retain(ctx context.Context, st model.Store, days int, log *slog.Logger) {
+func retain(ctx context.Context, st model.Store, ret store.Retention, log *slog.Logger, now func() time.Time) {
 	run := func() {
-		n, err := st.Prune(ctx, time.Now().Add(-time.Duration(days)*24*time.Hour))
+		n, err := ret.Apply(ctx, st, now())
 		if err != nil {
-			log.Warn("prune failed", "err", err.Error())
+			log.Warn("retention failed", "err", err.Error())
 			return
 		}
-		log.Info("pruned", "rows", n)
+		log.Info("retention applied", "rows", n)
 	}
 	run()
 	t := time.NewTicker(24 * time.Hour)
@@ -158,6 +160,24 @@ func retain(ctx context.Context, st model.Store, days int, log *slog.Logger) {
 			run()
 		}
 	}
+}
+
+func retentionOf(c RetentionConfig) store.Retention {
+	return store.Retention{
+		Samples:  time.Duration(c.Samples) * 24 * time.Hour,
+		Analyses: time.Duration(c.Analyses) * 24 * time.Hour,
+	}
+}
+
+func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) {
+	if cfg.Identity.Provider != "oidc" {
+		return
+	}
+	auth.IDP = &IDP{
+		Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
+		PublicURL: cfg.PublicURL, GroupsClaim: cfg.Identity.GroupsClaim, Scopes: cfg.Identity.Scopes,
+	}
+	auth.StaticLinks = policy.Links
 }
 
 // MainServer runs the team server with webhooks, storage and access control.
@@ -207,17 +227,34 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	eng := engine.New(src, src)
 	eng.Store = st
 	poller := live.New(live.Options{Repos: repos, Source: src, Engine: eng})
+	hub := newFleet(poller, repos, func(repo string) pollerHub {
+		e := engine.New(src, src)
+		e.Store = st
+		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e})
+	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	auth := &Auth{
 		Key: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
 		PublicURL: cfg.PublicURL, WebBase: webBase(cfg.GitHub.APIURL), Secure: secure,
 		NewClient: func(token string) RepoReader { return github.NewClient(token, cfg.GitHub.APIURL) },
 	}
-	srv := New(Deps{Hub: poller, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log}, Options{
+	var policy *Policy
+	if cfg.PolicyFile != "" {
+		if policy, err = LoadPolicy(cfg.PolicyFile); err != nil {
+			say(stderr, "versatile-actions:", err)
+			return 2
+		}
+	}
+	newIdentity(cfg, secrets, policy, auth)
+	opt := Options{
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
-		TrustedProxies: proxies, SecureCookies: secure,
-	})
+		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken,
+	}
+	if policy != nil {
+		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
+	}
+	srv := New(Deps{Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos}, opt)
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		say(stderr, "versatile-actions:", err)
@@ -225,7 +262,15 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	say(stdout, "versatile-actions server listening on", ln.Addr().String())
 	go func() { _ = poller.Run(ctx) }()
-	go retain(ctx, st, cfg.RetentionDays.Analyses, log)
+	go hub.Run(ctx)
+	follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
+		c, err := src.apiClient(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return expandRepos(ctx, c, cfg.Repos)
+	}, hub.Add, log)
+	go retain(ctx, st, retentionOf(cfg.RetentionDays), log, time.Now)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "versatile-actions:", err)
 		return 1

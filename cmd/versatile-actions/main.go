@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"syscall"
 
+	"github.com/versatile-sh/versatile-actions/internal/local"
 	"github.com/versatile-sh/versatile-actions/internal/mcp"
 	"github.com/versatile-sh/versatile-actions/internal/report"
 	"github.com/versatile-sh/versatile-actions/internal/sampler"
@@ -31,6 +32,7 @@ func commands() []command {
 		{"server", "team server: webhooks, GitHub App, storage, access control", server.MainServer},
 		{"analyze", "analyze one run and print JSON or Markdown", report.Main},
 		{"sample", "sample the runner inside a job and relay it live", sampler.Main},
+		{"run", "run commands or a workflow job locally and record them", local.Main},
 		{"mcp", "MCP server on stdio for agents", mcp.Main},
 		{"tui", "terminal dashboard for one or more repositories or one run", tui.Main},
 	}

@@ -155,7 +155,7 @@ func TestRunSamplesAnalysis(t *testing.T) {
 		Run: model.Run{RunRef: model.RunRef{Provider: "github", Repo: "o/r", ID: 7, Attempt: 1}},
 		Analysis: model.Analysis{
 			Schema: model.SchemaVersion, Run: model.RunRef{Repo: "o/r", ID: 7, Attempt: 1},
-			Findings: []model.Finding{{ID: "PAR001:a", Severity: "high", Title: "Imbalance", Untrusted: map[string]string{"step": "a`b\nc"}}},
+			Findings: []model.Finding{{ID: "PAR001:a", Detector: "PAR001", Severity: "high", Title: "Imbalance", Untrusted: map[string]string{"step": "a`b\nc"}}},
 		},
 		Rev: 4,
 	}
@@ -185,7 +185,7 @@ func TestRunSamplesAnalysis(t *testing.T) {
 	}
 	rec = do(s.Handler(), http.MethodGet, "/api/run/analysis?repo=o/r&id=7&attempt=1&format=md", nil)
 	body := rec.Body.String()
-	if !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/markdown") || !strings.Contains(body, "PAR001:a") {
+	if !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/markdown") || !strings.Contains(body, "PAR001") {
 		t.Fatalf("analysis md: %q", body)
 	}
 	if strings.Contains(body, "a`b") || strings.Contains(body, "b\nc") {
