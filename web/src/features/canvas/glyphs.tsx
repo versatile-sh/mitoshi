@@ -12,6 +12,9 @@ export type GlyphName =
   | 'flow-down'
   | 'collapse-all'
   | 'no-samples'
+  | 'canvas'
+  | 'fullscreen'
+  | 'exit-full'
 
 const paths: Record<GlyphName, ReactNode> = {
   plus: <path d="M8 3.5v9M3.5 8h9" />,
@@ -49,6 +52,16 @@ const paths: Record<GlyphName, ReactNode> = {
   ),
   'collapse-all': <path d="M4 6.5l4-4 4 4M4 13l4-4 4 4" />,
   'no-samples': <path d="M1.5 8.5h2.5M6.75 8.5h2.5M12 8.5h2.5" />,
+  canvas: (
+    <>
+      <rect x="1.5" y="6" width="4" height="4" rx="1" />
+      <rect x="10.5" y="2" width="4" height="4" rx="1" />
+      <rect x="10.5" y="10" width="4" height="4" rx="1" />
+      <path d="M5.5 8H8M8 8V4h2.5M8 8v4h2.5" />
+    </>
+  ),
+  fullscreen: <path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" />,
+  'exit-full': <path d="M13.5 6.5h-4v-4M9.5 6.5l4-4M2.5 9.5h4v4M6.5 9.5l-4 4" />,
 }
 
 export const Glyph = ({ name, size = 16 }: { name: GlyphName; size?: number }) => (

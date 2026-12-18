@@ -3,6 +3,7 @@ import { duration, relative, signedPct } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary, Trend } from '../../model/types'
 import { Icon, Meter, SeverityBadge, StatusIcon, Tip } from '../../ui'
+import { CanvasLink } from '../canvas/OpenCanvas'
 
 const TrendDelta = ({ trend }: { trend?: Trend | undefined }) => {
   if (!trend || trend.verdict === 'unknown' || trend.verdict === 'same') return null
@@ -41,6 +42,9 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
               'Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet.',
               'col-findings',
             )}
+            <th scope="col" className="col-act">
+              <span className="visually-hidden">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -111,6 +115,9 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                   ) : (
                     <span className="muted">–</span>
                   )}
+                </td>
+                <td className="col-act">
+                  <CanvasLink run={r} name={r.title || r.workflow} />
                 </td>
               </tr>
             )

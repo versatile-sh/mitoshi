@@ -5,6 +5,7 @@ import type { RunSummary } from '../../model/types'
 import { Cell, ErrorState, Icon, Skeleton, StatusIcon, useFirstLoad } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures, slowestPipelines } from '../fleet/derive'
+import { CanvasLink } from '../canvas/OpenCanvas'
 import { NothingInRange } from '../onboarding/empty'
 
 const LIMIT = 6
@@ -69,6 +70,9 @@ export const RecentFailures = () => {
                 <th scope="col" className="col-num">
                   When
                 </th>
+                <th scope="col" className="col-act">
+                  <span className="visually-hidden">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -84,6 +88,9 @@ export const RecentFailures = () => {
                     <Owner repo={r.repo} tab="failures" />
                   </td>
                   <td className="col-num mono">{relative(r.created_at, now)}</td>
+                  <td className="col-act">
+                    <CanvasLink run={r} name={r.title || r.workflow} />
+                  </td>
                 </tr>
               ))}
             </tbody>

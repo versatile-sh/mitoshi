@@ -17,6 +17,7 @@ export const PAD = 40
 export const FRAME_HEAD = 30
 export const FRAME_PAD = 12
 export const STACK = 8
+export const DOWN_GAP = 72
 const RADIUS = 10
 
 export type LayoutNode = { id: string; group?: string }
@@ -28,6 +29,7 @@ export type LayoutInput = {
   edges: LayoutEdge[]
   expanded: ReadonlySet<string>
   sub?: SubFlowInput | null
+  flow?: SubDir
 }
 
 export type Placed = {
@@ -72,6 +74,14 @@ const link = (x1: number, y1: number, x2: number, y2: number): string => {
   const s = y2 > y1 ? 1 : -1
   const r = Math.min(RADIUS, Math.abs(y2 - y1) / 2)
   return `M${x1} ${y1}H${mx - r}Q${mx} ${y1} ${mx} ${y1 + s * r}V${y2 - s * r}Q${mx} ${y2} ${mx + r} ${y2}H${x2}`
+}
+
+const linkDown = (x1: number, y1: number, x2: number, y2: number): string => {
+  if (Math.abs(x2 - x1) < 1) return `M${x1} ${y1}V${y2}`
+  const my = y2 - DOWN_GAP / 2
+  const s = x2 > x1 ? 1 : -1
+  const r = Math.min(RADIUS, Math.abs(x2 - x1) / 2)
+  return `M${x1} ${y1}V${my - r}Q${x1} ${my} ${x1 + s * r} ${my}H${x2 - s * r}Q${x2} ${my} ${x2} ${my + r}V${y2}`
 }
 
 const reachable = (adj: Map<string, string[]>, from: string, to: string, skipDirect: boolean): boolean => {
@@ -241,7 +251,85 @@ const subGeometry = (sub: SubFlowInput): SubGeo => {
   }
 }
 
-export const buildLayout = ({ nodes, edges, expanded, sub = null }: LayoutInput): Layout => {
+type Extent = (id: string) => { w: number; h: number }
+type RowPlacement = { frames: Frame[]; width: number; height: number }
+
+const placeRows = (
+  sorted: string[][],
+  items: Map<string, Placed>,
+  extent: Extent,
+  card: { owner: string; x: number; y: number } | null,
+): RowPlacement => {
+  const groupOf = (id: string): string | undefined =>
+    items.get(id)?.kind === 'node' ? items.get(id)?.group : undefined
+  const widths = sorted.map((row) => {
+    let x = 0
+    let prev: string | undefined
+    row.forEach((id, i) => {
+      const g = groupOf(id)
+      if (g !== prev) x += prev ? FRAME_PAD : 0
+      if (i > 0) x += ROW_GAP
+      if (g !== prev && g) x += FRAME_PAD
+      x += extent(id).w
+      prev = g
+    })
+    return x + (prev ? FRAME_PAD : 0)
+  })
+  const total = Math.max(NODE_W, ...widths)
+  const heads = sorted.map((row) => (row.some((id) => groupOf(id) !== undefined) ? FRAME_HEAD : 0))
+  const frames: Frame[] = []
+  let top = PAD
+  sorted.forEach((row, ri) => {
+    const head = heads[ri] ?? 0
+    let x = PAD + (total - (widths[ri] ?? 0)) / 2
+    let prev: string | undefined
+    let start = 0
+    let tall = 0
+    let deep = 0
+    const close = () => {
+      if (prev)
+        frames.push({
+          id: `${groupId(prev)}@${ri}`,
+          group: prev,
+          x: start,
+          y: top,
+          w: x - start + FRAME_PAD,
+          h: head + tall + FRAME_PAD,
+        })
+    }
+    row.forEach((id, i) => {
+      const it = items.get(id)
+      if (!it) return
+      const g = groupOf(id)
+      if (g !== prev) {
+        close()
+        if (prev) x += FRAME_PAD
+        if (i > 0) x += ROW_GAP
+        if (g) {
+          start = x
+          x += FRAME_PAD
+          tall = 0
+        }
+      } else if (i > 0) x += ROW_GAP
+      const ext = extent(id)
+      const own = card && id === card.owner ? card : { x: 0, y: 0 }
+      it.depth = ri
+      it.bounds = { x, y: top + head, w: ext.w, h: ext.h }
+      it.x = x + own.x
+      it.y = top + head + own.y
+      x += ext.w
+      tall = Math.max(tall, ext.h)
+      deep = Math.max(deep, ext.h)
+      prev = g
+    })
+    close()
+    top += head + Math.max(NODE_H, deep) + (head > 0 ? FRAME_PAD : 0) + DOWN_GAP
+  })
+  return { frames, width: PAD * 2 + total, height: top - DOWN_GAP + PAD }
+}
+
+export const buildLayout = ({ nodes, edges, expanded, sub = null, flow = 'right' }: LayoutInput): Layout => {
+  const down = flow === 'down'
   const sizes = new Map<string, number>()
   for (const n of nodes) if (n.group) sizes.set(n.group, (sizes.get(n.group) ?? 0) + 1)
 
@@ -328,8 +416,7 @@ export const buildLayout = ({ nodes, edges, expanded, sub = null }: LayoutInput)
   })
 
   const geo = sub && items.get(sub.node)?.kind === 'node' ? subGeometry(sub) : null
-  const extent = (id: string): { w: number; h: number } =>
-    geo && id === sub?.node ? { w: geo.w, h: geo.h } : { w: NODE_W, h: NODE_H }
+  const extent: Extent = (id) => (geo && id === sub?.node ? { w: geo.w, h: geo.h } : { w: NODE_W, h: NODE_H })
 
   const colW = sorted.map((col) => Math.max(NODE_W, ...col.map((id) => extent(id).w)))
   const colX = colW.map((_, ci) => PAD + colW.slice(0, ci).reduce((n, w) => n + w + COL_GAP, 0))
@@ -355,7 +442,13 @@ export const buildLayout = ({ nodes, edges, expanded, sub = null }: LayoutInput)
   const regions: Region[] = []
   const subEdges: PlacedEdge[] = []
 
-  sorted.forEach((col, ci) => {
+  const rowsPlaced = down
+    ? placeRows(sorted, items, extent, geo && sub ? { owner: sub.node, ...geo.card } : null)
+    : null
+  if (rowsPlaced) frames.push(...rowsPlaced.frames)
+
+  const columnPass = rowsPlaced ? [] : sorted
+  columnPass.forEach((col, ci) => {
     const x = colX[ci] ?? PAD
     const cw = colW[ci] ?? NODE_W
     let y = PAD + (total - (heights[ci] ?? 0)) / 2
@@ -432,17 +525,17 @@ export const buildLayout = ({ nodes, edges, expanded, sub = null }: LayoutInput)
     const a = get(e.from)
     const b = get(e.to)
     if (!a || !b) continue
-    const port =
-      geo && a.id === sub?.node
+    const stack = a.kind === 'group' ? STACK : 0
+    const owner = geo && a.id === sub?.node
+    const port = down
+      ? { x: a.x + a.w / 2, y: owner ? a.bounds.y + a.bounds.h : a.y + a.h + stack }
+      : owner
         ? { x: a.bounds.x + geo.out.x, y: a.bounds.y + geo.out.y }
-        : { x: a.x + a.w + (a.kind === 'group' ? STACK : 0), y: a.y + a.h / 2 }
-    placedEdges.push({
-      id: `${e.from}>${e.to}`,
-      from: e.from,
-      to: e.to,
-      d: link(Math.round(port.x), Math.round(port.y), Math.round(b.x), Math.round(b.y + b.h / 2)),
-      sub: false,
-    })
+        : { x: a.x + a.w + stack, y: a.y + a.h / 2 }
+    const d = down
+      ? linkDown(Math.round(port.x), Math.round(port.y), Math.round(b.x + b.w / 2), Math.round(b.y))
+      : link(Math.round(port.x), Math.round(port.y), Math.round(b.x), Math.round(b.y + b.h / 2))
+    placedEdges.push({ id: `${e.from}>${e.to}`, from: e.from, to: e.to, d, sub: false })
   }
 
   const cols = Math.max(1, sorted.length)
@@ -453,14 +546,16 @@ export const buildLayout = ({ nodes, edges, expanded, sub = null }: LayoutInput)
     steps: placedSteps,
     profiles: placedProfiles,
     regions,
-    width: PAD * 2 + (colW.reduce((n, w) => n + w, 0) || NODE_W) + (cols - 1) * COL_GAP,
-    height: PAD * 2 + total,
+    width: rowsPlaced
+      ? rowsPlaced.width
+      : PAD * 2 + (colW.reduce((n, w) => n + w, 0) || NODE_W) + (cols - 1) * COL_GAP,
+    height: rowsPlaced ? rowsPlaced.height : PAD * 2 + total,
   }
 }
 
 export type Box = Rect & { id: string }
 
-export const neighbor = (items: Box[], from: string, dir: Direction): string | null => {
+const across = (items: Box[], from: string, dir: Direction): string | null => {
   const cur = items.find((i) => i.id === from)
   if (!cur) return items[0]?.id ?? null
   const cy = cur.y + cur.h / 2
@@ -479,3 +574,10 @@ export const neighbor = (items: Box[], from: string, dir: Direction): string | n
   }
   return best?.id ?? null
 }
+
+const transposed: Record<Direction, Direction> = { left: 'up', right: 'down', up: 'left', down: 'right' }
+
+const swapAxes = (b: Box): Box => ({ id: b.id, x: b.y, y: b.x, w: b.h, h: b.w })
+
+export const neighbor = (items: Box[], from: string, dir: Direction, flow: SubDir = 'right'): string | null =>
+  flow === 'down' ? across(items.map(swapAxes), from, transposed[dir]) : across(items, from, dir)
