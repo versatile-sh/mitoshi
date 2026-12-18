@@ -33,6 +33,9 @@ dashboard:
     - { id: trend, type: trend, repo: acme/app, span: 4 }
 
 features: { prs: true, logs: true, diagnosis: true, graph: true }
+
+repos: [acme/app]
+polling: { fast_s: 3, slow_s: 15 }
 ```
 
 ## thresholds
@@ -130,6 +133,20 @@ Headers: `X-Versatile-Event`, `X-Versatile-Delivery` (same value on every retry,
 ```go
 ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Header.Get("X-Versatile-Signature"))
 ```
+
+## repos and polling
+
+`repos` lists the repositories a local `serve` follows at start (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win.
+
+## Settings page and `/api/settings`
+
+The Settings page edits `repos`, `polling`, `thresholds` and `disable` of the file in use and applies them to the running server. Without a file, `serve` creates `$XDG_CONFIG_HOME/mitoshi/mitoshi.yaml` (mode 0600) on the first save. Keys the page does not manage, comments and ordering are kept, and the write is atomic and re-validated.
+
+- `GET /api/settings`: `{mode, writable, read_only_reason, file, file_exists, general{repos, can_follow, polling{fast_s,slow_s,max_s}, history_runs{value,default,min,max}}, detectors[{id,name,enabled,thresholds[{key,default,min,max,min_open,integer,value,custom}]}], data{store{kind,path}, retention|null, caches[{name,entries,ttl_s}]}, tokens{github{source,configured,scopes,scopes_known,rate_remaining,rate_limit,rate_reset_at,error}, ingest{configured,path,can_rotate}}}`. Token values are never returned.
+- `PATCH /api/settings` (JSON): `{general:{repos:{add,remove}, polling:{fast_s,slow_s}, history_runs}, detectors:{ID:{enabled, thresholds:{key:number|null}}}}`; `null` resets a threshold. A new repository is checked against GitHub access first. Errors are `422` problem+json with `errors[{field,message}]`; `409` when the file is read only or managed by the file.
+- `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear`: JSON content type required.
+- Team `server` mode: needs the `admin_settings` action (role `admin`), every change is audited, repository edits are refused and detector edits need an `actions_config` file.
+- `GET /api/integrations`: MCP status, connected clients, setup snippets, GitHub App and webhook status, sinks. `POST /api/mcp/report` takes session reports from `mitoshi mcp` with the ingest bearer token (`--no-report` or an unreachable server turns it off).
 
 ## dashboard and features
 

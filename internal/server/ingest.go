@@ -53,8 +53,7 @@ func (s *Server) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef
 		}
 		return ref, true
 	}
-	if s.opt.IngestToken == "" || tok == "" ||
-		subtle.ConstantTimeCompare([]byte(tok), []byte(s.opt.IngestToken)) != 1 {
+	if !s.ingestTokenOK(r) {
 		writeProblem(w, r, http.StatusUnauthorized, "invalid token")
 		return model.RunRef{}, false
 	}
@@ -135,4 +134,9 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 	s.deps.Hub.Ingest(ref, samples)
 	s.metrics.samples.Add(uint64(len(samples)))
 	writeJSON(w, http.StatusAccepted, map[string]int{"accepted": len(samples)})
+}
+
+func (s *Server) ingestTokenOK(r *http.Request) bool {
+	want, tok := s.ingestToken(), bearer(r)
+	return want != "" && tok != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(want)) == 1
 }

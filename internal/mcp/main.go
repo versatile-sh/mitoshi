@@ -10,6 +10,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 )
@@ -21,14 +22,36 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	apiURL := fs.String("api-url", "", "GitHub API base URL, for GitHub Enterprise Server")
+	server := fs.String("server", "", "loopback mitoshi server that lists this connection (default $MITOSHI_SERVER or "+local.DefaultServer+")")
+	noReport := fs.Bool("no-report", false, "do not tell the local server about this connection")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if err := serve(ctx, os.Stdin, stdout, &githubBackend{apiURL: *apiURL}, version); err != nil {
+	var rep Reporter
+	if !*noReport {
+		endpoint, err := reportEndpoint(*server, os.Getenv)
+		if err != nil {
+			_, _ = fmt.Fprintf(stderr, "mitoshi: mcp: %v\n", err)
+			return 2
+		}
+		rep = NewHTTPReporter(endpoint, func() string { return local.ResolveToken("", os.Getenv, os.ReadFile) }, nil)
+	}
+	if err := serveWith(ctx, os.Stdin, stdout, &githubBackend{apiURL: *apiURL}, version, rep); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: mcp: %v\n", err)
 		return 1
 	}
 	return 0
+}
+
+func reportEndpoint(flagValue string, getenv func(string) string) (string, error) {
+	raw := flagValue
+	if raw == "" {
+		raw = getenv("MITOSHI_SERVER")
+	}
+	if raw == "" {
+		return local.DefaultServer, nil
+	}
+	return local.ValidateServer(raw)
 }
 
 type githubBackend struct {

@@ -56,8 +56,10 @@ Email is used by the policy only when the token carries `email_verified: true`. 
 | --- | --- |
 | `viewer` | `read_runs`, `read_samples`, `read_analysis` |
 | `maintainer` | viewer plus `export` |
-| `admin` | maintainer plus `admin_audit` |
+| `admin` | maintainer plus `admin_audit` and `admin_settings` |
 | `auditor` | `admin_audit` only |
+
+The role `admin` also grants `admin_settings` (`PATCH /api/settings`, token rotation, cache clear).
 
 `"roles": {"admin": ["platform"]}` gives every member of the group `platform` the role `admin`.
 

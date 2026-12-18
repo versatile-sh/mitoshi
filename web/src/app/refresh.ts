@@ -1,3 +1,4 @@
+import { getPrefs } from '../lib/prefs'
 import { replaceSearch, useSearch } from './urlState'
 
 export const refreshIntervals = ['off', '5s', '10s', '30s', '1m'] as const
@@ -25,7 +26,9 @@ export const isRefresh = (v: unknown): v is Refresh => refreshIntervals.some((r)
 
 export const readRefresh = (search: string, fallback: Refresh): Refresh => {
   const v = new URLSearchParams(search).get(PARAM)
-  return isRefresh(v) ? v : fallback
+  if (isRefresh(v)) return v
+  const stored = getPrefs().refresh
+  return isRefresh(stored) ? stored : fallback
 }
 
 export const setRefresh = (r: Refresh): void => replaceSearch((q) => q.set(PARAM, r))

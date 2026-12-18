@@ -10,11 +10,25 @@ export const setTransport = (t: Transport): void => {
 
 export const currentTransport = (): Transport => transport
 
-type Arg = { path: string; params?: Record<string, string | number | undefined> }
+type Arg = {
+  path: string
+  params?: Record<string, string | number | undefined>
+  method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
+  body?: unknown
+}
 
 const raw = fetchBaseQuery({ baseUrl: './', headers: { accept: 'application/json' } })
 
-const baseQuery: BaseQueryFn<Arg> = (arg, api, extra) => raw(transport.url(arg), api, extra)
+const baseQuery: BaseQueryFn<Arg> = (arg, api, extra) =>
+  raw(
+    {
+      url: transport.url(arg),
+      method: arg.method ?? 'GET',
+      ...(arg.body === undefined ? {} : { body: arg.body }),
+    },
+    api,
+    extra,
+  )
 
 export type RunKey = { repo: string; id: number; attempt: number }
 

@@ -19,6 +19,9 @@ const FailuresPage = lazy(() =>
 const InsightsPage = lazy(() =>
   import('../features/insights/InsightsPage').then((m) => ({ default: m.InsightsPage })),
 )
+const IntegrationsPage = lazy(() =>
+  import('../features/integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })),
+)
 const LocalPage = lazy(() => import('../features/local/LocalPage').then((m) => ({ default: m.LocalPage })))
 const LogsPage = lazy(() => import('../features/logs/LogsPage').then((m) => ({ default: m.LogsPage })))
 const PrPage = lazy(() => import('../features/prs/PrPage').then((m) => ({ default: m.PrPage })))
@@ -65,6 +68,8 @@ const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
       return <AccessPage />
     case 'audit':
       return <AuditPage />
+    case 'integrations':
+      return <IntegrationsPage />
     case 'settings':
       return <SettingsPage />
     default:

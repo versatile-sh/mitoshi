@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -63,8 +64,9 @@ type watch struct {
 }
 
 type repoState struct {
-	name  string
-	touch chan struct{}
+	name   string
+	touch  chan struct{}
+	cancel context.CancelFunc
 
 	mu       sync.Mutex
 	runs     []model.RunSummary
@@ -81,8 +83,14 @@ type Poller struct {
 	opt     Options
 	v       viewer
 	samples *sampleStore
-	repos   map[string]*repoState
 	seq     atomic.Int64
+	fast    atomic.Int64
+	slow    atomic.Int64
+
+	mu     sync.RWMutex
+	repos  map[string]*repoState
+	runCtx context.Context
+	loops  sync.WaitGroup
 
 	now          func() time.Time
 	unwatchAfter time.Duration
@@ -110,15 +118,94 @@ func New(opt Options) *Poller {
 		p.v = opt.Engine
 		opt.Engine.Samples = &mergedSamples{pushed: p.samples, inner: opt.Engine.Samples}
 	}
+	p.fast.Store(int64(opt.Fast))
+	p.slow.Store(int64(opt.Slow))
 	for _, r := range opt.Repos {
-		p.repos[r] = &repoState{
-			name:    r,
-			touch:   make(chan struct{}, 1),
-			subs:    make(map[*sub]struct{}),
-			watches: make(map[watchKey]*watch),
-		}
+		p.repos[r] = newRepoState(r)
 	}
 	return p
+}
+
+func newRepoState(name string) *repoState {
+	return &repoState{
+		name:    name,
+		touch:   make(chan struct{}, 1),
+		subs:    make(map[*sub]struct{}),
+		watches: make(map[watchKey]*watch),
+	}
+}
+
+func (p *Poller) repo(name string) *repoState {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.repos[name]
+}
+
+func (p *Poller) startLocked(r *repoState) {
+	ctx, cancel := context.WithCancel(p.runCtx)
+	r.cancel = cancel
+	p.loops.Add(1)
+	go func() {
+		defer p.loops.Done()
+		p.loop(ctx, r)
+	}()
+}
+
+// Follow starts polling repo and reports false when it is already followed; before Run it only registers the repository.
+func (p *Poller) Follow(repo string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, ok := p.repos[repo]; ok {
+		return false
+	}
+	r := newRepoState(repo)
+	p.repos[repo] = r
+	if p.runCtx != nil {
+		p.startLocked(r)
+	}
+	return true
+}
+
+// Unfollow stops polling repo and drops its runs; it reports false when the repository was not followed.
+func (p *Poller) Unfollow(repo string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	r, ok := p.repos[repo]
+	if !ok {
+		return false
+	}
+	delete(p.repos, repo)
+	if r.cancel != nil {
+		r.cancel()
+	}
+	return true
+}
+
+// Followed returns the polled repositories in name order.
+func (p *Poller) Followed() []string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	out := make([]string, 0, len(p.repos))
+	for name := range p.repos {
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// SetIntervals changes the poll intervals of running runs and idle repositories; zero keeps the current value.
+func (p *Poller) SetIntervals(fast, slow time.Duration) {
+	if fast > 0 {
+		p.fast.Store(int64(fast))
+	}
+	if slow > 0 {
+		p.slow.Store(int64(slow))
+	}
+}
+
+// Intervals returns the current fast and slow poll intervals.
+func (p *Poller) Intervals() (fast, slow time.Duration) {
+	return time.Duration(p.fast.Load()), time.Duration(p.slow.Load())
 }
 
 // Run polls until ctx ends.
@@ -126,25 +213,23 @@ func (p *Poller) Run(ctx context.Context) error {
 	if p.opt.Source == nil {
 		return errors.New("live: no source")
 	}
-	var wg sync.WaitGroup
+	p.mu.Lock()
+	p.runCtx = ctx
 	for _, r := range p.repos {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			p.loop(ctx, r)
-		}()
+		p.startLocked(r)
 	}
+	p.mu.Unlock()
 	<-ctx.Done()
-	wg.Wait()
+	p.loops.Wait()
 	return ctx.Err()
 }
 
 func (p *Poller) loop(ctx context.Context, r *repoState) {
 	for {
 		fast := p.cycle(ctx, r)
-		wait := p.opt.Slow
+		wait := time.Duration(p.slow.Load())
 		if fast {
-			wait = p.opt.Fast
+			wait = time.Duration(p.fast.Load())
 		}
 		r.mu.Lock()
 		until := r.until
@@ -353,7 +438,7 @@ func hashView(v model.RunView) ([32]byte, bool) {
 
 // Runs returns the latest runs list of repo.
 func (p *Poller) Runs(repo string) []model.RunSummary {
-	r := p.repos[repo]
+	r := p.repo(repo)
 	if r == nil {
 		return nil
 	}
@@ -377,7 +462,7 @@ func (p *Poller) watchFor(r *repoState, id int64, attempt int) *watch {
 
 // View returns the current view of a run and marks it watched.
 func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
-	r := p.repos[repo]
+	r := p.repo(repo)
 	if r == nil {
 		return model.RunView{}, errors.New("live: repository not polled")
 	}
@@ -402,7 +487,7 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 
 // Subscribe streams events for repo, or for one run when id is not zero; call the func to stop.
 func (p *Poller) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
-	r := p.repos[repo]
+	r := p.repo(repo)
 	s := newSub(repo, id)
 	if r == nil {
 		s.close()
@@ -446,7 +531,7 @@ func (p *Poller) Ingest(ref model.RunRef, samples []model.Sample) {
 		return
 	}
 	p.samples.add(ref, samples)
-	r := p.repos[ref.Repo]
+	r := p.repo(ref.Repo)
 	if r == nil {
 		return
 	}
@@ -462,7 +547,7 @@ func (p *Poller) Ingest(ref model.RunRef, samples []model.Sample) {
 
 // Touch asks for an immediate refresh of a run, for example after a webhook.
 func (p *Poller) Touch(repo string, id int64) {
-	r := p.repos[repo]
+	r := p.repo(repo)
 	if r == nil {
 		return
 	}

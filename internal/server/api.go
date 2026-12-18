@@ -44,7 +44,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"repos":     repos,
 		"user":      user,
 		"linked":    linked,
-		"sampler":   s.opt.IngestToken != "" || s.opt.OIDC != nil,
+		"sampler":   s.ingestToken() != "" || s.opt.OIDC != nil,
 		"features":  ac.Features,
 		"dashboard": ac.Dashboard,
 		"sinks":     maskSinks(ac.Sinks),
@@ -62,7 +62,11 @@ func (s *Server) configRepos() []string {
 			}
 		}
 	}
-	add(s.opt.Repos)
+	if s.settings.canFollow() {
+		add(s.settings.followed())
+	} else {
+		add(s.opt.Repos)
+	}
 	if s.deps.ExtraRepos != nil {
 		add(s.deps.ExtraRepos())
 	}

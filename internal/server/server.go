@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
@@ -47,6 +48,7 @@ type Deps struct {
 	PRs           model.PRSource
 	Workflows     model.WorkflowSource
 	Follow        func(repo string) bool
+	Settings      *SettingsHooks
 }
 
 // Options select the mode and the security posture of a Server.
@@ -85,6 +87,10 @@ type Server struct {
 	prList     *ttlCache[[]model.PRSummary]
 	metaCache  *ttlCache[repoMeta]
 	runCache   *ttlCache[model.Run]
+	settings   *settingsCtl
+	mcpClients *mcpRegistry
+	tokenMu    sync.RWMutex
+	ingestTok  string
 }
 
 // New builds a Server; it panics only when Hub is nil.
@@ -123,7 +129,10 @@ func New(deps Deps, opt Options) *Server {
 		prList:     newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
 		metaCache:  newTTLCache[repoMeta](apiCacheTTL, deps.Now),
 		runCache:   newTTLCache[model.Run](runCacheTTL, deps.Now),
+		mcpClients: newMCPRegistry(deps.Now),
+		ingestTok:  opt.IngestToken,
 	}
+	s.settings = newSettingsCtl(deps.Settings, s.now)
 	if opt.AccessToken != "" {
 		s.gate = newAccessGate(opt.AccessToken, opt.SecureCookies)
 	}
@@ -161,6 +170,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/stream", s.handleStream)
 	mux.HandleFunc("POST /api/webhook", s.handleWebhook)
 	mux.HandleFunc("POST /api/ingest", s.handleIngest)
+	s.registerSettings(mux)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	if s.opt.Auth != nil {
@@ -202,12 +212,13 @@ func validRepo(repo string) bool {
 }
 
 type allowlist struct {
+	mu     *sync.RWMutex
 	exact  map[string]struct{}
 	owners map[string]struct{}
 }
 
 func newAllowlist(patterns []string) allowlist {
-	a := allowlist{exact: map[string]struct{}{}, owners: map[string]struct{}{}}
+	a := allowlist{mu: &sync.RWMutex{}, exact: map[string]struct{}{}, owners: map[string]struct{}{}}
 	for _, p := range patterns {
 		p = strings.ToLower(strings.TrimSpace(p))
 		if owner, ok := strings.CutSuffix(p, "/*"); ok {
@@ -219,7 +230,21 @@ func newAllowlist(patterns []string) allowlist {
 	return a
 }
 
+func (a allowlist) add(repo string) {
+	a.mu.Lock()
+	a.exact[strings.ToLower(repo)] = struct{}{}
+	a.mu.Unlock()
+}
+
+func (a allowlist) remove(repo string) {
+	a.mu.Lock()
+	delete(a.exact, strings.ToLower(repo))
+	a.mu.Unlock()
+}
+
 func (a allowlist) allows(repo string) bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
 	repo = strings.ToLower(repo)
 	if _, ok := a.exact[repo]; ok {
 		return true
