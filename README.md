@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-dark.svg">
-    <img src="docs/assets/banner-hero-light.svg" alt="mitoshi: a live x-ray of GitHub Actions runs. Every job and step with its share of the run, resource use per step, shard balance, trends against history, and findings an AI agent can act on." width="100%">
+    <img src="docs/assets/banner-hero-light.svg" alt="Mitoshi: see every GitHub Actions run, before it ends. A live x-ray with every job and step with its share of the run, resource use per step, shard balance, trends against history, and findings an AI agent can act on." width="100%">
   </picture>
 </p>
 
@@ -18,7 +18,7 @@
   <a href="docs/CONTRACT.md">Contract</a>
 </p>
 
-mitoshi is a live x-ray of GitHub Actions runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on. **It has no published release yet: see [Install](#install).**
+Mitoshi (見通し, Japanese for visibility and foresight) lets you see every GitHub Actions run, before it ends. It is a live x-ray of runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on. **It has no published release yet: see [Install](#install).**
 
 <a id="what-it-is"></a>
 
@@ -27,7 +27,7 @@ mitoshi is a live x-ray of GitHub Actions runs for developers and the agents tha
   <img src="docs/assets/section-what-it-is-light.svg" alt="What it is" width="100%">
 </picture>
 
-mitoshi reads a run while it executes and after it ends, and shows what the GitHub run page does not: the percent of each job a step took, a progress estimate for the step under way, resource use per step, the sibling jobs of a matrix that finish far apart, and the trend of every step against earlier comparable runs. Detectors turn that into deterministic findings, each with its evidence, its baseline and a suggested fix.
+Mitoshi reads a run while it executes and after it ends, and shows what the GitHub run page does not: the percent of each job a step took, a progress estimate for the step under way, resource use per step, the sibling jobs of a matrix that finish far apart, and the trend of every step against earlier comparable runs. Detectors turn that into deterministic findings, each with its evidence, its baseline and a suggested fix.
 
 It does not run anything for you, change your workflows or write to GitHub unless you opt in to a feature that does.
 
@@ -53,7 +53,7 @@ It does not run anything for you, change your workflows or write to GitHub unles
 
 A run page tells you that a step took 14 minutes. It does not tell you what share of the job that was, whether the runner was out of memory or CPU while it ran, whether one shard of the matrix carried the others, or whether the step was already slower last week. Reading logs to answer those is manual and does not scale to a matrix of jobs or to an agent.
 
-mitoshi computes those answers once, from the run, the optional in-job readings and the history of the same workflow, and gives every consumer (dashboard, report, agent) the same view of them.
+Mitoshi computes those answers once, from the run, the optional in-job readings and the history of the same workflow, and gives every consumer (dashboard, report, agent) the same view of them.
 
 <a id="how-it-works"></a>
 
