@@ -69,7 +69,7 @@ func (s *Server) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef
 		writeErr(w, http.StatusForbidden, "repository not allowed")
 		return model.RunRef{}, false
 	}
-	return model.RunRef{Provider: "github", Repo: repo, ID: id, Attempt: attempt}, true
+	return model.RunRef{Provider: providerOf(repo, s.opt.LocalRuns), Repo: repo, ID: id, Attempt: attempt}, true
 }
 
 func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
@@ -120,8 +120,12 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "no samples")
 		return
 	}
-	if s.deps.Store != nil {
-		if err := s.deps.Store.PutSamples(r.Context(), ref, samples); err != nil {
+	st := s.deps.Store
+	if ref.Provider == "local" && s.deps.LocalStore != nil {
+		st = s.deps.LocalStore
+	}
+	if st != nil {
+		if err := st.PutSamples(r.Context(), ref, samples); err != nil {
 			s.log.Warn("store samples failed", "repo", ref.Repo, "run", ref.ID, "err", err.Error())
 		}
 	}

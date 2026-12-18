@@ -19,6 +19,7 @@ import (
 	"github.com/versatile-sh/versatile-actions/internal/engine"
 	"github.com/versatile-sh/versatile-actions/internal/github"
 	"github.com/versatile-sh/versatile-actions/internal/live"
+	"github.com/versatile-sh/versatile-actions/internal/local"
 	"github.com/versatile-sh/versatile-actions/internal/sampler"
 	"github.com/versatile-sh/versatile-actions/internal/store"
 )
@@ -153,28 +154,56 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	defer func() { _ = st.Close() }()
+	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
+	localDSN, err := openStore("file:" + stateDir)
+	if err != nil {
+		say(stderr, "versatile-actions:", err)
+		return 2
+	}
+	lst, err := store.Open(localDSN)
+	if err != nil {
+		say(stderr, "versatile-actions: local store:", err)
+		return 1
+	}
+	defer func() { _ = lst.Close() }()
 	client := github.NewClient(token, f.apiURL)
-	src := github.NewSource(client)
-	samples := sampler.GitHubSamples(client)
+	localSrc := local.NewSourceFromDSN(localDSN)
+	localSamples := local.NewSampleSourceFromDSN(localDSN)
+	src := sourceMux{local: localSrc, remote: github.NewSource(client)}
+	samples := sampleMux{local: localSamples, remote: sampler.GitHubSamples(client)}
 	eng := engine.New(src, samples)
 	eng.Store = st
 	poller := live.New(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow})
+	hub := newFleet(poller, f.repos, func(repo string) pollerHub {
+		e := engine.New(localSrc, localSamples)
+		e.Store = st
+		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: f.fast, Slow: f.slow})
+	})
 	ln, err := net.Listen("tcp", f.addr)
 	if err != nil {
 		say(stderr, "versatile-actions:", err)
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24)}
+	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true}
 	if loopback {
 		opt.HostPort = port
 	} else {
 		opt.AccessToken = randomToken(24)
 	}
 	srv := New(Deps{
-		Hub: poller, Store: st, Source: src, Samples: samples, RateRemaining: client.RateRemaining,
-		Logger: newLogger(stderr),
+		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: client.RateRemaining,
+		Logger: newLogger(stderr), LocalStore: lst, ExtraRepos: hub.Repos,
 	}, opt)
+	log := newLogger(stderr)
+	tokenPath, removeToken, err := publishToken(os.Getenv, os.Getuid(), opt.IngestToken)
+	if err != nil {
+		log.Warn("ingest token file not written", "err", err.Error())
+	} else {
+		defer removeToken()
+		say(stdout, "ingest token file:", tokenPath)
+	}
+	follow(ctx, f.slow, localRepoLister(stateDir), hub.Add, log)
 	base := "http://" + localHost(ln.Addr().String())
 	landing := base + "/" + fragment
 	say(stdout, "versatile-actions listening on", base)
@@ -191,6 +220,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		}
 	}
 	go func() { _ = poller.Run(ctx) }()
+	go hub.Run(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, "", ""); err != nil {
 		say(stderr, "versatile-actions:", err)
 		return 1

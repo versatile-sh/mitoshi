@@ -68,7 +68,7 @@ All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status.
 
 | Method and path | Returns |
 | --- | --- |
-| `GET /api/config` | `{"mode":"local"|"server","repos":[…],"user":…,"sampler":bool}` |
+| `GET /api/config` | `{"mode":"local"|"server","repos":[…],"user":…,"linked":bool,"sampler":bool}`; `repos` is the configured entries plus the repositories followed so far; `linked` is false for an SSO session not yet linked to GitHub |
 | `GET /api/runs?repo=o/r&limit=50&workflow=&branch=` | `[]model.RunSummary`, newest first |
 | `GET /api/run?repo=o/r&id=N&attempt=A` | `model.RunView` |
 | `GET /api/run/samples?repo=o/r&id=N&attempt=A&job=J` | `[]model.Sample` of one job |
@@ -77,7 +77,17 @@ All responses are JSON. Errors are `{"error": "..."}` with a 4xx or 5xx status.
 | `GET /api/stream?repo=o/r[&id=N&attempt=A]` | Server-Sent Events; each message is one `model.Event` as JSON. Without `id`: `runs` events with `[]model.RunSummary`. With `id`: `run.view` events with `model.RunView`. A `: ping` comment every 15 s |
 | `POST /api/webhook` | Server mode only: GitHub webhook, HMAC checked |
 | `POST /api/ingest` | Sampler push: NDJSON of `model.Sample`, `Authorization: Bearer <OIDC token>` in server mode, a per-process random token in local mode |
+| `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout` | Server mode with sessions: GitHub sign-in and sign-out |
+| `GET /auth/link`, `GET /auth/link/callback` | Only with an OIDC identity provider: link the SSO session to a GitHub account so the policy can check repository access |
+| `GET /api/admin/audit` | Audit entries for admins; needs the admin action in the policy |
+| `DELETE /scim/v2/Users/{id}` | Only with a SCIM token: deprovisions a user and ends their sessions; bearer SCIM token |
 | `GET /healthz`, `GET /metrics` | Liveness and Prometheus text |
+
+### Local runs and the token file
+
+`serve` and `watch` read runs recorded by `run` from `local.StateDir` (a `file:` store reopened on every call). Repositories named `local/<name>` go to the local source and local samples; everything else goes to GitHub. The local-run repositories found in that store are followed and re-listed every `--slow` interval, and listed in `/api/config`. Ingest accepts `local/*` in local mode and stamps the run with provider `local`; such samples are also persisted in the local store.
+
+Local mode writes its ingest token to `$XDG_RUNTIME_DIR/versatile-actions/ingest-token` (directory 0700, file 0600), or `<tmp>/versatile-actions-<uid>/ingest-token` when `XDG_RUNTIME_DIR` is unset, and removes it on shutdown. In server mode `owner/*` entries are re-expanded every 15 s; new repositories are followed without a restart.
 
 ## Sample transport
 

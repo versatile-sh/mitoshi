@@ -41,6 +41,8 @@ type Deps struct {
 	Now           func() time.Time
 	Logger        *slog.Logger
 	RateRemaining func() int
+	LocalStore    model.Store
+	ExtraRepos    func() []string
 }
 
 // Options select the mode and the security posture of a Server.
@@ -60,6 +62,7 @@ type Options struct {
 	SecureCookies  bool
 	PingEvery      time.Duration
 	MaxStreams     int
+	LocalRuns      bool
 }
 
 // Server is the HTTP surface of versatile-actions.
@@ -102,7 +105,7 @@ func New(deps Deps, opt Options) *Server {
 	s := &Server{
 		deps:       deps,
 		opt:        opt,
-		repos:      newAllowlist(opt.Repos),
+		repos:      newAllowlist(allowedPatterns(opt)),
 		ui:         &staticHandler{fsys: deps.UI},
 		deliveries: newLRU(10000),
 		limiter:    newLimiter(10, 20, deps.Now),
@@ -114,6 +117,13 @@ func New(deps Deps, opt Options) *Server {
 		s.gate = newAccessGate(opt.AccessToken, opt.SecureCookies)
 	}
 	return s
+}
+
+func allowedPatterns(opt Options) []string {
+	if !opt.LocalRuns {
+		return opt.Repos
+	}
+	return append(append([]string(nil), opt.Repos...), "local/*")
 }
 
 type discard struct{}

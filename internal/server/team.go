@@ -20,6 +20,8 @@ import (
 	"github.com/versatile-sh/versatile-actions/internal/store"
 )
 
+const expandEvery = 15 * time.Second
+
 func newLogger(w io.Writer) *slog.Logger {
 	return slog.New(slog.NewJSONHandler(w, &slog.HandlerOptions{Level: slog.LevelInfo}))
 }
@@ -225,6 +227,11 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	eng := engine.New(src, src)
 	eng.Store = st
 	poller := live.New(live.Options{Repos: repos, Source: src, Engine: eng})
+	hub := newFleet(poller, repos, func(repo string) pollerHub {
+		e := engine.New(src, src)
+		e.Store = st
+		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e})
+	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	auth := &Auth{
 		Key: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
@@ -247,7 +254,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
 	}
-	srv := New(Deps{Hub: poller, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log}, opt)
+	srv := New(Deps{Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos}, opt)
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
 		say(stderr, "versatile-actions:", err)
@@ -255,6 +262,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	say(stdout, "versatile-actions server listening on", ln.Addr().String())
 	go func() { _ = poller.Run(ctx) }()
+	go hub.Run(ctx)
+	follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
+		c, err := src.apiClient(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return expandRepos(ctx, c, cfg.Repos)
+	}, hub.Add, log)
 	go retain(ctx, st, retentionOf(cfg.RetentionDays), log, time.Now)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "versatile-actions:", err)
