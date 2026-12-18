@@ -1,0 +1,12 @@
+{"level":"info","msg":"Using docker host 'unix:///var/run/docker.sock'","time":"2026-12-18T10:00:00Z"}
+{"dryrun":false,"job":"build","jobID":"build","level":"info","matrix":null,"msg":"⭐ Run Set up job","stage":"Main","step":"Set up job","stepID":["--setup-job"],"time":"2026-12-18T10:00:01.000000000Z"}
+{"dryrun":false,"job":"build","jobID":"build","level":"info","matrix":null,"msg":"  ✅  Success - Set up job","stage":"Main","step":"Set up job","stepID":["--setup-job"],"stepResult":"success","time":"2026-12-18T10:00:03.500000000Z"}
+{"dryrun":false,"job":"build","jobID":"build","level":"info","matrix":null,"msg":"⭐ Run Main actions/checkout@v4","stage":"Main","step":"actions/checkout@v4","stepID":["0"],"time":"2026-12-18T10:00:03.600000000Z"}
+{"dryrun":false,"job":"build","jobID":"build","level":"info","matrix":null,"msg":"  ✅  Success - Main actions/checkout@v4","stage":"Main","step":"actions/checkout@v4","stepID":["0"],"stepResult":"success","time":"2026-12-18T10:00:05.100000000Z"}
+{"dryrun":false,"job":"build","jobID":"build","level":"info","matrix":null,"msg":"⭐ Run Main go test ./...","stage":"Main","step":"go test ./...","stepID":["1"],"time":"2026-12-18T10:00:05.200000000Z"}
+{"dryrun":false,"job":"build","jobID":"build","level":"info","matrix":null,"msg":"ok  \tgithub.com/x/y\t0.4s","raw_output":true,"stage":"Main","step":"go test ./...","stepID":["1"],"time":"2026-12-18T10:00:09.000000000Z"}
+{"dryrun":false,"job":"build","jobID":"build","level":"info","matrix":null,"msg":"  ✅  Success - Main go test ./...","stage":"Main","step":"go test ./...","stepID":["1"],"stepResult":"success","time":"2026-12-18T10:00:09.800000000Z"}
+{"dryrun":false,"job":"lint","jobID":"lint","level":"info","matrix":null,"msg":"⭐ Run Main golangci-lint run","stage":"Main","step":"golangci-lint run","stepID":["0"],"time":"2026-12-18T10:00:02.000000000Z"}
+{"dryrun":false,"job":"lint","jobID":"lint","level":"info","matrix":null,"msg":"  ❌  Failure - Main golangci-lint run","stage":"Main","step":"golangci-lint run","stepID":["0"],"stepResult":"failure","time":"2026-12-18T10:00:07.000000000Z"}
+{"dryrun":false,"job":"lint","jobID":"lint","jobResult":"failure","level":"info","matrix":null,"msg":"🏁  Job failed","time":"2026-12-18T10:00:07.100000000Z"}
+{"dryrun":false,"job":"build","jobID":"build","jobResult":"success","level":"info","matrix":null,"msg":"🏁  Job succeeded","time":"2026-12-18T10:00:10.000000000Z"}
