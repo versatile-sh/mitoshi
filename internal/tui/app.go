@@ -157,6 +157,16 @@ func (a *app) fetchPRs() tea.Cmd {
 	src, repos, ctx := a.prs, a.st.repos, a.ctx
 	return func() tea.Msg {
 		out := prsMsg{rows: map[string][]model.PRSummary{}}
+		if b, ok := src.(model.PRBatchSource); ok {
+			for r, res := range b.PullRequestsBatch(ctx, repos, model.PRStateOpen, prLimit) {
+				if res.Err != nil {
+					out.err = res.Err
+					continue
+				}
+				out.rows[r] = res.PRs
+			}
+			return out
+		}
 		for _, r := range repos {
 			rows, err := src.PullRequests(ctx, r, model.PRStateOpen, prLimit)
 			if err != nil {

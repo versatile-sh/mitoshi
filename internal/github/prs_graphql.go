@@ -1,0 +1,251 @@
+package github
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const graphQLRepoChunk = 10
+
+var _ model.PRBatchSource = (*prSource)(nil)
+
+const prFragment = `fragment prs on PullRequestConnection {
+  nodes {
+    number title state isDraft mergedAt url updatedAt
+    author { login }
+    headRefName headRefOid baseRefName
+    commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) {
+      pageInfo { hasNextPage }
+      nodes { __typename ... on CheckRun {
+        databaseId name status conclusion startedAt completedAt detailsUrl permalink
+        checkSuite { app { name slug } }
+        annotations(first: 1) { totalCount }
+      } }
+    } } } } }
+  }
+}`
+
+type gqlCheck struct {
+	Typename    string     `json:"__typename"`
+	DatabaseID  int64      `json:"databaseId"`
+	Name        string     `json:"name"`
+	Status      string     `json:"status"`
+	Conclusion  string     `json:"conclusion"`
+	StartedAt   *time.Time `json:"startedAt"`
+	CompletedAt *time.Time `json:"completedAt"`
+	DetailsURL  string     `json:"detailsUrl"`
+	Permalink   string     `json:"permalink"`
+	CheckSuite  struct {
+		App struct {
+			Name string `json:"name"`
+			Slug string `json:"slug"`
+		} `json:"app"`
+	} `json:"checkSuite"`
+	Annotations struct {
+		TotalCount int `json:"totalCount"`
+	} `json:"annotations"`
+}
+
+type gqlPR struct {
+	Number    int        `json:"number"`
+	Title     string     `json:"title"`
+	State     string     `json:"state"`
+	IsDraft   bool       `json:"isDraft"`
+	MergedAt  *time.Time `json:"mergedAt"`
+	URL       string     `json:"url"`
+	UpdatedAt time.Time  `json:"updatedAt"`
+	Author    *struct {
+		Login string `json:"login"`
+	} `json:"author"`
+	HeadRefName string `json:"headRefName"`
+	HeadRefOid  string `json:"headRefOid"`
+	BaseRefName string `json:"baseRefName"`
+	Commits     struct {
+		Nodes []struct {
+			Commit struct {
+				StatusCheckRollup *struct {
+					Contexts struct {
+						PageInfo struct {
+							HasNextPage bool `json:"hasNextPage"`
+						} `json:"pageInfo"`
+						Nodes []gqlCheck `json:"nodes"`
+					} `json:"contexts"`
+				} `json:"statusCheckRollup"`
+			} `json:"commit"`
+		} `json:"nodes"`
+	} `json:"commits"`
+}
+
+type gqlRepo struct {
+	PullRequests struct {
+		Nodes []gqlPR `json:"nodes"`
+	} `json:"pullRequests"`
+}
+
+func graphQLStates(state string) []string {
+	switch state {
+	case model.PRStateClosed:
+		return []string{"CLOSED", "MERGED"}
+	case "all":
+		return []string{"OPEN", "CLOSED", "MERGED"}
+	}
+	return []string{"OPEN"}
+}
+
+func buildPRQuery(repos []string, state string, limit int) (string, map[string]any) {
+	vars := map[string]any{"limit": limit, "states": graphQLStates(state)}
+	var decl, body strings.Builder
+	for i, repo := range repos {
+		owner, name, _ := strings.Cut(repo, "/")
+		fmt.Fprintf(&decl, "$o%d: String!, $n%d: String!, ", i, i)
+		fmt.Fprintf(&body, "r%d: repository(owner: $o%d, name: $n%d) { pullRequests(first: $limit, states: $states, orderBy: {field: UPDATED_AT, direction: DESC}) { ...prs } }\n", i, i, i)
+		vars[fmt.Sprintf("o%d", i)] = owner
+		vars[fmt.Sprintf("n%d", i)] = name
+	}
+	q := "query(" + decl.String() + "$limit: Int!, $states: [PullRequestState!]) {\nrateLimit { cost remaining resetAt }\n" + body.String() + "}\n" + prFragment
+	return q, vars
+}
+
+func (g gqlCheck) wire() wireCheck {
+	w := wireCheck{
+		ID: g.DatabaseID, Name: g.Name, Status: strings.ToLower(g.Status), Conclusion: strings.ToLower(g.Conclusion),
+		StartedAt: g.StartedAt, CompletedAt: g.CompletedAt, HTMLURL: g.Permalink, DetailsURL: g.DetailsURL,
+	}
+	if jobURL.MatchString(g.DetailsURL) {
+		w.HTMLURL = g.DetailsURL
+	}
+	w.App.Name, w.App.Slug = g.CheckSuite.App.Name, g.CheckSuite.App.Slug
+	w.Output.AnnotationsCount = g.Annotations.TotalCount
+	return w
+}
+
+func (g gqlPR) wire() wirePR {
+	w := wirePR{
+		Number: g.Number, Title: g.Title, State: strings.ToLower(g.State), Draft: g.IsDraft, MergedAt: g.MergedAt,
+		HTMLURL: g.URL, UpdatedAt: g.UpdatedAt,
+	}
+	if g.Author != nil {
+		w.User.Login = g.Author.Login
+	}
+	w.Head.Ref, w.Head.SHA, w.Base.Ref = g.HeadRefName, g.HeadRefOid, g.BaseRefName
+	return w
+}
+
+func (p *prSource) PullRequestsBatch(ctx context.Context, repos []string, state string, limit int) map[string]model.PRBatchResult {
+	out := make(map[string]model.PRBatchResult, len(repos))
+	state, limit, qerr := normalizePRQuery(state, limit)
+	var valid []string
+	for _, r := range repos {
+		if _, seen := out[r]; seen {
+			continue
+		}
+		err := qerr
+		if err == nil {
+			_, err = repoPath(r)
+		}
+		out[r] = model.PRBatchResult{Err: err}
+		if err == nil {
+			valid = append(valid, r)
+		}
+	}
+	slices.Sort(valid)
+	for chunk := range slices.Chunk(valid, graphQLRepoChunk) {
+		p.graphQLChunk(ctx, chunk, state, limit, out)
+	}
+	return out
+}
+
+func (p *prSource) graphQLOff() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.now().Before(p.noGQL)
+}
+
+func (p *prSource) graphQLChunk(ctx context.Context, repos []string, state string, limit int, out map[string]model.PRBatchResult) {
+	if p.graphQLOff() {
+		p.restChunk(ctx, repos, state, limit, out)
+		return
+	}
+	query, vars := buildPRQuery(repos, state, limit)
+	var data map[string]json.RawMessage
+	_, err := p.c.GraphQL(ctx, query, vars, &data)
+	if err != nil {
+		var rl *RateLimitError
+		if errors.As(err, &rl) || ctx.Err() != nil {
+			for _, r := range repos {
+				out[r] = model.PRBatchResult{Err: err}
+			}
+			return
+		}
+		p.mu.Lock()
+		p.noGQL = p.now().Add(graphQLBackoff)
+		p.mu.Unlock()
+		p.restChunk(ctx, repos, state, limit, out)
+		return
+	}
+	for i, repo := range repos {
+		raw := data[fmt.Sprintf("r%d", i)]
+		if len(raw) == 0 || string(raw) == "null" {
+			out[repo] = model.PRBatchResult{Err: &APIError{Status: 404, Message: "Not Found"}}
+			continue
+		}
+		var gr gqlRepo
+		if err := json.Unmarshal(raw, &gr); err != nil {
+			out[repo] = model.PRBatchResult{Err: errors.New("github: decoding response failed")}
+			continue
+		}
+		prs, err := p.convertGraphQL(ctx, repo, gr.PullRequests.Nodes)
+		out[repo] = model.PRBatchResult{PRs: prs, Err: err}
+	}
+}
+
+func (p *prSource) restChunk(ctx context.Context, repos []string, state string, limit int, out map[string]model.PRBatchResult) {
+	for _, r := range repos {
+		prs, err := p.pullRequestsREST(ctx, r, state, limit)
+		out[r] = model.PRBatchResult{PRs: prs, Err: err}
+	}
+}
+
+func (p *prSource) convertGraphQL(ctx context.Context, repo string, nodes []gqlPR) ([]model.PRSummary, error) {
+	out := make([]model.PRSummary, len(nodes))
+	for i, n := range nodes {
+		pr := convertPR(repo, n.wire())
+		checks, complete := graphQLChecks(n, p.now())
+		if !complete {
+			if err := p.withRollup(ctx, &pr); err != nil {
+				return nil, err
+			}
+			out[i] = pr
+			continue
+		}
+		model.MarkRequired(checks, p.required(ctx, repo, pr.Base))
+		pr.Checks = model.Rollup(checks)
+		out[i] = pr
+	}
+	return out, nil
+}
+
+func graphQLChecks(n gqlPR, now time.Time) ([]model.Check, bool) {
+	checks := []model.Check{}
+	if len(n.Commits.Nodes) == 0 || n.Commits.Nodes[0].Commit.StatusCheckRollup == nil {
+		return checks, true
+	}
+	ctxs := n.Commits.Nodes[0].Commit.StatusCheckRollup.Contexts
+	if ctxs.PageInfo.HasNextPage {
+		return nil, false
+	}
+	for _, g := range ctxs.Nodes {
+		if g.Typename != "CheckRun" || strings.HasPrefix(g.Name, samplerPrefix) {
+			continue
+		}
+		checks = append(checks, convertCheck(g.wire(), now))
+	}
+	return checks, true
+}

@@ -130,6 +130,17 @@ type PRSource interface {
 	DefaultBranch(ctx context.Context, repo string) (string, error)
 }
 
+// PRBatchResult is the pull requests of one repository from a batched read, or the error that repository hit.
+type PRBatchResult struct {
+	PRs []PRSummary
+	Err error
+}
+
+// PRBatchSource reads the pull requests of many repositories in one upstream round trip.
+type PRBatchSource interface {
+	PullRequestsBatch(ctx context.Context, repos []string, state string, limit int) map[string]PRBatchResult
+}
+
 // CheckState classifies one check as success, failure, running, queued, skipped or cancelled.
 func CheckState(c Check) string {
 	switch c.Status {
