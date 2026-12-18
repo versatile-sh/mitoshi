@@ -163,3 +163,30 @@ func TestSamplesFeedResourceDetectors(t *testing.T) {
 		t.Error("RES002 missing for the sampled job")
 	}
 }
+
+func TestViewReportsSourceFailuresAndContextEnd(t *testing.T) {
+	t.Parallel()
+	run := loadRun(t)
+	var got []string
+	e := &engine.Engine{
+		Source:        fakeSource{err: errors.New("boom")},
+		Samples:       fakeSamples{err: errors.New("boom")},
+		Now:           func() time.Time { return run.ObservedAt },
+		OnSourceError: func(source string, _ error) { got = append(got, source) },
+	}
+	v, err := e.View(context.Background(), run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0] != "history" || got[1] != "samples" {
+		t.Fatalf("OnSourceError sources = %v", got)
+	}
+	if len(v.Analysis.Coverage.Skipped) != 2 {
+		t.Fatalf("skipped = %v", v.Analysis.Coverage.Skipped)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := e.View(ctx, run); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled View error = %v", err)
+	}
+}

@@ -1,6 +1,7 @@
 package detect
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -15,20 +16,21 @@ var registry struct {
 	list []model.Detector
 }
 
-// Register adds a detector to the catalog next to the built-in ones; it panics on an empty or duplicate ID.
-func Register(d model.Detector) {
+// Register adds a detector to the catalog next to the built-in ones; it fails on an empty or duplicate ID.
+func Register(d model.Detector) error {
 	id := d.ID()
 	if id == "" {
-		panic("detect: Register of a detector with an empty ID")
+		return errors.New("detect: cannot register a detector with an empty ID")
 	}
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
 	for _, c := range catalogLocked() {
 		if c.ID() == id {
-			panic("detect: Register called twice for detector " + id)
+			return fmt.Errorf("detect: detector %s is already registered", id)
 		}
 	}
 	registry.list = append(registry.list, d)
+	return nil
 }
 
 func catalogLocked() []model.Detector {

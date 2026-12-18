@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -52,6 +54,11 @@ func TestExternalHelperProcess(t *testing.T) {
 		for i := 0; i < 1300; i++ {
 			fmt.Println(chunk)
 		}
+	case "grandchild":
+		child := exec.Command("sleep", "30")
+		_ = child.Start()
+		_ = os.WriteFile(os.Args[len(os.Args)-1], []byte(strconv.Itoa(child.Process.Pid)), 0o600)
+		time.Sleep(10 * time.Second)
 	case "exit3":
 		os.Exit(3)
 	}

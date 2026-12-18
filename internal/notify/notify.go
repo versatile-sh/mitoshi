@@ -56,14 +56,6 @@ const (
 
 var envName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 
-var severityRank = map[string]int{
-	model.SeverityCritical: 0,
-	model.SeverityHigh:     1,
-	model.SeverityMedium:   2,
-	model.SeverityLow:      3,
-	model.SeverityInfo:     4,
-}
-
 // Spec declares one sink; the URL and the signing secret live in the environment variables it names.
 type Spec struct {
 	Type          string
@@ -110,7 +102,7 @@ func parseOn(o string) (kind, sev string, err error) {
 		return o, "", nil
 	case strings.HasPrefix(o, "finding:"):
 		sev = strings.TrimPrefix(o, "finding:")
-		if _, ok := severityRank[sev]; ok {
+		if model.SeverityRank(sev) > 0 {
 			return EventFinding, sev, nil
 		}
 	}
@@ -295,7 +287,7 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 	}
 	for _, e := range on {
 		k, sev, _ := parseOn(e)
-		if cur, ok := s.kinds[k]; !ok || severityRank[sev] > severityRank[cur] {
+		if cur, ok := s.kinds[k]; !ok || model.SeverityRank(sev) < model.SeverityRank(cur) {
 			s.kinds[k] = sev
 		}
 	}
@@ -463,7 +455,7 @@ func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {
 	default:
 		var out []model.Finding
 		for _, f := range fs {
-			if r, ok := severityRank[f.Severity]; ok && r <= severityRank[sev] {
+			if r := model.SeverityRank(f.Severity); r > 0 && r >= model.SeverityRank(sev) {
 				out = append(out, f)
 			}
 		}

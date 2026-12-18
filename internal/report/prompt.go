@@ -224,7 +224,7 @@ func sortedFindings(in []model.Finding) []model.Finding {
 		case (a == nil) != (c == nil):
 			return a != nil
 		}
-		if ra, rc := severityRank[fs[i].Severity], severityRank[fs[j].Severity]; ra != rc {
+		if ra, rc := model.SeverityRank(fs[i].Severity), model.SeverityRank(fs[j].Severity); ra != rc {
 			return ra > rc
 		}
 		return fs[i].ID < fs[j].ID

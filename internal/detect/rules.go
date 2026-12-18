@@ -107,7 +107,7 @@ func CompileRule(spec RuleSpec) (model.Detector, error) {
 	if spec.Title == "" || len(spec.Title) > 120 {
 		return nil, fmt.Errorf("title must be 1 to 120 characters")
 	}
-	if _, ok := severityRank[spec.Severity]; !ok {
+	if model.SeverityRank(spec.Severity) == 0 {
 		return nil, fmt.Errorf("severity %q must be one of critical, high, medium, low, info", spec.Severity)
 	}
 	if len(spec.Action) > 300 {
