@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import { href } from '../../app/route'
-import { relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
-import { Cell, Empty, ErrorState, Page, Skeleton, StatusIcon } from '../../ui'
+import { Badge, Cell, Empty, ErrorState, Page, Skeleton } from '../../ui'
+import { kindLabel } from '../diagnosis/derive'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures } from '../fleet/derive'
 import { RunsTable } from '../runs/RunsTable'
+import { useFailureDiagnosis } from './api'
+import { groupCauses } from './derive'
 import '../runs/runs.css'
 import './failures.css'
 
@@ -13,7 +14,8 @@ const LIMIT = 20
 
 export const FailuresPage = () => {
   const { runs, isLoading, isError, error, refetch } = useFleetRuns()
-  const now = useNow()
+  const diagnosis = useFailureDiagnosis()
+  const causes = useMemo(() => groupCauses(diagnosis.results), [diagnosis.results])
   const failures = useMemo(() => recentFailures(runs, LIMIT), [runs])
   const failedTotal = useMemo(() => recentFailures(runs, runs.length).length, [runs])
   const repos = new Set(failures.map((f) => f.repo)).size
@@ -55,32 +57,55 @@ export const FailuresPage = () => {
         <Cell
           id="failures-diagnosis"
           title="Diagnosis"
-          info="Groups failures by cause and suggests the fix. It is a slot for the diagnosis feature of the server."
-          data={failures.map((r) => ({ repo: r.repo, run: r.id, workflow: r.workflow }))}
+          info="The causes found in the logs of the most recent failing runs, grouped by kind and title. A cause that repeats across runs comes first."
+          meta={diagnosis.isLoading || diagnosis.runs === 0 ? undefined : `from ${diagnosis.runs} runs`}
+          data={causes.map((c) => ({
+            kind: c.kind,
+            title: c.title,
+            occurrences: c.occurrences,
+            runs: c.runs.map((r) => r.id),
+            flaky: c.flaky,
+          }))}
         >
-          <div className="failures-diagnosis">
-            <Empty title="Diagnosis is not enabled">
-              Failure diagnosis groups failures by cause and suggests the fix; it appears here when your
-              server enables it.
+          {diagnosis.isError ? (
+            <Empty title="Diagnosis unavailable">The server could not diagnose the failing runs.</Empty>
+          ) : diagnosis.isLoading ? (
+            <Skeleton lines={4} />
+          ) : causes.length === 0 ? (
+            <Empty title="No cause found">
+              {diagnosis.runs === 0
+                ? 'Failing runs are diagnosed here as they happen.'
+                : 'The logs of the failing runs did not name a cause.'}
             </Empty>
-            {failures.length > 0 ? (
-              <ul className="failures-list" aria-label="Failing runs">
-                {failures.slice(0, 8).map((r) => (
-                  <li key={`${r.repo}#${r.id}#${r.attempt}`}>
-                    <a
-                      className="failures-link"
-                      href={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
-                      title={r.title || r.workflow}
-                    >
-                      <StatusIcon status={r.status} conclusion={r.conclusion} />
-                      <span className="failures-name">{r.title || r.workflow}</span>
-                      <span className="mono muted">{relative(r.created_at, now)}</span>
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </div>
+          ) : (
+            <ul className="failures-list" aria-label="Failure causes">
+              {causes.map((c) => (
+                <li key={`${c.kind}#${c.title}`} className="failures-cause">
+                  <span className="failures-cause-head">
+                    <Badge tone={c.flaky ? 'warn' : 'danger'}>{c.flaky ? 'flaky' : kindLabel[c.kind]}</Badge>
+                    <span className="failures-name" title={c.title}>
+                      {c.title}
+                    </span>
+                    <span className="mono muted">
+                      {c.runs.length} {c.runs.length === 1 ? 'run' : 'runs'}
+                    </span>
+                  </span>
+                  {c.hint ? <span className="failures-hint muted">{c.hint}</span> : null}
+                  <span className="failures-runs">
+                    {c.runs.slice(0, 4).map((r) => (
+                      <a
+                        key={r.id}
+                        className="mono"
+                        href={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
+                      >
+                        #{r.id}
+                      </a>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Cell>
       </div>
     </Page>

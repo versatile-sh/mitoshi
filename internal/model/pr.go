@@ -111,6 +111,7 @@ type RepoCard struct {
 type OverviewSummary struct {
 	QueueP50S float64  `json:"queue_p50_s"`
 	CostUSD   *float64 `json:"cost_usd"`
+	CostRuns  int      `json:"cost_runs"`
 }
 
 // Overview is the body of GET /api/overview.

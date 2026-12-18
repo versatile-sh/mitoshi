@@ -1,0 +1,19 @@
+name: e2e-cancel
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-cancel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Wait to be superseded
+        run: sleep 90

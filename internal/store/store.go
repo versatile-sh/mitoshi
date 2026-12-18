@@ -42,34 +42,57 @@ type Pruner interface {
 	PruneAnalyses(ctx context.Context, before time.Time) (int, error)
 }
 
-// Retention is how long samples and analyses are kept; a zero duration keeps that kind forever.
+// Retention is how long samples, runs with their analyses, and audit rows are kept; a zero duration keeps that kind forever.
 type Retention struct {
 	Samples  time.Duration
 	Analyses time.Duration
+	Audit    time.Duration
 }
 
-// Apply prunes s as of now and returns how many rows were removed.
-func (r Retention) Apply(ctx context.Context, s model.Store, now time.Time) (int, error) {
-	total := 0
+// Swept counts the rows one sweep removed per kind; Runs includes the analyses.
+type Swept struct {
+	Samples int `json:"samples"`
+	Runs    int `json:"runs"`
+	Audit   int `json:"audit"`
+}
+
+// Total is the number of rows removed across kinds.
+func (w Swept) Total() int { return w.Samples + w.Runs + w.Audit }
+
+// Sweep prunes s as of now; a kind whose cutoff is not a strict past instant is left alone.
+func (r Retention) Sweep(ctx context.Context, s model.Store, now time.Time) (Swept, error) {
+	var out Swept
+	var err error
 	if r.Samples > 0 {
-		n, err := s.Prune(ctx, now.Add(-r.Samples))
-		if err != nil {
-			return total, err
+		if out.Samples, err = s.Prune(ctx, now.Add(-r.Samples)); err != nil {
+			return out, err
 		}
-		total += n
 	}
 	if r.Analyses > 0 {
 		p, ok := s.(Pruner)
 		if !ok {
-			return total, errors.New("store: backend cannot prune analyses")
+			return out, errors.New("store: backend cannot prune analyses")
 		}
-		n, err := p.PruneAnalyses(ctx, now.Add(-r.Analyses))
-		if err != nil {
-			return total, err
+		if out.Runs, err = p.PruneAnalyses(ctx, now.Add(-r.Analyses)); err != nil {
+			return out, err
 		}
-		total += n
 	}
-	return total, nil
+	if r.Audit > 0 {
+		p, ok := s.(AuditPruner)
+		if !ok {
+			return out, errors.New("store: backend cannot prune audit")
+		}
+		if out.Audit, err = p.PruneAudit(ctx, now.Add(-r.Audit)); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// Apply prunes s as of now and returns how many rows were removed.
+func (r Retention) Apply(ctx context.Context, s model.Store, now time.Time) (int, error) {
+	w, err := r.Sweep(ctx, s, now)
+	return w.Total(), err
 }
 
 // Open returns the store named by dsn: "memory", "file:<dir>" or a postgres:// URL.

@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
@@ -47,6 +48,7 @@ type Deps struct {
 	PRs           model.PRSource
 	Workflows     model.WorkflowSource
 	Follow        func(repo string) bool
+	Settings      *SettingsHooks
 }
 
 // Options select the mode and the security posture of a Server.
@@ -68,6 +70,8 @@ type Options struct {
 	MaxStreams     int
 	LocalRuns      bool
 	Actions        *config.Config
+	Retention      *Sweeper
+	LocalUser      string
 }
 
 // Server is the HTTP surface of mitoshi.
@@ -84,6 +88,11 @@ type Server struct {
 	now        func() time.Time
 	prList     *ttlCache[[]model.PRSummary]
 	metaCache  *ttlCache[repoMeta]
+	runCache   *ttlCache[model.Run]
+	settings   *settingsCtl
+	mcpClients *mcpRegistry
+	tokenMu    sync.RWMutex
+	ingestTok  string
 }
 
 // New builds a Server; it panics only when Hub is nil.
@@ -121,7 +130,11 @@ func New(deps Deps, opt Options) *Server {
 		now:        deps.Now,
 		prList:     newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
 		metaCache:  newTTLCache[repoMeta](apiCacheTTL, deps.Now),
+		runCache:   newTTLCache[model.Run](runCacheTTL, deps.Now),
+		mcpClients: newMCPRegistry(deps.Now),
+		ingestTok:  opt.IngestToken,
 	}
+	s.settings = newSettingsCtl(deps.Settings, s.now)
 	if opt.AccessToken != "" {
 		s.gate = newAccessGate(opt.AccessToken, opt.SecureCookies)
 	}
@@ -151,20 +164,27 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/run/diagnosis", s.handleDiagnosis)
 	mux.HandleFunc("GET /api/trends", s.handleTrends)
 	mux.HandleFunc("GET /api/overview", s.handleOverview)
+	mux.HandleFunc("GET /api/logs", s.handleLogSearch)
+	mux.HandleFunc("GET /api/findings", s.handleFindings)
 	mux.HandleFunc("GET /api/prs", s.handlePRs)
 	mux.HandleFunc("GET /api/pr", s.handlePR)
 	mux.HandleFunc("GET /api/run/graph", s.handleGraph)
+	mux.HandleFunc("GET /api/retention", s.handleRetention)
 	mux.HandleFunc("GET /api/stream", s.handleStream)
 	mux.HandleFunc("POST /api/webhook", s.handleWebhook)
 	mux.HandleFunc("POST /api/ingest", s.handleIngest)
+	s.registerSettings(mux)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	if s.opt.Auth != nil {
 		mux.HandleFunc("GET /auth/login", s.handleLogin)
+		mux.HandleFunc("GET /auth/login/{provider}", s.handleLogin)
 		mux.HandleFunc("GET /auth/callback", s.handleCallback)
+		mux.HandleFunc("GET /auth/callback/{provider}", s.handleCallback)
 		mux.HandleFunc("POST /auth/logout", s.handleLogout)
-		mux.HandleFunc("GET /api/admin/audit", s.handleAdminAudit)
-		if s.opt.Auth.IDP != nil {
+		s.governanceRoutes(mux)
+		s.mountAccess(mux)
+		if s.opt.Auth.hasIDP() {
 			mux.HandleFunc("GET /auth/link", s.handleLink)
 			mux.HandleFunc("GET /auth/link/callback", s.handleLinkCallback)
 		}
@@ -198,12 +218,13 @@ func validRepo(repo string) bool {
 }
 
 type allowlist struct {
+	mu     *sync.RWMutex
 	exact  map[string]struct{}
 	owners map[string]struct{}
 }
 
 func newAllowlist(patterns []string) allowlist {
-	a := allowlist{exact: map[string]struct{}{}, owners: map[string]struct{}{}}
+	a := allowlist{mu: &sync.RWMutex{}, exact: map[string]struct{}{}, owners: map[string]struct{}{}}
 	for _, p := range patterns {
 		p = strings.ToLower(strings.TrimSpace(p))
 		if owner, ok := strings.CutSuffix(p, "/*"); ok {
@@ -215,7 +236,21 @@ func newAllowlist(patterns []string) allowlist {
 	return a
 }
 
+func (a allowlist) add(repo string) {
+	a.mu.Lock()
+	a.exact[strings.ToLower(repo)] = struct{}{}
+	a.mu.Unlock()
+}
+
+func (a allowlist) remove(repo string) {
+	a.mu.Lock()
+	delete(a.exact, strings.ToLower(repo))
+	a.mu.Unlock()
+}
+
 func (a allowlist) allows(repo string) bool {
+	a.mu.RLock()
+	defer a.mu.RUnlock()
 	repo = strings.ToLower(repo)
 	if _, ok := a.exact[repo]; ok {
 		return true

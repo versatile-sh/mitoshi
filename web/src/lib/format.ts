@@ -1,8 +1,13 @@
+import { fixed, getPrefs } from './prefs'
+
 const pad = (n: number) => String(n).padStart(2, '0')
 
 export const duration = (s: number | null | undefined): string => {
   if (s == null || !Number.isFinite(s)) return '–'
   const v = Math.max(0, Math.round(s))
+  const style = getPrefs().durationFormat
+  if (style === 'seconds') return `${v}s`
+  if (style === 'clock') return `${Math.floor(v / 3600)}:${pad(Math.floor(v / 60) % 60)}:${pad(v % 60)}`
   if (v < 60) return `${v}s`
   const m = Math.floor(v / 60)
   if (m < 60) return `${m}m ${pad(v % 60)}s`
@@ -13,7 +18,7 @@ export const signedDuration = (s: number): string =>
   `${s > 0 ? '+' : s < 0 ? '−' : '±'}${duration(Math.abs(s))}`
 
 export const pct = (v: number | null | undefined, digits = 0): string =>
-  v == null || !Number.isFinite(v) ? '–' : `${v.toFixed(digits)}%`
+  v == null || !Number.isFinite(v) ? '–' : `${fixed(v, digits)}%`
 
 export const signedPct = (v: number): string => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(0)}%`
 
@@ -26,12 +31,12 @@ export const bytes = (b: number | null | undefined): string => {
     v /= 1024
     i++
   }
-  return `${v.toFixed(v >= 10 || i === 0 ? 0 : 1)} ${u[i]}`
+  return `${fixed(v, v >= 10 || i === 0 ? 0 : 1)} ${u[i]}`
 }
 
-export const usd = (v: number | null | undefined): string => (v == null ? '–' : `$${v.toFixed(2)}`)
+export const usd = (v: number | null | undefined): string => (v == null ? '–' : `$${fixed(v, 2)}`)
 
-export const ratio = (v: number): string => `${v.toFixed(2)}×`
+export const ratio = (v: number): string => `${fixed(v, 2)}×`
 
 export const relative = (iso: string, now: number): string => {
   const s = Math.round((now - Date.parse(iso)) / 1000)
@@ -43,6 +48,14 @@ export const relative = (iso: string, now: number): string => {
 
 export const clock = (iso: string): string => {
   const d = new Date(iso)
+  const zone = getPrefs().timezone
+  if (zone !== 'local')
+    return new Intl.DateTimeFormat('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: zone,
+    }).format(d)
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 

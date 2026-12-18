@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { getPrefs } from '../lib/prefs'
 import { replaceSearch, useSearch } from './urlState'
 
 export const ranges = ['1h', '6h', '24h', '7d', '30d'] as const
@@ -7,6 +8,11 @@ export type Range = (typeof ranges)[number]
 export type TimeRange = { kind: 'preset'; preset: Range } | { kind: 'custom'; from: string; to: string }
 
 export const DEFAULT_RANGE: Range = '24h'
+
+export const defaultRange = (): Range => {
+  const stored = getPrefs().range
+  return ranges.find((r) => r === stored) ?? DEFAULT_RANGE
+}
 
 const PARAM = 'range'
 
@@ -39,7 +45,7 @@ export const readTimeRange = (search: string): TimeRange => {
     if (validIso(from) && validIso(to) && Date.parse(from) < Date.parse(to))
       return { kind: 'custom', from, to }
   }
-  return { kind: 'preset', preset: isRange(v) ? v : DEFAULT_RANGE }
+  return { kind: 'preset', preset: isRange(v) ? v : defaultRange() }
 }
 
 export const writeTimeRange = (q: URLSearchParams, t: TimeRange): void => {
@@ -49,7 +55,7 @@ export const writeTimeRange = (q: URLSearchParams, t: TimeRange): void => {
     q.set(PARAM, 'custom')
     q.set('from', t.from)
     q.set('to', t.to)
-  } else if (t.preset === DEFAULT_RANGE) q.delete(PARAM)
+  } else if (t.preset === defaultRange()) q.delete(PARAM)
   else q.set(PARAM, t.preset)
 }
 
@@ -59,6 +65,7 @@ const stamp = (iso: string): string =>
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
+    ...(getPrefs().timezone === 'local' ? {} : { timeZone: getPrefs().timezone }),
   })
 
 export const timeLabel = (t: TimeRange): string =>

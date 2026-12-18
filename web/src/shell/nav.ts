@@ -14,6 +14,9 @@ export type NavId =
   | 'alerting'
   | 'access'
   | 'audit'
+  | 'policy'
+  | 'compliance'
+  | 'integrations'
   | 'settings'
 
 export type NavItem = {
@@ -128,6 +131,26 @@ export const navSections: NavSection[] = [
         icon: 'shield',
         admin: true,
       },
+      {
+        id: 'policy',
+        label: 'Policy',
+        description: 'The access rules as code, with a dry run for any subject, action and repository.',
+        icon: 'code',
+        admin: true,
+      },
+      {
+        id: 'compliance',
+        label: 'Compliance',
+        description: 'Build version, provenance, SBOM and dependency policy of this server.',
+        icon: 'book',
+        admin: true,
+      },
+      {
+        id: 'integrations',
+        label: 'Integrations',
+        description: 'MCP server and its connected clients, GitHub App and webhook, notification sinks.',
+        icon: 'code',
+      },
     ],
   },
 ]
@@ -135,11 +158,11 @@ export const navSections: NavSection[] = [
 export const settingsItem: NavItem = {
   id: 'settings',
   label: 'Settings',
-  description: 'Thresholds, rules, outputs and dashboard panels, read only.',
+  description: 'Followed repositories, polling, detectors, display, data and tokens.',
   icon: 'sliders',
 }
 
-export const allNavItems: NavItem[] = navSections.flatMap((s) => s.items)
+export const allNavItems: NavItem[] = [...navSections.flatMap((s) => s.items), settingsItem]
 
 export const navItem = (id: NavId): NavItem | undefined => allNavItems.find((i) => i.id === id)
 
@@ -152,6 +175,8 @@ export const navIdOf = (r: Route): NavId => {
     case 'rules':
     case 'sinks':
       return 'alerting'
+    case 'login':
+      return 'overview'
     default:
       return r.name
   }

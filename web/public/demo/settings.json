@@ -1,0 +1,278 @@
+{
+  "mode": "demo",
+  "writable": false,
+  "read_only_reason": "The demo is read only; run mitoshi serve to change settings.",
+  "file": "",
+  "file_exists": false,
+  "general": {
+    "repos": [
+      "versatile-sh/vtc"
+    ],
+    "can_follow": false,
+    "polling": {
+      "fast_s": 3,
+      "slow_s": 15,
+      "max_s": 3600
+    },
+    "history_runs": {
+      "value": 10,
+      "default": 10,
+      "min": 1,
+      "max": 100
+    }
+  },
+  "detectors": [
+    {
+      "id": "CAC001",
+      "name": "Cache cost",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "value": 0,
+          "default": 0,
+          "min": 0,
+          "max": 1000000000.0,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "step_min_s",
+          "value": 30,
+          "default": 30,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "total_min_s",
+          "value": 60,
+          "default": 60,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "PAR001",
+      "name": "Shard imbalance",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "value": 0,
+          "default": 0,
+          "min": 0,
+          "max": 1000000000.0,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "ratio",
+          "value": 1.25,
+          "default": 1.25,
+          "min": 1,
+          "max": 1000,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "gap_s",
+          "value": 30,
+          "default": 30,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "PAR004",
+      "name": "Dominant step",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "value": 0,
+          "default": 0,
+          "min": 0,
+          "max": 1000000000.0,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "ratio",
+          "value": 0.5,
+          "default": 0.5,
+          "min": 0,
+          "max": 1,
+          "min_open": true,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "min_s",
+          "value": 120,
+          "default": 120,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "PAR006",
+      "name": "Queue wait",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "value": 0,
+          "default": 0,
+          "min": 0,
+          "max": 1000000000.0,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "min_s",
+          "value": 60,
+          "default": 60,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "REG001",
+      "name": "Regression",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "value": 0,
+          "default": 0,
+          "min": 0,
+          "max": 1000000000.0,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "pct",
+          "value": 15,
+          "default": 15,
+          "min": 0,
+          "max": 100000,
+          "min_open": true,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "min_s",
+          "value": 20,
+          "default": 20,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "history_runs",
+          "value": 10,
+          "default": 10,
+          "min": 1,
+          "max": 100,
+          "min_open": false,
+          "integer": true,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "REL003",
+      "name": "Timeout proximity",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "value": 0,
+          "default": 0,
+          "min": 0,
+          "max": 1000000000.0,
+          "min_open": false,
+          "integer": false,
+          "custom": false
+        },
+        {
+          "key": "ratio",
+          "value": 0.85,
+          "default": 0.85,
+          "min": 0,
+          "max": 1,
+          "min_open": true,
+          "integer": false,
+          "custom": false
+        }
+      ]
+    }
+  ],
+  "data": {
+    "store": {
+      "kind": "memory",
+      "path": ""
+    },
+    "retention": null,
+    "caches": [
+      {
+        "name": "Pull requests",
+        "entries": 0,
+        "ttl_s": 30
+      },
+      {
+        "name": "Repository metadata",
+        "entries": 0,
+        "ttl_s": 30
+      },
+      {
+        "name": "Runs",
+        "entries": 0,
+        "ttl_s": 10
+      }
+    ]
+  },
+  "tokens": {
+    "github": {
+      "source": "none",
+      "configured": false,
+      "scopes": [],
+      "scopes_known": false,
+      "rate_remaining": null,
+      "rate_limit": null,
+      "rate_reset_at": null
+    },
+    "ingest": {
+      "configured": false,
+      "path": "",
+      "can_rotate": false
+    }
+  }
+}

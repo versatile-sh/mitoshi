@@ -1,17 +1,26 @@
 import { useConfig } from '../app/config'
 import { refreshIntervals, refreshLabel, setRefresh, useRefresh, isRefresh } from '../app/refresh'
 import { Button, Picker, Tooltip } from '../ui'
-import { defaultRefresh, useRefreshNow } from './refresh'
+import { defaultRefresh, useAnyFetching, useRefreshNow } from './refresh'
 
 export const RefreshControl = () => {
   const { mode } = useConfig()
   const interval = useRefresh(defaultRefresh(mode))
   const refreshNow = useRefreshNow()
+  const fetching = useAnyFetching()
   return (
     <div className="refresh">
       <Tooltip title="Refresh now" placement="below">
         {(bind) => (
-          <Button {...bind} variant="ghost" icon="refresh" aria-label="Refresh now" onClick={refreshNow} />
+          <Button
+            {...bind}
+            variant="ghost"
+            icon="refresh"
+            aria-label="Refresh now"
+            className={fetching ? 'is-spinning' : ''}
+            aria-busy={fetching}
+            onClick={refreshNow}
+          />
         )}
       </Tooltip>
       <Picker

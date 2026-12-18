@@ -1,0 +1,15 @@
+name: e2e-offline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  no-runner:
+    runs-on: [self-hosted, mitoshi-e2e-offline]
+    timeout-minutes: 5
+    steps:
+      - name: Never starts
+        run: echo unreachable

@@ -41,6 +41,16 @@ var severityColors = map[string]string{
 	"info":     colDim,
 }
 
+var failureColors = map[string]string{
+	"test":       colRed,
+	"lint":       colTeal,
+	"build":      colAmber,
+	"timeout":    colAmber,
+	"infra":      colViolet,
+	"dependency": colBlue,
+	"permission": colPink,
+}
+
 type theme struct{ color bool }
 
 func newTheme(getenv func(string) string) theme {
@@ -90,3 +100,12 @@ func severityColor(sev string) string {
 	}
 	return colDim
 }
+
+func failureColor(kind string) string {
+	if c, ok := failureColors[kind]; ok {
+		return c
+	}
+	return colDim
+}
+
+func brand(t theme) string { return t.accent("▌mitoshi") }

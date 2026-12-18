@@ -18,7 +18,11 @@ export type Route =
   | { name: 'sinks' }
   | { name: 'access' }
   | { name: 'audit' }
+  | { name: 'policy' }
+  | { name: 'compliance' }
+  | { name: 'integrations' }
   | { name: 'settings' }
+  | { name: 'login'; error?: string }
 
 export type RouteName = Route['name']
 
@@ -44,12 +48,15 @@ const pages: Record<string, Route> = {
   logs: { name: 'logs' },
   trends: { name: 'trends' },
   local: { name: 'local' },
+  integrations: { name: 'integrations' },
   settings: { name: 'settings' },
 }
 
 const adminPages: Record<string, Route> = {
   access: { name: 'access' },
   audit: { name: 'audit' },
+  policy: { name: 'policy' },
+  compliance: { name: 'compliance' },
 }
 
 const alertingPages: Record<string, Route> = {
@@ -89,6 +96,10 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
   if (head === 'pr' && parts.length >= 4) {
     const number = Number(parts[3])
     if (Number.isSafeInteger(number)) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
+  }
+  if (head === 'login') {
+    const error = query.get('error')
+    return error ? { name: 'login', error } : { name: 'login' }
   }
   if (head === 'admin') return adminPages[parts[1] ?? ''] ?? { name: 'overview' }
   if (head === 'alerting') return alertingPages[parts[1] ?? ''] ?? { name: 'rules' }
@@ -134,8 +145,16 @@ export const href = (r: Route): string => {
       return '#/admin/access'
     case 'audit':
       return '#/admin/audit'
+    case 'policy':
+      return '#/admin/policy'
+    case 'compliance':
+      return '#/admin/compliance'
+    case 'integrations':
+      return '#/integrations'
     case 'settings':
       return '#/settings'
+    case 'login':
+      return r.error ? `#/login?error=${encodeURIComponent(r.error)}` : '#/login'
     default:
       return `#/runs/${r.repo}`
   }

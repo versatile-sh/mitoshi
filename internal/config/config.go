@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -47,6 +48,18 @@ type Dashboard struct {
 // PanelTypes are the panel types the UI knows.
 var PanelTypes = []string{"runs", "trend", "repos", "prs", "findings", "stat"}
 
+// Polling holds the poll intervals in seconds; zero means the command-line default.
+type Polling struct {
+	FastS int `json:"fast_s"`
+	SlowS int `json:"slow_s"`
+}
+
+// MaxPollS is the longest poll interval, in seconds, a file may set.
+const MaxPollS = 3600
+
+// MaxFollowed is the most repositories a file may list under repos.
+const MaxFollowed = 200
+
 // External declares one external detector program.
 type External struct {
 	Exec string
@@ -57,12 +70,15 @@ type External struct {
 // Config is a validated configuration; the zero value is not usable, call Default.
 type Config struct {
 	Path       string
+	Repos      []string
+	Polling    Polling
 	Thresholds map[string]map[string]float64
 	Disable    []string
 	Detectors  []External
 	Sinks      []notify.Spec
 	Dashboard  Dashboard
 	Features   Features
+	CostPrices map[string]float64
 
 	extra []model.Detector
 }
@@ -113,7 +129,7 @@ func Find(dir string) (string, bool) {
 // Env reads one environment variable; the configuration never reads the process environment itself.
 type Env func(string) string
 
-// Open loads path when given, else the file Find returns for dir, else Default.
+// Open loads path when given, else the file Find returns for dir, else the user file UserPath names, else Default.
 // An explicit path that does not exist is an error.
 func Open(path, dir string, env Env) (*Config, error) {
 	if path != "" {
@@ -121,7 +137,10 @@ func Open(path, dir string, env Env) (*Config, error) {
 	}
 	p, ok := Find(dir)
 	if !ok {
-		return Default(), nil
+		p = UserPath(env)
+		if st, err := os.Stat(p); p == "" || err != nil || !st.Mode().IsRegular() {
+			return Default(), nil
+		}
 	}
 	c, err := Load(p, env)
 	if err != nil {
@@ -274,7 +293,16 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "dashboard", "features")
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "dashboard", "features", "cost", "repos", "polling")
+	if p, ok := f["cost"]; ok {
+		d.cost(p, c)
+	}
+	if p, ok := f["repos"]; ok {
+		d.repos(p, c)
+	}
+	if p, ok := f["polling"]; ok {
+		d.polling(p, c)
+	}
 	if p, ok := f["thresholds"]; ok {
 		d.thresholds(p, c)
 	}
@@ -298,6 +326,27 @@ func (d *decoder) top(root *node, c *Config) {
 	}
 }
 
+func (d *decoder) cost(p pair, c *Config) {
+	f := d.fields(p.val, "cost", "prices")
+	pp, ok := f["prices"]
+	if !ok {
+		return
+	}
+	c.CostPrices = map[string]float64{}
+	for _, kp := range d.fields(pp.val, "cost.prices", keysOf(pp.val)...) {
+		ctx := "cost.prices." + kp.key
+		v, ok := d.number(kp, ctx)
+		if !ok {
+			continue
+		}
+		if v < 0 {
+			d.fail(kp.line, "%s must be >= 0", ctx)
+			continue
+		}
+		c.CostPrices[kp.key] = v
+	}
+}
+
 func (d *decoder) thresholds(p pair, c *Config) {
 	c.Thresholds = map[string]map[string]float64{}
 	for _, dp := range d.fields(p.val, "thresholds", keysOf(p.val)...) {
@@ -315,6 +364,56 @@ func (d *decoder) thresholds(p pair, c *Config) {
 			}
 			c.Thresholds[dp.key][kp.key] = v
 		}
+	}
+}
+
+func (d *decoder) repos(p pair, c *Config) {
+	items, ok := d.list(p, "repos")
+	if !ok {
+		return
+	}
+	if len(items) > MaxFollowed {
+		d.fail(p.line, "repos holds %d entries, the limit is %d", len(items), MaxFollowed)
+		return
+	}
+	seen := map[string]bool{}
+	for _, it := range items {
+		if it.kind != kindScalar || it.isNull() {
+			d.fail(it.line, "repos must hold owner/name values")
+			continue
+		}
+		key := strings.ToLower(it.str)
+		switch {
+		case !repoName.MatchString(it.str):
+			d.fail(it.line, "repos: %q must look like owner/name", it.str)
+		case seen[key]:
+			d.fail(it.line, "repos: %q is listed twice", it.str)
+		default:
+			seen[key] = true
+			c.Repos = append(c.Repos, it.str)
+		}
+	}
+}
+
+func (d *decoder) polling(p pair, c *Config) {
+	f := d.fields(p.val, "polling", "fast_s", "slow_s")
+	for key, dst := range map[string]*int{"fast_s": &c.Polling.FastS, "slow_s": &c.Polling.SlowS} {
+		fp, ok := f[key]
+		if !ok {
+			continue
+		}
+		v, ok := d.integer(fp, "polling."+key)
+		if !ok {
+			continue
+		}
+		if v < 1 || v > MaxPollS {
+			d.fail(fp.line, "polling.%s must be between 1 and %d", key, MaxPollS)
+			continue
+		}
+		*dst = v
+	}
+	if c.Polling.FastS > 0 && c.Polling.SlowS > 0 && c.Polling.FastS > c.Polling.SlowS {
+		d.fail(p.line, "polling.fast_s must not exceed polling.slow_s")
 	}
 }
 
@@ -622,6 +721,7 @@ func (c *Config) Configure(e *engine.Engine, n *notify.Notifier) error {
 	}
 	e.Detectors = ds
 	e.Config = c.Apply(e.Config)
+	e.Prices = cost.New(c.CostPrices)
 	if n != nil {
 		e.OnView = n.Observe
 	}

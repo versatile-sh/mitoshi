@@ -1,55 +1,90 @@
+# Image of the server. No release exists yet: build deploy/Dockerfile, push it to your registry and set repository and tag.
 image:
+  # -- Registry path of the image.
   repository: ghcr.io/versatile-sh/mitoshi
+  # -- Image tag. Empty uses the chart appVersion.
   tag: ""
   pullPolicy: IfNotPresent
 
+# -- Replicas. Migrations run under an advisory lock, so more than one is safe.
 replicaCount: 1
 
+# Rendered into the server config.json. Secrets are never here: they are environment variable names, fed from secrets.envSecretName.
 config:
+  # -- Bind address inside the pod.
   listen: ":7788"
+  # -- External HTTPS URL. Used for OAuth callbacks and as the default OIDC audience.
   publicURL: "https://actions.example.org"
+  # -- CIDRs whose X-Forwarded-* headers are believed (your ingress controller).
   trustedProxies: ["10.0.0.0/8"]
+  # -- Postgres DSN without a password; PGPASSWORD comes from the env secret. Keep va_role=va_app.
   store: "postgres://va_owner@postgres:5432/mitoshi?sslmode=verify-full&va_role=va_app"
+  # -- Repositories or owners the server accepts events for.
   repos: []
+  # -- Retention in days; zero selects the default.
   retentionDays:
     samples: 30
     analyses: 365
   github:
+    # -- GitHub API URL; https://HOST/api/v3 for GitHub Enterprise Server.
     apiURL: "https://api.github.com"
+    # -- Numeric id of the GitHub App.
     appID: 0
+    # -- Installation id of the App on your organization.
     installationID: 0
+    # -- OAuth client id of the App, for sign-in.
     clientID: ""
   oidc:
+    # -- Issuer of the job tokens samplers send; GHES: https://HOST/_services/token.
     issuer: "https://token.actions.githubusercontent.com"
+    # -- Audience the tokens must carry. Empty uses publicURL.
     audience: ""
 
+# Names of Secrets you create yourself; the chart never renders a value.
 secrets:
+  # -- Secret with the keys MITOSHI_WEBHOOK_SECRET, MITOSHI_CLIENT_SECRET, MITOSHI_SESSION_KEY and PGPASSWORD.
   envSecretName: mitoshi-env
+  # -- Secret holding the GitHub App private key.
   privateKeySecretName: mitoshi-github-app
+  # -- Key inside that Secret.
   privateKeySecretKey: private-key.pem
 
 service:
+  # -- Service type.
   type: ClusterIP
+  # -- Service port.
   port: 7788
 
 ingress:
+  # -- Create an Ingress. Off by default.
   enabled: false
+  # -- ingressClassName.
   className: ""
+  # -- Ingress annotations (cert-manager, body size, and so on).
   annotations: {}
+  # -- Host name; match config.publicURL.
   host: actions.example.org
+  # -- TLS Secret name. Empty renders no tls block.
   tlsSecretName: ""
 
 networkPolicy:
+  # -- Restrict the pod to DNS, Postgres and HTTPS to GitHub.
   enabled: true
+  # -- Ranges from https://api.github.com/meta for a tight allow-list; empty allows 443 to any public address.
   githubCIDRs: []
+  # -- Port GitHub is reached on.
   githubPort: 443
   postgres:
+    # -- Pods the server may reach as its database.
     podSelector:
       matchLabels:
         app.kubernetes.io/name: postgresql
+    # -- Database port.
     port: 5432
+  # -- Extra ingress sources (for example your ingress controller namespace).
   ingressFrom: []
 
+# -- Pod resources.
 resources:
   requests:
     cpu: 100m
@@ -57,7 +92,11 @@ resources:
   limits:
     memory: 512Mi
 
+# -- Pod annotations.
 podAnnotations: {}
+# -- Node selector.
 nodeSelector: {}
+# -- Tolerations.
 tolerations: []
+# -- Affinity.
 affinity: {}

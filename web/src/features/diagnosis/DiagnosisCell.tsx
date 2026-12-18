@@ -1,3 +1,4 @@
+import { poll } from '../../api/api'
 import { useDiagnosisQuery } from './api'
 import { runHref } from '../../app/route'
 import { relative } from '../../lib/format'
@@ -16,7 +17,7 @@ const failedRun = (view: RunView): boolean =>
 export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: string }) => {
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const { data, isLoading, error } = useDiagnosisQuery(key, {
-    pollingInterval: view.run.status === 'completed' || mode === 'demo' ? 0 : 15000,
+    ...poll(view.run.status === 'completed' || mode === 'demo' ? 0 : 15000),
   })
   const now = useNow()
   const failed = failedRun(view)

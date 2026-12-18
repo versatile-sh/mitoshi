@@ -1,3 +1,4 @@
+import { poll } from '../../api/api'
 import { useMemo } from 'react'
 import type { LogFocus } from '../../app/route'
 import { problemOf } from '../../model/problem'
@@ -27,7 +28,7 @@ export const JobLogs = ({
   const waiting = job.status !== 'completed'
   const { data, error, isLoading } = useLogsQuery(
     { ...runKey, job: job.id, phase: waiting ? 'running' : 'done' },
-    { pollingInterval: waiting && mode !== 'demo' ? 5000 : 0 },
+    { ...poll(waiting && mode !== 'demo' ? 5000 : 0) },
   )
   const { data: diagnosis } = useDiagnosisQuery(runKey)
   const parsed = useMemo(() => (data ? parseLog(data.text) : null), [data])

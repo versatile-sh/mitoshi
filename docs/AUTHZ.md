@@ -56,8 +56,10 @@ Email is used by the policy only when the token carries `email_verified: true`. 
 | --- | --- |
 | `viewer` | `read_runs`, `read_samples`, `read_analysis` |
 | `maintainer` | viewer plus `export` |
-| `admin` | maintainer plus `admin_audit` |
+| `admin` | maintainer plus `admin_audit`, `admin_access` and `admin_settings` |
 | `auditor` | `admin_audit` only |
+
+The role `admin` also grants `admin_settings` (`PATCH /api/settings`, token rotation, cache clear).
 
 `"roles": {"admin": ["platform"]}` gives every member of the group `platform` the role `admin`.
 
@@ -70,6 +72,7 @@ Email is used by the policy only when the token carries `email_verified: true`. 
 | `read_analysis` | `/api/run/analysis` (JSON) |
 | `export` | `/api/run/analysis?format=md` |
 | `admin_audit` | `/api/admin/audit` (matched against the tenant, which is the repository owner, or `_system`) |
+| `admin_access` | `/api/admin/access*`: read and change providers, bindings and sessions; see [AUTH.md](AUTH.md) |
 
 `/api/stream` carries samples and analysis, so it needs `read_runs`, `read_samples` and `read_analysis` together.
 
@@ -145,7 +148,7 @@ The role `auditor` grants `admin_audit` and nothing else, so an auditor reads `/
 
 Every repository read decision (allow and deny) is written to the audit store with the actor (`<idp subject>/<github login>`), the action, the repository as target and `allow|deny rule=<id> reason=<text>` as detail. Sign-in, failed sign-in, link, refused link, logout, webhook purges, SCIM deprovisioning and audit reads are written too. A failed audit write is logged and does not block the read.
 
-`GET /api/admin/audit?tenant=<owner>&limit=<n>` (at most 1000, oldest first) needs `admin_audit` on that tenant; without `tenant` it returns the tenants the caller may audit. A caller without the right gets `404`. It does not require the GitHub link, because audit data belongs to this server and not to GitHub.
+`GET /api/admin/audit?tenant=<owner>&limit=<n>` (at most 500, newest first, cursor pages) needs `admin_audit` on that tenant; without `tenant` it returns the tenants the caller may audit. A caller without the right gets `404`. Filters, export, the hash chain and its verification are in [GOVERNANCE.md](GOVERNANCE.md). It does not require the GitHub link, because audit data belongs to this server and not to GitHub.
 
 ## SCIM deprovisioning (optional)
 

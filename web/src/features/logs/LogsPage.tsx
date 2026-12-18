@@ -5,7 +5,16 @@ import { replaceSearch, useSearch } from '../../app/urlState'
 import { useVariables } from '../../app/variables'
 import { Button, Cell, Empty, ErrorState, Page, Skeleton } from '../../ui'
 import { useLogs } from './api'
-import { bucketize, extent, filterLines, lineKey, narrowByVariables } from './derive'
+import {
+  bucketize,
+  bucketsFromHistogram,
+  extent,
+  facetFields,
+  facetValues,
+  filterLines,
+  lineKey,
+  narrowByVariables,
+} from './derive'
 import { Facets } from './Facets'
 import { Histogram } from './Histogram'
 import { LogRow } from './LogRow'
@@ -63,14 +72,22 @@ export const LogsPage = () => {
   const [shown, setShown] = useState(PAGE)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
 
-  const lines = useMemo(
+  const narrowed = vars.repo.length > 0 || vars.workflow.length > 0
+  const lines = useMemo(() => {
+    const found = narrowByVariables(data?.lines ?? [], vars)
+    return (mode === 'demo' ? filterLines(found, query) : found).toSorted(
+      (a, b) => Date.parse(b.t) - Date.parse(a.t),
+    )
+  }, [data, vars, query, mode])
+  const exact = !narrowed && mode !== 'demo' && data !== undefined && data.histogram.length > 0
+  const total = exact && data ? data.total : lines.length
+  const facets = useMemo(
     () =>
-      filterLines(narrowByVariables(data ?? [], vars), query).toSorted(
-        (a, b) => Date.parse(b.t) - Date.parse(a.t),
-      ),
-    [data, vars, query],
+      exact && data ? data.fields : Object.fromEntries(facetFields.map((f) => [f, facetValues(lines, f, 8)])),
+    [exact, data, lines],
   )
   const buckets = useMemo(() => {
+    if (exact && data) return bucketsFromHistogram(data.histogram)
     const now = Date.now()
     const span =
       mode === 'demo' || lines.length === 0
@@ -79,7 +96,7 @@ export const LogsPage = () => {
           ? { from: Date.parse(time.from), to: Date.parse(time.to) }
           : { from: now - rangeSeconds[time.preset] * 1000, to: now }
     return bucketize(lines, span.from, span.to, BUCKETS)
-  }, [lines, mode, time])
+  }, [lines, mode, time, exact, data])
 
   const toggleField = (field: Field, value: string) => setQuery(toggleTerm(query, field, value))
   const toggleRow = (key: string) =>
@@ -89,7 +106,10 @@ export const LogsPage = () => {
       return next
     })
   const visible = lines.slice(0, shown)
-  const errors = lines.filter((l) => l.level === 'error').length
+  const errors = exact
+    ? buckets.reduce((n, b) => n + b.errors, 0)
+    : lines.filter((l) => l.level === 'error').length
+  const coverage = data?.coverage
 
   return (
     <Page
@@ -98,6 +118,11 @@ export const LogsPage = () => {
       width="full"
     >
       <QueryBar query={query} onSubmit={setQuery} />
+      {coverage ? (
+        <p className="logs-coverage muted">
+          {`Searched ${coverage.jobs_searched} cached ${coverage.jobs_searched === 1 ? 'job log' : 'job logs'} of ${coverage.runs_scanned} ${coverage.runs_scanned === 1 ? 'run' : 'runs'}. ${coverage.jobs_not_cached} ${coverage.jobs_not_cached === 1 ? 'job has' : 'jobs have'} no cached log and ${coverage.jobs_not_cached === 1 ? 'is' : 'are'} not searched; open a run to cache its logs.${coverage.truncated ? ' The scan was cut at its limit.' : ''}`}
+        </p>
+      ) : null}
       {error ? (
         <Cell title="Logs" id="logs-error">
           <ErrorState error={isNotFound(error) ? missingEndpoint : error} onRetry={() => void refetch()} />
@@ -108,14 +133,14 @@ export const LogsPage = () => {
             id="logs-histogram"
             title="Matching lines over time"
             info="Lines that match the query, grouped in equal time buckets. The red part of a bar is the share of error lines."
-            meta={`${lines.length} lines · ${errors} errors`}
+            meta={`${total} lines · ${errors} errors`}
             data={buckets.map((b) => ({
               from: new Date(b.from).toISOString(),
               lines: b.total,
               errors: b.errors,
             }))}
           >
-            {isLoading ? <Skeleton lines={3} /> : <Histogram buckets={buckets} total={lines.length} />}
+            {isLoading ? <Skeleton lines={3} /> : <Histogram buckets={buckets} total={total} />}
           </Cell>
           <div className="logs-body">
             <Cell
@@ -127,7 +152,7 @@ export const LogsPage = () => {
               {isLoading ? (
                 <Skeleton lines={6} />
               ) : (
-                <Facets lines={lines} query={query} onToggle={toggleField} />
+                <Facets facets={facets} query={query} onToggle={toggleField} />
               )}
             </Cell>
             <Cell

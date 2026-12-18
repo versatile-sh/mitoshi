@@ -26,29 +26,43 @@ type TrendPoint struct {
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	var user any
 	linked := true
-	if s.opt.Auth != nil {
-		if sess, ok := s.opt.Auth.session(r); ok {
+	repos := s.configRepos()
+	roles := []string{}
+	var providers []ProviderInfo
+	if a := s.opt.Auth; a != nil {
+		providers = a.PublicProviders()
+		repos = []string{}
+		if sess, ok := s.liveSession(r); ok {
 			user, linked = sess.login, sess.linked
 			if !sess.linked {
 				user = "sso"
 			}
+			roles = s.rolesOf(sess)
+			repos = s.visibleRepos(r, false)
 		}
+	} else if s.opt.LocalUser != "" {
+		user = s.opt.LocalUser
 	}
-	repos := s.configRepos()
 	ac := s.opt.Actions
 	if ac == nil {
 		ac = config.Default()
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
+	doc := map[string]any{
 		"mode":      s.opt.Mode,
 		"repos":     repos,
 		"user":      user,
 		"linked":    linked,
-		"sampler":   s.opt.IngestToken != "" || s.opt.OIDC != nil,
+		"roles":     roles,
+		"providers": providers,
+		"sampler":   s.ingestToken() != "" || s.opt.OIDC != nil,
 		"features":  ac.Features,
 		"dashboard": ac.Dashboard,
 		"sinks":     maskSinks(ac.Sinks),
-	})
+	}
+	if s.opt.Retention != nil {
+		doc["retention"] = s.opt.Retention.view()
+	}
+	writeJSON(w, http.StatusOK, doc)
 }
 
 func (s *Server) configRepos() []string {
@@ -62,7 +76,11 @@ func (s *Server) configRepos() []string {
 			}
 		}
 	}
-	add(s.opt.Repos)
+	if s.settings.canFollow() {
+		add(s.settings.followed())
+	} else {
+		add(s.opt.Repos)
+	}
 	if s.deps.ExtraRepos != nil {
 		add(s.deps.ExtraRepos())
 	}

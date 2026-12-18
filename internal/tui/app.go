@@ -1,4 +1,4 @@
-// Package tui is the terminal dashboard of mitoshi: a runs list and a live run screen over the same engine and poller as serve.
+// Package tui is the terminal dashboard of mitoshi: runs, pull requests and a live run screen over the same engine and poller as serve.
 package tui
 
 import (
@@ -24,6 +24,7 @@ import (
 const (
 	defaultWidth  = 100
 	defaultHeight = 30
+	prLimit       = 30
 )
 
 // Hub is what the TUI reads from; *live.Poller implements it.
@@ -94,6 +95,8 @@ type app struct {
 	tmux  bool
 	clock func() time.Time
 	load  func(model.RunRef) (model.RunView, error)
+	prs   model.PRSource
+	ctx   context.Context
 	w, h  int
 	start *model.RunRef
 }
@@ -106,7 +109,7 @@ type env struct {
 func newApp(ctx context.Context, hub Hub, e env, repos []string, out io.Writer, start *model.RunRef) *app {
 	return &app{
 		st: newState(newTheme(e.getenv), repos), hub: hub, out: out, start: start,
-		tmux: e.getenv("TMUX") != "", clock: e.clock, w: defaultWidth, h: defaultHeight,
+		ctx: ctx, tmux: e.getenv("TMUX") != "", clock: e.clock, w: defaultWidth, h: defaultHeight,
 		load: func(ref model.RunRef) (model.RunView, error) { return hub.View(ctx, ref.Repo, ref.ID, ref.Attempt) },
 	}
 }
@@ -140,6 +143,30 @@ func (a *app) copyCmd() tea.Cmd {
 }
 
 type noteMsg struct{ note, err string }
+
+type prsMsg struct {
+	rows map[string][]model.PRSummary
+	err  error
+}
+
+func (a *app) fetchPRs() tea.Cmd {
+	if a.prs == nil {
+		return func() tea.Msg { return noteMsg{err: "pull requests are not available"} }
+	}
+	src, repos, ctx := a.prs, a.st.repos, a.ctx
+	return func() tea.Msg {
+		out := prsMsg{rows: map[string][]model.PRSummary{}}
+		for _, r := range repos {
+			rows, err := src.PullRequests(ctx, r, model.PRStateOpen, prLimit)
+			if err != nil {
+				out.err = err
+				continue
+			}
+			out.rows[r] = rows
+		}
+		return out
+	}
+}
 
 func (a *app) Init() tea.Cmd {
 	a.st.now = a.clock()
@@ -194,6 +221,12 @@ func (a *app) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.st.setView(m.view)
 	case noteMsg:
 		a.st.note, a.st.err = m.note, m.err
+	case prsMsg:
+		a.st.setPRs(m.rows)
+		a.st.err = ""
+		if m.err != nil {
+			a.st.err = m.err.Error()
+		}
 	case tea.KeyMsg:
 		return a.key(m.String())
 	}
@@ -214,13 +247,18 @@ func (a *app) key(k string) (tea.Model, tea.Cmd) {
 		a.feed.unwatch()
 	case actCopy:
 		return a, a.copyCmd()
+	case actPRs:
+		return a, a.fetchPRs()
 	}
 	return a, nil
 }
 
 func (a *app) View() string {
-	if a.st.screen == screenRun {
+	switch a.st.screen {
+	case screenRun:
 		return renderRun(a.st, a.w, a.h)
+	case screenPRs:
+		return renderPRs(a.st, a.w, a.h)
 	}
 	return renderRuns(a.st, a.w, a.h)
 }
@@ -287,11 +325,12 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go func() { _ = poller.Run(pctx) }()
-	return run(pctx, poller, repos, start, stdout, stderr)
+	return run(pctx, poller, github.NewPRSource(client), repos, start, stdout, stderr)
 }
 
-func run(ctx context.Context, hub Hub, repos []string, start *model.RunRef, stdout, stderr io.Writer) int {
+func run(ctx context.Context, hub Hub, prs model.PRSource, repos []string, start *model.RunRef, stdout, stderr io.Writer) int {
 	a := newApp(ctx, hub, env{getenv: os.Getenv, clock: time.Now}, repos, stdout, start)
+	a.prs = prs
 	p := tea.NewProgram(a, tea.WithAltScreen(), tea.WithContext(ctx), tea.WithOutput(stdout))
 	a.feed = &feed{hub: hub, send: p.Send}
 	a.feed.listen(repos)

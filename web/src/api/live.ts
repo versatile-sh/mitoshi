@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { useAppDispatch } from '../app/hooks'
 import { setLive } from '../app/uiSlice'
 import { isLiveEvent, isRunSummaries, isRunView } from '../model/guards'
@@ -39,50 +39,40 @@ const subscribe = (
   }
 }
 
-export const useLiveRuns = (repo: string): LiveState => {
+const useStream = (url: string | null, accept: (e: LiveEvent) => void): LiveState => {
   const dispatch = useAppDispatch()
   const [state, setState] = useState<LiveState>('connecting')
-  useEffect(() => {
-    const stop = subscribe(
-      currentTransport().stream({ repo }),
-      (e) => {
-        if (e.type !== 'runs' || !isRunSummaries(e.data)) return
-        void dispatch(api.util.upsertQueryData('runs', { repo }, e.data))
-      },
-      (s) => {
+  const onEvent = useEffectEvent(accept)
+  useEffect(
+    function syncEventStream() {
+      const stop = subscribe(url, onEvent, (s) => {
         setState(s)
         dispatch(setLive({ state: s, at: Date.now() }))
-      },
-    )
-    return () => {
-      stop()
-      dispatch(setLive({ state: 'connecting', at: null }))
-    }
-  }, [dispatch, repo])
+      })
+      return () => {
+        stop()
+        dispatch(setLive({ state: 'connecting', at: null }))
+      }
+    },
+    [dispatch, url],
+  )
   return state
+}
+
+export const useLiveRuns = (repo: string): LiveState => {
+  const dispatch = useAppDispatch()
+  return useStream(currentTransport().stream({ repo }), (e) => {
+    if (e.type !== 'runs' || !isRunSummaries(e.data)) return
+    void dispatch(api.util.upsertQueryData('runs', { repo }, e.data))
+  })
 }
 
 export const useLiveRun = (key: RunKey): LiveState => {
   const dispatch = useAppDispatch()
-  const [state, setState] = useState<LiveState>('connecting')
   const { repo, id, attempt } = key
-  useEffect(() => {
-    const stop = subscribe(
-      currentTransport().stream({ repo, id, attempt }),
-      (e) => {
-        if (e.type !== 'run.view' && e.type !== 'run.completed') return
-        if (!isRunView(e.data)) return
-        void dispatch(api.util.upsertQueryData('run', { repo, id, attempt }, e.data))
-      },
-      (s) => {
-        setState(s)
-        dispatch(setLive({ state: s, at: Date.now() }))
-      },
-    )
-    return () => {
-      stop()
-      dispatch(setLive({ state: 'connecting', at: null }))
-    }
-  }, [dispatch, repo, id, attempt])
-  return state
+  return useStream(currentTransport().stream({ repo, id, attempt }), (e) => {
+    if (e.type !== 'run.view' && e.type !== 'run.completed') return
+    if (!isRunView(e.data)) return
+    void dispatch(api.util.upsertQueryData('run', { repo, id, attempt }, e.data))
+  })
 }

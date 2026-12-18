@@ -84,6 +84,18 @@ func (f *fleet) Run(ctx context.Context) {
 	f.wg.Wait()
 }
 
+func (f *fleet) SetIntervals(fast, slow time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, h := range f.extra {
+		if si, ok := h.(interface {
+			SetIntervals(fast, slow time.Duration)
+		}); ok {
+			si.SetIntervals(fast, slow)
+		}
+	}
+}
+
 func (f *fleet) Repos() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()

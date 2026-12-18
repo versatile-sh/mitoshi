@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { navIdOf, navRoute, sectionOf, visibleSections } from './nav'
+import { allNavItems, navIdOf, navRoute, sectionOf, visibleSections } from './nav'
 import { isSectionOpen } from './sections'
+
+const adminIds = (isAdmin: boolean) =>
+  visibleSections(isAdmin)
+    .find((s) => s.id === 'admin')
+    ?.items.map((i) => i.id)
 
 describe('nav', () => {
   it('maps the alerting routes to one entry', () => {
@@ -11,12 +16,9 @@ describe('nav', () => {
 
   it('keeps Settings out of the navigation groups', () => {
     expect(sectionOf('settings')).toBeUndefined()
-    expect(visibleSections(false).some((s) => s.id === 'admin')).toBe(false)
-    expect(
-      visibleSections(true)
-        .find((s) => s.id === 'admin')
-        ?.items.map((i) => i.id),
-    ).toEqual(['access', 'audit'])
+    expect(allNavItems.some((i) => i.id === 'settings')).toBe(true)
+    expect(adminIds(false)).toEqual(['integrations'])
+    expect(adminIds(true)).toEqual(['access', 'audit', 'policy', 'compliance', 'integrations'])
   })
 
   it('finds the section of an item', () => {

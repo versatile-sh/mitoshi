@@ -112,7 +112,7 @@ func TestRetainAppliesSampleAndAnalysisRetention(t *testing.T) {
 	st := &pruneStore{}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	retain(ctx, st, retentionOf(RetentionConfig{Samples: 30, Analyses: 365}), newLogger(discard{}), func() time.Time { return now })
+	newSweeper(st, Retention{RunsDays: 365, SamplesDays: 30}, true, newLogger(discard{}), func() time.Time { return now }).Run(ctx)
 	if st.calls != 2 {
 		t.Fatalf("prune calls = %d, want samples and analyses", st.calls)
 	}

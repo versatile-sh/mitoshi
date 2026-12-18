@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
 import { fitTransform, panBy, zoomAt, type Bounds, type Size, type Transform } from './viewport'
 
 const NARROW = '(max-width: 48rem)'
@@ -39,17 +39,21 @@ export const useViewport = (bounds: Bounds) => {
     return () => ro.disconnect()
   }, [el])
 
-  useEffect(() => {
-    if (!el) return undefined
-    const wheel = (e: WheelEvent) => {
-      e.preventDefault()
-      const r = el.getBoundingClientRect()
-      const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))
-      update((cur) => zoomAt(cur, factor, e.clientX - r.left, e.clientY - r.top))
-    }
-    el.addEventListener('wheel', wheel, { passive: false })
-    return () => el.removeEventListener('wheel', wheel)
+  const zoom = useEffectEvent((e: WheelEvent, target: HTMLElement) => {
+    e.preventDefault()
+    const r = target.getBoundingClientRect()
+    const factor = Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))
+    update((cur) => zoomAt(cur, factor, e.clientX - r.left, e.clientY - r.top))
   })
+  useEffect(
+    function syncWheelZoom() {
+      if (!el) return undefined
+      const wheel = (e: WheelEvent) => zoom(e, el)
+      el.addEventListener('wheel', wheel, { passive: false })
+      return () => el.removeEventListener('wheel', wheel)
+    },
+    [el],
+  )
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (interactive(e.target)) return

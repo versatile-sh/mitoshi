@@ -31,11 +31,15 @@ type fileStore struct {
 	mu    sync.Mutex
 	dir   string
 	repos map[string]*repoIndex
+	heads map[string]auditHead
 }
 
 type fileAudit struct {
 	Tenant string `json:"tenant"`
 	model.AuditEntry
+	Seq  int64  `json:"seq,omitempty"`
+	Prev string `json:"prev,omitempty"`
+	Hash string `json:"hash,omitempty"`
 }
 
 func openFile(dir string) (*fileStore, error) {
@@ -384,9 +388,91 @@ func (f *fileStore) Audit(ctx context.Context, e model.AuditEntry) error {
 	if err != nil {
 		return err
 	}
+	e = normalizeAudit(e)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return appendLine(filepath.Join(f.dir, "audit.jsonl"), fileAudit{Tenant: tenant, AuditEntry: e})
+	path := filepath.Join(f.dir, "audit.jsonl")
+	if f.heads == nil {
+		if f.heads, err = loadAuditHeads(path); err != nil {
+			return err
+		}
+	}
+	head := f.heads[tenant]
+	row := fileAudit{Tenant: tenant, AuditEntry: e, Seq: head.seq + 1, Prev: head.hash, Hash: ChainHash(head.hash, tenant, e)}
+	if err := appendLine(path, row); err != nil {
+		return err
+	}
+	f.heads[tenant] = auditHead{seq: row.Seq, hash: row.Hash}
+	return nil
+}
+
+func loadAuditHeads(path string) (map[string]auditHead, error) {
+	heads := map[string]auditHead{}
+	err := readLines(path, func(line []byte) {
+		var a fileAudit
+		if json.Unmarshal(line, &a) != nil {
+			return
+		}
+		if a.Seq == 0 {
+			h := heads[a.Tenant]
+			h.seq++
+			heads[a.Tenant] = h
+			return
+		}
+		if a.Seq >= heads[a.Tenant].seq {
+			heads[a.Tenant] = auditHead{seq: a.Seq, hash: a.Hash}
+		}
+	})
+	return heads, err
+}
+
+func (f *fileStore) ScanAudit(ctx context.Context, tenant string, after int64, desc bool, limit int) ([]ChainedEntry, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var rows []ChainedEntry
+	var legacy int64
+	err := readLines(filepath.Join(f.dir, "audit.jsonl"), func(line []byte) {
+		var a fileAudit
+		if json.Unmarshal(line, &a) != nil || a.Tenant != tenant {
+			return
+		}
+		if a.Seq == 0 {
+			legacy++
+			a.Seq = legacy
+		}
+		rows = append(rows, ChainedEntry{Seq: a.Seq, Tenant: a.Tenant, AuditEntry: a.AuditEntry, Prev: a.Prev, Hash: a.Hash})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return window(rows, after, desc, limit), nil
+}
+
+func window(rows []ChainedEntry, after int64, desc bool, limit int) []ChainedEntry {
+	var out []ChainedEntry
+	for i := range rows {
+		r := rows[i]
+		if desc {
+			r = rows[len(rows)-1-i]
+		}
+		if (desc && after > 0 && r.Seq >= after) || (!desc && r.Seq <= after) {
+			continue
+		}
+		out = append(out, r)
+		if len(out) == limit {
+			break
+		}
+	}
+	return out
+}
+
+func (f *fileStore) PruneAudit(ctx context.Context, before time.Time) (int, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return filterLines(filepath.Join(f.dir, "audit.jsonl"), func(line []byte) bool {
+		var a fileAudit
+		return json.Unmarshal(line, &a) != nil || !a.T.Before(before)
+	})
 }
 
 func (f *fileStore) AuditEntries(ctx context.Context, tenant string) ([]model.AuditEntry, error) {

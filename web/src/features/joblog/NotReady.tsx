@@ -1,4 +1,4 @@
-import { useSamplesQuery } from '../../api/api'
+import { poll, useSamplesQuery } from '../../api/api'
 import { duration } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
 import { Empty, StatusIcon } from '../../ui'
@@ -18,7 +18,7 @@ export const NotReady = ({
 }) => {
   const { data: samples } = useSamplesQuery(
     { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt, job: job.id },
-    { skip: !view.has_samples, pollingInterval: job.status === 'in_progress' && mode !== 'demo' ? 5000 : 0 },
+    { skip: !view.has_samples, ...poll(job.status === 'in_progress' && mode !== 'demo' ? 5000 : 0) },
   )
   const steps = job.step_views ?? []
   const started = job.status === 'in_progress'

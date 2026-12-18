@@ -86,7 +86,7 @@ func renderRuns(s state, w, h int) string {
 	for _, r := range s.repos {
 		total += len(s.runs[r])
 	}
-	lines = append(lines, clip(t.accent("mitoshi")+t.dim("  "+clean(strings.Join(s.repos, ", ")))+t.dim(fmt.Sprintf("  %d/%d runs", len(rows), total)), w))
+	lines = append(lines, clip(brand(t)+t.dim("  "+clean(strings.Join(s.repos, ", ")))+t.dim(fmt.Sprintf("  %d/%d runs", len(rows), total)), w))
 	lines = append(lines, filterLine(s, w))
 	if s.help {
 		return frame(append(lines, helpLines(t, screenRuns)...), w, h)
@@ -107,7 +107,7 @@ func renderRuns(s state, w, h int) string {
 	for len(lines) < h-1 {
 		lines = append(lines, "")
 	}
-	lines = append(lines, footer(s, "j/k move  enter open  a/r/f/s filter  / search  ? help  q quit", w))
+	lines = append(lines, footer(s, "j/k move  enter open  a/r/f/s filter  / search  p prs  ? help  q quit", w))
 	return frame(lines, w, h)
 }
 
@@ -254,11 +254,18 @@ func helpLines(t theme, sc screen) []string {
 			[2]string{"a r f s", "all, running, failed, success"},
 			[2]string{"/", "search workflow, title, branch, actor (enter keeps, esc clears)"},
 			[2]string{"g / G", "first / last run"},
+			[2]string{"p", "pull requests with their check rollup"},
 			[2]string{"q", "quit"},
+		)
+	} else if sc == screenPRs {
+		rows = append(rows,
+			[2]string{"r", "refresh the pull requests"},
+			[2]string{"g / G", "first / last pull request"},
+			[2]string{"p, q, esc", "back to the runs list"},
 		)
 	} else {
 		rows = append(rows,
-			[2]string{"tab / shift+tab", "cycle panes: jobs, findings"},
+			[2]string{"tab / shift+tab", "cycle panes: jobs, findings, diagnosis"},
 			[2]string{"c", "copy the analysis JSON to the clipboard (OSC 52)"},
 			[2]string{"q, esc", "back to the runs list"},
 		)

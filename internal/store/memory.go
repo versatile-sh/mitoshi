@@ -31,6 +31,14 @@ type memAnalysis struct {
 type memAudit struct {
 	tenant string
 	entry  model.AuditEntry
+	seq    int64
+	prev   string
+	hash   string
+}
+
+type auditHead struct {
+	seq  int64
+	hash string
 }
 
 type memory struct {
@@ -40,6 +48,7 @@ type memory struct {
 	samples  map[model.RunRef]map[sampleKey][]byte
 	analyses map[model.RunRef][]memAnalysis
 	audit    []memAudit
+	heads    map[string]auditHead
 }
 
 func newMemory() *memory {
@@ -233,9 +242,16 @@ func (m *memory) Audit(ctx context.Context, e model.AuditEntry) error {
 	if err != nil {
 		return err
 	}
+	e = normalizeAudit(e)
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.audit = append(m.audit, memAudit{tenant: tenant, entry: e})
+	if m.heads == nil {
+		m.heads = map[string]auditHead{}
+	}
+	head := m.heads[tenant]
+	hash := ChainHash(head.hash, tenant, e)
+	m.audit = append(m.audit, memAudit{tenant: tenant, entry: e, seq: head.seq + 1, prev: head.hash, hash: hash})
+	m.heads[tenant] = auditHead{seq: head.seq + 1, hash: hash}
 	if len(m.audit) > maxMemoryAudit {
 		m.audit = append([]memAudit(nil), m.audit[len(m.audit)-maxMemoryAudit:]...)
 	}
@@ -301,3 +317,37 @@ func (m *memory) PruneAnalyses(ctx context.Context, before time.Time) (int, erro
 }
 
 func (m *memory) Close() error { return nil }
+
+func (m *memory) ScanAudit(ctx context.Context, tenant string, after int64, desc bool, limit int) ([]ChainedEntry, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	var out []ChainedEntry
+	for i := range m.audit {
+		a := m.audit[i]
+		if desc {
+			a = m.audit[len(m.audit)-1-i]
+		}
+		if a.tenant != tenant || (desc && after > 0 && a.seq >= after) || (!desc && a.seq <= after) {
+			continue
+		}
+		out = append(out, ChainedEntry{Seq: a.seq, Tenant: a.tenant, AuditEntry: a.entry, Prev: a.prev, Hash: a.hash})
+		if len(out) == limit {
+			break
+		}
+	}
+	return out, nil
+}
+
+func (m *memory) PruneAudit(ctx context.Context, before time.Time) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	kept := m.audit[:0:0]
+	for _, a := range m.audit {
+		if !a.entry.T.Before(before) {
+			kept = append(kept, a)
+		}
+	}
+	n := len(m.audit) - len(kept)
+	m.audit = kept
+	return n, nil
+}

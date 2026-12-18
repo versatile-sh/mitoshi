@@ -1,16 +1,22 @@
 package server
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"io/fs"
 	"net/http"
 	"path"
+	"regexp"
+	"strconv"
 	"strings"
+	"sync"
 )
 
 type staticHandler struct {
-	fsys fs.FS
+	fsys  fs.FS
+	cache sync.Map
 }
 
 var contentTypes = map[string]string{
@@ -34,6 +40,60 @@ func contentType(name string) string {
 	return "application/octet-stream"
 }
 
+type asset struct {
+	data []byte
+	gz   []byte
+	etag string
+}
+
+var hashedAsset = regexp.MustCompile(`-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$`)
+
+func compressible(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".html", ".js", ".mjs", ".css", ".json", ".svg", ".txt":
+		return true
+	}
+	return false
+}
+
+func cacheControl(name string) string {
+	switch {
+	case strings.HasPrefix(name, "assets/") && hashedAsset.MatchString(name):
+		return "public, max-age=31536000, immutable"
+	case strings.HasPrefix(name, "fonts/"):
+		return "public, max-age=2592000"
+	case name == "index.html" || name == "theme.js":
+		return "no-cache"
+	}
+	return "public, max-age=3600"
+}
+
+func gzipBytes(data []byte) []byte {
+	var buf bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
+	_, _ = zw.Write(data)
+	_ = zw.Close()
+	return buf.Bytes()
+}
+
+func (h *staticHandler) load(name string) (*asset, bool) {
+	if v, ok := h.cache.Load(name); ok {
+		a, _ := v.(*asset)
+		return a, a != nil
+	}
+	data, err := fs.ReadFile(h.fsys, name)
+	if err != nil {
+		return nil, false
+	}
+	sum := sha256.Sum256(data)
+	a := &asset{data: data, etag: `"` + hex.EncodeToString(sum[:16]) + `"`}
+	if compressible(name) && len(data) > 512 {
+		a.gz = gzipBytes(data)
+	}
+	h.cache.Store(name, a)
+	return a, true
+}
+
 func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/auth/") {
 		writeProblem(w, r, http.StatusNotFound, "not found")
@@ -43,29 +103,34 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if name == "" {
 		name = "index.html"
 	}
-	data, err := fs.ReadFile(h.fsys, name)
-	if err != nil {
+	a, ok := h.load(name)
+	if !ok {
 		if path.Ext(name) != "" {
 			writeProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 		name = "index.html"
-		if data, err = fs.ReadFile(h.fsys, name); err != nil {
+		if a, ok = h.load(name); !ok {
 			writeProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 	}
-	sum := sha256.Sum256(data)
-	etag := `"` + hex.EncodeToString(sum[:16]) + `"`
 	hd := w.Header()
 	hd.Set("Content-Type", contentType(name))
-	hd.Set("ETag", etag)
-	hd.Set("Cache-Control", "no-cache")
+	hd.Set("ETag", a.etag)
+	hd.Set("Cache-Control", cacheControl(name))
+	hd.Add("Vary", "Accept-Encoding")
 	for _, c := range strings.Split(r.Header.Get("If-None-Match"), ",") {
-		if strings.TrimSpace(c) == etag {
+		if strings.TrimSpace(c) == a.etag {
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
 	}
-	_, _ = w.Write(data)
+	body := a.data
+	if a.gz != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+		hd.Set("Content-Encoding", "gzip")
+		body = a.gz
+	}
+	hd.Set("Content-Length", strconv.Itoa(len(body)))
+	_, _ = w.Write(body)
 }

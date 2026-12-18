@@ -24,11 +24,14 @@ type Config struct {
 	Store          string          `json:"store"`
 	Repos          []string        `json:"repos"`
 	RetentionDays  RetentionConfig `json:"retention_days"`
+	Retention      Retention       `json:"retention"`
 	GitHub         GitHubConfig    `json:"github"`
 	SessionKeyEnv  string          `json:"session_key_env"`
 	OIDC           OIDCConfig      `json:"oidc"`
 	Identity       IdentityConfig  `json:"identity"`
+	Auth           AuthConfig      `json:"auth"`
 	PolicyFile     string          `json:"policy_file"`
+	Policy         *Policy         `json:"policy,omitempty"`
 	ActionsConfig  string          `json:"actions_config"`
 }
 
@@ -41,6 +44,47 @@ type IdentityConfig struct {
 	GroupsClaim     string   `json:"groups_claim"`
 	Scopes          []string `json:"scopes"`
 	SCIMTokenEnv    string   `json:"scim_token_env"`
+}
+
+// AuthConfig lists the sign-in providers and the bindings that turn identities into roles.
+type AuthConfig struct {
+	Providers    []ProviderConfig `json:"providers"`
+	Bindings     []Binding        `json:"bindings"`
+	BindingsFile string           `json:"bindings_file"`
+}
+
+func (a AuthConfig) enforced() bool {
+	return len(a.Bindings) > 0 || a.BindingsFile != ""
+}
+
+func (a AuthConfig) providerIDs(identityProvider string) []string {
+	switch {
+	case len(a.Providers) > 0:
+		ids := make([]string, len(a.Providers))
+		for i, p := range a.Providers {
+			ids[i] = p.ID
+		}
+		return ids
+	case identityProvider == "oidc":
+		return []string{legacyIDPID}
+	}
+	return []string{githubProvider}
+}
+
+func (a AuthConfig) validate(identityProvider string) error {
+	if len(a.Providers) > 0 && identityProvider == "oidc" {
+		return errors.New("config: use auth.providers or identity.provider oidc, not both")
+	}
+	if err := validateBindings(a.Bindings); err != nil {
+		return fmt.Errorf("config: auth.bindings: %w", err)
+	}
+	ids := a.providerIDs(identityProvider)
+	for i, b := range a.Bindings {
+		if !slices.Contains(ids, b.Provider) {
+			return fmt.Errorf("config: auth.bindings %d: unknown provider %q", i+1, b.Provider)
+		}
+	}
+	return nil
 }
 
 // RetentionConfig sets how many days samples and analyses are kept.
@@ -73,6 +117,7 @@ type Secrets struct {
 	ClientSecret string
 	IDPSecret    string
 	SCIMToken    string
+	Providers    map[string]string
 }
 
 var envName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
@@ -106,11 +151,16 @@ func ParseConfig(r io.Reader) (Config, error) {
 	if len(c.Identity.Scopes) == 0 {
 		c.Identity.Scopes = []string{"openid", "email", "profile"}
 	}
+	c.Retention = c.Retention.withDefaults(c.RetentionDays)
 	if c.OIDC.Issuer == "" {
 		c.OIDC.Issuer = defaultIssuer
 	}
 	if c.OIDC.Audience == "" {
 		c.OIDC.Audience = defaultAudience
+	}
+	var err error
+	if c.Auth.Providers, err = ExpandProviders(c.Auth.Providers); err != nil {
+		return Config{}, err
 	}
 	return c, c.validate()
 }
@@ -166,7 +216,17 @@ func (c Config) validate() error {
 	if iu, err := url.Parse(c.OIDC.Issuer); err != nil || iu.Scheme != "https" || iu.Host == "" {
 		return errors.New("config: oidc.issuer must be an https URL")
 	}
-	if err := c.Identity.validate(c.PolicyFile); err != nil {
+	policySource, err := c.policySource()
+	if err != nil {
+		return err
+	}
+	if err := c.Auth.validate(c.Identity.Provider); err != nil {
+		return err
+	}
+	if err := c.Identity.validate(policySource != "" || c.Auth.enforced()); err != nil {
+		return err
+	}
+	if err := c.Retention.validate(); err != nil {
 		return err
 	}
 	if c.RetentionDays.Samples < 1 || c.RetentionDays.Analyses < 1 {
@@ -175,7 +235,7 @@ func (c Config) validate() error {
 	return nil
 }
 
-func (i IdentityConfig) validate(policyFile string) error {
+func (i IdentityConfig) validate(hasPolicy bool) error {
 	switch i.Provider {
 	case "github":
 		if i.SCIMTokenEnv != "" {
@@ -201,8 +261,8 @@ func (i IdentityConfig) validate(policyFile string) error {
 	if !slices.Contains(i.Scopes, "openid") {
 		return errors.New("config: identity.scopes must include openid")
 	}
-	if policyFile == "" {
-		return errors.New("config: policy_file is required with provider oidc (deny by default)")
+	if !hasPolicy {
+		return errors.New("config: policy_file or auth.bindings is required with provider oidc (deny by default)")
 	}
 	return nil
 }
@@ -262,6 +322,19 @@ func (c Config) Resolve(getenv func(string) string) (Secrets, error) {
 				return s, fmt.Errorf("config: %s must hold at least 32 bytes", c.Identity.SCIMTokenEnv)
 			}
 		}
+	}
+	for _, p := range c.Auth.Providers {
+		if !p.isOIDC() {
+			continue
+		}
+		v, err := read(p.ClientSecretEnv)
+		if err != nil {
+			return s, err
+		}
+		if out.Providers == nil {
+			out.Providers = map[string]string{}
+		}
+		out.Providers[p.ID] = v
 	}
 	return out, nil
 }

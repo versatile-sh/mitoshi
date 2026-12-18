@@ -43,6 +43,12 @@ type localFlags struct {
 	storeDSN    string
 	allowRemote bool
 	configPath  string
+	set         map[string]bool
+}
+
+func (f *localFlags) markSet(fs *flag.FlagSet) {
+	f.set = map[string]bool{}
+	fs.Visit(func(x *flag.Flag) { f.set[x.Name] = true })
 }
 
 func newLocalFlags(name string, openDefault bool, stderr io.Writer) (*flag.FlagSet, *localFlags) {
@@ -82,6 +88,7 @@ func MainServe(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	if err != nil {
 		return 2
 	}
+	f.markSet(fs)
 	if len(rest) > 0 {
 		say(stderr, "usage: mitoshi serve [--repo owner/name]...")
 		return 2
@@ -96,6 +103,7 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	if err != nil {
 		return 2
 	}
+	f.markSet(fs)
 	if len(rest) != 1 {
 		say(stderr, "usage: mitoshi watch <run-url>")
 		return 2
@@ -141,6 +149,19 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		say(stderr, "mitoshi: a non-loopback --addr needs --allow-remote")
 		return 2
 	}
+	act, err := loadActions(ctx, f.configPath, ".", stderr)
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 2
+	}
+	defer act.close()
+	if p := act.cfg.Polling; p.FastS > 0 && !f.set["fast"] {
+		f.fast = time.Duration(p.FastS) * time.Second
+	}
+	if p := act.cfg.Polling; p.SlowS > 0 && !f.set["slow"] {
+		f.slow = time.Duration(p.SlowS) * time.Second
+	}
+	f.repos = mergeRepos(f.repos, act.cfg.Repos)
 	token, err := github.Token(ctx)
 	if err != nil {
 		if len(f.repos) > 0 {
@@ -150,12 +171,6 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		token = ""
 		say(stderr, "mitoshi: no GitHub token and no --repo; showing local runs only")
 	}
-	act, err := loadActions(ctx, f.configPath, ".", stderr)
-	if err != nil {
-		say(stderr, "mitoshi:", err)
-		return 2
-	}
-	defer act.close()
 	dsn, err := openStore(f.storeDSN)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
@@ -185,8 +200,12 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	var remoteSamples model.SampleSource = disabledSource{}
 	var rate func() int
 	var prs model.PRSource
+	var localLogin string
+	var probe func(context.Context) (TokenProbe, error)
 	if token != "" {
 		client := github.NewClient(token, f.apiURL)
+		localLogin = localUser(ctx, client)
+		probe = githubProbe(client)
 		remoteSrc, remoteSamples, rate = github.NewDiagSource(github.NewSource(client), client, nil), sampler.GitHubSamples(client), client.RateRemaining
 		prs = github.NewPRSource(client)
 	}
@@ -203,7 +222,8 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: f.fast, Slow: f.slow})
+		fast, slow := poller.Intervals()
+		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow})
 	})
 	ln, err := net.Listen("tcp", f.addr)
 	if err != nil {
@@ -211,17 +231,12 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true, Actions: act.cfg}
+	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin}
 	if loopback {
 		opt.HostPort = port
 	} else {
 		opt.AccessToken = randomToken(24)
 	}
-	srv := New(Deps{
-		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate,
-		Logger: newLogger(stderr), LocalStore: lst, ExtraRepos: hub.Repos,
-		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add,
-	}, opt)
 	log := newLogger(stderr)
 	tokenPath, removeToken, err := publishToken(os.Getenv, os.Getuid(), opt.IngestToken)
 	if err != nil {
@@ -230,6 +245,34 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	} else {
 		defer removeToken()
 	}
+	hooks := &SettingsHooks{
+		Path: f.configPath, Env: os.Getenv, Config: act.cfg,
+		Follow: poller.Follow, Unfollow: poller.Unfollow, Followed: poller.Followed,
+		Intervals: poller.Intervals,
+		SetIntervals: func(fast, slow time.Duration) {
+			poller.SetIntervals(fast, slow)
+			hub.SetIntervals(fast, slow)
+		},
+		Reconfigure: act.reconfigure,
+		TokenSource: tokenSourceOf(os.Getenv, token != ""),
+		Probe:       probe,
+		StoreDSN:    dsn,
+		PublishToken: func(t string) (string, error) {
+			return republishToken(os.Getenv, os.Getuid(), t)
+		},
+		IngestTokenPath: tokenPath,
+	}
+	if prs != nil {
+		hooks.CheckRepo = func(ctx context.Context, repo string) error {
+			_, err := prs.DefaultBranch(ctx, repo)
+			return err
+		}
+	}
+	srv := New(Deps{
+		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate,
+		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
+		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks,
+	}, opt)
 	follow(ctx, min(f.slow, localDiscoverEvery), localRepoLister(stateDir), hub.Add, log)
 	base := "http://" + localHost(ln.Addr().String())
 	landing := base + "/" + fragment
@@ -256,6 +299,11 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 }
 
 const localDiscoverEvery = 2 * time.Second
+
+func republishToken(getenv func(string) string, uid int, token string) (string, error) {
+	path, _, err := publishToken(getenv, uid, token)
+	return path, err
+}
 
 func tokenNotice(path, token string) string {
 	if path != "" {

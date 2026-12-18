@@ -232,44 +232,43 @@ func expandRepos(ctx context.Context, c *github.Client, patterns []string) ([]st
 	return out, nil
 }
 
-func retain(ctx context.Context, st model.Store, ret store.Retention, log *slog.Logger, now func() time.Time) {
-	run := func() {
-		n, err := ret.Apply(ctx, st, now())
+func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) error {
+	if cfg.Identity.Provider == "oidc" {
+		auth.IDP = &IDP{
+			Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
+			PublicURL: cfg.PublicURL, GroupsClaim: cfg.Identity.GroupsClaim, Scopes: cfg.Identity.Scopes,
+		}
+		if policy != nil {
+			auth.StaticLinks = policy.Links
+		}
+	}
+	if len(cfg.Auth.Providers) > 0 {
+		auth.IDPs = map[string]*IDP{}
+		for _, p := range cfg.Auth.Providers {
+			auth.Providers = append(auth.Providers, p.info())
+			if !p.isOIDC() {
+				auth.Scope = strings.Join(p.Scopes, " ")
+				continue
+			}
+			auth.IDPs[p.ID] = &IDP{
+				Issuer: p.Issuer, ClientID: p.ClientID, ClientSecret: secrets.Providers[p.ID],
+				PublicURL: cfg.PublicURL, GroupsClaim: p.GroupsClaim, Scopes: p.Scopes, CallbackPath: "/auth/callback/" + p.ID,
+			}
+		}
+	}
+	if cfg.Auth.enforced() {
+		store, err := NewBindingStore(cfg.Auth.Bindings, cfg.Auth.BindingsFile)
 		if err != nil {
-			log.Warn("retention failed", "err", err.Error())
-			return
+			return err
 		}
-		log.Info("retention applied", "rows", n)
-	}
-	run()
-	t := time.NewTicker(24 * time.Hour)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			run()
+		auth.Bindings = store
+		auth.Membership = GitHubMembership(auth.NewClient)
+		if !strings.Contains(auth.Scope, "read:org") {
+			auth.Scope = strings.TrimSpace(auth.Scope + " read:org")
 		}
 	}
-}
-
-func retentionOf(c RetentionConfig) store.Retention {
-	return store.Retention{
-		Samples:  time.Duration(c.Samples) * 24 * time.Hour,
-		Analyses: time.Duration(c.Analyses) * 24 * time.Hour,
-	}
-}
-
-func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) {
-	if cfg.Identity.Provider != "oidc" {
-		return
-	}
-	auth.IDP = &IDP{
-		Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
-		PublicURL: cfg.PublicURL, GroupsClaim: cfg.Identity.GroupsClaim, Scopes: cfg.Identity.Scopes,
-	}
-	auth.StaticLinks = policy.Links
+	auth.Device = &DeviceFlow{ClientID: cfg.GitHub.ClientID, WebBase: auth.WebBase, Scope: auth.Scope}
+	return nil
 }
 
 // MainServer runs the team server with webhooks, storage and access control.
@@ -341,25 +340,51 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		PublicURL: cfg.PublicURL, WebBase: webBase(cfg.GitHub.APIURL), Secure: secure,
 		NewClient: func(token string) RepoReader { return github.NewClient(token, cfg.GitHub.APIURL) },
 	}
-	var policy *Policy
-	if cfg.PolicyFile != "" {
-		if policy, err = LoadPolicy(cfg.PolicyFile); err != nil {
-			say(stderr, "mitoshi:", err)
-			return 2
-		}
+	policy, err := cfg.LoadedPolicy()
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 2
 	}
-	newIdentity(cfg, secrets, policy, auth)
+	sweeper := newSweeper(st, cfg.Retention, cfg.Store != "memory", log, time.Now)
+	if err := newIdentity(cfg, secrets, policy, auth); err != nil {
+		say(stderr, "mitoshi:", err)
+		return 2
+	}
+	if policy == nil && auth.Bindings != nil {
+		policy = BindingsPolicy()
+	}
 	opt := Options{
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
-		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg,
+		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
 	}
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
 	}
+	hooks := &SettingsHooks{
+		Path: cfg.ActionsConfig, Env: os.Getenv, Config: act.cfg,
+		Reconfigure: act.reconfigure,
+		TokenSource: tokenSourceOf(os.Getenv, true),
+		Probe: func(ctx context.Context) (TokenProbe, error) {
+			c, err := src.apiClient(ctx)
+			if err != nil {
+				return TokenProbe{}, err
+			}
+			return githubProbe(c)(ctx)
+		},
+		StoreDSN:  cfg.Store,
+		Retention: sweeper,
+	}
+	if cfg.GitHub.AppID != 0 {
+		hooks.TokenSource = "app"
+		hooks.App = &AppInfo{AppID: cfg.GitHub.AppID, InstallationID: cfg.GitHub.InstallationID}
+	}
+	if cfg.ActionsConfig == "" && act.cfg.Path == "" {
+		hooks.ManagedReason = "the team server is configured by its server config file; set actions_config to a writable file to edit detectors here"
+	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src,
+		PRs: src, Workflows: src, Settings: hooks,
 	}, opt)
 	ln, err := net.Listen("tcp", cfg.Listen)
 	if err != nil {
@@ -376,7 +401,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		}
 		return expandRepos(ctx, c, cfg.Repos)
 	}, hub.Add, log)
-	go retain(ctx, st, retentionOf(cfg.RetentionDays), log, time.Now)
+	go sweeper.Run(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1

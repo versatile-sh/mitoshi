@@ -8,10 +8,25 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
+
+const localUserTimeout = 5 * time.Second
+
+func localUser(ctx context.Context, c RepoReader) string {
+	ctx, cancel := context.WithTimeout(ctx, localUserTimeout)
+	defer cancel()
+	var u struct {
+		Login string `json:"login"`
+	}
+	if err := c.GetJSON(ctx, "/user", &u); err != nil || len(u.Login) > 100 {
+		return ""
+	}
+	return u.Login
+}
 
 func isLocalRepo(repo string) bool {
 	return strings.HasPrefix(strings.ToLower(repo), local.Provider+"/")

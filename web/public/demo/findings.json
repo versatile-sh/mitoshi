@@ -1,0 +1,38 @@
+{
+  "groups": [
+    {
+      "detector": "PAR001",
+      "target": "portability (macos-15-intel)",
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "title": "Shard imbalance: slowest shard takes 2.2x the mean",
+      "severity": "high",
+      "count": 3,
+      "runs": 3,
+      "saving_s": 1190,
+      "saving_usd": 0,
+      "first_seen": "2026-12-17T09:12:00Z",
+      "last_seen": "2026-12-18T15:06:02Z",
+      "trend": "steady",
+      "worst": { "repo": "versatile-sh/vtc", "run_id": 50322554217, "attempt": 1, "saving_s": 640 }
+    },
+    {
+      "detector": "SET001",
+      "target": "test-shard",
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "title": "Setup steps take 31% of the job",
+      "severity": "low",
+      "count": 4,
+      "runs": 4,
+      "saving_s": 220,
+      "saving_usd": 0.09,
+      "first_seen": "2026-12-16T18:40:00Z",
+      "last_seen": "2026-12-18T15:06:02Z",
+      "trend": "rising",
+      "worst": { "repo": "versatile-sh/vtc", "run_id": 50322554217, "attempt": 1, "saving_s": 80 }
+    }
+  ],
+  "totals": { "findings": 7, "groups": 2, "saving_s": 1410, "saving_usd": 0.09 },
+  "coverage": { "runs_considered": 6, "runs_analysed": 6, "runs_failed": 0, "truncated": false }
+}

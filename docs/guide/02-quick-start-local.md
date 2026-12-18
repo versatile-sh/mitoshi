@@ -1,0 +1,67 @@
+# Quick start (local)
+
+Goal: see your repository's runs on `127.0.0.1:7788` in a few minutes.
+
+## 1. Build
+
+There is no published release yet. Build from source with Go 1.27:
+
+```sh
+git clone https://github.com/versatile-sh/mitoshi
+cd mitoshi
+go build ./cmd/mitoshi
+```
+
+## 2. Give it a token
+
+The token is read from `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN`, then `gh auth token`, in that order. It stays inside the process and never reaches the browser.
+
+```sh
+gh auth login          # once, if you use the GitHub CLI
+export GH_TOKEN=...    # or any of the variables above
+```
+
+A fine-grained or classic token that can read Actions and pull requests of the repository is enough.
+
+## 3. Serve
+
+```sh
+./mitoshi serve --repo owner/name --open
+```
+
+`--repo` repeats and follows several repositories. `--open` opens the browser. The server listens on `127.0.0.1:7788` only.
+
+To open one run directly:
+
+```sh
+./mitoshi watch https://github.com/owner/name/actions/runs/123
+```
+
+## 4. Look around
+
+Open `http://127.0.0.1:7788`. Home lists the followed repositories; open **Pipelines** for a repository, then a run. Press `?` for the keyboard shortcuts. See [the portal](03-the-portal.md).
+
+## Keep history
+
+History is in memory and gone on exit. To keep it:
+
+```sh
+./mitoshi serve --repo owner/name --store file:$HOME/.local/share/mitoshi
+```
+
+One process at a time may use a store directory.
+
+## GitHub Enterprise Server
+
+```sh
+./mitoshi serve --repo owner/name --api-url https://ghes.example.org/api/v3
+```
+
+## Other ways to look
+
+```sh
+./mitoshi tui --repo owner/name       # terminal dashboard
+./mitoshi analyze <run-url> --format md
+```
+
+Problems: [troubleshooting](13-troubleshooting.md).

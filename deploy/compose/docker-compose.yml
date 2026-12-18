@@ -2,21 +2,35 @@ name: mitoshi
 
 services:
   server:
-    image: ghcr.io/versatile-sh/mitoshi:latest
+    image: ${MITOSHI_IMAGE:-mitoshi:local}
     build:
       context: ../..
       dockerfile: deploy/Dockerfile
+      target: source
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "127.0.0.1:7788:7788"
-    env_file:
-      - ./server.env
+      - "${MITOSHI_BIND:-127.0.0.1}:${MITOSHI_PORT:-7788}:7788"
+    environment:
+      MITOSHI_WEBHOOK_SECRET: ${MITOSHI_WEBHOOK_SECRET:?set it in .env}
+      MITOSHI_CLIENT_SECRET: ${MITOSHI_CLIENT_SECRET:?set it in .env}
+      MITOSHI_SESSION_KEY: ${MITOSHI_SESSION_KEY:?set it in .env}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
     volumes:
-      - ./server.json:/etc/mitoshi/config.json:ro
-      - ./github-app.pem:/run/secrets/github-app.pem:ro
+      - type: bind
+        source: ${MITOSHI_CONFIG_FILE:-./server.json}
+        target: /etc/mitoshi/config.json
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${MITOSHI_APP_KEY_FILE:-./github-app.pem}
+        target: /run/secrets/github-app.pem
+        read_only: true
+        bind:
+          create_host_path: false
     read_only: true
     tmpfs:
       - /tmp
@@ -28,12 +42,14 @@ services:
   postgres:
     image: postgres:17
     restart: unless-stopped
-    env_file:
-      - ./postgres.env
+    environment:
+      POSTGRES_USER: va_owner
+      POSTGRES_DB: mitoshi
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U va_owner -d mitoshi"]
       interval: 5s
       timeout: 5s
       retries: 10
