@@ -107,10 +107,17 @@ type RepoCard struct {
 	Sparkline     []SparkPoint `json:"sparkline"`
 }
 
+// OverviewSummary aggregates the completed runs in the overview window across the visible repositories.
+type OverviewSummary struct {
+	QueueP50S float64  `json:"queue_p50_s"`
+	CostUSD   *float64 `json:"cost_usd"`
+}
+
 // Overview is the body of GET /api/overview.
 type Overview struct {
-	Repos []RepoCard `json:"repos"`
-	At    time.Time  `json:"at"`
+	Repos   []RepoCard      `json:"repos"`
+	Summary OverviewSummary `json:"summary"`
+	At      time.Time       `json:"at"`
 }
 
 // PRSource reads pull requests and their checks; every method is read-only.
