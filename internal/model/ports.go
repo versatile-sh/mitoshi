@@ -56,7 +56,7 @@ type Config struct {
 	BudgetUSD         float64            `json:"budget_usd"`
 }
 
-// Store keeps runs, samples and findings; implementations are in-memory, SQLite or Postgres.
+// Store keeps runs, samples and findings; implementations are in-memory, file-backed or Postgres.
 type Store interface {
 	PutRun(ctx context.Context, r Run) error
 	GetRun(ctx context.Context, ref RunRef) (Run, bool, error)

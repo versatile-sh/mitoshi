@@ -61,7 +61,7 @@ go build ./cmd/versatile-actions
 |---|---|---|
 | **Low-profile polling** | `serve`, `watch` | Polls the GitHub API at the pace GitHub allows. Needs nothing in your workflows. Shows runs, jobs, steps, shares, trends and shard balance |
 | **Expert, in-job sampler** | `sample` | Runs inside a job and adds CPU, memory, disk and pressure per step, saturation and the live progress of supported test runners |
-| **Team server** | `server` | Webhooks, a GitHub App, Postgres or SQLite storage, SSO, OIDC sample ingest and an audit log |
+| **Team server** | `server` | Webhooks, a GitHub App, memory, local-file or Postgres storage, SSO, OIDC sample ingest and an audit log |
 
 <a id="usage"></a>
 

@@ -26,6 +26,9 @@ inputs:
   summary:
     description: append the footprint table to the job summary on stop
     default: "true"
+  artifact-suffix:
+    description: unique suffix of the uploaded artifact name; matrix jobs must set it from their matrix values
+    default: ""
   setup-go:
     description: install Go before building the sampler, when the job has none
     default: "false"
@@ -73,9 +76,19 @@ runs:
         if [ "$VA_SUMMARY" = "true" ]; then args+=(--summary); fi
         "$(cat "$RUNNER_TEMP/va-bin")" "${args[@]}" || true
     - if: inputs.command == 'stop' && always()
+      id: suffix
+      shell: bash
+      env:
+        VA_SUFFIX: ${{ inputs.artifact-suffix }}
+        VA_JOB: ${{ github.job }}
+        VA_ATTEMPT: ${{ github.run_attempt }}
+      run: |
+        raw="${VA_SUFFIX:-$VA_JOB-$VA_ATTEMPT-${RUNNER_NAME:-runner}}"
+        echo "value=$(printf '%s' "$raw" | tr -c 'A-Za-z0-9._-' '_')" >> "$GITHUB_OUTPUT"
+    - if: inputs.command == 'stop' && always()
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
-        name: va-samples-${{ github.job }}-${{ strategy.job-index }}
+        name: va-samples-${{ steps.suffix.outputs.value }}
         path: ${{ runner.temp }}/va-samples.ndjson
         retention-days: 7
         if-no-files-found: ignore

@@ -29,7 +29,49 @@ type Engine struct {
 	Config    model.Config
 	Now       func() time.Time
 
-	latest sync.Map
+	latest latestSummaries
+}
+
+const latestCap = 4096
+
+type summaryOf struct {
+	findings int
+	top      string
+}
+
+type latestSummaries struct {
+	mu    sync.Mutex
+	byRun map[model.RunRef]summaryOf
+	order []model.RunRef
+}
+
+func (l *latestSummaries) put(ref model.RunRef, a model.Analysis) {
+	top := ""
+	for _, f := range a.Findings {
+		if top == "" || severityRank[f.Severity] < severityRank[top] {
+			top = f.Severity
+		}
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.byRun == nil {
+		l.byRun = map[model.RunRef]summaryOf{}
+	}
+	if _, ok := l.byRun[ref]; !ok {
+		if len(l.order) >= latestCap {
+			delete(l.byRun, l.order[0])
+			l.order = l.order[1:]
+		}
+		l.order = append(l.order, ref)
+	}
+	l.byRun[ref] = summaryOf{findings: len(a.Findings), top: top}
+}
+
+func (l *latestSummaries) get(ref model.RunRef) (summaryOf, bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	v, ok := l.byRun[ref]
+	return v, ok
 }
 
 func (e *Engine) now() time.Time {
@@ -73,7 +115,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 			analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, model.Skipped{ID: "store", Reason: "analysis not persisted"})
 		}
 	}
-	e.latest.Store(run.RunRef, analysis)
+	e.latest.put(run.RunRef, analysis)
 	rv := view.Build(in, analysis.Findings)
 	rv.Analysis = analysis
 	return rv, nil
@@ -102,16 +144,8 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 			s.JobsDone++
 		}
 	}
-	if v, ok := e.latest.Load(run.RunRef); ok {
-		a := v.(model.Analysis)
-		s.Findings = len(a.Findings)
-		top := ""
-		for _, f := range a.Findings {
-			if top == "" || severityRank[f.Severity] < severityRank[top] {
-				top = f.Severity
-			}
-		}
-		s.TopSeverity = top
+	if v, ok := e.latest.get(run.RunRef); ok {
+		s.Findings, s.TopSeverity = v.findings, v.top
 	}
 	return s
 }

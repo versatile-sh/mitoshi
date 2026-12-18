@@ -35,6 +35,7 @@ type Footprint struct {
 }
 
 // Trend compares a duration with the same step or job in earlier comparable runs.
+// P50S, P90S and DeltaS are seconds; DeltaPct is percent (15 means 15% slower).
 type Trend struct {
 	N        int     `json:"n"`
 	P50S     float64 `json:"p50_s"`
@@ -53,6 +54,7 @@ const (
 )
 
 // StepView is one step with its derived numbers for the interface and agents.
+// PctOfJob is 0-100 of the job duration.
 type StepView struct {
 	Step
 	DurationS float64       `json:"duration_s"`

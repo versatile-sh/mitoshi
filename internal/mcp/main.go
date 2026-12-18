@@ -14,7 +14,7 @@ import (
 	"github.com/versatile-sh/versatile-actions/internal/sampler"
 )
 
-const version = "dev"
+var version = "dev"
 
 // Main runs the mcp command and returns the process exit code.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {

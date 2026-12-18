@@ -90,6 +90,7 @@ type Step struct {
 }
 
 // Sample is one reading of the runner taken by the sampler; a negative value means not available.
+// CPU fields are percent of the whole machine (0-100), memory in bytes, rates in bytes per second, PSI in percent.
 type Sample struct {
 	JobID        int64         `json:"job_id"`
 	Seq          int64         `json:"seq"`
@@ -120,6 +121,7 @@ type Sample struct {
 }
 
 // Proc is one of the heaviest processes at sample time; Name is the executable name only, never its arguments.
+// CPUPct is percent of one core (may exceed 100) and RSS is bytes.
 type Proc struct {
 	Name   string  `json:"name"`
 	CPUPct float64 `json:"cpu_pct"`

@@ -2,12 +2,14 @@ package sampler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
-	"strings"
+	"net/http"
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/versatile-actions/internal/github"
 	"github.com/versatile-sh/versatile-actions/internal/model"
 )
 
@@ -88,8 +90,13 @@ func newCheckRun(ctx context.Context, api Sender, p CheckRunParams, now func() t
 	return r
 }
 
+func forbidden(err error) bool {
+	var api *github.APIError
+	return errors.As(err, &api) && api.Status == http.StatusForbidden
+}
+
 func (r *checkRun) explain(err error) {
-	if err != nil && (strings.Contains(err.Error(), "403") || strings.Contains(err.Error(), "not accessible")) {
+	if forbidden(err) {
 		warnf(r.warn, "the check-run relay needs the checks: write permission; falling back to the artifact only")
 		return
 	}
@@ -150,7 +157,7 @@ func (r *checkRun) flush(ctx context.Context, final bool) {
 	if err := r.api.Send(ctx, "PATCH", fmt.Sprintf("/repos/%s/check-runs/%d", r.repo, r.id), body, nil); err != nil {
 		r.mu.Lock()
 		first := !r.off
-		r.off = strings.Contains(err.Error(), "403")
+		r.off = forbidden(err)
 		r.mu.Unlock()
 		if first && r.off {
 			r.explain(err)
