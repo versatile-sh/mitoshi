@@ -23,6 +23,8 @@ export GH_TOKEN=...    # or any of the variables above
 
 A fine-grained or classic token that can read Actions and pull requests of the repository is enough.
 
+To stop sharing the quota of your personal token, run `mitoshi app create` once: it opens GitHub, you approve a read-only App, and the key is stored on this machine with mode 0600 and never printed. Install the App on your organizations; `serve` then uses its own installation token for them and your `gh` token for the rest. The details are in [Deploying mitoshi](../DEPLOY.md#own-github-app-for-a-local-serve).
+
 ## 3. Serve
 
 ```sh

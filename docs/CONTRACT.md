@@ -140,7 +140,7 @@ Push first, polling as the fallback, decided per repository by `live.Poller`:
 
 Both paths pause for a minute while `X-RateLimit-Remaining` is under 100, and after a rate-limit error until its reset. A `Hook` is the parsed delivery (`github.ParseHook`); `live.Poller.ApplyHook` applies it and `live.Poller.Sources` reports, per repository, `Source` (`webhook` or `polling`), the last delivery, the interval now and the poller's API calls per hour (a sliding hour, scaled while younger than an hour). A view of a run is recomputed without refetching the run when samples arrive, and a run that is in progress and has pushed samples no longer reads the check-run series back from GitHub; the history of a run is cached for 5 minutes. `api_calls_per_hour` counts the poller's run, job and history reads only (not logs, annotations, pull requests or sample readbacks), so it is a lower bound, scaled up while the process is younger than an hour.
 
-`GET /api/integrations` carries `sources: [{repo, source, last_delivery|null, poll_interval_s, api_calls_per_hour, rate_limit_low}]`; the dashboard shows it in Integrations and in Settings, Tokens and connection.
+`GET /api/integrations` carries `sources: [{repo, source, last_delivery|null, poll_interval_s, api_calls_per_hour, rate_limit_low, identity: {kind: "app"|"token"|"none", name, remaining|null, limit|null, reset_at|null}}]`; the dashboard shows it in Integrations and in Settings, Tokens and connection.
 
 ## Sample transport
 
