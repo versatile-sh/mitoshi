@@ -127,20 +127,48 @@
       }
     },
     "sinks": {
-      "description": "Notifications. URLs and secrets come from environment variables, never from this file.",
+      "description": "Notifications and incident tools. URLs, tokens and keys come from environment variables, never from this file.",
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["type", "url_env"],
+        "required": ["type"],
+        "description": "url_env is required except for pagerduty and opsgenie.",
         "properties": {
-          "type": { "enum": ["webhook", "slack", "generic"] },
+          "type": { "enum": ["webhook", "slack", "generic", "incident_io", "pagerduty", "opsgenie"] },
           "name": { "type": "string" },
           "url_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
           "secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "Webhook only; defaults to <url_env>_SECRET." },
+          "token_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "incident_io and opsgenie: variable with the API token." },
+          "routing_key_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "pagerduty: variable with the Events v2 routing key." },
           "on": {
             "type": "array",
             "items": { "type": "string", "pattern": "^(failure|regression|finding:(critical|high|medium|low|info))$" }
+          }
+        }
+      }
+    },
+    "exports": {
+      "description": "Opt-in export of CI data. Values come from environment variables.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prometheus": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "enabled": { "type": "boolean", "default": false } }
+        },
+        "otlp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["endpoint_env"],
+          "properties": {
+            "endpoint_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "Variable with the base URL of an OTLP/HTTP collector." },
+            "headers_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "Variable with name=value pairs separated by commas." },
+            "traces": { "type": "boolean", "default": true },
+            "metrics": { "type": "boolean", "default": true },
+            "batch": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 64 },
+            "flush_s": { "type": "integer", "minimum": 1, "maximum": 3600, "default": 15 }
           }
         }
       }

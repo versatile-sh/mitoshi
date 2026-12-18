@@ -221,7 +221,7 @@ func (s *Server) sinksView() []integrationSink {
 		sp := s.opt.Actions.Sinks[i]
 		out = append(out, integrationSink{
 			ID: view.ID, Kind: view.Kind, Target: view.Target, On: view.On,
-			URLConfigured: os.Getenv(sp.URLEnv) != "", Signed: sp.Type == notify.TypeWebhook && sp.SecretEnv != "" && os.Getenv(sp.SecretEnv) != "",
+			URLConfigured: sp.URLEnv == "" || os.Getenv(sp.URLEnv) != "", Signed: sp.Type == notify.TypeWebhook && sp.SecretEnv != "" && os.Getenv(sp.SecretEnv) != "",
 		})
 	}
 	return out

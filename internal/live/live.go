@@ -62,6 +62,8 @@ type Options struct {
 	IdleMax   time.Duration
 	RateFloor int
 	Remaining func() int
+
+	OnCompleted func(model.RunView)
 }
 
 type watchKey struct {
@@ -595,6 +597,7 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light
 	}
 	h, ok := hashView(view)
 	restale := false
+	var settled *model.RunView
 	r.mu.Lock()
 	defer func() {
 		if restale {
@@ -603,6 +606,9 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light
 		r.mu.Unlock()
 		if restale {
 			p.signal(r)
+		}
+		if settled != nil && p.opt.OnCompleted != nil {
+			p.opt.OnCompleted(*settled)
 		}
 	}()
 	wasCompleted := w.has && w.run.Status == model.StatusCompleted
@@ -642,6 +648,8 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light
 		w.completed = true
 		ref := w.view.Run.RunRef
 		p.publish(r, p.event(model.EventRunCompleted, w.rev, &ref, w.view))
+		done := w.view
+		settled = &done
 	}
 	return nil
 }

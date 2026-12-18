@@ -17,6 +17,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
 )
@@ -80,6 +81,7 @@ type Config struct {
 	Detectors  []External
 	Rules      []detect.RuleSpec
 	Sinks      []notify.Spec
+	Exports    export.Spec
 	Dashboard  Dashboard
 	Features   Features
 	CostPrices map[string]float64
@@ -140,6 +142,7 @@ func Open(path, dir string, env Env) (*Config, error) {
 		return Load(path, env)
 	}
 	p, ok := Find(dir)
+	fromRepo := ok
 	if !ok {
 		p = UserPath(env)
 		if st, err := os.Stat(p); p == "" || err != nil || !st.Mode().IsRegular() {
@@ -152,6 +155,9 @@ func Open(path, dir string, env Env) (*Config, error) {
 	}
 	if len(c.Detectors) > 0 {
 		return nil, fmt.Errorf("config: %s declares external detectors; pass it with --config to allow running programs from it", p)
+	}
+	if fromRepo && c.sendsData() {
+		return nil, fmt.Errorf("config: %s declares exports or incident sinks; pass it with --config to allow sending data out from it", p)
 	}
 	return c, nil
 }
@@ -297,7 +303,7 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "dashboard", "features", "cost", "repos", "polling")
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling")
 	if p, ok := f["cost"]; ok {
 		d.cost(p, c)
 	}
@@ -321,6 +327,9 @@ func (d *decoder) top(root *node, c *Config) {
 	}
 	if p, ok := f["sinks"]; ok {
 		d.sinks(p, c)
+	}
+	if p, ok := f["exports"]; ok {
+		d.exports(p, c)
 	}
 	if p, ok := f["dashboard"]; ok {
 		d.dashboard(p, c)
@@ -598,9 +607,9 @@ func (d *decoder) sinks(p pair, c *Config) {
 		return
 	}
 	for _, it := range items {
-		f := d.fields(it, "a sink", "type", "url_env", "secret_env", "on", "name")
+		f := d.fields(it, "a sink", "type", "url_env", "secret_env", "token_env", "routing_key_env", "on", "name")
 		var s notify.Spec
-		for key, dst := range map[string]*string{"type": &s.Type, "url_env": &s.URLEnv, "secret_env": &s.SecretEnv, "name": &s.Name} {
+		for key, dst := range map[string]*string{"type": &s.Type, "url_env": &s.URLEnv, "secret_env": &s.SecretEnv, "token_env": &s.TokenEnv, "routing_key_env": &s.RoutingKeyEnv, "name": &s.Name} {
 			if fp, ok := f[key]; ok {
 				if v, ok := d.text(fp, "sink "+key); ok {
 					*dst = v
@@ -616,6 +625,50 @@ func (d *decoder) sinks(p pair, c *Config) {
 		}
 		c.Sinks = append(c.Sinks, s)
 	}
+}
+
+func (d *decoder) exports(p pair, c *Config) {
+	f := d.fields(p.val, "exports", "prometheus", "otlp")
+	if pp, ok := f["prometheus"]; ok {
+		pf := d.fields(pp.val, "exports.prometheus", "enabled")
+		if ep, ok := pf["enabled"]; ok {
+			if v, ok := d.boolean(ep, "exports.prometheus.enabled"); ok {
+				c.Exports.Prometheus = v
+			}
+		}
+	}
+	op, ok := f["otlp"]
+	if !ok || op.val.isNull() {
+		return
+	}
+	of := d.fields(op.val, "exports.otlp", "endpoint_env", "headers_env", "traces", "metrics", "batch", "flush_s")
+	spec := export.OTLPSpec{Traces: true, Metrics: true, Batch: export.DefaultBatch, FlushS: export.DefaultFlushS}
+	for key, dst := range map[string]*string{"endpoint_env": &spec.EndpointEnv, "headers_env": &spec.HeadersEnv} {
+		if fp, ok := of[key]; ok {
+			if v, ok := d.text(fp, "exports.otlp."+key); ok {
+				*dst = v
+			}
+		}
+	}
+	for key, dst := range map[string]*bool{"traces": &spec.Traces, "metrics": &spec.Metrics} {
+		if fp, ok := of[key]; ok {
+			if v, ok := d.boolean(fp, "exports.otlp."+key); ok {
+				*dst = v
+			}
+		}
+	}
+	for key, dst := range map[string]*int{"batch": &spec.Batch, "flush_s": &spec.FlushS} {
+		if fp, ok := of[key]; ok {
+			if v, ok := d.integer(fp, "exports.otlp."+key); ok {
+				*dst = v
+			}
+		}
+	}
+	if err := spec.Validate(); err != nil {
+		d.fail(op.line, "exports: %v", err)
+		return
+	}
+	c.Exports.OTLP = &spec
 }
 
 var (
@@ -716,6 +769,23 @@ func (c *Config) DetectorSet() ([]model.Detector, error) {
 // Notifier starts the sinks of the file; it returns nil when the file declares none.
 func (c *Config) Notifier(ctx context.Context, o notify.Options) (*notify.Notifier, error) {
 	return notify.New(ctx, c.Sinks, o)
+}
+
+func (c *Config) sendsData() bool {
+	if c.Exports.Prometheus || c.Exports.OTLP != nil {
+		return true
+	}
+	for _, s := range c.Sinks {
+		if s.TokenEnv != "" || s.RoutingKeyEnv != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// Exporter starts the exports of the file; it returns nil when the file declares none.
+func (c *Config) Exporter(ctx context.Context, o export.Options) (*export.Exporter, error) {
+	return export.New(ctx, c.Exports, o)
 }
 
 // Configure sets the thresholds, the detectors and the notifier of e; n may be nil.
