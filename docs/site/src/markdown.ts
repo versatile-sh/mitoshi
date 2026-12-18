@@ -1,0 +1,118 @@
+import { repoBlob } from './site';
+
+/** Edit Markdown one line at a time, leaving fenced code untouched. */
+export function outsideFences(text: string, edit: (line: string) => string): string {
+  const out: string[] = [];
+  let fence = false;
+  for (const line of text.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      fence = !fence;
+      out.push(line);
+      continue;
+    }
+    out.push(fence ? line : edit(line));
+  }
+  return out.join('\n');
+}
+
+function outsideCode(text: string, edit: (chunk: string) => string): string {
+  return outsideFences(text, (line) => line.split(/(`+[^`]*`+)/).map((part, i) => (i % 2 ? part : edit(part))).join(''));
+}
+
+/** Escapes the characters MDX reads as JSX or expressions, outside code. */
+export function escapeMdx(text: string): string {
+  return outsideCode(text, (chunk) => chunk.replace(/[{}<>]/g, (c) => `\\${c}`));
+}
+
+/** Escapes the pipes inside inline code on table rows, where an unescaped pipe would split the cell. */
+export function escapeTablePipes(text: string): string {
+  return outsideFences(text, (line) => {
+    if (!/^\s*\|/.test(line)) return line;
+    return line.split(/(`+[^`]*`+)/).map((part, i) => (i % 2 ? part.replace(/(?<!\\)\|/g, '\\|') : part)).join('');
+  });
+}
+
+/** Drops lines that are only an HTML comment, which MDX cannot hold. */
+export function stripComments(text: string): string {
+  return text.replace(/^<!--.*-->(\n|$)/gm, '');
+}
+
+/** Drops the first level-one heading line. */
+export function stripTitle(text: string): string {
+  return text.replace(/^# [^\n]*\n+/, '');
+}
+
+/** The text of the first level-one heading, or an empty string. */
+export function titleOf(text: string): string {
+  return /^# (.+)$/m.exec(text)?.[1]?.trim() ?? '';
+}
+
+/** Cuts a document at headings of one level: heading text to the section with its heading; "" is what comes before the first. */
+export function sections(text: string, level: number): Map<string, string> {
+  const map = new Map<string, string>();
+  const mark = `${'#'.repeat(level)} `;
+  let name = '';
+  let current: string[] = [];
+  let fence = false;
+  const flush = () => map.set(name, current.join('\n').trim());
+  for (const line of stripTitle(text).split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (!fence && line.startsWith(mark)) {
+      flush();
+      name = line.slice(mark.length).trim();
+      current = [];
+    }
+    current.push(line);
+  }
+  flush();
+  return map;
+}
+
+/** The first prose paragraph as plain text, shortened to a search-result description. */
+export function describe(text: string, limit = 158): string {
+  const body = stripTitle(text);
+  let fence = false;
+  for (const block of body.split(/\n{2,}/)) {
+    for (const line of block.split('\n')) if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    const plain = block.trim();
+    if (fence || !plain || /^(#|[-*|>]|\d+\.|```|!\[)/.test(plain)) continue;
+    const flat = plain
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[`*_]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (flat.length <= limit) return flat;
+    const cut = flat.slice(0, limit);
+    const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('; '));
+    return stop > 60 ? cut.slice(0, stop + 1) : `${cut.slice(0, cut.lastIndexOf(' '))}.`;
+  }
+  return '';
+}
+
+export type Registry = Map<string, string>;
+
+/** Maps a link written in a repository file to its page on the site, or to the file on GitHub. */
+export function siteLink(href: string, from: string, registry: Registry): string {
+  if (/^([a-z][a-z0-9+.-]*:|#|\/)/i.test(href)) return href;
+  const [path, anchor] = href.split('#') as [string, string | undefined];
+  const target = decodeURI(new URL(path, `file:///${from}`).pathname.slice(1));
+  const route = registry.get(target);
+  if (route) return anchor ? `${route}#${anchor}` : route;
+  return `${repoBlob}${target}${anchor ? `#${anchor}` : ''}`;
+}
+
+/** Rewrites every Markdown link target outside code. */
+export function rewriteLinks(text: string, from: string, registry: Registry): string {
+  return outsideCode(text, (chunk) => chunk.replace(/(?<!!)\]\(([^)\s]+)\)/g, (_, href: string) => `](${siteLink(href, from, registry)})`));
+}
+
+/** Removes images whose file does not exist yet, and the line they sat on. */
+export function dropMissingImages(text: string, from: string, exists: (repoPath: string) => boolean): string {
+  return outsideFences(text, (line) => {
+    const match = /^!\[[^\]]*\]\(([^)\s]+)\)\s*$/.exec(line);
+    if (!match) return line;
+    const target = decodeURI(new URL(match[1]!, `file:///${from}`).pathname.slice(1));
+    return exists(target) ? line : '';
+  });
+}
