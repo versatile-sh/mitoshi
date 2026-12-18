@@ -235,13 +235,13 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(withTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate}, act.cfg.Polling))
+	poller := live.New(withTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, OnCompleted: act.completed(eng)}, act.cfg.Polling))
 	hub := newFleet(poller, f.repos, func(repo string) pollerHub {
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
 		_ = act.configure(e)
 		fast, slow := poller.Intervals()
-		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow})
+		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow, OnCompleted: act.completed(e)})
 	})
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", f.addr)
 	if err != nil {
@@ -287,7 +287,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		}
 	}
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate,
+		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate, Export: act.x,
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 	}, opt)

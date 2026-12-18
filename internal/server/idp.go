@@ -14,9 +14,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -278,21 +280,22 @@ func (p *IDP) claims(raw map[string]json.RawMessage, nonce string) (Identity, er
 	if sub == "" || len(sub) > maxClaimLen {
 		return Identity{}, errIDToken
 	}
-	id := Identity{Subject: sub, Claims: map[string]string{}, AuthTime: now}
-	if at := num(raw, "auth_time"); at != 0 {
-		id.AuthTime = time.Unix(int64(at), 0)
-		if now.Sub(id.AuthTime) > idpMaxAge+oidcSkew {
-			return Identity{}, errIDToken
-		}
+	at := num(raw, "auth_time")
+	if at == 0 {
+		return Identity{}, errIDToken
+	}
+	id := Identity{Subject: sub, Claims: map[string]string{}, AuthTime: time.Unix(int64(at), 0)}
+	if now.Sub(id.AuthTime) > idpMaxAge+oidcSkew {
+		return Identity{}, errIDToken
 	}
 	var verified bool
 	if json.Unmarshal(raw["email_verified"], &verified) == nil && verified && len(str(raw, "email")) <= maxClaimLen {
 		id.Email = strings.ToLower(str(raw, "email"))
 	}
 	id.Groups = p.groups(raw)
-	for k, v := range raw {
+	for _, k := range slices.Sorted(maps.Keys(raw)) {
 		var s string
-		if len(id.Claims) < maxStringClaims && json.Unmarshal(v, &s) == nil && len(s) <= maxClaimLen && k != "nonce" && k != "email" {
+		if len(id.Claims) < maxStringClaims && json.Unmarshal(raw[k], &s) == nil && len(s) <= maxClaimLen && k != "nonce" && k != "email" {
 			id.Claims[k] = s
 		}
 	}

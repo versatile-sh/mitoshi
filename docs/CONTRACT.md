@@ -15,7 +15,8 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/engine` | `Engine.View` and `Engine.Summary`, joining source, samples, detectors and view | `model`, `detect`, `view` |
 | `internal/sampler` | The runner sampler (`sample` command) for Linux, macOS and Windows, its wire format, the check-run relay, the OTLP/HTTP push, the artifact file, and the `model.SampleSource` that reads samples back from GitHub | `model`, `github`, `progress` |
 | `internal/progress` | Test-runner adapters that turn `go test -json`, vtc and JUnit output into `model.TestProgress` | `model` |
-| `internal/store` | `model.Store` in memory, in local files and in Postgres (row-level security per tenant); retention | `model` |
+| `internal/store` | `model.Store` in memory, in local files and in Postgres (row-level security per tenant); retention | `model`, `platform/pg` |
+| `internal/platform/pg` | Postgres pool, per-transaction tenant scope, dedicated session connection, migration runner and modes | none |
 | `internal/server` | The `serve`, `watch` and `server` commands: HTTP API, SSE, static UI, webhooks, OIDC ingest, sessions, access checks, audit | everything above |
 | `internal/report` | The `analyze` command, Markdown and JSON renderers, the step summary and the pull request comment | `model`, `engine`, `github`, `sampler` |
 | `internal/mcp` | The `mcp` command (stdio) and `Core`, the transport-free JSON-RPC dispatcher and tool registry that the stdio server and the HTTP endpoint share | `model`, `engine`, `github`, `sampler` |
@@ -32,6 +33,7 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | `serve --repo owner/name [--repo …] [--addr 127.0.0.1:7788] [--open] [--config file]` | Local dashboard of every run of the repositories, live |
 | `watch <run-url>` | Same as `serve` for the run's repository, opened on that run |
 | `server --config file` | Team server (its JSON file may name a `mitoshi.yaml` in `actions_config`): webhooks, GitHub App, storage, sessions, OIDC sample ingest, audit |
+| `migrate [--config file \| --store dsn]` | Applies the pending Postgres migrations with the schema-owner credential (`direct_dsn` when set), prints the versions applied and exits; exit 2 on a bad flag or a non-Postgres store, 1 on failure |
 | `analyze <run-url> [--format json\|md\|prompt] [--summary] [--comment] [--config file] [--server url]` | One run to JSON, Markdown or the AI fix prompt; `--summary` appends to `$GITHUB_STEP_SUMMARY`; `--comment` updates one pull request comment |
 | `sample [--interval 2s] [--out file] [--relay checkrun\|otlp\|none] [--endpoint url] [--background] [--progress-file f] [--progress-format gojson\|vtc\|junit\|auto] [--progress-plan plan.json] [--progress-shard n] [--progress-total n] [--stop [--summary]]` | Starts or stops the sampler in a job; `--summary` only with `--stop`; always exits 0 |
 | `mcp` | MCP server on stdio |
@@ -45,7 +47,8 @@ Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mito
 | --- | --- |
 | `internal/model` | `Problem`, `NewProblem`, `Rollup`, `MarkRequired`, `CheckState`, `PRSource`, `RepoCard`, `Overview`, `WorkflowJob`, `WorkflowSource`, `MatchWorkflowJob`, `BuildGraph` |
 | `internal/github` | `NewPRSource`, `NewClient`, `Token`, `NewSource`, `ParseRunURL`, `VerifyWebhook`, `WebhookRun`, `ParseHook`, `ConvertRun`, `AppTokens.Token`, `Client.GetPages`, `Client.PollInterval`, `RateLimitError`, `APIError`, `NewDiagSource`, `DiagSource.JobLog`, `DiagSource.Annotations`, `DiagSource.CheckSuites`, `DiagSource.Deliveries`, `DiagSource.WorkflowJobs`, `AppTokens.Deliveries`, `DeliveryIssues` |
-| `internal/store` | `Open(dsn)`: `memory`, `file:<dir>`, `postgres://…`; `WithTenant`, `Retention.Apply`, `Reader`, `Pruner`, `ErrInvalidRef`, `ErrTenantMismatch` |
+| `internal/store` | `Open(dsn)`, `OpenWith(dsn, Options)`: `memory`, `file:<dir>`, `postgres://…`; `Migrate`, `WithTenant`, `Retention.Apply`, `Reader`, `Pruner`, `SamplePartitioner`, `ErrInvalidRef`, `ErrTenantMismatch` |
+| `internal/platform/pg` | `Open`, `Pool.InTx`, `Pool.Direct`, `Pool.SchemaVersion`, `Pool.Verify`, `Migrate`, `Versions`, `SplitStatements`, `Mode` (`Auto`, `Verify`, `Off`), `ErrSchemaBehind` |
 | `internal/detect` | `Register`, `Catalog`, `Build`, `ApplyThresholds`, `CheckThreshold`, `Tunables`, `Param`, `CompileRule`, `ParseCond`, `NewExternal`, `All`, `DefaultConfig`, `Resolve`, `Analyze`, `TotalsOf`, `CriticalPath`, `ShardSets`, `Imbalanced`, `StepKind`, `StepWindow`, `WindowFootprint`, `Saturation`, `HistoryDurations` |
 | `internal/diag` | `Diagnose`, `Split`, `Lines`, `StripANSI`, `ParseJUnit`, `MarkFlaky`, `Refine`, `Inferred`, `Key` |
 | `internal/view` | `Build` |
@@ -120,7 +123,7 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 | `PUT /api/admin/access/bindings` | Needs `admin_access` and a same-origin `Origin` or bearer session. Body `{"bindings":[Binding]}` replaces the list; `400` for an invalid binding or unknown provider, `409` when it would remove the caller's own admin binding or when bindings are not enabled. Audited as `access.bindings.replace` |
 | `POST /api/admin/access/revoke` | Needs `admin_access`. Body `{"login"}` or `{"sub"}` ends that person's sessions; answers `{"revoked":n}`. Audited as `access.revoke` |
 | `DELETE /scim/v2/Users/{id}` | Only with a SCIM token: deprovisions a user and ends their sessions; bearer SCIM token |
-| `GET /healthz`, `GET /metrics` | Liveness and Prometheus text |
+| `GET /healthz`, `GET /metrics` | Liveness and Prometheus text; with `exports.prometheus` also the `mitoshi_ci_*` series ([EXPORT.md](EXPORT.md)) |
 
 ### Local runs and the token file
 

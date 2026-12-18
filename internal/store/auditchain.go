@@ -36,6 +36,19 @@ type AuditPruner interface {
 	PruneAudit(ctx context.Context, before time.Time) (int, error)
 }
 
+// AuditHead is the newest row of a tenant chain as recorded outside the audit table, which the application role cannot rewrite.
+// PrunedSeq is the highest sequence removed by retention.
+type AuditHead struct {
+	Seq       int64
+	Hash      string
+	PrunedSeq int64
+}
+
+// AuditHeadReader exposes the external anchor of a tenant chain; a backend without one cannot detect tail truncation.
+type AuditHeadReader interface {
+	AuditHead(ctx context.Context, tenant string) (AuditHead, bool, error)
+}
+
 // ChainHash is the SHA-256 of prev and the tenant and fields of e, each length-prefixed so no two inputs collide.
 func ChainHash(prev, tenant string, e model.AuditEntry) string {
 	h := sha256.New()
@@ -141,6 +154,8 @@ func VerifyAudit(ctx context.Context, sc AuditScanner, tenant string) (ChainStat
 	st := ChainStatus{Tenant: tenant, OK: true}
 	var after int64
 	prev, started := "", false
+	var lastSeq int64
+	var lastHash string
 	fail := func(seq int64, reason string) (ChainStatus, error) {
 		st.OK, st.BrokenSeq, st.Reason = false, seq, reason
 		return st, nil
@@ -151,7 +166,7 @@ func VerifyAudit(ctx context.Context, sc AuditScanner, tenant string) (ChainStat
 			return ChainStatus{}, err
 		}
 		for _, e := range batch {
-			after = e.Seq
+			after, lastSeq, lastHash = e.Seq, e.Seq, e.Hash
 			st.Entries++
 			if e.Hash == "" {
 				if started {
@@ -171,7 +186,36 @@ func VerifyAudit(ctx context.Context, sc AuditScanner, tenant string) (ChainStat
 			prev, st.Head = e.Hash, e.Hash
 		}
 		if len(batch) < auditBatch {
-			return st, nil
+			return checkAnchor(ctx, sc, tenant, st, lastSeq, lastHash)
 		}
 	}
+}
+
+func checkAnchor(ctx context.Context, sc AuditScanner, tenant string, st ChainStatus, lastSeq int64, lastHash string) (ChainStatus, error) {
+	hr, ok := sc.(AuditHeadReader)
+	if !ok {
+		return st, nil
+	}
+	head, found, err := hr.AuditHead(ctx, tenant)
+	if err != nil {
+		return ChainStatus{}, err
+	}
+	if !found {
+		return st, nil
+	}
+	reason := ""
+	switch {
+	case st.Entries == 0 && head.PrunedSeq < head.Seq:
+		reason = "chain is empty but the anchored head is not pruned"
+	case st.Entries > 0 && lastSeq < head.Seq:
+		reason = "chain ends before the anchored head: tail truncated"
+	case st.Entries > 0 && lastSeq > head.Seq:
+		reason = "chain extends past the anchored head"
+	case st.Entries > 0 && lastHash != head.Hash:
+		reason = "chain head does not match the anchored head"
+	}
+	if reason != "" {
+		st.OK, st.BrokenSeq, st.Reason = false, lastSeq, reason
+	}
+	return st, nil
 }

@@ -37,7 +37,7 @@ config:
   oidc:
     # -- Issuer of the job tokens samplers send; GHES: https://HOST/_services/token.
     issuer: "https://token.actions.githubusercontent.com"
-    # -- Audience the tokens must carry. Empty uses publicURL.
+    # -- Audience the tokens must carry; the sampler action input `audience` must equal it. Empty uses mitoshi.
     audience: ""
 
 # Names of Secrets you create yourself; the chart never renders a value.

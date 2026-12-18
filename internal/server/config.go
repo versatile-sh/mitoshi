@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
+	"github.com/versatile-sh/mitoshi/internal/config"
 )
 
 // Config is the JSON file of the team server; secrets are named by environment variable, never held.
@@ -38,6 +40,7 @@ type Config struct {
 	PolicyFile     string          `json:"policy_file"`
 	Policy         *Policy         `json:"policy,omitempty"`
 	ActionsConfig  string          `json:"actions_config"`
+	Platform       PlatformConfig  `json:"platform"`
 	AI             policy.Operator `json:"ai"`
 }
 
@@ -205,11 +208,16 @@ func ParseConfig(r io.Reader) (Config, error) {
 	return c, c.validate()
 }
 
-// LoadConfig reads and validates the config file at path.
+// LoadConfig reads and validates the config file at path; a .yaml or .yml file is read through the mitoshi.yaml subset parser.
 func LoadConfig(path string) (Config, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
+	}
+	if ext := strings.ToLower(filepath.Ext(path)); ext == ".yaml" || ext == ".yml" {
+		if b, err = config.ToJSON(b); err != nil {
+			return Config{}, fmt.Errorf("config: %s: %w", filepath.Base(path), err)
+		}
 	}
 	return ParseConfig(bytes.NewReader(b))
 }
@@ -270,6 +278,9 @@ func (c Config) validate() error {
 		return err
 	}
 	if err := c.Session.validate(); err != nil {
+		return err
+	}
+	if err := c.Platform.validate(c.Store); err != nil {
 		return err
 	}
 	if c.RetentionDays.Samples < 1 || c.RetentionDays.Analyses < 1 {

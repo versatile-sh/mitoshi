@@ -97,15 +97,11 @@ func (s *Server) adminGate(w http.ResponseWriter, r *http.Request, action Action
 		return User{}, false
 	}
 	user := s.userOf(sess)
-	var last Decision
-	for _, t := range s.auditTenants() {
-		last = s.opt.Policy.Decide(subjectOf(user), Resource{Owner: t, Complete: true}, action)
-		if last.Allow {
-			s.auditDecision(r.Context(), user, action, t, last)
-			return user, true
-		}
+	d := s.systemDecision(user, action)
+	s.auditDecision(r.Context(), user, action, systemTenant, d)
+	if d.Allow {
+		return user, true
 	}
-	s.auditDecision(r.Context(), user, action, systemTenant, last)
 	writeProblem(w, r, http.StatusNotFound, "not found")
 	return User{}, false
 }

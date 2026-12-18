@@ -40,8 +40,29 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
-  - package-ecosystem: docker
-    directory: "/deploy"
+  - package-ecosystem: docker-compose
+    directory: "/deploy/compose"
+    open-pull-requests-limit: 10
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: helm
+    directory: "/deploy/helm/mitoshi"
+    open-pull-requests-limit: 10
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        update-types: ["minor", "patch"]
+  - package-ecosystem: bun
+    directory: "/docs/site"
+    open-pull-requests-limit: 10
     schedule:
       interval: weekly
     cooldown:

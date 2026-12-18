@@ -458,11 +458,11 @@ func (a *adapter) streamError(typ, msg string) error {
 
 func mapStop(s string) (provider.StopReason, bool) {
 	switch s {
-	case "end_turn", "stop_sequence":
+	case "end_turn", "stop_sequence", "pause_turn":
 		return provider.StopEndTurn, true
 	case "tool_use":
 		return provider.StopToolUse, true
-	case "max_tokens":
+	case "max_tokens", "model_context_window_exceeded":
 		return provider.StopMaxTokens, true
 	case "refusal":
 		return provider.StopRefusal, true

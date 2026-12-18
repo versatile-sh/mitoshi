@@ -149,15 +149,17 @@ func (s *Server) adminDecision(r *http.Request, action Action, target string) (a
 		return "", http.StatusNotFound
 	}
 	user := s.userOf(sess)
-	var last Decision
-	for _, tenant := range s.auditTenants() {
-		if last = s.opt.Policy.Decide(subjectOf(user), Resource{Owner: tenant, Complete: true}, action); last.Allow {
-			s.auditDecision(r.Context(), user, action, target, last)
-			return actorOf(user), 0
-		}
+	d := s.systemDecision(user, action)
+	s.auditDecision(r.Context(), user, action, target, d)
+	if !d.Allow {
+		return "", http.StatusNotFound
 	}
-	s.auditDecision(r.Context(), user, action, target, last)
-	return "", http.StatusNotFound
+	return actorOf(user), 0
+}
+
+// systemDecision decides a global action (bindings, revoke, settings, metrics): only an allow on the system scope counts, never an allow on one organization.
+func (s *Server) systemDecision(u User, action Action) Decision {
+	return s.opt.Policy.Decide(subjectOf(u), Resource{Owner: systemTenant, Complete: true}, action)
 }
 
 func (s *Server) sessionActor(w http.ResponseWriter, r *http.Request, action Action, target string) (string, bool) {

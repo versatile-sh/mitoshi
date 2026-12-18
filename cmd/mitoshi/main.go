@@ -29,6 +29,7 @@ func commands() []command {
 	return []command{
 		{"serve", "local live dashboard for one or more repositories", server.MainServe},
 		{"watch", "local live dashboard opened on one run URL", server.MainWatch},
+		{"migrate", "apply pending Postgres migrations with the schema-owner credential", server.MainMigrate},
 		{"server", "team server: webhooks, GitHub App, storage, access control", server.MainServer},
 		{"app", "create a GitHub App for serve to use instead of your gh token", server.MainApp},
 		{"login", "sign in to a team server with GitHub (device flow)", server.MainLogin},

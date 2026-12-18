@@ -26,6 +26,10 @@ rules:
 sinks:
   - { type: webhook, url_env: MITOSHI_HOOK_URL, on: [failure, regression] }
   - { type: slack, url_env: MITOSHI_SLACK_URL, on: [failure, "finding:high"] }
+  - { type: pagerduty, routing_key_env: MITOSHI_PD_ROUTING_KEY, on: [failure] }
+
+exports:
+  prometheus: { enabled: true }
 
 dashboard:
   panels:
@@ -119,8 +123,10 @@ detectors:
 
 | Key | Meaning |
 | --- | --- |
-| `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`) or `generic` (unsigned JSON) |
-| `url_env` | name of the environment variable that holds the URL. The URL is a secret and cannot be written in the file. It must be `https` (`http` only for loopback) |
+| `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`), `generic` (unsigned JSON), or the incident sinks `incident_io`, `pagerduty` and `opsgenie` (see [EXPORT.md](EXPORT.md#alert-sinks)) |
+| `url_env` | name of the environment variable that holds the URL. The URL is a secret and cannot be written in the file. It must be `https` (`http` only for loopback). Optional for `pagerduty` and `opsgenie`, which have a default endpoint |
+| `token_env` | `incident_io` and `opsgenie`: variable with the API token, required |
+| `routing_key_env` | `pagerduty`: variable with the Events v2 routing key, required |
 | `secret_env` | webhook only: variable with the signing secret, default `<url_env>_SECRET`. Start-up fails when it is empty |
 | `on` | `failure` (conclusion failure or timed out), `regression` (a REG001 finding), `finding:<severity>` (a finding at or above it); default `failure` |
 | `name` | label in logs |
@@ -145,6 +151,25 @@ Headers: `X-Versatile-Event`, `X-Versatile-Delivery` (same value on every retry,
 
 ```go
 ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Header.Get("X-Versatile-Signature"))
+```
+
+## exports
+
+Opt-in export of CI data to Prometheus and OTLP collectors; off unless declared. Read by `serve` and `server`. Like external detectors, `exports` and the `token_env` and `routing_key_env` sinks are refused in a file found by name in the working directory; pass the file with `--config`. Setup, series and payloads are in [EXPORT.md](EXPORT.md).
+
+| Key | Meaning |
+| --- | --- |
+| `prometheus.enabled` | `true` adds the `mitoshi_ci_*` series to `/metrics` |
+| `otlp.endpoint_env` | variable with the base URL of an OTLP/HTTP collector (`https`, or `http` on loopback), required |
+| `otlp.headers_env` | variable with `name=value` pairs separated by commas |
+| `otlp.traces`, `otlp.metrics` | signals to send, default `true`, at least one |
+| `otlp.batch` | runs per traces request, 1 to 1000, default 64 |
+| `otlp.flush_s` | partial batch wait, 1 to 3600, default 15 |
+
+```yaml
+exports:
+  prometheus: { enabled: true }
+  otlp: { endpoint_env: MITOSHI_OTLP_ENDPOINT, headers_env: MITOSHI_OTLP_HEADERS }
 ```
 
 ## repos and polling
@@ -210,6 +235,29 @@ Anthropic requests never send `thinking`, `budget_tokens`, `temperature` or a fo
 `GET /api/config` returns `features` (`prs`, `logs`, `diagnosis`, `graph`; all true unless the file turns one off) and `dashboard.panels`.
 
 A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `findings`, `stat`), optional `repo` (`owner/name`) and `span` (1 to 12, default 12). At most 50 panels.
+
+## Server platform keys
+
+`platform.postgres` belongs to the team server config (`mitoshi server --config`, JSON, or YAML in the same subset as this file when the name ends in `.yaml` or `.yml`). A `mitoshi.yaml` found by name in a repository never carries it: the key is rejected as unknown there. A JSON Schema for the server file is [deploy/config/server.schema.json](../deploy/config/server.schema.json), next to `server.example.json`.
+
+```yaml
+store: "postgres://mitoshi_owner@pg:5432/mitoshi?sslmode=verify-full&mitoshi_role=mitoshi_app"
+platform:
+  postgres:
+    direct_dsn: ""        # session-mode endpoint for LISTEN, advisory locks and migrate; empty uses `store`
+    migrate: auto         # auto | verify | off
+    pool: { max_conns: 20, min_conns: 2, max_conn_lifetime_s: 1800 }
+    partitions: { ahead_days: 7 }
+```
+
+| Key | Meaning |
+| --- | --- |
+| `migrate` | `auto` (default) applies pending migrations at start-up. `verify` applies nothing and fails start-up, so the pod never turns ready, until every migration the binary carries is applied. `off` neither applies nor checks |
+| `direct_dsn` | A `postgres://` URL without a password (use `PGPASSWORD`). `mitoshi migrate` and the dedicated session connection use it; the pool uses `store` |
+| `pool` | `max_conns`, `min_conns`, `max_conn_lifetime_s`; zero keeps the driver default |
+| `partitions.ahead_days` | Daily `samples` partitions kept ahead of today, 0 to 366; zero selects 7 |
+
+Keys are checked strictly: an unknown key, a `direct_dsn` with a password, or any `platform.postgres` key with a non-Postgres `store` fails start-up.
 
 ## Extending in Go
 

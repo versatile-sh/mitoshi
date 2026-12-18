@@ -135,7 +135,7 @@
   --accent-on-fill: #f5f5f2;
   --accent-soft: rgb(14 17 22 / 0.07);
   --accent-line: #0e1116;
-  --focus: #0e1116;
+  --focus: rgb(14 17 22 / 0.6);
   --ok: #2f6b0a;
   --ok-soft: #e4f2b8;
   --warn: #8a5300;
@@ -186,7 +186,7 @@
   --accent-on-fill: #0e1116;
   --accent-soft: rgb(245 245 242 / 0.1);
   --accent-line: #f5f5f2;
-  --focus: #f5f5f2;
+  --focus: rgb(245 245 242 / 0.6);
   --ok: #a9dc6f;
   --ok-soft: rgb(169 220 111 / 0.14);
   --warn: #f0b44c;

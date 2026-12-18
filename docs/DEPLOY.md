@@ -24,7 +24,7 @@ The server listens on `127.0.0.1:7788` only. History is in memory by default and
 
 | Key | Meaning |
 | --- | --- |
-| `listen`, `public_url` | Bind address and the external HTTPS URL (used for OAuth callbacks and as the OIDC audience) |
+| `listen`, `public_url` | Bind address and the external HTTPS URL (used for OAuth callbacks) |
 | `tls_cert`, `tls_key` | Serve TLS directly. Leave empty behind a TLS-terminating proxy |
 | `trusted_proxies` | CIDRs whose `X-Forwarded-*` headers are believed |
 | `store` | `memory`, `file:<dir>` or a `postgres://` URL |
@@ -32,7 +32,7 @@ The server listens on `127.0.0.1:7788` only. History is in memory by default and
 | `retention_days` | `samples` (default 30) and `analyses` (default 365); zero selects the default. See [retention limitations](SECURITY-MODEL.md#retention) |
 | `github` | API URL, App id, private key file, installation id, webhook secret and OAuth client |
 | `session_key_env` | Name of the variable holding at least 32 random bytes that sign session cookies |
-| `oidc` | Issuer and audience that sampler tokens must carry |
+| `oidc` | Issuer and audience that sampler tokens must carry. The audience defaults to `mitoshi`; the sampler action input `audience` (flag `--audience`, variable `MITOSHI_AUDIENCE`) must equal it, or the otlp relay gets 401 and the dashboard stays empty |
 | `ai` | Assistant providers and defaults; keys are named by environment variable. See [Configuration](CONFIG.md#server-ai-block-assistant-providers) |
 
 The store DSN accepts one extra query parameter, `mitoshi_role=<role>`. The server connects as the owner of the schema, runs the embedded migrations, then issues `SET ROLE` to that role on every connection. Use `mitoshi_role=mitoshi_app` (created by the migrations): that role has no `BYPASSRLS`, so row-level security always applies to the server's own queries. Give the DSN no password; set `PGPASSWORD` (or a `~/.pgpass`) instead.
@@ -41,13 +41,30 @@ The store DSN accepts one extra query parameter, `mitoshi_role=<role>`. The serv
 
 - Version 14 or newer; CI tests 17.
 - Create a database and an owner role that is **not** a superuser (a superuser bypasses row-level security when it is the connected role, and the owner role needs `CREATEROLE` for the first migration to create or rename `mitoshi_app`).
-- Migrations run at startup under an advisory lock, so several replicas can start together. Applied versions are in `schema_migrations`.
+- Migrations run at startup under an advisory lock (mode `auto`), so several replicas can start together; see [Migration modes](#migration-modes-and-the-migrate-command) to run them as a job instead. Applied versions are in `schema_migrations`.
 - `audit` is append-only: the app role holds only `SELECT` and `INSERT` on it, and triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` even for the owner. To go further, revoke `TRUNCATE` and `DROP` from everybody except a break-glass role.
 
 ```sql
 CREATE ROLE mitoshi_owner LOGIN CREATEROLE PASSWORD '<from your secret store>';
 CREATE DATABASE mitoshi OWNER mitoshi_owner;
 ```
+
+### Migration modes and the migrate command
+
+`platform.postgres.migrate` picks what a server does about the schema: `auto` (default, the behaviour above), `verify` or `off`. In `verify` the pods never run DDL: run `mitoshi migrate --config server.json` (or `--store <dsn>`, or `MITOSHI_STORE`) as a job with the schema-owner credential before the rollout. It takes the same advisory lock, applies what is pending, prints the versions it applied and exits 0; a second run is a no-op and two concurrent runs apply each version once. Use `direct_dsn` when `store` goes through a transaction pooler, because the advisory lock needs one session.
+
+A migration file named `NNNN_name.notx.sql` runs statement by statement outside a transaction, so it can hold `CREATE INDEX CONCURRENTLY` or a table copy-and-swap. It must be safe to run again (`IF NOT EXISTS`, or its own `BEGIN` … `COMMIT` that also inserts its row into `schema_migrations`). Do not run `.notx.sql` migrations from `auto` on a large table: the pod waits for them.
+
+### Runtime login role
+
+To keep the owner credential out of the pods, run migrations as a job and let the pods connect as a login role that holds no DDL:
+
+```sql
+CREATE ROLE mitoshi_runtime LOGIN PASSWORD '<from your secret store>';
+GRANT mitoshi_app TO mitoshi_runtime;
+```
+
+Point `store` at that user with `mitoshi_role=mitoshi_app` and set `migrate: verify`. The role can read and write the tables only through `mitoshi_app` (row-level security applies), reads `schema_migrations`, and runs the partition functions, which are `SECURITY DEFINER`. Behind a transaction pooler leave `mitoshi_role` out and rely on the membership alone, because `SET ROLE` is session state; tenant scope uses `set_config(..., true)` per transaction and survives a pooler.
 
 ### Upgrading a database that predates the role rename
 
@@ -61,7 +78,7 @@ Releases before the rename used roles and a DSN parameter with the `va_` prefix 
 
 ### Binary and systemd
 
-1. Install the binary at `/usr/local/bin/mitoshi` (build with `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" ./cmd/mitoshi`).
+1. Install the binary at `/usr/local/bin/mitoshi` (build the dashboard first, `cd web && pnpm install --frozen-lockfile && pnpm build`, then `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" ./cmd/mitoshi` from the repository root; a binary built without the dashboard serves no UI and logs a warning at start).
 2. Put the configuration at `/etc/mitoshi/config.json`, the secrets as `NAME=value` lines in `/etc/mitoshi/server.env` (`0600`, root-owned) and the App key at `/etc/mitoshi/github-app.pem` (`0600`).
 3. In `config.json` set `private_key_file` to `/run/credentials/mitoshi.service/github-app.pem`: the unit passes the key through `LoadCredential`, so the service user never needs read access to `/etc`.
 4. Install `deploy/systemd/mitoshi.service`, then `systemctl enable --now mitoshi`.
@@ -73,9 +90,16 @@ The unit runs with `DynamicUser`, `ProtectSystem=strict`, `NoNewPrivileges`, a s
 ```
 cd deploy/compose
 cp .env.example .env                   # fill in the secrets: POSTGRES_PASSWORD and the three MITOSHI_ values
-cp /path/to/app-key.pem github-app.pem && chmod 600 github-app.pem
-$EDITOR server.json                    # public_url, app_id, installation_id, client_id, repos
+$EDITOR server.json                    # public_url, client_id, repos
 docker compose up -d
+```
+
+The shipped `server.json` passes validation with placeholders and has no GitHub App key. To use an App installation, add `app_id`, `installation_id` and `"private_key_file": "/run/secrets/github-app.pem"` under `github`, then give the container the key. The image runs as uid 65532, so the key must be readable by it:
+
+```
+cp /path/to/app-key.pem github-app.pem
+sudo chown 65532:65532 github-app.pem && chmod 400 github-app.pem
+docker compose -f docker-compose.yml -f docker-compose.app-key.yml up -d
 ```
 
 The compose file binds the port to `127.0.0.1`: put a TLS proxy in front. Both containers drop all capabilities, forbid privilege escalation, and the server has a read-only root filesystem. The official `postgres` image creates `POSTGRES_USER` as a superuser; that is fine here because the server switches to `mitoshi_app`, but a managed Postgres with a non-superuser owner is better.
@@ -147,7 +171,7 @@ Set the variable before `mitoshi serve` (at least 16 bytes) or the endpoint answ
 ## GitHub Enterprise Server
 
 - Set `github.api_url` to `https://<ghes-host>/api/v3`.
-- Set `oidc.issuer` to `https://<ghes-host>/_services/token` (the GHES OIDC issuer) and keep `oidc.audience` equal to `public_url`.
+- Set `oidc.issuer` to `https://<ghes-host>/_services/token` (the GHES OIDC issuer) and keep `oidc.audience` equal to the `audience` input of the sampler action (default `mitoshi`).
 - Register the App on the GHES instance, not on github.com. The server needs egress to the GHES host instead of `api.github.com`: change `networkPolicy.githubCIDRs` accordingly.
 - A GHES version older than the one that introduced OIDC for Actions cannot use the OIDC sample relay; use the `checkrun` or `none` relays.
 
@@ -158,7 +182,7 @@ Either terminate TLS in front (Ingress, Caddy, nginx) and list the proxy in `tru
 ## Backups
 
 - Postgres is the only state. Use `pg_dump -Fc mitoshi` on a schedule, or your provider's point-in-time recovery; restore into a fresh database and start the server, which runs any missing migration.
-- The data is derived from GitHub: losing it loses history and trends, not source or logs. Monitor growth and verify deletion independently. Sample pruning uses the analysis interval and the server does not schedule analysis or run pruning.
+- The data is derived from GitHub: losing it loses history and trends, not source or logs. Monitor growth and verify deletion independently. The server applies retention once a day (`retention`, `retention_days`); see [retention limitations](SECURITY-MODEL.md#retention).
 - Back up the `audit` table with the same schedule and keep the dump at least as long as your audit policy.
 - A `file:` store is a directory: copy it while the process is stopped, or use a filesystem snapshot.
 

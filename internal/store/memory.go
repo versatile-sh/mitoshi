@@ -281,6 +281,9 @@ func (m *memory) Audit(ctx context.Context, e model.AuditEntry) error {
 }
 
 func (m *memory) AuditEntries(ctx context.Context, tenant string) ([]model.AuditEntry, error) {
+	if err := guardTenant(ctx, tenant); err != nil {
+		return nil, err
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var out []model.AuditEntry
@@ -341,6 +344,9 @@ func (m *memory) PruneAnalyses(ctx context.Context, before time.Time) (int, erro
 func (m *memory) Close() error { return nil }
 
 func (m *memory) ScanAudit(ctx context.Context, tenant string, after int64, desc bool, limit int) ([]ChainedEntry, error) {
+	if err := guardTenant(ctx, tenant); err != nil {
+		return nil, err
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	var out []ChainedEntry
