@@ -75,9 +75,75 @@ jobs:
       - name: Test store against Postgres
         run: go test -race -count=1 ./internal/store/...
 
+  lighthouse-portal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - run: corepack enable
+      - name: Build the dashboard
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts
+          pnpm build
+      - name: Build the binary
+        run: go build -o mitoshi ./cmd/mitoshi
+      - name: Lighthouse mobile
+        working-directory: web
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --upload.outputDir=.lighthouseci/mobile
+      - name: Lighthouse desktop
+        if: always()
+        working-directory: web
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --collect.settings.preset=desktop --upload.outputDir=.lighthouseci/desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-portal
+          path: web/.lighthouseci
+          if-no-files-found: ignore
+
+  lighthouse-site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Install bun
+        run: npm install --global bun@1.4.4
+      - name: Build the site
+        working-directory: docs/site
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      - name: Lighthouse mobile
+        working-directory: docs/site
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --upload.outputDir=.lighthouseci/mobile
+      - name: Lighthouse desktop
+        if: always()
+        working-directory: docs/site
+        run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --collect.settings.preset=desktop --upload.outputDir=.lighthouseci/desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-site
+          path: docs/site/.lighthouseci
+          if-no-files-found: ignore
+
   ci-ok:
     if: always()
-    needs: [check, cross, postgres]
+    needs: [check, cross, postgres, lighthouse-portal, lighthouse-site]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -89,4 +155,4 @@ jobs:
       - name: the base the merge commit was made on
         if: github.event_name == 'pull_request'
         run: echo "::notice title=base::$(git rev-parse --verify HEAD^1)"
-      - run: test "${{ needs.check.result }}" = success && test "${{ needs.cross.result }}" = success && test "${{ needs.postgres.result }}" = success
+      - run: test "${{ needs.check.result }}" = success && test "${{ needs.cross.result }}" = success && test "${{ needs.postgres.result }}" = success && test "${{ needs.lighthouse-portal.result }}" = success && test "${{ needs.lighthouse-site.result }}" = success
