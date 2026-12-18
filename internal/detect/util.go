@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode"
 
+	runcost "github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -112,19 +113,7 @@ func StepDurationS(s model.Step, now time.Time) float64 {
 	return span(s.StartedAt, s.CompletedAt, now)
 }
 
-func span(start, end *time.Time, now time.Time) float64 {
-	if start == nil {
-		return 0
-	}
-	e := now
-	if end != nil {
-		e = *end
-	}
-	if d := e.Sub(*start).Seconds(); d > 0 {
-		return d
-	}
-	return 0
-}
+func span(start, end *time.Time, now time.Time) float64 { return model.Span(start, end, now) }
 
 // QueueS is the seconds a job waited for a runner; for a job still queued it is the wait so far.
 func QueueS(j model.Job, now time.Time) float64 {
@@ -173,40 +162,10 @@ func RunEnd(r model.Run, now time.Time) time.Time {
 
 func skippedJob(j model.Job) bool { return j.Conclusion == model.ConclusionSkipped }
 
-func selfHosted(j model.Job) bool {
-	for _, l := range j.Labels {
-		if strings.EqualFold(l, "self-hosted") {
-			return true
-		}
-	}
-	return false
-}
-
-func osFamily(s string) string {
-	s = strings.ToLower(s)
-	switch {
-	case strings.Contains(s, "windows"):
-		return "windows"
-	case strings.Contains(s, "macos"), strings.Contains(s, "darwin"), strings.Contains(s, "osx"):
-		return "macos"
-	case strings.Contains(s, "linux"), strings.Contains(s, "ubuntu"):
-		return "linux"
-	}
-	return ""
-}
+func selfHosted(j model.Job) bool { return model.SelfHosted(j) }
 
 // JobOS is the runner family of a job: linux, windows or macos from its OS field, then its labels; linux when unknown.
-func JobOS(j model.Job) string {
-	if f := osFamily(j.OS); f != "" {
-		return f
-	}
-	for _, l := range j.Labels {
-		if f := osFamily(l); f != "" {
-			return f
-		}
-	}
-	return "linux"
-}
+func JobOS(j model.Job) string { return model.JobOS(j) }
 
 // BilledMinutes is the minutes billed for a job: duration rounded up, at least one; 0 when skipped, unstarted or self-hosted.
 func BilledMinutes(j model.Job, now time.Time) int {
@@ -222,26 +181,21 @@ func BilledMinutes(j model.Job, now time.Time) int {
 
 func billed(in model.Input) (map[string]int, *float64) {
 	now := Clock(in)
-	cfg := Resolve(in.Config)
+	prices := runcost.New(Resolve(in.Config).PricePerMinute)
 	minutes := map[string]int{}
-	var cost float64
-	priced := false
+	var usd float64
 	for _, j := range in.Run.Jobs {
 		m := BilledMinutes(j, now)
 		if m == 0 {
 			continue
 		}
-		os := JobOS(j)
-		minutes[os] += m
-		if p, ok := cfg.PricePerMinute[os]; ok {
-			cost += float64(m) * p
-			priced = true
-		}
+		minutes[JobOS(j)] += m
+		usd += float64(m) * prices.Rate(j)
 	}
-	if !priced {
+	if len(minutes) == 0 {
 		return minutes, nil
 	}
-	return minutes, ptr(round2(cost))
+	return minutes, ptr(round2(usd))
 }
 
 // Percentile returns the p-th percentile (0-100) of an ascending slice by linear interpolation.

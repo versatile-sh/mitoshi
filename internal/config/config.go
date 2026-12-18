@@ -727,6 +727,7 @@ func (c *Config) Configure(e *engine.Engine, n *notify.Notifier) error {
 	e.Detectors = ds
 	e.Config = c.Apply(e.Config)
 	e.Prices = cost.New(c.CostPrices)
+	e.Config.PricePerMinute = c.CostPrices
 	if n != nil {
 		e.OnView = n.Observe
 	}

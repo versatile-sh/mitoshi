@@ -47,6 +47,7 @@ func (a *actions) reconfigure(next *config.Config) error {
 		return err
 	}
 	applied := next.Apply(detect.DefaultConfig())
+	applied.PricePerMinute = next.CostPrices
 	a.mu.Lock()
 	a.cfg = next
 	engines := append([]*engine.Engine(nil), a.engines...)
