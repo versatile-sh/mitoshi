@@ -15,19 +15,37 @@ const (
 	defaultPRLimit = 30
 	maxPRLimit     = 100
 	rollupWorkers  = 4
+	batchWindow    = 15 * time.Millisecond
+	batchTimeout   = 60 * time.Second
+	graphQLBackoff = 10 * time.Minute
 )
+
+type batchKey struct {
+	state string
+	limit int
+}
+
+type pendingBatch struct {
+	repos map[string]struct{}
+	done  chan struct{}
+	res   map[string]model.PRBatchResult
+}
 
 type prSource struct {
 	c   *Client
 	now func() time.Time
 
-	mu  sync.Mutex
-	req map[string]requiredEntry
+	window time.Duration
+
+	mu      sync.Mutex
+	req     map[string]requiredEntry
+	waiting map[batchKey]*pendingBatch
+	noGQL   time.Time
 }
 
 // NewPRSource returns the model.PRSource for GitHub backed by c.
 func NewPRSource(c *Client) model.PRSource {
-	return &prSource{c: c, now: time.Now, req: map[string]requiredEntry{}}
+	return &prSource{c: c, now: time.Now, window: batchWindow, req: map[string]requiredEntry{}, waiting: map[batchKey]*pendingBatch{}}
 }
 
 type wirePR struct {
@@ -78,18 +96,67 @@ func (p *prSource) withRollup(ctx context.Context, pr *model.PRSummary) error {
 	return nil
 }
 
-func (p *prSource) PullRequests(ctx context.Context, repo, state string, limit int) ([]model.PRSummary, error) {
+func normalizePRQuery(state string, limit int) (string, int, error) {
 	switch state {
 	case "":
 		state = model.PRStateOpen
 	case model.PRStateOpen, model.PRStateClosed, "all":
 	default:
-		return nil, errors.New("github: invalid pull request state")
+		return "", 0, errors.New("github: invalid pull request state")
 	}
 	if limit <= 0 {
 		limit = defaultPRLimit
 	}
-	limit = min(limit, maxPRLimit)
+	return state, min(limit, maxPRLimit), nil
+}
+
+func (p *prSource) PullRequests(ctx context.Context, repo, state string, limit int) ([]model.PRSummary, error) {
+	state, limit, err := normalizePRQuery(state, limit)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := repoPath(repo); err != nil {
+		return nil, err
+	}
+	b := p.join(batchKey{state, limit}, repo)
+	select {
+	case <-b.done:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	r := b.res[repo]
+	return r.PRs, r.Err
+}
+
+func (p *prSource) join(key batchKey, repo string) *pendingBatch {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	b := p.waiting[key]
+	if b == nil {
+		b = &pendingBatch{repos: map[string]struct{}{}, done: make(chan struct{})}
+		p.waiting[key] = b
+		go p.flush(key, b)
+	}
+	b.repos[repo] = struct{}{}
+	return b
+}
+
+func (p *prSource) flush(key batchKey, b *pendingBatch) {
+	time.Sleep(p.window)
+	p.mu.Lock()
+	delete(p.waiting, key)
+	repos := make([]string, 0, len(b.repos))
+	for r := range b.repos {
+		repos = append(repos, r)
+	}
+	p.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), batchTimeout)
+	defer cancel()
+	b.res = p.PullRequestsBatch(ctx, repos, key.state, key.limit)
+	close(b.done)
+}
+
+func (p *prSource) pullRequestsREST(ctx context.Context, repo, state string, limit int) ([]model.PRSummary, error) {
 	root, err := repoPath(repo)
 	if err != nil {
 		return nil, err
