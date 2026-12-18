@@ -1,0 +1,189 @@
+// Package report implements the analyze command: one run as JSON or Markdown, a step summary and a pull request comment.
+package report
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/versatile-sh/versatile-actions/internal/engine"
+	"github.com/versatile-sh/versatile-actions/internal/github"
+	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/versatile-actions/internal/sampler"
+)
+
+var severityRank = map[string]int{
+	model.SeverityInfo:     0,
+	model.SeverityLow:      1,
+	model.SeverityMedium:   2,
+	model.SeverityHigh:     3,
+	model.SeverityCritical: 4,
+}
+
+var errThreshold = errors.New("findings at or above the --fail-on severity")
+
+type options struct {
+	url     string
+	format  string
+	summary bool
+	comment bool
+	failOn  string
+}
+
+type viewer interface {
+	RunView(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
+}
+
+type engineViewer struct {
+	src model.Source
+	eng *engine.Engine
+}
+
+func (e engineViewer) RunView(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+	run, err := e.src.GetRun(ctx, repo, id, attempt)
+	if err != nil {
+		return model.RunView{}, err
+	}
+	return e.eng.View(ctx, run)
+}
+
+// Main runs the analyze command and returns the process exit code.
+func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	var o options
+	var apiURL string
+	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	fs.StringVar(&o.format, "format", "json", "output format: json or md")
+	fs.BoolVar(&o.summary, "summary", false, "append the Markdown to $GITHUB_STEP_SUMMARY")
+	fs.BoolVar(&o.comment, "comment", false, "upsert one pull request comment (needs pull-requests: write)")
+	fs.StringVar(&o.failOn, "fail-on", "", "exit 1 when a finding at or above this severity exists")
+	fs.StringVar(&apiURL, "api-url", "", "GitHub API base URL, for GitHub Enterprise Server")
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		o.url, args = args[0], args[1:]
+	}
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	extra := fs.NArg()
+	if o.url == "" && extra > 0 {
+		o.url = fs.Arg(0)
+		extra--
+	}
+	if o.url == "" || extra > 0 {
+		_, _ = fmt.Fprintln(stderr, "usage: versatile-actions analyze <run-url> [--format json|md] [--summary] [--comment] [--fail-on severity] [--api-url url]")
+		return 2
+	}
+	if err := o.validate(); err != nil {
+		_, _ = fmt.Fprintf(stderr, "versatile-actions: analyze: %v\n", err)
+		return 2
+	}
+	repo, id, attempt, err := github.ParseRunURL(o.url)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "versatile-actions: analyze: %v\n", err)
+		return 2
+	}
+	token, err := github.Token(ctx)
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "versatile-actions: analyze: %v\n", err)
+		return 1
+	}
+	c := github.NewClient(token, apiURL)
+	src := github.NewSource(c)
+	v := engineViewer{src: src, eng: engine.New(src, sampler.GitHubSamples(c))}
+	if err := execute(ctx, o, repo, id, attempt, v, c, os.Getenv("GITHUB_STEP_SUMMARY"), stdout); err != nil {
+		_, _ = fmt.Fprintf(stderr, "versatile-actions: analyze: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+func (o options) validate() error {
+	if o.format != "json" && o.format != "md" {
+		return fmt.Errorf("unknown --format %q", o.format)
+	}
+	if _, ok := severityRank[o.failOn]; o.failOn != "" && !ok {
+		return fmt.Errorf("unknown --fail-on severity %q", o.failOn)
+	}
+	return nil
+}
+
+func execute(ctx context.Context, o options, repo string, id int64, attempt int, v viewer, api ghAPI, summaryPath string, stdout io.Writer) error {
+	view, err := v.RunView(ctx, repo, id, attempt)
+	if err != nil {
+		return err
+	}
+	md := Markdown(view)
+	if o.format == "md" {
+		if _, err := io.WriteString(stdout, md); err != nil {
+			return err
+		}
+	} else if err := writeJSON(stdout, normalize(view.Analysis)); err != nil {
+		return err
+	}
+	if o.summary {
+		if summaryPath == "" {
+			return errors.New("--summary needs GITHUB_STEP_SUMMARY")
+		}
+		if err := appendFile(summaryPath, md); err != nil {
+			return err
+		}
+	}
+	if o.comment {
+		if view.Run.SHA == "" {
+			return errors.New("--comment: the run has no head SHA")
+		}
+		if err := upsertComments(ctx, api, repo, view.Run.SHA, md); err != nil {
+			return err
+		}
+	}
+	if o.failOn != "" && hasAtLeast(view.Analysis.Findings, o.failOn) {
+		return errThreshold
+	}
+	return nil
+}
+
+func hasAtLeast(fs []model.Finding, sev string) bool {
+	min := severityRank[sev]
+	for _, f := range fs {
+		if r, ok := severityRank[f.Severity]; ok && r >= min {
+			return true
+		}
+	}
+	return false
+}
+
+func normalize(a model.Analysis) model.Analysis {
+	if a.Findings == nil {
+		a.Findings = []model.Finding{}
+	}
+	if a.Coverage.Sources == nil {
+		a.Coverage.Sources = []string{}
+	}
+	if a.Coverage.Skipped == nil {
+		a.Coverage.Skipped = []model.Skipped{}
+	}
+	return a
+}
+
+func writeJSON(w io.Writer, v any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	return enc.Encode(v)
+}
+
+func appendFile(path, s string) error {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.WriteString(f, s+"\n"); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
+}
