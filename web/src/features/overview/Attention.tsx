@@ -1,4 +1,4 @@
-import { href } from '../../app/route'
+import { href, type RepoTab } from '../../app/route'
 import { duration, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
@@ -19,13 +19,13 @@ const RunLink = ({ run }: { run: RunSummary }) => (
   </a>
 )
 
-const Owner = ({ repo }: { repo: string }) => {
+const Owner = ({ repo, tab = 'overview' }: { repo: string; tab?: RepoTab }) => {
   const at = repo.indexOf('/')
   return (
-    <span className="mono">
+    <a className="mono" href={href({ name: 'repo', repo, tab })} title={repo}>
       <span className="dt-owner">{repo.slice(0, at + 1)}</span>
       {repo.slice(at + 1)}
-    </span>
+    </a>
   )
 }
 
@@ -38,7 +38,7 @@ export const RecentFailures = () => {
       id="recent-failures"
       title="Recent failures"
       info="The newest failed or timed-out runs in the selected range, across the followed repositories."
-      actions={<a href="#/failures">All failures</a>}
+      scroll
       data={failures.map((r) => ({
         repo: r.repo,
         id: r.id,
@@ -78,7 +78,7 @@ export const RecentFailures = () => {
                     </span>
                   </td>
                   <td>
-                    <Owner repo={r.repo} />
+                    <Owner repo={r.repo} tab="failures" />
                   </td>
                   <td className="col-num mono">{relative(r.created_at, now)}</td>
                 </tr>
@@ -99,7 +99,7 @@ export const SlowestPipelines = () => {
       id="slowest-pipelines"
       title="Slowest pipelines"
       info="Workflows ranked by the median duration of their finished runs in the selected range."
-      actions={<a href="#/trends">Trends</a>}
+      scroll
       data={slow.map((p) => ({
         repo: p.repo,
         workflow: p.workflow,
@@ -142,10 +142,14 @@ export const SlowestPipelines = () => {
                       <Icon name="workflow" size={14} />
                       <a
                         className="dt-name"
-                        href={href({ name: 'runs', repo: p.repo })}
+                        href={href({ name: 'repo', repo: p.repo, tab: 'trends' })}
                         title={`${p.repo} ${p.workflow}`}
                       >
-                        <Owner repo={p.repo} /> · {p.workflow}
+                        <span className="mono">
+                          <span className="dt-owner">{p.repo.slice(0, p.repo.indexOf('/') + 1)}</span>
+                          {p.repo.slice(p.repo.indexOf('/') + 1)}
+                        </span>{' '}
+                        · {p.workflow}
                       </a>
                     </span>
                   </td>

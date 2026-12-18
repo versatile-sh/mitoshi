@@ -1,7 +1,7 @@
 import { useCallback, type ReactNode } from 'react'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
-import { href, repoOf, useHash, parseRoute } from '../app/route'
+import { href, repoOf, scopeRepoOf, useHash, parseRoute } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { Drawer } from '../ui'
 import { HelpLayer } from '../features/help/HelpLayer'
@@ -29,8 +29,8 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const route = parseRoute(hash, remembered)
   const routeRepo = repoOf(route)
   const repo = routeRepo || remembered
-  const scopedRepo = route.name === 'runs' ? routeRepo : ''
-  const variables = route.name === 'runs' && !routeRepo ? [] : variablesFor(route.name)
+  const scopedRepo = scopeRepoOf(route) ?? ''
+  const variables = variablesFor(route)
   const expanded = viewport === 'wide' ? !collapsed : viewport === 'narrow'
   const nav = viewport === 'narrow' ? 'drawer' : expanded ? 'expanded' : 'rail'
 

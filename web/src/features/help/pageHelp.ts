@@ -1,4 +1,4 @@
-import type { RouteName } from '../../app/route'
+import type { RepoTab, Route } from '../../app/route'
 
 export type TourId = 'home' | 'run'
 
@@ -10,7 +10,26 @@ export type PageHelp = {
   tour?: TourId
 }
 
-export const PAGE_HELP: Record<RouteName, PageHelp> = {
+export type HelpKey = Exclude<Route['name'], 'repo' | 'runs' | 'prs' | 'rules' | 'sinks'> | `repo-${RepoTab}`
+
+/** The help entry that explains a route; each repository tab has its own. */
+export const helpKeyOf = (route: Route): HelpKey => {
+  switch (route.name) {
+    case 'repo':
+      return `repo-${route.tab}`
+    case 'runs':
+      return 'repo-pipelines'
+    case 'prs':
+      return 'repo-prs'
+    case 'rules':
+    case 'sinks':
+      return 'alerting'
+    default:
+      return route.name
+  }
+}
+
+export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   overview: {
     title: 'Home',
     summary: 'A snapshot of every followed repository over the time range chosen in the top bar.',
@@ -47,7 +66,21 @@ export const PAGE_HELP: Record<RouteName, PageHelp> = {
       { name: 'Last run', text: 'The newest run of each repository. Click it to open the run.' },
     ],
   },
-  runs: {
+  'repo-overview': {
+    title: 'Repository overview',
+    summary: 'One repository at a glance over the time range chosen in the top bar.',
+    panels: [
+      {
+        name: 'Tiles',
+        text: 'Runs, failure rate, median duration and estimated cost of this repository for the range.',
+      },
+      {
+        name: 'Recent runs',
+        text: 'The newest runs of this repository. Open one to read its jobs and steps.',
+      },
+    ],
+  },
+  'repo-pipelines': {
     title: 'Pipelines',
     summary: 'The workflow runs of one repository, newest first, updated live.',
     panels: [
@@ -90,7 +123,7 @@ export const PAGE_HELP: Record<RouteName, PageHelp> = {
       'Wall time runs from the first start to the last end. Runner time adds every job, so it is larger when jobs run in parallel. Each insight states where the run is now, where it could be (ideal) and the action to take.',
     tour: 'run',
   },
-  prs: {
+  'repo-prs': {
     title: 'Pull requests',
     summary: 'Pull requests of one repository with the state of their checks.',
     panels: [
@@ -112,7 +145,7 @@ export const PAGE_HELP: Record<RouteName, PageHelp> = {
       },
     ],
   },
-  insights: {
+  'repo-insights': {
     title: 'Insights',
     summary: 'Findings of every detector across runs, grouped, with the time they could save.',
     panels: [
@@ -128,7 +161,7 @@ export const PAGE_HELP: Record<RouteName, PageHelp> = {
     reading:
       'A saving is an estimate of what you would recover, not a measurement. Fix the critical and high ones first.',
   },
-  failures: {
+  'repo-failures': {
     title: 'Failures',
     summary: 'Failed runs and what went wrong, diagnosed from their logs.',
     panels: [
@@ -139,7 +172,7 @@ export const PAGE_HELP: Record<RouteName, PageHelp> = {
       },
     ],
   },
-  logs: {
+  'repo-logs': {
     title: 'Logs explorer',
     summary: 'Search log lines by text and by field.',
     panels: [
@@ -154,7 +187,7 @@ export const PAGE_HELP: Record<RouteName, PageHelp> = {
       },
     ],
   },
-  trends: {
+  'repo-trends': {
     title: 'Trends',
     summary: 'How duration and failures move over the time range.',
     panels: [
@@ -174,15 +207,14 @@ export const PAGE_HELP: Record<RouteName, PageHelp> = {
     ],
     reading: 'Nothing leaves 127.0.0.1. Runs are kept in ~/.local/state/mitoshi unless you pass --store.',
   },
-  rules: {
-    title: 'Detector rules',
-    summary: 'The detector rules and thresholds in effect.',
-    panels: [{ name: 'Rules', text: 'Each rule with its severity and the limit that raises it.' }],
-  },
-  sinks: {
-    title: 'Notification sinks',
-    summary: 'Where findings and failures are sent.',
-    panels: [{ name: 'Sinks', text: 'Each sink with the host of its URL only; secrets are never shown.' }],
+  alerting: {
+    title: 'Alerting',
+    summary: 'The detector rules, where findings are sent and the limits that raise them.',
+    panels: [
+      { name: 'Rules', text: 'Each rule with its severity and the limit that raises it.' },
+      { name: 'Sinks', text: 'Each sink with the host of its URL only; secrets are never shown.' },
+      { name: 'Thresholds', text: 'The limits a run is compared against before a finding is raised.' },
+    ],
   },
   access: {
     title: 'Access',

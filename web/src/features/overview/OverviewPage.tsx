@@ -1,49 +1,85 @@
+import { useState } from 'react'
 import { timeLabel, useTimeRange } from '../../app/range'
-import { Cell, Page, Row, Skeleton } from '../../ui'
+import { Cell, Page, Segmented, Skeleton } from '../../ui'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestPipelines } from './Attention'
+import { FleetFailureRate, RepoHealth } from './FleetPanels'
 import { defaultPanels } from './panelConfig'
 import { panelRegistry } from './panels'
 import { Tiles } from './Tiles'
+import '../scope/fit.css'
 import './overview.css'
 
-/** Home: headline tiles, what needs attention and the configured workspace panels. */
-export const OverviewPage = () => {
+type View = 'fleet' | 'dashboard'
+
+const Dashboard = () => {
   const { data: panels, isLoading } = usePanelsQuery()
-  const time = useTimeRange()
+  if (isLoading)
+    return (
+      <Cell title="Dashboard">
+        <Skeleton lines={6} />
+      </Cell>
+    )
   return (
-    <Page title="Home" subtitle={`Your pipelines at a glance, ${timeLabel(time).toLowerCase()}.`}>
-      <SetupGuide />
-      <Tiles />
-      <Row title="Needs attention" meta="failures and slow pipelines">
-        <div className="pair">
-          <RecentFailures />
-          <SlowestPipelines />
-        </div>
-      </Row>
-      <Row title="Workspace" meta="from the dashboard configuration">
-        {isLoading ? (
-          <Cell title="Workspace">
-            <Skeleton lines={6} />
-          </Cell>
-        ) : (
-          <div className="panel-grid">
-            {(panels ?? defaultPanels).map((spec) => {
-              const Panel = panelRegistry[spec.type]
-              return (
-                <div
-                  key={spec.id}
-                  className={`panel panel-${spec.type}`}
-                  style={{ ['--span' as string]: spec.span }}
-                >
-                  <Panel spec={spec} />
-                </div>
-              )
-            })}
+    <div className="panel-grid home-dashboard">
+      {(panels ?? defaultPanels).map((spec) => {
+        const Panel = panelRegistry[spec.type]
+        return (
+          <div
+            key={spec.id}
+            className={`panel panel-${spec.type}`}
+            style={{ ['--span' as string]: spec.span }}
+          >
+            <Panel spec={spec} />
           </div>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Fleet home: the aggregates of every followed repository, and a way into each one. */
+export const OverviewPage = () => {
+  const { data: panels } = usePanelsQuery()
+  const time = useTimeRange()
+  const [view, setView] = useState<View>('fleet')
+  const custom = panels !== undefined && panels !== defaultPanels
+  return (
+    <Page
+      title="Fleet"
+      subtitle={`Every followed repository together, ${timeLabel(time).toLowerCase()}. Open a repository for its pipelines, pull requests and trends.`}
+      className="fit"
+      actions={
+        custom ? (
+          <Segmented
+            label="Home view"
+            value={view}
+            options={[
+              { value: 'fleet', label: 'Overview' },
+              { value: 'dashboard', label: 'Dashboard' },
+            ]}
+            onChange={setView}
+          />
+        ) : undefined
+      }
+    >
+      <div className="fit-body home">
+        <div className="home-top">
+          <SetupGuide />
+          {view === 'fleet' || !custom ? <Tiles /> : null}
+        </div>
+        {view === 'fleet' || !custom ? (
+          <div className="home-grid">
+            <RepoHealth />
+            <FleetFailureRate />
+            <SlowestPipelines />
+            <RecentFailures />
+          </div>
+        ) : (
+          <Dashboard />
         )}
-      </Row>
+      </div>
     </Page>
   )
 }

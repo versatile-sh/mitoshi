@@ -28,3 +28,46 @@
   padding-inline-start: var(--space-5);
   font-size: var(--text-label);
 }
+.lc-nowrap {
+  white-space: nowrap;
+}
+.lc-name {
+  min-inline-size: 8rem;
+  max-inline-size: 18rem;
+}
+.lc-name .dt-name {
+  display: block;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lc-latest {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.lc-failed {
+  color: var(--danger);
+}
+.lc-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-meta);
+  list-style: none;
+}
+.lc-step-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.lc-step-name {
+  max-inline-size: 10rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

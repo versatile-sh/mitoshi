@@ -6,7 +6,7 @@ import type { ReactNode } from 'react'
 import { sparkLabel, sparkTone } from './derive'
 import type { Health, RepoCardData } from './types'
 
-const healthText: Record<Health, { label: string; tip: string }> = {
+export const healthText: Record<Health, { label: string; tip: string }> = {
   ok: { label: 'Healthy', tip: 'Recent runs are passing.' },
   warn: { label: 'Needs attention', tip: 'Recent runs show failures or slowdowns.' },
   failing: { label: 'Failing', tip: 'Recent runs are failing.' },
@@ -23,7 +23,7 @@ export const HealthDot = ({ health }: { health: Health }) => (
   </Tip>
 )
 
-const rateTone = (v: number | null): string =>
+export const rateTone = (v: number | null): string =>
   v === null ? 'muted' : v >= 90 ? 'is-ok' : v >= 70 ? 'is-warn' : 'is-bad'
 
 const Stat = ({
@@ -45,7 +45,7 @@ const Stat = ({
   </div>
 )
 
-const P50Trend = ({ pct: v }: { pct: number | null }) => {
+export const P50Trend = ({ pct: v }: { pct: number | null }) => {
   if (v === null || Math.abs(v) < 2) return null
   const worse = v > 0
   return (
@@ -68,7 +68,7 @@ export const RepoCard = ({ card }: { card: RepoCardData }) => {
       <header className="repo-card-head">
         <HealthDot health={card.health} />
         <h3 className="repo-name">
-          <a href={href({ name: 'runs', repo: card.repo })}>{card.repo}</a>
+          <a href={href({ name: 'repo', repo: card.repo, tab: 'overview' })}>{card.repo}</a>
         </h3>
         <Badge tone="neutral" title="Default branch">
           {card.default_branch}
@@ -102,7 +102,7 @@ export const RepoCard = ({ card }: { card: RepoCardData }) => {
         </Stat>
         <Stat label="Open PRs" tip="Pull requests open right now">
           <a
-            href={href({ name: 'prs', repo: card.repo })}
+            href={href({ name: 'repo', repo: card.repo, tab: 'prs' })}
             aria-label={`${card.open_prs} open pull requests of ${card.repo}`}
           >
             {card.open_prs}

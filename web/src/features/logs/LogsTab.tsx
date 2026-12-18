@@ -3,7 +3,7 @@ import { useConfig } from '../../app/config'
 import { rangeSeconds, useTimeRange } from '../../app/range'
 import { replaceSearch, useSearch } from '../../app/urlState'
 import { useVariables } from '../../app/variables'
-import { Button, Cell, Empty, ErrorState, Page, Skeleton } from '../../ui'
+import { Button, Cell, Empty, ErrorState, Skeleton } from '../../ui'
 import { useLogs } from './api'
 import {
   bucketize,
@@ -63,16 +63,20 @@ const Examples = () => (
   </Empty>
 )
 
-export const LogsPage = () => {
+/** Search of the cached job logs of the open repository by text, workflow, job, step and level. */
+export const LogsTab = () => {
   const query = new URLSearchParams(useSearch()).get(PARAM) ?? ''
   const vars = useVariables()
   const time = useTimeRange()
   const { mode } = useConfig()
-  const { data, isLoading, isFetching, error, refetch } = useLogs(query)
+  const scope = vars.repo[0]
+  const { data, isLoading, isFetching, error, refetch } = useLogs(
+    scope ? `${query} repo:${scope}`.trim() : query,
+  )
   const [shown, setShown] = useState(PAGE)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
 
-  const narrowed = vars.repo.length > 0 || vars.workflow.length > 0
+  const narrowed = vars.repo.length > (scope ? 1 : 0) || vars.workflow.length > 0
   const lines = useMemo(() => {
     const found = narrowByVariables(data?.lines ?? [], vars)
     return (mode === 'demo' ? filterLines(found, query) : found).toSorted(
@@ -112,11 +116,7 @@ export const LogsPage = () => {
   const coverage = data?.coverage
 
   return (
-    <Page
-      title="Logs explorer"
-      subtitle="Search the log lines of your workflow runs by text and by repository, workflow, job, step and level."
-      width="full"
-    >
+    <div className="logs-root">
       <QueryBar query={query} onSubmit={setQuery} />
       {coverage ? (
         <p className="logs-coverage muted">
@@ -145,6 +145,7 @@ export const LogsPage = () => {
           <div className="logs-body">
             <Cell
               id="logs-fields"
+              scroll
               title="Fields"
               info="The most frequent values of each field among the matching lines. Click a value to add it to the query, click it again to remove it."
               data={lines.slice(0, PAGE)}
@@ -157,6 +158,7 @@ export const LogsPage = () => {
             </Cell>
             <Cell
               id="logs-lines"
+              scroll
               title="Lines"
               info="Newest first. Select a line to see its full text and the run it came from."
               meta={
@@ -196,6 +198,6 @@ export const LogsPage = () => {
           </div>
         </>
       )}
-    </Page>
+    </div>
   )
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { GLOSSARY } from './glossary'
-import { PAGE_HELP } from './pageHelp'
+import { repoTabs } from '../../app/route'
+import { helpKeyOf, PAGE_HELP } from './pageHelp'
 
 describe('help content', () => {
   it('explains every page with at least one panel', () => {
@@ -34,5 +35,12 @@ describe('help content', () => {
     const names = GLOSSARY.map((t) => t.term)
     expect(new Set(names).size).toBe(names.length)
     expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b)))
+  })
+
+  it('explains every repository tab and the alerting page', () => {
+    for (const tab of repoTabs)
+      expect(PAGE_HELP[helpKeyOf({ name: 'repo', repo: 'o/r', tab })].title, tab).not.toBe('')
+    expect(helpKeyOf({ name: 'alerting', tab: 'sinks' })).toBe('alerting')
+    expect(helpKeyOf({ name: 'rules' })).toBe('alerting')
   })
 })

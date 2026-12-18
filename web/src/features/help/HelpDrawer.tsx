@@ -8,7 +8,7 @@ import { GLOSSARY } from './glossary'
 import { GuideView } from './GuideView'
 import { guideForRoute } from './guides'
 import { closeHelp, setHelpGuide, setHelpView, useHelp, type HelpView } from './helpStore'
-import { PAGE_HELP } from './pageHelp'
+import { helpKeyOf, PAGE_HELP, type HelpKey } from './pageHelp'
 import { startTour } from './tour'
 import './help.css'
 
@@ -20,7 +20,7 @@ const tabs: TabItem<HelpView>[] = [
   { value: 'guide', label: 'Guide' },
 ]
 
-const PageView = ({ route }: { route: keyof typeof PAGE_HELP }) => {
+const PageView = ({ route }: { route: HelpKey }) => {
   const help = PAGE_HELP[route]
   return (
     <div className="help-page">
@@ -67,7 +67,7 @@ const Content = () => {
   const help = useHelp()
   const dispatch = useAppDispatch()
   const remembered = useAppSelector((s) => s.ui.repo)
-  const route = parseRoute(useHash(), remembered).name
+  const route = helpKeyOf(parseRoute(useHash(), remembered))
   const page = PAGE_HELP[route]
   const ids = tabIds(BASE, help.view)
 

@@ -17,31 +17,21 @@ const PolicyPage = lazy(() =>
 const CompliancePage = lazy(() =>
   import('../features/compliance/CompliancePage').then((m) => ({ default: m.CompliancePage })),
 )
-const RulesPage = lazy(() => import('../features/alerting/RulesPage').then((m) => ({ default: m.RulesPage })))
-const SinksPage = lazy(() => import('../features/alerting/SinksPage').then((m) => ({ default: m.SinksPage })))
+const AlertingPage = lazy(() =>
+  import('../features/alerting/AlertingPage').then((m) => ({ default: m.AlertingPage })),
+)
 const AuditPage = lazy(() => import('../features/audit/AuditPage').then((m) => ({ default: m.AuditPage })))
-const FailuresPage = lazy(() =>
-  import('../features/failures/FailuresPage').then((m) => ({ default: m.FailuresPage })),
-)
-const InsightsPage = lazy(() =>
-  import('../features/insights/InsightsPage').then((m) => ({ default: m.InsightsPage })),
-)
 const LoginPage = lazy(() => import('../features/login/LoginPage').then((m) => ({ default: m.LoginPage })))
 const IntegrationsPage = lazy(() =>
   import('../features/integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })),
 )
 const LocalPage = lazy(() => import('../features/local/LocalPage').then((m) => ({ default: m.LocalPage })))
-const LogsPage = lazy(() => import('../features/logs/LogsPage').then((m) => ({ default: m.LogsPage })))
 const PrPage = lazy(() => import('../features/prs/PrPage').then((m) => ({ default: m.PrPage })))
-const PrsPage = lazy(() => import('../features/prs/PrsPage').then((m) => ({ default: m.PrsPage })))
 const ReposPage = lazy(() => import('../features/repos/ReposPage').then((m) => ({ default: m.ReposPage })))
+const RepoScope = lazy(() => import('../features/scope/RepoScope').then((m) => ({ default: m.RepoScope })))
 const RunPage = lazy(() => import('../features/run/RunPage').then((m) => ({ default: m.RunPage })))
-const RunsPage = lazy(() => import('../features/runs/RunsPage').then((m) => ({ default: m.RunsPage })))
 const SettingsPage = lazy(() =>
   import('../features/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })),
-)
-const TrendsPage = lazy(() =>
-  import('../features/trends/TrendsPage').then((m) => ({ default: m.TrendsPage })),
 )
 
 const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
@@ -50,28 +40,16 @@ const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
       return <OverviewPage />
     case 'repos':
       return <ReposPage />
-    case 'runs':
-      return <RunsPage repo={route.repo} />
+    case 'repo':
+      return <RepoScope key={route.repo} repo={route.repo} tab={route.tab} />
     case 'run':
       return <RunPage key={`${route.repo}/${route.id}/${route.attempt}`} route={route} mode={mode} />
-    case 'prs':
-      return <PrsPage repo={route.repo} />
     case 'pr':
       return <PrPage key={`${route.repo}/${route.number}`} route={route} />
-    case 'insights':
-      return <InsightsPage />
-    case 'failures':
-      return <FailuresPage />
-    case 'logs':
-      return <LogsPage />
-    case 'trends':
-      return <TrendsPage />
     case 'local':
       return <LocalPage />
-    case 'rules':
-      return <RulesPage />
-    case 'sinks':
-      return <SinksPage />
+    case 'alerting':
+      return <AlertingPage tab={route.tab ?? 'rules'} />
     case 'access':
       return <AccessPage />
     case 'audit':

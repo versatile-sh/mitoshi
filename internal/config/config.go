@@ -75,6 +75,7 @@ type Config struct {
 	Thresholds map[string]map[string]float64
 	Disable    []string
 	Detectors  []External
+	Rules      []detect.RuleSpec
 	Sinks      []notify.Spec
 	Dashboard  Dashboard
 	Features   Features
@@ -499,6 +500,7 @@ func (d *decoder) rules(p pair, c *Config) {
 			continue
 		}
 		taken[spec.ID] = true
+		c.Rules = append(c.Rules, spec)
 		c.extra = append(c.extra, det)
 	}
 }

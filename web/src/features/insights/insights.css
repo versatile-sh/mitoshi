@@ -1,12 +1,14 @@
 .insights-body {
   display: grid;
   gap: var(--gutter-card);
-  align-items: start;
+  align-items: stretch;
+  min-block-size: 0;
   min-inline-size: 0;
 }
-@container page (min-width: 64rem) {
+@container page (min-width: 56rem) {
   .insights-body {
     grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-template-rows: minmax(0, 1fr);
   }
 }
 .insights-table {

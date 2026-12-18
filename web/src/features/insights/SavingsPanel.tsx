@@ -8,6 +8,7 @@ export const SavingsPanel = ({ groups }: { groups: DetectorGroup[] }) => {
   return (
     <Cell
       id="insights-savings"
+      scroll
       title="Savings by detector"
       info="The wall time each detector says a fix would save, summed over its findings. Bars are relative to the largest."
       data={rows.map((g) => ({ detector: g.detector, saves_s: g.seconds, findings: g.count }))}

@@ -156,10 +156,14 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	if !s.authorize(w, r, repo, ActionReadRuns) {
 		return
 	}
+	since, until, ok := timeRange(w, r, s.now())
+	if !ok {
+		return
+	}
 	limit := intParam(r, "limit", 50, 1, 200)
 	workflow, branch := q.Get("workflow"), q.Get("branch")
 	out := make([]model.RunSummary, 0, limit)
-	for _, rs := range s.deps.Hub.Runs(repo) {
+	for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
 		if workflow != "" && !strings.EqualFold(rs.Workflow, workflow) {
 			continue
 		}
@@ -280,7 +284,7 @@ func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
 	if !s.authorize(w, r, repo, ActionReadRuns) {
 		return
 	}
-	since, until, ok := timeRange(w, r)
+	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -307,15 +311,31 @@ func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
 			add(list)
 		}
 	}
-	sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt.After(runs[j].CreatedAt) })
-	if len(runs) > limit {
-		runs = runs[:limit]
+	points := make([]TrendPoint, 0, len(runs))
+	have := map[int64]struct{}{}
+	for _, run := range runs {
+		have[run.ID] = struct{}{}
+		points = append(points, trendPoint(run))
 	}
-	out := make([]TrendPoint, 0, len(runs))
-	for i := len(runs) - 1; i >= 0; i-- {
-		out = append(out, trendPoint(runs[i]))
+	for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
+		if _, dup := have[rs.ID]; dup || rs.Status != model.StatusCompleted || (workflow != "" && !strings.EqualFold(rs.Workflow, workflow)) {
+			continue
+		}
+		have[rs.ID] = struct{}{}
+		points = append(points, summaryPoint(rs))
 	}
-	writeJSON(w, http.StatusOK, out)
+	sort.Slice(points, func(i, j int) bool { return points[i].CreatedAt.Before(points[j].CreatedAt) })
+	if len(points) > limit {
+		points = points[len(points)-limit:]
+	}
+	writeJSON(w, http.StatusOK, points)
+}
+
+func summaryPoint(rs model.RunSummary) TrendPoint {
+	return TrendPoint{
+		RunID: rs.ID, CreatedAt: rs.CreatedAt, DurationS: rs.DurationS, Conclusion: rs.Conclusion,
+		Jobs: map[string]float64{}, Steps: map[string]float64{},
+	}
 }
 
 func spanS(start *time.Time, end *time.Time) float64 {

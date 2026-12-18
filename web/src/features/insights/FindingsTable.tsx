@@ -15,6 +15,7 @@ export const FindingsTable = ({ groups, analysed }: { groups: DetectorGroup[]; a
   return (
     <Cell
       id="insights-findings"
+      scroll
       title="Findings by detector"
       info="Findings of the analysed runs in the selected time range, grouped by the detector that raised them and by where they happen, sorted by the time they could save. The server analyses the most recent runs that have findings."
       meta={`from ${analysed} analysed runs`}

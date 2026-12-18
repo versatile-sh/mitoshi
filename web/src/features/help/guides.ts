@@ -1,4 +1,4 @@
-import type { RouteName } from '../../app/route'
+import type { HelpKey } from './pageHelp'
 
 export type GuideEntry = { slug: string; title: string }
 
@@ -20,20 +20,20 @@ export const GUIDES: GuideEntry[] = [
 
 export const guideTitle = (slug: string): string => GUIDES.find((g) => g.slug === slug)?.title ?? slug
 
-const forRoute: Record<RouteName, string> = {
+const forRoute: Record<HelpKey, string> = {
   overview: '03-the-portal',
   repos: '03-the-portal',
-  runs: '03-the-portal',
+  'repo-overview': '03-the-portal',
+  'repo-pipelines': '03-the-portal',
   run: '09-detectors-and-diagnosis',
-  prs: '03-the-portal',
+  'repo-prs': '03-the-portal',
   pr: '03-the-portal',
-  insights: '09-detectors-and-diagnosis',
-  failures: '09-detectors-and-diagnosis',
-  logs: '03-the-portal',
-  trends: '03-the-portal',
+  'repo-insights': '09-detectors-and-diagnosis',
+  'repo-failures': '09-detectors-and-diagnosis',
+  'repo-logs': '03-the-portal',
+  'repo-trends': '03-the-portal',
   local: '05-local-runs',
-  rules: '08-configuration',
-  sinks: '08-configuration',
+  alerting: '08-configuration',
   access: '07-auth-and-access',
   audit: '07-auth-and-access',
   settings: '08-configuration',
@@ -43,7 +43,7 @@ const forRoute: Record<RouteName, string> = {
   login: '07-auth-and-access',
 }
 
-export const guideForRoute = (route: RouteName): string => forRoute[route]
+export const guideForRoute = (route: HelpKey): string => forRoute[route]
 
 const sources = import.meta.glob('../../../../docs/guide/*.md', { query: '?raw', import: 'default' })
 

@@ -1,0 +1,84 @@
+import { useRunsQuery } from '../../api/api'
+import { useLiveRuns } from '../../api/live'
+import { useConfig } from '../../app/config'
+import { useAppDispatch, useAppSelector } from '../../app/hooks'
+import { useTimeRange } from '../../app/range'
+import { setSearch, setStatusFilter, type StatusFilter } from '../../app/uiSlice'
+import { useVariables } from '../../app/variables'
+import { useNow } from '../../lib/now'
+import { Cell, Empty, ErrorState, Icon, Segmented, Skeleton } from '../../ui'
+import { scopeRuns } from '../fleet/derive'
+import { NoRuns } from '../onboarding/empty'
+import { filterRuns } from './filter'
+import { RunsTable } from './RunsTable'
+import './runs.css'
+
+const statusOptions: { value: StatusFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'running', label: 'Running' },
+  { value: 'failed', label: 'Failed' },
+  { value: 'success', label: 'Passed' },
+]
+
+/** Workflow runs of the open repository, live, with search and a status filter. */
+export const RunsTab = ({ repo }: { repo: string }) => {
+  const dispatch = useAppDispatch()
+  const { mode } = useConfig()
+  const filter = useAppSelector((s) => s.ui.statusFilter)
+  const search = useAppSelector((s) => s.ui.search)
+  const vars = useVariables()
+  const time = useTimeRange()
+  const now = useNow()
+  const { data, isLoading, isError, error, refetch } = useRunsQuery({ repo }, { skip: !repo })
+  useLiveRuns(repo)
+  const scoped = scopeRuns(data ?? [], { ...vars, repo: [] }, mode === 'demo' ? null : time, now)
+  const runs = filterRuns(scoped, filter, search)
+  const active = scoped.filter((r) => r.status !== 'completed').length
+
+  return (
+    <Cell
+      id="runs"
+      scroll
+      title="Workflow runs"
+      info="Every run of this repository in the selected time range, newest first."
+      data={runs}
+      meta={data ? `${runs.length} of ${data.length} · ${active} running` : undefined}
+      actions={
+        <div className="toolbar">
+          <label className="search">
+            <Icon name="search" />
+            <span className="visually-hidden">Search runs</span>
+            <input
+              type="search"
+              placeholder="Title, branch, workflow, actor"
+              value={search}
+              onChange={(e) => dispatch(setSearch(e.target.value))}
+            />
+          </label>
+          <Segmented
+            label="Status"
+            value={filter}
+            options={statusOptions}
+            onChange={(v) => dispatch(setStatusFilter(v))}
+          />
+        </div>
+      }
+    >
+      {isLoading ? (
+        <Skeleton lines={8} />
+      ) : isError ? (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      ) : runs.length === 0 ? (
+        data?.length ? (
+          <Empty title="No run matches the filters">
+            Clear the search, widen the time range or reset the variables above.
+          </Empty>
+        ) : (
+          <NoRuns repo={repo} />
+        )
+      ) : (
+        <RunsTable runs={runs} />
+      )}
+    </Cell>
+  )
+}

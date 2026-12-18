@@ -1,10 +1,10 @@
 import { useRunsQuery } from '../api/api'
-import type { RouteName } from '../app/route'
+import type { RepoTab, Route } from '../app/route'
 import {
   activeCount,
   clearVariables,
   setVariable,
-  useVariables,
+  useUrlVariables,
   variableLabel,
   type VarKey,
   variableKeys,
@@ -14,24 +14,20 @@ import { facets } from '../features/fleet/derive'
 import type { Facets } from '../features/fleet/types'
 import { Button, MultiSelect } from '../ui'
 
-const allKeys: VarKey[] = [...variableKeys]
+const scopeKeys: VarKey[] = variableKeys.filter((k) => k !== 'repo')
 
-const keysFor: Partial<Record<RouteName, VarKey[]>> = {
-  overview: allKeys,
-  insights: allKeys,
-  failures: allKeys,
-  logs: allKeys,
-  trends: allKeys,
-  repos: ['repo'],
-  runs: ['workflow', 'branch', 'event', 'actor'],
+const filtered: ReadonlySet<RepoTab> = new Set(['pipelines', 'insights', 'failures', 'logs', 'trends'])
+
+export const variablesFor = (route: Route): VarKey[] => {
+  if (route.name === 'repos') return ['repo']
+  if (route.name === 'overview') return [...variableKeys]
+  return route.name === 'repo' && filtered.has(route.tab) ? scopeKeys : []
 }
-
-export const variablesFor = (route: RouteName): VarKey[] => keysFor[route] ?? []
 
 type Options = Record<VarKey, string[]>
 
 const Chips = ({ keys, options }: { keys: VarKey[]; options: Options }) => {
-  const vars = useVariables()
+  const vars = useUrlVariables()
   return (
     <div className="vars" role="group" aria-label="Dashboard variables">
       {keys.map((k) => (

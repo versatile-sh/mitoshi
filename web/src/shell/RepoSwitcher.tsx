@@ -19,9 +19,9 @@ export const RepoSwitcher = ({ expanded, onNavigate }: { expanded: boolean; onNa
   const remembered = useAppSelector((s) => s.ui.repo)
   const route = useRoute(remembered)
   const repos = useRepoList().toSorted(byOwner)
-  const current = repoOf(route) || remembered
+  const current = repoOf(route) ?? ''
   const options: PickerOption[] = [
-    { value: ALL, text: 'All repositories', icon: 'grid' },
+    { value: ALL, text: 'All repositories (fleet)', icon: 'grid' },
     ...repos.map((r) => ({
       value: r,
       text: r,
@@ -38,14 +38,11 @@ export const RepoSwitcher = ({ expanded, onNavigate }: { expanded: boolean; onNa
   ]
   const choose = (value: string) => {
     onNavigate?.()
-    if (value === ALL) location.hash = href({ name: 'repos' })
+    if (value === ALL) location.hash = href({ name: 'overview' })
     else if (value === LOCAL) location.hash = href({ name: 'local' })
     else {
       dispatch(setRepo(value))
-      location.hash = href({
-        name: route.name === 'prs' || route.name === 'pr' ? 'prs' : 'runs',
-        repo: value,
-      })
+      location.hash = href({ name: 'repo', repo: value, tab: route.name === 'repo' ? route.tab : 'overview' })
     }
   }
   const owner = current ? ownerOf(current) : 'Mitoshi'
@@ -55,7 +52,7 @@ export const RepoSwitcher = ({ expanded, onNavigate }: { expanded: boolean; onNa
       title={current || 'Switch repository'}
       triggerClassName="switcher-btn"
       options={options}
-      {...(current ? { value: current } : {})}
+      value={current || ALL}
       onSelect={choose}
       searchable
       placeholder="Find a repository"
@@ -74,7 +71,7 @@ export const RepoSwitcher = ({ expanded, onNavigate }: { expanded: boolean; onNa
                     {nameOf(current)}
                   </>
                 ) : (
-                  'Select repository'
+                  'All repositories'
                 )}
               </span>
               <Icon name="selector" size={14} />

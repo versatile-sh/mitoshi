@@ -74,15 +74,27 @@
   font-size: var(--text-micro);
 }
 
+.logs-root {
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: var(--gutter-card);
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.logs-root:not(:has(.logs-coverage)) {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
 .logs-body {
   display: grid;
   gap: var(--gutter-card);
-  align-items: start;
+  align-items: stretch;
+  min-block-size: 0;
   min-inline-size: 0;
 }
 @container page (min-width: 56rem) {
   .logs-body {
     grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
   }
 }
 .logs-facets {

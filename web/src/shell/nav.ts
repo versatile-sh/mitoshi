@@ -1,4 +1,4 @@
-import type { Route } from '../app/route'
+import type { RepoTab, Route } from '../app/route'
 import type { IconName } from '../ui'
 
 export type NavId =
@@ -11,8 +11,7 @@ export type NavId =
   | 'failures'
   | 'logs'
   | 'trends'
-  | 'rules'
-  | 'sinks'
+  | 'alerting'
   | 'access'
   | 'audit'
   | 'policy'
@@ -118,18 +117,11 @@ export const navSections: NavSection[] = [
     title: 'Alerting',
     items: [
       {
-        id: 'rules',
-        label: 'Rules',
-        short: 'Rules',
-        description: 'The detector rules that raise findings and their thresholds.',
+        id: 'alerting',
+        label: 'Alerting',
+        short: 'Alerting',
+        description: 'Detector rules, notification sinks and the thresholds that raise findings.',
         icon: 'bell',
-      },
-      {
-        id: 'sinks',
-        label: 'Notification sinks',
-        short: 'Sinks',
-        description: 'Where findings are delivered: step summary, pull request comment, webhook.',
-        icon: 'link',
       },
     ],
   },
@@ -191,6 +183,16 @@ export const allNavItems: NavItem[] = navSections.flatMap((s) => s.items)
 
 export const navItem = (id: NavId): NavItem | undefined => allNavItems.find((i) => i.id === id)
 
+const tabNav: Record<RepoTab, NavId> = {
+  overview: 'repos',
+  pipelines: 'runs',
+  prs: 'prs',
+  insights: 'insights',
+  failures: 'failures',
+  logs: 'logs',
+  trends: 'trends',
+}
+
 export const navIdOf = (r: Route): NavId => {
   switch (r.name) {
     case 'run':
@@ -199,6 +201,11 @@ export const navIdOf = (r: Route): NavId => {
       return 'prs'
     case 'login':
       return 'overview'
+    case 'repo':
+      return tabNav[r.tab]
+    case 'rules':
+    case 'sinks':
+      return 'alerting'
     default:
       return r.name
   }
@@ -207,9 +214,14 @@ export const navIdOf = (r: Route): NavId => {
 export const navRoute = (id: NavId, repo: string): Route => {
   switch (id) {
     case 'runs':
-      return { name: 'runs', repo }
+      return { name: 'repo', repo, tab: 'pipelines' }
     case 'prs':
-      return { name: 'prs', repo }
+      return { name: 'repo', repo, tab: 'prs' }
+    case 'insights':
+    case 'failures':
+    case 'logs':
+    case 'trends':
+      return { name: 'repo', repo, tab: id }
     default:
       return { name: id }
   }
