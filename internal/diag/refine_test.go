@@ -1,6 +1,7 @@
 package diag
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -225,5 +226,37 @@ func TestCancelledWithoutKnownCauseKeepsGenericText(t *testing.T) {
 	got := Refine(RefineInput{Run: run, Failures: []model.Failure{f}})[0]
 	if got.Message != f.Message || got.Hint != f.Hint {
 		t.Errorf("changed without evidence: %q", got.Message)
+	}
+}
+
+func TestRefineMarksGateWhenFailureHasNoStepNumber(t *testing.T) {
+	t.Parallel()
+	shard := model.Job{ID: 10, Name: "portability (macos-15-intel, darwin, 3, 0)", Group: "portability (macos-15-intel)", Status: model.StatusCompleted, Conclusion: model.ConclusionCancelled}
+	gates := []model.Job{gateJob(20, "portability-check (darwin)"), gateJob(21, "portability-check (windows)")}
+	run := model.Run{RunRef: model.RunRef{ID: 50322554217, Attempt: 1}, Jobs: append([]model.Job{shard}, gates...)}
+	generic := func(id int64) model.Failure {
+		return model.Failure{
+			ID: "g" + strconv.FormatInt(id, 10), JobID: id, Kind: model.FailUnknown,
+			Title:   `Step "The changes and the portability shards succeeded" failed with exit code 1`,
+			Message: "Process completed with exit code 1.",
+		}
+	}
+	fs := []model.Failure{
+		{ID: "c10", JobID: 10, Kind: model.FailCancelled, Title: "Job was cancelled"},
+		generic(20),
+		generic(21),
+	}
+	got := Refine(RefineInput{Run: run, Failures: fs})
+	var gate *model.Failure
+	for i := range got {
+		if got[i].Kind == model.FailGate {
+			gate = &got[i]
+		}
+	}
+	if gate == nil {
+		t.Fatalf("no gate failure in %+v", got)
+	}
+	if gate.Count != 2 || len(gate.Upstream) != 1 || gate.Upstream[0] != "c10" {
+		t.Errorf("gate count %d upstream %v", gate.Count, gate.Upstream)
 	}
 }

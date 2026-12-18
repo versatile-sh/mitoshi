@@ -82,7 +82,19 @@ func stepNameOf(j model.Job, n int) string {
 }
 
 func looksLikeGate(j model.Job, f model.Failure) bool {
-	return reGate.MatchString(stepNameOf(j, f.StepNumber)) || reGate.MatchString(j.Name)
+	if reGate.MatchString(stepNameOf(j, f.StepNumber)) || reGate.MatchString(j.Name) {
+		return true
+	}
+	return f.StepNumber == 0 && (reGate.MatchString(f.Title) || failedStepLooksLikeGate(j))
+}
+
+func failedStepLooksLikeGate(j model.Job) bool {
+	for _, s := range j.Steps {
+		if s.Conclusion == model.ConclusionFailure && reGate.MatchString(s.Name) {
+			return true
+		}
+	}
+	return false
 }
 
 func failedJob(j model.Job) bool {
