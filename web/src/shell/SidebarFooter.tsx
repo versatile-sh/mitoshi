@@ -4,7 +4,7 @@ import { href, useRoute } from '../app/route'
 import { setHelp, toggleTheme } from '../app/uiSlice'
 import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
-import { Avatar, Badge, Button, Icon, Kbd, LinkButton, Popover, RouteLink, SideTip } from '../ui'
+import { Avatar, Button, Icon, Kbd, LinkButton, Popover, RouteLink, SideTip } from '../ui'
 import { sessionOf } from './session'
 
 const DOCS = 'https://github.com/versatile-sh/mitoshi#readme'
@@ -167,10 +167,13 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
           <span className="side-user-name">{session.name}</span>
           <span className="side-user-sub">
             {demo ? (
-              <Badge tone="warn">Demo data</Badge>
+              <span className="side-meta side-demo">Demo data</span>
             ) : (
               <>
-                <Badge tone="neutral">{session.mode}</Badge>
+                <span className="side-mode">{session.mode}</span>
+                <span className="side-dot" aria-hidden>
+                  ·
+                </span>
                 <Updated at={fulfilledTimeStamp} />
               </>
             )}
