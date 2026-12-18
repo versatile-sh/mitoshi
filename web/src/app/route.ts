@@ -19,6 +19,7 @@ export type Route =
   | { name: 'access' }
   | { name: 'audit' }
   | { name: 'settings' }
+  | { name: 'login'; error?: string }
 
 export type RouteName = Route['name']
 
@@ -90,6 +91,10 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
     const number = Number(parts[3])
     if (Number.isSafeInteger(number)) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
   }
+  if (head === 'login') {
+    const error = query.get('error')
+    return error ? { name: 'login', error } : { name: 'login' }
+  }
   if (head === 'admin') return adminPages[parts[1] ?? ''] ?? { name: 'overview' }
   if (head === 'alerting') return alertingPages[parts[1] ?? ''] ?? { name: 'rules' }
   return pages[head] ?? { name: 'overview' }
@@ -136,6 +141,8 @@ export const href = (r: Route): string => {
       return '#/admin/audit'
     case 'settings':
       return '#/settings'
+    case 'login':
+      return r.error ? `#/login?error=${encodeURIComponent(r.error)}` : '#/login'
     default:
       return `#/runs/${r.repo}`
   }

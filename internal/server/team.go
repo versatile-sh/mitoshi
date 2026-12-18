@@ -261,15 +261,43 @@ func retentionOf(c RetentionConfig) store.Retention {
 	}
 }
 
-func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) {
-	if cfg.Identity.Provider != "oidc" {
-		return
+func newIdentity(cfg Config, secrets Secrets, policy *Policy, auth *Auth) error {
+	if cfg.Identity.Provider == "oidc" {
+		auth.IDP = &IDP{
+			Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
+			PublicURL: cfg.PublicURL, GroupsClaim: cfg.Identity.GroupsClaim, Scopes: cfg.Identity.Scopes,
+		}
+		if policy != nil {
+			auth.StaticLinks = policy.Links
+		}
 	}
-	auth.IDP = &IDP{
-		Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
-		PublicURL: cfg.PublicURL, GroupsClaim: cfg.Identity.GroupsClaim, Scopes: cfg.Identity.Scopes,
+	if len(cfg.Auth.Providers) > 0 {
+		auth.IDPs = map[string]*IDP{}
+		for _, p := range cfg.Auth.Providers {
+			auth.Providers = append(auth.Providers, p.info())
+			if !p.isOIDC() {
+				auth.Scope = strings.Join(p.Scopes, " ")
+				continue
+			}
+			auth.IDPs[p.ID] = &IDP{
+				Issuer: p.Issuer, ClientID: p.ClientID, ClientSecret: secrets.Providers[p.ID],
+				PublicURL: cfg.PublicURL, GroupsClaim: p.GroupsClaim, Scopes: p.Scopes, CallbackPath: "/auth/callback/" + p.ID,
+			}
+		}
 	}
-	auth.StaticLinks = policy.Links
+	if cfg.Auth.enforced() {
+		store, err := NewBindingStore(cfg.Auth.Bindings, cfg.Auth.BindingsFile)
+		if err != nil {
+			return err
+		}
+		auth.Bindings = store
+		auth.Membership = GitHubMembership(auth.NewClient)
+		if !strings.Contains(auth.Scope, "read:org") {
+			auth.Scope = strings.TrimSpace(auth.Scope + " read:org")
+		}
+	}
+	auth.Device = &DeviceFlow{ClientID: cfg.GitHub.ClientID, WebBase: auth.WebBase, Scope: auth.Scope}
+	return nil
 }
 
 // MainServer runs the team server with webhooks, storage and access control.
@@ -348,7 +376,13 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			return 2
 		}
 	}
-	newIdentity(cfg, secrets, policy, auth)
+	if err := newIdentity(cfg, secrets, policy, auth); err != nil {
+		say(stderr, "mitoshi:", err)
+		return 2
+	}
+	if policy == nil && auth.Bindings != nil {
+		policy = BindingsPolicy()
+	}
 	opt := Options{
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},

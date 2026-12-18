@@ -40,6 +40,7 @@ type IDP struct {
 	PublicURL    string
 	GroupsClaim  string
 	Scopes       []string
+	CallbackPath string
 	HTTP         *http.Client
 	Now          func() time.Time
 
@@ -121,7 +122,13 @@ func (p *IDP) discovery(ctx context.Context) (*idpDiscovery, error) {
 	return p.disc, nil
 }
 
-func (p *IDP) redirectURI() string { return strings.TrimRight(p.PublicURL, "/") + "/auth/callback" }
+func (p *IDP) redirectURI() string {
+	callback := p.CallbackPath
+	if callback == "" {
+		callback = "/auth/callback"
+	}
+	return strings.TrimRight(p.PublicURL, "/") + callback
+}
 
 // AuthorizeURL returns the IDP authorization URL for the code flow with PKCE S256, state and nonce.
 func (p *IDP) AuthorizeURL(ctx context.Context, state, nonce, verifier string) (string, error) {

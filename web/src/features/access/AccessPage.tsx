@@ -1,17 +1,12 @@
 import { Badge, Cell, Empty, ErrorState, Page, Skeleton } from '../../ui'
-import { isNotFound, usePolicyQuery } from './api'
-import type { Condition, PolicyRule, RoleRow } from './types'
+import { isNotFound, useAccessQuery } from './api'
+import { BindingsCell } from './BindingsCell'
+import { Chips } from './Chips'
+import { ProvidersCell } from './ProvidersCell'
+import { ResolveCell } from './ResolveCell'
+import type { Access, Condition, PolicyRule, RoleRow } from './types'
+import { UsersCell } from './UsersCell'
 import './access.css'
-
-const Chips = ({ values }: { values: string[] }) => (
-  <span className="ac-chips">
-    {values.map((v) => (
-      <Badge key={v} tone="neutral">
-        <span className="mono">{v}</span>
-      </Badge>
-    ))}
-  </span>
-)
 
 const Conditions = ({ items }: { items: Condition[] }) =>
   items.length === 0 ? (
@@ -98,58 +93,69 @@ const Rules = ({ rules }: { rules: PolicyRule[] }) =>
     </div>
   )
 
-const NoPolicy = () => (
-  <Cell title="Access policy">
-    <Empty title="Policy not exposed">
-      This server does not expose its access policy yet; it is defined in the policy file (see docs/AUTHZ.md).
+const NoAccess = () => (
+  <Cell title="Access">
+    <Empty title="You do not have access to this page">
+      Managing access needs the admin role on this server. Ask an administrator, or see docs/AUTH.md.
     </Empty>
   </Cell>
 )
 
-/** Roles and rules of the server access policy, read only. */
+const PolicyCells = ({ access }: { access: Access }) =>
+  access.policy ? (
+    <>
+      <Cell
+        id="access-roles"
+        title="Roles"
+        info="A role maps identity provider groups and bindings to a fixed set of actions."
+        data={access.policy.roles}
+      >
+        <Roles roles={access.policy.roles} />
+      </Cell>
+      <Cell
+        id="access-rules"
+        title="Rules"
+        info="Any matching deny wins; otherwise the first matching allow decides; otherwise the request is denied."
+        meta={`${access.policy.rules.length} rules`}
+        data={access.policy.rules}
+      >
+        <Rules rules={access.policy.rules} />
+      </Cell>
+    </>
+  ) : null
+
+/** Providers, bindings, signed-in people with their resolved role, a who-gets-what dry run and the policy; writes are admin-only and audited. */
 export const AccessPage = () => {
-  const { data, isLoading, isError, error, refetch } = usePolicyQuery()
+  const { data, isLoading, isError, error, refetch } = useAccessQuery()
   const body = () => {
     if (isLoading)
       return (
-        <Cell title="Access policy">
+        <Cell title="Access">
           <Skeleton lines={6} />
         </Cell>
       )
-    if (isError && isNotFound(error)) return <NoPolicy />
+    if (isError && isNotFound(error)) return <NoAccess />
     if (isError)
       return (
-        <Cell title="Access policy">
+        <Cell title="Access">
           <ErrorState error={error} onRetry={() => void refetch()} />
         </Cell>
       )
-    if (!data) return <NoPolicy />
+    if (!data) return <NoAccess />
     return (
       <>
-        <Cell
-          id="access-roles"
-          title="Roles"
-          info="A role maps identity provider groups to a fixed set of actions."
-          data={data.roles}
-        >
-          <Roles roles={data.roles} />
-        </Cell>
-        <Cell
-          id="access-rules"
-          title="Rules"
-          info="Any matching deny wins; otherwise the first matching allow decides; otherwise the request is denied."
-          meta={`${data.rules.length} rules`}
-          data={data.rules}
-        >
-          <Rules rules={data.rules} />
-        </Cell>
+        <ProvidersCell providers={data.providers} />
+        <BindingsCell key={JSON.stringify(data.bindings)} access={data} />
+        <UsersCell users={data.users} />
+        <ResolveCell providers={data.providers} />
+        <PolicyCells access={data} />
       </>
     )
   }
   return (
     <Page
       title="Access"
-      subtitle="Who may read what. Every request needs the policy and GitHub to agree; the default answer is no."
+      subtitle="Who may read what. Every request needs the bindings and policy and GitHub to agree; the default answer is no."
       width="narrow"
     >
       {body()}

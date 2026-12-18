@@ -56,7 +56,7 @@ Email is used by the policy only when the token carries `email_verified: true`. 
 | --- | --- |
 | `viewer` | `read_runs`, `read_samples`, `read_analysis` |
 | `maintainer` | viewer plus `export` |
-| `admin` | maintainer plus `admin_audit` |
+| `admin` | maintainer plus `admin_audit` and `admin_access` |
 | `auditor` | `admin_audit` only |
 
 `"roles": {"admin": ["platform"]}` gives every member of the group `platform` the role `admin`.
@@ -70,6 +70,7 @@ Email is used by the policy only when the token carries `email_verified: true`. 
 | `read_analysis` | `/api/run/analysis` (JSON) |
 | `export` | `/api/run/analysis?format=md` |
 | `admin_audit` | `/api/admin/audit` (matched against the tenant, which is the repository owner, or `_system`) |
+| `admin_access` | `/api/admin/access*`: read and change providers, bindings and sessions; see [AUTH.md](AUTH.md) |
 
 `/api/stream` carries samples and analysis, so it needs `read_runs`, `read_samples` and `read_analysis` together.
 

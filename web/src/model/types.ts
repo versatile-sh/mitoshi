@@ -223,6 +223,7 @@ export type AppConfig = {
   user?: string | null
   linked?: boolean
   roles?: string[]
+  providers?: { id: string; kind: string; display_name: string; login_url: string }[]
   version?: string
 }
 

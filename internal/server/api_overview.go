@@ -25,15 +25,34 @@ type repoMeta struct {
 	openPRs       int
 }
 
-func (s *Server) canRead(r *http.Request, repo string) bool {
-	if !validRepo(repo) {
-		return false
+func (s *Server) visibleRepos(r *http.Request, audit bool) []string {
+	all := s.configRepos()
+	if s.opt.Auth == nil {
+		return all
 	}
-	if s.opt.Auth != nil {
-		code, _ := s.check(r, repo, ActionReadRuns)
-		return code == 0
+	allowed := make([]bool, len(all))
+	var wg sync.WaitGroup
+	sem := make(chan struct{}, overviewWorkers)
+	for i, repo := range all {
+		if !validRepo(repo) {
+			continue
+		}
+		wg.Add(1)
+		sem <- struct{}{}
+		go func() {
+			defer func() { <-sem; wg.Done() }()
+			code, _ := s.checkWith(r, repo, audit, ActionReadRuns)
+			allowed[i] = code == 0
+		}()
 	}
-	return s.repos.allows(repo)
+	wg.Wait()
+	out := make([]string, 0, len(all))
+	for i, repo := range all {
+		if allowed[i] {
+			out = append(out, repo)
+		}
+	}
+	return out
 }
 
 func (s *Server) repoMeta(ctx context.Context, repo string) repoMeta {
@@ -57,7 +76,7 @@ func (s *Server) repoMeta(ctx context.Context, repo string) repoMeta {
 
 func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Auth != nil {
-		sess, ok := s.opt.Auth.session(r)
+		sess, ok := s.liveSession(r)
 		switch {
 		case !ok:
 			writeProblem(w, r, http.StatusUnauthorized, "login required")
@@ -67,12 +86,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var repos []string
-	for _, repo := range s.configRepos() {
-		if s.canRead(r, repo) {
-			repos = append(repos, repo)
-		}
-	}
+	repos := s.visibleRepos(r, true)
 	since, until, ok := timeRange(w, r)
 	if !ok {
 		return

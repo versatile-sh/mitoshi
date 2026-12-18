@@ -5,6 +5,8 @@ import { SinksPage } from '../features/alerting/SinksPage'
 import { AuditPage } from '../features/audit/AuditPage'
 import { FailuresPage } from '../features/failures/FailuresPage'
 import { InsightsPage } from '../features/insights/InsightsPage'
+import { LoginPage } from '../features/login/LoginPage'
+import { loginRequired } from '../features/login/read'
 import { LocalPage } from '../features/local/LocalPage'
 import { LogsPage } from '../features/logs/LogsPage'
 import { OverviewPage } from '../features/overview/OverviewPage'
@@ -63,6 +65,12 @@ export const App = ({ config }: { config: AppConfig }) => {
   const hash = useHash()
   const fallback = useAppSelector((s) => s.ui.repo)
   const route = parseRoute(hash, fallback)
+  if (route.name === 'login' || loginRequired(config))
+    return (
+      <ConfigProvider value={config}>
+        <LoginPage {...(route.name === 'login' && route.error ? { error: route.error } : {})} />
+      </ConfigProvider>
+    )
   return (
     <ConfigProvider value={config}>
       <Shell>

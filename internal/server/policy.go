@@ -21,18 +21,19 @@ const (
 	ActionReadAnalysis Action = "read_analysis"
 	ActionExport       Action = "export"
 	ActionAdminAudit   Action = "admin_audit"
+	ActionAdminAccess  Action = "admin_access"
 )
 
 var roleActions = map[string][]Action{
 	"viewer":     {ActionReadRuns, ActionReadSamples, ActionReadAnalysis},
 	"maintainer": {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport},
-	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit},
+	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess},
 	"auditor":    {ActionAdminAudit},
 }
 
 func validAction(a Action) bool {
 	switch a {
-	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit:
+	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess:
 		return true
 	}
 	return false
@@ -49,6 +50,7 @@ type Subject struct {
 	Email  string
 	Groups []string
 	Claims map[string]string
+	Grants []Grant
 }
 
 // Resource describes a repository by the attributes GitHub reports for it.
@@ -240,6 +242,11 @@ func (p *Policy) Decide(s Subject, r Resource, a Action) Decision {
 		return Decision{Rule: "invalid-action", Reason: "unknown action"}
 	}
 	roles := p.RolesOf(s.Groups)
+	for _, role := range grantRoles(s.Grants, r.Owner, r.Name) {
+		if !slices.Contains(roles, role) {
+			roles = append(roles, role)
+		}
+	}
 	allow := ""
 	for _, rule := range p.Rules {
 		if !rule.covers(a, roles) || !rule.Subject.matches(s, roles) || !rule.Resource.matches(r, rule.Effect == "deny") {
