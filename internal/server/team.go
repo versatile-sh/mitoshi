@@ -12,6 +12,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ai/conv"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
@@ -305,11 +307,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
+	var aiProviders *provider.Set
 	if cfg.AI.Enabled {
-		if _, err := BuildAIProviders(cfg.AI, os.Getenv, log); err != nil {
+		set, err := BuildAIProviders(cfg.AI, os.Getenv, log)
+		if err != nil {
 			say(stderr, "mitoshi:", err)
 			return 2
 		}
+		aiProviders = set
 	}
 	st, err := store.OpenWith(cfg.Store, cfg.Platform.Postgres.storeOptions())
 	if err != nil {
@@ -320,6 +325,13 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if err := store.CheckIsolation(ctx, st); err != nil && os.Getenv(allowPrivilegedDBEnv) != "1" {
 		say(stderr, "mitoshi: store:", err)
 		return 1
+	}
+	var aiChats conv.Store
+	if aiProviders != nil {
+		if aiChats, err = store.Conversations(st); err != nil {
+			say(stderr, "mitoshi: assistant store:", err)
+			return 1
+		}
 	}
 	src, err := teamSource(ctx, cfg)
 	if err != nil {
@@ -378,7 +390,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
-		AI: AIOptions{Operator: cfg.AI},
+		AI: AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats},
 	}
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
@@ -428,6 +440,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return expandRepos(ctx, c, cfg.Repos)
 	}, hub.Add, log)
 	go sweeper.Run(ctx)
+	srv.StartAssistantSweeper(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1

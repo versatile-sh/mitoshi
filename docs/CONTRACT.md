@@ -196,6 +196,31 @@ The MCP tool `get_fix_prompt` returns the same prompt as `format=prompt` in `pro
 
 ## MCP over HTTP
 
+### Assistant chat
+
+Available only on the team server while `ai.enabled` is true and the organization has opted in (`PUT /api/admin/ai`); otherwise every route below answers `404 not_found`. `/api/config` reports `features.ai: true` when the operator switch is on and omits the key otherwise.
+
+| Route | Result |
+| --- | --- |
+| `POST /api/assistant/chat` | Body `{message, conversation_id?, context?}` with `context {repo, run_id?, attempt?, job?, pr?}` (identifiers only; `repo` is required to open a conversation). Answers `text/event-stream` of `mitoshi.chat/1` events. Same session, same-origin and JSON rules as other unsafe routes; `429` on the per-user rate limit or the active-turn cap; `404` for a caller without `use_ai`, a foreign repository or an organization that has not opted in |
+| `GET /api/assistant/conversations` | `{"conversations":[{id, tenant, title, context, created_at, updated_at}]}` of the caller only, newest first |
+| `GET /api/assistant/conversations/{id}` | The conversation with `messages [{seq, role, parts, model?, created_at}]`; `404` for anyone but the owner. A part is `{type: text\|tool_call\|tool_result\|stop, text?, call_id?, tool?, input?, is_error?}` and holds the redacted text that was sent |
+| `DELETE /api/assistant/conversations/{id}` | `204`; same-origin; audited as `ai.conversation.delete` and refused when the audit row cannot be written |
+
+Stream events, each `event: <name>` with a JSON `data:` line and `id:` the sequence of the last stored message:
+
+| Event | Data |
+| --- | --- |
+| `start` | `{schema: "mitoshi.chat/1", conversation_id, turn_id, model}` |
+| `delta` | `{delta}` |
+| `tool_call` | `{call_id, tool, input}` |
+| `tool_result` | `{call_id, tool, kind?, data}` (inline up to 16 KB), `{call_id, tool, kind?, ref {path, query}}` (the browser fetches it with its own session), `{call_id, tool, kind?, omitted: true}` when no REST path exists, or `{call_id, tool, error}`; `kind` is the tool's `ui_kind` |
+| `usage` | `{input, output, cache_read, cost_micro_usd}`, cumulative |
+| `done` | `{stop_reason, conversation_id, usage}`; `stop_reason`: `end_turn`, `max_tokens`, `refusal`, `tool_limit` |
+| `error` | `{code}`: `budget_exceeded`, `provider_unavailable`, `interrupted`, `timeout`, `policy`, `internal` |
+
+A `: ping` comment is sent every 15 seconds. A dropped connection cancels the turn and stores it as interrupted.
+
 `POST /mcp` is the Streamable HTTP transport of the MCP specification, on the team server and on `mitoshi serve`. The tools come from the same registry as `mitoshi mcp` (`mcp.Core`), so the shared tools, their schemas and their results are identical. The stdio server offers the six GitHub-direct tools (`list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`); the HTTP endpoint adds `get_diagnosis`, `get_insights`, `get_trend`, `search_logs` and `get_pr`, which read the team server through the same handlers as `GET /api/run/diagnosis`, `/api/findings`, `/api/trends`, `/api/logs` and `/api/pr`. Each of the five checks the repository through the caller's policy first (`read_runs`, plus `read_analysis` for insights and `export` for log search), answers `not found` when denied, and writes `mcp.read`; without a `repo` argument, insights and log search cover the repositories the caller can read and write `mcp.read` per repository in the result. Results are size-capped and text from CI sits under `untrusted` keys. A tool declares the backend interface it needs (`mcp.Register`) and a transport whose backend lacks it omits the tool from `tools/list`. Each tool carries annotations (`read_only`, `data_class`, `ui_kind`) that an in-process caller reads through `Core.Tools` and runs through `Core.Call`; the JSON-RPC listing is unchanged.
 
 | Aspect | Behaviour |
