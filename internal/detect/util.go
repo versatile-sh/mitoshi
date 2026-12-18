@@ -89,6 +89,7 @@ func newFinding(in model.Input, det, target, title, severity, confidence string)
 		Severity:    severity,
 		Confidence:  confidence,
 		Provisional: provisional(in),
+		Rule:        RuleText(det, Resolve(in.Config)),
 		Evidence:    map[string]model.Metric{},
 	}
 }

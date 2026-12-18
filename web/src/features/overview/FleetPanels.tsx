@@ -6,8 +6,8 @@ import { useVariables, matchesRepo } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
 import { Cell, Empty, ErrorState, Skeleton, Sparkline, useFirstLoad } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
-import { Chart, bucketTime } from '../trends/charts'
 import { bucketsFor, summarize } from '../trends/derive'
+import { FailureRateChart, Note } from '../trends/parts'
 import { useOverview } from './api'
 import { sparkLabel, sparkTone } from './derive'
 import { HealthDot, healthText, P50Trend, rateTone } from './RepoCard'
@@ -113,11 +113,7 @@ export const FleetFailureRate = () => {
   const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
   const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
-  const { buckets, sizeMs } = useMemo(
-    () => bucketsFor(runs, time, mode !== 'demo', Date.now()),
-    [runs, time, mode],
-  )
-  const rate = buckets.map((b) => (b.finished === 0 ? null : (100 * b.failed) / b.finished))
+  const frame = useMemo(() => bucketsFor(runs, time, mode !== 'demo', Date.now()), [runs, time, mode])
   return (
     <Cell
       id="home-failure-rate"
@@ -126,8 +122,7 @@ export const FleetFailureRate = () => {
       title="Failure rate"
       info="Failed and timed-out runs over finished runs of every followed repository, per interval of the selected range. Cancelled runs are left out."
       meta={`${pct(summary.failureRate, 0)} over ${timeLabel(time).toLowerCase()}`}
-      scroll
-      data={buckets.map((b) => ({
+      data={frame.buckets.map((b) => ({
         from: new Date(b.start).toISOString(),
         runs: b.runs,
         finished: b.finished,
@@ -143,24 +138,12 @@ export const FleetFailureRate = () => {
           The rate appears once a run finishes. Widen the time range above to look further back.
         </Empty>
       ) : (
-        <div className="home-chart">
-          <Chart
-            label="Failure rate per interval"
-            buckets={buckets}
-            sizeMs={sizeMs}
-            max={100}
-            format={(v) => `${Math.round(v)}%`}
-            series={[{ id: 'rate', kind: 'bar', tone: 'failed', values: rate }]}
-            tip={(b) =>
-              b.finished === 0
-                ? `${bucketTime(b, sizeMs)}: no finished runs`
-                : `${bucketTime(b, sizeMs)}: ${b.failed} of ${b.finished} failed`
-            }
+        <div className="tr-metric">
+          <FailureRateChart frame={frame} />
+          <Note
+            means="The share of finished runs that failed, across all repositories."
+            good="At or near 0%. A spike is one bad commit; a steady climb is a flaky pipeline."
           />
-          <p className="tr-caption">
-            The share of finished runs that failed, across all repositories. <strong>Good:</strong> at or near
-            0%. A spike is one bad commit; a steady climb is a flaky pipeline.
-          </p>
         </div>
       )}
     </Cell>

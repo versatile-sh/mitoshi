@@ -40,6 +40,10 @@ Severities and thresholds shown are defaults. Tune them with [configuration](08-
 
 Text from CI (test names, files, messages) is never copied into the action text; it is in the `untrusted` map of the finding.
 
+## Reading an insight
+
+The Insights tab merges the same finding across workflows and ranks the results by the time they cost per week, with the critical ones first. A week figure appears only after at least a day was observed, and it is a rate over the days the analysed runs cover, not a forecast. Each card says what happened, shows the numbers behind it, says why it matters and offers a fix: a snippet to copy and adapt, built from the numbers of the finding and never run for you. The confidence badge names the rule and the thresholds in force that raised the finding. The savings of different insights can overlap, so they are never added into one total.
+
 ## Diagnosis
 
 Diagnosis turns a failed job into a list of failures. Mitoshi downloads the log of a completed job (the tail when over 5 MB), cuts it into steps and runs one parser per tool: `go test`, `go build`, jest and vitest, pytest, JUnit, golangci-lint, eslint, oxlint, tsc, npm, pnpm, yarn, docker and generic runner, GitHub, git and registry rules. If none matches, the exit code of the last `##[error]` line classifies the step.

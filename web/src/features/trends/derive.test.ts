@@ -39,13 +39,19 @@ describe('percentile', () => {
 
 describe('bucketSize', () => {
   it.each([
-    [3_600_000, 300_000],
-    [6 * 3_600_000, 1_800_000],
-    [24 * 3_600_000, 7_200_000],
-    [7 * 86_400_000, 43_200_000],
+    [3_600_000, 120_000],
+    [6 * 3_600_000, 600_000],
+    [24 * 3_600_000, 1_800_000],
+    [7 * 86_400_000, 21_600_000],
     [30 * 86_400_000, 86_400_000],
   ])('span %d ms uses %d ms buckets', (span, want) => {
     expect(bucketSize(span)).toBe(want)
+  })
+
+  it('never makes more buckets than the plot can carry', () => {
+    for (const span of [3_600_000, 21_600_000, 86_400_000, 604_800_000, 2_592_000_000, 7_776_000_000]) {
+      expect(span / bucketSize(span)).toBeLessThanOrEqual(48)
+    }
   })
 })
 
@@ -89,7 +95,7 @@ describe('bucketRuns', () => {
   const hour = 3_600_000
 
   it('is empty without runs', () => {
-    expect(bucketRuns([], hour, null, null)).toEqual([])
+    expect(bucketRuns([], hour, null, null, 'UTC')).toEqual([])
   })
 
   it('keeps empty buckets between the first and the last run', () => {
@@ -102,6 +108,7 @@ describe('bucketRuns', () => {
       hour,
       null,
       null,
+      'UTC',
     )
     expect(buckets.map((b) => [b.runs, b.finished, b.failed])).toEqual([
       [2, 2, 0],
@@ -112,16 +119,45 @@ describe('bucketRuns', () => {
     expect(buckets[1]?.p50).toBeNull()
   })
 
-  it('extends to the end of the window but never starts before the first run', () => {
+  it('covers the whole window, so a few runs sit where they happened', () => {
     const first = Date.parse('2026-12-18T10:10:00Z')
     const buckets = bucketRuns(
       [run({ created_at: '2026-12-18T10:10:00Z' })],
       hour,
       first - 5 * hour,
       first + 2 * hour,
+      'UTC',
     )
-    expect(buckets).toHaveLength(3)
-    expect(buckets[0]?.start).toBe(Date.parse('2026-12-18T10:00:00Z'))
+    expect(buckets).toHaveLength(8)
+    expect(buckets[0]?.start).toBe(Date.parse('2026-12-18T05:00:00Z'))
+    expect(buckets.filter((b) => b.runs > 0).map((b) => b.start)).toEqual([
+      Date.parse('2026-12-18T10:00:00Z'),
+    ])
+  })
+
+  it('aligns day buckets to midnight of the display zone', () => {
+    const day = 86_400_000
+    const t = Date.parse('2026-12-18T12:00:00Z')
+    const [utc] = bucketRuns([run({ created_at: '2026-12-18T12:00:00Z' })], day, t, t, 'UTC')
+    const [tokyo] = bucketRuns([run({ created_at: '2026-12-18T12:00:00Z' })], day, t, t, 'Asia/Tokyo')
+    expect(utc?.start).toBe(Date.parse('2026-12-18T00:00:00Z'))
+    expect(tokyo?.start).toBe(Date.parse('2026-12-17T15:00:00Z'))
+  })
+
+  it('tells a bucket with no finished run from one that finished clean', () => {
+    const [waiting, clean] = bucketRuns(
+      [
+        run({ created_at: '2026-12-18T10:10:00Z', status: 'in_progress', conclusion: '' }),
+        run({ created_at: '2026-12-18T11:10:00Z' }),
+      ],
+      hour,
+      null,
+      null,
+      'UTC',
+    )
+    expect(waiting?.finished).toBe(0)
+    expect(waiting?.failed).toBe(0)
+    expect(clean?.finished).toBe(1)
   })
 })
 
@@ -168,15 +204,42 @@ describe('bucketsFor', () => {
       { kind: 'preset', preset: '24h' },
       false,
       Date.parse('2026-12-20T00:00:00Z'),
+      false,
+      'UTC',
     )
-    expect(sizeMs).toBe(5 * 60_000)
+    expect(sizeMs).toBe(120_000)
     expect(buckets.reduce((n, b) => n + b.runs, 0)).toBe(2)
   })
 
-  it('covers the selected window up to now when live', () => {
+  it('covers the whole selected window up to now when live', () => {
     const now = Date.parse('2026-12-18T12:00:00Z')
-    const { buckets, sizeMs } = bucketsFor(runs, { kind: 'preset', preset: '24h' }, true, now)
-    expect(sizeMs).toBe(2 * 3_600_000)
-    expect(buckets.at(-1)?.end).toBeGreaterThanOrEqual(now)
+    const { buckets, sizeMs, from, to } = bucketsFor(
+      runs,
+      { kind: 'preset', preset: '24h' },
+      true,
+      now,
+      false,
+      'UTC',
+    )
+    expect(sizeMs).toBe(1_800_000)
+    expect(from).toBeLessThanOrEqual(now - 24 * 3_600_000)
+    expect(to).toBeGreaterThanOrEqual(now)
+    expect(buckets).toHaveLength(49)
+    expect(buckets.reduce((n, b) => n + b.runs, 0)).toBe(2)
+  })
+
+  it('starts at the oldest run when the server cut the run list', () => {
+    const now = Date.parse('2026-12-18T12:00:00Z')
+    const { buckets } = bucketsFor(runs, { kind: 'preset', preset: '7d' }, true, now, true, 'UTC')
+    expect(buckets[0]?.start).toBeGreaterThanOrEqual(Date.parse('2026-12-18T09:00:00Z'))
+  })
+
+  it('always has enough buckets for a handful of runs', () => {
+    const now = Date.parse('2026-12-18T12:00:00Z')
+    for (const preset of ['1h', '6h', '24h', '7d', '30d'] as const) {
+      const { buckets } = bucketsFor(runs, { kind: 'preset', preset }, true, now, false, 'UTC')
+      expect(buckets.length).toBeGreaterThanOrEqual(20)
+      expect(buckets.length).toBeLessThanOrEqual(50)
+    }
   })
 })

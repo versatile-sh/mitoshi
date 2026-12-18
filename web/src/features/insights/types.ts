@@ -1,4 +1,4 @@
-import type { Severity } from '../../model/types'
+import type { Finding, Metric, Severity } from '../../model/types'
 
 export type Trend = 'new' | 'rising' | 'falling' | 'steady'
 
@@ -12,14 +12,19 @@ export type FindingGroup = {
   workflow: string
   title: string
   severity: Severity
+  confidence: string
   count: number
   runs: number
   saving_s: number
   saving_usd: number
+  per_week_s: number | null
+  per_week_usd: number | null
+  basis_days: number
   first_seen: string
   last_seen: string
   trend: Trend
   worst: WorstRun
+  occurrence: Finding | null
 }
 
 export type FindingsCoverage = {
@@ -33,6 +38,30 @@ export type FindingsReport = {
   groups: FindingGroup[]
   totals: { findings: number; groups: number; saving_s: number; saving_usd: number }
   coverage: FindingsCoverage
+}
+
+export type Insight = {
+  key: string
+  detector: string
+  target: string
+  repo: string
+  workflows: string[]
+  title: string
+  severity: Severity
+  confidence: string
+  count: number
+  runs: number
+  savingS: number
+  savingUsd: number
+  perWeekS: number | null
+  perWeekUsd: number | null
+  basisDays: number
+  firstSeen: string
+  lastSeen: string
+  trend: Trend
+  worst: WorstRun
+  occurrence: Finding | null
+  impactS: number
 }
 
 export type DetectorGroup = {
@@ -52,6 +81,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const severities: ReadonlySet<string> = new Set(['critical', 'high', 'medium', 'low', 'info'])
 const trends: ReadonlySet<string> = new Set(['new', 'rising', 'falling', 'steady'])
 
+const isSeverity = (v: string): v is Severity => severities.has(v)
+
 export const isFindingGroup = (v: unknown): v is FindingGroup =>
   isRecord(v) &&
   typeof v['detector'] === 'string' &&
@@ -69,6 +100,68 @@ export const isFindingGroup = (v: unknown): v is FindingGroup =>
   isRecord(v['worst']) &&
   typeof v['worst']['run_id'] === 'number'
 
+const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+
+const numOrNull = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+
+const readMetrics = (v: unknown): Record<string, Metric> => {
+  const out: Record<string, Metric> = {}
+  if (!isRecord(v)) return out
+  for (const [k, m] of Object.entries(v))
+    if (isRecord(m) && typeof m['v'] === 'number' && typeof m['u'] === 'string')
+      out[k] = { v: m['v'], u: m['u'] }
+  return out
+}
+
+const readTexts = (v: unknown): Record<string, string> => {
+  const out: Record<string, string> = {}
+  if (!isRecord(v)) return out
+  for (const [k, t] of Object.entries(v)) if (typeof t === 'string') out[k] = t
+  return out
+}
+
+/** Reads the full finding of the worst occurrence of a group; null when the server sent none or a malformed one. */
+export const readOccurrence = (v: unknown): Finding | null => {
+  if (!isRecord(v) || typeof v['detector'] !== 'string' || typeof v['title'] !== 'string') return null
+  const severity = v['severity']
+  if (typeof severity !== 'string' || !isSeverity(severity)) return null
+  const sev = isRecord(v['savings']) ? v['savings'] : {}
+  const act = isRecord(v['action']) ? v['action'] : {}
+  const untrusted = readTexts(v['untrusted'])
+  const method = str(sev['method'])
+  const rule = str(v['rule'])
+  return {
+    id: str(v['id']),
+    detector: v['detector'],
+    target: str(v['target']),
+    ...(typeof v['job_id'] === 'number' ? { job_id: v['job_id'] } : {}),
+    ...(typeof v['step'] === 'number' ? { step: v['step'] } : {}),
+    title: v['title'],
+    severity,
+    confidence: str(v['confidence']),
+    provisional: v['provisional'] === true,
+    vs: str(v['vs']),
+    ...(rule ? { rule } : {}),
+    evidence: readMetrics(v['evidence']),
+    savings: {
+      seconds: numOrNull(sev['seconds']),
+      usd: numOrNull(sev['usd']),
+      ...(method ? { method } : {}),
+    },
+    action: { kind: str(act['kind']), text: str(act['text']) },
+    ...(Object.keys(untrusted).length > 0 ? { untrusted } : {}),
+  }
+}
+
+const readGroup = (g: FindingGroup): FindingGroup => ({
+  ...g,
+  confidence: str(g.confidence),
+  per_week_s: numOrNull(g.per_week_s),
+  per_week_usd: numOrNull(g.per_week_usd),
+  basis_days: numOrNull(g.basis_days) ?? 0,
+  occurrence: readOccurrence(g.occurrence),
+})
+
 const readCoverage = (v: unknown): FindingsCoverage => {
   const c = isRecord(v) ? v : {}
   const n = (k: string): number => (typeof c[k] === 'number' ? c[k] : 0)
@@ -83,7 +176,7 @@ const readCoverage = (v: unknown): FindingsCoverage => {
 /** Keeps the valid groups of a `/api/findings` body and derives the totals from them. */
 export const readFindings = (body: unknown): FindingsReport => {
   const raw = isRecord(body) && Array.isArray(body['groups']) ? body['groups'] : []
-  const groups = raw.filter(isFindingGroup)
+  const groups = raw.filter(isFindingGroup).map(readGroup)
   return {
     groups,
     totals: {

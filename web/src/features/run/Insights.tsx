@@ -1,7 +1,10 @@
-import type { Finding, RunView, Severity } from '../../model/types'
-import { Badge, Note, Row, SeverityBadge, Tip } from '../../ui'
-import { approx, byImpact, compareOf, detailsOf, plainTitle, savingOf, type Compare } from './insight'
+import { runHref } from '../../app/route'
 import { usd } from '../../lib/format'
+import type { Finding, RunRef, RunView, Severity } from '../../model/types'
+import { Badge, Note, Row, SeverityBadge, Tip } from '../../ui'
+import { costOf, fixOf, happenedOf, matterOf } from '../insights/explain'
+import { ConfidenceBadge, FixBlock } from '../insights/parts'
+import { approx, byImpact, compareOf, detailsOf, plainTitle, savingOf, type Compare } from './insight'
 
 const severityTone = (s: Severity): 'danger' | 'warn' | 'neutral' =>
   s === 'critical' || s === 'high' ? 'danger' : s === 'medium' ? 'warn' : 'neutral'
@@ -36,11 +39,23 @@ const Comparison = ({ c, severity }: { c: Compare; severity: Severity }) => {
   )
 }
 
-export const InsightCard = ({ f, onOpenJob }: { f: Finding; onOpenJob: (id: number) => void }) => {
+export const InsightCard = ({
+  f,
+  onOpenJob,
+  run,
+}: {
+  f: Finding
+  onOpenJob: (id: number) => void
+  run?: RunRef | undefined
+}) => {
   const compare = compareOf(f)
   const saving = savingOf(f)
   const details = detailsOf(f)
   const title = plainTitle(f)
+  const fix = fixOf(f, { repo: run?.repo })
+  const cost = costOf(f)
+  const matter = matterOf(f)
+  const stepHref = run && f.job_id && f.step ? runHref(run, { job: f.job_id, step: f.step }) : null
   return (
     <li className="insight">
       <div className="insight-head">
@@ -50,6 +65,11 @@ export const InsightCard = ({ f, onOpenJob }: { f: Finding; onOpenJob: (id: numb
             <Badge tone="neutral">not final</Badge>
           </Tip>
         ) : null}
+        <ConfidenceBadge
+          confidence={f.confidence}
+          {...(f.rule ? { rule: f.rule } : {})}
+          {...(f.vs ? { vs: f.vs } : {})}
+        />
         {saving ? <span className="insight-save">{saving}</span> : null}
       </div>
       {f.job_id ? (
@@ -63,10 +83,26 @@ export const InsightCard = ({ f, onOpenJob }: { f: Finding; onOpenJob: (id: numb
       ) : (
         <h3 className="insight-title">{title}</h3>
       )}
+      <p className="insight-happened">{happenedOf(f)}</p>
       {compare ? <Comparison c={compare} severity={f.severity} /> : null}
+      {matter || cost ? (
+        <p className="insight-why">
+          <b>Why it matters</b> {matter}
+          {cost ? ` This run lost about ${cost.text}.` : ''}
+          {cost?.method ? <span className="muted"> Estimated as: {cost.method}.</span> : null}
+        </p>
+      ) : null}
       {f.action.text ? (
-        <p className="insight-todo">
-          <b>What to do</b> {f.action.text}
+        <div className="insight-todo">
+          <p>
+            <b>What to do</b> {f.action.text}
+          </p>
+          {fix ? <FixBlock fix={fix} /> : null}
+        </div>
+      ) : null}
+      {stepHref ? (
+        <p className="insight-where">
+          <a href={stepHref}>Open the step log</a>
         </p>
       ) : null}
       <details className="insight-details">
@@ -92,6 +128,12 @@ export const InsightCard = ({ f, onOpenJob }: { f: Finding; onOpenJob: (id: numb
             <dt>Check</dt>
             <dd className="mono">{f.detector}</dd>
           </div>
+          {f.rule ? (
+            <div>
+              <dt>Rule</dt>
+              <dd>{f.rule}</dd>
+            </div>
+          ) : null}
           <div>
             <dt>Confidence</dt>
             <dd>{f.confidence}</dd>
@@ -105,10 +147,18 @@ export const InsightCard = ({ f, onOpenJob }: { f: Finding; onOpenJob: (id: numb
 export const topInsights = (view: RunView, n: number): Finding[] =>
   (view.analysis.findings ?? []).toSorted(byImpact).slice(0, n)
 
-export const InsightList = ({ list, onOpenJob }: { list: Finding[]; onOpenJob: (id: number) => void }) => (
+export const InsightList = ({
+  list,
+  onOpenJob,
+  run,
+}: {
+  list: Finding[]
+  onOpenJob: (id: number) => void
+  run?: RunRef | undefined
+}) => (
   <ul className="insight-list">
     {list.map((f) => (
-      <InsightCard key={f.id} f={f} onOpenJob={onOpenJob} />
+      <InsightCard key={f.id} f={f} onOpenJob={onOpenJob} run={run} />
     ))}
   </ul>
 )
@@ -144,7 +194,7 @@ export const Insights = ({ view, onOpenJob }: { view: RunView; onOpenJob: (id: n
         const part = list.filter((f) => g.of.includes(f.severity))
         return part.length ? (
           <Row key={g.title} title={g.title} count={part.length} hint={g.hint}>
-            <InsightList list={part} onOpenJob={onOpenJob} />
+            <InsightList list={part} onOpenJob={onOpenJob} run={view.run} />
           </Row>
         ) : null
       })}

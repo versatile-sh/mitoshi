@@ -155,6 +155,7 @@ export type Finding = {
   confidence: string
   provisional: boolean
   vs: string
+  rule?: string
   evidence: Record<string, Metric>
   savings: { seconds: number | null; usd: number | null; method?: string }
   action: { kind: string; text: string }

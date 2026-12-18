@@ -92,21 +92,28 @@ const (
 )
 
 // FindingGroup is one detector at one location, aggregated over runs; Title is the worst occurrence and untrusted.
+// Confidence is the lowest of its occurrences and Occurrence is the full worst one. PerWeek* extrapolate the
+// savings seen over BasisDays to a week and stay nil when fewer than a day was observed.
 type FindingGroup struct {
-	Detector  string     `json:"detector"`
-	Target    string     `json:"target"`
-	Repo      string     `json:"repo"`
-	Workflow  string     `json:"workflow"`
-	Title     string     `json:"title"`
-	Severity  string     `json:"severity"`
-	Count     int        `json:"count"`
-	Runs      int        `json:"runs"`
-	SavingS   float64    `json:"saving_s"`
-	SavingUSD float64    `json:"saving_usd"`
-	FirstSeen time.Time  `json:"first_seen"`
-	LastSeen  time.Time  `json:"last_seen"`
-	Trend     string     `json:"trend"`
-	Worst     FindingRun `json:"worst"`
+	Detector   string     `json:"detector"`
+	Target     string     `json:"target"`
+	Repo       string     `json:"repo"`
+	Workflow   string     `json:"workflow"`
+	Title      string     `json:"title"`
+	Severity   string     `json:"severity"`
+	Confidence string     `json:"confidence"`
+	Count      int        `json:"count"`
+	Runs       int        `json:"runs"`
+	SavingS    float64    `json:"saving_s"`
+	SavingUSD  float64    `json:"saving_usd"`
+	PerWeekS   *float64   `json:"per_week_s"`
+	PerWeekUSD *float64   `json:"per_week_usd"`
+	BasisDays  float64    `json:"basis_days"`
+	FirstSeen  time.Time  `json:"first_seen"`
+	LastSeen   time.Time  `json:"last_seen"`
+	Trend      string     `json:"trend"`
+	Worst      FindingRun `json:"worst"`
+	Occurrence Finding    `json:"occurrence"`
 }
 
 // FindingsTotals sums every group of a findings report.

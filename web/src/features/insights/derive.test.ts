@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { readVariables } from '../../app/variables'
-import { groupByDetector, narrowGroups, totalsOf } from './derive'
-import { readFindings, type FindingGroup } from './types'
+import { groupByDetector, narrowGroups, rankInsights, totalsOf } from './derive'
+import { readFindings, readOccurrence, type FindingGroup } from './types'
 
 const group = (over: Partial<FindingGroup>): FindingGroup => ({
   detector: 'PAR001',
@@ -10,10 +10,15 @@ const group = (over: Partial<FindingGroup>): FindingGroup => ({
   workflow: 'ci',
   title: 'Shard imbalance',
   severity: 'high',
+  confidence: 'high',
   count: 2,
   runs: 2,
   saving_s: 100,
   saving_usd: 0,
+  per_week_s: null,
+  per_week_usd: null,
+  basis_days: 0,
+  occurrence: null,
   first_seen: '2026-12-17T10:00:00Z',
   last_seen: '2026-12-18T10:00:00Z',
   trend: 'steady',
@@ -78,5 +83,113 @@ describe('readFindings', () => {
   it('survives a body that is not a report', () => {
     expect(readFindings(null).groups).toEqual([])
     expect(readFindings({ groups: 'x' }).coverage.runs_analysed).toBe(0)
+  })
+})
+
+describe('rankInsights', () => {
+  it('merges the same finding of several workflows into one insight', () => {
+    const [one] = rankInsights([
+      group({
+        workflow: 'ci',
+        count: 2,
+        runs: 2,
+        saving_s: 100,
+        per_week_s: 50,
+        confidence: 'high',
+        trend: 'falling',
+      }),
+      group({
+        workflow: 'release',
+        count: 3,
+        runs: 3,
+        saving_s: 200,
+        per_week_s: 70,
+        confidence: 'medium',
+        trend: 'rising',
+        first_seen: '2026-12-16T10:00:00Z',
+        last_seen: '2026-12-19T10:00:00Z',
+        worst: { repo: 'o/a', run_id: 9, attempt: 1, saving_s: 90 },
+        title: 'bigger',
+      }),
+    ])
+    expect(one).toMatchObject({
+      workflows: ['ci', 'release'],
+      count: 5,
+      runs: 5,
+      savingS: 300,
+      perWeekS: 120,
+      impactS: 120,
+      confidence: 'medium',
+      trend: 'rising',
+      title: 'bigger',
+      firstSeen: '2026-12-16T10:00:00Z',
+      lastSeen: '2026-12-19T10:00:00Z',
+    })
+    expect(one?.worst.run_id).toBe(9)
+  })
+
+  it('keeps findings of different targets or repositories apart', () => {
+    expect(
+      rankInsights([group({}), group({ target: 'race' }), group({ repo: 'o/b' })]).map((i) => i.key),
+    ).toHaveLength(3)
+  })
+
+  it('ranks critical first, then by the time per week, then by the time seen', () => {
+    const order = rankInsights([
+      group({ detector: 'SET001', saving_s: 5000, per_week_s: null }),
+      group({ detector: 'PAR001', saving_s: 10, per_week_s: 9000 }),
+      group({ detector: 'RES003', severity: 'critical', saving_s: 0, per_week_s: 0 }),
+      group({ detector: 'CAC001', saving_s: 3000, per_week_s: null }),
+    ]).map((i) => i.detector)
+    expect(order).toEqual(['RES003', 'PAR001', 'SET001', 'CAC001'])
+  })
+
+  it('has nothing to rank without groups', () => {
+    expect(rankInsights([])).toEqual([])
+  })
+})
+
+describe('readOccurrence', () => {
+  const body = {
+    id: 'PAR001:g',
+    detector: 'PAR001',
+    target: 'g',
+    job_id: 7,
+    step: 3,
+    title: 'Shard imbalance',
+    severity: 'high',
+    confidence: 'high',
+    provisional: false,
+    vs: 'siblings mean 305 s',
+    rule: 'slowest job above 1.25x',
+    evidence: { ratio: { v: 2.7, u: 'ratio' }, bad: 'x' },
+    savings: { seconds: 518, usd: null, method: 'to the mean' },
+    action: { kind: 'rebalance_shards', text: 'Rebalance' },
+    untrusted: { group: 'g', n: 3 },
+  }
+
+  it('reads a full finding and drops what is malformed', () => {
+    const f = readOccurrence(body)
+    expect(f).toMatchObject({
+      job_id: 7,
+      step: 3,
+      rule: 'slowest job above 1.25x',
+      evidence: { ratio: { v: 2.7, u: 'ratio' } },
+      savings: { seconds: 518, usd: null, method: 'to the mean' },
+      untrusted: { group: 'g' },
+    })
+    expect(f?.evidence['bad']).toBeUndefined()
+  })
+
+  it('is null for anything that is not a finding', () => {
+    expect(readOccurrence(null)).toBeNull()
+    expect(readOccurrence({ detector: 'PAR001' })).toBeNull()
+    expect(readOccurrence({ ...body, severity: 'urgent' })).toBeNull()
+  })
+
+  it('reads a group from an older server that sends no occurrence', () => {
+    const { occurrence: _o, confidence: _c, per_week_s: _w, ...old } = group({})
+    const r = readFindings({ groups: [old] })
+    expect(r.groups[0]).toMatchObject({ occurrence: null, confidence: '', per_week_s: null, basis_days: 0 })
   })
 })

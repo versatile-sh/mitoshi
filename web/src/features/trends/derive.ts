@@ -1,6 +1,10 @@
 import { rangeSeconds, type TimeRange } from '../../app/range'
+import { getPrefs } from '../../lib/prefs'
 import type { RunSummary } from '../../model/types'
 import { isFailed } from '../fleet/derive'
+import { bucketSize, floorTo, HOUR } from './chartKit'
+
+export { bucketSize }
 
 export type Bucket = {
   start: number
@@ -36,20 +40,7 @@ export type WorkflowStat = {
   trendPct: number | null
 }
 
-const MIN = 60_000
-const HOUR = 3_600_000
-const DAY = 86_400_000
-
 export const TREND_MIN_PCT = 10
-
-/** The bucket width, in milliseconds, that keeps a chart of this span at roughly 12 to 30 points. */
-export const bucketSize = (spanMs: number): number => {
-  if (spanMs <= HOUR) return 5 * MIN
-  if (spanMs <= 6 * HOUR) return 30 * MIN
-  if (spanMs <= 24 * HOUR) return 2 * HOUR
-  if (spanMs <= 7 * DAY) return 12 * HOUR
-  return DAY
-}
 
 /** Nearest-rank percentile of an ascending list; null when it is empty. */
 export const percentile = (sorted: number[], p: number): number | null => {
@@ -93,27 +84,31 @@ const extent = (runs: RunSummary[]): { first: number; last: number } | null => {
   return times.length === 0 ? null : { first: Math.min(...times), last: Math.max(...times) }
 }
 
-/** Buckets of `size` ms from the first run (or `from`, if later) to `to`; empty buckets stay so gaps show. */
+/** Buckets of `size` ms from `from` (or the first run) to `to` (or the last run), aligned to the wall clock of `zone`; empty buckets stay so gaps show. */
 export const bucketRuns = (
   runs: RunSummary[],
   size: number,
   from: number | null,
   to: number | null,
+  zone: string = getPrefs().timezone,
 ): Bucket[] => {
   const ext = extent(runs)
   if (ext === null) return []
-  const first = Math.floor(Math.max(from ?? ext.first, ext.first) / size) * size
+  const first = floorTo(from ?? ext.first, size, zone)
   const last = Math.max(to ?? ext.last, ext.last)
-  const buckets: Bucket[] = []
-  for (let start = first; start <= last; start += size) {
-    const inside = runs.filter((r) => {
-      const t = Date.parse(r.created_at)
-      return t >= start && t < start + size
-    })
-    const s = summarize(inside)
-    buckets.push({
+  const starts: number[] = []
+  for (let start = first; start <= last; start = floorTo(start + size * 1.5, size, zone)) starts.push(start)
+  const groups: RunSummary[][] = starts.map(() => [])
+  for (const r of runs) {
+    const t = Date.parse(r.created_at)
+    const i = starts.findLastIndex((s) => s <= t)
+    if (i >= 0) groups[i]?.push(r)
+  }
+  return starts.map((start, i) => {
+    const s = summarize(groups[i] ?? [])
+    return {
       start,
-      end: start + size,
+      end: starts[i + 1] ?? start + size,
       runs: s.runs,
       finished: s.finished,
       failed: s.failed,
@@ -121,9 +116,8 @@ export const bucketRuns = (
       p95: s.p95,
       queueP50: s.queueP50,
       costUsd: s.costUsd,
-    })
-  }
-  return buckets
+    }
+  })
 }
 
 const trendOf = (finished: RunSummary[]): number | null => {
@@ -169,16 +163,24 @@ export const windowOf = (time: TimeRange, now: number): { from: number; to: numb
     ? { from: Date.parse(time.from), to: Date.parse(time.to) }
     : { from: now - rangeSeconds[time.preset] * 1000, to: now }
 
-/** Buckets of the runs over the selected range; with no window (demo data) they follow the runs themselves. */
+export type Frame = { buckets: Bucket[]; sizeMs: number; from: number; to: number }
+
+/** Buckets of the runs over the whole selected window, so a few runs sit where they happened; with no window (demo data) or a cut-off run list they start at the oldest run. */
 export const bucketsFor = (
   runs: RunSummary[],
   time: TimeRange,
   live: boolean,
   now: number,
-): { buckets: Bucket[]; sizeMs: number } => {
+  cutOff = false,
+  zone: string = getPrefs().timezone,
+): Frame => {
   const win = live ? windowOf(time, now) : null
   const ext = extent(runs)
-  const span = win ? win.to - win.from : ext ? ext.last - ext.first : 0
-  const sizeMs = bucketSize(span)
-  return { sizeMs, buckets: bucketRuns(runs, sizeMs, win?.from ?? null, win?.to ?? null) }
+  const from = (cutOff || !win ? ext?.first : win.from) ?? now
+  const to = Math.max((win ? win.to : ext?.last) ?? now, from + HOUR)
+  const sizeMs = bucketSize(to - from)
+  const buckets = bucketRuns(runs, sizeMs, from, to, zone)
+  const first = buckets[0]
+  const last = buckets[buckets.length - 1]
+  return { buckets, sizeMs, from: first?.start ?? from, to: last?.end ?? to }
 }

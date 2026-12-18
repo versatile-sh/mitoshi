@@ -96,3 +96,90 @@ func TestFindingsEndpoint(t *testing.T) {
 		t.Fatal("bad until must be 400")
 	}
 }
+
+func TestAggregateKeepsTheWorstOccurrenceAndTheLowestConfidence(t *testing.T) {
+	t.Parallel()
+	d := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	big := shard("big", model.SeverityHigh, 100, 1)
+	big.Confidence, big.Rule = "high", "slowest job above 1.25x"
+	big.Evidence = map[string]model.Metric{"ratio": {V: 2.7, U: "ratio"}}
+	small := shard("small", model.SeverityLow, 10, 0.1)
+	small.Confidence = "medium"
+	groups := aggregateFindings([]model.RunView{findingView(1, d, small), findingView(2, d.Add(time.Hour), big)})
+	if len(groups) != 1 {
+		t.Fatalf("groups = %+v", groups)
+	}
+	g := groups[0]
+	if g.Confidence != "medium" {
+		t.Errorf("confidence = %q, want the lowest of the occurrences", g.Confidence)
+	}
+	if g.Occurrence.Title != "big" || g.Occurrence.Rule != "slowest job above 1.25x" || g.Occurrence.Evidence["ratio"].V != 2.7 {
+		t.Errorf("occurrence = %+v", g.Occurrence)
+	}
+}
+
+func TestLowerConfidence(t *testing.T) {
+	t.Parallel()
+	cases := []struct{ a, b, want string }{
+		{"", "high", "high"}, {"high", "medium", "medium"}, {"medium", "high", "medium"}, {"low", "high", "low"}, {"high", "", "high"}, {"high", "weird", "high"},
+	}
+	for _, c := range cases {
+		if got := lowerConfidence(c.a, c.b); got != c.want {
+			t.Errorf("lowerConfidence(%q, %q) = %q, want %q", c.a, c.b, got, c.want)
+		}
+	}
+}
+
+func TestRateGroupsExtrapolatesOnlyOverAtLeastADay(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	mk := func() []model.FindingGroup {
+		return []model.FindingGroup{{Repo: "o/r", SavingS: 600, SavingUSD: 2}}
+	}
+	week := mk()
+	rateGroups(week, map[string]time.Time{"o/r": now.Add(-14 * 24 * time.Hour)}, time.Time{}, now)
+	if week[0].PerWeekS == nil || *week[0].PerWeekS != 300 || *week[0].PerWeekUSD != 1 || week[0].BasisDays != 14 {
+		t.Fatalf("two weeks = %+v", week[0])
+	}
+	short := mk()
+	rateGroups(short, map[string]time.Time{"o/r": now.Add(-6 * time.Hour)}, time.Time{}, now)
+	if short[0].PerWeekS != nil || short[0].PerWeekUSD != nil || short[0].BasisDays != 0.3 {
+		t.Fatalf("six hours = %+v", short[0])
+	}
+	unknown := mk()
+	rateGroups(unknown, map[string]time.Time{}, time.Time{}, now)
+	if unknown[0].PerWeekS != nil || unknown[0].BasisDays != 0 {
+		t.Fatalf("no window = %+v", unknown[0])
+	}
+	capped := mk()
+	rateGroups(capped, map[string]time.Time{"o/r": now.Add(-7 * 24 * time.Hour)}, now.Add(48*time.Hour), now)
+	if capped[0].PerWeekS == nil || *capped[0].PerWeekS != 600 {
+		t.Fatalf("until in the future must stop at now: %+v", capped[0])
+	}
+}
+
+func TestFindingTargetsReportWhereTheCoverageStarts(t *testing.T) {
+	t.Parallel()
+	since := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	hub := newFakeHub()
+	var runs []model.RunSummary
+	for i := 0; i < findingsRunsPerRepo+5; i++ {
+		runs = append(runs, model.RunSummary{
+			RunRef: model.RunRef{Repo: "o/r", ID: int64(100 - i), Attempt: 1}, Status: model.StatusCompleted, Findings: 1,
+			CreatedAt: since.Add(time.Duration(100-i) * time.Hour),
+		})
+	}
+	hub.runs["o/r"] = runs
+	hub.runs["o/q"] = []model.RunSummary{{RunRef: model.RunRef{Repo: "o/q", ID: 1, Attempt: 1}, Status: model.StatusCompleted, Findings: 1, CreatedAt: since.Add(time.Hour)}}
+	srv := newTestServer(t, hub, nil, Options{})
+	refs, truncated, starts := srv.findingTargets([]string{"o/r", "o/q"}, since, time.Time{})
+	if !truncated || len(refs) != findingsRunsPerRepo+1 {
+		t.Fatalf("refs = %d truncated = %v", len(refs), truncated)
+	}
+	if want := since.Add(time.Duration(100-(findingsRunsPerRepo-1)) * time.Hour); !starts["o/r"].Equal(want) {
+		t.Errorf("cut repo starts at %v, want the oldest analysed run %v", starts["o/r"], want)
+	}
+	if !starts["o/q"].Equal(since) {
+		t.Errorf("complete repo starts at %v, want the window start", starts["o/q"])
+	}
+}
