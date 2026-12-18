@@ -148,7 +148,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
           />
         </div>
         {res ? null : (
-          <p className="note stat-hint">
+          <p className="note run-stat-hint">
             <Icon name="cpu" size={14} />
             <span>
               CPU, memory, disk and pressure appear when a job runs the sampler step.{' '}

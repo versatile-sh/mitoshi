@@ -3,6 +3,9 @@
   grid-template-columns: var(--shell-nav, 0) minmax(0, 1fr);
   min-block-size: 100dvh;
 }
+.shell[data-vars] {
+  --chrome-height: calc(var(--header-height) + var(--vars-height));
+}
 .shell[data-nav='expanded'] {
   --shell-nav: var(--nav-width);
 }
@@ -13,6 +16,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .shell-main {
+  container: main / inline-size;
   grid-column: -2 / -1;
   min-inline-size: 0;
 }
@@ -505,6 +509,7 @@ a.crumb:hover {
   inline-size: 100%;
   max-inline-size: var(--page-wide);
   margin-inline: auto;
+  min-block-size: var(--vars-height);
   padding: var(--space-3) var(--gutter-page) 0;
 }
 
