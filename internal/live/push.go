@@ -25,12 +25,15 @@ const (
 
 // SourceInfo says where a repository's run state comes from, when GitHub last pushed, and what it costs in API calls.
 type SourceInfo struct {
-	Repo         string
-	Source       string
-	LastDelivery time.Time
-	PollInterval time.Duration
-	CallsPerHour int
-	RateLimitLow bool
+	Repo               string
+	Source             string
+	LastDelivery       time.Time
+	PollInterval       time.Duration
+	CallsPerHour       int
+	CacheHitsPerHour   int
+	BilledPerHour      int
+	ConditionalPerHour int
+	RateLimitLow       bool
 }
 
 type hourCounter struct {
@@ -151,6 +154,9 @@ func (c countedSource) History(ctx context.Context, run model.Run, n int) ([]mod
 }
 
 func (p *Poller) count(repo string) {
+	if p.opt.ClientCounted {
+		return
+	}
 	if r := p.repo(repo); r != nil {
 		r.calls.add(p.now())
 	}
@@ -347,7 +353,10 @@ func (p *Poller) Sources() []SourceInfo {
 			info.Source = SourceWebhook
 		}
 		r.mu.Unlock()
-		info.CallsPerHour = r.calls.perHour(now)
+		info.BilledPerHour = r.calls.perHour(now)
+		info.ConditionalPerHour = r.cond.perHour(now)
+		info.CallsPerHour = info.BilledPerHour + info.ConditionalPerHour
+		info.CacheHitsPerHour = r.hits.perHour(now)
 		out = append(out, info)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Repo < out[j].Repo })

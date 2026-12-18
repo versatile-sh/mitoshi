@@ -63,7 +63,10 @@ type Options struct {
 	RateFloor int
 	Remaining func() int
 
-	OnCompleted func(model.RunView)
+	OnCompleted   func(model.RunView)
+	OnError       func(source string, err error)
+	Cache         model.Cache
+	ClientCounted bool
 }
 
 type watchKey struct {
@@ -120,6 +123,8 @@ type repoState struct {
 	kickSamples bool
 	reconciled  time.Time
 	calls       *hourCounter
+	cond        *hourCounter
+	hits        *hourCounter
 }
 
 // Poller keeps the runs of each repository and the views of watched runs current.
@@ -175,6 +180,13 @@ func New(opt Options) *Poller {
 			opt.Engine.Source = cacheHistory(opt.Engine.Source, p)
 		}
 		p.v = opt.Engine
+		prev := opt.Engine.OnSourceError
+		opt.Engine.OnSourceError = func(source string, err error) {
+			p.engineError(source, err)
+			if prev != nil {
+				prev(source, err)
+			}
+		}
 		opt.Engine.OnReconfigure = p.Recompute
 		opt.Engine.Samples = &mergedSamples{pushed: p.samples, inner: opt.Engine.Samples}
 	}
@@ -182,6 +194,7 @@ func New(opt Options) *Poller {
 	p.slow.Store(int64(opt.Slow))
 	for _, r := range opt.Repos {
 		p.repos[r] = newRepoState(r, p.now())
+		p.warm(p.repos[r])
 	}
 	return p
 }
@@ -195,6 +208,8 @@ func newRepoState(name string, now time.Time) *repoState {
 		counts:  make(map[model.RunRef]jobCounts),
 		known:   make(map[model.RunRef]model.Run),
 		calls:   newHourCounter(now),
+		cond:    newHourCounter(now),
+		hits:    newHourCounter(now),
 	}
 }
 
@@ -222,6 +237,7 @@ func (p *Poller) Follow(repo string) bool {
 		return false
 	}
 	r := newRepoState(repo, p.now())
+	p.warm(r)
 	p.repos[repo] = r
 	if p.runCtx != nil {
 		p.startLocked(r)
@@ -502,14 +518,16 @@ func (p *Poller) storeRows(r *repoState, rows []model.RunSummary) {
 		return
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	if r.hasRuns && h == r.runsHash {
+		r.mu.Unlock()
 		return
 	}
 	r.hasRuns, r.runsHash, r.runs = true, h, rows
 	r.runsRev++
 	r.idle = 0
 	p.publish(r, p.event(model.EventRuns, r.runsRev, nil, rows))
+	r.mu.Unlock()
+	p.persist(kindRuns, r.name, rows)
 }
 
 func (r *repoState) remember(s model.RunSummary, final bool, until time.Time) {
@@ -604,6 +622,9 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light
 			r.kickSamples = true
 		}
 		r.mu.Unlock()
+		if settled != nil && w.key.attempt > 0 {
+			p.persist(kindView, viewKey(r.name, w.key), *settled)
+		}
 		if restale {
 			p.signal(r)
 		}
@@ -646,6 +667,8 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light
 	}
 	if w.done && !w.completed && w.has {
 		w.completed = true
+		v := w.view
+		settled = &v
 		ref := w.view.Run.RunRef
 		p.publish(r, p.event(model.EventRunCompleted, w.rev, &ref, w.view))
 		done := w.view
@@ -728,6 +751,9 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 	r.mu.Unlock()
 	if has {
 		return view, nil
+	}
+	if v, ok := p.warmView(r, w); ok {
+		return v, nil
 	}
 	if err := p.refreshWatch(ctx, r, w, false); err != nil {
 		p.noteError(r, err)

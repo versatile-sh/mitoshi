@@ -226,7 +226,7 @@ Mitoshi works with no configuration. A `mitoshi.yaml` at the repository root, or
 |---|---|---|
 | `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` | none | The GitHub token, read in this order; then `gh auth token` |
 | `--repo` | none | Repository to follow, repeatable |
-| `--store` | `memory` | `memory` or `file:<dir>` for history that survives a restart |
+| `--store` | `file:$XDG_STATE_HOME/mitoshi/store` | `memory`, `file:<dir>` or a `postgres://` URL (also `MITOSHI_DATABASE_URL`); keeps runs, jobs, logs and GitHub ETags so a restart asks GitHub only for what changed |
 | `--api-url` | `https://api.github.com` | A GitHub Enterprise Server API URL |
 | `server --config` | none | The team server's JSON config; an example is in [`deploy/config/server.example.json`](deploy/config/server.example.json) |
 

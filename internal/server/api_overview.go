@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -60,6 +61,7 @@ func (s *Server) visibleRepos(r *http.Request, audit bool, org string) []string 
 }
 
 func (s *Server) repoMeta(ctx context.Context, repo string) repoMeta {
+	ctx = github.WithStale(ctx)
 	src := s.prSource(repo)
 	if src == nil {
 		return repoMeta{}
