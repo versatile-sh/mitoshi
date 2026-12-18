@@ -18,6 +18,7 @@ const handlers: PaletteHandlers = {
   toggleSidebar: noop,
   copyAnalysis: noop,
   showHelp: noop,
+  askAssistant: noop,
   refresh: noop,
   setRange: noop,
 }
@@ -32,6 +33,7 @@ const ctx = (over: Partial<PaletteContext> = {}): PaletteContext => ({
   favourite: false,
   hasAnalysis: false,
   collapsible: true,
+  ai: false,
   ...over,
 })
 
@@ -83,6 +85,10 @@ describe('buildItems', () => {
       'Switch to p',
       'Switch to Local',
     ])
+  })
+  it('offers Ask Mitoshi only while the assistant is on', () => {
+    expect(ids(ctx())).not.toContain('act:ask')
+    expect(ids(ctx({ ai: true }))).toContain('act:ask')
   })
   it('does not offer to switch to the organization already open', () => {
     expect(ids(ctx({ orgs: ['O', 'p'], org: 'o' }))).not.toContain('org:O')

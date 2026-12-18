@@ -7,6 +7,7 @@ import { go } from '../app/navigate'
 import { parseRoute, repoOf, useHash } from '../app/route'
 import { setHelp, setPalette, setRepo, toggleSidebar, toggleTheme } from '../app/uiSlice'
 import { openBrowser, selectFavourite, toggleFavourite } from '../app/workspaceSlice'
+import { openAssistant } from '../features/assistant/panel'
 import { useRepoList } from '../features/fleet/api'
 import { useActiveOrg, useOrgs, useSwitchOrg } from '../features/workspace/org'
 import { MOTION } from '../lib/motion'
@@ -55,6 +56,7 @@ export const CommandPalette = () => {
       if (run) void navigator.clipboard.writeText(JSON.stringify(run.analysis, null, 2))
     },
     showHelp: () => dispatch(setHelp(true)),
+    askAssistant: openAssistant,
     refresh,
     setRange: (preset) => setTimeRange({ kind: 'preset', preset }),
   }
@@ -64,6 +66,7 @@ export const CommandPalette = () => {
     orgs,
     org,
     isAdmin: sessionOf(config).isAdmin,
+    ai: sessionOf(config).ai,
     dark,
     favourite,
     hasAnalysis: run !== undefined,

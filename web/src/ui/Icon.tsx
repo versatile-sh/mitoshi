@@ -78,6 +78,8 @@ export type IconName =
   | 'heart'
   | 'dollar'
   | 'mail'
+  | 'spark'
+  | 'stop'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -295,6 +297,10 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M2.5 5l5.5 4 5.5-4" />
     </>
   ),
+  spark: (
+    <path d="M7 2.5l1.2 3.3 3.3 1.2-3.3 1.2L7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12.5 10.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" />
+  ),
+  stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
 }
 
 export const isIconName = (name: string): name is IconName => Object.hasOwn(paths, name)

@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
+  isAnalysisResult,
+  isCompareResult,
   isDiagnosisResult,
   isFindingResult,
+  isFixPromptResult,
   isInsightResult,
+  isLogHitsResult,
+  isPrChecksResult,
   isRunSummaryResult,
   isTrendSeriesResult,
 } from './guards'
@@ -106,7 +111,128 @@ describe('result guards', () => {
   })
 })
 
+const runRef = { repo: 'o/r', id: 7, attempt: 1 }
+
+const analysis = {
+  totals: { wall_s: 120, runner_s: 300, queue_s: 4, saved_s: 12, cost_usd: null },
+  coverage: { sources: [], skipped: [{ id: 'RES002', reason: 'no samples' }] },
+  findings: [finding],
+}
+
+const compare = {
+  a: { run: runRef, wall_s: 100 },
+  b: { run: { ...runRef, id: 8 }, wall_s: 130 },
+  jobs: [{ job: 'build', a_s: 60, b_s: 90, delta_s: 30, delta_pct: 50 }],
+  steps: [{ job: 'build', step: 'Run tests', a_s: 40, b_s: null, delta_s: null, delta_pct: null }],
+}
+
+const hit = {
+  t: '2026-12-18T10:00:00Z',
+  repo: 'o/r',
+  run_id: 7,
+  attempt: 1,
+  job_id: 9,
+  level: 'error',
+  workflow: 'ci.yml',
+  job: 'build',
+  step: 'Run tests',
+  text: 'FAIL TestLogin',
+}
+
+const prChecks = {
+  pr: { repo: 'o/r', number: 12, state: 'open', draft: false },
+  checks: [
+    {
+      id: 1,
+      name: 'build',
+      status: 'completed',
+      conclusion: 'success',
+      duration_s: 61,
+      run_id: 7,
+      required: true,
+    },
+  ],
+  checks_total: 1,
+  truncated: false,
+  title: 'Speed up the cache',
+}
+
+describe('new result guards', () => {
+  describe('analysis', () => {
+    it('accepts totals with a findings list', () => {
+      expect(isAnalysisResult(analysis)).toBe(true)
+    })
+    it('rejects a payload without totals or with a bad finding', () => {
+      expect(isAnalysisResult({ findings: [] })).toBe(false)
+      expect(isAnalysisResult({ ...analysis, findings: [{ nope: true }] })).toBe(false)
+    })
+  })
+
+  describe('compare', () => {
+    it('accepts two runs and rows with missing sides', () => {
+      expect(isCompareResult(compare)).toBe(true)
+    })
+    it('rejects a row whose delta is text', () => {
+      expect(isCompareResult({ ...compare, jobs: [{ ...compare.jobs[0], delta_s: 'big' }] })).toBe(false)
+    })
+  })
+
+  describe('fix prompt', () => {
+    it('accepts a run and a prompt', () => {
+      expect(isFixPromptResult({ run: runRef, prompt: '# Fix it' })).toBe(true)
+    })
+    it('rejects a prompt that is not text', () => {
+      expect(isFixPromptResult({ run: runRef, prompt: 3 })).toBe(false)
+    })
+  })
+
+  describe('log hits', () => {
+    it('accepts lines with a total, with or without a job id', () => {
+      const { job_id: _job, ...bare } = hit
+      expect(isLogHitsResult({ lines: [hit, bare], total: 2 })).toBe(true)
+    })
+    it('rejects a line without text', () => {
+      expect(isLogHitsResult({ lines: [{ ...hit, text: undefined }], total: 1 })).toBe(false)
+    })
+  })
+
+  describe('pr checks', () => {
+    it('accepts a pull request with its checks', () => {
+      expect(isPrChecksResult(prChecks)).toBe(true)
+    })
+    it('rejects an unknown check status', () => {
+      expect(isPrChecksResult({ ...prChecks, checks: [{ ...prChecks.checks[0], status: 'exploded' }] })).toBe(
+        false,
+      )
+    })
+  })
+})
+
 describe('registry', () => {
+  it('maps the tools of the new kinds', () => {
+    expect(kindOfTool('analyze_run')).toBe('analysis')
+    expect(kindOfTool('compare_runs')).toBe('compare')
+    expect(kindOfTool('get_fix_prompt')).toBe('fix_prompt')
+    expect(kindOfTool('search_logs')).toBe('log_hits')
+    expect(kindOfTool('get_pr')).toBe('pr_checks')
+  })
+
+  it('resolves a valid payload of each new kind and falls back on an invalid one', () => {
+    const valid: Record<string, unknown> = {
+      analysis,
+      compare,
+      fix_prompt: { run: runRef, prompt: 'x' },
+      log_hits: { lines: [hit], total: 1 },
+      pr_checks: prChecks,
+    }
+    for (const [name, data] of Object.entries(valid)) {
+      expect(resolveResult(name, data).status).toBe('ok')
+      expect(resolveResult(name, { wrong: true }).status).toBe('invalid')
+    }
+  })
+})
+
+describe('registry kinds', () => {
   it('knows every registered kind and nothing inherited', () => {
     expect(Object.keys(registry).every(isResultKind)).toBe(true)
     expect(isResultKind('toString')).toBe(false)
