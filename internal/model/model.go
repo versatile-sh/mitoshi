@@ -91,6 +91,7 @@ type Step struct {
 
 // Sample is one reading of the runner taken by the sampler; a negative value means not available.
 // CPU fields are percent of the whole machine (0-100), memory in bytes, rates in bytes per second, PSI in percent.
+// Step is the name of the workflow step the action marked as running, empty when no marker was set.
 type Sample struct {
 	JobID        int64         `json:"job_id"`
 	Seq          int64         `json:"seq"`
@@ -119,6 +120,7 @@ type Sample struct {
 	Top          []Proc        `json:"top,omitempty"`
 	Progress     *TestProgress `json:"progress,omitempty"`
 	Overhead     *Overhead     `json:"overhead,omitempty"`
+	Step         string        `json:"step,omitempty"`
 }
 
 // Overhead is what the sampler process itself has used so far: CPUS is cumulative CPU seconds and RSSPeak is peak resident bytes.

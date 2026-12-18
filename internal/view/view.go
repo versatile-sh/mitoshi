@@ -106,21 +106,54 @@ func jobView(in model.Input, j model.Job, runStart, now time.Time, critical bool
 	case model.StatusInProgress:
 		jv.Progress = estimate(dur, jobHist)
 	}
+	dupes := duplicateNames(j.Steps)
 	for _, s := range j.Steps {
-		sv := stepView(s, dur, now, all, hist.Steps[detect.StepKey(j.Name, s.Name)])
+		sv := stepView(s, dur, now, all, hist.Steps[detect.StepKey(j.Name, s.Name)], dupes[s.Name])
 		sv.Findings = stepFindings(findings, j.ID, s.Number)
 		jv.StepViews = append(jv.StepViews, sv)
 	}
 	return jv
 }
 
-func stepView(s model.Step, jobDur float64, now time.Time, all []model.Sample, hist []float64) model.StepView {
+func duplicateNames(steps []model.Step) map[string]bool {
+	seen, dupes := map[string]bool{}, map[string]bool{}
+	for _, s := range steps {
+		if seen[s.Name] {
+			dupes[s.Name] = true
+		}
+		seen[s.Name] = true
+	}
+	return dupes
+}
+
+func markedWindow(all []model.Sample, name string) (from, to time.Time, ok bool) {
+	if name == "" {
+		return time.Time{}, time.Time{}, false
+	}
+	for _, s := range all {
+		if s.Step != name {
+			continue
+		}
+		if !ok {
+			from, ok = s.T, true
+		}
+		to = s.T.Add(time.Nanosecond)
+	}
+	return from, to, ok
+}
+
+func stepView(s model.Step, jobDur float64, now time.Time, all []model.Sample, hist []float64, ambiguous bool) model.StepView {
 	d := detect.StepDurationS(s, now)
 	sv := model.StepView{Step: s, DurationS: d, Kind: detect.StepKind(s.Name)}
 	if jobDur > 0 {
 		sv.PctOfJob = d / jobDur * 100
 	}
 	from, to, started := detect.StepWindow(s, now)
+	if !ambiguous {
+		if mf, mt, ok := markedWindow(all, s.Name); ok {
+			from, to, started = mf, mt, true
+		}
+	}
 	if started {
 		sv.Footprint = detect.WindowFootprint(all, from, to)
 		stepStats(&sv, all, from, to)

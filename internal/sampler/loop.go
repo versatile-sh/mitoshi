@@ -22,6 +22,7 @@ type loop struct {
 	jobID    int64
 	seq      int64
 	stopFile string
+	markFile string
 	now      func() time.Time
 	warn     io.Writer
 	writeBad bool
@@ -32,6 +33,7 @@ func (l *loop) tick() {
 	s := l.col.Collect(l.now())
 	s.JobID, s.Seq = l.jobID, l.seq
 	l.seq++
+	s.Step = readMark(l.markFile)
 	if l.tail != nil {
 		s.Progress = l.tail.Poll()
 	}

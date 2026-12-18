@@ -31,7 +31,8 @@ With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the
 
 | Input | Default | Meaning |
 | --- | --- | --- |
-| `command` | `start` | `start` at the top of the job, `stop` at the bottom |
+| `command` | `start` | `start` at the top of the job, `stop` at the bottom, `mark` before a step to name it |
+| `step` | empty | with `command: mark`, the exact name of the step that runs next; its samples carry the name and the footprint per step uses it instead of GitHub timestamps |
 | `relay` | `none` | `checkrun`, `otlp` or `none` |
 | `endpoint` | | ingest server URL, for `otlp` |
 | `interval` | `2s` | time between samples |

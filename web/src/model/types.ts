@@ -69,6 +69,7 @@ export type Sample = {
   oom_kills: number
   top?: { name: string; cpu_pct: number; rss: number }[]
   progress?: TestProgress
+  step?: string
 }
 
 export type ProgressLevel = 'measured' | 'estimated' | 'indeterminate' | 'done'
