@@ -305,6 +305,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
+	if cfg.AI.Enabled {
+		if _, err := cfg.AI.BuildProviders(os.Getenv, log); err != nil {
+			say(stderr, "mitoshi:", err)
+			return 2
+		}
+	}
 	st, err := store.OpenWith(cfg.Store, cfg.Platform.Postgres.storeOptions())
 	if err != nil {
 		say(stderr, "mitoshi: store:", err)

@@ -39,6 +39,7 @@ type Config struct {
 	Policy         *Policy         `json:"policy,omitempty"`
 	ActionsConfig  string          `json:"actions_config"`
 	Platform       PlatformConfig  `json:"platform"`
+	AI             AIConfig        `json:"ai"`
 }
 
 // SessionConfig bounds browser sessions; a zero value keeps the default of 12 hours absolute and no idle limit.
@@ -274,6 +275,9 @@ func (c Config) validate() error {
 		return err
 	}
 	if err := c.Platform.validate(c.Store); err != nil {
+		return err
+	}
+	if err := c.AI.validate(); err != nil {
 		return err
 	}
 	if c.RetentionDays.Samples < 1 || c.RetentionDays.Analyses < 1 {

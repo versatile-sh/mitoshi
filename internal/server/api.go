@@ -14,14 +14,7 @@ import (
 )
 
 // TrendPoint is one completed run of a workflow with the durations of its jobs and steps.
-type TrendPoint struct {
-	RunID      int64              `json:"run_id"`
-	CreatedAt  time.Time          `json:"created_at"`
-	DurationS  float64            `json:"duration_s"`
-	Conclusion model.Conclusion   `json:"conclusion"`
-	Jobs       map[string]float64 `json:"jobs"`
-	Steps      map[string]float64 `json:"steps"`
-}
+type TrendPoint = model.TrendPoint
 
 func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	var user any

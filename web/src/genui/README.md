@@ -1,6 +1,6 @@
 # Generative UI: tool results as components
 
-A registry that turns the typed result of a tool (an MCP tool of `mitoshi mcp`, or a portal call) into one of our own feature components. No model is involved, and nothing the model sends is ever executed or rendered as markup.
+A registry that turns the typed result of a tool (a tool of the MCP registry) into one of our own feature components. No model is involved, and nothing the model sends is ever executed or rendered as markup.
 
 ## Use
 
@@ -20,13 +20,13 @@ A registry that turns the typed result of a tool (an MCP tool of `mitoshi mcp`, 
 
 ## Kinds
 
-| Kind           | Payload                                               | Renders                                              | Tool                       |
-| -------------- | ----------------------------------------------------- | ---------------------------------------------------- | -------------------------- |
-| `insight`      | `{ groups: FindingGroup[]; analysed?: number }`       | `FindingsTable` and `SavingsPanel`                   | portal `GET /api/findings` |
-| `finding`      | `{ findings: Finding[] }`                             | a list of findings with severity, action and savings | MCP `get_findings`         |
-| `diagnosis`    | `{ run: { repo; id; attempt }; failures: Failure[] }` | `FailureCard` per failure                            | portal `run/diagnosis`     |
-| `run_summary`  | `{ runs: RunSummary[] }`                              | `RunsTable`                                          | MCP `list_runs`            |
-| `trend_series` | `{ label; values: number[]; mark?; tone? }`           | `Trendline` with a caption                           | portal trends              |
+| Kind           | Payload                                               | Renders                                              | Tool                |
+| -------------- | ----------------------------------------------------- | ---------------------------------------------------- | ------------------- |
+| `insight`      | `{ groups: FindingGroup[]; analysed?: number }`       | `FindingsTable` and `SavingsPanel`                   | MCP `get_insights`  |
+| `finding`      | `{ findings: Finding[] }`                             | a list of findings with severity, action and savings | MCP `get_findings`  |
+| `diagnosis`    | `{ run: { repo; id; attempt }; failures: Failure[] }` | `FailureCard` per failure                            | MCP `get_diagnosis` |
+| `run_summary`  | `{ runs: RunSummary[] }`                              | `RunsTable`                                          | MCP `list_runs`     |
+| `trend_series` | `{ label; values: number[]; mark?; tone? }`           | `Trendline` with a caption                           | MCP `get_trend`     |
 
 Payload types are our model types (`model/types`, `features/*/types`). Guards in `guards.ts` check the fields the views read, with no schema library: a payload that fails its guard becomes the fallback, never a half-rendered card.
 
