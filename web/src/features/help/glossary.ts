@@ -62,7 +62,7 @@ export const GLOSSARY: Term[] = [
   {
     term: 'Sampler',
     meaning:
-      'A step you add to a job. It reads CPU, memory, disk, network and pressure every 2 s, costs about 1% of one core and never fails the job.',
+      'A step you add to a job. It reads CPU, memory, disk, network and pressure every 2 s and records its own CPU and memory; it exits 0 on its own errors, so it does not fail the job.',
   },
   {
     term: 'Saturation',

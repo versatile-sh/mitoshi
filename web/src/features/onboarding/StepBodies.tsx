@@ -215,8 +215,8 @@ const SamplerBody = ({ facts }: BodyProps) => (
       ))}
     </ul>
     <p className="su-text">
-      Start the sampler first in the job and stop it last. It costs about 1% of one core and never fails the
-      job.
+      Start the sampler first in the job and stop it last. It records its own CPU and memory and exits 0 on
+      its own errors, so it does not fail the job.
     </p>
     <CodeBlock code={SAMPLER_STEPS} label="sampler workflow steps" />
     <p className="su-text muted">
