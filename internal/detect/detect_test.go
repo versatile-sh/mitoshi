@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -99,7 +100,7 @@ func TestFixtureTimeoutProximity(t *testing.T) {
 func TestFixtureCounts(t *testing.T) {
 	t.Parallel()
 	a := analyzeFixture(t)
-	want := map[string]int{"PAR001": 2, "PAR002": 1, "PAR004": 17, "PAR005": 2, "PAR006": 1, "SET001": 0, "CAC001": 4, "REL003": 1, "CST001": 1}
+	want := map[string]int{"PAR001": 2, "PAR002": 1, "PAR004": 4, "PAR005": 2, "PAR006": 1, "SET001": 0, "CAC001": 1, "REL003": 1, "CST001": 1}
 	for id, n := range want {
 		if got := len(byDetector(a, id)); got != n {
 			t.Errorf("%s findings = %d, want %d", id, got, n)
@@ -466,8 +467,9 @@ func TestStepKind(t *testing.T) {
 		"Run golangci-lint":          detect.KindLint,
 		"Run unit tests":             detect.KindTest,
 		"Build binary":               detect.KindBuild,
-		"Set up job":                 detect.KindOther,
-		"Complete job":               detect.KindOther,
+		"Build vtc from this commit, outside the cache it saves": detect.KindBuild,
+		"Set up job":   detect.KindOther,
+		"Complete job": detect.KindOther,
 	}
 	for name, want := range tests {
 		if got := detect.StepKind(name); got != want {
@@ -488,5 +490,122 @@ func TestCriticalPathSkipsCycles(t *testing.T) {
 	}
 	if p := detect.CriticalPath(model.Run{}); p != nil {
 		t.Errorf("empty run path = %v", p)
+	}
+}
+
+func TestDominantStepAggregatesPerRootCause(t *testing.T) {
+	t.Parallel()
+	a := analyzeFixture(t)
+	fs := byDetector(a, "PAR004")
+	if len(fs) != 4 {
+		t.Fatalf("PAR004 findings = %d, want 4", len(fs))
+	}
+	seen := map[string]bool{}
+	for _, f := range fs {
+		if seen[f.ID] {
+			t.Errorf("duplicate finding id %s", f.ID)
+		}
+		seen[f.ID] = true
+		if f.Evidence["step_s"].V < detect.DominantStepMinS {
+			t.Errorf("step below the minimum: %+v", f.Evidence)
+		}
+	}
+	for _, f := range fs {
+		if strings.HasPrefix(f.Untrusted["step"], "Run race shard") {
+			near(t, "race jobs", f.Evidence["jobs"].V, 6, 0)
+			if !strings.Contains(f.Untrusted["jobs"], "race (5)") {
+				t.Errorf("job list = %q", f.Untrusted["jobs"])
+			}
+		}
+	}
+}
+
+func dominantRun(steps ...float64) model.Run {
+	start := t0
+	var jobs []model.Job
+	for i, sd := range steps {
+		end := start.Add(time.Duration(sd+10) * time.Second)
+		sEnd := start.Add(time.Duration(sd) * time.Second)
+		jobs = append(jobs, model.Job{
+			ID: int64(i + 1), Name: "test (" + itoaT(i) + ")", Group: "test", Index: i,
+			Status: model.StatusCompleted, StartedAt: &start, CompletedAt: &end,
+			Steps: []model.Step{{Number: 1, Name: "Run shard " + itoaT(i), StartedAt: &start, CompletedAt: &sEnd}},
+		})
+	}
+	return model.Run{Status: model.StatusCompleted, Jobs: jobs, ObservedAt: start.Add(time.Hour)}
+}
+
+func itoaT(i int) string { return string(rune('0' + i)) }
+
+func TestDominantStepSkipsTrivialAndMerges(t *testing.T) {
+	t.Parallel()
+	run := dominantRun(100, 100, 100)
+	if got := byDetector(detect.Analyze(model.Input{Run: run, Now: run.ObservedAt}, detect.All()), "PAR004"); len(got) != 0 {
+		t.Errorf("steps under the minimum fired: %d findings", len(got))
+	}
+	run = dominantRun(200, 300, 400)
+	got := byDetector(detect.Analyze(model.Input{Run: run, Now: run.ObservedAt}, detect.All()), "PAR004")
+	if len(got) != 1 {
+		t.Fatalf("findings = %d, want 1", len(got))
+	}
+	near(t, "jobs", got[0].Evidence["jobs"].V, 3, 0)
+	near(t, "worst", got[0].Evidence["step_s"].V, 400, 0)
+	near(t, "total", got[0].Evidence["total_step_s"].V, 900, 0)
+}
+
+func TestCacheCostAggregatesAndSkipsMisclassifiedBuild(t *testing.T) {
+	t.Parallel()
+	a := analyzeFixture(t)
+	fs := byDetector(a, "CAC001")
+	if len(fs) != 1 {
+		t.Fatalf("CAC001 findings = %d, want 1", len(fs))
+	}
+	near(t, "jobs", fs[0].Evidence["jobs"].V, 2, 0)
+	near(t, "total", fs[0].Evidence["total_step_s"].V, 68, 0.5)
+	if !strings.Contains(fs[0].Untrusted["jobs"], "deps (true)") || !strings.Contains(fs[0].Untrusted["jobs"], "deps (false)") {
+		t.Errorf("jobs = %q", fs[0].Untrusted["jobs"])
+	}
+}
+
+func TestTimeoutProximityWithoutReportedTimeout(t *testing.T) {
+	t.Parallel()
+	start := t0
+	end := start.Add(1829 * time.Second)
+	run := model.Run{Status: model.StatusCompleted, ObservedAt: end, Jobs: []model.Job{
+		{ID: 1, Name: "portability (macos-15-intel, darwin, 3, 0)", Status: model.StatusCompleted, Conclusion: model.ConclusionTimedOut, StartedAt: &start, CompletedAt: &end},
+		{ID: 2, Name: "fast", Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, StartedAt: &start, CompletedAt: &end},
+	}}
+	got := byDetector(detect.Analyze(model.Input{Run: run, Now: end}, detect.All()), "REL003")
+	if len(got) != 1 || got[0].JobID != 1 || got[0].Severity != model.SeverityHigh {
+		t.Fatalf("REL003 = %+v", got)
+	}
+	near(t, "ratio", got[0].Evidence["ratio"].V, 1, 0)
+	run.Jobs[0].Conclusion = model.ConclusionSuccess
+	if got := byDetector(detect.Analyze(model.Input{Run: run, Now: end}, detect.All()), "REL003"); len(got) != 0 {
+		t.Errorf("a job well under the 360 min default fired: %d", len(got))
+	}
+}
+
+func TestShardSetsUseLatestAttemptOnly(t *testing.T) {
+	t.Parallel()
+	mk := func(id int64, idx int, s float64) model.Job {
+		st := t0
+		en := st.Add(time.Duration(s) * time.Second)
+		return model.Job{ID: id, Name: "portability (macos, " + itoaT(idx) + ")", Group: "portability (macos)", Index: idx, Status: model.StatusCompleted, StartedAt: &st, CompletedAt: &en}
+	}
+	run := model.Run{RunRef: model.RunRef{Attempt: 2}, Status: model.StatusCompleted, ObservedAt: t0.Add(time.Hour), Jobs: []model.Job{
+		mk(1, 0, 1829), mk(2, 1, 490), mk(3, 2, 217),
+		mk(12, 2, 217), mk(11, 1, 490), mk(10, 0, 1456),
+	}}
+	sets := detect.ShardSets(run, run.ObservedAt, detect.DefaultConfig())
+	if len(sets) != 1 || len(sets[0].JobIDs) != 3 {
+		t.Fatalf("sets = %+v", sets)
+	}
+	near(t, "ratio", sets[0].Ratio, 1456/((1456.0+490+217)/3), 0.001)
+	want := []int64{10, 11, 12}
+	for i, id := range sets[0].JobIDs {
+		if id != want[i] {
+			t.Fatalf("job order = %v, want %v", sets[0].JobIDs, want)
+		}
 	}
 }
