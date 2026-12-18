@@ -84,6 +84,21 @@ type Store interface {
 	Close() error
 }
 
+// CacheEntry is one persisted GitHub response or hub snapshot; an Immutable entry is never revalidated.
+type CacheEntry struct {
+	ETag      string    `json:"etag,omitempty"`
+	Next      string    `json:"next,omitempty"`
+	Immutable bool      `json:"immutable,omitempty"`
+	Body      []byte    `json:"body"`
+	At        time.Time `json:"at"`
+}
+
+// Cache persists GitHub responses and hub snapshots by kind and key; a Store may implement it.
+type Cache interface {
+	GetCache(ctx context.Context, kind, key string) (CacheEntry, bool, error)
+	PutCache(ctx context.Context, kind, key string, e CacheEntry) error
+}
+
 // AuditEntry records who did what in server mode.
 type AuditEntry struct {
 	T      time.Time `json:"t"`

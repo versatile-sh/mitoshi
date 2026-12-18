@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const (
@@ -49,9 +51,12 @@ func (e *APIError) Error() string {
 }
 
 type cacheEntry struct {
-	etag string
-	body []byte
-	next string
+	etag      string
+	body      []byte
+	next      string
+	immutable bool
+	fresh     bool
+	at        time.Time
 }
 
 // Client calls the GitHub REST API with ETag caching and rate-limit handling.
@@ -68,6 +73,11 @@ type Client struct {
 	remaining int
 	reset     time.Time
 	poll      time.Duration
+	persist   model.Cache
+	onRead    func(repo string, kind ReadKind)
+	neg       map[string]time.Time
+	inflight  map[string]bool
+	bytes     int
 	blocked   time.Time
 
 	sem    chan struct{}
@@ -270,27 +280,29 @@ func nextLink(h string) string {
 	return ""
 }
 
-func (c *Client) store(key string, e cacheEntry) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if _, ok := c.cache[key]; !ok {
-		if len(c.order) >= cacheLimit {
-			delete(c.cache, c.order[0])
-			c.order = c.order[1:]
-		}
-		c.order = append(c.order, key)
-	}
-	c.cache[key] = e
-}
-
 func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, error) {
 	u, err := c.resolve(path)
 	if err != nil {
 		return nil, "", err
 	}
-	c.mu.Lock()
-	cached, hit := c.cache[u]
-	c.mu.Unlock()
+	if c.negative(u) {
+		c.read(u, ReadCached)
+		return nil, "", &APIError{Status: http.StatusNotFound, Message: "Not Found"}
+	}
+	cached, hit := c.lookup(ctx, u)
+	if hit && cached.immutable {
+		c.read(u, ReadCached)
+		return cached.body, cached.next, nil
+	}
+	if hit && c.metaFresh(u, cached) {
+		c.read(u, ReadCached)
+		return cached.body, cached.next, nil
+	}
+	if hit && !cached.fresh && ctx.Value(modeKey{}) == modeStale {
+		c.read(u, ReadCached)
+		c.revalidate(u)
+		return cached.body, cached.next, nil
+	}
 	etag := ""
 	if hit {
 		etag = cached.etag
@@ -301,9 +313,16 @@ func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, erro
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == http.StatusNotModified && hit {
+		c.read(u, ReadConditional)
+		cached.fresh, cached.at = true, c.now()
+		c.remember(u, cached)
 		return cached.body, cached.next, nil
 	}
+	c.read(u, ReadBilled)
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		if resp.StatusCode == http.StatusNotFound {
+			c.markMissing(u)
+		}
 		return nil, "", c.failure(resp)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
@@ -314,9 +333,12 @@ func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, erro
 		return nil, "", errors.New("github: response too large")
 	}
 	next := nextLink(resp.Header.Get("Link"))
-	if tag := resp.Header.Get("ETag"); tag != "" {
-		c.store(u, cacheEntry{etag: tag, body: body, next: next})
+	tag := resp.Header.Get("ETag")
+	imm := c.immutable(ctx, u, body)
+	if tag != "" || imm {
+		c.save(ctx, u, cacheEntry{etag: tag, body: body, next: next, immutable: imm})
 	}
+	c.markDone(ctx, u, body)
 	return body, next, nil
 }
 
@@ -358,6 +380,7 @@ func (c *Client) Get(ctx context.Context, path string) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
+	c.read(u, ReadBilled)
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		defer func() { _ = resp.Body.Close() }()
 		return nil, c.failure(resp)

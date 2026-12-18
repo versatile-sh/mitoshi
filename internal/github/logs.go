@@ -3,6 +3,7 @@ package github
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -21,6 +22,12 @@ const (
 	readChunk       = 64 << 10
 	errNoLogMessage = "github: reading job log failed"
 )
+
+type logRecord struct {
+	Text         string `json:"text"`
+	SkippedLines int    `json:"skipped_lines,omitempty"`
+	Truncated    bool   `json:"truncated,omitempty"`
+}
 
 type logCache struct {
 	mu    sync.Mutex
@@ -133,6 +140,15 @@ func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, compl
 	if l, ok := d.logs.get(key); ok {
 		return l, nil
 	}
+	if raw, ok := d.c.Saved(ctx, cacheKindLog, d.c.base+"|"+key); ok {
+		var rec logRecord
+		if json.Unmarshal(raw, &rec) == nil {
+			l := model.JobLog{Text: rec.Text, SkippedLines: rec.SkippedLines, Truncated: rec.Truncated}
+			d.logs.put(key, l)
+			d.c.read("/repos/"+repo+"/", ReadCached)
+			return l, nil
+		}
+	}
 	if model.CachedLogsOnly(ctx) {
 		return model.JobLog{}, model.ErrLogNotCached
 	}
@@ -159,5 +175,8 @@ func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, compl
 		return model.JobLog{}, err
 	}
 	d.logs.put(key, l)
+	if raw, err := json.Marshal(logRecord{Text: l.Text, SkippedLines: l.SkippedLines, Truncated: l.Truncated}); err == nil {
+		d.c.Save(ctx, cacheKindLog, d.c.base+"|"+key, raw)
+	}
 	return l, nil
 }

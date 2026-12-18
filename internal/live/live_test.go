@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"sync/atomic"
@@ -509,6 +510,44 @@ func TestListRowsKeepZeroCountsWhenRunIsUnavailable(t *testing.T) {
 	}
 	if rows := p.Runs(repo); len(rows) != 1 || rows[0].JobsTotal != 0 {
 		t.Fatalf("rows %+v", rows)
+	}
+}
+
+type memCache struct {
+	mu sync.Mutex
+	m  map[string]model.CacheEntry
+}
+
+func (c *memCache) GetCache(_ context.Context, kind, key string) (model.CacheEntry, bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.m[kind+"|"+key]
+	return e, ok, nil
+}
+
+func (c *memCache) PutCache(_ context.Context, kind, key string, e model.CacheEntry) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m = map[string]model.CacheEntry{}
+	}
+	c.m[kind+"|"+key] = e
+	return nil
+}
+
+func TestWarmStartServesRunsBeforeAnyCall(t *testing.T) {
+	cache := &memCache{}
+	rows := []model.RunSummary{{RunRef: model.RunRef{Provider: "fake", Repo: "o/r", ID: 1, Attempt: 1}, Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, JobsDone: 2, JobsTotal: 2}}
+	raw, err := json.Marshal(rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = cache.PutCache(context.Background(), kindRuns, "o/r", model.CacheEntry{Body: raw})
+	src := newFakeSource()
+	p := New(Options{Repos: []string{"o/r"}, Source: src, Cache: cache})
+	got := p.Runs("o/r")
+	if len(got) != 1 || got[0].ID != 1 || got[0].JobsTotal != 2 {
+		t.Fatalf("Runs before any call = %+v", got)
 	}
 }
 

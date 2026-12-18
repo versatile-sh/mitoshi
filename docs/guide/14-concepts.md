@@ -46,7 +46,7 @@ The fleet is the set of repositories one Mitoshi follows. `serve` follows the `-
 | Command | `serve`, `watch`, `tui`, `run` | `server` |
 | Who sees it | You, on `127.0.0.1` | People who sign in and have access to a repository |
 | GitHub token | Yours, kept inside the process | A GitHub App, read-only |
-| Storage | Memory, or a directory with `--store file:<dir>` | Memory, a directory or Postgres |
+| Storage | A directory (default `file:$XDG_STATE_HOME/mitoshi/store`), memory or Postgres | Memory, a directory or Postgres |
 | History | Of this machine, while the store lasts | Shared, in storage you run |
 | Audit log | A team server feature | Append-only, with a hash chain |
 
