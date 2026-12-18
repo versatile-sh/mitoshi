@@ -55,11 +55,11 @@ func (o trackObserver) Initialized(name, version, protocol string) {
 
 func (o trackObserver) Called(tool string) { o.t.called(tool) }
 
-func serve(ctx context.Context, in io.Reader, out io.Writer, b backend, version string) error {
+func serve(ctx context.Context, in io.Reader, out io.Writer, b Backend, version string) error {
 	return serveWith(ctx, in, out, b, version, nil)
 }
 
-func serveWith(ctx context.Context, in io.Reader, out io.Writer, b backend, version string, rep Reporter) error {
+func serveWith(ctx context.Context, in io.Reader, out io.Writer, b Backend, version string, rep Reporter) error {
 	s := &server{core: NewCore(b, version), out: json.NewEncoder(out), track: newTracker(time.Now, rep)}
 	defer s.track.close()
 	r := bufio.NewReaderSize(in, 64<<10)
