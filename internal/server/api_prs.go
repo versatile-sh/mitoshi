@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -41,6 +42,16 @@ func (c *ttlCache[V]) get(key string) (V, bool) {
 	return e.v, true
 }
 
+func (c *ttlCache[V]) dropWhere(match func(key string) bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k := range c.m {
+		if match(k) {
+			delete(c.m, k)
+		}
+	}
+}
+
 func (c *ttlCache[V]) put(key string, v V) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -59,6 +70,13 @@ func (c *ttlCache[V]) put(key string, v V) {
 		}
 	}
 	c.m[key] = cacheEntry[V]{v: v, until: c.now().Add(c.ttl)}
+}
+
+func (s *Server) dropPRCache(repo string) {
+	s.prList.dropWhere(func(key string) bool {
+		name, _, _ := strings.Cut(key, "\x00")
+		return strings.EqualFold(name, repo)
+	})
 }
 
 func (s *Server) prSource(repo string) model.PRSource {

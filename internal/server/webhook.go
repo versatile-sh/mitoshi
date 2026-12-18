@@ -90,9 +90,20 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 			s.opt.Auth.PurgeAll()
 		}
 		s.audit(context.WithoutCancel(r.Context()), "github", "webhook."+event, "", "permissions purged")
-	case "workflow_run", "workflow_job", "check_run", "pull_request", "push":
+	case "pull_request":
+		s.pullRequestHook(body)
+	case "workflow_run", "workflow_job", "check_run", "push":
 		s.applyHook(context.WithoutCancel(r.Context()), event, body)
 	}
+}
+
+func (s *Server) pullRequestHook(body []byte) {
+	h, ok := github.ParseHook("pull_request", body, s.now())
+	if !ok || !s.repos.allows(h.Repo) {
+		return
+	}
+	s.dropPRCache(h.Repo)
+	s.deps.Hub.Touch(h.Repo, 0)
 }
 
 type hookApplier interface {
