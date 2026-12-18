@@ -1,0 +1,41 @@
+import { createApi, fetchBaseQuery, type BaseQueryFn } from '@reduxjs/toolkit/query/react'
+import type { RunSummary, RunView, Sample, TrendPoint } from '../model/types'
+import { createTransport, type Transport } from './transport'
+
+let transport: Transport = createTransport('demo')
+
+export const setTransport = (t: Transport): void => {
+  transport = t
+}
+
+export const currentTransport = (): Transport => transport
+
+type Arg = { path: string; params?: Record<string, string | number | undefined> }
+
+const raw = fetchBaseQuery({ baseUrl: './', headers: { accept: 'application/json' } })
+
+const baseQuery: BaseQueryFn<Arg> = (arg, api, extra) => raw(transport.url(arg), api, extra)
+
+export type RunKey = { repo: string; id: number; attempt: number }
+
+export const api = createApi({
+  reducerPath: 'api',
+  baseQuery,
+  keepUnusedDataFor: 120,
+  endpoints: (b) => ({
+    runs: b.query<RunSummary[], { repo: string }>({
+      query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),
+    }),
+    run: b.query<RunView, RunKey>({
+      query: ({ repo, id, attempt }) => ({ path: 'run', params: { repo, id, attempt } }),
+    }),
+    samples: b.query<Sample[], RunKey & { job: number }>({
+      query: ({ repo, id, attempt, job }) => ({ path: 'run/samples', params: { repo, id, attempt, job } }),
+    }),
+    trends: b.query<TrendPoint[], { repo: string; workflow?: string }>({
+      query: ({ repo, workflow }) => ({ path: 'trends', params: { repo, workflow, limit: 30 } }),
+    }),
+  }),
+})
+
+export const { useRunsQuery, useRunQuery, useSamplesQuery, useTrendsQuery } = api

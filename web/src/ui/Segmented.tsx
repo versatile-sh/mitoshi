@@ -1,0 +1,40 @@
+import { useId } from 'react'
+
+export type SegmentedOption<T extends string> = { value: T; label: string }
+
+export type SegmentedProps<T extends string> = {
+  label: string
+  value: T
+  options: SegmentedOption<T>[]
+  onChange: (v: T) => void
+}
+
+export const Segmented = <T extends string>({ label, value, options, onChange }: SegmentedProps<T>) => {
+  const name = useId()
+  const index = Math.max(
+    0,
+    options.findIndex((o) => o.value === value),
+  )
+  return (
+    <div
+      className="segmented"
+      role="radiogroup"
+      aria-label={label}
+      style={{ ['--seg-count' as string]: options.length, ['--seg-index' as string]: index }}
+    >
+      <span className="segmented-thumb" aria-hidden />
+      {options.map((o) => (
+        <label key={o.value} className={o.value === value ? 'segmented-item is-active' : 'segmented-item'}>
+          <input
+            type="radio"
+            name={name}
+            value={o.value}
+            checked={o.value === value}
+            onChange={() => onChange(o.value)}
+          />
+          <span>{o.label}</span>
+        </label>
+      ))}
+    </div>
+  )
+}
