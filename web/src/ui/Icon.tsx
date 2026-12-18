@@ -57,6 +57,8 @@ export type IconName =
   | 'refresh'
   | 'plus'
   | 'filter'
+  | 'chevron'
+  | 'x-circle'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -157,6 +159,13 @@ const paths: Record<IconName, ReactNode> = {
   shield: <path d="M8 2l5 2v4c0 3-2.2 5-5 6-2.8-1-5-3-5-6V4zM5.8 8l1.6 1.6 3-3.2" />,
   star: <path d="M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13l.7-4L2.2 6.3l4-.6z" />,
   menu: <path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" />,
+  chevron: <path d="M6 3.5L10.5 8 6 12.5" />,
+  'x-circle': (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4" />
+    </>
+  ),
   'chevron-right': <path d="M6 3.5L10.5 8 6 12.5" />,
   'chevron-down': <path d="M3.5 6L8 10.5 12.5 6" />,
   selector: <path d="M5 6.5l3-3 3 3M5 9.5l3 3 3-3" />,

@@ -12,24 +12,27 @@ const query = (params: Route['params']): string => {
   return s ? `?${s}` : ''
 }
 
+const demoVariant = (): string =>
+  new URLSearchParams(location.search).get('run') === 'small' ? '-small' : ''
+
 const demoPath = ({ path, params }: Route): string => {
   switch (path) {
     case 'runs':
       return 'demo/runs.json'
     case 'run':
-      return 'demo/run.json'
+      return `demo/run${demoVariant()}.json`
     case 'run/samples':
       return `demo/samples/${params?.job ?? 0}.json`
     case 'run/graph':
-      return 'demo/graph.json'
+      return `demo/graph${demoVariant()}.json`
     case 'run/diagnosis':
-      return 'demo/diagnosis.json'
+      return `demo/diagnosis${demoVariant()}.json`
     case 'run/logs':
       return `demo/logs/${params?.job ?? 0}.txt`
     case 'pr':
       return `demo/pr/${params?.number ?? 0}.json`
     case 'trends':
-      return 'demo/trends.json'
+      return `demo/trends${demoVariant()}.json`
     default:
       return `demo/${path}.json`
   }

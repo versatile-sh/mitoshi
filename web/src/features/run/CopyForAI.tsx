@@ -14,7 +14,13 @@ export const CopyForAI = ({ analysis }: { analysis: Analysis }) => {
     }
   }
   return (
-    <Button variant="primary" icon={copied ? 'check' : 'copy'} onClick={() => void copy()} aria-live="polite">
+    <Button
+      variant="primary"
+      icon={copied ? 'check' : 'copy'}
+      onClick={() => void copy()}
+      aria-live="polite"
+      title="Copy the analysis of this run as JSON, ready to paste into an AI assistant"
+    >
       {copied ? 'Copied' : 'Copy for AI'}
     </Button>
   )

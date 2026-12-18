@@ -1,9 +1,16 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Icon } from './Icon'
 
-export type RowProps = { title: string; meta?: ReactNode; defaultOpen?: boolean; children: ReactNode }
+export type RowProps = {
+  title: string
+  meta?: ReactNode
+  count?: number | undefined
+  hint?: string | undefined
+  defaultOpen?: boolean
+  children: ReactNode
+}
 
-export const Row = ({ title, meta, defaultOpen = true, children }: RowProps) => {
+export const Row = ({ title, meta, count, hint, defaultOpen = true, children }: RowProps) => {
   const [open, setOpen] = useState(defaultOpen)
   const bodyId = useId()
   return (
@@ -17,6 +24,8 @@ export const Row = ({ title, meta, defaultOpen = true, children }: RowProps) => 
       >
         <Icon name={open ? 'chevron-down' : 'chevron-right'} />
         <span className="panel-row-title">{title}</span>
+        {count ? <span className="row-count mono">{count}</span> : null}
+        {hint ? <span className="row-hint">{hint}</span> : null}
         {meta ? <span className="cell-meta">{meta}</span> : null}
       </button>
       <div id={bodyId} className="panel-row-body" hidden={!open}>
