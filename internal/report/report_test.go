@@ -226,3 +226,18 @@ func TestHasAtLeast(t *testing.T) {
 		t.Error("low must meet low")
 	}
 }
+
+type countNotifier struct{ sent int }
+
+func (c *countNotifier) Send(context.Context, model.RunView) { c.sent++ }
+
+func TestExecuteSendsTheRunToNotifierOnce(t *testing.T) {
+	t.Parallel()
+	c := &countNotifier{}
+	if err := execute(context.Background(), options{format: "json", notify: c}, "o/r", 1, 1, fakeViewer{view: syntheticView()}, nil, "", &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	if c.sent != 1 {
+		t.Fatalf("notifier sends = %d, want 1", c.sent)
+	}
+}
