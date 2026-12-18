@@ -34,11 +34,25 @@ export const groups: Group[] = [
     ],
   },
   {
+    id: 'concepts',
+    title: 'Concepts',
+    entries: [
+      { slug: 'concepts', source: 'docs/guide/14-concepts.md', description: 'Runs, jobs, steps, samples, findings, insights, fleet and repository scope, local and team, polling and webhooks.' },
+    ],
+  },
+  {
     id: 'deploy',
     title: 'Deploy and operate',
     entries: [
       { slug: 'deploy', source: 'docs/DEPLOY.md', title: 'Deploy Mitoshi', description: 'Run Mitoshi locally, on one host with Postgres, or on Kubernetes with Helm, with configuration and prerequisites.' },
       { slug: 'team-server', source: 'docs/guide/06-team-server.md', description: 'Run one shared Mitoshi for a team: webhooks, a read-only GitHub App, storage, sign-in and the audit log.' },
+    ],
+  },
+  {
+    id: 'agents',
+    title: 'Agents',
+    entries: [
+      { slug: 'agents-and-mcp', source: 'docs/guide/15-agents.md', description: 'The read-only MCP tools, how to register the server in Claude Code, Claude Desktop, Cursor and VS Code, the setup skill and the setup prompt.' },
     ],
   },
   {
@@ -72,6 +86,13 @@ export const groups: Group[] = [
       { slug: 'dependencies', source: 'docs/DEPENDENCIES.md', description: 'The reviewed direct dependencies of the application and how the release SBOMs cover the rest.' },
     ],
   },
+  {
+    id: 'releases',
+    title: 'Releases',
+    entries: [
+      { slug: 'releases', source: 'docs/guide/16-releases.md', description: 'No release is published yet: install from source today, and what a release will carry and how you verify it.' },
+    ],
+  },
 ];
 
 /** The site route of one page. */
@@ -98,4 +119,7 @@ export const docRoutes = {
   schema: '/docs/config/schema',
   api: '/docs/reference/api',
   troubleshooting: '/docs/start/troubleshooting',
+  concepts: '/docs/concepts/concepts',
+  agents: '/docs/agents/agents-and-mcp',
+  releases: '/docs/releases/releases',
 } as const;

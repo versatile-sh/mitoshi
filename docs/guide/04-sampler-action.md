@@ -1,6 +1,6 @@
 # The sampler action
 
-Polling shows durations. The sampler adds what the runner did: CPU, memory, disk, network, pressure, the heaviest processes per step and, for supported test runners, live test progress. It samples every 2 s, costs about 0.5 to 1% of one core and under 20 MB, and never fails the job.
+Polling shows durations. The sampler adds what the runner did: CPU, memory, disk, network, pressure, the heaviest processes per step and, for supported test runners, live test progress. It samples every 2 s. Its own CPU time and peak memory are recorded with each sample, so you can read what it cost on your runners. By design, the sampler command exits 0 on its own errors, so a sampler fault does not fail the step.
 
 ## Add it to a workflow
 

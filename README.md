@@ -170,7 +170,7 @@ steps:
       command: stop
 ```
 
-The sampler costs under 1% of one core and under 20 MB, and never fails the job. Without the `stop` step the live relay still works but the job summary and the artifact are not written. `checks: write` and `relay: checkrun` publish the live series as a check run; without them you get the summary and the artifact. `setup-go: "true"` builds the sampler from source and is only needed in a job without Go: once a release exists, set `version: X.Y.Z` to download, verify and cache the prebuilt binary instead. Every input, relay and permission: [action/README.md](action/README.md).
+The sampler records its own CPU time and peak memory with each sample (the `Sampler overhead` row of the job summary), so its cost is read on your runners; no overhead figure is published until the benchmark of [docs/E2E.md](docs/E2E.md) has run. By design the sampler command exits 0 on its own errors. Without the `stop` step the live relay still works but the job summary and the artifact are not written. `checks: write` and `relay: checkrun` publish the live series as a check run; without them you get the summary and the artifact. `setup-go: "true"` builds the sampler from source and is only needed in a job without Go: once a release exists, set `version: X.Y.Z` to download, verify and cache the prebuilt binary instead. Every input, relay and permission: [action/README.md](action/README.md).
 
 <a id="deploy"></a>
 

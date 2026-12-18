@@ -55,4 +55,4 @@ The schema reference is built from `docs/config.schema.json`.
 
 ## Not written yet
 
-The site covers the guides and reference documents that exist in the repository. Pages planned beyond them (concepts, agent guides, release notes, more task guides) are not written, and the sidebar does not link them.
+The site covers the guides and reference documents that exist in the repository. The concepts, agents and releases pages are written (`docs/guide/14` to `16`). Pages planned beyond them (more task guides, a changelog once a release exists) are not written, and the sidebar does not link them.

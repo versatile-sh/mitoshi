@@ -7,7 +7,7 @@
 
 # Mitoshi sampler
 
-Samples the runner for the whole job (CPU, memory, disk, network, pressure, test progress) every 2 s, costs under 1% of one core and under 20 MB, and never fails the job.
+Samples the runner for the whole job (CPU, memory, disk, network, pressure, test progress) every 2 s and records its own CPU time and peak memory. By design it exits 0 on its own errors, so a sampler fault does not fail the step.
 
 ```yaml
 permissions:
@@ -62,4 +62,4 @@ The sampler reads counters, the name of each process and its memory. It never re
 
 ## Cost
 
-The sampler adds no wall time after start except the one-time download (a few MB) or build; with the cache hit it adds none. While it runs it reads `/proc` every interval: about 0.5 to 1% of one core and under 20 MB at 2 s. Each sample records `overhead` (its own CPU-seconds and peak RSS), and the job summary shows it as the `Sampler overhead` row so the cost is measured on your runners, not assumed.
+The sampler adds no wall time after start except the one-time download (a few MB) or build; with the cache hit it adds none. While it runs it reads `/proc` every interval. No overhead figure is published yet: the benchmark of `docs/E2E.md` (`e2e-overhead`) has not produced a measured result. Each sample records `overhead` (its own CPU-seconds and peak RSS), and the job summary shows it as the `Sampler overhead` row so the cost is measured on your runners, not assumed.
