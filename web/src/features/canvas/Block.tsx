@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { bytes, duration } from '../../lib/format'
 import type { Saturation, Severity } from '../../model/types'
 import { Badge, Icon, Meter, StatusIcon, statusLook, type Tone } from '../../ui'
@@ -91,11 +92,15 @@ export const satHint: Record<Exclude<Saturation, ''>, string> = {
 
 const started = (s: NodeStats): boolean => s.status === 'in_progress' || s.status === 'completed'
 
-export const ariaOf = (title: string, s: NodeStats, parent = ''): string => {
+const parentLabel = (parent: string): string => (parent === 'workflow' ? 'run' : parent)
+
+export const ariaOf = (title: string, s: NodeStats, parent = '', critical = false): string => {
   const look = statusLook(s.status, s.conclusion)
   const pct = s.status === 'in_progress' && s.pct !== null ? ` ${Math.round(s.pct)}%` : ''
   const parts = [`${title}, ${look.label}${pct}, ${duration(s.duration_s)}`]
-  if (s.share !== null && parent) parts.push(`${Math.round(s.share)}% of the ${parent}`)
+  if (s.share !== null && parent) parts.push(`${Math.round(s.share)}% of the ${parentLabel(parent)}`)
+  if (s.queue_s > 0 && parent === 'workflow') parts.push(`queued ${duration(s.queue_s)}`)
+  if (critical) parts.push('on the critical path')
   if (s.cpu_avg !== null) parts.push(`cpu ${Math.round(s.cpu_avg)}%`)
   if (s.mem_pct !== null)
     parts.push(`memory ${s.mem_kind === 'avg' ? 'average' : 'peak'} ${Math.round(s.mem_pct)}%`)
@@ -116,11 +121,36 @@ export type BlockProps = {
   open: boolean
   expandable: boolean
   focusable: boolean
+  critical: boolean
   parent: string
-  onActivate: () => void
-  onFindings: () => void
+  onActivate: (id: string) => void
+  onFindings: (id: string) => void
   onHover: (id: string | null) => void
 }
+
+const sameRect = (a: Rect, b: Rect): boolean => a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h
+
+const sameStats = (a: NodeStats, b: NodeStats): boolean => {
+  const x = Object.values(a)
+  const y = Object.values(b)
+  return x.length === y.length && x.every((v, i) => Object.is(v, y[i]))
+}
+
+const sameBlock = (a: BlockProps, b: BlockProps): boolean =>
+  a.id === b.id &&
+  a.kind === b.kind &&
+  a.title === b.title &&
+  a.selected === b.selected &&
+  a.open === b.open &&
+  a.expandable === b.expandable &&
+  a.focusable === b.focusable &&
+  a.critical === b.critical &&
+  a.parent === b.parent &&
+  a.onActivate === b.onActivate &&
+  a.onFindings === b.onFindings &&
+  a.onHover === b.onHover &&
+  sameRect(a.rect, b.rect) &&
+  sameStats(a.stats, b.stats)
 
 export const place = (r: Rect) => ({
   transform: `translate(${r.x}px, ${r.y}px)`,
@@ -128,7 +158,7 @@ export const place = (r: Rect) => ({
   blockSize: r.h,
 })
 
-export const Block = ({
+const BlockView = ({
   kind,
   id,
   rect,
@@ -138,6 +168,7 @@ export const Block = ({
   open,
   expandable,
   focusable,
+  critical,
   parent,
   onActivate,
   onFindings,
@@ -146,7 +177,14 @@ export const Block = ({
   const state = stateOf(stats)
   const group = kind === 'group'
   const running = state === 'running'
-  const cls = ['cv-node', `is-${state}`, `is-${kind}`, selected ? 'is-selected' : '', open ? 'is-open' : '']
+  const cls = [
+    'cv-node',
+    `is-${state}`,
+    `is-${kind}`,
+    selected ? 'is-selected' : '',
+    open ? 'is-open' : '',
+    critical ? 'is-critical' : '',
+  ]
     .filter(Boolean)
     .join(' ')
   const sat = stats.saturation === '' ? null : stats.saturation
@@ -169,8 +207,8 @@ export const Block = ({
         aria-pressed={group || expandable ? undefined : selected}
         aria-expanded={expandState}
         aria-current={selected ? 'true' : undefined}
-        aria-label={ariaOf(title, stats, parent)}
-        onClick={onActivate}
+        aria-label={ariaOf(title, stats, parent, critical)}
+        onClick={() => onActivate(id)}
       />
       {group ? (
         <>
@@ -181,6 +219,9 @@ export const Block = ({
       <span className="cv-top">
         <StatusIcon status={stats.status} conclusion={stats.conclusion} size={16} />
         <span className="cv-title">{title}</span>
+        {critical ? (
+          <span className="crit" title="On the critical path: these jobs set when the run ends" />
+        ) : null}
         {running && stats.pct !== null ? <Ring pct={stats.pct} /> : null}
         {expandable ? (
           <span className="cv-chev" aria-hidden>
@@ -191,9 +232,18 @@ export const Block = ({
       <span className="cv-mid mono">
         <span className="cv-dur">{duration(stats.duration_s)}</span>
         {stats.share !== null ? (
-          <span className="cv-share" aria-hidden>
-            <span style={{ inlineSize: `${Math.max(2, stats.share)}%` }} />
-          </span>
+          <>
+            <span className="cv-share" aria-hidden>
+              <span style={{ inlineSize: `${Math.max(2, stats.share)}%` }} />
+            </span>
+            <span
+              className="cv-pct"
+              title={`${Math.round(stats.share)}% of the ${parentLabel(parent)}`}
+              aria-hidden
+            >
+              {Math.round(stats.share)}%
+            </span>
+          </>
         ) : (
           <span className="cv-share-gap" />
         )}
@@ -209,7 +259,7 @@ export const Block = ({
             type="button"
             className="cv-find-btn"
             aria-label={`${stats.findings} findings, top ${stats.top_severity}. Open them in the panel`}
-            onClick={onFindings}
+            onClick={() => onFindings(id)}
           >
             <Badge tone={severityTone[stats.top_severity]} title={`${stats.findings} ${stats.top_severity}`}>
               {stats.findings} {severityShort[stats.top_severity]}
@@ -237,20 +287,27 @@ export const Block = ({
           {started(stats) ? 'no samples' : 'not started'}
         </span>
       )}
-      {disk ? (
-        <span
-          className="cv-disk mono"
-          title={`Disk read ${bytes(stats.disk_read)}, written ${bytes(stats.disk_write)}`}
-        >
-          <Icon name="disk" size={10} />
-          {bytes(stats.disk_read)} read · {bytes(stats.disk_write)} written
-        </span>
-      ) : (
-        <span className="cv-disk" aria-hidden />
-      )}
+      <span className="cv-meta mono">
+        {stats.queue_s > 0 && kind !== 'step' ? (
+          <span className="cv-queue" title={`Queued ${duration(stats.queue_s)} before a runner picked it up`}>
+            queued {duration(stats.queue_s)}
+          </span>
+        ) : null}
+        {disk ? (
+          <span
+            className="cv-disk"
+            title={`Disk read ${bytes(stats.disk_read)}, written ${bytes(stats.disk_write)}`}
+          >
+            <Icon name="disk" size={10} />
+            {bytes(stats.disk_read)} / {bytes(stats.disk_write)}
+          </span>
+        ) : null}
+      </span>
     </div>
   )
 }
+
+export const Block = memo(BlockView, sameBlock)
 
 export type FoldBlockProps = {
   id: string
@@ -259,20 +316,21 @@ export type FoldBlockProps = {
   total: number
   focusable: boolean
   selected: boolean
-  onOpen: () => void
+  onOpen: (id: string) => void
   onHover: (id: string | null) => void
 }
 
-export const FoldBlock = ({
-  id,
-  rect,
-  count,
-  total,
-  focusable,
-  selected,
-  onOpen,
-  onHover,
-}: FoldBlockProps) => (
+const sameFold = (a: FoldBlockProps, b: FoldBlockProps): boolean =>
+  a.id === b.id &&
+  a.count === b.count &&
+  a.total === b.total &&
+  a.focusable === b.focusable &&
+  a.selected === b.selected &&
+  a.onOpen === b.onOpen &&
+  a.onHover === b.onHover &&
+  sameRect(a.rect, b.rect)
+
+const FoldView = ({ id, rect, count, total, focusable, selected, onOpen, onHover }: FoldBlockProps) => (
   <div
     className={`cv-node is-fold${selected ? ' is-selected' : ''}`}
     data-cv-node={id}
@@ -288,9 +346,11 @@ export const FoldBlock = ({
       tabIndex={focusable ? 0 : -1}
       aria-expanded={false}
       aria-label={`Show ${count} quick steps, ${duration(total)} together`}
-      onClick={onOpen}
+      onClick={() => onOpen(id)}
     />
     <span className="cv-fold-title">{count} quick steps</span>
     <span className="cv-fold-meta mono">{duration(total)} together</span>
   </div>
 )
+
+export const FoldBlock = memo(FoldView, sameFold)

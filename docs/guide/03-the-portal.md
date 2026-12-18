@@ -32,7 +32,7 @@ Open a run from Pipelines. The header shows title, workflow, branch, elapsed tim
 | Tab | Content |
 |---|---|
 | **Summary** | Stat panels: wall time, queue, runner time and billed minutes (hosted list price, rounded up per job); with samples, CPU average and p95, memory peak, disk I/O wait and pressure; the job list; the top insights, worst first, each with now, ideal and the action. A button copies the analysis as JSON for an AI assistant |
-| **Pipeline** | A timeline of jobs scaled to time (queue optional), or the **canvas**: jobs as nodes joined by `needs:` edges in lanes, with the critical path marked |
+| **Pipeline** | The **canvas** by default, or a timeline of jobs scaled to time (queue optional): jobs as nodes joined by `needs:` edges, flowing left to right or top to bottom, with the critical path marked. Each node shows status, duration, queue, share of the run, CPU and memory when samples exist, saturation and findings; open a job to see its steps with time bars. `Open canvas` in the run header, and the canvas icon on every run row, land here. Drag or hold `space` and drag to pan, scroll or pinch to zoom, `+` `-` zoom, `0` fits, `1` is 100%, arrows move between nodes, `f` toggles full screen and `esc` leaves it. The selected job and step are in the address |
 | **Jobs** | The job list on the left; on the right the steps with duration, percent of the job, progress, trend delta against history, saturation tag and, with samples, the footprint per step |
 | **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |

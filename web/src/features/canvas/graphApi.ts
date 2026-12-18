@@ -7,6 +7,8 @@ const graphApi = api.injectEndpoints({
   endpoints: (b) => ({
     graph: b.query<PipelineGraph, GraphKey>({
       query: ({ repo, id, attempt, rev }) => ({ path: 'run/graph', params: { repo, id, attempt, rev } }),
+      serializeQueryArgs: ({ queryArgs: { repo, id, attempt } }) => `graph(${repo}/${id}/${attempt})`,
+      forceRefetch: ({ currentArg, previousArg }) => currentArg?.rev !== previousArg?.rev,
       transformResponse: (r: unknown) => (isPipelineGraph(r) ? r : emptyGraph),
     }),
   }),

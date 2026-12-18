@@ -1,0 +1,15 @@
+.col-act {
+  inline-size: 2.75rem;
+  text-align: end;
+  white-space: nowrap;
+}
+.cv-open.is-on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+@media (max-width: 48rem) {
+  .runs-table .col-act {
+    grid-column: -2 / -1;
+    justify-self: end;
+  }
+}

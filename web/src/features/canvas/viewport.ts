@@ -4,8 +4,9 @@ export type Transform = { x: number; y: number; k: number }
 export type Size = { w: number; h: number }
 export type Bounds = { width: number; height: number }
 
-export const MIN_K = 0.25
-export const MAX_K = 2
+export const MIN_K = 0.1
+export const MAX_K = 2.5
+export const ZOOM_STEP = 1.2
 
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
 
@@ -20,6 +21,9 @@ export const zoomAt = (t: Transform, factor: number, cx: number, cy: number): Tr
   const f = k / t.k
   return { k, x: cx - (cx - t.x) * f, y: cy - (cy - t.y) * f }
 }
+
+export const zoomTo = (t: Transform, k: number, cx: number, cy: number): Transform =>
+  zoomAt(t, k / t.k, cx, cy)
 
 export const panBy = (t: Transform, dx: number, dy: number): Transform => ({ ...t, x: t.x + dx, y: t.y + dy })
 
