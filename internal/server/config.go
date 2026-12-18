@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/ai/policy"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
 	"github.com/versatile-sh/mitoshi/internal/config"
 )
 
@@ -39,7 +41,7 @@ type Config struct {
 	Policy         *Policy         `json:"policy,omitempty"`
 	ActionsConfig  string          `json:"actions_config"`
 	Platform       PlatformConfig  `json:"platform"`
-	AI             AIConfig        `json:"ai"`
+	AI             policy.Operator `json:"ai"`
 }
 
 // SessionConfig bounds browser sessions; a zero value keeps the default of 12 hours absolute and no idle limit.
@@ -199,6 +201,10 @@ func ParseConfig(r io.Reader) (Config, error) {
 	if c.Auth.Providers, err = ExpandProviders(c.Auth.Providers); err != nil {
 		return Config{}, err
 	}
+	builtin.Register()
+	if err := c.AI.Normalize(); err != nil {
+		return Config{}, err
+	}
 	return c, c.validate()
 }
 
@@ -275,9 +281,6 @@ func (c Config) validate() error {
 		return err
 	}
 	if err := c.Platform.validate(c.Store); err != nil {
-		return err
-	}
-	if err := c.AI.validate(); err != nil {
 		return err
 	}
 	if c.RetentionDays.Samples < 1 || c.RetentionDays.Analyses < 1 {

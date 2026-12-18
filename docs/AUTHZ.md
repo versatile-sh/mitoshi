@@ -55,8 +55,8 @@ Email is used by the policy only when the token carries `email_verified: true`. 
 | Role | Actions |
 | --- | --- |
 | `viewer` | `read_runs`, `read_samples`, `read_analysis` |
-| `maintainer` | viewer plus `export` |
-| `admin` | maintainer plus `admin_audit`, `admin_access` and `admin_settings` |
+| `maintainer` | viewer plus `export` and `use_ai` |
+| `admin` | maintainer plus `admin_audit`, `admin_access`, `admin_settings` and `admin_ai` |
 | `auditor` | `admin_audit` only |
 
 The role `admin` also grants `admin_settings` (`PATCH /api/settings`, token rotation, cache clear).
@@ -154,6 +154,8 @@ Every route the team server registers, what it requires and who gets through. "S
 | `export` | `maintainer`, `admin` |
 | `admin_audit` | `auditor`, `admin` |
 | `admin_access`, `admin_settings` | `admin` |
+| `use_ai` | `maintainer`, `admin` |
+| `admin_ai` | `admin` |
 
 **Repository scope** is the intersection of four checks, all on every request: the server allowlist (`repos`), the person's own GitHub read permission, the policy rules (owners, repository globs, topics, visibility, groups) and the repository globs of the person's binding grants. Any failure answers `404`. Admin routes check the action against each tenant (repository owner and `_system`) and pass when one allows it.
 
@@ -173,6 +175,8 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/alerting`, `/api/setup`, `/api/retention` | session | none | none | no |
 | `GET /api/settings`, `/api/integrations` | session, linked | `admin_settings` | none | decisions |
 | `PATCH /api/settings`, `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear` | session, linked, same-origin, JSON | `admin_settings` | none | yes, with digests |
+| `GET /api/admin/ai` | session, linked | `admin_ai` | one tenant (`?tenant=`, implied when only one is allowed) | decisions |
+| `PUT /api/admin/ai` | session, linked, same-origin, JSON | `admin_ai` | one tenant | yes, `ai.settings.update` with digests; fails when the audit row cannot be written |
 | `GET /api/admin/audit`, `/api/admin/audit/verify` | session | `admin_audit` | tenants the person may audit | decisions |
 | `GET /api/admin/audit/export` | session | `admin_audit` and `export` | tenants the person may audit | yes |
 | `GET /api/admin/policy/rules`, `/api/admin/compliance` | session | `admin_audit` | none | decisions |

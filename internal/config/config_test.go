@@ -86,6 +86,7 @@ func TestErrorsNameTheFileAndTheLine(t *testing.T) {
 		line      int
 		want      string
 	}{
+		{"ai block is operator only", "thresholds: {}\nai:\n  enabled: true\n", 2, `unknown key "ai"`},
 		{"unknown top key", "thresholds: {}\nrulez: []\n", 2, `unknown key "rulez"`},
 		{"unknown nested key", "rules:\n  - id: ORG001\n    title: t\n    severity: low\n    when:\n      step_name: a\n      nope: 1\n", 7, `unknown key "nope" in when`},
 		{"url in sink", "sinks:\n  - type: slack\n    url: https://hooks.slack.com/x\n    on: [failure]\n", 3, "url_env"},
