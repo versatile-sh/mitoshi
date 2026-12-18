@@ -1,0 +1,250 @@
+package detect
+
+import (
+	"math"
+	"math/bits"
+	"sort"
+	"time"
+
+	"github.com/versatile-sh/versatile-actions/internal/model"
+)
+
+const (
+	regMinHistory  = 5
+	regTestHistory = 15
+	regTestRecent  = 5
+	regAlpha       = 0.05
+)
+
+type histPoint struct {
+	t time.Time
+	v float64
+}
+
+type regTarget struct {
+	job      model.Job
+	step     *model.Step
+	cur      float64
+	hist     []histPoint
+	med      float64
+	p        float64
+	padj     float64
+	tested   bool
+	gatePass bool
+}
+
+type regression struct{}
+
+func (regression) ID() string { return "REG001" }
+
+func (regression) Needs() []string { return []string{"jobs", "history"} }
+
+func comparableRuns(in model.Input) []model.Run {
+	var out []model.Run
+	for _, hr := range in.History {
+		if hr.Status != model.StatusCompleted || hr.RunRef == in.Run.RunRef {
+			continue
+		}
+		if in.Run.Workflow != "" && hr.Workflow != "" && hr.Workflow != in.Run.Workflow {
+			continue
+		}
+		out = append(out, hr)
+	}
+	return out
+}
+
+func historyIndex(in model.Input) (jobs, steps map[string][]histPoint) {
+	jobs, steps = map[string][]histPoint{}, map[string][]histPoint{}
+	for _, hr := range comparableRuns(in) {
+		seenJob := map[string]bool{}
+		for _, j := range hr.Jobs {
+			if j.Status != model.StatusCompleted || j.Conclusion != model.ConclusionSuccess || seenJob[j.Name] {
+				continue
+			}
+			seenJob[j.Name] = true
+			if d := JobDurationS(j, time.Time{}); d > 0 {
+				jobs[j.Name] = append(jobs[j.Name], histPoint{hr.CreatedAt, d})
+			}
+			seenStep := map[string]bool{}
+			for _, s := range j.Steps {
+				if s.Status != model.StatusCompleted || s.Conclusion != model.ConclusionSuccess || seenStep[s.Name] {
+					continue
+				}
+				seenStep[s.Name] = true
+				if d := StepDurationS(s, time.Time{}); d > 0 {
+					k := j.Name + "\x00" + s.Name
+					steps[k] = append(steps[k], histPoint{hr.CreatedAt, d})
+				}
+			}
+		}
+	}
+	for _, m := range []map[string][]histPoint{jobs, steps} {
+		for k := range m {
+			v := m[k]
+			sort.SliceStable(v, func(a, b int) bool { return v[a].t.Before(v[b].t) })
+		}
+	}
+	return jobs, steps
+}
+
+func permutationP(series []float64) float64 {
+	n := len(series)
+	obs := mean(series[n-regTestRecent:]) - mean(series[:n-regTestRecent])
+	total, hits := 0, 0
+	for mask := 0; mask < 1<<n; mask++ {
+		if bits.OnesCount(uint(mask)) != regTestRecent {
+			continue
+		}
+		var recent, rest float64
+		for i, v := range series {
+			if mask>>i&1 == 1 {
+				recent += v
+			} else {
+				rest += v
+			}
+		}
+		stat := recent/regTestRecent - rest/float64(n-regTestRecent)
+		total++
+		if stat >= obs-1e-9 {
+			hits++
+		}
+	}
+	return float64(hits) / float64(total)
+}
+
+func holm(ts []*regTarget) {
+	var tested []*regTarget
+	for _, t := range ts {
+		if t.tested {
+			tested = append(tested, t)
+		}
+	}
+	sort.SliceStable(tested, func(a, b int) bool { return tested[a].p < tested[b].p })
+	running := 0.0
+	for i, t := range tested {
+		running = math.Max(running, float64(len(tested)-i)*t.p)
+		t.padj = math.Min(1, running)
+	}
+}
+
+func (regression) Detect(in model.Input) []model.Finding {
+	now := Clock(in)
+	cfg := Resolve(in.Config)
+	jobHist, stepHist := historyIndex(in)
+	var targets []*regTarget
+	consider := func(j model.Job, s *model.Step, cur float64, hist []histPoint) {
+		if len(hist) < regMinHistory || cur <= 0 {
+			return
+		}
+		vals := make([]float64, len(hist))
+		for i, h := range hist {
+			vals[i] = h.v
+		}
+		t := &regTarget{job: j, step: s, cur: cur, hist: hist, med: Median(vals)}
+		delta := cur - t.med
+		t.gatePass = t.med > 0 && delta >= cfg.RegressionMinS && delta/t.med*100 >= cfg.RegressionPct
+		if len(hist) >= regTestHistory {
+			series := append(append([]float64(nil), vals...), cur)
+			t.p = permutationP(series[len(series)-regTestHistory:])
+			t.tested = true
+		}
+		targets = append(targets, t)
+	}
+	for _, j := range in.Run.Jobs {
+		if j.StartedAt == nil || skippedJob(j) || j.Conclusion == model.ConclusionCancelled {
+			continue
+		}
+		consider(j, nil, JobDurationS(j, now), jobHist[j.Name])
+		for i := range j.Steps {
+			s := j.Steps[i]
+			if s.StartedAt == nil || s.Conclusion == model.ConclusionSkipped || s.Conclusion == model.ConclusionCancelled {
+				continue
+			}
+			consider(j, &s, StepDurationS(s, now), stepHist[j.Name+"\x00"+s.Name])
+		}
+	}
+	holm(targets)
+	var out []model.Finding
+	for _, t := range targets {
+		if !t.gatePass || (t.tested && t.padj >= regAlpha) {
+			continue
+		}
+		out = append(out, regFinding(in, t))
+	}
+	return out
+}
+
+func regFinding(in model.Input, t *regTarget) model.Finding {
+	delta := t.cur - t.med
+	pct := delta / t.med * 100
+	sev := model.SeverityLow
+	switch {
+	case pct >= 100:
+		sev = model.SeverityHigh
+	case pct >= 50:
+		sev = model.SeverityMedium
+	}
+	conf, kind, target := "medium", "job", jobTarget(t.job)
+	if t.tested {
+		conf = "high"
+	}
+	if t.step != nil {
+		kind, target = "step", stepTarget(t.job, *t.step)
+	}
+	f := newFinding(in, "REG001", target, f0(pct)+"% slower than the history median", sev, conf)
+	f.JobID = t.job.ID
+	f.Vs = "history median of " + itoa(len(t.hist)) + " runs (" + f0(t.med) + " s)"
+	f.Evidence["current_s"] = metric(t.cur, "s")
+	f.Evidence["median_s"] = metric(t.med, "s")
+	f.Evidence["delta_s"] = metric(delta, "s")
+	f.Evidence["delta_pct"] = metric(pct, "pct")
+	f.Evidence["history_runs"] = metric(float64(len(t.hist)), "count")
+	if t.tested {
+		f.Evidence["p"] = model.Metric{V: t.p, U: "ratio"}
+		f.Evidence["p_holm"] = model.Metric{V: t.padj, U: "ratio"}
+	}
+	f.Baseline = &model.Baseline{Metric: kind + "_duration", Statistic: "median", Value: round2(t.med), Unit: "s", N: len(t.hist), Cohort: "same " + kind + " name in earlier successful runs"}
+	f.Savings = model.Savings{Seconds: ptr(round2(delta)), Method: "return to the history median"}
+	f.Action = model.Action{Kind: "investigate_regression", Text: "Compare this run with an earlier one to find what made it slower."}
+	f.Untrusted = map[string]string{"job": t.job.Name}
+	if t.step != nil {
+		f.Step = t.step.Number
+		f.Untrusted["step"] = t.step.Name
+	}
+	return f
+}
+
+// History holds the durations in seconds of earlier comparable runs, oldest first: whole runs, jobs by name and steps by StepKey.
+type History struct {
+	Runs  []float64
+	Jobs  map[string][]float64
+	Steps map[string][]float64
+}
+
+// StepKey is the key of History.Steps for a step of a named job.
+func StepKey(job, step string) string { return job + "\x00" + step }
+
+// HistoryDurations extracts from in.History the durations of earlier completed runs of the same workflow;
+// jobs and steps count only when they succeeded.
+func HistoryDurations(in model.Input) History {
+	h := History{Jobs: map[string][]float64{}, Steps: map[string][]float64{}}
+	runs := comparableRuns(in)
+	sort.SliceStable(runs, func(a, b int) bool { return runs[a].CreatedAt.Before(runs[b].CreatedAt) })
+	for _, r := range runs {
+		if w := RunEnd(r, time.Time{}).Sub(RunStart(r)).Seconds(); w > 0 {
+			h.Runs = append(h.Runs, w)
+		}
+	}
+	jobs, steps := historyIndex(in)
+	for k, ps := range jobs {
+		for _, p := range ps {
+			h.Jobs[k] = append(h.Jobs[k], p.v)
+		}
+	}
+	for k, ps := range steps {
+		for _, p := range ps {
+			h.Steps[k] = append(h.Steps[k], p.v)
+		}
+	}
+	return h
+}

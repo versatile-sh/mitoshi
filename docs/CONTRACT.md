@@ -10,7 +10,7 @@ How the packages of versatile-actions fit together. Change this file in the same
 | `internal/github` | The GitHub REST client, the `model.Source` for GitHub, conversion from API JSON to `model.Run`, webhook HMAC verification, GitHub App JWT and installation tokens, token discovery | `model` |
 | `internal/live` | The adaptive poller, the per-run state with a monotonic revision and the event fan-out used by SSE | `model`, `engine` |
 | `internal/detect` | Every detector and `detect.All()`; the default `model.Config` and the price table | `model` |
-| `internal/view` | `view.Build(in model.Input, findings []model.Finding) model.RunView`: job and step durations, % of job, progress level, footprint per step, trends against history, shard sets, critical path | `model` |
+| `internal/view` | `view.Build(in model.Input, findings []model.Finding) model.RunView`: job and step durations, % of job, progress level, footprint per step, trends against history, shard sets, critical path | `model`, `detect` |
 | `internal/engine` | `Engine.View` and `Engine.Summary`, joining source, samples, detectors and view | `model`, `detect`, `view` |
 | `internal/sampler` | The runner sampler (`sample` command) for Linux, macOS and Windows, its wire format, the check-run relay, the OTLP/HTTP push, the artifact file, and the `model.SampleSource` that reads samples back from GitHub | `model`, `github`, `progress` |
 | `internal/progress` | Test-runner adapters that turn `go test -json`, vtc and JUnit output into `model.TestProgress` | `model` |

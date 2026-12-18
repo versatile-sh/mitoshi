@@ -3,11 +3,22 @@ package engine
 
 import (
 	"context"
-	"errors"
+	"math"
+	"sync"
 	"time"
 
+	"github.com/versatile-sh/versatile-actions/internal/detect"
 	"github.com/versatile-sh/versatile-actions/internal/model"
+	"github.com/versatile-sh/versatile-actions/internal/view"
 )
+
+var severityRank = map[string]int{
+	model.SeverityCritical: 0,
+	model.SeverityHigh:     1,
+	model.SeverityMedium:   2,
+	model.SeverityLow:      3,
+	model.SeverityInfo:     4,
+}
 
 // Engine computes run views; every field but Source may be nil or zero.
 type Engine struct {
@@ -17,19 +28,95 @@ type Engine struct {
 	Store     model.Store
 	Config    model.Config
 	Now       func() time.Time
+
+	latest sync.Map
+}
+
+func (e *Engine) now() time.Time {
+	if e.Now != nil {
+		return e.Now()
+	}
+	return time.Now()
+}
+
+func (e *Engine) detectors() []model.Detector {
+	if e.Detectors != nil {
+		return e.Detectors
+	}
+	return detect.All()
 }
 
 // View fetches history and samples for run, runs every detector and builds the RunView.
+// A failing history or sample source never fails the view: it is recorded in Coverage.Skipped.
 func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error) {
-	return model.RunView{}, errors.New("engine: not built yet")
+	cfg := detect.Resolve(e.Config)
+	in := model.Input{Run: run, Now: e.now(), Config: cfg}
+	var notes []model.Skipped
+	if e.Source != nil {
+		h, err := e.Source.History(ctx, run, cfg.HistoryRuns)
+		if err != nil {
+			notes = append(notes, model.Skipped{ID: "history", Reason: "history unavailable"})
+		}
+		in.History = h
+	}
+	if e.Samples != nil {
+		s, err := e.Samples.Samples(ctx, run)
+		if err != nil {
+			notes = append(notes, model.Skipped{ID: "samples", Reason: "samples unavailable"})
+		}
+		in.Samples = s
+	}
+	analysis := detect.Analyze(in, e.detectors())
+	analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, notes...)
+	if e.Store != nil {
+		if err := e.Store.PutAnalysis(ctx, analysis); err != nil {
+			analysis.Coverage.Skipped = append(analysis.Coverage.Skipped, model.Skipped{ID: "store", Reason: "analysis not persisted"})
+		}
+	}
+	e.latest.Store(run.RunRef, analysis)
+	rv := view.Build(in, analysis.Findings)
+	rv.Analysis = analysis
+	return rv, nil
 }
 
 // Summary builds the runs-list row of run without fetching anything.
+// Findings and TopSeverity come from the latest analysis View computed for the same run, and stay zero before that.
 func (e *Engine) Summary(run model.Run) model.RunSummary {
-	return model.RunSummary{RunRef: run.RunRef, Workflow: run.Workflow, Status: run.Status}
+	s := model.RunSummary{
+		RunRef:     run.RunRef,
+		Workflow:   run.Workflow,
+		Branch:     run.Branch,
+		Event:      run.Event,
+		Title:      run.Title,
+		Actor:      run.Actor,
+		URL:        run.URL,
+		Status:     run.Status,
+		Conclusion: run.Conclusion,
+		CreatedAt:  run.CreatedAt,
+		JobsTotal:  len(run.Jobs),
+	}
+	now := e.now()
+	s.DurationS = math.Max(0, detect.RunEnd(run, now).Sub(detect.RunStart(run)).Seconds())
+	for _, j := range run.Jobs {
+		if j.Status == model.StatusCompleted {
+			s.JobsDone++
+		}
+	}
+	if v, ok := e.latest.Load(run.RunRef); ok {
+		a := v.(model.Analysis)
+		s.Findings = len(a.Findings)
+		top := ""
+		for _, f := range a.Findings {
+			if top == "" || severityRank[f.Severity] < severityRank[top] {
+				top = f.Severity
+			}
+		}
+		s.TopSeverity = top
+	}
+	return s
 }
 
 // New returns an engine with every built-in detector and the default configuration.
 func New(src model.Source, samples model.SampleSource) *Engine {
-	return &Engine{Source: src, Samples: samples}
+	return &Engine{Source: src, Samples: samples, Detectors: detect.All(), Config: detect.DefaultConfig(), Now: time.Now}
 }
