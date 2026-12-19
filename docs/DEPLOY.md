@@ -146,6 +146,18 @@ The compose file binds the port to `127.0.0.1`: put a TLS proxy in front. Both c
 
 The image is built by `deploy/Dockerfile` (distroless, non-root). Both base images are pinned by digest (Dependabot's docker ecosystem proposes the bumps). `--build-arg VERSION=X.Y.Z` stamps the binary. To reuse a prebuilt linux binary instead of compiling, build `--target prebuilt --build-arg BINARY=<path inside the build context>`.
 
+### Docker Compose, high availability example
+
+`deploy/compose/docker-compose.ha.yml` runs two `server` replicas against shared state: Postgres, MinIO as the S3-compatible blob store (bucket created by a one-shot `minio-init`) and an nginx `edge` that balances the replicas and keeps SSE unbuffered. `server-ha.json` turns on the queue, leader election, the bus and the S3 blob store, and sets `platform.postgres.migrate: verify`; a one-shot `migrate` service runs `mitoshi migrate` with the schema-owner login first, so the replicas never run DDL.
+
+```
+cd deploy/compose
+cp .env.example .env                   # also fill MITOSHI_S3_ACCESS_KEY and MITOSHI_S3_SECRET_KEY
+docker compose -f docker-compose.ha.yml up -d
+```
+
+Start order is `depends_on` on readiness: Postgres and MinIO must be healthy (`pg_isready`, `mc ready local`), and `minio-init` and `migrate` must complete before any replica starts. The `edge` healthcheck polls `/readyz` through the balancer. The runtime image is distroless and has no shell or HTTP client, so the `server` containers have no healthcheck of their own; readiness is the Kubernetes probe's job there. The single-host `docker-compose.yml` is unchanged. The MinIO root login doubles as the S3 key here; use a dedicated key outside a trial.
+
 ## Kubernetes
 
 ```
@@ -162,9 +174,17 @@ Set `migrations.mode: verify` and `migrations.job.enabled: true` to run `mitoshi
 
 `replicaCount` above 1 is refused by the template unless all of these hold: `ha.enabled: true`, `config.store` is a `postgres://` DSN and `ha.leaderElection: true`. The last value is your statement that the server build has leader election and a shared queue; it lands with issues #149 and #155, so today a multi-replica install fails on purpose. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
 
+### Shutdown, autoscaling and egress
+
+On SIGTERM the server stops accepting, cancels the context every request inherits (so each SSE stream closes cleanly) and gives in-flight requests 5 seconds to finish. The chart matches that: a `preStop` sleep of `preStop.sleepSeconds` (default 10, the native `sleep` action, Kubernetes 1.30 or newer; the image has no shell) lets the endpoint leave the Service before SIGTERM, and `terminationGracePeriodSeconds` (default 30) must cover that sleep plus the 5 second drain plus margin; the template fails below `preStop.sleepSeconds + 10`. Set `preStop.sleepSeconds: 0` to render no hook.
+
+`autoscaling.enabled: true` renders an `autoscaling/v2` HorizontalPodAutoscaler on CPU and memory utilization (`targetCPUUtilizationPercentage`, `targetMemoryUtilizationPercentage`; 0 drops a metric; `behavior` is passed through) and removes `spec.replicas` from the Deployment so Helm does not fight the autoscaler. It is off by default and follows the same guard as `replicaCount`: a `minReplicas` or `maxReplicas` above 1 needs `ha.enabled`, a Postgres store and `ha.leaderElection`. Spread, anti-affinity and the PodDisruptionBudget use the larger of the two bounds. Both metrics are utilization of the pod `resources.requests`, so keep the requests set.
+
+With `networkPolicy.enabled`, two optional egress rules open only what a feature needs, each off by default and each refused when enabled without peers: `networkPolicy.s3` for the `platform.blobs` endpoint and `networkPolicy.ai` for the `ai.providers` hosts. Both take `peers` (NetworkPolicyPeer objects: an `ipBlock` for a cloud endpoint, a `podSelector` or `namespaceSelector` for MinIO or a model server in the cluster) and `ports` (default 443). A NetworkPolicy matches addresses, not host names, so keep `ai.egress.allowed_hosts` as the server-side allow-list and list the provider address ranges here. Postgres has its own rule (`networkPolicy.postgres`). Every key is checked by `values.schema.json`, so a misspelled key fails `helm lint` and `helm template`.
+
 ### Chart and blueprint checks
 
-Last run on the branch that added the migrations job, with `docker run --rm alpine/helm` (no Helm install needed): `helm lint` passes for the default values and for an HA values file (replicas 3, `ha.*`, verify mode with the Job); `helm template` of both renders valid objects (`kubeconform -strict`: 10 resources, 0 invalid); the guards fail with their messages for `replicaCount=2` in single mode, for HA without `leaderElection`, for HA on a non-Postgres store and for the Job outside `verify`. `render.yaml` validates against Render's published JSON schema (`https://render.com/schema/render.yaml.json`, `check-jsonschema`); it has still not been deployed. Repeat these locally before changing the chart; CI workflows stay manual.
+Last run on the branch that added the migrations job, with `docker run --rm alpine/helm` (no Helm install needed): `helm lint` passes for the default values and for an HA values file (replicas 3, `ha.*`, verify mode with the Job); `helm template` of both renders valid objects (`kubeconform -strict`: 10 resources, 0 invalid); the guards fail with their messages for `replicaCount=2` in single mode, for HA without `leaderElection`, for HA on a non-Postgres store and for the Job outside `verify`. `render.yaml` validates against Render's published JSON schema (`https://render.com/schema/render.yaml.json`, `check-jsonschema`); it has still not been deployed. The shutdown, autoscaling and egress change was checked the same way for the default, HA and HPA values (`helm lint`, `helm template`, the guard failures for autoscaling above 1 without `ha.enabled`, an enabled egress rule without peers, a short grace period and a misspelled key) and with `docker compose config` for both compose files; nothing was installed or started. Repeat these locally before changing the chart; CI workflows stay manual.
 
 The chart references secrets by name only; it never renders a value. The pod runs as non-root with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile. The `NetworkPolicy` (on by default) allows ingress on 7788, DNS, Postgres and HTTPS to GitHub; set `networkPolicy.githubCIDRs` to the ranges from `https://api.github.com/meta` for a tight allow-list, otherwise it allows 443 to any public address. The Ingress is off by default; enable it and set `ingress.host`, `ingress.className` and a TLS secret.
 
