@@ -1,6 +1,6 @@
 import '../docs.css';
 import type { Route } from './+types/docs';
-import { use } from 'react';
+import { use, useEffect } from 'react';
 import { DocsLayout } from 'fumadocs-ui/layouts/notebook';
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/notebook/page';
 import { getBreadcrumbItems } from 'fumadocs-core/breadcrumb';
@@ -11,6 +11,9 @@ import { DocsHeader } from '@/components/docs-header';
 import { SiteFooter } from '@/components/site-footer';
 import { useMDXComponents } from '@/components/mdx';
 import { seo } from '@/lib/seo';
+import { preloadAllDocsPages } from '@/lib/docs-preload';
+
+let serializedTree: ReturnType<typeof source.serializePageTree> | undefined;
 
 async function pageData(params: { '*'?: string }) {
   const slugs = (params['*'] ?? '').split('/').filter((v) => v.length > 0);
@@ -19,17 +22,21 @@ async function pageData(params: { '*'?: string }) {
   const crumbs = getBreadcrumbItems(page.url, source.getPageTree(), { includePage: true, includeRoot: true })
     .filter((c) => typeof c.name === 'string' && c.url)
     .map((c) => ({ name: c.name as string, path: c.url! }));
-  return { path: page.path, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs, pageTree: await source.serializePageTree(source.getPageTree()) };
+  return { path: page.path, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs, pageTree: await (serializedTree ??= source.serializePageTree(source.getPageTree())) };
 }
 
 export function loader({ params }: Route.LoaderArgs) {
   return pageData(params);
 }
 
-export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
-  const data = await serverLoader();
-  await docs.getPage(data.path)!.preload();
+export async function clientLoader({ params }: Route.ClientLoaderArgs) {
+  const [data] = await Promise.all([pageData(params), preloadPage(params)]);
   return data;
+}
+
+function preloadPage(params: { '*'?: string }) {
+  const page = source.getPage((params['*'] ?? '').split('/').filter((v) => v.length > 0));
+  return page ? docs.getPage(page.path)!.preload() : Promise.resolve();
 }
 
 export function meta({ loaderData: data }: Route.MetaArgs) {
@@ -56,6 +63,7 @@ function Content({ path }: { path: string }) {
 export default function Page({ loaderData }: Route.ComponentProps) {
   const { pageTree } = useFumadocsLoader(loaderData);
   const base = baseOptions();
+  useEffect(() => preloadAllDocsPages(), []);
   return (
     <>
       <DocsLayout {...base} nav={{ ...base.nav, mode: 'top' }} slots={{ header: DocsHeader }} tabs={false} tree={pageTree}>
