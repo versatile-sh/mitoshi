@@ -1,8 +1,7 @@
 import { Fragment } from 'react'
 import { useRunQuery } from '../api/api'
 import { useConfig } from '../app/config'
-import { useAppSelector } from '../app/hooks'
-import { parseRoute, useHash } from '../app/route'
+import { useCurrentRoute } from '../app/hooks'
 import { Icon, RouteLink } from '../ui'
 import { crumbsOf, type Crumb } from './crumbs'
 import { sessionOf, workspaceName } from './session'
@@ -31,8 +30,7 @@ const Segment = ({ crumb, current }: { crumb: Crumb; current: boolean }) => {
 
 export const Breadcrumbs = () => {
   const config = useConfig()
-  const remembered = useAppSelector((s) => s.ui.repo)
-  const route = parseRoute(useHash(), remembered)
+  const route = useCurrentRoute()
   const key = route.name === 'run' ? { repo: route.repo, id: route.id, attempt: route.attempt } : null
   const { currentData } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, { skip: key === null })
   const jobId = route.name === 'run' ? route.job : undefined

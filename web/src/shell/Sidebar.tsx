@@ -3,7 +3,7 @@ import { toggleSidebar } from '../app/uiSlice'
 import { useOverview } from '../features/overview/api'
 import { Button, RouteLink } from '../ui'
 import { Logo, Wordmark } from './Logo'
-import { RepoSwitcher, SearchRow } from './RepoSwitcher'
+import { SearchRow } from './RepoSwitcher'
 import { SidebarFooter, type SidebarToggle } from './SidebarFooter'
 import { SidebarNav } from './SidebarNav'
 
@@ -49,10 +49,9 @@ export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarP
       </div>
       <div className="side-switch">
         <SearchRow expanded={expanded} onNavigate={onNavigate} />
-        <RepoSwitcher expanded={expanded} onNavigate={onNavigate} />
       </div>
       <SidebarNav expanded={expanded} repos={data?.repos ?? []} onNavigate={onNavigate} />
-      <SidebarFooter expanded={expanded} toggle={toggle} />
+      <SidebarFooter expanded={expanded} toggle={toggle} onNavigate={onNavigate} />
     </div>
   )
 }

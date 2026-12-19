@@ -8,6 +8,9 @@ type Clock = {
   snapshot: () => number
 }
 
+/** The tick for a reader of `relative()`, whose finest unit is a minute: a faster tick only re-renders what did not change. */
+export const RELATIVE_TICK_MS = 60_000
+
 const clocks = new Map<number, Clock>()
 
 const clockOf = (resolutionMs: number): Clock => {
