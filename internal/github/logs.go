@@ -48,7 +48,7 @@ func (c *logCache) get(key string) (model.JobLog, bool) {
 func (c *logCache) put(key string, l model.JobLog) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, ok := c.items[key]; ok {
+	if _, ok := c.items[key]; ok || len(l.Text) > logCacheBudget/2 {
 		return
 	}
 	for c.bytes+len(l.Text) > logCacheBudget && len(c.order) > 0 {
@@ -121,8 +121,6 @@ func readTail(r io.Reader, limit int) (model.JobLog, error) {
 	return model.JobLog{Text: string(buf), SkippedLines: skipped, Truncated: truncated}, nil
 }
 
-// JobLog returns a job log; it fails with model.ErrLogNotReady while the job runs and model.ErrLogGone when GitHub dropped it.
-// Under model.WithCachedLogsOnly it never fetches and returns model.ErrLogNotCached on a miss.
 // CountRuns counts runs through the wrapped source; it reports errors.ErrUnsupported when that source cannot count.
 func (d *DiagSource) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
 	c, ok := d.Source.(model.RunCounter)
@@ -132,6 +130,8 @@ func (d *DiagSource) CountRuns(ctx context.Context, repo string, since time.Time
 	return c.CountRuns(ctx, repo, since)
 }
 
+// JobLog returns a job log; it fails with model.ErrLogNotReady while the job runs and model.ErrLogGone when GitHub dropped it.
+// Under model.WithCachedLogsOnly it never fetches and returns model.ErrLogNotCached on a miss.
 func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
 	if !completed {
 		return model.JobLog{}, model.ErrLogNotReady

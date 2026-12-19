@@ -123,15 +123,11 @@ func convertJob(w wireJob) model.Job {
 
 func osFromLabels(labels []string) string {
 	for _, l := range labels {
-		l = strings.ToLower(l)
-		switch {
-		case strings.Contains(l, "macos"):
-			return "macos"
-		case strings.Contains(l, "windows"):
-			return "windows"
+		if f := model.OSFamily(l); f != "" {
+			return f
 		}
 	}
-	return "linux"
+	return ""
 }
 
 func groupIndex(name string) (string, int) {

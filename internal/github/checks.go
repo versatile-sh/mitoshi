@@ -15,6 +15,8 @@ import (
 
 const (
 	requiredTTL   = 5 * time.Minute
+	requiredFail  = 30 * time.Second
+	requiredCap   = 512
 	samplerPrefix = "mitoshi sampler"
 )
 
@@ -113,6 +115,7 @@ func (p *prSource) required(ctx context.Context, repo, branch string) []string {
 	if err != nil {
 		var api *APIError
 		if !errors.As(err, &api) || (api.Status != 403 && api.Status != 404) {
+			p.rememberRequired(key, nil, requiredFail)
 			return nil
 		}
 		doc.Contexts, doc.Checks = nil, nil
@@ -121,10 +124,25 @@ func (p *prSource) required(ctx context.Context, repo, branch string) []string {
 	for _, c := range doc.Checks {
 		names = append(names, c.Context)
 	}
-	p.mu.Lock()
-	p.req[key] = requiredEntry{names: names, until: p.now().Add(requiredTTL)}
-	p.mu.Unlock()
+	p.rememberRequired(key, names, requiredTTL)
 	return names
+}
+
+func (p *prSource) rememberRequired(key string, names []string, ttl time.Duration) {
+	now := p.now()
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, ok := p.req[key]; !ok && len(p.req) >= requiredCap {
+		for k, e := range p.req {
+			if !now.Before(e.until) {
+				delete(p.req, k)
+			}
+		}
+		if len(p.req) >= requiredCap {
+			clear(p.req)
+		}
+	}
+	p.req[key] = requiredEntry{names: names, until: now.Add(ttl)}
 }
 
 func (p *prSource) Checks(ctx context.Context, repo, sha, base string) ([]model.Check, error) {
