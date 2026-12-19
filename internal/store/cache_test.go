@@ -41,3 +41,28 @@ func TestCacheRejectsInvalidKind(t *testing.T) {
 		t.Fatal("invalid kind accepted")
 	}
 }
+
+func TestPruneCacheKeepsTheNewestWithinTheBudget(t *testing.T) {
+	ctx := context.Background()
+	for _, dsn := range []string{"memory", "file:" + t.TempDir()} {
+		s, err := Open(dsn)
+		must(t, err)
+		c := s.(model.Cache)
+		for i, key := range []string{"old", "mid", "new"} {
+			must(t, c.PutCache(ctx, "http", key, model.CacheEntry{Body: make([]byte, 100), At: time.Unix(int64(100+i), 0).UTC()}))
+			time.Sleep(20 * time.Millisecond)
+		}
+		removed, err := s.(model.CachePruner).PruneCache(ctx, 250)
+		must(t, err)
+		if removed == 0 {
+			t.Fatalf("%s: nothing pruned", dsn)
+		}
+		if _, ok, _ := c.GetCache(ctx, "http", "new"); !ok {
+			t.Fatalf("%s: newest entry was pruned", dsn)
+		}
+		if _, ok, _ := c.GetCache(ctx, "http", "old"); ok {
+			t.Fatalf("%s: oldest entry survived", dsn)
+		}
+		must(t, s.Close())
+	}
+}

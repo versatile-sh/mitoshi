@@ -33,6 +33,9 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 | `access.bindings.replace` | `before`, `after` (counts), `before_digest`, `after_digest`, `persisted` |
 | `access.revoke`, `scim.deprovision` | sessions dropped |
 | `retention.sweep` | rows removed, outcome (actor `system`) |
+| `ai.turn` | provider, model, token counts, cost, tool-call count, stop reason, SHA-256 digests of the redacted prompt and answer (the text only with `audit_content: full`) |
+| `ai.denied`, `ai.budget` | refusal category, policy code or budget scope; no text |
+| `ai.conversation.delete` | tenant (target is the conversation id) |
 | `session.rotated`, `session.revoked` | the reason |
 
 Failed attempts are recorded too and rate limited, so a flood of denials cannot fill the log (`mitoshi_audit_denials_dropped_total` counts what was dropped): policy denials, `authz.unauthenticated`, `authz.repo-not-allowed`, `csrf.denied`, `ratelimit.auth`, `ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`. The rate limit is per person and action, or per address and action, at 1 per second with a burst of 30.
@@ -45,6 +48,16 @@ What it does not prove: a writer that can rewrite the whole store can recompute 
 
 Postgres rows are append-only by trigger, and the application role holds no `DELETE` on `audit`. Retention runs through the `audit_prune(cutoff)` function, which executes as the migration role, refuses a cutoff newer than one day and records the highest pruned sequence per tenant. A trigger keeps `audit_head` (newest sequence and hash per tenant) outside the application role's reach (`SELECT` only); `GET /api/admin/audit/verify` compares the walked chain with it, so a truncated tail or a wiped chain is reported, and only rows removed by `audit_prune` are accepted as gone. The memory and file stores have no such anchor. Row-level security still isolates tenants.
 
+## Versioned settings
+
+With `platform.settings: database` (implied by `platform.mode: ha`) the access bindings and the `detectors`, `polling` and `dashboard` sections are stored in Postgres (`settings_versions`, migration `0013`) instead of the files. Each key is append-only and versioned: a change inserts version `n+1` only when the editor saw version `n`, so two concurrent edits cannot both win; the loser gets `409` and reloads. Every change writes its audit entry in the same step and a failed audit abandons the change.
+
+- `PUT /api/admin/access/bindings` accepts `expected_version`; `GET /api/admin/access` returns `version`. The first start seeds version 1 (actor `config`) from `auth.bindings`; `auth.bindings_file` is refused in `ha` mode.
+- `PATCH /api/settings` writes the keys it changed with their expected versions. A key the file already sets is managed by the file and answers `409`. `GET /api/settings` returns `source`, `versions` and `managed`.
+- `GET /api/settings/versions?key=<detectors|polling|dashboard>` lists the history (version, digest, actor, time); `POST /api/settings/rollback` with `{key, version, expected_version}` writes an old body as a new version and audits `settings.rollback`.
+- Replicas reload on a `platform.bus` hint and re-check versions every 30 seconds, then apply detectors, polling and bindings live.
+- The per-organization AI policy opt-in reads the same store (key `ai`, scope = the organization), with the same version check and audit.
+
 ## Retention
 
 ```json
@@ -55,7 +68,9 @@ A field left out or `0` takes the default (the legacy `retention_days.samples` a
 
 In Postgres `samples` is partitioned by day (UTC): the sweeper creates `platform.postgres.partitions.ahead_days` (default 7) partitions ahead and drops each partition whose whole day ends at or before the `samples_days` cutoff, so expiry costs no row deletes and leaves no bloat. A sample therefore lives up to one day longer than `samples_days`. A sample whose day has no partition (a skewed runner clock, or a day before the first partition) goes to the `samples_default` partition; the sweeper deletes the rows of that partition older than the cutoff. The maintainer runs at start and daily on every pod; both calls take an advisory lock, so it is idempotent and safe to run concurrently. File and memory stores still prune rows. `audit` and `runs` are not partitioned: the audit chain must not be dropped by partition and the `runs` primary key has no time column.
 
-A daily sweeper (first run at start) applies it in the file and Postgres stores and records the last outcome. The memory store is never swept. `logs_days` is shown for completeness: raw job logs are never stored, only a bounded in-memory cache holds them. `GET /api/retention` (any signed-in user) reports the settings, whether the sweeper is enforced and the last sweep; it is also the `retention` block of `GET /api/config`, which the Settings page reads.
+A daily sweeper (first run at start) applies it in the file and Postgres stores and records the last outcome. The memory store is never swept. `logs_days` is enforced when `platform.blobs` and `platform.logs.index` are on (see [CONFIG.md](CONFIG.md#blob-store-and-job-logs)): the stored log of a job gets an expiry of `logs_days`, the sweeper drops the day partition of the indexed lines (`log_chunks`, up to one day later, like `samples`), deletes the `job_logs` rows older than the cutoff, and removes the expired object and its reference from the blob store. `-1` keeps logs forever. With blobs off, raw job logs are not stored and only a bounded in-memory cache holds them.
+
+Finished jobs have their samples sealed into one compressed chunk (`sample_chunks`, gzip over the same JSON) a run after it completes, or after an hour without new samples. Sealing changes the storage, not the answers: `samples_days` applies to chunks by the day of their first sample, so a chunk is dropped with that day's partition. A late batch lands in the hot table and is merged into the chunk by the next seal. `GET /api/retention` (any signed-in user) reports the settings, whether the sweeper is enforced and the last sweep; it is also the `retention` block of `GET /api/config`, which the Settings page reads.
 
 ## Policy as code
 

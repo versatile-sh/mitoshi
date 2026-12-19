@@ -283,6 +283,9 @@ func (c Config) validate() error {
 	if err := c.Platform.validate(c.Store); err != nil {
 		return err
 	}
+	if err := c.validatePlatformMode(); err != nil {
+		return err
+	}
 	if c.RetentionDays.Samples < 1 || c.RetentionDays.Analyses < 1 {
 		return errors.New("config: retention_days must be positive")
 	}

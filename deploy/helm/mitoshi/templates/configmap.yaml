@@ -14,6 +14,7 @@
     "client_id" .Values.config.github.clientID
     "client_secret_env" "MITOSHI_CLIENT_SECRET")
   "session_key_env" "MITOSHI_SESSION_KEY"
+  "platform" (dict "postgres" (dict "migrate" .Values.migrations.mode))
   "oidc" (dict
     "issuer" .Values.config.oidc.issuer
     "audience" (.Values.config.oidc.audience | default "mitoshi")) -}}

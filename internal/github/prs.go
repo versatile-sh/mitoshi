@@ -2,9 +2,11 @@ package github
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,6 +20,8 @@ const (
 	batchWindow    = 15 * time.Millisecond
 	batchTimeout   = 60 * time.Second
 	graphQLBackoff = 10 * time.Minute
+	graphQLRetry   = time.Minute
+	maxGQLOwners   = 256
 )
 
 type batchKey struct {
@@ -40,12 +44,12 @@ type prSource struct {
 	mu      sync.Mutex
 	req     map[string]requiredEntry
 	waiting map[batchKey]*pendingBatch
-	noGQL   time.Time
+	noGQL   map[string]time.Time
 }
 
 // NewPRSource returns the model.PRSource for GitHub backed by c.
 func NewPRSource(c *Client) model.PRSource {
-	return &prSource{c: c, now: time.Now, window: batchWindow, req: map[string]requiredEntry{}, waiting: map[batchKey]*pendingBatch{}}
+	return &prSource{c: c, now: time.Now, window: batchWindow, req: map[string]requiredEntry{}, noGQL: map[string]time.Time{}, waiting: map[batchKey]*pendingBatch{}}
 }
 
 type wirePR struct {
@@ -90,6 +94,7 @@ func (p *prSource) withRollup(ctx context.Context, pr *model.PRSummary) error {
 		if errors.As(err, &rl) || ctx.Err() != nil {
 			return err
 		}
+		pr.Checks = model.CheckRollup{State: model.RollupUnknown, RequiredFailing: []string{}}
 		return nil
 	}
 	pr.Checks = model.Rollup(checks)
@@ -190,7 +195,7 @@ func (p *prSource) pullRequestsREST(ctx context.Context, repo, state string, lim
 	return out, nil
 }
 
-func (p *prSource) PullRequest(ctx context.Context, repo string, number int) (model.PRSummary, error) {
+func (p *prSource) pullRequest(ctx context.Context, repo string, number int) (model.PRSummary, error) {
 	root, err := repoPath(repo)
 	if err != nil {
 		return model.PRSummary{}, err
@@ -199,11 +204,60 @@ func (p *prSource) PullRequest(ctx context.Context, repo string, number int) (mo
 	if err := p.c.GetJSON(ctx, root+"/pulls/"+strconv.Itoa(number), &w); err != nil {
 		return model.PRSummary{}, err
 	}
-	pr := convertPR(repo, w)
+	return convertPR(repo, w), nil
+}
+
+func (p *prSource) PullRequest(ctx context.Context, repo string, number int) (model.PRSummary, error) {
+	pr, err := p.pullRequest(ctx, repo, number)
+	if err != nil {
+		return model.PRSummary{}, err
+	}
 	if err := p.withRollup(ctx, &pr); err != nil {
 		return model.PRSummary{}, err
 	}
 	return pr, nil
+}
+
+func (p *prSource) PullRequestDetail(ctx context.Context, repo string, number int) (model.PRSummary, []model.Check, error) {
+	pr, err := p.pullRequest(ctx, repo, number)
+	if err != nil {
+		return model.PRSummary{}, nil, err
+	}
+	checks, err := p.Checks(ctx, repo, pr.HeadSHA, pr.Base)
+	if err != nil {
+		return model.PRSummary{}, nil, err
+	}
+	pr.Checks = model.Rollup(checks)
+	return pr, checks, nil
+}
+
+const openCountQuery = `query($o: String!, $n: String!) { repository(owner: $o, name: $n) { pullRequests(states: OPEN) { totalCount } } }`
+
+func (p *prSource) openCountGraphQL(ctx context.Context, repo string) (int, bool, error) {
+	owner, name, _ := strings.Cut(repo, "/")
+	if p.graphQLOff(owner) {
+		return 0, false, nil
+	}
+	var data struct {
+		Repository *struct {
+			PullRequests struct {
+				TotalCount int `json:"totalCount"`
+			} `json:"pullRequests"`
+		} `json:"repository"`
+	}
+	_, err := p.c.GraphQL(withOwner(ctx, owner), openCountQuery, map[string]any{"o": owner, "n": name}, &data)
+	if err != nil {
+		var rl *RateLimitError
+		if errors.As(err, &rl) || ctx.Err() != nil {
+			return 0, false, err
+		}
+		p.graphQLFailed(owner, err)
+		return 0, false, nil
+	}
+	if data.Repository == nil {
+		return 0, false, nil
+	}
+	return data.Repository.PullRequests.TotalCount, true, nil
 }
 
 func (p *prSource) OpenPRCount(ctx context.Context, repo string) (int, error) {
@@ -211,13 +265,22 @@ func (p *prSource) OpenPRCount(ctx context.Context, repo string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	var list []struct {
-		Number int `json:"number"`
+	n, ok, err := p.openCountGraphQL(ctx, repo)
+	if err != nil || ok {
+		return n, err
 	}
-	if err := p.c.GetJSON(ctx, root+"/pulls?state=open&per_page=100", &list); err != nil {
-		return 0, err
-	}
-	return len(list), nil
+	total := 0
+	err = p.c.GetPages(ctx, root+"/pulls?state=open&per_page=100", func(body []byte) error {
+		var page []struct {
+			Number int `json:"number"`
+		}
+		if err := json.Unmarshal(body, &page); err != nil {
+			return errors.New("github: decoding pull requests failed")
+		}
+		total += len(page)
+		return nil
+	})
+	return total, err
 }
 
 func (p *prSource) DefaultBranch(ctx context.Context, repo string) (string, error) {

@@ -19,9 +19,12 @@ func (p *postgres) EnsureSamplePartitions(ctx context.Context, now time.Time) (i
 	return n, err
 }
 
-// MaintainSamples creates the partitions ahead of now and drops those that end at or before cutoff and the older rows of the default partition; rows of a partly expired day stay until its partition ends.
+// MaintainSamples creates the partitions ahead of now and drops those that end at or before cutoff, with the sealed chunks and the older rows of the default partitions; rows of a partly expired day stay until its partition ends.
 func (p *postgres) MaintainSamples(ctx context.Context, now, cutoff time.Time) (int, error) {
 	if _, err := p.EnsureSamplePartitions(ctx, now); err != nil {
+		return 0, err
+	}
+	if err := p.ensureChunkPartitions(ctx, now); err != nil {
 		return 0, err
 	}
 	if cutoff.IsZero() {
@@ -36,5 +39,9 @@ func (p *postgres) MaintainSamples(ctx context.Context, now, cutoff time.Time) (
 		rows += int(tag.RowsAffected())
 		return err
 	})
-	return rows, err
+	if err != nil {
+		return rows, err
+	}
+	chunks, err := p.dropChunksBefore(ctx, cutoff)
+	return rows + chunks, err
 }

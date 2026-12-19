@@ -9,16 +9,17 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform/state"
 )
 
 const (
@@ -33,79 +34,63 @@ const (
 
 var errMCPNotFound = errors.New("not found")
 
-type mcpHTTPSession struct {
-	owner       string
-	client      string
-	version     string
-	protocol    string
-	connectedAt time.Time
-	lastCallAt  *time.Time
-	lastTool    string
-	calls       int
-	seen        time.Time
-}
-
 type mcpSessions struct {
-	now func() time.Time
-	mu  sync.Mutex
-	m   map[string]*mcpHTTPSession
+	now   func() time.Time
+	store state.MCPSessions
+	log   *slog.Logger
 }
 
-func newMCPSessions(now func() time.Time) *mcpSessions {
-	return &mcpSessions{now: now, m: map[string]*mcpHTTPSession{}}
-}
-
-func (g *mcpSessions) open(owner, client, version, protocol string) (string, bool) {
-	now := g.now()
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	for id, s := range g.m {
-		if now.Sub(s.seen) > mcpSessionIdle {
-			delete(g.m, id)
-		}
+func newMCPSessions(store state.MCPSessions, now func() time.Time, log *slog.Logger) *mcpSessions {
+	if store == nil {
+		store = state.NewMemoryMCP()
 	}
-	if len(g.m) >= maxMCPSessions {
+	return &mcpSessions{now: now, store: store, log: log}
+}
+
+func (g *mcpSessions) ctx(parent context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(parent), stateTimeout)
+}
+
+func (g *mcpSessions) open(parent context.Context, owner, client, version, protocol string) (string, bool) {
+	ctx, cancel := g.ctx(parent)
+	defer cancel()
+	now := g.now()
+	id := randomToken(24)
+	ok, err := g.store.Open(ctx, state.MCPSession{ID: id, Owner: owner, Client: client, Version: version, Protocol: protocol, ConnectedAt: now.UTC(), Seen: now}, maxMCPSessions, mcpSessionIdle)
+	if err != nil {
+		g.log.Warn("mcp session not stored", "err", err.Error())
 		return "", false
 	}
-	id := randomToken(24)
-	g.m[id] = &mcpHTTPSession{owner: owner, client: client, version: version, protocol: protocol, connectedAt: now.UTC(), seen: now}
-	return id, true
+	return id, ok
 }
 
-func (g *mcpSessions) touch(id, owner string, tools []string) (mcp.Session, bool) {
-	now := g.now()
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	s, ok := g.m[id]
-	if !ok || s.owner != owner || now.Sub(s.seen) > mcpSessionIdle {
-		delete(g.m, id)
+func (g *mcpSessions) touch(parent context.Context, id, owner string, tools []string) (mcp.Session, bool) {
+	ctx, cancel := g.ctx(parent)
+	defer cancel()
+	s, ok, err := g.store.Touch(ctx, id, owner, tools, g.now(), mcpSessionIdle)
+	if err != nil {
+		g.log.Warn("mcp session not read", "err", err.Error())
 		return mcp.Session{}, false
 	}
-	s.seen = now
-	for _, t := range tools {
-		at := now.UTC()
-		s.calls++
-		s.lastTool, s.lastCallAt = t, &at
-	}
-	return s.snapshot(id, false), true
+	return snapshot(s, false), ok
 }
 
-func (g *mcpSessions) close(id, owner string) (mcp.Session, bool) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	s, ok := g.m[id]
-	if !ok || s.owner != owner {
+func (g *mcpSessions) close(parent context.Context, id, owner string) (mcp.Session, bool) {
+	ctx, cancel := g.ctx(parent)
+	defer cancel()
+	s, ok, err := g.store.Close(ctx, id, owner)
+	if err != nil {
+		g.log.Warn("mcp session not closed", "err", err.Error())
 		return mcp.Session{}, false
 	}
-	delete(g.m, id)
-	return s.snapshot(id, true), true
+	return snapshot(s, true), ok
 }
 
-func (s *mcpHTTPSession) snapshot(id string, closed bool) mcp.Session {
-	sum := sha256.Sum256([]byte(id))
+func snapshot(s state.MCPSession, closed bool) mcp.Session {
+	sum := sha256.Sum256([]byte(s.ID))
 	return mcp.Session{
-		ID: "http-" + hex.EncodeToString(sum[:6]), ClientName: s.client, ClientVersion: s.version, Protocol: s.protocol,
-		Transport: "http", ConnectedAt: s.connectedAt, LastCallAt: s.lastCallAt, LastTool: s.lastTool, Calls: s.calls, Closed: closed,
+		ID: "http-" + hex.EncodeToString(sum[:6]), ClientName: s.Client, ClientVersion: s.Version, Protocol: s.Protocol,
+		Transport: "http", ConnectedAt: s.ConnectedAt, LastCallAt: s.LastCallAt, LastTool: s.LastTool, Calls: s.Calls, Closed: closed,
 	}
 }
 
@@ -274,7 +259,7 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) mcpDelete(w http.ResponseWriter, r *http.Request, actor string) {
-	snap, ok := s.mcpSessions.close(r.Header.Get(mcpSessionHeader), actor)
+	snap, ok := s.mcpSessions.close(r.Context(), r.Header.Get(mcpSessionHeader), actor)
 	if !ok {
 		writeProblem(w, r, http.StatusNotFound, "unknown session")
 		return
@@ -318,7 +303,7 @@ func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 	}
 	sid := r.Header.Get(mcpSessionHeader)
 	if sid != "" && !hasInitialize(msgs) {
-		if _, known := s.mcpSessions.touch(sid, actor, nil); !known {
+		if _, known := s.mcpSessions.touch(r.Context(), sid, actor, nil); !known {
 			writeProblem(w, r, http.StatusNotFound, "unknown session")
 			return
 		}
@@ -332,7 +317,7 @@ func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 		}
 	}
 	if obs.inited {
-		id, opened := s.mcpSessions.open(actor, obs.name, obs.version, mcp.Negotiate(obs.proto))
+		id, opened := s.mcpSessions.open(r.Context(), actor, obs.name, obs.version, mcp.Negotiate(obs.proto))
 		if !opened {
 			writeProblem(w, r, http.StatusServiceUnavailable, "too many sessions")
 			return
@@ -341,7 +326,7 @@ func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 		w.Header().Set(mcpSessionHeader, id)
 	}
 	if sid != "" {
-		if snap, known := s.mcpSessions.touch(sid, actor, obs.tools); known {
+		if snap, known := s.mcpSessions.touch(r.Context(), sid, actor, obs.tools); known {
 			s.mcpClients.put(snap)
 		}
 	}
@@ -431,7 +416,7 @@ func mcpHTTPSnippets(v *mcpHTTPView) []snippetView {
 	cursor += "\n    }\n  }\n}"
 	vscode += "\n    }\n  }\n}"
 	return []snippetView{
-		{ID: "claude-code-http", Label: "Claude Code (HTTP)", Language: "bash", Where: "Run once in a terminal", Text: cc},
+		{ID: "claude-code-http", Label: "Claude Code (HTTP)", Language: "bash", Where: "Run once in a terminal. Add --scope project to write .mcp.json, or --scope user for all projects", Text: cc},
 		{ID: "cursor-http", Label: "Cursor (HTTP)", Language: "json", Where: ".cursor/mcp.json. " + where, Text: cursor},
 		{ID: "vscode-http", Label: "VS Code (HTTP)", Language: "json", Where: ".vscode/mcp.json. " + where, Text: vscode},
 	}

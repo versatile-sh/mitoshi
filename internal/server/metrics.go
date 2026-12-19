@@ -151,5 +151,9 @@ func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 	s.metrics.write(w, rate)
+	s.deps.Platform.writeMetrics(w)
 	s.deps.Export.WritePrometheus(w)
+	if s.deps.PlatformMetrics != nil {
+		s.deps.PlatformMetrics(w)
+	}
 }

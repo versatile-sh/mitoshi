@@ -232,6 +232,12 @@ type Coverage struct {
 	Skipped []Skipped `json:"skipped"`
 }
 
+// PartialError reports a usable but incomplete result; Reason says what is missing.
+type PartialError struct{ Reason string }
+
+// Error implements error.
+func (e *PartialError) Error() string { return e.Reason }
+
 // Skipped names a detector that could not run and the missing input.
 type Skipped struct {
 	ID     string `json:"id"`

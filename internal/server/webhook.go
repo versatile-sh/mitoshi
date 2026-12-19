@@ -110,7 +110,7 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delivery := r.Header.Get("X-GitHub-Delivery")
-	if delivery != "" && s.deliveries.seen(delivery) {
+	if delivery != "" && !s.claimDelivery(r.Context(), delivery) {
 		s.metrics.webhook("duplicate")
 		writeJSON(w, http.StatusAccepted, map[string]string{"status": "duplicate"})
 		return
@@ -129,6 +129,17 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	case "workflow_run", "workflow_job", "check_run", "push":
 		s.applyHook(context.WithoutCancel(r.Context()), event, body)
 	}
+}
+
+func (s *Server) claimDelivery(ctx context.Context, id string) bool {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), stateTimeout)
+	defer cancel()
+	fresh, err := s.deliveries.Claim(ctx, id, s.now())
+	if err != nil {
+		s.log.Warn("webhook delivery not recorded", "err", err.Error())
+		return true
+	}
+	return fresh
 }
 
 func (s *Server) pullRequestHook(body []byte) {

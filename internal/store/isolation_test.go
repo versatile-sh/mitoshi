@@ -121,3 +121,11 @@ func TestFileStoreSamplesPathRejectsForgedProvider(t *testing.T) {
 		}
 	}
 }
+
+func TestJobsTableIsSystemScopedOnly(t *testing.T) {
+	t.Parallel()
+	sql := migrationText(t)
+	if !regexp.MustCompile(`(?s)CREATE POLICY system_only ON jobs\s+USING \(current_setting\('app\.tenant', true\) IN \('_system', '\*'\)\)\s+WITH CHECK \(current_setting\('app\.tenant', true\) IN \('_system', '\*'\)\)`).MatchString(sql) {
+		t.Error("jobs must be readable and writable only in the system or maintenance scope")
+	}
+}

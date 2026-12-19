@@ -1,6 +1,6 @@
 # mitoshi Helm chart
 
-Runs the mitoshi team server. The chart creates a Deployment, Service, ConfigMap, a NetworkPolicy and, when enabled, an Ingress. It creates no Secret and renders no secret value.
+Runs the mitoshi team server. The chart creates a Deployment, Service, ConfigMap, a NetworkPolicy and, when enabled, an Ingress, a PodDisruptionBudget and a migrations Job. It creates no Secret and renders no secret value.
 
 There is no published release yet, so build the image from `deploy/Dockerfile`, push it to your registry and set `image.repository` and `image.tag`.
 
@@ -18,8 +18,9 @@ Every value is documented in [values.yaml](values.yaml). The values you must set
 
 ## Operating notes
 
-- One replica is the supported mode. Each pod runs its own poller, live hub and retention sweeper, so extra replicas multiply GitHub API use and clients miss events that land on another pod. The default strategy keeps a single poller during a rollout (`maxSurge: 0`).
+- One replica is the default. The template fails for `replicaCount` above 1 unless `ha.enabled`, a Postgres `config.store` and `ha.leaderElection` (needs a server build with leader election, issues #149 and #155) are all set. Each pod runs its own poller, live hub and retention sweeper, so extra replicas multiply GitHub API use and clients miss events that land on another pod. The default strategy keeps a single poller during a rollout (`maxSurge: 0`).
 - Readiness uses `/readyz`, which pings Postgres within one second; liveness uses `/healthz` and never touches the database. A startup probe covers migrations.
 - `config.extra` is deep-merged over the generated server config, so `identity`, `auth`, `session`, `policy_file`, `actions_config`, `ai`, `tls_cert`, `tls_key` and `retention` can be set. Mount policy files and CA bundles with `extraVolumes` and `extraVolumeMounts`, and pass per-provider secrets with `extraEnv`.
 - A managed database is allowed by `networkPolicy.postgres.cidrs` and `.port` (set `podSelector` to `null` when there is no in-cluster database). When `networkPolicy.githubCIDRs` is set, add the OIDC issuer host and any AI provider through `networkPolicy.extraEgress`; `networkPolicy.dns.to` replaces the DNS peers for NodeLocal DNS.
 - `image.digest` pins the pod to the signed artifact. The pod template carries a checksum of the two Secrets read at upgrade time, so a rotated Secret restarts the pods on the next `helm upgrade`; between upgrades run `kubectl rollout restart`.
+- `migrations.job.enabled` with `migrations.mode: verify` runs `mitoshi migrate` as a pre-install and pre-upgrade hook Job from the Secret `migrations.job.secretName` (key `MITOSHI_STORE`, the schema-owner DSN). With several replicas the chart renders topology spread constraints and pod anti-affinity (`antiAffinity`), and `podDisruptionBudget.maxUnavailable` is available.

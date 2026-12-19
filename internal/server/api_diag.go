@@ -113,27 +113,31 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 		diagProblem(w, r, http.StatusNotFound, "not_found", "Job not found", "this run has no such job", 0)
 		return
 	}
-	src, ok := s.diagSource(repo)
-	if !ok {
-		diagProblem(w, r, http.StatusNotFound, "not_found", "Logs unavailable", "this source does not serve job logs", 0)
-		return
-	}
-	jl, err := src.JobLog(r.Context(), repo, job.ID, job.Status == model.StatusCompleted)
-	switch {
-	case errors.Is(err, model.ErrLogNotReady):
-		diagProblem(w, r, http.StatusConflict, "not_ready", "Log not ready", "GitHub serves the log after the job completes; use the step status while it runs", 0)
-		return
-	case errors.Is(err, model.ErrLogGone):
-		diagProblem(w, r, http.StatusNotFound, "not_found", "Log not found", "the log expired or was never produced", 0)
-		return
-	case err != nil:
-		s.log.WarnContext(r.Context(), "job log failed", "repo", repo, "job", job.ID, "err", err.Error())
-		if ra := s.retryAfter(err); ra > 0 {
-			diagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "GitHub rate limit", "the GitHub API budget is exhausted", ra)
+	jl, fromStore := s.storedJobLog(r.Context(), v.Run, job)
+	if !fromStore {
+		src, ok := s.diagSource(repo)
+		if !ok {
+			diagProblem(w, r, http.StatusNotFound, "not_found", "Logs unavailable", "this source does not serve job logs", 0)
 			return
 		}
-		diagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
-		return
+		jl, err = src.JobLog(r.Context(), repo, job.ID, job.Status == model.StatusCompleted)
+		switch {
+		case errors.Is(err, model.ErrLogNotReady):
+			diagProblem(w, r, http.StatusConflict, "not_ready", "Log not ready", "GitHub serves the log after the job completes; use the step status while it runs", 0)
+			return
+		case errors.Is(err, model.ErrLogGone):
+			diagProblem(w, r, http.StatusNotFound, "not_found", "Log not found", "the log expired or was never produced", 0)
+			return
+		case err != nil:
+			s.log.WarnContext(r.Context(), "job log failed", "repo", repo, "job", job.ID, "err", err.Error())
+			if ra := s.retryAfter(err); ra > 0 {
+				diagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "GitHub rate limit", "the GitHub API budget is exhausted", ra)
+				return
+			}
+			diagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
+			return
+		}
+		s.deps.Platform.StoreLater(v.Run, job, jl)
 	}
 	body := diag.StripANSI(jl.Text)
 	if step > 0 {
@@ -222,6 +226,20 @@ func (s *Server) flakyContext(ctx context.Context, repo string, run model.Run) d
 	return in
 }
 
+func nonNilFailures(f []model.Failure) []model.Failure {
+	if f == nil {
+		return []model.Failure{}
+	}
+	return f
+}
+
+func nonNilAnnotations(a []model.Annotation) []model.Annotation {
+	if a == nil {
+		return []model.Annotation{}
+	}
+	return a
+}
+
 func (s *Server) handleDiagnosis(w http.ResponseWriter, r *http.Request) {
 	v, ok := s.viewWith(w, r, problemFail, ActionReadRuns)
 	if !ok {
@@ -233,33 +251,37 @@ func (s *Server) handleDiagnosis(w http.ResponseWriter, r *http.Request) {
 	src, hasSrc := s.diagSource(repo)
 	limited := s.deps.RateRemaining != nil && s.deps.RateRemaining() == 0
 	if hasSrc {
-		jobs := failedJobs(run)
-		results := make([]jobDiag, len(jobs))
-		var wg sync.WaitGroup
-		sem := make(chan struct{}, diagConcurrency)
-		for i := range jobs {
-			wg.Add(1)
-			sem <- struct{}{}
-			go func(ctx context.Context, i int) {
-				defer wg.Done()
-				defer func() { <-sem }()
-				results[i] = s.diagnoseJob(ctx, src, repo, jobs[i])
-			}(r.Context(), i)
-		}
-		wg.Wait()
-		var failures []model.Failure
-		for _, jr := range results {
-			failures = append(failures, jr.failures...)
-			res.Annotations = append(res.Annotations, jr.annotations...)
-			limited = limited || jr.limited
-		}
-		if len(failures) > 0 {
-			in := s.flakyContext(r.Context(), repo, run)
-			in.Failures = diag.Refine(diag.RefineInput{Run: run, History: in.History, Failures: failures})
-			failures = diag.MarkFlaky(in)
-		}
-		if failures != nil {
-			res.Failures = failures
+		if d := v.Diagnosis; d != nil {
+			res.Failures, res.Annotations = nonNilFailures(d.Failures), nonNilAnnotations(d.Annotations)
+		} else {
+			jobs := failedJobs(run)
+			results := make([]jobDiag, len(jobs))
+			var wg sync.WaitGroup
+			sem := make(chan struct{}, diagConcurrency)
+			for i := range jobs {
+				wg.Add(1)
+				sem <- struct{}{}
+				go func(ctx context.Context, i int) {
+					defer wg.Done()
+					defer func() { <-sem }()
+					results[i] = s.diagnoseJob(ctx, src, repo, jobs[i])
+				}(r.Context(), i)
+			}
+			wg.Wait()
+			var failures []model.Failure
+			for _, jr := range results {
+				failures = append(failures, jr.failures...)
+				res.Annotations = append(res.Annotations, jr.annotations...)
+				limited = limited || jr.limited
+			}
+			if len(failures) > 0 {
+				in := s.flakyContext(r.Context(), repo, run)
+				in.Failures = diag.Refine(diag.RefineInput{Run: run, History: in.History, Failures: failures})
+				failures = diag.MarkFlaky(in)
+			}
+			if failures != nil {
+				res.Failures = failures
+			}
 		}
 		res.Delivery = append(res.Delivery, s.deliveryIssues(r.Context(), src, repo, run)...)
 	}

@@ -41,7 +41,7 @@ The store DSN accepts one extra query parameter, `mitoshi_role=<role>`. The serv
 
 - Version 14 or newer; CI tests 17.
 - Create a database and an owner role that is **not** a superuser (a superuser bypasses row-level security when it is the connected role, and the owner role needs `CREATEROLE` for the first migration to create or rename `mitoshi_app`).
-- Migrations run at startup under an advisory lock (mode `auto`), so several replicas can start together; see [Migration modes](#migration-modes-and-the-migrate-command) to run them as a job instead. Applied versions are in `schema_migrations`.
+- Migrations run at startup under an advisory lock (mode `auto`); see [Migration modes](#migration-modes-and-the-migrate-command) to run them as a job instead. Applied versions are in `schema_migrations`.
 - `audit` is append-only: the app role holds only `SELECT` and `INSERT` on it, and triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` even for the owner. To go further, revoke `TRUNCATE` and `DROP` from everybody except a break-glass role.
 
 ```sql
@@ -54,6 +54,15 @@ CREATE DATABASE mitoshi OWNER mitoshi_owner;
 `platform.postgres.migrate` picks what a server does about the schema: `auto` (default, the behaviour above), `verify` or `off`. In `verify` the pods never run DDL: run `mitoshi migrate --config server.json` (or `--store <dsn>`, or `MITOSHI_STORE`) as a job with the schema-owner credential before the rollout. It takes the same advisory lock, applies what is pending, prints the versions it applied and exits 0; a second run is a no-op and two concurrent runs apply each version once. Use `direct_dsn` when `store` goes through a transaction pooler, because the advisory lock needs one session.
 
 A migration file named `NNNN_name.notx.sql` runs statement by statement outside a transaction, so it can hold `CREATE INDEX CONCURRENTLY` or a table copy-and-swap. It must be safe to run again (`IF NOT EXISTS`, or its own `BEGIN` … `COMMIT` that also inserts its row into `schema_migrations`). Do not run `.notx.sql` migrations from `auto` on a large table: the pod waits for them.
+
+### Queue, leader election and bus
+
+`platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. None is wired to a duty yet.
+
+- **Session connections.** `LISTEN` and session advisory locks live on one connection. Behind PgBouncer in transaction mode they fail silently, so set `platform.postgres.direct_dsn` to a session-mode or direct endpoint. The bus holds one such connection per pod and the elector one per role it contends for. The queue itself uses the normal pool and works behind a pooler.
+- **Queue.** Table `jobs`, migration `0011_jobs.sql`. It is a *system* table: forced row-level security with a policy that admits only the `_system` and `*` scopes, because its rows hold ids and opaque payloads (at most 64 KiB), never run content. A worker re-enters the job's tenant through the context before it touches tenant data. Delivery is at least once: a worker that dies, or stops heartbeating for `lease_s`, has its job rerun by another worker, so every handler must be idempotent. A failing job retries with exponential backoff (5 s doubling to 1 h) and becomes `dead` after `max_attempts`; dead jobs are kept 14 days. A job that succeeds is deleted. Metrics: `mitoshi_queue_depth{queue,state}`, `mitoshi_queue_job_seconds{kind}`, `mitoshi_queue_dead_total{kind}`.
+- **Leader election.** Losing the connection frees the role at once on the server side, but the old leader notices only at its next health check (at most `retry_s` plus the ping timeout), so a deposed leader can still act for a moment. Leader duties must be idempotent and guarded by a revision. Metric: `mitoshi_leader{role}`.
+- **Bus.** `NOTIFY` is a hint, delivered at most once, only to connected listeners and only when the publishing transaction commits. Payloads carry ids only and are capped at 2 KiB, far below the 8 KB limit of `NOTIFY`. A subscriber always re-reads through its normal authorized path, and treats a `resync` event, sent after the listener reconnects, as "re-read everything". Metrics: `mitoshi_bus_notifications_total{kind}`, `mitoshi_bus_resyncs_total`.
 
 ### Runtime login role
 
@@ -73,6 +82,37 @@ Releases before the rename used roles and a DSN parameter with the `va_` prefix 
 1. As a superuser, rename the owner role while no session uses it: `ALTER ROLE <old owner> RENAME TO mitoshi_owner;`. Postgres refuses to rename the connected role, and a password hashed with SCRAM must be set again afterwards: `ALTER ROLE mitoshi_owner PASSWORD '<from your secret store>';`.
 2. Change the DSN user to `mitoshi_owner` and the query parameter to `mitoshi_role=mitoshi_app`, and the same in compose, helm values and Render.
 3. Start the new server. The migration renames the app role under the advisory lock; stop old replicas first, because their pooled connections use the old role name.
+
+## Blob store
+
+Stored job logs (and later large artifacts) live behind `platform.blobs`; keys are in [CONFIG.md](CONFIG.md#blob-store-and-job-logs). It is off by default. Objects are content-addressed and keyed `t/<tenant>/<kind>/<sha256>`, so one tenant never shares an object with another.
+
+- `file`: a directory on a persistent volume (`0700`). One host only; use it for a single-node deployment or a test.
+- `s3`: one private bucket. Give the pod access through IRSA or an instance role (`credentials: chain`), scoped to `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and `s3:ListBucket` on that bucket and prefix, plus `kms:GenerateDataKey` and `kms:Decrypt` on the key when `sse: kms`. Static keys (`credentials: static`) are read from environment variables whose names you configure; put them in a secret, never in the config file.
+
+Bucket policy to deny what the application would never send. Replace the bucket name and key ARN:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "DenyInsecureTransport", "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+     "Resource": ["arn:aws:s3:::mitoshi-prod", "arn:aws:s3:::mitoshi-prod/*"],
+     "Condition": {"Bool": {"aws:SecureTransport": "false"}}},
+    {"Sid": "DenyUnencryptedPut", "Effect": "Deny", "Principal": "*", "Action": "s3:PutObject",
+     "Resource": "arn:aws:s3:::mitoshi-prod/*",
+     "Condition": {"StringNotEquals": {"s3:x-amz-server-side-encryption": "aws:kms"}}}
+  ]
+}
+```
+
+Keep Block Public Access on. Add a lifecycle rule that expires objects after the longest `retention.logs_days` plus 7 days: it is a backstop, because the server deletes expired objects itself (the sweeper runs hourly) and removes orphans (objects with no reference older than 24 hours). Abort incomplete multipart uploads after 1 day.
+
+Network: the pod needs egress on 443 to the S3 endpoint (and the KMS endpoint). With the Helm `NetworkPolicy` on, add that CIDR or an egress rule for it; the chart's default allows 443 to any public address.
+
+Downloads are streamed by the server through the same checks as before. A presigned URL (default 120 s, at most 300 s, bound to one key, `Content-Disposition: attachment`) is issued only for objects above `proxy_max_bytes`, and only after the audit row `blob.presign` is written.
+
+Sealing, log storage and the sweep run as jobs (`samples.seal_run`, `samples.seal_idle`, `logs.fetch_store`, `blobs.sweep`) on the queue when `platform.queue.enabled` is true, so any replica can take them and each is retried with backoff; every replica enqueues the periodic ones with a time-bucket dedupe key. With the queue off they run in a small bounded worker pool inside the server process. Nothing extra needs deploying. Metrics: `mitoshi_blob_ops_total{op,result}`, `mitoshi_blob_bytes_total{dir}`, `mitoshi_samples_sealed_total`, `mitoshi_platform_tasks_dropped_total`.
 
 ## Single host
 
@@ -115,6 +155,16 @@ kubectl create secret generic mitoshi-env \
 kubectl create secret generic mitoshi-github-app --from-file=private-key.pem=./app-key.pem
 helm install va deploy/helm/mitoshi -f my-values.yaml
 ```
+
+### Migrations job and high availability
+
+Set `migrations.mode: verify` and `migrations.job.enabled: true` to run `mitoshi migrate` as a `pre-install,pre-upgrade` Helm hook Job before each rollout. Create the Secret named by `migrations.job.secretName` first, with the schema-owner DSN under `migrations.job.secretKey` (passed as `MITOSHI_STORE`); the pods keep the runtime login role and never run DDL. The chart refuses `migrations.job.enabled` with any mode but `verify`. The Job pod carries its own labels, so the server `NetworkPolicy` does not apply to it: allow its egress to Postgres in your cluster policy if you run a default-deny.
+
+`replicaCount` above 1 is refused by the template unless all of these hold: `ha.enabled: true`, `config.store` is a `postgres://` DSN and `ha.leaderElection: true`. The last value is your statement that the server build has leader election and a shared queue; it lands with issues #149 and #155, so today a multi-replica install fails on purpose. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
+
+### Chart and blueprint checks
+
+Last run on the branch that added the migrations job, with `docker run --rm alpine/helm` (no Helm install needed): `helm lint` passes for the default values and for an HA values file (replicas 3, `ha.*`, verify mode with the Job); `helm template` of both renders valid objects (`kubeconform -strict`: 10 resources, 0 invalid); the guards fail with their messages for `replicaCount=2` in single mode, for HA without `leaderElection`, for HA on a non-Postgres store and for the Job outside `verify`. `render.yaml` validates against Render's published JSON schema (`https://render.com/schema/render.yaml.json`, `check-jsonschema`); it has still not been deployed. Repeat these locally before changing the chart; CI workflows stay manual.
 
 The chart references secrets by name only; it never renders a value. The pod runs as non-root with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile. The `NetworkPolicy` (on by default) allows ingress on 7788, DNS, Postgres and HTTPS to GitHub; set `networkPolicy.githubCIDRs` to the ranges from `https://api.github.com/meta` for a tight allow-list, otherwise it allows 443 to any public address. The Ingress is off by default; enable it and set `ingress.host`, `ingress.className` and a TLS secret.
 
