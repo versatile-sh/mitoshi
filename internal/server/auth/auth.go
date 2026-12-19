@@ -230,11 +230,11 @@ func (a *Auth) Unsign(value string) (string, bool) {
 	if !ok {
 		return "", false
 	}
-	raw, err := base64.RawURLEncoding.DecodeString(p)
+	raw, err := base64.RawURLEncoding.Strict().DecodeString(p)
 	if err != nil {
 		return "", false
 	}
-	got, err := base64.RawURLEncoding.DecodeString(s)
+	got, err := base64.RawURLEncoding.Strict().DecodeString(s)
 	if err != nil {
 		return "", false
 	}
