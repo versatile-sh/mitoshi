@@ -1,4 +1,4 @@
-package server
+package aiapi
 
 import (
 	"context"
@@ -18,14 +18,18 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 const (
-	chatSchema     = "mitoshi.chat/1"
+	// ChatSchema names the chat stream schema version.
+	ChatSchema     = "mitoshi.chat/1"
 	maxChatBody    = 32 << 10
 	maxChatMessage = 8000
-	chatInlineMax  = 16 << 10
+	// ChatInlineMax caps a tool result carried inline in the stream.
+	ChatInlineMax  = 16 << 10
 	chatListMax    = 100
 	turnLeaseSlack = 30 * time.Second
 	sweepEvery     = time.Hour
@@ -45,17 +49,19 @@ type chatRequest struct {
 	Context        *chatContext `json:"context"`
 }
 
-type chatRef struct {
+// ChatRef is the dashboard link that reproduces a tool call.
+type ChatRef struct {
 	Path  string            `json:"path"`
 	Query map[string]string `json:"query"`
 }
 
-type chatToolResult struct {
+// ChatToolResult is a tool result as the chat stream carries it.
+type ChatToolResult struct {
 	CallID  string          `json:"call_id"`
 	Tool    string          `json:"tool"`
 	Kind    string          `json:"kind,omitempty"`
 	Data    json.RawMessage `json:"data,omitempty"`
-	Ref     *chatRef        `json:"ref,omitempty"`
+	Ref     *ChatRef        `json:"ref,omitempty"`
 	Omitted bool            `json:"omitted,omitempty"`
 	Error   string          `json:"error,omitempty"`
 }
@@ -73,18 +79,19 @@ type chatConversationView struct {
 	Messages []chatMessageView `json:"messages"`
 }
 
-func (s *Server) mountAssistant(mux httpx.Router) {
+// MountAssistant registers the assistant chat endpoints.
+func (s *Handlers) MountAssistant(mux httpx.Router) {
 	mux.HandleFunc("POST /api/assistant/chat", s.handleChat)
 	mux.HandleFunc("GET /api/assistant/conversations", s.handleChatList)
 	mux.HandleFunc("GET /api/assistant/conversations/{id}", s.handleChatGet)
 	mux.HandleFunc("DELETE /api/assistant/conversations/{id}", s.handleChatDelete)
 }
 
-func (s *Server) assistantOn() bool {
+func (s *Handlers) assistantOn() bool {
 	return s.opt.Auth != nil && s.opt.Policy != nil && s.opt.AI.Assistant()
 }
 
-func (s *Server) chatAllow(actor string) bool {
+func (s *Handlers) chatAllow(actor string) bool {
 	s.chatOnce.Do(func() {
 		rpm := float64(s.opt.AI.Operator.Limits.RequestsPerMinute)
 		if rpm <= 0 {
@@ -95,34 +102,34 @@ func (s *Server) chatAllow(actor string) bool {
 	return s.chatLimit.Allow(actor)
 }
 
-func (s *Server) assistantSession(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
+func (s *Handlers) assistantSession(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
 	if !s.assistantOn() {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return auth.User{}, false
 	}
-	sess, ok := s.liveSession(r)
+	sess, ok := s.sessions.LiveSession(r)
 	switch {
 	case !ok:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return auth.User{}, false
 	case !sess.Linked():
-		httpx.WriteProblem(w, r, http.StatusForbidden, msgLinkRequired)
+		httpx.WriteProblem(w, r, http.StatusForbidden, guard.MsgLinkRequired)
 		return auth.User{}, false
 	}
-	return s.userOf(sess), true
+	return s.G.UserOf(sess), true
 }
 
-func (s *Server) assistantTenants(u auth.User) []string {
+func (s *Handlers) assistantTenants(u auth.User) []string {
 	var out []string
-	for _, t := range s.auditTenants() {
-		if t != systemTenant && s.opt.Policy.Decide(subjectOf(u), Resource{Owner: t, Complete: true}, ActionUseAI).Allow {
+	for _, t := range s.G.AuditTenants() {
+		if t != rbac.SystemTenant && s.opt.Policy.Decide(guard.SubjectOf(u), rbac.Resource{Owner: t, Complete: true}, rbac.ActionUseAI).Allow {
 			out = append(out, t)
 		}
 	}
 	return out
 }
 
-func (s *Server) findChat(ctx context.Context, tenants []string, owner, id string) (conv.Conversation, bool) {
+func (s *Handlers) findChat(ctx context.Context, tenants []string, owner, id string) (conv.Conversation, bool) {
 	if !conv.ValidID(id) {
 		return conv.Conversation{}, false
 	}
@@ -139,7 +146,7 @@ func validChatContext(c *chatContext) bool {
 }
 
 type chatSink struct {
-	s      *Server
+	s      *Handlers
 	actor  string
 	tenant string
 	owner  string
@@ -155,16 +162,16 @@ func (k *chatSink) Metered(ctx context.Context, u conv.Usage) error {
 }
 
 func (k *chatSink) ToolCalled(ctx context.Context, tool string) {
-	k.s.audit(ctx, k.actor, "mcp.tool_call", tool, "")
+	k.s.G.Audit(ctx, k.actor, "mcp.tool_call", tool, "")
 }
 
 func (k *chatSink) Audit(ctx context.Context, action, detail string) {
-	k.s.audit(ctx, k.actor, action, k.convID, detail)
+	k.s.G.Audit(ctx, k.actor, action, k.convID, detail)
 }
 
-func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleChat(w http.ResponseWriter, r *http.Request) {
 	user, ok := s.assistantSession(w, r)
-	if !ok || !s.mutationAllowed(w, r) {
+	if !ok || !s.G.MutationAllowed(w, r) {
 		return
 	}
 	actor := auth.ActorOf(user)
@@ -188,7 +195,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if code, _ := s.check(r, c.Context.Repo, ActionReadRuns, ActionUseAI); code != 0 {
+	if code, _ := s.G.Check(r, c.Context.Repo, rbac.ActionReadRuns, rbac.ActionUseAI); code != 0 {
 		if code == http.StatusUnauthorized {
 			httpx.WriteProblem(w, r, code, "login required")
 		} else {
@@ -239,7 +246,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(context.WithValue(ctx, httpx.ViaKey{}, "via=assistant conv="+c.ID))
 	s.streamChat(w, r, agent.Turn{
 		Provider: prov,
-		Registry: mcp.NewCore(&mcpBackend{s: s, r: r, actor: actor, tenant: c.Tenant}, mcp.ServerVersion()),
+		Registry: mcp.NewCore(s.mcp.Backend(r, actor, c.Tenant), mcp.ServerVersion()),
 		Scope:    agent.Scope{Tenant: c.Tenant, Repo: c.Context.Repo},
 		Decision: d, Price: s.opt.AI.Operator.Prices[d.Model], Effort: s.opt.AI.Operator.Default.Effort,
 		Sink:   &chatSink{s: s, actor: actor, tenant: c.Tenant, owner: actor, convID: c.ID},
@@ -247,7 +254,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	}, c, turnID)
 }
 
-func (s *Server) chatTarget(w http.ResponseWriter, r *http.Request, body chatRequest, tenants []string, actor, msg string) (conv.Conversation, bool, bool) {
+func (s *Handlers) chatTarget(w http.ResponseWriter, r *http.Request, body chatRequest, tenants []string, actor, msg string) (conv.Conversation, bool, bool) {
 	if body.ConversationID != "" {
 		c, found := s.findChat(r.Context(), tenants, actor, body.ConversationID)
 		if !found {
@@ -272,22 +279,22 @@ func (s *Server) chatTarget(w http.ResponseWriter, r *http.Request, body chatReq
 	}, false, true
 }
 
-func (s *Server) chatDenied(w http.ResponseWriter, r *http.Request, actor string, c conv.Conversation, d policy.Decision) {
+func (s *Handlers) chatDenied(w http.ResponseWriter, r *http.Request, actor string, c conv.Conversation, d policy.Decision) {
 	ctx := r.Context()
 	switch d.Code {
 	case policy.CodeBudgetUser, policy.CodeBudgetTenant:
-		s.audit(ctx, actor, "ai.budget", c.Tenant, "code="+string(d.Code))
+		s.G.Audit(ctx, actor, "ai.budget", c.Tenant, "code="+string(d.Code))
 		sse := httpx.NewSSE(w)
 		_ = sse.Send("error", 0, map[string]string{"code": agent.CodeBudget})
 	case policy.CodeMeter:
 		httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "the assistant is unavailable")
 	default:
-		s.audit(ctx, actor, "ai.denied", c.Tenant, "code="+string(d.Code))
+		s.G.Audit(ctx, actor, "ai.denied", c.Tenant, "code="+string(d.Code))
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 	}
 }
 
-func (s *Server) streamChat(w http.ResponseWriter, r *http.Request, turn agent.Turn, c conv.Conversation, turnID string) {
+func (s *Handlers) streamChat(w http.ResponseWriter, r *http.Request, turn agent.Turn, c conv.Conversation, turnID string) {
 	rctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 	events := make(chan agent.Event)
@@ -305,7 +312,7 @@ func (s *Server) streamChat(w http.ResponseWriter, r *http.Request, turn agent.T
 	}()
 	defer func() { cancel(); <-done }()
 	sse := httpx.NewSSE(w)
-	if sse.Send("start", 0, map[string]string{"schema": chatSchema, "conversation_id": c.ID, "turn_id": turnID, "model": turn.Decision.Model}) != nil {
+	if sse.Send("start", 0, map[string]string{"schema": ChatSchema, "conversation_id": c.ID, "turn_id": turnID, "model": turn.Decision.Model}) != nil {
 		return
 	}
 	inputs := map[string]json.RawMessage{}
@@ -334,18 +341,18 @@ func (s *Server) streamChat(w http.ResponseWriter, r *http.Request, turn agent.T
 	}
 }
 
-func (s *Server) chatEvent(ev agent.Event, c conv.Conversation, input json.RawMessage) (string, any) {
+func (s *Handlers) chatEvent(ev agent.Event, c conv.Conversation, input json.RawMessage) (string, any) {
 	switch ev.Kind {
 	case agent.KindDelta:
 		return "delta", map[string]string{"delta": ev.Text}
 	case agent.KindToolCall:
 		return "tool_call", map[string]any{"call_id": ev.CallID, "tool": ev.Tool, "input": ev.Input}
 	case agent.KindToolResult:
-		return "tool_result", chatResult(ev, input)
+		return "tool_result", ChatResult(ev, input)
 	case agent.KindUsage:
-		return "usage", usageView(ev.Usage)
+		return "usage", UsageView(ev.Usage)
 	case agent.KindDone:
-		return "done", map[string]any{"stop_reason": ev.Stop, "conversation_id": c.ID, "usage": usageView(ev.Usage)}
+		return "done", map[string]any{"stop_reason": ev.Stop, "conversation_id": c.ID, "usage": UsageView(ev.Usage)}
 	}
 	if ev.Cause != nil {
 		s.log.Warn("assistant turn failed", "code", ev.ErrCode, "err", ev.Cause.Error())
@@ -353,26 +360,29 @@ func (s *Server) chatEvent(ev agent.Event, c conv.Conversation, input json.RawMe
 	return "error", map[string]string{"code": ev.ErrCode}
 }
 
-func usageView(u agent.TurnUsage) map[string]int64 {
+// UsageView renders a turn usage as the wire counters.
+func UsageView(u agent.TurnUsage) map[string]int64 {
 	return map[string]int64{"input": int64(u.Input), "output": int64(u.Output), "cache_read": int64(u.CacheRead), "cost_micro_usd": u.CostMicroUSD}
 }
 
-func chatResult(ev agent.Event, input json.RawMessage) chatToolResult {
-	out := chatToolResult{CallID: ev.CallID, Tool: ev.Tool, Kind: ev.UIKind}
+// ChatResult shapes a tool event into an inline result, or a reference when it is too large.
+func ChatResult(ev agent.Event, input json.RawMessage) ChatToolResult {
+	out := ChatToolResult{CallID: ev.CallID, Tool: ev.Tool, Kind: ev.UIKind}
 	switch {
 	case ev.ErrCode != "":
 		out.Error = ev.ErrCode
-	case len(ev.Output) <= chatInlineMax && json.Valid([]byte(ev.Output)):
+	case len(ev.Output) <= ChatInlineMax && json.Valid([]byte(ev.Output)):
 		out.Data = json.RawMessage(ev.Output)
-	case refFor(ev.Tool, input) != nil:
-		out.Ref = refFor(ev.Tool, input)
+	case RefFor(ev.Tool, input) != nil:
+		out.Ref = RefFor(ev.Tool, input)
 	default:
 		out.Omitted = true
 	}
 	return out
 }
 
-func refFor(tool string, input json.RawMessage) *chatRef {
+// RefFor maps a tool call to the dashboard link that reproduces it.
+func RefFor(tool string, input json.RawMessage) *ChatRef {
 	var in map[string]any
 	if json.Unmarshal(input, &in) != nil {
 		return nil
@@ -393,15 +403,15 @@ func refFor(tool string, input json.RawMessage) *chatRef {
 	}
 	switch tool {
 	case "list_runs":
-		return &chatRef{Path: "/api/runs", Query: pick("repo", "branch", "workflow", "limit")}
+		return &ChatRef{Path: "/api/runs", Query: pick("repo", "branch", "workflow", "limit")}
 	case "get_trend":
-		return &chatRef{Path: "/api/trends", Query: pick("repo", "workflow", "limit", "since", "until")}
+		return &ChatRef{Path: "/api/trends", Query: pick("repo", "workflow", "limit", "since", "until")}
 	case "get_insights":
-		return &chatRef{Path: "/api/findings", Query: pick("repo", "since", "until")}
+		return &ChatRef{Path: "/api/findings", Query: pick("repo", "since", "until")}
 	case "search_logs":
-		return &chatRef{Path: "/api/logs", Query: pick("query", "repo", "limit", "since", "until")}
+		return &ChatRef{Path: "/api/logs", Query: pick("query", "repo", "limit", "since", "until")}
 	case "get_pr":
-		return &chatRef{Path: "/api/pr", Query: pick("repo", "number")}
+		return &ChatRef{Path: "/api/pr", Query: pick("repo", "number")}
 	}
 	paths := map[string]string{"get_run": "/api/run", "get_diagnosis": "/api/run/diagnosis", "analyze_run": "/api/run/analysis", "get_findings": "/api/run/analysis"}
 	path, known := paths[tool]
@@ -418,10 +428,10 @@ func refFor(tool string, input json.RawMessage) *chatRef {
 	for k := range q {
 		flat[k] = q.Get(k)
 	}
-	return &chatRef{Path: path, Query: flat}
+	return &ChatRef{Path: path, Query: flat}
 }
 
-func (s *Server) handleChatList(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleChatList(w http.ResponseWriter, r *http.Request) {
 	user, ok := s.assistantSession(w, r)
 	if !ok {
 		return
@@ -443,7 +453,7 @@ func (s *Server) handleChatList(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"conversations": out})
 }
 
-func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleChatGet(w http.ResponseWriter, r *http.Request) {
 	user, ok := s.assistantSession(w, r)
 	if !ok {
 		return
@@ -466,12 +476,12 @@ func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, view)
 }
 
-func (s *Server) handleChatDelete(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleChatDelete(w http.ResponseWriter, r *http.Request) {
 	user, ok := s.assistantSession(w, r)
 	if !ok {
 		return
 	}
-	if !s.csrfOK(r) {
+	if !s.sessions.CSRFOK(r) {
 		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
@@ -482,7 +492,7 @@ func (s *Server) handleChatDelete(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	if !s.auditRequired(w, r, ctx, actor, "ai.conversation.delete", c.ID, "tenant="+c.Tenant) {
+	if !s.G.Required(w, r, ctx, actor, "ai.conversation.delete", c.ID, "tenant="+c.Tenant) {
 		return
 	}
 	if _, err := s.opt.AI.Chats.Delete(ctx, c.Tenant, actor, c.ID); err != nil {
@@ -492,10 +502,10 @@ func (s *Server) handleChatDelete(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *Server) sweepAssistant(ctx context.Context) {
+func (s *Handlers) sweepAssistant(ctx context.Context) {
 	run := func() {
-		for _, t := range s.auditTenants() {
-			if t == systemTenant {
+		for _, t := range s.G.AuditTenants() {
+			if t == rbac.SystemTenant {
 				continue
 			}
 			set, err := s.opt.AI.Store.Get(ctx, t)
@@ -527,7 +537,7 @@ func (s *Server) sweepAssistant(ctx context.Context) {
 }
 
 // StartAssistantSweeper runs the conversation retention sweep until ctx ends; it does nothing while the assistant is off.
-func (s *Server) StartAssistantSweeper(ctx context.Context) {
+func (s *Handlers) StartAssistantSweeper(ctx context.Context) {
 	if s.opt.AI.Assistant() {
 		go s.sweepAssistant(ctx)
 	}

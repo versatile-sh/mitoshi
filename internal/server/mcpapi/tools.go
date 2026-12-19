@@ -1,4 +1,4 @@
-package server
+package mcpapi
 
 import (
 	"bytes"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 const maxMCPInternalBody = 8 << 20
@@ -78,7 +79,7 @@ func (b *mcpBackend) noteReads(repos []string) {
 			continue
 		}
 		seen[repo] = true
-		b.s.audit(b.r.Context(), b.actor, "mcp.read", repo, "allow")
+		b.s.G.Audit(b.r.Context(), b.actor, "mcp.read", repo, "allow")
 	}
 }
 
@@ -96,7 +97,7 @@ func (b *mcpBackend) RunDiagnosis(_ context.Context, runURL string) (model.RunRe
 	if err != nil {
 		return model.RunRef{}, model.Diagnosis{}, errors.New("not a GitHub Actions run URL")
 	}
-	if err := b.allow(repo, ActionReadRuns); err != nil {
+	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return model.RunRef{}, model.Diagnosis{}, err
 	}
 	q := url.Values{"repo": {repo}, "id": {strconv.FormatInt(id, 10)}}
@@ -104,7 +105,7 @@ func (b *mcpBackend) RunDiagnosis(_ context.Context, runURL string) (model.RunRe
 		q.Set("attempt", strconv.Itoa(attempt))
 	}
 	var d model.Diagnosis
-	if err := b.dispatch(b.s.api.Diagnosis, "/api/run/diagnosis", q, &d); err != nil {
+	if err := b.dispatch(b.s.API.Diagnosis, "/api/run/diagnosis", q, &d); err != nil {
 		return model.RunRef{}, model.Diagnosis{}, err
 	}
 	return model.RunRef{Provider: "github", Repo: repo, ID: id, Attempt: attempt}, d, nil
@@ -113,14 +114,14 @@ func (b *mcpBackend) RunDiagnosis(_ context.Context, runURL string) (model.RunRe
 func (b *mcpBackend) Insights(_ context.Context, repo, since, until string) (model.FindingsReport, error) {
 	q := url.Values{}
 	if repo != "" {
-		if err := b.allow(repo, ActionReadRuns, ActionReadAnalysis); err != nil {
+		if err := b.allow(repo, rbac.ActionReadRuns, rbac.ActionReadAnalysis); err != nil {
 			return model.FindingsReport{}, err
 		}
 		q.Set("repo", repo)
 	}
 	windowQuery(q, since, until)
 	var rep model.FindingsReport
-	if err := b.dispatch(b.s.api.Findings, "/api/findings", q, &rep); err != nil {
+	if err := b.dispatch(b.s.API.Findings, "/api/findings", q, &rep); err != nil {
 		return model.FindingsReport{}, err
 	}
 	if repo == "" {
@@ -134,7 +135,7 @@ func (b *mcpBackend) Insights(_ context.Context, repo, since, until string) (mod
 }
 
 func (b *mcpBackend) Trend(_ context.Context, repo, workflow string, limit int, since, until string) ([]model.TrendPoint, error) {
-	if err := b.allow(repo, ActionReadRuns); err != nil {
+	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return nil, err
 	}
 	q := url.Values{"repo": {repo}, "limit": {strconv.Itoa(limit)}}
@@ -143,7 +144,7 @@ func (b *mcpBackend) Trend(_ context.Context, repo, workflow string, limit int, 
 	}
 	windowQuery(q, since, until)
 	var points []model.TrendPoint
-	if err := b.dispatch(b.s.api.Trends, "/api/trends", q, &points); err != nil {
+	if err := b.dispatch(b.s.API.Trends, "/api/trends", q, &points); err != nil {
 		return nil, err
 	}
 	return points, nil
@@ -155,7 +156,7 @@ func (b *mcpBackend) SearchLogs(ctx context.Context, repo, query string, limit i
 	}
 	q := url.Values{"limit": {strconv.Itoa(limit)}}
 	if repo != "" {
-		if err := b.allow(repo, ActionReadRuns, ActionExport); err != nil {
+		if err := b.allow(repo, rbac.ActionReadRuns, rbac.ActionExport); err != nil {
 			return model.LogSearch{}, err
 		}
 		query += ` repo:"` + repo + `"`
@@ -163,7 +164,7 @@ func (b *mcpBackend) SearchLogs(ctx context.Context, repo, query string, limit i
 	q.Set("query", query)
 	windowQuery(q, since, until)
 	var res model.LogSearch
-	if err := b.dispatch(b.s.api.LogSearch, "/api/logs", q, &res); err != nil {
+	if err := b.dispatch(b.s.API.LogSearch, "/api/logs", q, &res); err != nil {
 		return model.LogSearch{}, err
 	}
 	if repo != "" {
@@ -179,12 +180,12 @@ func (b *mcpBackend) SearchLogs(ctx context.Context, repo, query string, limit i
 }
 
 func (b *mcpBackend) PullRequest(_ context.Context, repo string, number int) (model.PRDetail, error) {
-	if err := b.allow(repo, ActionReadRuns); err != nil {
+	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return model.PRDetail{}, err
 	}
 	q := url.Values{"repo": {repo}, "number": {strconv.Itoa(number)}}
 	var d model.PRDetail
-	if err := b.dispatch(b.s.api.PR, "/api/pr", q, &d); err != nil {
+	if err := b.dispatch(b.s.API.PR, "/api/pr", q, &d); err != nil {
 		return model.PRDetail{}, err
 	}
 	return d, nil

@@ -1,15 +1,12 @@
-package server
+package mcpapi
 
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"mime"
 	"net/http"
 	"net/url"
@@ -19,112 +16,54 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
-	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
-	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 const (
 	mcpPath          = "/mcp"
 	mcpSessionHeader = "Mcp-Session-Id"
 	mcpVersionHeader = "MCP-Protocol-Version"
-	maxMCPRequest    = 1 << 20
-	maxMCPBatch      = 16
-	maxMCPSessions   = 256
-	mcpSessionIdle   = time.Hour
+	// MaxRequest caps an MCP request body in bytes.
+	MaxRequest     = 1 << 20
+	maxMCPBatch    = 16
+	maxMCPSessions = 256
+	mcpSessionIdle = time.Hour
 )
 
 var errMCPNotFound = errors.New("not found")
 
-type mcpSessions struct {
-	now   func() time.Time
-	store state.MCPSessions
-	log   *slog.Logger
-}
-
-func newMCPSessions(store state.MCPSessions, now func() time.Time, log *slog.Logger) *mcpSessions {
-	if store == nil {
-		store = state.NewMemoryMCP()
-	}
-	return &mcpSessions{now: now, store: store, log: log}
-}
-
-func (g *mcpSessions) ctx(parent context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(parent), core.StateTimeout)
-}
-
-func (g *mcpSessions) open(parent context.Context, owner, client, version, protocol string) (string, bool) {
-	ctx, cancel := g.ctx(parent)
-	defer cancel()
-	now := g.now()
-	id := httpx.RandomToken(24)
-	ok, err := g.store.Open(ctx, state.MCPSession{ID: id, Owner: owner, Client: client, Version: version, Protocol: protocol, ConnectedAt: now.UTC(), Seen: now}, maxMCPSessions, mcpSessionIdle)
-	if err != nil {
-		g.log.Warn("mcp session not stored", "err", err.Error())
-		return "", false
-	}
-	return id, ok
-}
-
-func (g *mcpSessions) touch(parent context.Context, id, owner string, tools []string) (mcp.Session, bool) {
-	ctx, cancel := g.ctx(parent)
-	defer cancel()
-	s, ok, err := g.store.Touch(ctx, id, owner, tools, g.now(), mcpSessionIdle)
-	if err != nil {
-		g.log.Warn("mcp session not read", "err", err.Error())
-		return mcp.Session{}, false
-	}
-	return snapshot(s, false), ok
-}
-
-func (g *mcpSessions) close(parent context.Context, id, owner string) (mcp.Session, bool) {
-	ctx, cancel := g.ctx(parent)
-	defer cancel()
-	s, ok, err := g.store.Close(ctx, id, owner)
-	if err != nil {
-		g.log.Warn("mcp session not closed", "err", err.Error())
-		return mcp.Session{}, false
-	}
-	return snapshot(s, true), ok
-}
-
-func snapshot(s state.MCPSession, closed bool) mcp.Session {
-	sum := sha256.Sum256([]byte(s.ID))
-	return mcp.Session{
-		ID: "http-" + hex.EncodeToString(sum[:6]), ClientName: s.Client, ClientVersion: s.Version, Protocol: s.Protocol,
-		Transport: "http", ConnectedAt: s.ConnectedAt, LastCallAt: s.LastCallAt, LastTool: s.LastTool, Calls: s.Calls, Closed: closed,
-	}
-}
-
-func (s *Server) mountMCP(mux httpx.Router) {
+// Mount registers the MCP HTTP endpoint on every method it serves.
+func (s *Handlers) Mount(mux httpx.Router) {
 	for _, method := range []string{http.MethodPost, http.MethodGet, http.MethodDelete} {
 		mux.HandleFunc(method+" "+mcpPath, s.handleMCP)
 	}
 }
 
 type mcpBackend struct {
-	s     *Server
+	s     *Handlers
 	r     *http.Request
 	actor string
 
 	tenant string
 }
 
-func (b *mcpBackend) allow(repo string, actions ...Action) error {
+func (b *mcpBackend) allow(repo string, actions ...rbac.Action) error {
 	if !httpx.ValidRepo(repo) {
 		return errors.New("repo must look like owner/name")
 	}
 	ok := b.s.repos.Allows(repo)
 	if b.s.opt.Auth != nil {
-		code, _ := b.s.check(b.r, repo, actions...)
+		code, _ := b.s.G.Check(b.r, repo, actions...)
 		ok = code == 0
 	}
 	verdict := "allow"
 	if !ok {
 		verdict = "deny"
 	}
-	b.s.audit(b.r.Context(), b.actor, "mcp.read", repo, verdict)
+	b.s.G.Audit(b.r.Context(), b.actor, "mcp.read", repo, verdict)
 	if !ok {
 		return errMCPNotFound
 	}
@@ -132,7 +71,7 @@ func (b *mcpBackend) allow(repo string, actions ...Action) error {
 }
 
 func (b *mcpBackend) ListRuns(_ context.Context, repo string, opt model.ListOptions) ([]model.RunSummary, error) {
-	if err := b.allow(repo, ActionReadRuns); err != nil {
+	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return nil, err
 	}
 	out := make([]model.RunSummary, 0, opt.Limit)
@@ -156,7 +95,7 @@ func (b *mcpBackend) RunView(ctx context.Context, runURL string) (model.RunView,
 	if err != nil {
 		return model.RunView{}, errors.New("not a GitHub Actions run URL")
 	}
-	if err := b.allow(repo, ActionReadRuns); err != nil {
+	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return model.RunView{}, err
 	}
 	v, err := b.s.deps.Hub.View(ctx, repo, id, attempt)
@@ -165,7 +104,7 @@ func (b *mcpBackend) RunView(ctx context.Context, runURL string) (model.RunView,
 		return model.RunView{}, errors.New("run unavailable")
 	}
 	if b.s.opt.Auth != nil {
-		if code, _ := b.s.check(b.r, repo, ActionReadAnalysis); code != 0 {
+		if code, _ := b.s.G.Check(b.r, repo, rbac.ActionReadAnalysis); code != 0 {
 			v.Analysis = model.Analysis{}
 		}
 	}
@@ -173,7 +112,7 @@ func (b *mcpBackend) RunView(ctx context.Context, runURL string) (model.RunView,
 }
 
 type mcpObserver struct {
-	s       *Server
+	s       *Handlers
 	ctx     context.Context
 	actor   string
 	name    string
@@ -184,17 +123,17 @@ type mcpObserver struct {
 }
 
 func (o *mcpObserver) Initialized(name, version, protocol string) {
-	o.name, o.version, o.proto, o.inited = cleanField(name), cleanField(version), cleanField(protocol), true
+	o.name, o.version, o.proto, o.inited = CleanField(name), CleanField(version), CleanField(protocol), true
 }
 
 func (o *mcpObserver) Called(tool string) {
 	o.tools = append(o.tools, tool)
-	o.s.audit(o.ctx, o.actor, "mcp.tool_call", tool, "")
+	o.s.G.Audit(o.ctx, o.actor, "mcp.tool_call", tool, "")
 }
 
-func (s *Server) mcpActor(w http.ResponseWriter, r *http.Request) (string, bool) {
+func (s *Handlers) mcpActor(w http.ResponseWriter, r *http.Request) (string, bool) {
 	if s.opt.Auth == nil {
-		if !s.ingestTokenOK(r) {
+		if !s.G.IngestTokenOK(r) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="mitoshi"`)
 			httpx.WriteProblem(w, r, http.StatusUnauthorized, "token required")
 			return "", false
@@ -211,21 +150,21 @@ func (s *Server) mcpActor(w http.ResponseWriter, r *http.Request) (string, bool)
 		}
 		return "local", true
 	}
-	sess, ok := s.liveSession(r)
+	sess, ok := s.sessions.LiveSession(r)
 	if !ok {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="mitoshi"`)
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return "", false
 	}
 	if !sess.Linked() {
-		httpx.WriteProblem(w, r, http.StatusForbidden, msgLinkRequired)
+		httpx.WriteProblem(w, r, http.StatusForbidden, guard.MsgLinkRequired)
 		return "", false
 	}
-	if r.Header.Get("Origin") != "" && !s.csrfOK(r) {
+	if r.Header.Get("Origin") != "" && !s.sessions.CSRFOK(r) {
 		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return "", false
 	}
-	return auth.ActorOf(s.userOf(sess)), true
+	return auth.ActorOf(s.G.UserOf(sess)), true
 }
 
 func wantsSSE(accept string) bool {
@@ -242,7 +181,7 @@ func wantsSSE(accept string) bool {
 	return sse && !plain
 }
 
-func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleMCP(w http.ResponseWriter, r *http.Request) {
 	if !s.limiter.Allow(httpx.ClientIP(r, s.opt.TrustedProxies)) {
 		w.Header().Set("Retry-After", "1")
 		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
@@ -263,13 +202,13 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) mcpDelete(w http.ResponseWriter, r *http.Request, actor string) {
-	snap, ok := s.mcpSessions.close(r.Context(), r.Header.Get(mcpSessionHeader), actor)
+func (s *Handlers) mcpDelete(w http.ResponseWriter, r *http.Request, actor string) {
+	snap, ok := s.store.close(r.Context(), r.Header.Get(mcpSessionHeader), actor)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "unknown session")
 		return
 	}
-	s.mcpClients.put(snap)
+	s.clients.Put(snap)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -282,7 +221,7 @@ func supportedMCPVersion(v string) bool {
 	return false
 }
 
-func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
+func (s *Handlers) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
 		httpx.WriteProblem(w, r, http.StatusUnsupportedMediaType, "content type must be application/json")
 		return
@@ -291,7 +230,7 @@ func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "unsupported protocol version")
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxMCPRequest))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRequest))
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
@@ -308,7 +247,7 @@ func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 	}
 	sid := r.Header.Get(mcpSessionHeader)
 	if sid != "" && !hasInitialize(msgs) {
-		if _, known := s.mcpSessions.touch(r.Context(), sid, actor, nil); !known {
+		if _, known := s.store.touch(r.Context(), sid, actor, nil); !known {
 			httpx.WriteProblem(w, r, http.StatusNotFound, "unknown session")
 			return
 		}
@@ -322,7 +261,7 @@ func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 		}
 	}
 	if obs.inited {
-		id, opened := s.mcpSessions.open(r.Context(), actor, obs.name, obs.version, mcp.Negotiate(obs.proto))
+		id, opened := s.store.open(r.Context(), actor, obs.name, obs.version, mcp.Negotiate(obs.proto))
 		if !opened {
 			httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "too many sessions")
 			return
@@ -331,8 +270,8 @@ func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 		w.Header().Set(mcpSessionHeader, id)
 	}
 	if sid != "" {
-		if snap, known := s.mcpSessions.touch(r.Context(), sid, actor, obs.tools); known {
-			s.mcpClients.put(snap)
+		if snap, known := s.store.touch(r.Context(), sid, actor, obs.tools); known {
+			s.clients.Put(snap)
 		}
 	}
 	if len(replies) == 0 {
@@ -383,46 +322,4 @@ func hasInitialize(msgs [][]byte) bool {
 		}
 	}
 	return false
-}
-
-type mcpHTTPView struct {
-	URL             string   `json:"url"`
-	Auth            string   `json:"auth"`
-	SessionHeader   string   `json:"session_header"`
-	ProtocolVersion []string `json:"protocol_versions"`
-	Team            bool     `json:"-"`
-}
-
-func (s *Server) mcpHTTPView(r *http.Request) *mcpHTTPView {
-	base, auth := "http://"+r.Host, "bearer"
-	if s.opt.Auth != nil {
-		if u, err := url.Parse(s.opt.Auth.PublicURL); err == nil && u.Host != "" {
-			base = u.Scheme + "://" + u.Host
-		}
-	}
-	return &mcpHTTPView{URL: base + mcpPath, Auth: auth, SessionHeader: mcpSessionHeader, ProtocolVersion: mcp.SupportedVersions, Team: s.opt.Auth != nil}
-}
-
-func mcpHTTPSnippets(v *mcpHTTPView) []snippetView {
-	base := strings.TrimSuffix(v.URL, mcpPath)
-	cc := "claude mcp add --transport http mitoshi " + v.URL
-	cursor := "{\n  \"mcpServers\": {\n    \"mitoshi\": {\n      \"url\": \"" + v.URL + "\""
-	vscode := "{\n  \"servers\": {\n    \"mitoshi\": {\n      \"type\": \"http\",\n      \"url\": \"" + v.URL + "\""
-	tokenCmd := "mitoshi token"
-	where := "Export MITOSHI_TOKEN=$(mitoshi token)"
-	if v.Team {
-		tokenCmd = "mitoshi token --server " + base
-		where = "Run mitoshi login --server " + base + ", then export MITOSHI_TOKEN=$(" + tokenCmd + ")"
-	}
-	cc += " --header \"Authorization: Bearer $(" + tokenCmd + ")\""
-	hdr := ",\n      \"headers\": { \"Authorization\": \"Bearer ${env:MITOSHI_TOKEN}\" }"
-	cursor += hdr
-	vscode += hdr
-	cursor += "\n    }\n  }\n}"
-	vscode += "\n    }\n  }\n}"
-	return []snippetView{
-		{ID: "claude-code-http", Label: "Claude Code (HTTP)", Language: "bash", Where: "Run once in a terminal. Add --scope project to write .mcp.json, or --scope user for all projects", Text: cc},
-		{ID: "cursor-http", Label: "Cursor (HTTP)", Language: "json", Where: ".cursor/mcp.json. " + where, Text: cursor},
-		{ID: "vscode-http", Label: "VS Code (HTTP)", Language: "json", Where: ".vscode/mcp.json. " + where, Text: vscode},
-	}
 }

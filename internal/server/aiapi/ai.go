@@ -1,4 +1,4 @@
-package server
+package aiapi
 
 import (
 	"context"
@@ -10,7 +10,9 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 const maxAIBody = 16 << 10
@@ -40,20 +42,23 @@ type aiView struct {
 	Retain   map[string]int `json:"retention_days"`
 }
 
-type aiPut struct {
+// AIPut is the body of an AI setting update.
+type AIPut struct {
 	Version int            `json:"version"`
 	Setting policy.Setting `json:"setting"`
 }
 
-func (s *Server) mountAI(mux httpx.Router) {
+// MountAI registers the AI settings endpoints.
+func (s *Handlers) MountAI(mux httpx.Router) {
 	mux.HandleFunc("GET /api/admin/ai", s.handleAIGet)
 	mux.HandleFunc("PUT /api/admin/ai", s.handleAIPut)
 }
 
-func (s *Server) aiStore() policy.Store { return s.opt.AI.Store }
+// AIStore returns the store of per-tenant AI settings.
+func (s *Handlers) AIStore() policy.Store { return s.opt.AI.Store }
 
-func (s *Server) aiTenant(w http.ResponseWriter, r *http.Request) (actor, tenant string, ok bool) {
-	sess, live := s.liveSession(r)
+func (s *Handlers) aiTenant(w http.ResponseWriter, r *http.Request) (actor, tenant string, ok bool) {
+	sess, live := s.sessions.LiveSession(r)
 	switch {
 	case !live:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
@@ -62,10 +67,10 @@ func (s *Server) aiTenant(w http.ResponseWriter, r *http.Request) (actor, tenant
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return "", "", false
 	}
-	user := s.userOf(sess)
+	user := s.G.UserOf(sess)
 	var tenants []string
-	for _, t := range s.auditTenants() {
-		if t != systemTenant {
+	for _, t := range s.G.AuditTenants() {
+		if t != rbac.SystemTenant {
 			tenants = append(tenants, t)
 		}
 	}
@@ -74,15 +79,15 @@ func (s *Server) aiTenant(w http.ResponseWriter, r *http.Request) (actor, tenant
 	}
 	var allowed []string
 	for _, t := range tenants {
-		d := s.opt.Policy.Decide(subjectOf(user), Resource{Owner: t, Complete: true}, ActionAdminAI)
+		d := s.opt.Policy.Decide(guard.SubjectOf(user), rbac.Resource{Owner: t, Complete: true}, rbac.ActionAdminAI)
 		if d.Allow {
 			allowed = append(allowed, t)
-			s.auditDecision(r.Context(), user, ActionAdminAI, t, d)
+			s.G.AuditDecision(r.Context(), user, rbac.ActionAdminAI, t, d)
 		}
 	}
 	switch len(allowed) {
 	case 0:
-		s.auditDecision(r.Context(), user, ActionAdminAI, "ai", Decision{Rule: "default-deny", Reason: "no rule allows this"})
+		s.G.AuditDecision(r.Context(), user, rbac.ActionAdminAI, "ai", rbac.Decision{Rule: "default-deny", Reason: "no rule allows this"})
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return "", "", false
 	case 1:
@@ -92,7 +97,7 @@ func (s *Server) aiTenant(w http.ResponseWriter, r *http.Request) (actor, tenant
 	return "", "", false
 }
 
-func (s *Server) aiViewOf(tenant string, v policy.Versioned) aiView {
+func (s *Handlers) aiViewOf(tenant string, v policy.Versioned) aiView {
 	op := s.opt.AI.Operator
 	ov := aiOperatorView{Enabled: op.Enabled, Providers: []aiProviderView{}, Default: op.Default, Budgets: op.Budgets, Limits: op.Limits}
 	for _, p := range op.Providers {
@@ -105,12 +110,12 @@ func (s *Server) aiViewOf(tenant string, v policy.Versioned) aiView {
 	}
 }
 
-func (s *Server) handleAIGet(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleAIGet(w http.ResponseWriter, r *http.Request) {
 	_, tenant, ok := s.aiTenant(w, r)
 	if !ok {
 		return
 	}
-	v, err := s.aiStore().Get(r.Context(), tenant)
+	v, err := s.AIStore().Get(r.Context(), tenant)
 	if err != nil {
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the AI setting could not be read")
 		return
@@ -118,12 +123,12 @@ func (s *Server) handleAIGet(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, s.aiViewOf(tenant, v))
 }
 
-func (s *Server) handleAIPut(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleAIPut(w http.ResponseWriter, r *http.Request) {
 	actor, tenant, ok := s.aiTenant(w, r)
-	if !ok || !s.mutationAllowed(w, r) {
+	if !ok || !s.G.MutationAllowed(w, r) {
 		return
 	}
-	var body aiPut
+	var body AIPut
 	if !httpx.DecodeJSON(w, r, maxAIBody, true, &body, "the body is not a valid AI setting") {
 		return
 	}
@@ -141,13 +146,13 @@ func (s *Server) handleAIPut(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteValidation(w, r, "the AI setting is not valid", fes)
 		return
 	}
-	ctx := withActor(context.WithoutCancel(r.Context()), actor)
+	ctx := guard.WithActor(context.WithoutCancel(r.Context()), actor)
 	var auditFailed bool
-	saved, err := s.aiStore().Put(ctx, tenant, body.Version, next, func(v policy.Setting) string { return httpx.DigestOf(v) },
+	saved, err := s.AIStore().Put(ctx, tenant, body.Version, next, func(v policy.Setting) string { return httpx.DigestOf(v) },
 		func(before, after policy.Versioned) error {
 			detail := "tenant=" + tenant + " version=" + strconv.Itoa(after.Version) +
 				" before_digest=" + httpx.DigestOf(before.Setting.Normalized()) + " after_digest=" + after.Digest
-			if err := s.auditErr(ctx, actor, "ai.settings.update", tenant, detail); err != nil {
+			if err := s.G.Err(ctx, actor, "ai.settings.update", tenant, detail); err != nil {
 				auditFailed = true
 				return err
 			}

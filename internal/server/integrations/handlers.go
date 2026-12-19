@@ -1,4 +1,4 @@
-package server
+package integrations
 
 import (
 	"context"
@@ -12,6 +12,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/notify"
 	"github.com/versatile-sh/mitoshi/internal/server/dto"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
 type integrationSink struct {
@@ -37,10 +39,10 @@ type appView struct {
 }
 
 type mcpStatusView struct {
-	Stdio   mcpStdioView    `json:"stdio"`
-	HTTP    *mcpHTTPView    `json:"http"`
-	Tools   []mcp.ToolInfo  `json:"tools"`
-	Clients []mcpClientView `json:"clients"`
+	Stdio   mcpStdioView        `json:"stdio"`
+	HTTP    *mcpapi.HTTPView    `json:"http"`
+	Tools   []mcp.ToolInfo      `json:"tools"`
+	Clients []mcpapi.ClientView `json:"clients"`
 }
 
 type mcpStdioView struct {
@@ -59,19 +61,19 @@ type sourceView struct {
 	CondPerHour   int           `json:"conditional_hits_per_hour"`
 	CacheHits     int           `json:"cache_hits_per_hour"`
 	RateLimitLow  bool          `json:"rate_limit_low"`
-	Identity      *identityView `json:"identity"`
+	Identity      *IdentityView `json:"identity"`
 }
 
 type integrationsView struct {
-	Mode     string            `json:"mode"`
-	Sources  []sourceView      `json:"sources"`
-	MCP      mcpStatusView     `json:"mcp"`
-	Snippets []snippetView     `json:"snippets"`
-	GitHub   appView           `json:"github"`
-	Sinks    []integrationSink `json:"sinks"`
+	Mode     string               `json:"mode"`
+	Sources  []sourceView         `json:"sources"`
+	MCP      mcpStatusView        `json:"mcp"`
+	Snippets []mcpapi.SnippetView `json:"snippets"`
+	GitHub   appView              `json:"github"`
+	Sinks    []integrationSink    `json:"sinks"`
 }
 
-func (s *Server) sinksView() []integrationSink {
+func (s *Handlers) sinksView() []integrationSink {
 	out := []integrationSink{}
 	if s.opt.Actions == nil {
 		return out
@@ -86,14 +88,14 @@ func (s *Server) sinksView() []integrationSink {
 	return out
 }
 
-func (s *Server) sourcesView(ctx context.Context) []sourceView {
+func (s *Handlers) sourcesView(ctx context.Context) []sourceView {
 	out := []sourceView{}
 	sp, ok := s.deps.Hub.(sourcer)
 	if !ok {
 		return out
 	}
 	for _, in := range sp.Sources() {
-		if isLocalRepo(in.Repo) {
+		if sources.IsLocalRepo(in.Repo) {
 			continue
 		}
 		v := sourceView{Repo: in.Repo, Source: in.Source, State: in.State, CallsPerHour: in.CallsPerHour, BilledPerHour: in.BilledPerHour, CondPerHour: in.ConditionalPerHour, CacheHits: in.CacheHitsPerHour, RateLimitLow: in.RateLimitLow}
@@ -127,25 +129,26 @@ func stateRank(state string) int {
 	return 3
 }
 
-func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.settingsActor(w, r); !ok {
+// Handle writes the integrations view for a settings administrator.
+func (s *Handlers) Handle(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.G.SettingsActor(w, r); !ok {
 		return
 	}
 	app := appView{OAuth: s.opt.Auth != nil, Webhook: webhookView{Configured: len(s.opt.WebhookSecret) > 0, Deliveries: s.metrics.WebhookCounts()}}
-	if a := s.settings.App(); a != nil {
+	if a := s.opt.App(); a != nil {
 		app.Configured, app.AppID, app.InstallationID = true, a.AppID, a.InstallationID
 	}
-	httpView := s.mcpHTTPView(r)
+	httpView := s.mcp.HTTPView(r)
 	httpx.WriteJSON(w, http.StatusOK, integrationsView{
 		Mode:    s.opt.Mode,
 		Sources: s.sourcesView(r.Context()),
 		MCP: mcpStatusView{
-			Stdio:   mcpStdioView{Command: "mitoshi mcp", Reporting: s.ingestToken() != ""},
+			Stdio:   mcpStdioView{Command: "mitoshi mcp", Reporting: s.G.IngestToken() != ""},
 			HTTP:    httpView,
 			Tools:   mcp.Tools(),
-			Clients: s.mcpClients.list(),
+			Clients: s.mcp.Clients(),
 		},
-		Snippets: append(mcpSnippets(), mcpHTTPSnippets(httpView)...),
+		Snippets: append(mcpapi.Snippets(), mcpapi.HTTPSnippets(httpView)...),
 		GitHub:   app,
 		Sinks:    s.sinksView(),
 	})
