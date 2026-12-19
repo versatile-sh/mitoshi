@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
@@ -124,10 +125,14 @@ type Handlers struct {
 	oidc        RunVerifier
 	timings     *httpx.Limiter
 	loader      *loader[model.RunView]
+	viewLoader  *loader[model.RunView]
 	testLoader  *loader[runTests]
 	runnerCache *memo.Cache[runnerList]
 	testCache   *memo.Cache[model.RunTests]
 	lightWait   time.Duration
+	cardMu      sync.Mutex
+	cardJobs    map[string]*overviewJob
+	cardSem     chan struct{}
 }
 
 // New builds Handlers from cfg.
@@ -154,10 +159,15 @@ func New(cfg Config) *Handlers {
 		oidc:      cfg.OIDC,
 		timings:   httpx.NewLimiter(1, 10, cfg.Now),
 		lightWait: lightWait,
+		cardJobs:  map[string]*overviewJob{},
+		cardSem:   make(chan struct{}, overviewWorkers),
 	}
 	h.runnerCache = memo.NewCache[runnerList](runnersTTL, cfg.Now)
 	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now)
 	h.loader = newLoader(cfg.Now, h.fetchRun, runViewTTL)
+	h.viewLoader = newLoader(cfg.Now, func(ctx context.Context, ref scanRef) (model.RunView, error) {
+		return cfg.Hub.View(ctx, ref.repo, ref.rs.ID, ref.rs.Attempt)
+	}, runViewTTL)
 	h.testLoader = newLoader(cfg.Now, h.scanOne, func(runTests) time.Duration { return testsTTL })
 	return h
 }

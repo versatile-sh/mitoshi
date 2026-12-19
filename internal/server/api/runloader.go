@@ -18,7 +18,7 @@ const (
 	loaderFetchWait = time.Minute
 	loaderLiveTTL   = 30 * time.Second
 	loaderFailTTL   = 15 * time.Second
-	lightWait       = 2 * time.Second
+	lightWait       = 1500 * time.Millisecond
 	testsTTL        = 5 * time.Minute
 	lightEngine     = "mitoshi/light"
 )

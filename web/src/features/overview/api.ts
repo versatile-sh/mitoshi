@@ -1,4 +1,5 @@
-import { api } from '../../api/api'
+import { useState } from 'react'
+import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { sameOrg } from '../../lib/workspace'
 import { ownerOf } from '../../lib/repo'
@@ -36,16 +37,22 @@ const scoped = (data: Overview, org: string): Overview => {
 /** The overview of the organization the portal is working in; the server already scopes it, and a server that does not is scoped here. */
 export const useOverview = () => {
   const org = useActiveOrg()
-  const result = useOverviewQuery({ ...timeQuery(useTimeRange()), org })
+  const [pending, setPending] = useState(0)
+  const result = useOverviewQuery({ ...timeQuery(useTimeRange()), org }, { ...pendingPoll(pending) })
+  const reported = result.data?.pending ?? 0
+  if (reported !== pending) setPending(reported)
   return { ...result, data: result.data ? scoped(result.data, org) : result.data }
 }
 
 /** Only the overview data: a reader that never shows the fetch state does not render again when a refetch starts or ends. */
 export const useOverviewData = (): Overview | undefined => {
   const org = useActiveOrg()
+  const [pending, setPending] = useState(0)
   const { data } = useOverviewQuery(
     { ...timeQuery(useTimeRange()), org },
-    { selectFromResult: (result) => ({ data: result.data }) },
+    { selectFromResult: (result) => ({ data: result.data }), ...pendingPoll(pending) },
   )
+  const reported = data?.pending ?? 0
+  if (reported !== pending) setPending(reported)
   return data ? scoped(data, org) : data
 }

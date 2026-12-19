@@ -124,12 +124,13 @@ type FindingsTotals struct {
 	SavingUSD float64 `json:"saving_usd"`
 }
 
-// FindingsCoverage says how many runs fed a findings report and whether the scan was cut.
+// FindingsCoverage says how many runs fed a findings report, whether the scan was cut and how many runs are still loading (Pending).
 type FindingsCoverage struct {
 	RunsConsidered int  `json:"runs_considered"`
 	RunsAnalysed   int  `json:"runs_analysed"`
 	RunsFailed     int  `json:"runs_failed"`
 	Truncated      bool `json:"truncated"`
+	Pending        int  `json:"pending,omitempty"`
 }
 
 // FindingsReport is the answer of GET /api/findings, biggest savings first.

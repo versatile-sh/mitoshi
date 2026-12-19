@@ -23,7 +23,7 @@ export type RepoCardData = {
 
 export type OverviewSummary = { queue_p50_s: number | null; cost_usd: number | null; runs?: number }
 
-export type Overview = { repos: RepoCardData[]; at: string; summary?: OverviewSummary }
+export type Overview = { repos: RepoCardData[]; at: string; summary?: OverviewSummary; pending?: number }
 
 export const panelTypes = ['stat', 'runs', 'trend', 'repos', 'prs', 'findings'] as const
 export type PanelType = (typeof panelTypes)[number]
