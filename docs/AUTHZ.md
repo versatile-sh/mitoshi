@@ -172,11 +172,12 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/run/analysis` | session, linked | `read_analysis`; `format=md` and `prompt` need `export` | one repository | decisions |
 | `GET /api/run/logs` | session, linked | `read_runs` and `export` | one repository; the job must belong to the run | decisions |
 | `GET /api/stream` | session, linked | `read_runs`, `read_samples`, `read_analysis` | one repository; rechecked every ping interval | decisions |
-| `GET /api/overview`, `/api/logs`, `/api/findings`, `/api/stats`, `/api/queue`, `/api/tests` | session, linked | `read_runs` (and `read_analysis` for findings) | each repository is filtered by the same checks | decisions |
+| `GET /api/overview`, `/api/logs`, `/api/findings`, `/api/stats`, `/api/queue`, `/api/cost`, `/api/tests` | session, linked | `read_runs` (and `read_analysis` for findings) | each repository is filtered by the same checks | decisions |
 | `GET /api/flaky`, `/api/flaky/history`, `/api/flaky/quarantine` | session, linked | `read_runs` | each repository is filtered by the same checks | decisions |
 | `PUT` and `DELETE /api/flaky/quarantine` | session, linked, same-origin, JSON | `read_runs` and `admin_settings` on the repository | one repository | yes, `flaky.quarantine` and `flaky.unquarantine` with the suite and test; fails when the audit row cannot be written |
 | `GET /api/alerting`, `/api/setup`, `/api/retention` | session | none | none | no |
-| `GET /api/settings`, `/api/integrations`, `/api/integrations/webhooks` | session, linked | `admin_settings` | none | decisions |
+| `GET /api/settings`, `/api/settings/cost`, `/api/integrations`, `/api/integrations/webhooks` | session, linked | `admin_settings` | none | decisions |
+| `PUT /api/settings/cost` | session, linked, same-origin, JSON | `admin_settings` | none | yes, `settings.update` with digests; fails when the audit row cannot be written |
 | `PATCH /api/settings`, `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear` | session, linked, same-origin, JSON | `admin_settings` | none | yes, with digests |
 | `GET /api/admin/ai` | session, linked | `admin_ai` | one tenant (`?tenant=`, implied when only one is allowed) | decisions |
 | `PUT /api/admin/ai` | session, linked, same-origin, JSON | `admin_ai` | one tenant | yes, `ai.settings.update` with digests; fails when the audit row cannot be written |

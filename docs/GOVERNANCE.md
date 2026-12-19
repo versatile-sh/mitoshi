@@ -57,6 +57,7 @@ With `platform.settings: database` (implied by `platform.mode: ha`) the access b
 - `PATCH /api/settings` writes the keys it changed with their expected versions. A key the file already sets is managed by the file and answers `409`. `GET /api/settings` returns `source`, `versions` and `managed`.
 - `GET /api/settings/versions?key=<detectors|polling|dashboard>` lists the history (version, digest, actor, time); `POST /api/settings/rollback` with `{key, version, expected_version}` writes an old body as a new version and audits `settings.rollback`.
 - Replicas reload on a `platform.bus` hint and re-check versions every 30 seconds, then apply detectors, polling and bindings live.
+- The CI price table is the global key `cost`, edited through `GET` and `PUT /api/settings/cost` with the same version check and an audit row (`settings.update`, digests before and after); every request reads the current version, so replicas agree without a reload. Without `platform.settings: database` it is held in memory.
 - The per-organization AI policy opt-in reads the same store (key `ai`, scope = the organization), with the same version check and audit.
 
 ## Retention

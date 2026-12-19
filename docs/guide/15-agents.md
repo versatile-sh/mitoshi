@@ -31,6 +31,7 @@ The HTTP endpoint of a server (`POST /mcp`) adds six read-only tools that read t
 | `get_pr` | `repo`, `number` | One pull request with its checks and the runs behind them |
 | `get_flaky_tests` | `repo` (optional), `limit` (1 to 50, default 20), `since`, `until` | The tests that failed and passed on the same commit with flip rate and last seen; quarantined ones in a separate list |
 | `get_webhook_health` | `repo` (optional) | Whether webhooks arrive for a repository or every one you can read: status, last delivery, accepted and rejected counts, signature mismatches and the polling interval |
+| `get_cost` | `repo` (optional), `since` (default `7d`), `until`, `limit` (1 to 100, default 25) | Billable minutes and cost of the window, per repository, workflow and runner class, with the daily trend and the top cost drivers; money in micro-dollars, self-hosted minutes apart |
 
 A repository you cannot read answers `not found`, as in the portal. Text from CI in these results sits under `untrusted` keys.
 
