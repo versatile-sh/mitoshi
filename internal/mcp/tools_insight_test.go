@@ -39,15 +39,23 @@ func (insightBackend) PullRequest(context.Context, string, int) (model.PRDetail,
 	return model.PRDetail{PR: model.PRSummary{Repo: "o/r", Number: 1, Title: injected}, Checks: []model.Check{{ID: 1, Name: injected}}}, nil
 }
 
+func (insightBackend) FlakyTests(context.Context, string, string, string) (model.FlakyReport, error) {
+	t := model.FlakyTest{Repo: "o/r", Workflow: injected, Suite: injected, Name: strings.Repeat(injected, 100), File: injected, Runs: 4, SHAs: 2, Flips: 1, FlipRate: 0.5}
+	q := t
+	q.Quarantined, q.Quarantine = true, &model.QuarantineEntry{Repo: "o/r", Reason: injected, Actor: injected}
+	return model.FlakyReport{Tests: []model.FlakyTest{t}, Quarantined: []model.FlakyTest{q}}, nil
+}
+
 func TestInsightToolsKeepCIOnlyUnderUntrustedAndCapResults(t *testing.T) {
 	t.Parallel()
 	c := NewCore(insightBackend{newBackend()}, "test")
 	calls := map[string]string{
-		"get_diagnosis": `{"url":"https://github.com/o/r/actions/runs/1"}`,
-		"get_insights":  `{}`,
-		"get_trend":     `{"repo":"o/r"}`,
-		"search_logs":   `{"query":"x"}`,
-		"get_pr":        `{"repo":"o/r","number":1}`,
+		"get_diagnosis":   `{"url":"https://github.com/o/r/actions/runs/1"}`,
+		"get_insights":    `{}`,
+		"get_trend":       `{"repo":"o/r"}`,
+		"search_logs":     `{"query":"x"}`,
+		"get_pr":          `{"repo":"o/r","number":1}`,
+		"get_flaky_tests": `{}`,
 	}
 	for name, args := range calls {
 		res, ok := c.Call(context.Background(), name, json.RawMessage(args))
@@ -120,11 +128,12 @@ func TestInsightToolsRejectBadArguments(t *testing.T) {
 	t.Parallel()
 	c := NewCore(insightBackend{newBackend()}, "test")
 	for name, args := range map[string]string{
-		"get_trend":     `{"repo":"nope"}`,
-		"get_insights":  `{"limit":101}`,
-		"search_logs":   `{"limit":201}`,
-		"get_pr":        `{"repo":"o/r","number":-1}`,
-		"get_diagnosis": `{}`,
+		"get_trend":       `{"repo":"nope"}`,
+		"get_insights":    `{"limit":101}`,
+		"search_logs":     `{"limit":201}`,
+		"get_pr":          `{"repo":"o/r","number":-1}`,
+		"get_flaky_tests": `{"limit":51}`,
+		"get_diagnosis":   `{}`,
 	} {
 		if res, _ := c.Call(context.Background(), name, json.RawMessage(args)); !res.IsError {
 			t.Errorf("%s %s accepted", name, args)
