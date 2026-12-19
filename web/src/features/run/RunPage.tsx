@@ -109,7 +109,11 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     ...(sets.length > 0 ? [{ value: 'shards' as const, label: 'Shards', count: unbalanced }] : []),
   ]
 
-  const logJob = failureLogJob(all, route)
+  const logJob = failureLogJob(
+    all,
+    route,
+    failures.map((f) => f.job_id),
+  )
   const deep = logJob !== undefined && route.job === logJob.id && Boolean(route.step || route.line)
 
   const pane = (() => {

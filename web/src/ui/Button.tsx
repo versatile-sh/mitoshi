@@ -44,13 +44,23 @@ export type LinkButtonProps = Omit<HTMLAttributes<HTMLElement>, 'children'> & {
   children?: ReactNode
   external?: boolean
   label?: string
+  onNavigate?: () => void
   download?: boolean | string
 }
 
 const isRoute = (href: string, external: boolean | undefined): boolean => !external && href.startsWith('#')
 
 /** A ghost button that navigates: a router button for `#/` targets, a real link for external and server addresses. */
-export const LinkButton = ({ href, icon, children, external, label, download, ...rest }: LinkButtonProps) => {
+export const LinkButton = ({
+  href,
+  icon,
+  children,
+  external,
+  label,
+  download,
+  onNavigate,
+  ...rest
+}: LinkButtonProps) => {
   const className = ['btn', 'btn-ghost', children ? '' : 'btn-icon'].filter(Boolean).join(' ')
   const body = (
     <>
@@ -60,7 +70,13 @@ export const LinkButton = ({ href, icon, children, external, label, download, ..
   )
   if (isRoute(href, external))
     return (
-      <RouteLink to={href} className={className} {...(label ? { 'aria-label': label } : {})} {...rest}>
+      <RouteLink
+        to={href}
+        className={className}
+        {...(onNavigate ? { onNavigate } : {})}
+        {...(label ? { 'aria-label': label } : {})}
+        {...rest}
+      >
         {body}
       </RouteLink>
     )
