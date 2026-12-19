@@ -72,7 +72,7 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
                 <RouteLink to={runHref(key, { job: g.jobId })}>{g.jobName}</RouteLink>
                 <span className="muted mono">{g.failures.length}</span>
               </h3>
-              <ol className="fail-list">
+              <ol className="fail-list fill-grid">
                 {g.failures.map((f) => (
                   <FailureCard key={f.id} failure={f} run={key} jobNames={jobNames} titles={titles} />
                 ))}
@@ -105,7 +105,7 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
             An admin quarantined these tests. They failed in this run but are not counted as a regression.
           </p>
           {quarantinedGroups.map((g) => (
-            <ol key={g.jobId} className="fail-list">
+            <ol key={g.jobId} className="fail-list fill-grid">
               {g.failures.map((f) => (
                 <FailureCard key={f.id} failure={f} run={key} jobNames={jobNames} titles={titles} />
               ))}

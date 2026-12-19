@@ -281,3 +281,38 @@ func (c *pgConversations) EndTurn(ctx context.Context, tenant, id string) error 
 		return err
 	})
 }
+
+var _ conv.OwnerEraser = (*pgConversations)(nil)
+
+func (c *pgConversations) EraseOwners(ctx context.Context, who model.ActorMatch, dry bool) (conv.Erased, error) {
+	var out conv.Erased
+	if err := requireMaintenance(ctx); err != nil {
+		return out, err
+	}
+	err := c.p.withTenant(ctx, adminTenant, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM ai_messages m JOIN ai_conversations c ON c.id = m.conversation_id
+			WHERE lower(c.owner) = ANY($1) OR lower(c.owner) LIKE ANY($2)`, nonNil(who.Exact), nonNil(who.Like)).Scan(&out.Messages); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, "SELECT count(*) FROM ai_conversations WHERE lower(owner) = ANY($1) OR lower(owner) LIKE ANY($2)", nonNil(who.Exact), nonNil(who.Like)).Scan(&out.Conversations); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, "SELECT count(*) FROM ai_usage WHERE lower(owner) = ANY($1) OR lower(owner) LIKE ANY($2)", nonNil(who.Exact), nonNil(who.Like)).Scan(&out.Usage); err != nil {
+			return err
+		}
+		if dry {
+			return nil
+		}
+		for _, q := range []string{
+			"DELETE FROM ai_conversations WHERE lower(owner) = ANY($1) OR lower(owner) LIKE ANY($2)",
+			"DELETE FROM ai_usage WHERE lower(owner) = ANY($1) OR lower(owner) LIKE ANY($2)",
+			"DELETE FROM ai_turns WHERE lower(owner) = ANY($1) OR lower(owner) LIKE ANY($2)",
+		} {
+			if _, err := tx.Exec(ctx, q, nonNil(who.Exact), nonNil(who.Like)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return out, err
+}

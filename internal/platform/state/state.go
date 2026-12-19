@@ -9,6 +9,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // ErrLinkConflict reports an identity link that contradicts an existing one.
@@ -70,6 +72,7 @@ type LoginStates interface {
 // Links pins the one-to-one pairing of an IDP subject and a GitHub login.
 type Links interface {
 	Bind(ctx context.Context, sub, login string) error
+	Forget(ctx context.Context, sub, login string, dry bool) (int, error)
 }
 
 // Revocations remembers deprovisioned subjects so a live IDP session cannot sign them back in.
@@ -99,6 +102,7 @@ type MCPSessions interface {
 	Open(ctx context.Context, s MCPSession, limit int, idle time.Duration) (bool, error)
 	Touch(ctx context.Context, id, owner string, tools []string, now time.Time, idle time.Duration) (MCPSession, bool, error)
 	Close(ctx context.Context, id, owner string) (MCPSession, bool, error)
+	CloseOwners(ctx context.Context, who model.ActorMatch, dry bool) (int, error)
 }
 
 // Deliveries de-duplicates webhook deliveries across replicas.

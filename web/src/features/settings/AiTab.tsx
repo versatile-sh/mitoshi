@@ -309,7 +309,7 @@ export const AiTab = () => {
       </Cell>
     )
   return (
-    <div className="st-cols">
+    <div className="st-cols fill-grid">
       <OperatorCell doc={data} />
       <OrgForm
         key={`${data.tenant}:${data.version}`}

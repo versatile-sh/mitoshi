@@ -6,6 +6,7 @@ export type RuleId =
   | 'contain-size'
   | 'row-squeeze'
   | 'unbounded-panel'
+  | 'ragged-grid'
 
 export type Finding = {
   file: string
@@ -35,7 +36,11 @@ export const rules: Record<RuleId, string> = {
   'row-squeeze': 'a grid row with a 0 minimum: a row that can shrink below its content',
   'unbounded-panel':
     'a panel (.cell, .cell-body) with no max-block-size, a body that cannot scroll, or a size over 32rem: the panel can grow without limit',
+  'ragged-grid':
+    'repeat(auto-fill|auto-fit, minmax(12rem or more, ...)): the last row keeps empty tracks beside a short row; give the container the fill-grid class instead',
 }
+
+const CARD_TRACK_REM = 12
 
 const PANEL_MAX_REM = 32
 
@@ -107,6 +112,26 @@ const panelFinding = (prelude: string, d: Decl): boolean => {
   if (d.prop === 'overflow' || d.prop === 'overflow-y' || d.prop === 'overflow-block') {
     const axis = d.prop === 'overflow' ? (v.split(' ').pop() ?? v) : v
     return axis === 'visible' && subjects.some((s) => PANEL_BODY_SUBJECT.test(s))
+  }
+  return false
+}
+
+const minmaxFloor = (value: string, from: number): number => {
+  let depth = 1
+  let end = from
+  while (end < value.length && depth > 0) {
+    const ch = value.charAt(end)
+    if (ch === '(') depth += 1
+    else if (ch === ')') depth -= 1
+    end += 1
+  }
+  const first = value.slice(from, end - 1).split(/,(?![^(]*\))/)[0] ?? ''
+  return Math.max(0, ...[...first.matchAll(/(\d*\.?\d+)(rem|em|px)/g)].map((m) => remOf(m[0]) ?? 0))
+}
+
+const raggedGrid = (value: string): boolean => {
+  for (const m of value.matchAll(/repeat\(\s*auto-(?:fill|fit)\s*,\s*minmax\(/g)) {
+    if (minmaxFloor(value, m.index + m[0].length) >= CARD_TRACK_REM) return true
   }
   return false
 }
@@ -218,6 +243,7 @@ export const scan = (file: string, source: string): Finding[] => {
     for (const d of block.decls) {
       const v = d.value
       if (panelFinding(block.prelude, d)) report(block, d, file, 'unbounded-panel', out)
+      if (d.prop === 'grid-template-columns' && raggedGrid(v)) report(block, d, file, 'ragged-grid', out)
       if (/(?<![\d.])100(?:dvh|svh|lvh|vh)\b/.test(v)) report(block, d, file, 'viewport-unit', out)
       if ((d.prop === 'min-height' || d.prop === 'min-block-size') && /^0(?:px|rem|em)?$/.test(v))
         report(block, d, file, 'min-height-zero', out)

@@ -187,7 +187,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
 }
 
 export const GeneralTab = ({ doc }: { doc: SettingsDoc }) => (
-  <div className="st-cols">
+  <div className="st-cols fill-grid">
     <Repos doc={doc} />
     <Polling doc={doc} />
   </div>

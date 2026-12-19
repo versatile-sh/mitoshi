@@ -17,9 +17,7 @@
   }
 }
 .repo-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
-  gap: var(--gutter-card);
+  --fill-min: 22rem;
 }
 .repo-card,
 .rp-table {

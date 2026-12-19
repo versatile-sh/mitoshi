@@ -2,6 +2,7 @@ import { Badge, Cell, ChipList, ErrorState, NoAccess, Page, Skeleton, Table } fr
 import { isNotFound } from '../../lib/problem'
 import { useAccessQuery } from './api'
 import { BindingsCell } from './BindingsCell'
+import { ErasureCell } from './ErasureCell'
 import { ProvidersCell } from './ProvidersCell'
 import { ResolveCell } from './ResolveCell'
 import type { Access, Condition, PolicyRule, RoleRow } from './types'
@@ -151,6 +152,7 @@ export const AccessPage = () => {
         <AdminTokensCell />
         <ResolveCell providers={data.providers} />
         <PolicyCells access={data} />
+        <ErasureCell />
       </>
     )
   }

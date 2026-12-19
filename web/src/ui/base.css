@@ -186,10 +186,17 @@ textarea {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
-.auto-grid {
-  display: grid;
+.fill-grid {
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--gutter-card);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--auto-min, 14rem)), 1fr));
+}
+.fill-grid > * {
+  flex: 1 1 min(100%, var(--fill-min, 14rem));
+  min-inline-size: 0;
+}
+.fill-grid > .cell-full {
+  flex-basis: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

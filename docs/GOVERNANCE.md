@@ -76,6 +76,32 @@ A daily sweeper (first run at start) applies it in the file and Postgres stores 
 
 Finished jobs have their samples sealed into one compressed chunk (`sample_chunks`, gzip over the same JSON) a run after it completes, or after an hour without new samples. Sealing changes the storage, not the answers: `samples_days` applies to chunks by the day of their first sample, so a chunk is dropped with that day's partition. A late batch lands in the hot table and is merged into the chunk by the next seal. `GET /api/retention` (any signed-in user) reports the settings, whether the sweeper is enforced and the last sweep; it is also the `retention` block of `GET /api/config`, which the Settings page reads.
 
+## Data erasure
+
+`POST /api/admin/erasure/user`, `/repo` and `/org` (action `admin_erasure`, the `admin` role) remove a person, a repository or an organisation. Open **Settings, Access, Erase data** for the same flow in the portal.
+
+| Scope | Body | Removes |
+| --- | --- | --- |
+| Person | `{"login":"octocat"}` or `{"sub":"..."}` | live sessions (and the sign-in is blocked for ten minutes), the identity link, MCP sessions, assistant conversations, messages and usage, the personal settings document, and the person's name in the audit log, the settings history and the quarantine list |
+| Repository | `{"repo":"acme/web"}` | runs, jobs, samples and their chunks, log lines and log index, analyses, completion claims, quarantine state, queued jobs that name it, cached GitHub responses for it, embeddings, and the log objects no other repository of the tenant uses (objects are content-addressed, so a shared one stays) |
+| Organisation | `{"owner":"acme"}` | everything of the tenant, every object under `t/<tenant>/`, the assistant data of the tenant and the tenant's settings versions |
+
+Every call takes `"dry_run":true` and then answers `{scope,target,dry_run,tables,blobs,total,confirm}` and changes nothing. A real run needs `"confirm"` equal to the `confirm` value the preview returned (the login, `owner/name` or the owner, case-insensitive). An admin cannot erase the account they are signed in with.
+
+Audit: a preview writes `erasure.<scope>.preview`. A real run writes `erasure.<scope>.start` first and refuses to run when that row cannot be written, then `.done` with the counts (`table=n` pairs and `blobs=n`), or `.failed` after an error. Nothing erased is ever written. A person is named in these rows only by `user:` and the first twelve hex digits of the SHA-256 of the identity, so a request to prove an erasure can be answered by recomputing it. Person and repository rows go to the tenant chain or `_system`; organisation rows go to `_system`.
+
+A run is not one transaction. Each table is its own statement and objects are deleted after their references, so a failure part-way leaves a smaller remainder: repeat the request and it continues from there, and an object whose reference is gone is also caught by the orphan sweeper. Only one erasure runs at a time per server.
+
+### Audit and erasure
+
+The chain hashes a row's actor, so the actor cannot simply be overwritten. Since migration `0025`, new rows hash a per-actor **reference** instead of the actor text: `ref = SHA-256(salt, actor)` with a random 16-byte salt kept in `audit_actors`, one row per tenant and actor. The row also stores the readable actor for display. Verification checks that the actor text still matches `ref` through the salt.
+
+Erasing a person runs `audit_redact_actor` (a function that executes as the migration role, like `audit_prune`; the trigger lets it change only the actor columns) to replace the actor of each of their rows by `erased:<first 16 digits of ref>`, then deletes their salt. The `ref`, every other field and every hash stay as they were, so the chain, the links and the `audit_head` anchor verify exactly as before, the pseudonym is stable across the person's rows of a tenant, and nothing links it back to the person once the salt is gone. An edited actor after an erasure is still caught: a row whose actor is neither bound to a salt nor the erased label fails verification.
+
+Rows written before `0025` hash the raw actor and cannot be rewritten without breaking their own hash. Erasure marks such a row `redacted`: its actor becomes the pseudonym, its link to the previous row is still checked, but its own hash is no longer recomputed, because the original text is gone by design. `GET /api/admin/audit/verify` reports the count as `redacted` per tenant. The existing chains are not re-anchored or rewritten, so every export and every `head` recorded outside the server keeps verifying. New rows never need this.
+
+What stays on purpose: the audit chain of an erased organisation (it records the erasure itself), rows where an admin acted on someone else (for example `access.resolve` details and `access.revoke` targets name the person; erase them by retention), the global bindings (they are server-wide), and the memory and file stores, where a person cannot be erased because their audit rows hash the actor text (`501`). Backups, exports already delivered, GitHub itself and the identity provider are outside the server.
+
 ## Policy as code
 
 Access rules live in the server config, inline, or in `policy_file`; the two together are refused.

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const (
@@ -260,6 +262,28 @@ func (m *memoryLinks) Bind(_ context.Context, sub, login string) error {
 	return nil
 }
 
+func (m *memoryLinks) Forget(_ context.Context, sub, login string, dry bool) (int, error) {
+	sub, login = strings.TrimSpace(sub), strings.ToLower(strings.TrimSpace(login))
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	if l, ok := m.subLogin[sub]; ok && sub != "" {
+		if !dry {
+			delete(m.subLogin, sub)
+			delete(m.loginSub, l)
+		}
+		n++
+	}
+	if s, ok := m.loginSub[login]; ok && login != "" {
+		if !dry {
+			delete(m.loginSub, login)
+			delete(m.subLogin, s)
+		}
+		n++
+	}
+	return n, nil
+}
+
 type memoryRevocations struct {
 	mu   sync.Mutex
 	rows map[string]time.Time
@@ -316,6 +340,21 @@ type memoryMCP struct {
 
 // NewMemoryMCP returns a process-local MCPSessions.
 func NewMemoryMCP() MCPSessions { return &memoryMCP{rows: map[string]*MCPSession{}} }
+
+func (m *memoryMCP) CloseOwners(_ context.Context, who model.ActorMatch, dry bool) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for id, s := range m.rows {
+		if who.Matches(s.Owner) {
+			if !dry {
+				delete(m.rows, id)
+			}
+			n++
+		}
+	}
+	return n, nil
+}
 
 func (m *memoryMCP) Open(_ context.Context, s MCPSession, limit int, idle time.Duration) (bool, error) {
 	m.mu.Lock()

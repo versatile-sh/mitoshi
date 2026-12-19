@@ -11,6 +11,8 @@ export type LayoutCheck =
   | 'card-squeezed'
   | 'unbounded-panel'
   | 'row-overlap'
+  | 'empty-band'
+  | 'row-height-mismatch'
   | 'ignore-without-reason'
 
 export type LayoutViolation = {
@@ -363,6 +365,65 @@ export const layoutChecks = (): LayoutResult => {
         rect.height - limit,
         `the panel is ${Math.round(rect.height)}px tall, over max(60vh, its declared max) of ${Math.round(limit)}px`,
       )
+  }
+
+  const BAND = 48
+  const HEIGHT_TOL = 8
+  const panelOf = (el: Element): Element | null => {
+    if (el.matches('.cell')) return el
+    const kids = [...el.children].filter((c) => visibleSet.has(c))
+    const only = kids.length === 1 ? kids[0] : undefined
+    return only?.matches('.cell') ? only : null
+  }
+  for (const container of all) {
+    const ccs = getComputedStyle(container)
+    if (ccs.display === 'contents') continue
+    const panels = [...container.children].filter((c) => {
+      const position = getComputedStyle(c).position
+      return visibleSet.has(c) && position !== 'fixed' && position !== 'absolute' && panelOf(c) !== null
+    })
+    if (panels.length < 2) continue
+    const rect = container.getBoundingClientRect()
+    const left = rect.left + container.clientLeft + (parseFloat(ccs.paddingLeft) || 0)
+    const right =
+      rect.left + container.clientLeft + container.clientWidth - (parseFloat(ccs.paddingRight) || 0)
+    if (right - left < 200) continue
+    const items = panels
+      .map((el) => ({ el, r: el.getBoundingClientRect() }))
+      .sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left)
+    const rows: { top: number; items: typeof items }[] = []
+    for (const it of items) {
+      const row = rows.find((x) => Math.abs(x.top - it.r.top) < 6)
+      if (row) row.items.push(it)
+      else rows.push({ top: it.r.top, items: [it] })
+    }
+    const end = (row: (typeof rows)[number]): number => Math.max(...row.items.map((i) => i.r.right))
+    const reaching = rows.filter((row) => end(row) >= right - 8)
+    const packed = ccs.display === 'grid' || ccs.display === 'flex' || ccs.display === 'inline-flex'
+    for (const row of rows) {
+      const gap = right - end(row)
+      const short =
+        gap > BAND && (reaching.length > 0 ? !reaching.includes(row) : packed && row.items.length >= 2)
+      if (short)
+        add(
+          'empty-band',
+          container,
+          gap,
+          `a row of ${row.items.length} panel(s) ends ${Math.round(gap)}px before the content edge: the panels beside it should fill the row`,
+        )
+    }
+    for (const row of rows) {
+      if (row.items.length < 2 || row.items.some((i) => getComputedStyle(i.el).position === 'sticky')) continue
+      const heights = row.items.map((i) => i.r.height)
+      const diff = Math.max(...heights) - Math.min(...heights)
+      if (diff > HEIGHT_TOL)
+        add(
+          'row-height-mismatch',
+          container,
+          diff,
+          `panels in one row differ in height by ${Math.round(diff)}px: a row shares one height`,
+        )
+    }
   }
 
   const leafText = (el: Element): boolean =>

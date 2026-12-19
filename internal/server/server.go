@@ -23,6 +23,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/erasure"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/governance"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
@@ -124,6 +125,7 @@ type Server struct {
 	tokenSvc      *tokens.Service
 	tokenH        *tokenapi.Handlers
 	accessH       *accessapi.Handlers
+	erasureH      *erasure.Handlers
 	govH          *governance.Handlers
 	scimH         *scim.Handlers
 	api           *api.Handlers
@@ -190,6 +192,7 @@ func New(deps Deps, opt Options) *Server {
 		opt.Auth.OnLoginEnded = s.revokeTokensOf
 	}
 	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Metrics: s.metrics, Log: s.log})
+	s.erasureH = s.newErasure()
 	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store})
 	s.scimH = s.newSCIM()
 	s.discoverScope = httpx.NewAllowlist(opt.Repos)
@@ -238,6 +241,35 @@ func (s *Server) revokeTokensOf(login string) {
 	for _, t := range ended {
 		s.auditW.Audit(ctx, "system", "token.revoke", t.ID, "name="+t.Name+" owner="+t.OwnerKind+":"+t.Owner+" reason=owner_deprovisioned")
 	}
+}
+
+func (s *Server) newErasure() *erasure.Handlers {
+	svc := &erasure.Service{Store: s.deps.Store, Chats: s.opt.AI.Chats, Now: s.now}
+	if p := s.deps.Platform; p != nil {
+		svc.Blobs = p.Blobs
+	}
+	if a := s.opt.Auth; a != nil {
+		a.Init()
+		svc.Identity = erasure.Identity{
+			State: a.State,
+			Revoke: func(login, sub string) {
+				if login != "" {
+					a.RevokeLogin(login)
+				}
+				if sub != "" {
+					a.RevokeSubject(sub)
+				}
+			},
+			Providers: func() []string {
+				var ids []string
+				for _, p := range a.PublicProviders() {
+					ids = append(ids, p.ID)
+				}
+				return ids
+			},
+		}
+	}
+	return erasure.New(erasure.Config{Guard: s.guard, Sessions: s.authH, Policy: s.opt.Policy, Service: svc, Log: s.log})
 }
 
 func (s *Server) newMCP() *mcpapi.Handlers {
@@ -342,6 +374,7 @@ func (s *Server) routes(mux httpx.Router) {
 		if s.tokenH != nil {
 			s.tokenH.Mount(mux)
 		}
+		s.erasureH.Mount(mux)
 		if s.opt.Auth.HasIDP() {
 			mux.HandleFunc("GET /auth/link", s.authH.Link)
 			mux.HandleFunc("GET /auth/link/callback", s.authH.LinkCallback)

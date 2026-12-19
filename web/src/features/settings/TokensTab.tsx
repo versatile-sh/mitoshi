@@ -168,7 +168,7 @@ export const TokensTab = ({ doc }: { doc: SettingsDoc }) => {
   const config = useConfig()
   const sources = useIntegrationsQuery().data?.sources
   return (
-    <div className="st-cols st-cols-even">
+    <div className="st-cols fill-grid">
       <GitHubToken doc={doc} />
       <Cell title="Session" info="Who you are and how this dashboard is served.">
         <KeyValueList items={sessionItems(config)} />
