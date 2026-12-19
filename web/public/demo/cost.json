@@ -1,0 +1,191 @@
+{
+  "currency": "USD",
+  "micros_per_unit": 1000000,
+  "prices_version": 0,
+  "totals": {
+    "jobs": 59,
+    "minutes": 176,
+    "billable_minutes": 278,
+    "cost_micros": 1402000,
+    "self_hosted_minutes": 40,
+    "self_hosted_cost_micros": 0
+  },
+  "repositories": [
+    {
+      "jobs": 38,
+      "minutes": 112,
+      "billable_minutes": 214,
+      "cost_micros": 1018000,
+      "self_hosted_minutes": 40,
+      "self_hosted_cost_micros": 0,
+      "repo": "versatile-sh/vtc"
+    },
+    {
+      "jobs": 21,
+      "minutes": 64,
+      "billable_minutes": 64,
+      "cost_micros": 384000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "repo": "versatile-sh/mitoshi"
+    }
+  ],
+  "workflows": [
+    {
+      "jobs": 30,
+      "minutes": 96,
+      "billable_minutes": 198,
+      "cost_micros": 962000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci"
+    },
+    {
+      "jobs": 21,
+      "minutes": 64,
+      "billable_minutes": 64,
+      "cost_micros": 384000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "repo": "versatile-sh/mitoshi",
+      "workflow": "ci"
+    },
+    {
+      "jobs": 8,
+      "minutes": 16,
+      "billable_minutes": 16,
+      "cost_micros": 56000,
+      "self_hosted_minutes": 40,
+      "self_hosted_cost_micros": 0,
+      "repo": "versatile-sh/vtc",
+      "workflow": "release"
+    }
+  ],
+  "runners": [
+    {
+      "jobs": 6,
+      "minutes": 18,
+      "billable_minutes": 180,
+      "cost_micros": 744000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "runner": "macos"
+    },
+    {
+      "jobs": 44,
+      "minutes": 122,
+      "billable_minutes": 122,
+      "cost_micros": 732000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "runner": "linux"
+    },
+    {
+      "jobs": 3,
+      "minutes": 8,
+      "billable_minutes": 16,
+      "cost_micros": 80000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "runner": "windows"
+    },
+    {
+      "jobs": 6,
+      "minutes": 0,
+      "billable_minutes": 0,
+      "cost_micros": 0,
+      "self_hosted_minutes": 40,
+      "self_hosted_cost_micros": 0,
+      "runner": "self-hosted"
+    }
+  ],
+  "trend": [
+    {
+      "day": "2026-12-13",
+      "jobs": 10,
+      "minutes": 25,
+      "billable_minutes": 53,
+      "cost_micros": 203000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "day": "2026-12-14",
+      "jobs": 10,
+      "minutes": 25,
+      "billable_minutes": 54,
+      "cost_micros": 204000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "day": "2026-12-15",
+      "jobs": 10,
+      "minutes": 25,
+      "billable_minutes": 55,
+      "cost_micros": 205000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "day": "2026-12-16",
+      "jobs": 10,
+      "minutes": 25,
+      "billable_minutes": 56,
+      "cost_micros": 206000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "day": "2026-12-17",
+      "jobs": 10,
+      "minutes": 25,
+      "billable_minutes": 57,
+      "cost_micros": 207000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "day": "2026-12-18",
+      "jobs": 10,
+      "minutes": 25,
+      "billable_minutes": 58,
+      "cost_micros": 208000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    }
+  ],
+  "drivers": [
+    {
+      "jobs": 6,
+      "minutes": 18,
+      "billable_minutes": 180,
+      "cost_micros": 744000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "job": "macos-tests",
+      "share_bps": 5306
+    },
+    {
+      "jobs": 10,
+      "minutes": 30,
+      "billable_minutes": 30,
+      "cost_micros": 180000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "repo": "versatile-sh/mitoshi",
+      "workflow": "ci",
+      "job": "web",
+      "share_bps": 1283
+    }
+  ],
+  "coverage": {
+    "runs_considered": 24,
+    "runs_analysed": 24,
+    "runs_failed": 0,
+    "truncated": false
+  }
+}

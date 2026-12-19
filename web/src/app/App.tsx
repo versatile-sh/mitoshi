@@ -9,6 +9,7 @@ import { ConfigProvider } from './config'
 import { useCurrentRoute } from './hooks'
 import {
   AlertingPage,
+  CostPage,
   FlakyPage,
   FleetPrsPage,
   FleetRunsPage,
@@ -50,6 +51,8 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return <PrPage key={pageKey(route)} route={route} />
     case 'local':
       return <LocalPage />
+    case 'cost':
+      return <CostPage />
     case 'alerting':
       return <AlertingPage tab={route.tab ?? 'rules'} />
     case 'settings':

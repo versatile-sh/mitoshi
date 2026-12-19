@@ -30,6 +30,10 @@ const pages = {
     () => import('../features/compliance/CompliancePage'),
     (m) => m.CompliancePage,
   ),
+  cost: entry(
+    () => import('../features/cost/CostPage'),
+    (m) => m.CostPage,
+  ),
   alerting: entry(
     () => import('../features/alerting/AlertingPage'),
     (m) => m.AlertingPage,
@@ -95,6 +99,7 @@ const pages = {
 export const AccessPage = pages.access.Page
 export const PolicyPage = pages.policy.Page
 export const CompliancePage = pages.compliance.Page
+export const CostPage = pages.cost.Page
 export const AlertingPage = pages.alerting.Page
 export const AuditPage = pages.audit.Page
 export const LoginPage = pages.login.Page

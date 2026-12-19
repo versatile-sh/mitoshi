@@ -13,6 +13,7 @@ export type NavId =
   | 'logs'
   | 'trends'
   | 'queue'
+  | 'cost'
   | 'alerting'
   | 'settings'
 
@@ -112,6 +113,13 @@ export const navSections: NavSection[] = [
         description:
           'How long jobs wait for a runner and how full each runner pool is, across every repository.',
         icon: 'clock',
+      },
+      {
+        id: 'cost',
+        label: 'CI cost',
+        description:
+          'Billable minutes and cost per repository, workflow and runner class, with the costliest jobs.',
+        icon: 'chart',
       },
       {
         id: 'alerting',

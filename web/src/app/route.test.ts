@@ -248,6 +248,7 @@ describe('href', () => {
       { name: 'overview' },
       { name: 'repos' },
       { name: 'local' },
+      { name: 'cost' },
       { name: 'settings' },
       { name: 'settings', tab: 'detectors' },
       { name: 'settings', tab: 'integrations', query: 'open=github' },
