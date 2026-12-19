@@ -1,0 +1,73 @@
+{
+  "slowest": [
+    {
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "suite": "internal/plan",
+      "name": "TestPlanLarge",
+      "file": "internal/plan/plan_test.go",
+      "runs": 120,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "p50_s": 38.2,
+      "p95_s": 52.9
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "suite": "internal/sched",
+      "name": "TestSchedulerFanout",
+      "file": "internal/sched/sched_test.go",
+      "runs": 120,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 0,
+      "p50_s": 21.4,
+      "p95_s": 30.1
+    }
+  ],
+  "failing": [
+    {
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "suite": "internal/cache",
+      "name": "TestCacheEvict",
+      "file": "internal/cache/cache_test.go",
+      "runs": 118,
+      "failed": 9,
+      "skipped": 0,
+      "flaky": 0,
+      "p50_s": 1.8,
+      "p95_s": 2.6
+    }
+  ],
+  "flaky": [
+    {
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "suite": "internal/watch",
+      "name": "TestWatchReload",
+      "file": "internal/watch/watch_test.go",
+      "runs": 120,
+      "failed": 0,
+      "skipped": 0,
+      "flaky": 6,
+      "p50_s": 3.1,
+      "p95_s": 7.4
+    }
+  ],
+  "coverage": {
+    "runs_considered": 120,
+    "runs_scanned": 120,
+    "runs_with_reports": 96,
+    "runs_without_reports": 24,
+    "runs_failed": 9,
+    "cases": 5400,
+    "truncated": false,
+    "globs": [
+      "**/junit*.xml",
+      "**/TEST-*.xml"
+    ]
+  }
+}
