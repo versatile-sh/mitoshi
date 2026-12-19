@@ -180,6 +180,7 @@ jobs:
         if: always()
         with:
           name: lighthouse-portal
+          include-hidden-files: true
           path: |
             web/.lighthouseci
             web/container.log
@@ -213,6 +214,7 @@ jobs:
         if: always()
         with:
           name: lighthouse-site
+          include-hidden-files: true
           path: docs/site/.lighthouseci
           if-no-files-found: ignore
 

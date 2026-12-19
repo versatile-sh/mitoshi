@@ -24,7 +24,7 @@ export const PanelHead = ({
   stale = false,
   variant = 'cell',
 }: PanelHeadProps) => {
-  const Title = variant === 'stat' ? 'h3' : 'h2'
+  const Title = 'h2'
   return (
     <header className={variant === 'stat' ? 'stat-head' : 'cell-head'}>
       <Title
