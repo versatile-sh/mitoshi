@@ -86,7 +86,7 @@ Point `store` at that user with `mitoshi_role=mitoshi_app` and set `migrate: ver
 
 ### Upgrading a database that predates the role rename
 
-Releases before the rename used roles and a DSN parameter with the `va_` prefix (owner role, app role and the role query parameter). Migration `0003_rename_app_role` renames the app role to `mitoshi_app` in place, so grants and row-level security policies are kept. Do these steps in order:
+Releases before the rename used roles and a DSN parameter with the `va_` prefix (owner role, app role and the role query parameter). Migration `0003_rename_app_role` renames the app role to `mitoshi_app` in place, so grants and row-level security policies are kept. Migration `0027_app_role_grants` then grants `mitoshi_app` the table privileges of the original schema, so a second database in a cluster where the role already exists is not left without permissions. Do these steps in order:
 
 1. As a superuser, rename the owner role while no session uses it: `ALTER ROLE <old owner> RENAME TO mitoshi_owner;`. Postgres refuses to rename the connected role, and a password hashed with SCRAM must be set again afterwards: `ALTER ROLE mitoshi_owner PASSWORD '<from your secret store>';`.
 2. Change the DSN user to `mitoshi_owner` and the query parameter to `mitoshi_role=mitoshi_app`, and the same in compose, helm values and Render.
