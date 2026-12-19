@@ -15,7 +15,7 @@ import {
   TextField,
   Toolbar,
 } from '../../ui'
-import { isNotFound } from '../access/api'
+import { isNotFound } from '../../lib/problem'
 import { exportUrl, useAuditChainQuery, useAuditPageQuery } from './api'
 import { actionTone, chainLook, type AuditEntry } from './derive'
 import { stamp } from '../../model/read'

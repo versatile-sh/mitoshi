@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { setTimeRange, useTimeRange, type Range } from '../../app/range'
 import { useConfig } from '../../app/config'
 import { href, runHref, type Route } from '../../app/route'
+import { plural } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
 import { Button, Empty, LinkButton } from '../../ui'
 import { CodeBlock } from '../local/CodeBlock'
@@ -164,8 +165,6 @@ type HistoryProps = {
   newest?: Pick<RunSummary, 'id' | 'attempt'> | undefined
 }
 
-const plural = (n: number): string => `${n} ${n === 1 ? 'run' : 'runs'}`
-
 /** The trend has no point: how many runs exist, what is missing and the one step that fills it. */
 export const NoHistory = ({ repo, listed, completed, inRange, newest }: HistoryProps) => {
   const widen = useWidenAction()
@@ -192,7 +191,7 @@ export const NoHistory = ({ repo, listed, completed, inRange, newest }: HistoryP
     return (
       <GuidedEmpty
         title="No history yet"
-        why={`${plural(listed)} listed, none completed. A trend needs finished runs; it appears when the first one completes.`}
+        why={`${plural(listed, 'run')} listed, none completed. A trend needs finished runs; it appears when the first one completes.`}
         action={
           newest
             ? {
@@ -208,19 +207,19 @@ export const NoHistory = ({ repo, listed, completed, inRange, newest }: HistoryP
     return (
       <GuidedEmpty
         title="No history yet"
-        why={`${plural(completed)} completed, none in the selected time range. The trend only draws runs inside it.`}
+        why={`${plural(completed, 'run')} completed, none in the selected time range. The trend only draws runs inside it.`}
         action={widen}
       />
     )
   return mode === 'server' ? (
     <GuidedEmpty
       title="No history yet"
-      why={`${plural(inRange)} completed in this range, but the server has no stored history point for them yet. It fills as finished runs are stored.`}
+      why={`${plural(inRange, 'run')} completed in this range, but the server has no stored history point for them yet. It fills as finished runs are stored.`}
     />
   ) : (
     <GuidedEmpty
       title="No history yet"
-      why={`${plural(inRange)} completed in this range, but no history point for them. The trend reads stored history, and the default store is memory: it starts empty and is gone when mitoshi exits.`}
+      why={`${plural(inRange, 'run')} completed in this range, but no history point for them. The trend reads stored history, and the default store is memory: it starts empty and is gone when mitoshi exits.`}
       action={{ kind: 'command', code: KEEP_HISTORY_COMMAND, label: 'keep history command' }}
     />
   )

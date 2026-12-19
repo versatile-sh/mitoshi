@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { buildChart, groupSpan, orderedLanes, readout, tickLabel, tickStep, ticks } from './chart'
+import { tickLabel } from '../../lib/chart/tickLabel'
+import { buildChart, groupSpan, orderedLanes, readout, tickStep, ticks } from './chart'
 import { lanes } from './derive'
 import { job, view } from './testViews'
 

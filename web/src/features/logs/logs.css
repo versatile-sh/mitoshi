@@ -397,9 +397,6 @@
   padding: var(--space-2);
   grid-template-columns: minmax(0, 1fr);
 }
-.logs-export .btn {
-  justify-content: flex-start;
-}
 .logs-export-note {
   margin: 0;
   padding: var(--space-1) var(--space-2);

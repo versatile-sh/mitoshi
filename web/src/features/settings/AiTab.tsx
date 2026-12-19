@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { toProblem } from '../../lib/problem'
+import { microUsd } from '../../lib/format'
+import { isNotFound, toProblem } from '../../lib/problem'
 import { LOCAL_ORG } from '../../lib/workspace'
 import {
   Badge,
@@ -7,7 +8,6 @@ import {
   Button,
   Cell,
   ErrorState,
-  Field,
   KeyValueList,
   NoAccess,
   Note,
@@ -15,6 +15,7 @@ import {
   Segmented,
   Skeleton,
   Switch,
+  TextField,
 } from '../../ui'
 import { useActiveOrg } from '../workspace/org'
 import { useAdminAiQuery, useSaveAdminAiMutation } from './aiApi'
@@ -24,7 +25,6 @@ import {
   draftOf,
   isDirty,
   isStale,
-  microUsd,
   modelAfterSwitch,
   modelsOf,
   reachesAll,
@@ -224,45 +224,36 @@ const OrgForm = ({ doc, saver }: { doc: AiDoc; saver: Saver }) => {
             ) : null}
           </fieldset>
           <div className="st-grid2">
-            <Field
+            <TextField
+              mono
               label="Budget per user, per day (USD)"
               hint={`Empty uses the operator budget of ${microUsd(operator.userDayMicroUsd)}. It can only be lower.`}
               error={errors['budgets.user_day_micro_usd']}
-            >
-              <input
-                className="field-input mono"
-                inputMode="decimal"
-                value={draft.userUsd}
-                disabled={locked}
-                onChange={(e) => set({ userUsd: e.target.value })}
-              />
-            </Field>
-            <Field
+              inputMode="decimal"
+              value={draft.userUsd}
+              disabled={locked}
+              onChange={(v) => set({ userUsd: v })}
+            />
+            <TextField
+              mono
               label="Budget for the organization, per day (USD)"
               hint={`Empty uses the operator budget of ${microUsd(operator.tenantDayMicroUsd)}.`}
               error={errors['budgets.tenant_day_micro_usd']}
-            >
-              <input
-                className="field-input mono"
-                inputMode="decimal"
-                value={draft.tenantUsd}
-                disabled={locked}
-                onChange={(e) => set({ tenantUsd: e.target.value })}
-              />
-            </Field>
-            <Field
+              inputMode="decimal"
+              value={draft.tenantUsd}
+              disabled={locked}
+              onChange={(v) => set({ tenantUsd: v })}
+            />
+            <TextField
+              mono
               label="Keep conversations, days"
               hint={`1 to ${doc.retentionMax}, default ${doc.retentionDefault}.`}
               error={errors['retention_days']}
-            >
-              <input
-                className="field-input mono"
-                inputMode="numeric"
-                value={draft.retention}
-                disabled={locked}
-                onChange={(e) => set({ retention: e.target.value })}
-              />
-            </Field>
+              inputMode="numeric"
+              value={draft.retention}
+              disabled={locked}
+              onChange={(v) => set({ retention: v })}
+            />
           </div>
           <Segmented
             label="What the audit log keeps of a conversation"
@@ -303,7 +294,7 @@ export const AiTab = () => {
       </Cell>
     )
   if (isError)
-    return toProblem(error).status === 404 ? (
+    return isNotFound(error) ? (
       <NoAccess cell="Assistant" what="the assistant settings" need="Managing the assistant" roles="admin" />
     ) : (
       <Cell title="Assistant">

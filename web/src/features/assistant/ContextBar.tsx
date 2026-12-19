@@ -1,12 +1,12 @@
-import { Button, Chip as ChipPart, Icon, SelectField, type IconName } from '../../ui'
-import type { Chip, ChipId } from './context'
+import { Button, Chip, SelectField, type IconName } from '../../ui'
+import type { Chip as ChipItem, ChipId } from './context'
 
 const chipIcon: Record<ChipId, IconName> = { repo: 'repo', run: 'workflow', job: 'logs', pr: 'pr' }
 
 export type RepoPicker = { repos: string[]; value: string; onPick: (repo: string) => void }
 
 export type ContextBarProps = {
-  chips: Chip[]
+  chips: ChipItem[]
   fixed: boolean
   picker: RepoPicker | null
   canRestore: boolean
@@ -20,17 +20,17 @@ export const ContextBar = ({ chips, fixed, picker, canRestore, onRemove, onResto
     {chips.length === 0 ? null : (
       <ul className="as-chips">
         {chips.map((c) => (
-          <li key={c.id} className="as-chip">
-            <ChipPart icon={chipIcon[c.id]}>{c.label}</ChipPart>
-            {fixed ? null : (
-              <button
-                type="button"
-                className="as-chip-x"
-                aria-label={`Remove ${c.label} from the context`}
-                onClick={() => onRemove(c.id)}
+          <li key={c.id}>
+            {fixed ? (
+              <Chip icon={chipIcon[c.id]}>{c.label}</Chip>
+            ) : (
+              <Chip
+                icon={chipIcon[c.id]}
+                onRemove={() => onRemove(c.id)}
+                removeLabel={`Remove ${c.label} from the context`}
               >
-                <Icon name="x" size={12} />
-              </button>
+                {c.label}
+              </Chip>
             )}
           </li>
         ))}

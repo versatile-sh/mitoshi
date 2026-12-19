@@ -1,5 +1,6 @@
 import { Badge, Cell, ChipList, ErrorState, NoAccess, Page, Skeleton, Table } from '../../ui'
-import { isNotFound, useAccessQuery } from './api'
+import { isNotFound } from '../../lib/problem'
+import { useAccessQuery } from './api'
 import { BindingsCell } from './BindingsCell'
 import { ProvidersCell } from './ProvidersCell'
 import { ResolveCell } from './ResolveCell'

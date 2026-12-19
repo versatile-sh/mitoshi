@@ -1,5 +1,4 @@
 import { api } from '../../api/api'
-import { toProblem } from '../../lib/problem'
 import { isPlainRecord } from '../../lib/record'
 import { bindingToWire, readAccess, readResolution } from './read'
 import type { Access, BindingRow, Resolution, ResolveArgs } from './types'
@@ -57,6 +56,3 @@ const accessApi = api.injectEndpoints({
 
 export const { useAccessQuery, useResolveQuery, useSaveBindingsMutation, useRevokeSessionsMutation } =
   accessApi
-
-/** True when the server answered 404, which hides an admin endpoint the caller may not use. */
-export const isNotFound = (error: unknown): boolean => toProblem(error).status === 404

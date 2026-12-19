@@ -1,25 +1,16 @@
-import { useClipboard } from '../../lib/clipboard'
 import type { Finding } from '../../model/types'
-import { Badge, Button, Tip } from '../../ui'
+import { Badge, CopyButton, Tip } from '../../ui'
 import { detailsOf } from '../run/insight'
 import { CONFIDENCE_MEANING, type Fix } from './explain'
 import './insights.css'
 
 /** A copyable starting-point snippet with the one line that says how to adapt it. */
 export const FixBlock = ({ fix }: { fix: Fix }) => {
-  const [copied, copy] = useClipboard()
   return (
     <figure className="fix">
       <figcaption className="fix-head">
         <span className="fix-note">{fix.note}</span>
-        <Button
-          variant="ghost"
-          icon={copied ? 'check' : 'copy'}
-          aria-label={copied ? 'Snippet copied' : 'Copy the snippet'}
-          onClick={() => void copy(fix.code)}
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </Button>
+        <CopyButton text={fix.code} subject="the snippet" />
       </figcaption>
       <pre className="fix-code" tabIndex={0} aria-label={`${fix.lang} snippet`}>
         <code>{fix.code}</code>

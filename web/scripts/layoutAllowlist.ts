@@ -14,12 +14,6 @@ export const allowlist: Allow[] = [
     reason: 'The assistant thread is the scroller of a drawer exactly as tall as the screen.',
   },
   {
-    file: 'src/features/assistant/assistant.css',
-    rule: 'negative-margin',
-    selector: '.as-chip-x',
-    reason: 'Optical alignment of the remove icon inside its chip padding; it never overlaps the label.',
-  },
-  {
     file: 'src/features/diagnosis/diagnosis.css',
     rule: 'negative-margin',
     selector: '.fail-actions',
