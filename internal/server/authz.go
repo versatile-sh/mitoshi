@@ -96,6 +96,9 @@ func (s *Server) checkWith(r *http.Request, repo string, audit bool, actions ...
 		}
 		return 0, ""
 	}
+	if len(actions) == 0 {
+		return http.StatusNotFound, "not found"
+	}
 	for _, a := range actions {
 		d, err := aa.Authorize(r.Context(), user, repo, a)
 		if err != nil {

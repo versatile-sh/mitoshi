@@ -111,6 +111,9 @@ func (f AuditFilter) Match(e ChainedEntry) bool {
 // Next is the position to resume from and More reports that rows remain.
 func PageAudit(ctx context.Context, sc AuditScanner, tenant string, f AuditFilter, cursor int64, desc bool, limit int) (rows []ChainedEntry, next int64, more bool, err error) {
 	next = cursor
+	if limit <= 0 {
+		limit = defaultListLimit
+	}
 	scanned := 0
 	for {
 		batch, err := sc.ScanAudit(ctx, tenant, next, desc, auditBatch)
