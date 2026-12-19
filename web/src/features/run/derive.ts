@@ -1,3 +1,5 @@
+import { mean } from '../../lib/stats'
+import { isFailedConclusion } from '../../model/conclusion'
 import type { Conclusion, JobView, RunView, Status, StepView } from '../../model/types'
 
 export const STALE_CAP_S = 60
@@ -19,8 +21,7 @@ export const overallPct = (view: RunView): number => {
   const js = jobs(view)
   if (!js.length) return 0
   if (view.run.status === 'completed') return 100
-  const sum = js.reduce((n, j) => n + (j.status === 'completed' ? 100 : j.progress ? j.progress.pct : 0), 0)
-  return Math.min(99, sum / js.length)
+  return Math.min(99, mean(js.map((j) => (j.status === 'completed' ? 100 : j.progress ? j.progress.pct : 0))))
 }
 
 export type Lane = { key: string; label: string; ratio?: number; balanced?: boolean; jobs: JobView[] }
@@ -64,7 +65,7 @@ export const shareOfRun = (j: JobView, wall: number, d: number): number =>
 export type Look = { status: Status; conclusion?: Conclusion }
 
 export const groupLook = (members: JobView[]): Look => {
-  const failed = members.find((j) => j.conclusion === 'failure' || j.conclusion === 'timed_out')
+  const failed = members.find((j) => isFailedConclusion(j.conclusion))
   if (failed) return { status: 'completed', conclusion: failed.conclusion ?? 'failure' }
   if (members.some((j) => j.status === 'in_progress')) return { status: 'in_progress' }
   if (members.some((j) => j.status !== 'completed')) return { status: 'queued' }
@@ -74,7 +75,7 @@ export const groupLook = (members: JobView[]): Look => {
   return { status: 'completed', conclusion: 'success' }
 }
 
-export const isFailed = (j: JobView): boolean => j.conclusion === 'failure' || j.conclusion === 'timed_out'
+export const isFailed = (j: JobView): boolean => isFailedConclusion(j.conclusion)
 
 export type Resources = {
   samples: number

@@ -1,5 +1,5 @@
 import { runHref } from '../../app/route'
-import { usd } from '../../lib/format'
+import { plural, usd } from '../../lib/format'
 import type { Finding, RunRef, RunView, Severity } from '../../model/types'
 import { Badge, Note, RouteLink, Row, SeverityBadge, Tip } from '../../ui'
 import { costOf, fixOf, happenedOf, matterOf } from '../insights/explain'
@@ -182,7 +182,7 @@ export const Insights = ({ view, onOpenJob }: { view: RunView; onOpenJob: (id: n
   return (
     <>
       <p className="insights-sum">
-        {list.length} {list.length === 1 ? 'insight' : 'insights'}
+        {plural(list.length, 'insight')}
         {t.saved_s ? (
           <>
             . Fixing them could save <b>~{approx(t.saved_s)}</b> per run

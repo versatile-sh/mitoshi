@@ -1,4 +1,4 @@
-import { duration } from '../../lib/format'
+import { duration, ratio } from '../../lib/format'
 import type { RunView, ShardSet } from '../../model/types'
 import { Badge, Cell, Note, Row } from '../../ui'
 import { approx, SHARD_TARGET } from './insight'
@@ -25,8 +25,7 @@ const SetPanel = ({ s, index }: { s: ShardSet; index: number }) => {
         <p className="shard-verdict">
           <Badge tone="danger">unbalanced</Badge>
           <span>
-            The slowest shard takes {s.ratio.toFixed(2)}× the average. Target: {SHARD_TARGET.toFixed(2)}× or
-            less.
+            The slowest shard takes {ratio(s.ratio)} the average. Target: {ratio(SHARD_TARGET)} or less.
           </span>
           <b className="shard-save">saves ~{approx(saving(s))} per run if balanced</b>
         </p>
@@ -70,7 +69,7 @@ export const Shards = ({ view }: { view: RunView }) => {
       {good.length ? (
         <Note icon="check">
           {good.map((s) => s.group).join(', ')} {good.length === 1 ? 'is' : 'are'} balanced: the slowest shard
-          is within {SHARD_TARGET.toFixed(2)}× of the average.
+          is within {ratio(SHARD_TARGET)} of the average.
         </Note>
       ) : null}
     </>

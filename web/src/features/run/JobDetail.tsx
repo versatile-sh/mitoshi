@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   Cell,
+  Empty,
   LinkButton,
   Meter,
   RouteLink,
@@ -29,7 +30,7 @@ const reveal = (el: HTMLElement | null): void => {
 
 const FindingList = ({ findings }: { findings: Finding[] }) =>
   findings.length === 0 ? (
-    <p className="muted detail-none">No findings for this job.</p>
+    <Empty title="No findings for this job" />
   ) : (
     <ul className="detail-findings">
       {findings.map((f) => (
@@ -122,7 +123,7 @@ const Progress = ({ s }: { s: StepView }) => {
 const Steps = ({ view, job, drift }: { view: RunView; job: JobView; drift: number }) => {
   const steps = job.step_views ?? []
   const run = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
-  if (steps.length === 0) return <p className="muted detail-none">No steps reported yet.</p>
+  if (steps.length === 0) return <Empty title="No steps reported yet" />
   return (
     <ol className="detail-steps">
       {steps.map((s) => {

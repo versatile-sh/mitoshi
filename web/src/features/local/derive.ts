@@ -1,5 +1,6 @@
 import type { RunSummary } from '../../model/types'
-import { percentile } from '../trends/derive'
+import { percentile } from '../../lib/stats'
+import { hasFailedConclusion } from '../../model/conclusion'
 
 export type CommandGroup = {
   name: string
@@ -9,8 +10,6 @@ export type CommandGroup = {
   p50: number | null
   latest: RunSummary
 }
-
-const failedOf = (r: RunSummary): boolean => r.conclusion === 'failure' || r.conclusion === 'timed_out'
 
 /** Groups the runs of one local directory by the command name they were recorded under, most recent command first. */
 export const groupCommands = (runs: RunSummary[]): CommandGroup[] => {
@@ -27,7 +26,7 @@ export const groupCommands = (runs: RunSummary[]): CommandGroup[] => {
       name,
       runs: list.length,
       finished: done.length,
-      failed: done.filter(failedOf).length,
+      failed: done.filter(hasFailedConclusion).length,
       p50: percentile(
         done.map((r) => r.duration_s).toSorted((a, b) => a - b),
         50,

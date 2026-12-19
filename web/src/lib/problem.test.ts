@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { recoveryHint, toProblem } from './problem'
+import { isNotFound, recoveryHint, toProblem } from './problem'
 
 describe('toProblem', () => {
   it('reads a problem+json body', () => {
@@ -40,5 +40,13 @@ describe('toProblem', () => {
 describe('recoveryHint', () => {
   it('defaults to the internal hint', () => {
     expect(recoveryHint('nope')).toBe(recoveryHint('internal'))
+  })
+})
+
+describe('isNotFound', () => {
+  it('is true for a 404 problem only', () => {
+    expect(isNotFound({ status: 404 })).toBe(true)
+    expect(isNotFound({ status: 500 })).toBe(false)
+    expect(isNotFound(undefined)).toBe(false)
   })
 })

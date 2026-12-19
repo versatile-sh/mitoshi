@@ -1,9 +1,11 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { runHref, useHash } from '../../app/route'
-import { duration } from '../../lib/format'
+import { duration, plural, ratio } from '../../lib/format'
+import { isFailedConclusion } from '../../model/conclusion'
 import { stepLabel } from '../../model/read'
 import type { RunView } from '../../model/types'
-import { Cell, Empty, Icon, Kbd, RouteLink, StatusIcon, statusLook, Switch } from '../../ui'
+import { Cell, Empty, Kbd, RouteLink, StatusIcon, statusLook, Switch } from '../../ui'
+import { Caret } from './Caret'
 import { buildChart, orderedLanes, readout, tickLabel, type Chart, type JobRow, type Span } from './chart'
 import { groupLook, jobDuration, lanes as lanesOf, wallOf } from './derive'
 import { flipGroup, groupOpen, groupsOf, writeGroups } from './groups'
@@ -17,6 +19,7 @@ import {
   type ReadSide,
   type StepEntry,
 } from './timeline'
+import './parts.css'
 import './timeline.css'
 
 const KINDS = ['setup', 'checkout', 'cache', 'install', 'build', 'test', 'lint', 'upload', 'other']
@@ -78,7 +81,7 @@ const JobTrack = ({
   const cls = [
     'bar',
     running ? 'is-running' : '',
-    job.conclusion === 'failure' || job.conclusion === 'timed_out' ? 'is-failed' : '',
+    isFailedConclusion(job.conclusion) ? 'is-failed' : '',
     job.conclusion === 'cancelled' ? 'is-cancelled' : '',
     row.critical ? 'is-critical' : '',
   ]
@@ -147,7 +150,7 @@ const GroupRow = ({
 }) => {
   const { lane, open, span } = entry
   const look = groupLook(lane.jobs)
-  const text = `${lane.jobs.length} shards · slowest ${duration(entry.slowest_s)}${lane.ratio !== undefined ? ` · ${lane.ratio.toFixed(2)}× the mean` : ''}`
+  const text = `${lane.jobs.length} shards · slowest ${duration(entry.slowest_s)}${lane.ratio !== undefined ? ` · ${ratio(lane.ratio)} the mean` : ''}`
   return (
     <div className={`tl-row is-group${entry.laneStart ? ' is-lane-start' : ''}`}>
       <button
@@ -162,17 +165,17 @@ const GroupRow = ({
         onClick={() => p.onGroup(entry)}
         onFocus={() => p.onRow(entry.key)}
       >
-        <Icon name="chevron" size={14} className={`tl-chevron${open ? '' : ' is-closed'}`} />
+        <Caret open={open} />
       </button>
       <span className="tl-pick is-static">
         <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
         <span className="tl-label" title={lane.label}>
           {lane.label}
         </span>
-        <span className="tl-count mono">{lane.jobs.length}</span>
+        <span className="count-pill mono">{lane.jobs.length}</span>
         {lane.ratio !== undefined && !lane.balanced ? (
           <span className="ratio is-bad" title="The slowest shard takes more than 1.25 times the average">
-            {lane.ratio.toFixed(2)}×
+            {ratio(lane.ratio)}
           </span>
         ) : null}
       </span>
@@ -212,7 +215,7 @@ const JobRowView = ({ entry, p }: { entry: JobEntry; p: RowsProps }) => {
           aria-label={`Steps of ${job.name}`}
           onClick={() => p.onSteps(job.id)}
         >
-          <Icon name="chevron" size={14} className={`tl-chevron${entry.expanded ? '' : ' is-closed'}`} />
+          <Caret open={entry.expanded} />
         </button>
       ) : (
         <span className="tl-expand is-none" aria-hidden />
@@ -379,7 +382,7 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
       title="Timeline"
       span="full"
       actions={<Switch label="Include queue" checked={withQueue} onChange={onQueue} />}
-      meta={`${count} ${count === 1 ? 'job' : 'jobs'} · ${duration(chart.span)} ${withQueue ? 'from the first queued job' : 'from the first start'}`}
+      meta={`${plural(count, 'job')} · ${duration(chart.span)} ${withQueue ? 'from the first queued job' : 'from the first start'}`}
       info="When each job ran, on one time axis. The bar is the job, coloured by what its steps did, and the ringed bars are the critical path: they set when the run ends. Queue time is the number left of the bar, or a lighter lead segment when Include queue is on. Open a job's steps with its arrow, a matrix group with its row, and click a bar for the job detail."
       menu={{
         data: [...chart.rows.values()].map((r) => ({

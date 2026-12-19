@@ -92,6 +92,9 @@ export const toProblem = (error: unknown): Problem => {
   return synthetic('Something went wrong', 'The request failed for an unknown reason.', 'internal', 0)
 }
 
+/** True when the error is an HTTP 404 problem. */
+export const isNotFound = (error: unknown): boolean => toProblem(error).status === 404
+
 const recovery: Record<string, string> = {
   not_found: 'The item does not exist or you cannot see it. Check the link.',
   forbidden: 'Your account has no access to this repository.',

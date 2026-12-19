@@ -1,5 +1,5 @@
 import { useTrendsQuery } from '../../api/api'
-import { bytes, duration, pct, signedPct, usd } from '../../lib/format'
+import { bytes, duration, pct, plural, signedPct, usd } from '../../lib/format'
 import type { RunView } from '../../model/types'
 import { Icon, Row, Stat, type StatTone } from '../../ui'
 import { didRun, jobs, longestQueue, resources, wallOf } from './derive'
@@ -75,7 +75,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
             title="Runner time"
             info="Every job running time added up. It is what the runners spent, and what hosted minutes are billed on."
             value={duration(t.runner_s)}
-            sub={`${ran} ${ran === 1 ? 'job' : 'jobs'} ran`}
+            sub={`${plural(ran, 'job')} ran`}
             menu={{ data: { runner_s: t.runner_s, jobs_ran: ran } }}
           />
           <Stat

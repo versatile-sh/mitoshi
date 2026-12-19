@@ -9,9 +9,9 @@ import {
 } from 'react'
 import { runHref, type LogFocus, type RunFocus } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
-import { duration } from '../../lib/format'
+import { duration, plural } from '../../lib/format'
 import type { StepView } from '../../model/types'
-import { Badge, Button, Icon, StatusIcon } from '../../ui'
+import { Badge, Button, Icon, SearchField, StatusIcon } from '../../ui'
 import type { Annotation } from '../diagnosis/types'
 import {
   anchorNotes,
@@ -26,6 +26,8 @@ import {
 } from './layout'
 import { indexOfLine } from './parse'
 import type { LogSection, ParsedLog } from './types'
+
+const GUTTER_MIN_DIGITS = 4
 
 type Size = { w: number; h: number; fontPx: number; lineH: number; rem: number }
 
@@ -152,7 +154,7 @@ export const LogView = ({
     [parsed, open, defaults, anchored],
   )
 
-  const digits = String(lines.at(-1)?.n ?? 1).length
+  const digits = Math.max(GUTTER_MIN_DIGITS, String(lines.at(-1)?.n ?? 1).length)
   const charW = size.fontPx * 0.6
   const gutterW = digits * charW + size.rem
   const metrics: Metrics = useMemo(
@@ -248,7 +250,7 @@ export const LogView = ({
     if (follow && el.scrollHeight - el.scrollTop - el.clientHeight > 48) setFollow(false)
   }
 
-  const onSearchKey = (e: KeyboardEvent<HTMLInputElement>) => {
+  const onSearchKey = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault()
       nextMatch(e.shiftKey ? -1 : 1)
@@ -303,7 +305,7 @@ export const LogView = ({
             <Icon name="arrow-down" size={14} className={o ? 'log-chev' : 'log-chev is-closed'} />
             {st ? <StatusIcon status={st.status} conclusion={st.conclusion} size={14} /> : null}
             <span className="log-head-title">{st?.name ?? (s.title || 'Job setup')}</span>
-            {errors ? <Badge tone="danger">{`${errors} ${errors === 1 ? 'error' : 'errors'}`}</Badge> : null}
+            {errors ? <Badge tone="danger">{plural(errors, 'error')}</Badge> : null}
             <span className="log-head-meta mono muted">{s.to - s.from} lines</span>
             {st && st.status !== 'pending' ? (
               <span className="log-head-dur mono">{duration(st.duration_s)}</span>
@@ -356,23 +358,20 @@ export const LogView = ({
   return (
     <div className="logs">
       <div className="log-toolbar" role="toolbar" aria-label="Log tools">
-        <label className="log-search">
-          <Icon name="search" size={14} />
-          <input
-            type="search"
-            value={query}
+        <div className="log-find" role="search" onKeyDown={onSearchKey}>
+          <SearchField
+            label="Search this log"
             placeholder="Search this log"
-            aria-label="Search this log"
-            onChange={(e) => {
-              setQuery(e.target.value)
+            value={query}
+            onChange={(v) => {
+              setQuery(v)
               setMatch(-1)
             }}
-            onKeyDown={onSearchKey}
           />
           <span className="log-search-count mono" role="status" aria-live="polite">
             {status}
           </span>
-        </label>
+        </div>
         <Button
           variant="ghost"
           icon="arrow-up"
@@ -439,7 +438,7 @@ export const LogView = ({
         <div
           ref={scroller}
           className={wrap ? 'log-scroll' : 'log-scroll is-nowrap'}
-          style={{ ['--log-gutter' as string]: `${gutterW}px` }}
+          style={{ ['--log-digits' as string]: digits }}
           tabIndex={0}
           role="region"
           aria-label={`Log output, ${lines.length} lines`}
