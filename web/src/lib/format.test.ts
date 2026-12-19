@@ -8,6 +8,8 @@ import {
   metric,
   microUsd,
   plural,
+  relative,
+  relativeShort,
   signedDuration,
 } from './format'
 
@@ -81,5 +83,26 @@ describe('ago', () => {
     expect(ago(null, now)).toBe('never')
     expect(ago(undefined, now, '–')).toBe('–')
     expect(ago('2026-01-01T00:00:00Z', now)).toBe('1 h ago')
+  })
+})
+
+describe('relativeShort', () => {
+  const now = Date.parse('2026-01-10T12:00:00Z')
+  const at = (secondsAgo: number): string => new Date(now - secondsAgo * 1000).toISOString()
+  it('keeps one unit in at most three characters', () => {
+    expect(relativeShort(at(10), now)).toBe('now')
+    expect(relativeShort(at(60), now)).toBe('1m')
+    expect(relativeShort(at(59 * 60), now)).toBe('59m')
+    expect(relativeShort(at(3600), now)).toBe('1h')
+    expect(relativeShort(at(23 * 3600), now)).toBe('23h')
+    expect(relativeShort(at(2 * 86400), now)).toBe('2d')
+  })
+  it('rounds like relative so the two never disagree', () => {
+    expect(relativeShort(at(5400), now)).toBe('2h')
+    expect(relative(at(5400), now)).toBe('2 h ago')
+  })
+  it('treats a future or unreadable instant as now', () => {
+    expect(relativeShort(at(-30), now)).toBe('now')
+    expect(relativeShort('not a date', now)).toBe('now')
   })
 })

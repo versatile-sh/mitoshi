@@ -742,6 +742,15 @@
 .dt-owner {
   color: var(--muted);
 }
+.clip {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .popover {
   position: relative;
   min-inline-size: 0;

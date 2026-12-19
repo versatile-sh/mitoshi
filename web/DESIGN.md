@@ -49,3 +49,16 @@ Neutral grey is kept for the queue and for the queue series of a trend (`--chart
 ## Lists of failures
 
 A list of failures fills the width it is given: cards sit in a grid of `repeat(auto-fill, minmax(min(100%, <min>), 1fr))` and fall to one column on a narrow container, with `--gutter-card` between them and equal-height rows. The runs table keeps its table form on a wide panel and becomes that grid, 18rem a card, once it folds (`.failures-table`, container `dt`); the diagnosis causes use 20rem. The 22rem Diagnosis column is a sidebar and stays one column; it goes to a grid when the page stacks it under the list. On a run, failures of one job form a grid of `repeat(auto-fit, minmax(min(100%, 26rem), 1fr))`, so a lone failure takes the full width.
+
+## Home panels
+
+The home is a dashboard: the main facts are read at a glance, so every panel is bounded and every row is one line.
+
+- Rows of panels are `auto` rows of two columns once the main container is 68.75rem wide (1100 px), one column below. The home no longer stretches its rows to the viewport (`--fit-body-rows: auto auto`, `--fit-body-align: start`); a panel is as tall as its body, and a list body is at least `--panel-list` (16rem), so loading, empty, error and full states keep the same geometry. A panel is about 19rem tall.
+- Every table on the home is `.hm-table`: `table-layout: fixed`, `--dt-pad` of `--space-2`, rows of `--row-height`, figures right-aligned in `--text-meta` with tabular numerals. Column widths are the `--hm-*` properties on `.home`; the first column takes what is left.
+- Text never wraps: a name, title or branch is a `ClipLink` (`src/ui/ClipLink.tsx`), one anchor that ends in an ellipsis and shows the full text in the kit tooltip on hover and on keyboard focus. The native `title` attribute is not used.
+- Optional columns fold by the main container: below 44rem the table keeps the name, the figures that need action and the age; the Runs column of the health table shows between 44rem and 68.75rem, where one column is wide, and again from 90rem.
+- Health by repository is six one-line rows (`RepoSummary layout="compact"`): mark, health dot, name, runs, failed in 24 h, success in 7 d, p50, a `--chip-height` sparkline of the last 20 runs and the age of the last run, which links to it. The order stays `homeHealth`: worst health first, then the most recent run, repositories that never ran last. The card layout is kept for the Dashboard view and the Repositories page keeps its stacked table.
+- Slowest pipelines and Recent failures show six rows each, with `All pipelines` and `All failures` in the panel head (the second opens Pipelines already filtered to Failed). Recent failures drops the status icon (every row is a failure) and the second pipeline action (the title opens the run).
+- The failure-rate chart has a plot of 12.5rem (`--chart-plot` on `.hm-chart`), so its body is as tall as a list body, and no note under it: the panel's `info` carries what it means and what is good. The rate itself is the Failure rate tile above, so the panel head repeats no figure.
+- An age in a narrow column is `Age` (`5m`, `3h`, `2d` in a `time` element, spelled out for a screen reader).

@@ -7,10 +7,9 @@
     }
     .shell[data-frame='fit'] .fit-body {
       grid-template-rows: var(--fit-body-rows, minmax(min-content, 1fr));
-      align-content: stretch;
+      align-content: var(--fit-body-align, stretch);
     }
-    .shell[data-frame='fit'] .fit-body > *,
-    .shell[data-frame='fit'] .fit-body .home-grid > .cell {
+    .shell[data-frame='fit'] .fit-body > * {
       min-block-size: min-content;
     }
   }
