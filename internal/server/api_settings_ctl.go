@@ -13,6 +13,8 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
 const (
@@ -42,6 +44,10 @@ type SettingsHooks struct {
 	PublishToken    func(token string) (path string, err error)
 	IngestTokenPath string
 	App             *AppInfo
+	Store           settings.Store
+	Base            *config.Config
+	Versions        map[string]int
+	Notify          state.Notifier
 }
 
 // AppInfo names the GitHub App of a team server; it holds no key and no secret.
@@ -93,6 +99,7 @@ type detectorPatch struct {
 type settingsCtl struct {
 	h   SettingsHooks
 	now func() time.Time
+	db  *settingsDB
 
 	mu  sync.Mutex
 	cfg *config.Config
@@ -111,6 +118,9 @@ func newSettingsCtl(h *SettingsHooks, now func() time.Time) *settingsCtl {
 	c.cfg = c.h.Config
 	if c.cfg == nil {
 		c.cfg = config.Default()
+	}
+	if c.h.Store != nil {
+		c.db = newSettingsDB(c.h)
 	}
 	return c
 }
@@ -137,6 +147,9 @@ func (c *settingsCtl) filePath() string {
 }
 
 func (c *settingsCtl) readOnlyReason() string {
+	if c.db != nil {
+		return ""
+	}
 	if c.h.ManagedReason != "" {
 		return c.h.ManagedReason
 	}
@@ -241,19 +254,21 @@ func validateRepoName(repo string) string {
 }
 
 type applyResult struct {
-	before  string
-	after   string
-	changed []string
-	errs    []fieldError
-	status  int
-	detail  string
+	before      string
+	after       string
+	changed     []string
+	errs        []fieldError
+	status      int
+	detail      string
+	audited     bool
+	auditFailed bool
 }
 
 func (r *applyResult) bad(field, msg string) {
 	r.errs = append(r.errs, fieldError{Field: field, Message: msg})
 }
 
-func (c *settingsCtl) apply(ctx context.Context, p settingsPatch) applyResult {
+func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, audit func(applyResult) error) applyResult {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var res applyResult
@@ -316,6 +331,10 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch) applyResult {
 	}
 	if _, err := next.DetectorSet(); err != nil {
 		res.status, res.detail = 422, err.Error()
+		return res
+	}
+	if c.db != nil {
+		c.commitDB(ctx, &next, &res, repos, actor, audit)
 		return res
 	}
 	patch := config.Patch{Disable: &next.Disable, Thresholds: &next.Thresholds}
@@ -501,7 +520,11 @@ func (c *settingsCtl) view(ctx context.Context, mode string, caches []cacheView)
 	cfg := c.cfg
 	reason := c.readOnlyReason()
 	path := c.filePath()
-	v := settingsView{Mode: mode, Writable: reason == "", ReadOnlyReason: reason, File: path}
+	v := settingsView{Mode: mode, Writable: reason == "", ReadOnlyReason: reason, File: path, Source: "file"}
+	if c.db != nil {
+		v.Source, v.File = "database", ""
+		v.Versions, v.Managed = c.dbView()
+	}
 	v.Detectors = c.detectors(cfg)
 	hist := historyInfo()
 	hv, _ := c.effective(cfg, "REG001", historyKey, hist.Default)

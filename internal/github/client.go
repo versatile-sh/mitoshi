@@ -4,6 +4,8 @@ package github
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -27,6 +30,8 @@ const (
 	secondaryDelay = time.Minute
 	maxInFlight    = 4
 	jitterFraction = 10
+	maxPause       = time.Hour
+	maxBlocked     = 64
 )
 
 // RateLimitError reports that GitHub refused a call until Reset.
@@ -57,6 +62,7 @@ type cacheEntry struct {
 	immutable bool
 	fresh     bool
 	at        time.Time
+	saved     time.Time
 }
 
 // Client calls the GitHub REST API with ETag caching and rate-limit handling.
@@ -78,7 +84,9 @@ type Client struct {
 	neg       map[string]time.Time
 	inflight  map[string]bool
 	bytes     int
-	blocked   time.Time
+	blocked   map[string]time.Time
+	strict    bool
+	reads     flight.Group[readResult]
 
 	sem    chan struct{}
 	jitter func(time.Duration) time.Duration
@@ -109,19 +117,55 @@ func randomJitter(d time.Duration) time.Duration {
 	return time.Duration(rand.Int64N(int64(d)/jitterFraction + 1))
 }
 
-func (c *Client) pause(until time.Time) {
-	until = until.Add(c.jitter(until.Sub(c.now())))
+func tokenID(token string) string {
+	if token == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(token))
+	return hex.EncodeToString(sum[:8])
+}
+
+func requestTokenID(resp *http.Response) string {
+	if resp == nil || resp.Request == nil {
+		return ""
+	}
+	return tokenID(strings.TrimPrefix(resp.Request.Header.Get("Authorization"), "Bearer "))
+}
+
+func (c *Client) pause(id string, until time.Time) {
+	now := c.now()
+	until = until.Add(c.jitter(until.Sub(now)))
+	until = minTime(until, now.Add(maxPause))
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if until.After(c.blocked) {
-		c.blocked = until
+	if c.blocked == nil {
+		c.blocked = map[string]time.Time{}
+	}
+	for k, t := range c.blocked {
+		if !now.Before(t) {
+			delete(c.blocked, k)
+		}
+	}
+	if len(c.blocked) >= maxBlocked {
+		clear(c.blocked)
+	}
+	if until.After(c.blocked[id]) {
+		c.blocked[id] = until
 	}
 }
 
-func (c *Client) blockedUntil() (time.Time, bool) {
+func minTime(a, b time.Time) time.Time {
+	if a.After(b) {
+		return b
+	}
+	return a
+}
+
+func (c *Client) blockedUntil(id string) (time.Time, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.blocked, c.now().Before(c.blocked)
+	t := c.blocked[id]
+	return t, c.now().Before(t)
 }
 
 func (c *Client) acquire(ctx context.Context) error {
@@ -152,11 +196,28 @@ func (c *Client) sameHost(raw string) bool {
 	if err != nil {
 		return false
 	}
-	return u.Host == b.Host
+	return strings.EqualFold(u.Scheme, b.Scheme) && strings.EqualFold(u.Hostname(), b.Hostname()) && portOf(u) == portOf(b)
+}
+
+func portOf(u *url.URL) string {
+	if p := u.Port(); p != "" {
+		return p
+	}
+	if strings.EqualFold(u.Scheme, "https") {
+		return "443"
+	}
+	return "80"
 }
 
 func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, etag string) (*http.Response, error) {
-	if until, ok := c.blockedUntil(); ok {
+	token := ""
+	if c.sameHost(rawURL) {
+		var err error
+		if token, err = c.tokenForURL(ctx, rawURL); err != nil {
+			return nil, err
+		}
+	}
+	if until, ok := c.blockedUntil(tokenID(token)); ok {
 		return nil, &RateLimitError{Reset: until}
 	}
 	if err := c.acquire(ctx); err != nil {
@@ -174,14 +235,8 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", apiVersion)
 	req.Header.Set("User-Agent", "mitoshi")
-	if c.sameHost(rawURL) {
-		token, err := c.tokenForURL(ctx, rawURL)
-		if err != nil {
-			return nil, err
-		}
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -229,7 +284,8 @@ func (c *Client) failure(resp *http.Response) error {
 	_ = json.Unmarshal(raw, &m)
 	if resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests {
 		if reset, ok := c.limitReset(resp, m.Message); ok {
-			c.pause(reset)
+			reset = minTime(reset, c.now().Add(maxPause))
+			c.pause(requestTokenID(resp), reset)
 			return &RateLimitError{Reset: reset}
 		}
 	}
@@ -280,11 +336,29 @@ func nextLink(h string) string {
 	return ""
 }
 
+type readResult struct {
+	body []byte
+	next string
+}
+
 func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, error) {
 	u, err := c.resolve(path)
 	if err != nil {
 		return nil, "", err
 	}
+	mode, _ := ctx.Value(modeKey{}).(readMode)
+	run := func() (readResult, error) {
+		body, next, err := c.fetchBody(ctx, u)
+		return readResult{body, next}, err
+	}
+	res, err := c.reads.Do(ctx, u+"\x00"+strconv.Itoa(int(mode)), run)
+	if err != nil && ctx.Err() == nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+		res, err = run()
+	}
+	return res.body, res.next, err
+}
+
+func (c *Client) fetchBody(ctx context.Context, u string) ([]byte, string, error) {
 	if c.negative(u) {
 		c.read(u, ReadCached)
 		return nil, "", &APIError{Status: http.StatusNotFound, Message: "Not Found"}
@@ -315,6 +389,7 @@ func (c *Client) getBody(ctx context.Context, path string) ([]byte, string, erro
 	if resp.StatusCode == http.StatusNotModified && hit {
 		c.read(u, ReadConditional)
 		cached.fresh, cached.at = true, c.now()
+		c.touchSaved(ctx, u, &cached)
 		c.remember(u, cached)
 		return cached.body, cached.next, nil
 	}

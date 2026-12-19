@@ -3,15 +3,18 @@ package live
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/json"
 	"errors"
+	"math/rand/v2"
+	"net/http"
+	"reflect"
 	"sort"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/engine"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -31,6 +34,10 @@ const (
 	defaultRateFloor = 100
 	liveIdleMax      = time.Minute
 	maxKnownRuns     = 64
+	maxErrBackoff    = 5 * time.Minute
+	watchSafety      = time.Minute
+	kickEvery        = 5 * time.Second
+	jitterFraction   = 10
 )
 
 const (
@@ -81,8 +88,8 @@ type watch struct {
 	run          model.Run
 	view         model.RunView
 	has          bool
-	hash         [32]byte
 	rev          int64
+	lastFetch    time.Time
 	done         bool
 	finalPending bool
 	completed    bool
@@ -104,15 +111,14 @@ type repoState struct {
 	touch  chan struct{}
 	cancel context.CancelFunc
 
-	mu       sync.Mutex
-	counts   map[model.RunRef]jobCounts
-	runs     []model.RunSummary
-	runsHash [32]byte
-	runsRev  int64
-	hasRuns  bool
-	subs     map[*sub]struct{}
-	watches  map[watchKey]*watch
-	until    time.Time
+	mu      sync.Mutex
+	counts  map[model.RunRef]jobCounts
+	runs    []model.RunSummary
+	runsRev int64
+	hasRuns bool
+	subs    map[*sub]struct{}
+	watches map[watchKey]*watch
+	until   time.Time
 
 	lastHook    time.Time
 	known       map[model.RunRef]model.Run
@@ -121,6 +127,10 @@ type repoState struct {
 	wait        time.Duration
 	kickList    bool
 	kickSamples bool
+	lastKick    time.Time
+	fails       int
+	lastErr     string
+	lastErrAt   time.Time
 	reconciled  time.Time
 	calls       *hourCounter
 	cond        *hourCounter
@@ -140,6 +150,9 @@ type Poller struct {
 	repos  map[string]*repoState
 	runCtx context.Context
 	loops  sync.WaitGroup
+
+	running bool
+	stopped bool
 
 	now          func() time.Time
 	unwatchAfter time.Duration
@@ -193,8 +206,12 @@ func New(opt Options) *Poller {
 	p.fast.Store(int64(opt.Fast))
 	p.slow.Store(int64(opt.Slow))
 	for _, r := range opt.Repos {
-		p.repos[r] = newRepoState(r, p.now())
-		p.warm(p.repos[r])
+		key := canonical(r)
+		if _, dup := p.repos[key]; dup {
+			continue
+		}
+		p.repos[key] = newRepoState(r, p.now())
+		p.warm(p.repos[key])
 	}
 	return p
 }
@@ -213,10 +230,12 @@ func newRepoState(name string, now time.Time) *repoState {
 	}
 }
 
+func canonical(repo string) string { return strings.ToLower(repo) }
+
 func (p *Poller) repo(name string) *repoState {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	return p.repos[name]
+	return p.repos[canonical(name)]
 }
 
 func (p *Poller) startLocked(r *repoState) {
@@ -233,13 +252,14 @@ func (p *Poller) startLocked(r *repoState) {
 func (p *Poller) Follow(repo string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if _, ok := p.repos[repo]; ok {
+	key := canonical(repo)
+	if _, ok := p.repos[key]; ok {
 		return false
 	}
 	r := newRepoState(repo, p.now())
 	p.warm(r)
-	p.repos[repo] = r
-	if p.runCtx != nil {
+	p.repos[key] = r
+	if p.running && !p.stopped {
 		p.startLocked(r)
 	}
 	return true
@@ -248,15 +268,23 @@ func (p *Poller) Follow(repo string) bool {
 // Unfollow stops polling repo and drops its runs; it reports false when the repository was not followed.
 func (p *Poller) Unfollow(repo string) bool {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	r, ok := p.repos[repo]
+	key := canonical(repo)
+	r, ok := p.repos[key]
 	if !ok {
+		p.mu.Unlock()
 		return false
 	}
-	delete(p.repos, repo)
+	delete(p.repos, key)
 	if r.cancel != nil {
 		r.cancel()
 	}
+	p.mu.Unlock()
+	r.mu.Lock()
+	for s := range r.subs {
+		s.close()
+	}
+	r.subs = make(map[*sub]struct{})
+	r.mu.Unlock()
 	return true
 }
 
@@ -293,13 +321,23 @@ func (p *Poller) Run(ctx context.Context) error {
 		return errors.New("live: no source")
 	}
 	p.mu.Lock()
-	p.runCtx = ctx
+	if p.running {
+		p.mu.Unlock()
+		return errors.New("live: already running")
+	}
+	p.running, p.stopped, p.runCtx = true, false, ctx
 	for _, r := range p.repos {
 		p.startLocked(r)
 	}
 	p.mu.Unlock()
 	<-ctx.Done()
+	p.mu.Lock()
+	p.stopped = true
+	p.mu.Unlock()
 	p.loops.Wait()
+	p.mu.Lock()
+	p.running, p.runCtx = false, nil
+	p.mu.Unlock()
 	return ctx.Err()
 }
 
@@ -436,12 +474,18 @@ func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 		}
 	}
 	r.mu.Unlock()
+	var failed error
+	defer func() { p.noteError(r, failed) }()
 	for _, w := range ws {
 		if ctx.Err() != nil {
 			return active
 		}
-		if err := p.refreshWatch(ctx, r, w, mode == modeLight); err != nil {
-			p.noteError(r, err)
+		if err := p.refreshWatch(ctx, r, w, mode); err != nil {
+			if isRateLimit(err) {
+				p.noteError(r, err)
+			} else if failed == nil {
+				failed = err
+			}
 		}
 		r.mu.Lock()
 		if !w.done {
@@ -453,16 +497,53 @@ func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 }
 
 func (p *Poller) noteError(r *repoState, err error) {
-	var rl resetter
-	if !errors.As(err, &rl) {
+	if err == nil || errors.Is(err, context.Canceled) {
 		return
 	}
-	reset := rl.RateLimitReset()
-	if reset.IsZero() {
-		reset = p.now().Add(rateBackoff)
+	var rl resetter
+	if errors.As(err, &rl) {
+		reset := rl.RateLimitReset()
+		if reset.IsZero() {
+			reset = p.now().Add(rateBackoff)
+		}
+		r.mu.Lock()
+		r.until = reset
+		r.mu.Unlock()
+		return
 	}
+	now := p.now()
 	r.mu.Lock()
-	r.until = reset
+	defer r.mu.Unlock()
+	r.lastErr, r.lastErrAt = err.Error(), now
+	if !transient(err) {
+		return
+	}
+	r.fails++
+	if until := now.Add(p.errBackoff(r.fails)); until.After(r.until) {
+		r.until = until
+	}
+}
+
+func transient(err error) bool {
+	var api *github.APIError
+	if errors.As(err, &api) {
+		return api.Status >= http.StatusInternalServerError
+	}
+	return true
+}
+
+func (p *Poller) errBackoff(fails int) time.Duration {
+	d := time.Duration(p.fast.Load())
+	for i := 1; i < fails && d < maxErrBackoff; i++ {
+		d *= 2
+	}
+	d = min(d, maxErrBackoff)
+	return d + time.Duration(rand.Int64N(int64(d)/jitterFraction+1))
+}
+
+func (p *Poller) listOK(r *repoState) {
+	r.mu.Lock()
+	r.fails, r.lastErr, r.lastErrAt = 0, "", time.Time{}
 	r.mu.Unlock()
 }
 
@@ -489,6 +570,7 @@ func (p *Poller) refreshList(ctx context.Context, r *repoState) {
 		p.noteError(r, err)
 		return
 	}
+	p.listOK(r)
 	p.storeRows(r, p.rowsOf(r, runs))
 	if p.v != nil && p.enrich(ctx, r, runs) > 0 {
 		p.storeRows(r, p.rowsOf(r, runs))
@@ -513,16 +595,12 @@ func (p *Poller) rowsOf(r *repoState, runs []model.Run) []model.RunSummary {
 }
 
 func (p *Poller) storeRows(r *repoState, rows []model.RunSummary) {
-	h, ok := hashOf(rows)
-	if !ok {
-		return
-	}
 	r.mu.Lock()
-	if r.hasRuns && h == r.runsHash {
+	if r.hasRuns && reflect.DeepEqual(rows, r.runs) {
 		r.mu.Unlock()
 		return
 	}
-	r.hasRuns, r.runsHash, r.runs = true, h, rows
+	r.hasRuns, r.runs = true, rows
 	r.runsRev++
 	r.idle = 0
 	p.publish(r, p.event(model.EventRuns, r.runsRev, nil, rows))
@@ -547,6 +625,7 @@ func (p *Poller) enrich(ctx context.Context, r *repoState, runs []model.Run) int
 	}
 	r.mu.Unlock()
 	fetched := 0
+	var failed error
 	for _, run := range runs {
 		if fetched >= enrichPerCycle || ctx.Err() != nil {
 			break
@@ -558,7 +637,7 @@ func (p *Poller) enrich(ctx context.Context, r *repoState, runs []model.Run) int
 		if len(run.Jobs) > 0 || known && (c.final || now.Before(c.until)) {
 			continue
 		}
-		got, err := p.opt.Source.GetRun(ctx, r.name, run.ID, run.Attempt)
+		got, err := p.opt.Source.GetRun(github.WithoutDefs(ctx), r.name, run.ID, run.Attempt)
 		fetched++
 		r.mu.Lock()
 		if err != nil {
@@ -569,12 +648,16 @@ func (p *Poller) enrich(ctx context.Context, r *repoState, runs []model.Run) int
 		}
 		r.mu.Unlock()
 		if err != nil {
-			p.noteError(r, err)
 			if isRateLimit(err) {
+				p.noteError(r, err)
 				break
+			}
+			if failed == nil {
+				failed = err
 			}
 		}
 	}
+	p.noteError(r, failed)
 	return fetched
 }
 
@@ -583,13 +666,14 @@ func isRateLimit(err error) bool {
 	return errors.As(err, &rl)
 }
 
-func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light bool) error {
+func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode int) error {
 	if p.v == nil {
 		return errors.New("live: no engine")
 	}
 	w.fetch.Lock()
 	defer w.fetch.Unlock()
 	r.mu.Lock()
+	light := mode == modeLight || mode == modeWatch && p.now().Sub(w.lastFetch) < watchSafety
 	skip := w.done && !w.dirty
 	run := w.run
 	fetched := !w.done || !w.has
@@ -613,7 +697,6 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light
 	if err != nil {
 		return err
 	}
-	h, ok := hashView(view)
 	restale := false
 	var settled *model.RunView
 	r.mu.Lock()
@@ -635,6 +718,7 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light
 	wasCompleted := w.has && w.run.Status == model.StatusCompleted
 	if fetched {
 		w.stale = false
+		w.lastFetch = p.now()
 	}
 	if !w.pushed {
 		w.run = run
@@ -657,9 +741,8 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, light
 			w.stale, restale = true, true
 		}
 	}
-	if ok && (!w.has || h != w.hash) {
+	if !w.has || !sameView(w.view, view) {
 		w.rev++
-		w.hash = h
 		view.Rev = w.rev
 		w.view, w.has = view, true
 		ref := view.Run.RunRef
@@ -696,20 +779,16 @@ func wants(s *sub, e model.Event) bool {
 	return e.Run != nil && e.Run.ID == s.id && (e.Type == model.EventRunView || e.Type == model.EventRunCompleted)
 }
 
-func hashOf(v any) ([32]byte, bool) {
-	raw, err := json.Marshal(v)
-	if err != nil {
-		return [32]byte{}, false
-	}
-	return sha256.Sum256(raw), true
+func sameView(a, b model.RunView) bool {
+	return reflect.DeepEqual(stable(a), stable(b))
 }
 
-func hashView(v model.RunView) ([32]byte, bool) {
+func stable(v model.RunView) model.RunView {
 	v.At = time.Time{}
 	v.Rev = 0
 	v.Run.ObservedAt = time.Time{}
 	v.Analysis.At = time.Time{}
-	return hashOf(v)
+	return v
 }
 
 // Runs returns the latest runs list of repo.
@@ -723,14 +802,32 @@ func (p *Poller) Runs(repo string) []model.RunSummary {
 	return append([]model.RunSummary(nil), r.runs...)
 }
 
+func (r *repoState) watchOfLocked(id int64, attempt int) *watch {
+	if w := r.watches[watchKey{id, attempt}]; w != nil {
+		return w
+	}
+	var best *watch
+	for k, w := range r.watches {
+		if k.id != id {
+			continue
+		}
+		if attempt == 0 && (best == nil || k.attempt > best.key.attempt) {
+			best = w
+		}
+		if attempt > 0 && k.attempt == 0 && w.has && w.run.Attempt == attempt {
+			best = w
+		}
+	}
+	return best
+}
+
 func (p *Poller) watchFor(r *repoState, id int64, attempt int) *watch {
-	k := watchKey{id, attempt}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	w := r.watches[k]
+	w := r.watchOfLocked(id, attempt)
 	if w == nil {
-		w = &watch{key: k}
-		r.watches[k] = w
+		w = &watch{key: watchKey{id, attempt}}
+		r.watches[w.key] = w
 	}
 	w.lastWant = p.now()
 	return w
@@ -755,7 +852,7 @@ func (p *Poller) View(ctx context.Context, repo string, id int64, attempt int) (
 	if v, ok := p.warmView(r, w); ok {
 		return v, nil
 	}
-	if err := p.refreshWatch(ctx, r, w, false); err != nil {
+	if err := p.refreshWatch(ctx, r, w, modeFull); err != nil {
 		p.noteError(r, err)
 		return model.RunView{}, err
 	}
@@ -804,15 +901,71 @@ func (p *Poller) signal(r *repoState) {
 	}
 }
 
-// Ingest adds pushed runner samples to a run and refreshes its view.
-func (p *Poller) Ingest(ref model.RunRef, samples []model.Sample) {
-	if len(samples) == 0 {
-		return
+func (r *repoState) admitLocked(id int64, samples []model.Sample) error {
+	known := false
+	jobs := make(map[int64]struct{})
+	for _, row := range r.runs {
+		known = known || row.ID == id
 	}
-	p.samples.add(ref, samples)
+	for k, run := range r.known {
+		if k.ID == id {
+			known = true
+			for _, j := range run.Jobs {
+				jobs[j.ID] = struct{}{}
+			}
+		}
+	}
+	for k, w := range r.watches {
+		if k.id == id {
+			known = true
+			for _, j := range w.run.Jobs {
+				jobs[j.ID] = struct{}{}
+			}
+		}
+	}
+	if !known {
+		return ErrUnknownRun
+	}
+	if len(jobs) == 0 {
+		return nil
+	}
+	for _, sm := range samples {
+		if _, ok := jobs[sm.JobID]; !ok {
+			return ErrUnknownJob
+		}
+	}
+	return nil
+}
+
+// Ingest adds pushed runner samples to a followed run and refreshes its view.
+// It rejects samples of an unfollowed repository, an unknown run or job and oversize batches, before anything is stored.
+func (p *Poller) Ingest(ref model.RunRef, samples []model.Sample) error {
+	if len(samples) == 0 {
+		return nil
+	}
+	if len(samples) > maxIngestBatch {
+		return ErrOversize
+	}
 	r := p.repo(ref.Repo)
 	if r == nil {
-		return
+		return ErrNotFollowed
+	}
+	ref.Repo = r.name
+	r.mu.Lock()
+	if err := r.admitLocked(ref.ID, samples); err != nil {
+		kick := errors.Is(err, ErrUnknownRun) && p.now().Sub(r.lastKick) >= kickEvery
+		if kick {
+			r.kickList, r.lastKick = true, p.now()
+		}
+		r.mu.Unlock()
+		if kick {
+			p.signal(r)
+		}
+		return err
+	}
+	r.mu.Unlock()
+	if err := p.samples.add(ref, samples); err != nil {
+		return err
 	}
 	r.mu.Lock()
 	for k, w := range r.watches {
@@ -823,6 +976,7 @@ func (p *Poller) Ingest(ref model.RunRef, samples []model.Sample) {
 	r.kickSamples = true
 	r.mu.Unlock()
 	p.signal(r)
+	return nil
 }
 
 // Recompute rebuilds the view of every watched run from its cached run and publishes the ones that changed, for example after a detector setting edit.

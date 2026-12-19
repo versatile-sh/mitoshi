@@ -48,22 +48,29 @@ type SamplePartitioner interface {
 	MaintainSamples(ctx context.Context, now, cutoff time.Time) (int, error)
 }
 
-// Retention is how long samples, runs with their analyses, and audit rows are kept; a zero duration keeps that kind forever.
+// LogMaintainer keeps the log partitions ahead of now and drops the logs that end before cutoff; a zero cutoff drops nothing. It returns the rows dropped.
+type LogMaintainer interface {
+	MaintainLogs(ctx context.Context, now, cutoff time.Time) (int, error)
+}
+
+// Retention is how long samples, runs with their analyses, job logs, and audit rows are kept; a zero duration keeps that kind forever.
 type Retention struct {
 	Samples  time.Duration
 	Analyses time.Duration
 	Audit    time.Duration
+	Logs     time.Duration
 }
 
-// Swept counts the rows one sweep removed per kind; Runs includes the analyses.
+// Swept counts the rows one sweep removed per kind; Runs includes the analyses and Logs the indexed log lines.
 type Swept struct {
 	Samples int `json:"samples"`
 	Runs    int `json:"runs"`
 	Audit   int `json:"audit"`
+	Logs    int `json:"logs"`
 }
 
 // Total is the number of rows removed across kinds.
-func (w Swept) Total() int { return w.Samples + w.Runs + w.Audit }
+func (w Swept) Total() int { return w.Samples + w.Runs + w.Audit + w.Logs }
 
 // Sweep prunes s as of now; a kind whose cutoff is not a strict past instant is left alone.
 func (r Retention) Sweep(ctx context.Context, s model.Store, now time.Time) (Swept, error) {
@@ -80,6 +87,15 @@ func (r Retention) Sweep(ctx context.Context, s model.Store, now time.Time) (Swe
 		}
 	case r.Samples > 0:
 		if out.Samples, err = s.Prune(ctx, now.Add(-r.Samples)); err != nil {
+			return out, err
+		}
+	}
+	if lm, ok := s.(LogMaintainer); ok {
+		var cutoff time.Time
+		if r.Logs > 0 {
+			cutoff = now.Add(-r.Logs)
+		}
+		if out.Logs, err = lm.MaintainLogs(ctx, now, cutoff); err != nil {
 			return out, err
 		}
 	}

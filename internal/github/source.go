@@ -144,6 +144,11 @@ func (s *source) jobs(ctx context.Context, repo string, id int64, attempt int) (
 	}{all})
 }
 
+func aborts(ctx context.Context, err error) bool {
+	var rl *RateLimitError
+	return errors.As(err, &rl) || ctx.Err() != nil
+}
+
 func (s *source) GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
 	base, err := repoPath(repo)
 	if err != nil {
@@ -198,6 +203,7 @@ func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run
 	}
 	observed := s.now()
 	var out []model.Run
+	skipped := 0
 	for _, w := range raw {
 		if len(out) >= n {
 			break
@@ -211,14 +217,22 @@ func (s *source) History(ctx context.Context, run model.Run, n int) ([]model.Run
 		}
 		jobs, err := s.jobs(ctx, run.Repo, w.ID, attempt)
 		if err != nil {
-			return nil, err
+			if aborts(ctx, err) {
+				return nil, err
+			}
+			skipped++
+			continue
 		}
 		r := convertRun(w, observed)
 		r.Repo = run.Repo
 		if err := attachJobs(&r, jobs); err != nil {
-			return nil, err
+			skipped++
+			continue
 		}
 		out = append(out, r)
+	}
+	if skipped > 0 {
+		return out, &model.PartialError{Reason: strconv.Itoa(skipped) + " earlier runs unavailable"}
 	}
 	return out, nil
 }

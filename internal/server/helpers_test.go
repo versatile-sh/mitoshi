@@ -26,6 +26,7 @@ type fakeHub struct {
 	cancelled chan struct{}
 	once      sync.Once
 	ingested  []ingestCall
+	ingestErr error
 	touched   []string
 }
 
@@ -51,10 +52,14 @@ func (h *fakeHub) Subscribe(repo string, id int64) (<-chan model.Event, func()) 
 	return h.events, func() { h.once.Do(func() { close(h.cancelled) }) }
 }
 
-func (h *fakeHub) Ingest(ref model.RunRef, samples []model.Sample) {
+func (h *fakeHub) Ingest(ref model.RunRef, samples []model.Sample) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.ingestErr != nil {
+		return h.ingestErr
+	}
 	h.ingested = append(h.ingested, ingestCall{ref, samples})
+	return nil
 }
 
 func (h *fakeHub) Touch(repo string, id int64) {

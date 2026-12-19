@@ -20,6 +20,7 @@ const (
 	RollupRunning = "running"
 	RollupPending = "pending"
 	RollupNeutral = "neutral"
+	RollupUnknown = "unknown"
 )
 
 // CheckRollup counts the check runs of one commit and summarizes them in State.
@@ -141,6 +142,11 @@ type PRSource interface {
 	Checks(ctx context.Context, repo, sha, base string) ([]Check, error)
 	OpenPRCount(ctx context.Context, repo string) (int, error)
 	DefaultBranch(ctx context.Context, repo string) (string, error)
+}
+
+// PRDetailSource reads one pull request together with its checks in one pass.
+type PRDetailSource interface {
+	PullRequestDetail(ctx context.Context, repo string, number int) (PRSummary, []Check, error)
 }
 
 // PRBatchResult is the pull requests of one repository from a batched read, or the error that repository hit.

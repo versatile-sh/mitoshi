@@ -19,6 +19,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -27,7 +28,7 @@ type Hub interface {
 	Runs(repo string) []model.RunSummary
 	View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
 	Subscribe(repo string, id int64) (<-chan model.Event, func())
-	Ingest(ref model.RunRef, samples []model.Sample)
+	Ingest(ref model.RunRef, samples []model.Sample) error
 	Touch(repo string, id int64)
 }
 
@@ -56,6 +57,7 @@ type Deps struct {
 	Settings      *SettingsHooks
 	GitHub        func(ctx context.Context) github.Status
 	Identity      func(ctx context.Context, repo string) identityView
+	Platform      *PlatformRuntime
 
 	PlatformMetrics func(w io.Writer)
 }
@@ -82,6 +84,7 @@ type Options struct {
 	Retention      *Sweeper
 	LocalUser      string
 	AI             AIOptions
+	State          *state.Stores
 }
 
 // Server is the HTTP surface of mitoshi.
@@ -91,7 +94,7 @@ type Server struct {
 	repos       allowlist
 	gate        *accessGate
 	ui          *staticHandler
-	deliveries  *lru
+	deliveries  state.Deliveries
 	limiter     *limiter
 	authLimit   *limiter
 	denyLimiter *limiter
@@ -144,7 +147,6 @@ func New(deps Deps, opt Options) *Server {
 		opt:         opt,
 		repos:       newAllowlist(allowedPatterns(opt)),
 		ui:          &staticHandler{fsys: deps.UI},
-		deliveries:  newLRU(10000),
 		limiter:     newLimiter(10, 20, deps.Now),
 		authLimit:   newLimiter(authRate, authBurst, deps.Now),
 		denyLimiter: newLimiter(denyAuditRate, denyAuditBurst, deps.Now),
@@ -157,9 +159,9 @@ func New(deps Deps, opt Options) *Server {
 		runCache:    newTTLCache[model.Run](runCacheTTL, deps.Now),
 		countCache:  newTTLCache[model.RunCount](runCountTTL, deps.Now),
 		mcpClients:  newMCPRegistry(deps.Now),
-		mcpSessions: newMCPSessions(deps.Now),
 		ingestTok:   opt.IngestToken,
 	}
+	s.deliveries, s.mcpSessions = s.stateStores()
 	s.settings = newSettingsCtl(deps.Settings, s.now)
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.ciRates(context.Background()) })
@@ -171,6 +173,18 @@ func New(deps Deps, opt Options) *Server {
 		s.gate = newAccessGate(opt.AccessToken, opt.SecureCookies)
 	}
 	return s
+}
+
+func (s *Server) stateStores() (state.Deliveries, *mcpSessions) {
+	st := s.opt.State
+	if st == nil && s.opt.Auth != nil {
+		s.opt.Auth.init()
+		st = s.opt.Auth.State
+	}
+	if st == nil {
+		st = state.NewMemory()
+	}
+	return st.Deliveries, newMCPSessions(st.MCP, s.now, s.log)
 }
 
 func allowedPatterns(opt Options) []string {

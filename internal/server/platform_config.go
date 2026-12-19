@@ -25,10 +25,15 @@ const (
 
 // PlatformConfig holds the team-platform settings; they are read from the server config only, never from a mitoshi.yaml found by name.
 type PlatformConfig struct {
-	Postgres PostgresConfig `json:"postgres"`
-	Queue    QueueConfig    `json:"queue"`
-	Leader   LeaderConfig   `json:"leader"`
-	Bus      BusConfig      `json:"bus"`
+	Mode                  string         `json:"mode"`
+	Settings              string         `json:"settings"`
+	SessionKeyPreviousEnv string         `json:"session_key_previous_env"`
+	Postgres              PostgresConfig `json:"postgres"`
+	Queue                 QueueConfig    `json:"queue"`
+	Leader                LeaderConfig   `json:"leader"`
+	Bus                   BusConfig      `json:"bus"`
+	Blobs                 BlobsConfig    `json:"blobs"`
+	Logs                  LogsConfig     `json:"logs"`
 }
 
 // QueueConfig turns the job queue on (off by default) and tunes its workers; zero values select the defaults of the queue package.
@@ -97,6 +102,12 @@ func (p PlatformConfig) validate(storeDSN string) error {
 	}
 	if a := pc.Partitions.AheadDays; a < 0 || a > maxPartitionsAhead {
 		return fmt.Errorf("config: platform.postgres.partitions.ahead_days must be between 0 and %d", maxPartitionsAhead)
+	}
+	if err := p.Blobs.validate(postgres); err != nil {
+		return err
+	}
+	if err := p.Logs.validate(postgres, p.Blobs.enabled()); err != nil {
+		return err
 	}
 	return p.validateRuntime()
 }

@@ -20,6 +20,9 @@ type settingsView struct {
 	ReadOnlyReason string         `json:"read_only_reason,omitempty"`
 	File           string         `json:"file"`
 	FileExists     bool           `json:"file_exists"`
+	Source         string         `json:"source"`
+	Versions       map[string]int `json:"versions,omitempty"`
+	Managed        []string       `json:"managed,omitempty"`
 	General        generalView    `json:"general"`
 	Detectors      []detectorView `json:"detectors"`
 	Data           dataView       `json:"data"`
@@ -106,6 +109,8 @@ type validationProblem struct {
 func (s *Server) registerSettings(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/settings", s.handleSettings)
 	mux.HandleFunc("PATCH /api/settings", s.handleSettingsPatch)
+	mux.HandleFunc("GET /api/settings/versions", s.handleSettingsVersions)
+	mux.HandleFunc("POST /api/settings/rollback", s.handleSettingsRollback)
 	mux.HandleFunc("POST /api/settings/ingest-token/rotate", s.handleRotateToken)
 	mux.HandleFunc("POST /api/settings/cache/clear", s.handleClearCache)
 	mux.HandleFunc("GET /api/integrations", s.handleIntegrations)
@@ -170,8 +175,19 @@ func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, maxSettingsBody, true, &p, "the body is not a valid settings patch") {
 		return
 	}
-	res := s.settings.apply(r.Context(), p)
+	var audit func(applyResult) error
+	if s.settings.db != nil {
+		audit = func(res applyResult) error {
+			return s.auditErr(context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
+				strings.Join(res.changed, ",")+" before_digest="+res.before+" after_digest="+res.after)
+		}
+	}
+	res := s.settings.apply(r.Context(), p, actor, audit)
 	switch {
+	case res.auditFailed:
+		s.metrics.auditFailed.Add(1)
+		writeProblem(w, r, res.status, res.detail)
+		return
 	case res.status == http.StatusUnprocessableEntity:
 		s.writeValidation(w, r, res)
 		return
@@ -180,7 +196,7 @@ func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.syncAllowlist(p)
-	if len(res.changed) > 0 {
+	if len(res.changed) > 0 && !res.audited {
 		if !s.auditRequired(w, r, context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
 			strings.Join(res.changed, ",")+" before_digest="+res.before+" after_digest="+res.after) {
 			return
