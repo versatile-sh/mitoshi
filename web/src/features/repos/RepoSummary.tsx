@@ -49,13 +49,13 @@ const LastRun = ({ card }: { card: RepoCardData }) => {
   return (
     <span className="repo-run">
       <StatusIcon status={last.status} conclusion={last.conclusion} />
-      <RouteLink
-        className="repo-last-title clamp-2"
+      <ClipLink
+        className="repo-last-title"
         to={href({ name: 'run', repo: last.repo, id: last.id, attempt: last.attempt })}
-        title={last.title || last.workflow}
+        tip={last.title || last.workflow}
       >
         {last.title || last.workflow}
-      </RouteLink>
+      </ClipLink>
       <span className="muted mono repo-last-time">{relative(last.created_at, now)}</span>
     </span>
   )
@@ -93,16 +93,20 @@ const FavouriteToggle = ({ repo }: { repo: string }) => {
   const dispatch = useAppDispatch()
   const favourite = useAppSelector((s) => selectFavourite(s, repo))
   return (
-    <button
-      type="button"
-      className={favourite ? 'rp-pin is-pinned' : 'rp-pin'}
-      aria-pressed={favourite}
-      aria-label={`Favourite ${repo}`}
-      title={favourite ? 'Remove from favourites' : 'Add to favourites'}
-      onClick={() => dispatch(toggleFavourite(repo))}
-    >
-      <Icon name="star" size={16} />
-    </button>
+    <Tooltip title={favourite ? 'Remove from favourites' : 'Add to favourites'}>
+      {(bind) => (
+        <button
+          type="button"
+          {...bind}
+          className={favourite ? 'rp-pin is-pinned' : 'rp-pin'}
+          aria-pressed={favourite}
+          aria-label={`Favourite ${repo}`}
+          onClick={() => dispatch(toggleFavourite(repo))}
+        >
+          <Icon name="star" size={16} />
+        </button>
+      )}
+    </Tooltip>
   )
 }
 
@@ -123,13 +127,13 @@ const Card = ({ card }: { card: RepoCardData }) => {
         <RepoMark repo={card.repo} size="sm" />
         <HealthDot health={card.health} />
         <h3 className="repo-name">
-          <RouteLink to={href({ name: 'repo', repo: card.repo, tab: 'overview' })} title={card.repo}>
+          <ClipLink to={href({ name: 'repo', repo: card.repo, tab: 'overview' })} tip={card.repo}>
             {card.repo}
-          </RouteLink>
+          </ClipLink>
         </h3>
-        <Badge tone="neutral" title="Default branch">
-          {card.default_branch}
-        </Badge>
+        <Tip tip="Default branch">
+          <Badge tone="neutral">{card.default_branch}</Badge>
+        </Tip>
       </header>
       <dl className="repo-stats">
         <CardStat label="Active" tip="Runs running now, and runs waiting for a runner">

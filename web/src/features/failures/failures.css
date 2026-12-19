@@ -1,32 +1,12 @@
 .failures-body {
   display: grid;
   gap: var(--gutter-card);
-  align-items: start;
   min-inline-size: 0;
 }
 @container page (min-width: 56rem) {
   .failures-body {
     grid-template-columns: minmax(0, 1fr) 22rem;
   }
-}
-@container dt (max-width: 52rem) {
-  .dt-wrap.is-stack .dt.failures-table tbody {
-    display: grid;
-    gap: var(--gutter-card);
-    padding: var(--pad-card);
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
-  }
-  .dt-wrap.is-stack .dt.failures-table tbody tr {
-    align-content: flex-start;
-    padding-inline: var(--space-3);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-key);
-  }
-}
-.failures-diagnosis {
-  display: grid;
-  gap: var(--space-3);
-  grid-template-columns: minmax(0, 1fr);
 }
 .failures-list {
   display: grid;
@@ -61,7 +41,9 @@
 }
 .failures-runs {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-2);
+  min-inline-size: 0;
+  overflow: hidden;
   font-size: var(--text-meta);
+  white-space: nowrap;
 }

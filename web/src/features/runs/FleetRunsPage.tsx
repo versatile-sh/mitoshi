@@ -13,6 +13,7 @@ import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { filterRuns, FLEET_KEY, mergeRuns } from './filter'
 import { RunsTable } from './RunsTable'
+import '../bounded.css'
 import './runs.css'
 
 const MAX_IN_FLIGHT = 6
@@ -150,6 +151,7 @@ export const FleetRunsPage = () => {
       title="Pipelines"
       subtitle="Recent workflow runs across the repositories this server follows, running first, then newest."
       width="wide"
+      className="bounded"
     >
       <div className="page-body">
         <Cell

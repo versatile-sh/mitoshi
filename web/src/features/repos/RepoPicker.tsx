@@ -23,6 +23,7 @@ import { useOverview } from '../overview/api'
 import { filterRepos } from '../overview/derive'
 import { HealthDot } from './RepoHealth'
 import { DEFAULT_REPO_SORT, sortRepos } from './sort'
+import '../bounded.css'
 import './repos.css'
 
 /** The step before a repository page: lists the followed repositories, most recent first, and opens the chosen one on the tab. */
@@ -62,7 +63,7 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
         />
       )
     return (
-      <Table className="rp-table" stack>
+      <Table className="rp-table" sticky stack>
         <thead>
           <tr>
             <Th className="col-main">Repository</Th>
@@ -93,7 +94,12 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
   }
 
   return (
-    <Page title={label} subtitle={`${item?.description ?? ''} Choose a repository to open it.`} width="wide">
+    <Page
+      title={label}
+      subtitle={`${item?.description ?? ''} Choose a repository to open it.`}
+      width="wide"
+      className="bounded"
+    >
       <div className="page-body">
         <Cell
           id="repo-picker"

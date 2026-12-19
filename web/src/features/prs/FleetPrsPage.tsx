@@ -7,6 +7,7 @@ import { useOpenPrsQuery } from './api'
 import { isTruncatedOpen, mergeOpenPrs, searchPrs } from './derive'
 import { PrsTable } from './PrsTable'
 import type { PrSummary } from './types'
+import '../bounded.css'
 import './prs.css'
 
 const MAX_IN_FLIGHT = 6
@@ -126,6 +127,7 @@ export const FleetPrsPage = () => {
       title="Pull requests"
       subtitle="Every open pull request across the repositories this server follows, most recently updated first."
       width="wide"
+      className="bounded"
     >
       <div className="page-body">
         <Cell

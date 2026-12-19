@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { href } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Chip, Icon, RepoName, RouteLink, SortButton, Table, Td, Th } from '../../ui'
+import { Chip, ClipLink, Icon, RepoName, SortButton, Table, Td, Th } from '../../ui'
 import { RepoMark } from '../fleet/RepoMark'
 import { DEFAULT_PR_SORT, sortPrs, toggleSort, type PrSort, type PrSortKey } from './derive'
 import { PrRollup, PrStateBadge } from './PrBits'
@@ -27,7 +27,7 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
   const mainActive = MAIN_KEYS.some((k) => k.key === sort.key)
   const sorted = sortPrs(prs, sort)
   return (
-    <Table className={showRepo ? 'prs-table has-repo' : 'prs-table'} density="roomy" stack>
+    <Table className={showRepo ? 'prs-table has-repo' : 'prs-table'} density="roomy" sticky stack>
       <thead>
         <tr>
           <Th
@@ -72,12 +72,13 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
           <tr key={`${p.repo}#${p.number}`}>
             <Td className="col-pr col-main">
               <div className="row-text">
-                <RouteLink
+                <ClipLink
                   className="row-title row-link"
+                  tip={p.title}
                   to={href({ name: 'pr', repo: p.repo, number: p.number })}
                 >
                   {p.title}
-                </RouteLink>
+                </ClipLink>
                 <span className="row-meta">
                   <PrStateBadge pr={p} />
                   <span className="mono">#{p.number}</span>
@@ -94,9 +95,9 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
               <Td label="Repository" className="col-repo">
                 <span className="dt-name pr-repo">
                   <RepoMark repo={p.repo} size="sm" />
-                  <RouteLink to={href({ name: 'repo', repo: p.repo, tab: 'overview' })} title={p.repo}>
+                  <ClipLink to={href({ name: 'repo', repo: p.repo, tab: 'overview' })} tip={p.repo}>
                     <RepoName repo={p.repo} />
-                  </RouteLink>
+                  </ClipLink>
                 </span>
                 {truncated?.has(p.repo) ? <span className="row-meta muted">{TRUNCATED_NOTE}</span> : null}
               </Td>

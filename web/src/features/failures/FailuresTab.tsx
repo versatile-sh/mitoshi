@@ -2,13 +2,13 @@ import { useMemo } from 'react'
 import { plural } from '../../lib/format'
 import { href } from '../../app/route'
 import { Badge, Cell, ErrorState, Skeleton, useFirstLoad, RouteLink } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { kindLabel } from '../diagnosis/derive'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures } from '../fleet/derive'
-import { RunsTable } from '../runs/RunsTable'
+import { RunLines } from '../runs/RunLines'
 import { useFailureDiagnosis } from './api'
 import { groupCauses } from './derive'
-import '../runs/runs.css'
 import './failures.css'
 import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 
@@ -55,7 +55,7 @@ export const FailuresTab = () => {
             action={routeAction({ name: 'overview' }, 'Open the overview')}
           />
         ) : (
-          <RunsTable runs={failures} className="failures-table" />
+          <RunLines runs={failures} label="Recent failures" status={false} />
         )}
       </Cell>
       <Cell
@@ -98,12 +98,10 @@ export const FailuresTab = () => {
               <li key={`${c.kind}#${c.title}`} className="failures-cause">
                 <span className="failures-cause-head">
                   <Badge tone={c.flaky ? 'warn' : 'danger'}>{c.flaky ? 'flaky' : kindLabel[c.kind]}</Badge>
-                  <span className="failures-name clamp-2" title={c.title}>
-                    {c.title}
-                  </span>
+                  <ClipText className="failures-name">{c.title}</ClipText>
                   <span className="mono muted">{plural(c.runs.length, 'run')}</span>
                 </span>
-                {c.hint ? <span className="failures-hint muted">{c.hint}</span> : null}
+                {c.hint ? <ClipText className="failures-hint muted">{c.hint}</ClipText> : null}
                 <span className="failures-runs">
                   {c.runs.slice(0, 4).map((r) => (
                     <RouteLink

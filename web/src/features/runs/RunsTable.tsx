@@ -4,7 +4,19 @@ import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import '../run/parts.css'
-import { Chip, Delta, Meter, RepoName, RouteLink, SeverityBadge, StatusIcon, Table, Td, Th } from '../../ui'
+import {
+  Chip,
+  ClipLink,
+  Delta,
+  Meter,
+  RepoName,
+  RouteLink,
+  SeverityBadge,
+  StatusIcon,
+  Table,
+  Td,
+  Th,
+} from '../../ui'
 import { RepoMark } from '../fleet/RepoMark'
 import './runs.css'
 
@@ -63,12 +75,13 @@ export const RunsTable = ({
               <Td className="col-run col-main">
                 <StatusIcon status={r.status} conclusion={r.conclusion} />
                 <div className="row-text">
-                  <RouteLink
+                  <ClipLink
                     className="row-title row-link"
+                    tip={r.title || r.workflow}
                     to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
                   >
                     {r.title || r.workflow}
-                  </RouteLink>
+                  </ClipLink>
                   <span className="row-meta">
                     <span>{r.workflow}</span>
                     {r.branch ? <Chip icon="branch">{r.branch}</Chip> : null}

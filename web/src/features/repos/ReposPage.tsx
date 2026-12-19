@@ -6,6 +6,7 @@ import { useOverview } from '../overview/api'
 import { filterRepos, healthCounts, type HealthFilter } from '../overview/derive'
 import { RepoSummary } from './RepoSummary'
 import { DEFAULT_REPO_SORT, sortRepos, toggleRepoSort, type RepoSort, type RepoSortKey } from './sort'
+import '../bounded.css'
 import './repos.css'
 
 /** Followed repositories with health, activity and the last run of each. */
@@ -56,7 +57,7 @@ export const ReposPage = () => {
         />
       )
     return (
-      <Table className="rp-table" stack>
+      <Table className="rp-table" sticky stack>
         <thead>
           <tr>
             <Th className="col-main" {...head('repo')}>
@@ -89,6 +90,7 @@ export const ReposPage = () => {
       title="Repositories"
       subtitle="Every repository this server follows, most recent activity first. Select one to open it."
       width="wide"
+      className="bounded"
     >
       <div className="page-body">
         <Cell
