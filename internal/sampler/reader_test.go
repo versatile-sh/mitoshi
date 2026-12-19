@@ -133,7 +133,11 @@ func TestParseExternalID(t *testing.T) {
 
 func TestGitHubSamplesIgnoresForeignAndUnidentifiedCheckRuns(t *testing.T) {
 	t.Parallel()
-	text, _ := EncodeText(ramp(4), 0)
+	anon := ramp(4)
+	for i := range anon {
+		anon[i].JobID = 0
+	}
+	text, _ := EncodeText(anon, 0)
 	body := fmt.Sprintf(`{"check_runs":[
 		{"name":%[1]q,"app":{"slug":"evil-app"},"external_id":"99/1/7/build","output":{"text":%[2]q}},
 		{"name":%[1]q,"app":{"slug":"github-actions"},"external_id":"","output":{"text":%[2]q}},
@@ -162,7 +166,7 @@ func TestSamplesFromZipRejectsTooManyEntries(t *testing.T) {
 
 func TestReadNDJSONStopsAtTheSampleCap(t *testing.T) {
 	t.Parallel()
-	line := "{\"t\":1}\n"
+	line := "{\"t\":\"2026-01-01T00:00:00Z\"}\n"
 	got, err := ReadNDJSON(strings.NewReader(strings.Repeat(line, maxRunSamples+10)))
 	if err != nil || len(got) != maxRunSamples {
 		t.Fatalf("got %d %v", len(got), err)

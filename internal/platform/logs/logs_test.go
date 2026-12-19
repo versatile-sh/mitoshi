@@ -32,8 +32,10 @@ func failedJob() (model.Run, model.Job) {
 }
 
 const sampleLog = "2026-12-01T10:00:01.0000000Z ##[group]Run setup\n" +
+	"2026-12-01T10:00:01.5000000Z ##[endgroup]\n" +
 	"2026-12-01T10:00:02.0000000Z installing\n" +
 	"2026-12-01T10:00:03.0000000Z ##[group]Run go test ./...\n" +
+	"2026-12-01T10:00:03.5000000Z ##[endgroup]\n" +
 	"2026-12-01T10:00:04.0000000Z compiling\n" +
 	"2026-12-01T10:00:05.0000000Z --- FAIL: TestThing (0.01s)\n" +
 	"2026-12-01T10:00:06.0000000Z warning: flaky network\n" +
@@ -72,7 +74,7 @@ func TestModeWants(t *testing.T) {
 	}
 }
 
-func TestCutFailedKeepsStepNamesAndErrorLinesOnly(t *testing.T) {
+func TestCutFailedKeepsStepNamesErrorLinesAndTheFailureBlockOnly(t *testing.T) {
 	t.Parallel()
 	run, job := failedJob()
 	lines := Cut(run, job, model.JobLog{Text: sampleLog}, ModeFailed)
@@ -84,12 +86,12 @@ func TestCutFailedKeepsStepNamesAndErrorLinesOnly(t *testing.T) {
 		}
 	}
 	joined := strings.Join(texts, "\n")
-	for _, want := range []string{"--- FAIL: TestThing", "warning: flaky network", "##[error]Process completed"} {
+	for _, want := range []string{"--- FAIL: TestThing", "warning: flaky network", "##[error]Process completed", "compiling"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("missing %q in %v", want, texts)
 		}
 	}
-	for _, unwanted := range []string{"installing", "compiling"} {
+	for _, unwanted := range []string{"installing"} {
 		if strings.Contains(joined, unwanted) {
 			t.Errorf("failed mode kept the plain line %q", unwanted)
 		}

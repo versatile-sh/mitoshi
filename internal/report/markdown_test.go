@@ -59,7 +59,7 @@ func TestMarkdownGolden(t *testing.T) {
 func TestMarkdownNoFindings(t *testing.T) {
 	t.Parallel()
 	got := Markdown(model.RunView{Run: model.Run{Workflow: "CI", Status: model.StatusInProgress}})
-	for _, want := range []string{"### **CI** · in_progress · wall 0s · runner 0s", "No findings.", "Coverage: sources none."} {
+	for _, want := range []string{"### **CI** · in\\_progress · wall 0s · runner 0s", "No findings.", "Coverage: sources none."} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in\n%s", want, got)
 		}

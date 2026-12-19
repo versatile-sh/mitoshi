@@ -145,6 +145,14 @@ func (t *Tailer) pollLines(size int64) {
 		data = append(t.partial, buf...)
 	}
 	t.partial = nil
+	if t.format == "" {
+		if head := bytes.TrimSpace(data); len(head) > 0 {
+			t.format = detect(head)
+		}
+	}
+	if t.format == FormatJUnit {
+		return
+	}
 	for len(data) > 0 {
 		i := bytes.IndexByte(data, '\n')
 		if i < 0 {

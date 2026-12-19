@@ -124,12 +124,19 @@ func (s *Store) Get(ctx context.Context, key string, rg blob.Range) (io.ReadClos
 	if err := ctx.Err(); err != nil {
 		return nil, blob.Info{}, err
 	}
+	ls, err := os.Lstat(p)
+	if err != nil {
+		return nil, blob.Info{}, mapErr(err)
+	}
+	if !ls.Mode().IsRegular() {
+		return nil, blob.Info{}, blob.ErrNotFound
+	}
 	f, err := os.Open(p)
 	if err != nil {
 		return nil, blob.Info{}, mapErr(err)
 	}
 	st, err := f.Stat()
-	if err != nil || !st.Mode().IsRegular() {
+	if err != nil || !st.Mode().IsRegular() || !os.SameFile(ls, st) {
 		_ = f.Close()
 		return nil, blob.Info{}, blob.ErrNotFound
 	}
