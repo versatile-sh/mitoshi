@@ -35,7 +35,7 @@ export const RunHead = ({ view }: { view: RunView }) => {
             {run.status === 'in_progress' ? (
               <span className="live-pill">
                 <span className="live-dot" aria-hidden />
-                <span aria-hidden>live</span>
+                <span aria-hidden>running</span>
                 <span className="visually-hidden">{look.label}</span>
               </span>
             ) : (
