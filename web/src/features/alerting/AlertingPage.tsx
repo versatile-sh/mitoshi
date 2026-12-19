@@ -1,7 +1,6 @@
 import { go } from '../../app/navigate'
 import { href, type AlertingTab } from '../../app/route'
 import { Cell, ErrorState, Page, Skeleton, Tabs, tabIds, useFirstLoad } from '../../ui'
-import '../scope/fit.css'
 import { useAlertingQuery } from './api'
 import { RulesTab } from './RulesTab'
 import { SinksTab } from './SinksTab'
@@ -24,7 +23,6 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
       title="Alerting"
       subtitle="What turns a run into a finding, and where those findings are sent."
       width="wide"
-      className="fit al-page"
     >
       <Tabs
         label="Alerting sections"
@@ -45,7 +43,7 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
           go(href({ name: 'alerting', tab: t }))
         }}
       />
-      <div className="fit-body" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
+      <div className="page-body" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
         {isError && data === undefined ? (
           <Cell id="alerting-error" title={labels[tab]} body="list">
             <ErrorState error={error} onRetry={() => void refetch()} />

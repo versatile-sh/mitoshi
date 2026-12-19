@@ -1,0 +1,380 @@
+import type { Allow } from './layoutRules.ts'
+
+export const allowlist: Allow[] = [
+  {
+    file: 'src/features/assistant/assistant.css',
+    rule: 'viewport-unit',
+    selector: '.as',
+    reason: 'The assistant is a drawer exactly as tall as the screen; its body scrolls inside.',
+  },
+  {
+    file: 'src/features/assistant/assistant.css',
+    rule: 'min-height-zero',
+    selector: '.as-body',
+    reason: 'The assistant thread is the scroller of a drawer exactly as tall as the screen.',
+  },
+  {
+    file: 'src/features/assistant/assistant.css',
+    rule: 'negative-margin',
+    selector: '.as-chip-x',
+    reason: 'Optical alignment of the remove icon inside its chip padding; it never overlaps the label.',
+  },
+  {
+    file: 'src/features/diagnosis/diagnosis.css',
+    rule: 'negative-margin',
+    selector: '.fail-actions',
+    reason:
+      'Optical alignment of ghost buttons with the text above, inside the card padding; no sibling is covered.',
+  },
+  {
+    file: 'src/features/help/help.css',
+    rule: 'viewport-unit',
+    selector: '.help',
+    reason: 'The help panel is a drawer exactly as tall as the screen; its body scrolls inside.',
+  },
+  {
+    file: 'src/features/help/help.css',
+    rule: 'min-height-zero',
+    selector: '.help-body',
+    reason: 'The help body is the scroller of a drawer exactly as tall as the screen.',
+  },
+  {
+    file: 'src/features/joblog/logs.css',
+    rule: 'negative-margin',
+    selector: '.logs',
+    reason:
+      'Owned by the run timeline work: the log viewer body is bounded by design and migrates with that area own pull request.',
+  },
+  {
+    file: 'src/features/logs/logs.css',
+    rule: 'row-squeeze',
+    selector: '.logs-root',
+    reason:
+      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
+  },
+  {
+    file: 'src/features/logs/logs.css',
+    rule: 'min-height-zero',
+    selector: '.logs-root',
+    reason:
+      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
+  },
+  {
+    file: 'src/features/logs/logs.css',
+    rule: 'row-squeeze',
+    selector: '.logs-root:not(:has(.logs-coverage))',
+    reason:
+      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
+  },
+  {
+    file: 'src/features/logs/logs.css',
+    rule: 'min-height-zero',
+    selector: '.logs-body',
+    reason:
+      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
+  },
+  {
+    file: 'src/features/logs/logs.css',
+    rule: 'row-squeeze',
+    selector: '.logs-body',
+    reason:
+      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
+  },
+  {
+    file: 'src/features/logs/logs.css',
+    rule: 'negative-margin',
+    selector: '.lg-list',
+    reason:
+      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
+  },
+  {
+    file: 'src/features/prs/prs.css',
+    rule: 'negative-margin',
+    selector: '.pr-compact',
+    reason: 'A compact list that runs edge to edge inside a padded card; rows carry the padding back.',
+  },
+  {
+    file: 'src/features/repos/repos.css',
+    rule: 'negative-margin',
+    selector: '.rp-pin',
+    reason:
+      'Optical alignment of the pin button inside the cell padding; the row gap keeps it off the next item.',
+  },
+  {
+    file: 'src/features/run/detail.css',
+    rule: 'viewport-unit',
+    selector: '.pane-pipeline.has-detail > .job-detail',
+    reason:
+      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'viewport-unit',
+    selector: '.pane-jobs .log-scroll, .pane-failures .log-scroll',
+    reason:
+      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'negative-margin',
+    selector: '.cell-body > .insight-list',
+    reason:
+      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'min-height-zero',
+    selector: '.job-steps th, .job-steps td',
+    reason:
+      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'clip-fixed-size',
+    selector: '.bar-read',
+    reason:
+      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'min-height-zero',
+    selector: '.tl-pick',
+    reason:
+      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'clip-fixed-size',
+    selector: '.shell',
+    reason: 'The app frame: the shell is exactly the viewport and #content is the one page scroller.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'row-squeeze',
+    selector: '.shell-main',
+    reason: 'The app frame: the content row takes the space under the top bar so #content can scroll.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'min-height-zero',
+    selector: '.shell-main',
+    reason:
+      'The app frame: lets the content row shrink to the viewport so #content scrolls instead of the document.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'clip-fixed-size',
+    selector: '.shell-side',
+    reason: 'The app frame: the sidebar column is exactly the viewport height and scrolls inside.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'min-height-zero',
+    selector: '.shell-content',
+    reason: 'The app frame: #content is the page scroller and must be able to be shorter than its pages.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'min-height-zero',
+    selector: '.sidebar',
+    reason: 'The app frame: the sidebar scrolls its own list inside the viewport.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'min-height-zero',
+    selector: '.side-scroll',
+    reason: 'The app frame: the navigation list is the sidebar scroller.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'clip-fixed-size',
+    selector: '.nav-heading',
+    reason:
+      'A fixed 1.75rem group heading that collapses to a divider in the rail; it holds one line of text.',
+  },
+  {
+    file: 'src/shell/shell.css',
+    rule: 'negative-margin',
+    selector: ".sidebar[data-nav='rail'] .org-btn",
+    reason:
+      'A 1px compensation of the trigger border so the rail icon stays centred; it never covers a sibling.',
+  },
+  {
+    file: 'src/ui/base.css',
+    rule: 'clip-fixed-size',
+    selector: 'html, body, #root',
+    reason: 'The app frame: the document never scrolls; #content inside the shell is the one page scroller.',
+  },
+  {
+    file: 'src/ui/base.css',
+    rule: 'negative-margin',
+    selector: '.fade-end::after',
+    reason: 'The scroll fade overlays the last rows of the scroller by design and takes no pointer events.',
+  },
+  {
+    file: 'src/ui/base.css',
+    rule: 'clip-fixed-size',
+    selector: '.visually-hidden',
+    reason: 'The screen-reader-only utility is meant to be a clipped 1px box.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'min-height-zero',
+    selector: '.cell-body',
+    reason:
+      'Inert in flowing pages (no definite height); lets a cell body shrink inside the bounded run and log panes.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'clip-fixed-size',
+    selector: '.meter',
+    reason: 'A 6px progress track with no text; the fill is clipped to the track on purpose.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'min-height-zero',
+    selector: '.cell-scroll',
+    reason: 'A scroll cell scrolls inside by design; its page bounds it with a max-block-size or a fit row.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'clip-fixed-size',
+    selector: '.share-track',
+    reason: 'A 4px share bar with no text; the fill is clipped to the track on purpose.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'negative-margin',
+    selector: '.stat-head',
+    reason: 'Pulls the head to the tile edge; the same inline padding is added back so no content moves.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'clip-fixed-size',
+    selector: '.stat-gauge',
+    reason: 'A 4px gauge with no text; the fill is clipped to the track on purpose.',
+  },
+  {
+    file: 'src/ui/motion.css',
+    rule: 'row-squeeze',
+    selector: '.collapse',
+    reason:
+      'The collapse animation: the row animates between 0fr and 1fr and the inner box is hidden while closed.',
+  },
+  {
+    file: 'src/ui/motion.css',
+    rule: 'row-squeeze',
+    selector: ".collapse[data-appear][data-open='true']",
+    reason: 'The collapse starting style: the row animates in from 0fr.',
+  },
+  {
+    file: 'src/ui/motion.css',
+    rule: 'min-height-zero',
+    selector: '.collapse-inner',
+    reason: 'The collapse inner box must shrink to 0 while closed; it is visible again once open.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'clip-fixed-size',
+    selector: '.rollup',
+    reason: 'A 0.5rem rollup bar with no text; the segments are clipped to the track on purpose.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'negative-margin',
+    selector: '.dt-wrap',
+    reason:
+      'A table wrapper that runs edge to edge inside a padded card; it scrolls sideways when the table is wide.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'clip-fixed-size',
+    selector: '.dt.is-stack thead',
+    reason: 'The stacked table hides its header row visually while keeping it for screen readers.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'viewport-unit',
+    selector: "[data-slot='dialog-content']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'min-height-zero',
+    selector: "[data-slot='sheet-body']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'viewport-unit',
+    selector: "[data-slot='sheet-body']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'viewport-unit',
+    selector: "[data-slot='dialog-content'][data-size='lg'] [data-slot='sheet-body']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'min-height-zero',
+    selector: "[data-slot='dialog-content'] > .auto-height",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'viewport-unit',
+    selector: "[data-slot='dialog-content'][data-size]:not([data-variant='palette'])",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'viewport-unit',
+    selector: "[data-slot='popover-content'], [data-slot='combobox-content'], [data-slot='menu-content']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'clip-fixed-size',
+    selector: "[data-slot='pick-search'][data-hidden]",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'min-height-zero',
+    selector: "[data-slot='dialog-content'][data-variant='palette'] [data-slot='command']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'row-squeeze',
+    selector: "[data-slot='dialog-content'][data-variant='palette'] [data-slot='command']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'min-height-zero',
+    selector:
+      ":is([data-slot='dialog-content'], [data-slot='popover-content'])[data-variant='palette'] [data-slot='command-list']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'clip-fixed-size',
+    selector: "[data-slot='popover-content'][data-variant='palette']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'viewport-unit',
+    selector: "[data-slot='popover-content'][data-variant='palette']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'min-height-zero',
+    selector: "[data-slot='popover-content'][data-variant='palette'] [data-slot='command']",
+    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+]

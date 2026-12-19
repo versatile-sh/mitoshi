@@ -127,7 +127,9 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
                 aria-pressed={d.id === current?.id}
               >
                 <span className="mono st-did">{d.id}</span>
-                <span className="st-dname">{d.name}</span>
+                <span className="st-dname" title={d.name}>
+                  {d.name}
+                </span>
                 {customCount(d) > 0 || drafts[d.id] ? <Badge tone="accent">edited</Badge> : null}
               </button>
               <Switch

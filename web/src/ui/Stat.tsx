@@ -84,7 +84,11 @@ export const Stat = ({
               </span>
             ) : null}
           </p>
-          {sub ? <p className="stat-sub">{sub}</p> : null}
+          {sub ? (
+            <p className="stat-sub" {...(typeof sub === 'string' ? { title: sub } : {})}>
+              {sub}
+            </p>
+          ) : null}
           {spark ? (
             <Trendline
               values={spark.values}

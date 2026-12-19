@@ -3,7 +3,6 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: var(--gutter-card);
-  min-block-size: 0;
   min-inline-size: 0;
 }
 .tr-bar {
@@ -22,7 +21,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gutter-card);
   align-content: start;
-  min-block-size: 0;
 }
 @container page (min-width: 56rem) {
   .tr-grid {

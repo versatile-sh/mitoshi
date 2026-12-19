@@ -5,7 +5,6 @@ import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { filterRepos, healthCounts, type HealthFilter } from '../overview/derive'
 import { RepoRow } from './RepoRow'
-import '../scope/fit.css'
 import './repos.css'
 
 /** Followed repositories with health, activity and the last run of each. */
@@ -73,9 +72,8 @@ export const ReposPage = () => {
       title="Repositories"
       subtitle="Every repository this server follows, worst health first. Select one to open it."
       width="wide"
-      className="fit"
     >
-      <div className="fit-body">
+      <div className="page-body">
         <Cell
           id="repos-table"
           scroll

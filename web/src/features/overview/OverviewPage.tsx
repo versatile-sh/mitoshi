@@ -25,7 +25,7 @@ const Dashboard = () => {
       </Cell>
     )
   return (
-    <div className="panel-grid home-dashboard">
+    <div className="panel-grid">
       {(panels ?? defaultPanels).map((spec) => {
         const Panel = panelRegistry[spec.type]
         return (
@@ -69,7 +69,7 @@ export const OverviewPage = () => {
         ) : undefined
       }
     >
-      <div className="fit-body home">
+      <div className="page-body fit-body home">
         <div className="home-top">
           <SetupGuide />
           {view === 'fleet' || !custom ? <FleetExports /> : null}

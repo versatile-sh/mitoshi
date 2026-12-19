@@ -11,7 +11,6 @@ import { isLocalRepo } from '../fleet/derive'
 import { NoLocalRuns } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { RunsTable } from '../runs/RunsTable'
-import '../scope/fit.css'
 import { CodeBlock } from './CodeBlock'
 import { groupCommands, type CommandGroup } from './derive'
 import './local.css'
@@ -214,20 +213,13 @@ export const LocalPage = () => {
   const local = repos.filter(isLocalRepo)
   const [picked, setPicked] = useState('')
   const active = local.includes(picked) ? picked : (local[0] ?? '')
-  const rows =
-    local.length > 1
-      ? 'auto minmax(min-content, 2fr) minmax(min-content, 3fr)'
-      : local.length === 1
-        ? 'minmax(min-content, 2fr) minmax(min-content, 3fr)'
-        : ''
   return (
     <Page
       title="Local runs"
       subtitle="Commands you ran on this machine with mitoshi run, grouped by the directory they ran in."
       width="wide"
-      className="fit"
     >
-      <div className="fit-body" style={rows ? { ['--fit-body-rows' as string]: rows } : undefined}>
+      <div className="page-body">
         {isLoading && local.length === 0 ? (
           <Cell title="Local runs">
             <Skeleton lines={5} />

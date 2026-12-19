@@ -3,13 +3,6 @@
   color: var(--muted);
   font-size: var(--text-meta);
 }
-.settings-page {
-  grid-template-rows: auto auto minmax(0, 1fr);
-  flex: 1 0 auto;
-}
-.st-panel {
-  min-block-size: 0;
-}
 .st-cols {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
@@ -82,16 +75,11 @@
 .st-detectors {
   display: grid;
   grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) auto;
   gap: var(--gutter-card);
-  block-size: 100%;
-  min-block-size: 0;
+  align-items: start;
 }
 .st-detectors .st-bar {
   grid-column: 1 / -1;
-}
-.st-detectors .cell {
-  min-block-size: 0;
 }
 .st-dlist {
   display: grid;
@@ -180,7 +168,6 @@
 @media (max-width: 52rem) {
   .st-detectors {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
   }
 }
 
