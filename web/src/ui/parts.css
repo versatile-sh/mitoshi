@@ -413,7 +413,18 @@
   flex: 1;
 }
 @media (max-width: 48rem) {
+  .cell-head {
+    column-gap: var(--space-2);
+  }
+  .cell-head .cell-meta {
+    order: 1;
+    flex-basis: 100%;
+  }
   .cell-head .cell-actions {
+    gap: var(--space-1);
+  }
+  .cell-head .cell-actions:has(> :not(.btn-icon, .cell-menu)) {
+    order: 2;
     inline-size: 100%;
     margin-inline-start: 0;
   }
@@ -728,6 +739,7 @@
   }
   .dt.is-stack td[data-label].col-figure {
     display: grid;
+    justify-content: start;
   }
   .dt.is-stack td[data-label].col-figure > * {
     justify-self: start;

@@ -17,7 +17,10 @@ const prerendered = globSync('**/*.html', { cwd: out }).filter((file) => file !=
 if (!prerendered.includes('index.html')) throw new Error('Missing prerendered home page');
 const modulePreload = /<link rel="modulepreload"[^>]*\/>/g;
 const bootScript = /<script type="module" async="">([\s\S]*?)<\/script>/;
-const afterLoad = 'await new Promise((resolve) => (document.readyState === "complete" ? resolve() : addEventListener("load", () => resolve(), { once: true })));\n';
+const afterLoad =
+  'await new Promise((resolve) => (document.readyState === "complete" ? resolve() : addEventListener("load", () => resolve(), { once: true })));\n' +
+  'await Promise.race([new Promise((resolve) => setTimeout(resolve, 1500)), new Promise((resolve) => { try { new PerformanceObserver((list, observer) => { if (list.getEntriesByName("first-contentful-paint").length) { observer.disconnect(); resolve(); } }).observe({ type: "paint", buffered: true }); } catch { resolve(); } })]);\n' +
+  'await new Promise((resolve) => setTimeout(resolve, 0));\n';
 const deferHydration = (html: string) =>
   html.replace(bootScript, (_, code: string) => {
     const dynamic = code
