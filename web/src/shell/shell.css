@@ -37,6 +37,10 @@
   min-inline-size: 0;
 }
 .shell-top {
+  --shell-inset: max(
+    calc(var(--gutter-page) + var(--scrollbar, 0px)),
+    calc((100cqw - var(--page-wide)) / 2 + var(--gutter-page))
+  );
   z-index: var(--z-sticky);
   background: var(--canvas);
 }
@@ -48,7 +52,7 @@
   min-inline-size: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
   outline: 0;
 }
 .skip-link {
@@ -507,11 +511,11 @@
   align-items: center;
   gap: var(--space-3);
   block-size: var(--header-height);
-  padding-inline: var(--gutter-page) calc(var(--gutter-page) + var(--scrollbar, 0px));
+  padding-inline: var(--shell-inset);
   border-block-end: 1px solid var(--rail);
 }
 .shell-top .banner {
-  padding-inline-end: calc(var(--space-2) + var(--scrollbar, 0px));
+  padding-inline: var(--shell-inset) calc(var(--shell-inset) - (var(--control-height) - 1rem) / 2);
 }
 .crumbs {
   flex: 1;
@@ -675,6 +679,58 @@ button.crumb:hover {
   font-size: var(--text-meta);
 }
 
+.views-list {
+  display: grid;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.views-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.views-apply {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 2px;
+  min-inline-size: 0;
+  min-block-size: var(--control-height);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-key);
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  grid-template-columns: minmax(0, 1fr);
+}
+.views-apply:hover {
+  background: var(--sunken);
+}
+.views-name {
+  overflow: hidden;
+  font-size: var(--text-label);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.views-detail {
+  color: var(--muted);
+  font-size: var(--text-micro);
+}
+.views-empty,
+.views-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+.views-empty {
+  padding: var(--space-3);
+}
 .vars {
   display: flex;
   flex-wrap: wrap;

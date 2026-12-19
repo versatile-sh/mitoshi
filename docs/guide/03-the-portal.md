@@ -1,8 +1,24 @@
 # The portal
 
-The dashboard served by `serve`, `watch` and `server`. Navigation is on the left; press `?` for shortcuts and `ctrl+k` (or `cmd+k`) for the command palette. Chords: `g` then `o` Home, `r` Pipelines, `p` PRs, `R` Repositories, `i` Insights, `f` Failures, `l` Logs, `t` Trends, `m` Local runs, `s` Settings; `/` search, `[` sidebar.
+The dashboard served by `serve`, `watch` and `server`. Navigation is on the left; press `?` for shortcuts and `ctrl+k` (or `cmd+k`) for the command palette. Chords: `g` then `o` Home, `r` Pipelines, `p` PRs, `R` Repositories, `i` Insights, `f` Failures, `l` Logs, `t` Trends, `m` Local runs, `s` Settings; `/` search, `[` sidebar, `a` the AI assistant when the operator turned it on (see [the AI assistant](18-ai-assistant.md)).
 
 Every page follows the repositories, time range and variables chosen in the top bar. Text that comes from CI (step names, titles, log lines) is shown escaped.
+
+## Filters, saved views and comparison
+
+The filters sit in the header row of the page, above the content, which scrolls on its own while the sidebar and top bar stay put. A repository page shows them in its header; fleet pages show them under the top bar.
+
+| Variable | Values | Address |
+|---|---|---|
+| **Repository** | Followed repositories (fleet pages only; an open repository is the scope) | `var-repo` |
+| **Workflow**, **Branch**, **Event**, **Actor** | The values found in the runs shown | `var-workflow`, `var-branch`, `var-event`, `var-actor` |
+| **Branch type** | **Default branch** (the default branch of the repository, and scheduled runs), **Pull request** (pull request and merge queue events) or **Other** | `var-ref` with `default`, `pr` or `other` |
+
+Branch type follows the `ref_class` the server puts on each run. A run cached before the server knew it is classified in the browser by the same rule, and where the default branch is not known, `main`, `master` and `trunk` count as the default branch. Home, Pipelines, Failures and Trends follow it; pages whose rows carry no branch or event (Insights, Logs) leave it out. The time range and every variable live in the address, so a copied link reopens the same view.
+
+**Saved views** keep a set of filters and a time range under a name. The **Views** button next to the filters lists them: pick one to apply it, copy its link, delete it, or save what is set now. A view holds the filters of the page it was saved on (the repository only on fleet pages) and its time range. A name is 1 to 40 characters and unique, and a browser keeps at most 20 views. Views are stored in this browser only; to share one, copy its link.
+
+**Compare to previous period** is a switch in the header of a repository's Trends page (address `compare=prev`). It sets the selected range against the range of the same length that ends where it starts. See [Trends](#trends).
 
 ## Help and setup
 
@@ -19,7 +35,7 @@ The empty panels of first use say why they are empty and give the one command or
 
 | Page | What it shows |
 |---|---|
-| **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range; an attention list; panels you configure under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)) |
+| **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; an attention list; panels you configure under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)) |
 | **Pipelines** | Workflow runs of one repository, live, newest first, with duration and a trend against earlier runs, jobs done and findings |
 | **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, top findings and failing checks. Disabled by `features.prs: false` |
 | **Repositories** | Followed repositories, worst health first: success rate over 7 days, median duration and how it moved against the week before |
@@ -53,7 +69,24 @@ A finding states what happened and what it is compared with. Examples: the slowe
 | **Insights** | Findings of every detector across runs, grouped, with the time they could save |
 | **Failures** | Failed runs and what went wrong, ready to diagnose |
 | **Logs explorer** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
-| **Trends** | Median duration by workflow, failure rate by day, and duration of a repository over the time range |
+| **Trends** | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |
+
+### Trends
+
+Trends is a tab of an open repository. The tiles above it show runs, failure rate, median duration, queue time and cost, then the default branch, time to green and runs in flight. A switch in the header compares them with the previous period. A bar below the tiles switches between four views:
+
+| View | What it shows |
+|---|---|
+| **Charts** | Runs, duration (p50 and p95), failure rate, queue time and cost per interval. With the comparison on, a dotted line carries the previous period over the same intervals on the runs, duration and failure rate charts |
+| **Workflows** | The slowest workflows by median duration, with p95 and the move between the older and newer half of their runs |
+| **Health** | **Default-branch health**: the success rate of finished default-branch runs, whether the branch is green or red now and since when, the red spells and the time to green. **Flaky runs**: flake rate, pull requests hit, rerun minutes and the workflows that flake most. **Waste and queue**: cancelled runs and their minutes, skipped runs (they bill nothing), rerun minutes and what is queued or running now |
+| **Jobs** | The slowest jobs (p50, p95, queue p50, failure rate, billed minutes) and the runners (jobs, runner time, billed minutes, cost, queue p50), with a line saying how many of the newest completed runs were analysed |
+
+Every panel states how many runs it counted. The poller keeps only the newest runs of each repository, so a figure derived from the runs list covers at most that many; a panel with too few runs says so instead of showing a zero. The jobs and runners come from `GET /api/stats` ([API](11-api.md)), which scans a bounded number of the newest completed runs; it narrows by workflow and branch type but not by branch, event or actor, and the page says when a filter is left out.
+
+**The comparison.** The previous period is the window of the same length that ends where the selected one starts. Tiles then carry an arrow and a signed percentage (a lower failure rate, duration, queue time or cost reads as better; the run count is neutral). The comparison is shown only when both periods hold at least 5 finished runs and the server's history reaches back past the start of the previous period; otherwise a line under the tiles says why it is off. It is not offered with the sample data of the demo.
+
+**Grafana and OTLP.** When the server exports metrics, a note on Trends (and on Home) says when the exporters started counting: Grafana and OTLP charts include runs that completed since then, and runs of the range that finished earlier are in the portal but not in them. With a Grafana address configured, **Open in Grafana** on Trends opens the dashboard with the same repository, workflows and branch type (`var-org`, `var-repo`, `var-workflow`, `var-ref_class`) and the same window (`from`, `to`). See [export](../EXPORT.md).
 
 ## Alerting and Settings
 

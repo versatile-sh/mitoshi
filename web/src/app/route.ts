@@ -33,6 +33,7 @@ export const settingsTabs = [
   'display',
   'data',
   'tokens',
+  'ai',
   ...settingsSections,
 ] as const
 export type SettingsTab = (typeof settingsTabs)[number]

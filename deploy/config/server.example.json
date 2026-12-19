@@ -30,7 +30,9 @@
       "migrate": "auto",
       "pool": { "max_conns": 20, "min_conns": 2, "max_conn_lifetime_s": 1800 },
       "partitions": { "ahead_days": 7 }
-    }
+    },
+    "blobs": { "kind": "none" },
+    "logs": { "index": "off" }
   },
   "ai": {
     "enabled": false,

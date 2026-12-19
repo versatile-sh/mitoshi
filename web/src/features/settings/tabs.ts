@@ -62,5 +62,11 @@ const sectionTabInfos = (p: SettingsSectionInfo): SettingsTabInfo =>
 const settingsTabInfos: SettingsTabInfo[] = [...coreTabInfos, ...settingsSectionInfos.map(sectionTabInfos)]
 
 /** The tabs a person sees: the administrator ones only for administrators, and always the tab that is open. */
-export const visibleSettingsTabs = (isAdmin: boolean, open: SettingsTab): SettingsTabInfo[] =>
-  settingsTabInfos.filter((t) => !t.admin || isAdmin || t.value === open)
+export const visibleSettingsTabs = (
+  isAdmin: boolean,
+  adminAi: boolean,
+  open: SettingsTab,
+): SettingsTabInfo[] => [
+  ...settingsTabInfos.filter((t) => !t.admin || isAdmin || t.value === open),
+  ...(adminAi ? [{ value: 'ai' as const, label: 'Assistant', admin: true }] : []),
+]

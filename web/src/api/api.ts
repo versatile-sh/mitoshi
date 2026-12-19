@@ -37,7 +37,7 @@ const baseQuery: BaseQueryFn<Arg> = async (arg, api, extra) => {
 
 export const poll = (ms: number) => ({ pollingInterval: ms, skipPollingIfUnfocused: true as const })
 
-const narrow =
+export const narrow =
   <T>(guard: (v: unknown) => v is T, what: string, empty?: () => T) =>
   (body: unknown): T => {
     if (body === null && empty) return empty()
@@ -52,7 +52,7 @@ export const api = createApi({
   baseQuery,
   keepUnusedDataFor: 300,
   refetchOnReconnect: true,
-  tagTypes: ['Live', 'Access'],
+  tagTypes: ['Live', 'Access', 'Chats'],
   endpoints: (b) => ({
     runs: b.query<RunSummary[], { repo: string }>({
       query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),

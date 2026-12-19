@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
 import { AccessPage, AuditPage, CompliancePage, IntegrationsPage, PolicyPage } from '../../app/pages'
@@ -24,7 +24,9 @@ const sections: Record<SettingsSection, (props: object) => ReactNode> = {
   compliance: CompliancePage,
 }
 
-const panel = (tab: SettingsTab, doc: SettingsDoc) => {
+const AiTab = lazy(() => import('./AiTab').then((m) => ({ default: m.AiTab })))
+
+const panel = (tab: Exclude<SettingsTab, 'ai' | SettingsSection>, doc: SettingsDoc) => {
   switch (tab) {
     case 'general':
       return <GeneralTab doc={doc} />
@@ -39,7 +41,7 @@ const panel = (tab: SettingsTab, doc: SettingsDoc) => {
   }
 }
 
-const Settings = ({ tab }: { tab: SettingsTab }) => {
+const Settings = ({ tab }: { tab: Exclude<SettingsTab, 'ai' | SettingsSection> }) => {
   const { data, isLoading, isError, error, refetch } = useSettingsQuery()
   if (isLoading)
     return (
@@ -83,8 +85,9 @@ const Section = ({ page }: { page: SettingsSection }) => {
 
 /** Settings of this server and this browser, one tab per concern, with the integrations and the administration pages as tabs of their own; each tab scrolls inside the page. */
 export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
-  const { isAdmin } = sessionOf(useConfig())
-  const ids = tabIds('settings', tab)
+  const { isAdmin, adminAi } = sessionOf(useConfig())
+  const shown: SettingsTab = tab === 'ai' && !adminAi ? 'general' : tab
+  const ids = tabIds('settings', shown)
   return (
     <Page
       title="Settings"
@@ -95,14 +98,28 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
       <Tabs
         label="Settings sections"
         base="settings"
-        value={tab}
-        tabs={visibleSettingsTabs(isAdmin, tab).map(({ value, label }) => ({ value, label }))}
+        value={shown}
+        tabs={visibleSettingsTabs(isAdmin, adminAi, shown).map(({ value, label }) => ({ value, label }))}
         onChange={(t) => {
           go(href({ name: 'settings', tab: t }))
         }}
       />
       <div className="st-panel" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-        {isSettingsSection(tab) ? <Section page={tab} /> : <Settings tab={tab} />}
+        {shown === 'ai' ? (
+          <Suspense
+            fallback={
+              <Cell title="Loading">
+                <Skeleton lines={6} />
+              </Cell>
+            }
+          >
+            <AiTab />
+          </Suspense>
+        ) : isSettingsSection(shown) ? (
+          <Section page={shown} />
+        ) : (
+          <Settings tab={shown} />
+        )}
       </div>
     </Page>
   )

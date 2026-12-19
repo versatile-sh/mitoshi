@@ -16,8 +16,9 @@ import (
 )
 
 type actions struct {
-	n *notify.Notifier
-	x *export.Exporter
+	n        *notify.Notifier
+	x        *export.Exporter
+	branches *model.BranchBook
 
 	mu      sync.Mutex
 	cfg     *config.Config
@@ -33,12 +34,13 @@ func loadActions(ctx context.Context, path, dir string, stderr io.Writer) (*acti
 	if err != nil {
 		return nil, err
 	}
-	x, err := cfg.Exporter(ctx, export.Options{Getenv: os.Getenv, Now: time.Now, Logger: newLogger(stderr)})
+	branches := &model.BranchBook{}
+	x, err := cfg.Exporter(ctx, export.Options{Getenv: os.Getenv, Now: time.Now, Logger: newLogger(stderr), DefaultBranch: branches.Get})
 	if err != nil {
 		n.Close()
 		return nil, err
 	}
-	return &actions{cfg: cfg, n: n, x: x}, nil
+	return &actions{cfg: cfg, n: n, x: x, branches: branches}, nil
 }
 
 func (a *actions) configure(e *engine.Engine) error {
@@ -46,6 +48,7 @@ func (a *actions) configure(e *engine.Engine) error {
 	cfg := a.cfg
 	a.engines = append(a.engines, e)
 	a.mu.Unlock()
+	e.DefaultBranch = a.branches.Get
 	return cfg.Configure(e, a.n)
 }
 

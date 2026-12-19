@@ -109,6 +109,17 @@ Group changes at an OIDC provider only take effect at the next provider sign-in 
 
 A sign-in always creates a new session id and destroys the session the browser presented. When a refresh changes the person's roles (a binding edit, a team change), the session id is replaced and the new cookie is sent with that response; the old cookie keeps working for 2 minutes so requests already in flight finish, then it is dead. Sessions used as a bearer value (the terminal) keep their id. `POST /auth/logout`, an admin revoke, SCIM deprovisioning and a lost membership delete the session on the server; open event streams end at their next ping.
 
+### Shared state (`platform.mode: ha`)
+
+`platform.mode: single` (default) keeps sessions, pending sign-ins, identity links, revocation tombstones, MCP sessions, device flows and webhook de-duplication in the process. `platform.mode: ha` needs a `postgres://` store and keeps all of them in Postgres (migration `0012_identity_state.sql`, row-level security forced, system tenant only), so a restart signs nobody out and several replicas serve the same sessions.
+
+- Ids are stored as SHA-256 hashes. The GitHub token is sealed with AES-256-GCM under a key derived (HKDF) from `session_key_env`, bound to the row; `platform.session_key_previous_env` names the previous key while the session key rotates. No plaintext token or session id is in a table.
+- A replica caches a session for at most 5 seconds. Logout, an admin revoke, SCIM deprovisioning, a lost membership and a role change delete or replace the row and publish the id on the platform bus (`state.*` events) (the id hash only, always a hint): the other replicas drop it at once, and when the notification is lost the cache bound is the worst case, so a revoked session works for at most 5 seconds on another replica.
+- Revocation tombstones are always written: an admin revoke by subject keeps 10 minutes, SCIM deprovisioning keeps 30 days; a sign-in checks the subject and the lower-cased email.
+- If the membership refresh fails with anything but `401`, the session keeps its last membership, the next try is 30 seconds later, and after 30 minutes without a successful refresh the session is dropped.
+- A store failure while loading a session or a tombstone fails closed (`401`/`503`); only webhook de-duplication fails open, because GitHub redelivers.
+- The MCP session cap (256) is enforced in SQL under an advisory lock; device-flow polling is gated by one atomic update, so replicas never poll GitHub twice inside the interval. A janitor on every replica sweeps expired rows each minute.
+
 Every unsafe request that carries the session cookie must come from the server's own origin; a request without a matching `Origin` header is refused with `403` and audited as `csrf.denied`. Sign-in endpoints are limited to 2 requests per second per client address (burst 60).
 
 ### Editing bindings

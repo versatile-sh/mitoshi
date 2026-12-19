@@ -4,4 +4,12 @@
   --pad-card: var(--space-3);
   --gutter-card: var(--space-3);
   --gutter-page: var(--space-4);
+  --col-gap: var(--space-3);
+}
+@media (max-width: 48rem), (pointer: coarse) {
+  :root,
+  :root[data-density='compact'] {
+    --control-height: var(--touch);
+    --row-height: var(--touch);
+  }
 }

@@ -10,7 +10,11 @@ import (
 	"time"
 )
 
-const defaultRefreshEvery = 5 * time.Minute
+const (
+	defaultRefreshEvery = 5 * time.Minute
+	membershipRetry     = 30 * time.Second
+	membershipStaleMax  = 30 * time.Minute
+)
 
 func (a *Auth) refreshEvery() time.Duration {
 	if a.RefreshEvery > 0 {
@@ -23,70 +27,79 @@ func (a *Auth) refreshDue(s *session) bool {
 	if a.Bindings == nil {
 		return false
 	}
-	return s.gen != a.Bindings.Gen() || !a.now().Before(s.refreshed.Add(a.refreshEvery()))
+	now := a.now()
+	return s.gen != a.Bindings.Gen() || (!now.Before(s.refreshed.Add(a.refreshEvery())) && !now.Before(s.retryAt))
 }
 
-func (a *Auth) dropSID(sid, login string) {
-	a.mu.Lock()
-	delete(a.sessions, sid)
-	a.mu.Unlock()
+func (a *Auth) dropSID(ctx context.Context, sid, login string) {
+	_, _, _ = a.State.Sessions.Delete(ctx, sid)
 	if login != "" {
 		a.PurgeUser(login)
 	}
 }
 
 // Refresh re-reads the GitHub membership of one session and re-resolves its bindings.
-// It drops the session and reports false when the token was revoked or no binding matches any more.
+// It drops the session and reports false when the token was revoked, no binding matches any more or the membership stayed unreadable for too long.
 func (a *Auth) Refresh(ctx context.Context, sid string) (*session, bool, string) {
 	return a.refresh(ctx, sid, false)
 }
 
 func (a *Auth) refresh(ctx context.Context, sid string, rotate bool) (*session, bool, string) {
 	a.init()
-	a.mu.Lock()
-	old := a.sessions[sid]
-	var next session
-	if old != nil {
-		next = *old
-	}
-	a.mu.Unlock()
-	if old == nil {
+	sctx, cancel := a.stateCtx(ctx)
+	defer cancel()
+	old, ok := a.load(sctx, sid)
+	if !ok {
 		return nil, false, "session gone"
 	}
-	intervalDue := !a.now().Before(old.refreshed.Add(a.refreshEvery()))
-	if intervalDue {
-		if err := a.loadMembership(ctx, &next); err != nil && errors.Is(err, errTokenRevoked) {
-			a.dropSID(sid, old.login)
+	next := *old
+	now := a.now()
+	if !now.Before(old.refreshed.Add(a.refreshEvery())) && !now.Before(old.retryAt) {
+		err := a.loadMembership(ctx, &next)
+		switch {
+		case errors.Is(err, errTokenRevoked):
+			a.dropSID(sctx, old.sid, old.login)
 			return nil, false, "github token revoked"
+		case err != nil && now.Sub(old.refreshed) > membershipStaleMax:
+			a.dropSID(sctx, old.sid, old.login)
+			return nil, false, "membership could not be refreshed"
+		case err != nil:
+			a.logger().Warn("membership refresh failed", "err", err.Error())
+			next.retryAt = now.Add(membershipRetry)
+		default:
+			next.refreshed, next.retryAt = now, time.Time{}
 		}
-		next.refreshed = a.now()
 	}
 	if a.Bindings != nil {
 		next.grants = a.resolveGrants(&next)
 		next.gen = a.Bindings.Gen()
 		if len(next.grants) == 0 && old.linked {
-			a.dropSID(sid, old.login)
+			a.dropSID(sctx, old.sid, old.login)
 			return nil, false, "no binding matches any more"
 		}
 	}
-	rotated := rotate && !sameGrants(old.grants, next.grants)
-	a.mu.Lock()
-	if a.sessions[sid] == old {
-		next.seen = old.seen
-		if rotated {
-			next.sid = randomToken(24)
-			delete(a.sessions, sid)
-			now := a.now()
-			for k, v := range a.rotated {
-				if !now.Before(v.until) {
-					delete(a.rotated, k)
-				}
-			}
-			a.rotated[sid] = rotation{sid: next.sid, until: now.Add(rotateGrace)}
+	if rotate && !sameGrants(old.grants, next.grants) {
+		next.sid = randomToken(24)
+		rec, err := next.record()
+		if err != nil {
+			return nil, false, "session unreadable"
 		}
-		a.sessions[next.sid] = &next
+		moved, err := a.State.Sessions.Rotate(sctx, old.sid, rec, now.Add(rotateGrace))
+		if err != nil || !moved {
+			if cur, ok := a.load(sctx, sid); ok {
+				return cur, true, ""
+			}
+			return nil, false, "session gone"
+		}
+		return &next, true, ""
 	}
-	a.mu.Unlock()
+	rec, err := next.record()
+	if err != nil {
+		return nil, false, "session unreadable"
+	}
+	if updated, err := a.State.Sessions.Update(sctx, rec); err != nil || !updated {
+		return nil, false, "session gone"
+	}
 	return &next, true, ""
 }
 

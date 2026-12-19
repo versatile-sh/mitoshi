@@ -2,22 +2,22 @@ import { useRef, useState, type KeyboardEvent } from 'react'
 import { Listbox, ListboxItem, ListboxItemIndicator } from '@ui-sdk/react/listbox'
 import { Icon } from '../Icon'
 import type { OpenOnMount } from '../lazy'
-import { multiSelectTrigger, type MultiSelectProps } from '../MultiSelect'
+import { multiSelectTrigger, optionText, type MultiSelectProps } from '../MultiSelect'
 import { Popover } from './Popover'
 import './sdk.css'
 
 export type { MultiSelectProps }
 
-type PanelProps = Pick<MultiSelectProps, 'label' | 'options' | 'value' | 'onChange'>
+type PanelProps = Pick<MultiSelectProps, 'label' | 'options' | 'value' | 'onChange' | 'labels'>
 
 const strings = (next: unknown): string[] =>
   Array.isArray(next) ? next.filter((v): v is string => typeof v === 'string') : []
 
-const Panel = ({ label, options, value, onChange }: PanelProps) => {
+const Panel = ({ label, options, value, onChange, labels }: PanelProps) => {
   const [query, setQuery] = useState('')
   const host = useRef<HTMLDivElement>(null)
   const q = query.trim().toLowerCase()
-  const shown = options.filter((o) => !q || o.toLowerCase().includes(q))
+  const shown = options.filter((o) => !q || optionText(o, labels).toLowerCase().includes(q))
   const toList = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'ArrowDown') return
     e.preventDefault()
@@ -59,9 +59,9 @@ const Panel = ({ label, options, value, onChange }: PanelProps) => {
       ) : (
         <Listbox multiple aria-label={label} value={value} onValueChange={(next) => onChange(strings(next))}>
           {shown.map((o) => (
-            <ListboxItem key={o} value={o} label={o}>
-              <span data-slot="pick-text" title={o}>
-                {o}
+            <ListboxItem key={o} value={o} label={optionText(o, labels)}>
+              <span data-slot="pick-text" title={optionText(o, labels)}>
+                {optionText(o, labels)}
               </span>
               <ListboxItemIndicator>
                 <Icon name="check" size={14} />
@@ -77,7 +77,13 @@ const Panel = ({ label, options, value, onChange }: PanelProps) => {
 export const MultiSelect = ({ openOnMount, ...props }: MultiSelectProps & OpenOnMount) => (
   <Popover label={props.label} {...multiSelectTrigger(props)} {...(openOnMount ? { openOnMount } : {})}>
     {() => (
-      <Panel label={props.label} options={props.options} value={props.value} onChange={props.onChange} />
+      <Panel
+        label={props.label}
+        options={props.options}
+        value={props.value}
+        onChange={props.onChange}
+        {...(props.labels ? { labels: props.labels } : {})}
+      />
     )}
   </Popover>
 )

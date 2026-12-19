@@ -103,6 +103,7 @@ func TestConformance(t *testing.T) {
 		{"RunUpsert", testRunUpsert},
 		{"ListFilters", testListFilters},
 		{"Samples", testSamples},
+		{"JobLogs", testJobLogs},
 		{"Analyses", testAnalyses},
 		{"Audit", testAudit},
 		{"TenantGuard", testTenantGuard},
@@ -194,6 +195,28 @@ func testListFilters(t *testing.T, s model.Store) {
 		if got := ids(c.opt); got != c.want {
 			t.Errorf("%s: got %v want %v", c.name, got, c.want)
 		}
+	}
+}
+
+func testJobLogs(t *testing.T, s model.Store) {
+	ls, ok := s.(model.LogStore)
+	if !ok {
+		t.Skip("store keeps no job logs")
+	}
+	ctx := context.Background()
+	ref := model.RunRef{Provider: "local", Repo: freshOwner() + "/app", ID: 7, Attempt: 1}
+	if _, found, err := ls.JobLog(ctx, ref, 7); err != nil || found {
+		t.Fatalf("empty log: found=%v err=%v", found, err)
+	}
+	must(t, ls.PutJobLog(ctx, ref, 7, "first\n"))
+	must(t, ls.PutJobLog(ctx, ref, 7, "first\nsecond\n"))
+	got, found, err := ls.JobLog(ctx, ref, 7)
+	must(t, err)
+	if !found || got != "first\nsecond\n" {
+		t.Fatalf("log = %q found=%v", got, found)
+	}
+	if _, found, err := ls.JobLog(ctx, ref, 8); err != nil || found {
+		t.Fatalf("other job: found=%v err=%v", found, err)
 	}
 }
 

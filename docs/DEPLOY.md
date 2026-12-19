@@ -83,6 +83,37 @@ Releases before the rename used roles and a DSN parameter with the `va_` prefix 
 2. Change the DSN user to `mitoshi_owner` and the query parameter to `mitoshi_role=mitoshi_app`, and the same in compose, helm values and Render.
 3. Start the new server. The migration renames the app role under the advisory lock; stop old replicas first, because their pooled connections use the old role name.
 
+## Blob store
+
+Stored job logs (and later large artifacts) live behind `platform.blobs`; keys are in [CONFIG.md](CONFIG.md#blob-store-and-job-logs). It is off by default. Objects are content-addressed and keyed `t/<tenant>/<kind>/<sha256>`, so one tenant never shares an object with another.
+
+- `file`: a directory on a persistent volume (`0700`). One host only; use it for a single-node deployment or a test.
+- `s3`: one private bucket. Give the pod access through IRSA or an instance role (`credentials: chain`), scoped to `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` and `s3:ListBucket` on that bucket and prefix, plus `kms:GenerateDataKey` and `kms:Decrypt` on the key when `sse: kms`. Static keys (`credentials: static`) are read from environment variables whose names you configure; put them in a secret, never in the config file.
+
+Bucket policy to deny what the application would never send. Replace the bucket name and key ARN:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {"Sid": "DenyInsecureTransport", "Effect": "Deny", "Principal": "*", "Action": "s3:*",
+     "Resource": ["arn:aws:s3:::mitoshi-prod", "arn:aws:s3:::mitoshi-prod/*"],
+     "Condition": {"Bool": {"aws:SecureTransport": "false"}}},
+    {"Sid": "DenyUnencryptedPut", "Effect": "Deny", "Principal": "*", "Action": "s3:PutObject",
+     "Resource": "arn:aws:s3:::mitoshi-prod/*",
+     "Condition": {"StringNotEquals": {"s3:x-amz-server-side-encryption": "aws:kms"}}}
+  ]
+}
+```
+
+Keep Block Public Access on. Add a lifecycle rule that expires objects after the longest `retention.logs_days` plus 7 days: it is a backstop, because the server deletes expired objects itself (the sweeper runs hourly) and removes orphans (objects with no reference older than 24 hours). Abort incomplete multipart uploads after 1 day.
+
+Network: the pod needs egress on 443 to the S3 endpoint (and the KMS endpoint). With the Helm `NetworkPolicy` on, add that CIDR or an egress rule for it; the chart's default allows 443 to any public address.
+
+Downloads are streamed by the server through the same checks as before. A presigned URL (default 120 s, at most 300 s, bound to one key, `Content-Disposition: attachment`) is issued only for objects above `proxy_max_bytes`, and only after the audit row `blob.presign` is written.
+
+Sealing, log storage and the sweep run as jobs (`samples.seal_run`, `samples.seal_idle`, `logs.fetch_store`, `blobs.sweep`) on the queue when `platform.queue.enabled` is true, so any replica can take them and each is retried with backoff; every replica enqueues the periodic ones with a time-bucket dedupe key. With the queue off they run in a small bounded worker pool inside the server process. Nothing extra needs deploying. Metrics: `mitoshi_blob_ops_total{op,result}`, `mitoshi_blob_bytes_total{dir}`, `mitoshi_samples_sealed_total`, `mitoshi_platform_tasks_dropped_total`.
+
 ## Single host
 
 ### Binary and systemd

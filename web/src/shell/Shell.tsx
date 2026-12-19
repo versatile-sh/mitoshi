@@ -8,6 +8,8 @@ import { openBrowser } from '../app/workspaceSlice'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
 import { Drawer, OrgScope } from '../ui'
+import { AssistantLayer } from '../features/assistant/AssistantLayer'
+import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
@@ -15,6 +17,7 @@ import { navModeOf } from './layout'
 import { navRoute } from './nav'
 import { RepoBrowser } from './RepoBrowser'
 import { useAnyFetching, useRefreshTimer } from './refresh'
+import { sessionOf } from './session'
 import { ShortcutsSheet } from './ShortcutsSheet'
 import { Sidebar } from './Sidebar'
 import { useShortcuts, type ShortcutAction } from './shortcuts'
@@ -29,7 +32,9 @@ import './workspace.css'
 
 export const Shell = ({ children }: { children: ReactNode }) => {
   const dispatch = useAppDispatch()
-  const { mode } = useConfig()
+  const config = useConfig()
+  const { mode } = config
+  const { ai } = sessionOf(config)
   const viewport = useViewport()
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed)
   const drawerOpen = useAppSelector((s) => s.ui.drawerOpen)
@@ -56,13 +61,14 @@ export const Shell = ({ children }: { children: ReactNode }) => {
       if (a === 'search' || a === 'palette') dispatch(setPalette(true))
       else if (a === 'help') dispatch(setHelp(true))
       else if (a === 'browse') dispatch(openBrowser())
+      else if (a === 'assistant') openAssistant()
       else if (a === 'sidebar') {
         if (viewport === 'wide') dispatch(toggleSidebar())
       } else go(href(navRoute(a, repo)))
     },
     [dispatch, viewport, repo],
   )
-  useShortcuts(onAction)
+  useShortcuts(onAction, ai)
 
   const closeDrawer = () => dispatch(setDrawer(false))
 
@@ -101,6 +107,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         <RepoBrowser />
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
+        {ai ? <AssistantLayer /> : null}
       </div>
     </OrgScope.Provider>
   )

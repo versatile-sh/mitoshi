@@ -165,11 +165,13 @@ Opt-in export of CI data to Prometheus and OTLP collectors; off unless declared.
 | `otlp.traces`, `otlp.metrics` | signals to send, default `true`, at least one |
 | `otlp.batch` | runs per traces request, 1 to 1000, default 64 |
 | `otlp.flush_s` | partial batch wait, 1 to 3600, default 15 |
+| `grafana_url` | address of the Grafana dashboard (for example the imported `mitoshi-ci-fleet`); the portal shows `Open in Grafana` with the filters of the page when an export is on. An `http` or `https` URL without credentials, at most 512 characters. Not a secret and sends nothing |
 
 ```yaml
 exports:
   prometheus: { enabled: true }
   otlp: { endpoint_env: MITOSHI_OTLP_ENDPOINT, headers_env: MITOSHI_OTLP_HEADERS }
+  grafana_url: https://grafana.example.com/d/mitoshi-ci-fleet
 ```
 
 ## repos and polling
@@ -238,7 +240,7 @@ A panel has `id` (lowercase, unique), `type` (`runs`, `trend`, `repos`, `prs`, `
 
 ## Server platform keys
 
-`platform.postgres` belongs to the team server config (`mitoshi server --config`, JSON, or YAML in the same subset as this file when the name ends in `.yaml` or `.yml`). A `mitoshi.yaml` found by name in a repository never carries it: the key is rejected as unknown there. A JSON Schema for the server file is [deploy/config/server.schema.json](../deploy/config/server.schema.json), next to `server.example.json`.
+`platform.postgres`, `platform.blobs` and `platform.logs` belong to the team server config (`mitoshi server --config`, JSON, or YAML in the same subset as this file when the name ends in `.yaml` or `.yml`). A `mitoshi.yaml` found by name in a repository never carries it: the key is rejected as unknown there. A JSON Schema for the server file is [deploy/config/server.schema.json](../deploy/config/server.schema.json), next to `server.example.json`.
 
 ```yaml
 store: "postgres://mitoshi_owner@pg:5432/mitoshi?sslmode=verify-full&mitoshi_role=mitoshi_app"
@@ -268,10 +270,65 @@ platform:
 | `pool` | `max_conns`, `min_conns`, `max_conn_lifetime_s`; zero keeps the driver default |
 | `partitions.ahead_days` | Daily `samples` partitions kept ahead of today, 0 to 366; zero selects 7 |
 | `queue` | Durable job queue (`internal/platform/queue`). With a `postgres://` store it is the `jobs` table with `FOR UPDATE SKIP LOCKED` dequeue, leases, exponential backoff and dead letters; with `memory` or `file:` it is an in-process goroutine pool whose jobs do not survive a restart. Nothing enqueues work yet, so turning it on only starts idle workers |
-| `leader` | Leader election (`internal/platform/leader`) with one session advisory lock per role (`poller`, `sweeper`, `partitions`, `reconciler`). Without Postgres every role is always led by the process. Nothing consumes it yet; the poller is not tied to leadership |
+| `leader` | Leader election (`internal/platform/leader`) with one session advisory lock per role (`poller`, `sweeper`, `partitions`, `reconciler`). Without Postgres every role is always led by the process. With `platform.mode: ha` the `poller` role gates GitHub polling to one pod (see [CONTRACT.md](CONTRACT.md#shared-runs-platformmode-ha)); `ha` turns the elector on without `leader.enabled` |
 | `bus` | `LISTEN/NOTIFY` bus (`internal/platform/bus`) carrying ids only as a wake-up hint. With Postgres it also wakes idle queue workers on every pod when a job is enqueued; without it the bus is in-process |
 
+### Mode and settings
+
+```yaml
+platform:
+  mode: ha                         # single (default) | ha
+  settings: database               # file (default in single) | database (implied by ha)
+  session_key_previous_env: MITOSHI_SESSION_KEY_PREVIOUS
+```
+
+| Key | Meaning |
+| --- | --- |
+| `mode` | `single` keeps sessions, links, MCP sessions, device flows and webhook de-duplication in memory. `ha` stores them in Postgres so replicas share them and a restart keeps them. `ha` needs a `postgres://` store and `platform.bus.enabled: true`, implies `settings: database` and refuses `auth.bindings_file` and `settings: file` at start |
+| `settings` | `database` keeps bindings and the `detectors`, `polling` and `dashboard` sections in `settings_versions` with a version check, history and audit; sections the file already sets stay read only. See [GOVERNANCE.md](GOVERNANCE.md#versioned-settings) |
+| `session_key_previous_env` | Optional name of an environment variable holding the previous session key (32 bytes at least); sealed tokens written under it still open while the key rotates |
+
 Keys are checked strictly: an unknown key, a `direct_dsn` with a password, or any `platform.postgres` key with a non-Postgres `store` fails start-up. `queue`, `leader` and `bus` work with every store, and all three are off unless `enabled: true`.
+
+### Blob store and job logs
+
+`platform.blobs` picks where large objects (stored job logs) live. It defaults to `kind: none`, which keeps the server exactly as before: no object is written and no log is stored. A blob store needs a `postgres://` store, because every object is tracked by a row in `blob_refs` (the orphan sweeper and the retention expiry read it).
+
+```yaml
+platform:
+  blobs:
+    kind: s3              # none | file | s3
+    file: { dir: /var/lib/mitoshi/blobs }
+    s3:
+      bucket: mitoshi-prod
+      prefix: team        # optional key prefix inside the bucket
+      region: eu-west-1
+      endpoint: ""        # S3-compatible service; empty uses AWS
+      path_style: false   # true for MinIO and most emulators
+      credentials: chain  # chain | static
+      access_key_id_env: ""        # static only: names of environment variables
+      secret_access_key_env: ""    # static only
+      sse: kms            # none | s3 | kms
+      kms_key_id: ""      # empty with sse: kms uses the bucket default key
+      presign_ttl_s: 120  # 0 to 300
+      proxy_max_bytes: 8388608
+  logs:
+    index: failed         # off | failed | all
+```
+
+| Key | Meaning |
+| --- | --- |
+| `blobs.kind` | `none` (default), `file` (a directory, for one host) or `s3` |
+| `blobs.file.dir` | Required for `file`. Created `0700`; objects are `0600` and written by temp file and rename |
+| `s3.bucket`, `prefix`, `region` | Bucket, optional key prefix and region. The bucket is required |
+| `s3.endpoint`, `path_style` | An S3-compatible endpoint (MinIO, Ceph) and path-style addressing |
+| `s3.credentials` | `chain` (default) tries, in order, `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (with `AWS_SESSION_TOKEN`), IRSA (`AWS_WEB_IDENTITY_TOKEN_FILE` with `AWS_ROLE_ARN`, through STS) and instance metadata (IMDSv2); temporary credentials refresh before they expire. `static` reads the two variables named by `access_key_id_env` and `secret_access_key_env`; the config holds the names, never the values |
+| `s3.sse` | `kms` sends `aws:kms` (with `kms_key_id` when set), `s3` sends `AES256`, `none` sends no header. Pair `kms` with the bucket policy in [DEPLOY.md](DEPLOY.md#blob-store) |
+| `s3.presign_ttl_s` | Lifetime of a presigned download URL; default 120, at most 300 |
+| `s3.proxy_max_bytes` | Downloads up to this size are streamed by the server; larger ones may be redirected to a presigned URL. Default 8 MiB |
+| `logs.index` | Which finished jobs have their log stored and indexed: `failed` (default when blobs are on) stores the log of failed jobs, `all` every completed job, `off` none. Anything but `off` needs `platform.blobs` and a `postgres://` store |
+
+An unknown key, a `file` or `s3` block that does not match `kind`, an `s3.kms_key_id` without `sse: kms`, a static credential without both variable names, a variable name that is not a valid identifier, and a `presign_ttl_s` above 300 fail start-up.
 
 ## Extending in Go
 

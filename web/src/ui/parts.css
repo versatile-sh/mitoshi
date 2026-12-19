@@ -309,9 +309,6 @@
   max-inline-size: 100%;
   overflow-x: auto;
 }
-.cell-head:has(.toolbar) {
-  flex-wrap: wrap;
-}
 .cell-actions:has(.toolbar) {
   flex: 1 1 20rem;
   min-inline-size: 0;
@@ -416,6 +413,9 @@
 .dt-wrap.is-sticky {
   overflow: visible;
 }
+.dt-wrap.is-stack {
+  container: dt / inline-size;
+}
 .row-link::after {
   content: '';
   position: absolute;
@@ -426,11 +426,16 @@
   z-index: var(--z-raise);
 }
 .dt {
+  --dt-pad: var(--space-3);
+  --dt-edge: var(--dt-pad);
   inline-size: 100%;
   border-collapse: collapse;
 }
+.dt-wrap:not(.is-flush) > .dt {
+  --dt-edge: var(--pad-card);
+}
 .dt th {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--dt-pad);
   border-block-end: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--text-micro);
@@ -441,7 +446,7 @@
   white-space: nowrap;
 }
 .dt td {
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--dt-pad);
   border-block-end: 1px solid var(--line);
   vertical-align: middle;
 }
@@ -463,7 +468,7 @@
   justify-content: flex-end;
 }
 .dt.is-roomy td {
-  padding: var(--space-3);
+  padding: var(--space-3) var(--dt-pad);
 }
 .dt.is-tight {
   font-size: var(--text-meta);
@@ -471,6 +476,12 @@
 .dt.is-tight td {
   padding-block: var(--space-1);
   white-space: nowrap;
+}
+.dt :is(th, td):first-child {
+  padding-inline-start: var(--dt-edge);
+}
+.dt :is(th, td):last-child {
+  padding-inline-end: var(--dt-edge);
 }
 .dt.is-sticky {
   border-collapse: separate;
@@ -485,6 +496,85 @@
 .dt .dt-group td {
   background: var(--sunken);
   font-weight: 600;
+}
+.dt.is-stack,
+.dt.is-stack thead,
+.dt.is-stack tbody {
+  display: block;
+}
+.dt-wrap > .dt.is-stack {
+  --dt-pad: 0px;
+  --dt-edge: 0px;
+}
+.dt.is-stack tr {
+  display: grid;
+  grid-template-columns: var(--dt-cols);
+  align-items: center;
+  column-gap: var(--col-gap);
+  padding-inline: var(--pad-card);
+}
+.dt.is-stack thead tr,
+.dt.is-stack tbody tr {
+  border-block-end: 1px solid var(--line);
+}
+.dt.is-stack tbody tr:last-child {
+  border-block-end: 0;
+}
+.dt.is-stack :is(th, td) {
+  min-inline-size: 0;
+  border: 0;
+}
+.dt.is-stack.is-sticky th {
+  position: static;
+  background: transparent;
+}
+.dt.is-stack td.col-num,
+.dt.is-stack th.col-num {
+  text-align: end;
+}
+.dt.is-stack td.col-figure {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+@container dt (width > 52rem) {
+  .dt.is-stack.is-sticky thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-raise);
+    background: var(--raised);
+  }
+}
+@container dt (max-width: 52rem) {
+  .dt.is-stack thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dt.is-stack tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--col-gap);
+    padding-block: var(--space-3);
+  }
+  .dt.is-stack.is-roomy td {
+    padding-block: 0;
+  }
+  .dt.is-stack .col-main {
+    flex: 1 1 100%;
+  }
+  .dt.is-stack .col-end {
+    margin-inline-start: auto;
+  }
+  .dt.is-stack .col-aux,
+  .dt.is-stack .is-none {
+    display: none;
+  }
 }
 .dt-cell {
   display: flex;

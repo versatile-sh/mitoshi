@@ -48,17 +48,17 @@ func settledRow(s model.RunSummary) bool {
 }
 
 func (p *Poller) warm(r *repoState) {
+	if p.shared != nil {
+		p.reload(context.Background(), r)
+		return
+	}
 	var rows []model.RunSummary
 	if !p.load(kindRuns, r.name, &rows) {
 		return
 	}
-	h, ok := hashOf(rows)
-	if !ok {
-		return
-	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.hasRuns, r.runsHash, r.runs = true, h, rows
+	r.hasRuns, r.runs = true, rows
 	r.runsRev++
 	for _, row := range rows {
 		if settledRow(row) {
@@ -72,7 +72,6 @@ func (p *Poller) warmView(r *repoState, w *watch) (model.RunView, bool) {
 	if w.key.attempt == 0 || !p.load(kindView, viewKey(r.name, w.key), &v) || v.Run.Status != model.StatusCompleted {
 		return model.RunView{}, false
 	}
-	h, _ := hashView(v)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if w.has {
@@ -80,7 +79,7 @@ func (p *Poller) warmView(r *repoState, w *watch) (model.RunView, bool) {
 	}
 	w.rev++
 	v.Rev = w.rev
-	w.run, w.view, w.has, w.hash = v.Run, v, true, h
+	w.run, w.view, w.has = v.Run, v, true
 	w.done, w.completed = true, true
 	return v, true
 }

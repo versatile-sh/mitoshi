@@ -34,3 +34,23 @@ func TestSeverityRankOrdersInfoToCritical(t *testing.T) {
 		t.Fatal("unknown severity must rank 0")
 	}
 }
+
+func TestJobKeyFoldsMatrixAndShardExpansions(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		job  Job
+		want string
+	}{
+		{Job{Name: "build"}, "build"},
+		{Job{Name: "build (ubuntu, 18)"}, "build"},
+		{Job{Name: "test (linux, 3)", Group: "test (linux)", Index: 3}, "test"},
+		{Job{Name: "deploy / publish"}, "deploy / publish"},
+		{Job{Name: " (odd)"}, "(odd)"},
+		{Job{}, ""},
+	}
+	for _, c := range cases {
+		if got := JobKey(c.job); got != c.want {
+			t.Errorf("JobKey(%+v) = %q, want %q", c.job, got, c.want)
+		}
+	}
+}

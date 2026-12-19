@@ -8,10 +8,12 @@ import type { PrSummary } from './types'
 export const PrsTable = ({ prs }: { prs: PrSummary[] }) => {
   const now = useNow(60_000)
   return (
-    <Table className="prs-table" density="roomy">
+    <Table className="prs-table" density="roomy" stack>
       <thead>
         <tr>
-          <Th tip="Title, author and the branch merging into its base">Pull request</Th>
+          <Th tip="Title, author and the branch merging into its base" className="col-main">
+            Pull request
+          </Th>
           <Th tip="When the pull request last changed" num>
             Updated
           </Th>
@@ -26,7 +28,7 @@ export const PrsTable = ({ prs }: { prs: PrSummary[] }) => {
       <tbody>
         {prs.map((p) => (
           <tr key={p.number}>
-            <td className="col-pr">
+            <td className="col-pr col-main">
               <div className="pr-text">
                 <RouteLink
                   className="pr-title row-link"

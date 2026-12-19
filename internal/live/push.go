@@ -1,14 +1,18 @@
 package live
 
 import (
+	"container/list"
 	"context"
+	"errors"
 	"sort"
 	"strconv"
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform/bus"
 )
 
 // Values of SourceInfo.Source.
@@ -34,6 +38,8 @@ type SourceInfo struct {
 	BilledPerHour      int
 	ConditionalPerHour int
 	RateLimitLow       bool
+	LastError          string
+	LastErrorAt        time.Time
 }
 
 type hourCounter struct {
@@ -70,39 +76,79 @@ func (c *hourCounter) perHour(now time.Time) int {
 	return int(float64(total) * float64(time.Hour) / float64(elapsed))
 }
 
-type histEntry struct {
+type histItem struct {
+	key  string
 	runs []model.Run
+	err  error
 	exp  time.Time
+}
+
+type histResult struct {
+	runs []model.Run
+	err  error
 }
 
 type historyCache struct {
 	model.Source
-	p  *Poller
-	mu sync.Mutex
-	m  map[string]histEntry
+	p      *Poller
+	mu     sync.Mutex
+	order  *list.List
+	items  map[string]*list.Element
+	flight flight.Group[histResult]
+}
+
+func (h *historyCache) lookup(key string, now time.Time) (histResult, bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	el, ok := h.items[key]
+	if !ok {
+		return histResult{}, false
+	}
+	it := el.Value.(*histItem)
+	if !now.Before(it.exp) {
+		h.order.Remove(el)
+		delete(h.items, key)
+		return histResult{}, false
+	}
+	h.order.MoveToFront(el)
+	return histResult{runs: it.runs, err: it.err}, true
+}
+
+func (h *historyCache) store(key string, res histResult, exp time.Time) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if el, ok := h.items[key]; ok {
+		h.order.Remove(el)
+	}
+	h.items[key] = h.order.PushFront(&histItem{key: key, runs: res.runs, err: res.err, exp: exp})
+	for h.order.Len() > maxHistoryKeys {
+		last := h.order.Back()
+		h.order.Remove(last)
+		delete(h.items, last.Value.(*histItem).key)
+	}
 }
 
 func (h *historyCache) History(ctx context.Context, run model.Run, n int) ([]model.Run, error) {
 	key := run.Repo + "/" + strconv.FormatInt(run.ID, 10) + "/" + run.WorkflowPath + "/" + run.Branch + "/" + strconv.Itoa(n)
 	now := h.p.now()
-	h.mu.Lock()
-	e, ok := h.m[key]
-	h.mu.Unlock()
-	if ok && now.Before(e.exp) {
-		return append([]model.Run(nil), e.runs...), nil
+	res, ok := h.lookup(key, now)
+	if !ok {
+		var err error
+		res, err = h.flight.Do(ctx, key, func() (histResult, error) {
+			h.p.count(run.Repo)
+			runs, err := h.Source.History(ctx, run, n)
+			res := histResult{runs: runs, err: err}
+			var partial *model.PartialError
+			if err == nil || errors.As(err, &partial) {
+				h.store(key, res, now.Add(historyTTL))
+			}
+			return res, nil
+		})
+		if err != nil {
+			return nil, err
+		}
 	}
-	h.p.count(run.Repo)
-	runs, err := h.Source.History(ctx, run, n)
-	if err != nil {
-		return runs, err
-	}
-	h.mu.Lock()
-	if len(h.m) >= maxHistoryKeys {
-		h.m = make(map[string]histEntry)
-	}
-	h.m[key] = histEntry{runs: runs, exp: now.Add(historyTTL)}
-	h.mu.Unlock()
-	return append([]model.Run(nil), runs...), nil
+	return append([]model.Run(nil), res.runs...), res.err
 }
 
 type diagSource interface {
@@ -124,7 +170,7 @@ func (c diagHistoryCache) Annotations(ctx context.Context, repo string, jobID in
 }
 
 func cacheHistory(src model.Source, p *Poller) model.Source {
-	h := &historyCache{Source: src, p: p, m: make(map[string]histEntry)}
+	h := &historyCache{Source: src, p: p, order: list.New(), items: make(map[string]*list.Element)}
 	if d, ok := src.(diagSource); ok {
 		return diagHistoryCache{historyCache: h, d: d}
 	}
@@ -154,7 +200,7 @@ func (c countedSource) History(ctx context.Context, run model.Run, n int) ([]mod
 }
 
 func (p *Poller) count(repo string) {
-	if p.opt.ClientCounted {
+	if p.opt.ClientCounted || p.follower() {
 		return
 	}
 	if r := p.repo(repo); r != nil {
@@ -183,11 +229,18 @@ func (p *Poller) ApplyHook(h github.Hook) {
 	r.mu.Lock()
 	r.lastHook = p.now()
 	r.mu.Unlock()
+	if p.follower() {
+		p.shared.publish(context.Background(), bus.Event{Kind: kindHook, Repo: r.name})
+	}
 	switch {
 	case h.Run != nil:
-		p.hookRun(r, *h.Run)
+		run := *h.Run
+		run.Repo = r.name
+		p.hookRun(r, run)
 	case h.Job != nil:
-		p.hookJob(r, h.Ref, *h.Job)
+		ref := h.Ref
+		ref.Repo = r.name
+		p.hookJob(r, ref, *h.Job)
 	}
 }
 
@@ -196,6 +249,9 @@ func (p *Poller) hookRun(r *repoState, run model.Run) {
 	if old, ok := r.knownRunLocked(run.RunRef); ok && len(run.Jobs) == 0 {
 		run.Jobs = old.Jobs
 	}
+	r.mu.Unlock()
+	run = p.settle(r, run)
+	r.mu.Lock()
 	rows := p.applyLocked(r, run)
 	r.mu.Unlock()
 	p.finishHook(r, rows)
@@ -204,13 +260,20 @@ func (p *Poller) hookRun(r *repoState, run model.Run) {
 func (p *Poller) hookJob(r *repoState, ref model.RunRef, job model.Job) {
 	r.mu.Lock()
 	run, ok := r.knownRunLocked(ref)
+	r.mu.Unlock()
 	if !ok {
+		run, ok = p.stored(r, ref)
+	}
+	if !ok {
+		r.mu.Lock()
 		r.kickList = true
 		r.mu.Unlock()
 		p.signal(r)
 		return
 	}
 	run.Jobs = mergeJob(run.Jobs, job)
+	run = p.settle(r, run)
+	r.mu.Lock()
 	rows := p.applyLocked(r, run)
 	r.mu.Unlock()
 	p.finishHook(r, rows)
@@ -326,8 +389,8 @@ func (p *Poller) applyLocked(r *repoState, run model.Run) []model.RunSummary {
 		rows = append(rows, row)
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].CreatedAt.After(rows[j].CreatedAt) })
-	if len(rows) > p.opt.Limit {
-		rows = rows[:p.opt.Limit]
+	if limit := p.listLimit(); len(rows) > limit {
+		rows = rows[:limit]
 	}
 	return rows
 }
@@ -347,7 +410,7 @@ func (p *Poller) Sources() []SourceInfo {
 		r.mu.Lock()
 		info := SourceInfo{
 			Repo: r.name, Source: SourcePolling, LastDelivery: r.lastHook, PollInterval: r.wait,
-			RateLimitLow: low,
+			RateLimitLow: low, LastError: r.lastErr, LastErrorAt: r.lastErrAt,
 		}
 		if p.hookedLocked(r) {
 			info.Source = SourceWebhook

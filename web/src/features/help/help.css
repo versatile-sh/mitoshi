@@ -166,7 +166,7 @@ h6.md-h {
   cursor: pointer;
 }
 .md-ext {
-  margin-inline-start: 2px;
+  margin-inline-start: var(--space-0);
   vertical-align: -1px;
 }
 .md-quote {

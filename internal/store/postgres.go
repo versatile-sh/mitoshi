@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -28,6 +29,9 @@ type postgres struct {
 	db    *pg.Pool
 	pool  *pgxpool.Pool
 	ahead int
+
+	chunkDays sync.Map
+	logDays   sync.Map
 }
 
 // PostgresPool returns the platform pool behind st, and false when st is not a Postgres store.
@@ -94,6 +98,10 @@ func openPostgres(dsn string, opt Options) (*postgres, error) {
 			db.Close()
 			return nil, fmt.Errorf("store: sample partitions: %w", err)
 		}
+		if err := p.ensureChunkPartitions(ctx, time.Now()); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("store: chunk partitions: %w", err)
+		}
 	}
 	return p, nil
 }
@@ -116,12 +124,13 @@ func (p *postgres) PutRun(ctx context.Context, r model.Run) error {
 	}
 	return p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO runs
-			(tenant, provider, repo, run_id, attempt, workflow, workflow_path, branch, status, created_at, data)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			(tenant, provider, repo, run_id, attempt, workflow, workflow_path, branch, status, created_at, data, github_updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 			ON CONFLICT (provider, repo, run_id, attempt) DO UPDATE SET
 			workflow = EXCLUDED.workflow, workflow_path = EXCLUDED.workflow_path, branch = EXCLUDED.branch,
-			status = EXCLUDED.status, created_at = EXCLUDED.created_at, data = EXCLUDED.data`,
-			tenant, r.Provider, r.Repo, r.ID, r.Attempt, r.Workflow, r.WorkflowPath, r.Branch, string(r.Status), r.CreatedAt, raw)
+			status = EXCLUDED.status, created_at = EXCLUDED.created_at, data = EXCLUDED.data,
+			github_updated_at = $12, rev = runs.rev + 1`,
+			tenant, r.Provider, r.Repo, r.ID, r.Attempt, r.Workflow, r.WorkflowPath, r.Branch, string(r.Status), r.CreatedAt, raw, r.UpdatedAt)
 		return err
 	})
 }
@@ -242,7 +251,7 @@ func (p *postgres) Samples(ctx context.Context, ref model.RunRef) (map[int64][]m
 	if err != nil {
 		return nil, err
 	}
-	var all []model.Sample
+	var hot, sealed []model.Sample
 	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT data FROM samples
 			WHERE provider = $1 AND repo = $2 AND run_id = $3 AND attempt = $4
@@ -260,14 +269,19 @@ func (p *postgres) Samples(ctx context.Context, ref model.RunRef) (map[int64][]m
 			if err := json.Unmarshal(raw, &smp); err != nil {
 				return err
 			}
-			all = append(all, smp)
+			hot = append(hot, smp)
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		sealed, err = chunkSamples(ctx, tx, ref, -1)
+		return err
 	})
 	if err != nil {
 		return nil, err
 	}
-	return groupSamples(all), nil
+	return groupSamples(mergeSamples(sealed, hot)), nil
 }
 
 func (p *postgres) PutAnalysis(ctx context.Context, a model.Analysis) error {

@@ -11,6 +11,16 @@ The Go version comes from [go.mod](../go.mod). [The PostgreSQL store](../interna
 
 To review the dashboard, inventory all dependency sections in the manifest. For each package, use `npm view "$name" dist-tags.latest time.modified repository.url` and `npm view "$name@$version" version license deprecated engines peerDependencies` for both the pinned and candidate versions. Check upstream support and licence text before changing a pin. Require the matching lockfile and both web SBOMs before approving a dashboard change.
 
+## S3 blob store (`internal/platform/blob/s3`)
+
+The S3 adapter has no dependency. The AWS SDK for Go v2 (Apache-2.0, `aws-sdk-go-v2`, `config`, `credentials`, `service/s3`, smithy-go and about 13 indirect modules) was built first and measured: it grew the `mitoshi` binary from 27.9 MB to 38.9 MB (+11 MB, +40%) for a client that needs eight operations. That is the same trade as the OTLP exporter below, so the adapter is hand-written on the standard library (`net/http`, `crypto/hmac`, `crypto/sha256`, `encoding/xml`).
+
+What it implements, in about 900 lines including the credential sources: SigV4 request signing and query-string presigning (`sigv4.go`); PutObject, GetObject with `Range`, HeadObject, DeleteObject, ListObjectsV2 with continuation and multipart upload (create, upload part, complete, abort) with retries and jitter on 5xx, 429 and network errors; SSE `none`, `s3` (AES256) and `kms` (with an optional key id); path-style and virtual-hosted addressing and a custom endpoint for MinIO and R2; credentials from the named environment variables, from the standard `AWS_ACCESS_KEY_ID` family, from `AWS_WEB_IDENTITY_TOKEN_FILE` with `AWS_ROLE_ARN` through STS `AssumeRoleWithWebIdentity` (IRSA), and from IMDSv2 for instance roles, refreshed five minutes before they expire. The signer is pinned by the test vectors of the AWS documentation (GET with `Range`, PUT with a storage class, the query-string example, the signing-key derivation) in `sigv4_test.go`, and both adapters pass the shared `blobtest` contract suite.
+
+Measured with `go build ./cmd/mitoshi` on the same tree: 27,860,451 bytes without the blob store, 28,320,695 bytes with all of this change (+460 KB, +1.7%), against 38.9 MB with the SDK.
+
+What it does not do: the shared AWS config files and profiles, SSO, `credential_process`, ECS and Pod Identity container credentials, SSE-C, S3 Express, checksums on upload, and the Chinese and GovCloud STS endpoints (the STS endpoint is `https://sts.<region>.amazonaws.com`). Instance metadata is skipped when `AWS_EC2_METADATA_DISABLED=true`. If one of those is needed, extend the client or adopt `aws-sdk-go-v2` behind a build tag rather than in the default binary.
+
 ## Anthropic API client
 
 The `anthropic` provider adapter uses `net/http` and the shared SSE reader in `internal/ai/provider`; it adds no module. The official Go SDK ([anthropics/anthropic-sdk-go](https://github.com/anthropics/anthropic-sdk-go), MIT) was assessed and not adopted: the adapter needs one streaming endpoint, and a hand-written client keeps the request body, the byte-stable cache prefix, the opaque provider blocks and the credential scrubbing under review in one place, with no new transitive packages in the SBOM. Revisit if the adapter needs beta endpoints beyond `server-side-fallback`.

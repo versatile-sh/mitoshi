@@ -20,6 +20,7 @@ import { isFailed, newestFirst } from '../fleet/derive'
 import { useOverview } from '../overview/api'
 import { RunsTable } from '../runs/RunsTable'
 import { useRepoRuns } from '../trends/api'
+import { CiStats } from '../trends/CiStats'
 import { summarize, TREND_MIN_PCT, workflowStats } from '../trends/derive'
 import '../runs/runs.css'
 import { NothingInRange } from '../onboarding/empty'
@@ -142,6 +143,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           value={first ? '–' : usd(s.costUsd)}
           sub="estimated, list price"
         />
+        <CiStats runs={runs} loading={first} idPrefix="repo" stale={isError && data !== undefined} />
       </div>
       <div className="scope-panels">
         <Cell

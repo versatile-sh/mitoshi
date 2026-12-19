@@ -61,6 +61,8 @@ export type IconName =
   | 'filter'
   | 'chevron'
   | 'x-circle'
+  | 'spark'
+  | 'stop'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -224,6 +226,10 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M1.5 8h4M10.5 8h4" />
     </>
   ),
+  spark: (
+    <path d="M7 2.5l1.2 3.3 3.3 1.2-3.3 1.2L7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12.5 10.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" />
+  ),
+  stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
 }
 
 export type IconProps = { name: IconName; size?: number; label?: string; className?: string }

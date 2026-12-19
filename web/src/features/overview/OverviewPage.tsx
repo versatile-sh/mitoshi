@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { Cell, Page, Segmented, Skeleton, useFirstLoad } from '../../ui'
+import { ExportsBanner } from '../exports/ExportsBanner'
+import { useFleetRuns } from '../fleet/api'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestPipelines } from './Attention'
@@ -40,6 +42,8 @@ const Dashboard = () => {
   )
 }
 
+const FleetExports = () => <ExportsBanner runs={useFleetRuns().runs} />
+
 /** Fleet home: the aggregates of every followed repository, and a way into each one. */
 export const OverviewPage = () => {
   const { data: panels } = usePanelsQuery()
@@ -68,6 +72,7 @@ export const OverviewPage = () => {
       <div className="fit-body home">
         <div className="home-top">
           <SetupGuide />
+          {view === 'fleet' || !custom ? <FleetExports /> : null}
           {view === 'fleet' || !custom ? <Tiles /> : null}
         </div>
         {view === 'fleet' || !custom ? (

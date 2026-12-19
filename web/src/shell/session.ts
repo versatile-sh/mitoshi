@@ -2,7 +2,14 @@ import type { AppConfig } from '../model/types'
 
 export type ModeLabel = 'local' | 'team' | 'demo'
 
-export type Session = { name: string; mode: ModeLabel; isAdmin: boolean; signedIn: boolean }
+export type Session = {
+  name: string
+  mode: ModeLabel
+  isAdmin: boolean
+  signedIn: boolean
+  ai: boolean
+  adminAi: boolean
+}
 
 export const sessionOf = (c: AppConfig): Session => {
   const mode: ModeLabel = c.mode === 'server' ? 'team' : c.mode
@@ -21,6 +28,8 @@ export const sessionOf = (c: AppConfig): Session => {
     mode,
     isAdmin: mode === 'demo' || roles.includes('admin') || roles.includes('auditor'),
     signedIn: user !== null,
+    ai: c.features?.ai === true,
+    adminAi: c.features?.ai === true && roles.includes('admin'),
   }
 }
 

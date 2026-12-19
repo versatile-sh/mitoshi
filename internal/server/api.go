@@ -55,9 +55,15 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	if signedIn {
 		doc["features"] = featuresView{Features: ac.Features, AI: s.opt.AI.assistant()}
 		doc["dashboard"] = ac.Dashboard
+		if live, ok := s.settings.liveDashboard(); ok {
+			doc["dashboard"] = live
+		}
 		doc["sinks"] = maskSinks(ac.Sinks)
 		if s.opt.Retention != nil {
 			doc["retention"] = s.opt.Retention.view()
+		}
+		if x := s.exportsView(ac); x != nil {
+			doc["exports"] = x
 		}
 	}
 	writeJSON(w, http.StatusOK, doc)
@@ -190,13 +196,20 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
 		return
 	}
-	workflow, branch := q.Get("workflow"), q.Get("branch")
+	workflow, branch, ref := q.Get("workflow"), q.Get("branch"), q.Get("ref")
+	if ref != "" && !model.ValidRefClass(ref) {
+		writeProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
+		return
+	}
 	out := make([]model.RunSummary, 0, limit)
 	for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
 		if workflow != "" && !strings.EqualFold(rs.Workflow, workflow) {
 			continue
 		}
 		if branch != "" && rs.Branch != branch {
+			continue
+		}
+		if ref != "" && s.refOf(repo, rs) != ref {
 			continue
 		}
 		out = append(out, rs)
