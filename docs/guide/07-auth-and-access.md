@@ -4,19 +4,19 @@ This applies to `mitoshi server`. In local mode (`serve`, `watch`, `tui`) there 
 
 ## What exists today
 
-| Capability | Status |
+| Capability | How |
 |---|---|
-| Sign in with GitHub OAuth (`github.client_id`, `client_secret_env`, `session_key_env`) | Available |
-| OIDC provider sign-in with PKCE, then linking one GitHub login (`identity.provider: "oidc"`) | Available |
-| Roles from IdP groups and an allow/deny policy file (`policy_file`) | Available |
-| Access page showing the loaded roles and rules, read only | Available |
-| Audit log of sign-ins and repository reads (`GET /api/admin/audit`) | Available |
-| SCIM deprovision endpoint (`scim_token_env`) | Available |
-| GitHub device flow and `gh` token sign-in in local mode | In progress (issue #45) |
-| Provider presets and role bindings edited in the Access page | In progress (issue #45) |
-| Mirroring GitHub organization teams and repository permissions into roles | In progress (issue #45) |
+| Sign in with GitHub OAuth | `github.client_id`, `client_secret_env` and `session_key_env`; PKCE on the browser flow |
+| Several providers at once | `auth.providers`: `github`, any `oidc` issuer, or the presets `okta`, `keycloak`, `entra` and `google`. The login page lists one button each |
+| Roles from bindings | `auth.bindings` maps an IdP group, a GitHub team, a GitHub organization or a verified email domain to `viewer`, `maintainer`, `admin` or `auditor`, optionally per repository glob. No match means no access |
+| Roles and rules from a policy file | `policy_file`; an allow and deny engine on top of the roles |
+| Access page | **Settings, Access** lists providers, bindings and signed-in people, edits bindings (with `auth.bindings_file` they survive a restart) and runs a dry run for any identity |
+| Terminal sign-in | `mitoshi login --server <url>` runs the GitHub device flow through the team server |
+| Audit log | Sign-ins, denials, reads and administrative actions; see [audit and governance](../GOVERNANCE.md) |
+| SCIM deprovision endpoint | `scim_token_env`; ends the sessions of a removed person |
+| Shared sessions | `platform.mode: ha` keeps sessions in Postgres so a restart signs nobody out |
 
-The in-progress rows are not in the code of this branch. Do not rely on them.
+Provider fields, binding fields, session refresh and session lifetime are specified in [AUTH.md](../AUTH.md). The legacy single `identity` block below still works; it cannot be combined with `auth.providers`.
 
 ## How access is decided
 
@@ -24,7 +24,7 @@ A repository is served only when both checks pass on every request. GitHub must 
 
 ## Providers
 
-Any OpenID Connect issuer works. Configure it in the server config:
+Any OpenID Connect issuer works. The single-provider form below uses the `identity` block; for several providers or presets use `auth.providers` ([AUTH.md](../AUTH.md#providers)). Configure it in the server config:
 
 ```json
 {
@@ -75,6 +75,32 @@ A minimal `policy.json` that gives the group `engineering` maintainer access to 
 ```
 
 Any matching `deny` wins, otherwise the first matching `allow` decides, otherwise deny. Unknown fields are refused at load. The policy is read at start, so restart to change it. All rule fields, more examples and the bypass analysis are in [AUTHZ.md](../AUTHZ.md).
+
+## Role bindings
+
+A binding gives one role to everyone who matches one condition at one provider.
+
+```json
+{
+  "auth": {
+    "bindings": [
+      {"provider": "github", "github_org": "acme", "role": "viewer"},
+      {"provider": "okta", "group": "engineering", "role": "maintainer", "repos": "acme/*"}
+    ],
+    "bindings_file": "/var/lib/mitoshi/bindings.json"
+  }
+}
+```
+
+A person gets the roles of every matching binding, and GitHub read access is still required for each repository. Bindings are re-evaluated at most every 5 minutes, so a removed team member loses the session on the next request after that. Fields and rules: [AUTH.md](../AUTH.md#bindings).
+
+## Terminal sign-in
+
+```sh
+mitoshi login --server https://actions.example.org
+```
+
+The command runs the GitHub device flow through the server and saves a signed session under `$XDG_CONFIG_HOME/mitoshi/keyring/`. `mitoshi tui --server`, `analyze --server`, `token --server` and `logout --server` use it. It needs GitHub as a sign-in method of the server.
 
 ## Machines
 

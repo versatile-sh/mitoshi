@@ -88,8 +88,8 @@ Local mode needs nothing in your workflows and sends nothing to a Mitoshi server
 
 Mitoshi reads a run from one of two sources, and the view is the same.
 
-- **Polling.** `serve`, `watch` and `tui` poll the GitHub API; `analyze` and `mcp` read it once per call. The poller reads running runs every 3 s by default (`--fast`) and idle repositories every 15 s (`--slow`), uses ETags and handles rate limits. Nothing changes in your workflows.
-- **Webhooks.** The team server accepts `workflow_run`, `workflow_job` and `check_run` deliveries at `/api/webhook`, checks each by HMAC and refreshes the run it names, so it hears about a run without waiting for a poll.
+- **Polling.** `serve`, `watch` and `tui` poll the GitHub API; `analyze` and `mcp` read it once per call. The poller reads running runs every 3 s by default (`--fast`) and quiet repositories from 15 s (`--slow`), backing off while nothing changes, uses ETags and handles rate limits. A repository with no recent push sleeps (**Idle**) and one with no workflows is not polled (**No Actions**); see [data sources](22-data-sources.md). Nothing changes in your workflows.
+- **Webhooks.** The team server accepts `workflow_run`, `workflow_job` and `check_run` deliveries at `/api/webhook`, checks each by HMAC and refreshes the run it names, so it hears about a run without waiting for a poll. A local `serve` accepts the same deliveries when `MITOSHI_WEBHOOK_SECRET` is set ([data sources](22-data-sources.md)).
 - **Samples** arrive separately, from the sampler: through a check run, or pushed to a server with the job's OIDC token.
 
 Webhook delivery can fail. The `OPS001` detector reports a missing or failed delivery; without a GitHub App it is inferred from timing and marked `inferred`.

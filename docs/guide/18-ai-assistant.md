@@ -4,7 +4,7 @@ Mitoshi can host an assistant that answers questions about your pipelines with t
 
 ## Status
 
-The provider layer (Anthropic, any OpenAI-compatible endpoint, local servers such as Ollama or vLLM), the tool registry, redaction, the AI policy, the chat API and the chat panel in the portal are all in place. The panel and its Settings tab appear only while the operator switch is on; with it off, the portal loads none of their code. You can also call the chat API directly or use your own agent through the [MCP server](agents-and-mcp).
+The provider layer (Anthropic, any OpenAI-compatible endpoint, local servers such as Ollama or vLLM), the tool registry, redaction, the AI policy, the chat API and the chat panel in the portal are all in place. The panel and its Settings tab appear only while the operator switch is on; with it off, the portal loads none of their code. You can also call the chat API directly or use your own agent through the [MCP server](15-agents.md).
 
 ## The panel
 
@@ -54,7 +54,7 @@ To turn it off, remove the `ai` block or set `"enabled": false`; the providers a
 }
 ```
 
-For an air-gapped install, use `"kind": "openai_compat"` with `"locality": "private"` and the `base_url` of your local server.
+For an install with no internet access, use `"kind": "openai_compat"` with `"locality": "private"` and the `base_url` of your local server.
 
 ## Chat API
 

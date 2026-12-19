@@ -18,9 +18,11 @@ export const groups: Group[] = [
     entries: [
       { slug: 'what-is-mitoshi', source: 'docs/guide/01-what-is-mitoshi.md', description: 'What Mitoshi shows about a GitHub Actions run, what it does not do, and where each view comes from.' },
       { slug: 'quick-start-local', source: 'docs/guide/02-quick-start-local.md', title: 'Quick start (local)', description: 'Build the CLI, give it a token and follow your repository runs on 127.0.0.1:7788 in a few minutes.' },
+      { slug: 'quick-start-team', source: 'docs/guide/20-quick-start-team.md', title: 'Quick start (team)', description: 'Register a read-only GitHub App, fill the Docker Compose configuration and run one shared Mitoshi with Postgres, sign-in and webhooks.' },
       { slug: 'local-runs', source: 'docs/guide/05-local-runs.md', description: 'Run commands or a workflow job on your machine with mitoshi run and see them in the same portal.' },
       { slug: 'sampler', source: 'docs/guide/04-sampler-action.md', title: 'Add the sampler', description: 'Add the sampler action to a job to record CPU, memory, disk and processes by step, with the permissions it needs.' },
       { slug: 'troubleshooting', source: 'docs/guide/13-troubleshooting.md', description: 'Common first-run problems with tokens, empty dashboards and missing samples, and what to check.' },
+      { slug: 'faq', source: 'docs/guide/24-faq.md', title: 'FAQ', description: 'Short answers on workflow changes, GitHub permissions, idle repositories, history, agents, sign-in and upgrades, each with the page that holds the detail.' },
     ],
   },
   {
@@ -29,6 +31,10 @@ export const groups: Group[] = [
     entries: [
       { slug: 'portal', source: 'docs/guide/03-the-portal.md', description: 'A tour of the portal pages: pipelines, pull requests, a run, insights, failures, logs explorer and trends.' },
       { slug: 'detectors-and-diagnosis', source: 'docs/guide/09-detectors-and-diagnosis.md', description: 'The detector catalog, how findings are compared with an ideal, and how failed jobs become diagnoses.' },
+      { slug: 'alerting', source: 'docs/guide/21-alerting.md', description: 'The Alerting page: detector rules, notification sinks and thresholds, and the mitoshi.yaml keys behind each.' },
+      { slug: 'data-sources', source: 'docs/guide/22-data-sources.md', title: 'Data sources and integrations', description: 'Webhook, active, idle and no-Actions states per repository, what each costs the GitHub quota, and the Integrations page.' },
+      { slug: 'settings', source: 'docs/guide/23-settings.md', description: 'The Settings tabs, what each one changes and where the change is written.' },
+      { slug: 'export', source: 'docs/EXPORT.md', title: 'Export to Grafana and OTLP', description: 'Prometheus metrics, OTLP traces, incident sinks and the Grafana dashboard and alert rules.' },
       { slug: 'cli-tui-mcp', source: 'docs/guide/10-cli-tui-mcp.md', description: 'Every mitoshi command and flag, the terminal dashboard keys and the tools of the read-only MCP server.' },
       { slug: 'terminal-dashboard', source: 'docs/TUI.md', description: 'The screens and keys of mitoshi tui, the live terminal view of runs and findings.' },
     ],
@@ -41,33 +47,12 @@ export const groups: Group[] = [
     ],
   },
   {
-    id: 'deploy',
-    title: 'Deploy and operate',
-    entries: [
-      { slug: 'deploy', source: 'docs/DEPLOY.md', title: 'Deploy Mitoshi', description: 'Run Mitoshi locally, on one host with Postgres, or on Kubernetes with Helm, with configuration and prerequisites.' },
-      { slug: 'team-server', source: 'docs/guide/06-team-server.md', description: 'Run one shared Mitoshi for a team: webhooks, a read-only GitHub App, storage, sign-in and the audit log.' },
-    ],
-  },
-  {
     id: 'agents',
     title: 'Agents',
     entries: [
       { slug: 'agents-and-mcp', source: 'docs/guide/15-agents.md', description: 'The read-only MCP tools, how to register the server in Claude Code, Claude Desktop, Cursor and VS Code, the setup skill and the setup prompt.' },
       { slug: 'agent-task-guides', source: 'docs/guide/17-agent-task-guides.md', description: 'Follow a pull request check, find the critical path of a run and rebalance shards with the read-only MCP tools, with the calls, the answer shapes and when to stop.' },
       { slug: 'ai-assistant', source: 'docs/guide/18-ai-assistant.md', description: 'The optional assistant: off by default, the read-only tools it uses, untrusted log handling, and the operator and organization switches that turn it on.' },
-    ],
-  },
-  {
-    id: 'security',
-    title: 'Security',
-    entries: [
-      { slug: 'enterprise', source: 'docs/guide/19-enterprise.md', title: 'Mitoshi for enterprise', description: 'Identity, access, audit, retention, supply chain and deployment controls of the team server, each with where it is specified, and what is not claimed.' },
-      { slug: 'security-and-verification', source: 'docs/guide/12-security-and-verification.md', description: 'What Mitoshi reads and stores, how releases are verified and where to report a vulnerability.' },
-      { slug: 'auth-and-access', source: 'docs/guide/07-auth-and-access.md', description: 'How sign-in, single sign-on and repository access work in the team server.' },
-      { slug: 'authorization-model', source: 'docs/AUTHZ.md', description: 'Who may see which repository in the team server, how the policy is checked and the bypasses it blocks.' },
-      { slug: 'security-model', source: 'docs/SECURITY-MODEL.md', description: 'The data inventory, permissions per mode, token handling, tenant isolation, retention and the threat model.' },
-      { slug: 'governance', source: 'docs/GOVERNANCE.md', description: 'Audit log filters and export, the hash chain, retention sweeps, policy and the compliance page of the team server.' },
-      { slug: 'verify-a-release', source: 'docs/VERIFY.md', description: 'Check the checksums, signatures, provenance attestations and SBOMs of a Mitoshi release.' },
     ],
   },
   {
@@ -87,6 +72,33 @@ export const groups: Group[] = [
       { slug: 'contract', source: 'docs/CONTRACT.md', title: 'Contract', description: 'The packages, signatures, commands, HTTP API, sample transport and detectors of Mitoshi.' },
       { slug: 'diagnosis', source: 'docs/DIAGNOSIS.md', title: 'Logs and diagnosis', description: 'How a failed job log becomes a list of failures with a hint: endpoints, parsers, flaky marking and delivery issues.' },
       { slug: 'dependencies', source: 'docs/DEPENDENCIES.md', description: 'The reviewed direct dependencies of the application and how the release SBOMs cover the rest.' },
+      { slug: 'validation', source: 'docs/VALIDATION.md', description: 'The acceptance matrix of Mitoshi with light workloads, and how each row is checked.' },
+      { slug: 'end-to-end-kit', source: 'docs/E2E.md', title: 'End-to-end kit', description: 'Synthetic workflows that produce each case on purpose and a verifier that prints a pass or fail table.' },
+    ],
+  },
+  {
+    id: 'deploy',
+    title: 'Deploy and operate',
+    entries: [
+      { slug: 'deploy', source: 'docs/DEPLOY.md', title: 'Deploy Mitoshi', description: 'Run Mitoshi locally, on one host with Postgres, or on Kubernetes with Helm, with configuration and prerequisites.' },
+      { slug: 'team-server', source: 'docs/guide/06-team-server.md', description: 'Run one shared Mitoshi for a team: webhooks, a read-only GitHub App, storage, sign-in and the audit log.' },
+      { slug: 'upgrades', source: 'docs/DEPLOY.md', section: 'Upgrades', title: 'Upgrade Mitoshi', description: 'Back up, roll out the new image or binary, let the forward-only migrations run and check readiness.' },
+      { slug: 'backups', source: 'docs/DEPLOY.md', section: 'Backups', title: 'Backups', description: 'What to back up on a team server: Postgres, the audit table and a file store.' },
+    ],
+  },
+  {
+    id: 'security',
+    title: 'Security',
+    entries: [
+      { slug: 'enterprise', source: 'docs/guide/19-enterprise.md', title: 'Mitoshi for enterprise', description: 'Identity, access, audit, retention, supply chain and deployment controls of the team server, each with where it is specified, and what is not claimed.' },
+      { slug: 'security-and-verification', source: 'docs/guide/12-security-and-verification.md', description: 'What Mitoshi reads and stores, how releases are verified and where to report a vulnerability.' },
+      { slug: 'auth-and-access', source: 'docs/guide/07-auth-and-access.md', description: 'How sign-in, single sign-on and repository access work in the team server.' },
+      { slug: 'sign-in-providers-and-bindings', source: 'docs/AUTH.md', title: 'Sign-in providers and bindings', description: 'Providers and presets, role bindings, session refresh and lifetime, shared session state and terminal sign-in.' },
+      { slug: 'authorization-model', source: 'docs/AUTHZ.md', description: 'Who may see which repository in the team server, how the policy is checked and the bypasses it blocks.' },
+      { slug: 'security-model', source: 'docs/SECURITY-MODEL.md', description: 'The data inventory, permissions per mode, token handling, tenant isolation, retention and the threat model.' },
+      { slug: 'governance', source: 'docs/GOVERNANCE.md', description: 'Audit log filters and export, the hash chain, retention sweeps, policy and the compliance page of the team server.' },
+      { slug: 'verify-a-release', source: 'docs/VERIFY.md', description: 'Check the checksums, signatures, provenance attestations and SBOMs of a Mitoshi release.' },
+      { slug: 'homologation', source: 'docs/SECURITY-HOMOLOGATION.md', title: 'Security homologation checklist', description: 'A checklist of controls with the source check and the evidence each one needs, and what stays with the operator.' },
     ],
   },
   {
