@@ -1,0 +1,180 @@
+{
+  "currency": "USD",
+  "totals": {
+    "jobs": 6,
+    "minutes": 8,
+    "billable_minutes": 19,
+    "cost_micros": 128000,
+    "self_hosted_minutes": 3,
+    "self_hosted_cost_micros": 0
+  },
+  "repositories": [
+    {
+      "repo": "o/web",
+      "jobs": 3,
+      "minutes": 2,
+      "billable_minutes": 11,
+      "cost_micros": 84000,
+      "self_hosted_minutes": 3,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "repo": "o/api",
+      "jobs": 3,
+      "minutes": 6,
+      "billable_minutes": 8,
+      "cost_micros": 44000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    }
+  ],
+  "workflows": [
+    {
+      "repo": "o/web",
+      "workflow": "release.yml",
+      "jobs": 1,
+      "minutes": 1,
+      "billable_minutes": 10,
+      "cost_micros": 62000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "repo": "o/api",
+      "workflow": "ci.yml",
+      "jobs": 3,
+      "minutes": 6,
+      "billable_minutes": 8,
+      "cost_micros": 44000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "repo": "o/web",
+      "workflow": "ci.yml",
+      "jobs": 2,
+      "minutes": 1,
+      "billable_minutes": 1,
+      "cost_micros": 22000,
+      "self_hosted_minutes": 3,
+      "self_hosted_cost_micros": 0
+    }
+  ],
+  "runners": [
+    {
+      "runner": "macos",
+      "jobs": 1,
+      "minutes": 1,
+      "billable_minutes": 10,
+      "cost_micros": 62000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "runner": "linux",
+      "jobs": 2,
+      "minutes": 4,
+      "billable_minutes": 4,
+      "cost_micros": 24000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "runner": "linux-8-cores",
+      "jobs": 1,
+      "minutes": 1,
+      "billable_minutes": 1,
+      "cost_micros": 22000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "runner": "windows",
+      "jobs": 1,
+      "minutes": 2,
+      "billable_minutes": 4,
+      "cost_micros": 20000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "runner": "self-hosted",
+      "jobs": 1,
+      "minutes": 0,
+      "billable_minutes": 0,
+      "cost_micros": 0,
+      "self_hosted_minutes": 3,
+      "self_hosted_cost_micros": 0
+    }
+  ],
+  "trend": [
+    {
+      "day": "2026-12-01",
+      "jobs": 3,
+      "minutes": 4,
+      "billable_minutes": 6,
+      "cost_micros": 32000,
+      "self_hosted_minutes": 3,
+      "self_hosted_cost_micros": 0
+    },
+    {
+      "day": "2026-12-02",
+      "jobs": 3,
+      "minutes": 4,
+      "billable_minutes": 13,
+      "cost_micros": 96000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0
+    }
+  ],
+  "drivers": [
+    {
+      "repo": "o/web",
+      "workflow": "release.yml",
+      "job": "pack",
+      "jobs": 1,
+      "minutes": 1,
+      "billable_minutes": 10,
+      "cost_micros": 62000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "share_bps": 4843
+    },
+    {
+      "repo": "o/api",
+      "workflow": "ci.yml",
+      "job": "test",
+      "jobs": 2,
+      "minutes": 4,
+      "billable_minutes": 4,
+      "cost_micros": 24000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "share_bps": 1875
+    },
+    {
+      "repo": "o/web",
+      "workflow": "ci.yml",
+      "job": "lint",
+      "jobs": 2,
+      "minutes": 1,
+      "billable_minutes": 1,
+      "cost_micros": 22000,
+      "self_hosted_minutes": 3,
+      "self_hosted_cost_micros": 0,
+      "share_bps": 1718
+    },
+    {
+      "repo": "o/api",
+      "workflow": "ci.yml",
+      "job": "build",
+      "jobs": 1,
+      "minutes": 2,
+      "billable_minutes": 4,
+      "cost_micros": 20000,
+      "self_hosted_minutes": 0,
+      "self_hosted_cost_micros": 0,
+      "share_bps": 1562
+    }
+  ]
+}
