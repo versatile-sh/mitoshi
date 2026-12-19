@@ -307,9 +307,13 @@ func decodeFile(path string) (Config, error) {
 	if err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
 	}
+	return decodeNamed(filepath.Base(path), b)
+}
+
+func decodeNamed(name string, b []byte) (Config, error) {
 	var c Config
-	if isYAML(path) {
-		if err := config.DecodeStrict(filepath.Base(path), b, &c); err != nil {
+	if isYAML(name) {
+		if err := config.DecodeStrict(name, b, &c); err != nil {
 			return Config{}, err
 		}
 		return c, nil
@@ -320,6 +324,19 @@ func decodeFile(path string) (Config, error) {
 		return Config{}, fmt.Errorf("config: %w", err)
 	}
 	return c, nil
+}
+
+// ParseNamed decodes and validates a config document held in memory; name picks YAML or JSON by extension and prefixes errors.
+func ParseNamed(name string, b []byte) (Config, error) {
+	c, err := decodeNamed(name, b)
+	if err != nil {
+		return Config{}, err
+	}
+	out, err := c.finish()
+	if err != nil && isYAML(name) {
+		return Config{}, fmt.Errorf("%s: %w", name, err)
+	}
+	return out, err
 }
 
 func (c Config) validate() error {

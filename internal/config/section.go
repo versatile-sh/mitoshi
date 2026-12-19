@@ -14,6 +14,12 @@ import (
 // SaveSection merges values into the top-level mapping key of the YAML or JSON file at path, creating the file when missing.
 // check sees the whole result before it is written; a file that fails it is never replaced.
 func SaveSection(path, key string, values map[string]any, check func(name string, doc []byte) error) error {
+	return SaveKeys(path, map[string]any{key: values}, check)
+}
+
+// SaveKeys sets top-level keys of the YAML or JSON file at path: a map value is merged into the existing mapping, any other value replaces the key.
+// check sees the whole result before it is written; a file that fails it is never replaced.
+func SaveKeys(path string, keys map[string]any, check func(name string, doc []byte) error) error {
 	target := path
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		target = resolved
@@ -22,15 +28,15 @@ func SaveSection(path, key string, values map[string]any, check func(name string
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("config: %w", err)
 	}
-	merged, err := mergeSection(target, src, key, values)
+	merged, err := mergeKeys(target, src, keys)
 	if err != nil {
 		return err
 	}
 	var out []byte
 	if strings.EqualFold(filepath.Ext(target), ".json") {
-		out, err = editJSONSection(src, key, merged)
+		out, err = editJSONKeys(src, merged)
 	} else {
-		out, err = editYAMLSection(src, key, merged)
+		out, err = editYAMLKeys(src, merged)
 	}
 	if err != nil {
 		return err
@@ -43,35 +49,46 @@ func SaveSection(path, key string, values map[string]any, check func(name string
 	return writeAtomic(target, out)
 }
 
-func mergeSection(name string, src []byte, key string, values map[string]any) (map[string]any, error) {
-	merged := map[string]any{}
+func mergeKeys(name string, src []byte, keys map[string]any) (map[string]any, error) {
+	var doc map[string]any
 	if len(bytes.TrimSpace(src)) > 0 {
 		raw, err := ToJSON(src)
 		if err != nil {
 			return nil, fmt.Errorf("config: %s: %w", filepath.Base(name), err)
 		}
-		var doc map[string]any
 		if err := json.Unmarshal(raw, &doc); err != nil {
 			return nil, fmt.Errorf("config: %s: %w", filepath.Base(name), err)
 		}
-		if cur, ok := doc[key].(map[string]any); ok {
+	}
+	out := map[string]any{}
+	for k, v := range keys {
+		set, isMap := v.(map[string]any)
+		if !isMap {
+			out[k] = v
+			continue
+		}
+		merged := map[string]any{}
+		if cur, ok := doc[k].(map[string]any); ok {
 			merged = cur
 		}
+		for sk, sv := range set {
+			merged[sk] = sv
+		}
+		out[k] = merged
 	}
-	for k, v := range values {
-		merged[k] = v
-	}
-	return merged, nil
+	return out, nil
 }
 
-func editJSONSection(src []byte, key string, section map[string]any) ([]byte, error) {
+func editJSONKeys(src []byte, keys map[string]any) ([]byte, error) {
 	doc := map[string]any{}
 	if len(bytes.TrimSpace(src)) > 0 {
 		if err := json.Unmarshal(src, &doc); err != nil {
 			return nil, fmt.Errorf("config: %w", err)
 		}
 	}
-	doc[key] = section
+	for k, v := range keys {
+		doc[k] = v
+	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -82,7 +99,7 @@ func editJSONSection(src []byte, key string, section map[string]any) ([]byte, er
 	return buf.Bytes(), nil
 }
 
-func editYAMLSection(src []byte, key string, section map[string]any) ([]byte, error) {
+func editYAMLKeys(src []byte, keys map[string]any) ([]byte, error) {
 	text := strings.ReplaceAll(string(src), "\r\n", "\n")
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	if strings.TrimSpace(text) == "" {
@@ -97,21 +114,44 @@ func editYAMLSection(src []byte, key string, section map[string]any) ([]byte, er
 		}
 		break
 	}
-	keys := make([]string, 0, len(section))
-	for k := range section {
-		keys = append(keys, k)
+	order := make([]string, 0, len(keys))
+	for k := range keys {
+		order = append(order, k)
 	}
-	slices.Sort(keys)
-	body := []string{key + ":"}
-	for _, k := range keys {
-		v, err := scalarText(section[k])
+	slices.Sort(order)
+	for _, key := range order {
+		body, err := yamlBlock(key, keys[key])
 		if err != nil {
 			return nil, err
 		}
-		body = append(body, "  "+k+": "+v)
+		lines = replaceBlock(lines, key, body)
 	}
-	lines = replaceBlock(lines, key, body)
 	return []byte(strings.Join(lines, "\n") + "\n"), nil
+}
+
+func yamlBlock(key string, v any) ([]string, error) {
+	section, isMap := v.(map[string]any)
+	if !isMap {
+		text, err := scalarText(v)
+		if err != nil {
+			return nil, err
+		}
+		return []string{key + ": " + text}, nil
+	}
+	names := make([]string, 0, len(section))
+	for k := range section {
+		names = append(names, k)
+	}
+	slices.Sort(names)
+	body := []string{key + ":"}
+	for _, k := range names {
+		text, err := scalarText(section[k])
+		if err != nil {
+			return nil, err
+		}
+		body = append(body, "  "+k+": "+text)
+	}
+	return body, nil
 }
 
 func scalarText(v any) (string, error) {

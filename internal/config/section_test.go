@@ -59,3 +59,18 @@ func TestSaveSectionCreatesFile(t *testing.T) {
 		t.Fatalf("got %s", b)
 	}
 }
+
+func TestSaveKeysSetsScalarAndSection(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "server.yaml")
+	if err := os.WriteFile(p, []byte("public_url: https://m.example.org\nsession_key_file: \"/old\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SaveKeys(p, map[string]any{"session_key_file": "/new", "github": map[string]any{"app_id": int64(3)}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(p)
+	got := string(b)
+	if !strings.Contains(got, "session_key_file: \"/new\"") || strings.Contains(got, "/old") || !strings.Contains(got, "github:\n  app_id: 3") {
+		t.Fatalf("got\n%s", got)
+	}
+}

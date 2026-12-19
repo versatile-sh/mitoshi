@@ -666,7 +666,13 @@ func teamSource(ctx context.Context, cfg srvconfig.Config) (*rotating, error) {
 		if err != nil {
 			return nil, fmt.Errorf("github app key: %w", err)
 		}
-		app := &github.AppTokens{AppID: g.AppID, PrivateKeyPEM: pem, InstallationID: g.InstallationID, APIURL: g.APIURL}
+		install := g.InstallationID
+		if install == 0 {
+			if install, err = installationOfOrg(ctx, g, pem, cfg.Org); err != nil {
+				return nil, err
+			}
+		}
+		app := &github.AppTokens{AppID: g.AppID, PrivateKeyPEM: pem, InstallationID: install, APIURL: g.APIURL}
 		return &rotating{token: app.Token, apiURL: g.APIURL, app: app}, nil
 	}
 	t, err := github.Token(ctx)
@@ -674,6 +680,21 @@ func teamSource(ctx context.Context, cfg srvconfig.Config) (*rotating, error) {
 		return nil, fmt.Errorf("no GitHub App configured and no token found")
 	}
 	return &rotating{token: func(context.Context) (string, error) { return t, nil }, apiURL: g.APIURL}, nil
+}
+
+func installationOfOrg(ctx context.Context, g srvconfig.GitHubConfig, pem []byte, orgs []string) (int64, error) {
+	if len(orgs) == 0 {
+		return 0, errors.New("github.installation_id is not set and no org names where the app is installed")
+	}
+	tokens, err := github.NewOrgTokens(github.AppCredentials{AppID: g.AppID, PrivateKeyPEM: pem}, g.APIURL)
+	if err != nil {
+		return 0, err
+	}
+	id, err := tokens.InstallationOf(ctx, strings.ToLower(orgs[0]))
+	if errors.Is(err, github.ErrNoInstallation) {
+		return 0, fmt.Errorf("the GitHub App is not installed on %s: install it on the organization, then restart", orgs[0])
+	}
+	return id, err
 }
 
 type sharedRotating struct {
