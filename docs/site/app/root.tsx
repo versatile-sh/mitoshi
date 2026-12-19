@@ -32,7 +32,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="flex flex-col min-h-screen">
         <SkipLink />
-        <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }}>
+        <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ disableTransitionOnChange: false }}>
           {children}
         </RootProvider>
         <ScrollRestoration />
