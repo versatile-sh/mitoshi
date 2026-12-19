@@ -164,6 +164,11 @@ func MainAccess(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	cfg, err := srvconfig.LoadConfig(*path)
+	if err != nil && firstRun(*path) {
+		say(stderr, "mitoshi:", err)
+		say(stderr, "mitoshi: this config has no GitHub App or OAuth client yet; run `mitoshi server --config "+*path+" --setup` first")
+		return 2
+	}
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2

@@ -26,9 +26,10 @@ USAGE
 }
 
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
-  green=$(printf '\033[32m') red=$(printf '\033[31m') dim=$(printf '\033[2m') bold=$(printf '\033[1m') reset=$(printf '\033[0m')
+  green=$(printf '\033[32m') yellow=$(printf '\033[33m') red=$(printf '\033[31m') dim=$(printf '\033[2m') bold=$(printf '\033[1m') reset=$(printf '\033[0m')
 else
   green=''
+  yellow=''
   red=''
   dim=''
   bold=''
@@ -37,6 +38,7 @@ fi
 
 step() { printf '%s->%s %s\n' "$bold" "$reset" "$*"; }
 ok() { printf '%sok%s %s\n' "$green" "$reset" "$*"; }
+warn() { printf '%s%swarning%s %s\n' "$bold" "$yellow" "$reset" "$*" >&2; }
 note() { printf '%s%s%s\n' "$dim" "$*" "$reset"; }
 die() {
   printf '%serror%s %s\n' "$red" "$reset" "$*" >&2
@@ -79,7 +81,9 @@ from_source() {
   step "$reason; building the main branch from source with go install"
   mkdir -p "$dir" 2>/dev/null || die "cannot create $dir; pick a directory you own with -b <dir>"
   GOBIN=$dir go install "github.com/$repo/cmd/mitoshi@main" || die "go install failed"
-  ok "installed mitoshi to $shown (built from main: no dashboard, not a release, nothing was checksum-verified)"
+  ok "installed mitoshi to $shown (built from main: not a release, nothing was checksum-verified)"
+  warn "this binary has NO embedded dashboard: mitoshi serve will not show a web UI."
+  warn "analyze, run, tui and mcp work. For the dashboard, build from a checkout: see docs/guide/02-quick-start-local.md (cd web && pnpm install --frozen-lockfile && pnpm build, then go build ./cmd/mitoshi)."
 }
 
 finish() {

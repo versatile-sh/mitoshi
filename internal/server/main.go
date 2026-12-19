@@ -200,7 +200,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}
 	if err != nil {
 		if len(f.repos) > 0 {
-			say(stderr, "mitoshi: no GitHub token found; set MITOSHI_TOKEN or run gh auth login")
+			say(stderr, "mitoshi: no GitHub token found; "+github.NoTokenHint)
 			return 1
 		}
 		token = ""

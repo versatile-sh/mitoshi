@@ -19,7 +19,7 @@ It reads GitHub with the same token as the other commands: `MITOSHI_TOKEN`, `GH_
 | `get_findings` | `url`, `min_severity` (`info`, `low`, `medium`, `high`, `critical`) | Only the findings at or above the severity |
 | `compare_runs` | `url_a`, `url_b` | The duration of every job and step in both runs, matched by name, with the delta in seconds and percent |
 
-The HTTP endpoint of a server (`POST /mcp`) adds six read-only tools that read the data the server holds:
+The HTTP endpoint of a server (`POST /mcp`) adds ten read-only tools that read the data the server holds:
 
 | Tool | Input | Returns |
 |---|---|---|

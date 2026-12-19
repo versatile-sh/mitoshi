@@ -48,8 +48,17 @@ func runSetup(ctx context.Context, path string, explicit bool, stderr io.Writer)
 		say(stderr, "mitoshi:", err)
 		return 1
 	}
+	if !explicit {
+		say(stderr, "mitoshi: no GitHub App or OAuth client is configured; running in setup mode")
+	}
 	say(stderr, "mitoshi: first-run setup listening on", ln.Addr().String())
 	say(stderr, "mitoshi: open this one-time URL (valid for one hour) to create the GitHub App:", flow.SetupURL())
+	scheme := "http"
+	if cfg.TLSCert != "" {
+		scheme = "https"
+	}
+	say(stderr, "mitoshi: the same page on the local listen address:", flow.LocalURL(scheme, ln.Addr().String()))
+	say(stderr, "mitoshi: the public URL works only once a proxy forwards it to the local listen address")
 	if err := serveHTTP(ctx, flow.Handler(), ln, cfg.TLSCert, cfg.TLSKey, nil); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
