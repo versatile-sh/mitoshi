@@ -12,7 +12,7 @@ func (c Config) policySource() (string, error) {
 	case c.Policy != nil && c.PolicyFile != "":
 		return "", errors.New("config: set either policy or policy_file, not both")
 	case c.Policy != nil:
-		return inlinePolicy, c.Policy.validate()
+		return inlinePolicy, c.Policy.Validate()
 	}
 	return c.PolicyFile, nil
 }
@@ -22,7 +22,7 @@ func (c Config) LoadedPolicy() (*Policy, error) {
 	if c.Policy != nil {
 		p := *c.Policy
 		p.Rules = slices.Clone(c.Policy.Rules)
-		p.normalize()
+		p.Normalize()
 		return &p, nil
 	}
 	if c.PolicyFile == "" {

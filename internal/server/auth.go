@@ -604,7 +604,7 @@ func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Req
 		cap: minTime(now.Add(a.ttl()), ident.AuthTime.Add(idpMaxAge)), exp: now.Add(oauthTTL),
 	}
 	if a.Bindings != nil {
-		if s.grants = a.resolveGrants(s); len(s.grants) == 0 && !a.Bindings.needsGitHub(id) {
+		if s.grants = a.resolveGrants(s); len(s.grants) == 0 && !a.Bindings.NeedsGitHub(id) {
 			return ident.Subject, errNoAccess
 		}
 	}

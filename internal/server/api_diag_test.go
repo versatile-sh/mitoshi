@@ -251,7 +251,7 @@ func TestLogsNeedASourceThatServesThem(t *testing.T) {
 func TestLogsThroughTheLocalSourceMux(t *testing.T) {
 	t.Parallel()
 	fake := newDiagFake()
-	h := diagServer(t, nil, func(s *Server) { s.deps.Source = sourceMux{local: nil, remote: fake} })
+	h := diagServer(t, nil, func(s *Server) { s.deps.Source = sourceMux{Local: nil, Remote: fake} })
 	if rec := do(h, http.MethodGet, "/api/run/logs?repo=o/r&id=1&job=10", nil); rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 	}

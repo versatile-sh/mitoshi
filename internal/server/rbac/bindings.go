@@ -1,4 +1,4 @@
-package server
+package rbac
 
 import (
 	"bytes"
@@ -86,10 +86,10 @@ func (b Binding) conditions() int {
 }
 
 func (b Binding) validate() error {
-	if !providerID.MatchString(b.Provider) {
+	if !ProviderID.MatchString(b.Provider) {
 		return fmt.Errorf("binding: provider %q is not a valid provider id", b.Provider)
 	}
-	if _, ok := roleActions[b.Role]; !ok {
+	if _, ok := RoleActions[b.Role]; !ok {
 		return fmt.Errorf("binding: unknown role %q", b.Role)
 	}
 	if b.conditions() != 1 {
@@ -217,7 +217,7 @@ func BindingsPolicy() *Policy {
 	for _, role := range []string{"viewer", "maintainer", "admin", "auditor"} {
 		p.Rules = append(p.Rules, Rule{ID: "binding-" + role, Effect: "allow", Subject: SubjectMatch{Roles: []string{role}}})
 	}
-	p.normalize()
+	p.Normalize()
 	return p
 }
 
@@ -236,7 +236,8 @@ type bindingsFile struct {
 	Bindings []Binding `json:"bindings"`
 }
 
-func validateBindings(list []Binding) error {
+// ValidateBindings checks a binding list against the size and shape limits.
+func ValidateBindings(list []Binding) error {
 	if len(list) > maxBindings {
 		return fmt.Errorf("binding: at most %d bindings", maxBindings)
 	}
@@ -271,7 +272,7 @@ func ValidateBindingsDocument(_ string, body []byte) error {
 	if err != nil {
 		return fmt.Errorf("bindings: %w", err)
 	}
-	return validateBindings(list)
+	return ValidateBindings(list)
 }
 
 // NewBindingStore validates initial and, when path names an existing file, loads the edited list from it instead.
@@ -303,7 +304,7 @@ func newBindingStore(ctx context.Context, initial []Binding, backend settings.St
 			s.version = rec.Version
 		}
 	}
-	if err := validateBindings(list); err != nil {
+	if err := ValidateBindings(list); err != nil {
 		return nil, err
 	}
 	s.list = slices.Clone(list)
@@ -340,7 +341,7 @@ func (s *BindingStore) reload(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := validateBindings(list); err != nil {
+	if err := ValidateBindings(list); err != nil {
 		return err
 	}
 	s.mu.Lock()
@@ -373,7 +374,8 @@ func (s *BindingStore) Gen() uint64 {
 	return s.gen
 }
 
-func (s *BindingStore) needsGitHub(provider string) bool {
+// NeedsGitHub reports whether any binding for provider relies on a GitHub team or org.
+func (s *BindingStore) NeedsGitHub(provider string) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return slices.ContainsFunc(s.list, func(b Binding) bool {
@@ -396,7 +398,7 @@ func (s *BindingStore) Replace(list []Binding) error {
 // Edit validates and installs list as the next version; expected is the version the editor saw, or -1 for the current one.
 // A stale expected version is settings.ErrConflict; audit runs before the edit commits and an error from it abandons the edit.
 func (s *BindingStore) Edit(ctx context.Context, list []Binding, expected int, actor string, audit func(before, after settings.Record) error) (int, error) {
-	if err := validateBindings(list); err != nil {
+	if err := ValidateBindings(list); err != nil {
 		return 0, err
 	}
 	list = slices.Clone(list)
@@ -457,7 +459,7 @@ func (s *BindingStore) Watch(ctx context.Context, notify state.Notifier, onErr f
 		})
 		defer stop()
 	}
-	t := time.NewTicker(settingsCheckEvery)
+	t := time.NewTicker(SettingsCheckEvery)
 	defer t.Stop()
 	for {
 		select {
@@ -466,7 +468,7 @@ func (s *BindingStore) Watch(ctx context.Context, notify state.Notifier, onErr f
 		case <-wake:
 		case <-t.C:
 		}
-		rctx, cancel := context.WithTimeout(ctx, settingsKeyTimeout)
+		rctx, cancel := context.WithTimeout(ctx, SettingsKeyTimeout)
 		if err := s.Reload(rctx); err != nil && onErr != nil {
 			onErr(err)
 		}

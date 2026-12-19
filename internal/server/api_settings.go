@@ -10,6 +10,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
+	"github.com/versatile-sh/mitoshi/internal/server/retention"
 )
 
 const maxSettingsBody = 64 << 10
@@ -74,9 +75,9 @@ type cacheView struct {
 }
 
 type dataView struct {
-	Store     storeView      `json:"store"`
-	Retention *retentionView `json:"retention"`
-	Caches    []cacheView    `json:"caches"`
+	Store     storeView       `json:"store"`
+	Retention *retention.View `json:"retention"`
+	Caches    []cacheView     `json:"caches"`
 }
 
 type githubTokenView struct {

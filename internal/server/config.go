@@ -224,7 +224,7 @@ func ParseConfig(r io.Reader) (Config, error) {
 	if len(c.Identity.Scopes) == 0 {
 		c.Identity.Scopes = []string{"openid", "email", "profile"}
 	}
-	c.Retention = c.Retention.withDefaults(c.RetentionDays)
+	c.Retention = c.Retention.WithDefaults(c.RetentionDays.Analyses, c.RetentionDays.Samples)
 	if c.OIDC.Issuer == "" {
 		c.OIDC.Issuer = defaultIssuer
 	}
@@ -311,7 +311,7 @@ func (c Config) validate() error {
 	if err := c.Identity.validate(policySource != "" || c.Auth.enforced()); err != nil {
 		return err
 	}
-	if err := c.Retention.validate(); err != nil {
+	if err := c.Retention.Validate(); err != nil {
 		return err
 	}
 	if err := c.Session.validate(); err != nil {
