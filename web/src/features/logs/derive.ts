@@ -1,7 +1,9 @@
 import type { Variables } from '../../app/variables'
+import { getPrefs, localeOf } from '../../lib/prefs'
 import { pad } from '../../model/read'
+import { bucketSize, bucketTitle, dayLabel, floorTo, MINUTE, zoneOffset } from '../trends/chartKit'
 import { fields, parseQuery, type Field, type Term } from './query'
-import type { HistogramBucket, LogLine } from './types'
+import type { FacetCount, HistogramBucket, LogLine } from './types'
 
 const lower = (s: string): string => s.toLowerCase()
 
@@ -43,6 +45,20 @@ export const narrowByVariables = (lines: LogLine[], v: Variables): LogLine[] =>
 
 export type FacetValue = { value: string; count: number }
 
+export const FACET_LIMIT = 10
+
+export const FACET_TOP = 5
+
+/** Splits the values of one field into the ones shown and how many stay behind the "show more" control. */
+export const splitFacet = (
+  values: FacetCount[],
+  expanded: boolean,
+  top = FACET_TOP,
+): { shown: FacetCount[]; more: number } => {
+  const more = Math.max(0, values.length - top)
+  return { shown: expanded ? values : values.slice(0, top), more }
+}
+
 export const facetFields = fields.filter((f): f is Exclude<Field, 'run'> => f !== 'run')
 
 export const facetValues = (lines: LogLine[], field: Field, limit: number): FacetValue[] => {
@@ -79,6 +95,41 @@ export const bucketize = (lines: LogLine[], from: number, to: number, count: num
   return buckets
 }
 
+const roundFrame = (
+  from: number,
+  to: number,
+  zone: string,
+): { start: number; size: number; count: number } => {
+  const size = bucketSize(Math.max(1, to - from))
+  const start = floorTo(from, size, zone)
+  return { start, size, count: Math.max(1, Math.ceil((to - start) / size)) }
+}
+
+/** Buckets of a round width over [from, to]: the smallest step that keeps at most 48 buckets, the first one starting on a wall-clock boundary of `zone`. */
+export const bucketsOver = (lines: LogLine[], from: number, to: number, zone: string): Bucket[] => {
+  const { start, size, count } = roundFrame(from, to, zone)
+  return bucketize(lines, start, start + count * size, count)
+}
+
+/** Moves server buckets onto the round buckets of [from, to], each into the one that holds its midpoint, so totals and errors are kept exactly. */
+export const rebin = (served: Bucket[], from: number, to: number, zone: string): Bucket[] => {
+  const { start, size, count } = roundFrame(from, to, zone)
+  const out: Bucket[] = Array.from({ length: count }, (_, i) => ({
+    from: start + i * size,
+    to: start + (i + 1) * size,
+    total: 0,
+    errors: 0,
+  }))
+  for (const s of served) {
+    const at = Math.min(count - 1, Math.max(0, Math.floor(((s.from + s.to) / 2 - start) / size)))
+    const b = out[at]
+    if (!b) continue
+    b.total += s.total
+    b.errors += s.errors
+  }
+  return out
+}
+
 export const extent = (lines: LogLine[]): { from: number; to: number } => {
   const times = lines.map((l) => Date.parse(l.t))
   const from = Math.min(...times)
@@ -93,9 +144,50 @@ export const firstLine = (text: string): { head: string; more: number } => {
   return { head: rows[0] ?? '', more: rows.length - 1 }
 }
 
-export const timeOfDay = (ms: number, seconds: boolean): string => {
-  const d = new Date(ms)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}${seconds ? `:${pad(d.getSeconds())}` : ''}`
+/** The clock time of a moment in the timezone of the preferences, or in `zone` when given. */
+export const timeOfDay = (ms: number, seconds: boolean, zone = getPrefs().timezone): string => {
+  const d = new Date(ms + zoneOffset(ms, zone))
+  return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}${seconds ? `:${pad(d.getUTCSeconds())}` : ''}`
+}
+
+/** Counts the way the number preferences write them. */
+export const formatCount = (n: number): string => n.toLocaleString(localeOf(getPrefs()))
+
+const noun = (n: number, one: string, many: string): string => `${formatCount(n)} ${n === 1 ? one : many}`
+
+export const linesLabel = (n: number): string => noun(n, 'line', 'lines')
+
+export const errorsLabel = (n: number): string => noun(n, 'error', 'errors')
+
+/** A y-axis tick of a count: from a thousand up it is written with a k. */
+export const countTick = (n: number): string => (n >= 1000 ? `${Number((n / 1000).toFixed(1))}k` : String(n))
+
+/** The width of a bucket in words: seconds, minutes, hours or days. */
+export const spanLabel = (ms: number): string => {
+  const secs = Math.max(1, Math.round(ms / 1000))
+  if (secs < 60) return `${secs} s`
+  const mins = Math.round(secs / 60)
+  if (mins < 60 || mins % 60 !== 0) return mins < 1440 ? `${mins} min` : `${Math.round(mins / 60)} h`
+  const hours = mins / 60
+  return hours % 24 === 0 ? `${hours / 24} d` : `${hours} h`
+}
+
+/** When a bucket starts and ends: a day for day buckets, otherwise the day and the clock span, with seconds under a minute. */
+export const bucketRange = (b: Bucket, zone = getPrefs().timezone): string => {
+  const size = b.to - b.from
+  return size >= MINUTE
+    ? bucketTitle(b.from, b.to, size, zone)
+    : `${dayLabel(b.from, zone)}, ${timeOfDay(b.from, true, zone)} to ${timeOfDay(b.to, true, zone)}`
+}
+
+/** What a screen reader hears for one bucket. */
+export const bucketSpoken = (b: Bucket, zone = getPrefs().timezone): string =>
+  `${bucketRange(b, zone)}: ${linesLabel(b.total)}, ${errorsLabel(b.errors)}`
+
+/** The line under the Lines list: how many are on screen, how many were loaded and how many match in all. */
+export const shownLabel = (shown: number, loaded: number, total: number): string => {
+  const head = `Showing ${formatCount(Math.min(shown, loaded))} of ${linesLabel(loaded)} loaded`
+  return total > loaded ? `${head}, ${formatCount(total)} match in all` : head
 }
 
 /** Turns the server histogram into the buckets the chart draws; the last bucket is as wide as the one before. */
