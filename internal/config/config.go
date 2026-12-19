@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -64,6 +65,25 @@ const MaxPollS = 3600
 // MaxFollowed is the most repositories a file may list under repos.
 const MaxFollowed = 200
 
+// MaxArtifactGlobs is the most patterns a file may list under tests.artifact_globs.
+const MaxArtifactGlobs = 16
+
+// DefaultArtifactGlobs are the artifact name patterns read as JUnit test reports when a file sets none.
+var DefaultArtifactGlobs = []string{"*junit*", "*test-results*"}
+
+// Tests configures per-test reports read from run artifacts.
+type Tests struct {
+	ArtifactGlobs []string
+}
+
+// TestArtifactGlobs returns the artifact name patterns to read as JUnit reports; a nil receiver gives the defaults.
+func (c *Config) TestArtifactGlobs() []string {
+	if c == nil || len(c.Tests.ArtifactGlobs) == 0 {
+		return DefaultArtifactGlobs
+	}
+	return c.Tests.ArtifactGlobs
+}
+
 // External declares one external detector program.
 type External struct {
 	Exec string
@@ -85,6 +105,7 @@ type Config struct {
 	Dashboard  Dashboard
 	Features   Features
 	CostPrices map[string]float64
+	Tests      Tests
 
 	extra []model.Detector
 }
@@ -303,7 +324,7 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling")
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests")
 	if p, ok := f["cost"]; ok {
 		d.cost(p, c)
 	}
@@ -337,6 +358,33 @@ func (d *decoder) top(root *node, c *Config) {
 	if p, ok := f["features"]; ok {
 		d.features(p, c)
 	}
+	if p, ok := f["tests"]; ok {
+		d.tests(p, c)
+	}
+}
+
+func (d *decoder) tests(p pair, c *Config) {
+	f := d.fields(p.val, "tests", "artifact_globs")
+	gp, ok := f["artifact_globs"]
+	if !ok {
+		return
+	}
+	globs := d.texts(gp, "tests.artifact_globs")
+	if len(globs) > MaxArtifactGlobs {
+		d.fail(gp.line, "tests.artifact_globs lists at most %d patterns", MaxArtifactGlobs)
+		return
+	}
+	for _, g := range globs {
+		if g == "" || len(g) > 128 {
+			d.fail(gp.line, "tests.artifact_globs patterns must hold 1 to 128 characters")
+			return
+		}
+		if _, err := path.Match(g, ""); err != nil {
+			d.fail(gp.line, "tests.artifact_globs: %q is not a valid pattern", g)
+			return
+		}
+	}
+	c.Tests.ArtifactGlobs = globs
 }
 
 func (d *decoder) cost(p pair, c *Config) {

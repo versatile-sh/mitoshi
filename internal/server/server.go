@@ -219,6 +219,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/logs", s.handleLogSearch)
 	mux.HandleFunc("GET /api/findings", s.handleFindings)
 	mux.HandleFunc("GET /api/stats", s.handleStats)
+	mux.HandleFunc("GET /api/tests", s.handleTests)
 	mux.HandleFunc("GET /api/prs", s.handlePRs)
 	mux.HandleFunc("GET /api/pr", s.handlePR)
 	mux.HandleFunc("GET /api/run/graph", s.handleGraph)

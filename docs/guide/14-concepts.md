@@ -59,6 +59,12 @@ A run is **flaky** here when it is a rerun (attempt above 1) that ended in succe
 
 These figures read the runs the server holds, which are the newest runs of each repository, so each panel states how many runs it counted. A low count is a reason to read the rate cautiously, not evidence that nothing is flaky.
 
+## Test ranking from JUnit reports
+
+The Tests section of Insights ranks single tests. Mitoshi reads them from the JUnit XML your tests already write: upload the report with `actions/upload-artifact` under a name that contains `junit` or `test-results` (for example `name: junit-results`), or set your own patterns with `tests.artifact_globs` ([CONFIG.md](../CONFIG.md#tests)). For each scanned run it lists the run's artifacts, downloads only the matching ones (at most 20 MiB each, never extracted to disk) and keeps the parsed cases in the cache by artifact ID, so a report is downloaded once.
+
+The tables show the slowest tests by the 95th percentile of their duration, the tests that failed in most runs, and the flaky ones. A test is **flaky** when its report records a retry that passed (`flakyFailure`, `flakyError`), when the same case appears failed and then passed in one report, or when it failed in one run and passed in another run of the same commit and workflow. Each table says how many runs had a report; runs without one are counted, not guessed. Reports uploaded by `mitoshi run` are not read yet.
+
 ## Repository scope and fleet scope
 
 Every page follows the repositories chosen in the top bar of the [portal](03-the-portal.md). Choosing one repository is **repository scope**: pipelines, pull requests and findings of that repository. Choosing several, or all, is **fleet scope**: the same pages across every followed repository, with the Repositories page ranking them by health.
