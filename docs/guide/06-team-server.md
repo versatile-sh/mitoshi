@@ -96,7 +96,7 @@ steps:
 
 ## Backups and upgrades
 
-Postgres is the only state: run `pg_dump -Fc` on a schedule. To upgrade, back up, roll out the new image or binary (migrations run at start) and check `/healthz`. Details are in [DEPLOY.md](../DEPLOY.md).
+Postgres holds the state: run `mitoshi backup` on a schedule (a dump, the blob directory and a manifest), and `mitoshi restore` into an empty database, which applies migrations and verifies the audit chain. To upgrade, back up, roll out the new image or binary (migrations run at start) and check `/healthz`. The runbook, with RPO, RTO and a quarterly drill, is in [DEPLOY.md](../DEPLOY.md#backup-and-restore).
 
 ## Repository discovery
 
