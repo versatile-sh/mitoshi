@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +11,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
@@ -105,5 +108,85 @@ func TestTimingsFollowTheCallersOwnGitHubReadAccess(t *testing.T) {
 	bc := login(t, blind.authFixture, blind.h)
 	if code := do(blind.h, http.MethodGet, "/api/tests/timings?repo=o/web", govWrite(bc, "")).Code; code != http.StatusNotFound {
 		t.Fatalf("no github read = %d", code)
+	}
+}
+
+func timingsOIDCServer(t *testing.T, js *jwksServer) (http.Handler, *fakeStore) {
+	t.Helper()
+	f := newAuthFixture(t)
+	st := &fakeStore{}
+	v := &oidc.OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
+	policy := rbac.BindingsPolicy()
+	s := newTestServer(t, newFakeHub(), st, Options{
+		Mode: core.ModeServer, Auth: f.auth, OIDC: v, Repos: []string{"o/*"}, SecureCookies: true, Policy: policy,
+		Authz: &guard.PolicyAuthorizer{Auth: f.auth, Policy: policy},
+	})
+	return s.Handler(), st
+}
+
+func getBearer(h http.Handler, target, token string) *httptest.ResponseRecorder {
+	return do(h, http.MethodGet, target, func(r *http.Request) {
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+	})
+}
+
+func TestTimingsAcceptTheJobOIDCTokenOfThatRepositoryOnly(t *testing.T) {
+	t.Parallel()
+	a, _ := testKeys(t)
+	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
+	h, st := timingsOIDCServer(t, js)
+	base := goodClaims(js.URL)
+	good := mint(t, a, "kid-a", base)
+	for name, tc := range map[string]struct {
+		token, target string
+		code          int
+	}{
+		"valid token for the repository": {good, "/api/tests/timings?repo=o/r", http.StatusOK},
+		"token of another repository":    {good, "/api/tests/timings?repo=o/other", http.StatusNotFound},
+		"repository case differs":        {good, "/api/tests/timings?repo=O/R", http.StatusOK},
+		"token for a repo off the list":  {mint(t, a, "kid-a", with(base, "repository", "evil/r")), "/api/tests/timings?repo=evil/r", http.StatusNotFound},
+		"wrong audience":                 {mint(t, a, "kid-a", with(base, "aud", "other")), "/api/tests/timings?repo=o/r", http.StatusUnauthorized},
+		"expired":                        {mint(t, a, "kid-a", with(base, "exp", oidcNow.Add(-time.Hour).Unix())), "/api/tests/timings?repo=o/r", http.StatusUnauthorized},
+		"garbage token":                  {"not.a.jwt", "/api/tests/timings?repo=o/r", http.StatusUnauthorized},
+		"no credential":                  {"", "/api/tests/timings?repo=o/r", http.StatusUnauthorized},
+	} {
+		if code := getBearer(h, tc.target, tc.token).Code; code != tc.code {
+			t.Errorf("%s: %d, want %d", name, code, tc.code)
+		}
+	}
+	if code := getBearer(h, "/api/tests?repo=o/r", good).Code; code != http.StatusUnauthorized {
+		t.Errorf("the token must open nothing but the timings: %d", code)
+	}
+	rec := getBearer(h, "/api/tests/timings?repo=o/r", good)
+	if !strings.Contains(rec.Body.String(), `"schema": 2`) {
+		t.Fatalf("body = %s", rec.Body)
+	}
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	var audited bool
+	for _, e := range st.audits {
+		audited = audited || (e.Action == "timings.oidc" && e.Target == "o/r" && e.Actor == "github-actions/o/r")
+	}
+	if !audited {
+		t.Fatalf("no timings.oidc audit row: %+v", st.audits)
+	}
+}
+
+func TestTimingsOIDCIsRateLimitedPerRepository(t *testing.T) {
+	t.Parallel()
+	a, _ := testKeys(t)
+	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
+	h, _ := timingsOIDCServer(t, js)
+	good := mint(t, a, "kid-a", goodClaims(js.URL))
+	limited := 0
+	for range 40 {
+		if getBearer(h, "/api/tests/timings?repo=o/r", good).Code == http.StatusTooManyRequests {
+			limited++
+		}
+	}
+	if limited == 0 {
+		t.Fatal("no request was rate limited")
 	}
 }

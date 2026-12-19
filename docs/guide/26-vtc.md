@@ -36,15 +36,28 @@ The server reads the artifact once per run, like a JUnit report, and keeps what 
 
 vtc balances shards from a timing file (`--times`, default `.vtc/times.json`). Mitoshi can build one from the records of the last 20 completed runs of a branch: the median time of each package and test, in the same format vtc writes, so vtc reads it unchanged.
 
-```sh
-mkdir -p .vtc
-curl -fsS -H "Authorization: Bearer $MITOSHI_TOKEN" \
-  "$MITOSHI/api/tests/timings?repo=owner/name&branch=main" > .vtc/times.json
-vtc plan unit --shards 4
+A workflow needs no stored secret: the job asks GitHub for its own OIDC token, with the audience of your server (`mitoshi` by default, the `oidc.audience` of the server), and sends it as the bearer.
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+
+steps:
+  - uses: actions/checkout@v4
+  - name: Fetch the vtc timings
+    run: |
+      mkdir -p .vtc
+      token="$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+        "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mitoshi" | jq -r .value)"
+      curl -fsS -H "Authorization: Bearer $token" \
+        "$MITOSHI/api/tests/timings?repo=$GITHUB_REPOSITORY&branch=main" > .vtc/times.json
+  - run: vtc plan unit --shards 4
 ```
 
 - `repo` is required and must be one the caller may read: the same checks as the runs list (`read_runs`, and the caller's own GitHub read access). A repository the caller cannot read answers `404`.
 - `branch` limits the runs to one branch; leave it out for every branch. `step` keeps the records of one vtc task and names it in the file; vtc ignores a file that names another step.
 - A test the vtc cache replayed carries no time and is not exported. A unit that failed in some runs is timed from the runs where it passed.
 - The answer is `application/json` with `Cache-Control: no-store`, and the header `X-Timing-Records` counts the records used. With no records it is an empty valid file, so the step never breaks a pipeline.
-- `Authorization: Bearer` takes the session that `mitoshi login --server` saves (`~/.config/mitoshi/keyring/<server>.json`), valid up to 12 hours. Mitoshi has no longer-lived token for this route yet, so use it from a trusted machine or a job that refreshes the session.
+- **Job OIDC token.** The same verifier, issuer and audience as the sampler ingest. The token opens only the repository in its `repository` claim: `repo` must equal it (any case) and be on the server's allowlist, else `404`; a bad, expired or wrong-audience token is `401`. It is read-only, opens nothing else, is rate limited per repository (`429`) and each use is audited as `timings.oidc` with the run id. It works on a server that has sign-in and the Actions OIDC verifier (the one the sampler ingest uses) turned on.
+- **A signed-in person.** The session cookie, or `Authorization: Bearer` with the session that `mitoshi login --server` saves (`~/.config/mitoshi/keyring/<server>.json`, up to 12 hours), keeps working with the checks of the runs list.

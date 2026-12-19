@@ -10,9 +10,13 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/vtcrun"
 )
+
+// RunVerifier checks a GitHub Actions job token and returns the run it was issued for.
+type RunVerifier = intake.RunVerifier
 
 const (
 	timingsRuns     = 20
@@ -91,12 +95,49 @@ func (s *Handlers) vtcRecords(ctx context.Context, refs []scanRef) []model.VTCRu
 	return out
 }
 
+func (s *Handlers) timingsAccess(w http.ResponseWriter, r *http.Request, repo string) bool {
+	if s.opt.Auth != nil && s.oidc != nil {
+		if _, live := s.live(r); !live {
+			if tok := httpx.Bearer(r); tok != "" {
+				return s.timingsOIDC(w, r, repo, tok)
+			}
+		}
+	}
+	if !s.requireLinked(w, r) {
+		return false
+	}
+	if !s.CanDo(r, repo, rbac.ActionReadRuns) {
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+		return false
+	}
+	return true
+}
+
+func (s *Handlers) timingsOIDC(w http.ResponseWriter, r *http.Request, repo, tok string) bool {
+	c, err := s.oidc.VerifyRun(r.Context(), tok)
+	if err != nil {
+		s.G.Denied(r, "anonymous", "timings.denied", "", "reason=invalid_oidc_token")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "invalid token")
+		return false
+	}
+	actor := "github-actions/" + c.Repository
+	if !strings.EqualFold(c.Repository, repo) || !httpx.ValidRepo(repo) || !s.repos.Allows(repo) {
+		s.G.Denied(r, actor, "timings.denied", repo, "reason=repository_mismatch")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+		return false
+	}
+	if !s.timings.Allow(strings.ToLower(c.Repository)) {
+		w.Header().Set("Retry-After", "1")
+		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
+		return false
+	}
+	s.G.Audit(r.Context(), actor, "timings.oidc", repo, "run="+strconv.FormatInt(c.ID, 10))
+	return true
+}
+
 // TestTimings serves the vtc timing file built from the vtc run records of the last completed runs of one repository (repo, required) and branch.
 // step keeps one vtc task; the permission is that of the runs list.
 func (s *Handlers) TestTimings(w http.ResponseWriter, r *http.Request) {
-	if !s.requireLinked(w, r) {
-		return
-	}
 	q := r.URL.Query()
 	repo, branch, step := q.Get("repo"), q.Get("branch"), q.Get("step")
 	if repo == "" {
@@ -107,8 +148,7 @@ func (s *Handlers) TestTimings(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "branch and step must be at most 128 characters")
 		return
 	}
-	if !s.CanDo(r, repo, rbac.ActionReadRuns) {
-		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+	if !s.timingsAccess(w, r, repo) {
 		return
 	}
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
