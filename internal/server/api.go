@@ -22,10 +22,12 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	repos := s.configRepos()
 	roles := []string{}
 	var providers []ProviderInfo
+	discovery := ""
 	signedIn := s.opt.Auth == nil
 	if a := s.opt.Auth; a != nil {
 		providers = a.PublicProviders()
 		repos = []string{}
+		discovery = s.discoveryMode(nil)
 		if sess, ok := s.liveSession(r); ok {
 			signedIn = true
 			user, linked = sess.login, sess.linked
@@ -33,6 +35,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 				user = "sso"
 			}
 			roles = s.rolesOf(sess)
+			discovery = s.discoveryMode(sess)
 			repos = s.visibleRepos(r, false, "")
 		}
 	} else if s.opt.LocalUser != "" {
@@ -51,6 +54,9 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"providers":   providers,
 		"sampler":     s.ingestToken() != "" || s.opt.OIDC != nil,
 		"preferences": s.preferencesAvailable(),
+	}
+	if discovery != "" {
+		doc["discovery"] = discovery
 	}
 	if signedIn {
 		doc["features"] = featuresView{Features: ac.Features, AI: s.opt.AI.assistant()}

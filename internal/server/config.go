@@ -29,6 +29,7 @@ type Config struct {
 	TrustedProxies []string        `json:"trusted_proxies"`
 	Store          string          `json:"store"`
 	Repos          []string        `json:"repos"`
+	Discover       DiscoverConfig  `json:"discover"`
 	RetentionDays  RetentionConfig `json:"retention_days"`
 	Retention      Retention       `json:"retention"`
 	GitHub         GitHubConfig    `json:"github"`
@@ -42,6 +43,39 @@ type Config struct {
 	ActionsConfig  string          `json:"actions_config"`
 	Platform       PlatformConfig  `json:"platform"`
 	AI             policy.Operator `json:"ai"`
+}
+
+// DiscoverConfig lets each signed-in person see every allowed repository their own GitHub token can read; it is on unless enabled is false.
+type DiscoverConfig struct {
+	Enabled   *bool    `json:"enabled"`
+	Orgs      []string `json:"orgs"`
+	MaxRepos  int      `json:"max_repos"`
+	APIBudget *int     `json:"api_budget"`
+}
+
+// On reports whether discovery runs.
+func (d DiscoverConfig) On() bool { return d.Enabled == nil || *d.Enabled }
+
+func (d DiscoverConfig) budget() int {
+	if d.APIBudget == nil {
+		return defaultAPIBudget
+	}
+	return *d.APIBudget
+}
+
+func (d DiscoverConfig) validate() error {
+	if d.MaxRepos < 0 || d.MaxRepos > maxFollowed {
+		return fmt.Errorf("config: discover.max_repos must be between 0 and %d", maxFollowed)
+	}
+	if d.APIBudget != nil && *d.APIBudget < 0 {
+		return errors.New("config: discover.api_budget cannot be negative")
+	}
+	for _, o := range d.Orgs {
+		if !tenantPattern.MatchString(o) {
+			return fmt.Errorf("config: invalid discover.orgs entry %q", o)
+		}
+	}
+	return nil
 }
 
 // SessionConfig bounds browser sessions; a zero value keeps the default of 12 hours absolute and no idle limit.
@@ -281,6 +315,9 @@ func (c Config) validate() error {
 		return err
 	}
 	if err := c.Session.validate(); err != nil {
+		return err
+	}
+	if err := c.Discover.validate(); err != nil {
 		return err
 	}
 	if err := c.Platform.validate(c.Store); err != nil {

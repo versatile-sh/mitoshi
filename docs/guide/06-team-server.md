@@ -38,6 +38,7 @@ Secrets are never in the file. It names the environment variable (`*_env`) or a 
 | `trusted_proxies` | CIDRs whose `X-Forwarded-*` headers are believed |
 | `store` | `memory`, `file:<dir>` or a `postgres://` URL |
 | `repos` | Repositories (or owners) the server accepts events for |
+| `discover` | Per-person repository discovery, on unless `enabled` is `false`; see [Repository discovery](#repository-discovery) |
 | `retention_days` | `samples` (default 30) and `analyses` (default 365) |
 | `github` | API URL, App id and key, installation id, webhook secret, OAuth client |
 | `oidc` | Issuer and audience that sampler tokens must carry; the action input `audience` must equal it (default `mitoshi`) |
@@ -93,3 +94,20 @@ steps:
 ## Backups and upgrades
 
 Postgres is the only state: run `pg_dump -Fc` on a schedule. To upgrade, back up, roll out the new image or binary (migrations run at start) and check `/healthz`. Details are in [DEPLOY.md](../DEPLOY.md).
+
+## Repository discovery
+
+Each signed-in person sees exactly the repositories their own GitHub identity can read, inside the `repos` allowlist. With a GitHub token in the session (GitHub sign-in, or an OIDC session linked to GitHub) the server lists `GET /user/repos` with that person's token, keeps the answer 5 minutes per person, and starts following the allowed repositories it did not follow yet. A repository the person cannot read on GitHub is never listed and answers `404`, even when the server follows it for someone else. Roles and policy still apply on top.
+
+```json
+"discover": {"enabled": true, "orgs": ["acme"], "max_repos": 100, "api_budget": 3000}
+```
+
+| Key | Effect |
+|---|---|
+| `enabled` | `false` turns discovery off; the server follows only what `repos` names |
+| `orgs` | Limit discovery to these owners; empty means every owner `repos` allows |
+| `max_repos` | Cap of discovered repositories per person, most recently pushed first (default 100, at most 200) |
+| `api_budget` | REST requests per hour the followed repositories may use; polling slows to stay under it (default 3000, `0` removes the bound) |
+
+A discovered repository must also match `repos`: discovery never widens the allowlist. When the session has no GitHub token (an OIDC session that is not linked), `GET /api/config` reports `"discovery": "rbac-only"` and the person sees the followed repositories filtered by roles and policy. `"discovery": "github"` means the list comes from GitHub; `"off"` means it is disabled. Followed repositories stay followed until restart.
