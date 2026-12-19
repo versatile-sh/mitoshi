@@ -155,6 +155,7 @@ type testAcc struct {
 func buildTests(runs []runTests, quarantined func(model.TestStat) bool) model.TestsReport {
 	accs := map[testStatKey]*testAcc{}
 	rep := model.TestsReport{Slowest: []model.TestStat{}, Failing: []model.TestStat{}, Flaky: []model.TestStat{}, Quarantined: []model.TestStat{}}
+	rep.VTC = summarizeVTC(runs)
 	for _, rt := range runs {
 		rep.Coverage.RunsScanned++
 		if rt.Tests.Artifacts == 0 {
@@ -180,7 +181,12 @@ func buildTests(runs []runTests, quarantined func(model.TestStat) bool) model.Te
 			if c.Flaky {
 				a.stat.Flaky++
 			}
-			if c.Status != model.TestSkipped {
+			if c.Cached {
+				a.stat.Cached++
+			}
+			a.stat.Retries += c.Retries
+			a.stat.VTC = a.stat.VTC || c.Source == model.SourceVTC
+			if c.Status != model.TestSkipped && !c.Cached {
 				a.durations = append(a.durations, c.DurationS)
 			}
 			if rt.Run.SHA != "" && c.Status != model.TestSkipped && !c.Flaky {

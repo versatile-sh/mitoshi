@@ -133,3 +133,25 @@ func FuzzParseZip(f *testing.F) {
 		_, _ = ParseZip(data)
 	})
 }
+
+func TestMergeCasesCountsOneTestOnceAcrossSources(t *testing.T) {
+	t.Parallel()
+	junit := model.TestCase{Suite: "ex/a", Name: "TestOne", DurationS: 1, Status: model.TestPassed}
+	vtc := model.TestCase{Suite: "ex/a", Name: "TestOne", DurationS: 0.5, Status: model.TestPassed, Cached: true, Retries: 2, Flaky: true, Source: model.SourceVTC}
+	got := MergeCases([]model.TestCase{junit, vtc, {Suite: "ex/b", Name: "TestX", Status: model.TestPassed}})
+	if len(got) != 2 {
+		t.Fatalf("got = %+v", got)
+	}
+	m := got[0]
+	if m.Source != model.SourceVTC || !m.Cached || m.Retries != 2 || !m.Flaky || m.DurationS != 1 {
+		t.Fatalf("merged = %+v", m)
+	}
+	failed := MergeCases([]model.TestCase{{Suite: "s", Name: "n", Status: model.TestFailed}, {Suite: "s", Name: "n", Status: model.TestPassed, Flaky: true, Source: model.SourceVTC}})
+	if len(failed) != 1 || failed[0].Status != model.TestFailed || failed[0].Flaky {
+		t.Fatalf("failed = %+v", failed)
+	}
+	twice := MergeCases([]model.TestCase{{Suite: "s", Name: "n"}, {Suite: "s", Name: "n"}})
+	if len(twice) != 2 {
+		t.Fatalf("two junit cases must stay for the junit merge: %+v", twice)
+	}
+}

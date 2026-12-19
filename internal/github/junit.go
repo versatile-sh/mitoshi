@@ -86,6 +86,9 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 		out.Cases = append(out.Cases, got.Cases...)
 		out.VTC = append(out.VTC, got.VTC...)
 	}
+	if len(out.VTC) > 0 {
+		out.Cases = vtcrun.MergeCases(out.Cases)
+	}
 	return out, nil
 }
 

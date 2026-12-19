@@ -1,0 +1,123 @@
+package api
+
+import (
+	"cmp"
+	"context"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/vtcrun"
+)
+
+const (
+	timingsRuns     = 20
+	vtcShardSetsTop = 10
+	maxStepName     = 128
+)
+
+func summarizeVTC(runs []runTests) model.VTCSummary {
+	sum := model.VTCSummary{Shards: []model.VTCShardSet{}}
+	for _, rt := range runs {
+		if len(rt.Tests.VTC) == 0 {
+			continue
+		}
+		sum.Runs++
+		walls := map[string][]int64{}
+		for _, r := range rt.Tests.VTC {
+			sum.Records++
+			sum.CacheUnits += r.CacheUnits
+			sum.CacheHits += r.CacheHits
+			sum.SavedMS += r.CacheSavedMS
+			sum.CPUMS += r.CPUMS
+			sum.PeakRSSKiB = max(sum.PeakRSSKiB, r.PeakRSSKiB)
+			if r.ShardOf > 0 {
+				walls[r.Task] = append(walls[r.Task], r.WallMS)
+			}
+		}
+		for task, w := range walls {
+			if len(w) < 2 {
+				continue
+			}
+			var total, top int64
+			for _, v := range w {
+				total += v
+				top = max(top, v)
+			}
+			set := model.VTCShardSet{Repo: rt.Run.Repo, RunID: rt.Run.ID, Task: task, Shards: len(w), MaxMS: top, MeanMS: total / int64(len(w))}
+			if set.MeanMS > 0 {
+				set.Balance = float64(top) / float64(set.MeanMS)
+			}
+			sum.Shards = append(sum.Shards, set)
+		}
+	}
+	if sum.CacheUnits > 0 {
+		sum.HitRate = float64(sum.CacheHits) / float64(sum.CacheUnits)
+	}
+	slices.SortFunc(sum.Shards, func(a, b model.VTCShardSet) int {
+		return cmp.Or(cmp.Compare(b.Balance, a.Balance), cmp.Compare(b.RunID, a.RunID), strings.Compare(a.Task, b.Task))
+	})
+	if len(sum.Shards) > vtcShardSetsTop {
+		sum.Shards = sum.Shards[:vtcShardSetsTop]
+	}
+	return sum
+}
+
+func (s *Handlers) timingTargets(repo, branch string) []scanRef {
+	var refs []scanRef
+	for _, rs := range s.deps.Hub.Runs(repo) {
+		if rs.Status != model.StatusCompleted || (branch != "" && rs.Branch != branch) {
+			continue
+		}
+		refs = append(refs, scanRef{repo: repo, rs: rs})
+	}
+	slices.SortFunc(refs, func(a, b scanRef) int { return b.rs.CreatedAt.Compare(a.rs.CreatedAt) })
+	if len(refs) > timingsRuns {
+		refs = refs[:timingsRuns]
+	}
+	return refs
+}
+
+func (s *Handlers) vtcRecords(ctx context.Context, refs []scanRef) []model.VTCRun {
+	runs, _ := s.scanTests(ctx, refs, nil)
+	var out []model.VTCRun
+	for _, rt := range runs {
+		out = append(out, rt.Tests.VTC...)
+	}
+	return out
+}
+
+// TestTimings serves the vtc timing file built from the vtc run records of the last completed runs of one repository and branch: the median time of each package and test.
+// repo is required; branch limits the runs, step keeps one vtc task. Same permission as the runs list.
+func (s *Handlers) TestTimings(w http.ResponseWriter, r *http.Request) {
+	if !s.requireLinked(w, r) {
+		return
+	}
+	q := r.URL.Query()
+	repo, branch, step := q.Get("repo"), q.Get("branch"), q.Get("step")
+	if repo == "" {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "repo is required")
+		return
+	}
+	if len(branch) > maxStepName || len(step) > maxStepName {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "branch and step must be at most 128 characters")
+		return
+	}
+	if !s.CanDo(r, repo, rbac.ActionReadRuns) {
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+		return
+	}
+	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
+	defer cancel()
+	records := s.vtcRecords(actx, s.timingTargets(repo, branch))
+	body := vtcrun.Timings(records, step)
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Timing-Records", strconv.Itoa(len(records)))
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}

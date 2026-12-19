@@ -255,3 +255,38 @@ func ParseZip(raw []byte) ([]Record, error) {
 	}
 	return out, nil
 }
+
+// MergeCases folds a vtc case into the case of the same suite and name already listed, so one test reported by JUnit and by a vtc record, or by
+// several records, counts once; the vtc facts (cached, retries, flaky label) are kept and a failure is never hidden by a pass.
+func MergeCases(cases []model.TestCase) []model.TestCase {
+	index := map[string]int{}
+	out := make([]model.TestCase, 0, len(cases))
+	for _, c := range cases {
+		k := c.Suite + "\x00" + c.Name
+		i, ok := index[k]
+		if !ok {
+			index[k] = len(out)
+			out = append(out, c)
+			continue
+		}
+		if c.Source != model.SourceVTC && out[i].Source != model.SourceVTC {
+			out = append(out, c)
+			continue
+		}
+		prev := out[i]
+		if c.Source == model.SourceVTC {
+			prev.Source = model.SourceVTC
+		}
+		prev.Cached = prev.Cached || c.Cached
+		prev.Retries = max(prev.Retries, c.Retries)
+		if c.Failing() && !prev.Failing() {
+			prev.Status = c.Status
+		}
+		prev.Flaky = (prev.Flaky || c.Flaky) && !prev.Failing()
+		if prev.DurationS == 0 {
+			prev.DurationS = c.DurationS
+		}
+		out[i] = prev
+	}
+	return out
+}

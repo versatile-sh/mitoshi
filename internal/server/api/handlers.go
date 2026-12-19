@@ -161,6 +161,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/queue", s.Queue)
 	mux.HandleFunc("GET /api/cost", s.Cost)
 	mux.HandleFunc("GET /api/tests", s.Tests)
+	mux.HandleFunc("GET /api/tests/timings", s.TestTimings)
 	mux.HandleFunc("GET /api/flaky", s.Flaky)
 	mux.HandleFunc("GET /api/flaky/history", s.FlakyHistory)
 	mux.HandleFunc("GET /api/flaky/quarantine", s.QuarantineList)
