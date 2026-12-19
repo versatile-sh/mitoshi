@@ -114,7 +114,7 @@ func (v *OIDCVerifier) Verify(ctx context.Context, token string) (Claims, error)
 	if err := decodeSegment(parts[0], &hdr); err != nil || hdr.Alg != "RS256" || hdr.Kid == "" {
 		return Claims{}, errToken
 	}
-	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
+	sig, err := base64.RawURLEncoding.Strict().DecodeString(parts[2])
 	if err != nil {
 		return Claims{}, errToken
 	}

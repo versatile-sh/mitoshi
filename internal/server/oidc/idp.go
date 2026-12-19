@@ -202,7 +202,7 @@ func (p *IDP) VerifyIDToken(ctx context.Context, token, nonce string) (Identity,
 	if err := decodeSegment(parts[0], &hdr); err != nil || (hdr.Alg != "RS256" && hdr.Alg != "ES256") || hdr.Kid == "" {
 		return Identity{}, errIDToken
 	}
-	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
+	sig, err := base64.RawURLEncoding.Strict().DecodeString(parts[2])
 	if err != nil {
 		return Identity{}, errIDToken
 	}
