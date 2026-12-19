@@ -7,16 +7,17 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
 func TestRetentionDefaultsAndLegacyFallback(t *testing.T) {
 	t.Parallel()
-	got := Retention{}.withDefaults(RetentionConfig{})
+	got := Retention{}.WithDefaults(0, 0)
 	if got != (Retention{RunsDays: 365, SamplesDays: 30, LogsDays: 7, AuditDays: 365}) {
 		t.Fatalf("defaults = %+v", got)
 	}
-	got = Retention{AuditDays: 90}.withDefaults(RetentionConfig{Samples: 10, Analyses: 20})
+	got = Retention{AuditDays: 90}.WithDefaults(20, 10)
 	if got.SamplesDays != 10 || got.RunsDays != 20 || got.AuditDays != 90 {
 		t.Fatalf("legacy fallback = %+v", got)
 	}
@@ -25,10 +26,10 @@ func TestRetentionDefaultsAndLegacyFallback(t *testing.T) {
 func TestRetentionValidateBoundaries(t *testing.T) {
 	t.Parallel()
 	ok := Retention{RunsDays: 1, SamplesDays: 1, LogsDays: 1, AuditDays: 30}
-	if err := ok.validate(); err != nil {
+	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Retention{RunsDays: -1, SamplesDays: -1, LogsDays: -1, AuditDays: -1}).validate(); err != nil {
+	if err := (Retention{RunsDays: -1, SamplesDays: -1, LogsDays: -1, AuditDays: -1}).Validate(); err != nil {
 		t.Fatalf("keep forever: %v", err)
 	}
 	for name, mutate := range map[string]func(*Retention){
@@ -38,7 +39,7 @@ func TestRetentionValidateBoundaries(t *testing.T) {
 	} {
 		r := ok
 		mutate(&r)
-		if err := r.validate(); err == nil {
+		if err := r.Validate(); err == nil {
 			t.Errorf("%s: want an error", name)
 		}
 	}
@@ -79,13 +80,13 @@ func TestSweeperRecordsOutcomeAndSkipsWhenNotEnforced(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1700000000, 0)
 	st := &pruneStore{}
-	sw := newSweeper(st, Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(core.Discard{}), func() time.Time { return now })
+	sw := retention.NewSweeper(st, Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(core.Discard{}), func() time.Time { return now })
 	status := sw.Sweep(context.Background())
-	if status.Swept != (store.Swept{Samples: 3, Runs: 2}) || status.Error != "" || sw.view().LastSweep == nil {
+	if status.Swept != (store.Swept{Samples: 3, Runs: 2}) || status.Error != "" || sw.View().LastSweep == nil {
 		t.Fatalf("status = %+v", status)
 	}
 	idle := &pruneStore{}
-	newSweeper(idle, Retention{RunsDays: 365, SamplesDays: 30}, false, newLogger(core.Discard{}), func() time.Time { return now }).Run(context.Background())
+	retention.NewSweeper(idle, Retention{RunsDays: 365, SamplesDays: 30}, false, newLogger(core.Discard{}), func() time.Time { return now }).Run(context.Background())
 	if idle.calls != 0 {
 		t.Fatalf("memory-style store was swept %d times", idle.calls)
 	}

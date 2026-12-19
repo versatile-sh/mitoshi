@@ -541,7 +541,7 @@ func (c *settingsCtl) view(ctx context.Context, mode string, caches []cacheView)
 	}
 	v.Data = dataView{Store: storeOf(c.h.StoreDSN), Caches: caches}
 	if c.h.Retention != nil {
-		rv := c.h.Retention.view()
+		rv := c.h.Retention.View()
 		v.Data.Retention = &rv
 	}
 	v.Tokens = c.tokens(ctx)

@@ -18,5 +18,5 @@ func (s *Server) handleRetention(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	httpx.WriteJSON(w, http.StatusOK, s.opt.Retention.view())
+	httpx.WriteJSON(w, http.StatusOK, s.opt.Retention.View())
 }

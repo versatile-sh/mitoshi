@@ -18,10 +18,12 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -93,6 +95,7 @@ type Server struct {
 	prefLimit   *httpx.Limiter
 	metrics     *obs.Metrics
 	log         *slog.Logger
+	auditW      *auditlog.Writer
 	now         func() time.Time
 	cache       *memo.Set
 	settings    *settingsCtl
@@ -150,6 +153,7 @@ func New(deps Deps, opt Options) *Server {
 		mcpClients:  newMCPRegistry(deps.Now),
 		ingestTok:   opt.IngestToken,
 	}
+	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: s.denyLimiter, TrustedProxies: opt.TrustedProxies}
 	s.discoverScope = newAllowlist(opt.Repos)
 	s.deliveries, s.mcpSessions = s.stateStores()
 	s.settings = newSettingsCtl(deps.Settings, s.now)
@@ -158,7 +162,7 @@ func New(deps Deps, opt Options) *Server {
 		deps.Export.SetInFlight(s.inFlight)
 	}
 	if opt.Retention != nil {
-		opt.Retention.audit = s.audit
+		opt.Retention.SetAudit(s.audit)
 	}
 	if opt.AccessToken != "" {
 		s.gate = httpx.NewAccessGate(opt.AccessToken, opt.SecureCookies)
@@ -201,7 +205,7 @@ func (s *Server) Handler() http.Handler {
 		h = httpx.HostGuard(s.opt.HostPort, h)
 	}
 	if s.opt.LocalRuns {
-		h = normalizeLocalRepo(h)
+		h = sources.NormalizeLocalRepo(h)
 	}
 	h = s.csrfGuard(h)
 	h = s.limitAuth(h)

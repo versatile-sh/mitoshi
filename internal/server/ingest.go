@@ -12,6 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
 const (
@@ -64,7 +65,7 @@ func (s *Server) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef
 		httpx.WriteProblem(w, r, http.StatusForbidden, "repository not allowed")
 		return model.RunRef{}, false
 	}
-	return model.RunRef{Provider: providerOf(repo, s.opt.LocalRuns), Repo: repo, ID: id, Attempt: attempt}, true
+	return model.RunRef{Provider: sources.ProviderOf(repo, s.opt.LocalRuns), Repo: repo, ID: id, Attempt: attempt}, true
 }
 
 func (s *Server) ingestRejected(w http.ResponseWriter, r *http.Request, err error) {

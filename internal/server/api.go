@@ -68,7 +68,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		doc["sinks"] = dto.MaskSinks(ac.Sinks)
 		if s.opt.Retention != nil {
-			doc["retention"] = s.opt.Retention.view()
+			doc["retention"] = s.opt.Retention.View()
 		}
 		if x := s.exportsView(ac); x != nil {
 			doc["exports"] = x

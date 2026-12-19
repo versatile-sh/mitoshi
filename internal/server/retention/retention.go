@@ -1,4 +1,4 @@
-package server
+package retention
 
 import (
 	"context"
@@ -37,6 +37,7 @@ func orDefault(v, def int) int {
 	return v
 }
 
+// WithDefaults fills every unset kind with its default; legacy runs and samples days take precedence over the defaults.
 func (r Retention) WithDefaults(legacyRuns, legacySamples int) Retention {
 	r.RunsDays = orDefault(r.RunsDays, orDefault(legacyRuns, defaultRunsDays))
 	r.SamplesDays = orDefault(r.SamplesDays, orDefault(legacySamples, defaultSamplesDays))
@@ -45,7 +46,8 @@ func (r Retention) WithDefaults(legacyRuns, legacySamples int) Retention {
 	return r
 }
 
-func (r Retention) validate() error {
+// Validate reports a kind below one day, or an audit window shorter than 30 days, unless it is -1.
+func (r Retention) Validate() error {
 	for name, v := range map[string]int{"runs_days": r.RunsDays, "samples_days": r.SamplesDays, "logs_days": r.LogsDays, "audit_days": r.AuditDays} {
 		if v != keepForever && v < 1 {
 			return errors.New("config: retention." + name + " must be at least 1, or -1 to keep forever")
@@ -57,7 +59,8 @@ func (r Retention) validate() error {
 	return nil
 }
 
-func days(n int) time.Duration {
+// Days converts a retention in days to a duration; -1 (keep forever) is zero.
+func Days(n int) time.Duration {
 	if n == keepForever {
 		return 0
 	}
@@ -66,7 +69,7 @@ func days(n int) time.Duration {
 
 // Store converts the settings to the durations the store sweeps with; a kept-forever kind is zero.
 func (r Retention) Store() store.Retention {
-	return store.Retention{Samples: days(r.SamplesDays), Analyses: days(r.RunsDays), Audit: days(r.AuditDays), Logs: days(r.LogsDays)}
+	return store.Retention{Samples: Days(r.SamplesDays), Analyses: Days(r.RunsDays), Audit: Days(r.AuditDays), Logs: Days(r.LogsDays)}
 }
 
 // SweepStatus is the outcome of the latest retention sweep.
@@ -89,7 +92,8 @@ type Sweeper struct {
 	last          *SweepStatus
 }
 
-func newSweeper(st model.Store, settings Retention, enforced bool, log *slog.Logger, now func() time.Time) *Sweeper {
+// NewSweeper builds a Sweeper for st; enforced false makes Sweep and Run no-ops.
+func NewSweeper(st model.Store, settings Retention, enforced bool, log *slog.Logger, now func() time.Time) *Sweeper {
 	return &Sweeper{st: st, settings: settings, enforced: enforced, log: log, now: now}
 }
 
@@ -134,17 +138,19 @@ func (w *Sweeper) Run(ctx context.Context) {
 	}
 }
 
-type retentionView struct {
+// View is the retention settings together with the sweeper state.
+type View struct {
 	Retention
 	Enforced      bool         `json:"enforced"`
 	LogsPersisted bool         `json:"logs_persisted"`
 	LastSweep     *SweepStatus `json:"last_sweep"`
 }
 
-func (w *Sweeper) view() retentionView {
+// View snapshots the settings, whether they are enforced and the last sweep.
+func (w *Sweeper) View() View {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	v := retentionView{Retention: w.settings, Enforced: w.enforced, LogsPersisted: w.logsPersisted}
+	v := View{Retention: w.settings, Enforced: w.enforced, LogsPersisted: w.logsPersisted}
 	if w.last != nil {
 		last := *w.last
 		v.LastSweep = &last
@@ -158,3 +164,11 @@ func sweepOutcome(err error) string {
 	}
 	return "ok"
 }
+
+// SetAudit sets the hook that records each sweep.
+func (w *Sweeper) SetAudit(f func(ctx context.Context, actor, action, target, detail string)) {
+	w.audit = f
+}
+
+// SetLogsPersisted records whether log blobs are persisted, for the view.
+func (w *Sweeper) SetLogsPersisted(v bool) { w.logsPersisted = v }

@@ -13,6 +13,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
 const (
@@ -115,7 +116,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			defer func() { <-sem; wg.Done() }()
 			meta := s.repoMeta(r.Context(), repo)
 			runsOf[i] = inRange(s.deps.Hub.Runs(repo), since, until)
-			cards[i] = buildCard(repo, providerOf(repo, s.opt.LocalRuns), meta, runsOf[i], now)
+			cards[i] = buildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, runsOf[i], now)
 			cards[i].Runs, cards[i].FailedRuns = s.rangeCounts(r.Context(), repo, since, until, runsOf[i])
 		}()
 	}
