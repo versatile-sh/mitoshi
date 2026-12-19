@@ -7,7 +7,7 @@ import { toProblem } from '../../lib/problem'
 import type { AppConfig } from '../../model/types'
 import { Badge, Banner, Button, Cell, ChipList, KeyValueList, Meter, Note, type KeyValueItem } from '../../ui'
 import { useIntegrationsQuery } from '../integrations/api'
-import { RunSources } from '../integrations/Sources'
+import { RunSourcesPanel } from '../integrations/Sources'
 import { useRotateIngestTokenMutation } from './api'
 import type { SettingsDoc } from './model'
 
@@ -167,19 +167,21 @@ export const TokensTab = ({ doc }: { doc: SettingsDoc }) => {
   const config = useConfig()
   const sources = useIntegrationsQuery().data?.sources
   return (
-    <div className="st-cols">
-      <div className="st-stack">
-        <GitHubToken doc={doc} />
-        <IngestToken doc={doc} />
-        {sources ? (
-          <Cell title="Run data source" info="Webhook or polling per repository, and the API calls it costs.">
-            <RunSources sources={sources} />
-          </Cell>
-        ) : null}
-      </div>
+    <div className="st-cols st-cols-even">
+      <GitHubToken doc={doc} />
       <Cell title="Session" info="Who you are and how this dashboard is served.">
         <KeyValueList items={sessionItems(config)} />
       </Cell>
+      <IngestToken doc={doc} />
+      {sources ? (
+        <Cell
+          span="full"
+          title="Run data source"
+          info="Webhook or polling per repository, and the API calls it costs."
+        >
+          <RunSourcesPanel sources={sources} />
+        </Cell>
+      ) : null}
     </div>
   )
 }
