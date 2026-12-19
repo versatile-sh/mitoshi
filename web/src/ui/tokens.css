@@ -94,9 +94,13 @@
   --radius-bar: 2px;
   --radius-round: 9999px;
 
-  --duration-out: 120ms;
+  --duration-out: 150ms;
   --duration-in: 160ms;
-  --duration-fast: 150ms;
+  --duration-fast: var(--duration-in);
+  --duration-spin: 900ms;
+  --duration-loop: 1.4s;
+  --duration-fetch: 1.2s;
+  --duration-stagger: 15ms;
   --duration-settle: 220ms;
   --duration-page: 260ms;
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);

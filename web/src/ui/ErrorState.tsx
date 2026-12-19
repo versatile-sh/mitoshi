@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useClipboard } from '../lib/clipboard'
 import { recoveryHint, toProblem } from '../lib/problem'
 import { Badge } from './Badge'
 import { Button } from './Button'
@@ -8,13 +8,7 @@ export type ErrorStateProps = { error: unknown; onRetry?: () => void }
 
 export const ErrorState = ({ error, onRetry }: ErrorStateProps) => {
   const p = toProblem(error)
-  const [copied, setCopied] = useState(false)
-  const copy = () => {
-    void navigator.clipboard.writeText(p.requestId).then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    })
-  }
+  const [copied, copy] = useClipboard()
   return (
     <div className="error-state" role="alert">
       <span className="error-icon" aria-hidden>
@@ -30,7 +24,12 @@ export const ErrorState = ({ error, onRetry }: ErrorStateProps) => {
         <Badge tone="danger">{p.code}</Badge>
         {p.status > 0 ? <span className="mono muted">HTTP {p.status}</span> : null}
         {p.requestId ? (
-          <button type="button" className="error-reqid mono" onClick={copy} title="Copy the request id">
+          <button
+            type="button"
+            className="error-reqid mono"
+            onClick={() => void copy(p.requestId)}
+            title="Copy the request id"
+          >
             <span className="muted">request id</span> {p.requestId}
             <Icon name={copied ? 'check' : 'copy'} size={12} />
             <span className="visually-hidden">{copied ? 'Copied' : 'Copy request id'}</span>
