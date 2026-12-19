@@ -1,9 +1,12 @@
+import { useLocation } from 'react-router';
+
 /** The first focusable element of every page: moves focus to the main landmark. */
 export function SkipLink() {
+  const docs = /^\/docs(\/|$)/.test(useLocation().pathname);
   return (
     <a
       className="skip-link"
-      href="#main"
+      href={docs ? '#nd-page' : '#main'}
       onClick={(event) => {
         const main = document.getElementById('main') ?? document.getElementById('nd-page') ?? document.querySelector('main');
         if (!main) return;
