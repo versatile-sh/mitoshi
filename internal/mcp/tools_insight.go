@@ -99,7 +99,7 @@ func init() {
 			"repo":  prop("string", "Only this repository, as owner/name."),
 			"limit": prop("integer", "Maximum lines, 1 to 200. Default 50."),
 		})),
-		Annotations: Annotations{ReadOnly: true, DataClass: ClassLogExcerpts},
+		Annotations: Annotations{ReadOnly: true, DataClass: ClassLogExcerpts, UIKind: "log_hits"},
 	}, searchLogs)
 	Register(Spec{
 		Name:        "get_pr",
@@ -108,7 +108,7 @@ func init() {
 			"repo":   prop("string", "Repository as owner/name."),
 			"number": prop("integer", "Pull request number."),
 		}),
-		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata},
+		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata, UIKind: "pr_checks"},
 	}, getPR)
 }
 

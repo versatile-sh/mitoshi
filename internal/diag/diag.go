@@ -84,14 +84,14 @@ func diagnoseSegment(seg Segment) []model.Failure {
 	for _, p := range parsers {
 		out = append(out, p(seg)...)
 	}
+	out = dropWeak(out)
+	if len(out) == 0 && seg.Conclusion != model.ConclusionCancelled {
+		out = append(out, genericFailure(seg))
+	}
 	for i := range out {
 		if out[i].StepNumber == 0 {
 			out[i].StepNumber = seg.Step
 		}
-	}
-	out = dropWeak(out)
-	if len(out) == 0 && seg.Conclusion != model.ConclusionCancelled {
-		out = append(out, genericFailure(seg))
 	}
 	return out
 }

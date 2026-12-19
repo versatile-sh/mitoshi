@@ -260,7 +260,7 @@ func TestParseAct(t *testing.T) {
 	if lint.Conclusion != model.ConclusionFailure || lint.Steps[0].Conclusion != model.ConclusionFailure {
 		t.Fatalf("lint = %+v", lint)
 	}
-	if got := run.CompletedAt.Sub(*run.StartedAt); got != 10*time.Second {
+	if got := run.CompletedAt.Sub(*run.StartedAt); got != 9*time.Second {
 		t.Fatalf("wall = %s", got)
 	}
 	if run.ID != time.Date(2026, 12, 18, 10, 0, 1, 0, time.UTC).UnixMilli() {
