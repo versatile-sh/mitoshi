@@ -134,3 +134,13 @@ func TestLoadSetupConfigNeedsOnlySetupFields(t *testing.T) {
 		t.Fatalf("a configured client still needs setup: %v", err)
 	}
 }
+
+func TestExampleYAMLLoads(t *testing.T) {
+	c, err := LoadConfig("../../../deploy/config/server.example.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.SimpleAccess() || c.Access.Admins[0] != "example-admin" || c.GitHub.InstallationID != 0 {
+		t.Fatalf("example = %+v", c)
+	}
+}
