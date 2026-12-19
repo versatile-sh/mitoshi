@@ -533,7 +533,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		policy = rbac.BindingsPolicy()
 	}
 	opt := Options{
-		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: authn,
+		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,
 		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
 		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores,
@@ -592,7 +592,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics, Discover: teamFind,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics, Discover: teamFind, HookClient: src.apiClient,
 	}, opt)
 	if retr != nil {
 		retr.SetPolicy(srv.aiH.AIStore())

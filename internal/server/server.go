@@ -65,6 +65,7 @@ type Deps struct {
 	Identity      func(ctx context.Context, repo string) fleet.IdentityView
 	Platform      *platformrt.Runtime
 	Discover      *fleet.TeamDiscovery
+	HookClient    func(ctx context.Context) (*github.Client, error)
 
 	PlatformMetrics func(w io.Writer)
 }
@@ -77,6 +78,7 @@ type Options struct {
 	HostPort       string
 	AccessToken    string
 	WebhookSecret  []byte
+	PublicURL      string
 	Auth           *auth.Auth
 	Authz          auth.Authorizer
 	OIDC           *oidc.OIDCVerifier
@@ -184,7 +186,7 @@ func New(deps Deps, opt Options) *Server {
 	s.mcpLimiter, s.mcpStore = limiter, mcpStore
 	s.mcpH = s.newMCP()
 	s.aiH = s.newAI()
-	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: opt.Actions, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics})
+	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: opt.Actions, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics, Health: s.health, HookClient: deps.HookClient, PublicURL: opt.PublicURL, Repos: s.repos})
 	s.streamH = s.newStream()
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
@@ -262,6 +264,9 @@ func (s *Server) routes(mux httpx.Router) {
 	s.intakeH.Mount(mux)
 	s.settingsH.Mount(mux)
 	mux.HandleFunc("GET /api/integrations", s.integrationsH.Handle)
+	mux.HandleFunc("GET /api/integrations/webhooks", s.integrationsH.Health)
+	mux.HandleFunc("POST /api/integrations/webhooks/setup", s.integrationsH.Setup)
+	mux.HandleFunc("POST /api/integrations/webhooks/verify", s.integrationsH.Verify)
 	mux.HandleFunc("POST /api/mcp/report", s.mcpH.Report)
 	s.settingsH.MountPreferences(mux)
 	s.mcpH.Mount(mux)
