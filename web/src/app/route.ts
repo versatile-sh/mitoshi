@@ -81,6 +81,7 @@ const safeDecode = (part: string): string => {
 
 const positive = (v: string | null): number | null => {
   if (v === null) return null
+  if (!/^\d+$/.test(v)) return null
   const n = Number(v)
   return Number.isSafeInteger(n) && n > 0 ? n : null
 }

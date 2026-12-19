@@ -74,9 +74,13 @@ describe('readIntegrations', () => {
     expect(doc?.sources[0]).toEqual({
       repo: 'o/a',
       source: 'webhook',
+      state: 'webhook',
       lastDelivery: '2026-12-18T10:00:00Z',
       pollIntervalS: 600,
       callsPerHour: 6,
+      billedPerHour: 0,
+      conditionalPerHour: 0,
+      cacheHitsPerHour: 0,
       rateLimitLow: false,
     })
     expect(doc?.sources[1]).toMatchObject({ source: 'polling', lastDelivery: null, callsPerHour: 0 })

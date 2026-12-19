@@ -3,8 +3,9 @@ import tokens from '../ui/tokens.css?raw'
 import { MOTION } from './motion'
 
 const duration = (name: string): number => {
-  const found = new RegExp(`--duration-${name}:\\s*(\\d+)ms`).exec(tokens)
-  return found?.[1] ? Number(found[1]) : Number.NaN
+  const found = new RegExp(`--duration-${name}:\\s*(?:(\\d+)ms|var\\(--duration-(\\w+)\\))`).exec(tokens)
+  if (found?.[1]) return Number(found[1])
+  return found?.[2] ? duration(found[2]) : Number.NaN
 }
 
 describe('MOTION', () => {

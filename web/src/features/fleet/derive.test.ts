@@ -93,7 +93,12 @@ describe('scopeRuns', () => {
 
 describe('facets', () => {
   it('collects sorted unique values and skips missing ones', () => {
-    const f = facets([run({ branch: 'b' }), run({ branch: 'a' }), run({ branch: 'a' }), run({ actor: '' })])
+    const f = facets([
+      run({ branch: 'b' }),
+      run({ branch: 'a' }),
+      run({ branch: 'a' }),
+      run({ branch: '', actor: '' }),
+    ])
     expect(f.branch).toEqual(['a', 'b'])
     expect(f.actor).toEqual(['maria'])
   })

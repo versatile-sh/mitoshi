@@ -16,6 +16,11 @@ export const GUIDES: GuideEntry[] = [
   { slug: '11-api', title: 'HTTP API' },
   { slug: '12-security-and-verification', title: 'Security and verification' },
   { slug: '13-troubleshooting', title: 'Troubleshooting' },
+  { slug: '14-concepts', title: 'Concepts' },
+  { slug: '15-agents', title: 'Agents and MCP' },
+  { slug: '16-releases', title: 'Releases' },
+  { slug: '17-agent-task-guides', title: 'Task guides for agents' },
+  { slug: '18-ai-assistant', title: 'AI assistant (optional)' },
 ]
 
 export const guideTitle = (slug: string): string => GUIDES.find((g) => g.slug === slug)?.title ?? slug

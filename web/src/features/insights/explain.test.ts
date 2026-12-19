@@ -37,7 +37,7 @@ const shards = finding('PAR001', 'rebalance_shards', {
 describe('happenedOf', () => {
   it('states what the detector saw from its own numbers', () => {
     expect(happenedOf(shards)).toBe(
-      'The slowest of 4 jobs in this matrix ran 13m 42s against a mean of 5m 05s, 2.70x the mean.',
+      'The slowest of 4 jobs in this matrix ran 13m 42s against a mean of 5m 05s, 2.70× the mean.',
     )
     expect(
       happenedOf(finding('PAR006', 'add_runner_capacity', { jobs: 10, total_s: 3307, worst_s: 628 })),
