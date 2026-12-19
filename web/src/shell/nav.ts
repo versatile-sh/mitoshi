@@ -45,7 +45,7 @@ export const navSections: NavSection[] = [
       {
         id: 'runs',
         label: 'Pipelines',
-        description: 'Workflow runs of one repository, live, with jobs and steps.',
+        description: 'Workflow runs of every followed repository, newest first, with jobs and steps.',
         icon: 'workflow',
       },
       {
@@ -150,7 +150,7 @@ export const navIdOf = (r: Route): NavId => {
 export const navRoute = (id: NavId, repo: string): Route => {
   switch (id) {
     case 'runs':
-      return { name: 'repo', repo, tab: 'pipelines' }
+      return { name: 'runs' }
     case 'prs':
       return { name: 'prs' }
     case 'insights':

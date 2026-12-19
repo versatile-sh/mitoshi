@@ -10,6 +10,7 @@ import { useCurrentRoute } from './hooks'
 import {
   AlertingPage,
   FleetPrsPage,
+  FleetRunsPage,
   LocalPage,
   LoginPage,
   PrPage,
@@ -30,6 +31,8 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return <ReposPage />
     case 'repo':
       return <RepoScope repo={route.repo} tab={route.tab} />
+    case 'runs':
+      return route.repo ? <RepoScope repo={route.repo} tab="pipelines" /> : <FleetRunsPage />
     case 'prs':
       return route.repo ? <RepoScope repo={route.repo} tab="prs" /> : <FleetPrsPage />
     case 'run':
