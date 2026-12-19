@@ -13,6 +13,7 @@
 | **Tokens and connection** | Where the GitHub token comes from, its scopes and rate limit, the sampler ingest token, the run data source per repository and your session. Values are never shown |
 | **Integrations** | MCP clients, the GitHub App and webhook, run sources and sinks: [data sources](22-data-sources.md) |
 | **Access**, **Audit log**, **Policy**, **Compliance** | Administrators of a team server only: [auth and access](07-auth-and-access.md) and [governance](../GOVERNANCE.md) |
+| **CI prices** | Administrators only: the multiplier and the dollars per minute of each runner class, and the self-hosted rate, that price the [CI cost](25-ci-cost.md) page. Saves are versioned and audited |
 | **Assistant** | Administrators only, and only when the operator configured the assistant: the operator ceiling and the organization switches. See [the AI assistant](18-ai-assistant.md) |
 
 ## Where changes go
