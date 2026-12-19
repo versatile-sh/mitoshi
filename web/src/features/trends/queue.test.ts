@@ -35,6 +35,7 @@ const report: QueueReport = {
     runners_online: null,
   },
   skipped: { unstarted: 2, invalid: 1 },
+  runners: { read: 0, unavailable: 1, reason: 'the token cannot list self-hosted runners (HTTP 403)' },
   coverage: { runs_considered: 3, runs_analysed: 3, runs_failed: 0, truncated: false },
 }
 

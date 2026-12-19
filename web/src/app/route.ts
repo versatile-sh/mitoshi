@@ -63,6 +63,7 @@ export type Route =
   | { name: 'login'; error?: string }
   | { name: 'runs'; repo?: string }
   | { name: 'prs'; repo?: string }
+  | { name: 'queue'; only?: string }
   | { name: 'pick'; tab: PickTab }
   | { name: 'rules' }
   | { name: 'sinks' }
@@ -182,6 +183,10 @@ const parseHash = (hash: string): Route => {
     const number = positive(parts[3] ?? null)
     if (number !== null) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
   }
+  if (head === 'queue') {
+    const only = query.get('repo')
+    return only ? { name: 'queue', only } : { name: 'queue' }
+  }
   if (head === 'login') {
     const error = query.get('error')
     return error ? { name: 'login', error } : { name: 'login' }
@@ -244,6 +249,8 @@ export const href = (r: Route): string => {
       return r.repo ? repoHref(r.repo, 'pipelines') : '#/pipelines'
     case 'prs':
       return r.repo ? repoHref(r.repo, 'prs') : '#/prs'
+    case 'queue':
+      return r.only ? `#/queue?repo=${encodeURIComponent(r.only)}` : '#/queue'
     case 'pick':
       return `#/${r.tab}`
     case 'run':

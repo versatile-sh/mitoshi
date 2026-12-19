@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { href, parseRoute, repoOf, repoTabs, scopeRepoOf, settingsTabs, type Route } from './route'
 
+describe('the queue route', () => {
+  it('opens the fleet with every repository, and keeps a chosen filter in the address', () => {
+    expect(parseRoute('#/queue')).toEqual({ name: 'queue' })
+    expect(parseRoute('#/queue?repo=o/r')).toEqual({ name: 'queue', only: 'o/r' })
+    expect(href({ name: 'queue' })).toBe('#/queue')
+    expect(parseRoute(href({ name: 'queue', only: 'o/r' }))).toEqual({ name: 'queue', only: 'o/r' })
+  })
+  it('never counts as a repository scope', () => {
+    expect(repoOf({ name: 'queue', only: 'o/r' })).toBeNull()
+  })
+})
+
 describe('parseRoute', () => {
   it('reads a run route', () => {
     expect(parseRoute('#/run/versatile-sh/vtc/123/2')).toEqual({

@@ -293,6 +293,8 @@ export type SaturationSeries = {
   peak_waiting: number
   running: number[]
   waiting: number[]
+  runners_online: number | null
+  runners_busy: number | null
 }
 
 export type QueueSaturation = {
@@ -308,6 +310,7 @@ export type QueueReport = {
   repos: QueueRepo[]
   saturation: QueueSaturation
   skipped: { unstarted: number; invalid: number }
+  runners: { read: number; unavailable: number; reason?: string }
   coverage: StatsCoverage
 }
 

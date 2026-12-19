@@ -78,6 +78,10 @@ const pages = {
     () => import('../features/run/RunPage'),
     (m) => m.RunPage,
   ),
+  queue: entry(
+    () => import('../features/queue/FleetQueuePage'),
+    (m) => m.FleetQueuePage,
+  ),
   settings: entry(
     () => import('../features/settings/SettingsPage'),
     (m) => m.SettingsPage,
@@ -97,6 +101,7 @@ export const RepoPicker = pages.pick.Page
 export const FleetPrsPage = pages.prs.Page
 export const FleetRunsPage = pages.runs.Page
 export const ReposPage = pages.repos.Page
+export const FleetQueuePage = pages.queue.Page
 export const RepoScope = pages.repo.Page
 export const RunPage = pages.run.Page
 export const SettingsPage = pages.settings.Page

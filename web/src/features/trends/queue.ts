@@ -27,3 +27,20 @@ export const skippedLine = (skipped: QueueReport['skipped']): string => {
   ].filter(Boolean)
   return parts.length === 0 ? '' : `Left out of the percentiles: ${parts.join(', ')}.`
 }
+
+/** What the saturation panel says about runners online: the count read, or why none was. */
+export const runnersLine = (report: QueueReport): string => {
+  const online = report.saturation.runners_online
+  if (online !== null) {
+    const gap =
+      report.runners.unavailable > 0
+        ? ` The list could not be read for ${report.runners.unavailable} repositories.`
+        : ''
+    return `${online} self-hosted ${online === 1 ? 'runner' : 'runners'} online.${gap}`
+  }
+  return `Runners online are not shown: ${report.runners.reason ?? 'no runner list could be read'}.`
+}
+
+/** The busy and online self-hosted runners of a series as "3 of 5 busy", or null when no inventory was read for it. */
+export const headcount = (s: { runners_online: number | null; runners_busy: number | null }): string | null =>
+  s.runners_online === null ? null : `${s.runners_busy ?? 0} of ${s.runners_online} busy`
