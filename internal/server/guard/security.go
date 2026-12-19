@@ -1,4 +1,4 @@
-package server
+package guard
 
 import (
 	"net/http"
@@ -8,29 +8,32 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
-const contentSecurityPolicy = "default-src 'self'; script-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com https://github.com; style-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+// ContentSecurityPolicy is the policy sent with every response.
+const ContentSecurityPolicy = "default-src 'self'; script-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com https://github.com; style-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
+// Limits and header values of the request-security middleware.
 const (
 	permissionsPolicy = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()"
-	hstsValue         = "max-age=63072000; includeSubDomains"
-	maxRequestBody    = 1 << 20
-	authRate          = 2.0
-	authBurst         = 60.0
-	denyAuditRate     = 1.0
-	denyAuditBurst    = 30.0
+	HSTSValue         = "max-age=63072000; includeSubDomains"
+	MaxRequestBody    = 1 << 20
+	AuthRate          = 2.0
+	AuthBurst         = 60.0
+	DenyAuditRate     = 1.0
+	DenyAuditBurst    = 30.0
 )
 
-func (s *Server) tlsRequest(r *http.Request) bool {
-	return r.TLS != nil || s.opt.SecureCookies || (s.opt.Auth != nil && s.opt.Auth.Secure)
+func (g *Guard) tlsRequest(r *http.Request) bool {
+	return r.TLS != nil || g.cfg.SecureCookies || (g.cfg.Auth != nil && g.cfg.Auth.Secure)
 }
 
-func (s *Server) secureHeaders(next http.Handler) http.Handler {
+// SecureHeaders sets the security headers on every response.
+func (g *Guard) SecureHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		csp := contentSecurityPolicy
-		if s.tlsRequest(r) {
+		csp := ContentSecurityPolicy
+		if g.tlsRequest(r) {
 			csp += "; upgrade-insecure-requests"
-			h.Set("Strict-Transport-Security", hstsValue)
+			h.Set("Strict-Transport-Security", HSTSValue)
 		}
 		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Content-Type-Options", "nosniff")
@@ -58,16 +61,17 @@ func tokenAuthPath(p string) bool {
 	return p == "/api/ingest" || p == "/api/webhook" || p == "/api/mcp/report" || strings.HasPrefix(p, "/scim/")
 }
 
-func (s *Server) limitAuth(next http.Handler) http.Handler {
+// LimitAuth caps request bodies and rate limits the auth and admin mutation paths.
+func (g *Guard) LimitAuth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
 		if unsafeMethod(r.Method) && !tokenAuthPath(p) && r.Body != nil {
-			r.Body = http.MaxBytesReader(w, r.Body, maxRequestBody)
+			r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBody)
 		}
 		if strings.HasPrefix(p, "/auth/") || (strings.HasPrefix(p, "/api/admin/") && unsafeMethod(r.Method)) {
-			if !s.authLimit.Allow(httpx.ClientIP(r, s.opt.TrustedProxies)) {
+			if !g.cfg.AuthLimit.Allow(httpx.ClientIP(r, g.cfg.TrustedProxies)) {
 				w.Header().Set("Retry-After", "1")
-				s.auditDenied(r, "anonymous", "ratelimit.auth", p, "")
+				g.Denied(r, "anonymous", "ratelimit.auth", p, "")
 				httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
 				return
 			}
@@ -76,14 +80,15 @@ func (s *Server) limitAuth(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) csrfGuard(next http.Handler) http.Handler {
-	if s.opt.Auth == nil {
+// CSRFGuard rejects unsafe cookie-authenticated requests from a foreign origin.
+func (g *Guard) CSRFGuard(next http.Handler) http.Handler {
+	if g.cfg.Auth == nil {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if unsafeMethod(r.Method) && !tokenAuthPath(r.URL.Path) && !strings.HasPrefix(r.URL.Path, "/auth/device/") && !s.csrfOK(r) {
+		if unsafeMethod(r.Method) && !tokenAuthPath(r.URL.Path) && !strings.HasPrefix(r.URL.Path, "/auth/device/") && !g.cfg.Sessions.CSRFOK(r) {
 			if _, err := r.Cookie(auth.SessionCookie); err == nil {
-				s.auditDenied(r, "anonymous", "csrf.denied", r.URL.Path, "")
+				g.Denied(r, "anonymous", "csrf.denied", r.URL.Path, "")
 				httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 				return
 			}

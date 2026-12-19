@@ -21,6 +21,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
@@ -105,9 +106,7 @@ type Server struct {
 	mcpSessions *mcpSessions
 	chatOnce    sync.Once
 	chatLimit   *httpx.Limiter
-	rotateMu    sync.Mutex
-	tokenMu     sync.RWMutex
-	ingestTok   string
+	guard       *guard.Guard
 	draining    atomic.Bool
 
 	discoverScope allowlist
@@ -153,10 +152,10 @@ func New(deps Deps, opt Options) *Server {
 		now:         deps.Now,
 		cache:       memo.NewSet(deps.Now),
 		mcpClients:  newMCPRegistry(deps.Now),
-		ingestTok:   opt.IngestToken,
 	}
 	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: s.denyLimiter, TrustedProxies: opt.TrustedProxies}
 	s.authH = &auth.Handlers{Auth: opt.Auth, Audit: s.auditW, Log: s.log, Limiter: s.limiter, TrustedProxies: opt.TrustedProxies}
+	s.guard = guard.New(guard.Config{Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: s.limiter, AuthLimit: s.authLimit, DenyLimit: s.denyLimiter, Log: s.log})
 	s.discoverScope = newAllowlist(opt.Repos)
 	s.deliveries, s.mcpSessions = s.stateStores()
 	s.settings = newSettingsCtl(deps.Settings, s.now)
