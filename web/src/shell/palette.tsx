@@ -93,11 +93,11 @@ export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem
       id: `repo:${r}`,
       group: favourite ? FAVOURITES : REPOSITORIES,
       label: r,
-      detail: 'Pipelines',
+      detail: 'Overview',
       icon: 'repo',
       ...(ctx.repoMark ? { mark: ctx.repoMark(r) } : {}),
       ...(favourite ? { trailing: <Icon name="star" className="fav-mark" label="Favourite" /> } : {}),
-      onSelect: () => h.go(href({ name: 'runs', repo: r })),
+      onSelect: () => h.go(href({ name: 'repo', repo: r, tab: 'overview' })),
     }
     if (ctx.reposOnly) return [open]
     return [

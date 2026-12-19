@@ -62,7 +62,7 @@ export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarP
         </Collapse>
       ) : null}
       <SidebarNav expanded={expanded} repos={data?.repos ?? []} onNavigate={onNavigate} />
-      <SidebarFooter expanded={expanded} onNavigate={onNavigate} />
+      <SidebarFooter expanded={expanded} />
     </div>
   )
 }
