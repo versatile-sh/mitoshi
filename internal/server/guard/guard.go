@@ -1,0 +1,48 @@
+// Package guard is the authorization and request-security kernel shared by every handler package.
+package guard
+
+import (
+	"log/slog"
+	"net/netip"
+	"sync"
+
+	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+)
+
+// Config carries what a Guard needs; every field is shared with the root, never copied state.
+type Config struct {
+	Auth           *auth.Auth
+	Sessions       *auth.Handlers
+	Authz          auth.Authorizer
+	Policy         *rbac.Policy
+	Audit          *auditlog.Writer
+	Repos          httpx.Allowlist
+	RepoPatterns   []string
+	TrustedProxies []netip.Prefix
+	SecureCookies  bool
+	SCIMToken      string
+	IngestToken    string
+	Metrics        *obs.Metrics
+	Limiter        *httpx.Limiter
+	AuthLimit      *httpx.Limiter
+	DenyLimit      *httpx.Limiter
+	Log            *slog.Logger
+}
+
+// Guard decides who may do what and applies the request-security middleware; it embeds the audit writer.
+type Guard struct {
+	*auditlog.Writer
+	cfg      Config
+	rotateMu sync.Mutex
+	tokenMu  sync.RWMutex
+	ingest   string
+}
+
+// New builds a Guard from cfg.
+func New(cfg Config) *Guard {
+	return &Guard{Writer: cfg.Audit, cfg: cfg, ingest: cfg.IngestToken}
+}

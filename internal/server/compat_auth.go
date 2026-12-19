@@ -16,7 +16,7 @@ func (a idpAdapter) Exchange(ctx context.Context, code, verifier, nonce string) 
 	return auth.Identity{Subject: id.Subject, Email: id.Email, Groups: id.Groups, Claims: id.Claims, AuthTime: id.AuthTime}, err
 }
 
-func (s *Server) userOf(sess *session) auth.User { return sess.User() }
+func (s *Server) userOf(sess *session) auth.User { return s.guard.UserOf(sess) }
 
 func (s *Server) liveSession(r *http.Request) (*session, bool) { return s.authH.LiveSession(r) }
 

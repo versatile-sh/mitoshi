@@ -170,7 +170,7 @@ func TestSettingsAndTokenChangesCarryDigests(t *testing.T) {
 	hooks := fk.hooks(seedFile(t))
 	hooks.PublishToken = func(tok string) (string, error) { published = tok; return "/tmp/ingest", nil }
 	s, st := newSettingsServer(t, hooks, Options{Mode: core.ModeLocal})
-	s.ingestTok = "old-secret-token"
+	s.guard.SetIngestToken("old-secret-token")
 	h := s.Handler()
 	if rec := send(h, http.MethodPost, "/api/settings/ingest-token/rotate", `{}`); rec.Code != http.StatusOK {
 		t.Fatalf("rotate: %d %s", rec.Code, rec.Body)
@@ -276,7 +276,7 @@ func TestViewerSessionCannotReachAdminRoutes(t *testing.T) {
 func TestMetricsNeedTheIngestTokenOrAnAdmin(t *testing.T) {
 	t.Parallel()
 	f, c := govAdmin(t)
-	f.srv.ingestTok = "scrape-token-0123456789"
+	f.srv.guard.SetIngestToken("scrape-token-0123456789")
 	for name, tc := range map[string]struct {
 		mutate func(*http.Request)
 		want   int
