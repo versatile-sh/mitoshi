@@ -248,7 +248,7 @@ func (d *decoder) number(p pair, ctx string) (float64, bool) {
 	}
 	v, err := parseNumber(n.str)
 	if err != nil {
-		d.fail(n.line, "%s must be a number, got %q", ctx, n.str)
+		d.fail(p.line, "%s must be a number, got %q", ctx, n.str)
 		return 0, false
 	}
 	return v, true
@@ -707,13 +707,25 @@ func (d *decoder) dashboard(p pair, c *Config) {
 		panel := Panel{Span: 12}
 		bad := false
 		if fp, ok := pf["id"]; ok {
-			panel.ID, _ = d.text(fp, "panel id")
+			if v, ok := d.text(fp, "panel id"); ok {
+				panel.ID = v
+			} else {
+				bad = true
+			}
 		}
 		if fp, ok := pf["type"]; ok {
-			panel.Type, _ = d.text(fp, "panel type")
+			if v, ok := d.text(fp, "panel type"); ok {
+				panel.Type = v
+			} else {
+				bad = true
+			}
 		}
 		if fp, ok := pf["repo"]; ok {
-			panel.Repo, _ = d.text(fp, "panel repo")
+			if v, ok := d.text(fp, "panel repo"); ok {
+				panel.Repo = v
+			} else {
+				bad = true
+			}
 		}
 		if fp, ok := pf["span"]; ok {
 			if v, ok := d.integer(fp, "panel span"); ok {

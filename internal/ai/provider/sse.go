@@ -19,7 +19,6 @@ type SSEReader struct {
 	sc *bufio.Scanner
 }
 
-
 // NewSSEReader wraps r; a single line may be up to 4 MiB.
 func NewSSEReader(r io.Reader) *SSEReader {
 	sc := bufio.NewScanner(r)
