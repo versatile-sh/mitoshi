@@ -16,26 +16,48 @@ import { NoFollowedRepos, NothingInRange } from '../onboarding/empty'
 
 const rank: Record<RepoCardData['health'], number> = { failing: 0, warn: 1, unknown: 2, ok: 3 }
 
-/** One card per followed repository, worst health first; each opens the repository. */
+/** How many repositories the home shows; the rest live on the Repositories page. */
+export const HOME_HEALTH_LIMIT = 6
+
+const lastAt = (r: RepoCardData): number => (r.last_run ? Date.parse(r.last_run.created_at) || 0 : 0)
+const busy = (r: RepoCardData): number => r.running + r.queued
+const neverRan = (r: RepoCardData): boolean => !r.last_run && r.sparkline.length === 0
+
+/** Repositories worth a card on the home: worst health first, then the busiest and most recent; repositories that never ran come last. */
+export const homeHealth = (repos: readonly RepoCardData[], limit = HOME_HEALTH_LIMIT): RepoCardData[] =>
+  repos
+    .toSorted(
+      (a, b) =>
+        Number(neverRan(a)) - Number(neverRan(b)) ||
+        rank[a.health] - rank[b.health] ||
+        busy(b) - busy(a) ||
+        b.failed_24h - a.failed_24h ||
+        lastAt(b) - lastAt(a) ||
+        a.repo.localeCompare(b.repo),
+    )
+    .slice(0, limit)
+
+/** The repositories that need a look, worst health first, capped at six; the rest are one click away. */
 export const HealthByRepo = () => {
   const { data, isLoading, isError, error, refetch } = useOverview()
   const first = useFirstLoad(isLoading, data !== undefined)
   const vars = useVariables()
-  const repos = useMemo(
-    () =>
-      (data?.repos ?? [])
-        .filter((r) => matchesRepo(r.repo, vars))
-        .toSorted((a, b) => rank[a.health] - rank[b.health] || a.repo.localeCompare(b.repo)),
-    [data, vars],
-  )
+  const all = useMemo(() => (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars)), [data, vars])
+  const repos = useMemo(() => homeHealth(all), [all])
   return (
     <Cell
       id="home-health"
       body="list"
       stale={isError && data !== undefined}
       title="Health by repository"
-      info="Every followed repository with its success rate and median duration over 7 days, failures of the last 24 hours and its recent runs. Worst health first. Select one to open it."
-      meta={data ? `${repos.length} repositories` : undefined}
+      info="The six repositories that need a look: worst health first, then the busiest and most recent. Repositories that never ran come last. All of them are on the Repositories page."
+      meta={
+        data
+          ? all.length > repos.length
+            ? `${repos.length} of ${all.length}`
+            : `${all.length} repositories`
+          : undefined
+      }
       actions={<RouteLink to={href({ name: 'repos' })}>All repositories</RouteLink>}
       scroll
       data={repos}
@@ -44,7 +66,7 @@ export const HealthByRepo = () => {
         <Skeleton lines={6} />
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : repos.length === 0 ? (
+      ) : all.length === 0 ? (
         <NoFollowedRepos />
       ) : (
         <div className="repo-grid">
