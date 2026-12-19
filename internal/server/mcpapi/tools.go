@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -128,6 +129,29 @@ func (b *mcpBackend) Insights(_ context.Context, repo, since, until string) (mod
 		repos := make([]string, 0, len(rep.Groups))
 		for _, g := range rep.Groups {
 			repos = append(repos, g.Repo)
+		}
+		b.noteReads(repos)
+	}
+	return rep, nil
+}
+
+func (b *mcpBackend) Cost(_ context.Context, repo, since, until string) (cost.Response, error) {
+	q := url.Values{}
+	if repo != "" {
+		if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
+			return cost.Response{}, err
+		}
+		q.Set("repo", repo)
+	}
+	windowQuery(q, since, until)
+	var rep cost.Response
+	if err := b.dispatch(b.s.API.Cost, "/api/cost", q, &rep); err != nil {
+		return cost.Response{}, err
+	}
+	if repo == "" {
+		repos := make([]string, 0, len(rep.Repositories))
+		for _, r := range rep.Repositories {
+			repos = append(repos, r.Repo)
 		}
 		b.noteReads(repos)
 	}

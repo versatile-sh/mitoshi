@@ -13,13 +13,6 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-type costResponse struct {
-	cost.Report
-	MicrosPerUnit int                 `json:"micros_per_unit"`
-	PricesVersion int                 `json:"prices_version"`
-	Coverage      model.StatsCoverage `json:"coverage"`
-}
-
 // CostLines prices every started job of the analysed runs with prices.
 func CostLines(views []model.RunView, prices cost.Prices) []cost.Line {
 	var lines []cost.Line
@@ -82,7 +75,7 @@ func (s *Handlers) Cost(w http.ResponseWriter, r *http.Request) {
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	views, failed := s.analysedRuns(actx, refs)
-	out := costResponse{
+	out := cost.Response{
 		Report:        cost.BuildReport(CostLines(views, prices)),
 		MicrosPerUnit: cost.MicrosPerUnit,
 		PricesVersion: version,

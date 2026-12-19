@@ -20,6 +20,7 @@ var newToolCalls = map[string]string{
 	"get_trend":     `{"repo":"x/y"}`,
 	"search_logs":   `{"query":"boom","repo":"x/y"}`,
 	"get_pr":        `{"repo":"x/y","number":1}`,
+	"get_cost":      `{"repo":"x/y"}`,
 }
 
 func TestMCPHTTPListsTheReadTools(t *testing.T) {
@@ -30,7 +31,7 @@ func TestMCPHTTPListsTheReadTools(t *testing.T) {
 	for _, raw := range rpcResult(t, rec)["result"].(map[string]any)["tools"].([]any) {
 		names[raw.(map[string]any)["name"].(string)] = true
 	}
-	if len(names) != 11 {
+	if len(names) != 12 {
 		t.Fatalf("tools = %v", names)
 	}
 	for name := range newToolCalls {
@@ -120,5 +121,31 @@ func TestMCPHTTPGetPRRejectsABadNumber(t *testing.T) {
 	text, isErr := toolText(t, mcpPostReq(h, mcpCall("get_pr", `{"repo":"o/r","number":0}`), withToken))
 	if !isErr || !strings.Contains(text, "number") {
 		t.Fatalf("call = %s err=%v", text, isErr)
+	}
+}
+
+func TestMCPHTTPGetCostReadsTheCostEndpoint(t *testing.T) {
+	t.Parallel()
+	h, hub, _ := localMCP(t)
+	hub.runs["o/r"] = []model.RunSummary{{RunRef: model.RunRef{Repo: "o/r", ID: 1, Attempt: 1}, Workflow: "ci", Status: model.StatusCompleted, CreatedAt: statsBase}}
+	v := statsView(1, costJob(1, "unit", []string{"ubuntu-latest"}, "linux", 0, 61))
+	v.Run.Repo = "o/r"
+	hub.view = v
+	text, isErr := toolText(t, mcpPostReq(h, mcpCall("get_cost", `{"repo":"o/r"}`), withToken))
+	if isErr {
+		t.Fatalf("call = %s", text)
+	}
+	var out struct {
+		MicrosPerUnit int `json:"micros_per_unit"`
+		Totals        struct {
+			CostMicros      int64 `json:"cost_micros"`
+			BillableMinutes int   `json:"billable_minutes"`
+		}
+	}
+	if err := json.Unmarshal([]byte(text), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.MicrosPerUnit != 1_000_000 || out.Totals.CostMicros != 12000 || out.Totals.BillableMinutes != 2 {
+		t.Fatalf("out = %s", text)
 	}
 }

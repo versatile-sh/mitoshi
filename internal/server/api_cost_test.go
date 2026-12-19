@@ -38,22 +38,13 @@ func costServer(t *testing.T, workflow string) (*Server, *fakeStore) {
 	return New(Deps{Hub: hub, UI: testUI, Store: st, Now: func() time.Time { return statsBase.Add(time.Hour) }}, Options{Repos: []string{"o/r"}}), st
 }
 
-type costBody struct {
-	Totals        cost.Row `json:"totals"`
-	Runners       []cost.Row
-	Repositories  []cost.Row
-	Drivers       []cost.Driver
-	PricesVersion int `json:"prices_version"`
-	Coverage      model.StatsCoverage
-}
-
-func getCost(t *testing.T, s *Server, target string) costBody {
+func getCost(t *testing.T, s *Server, target string) cost.Response {
 	t.Helper()
 	rec := do(s.Handler(), http.MethodGet, target, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("%s = %d: %s", target, rec.Code, rec.Body)
 	}
-	var out costBody
+	var out cost.Response
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}
