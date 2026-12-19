@@ -1,6 +1,23 @@
 package model
 
-import "time"
+import (
+	"context"
+	"time"
+)
+
+// RunnerInfo is one self-hosted runner as the repository or organization lists it.
+type RunnerInfo struct {
+	ID     int64
+	Name   string
+	Online bool
+	Busy   bool
+	Labels []string
+}
+
+// RunnerSource lists the self-hosted runners that can serve repo; it fails with an error carrying the HTTP status when the token cannot read them.
+type RunnerSource interface {
+	Runners(ctx context.Context, repo string) ([]RunnerInfo, error)
+}
 
 // QueueGroup is the queue wait and execution time of the jobs that ran on one runner label; every duration is seconds.
 type QueueGroup struct {
@@ -31,9 +48,12 @@ type SaturationSeries struct {
 	PeakWaiting int    `json:"peak_waiting"`
 	Running     []int  `json:"running"`
 	Waiting     []int  `json:"waiting"`
+
+	RunnersOnline *int `json:"runners_online"`
+	RunnersBusy   *int `json:"runners_busy"`
 }
 
-// Saturation is concurrency over time per runner label; RunnersOnline is null because the runner inventory is not read.
+// Saturation is concurrency over time per runner label; RunnersOnline is the total of online self-hosted runners, null when no inventory could be read.
 type Saturation struct {
 	Since         time.Time          `json:"since"`
 	Until         time.Time          `json:"until"`
@@ -48,11 +68,19 @@ type QueueSkips struct {
 	Invalid   int `json:"invalid"`
 }
 
+// QueueRunners says how the runner inventory behind runners_online was read: the repositories read, those it could not be read for, and why.
+type QueueRunners struct {
+	Read        int    `json:"read"`
+	Unavailable int    `json:"unavailable"`
+	Reason      string `json:"reason,omitempty"`
+}
+
 // QueueReport is the answer of GET /api/queue.
 type QueueReport struct {
 	Labels     []QueueGroup  `json:"labels"`
 	Repos      []QueueRepo   `json:"repos"`
 	Saturation Saturation    `json:"saturation"`
 	Skipped    QueueSkips    `json:"skipped"`
+	Runners    QueueRunners  `json:"runners"`
 	Coverage   StatsCoverage `json:"coverage"`
 }

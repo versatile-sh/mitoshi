@@ -187,6 +187,14 @@ func (r *rotating) CountRuns(ctx context.Context, repo string, since time.Time) 
 	return src.CountRuns(ctx, repo, since)
 }
 
+func (r *rotating) Runners(ctx context.Context, repo string) ([]model.RunnerInfo, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return src.Runners(ctx, repo)
+}
+
 func (r *rotating) GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
 	src, _, err := r.get(ctx)
 	if err != nil {

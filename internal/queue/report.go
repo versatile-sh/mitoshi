@@ -34,8 +34,33 @@ type labelAcc struct {
 
 type repoAcc struct{ waits []float64 }
 
+// Inventory is the self-hosted runners read for the report; Read is false when none could be read.
+type Inventory struct {
+	Read    bool
+	Runners []model.RunnerInfo
+}
+
+type headcount struct{ online, busy int }
+
+func (inv Inventory) byLabel() map[string]headcount {
+	out := map[string]headcount{}
+	for _, r := range inv.Runners {
+		if !r.Online {
+			continue
+		}
+		label, _ := Label(model.Job{Labels: r.Labels, RunnerName: r.Name})
+		h := out[label]
+		h.online++
+		if r.Busy {
+			h.busy++
+		}
+		out[label] = h
+	}
+	return out
+}
+
 // Build aggregates the jobs into queue wait per label and repository and the saturation over [since, until]; a zero bound is taken from the jobs, and now closes jobs still open.
-func Build(entries []Entry, since, until, now time.Time) model.QueueReport {
+func Build(entries []Entry, since, until, now time.Time, inv Inventory) model.QueueReport {
 	labels := map[string]*labelAcc{}
 	repos := map[string]*repoAcc{}
 	seen := map[[2]any]bool{}
@@ -108,6 +133,7 @@ func Build(entries []Entry, since, until, now time.Time) model.QueueReport {
 		return cmp.Or(cmp.Compare(b.WaitP95S, a.WaitP95S), cmp.Compare(b.Jobs, a.Jobs), strings.Compare(a.Repo, b.Repo))
 	})
 	rep.Saturation = saturation(labels, since, until)
+	applyInventory(&rep.Saturation, inv)
 	return rep
 }
 
@@ -205,4 +231,24 @@ func peaks(spans []span, since, until time.Time, step time.Duration) []int {
 		out[i] = peak
 	}
 	return out
+}
+
+func applyInventory(sat *model.Saturation, inv Inventory) {
+	if !inv.Read {
+		return
+	}
+	counts := inv.byLabel()
+	total := 0
+	for _, h := range counts {
+		total += h.online
+	}
+	sat.RunnersOnline = &total
+	for i := range sat.Series {
+		s := &sat.Series[i]
+		if s.Kind != KindSelf && s.Kind != KindARC {
+			continue
+		}
+		h := counts[s.Label]
+		s.RunnersOnline, s.RunnersBusy = &h.online, &h.busy
+	}
 }
