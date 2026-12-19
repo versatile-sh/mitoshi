@@ -1,4 +1,4 @@
-package server
+package mcpapi
 
 import (
 	"context"
@@ -9,12 +9,13 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/retrieval"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 const retrievalSource = "retrieval"
 
 func (b *mcpBackend) retrievalReady(query string) bool {
-	if b.tenant == "" || b.s.opt.AI.Retrieval == nil || b.s.api.IndexedLogs() == nil || strings.TrimSpace(query) == "" {
+	if b.tenant == "" || b.s.opt.AI.Retrieval == nil || b.s.API.IndexedLogs() == nil || strings.TrimSpace(query) == "" {
 		return false
 	}
 	for _, t := range api.ParseLogQuery(query) {
@@ -27,7 +28,7 @@ func (b *mcpBackend) retrievalReady(query string) bool {
 
 func (b *mcpBackend) readableRepos(repo string) ([]string, error) {
 	if repo != "" {
-		if err := b.allow(repo, ActionReadRuns, ActionExport); err != nil {
+		if err := b.allow(repo, rbac.ActionReadRuns, rbac.ActionExport); err != nil {
 			return nil, err
 		}
 		if owner, _, _ := strings.Cut(repo, "/"); !strings.EqualFold(owner, b.tenant) {
@@ -36,8 +37,8 @@ func (b *mcpBackend) readableRepos(repo string) ([]string, error) {
 		return []string{repo}, nil
 	}
 	var repos []string
-	for _, r := range b.s.api.ConfigReposIn(b.tenant) {
-		if b.s.api.CanDo(b.r, r, ActionReadRuns, ActionExport) {
+	for _, r := range b.s.API.ConfigReposIn(b.tenant) {
+		if b.s.API.CanDo(b.r, r, rbac.ActionReadRuns, rbac.ActionExport) {
 			repos = append(repos, r)
 		}
 	}
