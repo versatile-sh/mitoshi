@@ -176,13 +176,17 @@ func TestReadTailSmallInputIsUntouched(t *testing.T) {
 func TestLogCacheEvictsOldestWithinBudget(t *testing.T) {
 	t.Parallel()
 	c := newLogCache()
-	big := model.JobLog{Text: strings.Repeat("x", logCacheBudget/2+1)}
+	big := model.JobLog{Text: strings.Repeat("x", logCacheBudget/2)}
 	c.put("a", big)
 	c.put("b", big)
+	c.put("c", big)
 	if _, ok := c.get("a"); ok {
 		t.Error("oldest entry must be evicted")
 	}
 	if _, ok := c.get("b"); !ok {
+		t.Error("middle entry must stay")
+	}
+	if _, ok := c.get("c"); !ok {
 		t.Error("newest entry must stay")
 	}
 }

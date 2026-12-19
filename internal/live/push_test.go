@@ -38,7 +38,9 @@ func TestHookRunPushesRowWithoutPolling(t *testing.T) {
 	if rows := rowsOf(t, ch); len(rows) != 1 {
 		t.Fatalf("first rows = %d", len(rows))
 	}
-	listed := src.listN.Load()
+	waitFor(t, func() bool { return src.getN.Load() >= 1 })
+	time.Sleep(30 * time.Millisecond)
+	listed, gets := src.listN.Load(), src.getN.Load()
 	run := mkRun(2, model.StatusInProgress, 0)
 	run.CreatedAt = time.Now()
 	p.ApplyHook(hookRun(run))
@@ -53,8 +55,8 @@ func TestHookRunPushesRowWithoutPolling(t *testing.T) {
 		t.Fatalf("rows = %+v", rows)
 	}
 	time.Sleep(30 * time.Millisecond)
-	if src.listN.Load() != listed || src.getN.Load() != 0 {
-		t.Fatalf("hook caused calls: list %d -> %d, get %d", listed, src.listN.Load(), src.getN.Load())
+	if src.listN.Load() != listed || src.getN.Load() != gets {
+		t.Fatalf("hook caused calls: list %d -> %d, get %d -> %d", listed, src.listN.Load(), gets, src.getN.Load())
 	}
 	info := p.Sources()
 	if len(info) != 1 || info[0].Source != SourceWebhook || info[0].LastDelivery.IsZero() {

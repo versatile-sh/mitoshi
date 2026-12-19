@@ -41,6 +41,7 @@ func TestReconfigureSwapsDetectorsForTheNextView(t *testing.T) {
 func TestReconfigureIsSafeDuringViews(t *testing.T) {
 	t.Parallel()
 	e := engine.New(nil, nil)
+	cfg := e.Config
 	var wg sync.WaitGroup
 	for range 4 {
 		wg.Add(2)
@@ -50,7 +51,7 @@ func TestReconfigureIsSafeDuringViews(t *testing.T) {
 		}()
 		go func() {
 			defer wg.Done()
-			e.Reconfigure([]model.Detector{oneFinding{}}, e.Config)
+			e.Reconfigure([]model.Detector{oneFinding{}}, cfg)
 		}()
 	}
 	wg.Wait()
