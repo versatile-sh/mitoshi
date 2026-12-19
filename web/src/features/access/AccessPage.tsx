@@ -6,6 +6,8 @@ import { ProvidersCell } from './ProvidersCell'
 import { ResolveCell } from './ResolveCell'
 import type { Access, Condition, PolicyRule, RoleRow } from './types'
 import { UsersCell } from './UsersCell'
+import { AdminTokensCell } from '../tokens/AdminTokensCell'
+import { ServiceAccountsCell } from '../tokens/ServiceAccountsCell'
 import './access.css'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
@@ -145,6 +147,8 @@ export const AccessPage = () => {
         <ProvidersCell providers={data.providers} />
         <BindingsCell key={JSON.stringify(data.bindings)} access={data} />
         <UsersCell users={data.users} />
+        <ServiceAccountsCell />
+        <AdminTokensCell />
         <ResolveCell providers={data.providers} />
         <PolicyCells access={data} />
       </>

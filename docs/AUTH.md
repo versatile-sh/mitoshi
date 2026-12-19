@@ -148,6 +148,59 @@ Admins edit bindings at **Settings, Access** (`#/settings/access`) or through `P
 
 `auth.bindings_file` makes edits survive a restart: the server writes it atomically with mode `0600`, and when the file exists it replaces `auth.bindings`. Without it, edits last until the process restarts. Every write is audited (`access.bindings.replace`, `access.revoke`, `access.resolve`), needs the `admin_access` action (the `admin` role), is refused with `403` without a same-origin `Origin` header, and is refused with `409` when it would remove the caller's own admin binding.
 
+## API tokens
+
+A person or an automation can call the API without a browser with a token that starts with `mts_`. Tokens exist in team mode, from **Settings, Tokens & connection** (your own) and **Settings, Access** (every token and the service accounts), and from the endpoints below.
+
+| Property | Rule |
+| --- | --- |
+| Secret | 32 random bytes after the `mts_` prefix, shown once at creation. Only its SHA-256 is stored, so a database copy cannot be replayed; the 256 bits of entropy make a pepper unnecessary. The last 4 characters are kept as a hint |
+| Scopes | `read` views runs, samples and analysis and never writes. `ingest` sends sampler data and reads nothing. `admin` reaches every action the owner's own role allows, writes included |
+| Repositories | An optional list of `owner/name` or `owner/*` limits, applied to every call and to ingest |
+| Expiry | Required. The default is 90 days (`tokens.default_days`), the ceiling 365 days (`tokens.max_days`, at most 3650). A token can never be extended |
+| Owner | A signed-in person, or a service account. One owner holds at most 50 active tokens |
+| Audit | `token.create`, `token.revoke` and `token.denied` (unknown, malformed, revoked, expired, out of scope, out of repository), plus `serviceaccount.create`, `.update`, `.delete`. Every other entry made with a token carries `via=token token=<id>`. A successful use is not an event; `last_used_at` is written at most once a minute |
+
+What a token can do is the minimum of three things: its scopes, its owner's role, and what GitHub lets the owner read. A `read` token of an admin cannot change settings; an `admin` token of a viewer cannot read the audit log. A token cannot manage tokens, so a leaked token cannot mint another one.
+
+A personal token is a long-lived copy of the creating session: it carries the owner's GitHub token and is refreshed like a session (membership every few minutes, bindings on every change). It dies when the owner loses every binding, when GitHub revokes their token, on SCIM deprovisioning or an admin session revoke, and at its expiry. With `platform.mode: single` the sessions live in memory, so a restart ends every personal token; use `platform.mode: ha` for tokens that must survive restarts, or a service account.
+
+```text
+$ curl -H "Authorization: Bearer mts_..." https://mitoshi.acme.com/api/runs?repo=acme/web
+```
+
+| Endpoint | Does |
+| --- | --- |
+| `POST /api/tokens` | Create your own token: `{"name","scopes":["read"],"repos":["acme/*"],"expires_in_days":30}`. The answer holds `secret` once |
+| `GET /api/tokens` | Your tokens with last use and status, and the limits |
+| `DELETE /api/tokens/{id}` | Revoke one of your tokens |
+| `GET /api/admin/tokens`, `DELETE /api/admin/tokens/{id}` | Admin (`admin_access`): list or revoke any token |
+
+These need a session (cookie or terminal sign-in), never a token.
+
+### Service accounts
+
+A service account is a non-human identity with a built-in role and optional repository limits, and no GitHub sign-in: it is for automation that must outlive any person. Its tokens act with that role, limited by their own scopes and repositories, and the policy decides as for any role (a rule must grant the role). The account's role is re-read on every call, so changing it reaches live tokens at once. Deleting the account revokes its tokens.
+
+| Endpoint (admin, `admin_access`) | Does |
+| --- | --- |
+| `GET /api/admin/service-accounts` | List accounts |
+| `PUT /api/admin/service-accounts/{name}` | Create or update: `{"role":"viewer","repos":["acme/*"],"description":"nightly report"}`; names are lowercase letters, digits, `-` and `_` |
+| `DELETE /api/admin/service-accounts/{name}` | Delete and revoke its tokens |
+| `POST /api/admin/service-accounts/{name}/tokens` | Create a token for the account; the answer holds `secret` once |
+
+### Ingest
+
+An `ingest` token works wherever the shared ingest token works: `POST /api/ingest`, `POST /api/mcp/report` and `/metrics` (a token with repository limits is refused on the last two, which have no repository). The shared ingest token keeps working unchanged. Ingest is not a policy action, so an ingest token needs no role: its scope and repository limits are its whole authority.
+
+```json
+{
+  "tokens": {"default_days": 90, "max_days": 365}
+}
+```
+
+Both keys are optional; zero keeps the built-in value. Tokens live in the store (memory, `.tokens/tokens.json` of the file store, or the `api_tokens` and `service_accounts` tables of Postgres, migration `0024_api_tokens.sql`, system tenant only).
+
 ## Terminal sign-in
 
 ```text
@@ -164,4 +217,5 @@ The command runs the GitHub device flow through the team server. It is available
 - A session carries no group or role claim a client can edit: roles live on the server and are re-resolved.
 - The device flow is rate limited per client address, polls faster than the interval answer `slow_down` without calling GitHub, handles are unguessable, single use and expire with the device code.
 - `GET /api/auth/providers` is public by design and lists only id, kind, label and path.
+- A token secret is never logged, audited or stored, only its SHA-256; the API never returns it after creation.
 - `email_domain` never matches an unverified email, so a GitHub profile cannot claim a company domain.

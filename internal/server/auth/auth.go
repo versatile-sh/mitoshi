@@ -107,6 +107,7 @@ type Session struct {
 	seen      time.Time
 	gen       uint64
 	retryAt   time.Time
+	api       *TokenIdentity
 }
 
 // IdentityProvider is the single sign-in port the OAuth flow drives; the root adapts the OpenID Connect client to it.
@@ -328,11 +329,15 @@ func (a *Auth) load(ctx context.Context, sid string) (*Session, bool) {
 }
 
 func (a *Auth) putSession(ctx context.Context, s *Session) (string, time.Time, error) {
+	s.sid = httpx.RandomToken(24)
+	return a.persist(ctx, s)
+}
+
+func (a *Auth) persist(ctx context.Context, s *Session) (string, time.Time, error) {
 	a.Init()
 	ctx, cancel := a.stateCtx(ctx)
 	defer cancel()
 	now := a.now()
-	s.sid = httpx.RandomToken(24)
 	if s.exp.IsZero() {
 		s.exp = now.Add(a.ttl())
 	}
@@ -379,13 +384,14 @@ func (a *Auth) dropSession(r *http.Request) (actor, login string) {
 
 // User identifies a logged-in person and carries the token of their own session.
 type User struct {
-	Login  string
-	Sub    string
-	Email  string
-	Groups []string
-	Claims map[string]string
-	Grants []rbac.Grant
-	token  string
+	Login   string
+	Sub     string
+	Email   string
+	Groups  []string
+	Claims  map[string]string
+	Grants  []rbac.Grant
+	Service bool
+	token   string
 }
 
 // Authorizer decides whether a user may read a repository; OIDC, RBAC or ABAC plug in here.

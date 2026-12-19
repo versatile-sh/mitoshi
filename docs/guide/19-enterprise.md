@@ -20,6 +20,7 @@ Everything here applies to `mitoshi server`. Local mode has no sign-in: it liste
 - The tenant is the repository owner. Every table in Postgres forces row-level security, and the server refuses to start on a database role that is a superuser or can bypass it.
 - A person who lacks an action sees `404` on admin routes, so the route does not reveal itself.
 - Sessions have an absolute lifetime and an optional idle timeout, rotate on a role change, and end at once on logout, revocation or SCIM deprovisioning.
+- Personal access tokens and service accounts replace shared secrets for automation: scopes (`read`, `ingest`, `admin`), repository limits, a required expiry (90 days by default, 365 at most), last-used time, listing and revocation for the owner and for admins, every create, revoke and refusal audited, secrets stored only as a SHA-256 and shown once. A token never exceeds its owner's role, and a service account acts with a configured role binding ([AUTH.md](../AUTH.md#api-tokens)).
 - Access bindings are replaced through an admin endpoint and every change is audited. With database-backed settings they are also versioned, and a concurrent edit is refused instead of overwritten.
 
 See [Authentication and access](../guide/07-auth-and-access.md) and [AUTHZ.md](../AUTHZ.md).

@@ -7,6 +7,7 @@ import { toProblem } from '../../lib/problem'
 import type { AppConfig } from '../../model/types'
 import { Badge, Banner, Button, Cell, ChipList, KeyValueList, Meter, Note, type KeyValueItem } from '../../ui'
 import { useIntegrationsQuery } from '../integrations/api'
+import { ApiTokensCell } from '../tokens/ApiTokensCell'
 import { RunSourcesPanel } from '../integrations/Sources'
 import { useRotateIngestTokenMutation } from './api'
 import type { SettingsDoc } from './model'
@@ -173,6 +174,7 @@ export const TokensTab = ({ doc }: { doc: SettingsDoc }) => {
         <KeyValueList items={sessionItems(config)} />
       </Cell>
       <IngestToken doc={doc} />
+      {config.mode === 'server' ? <ApiTokensCell /> : null}
       {sources ? (
         <Cell
           span="full"

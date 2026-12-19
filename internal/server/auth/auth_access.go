@@ -104,5 +104,5 @@ type AccessUser struct {
 
 // User is the identity the session authorizes requests as.
 func (s *Session) User() User {
-	return User{Login: s.login, Sub: s.sub, Email: s.email, Groups: s.groups, Claims: s.claims, Grants: s.grants, token: s.token}
+	return User{Login: s.login, Sub: s.sub, Email: s.email, Groups: s.groups, Claims: s.claims, Grants: s.grants, Service: s.provider == ServiceProvider, token: s.token}
 }

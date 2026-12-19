@@ -52,6 +52,7 @@ type memory struct {
 	cache      map[string]model.CacheEntry
 	prefs      map[string][]byte
 	quarantine map[string][]model.QuarantineEntry
+	tokens     *tokenBook
 	logs       map[logKey]string
 }
 

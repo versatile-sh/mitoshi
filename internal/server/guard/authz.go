@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
@@ -29,7 +30,12 @@ func SubjectOf(u auth.User) rbac.Subject {
 }
 
 // Authorize applies the live GitHub permission first, then the policy; both must allow.
+// A service account has no GitHub identity, so only the policy and its role binding decide.
 func (p *PolicyAuthorizer) Authorize(ctx context.Context, u auth.User, repo string, action rbac.Action) (rbac.Decision, error) {
+	if u.Service {
+		owner, name, _ := strings.Cut(repo, "/")
+		return p.Policy.Decide(SubjectOf(u), rbac.Resource{Owner: strings.ToLower(owner), Name: name}, action), nil
+	}
 	meta, ok := p.Auth.RepoInfo(ctx, u, repo)
 	if !ok {
 		return rbac.Decision{Rule: "github-permission", Reason: "repository not readable with the user token"}, nil
@@ -86,6 +92,9 @@ func (g *Guard) CheckWith(r *http.Request, repo string, audit bool, actions ...r
 		az = g.cfg.Auth
 	}
 	user := g.UserOf(sess)
+	if sess.APIToken() != nil && !g.tokenAllowsAll(r, sess, repo, actions) {
+		return http.StatusNotFound, "not found"
+	}
 	aa, ok := az.(ActionAuthorizer)
 	if !ok {
 		allowed, err := az.CanRead(r.Context(), user, repo)
@@ -150,6 +159,9 @@ func (g *Guard) AdminDecision(r *http.Request, action rbac.Action, target string
 	case !ok:
 		return "", http.StatusUnauthorized
 	case g.cfg.Policy == nil || !sess.Linked():
+		return "", http.StatusNotFound
+	}
+	if !g.tokenAllows(r, sess, "", action) {
 		return "", http.StatusNotFound
 	}
 	user := g.UserOf(sess)

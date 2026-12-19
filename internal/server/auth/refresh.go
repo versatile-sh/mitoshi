@@ -108,6 +108,9 @@ func (a *Auth) refresh(ctx context.Context, sid string, rotate bool) (*Session, 
 
 // LiveSession returns the request session after refreshing its membership and bindings when due, and reissues its cookie after a rotation.
 func (h *Handlers) LiveSession(r *http.Request) (*Session, bool) {
+	if id, ok := TokenIdentityFrom(r.Context()); ok {
+		return h.tokenSession(r.Context(), id)
+	}
 	a := h.Auth
 	sess, ok := a.session(r)
 	if !ok || !a.refreshDue(sess) {

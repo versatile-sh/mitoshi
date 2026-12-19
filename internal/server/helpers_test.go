@@ -87,6 +87,7 @@ type fakeStore struct {
 	auditErr error
 	runs     []model.Run
 	quar     model.QuarantineStore
+	tok      model.TokenStore
 }
 
 func (s *fakeStore) quarantine() model.QuarantineStore {

@@ -26,6 +26,7 @@ type Config struct {
 	SecureCookies  bool
 	SCIMToken      string
 	IngestToken    string
+	Tokens         auth.TokenAuthority
 	Metrics        *obs.Metrics
 	Limiter        *httpx.Limiter
 	AuthLimit      *httpx.Limiter

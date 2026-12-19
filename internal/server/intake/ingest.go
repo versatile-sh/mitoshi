@@ -32,7 +32,7 @@ type ingestLine struct {
 func (s *Handlers) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef, bool) {
 	tok := httpx.Bearer(r)
 	q := r.URL.Query()
-	if s.opt.OIDC != nil {
+	if s.opt.OIDC != nil && !strings.HasPrefix(tok, model.TokenPrefix) {
 		c, err := s.opt.OIDC.VerifyRun(r.Context(), tok)
 		if err != nil {
 			s.G.Denied(r, "anonymous", "ingest.denied", "", "reason=invalid_oidc_token")
@@ -51,7 +51,8 @@ func (s *Handlers) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunR
 		}
 		return ref, true
 	}
-	if !s.G.IngestTokenOK(r) {
+	tokenID, ok := s.G.IngestAuthorize(r)
+	if !ok {
 		s.G.Denied(r, "anonymous", "ingest.denied", "", "reason=invalid_token")
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "invalid token")
 		return model.RunRef{}, false
@@ -63,7 +64,7 @@ func (s *Handlers) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunR
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "repo, run_id and run_attempt are required")
 		return model.RunRef{}, false
 	}
-	if !s.repos.Allows(repo) {
+	if !s.repos.Allows(repo) || !s.G.IngestRepoAllowed(r, tokenID, repo) {
 		httpx.WriteProblem(w, r, http.StatusForbidden, "repository not allowed")
 		return model.RunRef{}, false
 	}

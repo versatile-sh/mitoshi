@@ -48,6 +48,7 @@ type Config struct {
 	Identity       IdentityConfig      `json:"identity"`
 	Auth           AuthConfig          `json:"auth"`
 	Session        SessionConfig       `json:"session"`
+	Tokens         TokensConfig        `json:"tokens"`
 	PolicyFile     string              `json:"policy_file"`
 	Policy         *rbac.Policy        `json:"policy,omitempty"`
 	ActionsConfig  string              `json:"actions_config"`
@@ -94,6 +95,32 @@ type SessionConfig struct {
 	TTLMinutes  int `json:"ttl_minutes"`
 	IdleMinutes int `json:"idle_minutes"`
 }
+
+// TokensConfig bounds the lifetime of API tokens in days; zero keeps the defaults of 90 days and a 365 day ceiling.
+type TokensConfig struct {
+	DefaultDays int `json:"default_days"`
+	MaxDays     int `json:"max_days"`
+}
+
+// MaxTokenDays is the longest ceiling a deployment can configure for API tokens.
+const MaxTokenDays = 3650
+
+// Validate refuses lifetimes outside the allowed bounds or a default above the ceiling.
+func (c TokensConfig) Validate() error {
+	if c.DefaultDays < 0 || c.DefaultDays > MaxTokenDays || c.MaxDays < 0 || c.MaxDays > MaxTokenDays {
+		return fmt.Errorf("config: tokens.default_days and tokens.max_days must be between 0 and %d", MaxTokenDays)
+	}
+	if c.DefaultDays != 0 && c.MaxDays != 0 && c.DefaultDays > c.MaxDays {
+		return errors.New("config: tokens.default_days cannot exceed tokens.max_days")
+	}
+	return nil
+}
+
+// Default is the lifetime of a token that asks for none; zero selects the built-in default.
+func (c TokensConfig) Default() time.Duration { return time.Duration(c.DefaultDays) * 24 * time.Hour }
+
+// Max is the longest lifetime a token can ask for; zero selects the built-in ceiling.
+func (c TokensConfig) Max() time.Duration { return time.Duration(c.MaxDays) * 24 * time.Hour }
 
 // Bounds, in minutes, of a configured session lifetime.
 const (
@@ -397,6 +424,9 @@ func (c Config) validate() error {
 		return err
 	}
 	if err := c.Session.Validate(); err != nil {
+		return err
+	}
+	if err := c.Tokens.Validate(); err != nil {
 		return err
 	}
 	if err := c.Discover.validate(); err != nil {
