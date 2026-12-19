@@ -1,6 +1,6 @@
 import { createApi, fetchBaseQuery, type BaseQueryFn } from '@reduxjs/toolkit/query/react'
-import type { RunSummary, RunView, Sample, TrendPoint } from '../model/types'
-import { isRunSummaries, isRunView, isSamples, isTrendPoints } from '../model/guards'
+import type { RepoSync, RunSummary, RunView, Sample, TrendPoint } from '../model/types'
+import { isRepoSyncs, isRunSummaries, isRunView, isSamples, isTrendPoints } from '../model/guards'
 import { redirectToLogin } from '../features/login/redirect'
 import { readRunTests, type RunTests } from '../features/livetests/types'
 import { createTransport, type Transport } from './transport'
@@ -38,6 +38,12 @@ const baseQuery: BaseQueryFn<Arg> = async (arg, api, extra) => {
 
 export const poll = (ms: number) => ({ pollingInterval: ms, skipPollingIfUnfocused: true as const })
 
+/** How often a report that the server is still filling in from stored and fetched runs is asked again. */
+export const PENDING_POLL_MS = 2000
+
+/** The polling option of a report whose `pending` count says the server is still loading runs in the background: every `PENDING_POLL_MS` while it is above zero, else off. */
+export const pendingPoll = (pending: number | undefined) => (pending && pending > 0 ? poll(PENDING_POLL_MS) : {})
+
 export const narrow =
   <T>(guard: (v: unknown) => v is T, what: string, empty?: () => T) =>
   (body: unknown): T => {
@@ -59,6 +65,10 @@ export const api = createApi({
       query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),
       providesTags: ['Live'],
       transformResponse: narrow(isRunSummaries, 'runs', () => []),
+    }),
+    sync: b.query<RepoSync[], { org: string }>({
+      query: ({ org }) => ({ path: 'sync', params: { org } }),
+      transformResponse: narrow(isRepoSyncs, 'sync', () => []),
     }),
     run: b.query<RunView, RunKey>({
       query: ({ repo, id, attempt }) => ({ path: 'run', params: { repo, id, attempt } }),
@@ -86,4 +96,4 @@ export const api = createApi({
   }),
 })
 
-export const { useRunsQuery, useRunQuery, useSamplesQuery, useTrendsQuery, useRunTestsQuery } = api
+export const { useRunsQuery, useRunQuery, useSamplesQuery, useSyncQuery, useTrendsQuery, useRunTestsQuery } = api

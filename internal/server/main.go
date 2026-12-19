@@ -57,6 +57,7 @@ type localFlags struct {
 	orgs        stringList
 	maxRepos    int
 	apiBudget   int
+	budgetPct   int
 	set         map[string]bool
 }
 
@@ -82,6 +83,7 @@ func newLocalFlags(name string, openDefault bool, stderr io.Writer) (*flag.FlagS
 	fs.Var(&f.orgs, "org", "limit discovery to this owner (organization or user); repeatable")
 	fs.IntVar(&f.maxRepos, "max-repos", discover.DefaultMax, "most discovered repositories followed, most recently pushed first; --repo pins never count")
 	fs.IntVar(&f.apiBudget, "api-budget", fleet.DefaultAPIBudget, "GitHub REST requests per hour the discovered repositories may use; polling slows down to stay under it")
+	fs.IntVar(&f.budgetPct, "github-budget", 0, "share of the GitHub token's hourly request limit Mitoshi may spend, 1 to 100 (default 20, or github.budget_percent of the config file); the rest is left to you")
 	return fs, f
 }
 
@@ -241,11 +243,14 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	var localLogin string
 	var client *github.Client
 	cache, _ := st.(model.Cache)
+	var gov *github.Governor
 	var probe func(context.Context) (settingsapi.TokenProbe, error)
 	var identity func(ctx context.Context, repo string) fleet.IdentityView
 	if token != "" || orgs != nil {
 		client = github.NewClient(token, f.apiURL)
 		client.SetCache(cache)
+		gov = github.NewGovernor(budgetPercent(f.budgetPct, act.cfg.GitHub.BudgetPercent), nil)
+		client.SetGovernor(gov)
 		if orgs != nil {
 			client.UseApp(orgs)
 			say(stdout, "github identity:", fmt.Sprintf("app %d (%s) per organization, %s elsewhere", orgs.AppID(), orgs.Slug(), fleet.TokenFallbackName(token, source)))
@@ -271,7 +276,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	if pr, ok := st.(model.CachePruner); ok {
 		go settingsapi.PruneCache(ctx, pr, log, settingsapi.CachePruneEvery, settingsapi.CacheBudget)
 	}
-	poller := live.New(intake.WithTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, OnCompleted: act.completed(eng), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, Budget: pacer(gov), OnCompleted: act.completed(eng), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
 	if client != nil {
 		client.OnRead(poller.Read)
 	}
@@ -281,7 +286,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			e := engine.New(src, samples)
 			e.Store = st
 			_ = act.configure(e)
-			return live.New(intake.WithTuning(live.Options{Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, OnCompleted: act.completed(e), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+			return live.New(intake.WithTuning(live.Options{Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), OnCompleted: act.completed(e), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
 		}
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
@@ -495,4 +500,18 @@ func localHookClient(c *github.Client) func(context.Context) (*github.Client, er
 		return nil
 	}
 	return func(context.Context) (*github.Client, error) { return c, nil }
+}
+
+func budgetPercent(flag, file int) int {
+	if flag > 0 {
+		return flag
+	}
+	return file
+}
+
+func pacer(g *github.Governor) live.Pacer {
+	if g == nil {
+		return nil
+	}
+	return g
 }

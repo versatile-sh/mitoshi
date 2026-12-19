@@ -261,6 +261,17 @@ export type StatsCoverage = {
   runs_analysed: number
   runs_failed: number
   truncated: boolean
+  pending?: number
+}
+
+/** How fresh the stored runs of one repository are: `syncing` is true until this server lists it once. */
+export type RepoSync = {
+  repo: string
+  synced_at: string | null
+  syncing: boolean
+  stored: number
+  stale?: string
+  paused_until?: string
 }
 
 export type StatsReport = { jobs: JobStat[]; runners: RunnerStat[]; coverage: StatsCoverage }

@@ -22,6 +22,7 @@ export type CostCoverage = {
   runsAnalysed: number
   runsFailed: number
   truncated: boolean
+  pending: number
 }
 
 /** The answer of `GET /api/cost`; every money field is an integer count of micro-units of the currency. */
@@ -72,6 +73,7 @@ export const readCost = (body: unknown): CostReport => {
       runsAnalysed: num(cov['runs_analysed']),
       runsFailed: num(cov['runs_failed']),
       truncated: cov['truncated'] === true,
+      pending: num(cov['pending']),
     },
   }
 }

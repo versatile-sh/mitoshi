@@ -1,4 +1,5 @@
-import { api, currentTransport } from '../../api/api'
+import { useState } from 'react'
+import { api, currentTransport, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables } from '../../app/variables'
 import { useActiveOrg } from '../workspace/org'
@@ -40,7 +41,10 @@ export const useCost = () => {
     workflow: only(vars.workflow),
     ref: only(vars.ref),
   }
-  const result = useCostQuery(arg, { refetchOnMountOrArgChange: 60 })
+  const [pending, setPending] = useState(0)
+  const result = useCostQuery(arg, { refetchOnMountOrArgChange: 60, ...pendingPoll(pending) })
+  const reported = result.data?.coverage.pending ?? 0
+  if (reported !== pending) setPending(reported)
   const unnarrowed = [
     vars.repo.length > 1 ? 'repository' : '',
     vars.workflow.length > 1 ? 'workflow' : '',

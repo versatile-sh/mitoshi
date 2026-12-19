@@ -3,7 +3,7 @@ import { Provider } from "react-redux";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { createStore } from "../../app/store";
 import type { RunSummary } from "../../model/types";
-import { Rows } from "./FleetRunsPage";
+import { Rows, slicePending } from "./FleetRunsPage";
 
 vi.mock("../../app/urlState", async (original) => ({
   ...(await original<typeof import("../../app/urlState")>()),
@@ -83,5 +83,24 @@ describe("FleetRunsPage rows", () => {
       expect(html).toContain("<tr");
       expect(html).not.toContain('class="skeleton"');
     });
+  });
+});
+
+describe("slicePending", () => {
+  it("holds a repository with no answer yet", () => {
+    expect(slicePending(undefined, null, false)).toBe(true);
+  });
+
+  it("does not wait for a repository whose request failed", () => {
+    expect(slicePending(undefined, new Error("boom"), false)).toBe(false);
+  });
+
+  it("renders stored rows at once even while the repository syncs", () => {
+    expect(slicePending([run({})], null, true)).toBe(false);
+  });
+
+  it("holds an empty repository only while its first sync is pending", () => {
+    expect(slicePending([], null, true)).toBe(true);
+    expect(slicePending([], null, false)).toBe(false);
   });
 });

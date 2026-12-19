@@ -1,4 +1,5 @@
-import { api } from '../../api/api'
+import { useState } from 'react'
+import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables } from '../../app/variables'
 import { useActiveOrg } from '../workspace/org'
@@ -54,10 +55,13 @@ export const useFlaky = (repo: string) => {
   const time = useTimeRange()
   const vars = useVariables()
   const org = useActiveOrg()
+  const [pending, setPending] = useState(0)
   const result = useFlakyQuery(
     { repo, org: repo ? '' : org, ...timeQuery(time), workflow: only(vars.workflow), ref: only(vars.ref) },
-    { refetchOnMountOrArgChange: 120 },
+    { refetchOnMountOrArgChange: 120, ...pendingPoll(pending) },
   )
+  const reported = result.data?.coverage.pending ?? 0
+  if (reported !== pending) setPending(reported)
   return {
     data: result.data,
     isLoading: result.isLoading,

@@ -54,6 +54,7 @@ type rotating struct {
 	token  func(ctx context.Context) (string, error)
 	apiURL string
 	app    *github.AppTokens
+	gov    *github.Governor
 
 	mu      sync.Mutex
 	cur     string
@@ -73,6 +74,7 @@ func (r *rotating) get(ctx context.Context) (*github.DiagSource, model.SampleSou
 	if t != r.cur || r.client == nil {
 		r.cur = t
 		r.client = github.NewClient(t, r.apiURL)
+		r.client.SetGovernor(r.gov)
 		r.source = github.NewDiagSource(github.NewSource(r.client), r.client, r.app)
 		r.samples = sampler.GitHubSamples(r.client)
 		r.prs = github.NewPRSource(r.client)
@@ -524,12 +526,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, OnCompleted: platform.Completed(act.completed(eng)), Shared: shared}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, OnCompleted: platform.Completed(act.completed(eng)), Shared: shared}, act.cfg.Polling))
 	hub := fleet.New(poller, repos, func(repo string) fleet.PollerHub {
 		e := engine.New(runSrc, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, OnCompleted: platform.Completed(act.completed(e)), Shared: shared})
+		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, OnCompleted: platform.Completed(act.completed(e)), Shared: shared})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	authn := &auth.Auth{
@@ -706,13 +708,13 @@ func teamSource(ctx context.Context, cfg srvconfig.Config) (*rotating, error) {
 			}
 		}
 		app := &github.AppTokens{AppID: g.AppID, PrivateKeyPEM: pem, InstallationID: install, APIURL: g.APIURL}
-		return &rotating{token: app.Token, apiURL: g.APIURL, app: app}, nil
+		return &rotating{token: app.Token, apiURL: g.APIURL, app: app, gov: github.NewGovernor(g.BudgetPercent, nil)}, nil
 	}
 	t, err := github.Token(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("no GitHub App configured and no token found")
 	}
-	return &rotating{token: func(context.Context) (string, error) { return t, nil }, apiURL: g.APIURL}, nil
+	return &rotating{token: func(context.Context) (string, error) { return t, nil }, apiURL: g.APIURL, gov: github.NewGovernor(g.BudgetPercent, nil)}, nil
 }
 
 func installationOfOrg(ctx context.Context, g srvconfig.GitHubConfig, pem []byte, orgs []string) (int64, error) {

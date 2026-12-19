@@ -16,7 +16,7 @@ const joined = (items: string[]): string =>
 
 const coverageLine = (c: StatsCoverage): string => {
   const base = `Counted from the newest completed runs of the range: ${c.runs_analysed} of ${c.runs_considered} runs analysed`
-  const unread = c.runs_failed > 0 ? `, ${c.runs_failed} could not be read` : ''
+  const unread = (c.runs_failed > 0 ? `, ${c.runs_failed} could not be read` : '') + (c.pending ? `, ${c.pending} still loading` : '')
   const cut = c.truncated ? '. The scan hit its limit, so older runs of the range are left out.' : '.'
   return `${base}${unread}${cut}`
 }

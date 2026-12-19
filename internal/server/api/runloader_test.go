@@ -1,0 +1,194 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+type loaderHub struct {
+	calls   atomic.Int32
+	release chan struct{}
+	err     error
+	status  model.Status
+}
+
+func (h *loaderHub) Runs(string) []model.RunSummary { return nil }
+func (h *loaderHub) View(context.Context, string, int64, int) (model.RunView, error) {
+	return model.RunView{}, errors.New("a light read must not build a view")
+}
+func (h *loaderHub) Subscribe(string, int64) (<-chan model.Event, func()) { return nil, func() {} }
+func (h *loaderHub) Ingest(model.RunRef, []model.Sample) error            { return nil }
+func (h *loaderHub) Touch(string, int64)                                  {}
+
+func (h *loaderHub) RunJobs(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
+	h.calls.Add(1)
+	if h.release != nil {
+		select {
+		case <-h.release:
+		case <-ctx.Done():
+			return model.Run{}, ctx.Err()
+		}
+	}
+	if h.err != nil {
+		return model.Run{}, h.err
+	}
+	return model.Run{RunRef: model.RunRef{Repo: repo, ID: id, Attempt: attempt}, Status: h.status, Jobs: []model.Job{{ID: id, Name: "j", Status: model.StatusCompleted}}}, nil
+}
+
+func lightHandlers(h *loaderHub, wait time.Duration) *Handlers {
+	s := New(Config{Hub: h, Now: time.Now})
+	s.lightWait = wait
+	return s
+}
+
+func lightRefs(n int) []scanRef {
+	refs := make([]scanRef, n)
+	for i := range refs {
+		refs[i] = scanRef{repo: "o/r", rs: model.RunSummary{RunRef: model.RunRef{Repo: "o/r", ID: int64(i + 1), Attempt: 1}}}
+	}
+	return refs
+}
+
+func TestLightRunsReturnsWhatIsReadyAndCountsTheRestAsPending(t *testing.T) {
+	t.Parallel()
+	h := &loaderHub{release: make(chan struct{}), status: model.StatusCompleted}
+	s := lightHandlers(h, 20*time.Millisecond)
+	views, failed, pending := s.lightRuns(context.Background(), lightRefs(3))
+	if len(views) != 0 || failed != 0 || pending != 3 {
+		t.Fatalf("views=%d failed=%d pending=%d, want 0 0 3", len(views), failed, pending)
+	}
+	close(h.release)
+	s.lightWait = time.Second
+	views, failed, pending = s.lightRuns(context.Background(), lightRefs(3))
+	if len(views) != 3 || failed != 0 || pending != 0 {
+		t.Fatalf("views=%d failed=%d pending=%d, want 3 0 0", len(views), failed, pending)
+	}
+	if len(views[0].Jobs) != 1 {
+		t.Fatalf("jobs = %+v", views[0].Jobs)
+	}
+}
+
+func TestLightRunsReadsAFinishedRunOnceAcrossRequests(t *testing.T) {
+	t.Parallel()
+	h := &loaderHub{status: model.StatusCompleted}
+	s := lightHandlers(h, time.Second)
+	for range 4 {
+		if views, _, pending := s.lightRuns(context.Background(), lightRefs(5)); len(views) != 5 || pending != 0 {
+			t.Fatalf("views=%d pending=%d", len(views), pending)
+		}
+	}
+	if got := h.calls.Load(); got != 5 {
+		t.Fatalf("source reads = %d, want 5 (one per finished run)", got)
+	}
+}
+
+func TestLightRunsRereadsARunStillInProgressAfterItsTTL(t *testing.T) {
+	t.Parallel()
+	h := &loaderHub{status: model.StatusInProgress}
+	clock := time.Unix(1_700_000_000, 0)
+	var mu sync.Mutex
+	now := func() time.Time { mu.Lock(); defer mu.Unlock(); return clock }
+	s := New(Config{Hub: h, Now: now})
+	s.lightWait = time.Second
+	s.lightRuns(context.Background(), lightRefs(1))
+	s.lightRuns(context.Background(), lightRefs(1))
+	if h.calls.Load() != 1 {
+		t.Fatalf("calls = %d, want 1 inside the TTL", h.calls.Load())
+	}
+	mu.Lock()
+	clock = clock.Add(loaderLiveTTL + time.Second)
+	mu.Unlock()
+	s.lightRuns(context.Background(), lightRefs(1))
+	if h.calls.Load() != 2 {
+		t.Fatalf("calls = %d, want 2 after the TTL", h.calls.Load())
+	}
+}
+
+func TestLightRunsCountsAFailedReadOnceAndBacksOff(t *testing.T) {
+	t.Parallel()
+	h := &loaderHub{err: errors.New("boom")}
+	s := lightHandlers(h, time.Second)
+	for range 3 {
+		if _, failed, pending := s.lightRuns(context.Background(), lightRefs(2)); failed != 2 || pending != 0 {
+			t.Fatalf("failed=%d pending=%d", failed, pending)
+		}
+	}
+	if h.calls.Load() != 2 {
+		t.Fatalf("calls = %d, want 2: a failure is remembered briefly", h.calls.Load())
+	}
+}
+
+func TestLightRunsKeepsLoadingAfterTheRequestEnds(t *testing.T) {
+	t.Parallel()
+	h := &loaderHub{release: make(chan struct{}), status: model.StatusCompleted}
+	s := lightHandlers(h, time.Second)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, _, pending := s.lightRuns(ctx, lightRefs(2)); pending != 2 {
+		t.Fatalf("pending = %d, want 2", pending)
+	}
+	close(h.release)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if views, _, pending := s.lightRuns(context.Background(), lightRefs(2)); len(views) == 2 && pending == 0 {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("background loads were dropped with the request")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestLightRunsBoundsConcurrentSourceReads(t *testing.T) {
+	t.Parallel()
+	var cur, peak atomic.Int32
+	h := &concurrencyHub{cur: &cur, peak: &peak}
+	s := New(Config{Hub: h, Now: time.Now})
+	s.lightWait = 5 * time.Second
+	if views, _, _ := s.lightRuns(context.Background(), lightRefs(20)); len(views) != 20 {
+		t.Fatalf("views = %d", len(views))
+	}
+	if peak.Load() > loaderWorkers {
+		t.Fatalf("peak concurrent reads = %d, cap %d", peak.Load(), loaderWorkers)
+	}
+}
+
+type concurrencyHub struct {
+	loaderHub
+	cur, peak *atomic.Int32
+}
+
+func (h *concurrencyHub) RunJobs(_ context.Context, repo string, id int64, attempt int) (model.Run, error) {
+	n := h.cur.Add(1)
+	for {
+		p := h.peak.Load()
+		if n <= p || h.peak.CompareAndSwap(p, n) {
+			break
+		}
+	}
+	time.Sleep(5 * time.Millisecond)
+	h.cur.Add(-1)
+	return model.Run{RunRef: model.RunRef{Repo: repo, ID: id, Attempt: attempt}, Status: model.StatusCompleted}, nil
+}
+
+func TestLightRunsCountsARateLimitedReadAsPendingAndRetriesIt(t *testing.T) {
+	t.Parallel()
+	h := &loaderHub{err: &github.RateLimitError{Reset: time.Now().Add(time.Hour)}}
+	s := lightHandlers(h, time.Second)
+	if _, failed, pending := s.lightRuns(context.Background(), lightRefs(2)); failed != 0 || pending != 2 {
+		t.Fatalf("failed=%d pending=%d, want 0 2", failed, pending)
+	}
+	h.err = nil
+	h.status = model.StatusCompleted
+	if views, failed, pending := s.lightRuns(context.Background(), lightRefs(2)); len(views) != 2 || failed != 0 || pending != 0 {
+		t.Fatalf("after the limit lifted: views=%d failed=%d pending=%d", len(views), failed, pending)
+	}
+}

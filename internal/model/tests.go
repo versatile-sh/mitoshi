@@ -107,6 +107,7 @@ type TestsCoverage struct {
 	RunsFailed         int      `json:"runs_failed"`
 	Cases              int      `json:"cases"`
 	Truncated          bool     `json:"truncated"`
+	Pending            int      `json:"pending,omitempty"`
 	Globs              []string `json:"globs"`
 }
 

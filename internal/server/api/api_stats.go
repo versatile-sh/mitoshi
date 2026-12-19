@@ -80,13 +80,13 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
-	views, failed := s.analysedRuns(actx, refs)
+	views, failed, pending := s.timedRuns(actx, refs)
 	var prices cost.Table
 	if s.opt.Actions != nil {
 		prices = cost.New(s.opt.Actions.CostPrices)
 	}
 	rep := BuildStats(views, prices)
-	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated}
+	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated, Pending: pending}
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 

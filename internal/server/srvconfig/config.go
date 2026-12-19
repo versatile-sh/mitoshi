@@ -193,6 +193,7 @@ type GitHubConfig struct {
 	ClientID          string `json:"client_id"`
 	ClientSecretEnv   string `json:"client_secret_env"`
 	ClientSecretFile  string `json:"client_secret_file"`
+	BudgetPercent     int    `json:"budget_percent"`
 }
 
 // OIDCConfig names the issuer and audience of sampler tokens.

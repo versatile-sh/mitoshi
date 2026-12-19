@@ -78,6 +78,7 @@ type Options struct {
 	ClientCounted bool
 
 	Shared *Shared
+	Budget Pacer
 }
 
 type watchKey struct {
@@ -115,14 +116,15 @@ type repoState struct {
 	touch  chan struct{}
 	cancel context.CancelFunc
 
-	mu      sync.Mutex
-	counts  map[model.RunRef]jobCounts
-	runs    []model.RunSummary
-	runsRev int64
-	hasRuns bool
-	subs    map[*sub]struct{}
-	watches map[watchKey]*watch
-	until   time.Time
+	mu       sync.Mutex
+	counts   map[model.RunRef]jobCounts
+	runs     []model.RunSummary
+	runsRev  int64
+	hasRuns  bool
+	syncedAt time.Time
+	subs     map[*sub]struct{}
+	watches  map[watchKey]*watch
+	until    time.Time
 
 	lastHook    time.Time
 	known       map[model.RunRef]model.Run
@@ -165,6 +167,7 @@ type Poller struct {
 	repos  map[string]*repoState
 	runCtx context.Context
 	loops  sync.WaitGroup
+	cold   chan struct{}
 
 	running bool
 	stopped bool
@@ -201,6 +204,7 @@ func New(opt Options) *Poller {
 		now:          time.Now,
 		unwatchAfter: unwatchAfter,
 		shared:       opt.Shared,
+		cold:         make(chan struct{}, coldStarts),
 	}
 	if opt.Source != nil {
 		p.opt.Source = countedSource{inner: opt.Source, p: p}
@@ -364,8 +368,15 @@ func (p *Poller) Run(ctx context.Context) error {
 
 func (p *Poller) loop(ctx context.Context, r *repoState) {
 	mode := modeFull
+	first := true
 	for {
+		release := func() {}
+		if first {
+			release = p.coldSlot(ctx, r)
+			first = false
+		}
 		active := p.cycle(ctx, r, mode)
+		release()
 		timer := time.NewTimer(p.nextWait(r, active))
 		select {
 		case <-ctx.Done():
@@ -468,6 +479,11 @@ func (p *Poller) nextWait(r *repoState, active bool) time.Duration {
 	if p.rateLow() && wait < rateBackoff {
 		wait = rateBackoff
 	}
+	if pc := p.pace(); pc.Paused {
+		wait = max(wait, pc.Until.Sub(p.now()))
+	} else if pc.Stretch > 1 {
+		wait = time.Duration(float64(wait) * pc.Stretch)
+	}
 	r.wait = wait
 	return wait
 }
@@ -480,7 +496,7 @@ func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 		r.wake = false
 	}
 	r.mu.Unlock()
-	if backoff || p.rateLow() {
+	if backoff || p.rateLow() || p.pace().Paused {
 		return false
 	}
 	if !p.gate(ctx, r, wake) {
@@ -577,6 +593,7 @@ func (p *Poller) errBackoff(fails int) time.Duration {
 func (p *Poller) listOK(r *repoState) {
 	r.mu.Lock()
 	r.fails, r.lastErr, r.lastErrAt = 0, "", time.Time{}
+	r.syncedAt = p.now()
 	r.mu.Unlock()
 }
 

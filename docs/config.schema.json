@@ -80,6 +80,14 @@
         "hook_window_s": { "type": "integer", "minimum": 1, "maximum": 3600 }
       }
     },
+    "github": {
+      "description": "GitHub request governor: budget_percent is the share of the token's hourly request limit Mitoshi may spend (default 20); the flag --github-budget wins.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "budget_percent": { "type": "integer", "minimum": 1, "maximum": 100 }
+      }
+    },
     "disable": {
       "description": "Detector ids to switch off.",
       "type": "array",

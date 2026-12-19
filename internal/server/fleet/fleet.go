@@ -2,6 +2,7 @@ package fleet
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"sort"
 	"sync"
@@ -191,6 +192,26 @@ func (f *Fleet) Runs(repo string) []model.RunSummary { return f.hubFor(repo).Run
 
 func (f *Fleet) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
 	return f.hubFor(repo).View(ctx, repo, id, attempt)
+}
+
+// Sync forwards the freshness of the stored runs of repo from the poller that follows it.
+func (f *Fleet) Sync(repo string) (model.RepoSync, bool) {
+	if h, ok := f.hubFor(repo).(interface {
+		Sync(repo string) (model.RepoSync, bool)
+	}); ok {
+		return h.Sync(repo)
+	}
+	return model.RepoSync{}, false
+}
+
+// RunJobs forwards the light run read to the poller that follows repo, and reports ErrUnsupported when that hub has none.
+func (f *Fleet) RunJobs(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
+	if h, ok := f.hubFor(repo).(interface {
+		RunJobs(ctx context.Context, repo string, id int64, attempt int) (model.Run, error)
+	}); ok {
+		return h.RunJobs(ctx, repo, id, attempt)
+	}
+	return model.Run{}, errors.ErrUnsupported
 }
 
 func (f *Fleet) Subscribe(repo string, id int64) (<-chan model.Event, func()) {

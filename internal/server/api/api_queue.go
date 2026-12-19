@@ -36,7 +36,7 @@ func (s *Handlers) Queue(w http.ResponseWriter, r *http.Request) {
 	refs, truncated := s.statsTargets(repos, since, until, "", "", true)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
-	views, failed := s.analysedRuns(actx, refs)
+	views, failed, pending := s.lightRuns(actx, refs)
 	now := s.now()
 	if until.IsZero() {
 		until = now
@@ -44,7 +44,7 @@ func (s *Handlers) Queue(w http.ResponseWriter, r *http.Request) {
 	inv, status := s.runnerInventory(actx, refs)
 	rep := BuildQueue(views, since, until, now, inv)
 	rep.Runners = status
-	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated}
+	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated, Pending: pending}
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
@@ -81,7 +81,7 @@ func (s *Handlers) runnerInventory(ctx context.Context, refs []scanRef) (queue.I
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			lists[i], errs[i] = src.Runners(ctx, repo)
+			lists[i], errs[i] = s.runnersOf(ctx, src, repo)
 		}()
 	}
 	wg.Wait()
@@ -120,4 +120,22 @@ func runnerReason(err error) string {
 		return "this source does not list runners"
 	}
 	return "the runner list could not be read"
+}
+
+const runnersTTL = 2 * time.Minute
+
+type runnerList struct {
+	runners []model.RunnerInfo
+	err     error
+}
+
+func (s *Handlers) runnersOf(ctx context.Context, src model.RunnerSource, repo string) ([]model.RunnerInfo, error) {
+	if l, ok := s.runnerCache.Get(repo); ok {
+		return l.runners, l.err
+	}
+	rs, err := src.Runners(ctx, repo)
+	if ctx.Err() == nil {
+		s.runnerCache.Put(repo, runnerList{runners: rs, err: err})
+	}
+	return rs, err
 }

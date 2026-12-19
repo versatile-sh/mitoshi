@@ -2,6 +2,7 @@
 GET /api/config
 GET /api/alerting
 GET /api/runs
+GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
@@ -65,6 +66,7 @@ GET /
 GET /api/config
 GET /api/alerting
 GET /api/runs
+GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
@@ -149,6 +151,7 @@ GET /
 GET /api/config
 GET /api/alerting
 GET /api/runs
+GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
@@ -250,6 +253,7 @@ GET /
 GET /api/config
 GET /api/alerting
 GET /api/runs
+GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
@@ -336,6 +340,7 @@ GET /
 GET /api/config
 GET /api/alerting
 GET /api/runs
+GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
