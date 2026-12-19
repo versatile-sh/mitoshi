@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
@@ -43,6 +44,10 @@ type localFlags struct {
 	storeDSN    string
 	allowRemote bool
 	configPath  string
+	discover    bool
+	orgs        stringList
+	maxRepos    int
+	apiBudget   int
 	set         map[string]bool
 }
 
@@ -64,6 +69,10 @@ func newLocalFlags(name string, openDefault bool, stderr io.Writer) (*flag.FlagS
 	fs.StringVar(&f.storeDSN, "store", "", `store: "memory", "file:<dir>" or a postgres:// URL (default: $MITOSHI_DATABASE_URL, else file:$XDG_STATE_HOME/mitoshi/store)`)
 	fs.BoolVar(&f.allowRemote, "allow-remote", false, "allow a non-loopback --addr (adds an access token)")
 	fs.StringVar(&f.configPath, "config", "", "mitoshi.yaml or .json (default: the file in the working directory, if any)")
+	fs.BoolVar(&f.discover, "discover", true, "follow every repository the GitHub token can see, besides --repo (set to false to follow only --repo)")
+	fs.Var(&f.orgs, "org", "limit discovery to this owner (organization or user); repeatable")
+	fs.IntVar(&f.maxRepos, "max-repos", discover.DefaultMax, "most discovered repositories followed, most recently pushed first; --repo pins never count")
+	fs.IntVar(&f.apiBudget, "api-budget", defaultAPIBudget, "GitHub REST requests per hour the discovered repositories may use; polling slows down to stay under it")
 	return fs, f
 }
 
@@ -104,6 +113,7 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 		return 2
 	}
 	f.markSet(fs)
+	f.discover = false
 	if len(rest) != 1 {
 		say(stderr, "usage: mitoshi watch <run-url>")
 		return 2
@@ -257,10 +267,16 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		client.OnRead(poller.Read)
 	}
 	hub := newFleet(poller, f.repos, func(repo string) pollerHub {
+		fast, slow := poller.Intervals()
+		if !isLocalRepo(repo) {
+			e := engine.New(src, samples)
+			e.Store = st
+			_ = act.configure(e)
+			return live.New(withTuning(live.Options{Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, OnCompleted: act.completed(e), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+		}
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
 		_ = act.configure(e)
-		fast, slow := poller.Intervals()
 		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow, OnCompleted: act.completed(e)})
 	})
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", f.addr)
@@ -311,6 +327,18 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 	}, opt)
 	follow(ctx, min(f.slow, localDiscoverEvery), localRepoLister(stateDir), hub.Add, log)
+	if f.discover && token != "" && client != nil {
+		hub.SetIntervals(f.fast, f.slow)
+		hub.setBudget(f.apiBudget)
+		maxRepos := min(f.maxRepos, maxFollowed)
+		d := &discovery{
+			finder: discover.New(discover.Options{Orgs: f.orgs, Max: maxRepos, Recheck: isAuthLost}),
+			list:   viewerList(client), key: "local:" + localLogin, pins: poller.Followed,
+			add: hub.Add, remove: hub.Remove, admit: srv.admitRepo, revoke: srv.revokeRepo,
+			log: log, max: maxRepos,
+		}
+		go d.run(ctx)
+	}
 	base := "http://" + localHost(ln.Addr().String())
 	landing := base + "/" + fragment
 	say(stdout, "mitoshi listening on", base)

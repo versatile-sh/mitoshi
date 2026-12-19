@@ -191,6 +191,10 @@ func (s *Server) stateStores() (state.Deliveries, *mcpSessions) {
 	return st.Deliveries, newMCPSessions(st.MCP, s.now, s.log)
 }
 
+func (s *Server) admitRepo(repo string) { s.repos.add(repo) }
+
+func (s *Server) revokeRepo(repo string) { s.repos.remove(repo) }
+
 func allowedPatterns(opt Options) []string {
 	if !opt.LocalRuns {
 		return opt.Repos

@@ -77,7 +77,7 @@ claude mcp add mitoshi -- mitoshi mcp
 
 | Command | Does |
 |---|---|
-| `serve` | Local dashboard of every run of the repositories you name, live, on `127.0.0.1:7788` |
+| `serve` | Local dashboard of every run of the repositories you name and the ones your GitHub token can see, live, on `127.0.0.1:7788` |
 | `watch` | The same, opened on one run URL |
 | `analyze` | One run to JSON or Markdown; `--fail-on high` exits 3 on a finding at or above that severity |
 | `mcp` | A read-only MCP server on stdio for agents |
@@ -225,7 +225,11 @@ Mitoshi works with no configuration. A `mitoshi.yaml` at the repository root, or
 | Setting | Default | What it does |
 |---|---|---|
 | `MITOSHI_TOKEN`, `GH_TOKEN`, `GITHUB_TOKEN` | none | The GitHub token, read in this order; then `gh auth token` |
-| `--repo` | none | Repository to follow, repeatable |
+| `--repo` | none | Repository to pin: always followed, never capped, repeatable |
+| `--discover` | `true` | `serve` also follows every repository your token can see (owner, collaborator or organization member; archived and disabled ones are skipped). `--discover=false` follows only `--repo` |
+| `--org` | none | Limit discovery to this owner (organization or user), repeatable |
+| `--max-repos` | `100` | Most discovered repositories followed, most recently pushed first; a log line says when this cuts the list |
+| `--api-budget` | `3000` | GitHub REST requests per hour the discovered repositories may use; polling slows to stay under it (`0` removes the bound) |
 | `--store` | `file:$XDG_STATE_HOME/mitoshi/store` | `memory`, `file:<dir>` or a `postgres://` URL (also `MITOSHI_DATABASE_URL`); keeps runs, jobs, logs and GitHub ETags so a restart asks GitHub only for what changed |
 | `--api-url` | `https://api.github.com` | A GitHub Enterprise Server API URL |
 | `server --config` | none | The team server's JSON config; an example is in [`deploy/config/server.example.json`](deploy/config/server.example.json) |
