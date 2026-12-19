@@ -10,7 +10,7 @@ import { Avatar, Button, Collapse, Icon, Kbd, LinkButton, Menu, MenuItem, Popove
 import { OrgSwitcher } from './OrgSwitcher'
 import { sessionOf } from './session'
 
-const showDocs = () => openHelp({ view: 'guide' })
+const showDocs = () => openHelp({ view: 'guide', side: 'start' })
 
 const Updated = ({ at }: { at: number | undefined }) => {
   const now = useNow()
