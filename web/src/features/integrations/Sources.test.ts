@@ -5,6 +5,7 @@ import { sourceHint } from './Sources'
 const base: RunSource = {
   repo: 'o/r',
   source: 'webhook',
+  state: 'webhook',
   lastDelivery: null,
   pollIntervalS: 600,
   callsPerHour: 6,
@@ -24,7 +25,14 @@ describe('sourceHint', () => {
 
   it('shows seconds, the pause and the plain poll of a polled repository', () => {
     const hint = sourceHint(
-      { ...base, source: 'polling', pollIntervalS: 3, callsPerHour: 1200, rateLimitLow: true },
+      {
+        ...base,
+        source: 'polling',
+        state: 'active',
+        pollIntervalS: 3,
+        callsPerHour: 1200,
+        rateLimitLow: true,
+      },
       Date.parse('2026-12-18T12:00:00Z'),
     )
     expect(hint).toContain(', poll every 3 s')
@@ -42,10 +50,29 @@ describe('sourceHint', () => {
   })
 
   it('says when a repository was not polled yet', () => {
-    expect(sourceHint({ ...base, source: 'polling', pollIntervalS: 0 }, 0)).toContain('not polling yet')
+    expect(sourceHint({ ...base, source: 'polling', state: 'active', pollIntervalS: 0 }, 0)).toContain(
+      'not polling yet',
+    )
   })
 
   it('shows a dash until the first poll cycle reports an interval', () => {
-    expect(sourceHint({ ...base, source: 'polling', pollIntervalS: null }, 0)).toContain(', poll —, ')
+    expect(sourceHint({ ...base, source: 'polling', state: 'active', pollIntervalS: null }, 0)).toContain(
+      ', poll —, ',
+    )
+  })
+
+  it('says an idle repository wakes on a push and costs nothing', () => {
+    const hint = sourceHint(
+      { ...base, source: 'polling', state: 'idle', pollIntervalS: null, billedPerHour: 0 },
+      0,
+    )
+    expect(hint).toContain('wakes on push')
+    expect(hint).toContain('0 billed calls/h')
+  })
+
+  it('says a repository without workflows is not followed', () => {
+    expect(sourceHint({ ...base, source: 'polling', state: 'no-actions', pollIntervalS: null }, 0)).toContain(
+      'no workflows',
+    )
   })
 })

@@ -122,6 +122,22 @@ func (r *rotating) WorkflowJobs(ctx context.Context, run model.Run) ([]model.Wor
 	return src.WorkflowJobs(ctx, run)
 }
 
+func (r *rotating) HasWorkflows(ctx context.Context, repo string) (bool, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return false, err
+	}
+	return src.HasWorkflows(ctx, repo)
+}
+
+func (r *rotating) PushedAt(ctx context.Context, repo string) (time.Time, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return src.PushedAt(ctx, repo)
+}
+
 func (r *rotating) rate() int {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -556,7 +572,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 				c.Strict()
 				return viewerList(c)
 			},
-			Follow: hub.Add,
+			Follow:   hub.Add,
+			Push:     hub.NotePush,
+			Unfollow: hub.Remove,
 		}
 	}
 	srv := New(Deps{

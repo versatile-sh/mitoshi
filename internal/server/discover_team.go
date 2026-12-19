@@ -3,6 +3,7 @@ package server
 import (
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/discover"
@@ -12,6 +13,9 @@ const (
 	discoveryOff      = "off"
 	discoveryGitHub   = "github"
 	discoveryRBACOnly = "rbac-only"
+
+	teamGrace      = 30 * time.Minute
+	teamSweepEvery = time.Minute
 
 	teamFast = 3 * time.Second
 	teamSlow = 15 * time.Second
@@ -23,6 +27,67 @@ type TeamDiscovery struct {
 	Finder *discover.Finder
 	List   func(token string) discover.ListFunc
 	Follow func(repo string) bool
+	Push   func(repo string, at time.Time)
+
+	Unfollow func(repo string) bool
+	Grace    time.Duration
+	Now      func() time.Time
+
+	mu        sync.Mutex
+	followed  map[string]string
+	lastSeen  map[string]time.Time
+	lastSweep time.Time
+}
+
+func (d *TeamDiscovery) now() time.Time {
+	if d.Now != nil {
+		return d.Now()
+	}
+	return time.Now()
+}
+
+func (d *TeamDiscovery) note(repo string, added bool) {
+	low := strings.ToLower(repo)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.followed == nil {
+		d.followed, d.lastSeen = map[string]string{}, map[string]time.Time{}
+	}
+	if _, ok := d.followed[low]; !ok && !added {
+		return
+	}
+	d.followed[low] = repo
+	d.lastSeen[low] = d.now()
+}
+
+// Sweep stops following the discovered repositories no signed-in viewer has seen for the grace period; configured repositories were never added by discovery and stay.
+func (d *TeamDiscovery) Sweep() {
+	if d.Unfollow == nil {
+		return
+	}
+	grace := d.Grace
+	if grace <= 0 {
+		grace = teamGrace
+	}
+	now := d.now()
+	d.mu.Lock()
+	if now.Sub(d.lastSweep) < teamSweepEvery {
+		d.mu.Unlock()
+		return
+	}
+	d.lastSweep = now
+	var gone []string
+	for low, at := range d.lastSeen {
+		if now.Sub(at) >= grace {
+			gone = append(gone, d.followed[low])
+			delete(d.followed, low)
+			delete(d.lastSeen, low)
+		}
+	}
+	d.mu.Unlock()
+	for _, repo := range gone {
+		d.Unfollow(repo)
+	}
 }
 
 func (s *Server) discoveryMode(sess *session) string {
@@ -46,16 +111,20 @@ func (s *Server) discoveredFor(r *http.Request, sess *session, org string) []str
 	if err != nil {
 		s.log.Warn("repository discovery failed", "err", err.Error())
 	}
+	notePushes(d.Push, res)
 	out := make([]string, 0, len(res.Repos))
 	for _, repo := range res.Repos {
 		if !validRepo(repo) || !s.discoverScope.allows(repo) || !inOrg(repo, org) {
 			continue
 		}
+		added := false
 		if d.Follow != nil {
-			d.Follow(repo)
+			added = d.Follow(repo)
 		}
+		d.note(repo, added)
 		out = append(out, repo)
 	}
+	d.Sweep()
 	return out
 }
 

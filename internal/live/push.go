@@ -31,6 +31,7 @@ const (
 type SourceInfo struct {
 	Repo               string
 	Source             string
+	State              string
 	LastDelivery       time.Time
 	PollInterval       time.Duration
 	CallsPerHour       int
@@ -228,6 +229,9 @@ func (p *Poller) ApplyHook(h github.Hook) {
 	}
 	r.mu.Lock()
 	r.lastHook = p.now()
+	if h.Run != nil || h.Job != nil {
+		r.actions, r.actionsAt, r.actionsPush = actionsYes, p.now(), r.pushedAt
+	}
 	r.mu.Unlock()
 	if p.follower() {
 		p.shared.publish(context.Background(), bus.Event{Kind: kindHook, Repo: r.name})
@@ -414,6 +418,10 @@ func (p *Poller) Sources() []SourceInfo {
 		}
 		if p.hookedLocked(r) {
 			info.Source = SourceWebhook
+		}
+		info.State = p.stateLocked(r)
+		if info.State == StateIdle || info.State == StateNoActions {
+			info.PollInterval = 0
 		}
 		r.mu.Unlock()
 		info.BilledPerHour = r.calls.perHour(now)

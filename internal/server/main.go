@@ -334,7 +334,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		d := &discovery{
 			finder: discover.New(discover.Options{Orgs: f.orgs, Max: maxRepos, Recheck: isAuthLost}),
 			list:   viewerList(client), key: "local:" + localLogin, pins: poller.Followed,
-			add: hub.Add, remove: hub.Remove, admit: srv.admitRepo, revoke: srv.revokeRepo,
+			add: hub.Add, push: hub.NotePush, remove: hub.Remove, admit: srv.admitRepo, revoke: srv.revokeRepo,
 			log: log, max: maxRepos,
 		}
 		go d.run(ctx)

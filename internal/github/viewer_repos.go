@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 )
 
 const viewerReposPath = "/user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100"
@@ -15,6 +16,8 @@ type ViewerRepo struct {
 	FullName string `json:"full_name"`
 	Archived bool   `json:"archived"`
 	Disabled bool   `json:"disabled"`
+
+	PushedAt time.Time `json:"pushed_at"`
 }
 
 // ViewerRepos lists the repositories the token's user owns, collaborates on or reaches through an organization, most recently pushed first.

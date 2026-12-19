@@ -27,9 +27,12 @@ export type SinkStatus = {
   signed: boolean
 }
 
+export type SourceState = 'active' | 'webhook' | 'idle' | 'no-actions'
+
 export type RunSource = {
   repo: string
   source: 'webhook' | 'polling'
+  state: SourceState
   lastDelivery: string | null
   pollIntervalS: number | null
   callsPerHour: number
@@ -55,6 +58,11 @@ export type IntegrationsDoc = {
   sinks: SinkStatus[]
 }
 
+const readState = (state: unknown, source: unknown): SourceState => {
+  if (state === 'active' || state === 'webhook' || state === 'idle' || state === 'no-actions') return state
+  return source === 'webhook' ? 'webhook' : 'active'
+}
+
 /** Reads the `/api/integrations` body defensively; null when it is not an integrations document. */
 export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
   if (!isPlainRecord(raw) || !isPlainRecord(raw['mcp'])) return null
@@ -69,6 +77,7 @@ export const readIntegrations = (raw: unknown): IntegrationsDoc | null => {
     sources: list(raw['sources']).map((r) => ({
       repo: str(r['repo']),
       source: r['source'] === 'webhook' ? 'webhook' : 'polling',
+      state: readState(r['state'], r['source']),
       lastDelivery: str(r['last_delivery']) || null,
       pollIntervalS: typeof r['poll_interval_s'] === 'number' ? r['poll_interval_s'] : null,
       callsPerHour: num(r['api_calls_per_hour']),

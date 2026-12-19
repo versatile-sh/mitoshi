@@ -22,6 +22,7 @@ type Repo struct {
 	Name     string
 	Archived bool
 	Disabled bool
+	PushedAt time.Time
 }
 
 // ListFunc lists the repositories one viewer can see, most active first, reading at most limit of them; more reports that it stopped early.
@@ -36,17 +37,19 @@ type Options struct {
 	Now     func() time.Time
 }
 
-// Result is the list of repositories one viewer follows; Found counts the visible repositories that are not pins and Capped says some were left out.
+// Result is the list of repositories one viewer follows; Pushed maps each lower-cased discovered name to its last push time; Found counts the visible repositories that are not pins and Capped says some were left out.
 type Result struct {
 	Repos  []string
+	Pushed map[string]time.Time
 	Found  int
 	Capped bool
 }
 
 type entry struct {
-	names []string
-	more  bool
-	exp   time.Time
+	names  []string
+	pushed map[string]time.Time
+	more   bool
+	exp    time.Time
 }
 
 // Finder lists the repositories of each viewer, caches the answer per viewer and applies the organization filter and the cap.
@@ -92,7 +95,8 @@ func (f *Finder) Find(ctx context.Context, key string, pins []string, list ListF
 		}
 		return f.result(entry{}, pins), err
 	}
-	e = entry{names: f.scope(repos), more: more, exp: now.Add(f.opt.TTL)}
+	names := f.scope(repos)
+	e = entry{names: names, pushed: pushedOf(repos, names), more: more, exp: now.Add(f.opt.TTL)}
 	f.mu.Lock()
 	if len(f.cache) >= maxViewers {
 		clear(f.cache)
@@ -126,6 +130,21 @@ func (f *Finder) scope(repos []Repo) []string {
 	return out
 }
 
+func pushedOf(repos []Repo, names []string) map[string]time.Time {
+	kept := make(map[string]struct{}, len(names))
+	for _, n := range names {
+		kept[strings.ToLower(n)] = struct{}{}
+	}
+	out := make(map[string]time.Time, len(names))
+	for _, r := range repos {
+		low := strings.ToLower(r.Name)
+		if _, ok := kept[low]; ok && !r.PushedAt.IsZero() {
+			out[low] = r.PushedAt
+		}
+	}
+	return out
+}
+
 func (f *Finder) inScope(lower string) bool {
 	if len(f.opt.Orgs) == 0 {
 		return true
@@ -135,7 +154,7 @@ func (f *Finder) inScope(lower string) bool {
 }
 
 func (f *Finder) result(e entry, pins []string) Result {
-	out := Result{Repos: make([]string, 0, len(pins)+f.opt.Max)}
+	out := Result{Repos: make([]string, 0, len(pins)+f.opt.Max), Pushed: e.pushed}
 	seen := make(map[string]struct{}, len(pins))
 	for _, p := range pins {
 		low := strings.ToLower(p)
