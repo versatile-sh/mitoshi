@@ -54,6 +54,7 @@ const coreTabInfos: SettingsTabInfo[] = [
   { value: 'display', label: 'Display' },
   { value: 'data', label: 'Data' },
   { value: 'tokens', label: 'Tokens & connection' },
+  { value: 'cost', label: 'CI prices', admin: true },
 ]
 
 const sectionTabInfos = (p: SettingsSectionInfo): SettingsTabInfo =>
