@@ -37,7 +37,7 @@ const BindingsTable = ({ access, draft, onChange }: DraftProps) =>
       action={docsAction('AUTHZ.md', 'Read how bindings work')}
     />
   ) : (
-    <Table sticky>
+    <Table sticky="wide">
       <thead>
         <tr>
           <th scope="col">Provider</th>

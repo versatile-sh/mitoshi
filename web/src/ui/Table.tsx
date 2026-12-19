@@ -7,13 +7,14 @@ export type TableProps = {
   className?: string
   bleed?: boolean
   density?: 'default' | 'roomy' | 'tight'
-  sticky?: boolean
+  sticky?: boolean | 'wide'
   stack?: boolean
   children: ReactNode
 }
 
 /**
  * The one data table, scrolling sideways inside its own wrapper; `stack` lays rows on `--dt-cols` and folds each into a labelled card when narrow.
+ * `sticky` pins the head and lets the table overflow, so it must fit; `sticky="wide"` pins it above a 56rem page and scrolls sideways below.
  */
 export const Table = ({
   label,
@@ -35,7 +36,13 @@ export const Table = ({
     .join(' ')
   return (
     <div
-      className={['dt-wrap', bleed ? '' : 'is-flush', sticky ? 'is-sticky' : '', stack ? 'is-stack' : '']
+      className={[
+        'dt-wrap',
+        bleed ? '' : 'is-flush',
+        sticky ? 'is-sticky' : '',
+        sticky === 'wide' ? 'is-sticky-wide' : '',
+        stack ? 'is-stack' : '',
+      ]
         .filter(Boolean)
         .join(' ')}
     >

@@ -33,7 +33,7 @@ const Rules = ({ rules }: { rules: PolicyRuleView[] }) =>
       action={docsAction('AUTHZ.md', 'Read how rules work', '#policy-file')}
     />
   ) : (
-    <Table sticky>
+    <Table sticky="wide">
       <thead>
         <tr>
           <th scope="col">Order</th>

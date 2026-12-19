@@ -295,7 +295,17 @@
   white-space: nowrap;
 }
 .lg-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   min-inline-size: 0;
+}
+.lg-first {
+  flex: 0 1 auto;
+}
+.lg-more {
+  flex: none;
+  white-space: nowrap;
 }
 @container page (max-width: 48rem) {
   .logs-root {

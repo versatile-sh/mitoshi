@@ -12,7 +12,7 @@ import { SearchField } from './SearchField'
 import { SearchTrigger } from './SearchTrigger'
 import { Empty } from './Skeleton'
 import { StatGrid } from './StatGrid'
-import { Td } from './Table'
+import { Table, Td } from './Table'
 
 const html = (node: React.ReactNode): string => renderToStaticMarkup(node)
 
@@ -192,5 +192,27 @@ describe('ClipLink', () => {
   it('describes the link with the full text for assistive technology', () => {
     expect(link).toContain('aria-describedby=')
     expect(link).toContain('o/a: a very long title that the column cuts')
+  })
+})
+
+const wrap = (sticky: boolean | 'wide'): string =>
+  html(
+    <Table sticky={sticky}>
+      <tbody />
+    </Table>,
+  ).split('>')[0] ?? ''
+
+describe('Table sticky', () => {
+  it('pins the head and lets the table overflow with a plain sticky', () => {
+    expect(wrap(true)).toContain('dt-wrap is-sticky')
+    expect(wrap(true)).not.toContain('is-sticky-wide')
+  })
+
+  it('marks the wrapper of a wide sticky table so it scrolls sideways on a narrow page', () => {
+    expect(wrap('wide')).toContain('dt-wrap is-sticky is-sticky-wide')
+  })
+
+  it('draws no sticky class without sticky', () => {
+    expect(wrap(false)).not.toContain('is-sticky')
   })
 })

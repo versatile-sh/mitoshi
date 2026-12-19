@@ -18,7 +18,7 @@ export const ProvidersCell = ({ providers }: { providers: ProviderRow[] }) => (
         action={docsAction('AUTH.md', 'Read how to add a provider')}
       />
     ) : (
-      <Table sticky>
+      <Table sticky="wide">
         <thead>
           <tr>
             <th scope="col">Provider</th>

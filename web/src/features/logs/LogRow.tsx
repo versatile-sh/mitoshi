@@ -24,9 +24,9 @@ export const LogRow = ({ line, open, onToggle }: { line: LogLine; open: boolean;
             <span className="lg-time mono muted">{timeOfDay(Date.parse(line.t), true)}</span>
             <Badge tone={tone[line.level]}>{line.level}</Badge>
             <span className="lg-crumb mono muted">{crumb}</span>
-            <span className="lg-text truncate mono">
-              {head}
-              {more > 0 ? <span className="muted"> (+{more} lines)</span> : null}
+            <span className="lg-text mono">
+              <span className="lg-first truncate">{head}</span>
+              {more > 0 ? <span className="lg-more muted">(+{more} lines)</span> : null}
             </span>
           </button>
         )}

@@ -520,6 +520,11 @@
   margin-block-start: 0;
   overflow: visible;
 }
+@container page (max-width: 56rem) {
+  .dt-wrap.is-sticky-wide {
+    overflow-x: auto;
+  }
+}
 .cell-body:has(> .dt-wrap.is-sticky:first-child) {
   padding-block-start: 0;
 }

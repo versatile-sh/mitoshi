@@ -22,8 +22,13 @@ describe('LogRow', () => {
   const open = renderToStaticMarkup(<LogRow line={line} open onToggle={() => {}} />)
 
   it('keeps the message on one line that ends in an ellipsis', () => {
-    expect(closed).toContain('lg-text truncate mono')
+    expect(closed).toContain('lg-first truncate')
     expect(closed).not.toContain('clamp-2')
+  })
+
+  it('keeps the count of hidden lines outside the ellipsis so it always shows', () => {
+    expect(closed).toContain('<span class="lg-more muted">(+1 lines)</span>')
+    expect(closed).not.toMatch(/class="lg-first truncate">[^<]*<span/)
   })
 
   it('never uses the native title; the kit tooltip carries the first line and the crumb', () => {
