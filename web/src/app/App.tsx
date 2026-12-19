@@ -14,6 +14,7 @@ import {
   LocalPage,
   LoginPage,
   PrPage,
+  RepoPicker,
   RepoScope,
   ReposPage,
   RunPage,
@@ -35,6 +36,8 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return route.repo ? <RepoScope repo={route.repo} tab="pipelines" /> : <FleetRunsPage />
     case 'prs':
       return route.repo ? <RepoScope repo={route.repo} tab="prs" /> : <FleetPrsPage />
+    case 'pick':
+      return <RepoPicker tab={route.tab} />
     case 'run':
       return <RunPage key={pageKey(route)} route={route} mode={mode} />
     case 'pr':

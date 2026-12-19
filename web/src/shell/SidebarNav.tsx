@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { useAppDispatch, useAppSelector } from '../app/hooks'
-import { href, repoOf, useRoute } from '../app/route'
+import { useAppDispatch } from '../app/hooks'
+import { href, useRoute } from '../app/route'
 import { openRepoPalette } from '../app/uiSlice'
 import { toggleFavourite } from '../app/workspaceSlice'
 import { useFavouriteRepos } from '../features/workspace/org'
@@ -177,18 +177,17 @@ const FavouritesSection = ({
   )
 }
 
+const targetOf = (item: NavItem) => href(navRoute(item.id))
+
 export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
-  const remembered = useAppSelector((s) => s.ui.repo)
-  const route = useRoute(remembered)
+  const route = useRoute()
   const choices = useSectionChoices()
   const favourites = useFavouriteRepos()
-  const repo = repoOf(route) || remembered
   const rows = favourites.slice(0, FAVOURITE_ROWS)
   const counts = navCounts(repos)
   const active = navIdOf(route)
   const activeSection = sectionOf(active)
   const cards = new Map(repos.map((r) => [r.repo, r]))
-  const targetOf = (item: NavItem) => href(navRoute(item.id, repo))
 
   return (
     <nav className="side-scroll fade-end" aria-label="Primary">
