@@ -116,20 +116,23 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	hd := w.Header()
+	body, etag := a.data, a.etag
+	gzipped := a.gz != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip")
+	if gzipped {
+		body, etag = a.gz, strings.TrimSuffix(a.etag, `"`)+`-gzip"`
+	}
 	hd.Set("Content-Type", contentType(name))
-	hd.Set("ETag", a.etag)
+	hd.Set("ETag", etag)
 	hd.Set("Cache-Control", cacheControl(name))
 	hd.Add("Vary", "Accept-Encoding")
 	for _, c := range strings.Split(r.Header.Get("If-None-Match"), ",") {
-		if strings.TrimSpace(c) == a.etag {
+		if strings.TrimPrefix(strings.TrimSpace(c), "W/") == etag {
 			w.WriteHeader(http.StatusNotModified)
 			return
 		}
 	}
-	body := a.data
-	if a.gz != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+	if gzipped {
 		hd.Set("Content-Encoding", "gzip")
-		body = a.gz
 	}
 	hd.Set("Content-Length", strconv.Itoa(len(body)))
 	_, _ = w.Write(body)

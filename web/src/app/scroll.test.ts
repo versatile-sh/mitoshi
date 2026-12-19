@@ -31,6 +31,15 @@ describe('createScrollBook', () => {
     expect(book.visit('b', 'run/1', 480)).toBe(120)
   })
 
+  it('forgets the oldest history entries past the cap', () => {
+    const book = createScrollBook()
+    book.visit('k0', 'p0', 0)
+    book.record(90)
+    for (let i = 1; i <= 200; i += 1) book.visit(`k${i}`, `p${i}`, 0)
+    expect(book.visit('k0', 'p0', 0)).toBe(0)
+    expect(book.visit('k200', 'p200', 0)).toBe(0)
+  })
+
   it('keeps the scroll while a selection changes inside the same page', () => {
     const book = createScrollBook()
     book.visit('a', 'run/1?tab=jobs', 0)

@@ -205,6 +205,9 @@ func ParseConfig(r io.Reader) (Config, error) {
 	if err := c.AI.Normalize(); err != nil {
 		return Config{}, err
 	}
+	if c.AI.Retrieval.Embeddings.Enabled && (!c.Platform.Queue.Enabled || !strings.HasPrefix(c.Store, "postgres")) {
+		return Config{}, errors.New("config: ai.retrieval.embeddings needs a postgres:// store and platform.queue.enabled")
+	}
 	return c, c.validate()
 }
 

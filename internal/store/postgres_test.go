@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -143,8 +144,32 @@ func TestPostgresMigrationsAreIdempotent(t *testing.T) {
 	must(t, err)
 	want, err := pg.Versions(src)
 	must(t, err)
+	vector, err := VectorVersions()
+	must(t, err)
+	versions = slices.DeleteFunc(versions, func(v string) bool { return slices.Contains(vector, v) })
 	if strings.Join(versions, ",") != strings.Join(want, ",") {
 		t.Fatalf("versions=%v want %v", versions, want)
+	}
+}
+
+func TestMigrationVersionsStayUniqueAndTheVectorOnesDoNotClashWithTheMainOnes(t *testing.T) {
+	t.Parallel()
+	src, err := migrationSource()
+	must(t, err)
+	main, err := pg.Versions(src)
+	must(t, err)
+	vector, err := VectorVersions()
+	must(t, err)
+	if len(vector) != 1 || !strings.HasPrefix(vector[0], "0019_") {
+		t.Fatalf("vector versions = %v", vector)
+	}
+	for _, v := range vector {
+		if slices.Contains(main, v) {
+			t.Fatalf("version %s exists in both migration sets", v)
+		}
+	}
+	if !slices.IsSorted(main) {
+		t.Fatalf("main versions are not sorted: %v", main)
 	}
 }
 

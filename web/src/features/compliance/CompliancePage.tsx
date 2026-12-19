@@ -1,9 +1,9 @@
-import { Badge, Cell, ErrorState, NoAccess, Page, Skeleton, Table } from '../../ui'
+import { Badge, Cell, ErrorState, KeyValueList, NoAccess, Page, Skeleton, Table } from '../../ui'
 import { isNotFound } from '../access/api'
-import { KeyValueList } from '../settings/KeyValue'
 import { useComplianceQuery } from './api'
 import { licenseSummary, shortCommit, type Compliance } from './read'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
+import './compliance.css'
 
 const Build = ({ c }: { c: Compliance }) => (
   <KeyValueList
@@ -78,7 +78,7 @@ const Dependencies = ({ c }: { c: Compliance }) => (
 )
 
 const Links = ({ c }: { c: Compliance }) => (
-  <ul className="st-list">
+  <ul className="cp-list">
     {c.links.map((l) => (
       <li key={l.url}>
         <a href={l.url} target="_blank" rel="noreferrer noopener">

@@ -8,16 +8,25 @@ export type PrView = 'open' | 'closed' | 'all'
 export const matchesView = (state: PrState, view: PrView): boolean =>
   view === 'all' || (view === 'open' ? state === 'open' : state !== 'open')
 
+const stamp = (iso: string): number => {
+  const t = Date.parse(iso)
+  return Number.isFinite(t) ? t : 0
+}
+
 export const selectPrs = (prs: PrSummary[], repo: string, view: PrView): PrSummary[] =>
   prs
     .filter((p) => p.repo === repo && matchesView(p.state, view))
-    .toSorted((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    .toSorted((a, b) => stamp(b.updated_at) - stamp(a.updated_at))
 
-export const viewCounts = (prs: PrSummary[], repo: string): Record<PrView, number> => ({
-  open: selectPrs(prs, repo, 'open').length,
-  closed: selectPrs(prs, repo, 'closed').length,
-  all: selectPrs(prs, repo, 'all').length,
-})
+export const viewCounts = (prs: PrSummary[], repo: string): Record<PrView, number> => {
+  const counts: Record<PrView, number> = { open: 0, closed: 0, all: 0 }
+  for (const p of prs) {
+    if (p.repo !== repo) continue
+    counts.all += 1
+    counts[p.state === 'open' ? 'open' : 'closed'] += 1
+  }
+  return counts
+}
 
 export type RollupPart = { tone: Tone; count: number; label: string }
 

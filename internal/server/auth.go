@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 )
 
@@ -28,6 +29,7 @@ const (
 	sessionTTL     = 12 * time.Hour
 	oauthTTL       = 10 * time.Minute
 	readCacheTTL   = 60 * time.Second
+	readErrorTTL   = 5 * time.Second
 	maxReadCache   = 10000
 	maxReaders     = 256
 	readerTTL      = 10 * time.Minute
@@ -403,8 +405,23 @@ func (a *Auth) RepoInfo(ctx context.Context, u User, repo string) (RepoMeta, boo
 	if len(a.reads) >= maxReadCache {
 		clear(a.reads)
 	}
-	a.reads[key] = readEntry{ok: ok, meta: meta, exp: now.Add(readCacheTTL)}
+	ttl := readCacheTTL
+	if transientReadError(err) {
+		ttl = readErrorTTL
+	}
+	a.reads[key] = readEntry{ok: ok, meta: meta, exp: now.Add(ttl)}
 	return meta, ok
+}
+
+func transientReadError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var api *github.APIError
+	if errors.As(err, &api) {
+		return api.Status >= http.StatusInternalServerError || api.Status == http.StatusTooManyRequests
+	}
+	return true
 }
 
 // PurgeUser forgets the cached repository permissions of one user on every replica.

@@ -95,6 +95,8 @@ type wireTool struct {
 	} `json:"function"`
 }
 
+const maxEmbedBatch = 2048
+
 func str(s string) *string { return &s }
 
 func buildMessages(req provider.Request) []chatMessage {
@@ -110,7 +112,11 @@ func buildMessages(req provider.Request) []chatMessage {
 				cm.Content = str(m.Text)
 			}
 			for _, c := range m.ToolCalls {
-				cm.ToolCalls = append(cm.ToolCalls, wireCall{ID: c.ID, Type: "function", Function: wireFunc{Name: c.Name, Arguments: string(c.Input)}})
+				args := string(c.Input)
+				if strings.TrimSpace(args) == "" {
+					args = "{}"
+				}
+				cm.ToolCalls = append(cm.ToolCalls, wireCall{ID: c.ID, Type: "function", Function: wireFunc{Name: c.Name, Arguments: args}})
 			}
 			out = append(out, cm)
 		default:
@@ -222,7 +228,7 @@ func (a *adapter) Stream(ctx context.Context, req provider.Request) (iter.Seq2[p
 				if ctx.Err() != nil {
 					fail(ctx.Err())
 				} else {
-					fail(&provider.Error{Provider: a.entry.ID, Kind: provider.ErrNetwork, Message: a.scrub(err.Error())})
+					fail(provider.StreamReadError(a.entry.ID, err, a.scrub))
 				}
 				return
 			}
@@ -277,6 +283,9 @@ func (a *adapter) Stream(ctx context.Context, req provider.Request) (iter.Seq2[p
 		if finish == "" && !sawDone {
 			fail(&provider.Error{Provider: a.entry.ID, Kind: provider.ErrProtocol, Message: "stream ended before a finish reason"})
 			return
+		}
+		if finish == "" && len(calls) > 0 {
+			finish = "tool_calls"
 		}
 		stop, ok := mapStop(finish)
 		if !ok {
@@ -335,6 +344,9 @@ func (a *adapter) Embed(ctx context.Context, model string, texts []string) ([][]
 	if len(texts) == 0 {
 		return nil, nil
 	}
+	if len(texts) > maxEmbedBatch {
+		return nil, &provider.Error{Provider: a.entry.ID, Kind: provider.ErrInvalidRequest, Message: "too many texts in one embeddings request"}
+	}
 	resp, err := a.client.Post(ctx, "/embeddings", map[string]any{"model": model, "input": texts}, extractMessage)
 	if err != nil {
 		return nil, err
@@ -358,6 +370,15 @@ func (a *adapter) Embed(ctx context.Context, model string, texts []string) ([][]
 			return nil, &provider.Error{Provider: a.entry.ID, Kind: provider.ErrProtocol, Message: "embeddings index out of range"}
 		}
 		vecs[d.Index] = d.Embedding
+	}
+	want := a.entry.Dimensions
+	if want == 0 {
+		want = len(vecs[0])
+	}
+	for _, v := range vecs {
+		if len(v) == 0 || len(v) != want {
+			return nil, &provider.Error{Provider: a.entry.ID, Kind: provider.ErrProtocol, Message: "embeddings are empty or differ in dimension"}
+		}
 	}
 	a.mu.Lock()
 	a.dims[model] = len(vecs[0])

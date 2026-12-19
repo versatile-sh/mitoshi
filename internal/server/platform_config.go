@@ -139,7 +139,7 @@ func (p PlatformConfig) runtimeConfig(onError func(leader.Role, error)) platform
 			Workers: p.Queue.Workers, Lease: time.Duration(p.Queue.LeaseS) * time.Second,
 			Poll: time.Duration(p.Queue.PollS) * time.Second, MaxAttempts: p.Queue.MaxAttempts,
 		},
-		Leader: p.Leader.Enabled, LeaderRetry: time.Duration(p.Leader.RetryS) * time.Second,
+		Leader: p.Leader.Enabled || p.sharedState(), LeaderRetry: time.Duration(p.Leader.RetryS) * time.Second,
 		Bus: p.Bus.Enabled, OnError: onError,
 	}
 }

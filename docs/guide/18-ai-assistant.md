@@ -4,7 +4,19 @@ Mitoshi can host an assistant that answers questions about your pipelines with t
 
 ## Status
 
-The server side is in place: the provider layer (Anthropic, any OpenAI-compatible endpoint, local servers such as Ollama or vLLM), the tool registry, redaction and the AI policy. The chat API is in place and streams answers over server-sent events; the chat panel in the portal is in development. Until it ships, call the API directly or use your own agent through the [MCP server](agents-and-mcp).
+The provider layer (Anthropic, any OpenAI-compatible endpoint, local servers such as Ollama or vLLM), the tool registry, redaction, the AI policy, the chat API and the chat panel in the portal are all in place. The panel and its Settings tab appear only while the operator switch is on; with it off, the portal loads none of their code. You can also call the chat API directly or use your own agent through the [MCP server](agents-and-mcp).
+
+## The panel
+
+Open **Ask Mitoshi** from the sparkle button in the top bar, from the command palette, or with the `a` key. It is a drawer on the right, so the page behind it keeps its place.
+
+- **Context chips** under the question box show what the question will carry: the repository, and the run, job or pull request of the page you are on. Remove a chip to leave it out; removing the repository asks you to pick another one. After the first message the chips are fixed, because the server keeps the context of the conversation.
+- The answer streams in as it is written. **Stop** cancels the turn, and the text so far stays.
+- Each tool call is a compact step under the answer. Open it to see what it asked for and its result, shown as a table, a run link, a findings list, a comparison, log lines or a pull request rollup. A result the portal has no view for is shown as escaped text. A saved conversation keeps each call's input but not its result, so reopened steps say so.
+- **Past conversations** lists yours and deletes one with a second click to confirm. A new conversation starts from the plus button.
+- A line under the box shows the model, the tokens and the cost of the last answer. An error says what happened and what to do for each case: budget used up, provider down, answer cut off, time limit, policy, a missing GitHub link, the assistant off for your organization, or too many questions at once.
+
+Your question and the data the tools read can reach the model provider your organization chose, so the panel says so at the top.
 
 ## What it can do
 
@@ -26,7 +38,7 @@ Text that comes from CI (logs, annotations, step names) is passed to the model a
 Two switches, both required:
 
 1. **Operator**: add an `ai` block to the team server's config file with `"enabled": true` and at least one provider. Keys are named by environment variable, never written in the file. See [configuration](configuration) for every key. A repository's `mitoshi.yaml` can never enable it.
-2. **Organization**: an administrator opts the organization in through `PUT /api/admin/ai`, choosing the allowed providers and models, the data classes that may leave the network for an external provider, and the token budget.
+2. **Organization**: an administrator opts the organization in under **Settings, Assistant** (the tab is shown to administrators only), or through `PUT /api/admin/ai`. They choose the provider and model from the operator's list, the data classes that may leave the network for an external provider, lower daily budgets, how many days conversations are kept, and whether the audit log keeps digests only or the redacted text. The tab also shows what the operator configured: providers and whether each is private, the default model, the budgets and the limits per answer. Two administrators saving at once cannot overwrite each other: the second save is refused and asks for a reload. An administrator of several organizations edits the one chosen in the workspace rail.
 
 To turn it off, remove the `ai` block or set `"enabled": false`; the providers are then never built.
 

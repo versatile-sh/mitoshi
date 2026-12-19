@@ -1,8 +1,112 @@
 .ig-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
   gap: var(--gutter-card);
-  align-items: start;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  grid-auto-rows: 1fr;
+}
+.ig-grid > li {
+  display: grid;
+  min-inline-size: 0;
+}
+.ig-card {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  inline-size: 100%;
+  min-block-size: calc(var(--touch) * 2);
+  min-inline-size: 0;
+  padding: var(--pad-card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-bubble);
+  border-end-start-radius: var(--radius-tail);
+  background: var(--raised);
+  color: inherit;
+  text-align: start;
+  grid-template-columns: var(--icon-pick) minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon title go'
+    'icon meta go';
+}
+button.ig-card {
+  cursor: pointer;
+}
+button.ig-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-soft);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-fast) var(--ease-settle);
+}
+button.ig-card:hover::before {
+  opacity: 1;
+}
+.ig-card-icon {
+  display: grid;
+  grid-area: icon;
+  place-items: center;
+  inline-size: var(--icon-pick);
+  block-size: var(--icon-pick);
+  border-radius: var(--radius-key);
+  background: var(--sunken);
+  color: var(--muted);
+}
+.ig-card-title {
+  grid-area: title;
+}
+.ig-card-meta {
+  display: flex;
+  grid-area: meta;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.ig-card-meta .badge {
+  flex: none;
+}
+.ig-card-line {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ig-card-go {
+  grid-area: go;
+  color: var(--muted);
+  transition: translate var(--duration-fast) var(--ease-settle);
+}
+button.ig-card:hover .ig-card-go {
+  translate: var(--space-0) 0;
+  color: var(--fg);
+}
+.ig-card.is-ghost > .skeleton {
+  grid-row: 1 / -1;
+  grid-column: 2 / -1;
+}
+.ig-detail {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+.ig-detail > .dt-wrap {
+  margin-block-start: 0;
+}
+.ig-lede {
+  margin: 0;
+  max-inline-size: var(--measure);
+  color: var(--muted);
+  font-size: var(--text-label);
 }
 .ig-stack {
   display: grid;

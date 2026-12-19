@@ -54,3 +54,93 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.genui-facts {
+  display: grid;
+  gap: var(--space-2) var(--gutter-card);
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+}
+.genui-fact {
+  min-inline-size: 0;
+}
+.genui-fact dt {
+  font-size: var(--text-meta);
+}
+.genui-fact dd {
+  margin: 0;
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.genui-compare-head,
+.genui-pr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  min-inline-size: 0;
+}
+.genui-pr-title {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.genui-cell-name {
+  min-inline-size: 8rem;
+  overflow-wrap: anywhere;
+}
+.genui-change {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.genui-caption {
+  margin: 0;
+  font-size: var(--text-meta);
+}
+.genui-prompt .codeblock-pre {
+  max-block-size: 20rem;
+  overflow: auto;
+}
+.genui-logs {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: minmax(0, 1fr);
+}
+.genui-log {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
+  background: var(--raised);
+}
+.genui-log-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  font-size: var(--text-meta);
+}
+.genui-log-where {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.genui-log-text {
+  display: block;
+  max-block-size: 7.5rem;
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

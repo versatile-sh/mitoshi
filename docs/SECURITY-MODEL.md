@@ -9,12 +9,13 @@ The storage controls (row-level security, tenant guard, append-only audit, reten
 | Data handled or modeled | Where it comes from | Why |
 | --- | --- | --- |
 | Run metadata: workflow, branch, commit SHA, title, actor login, status, timestamps, URLs | GitHub API and webhooks | The runs list and trends |
+| Run revision (`rev`) and GitHub's last update time (`github_updated_at`) on each stored run, and bus hints made of ids and the revision | The server | Replicas agree on what changed and an older update never overwrites a newer one; in `platform.mode: ha` every pod reads runs from Postgres instead of GitHub |
 | Job and step names, timings, conclusions, runner labels | GitHub API | Durations, shard balance, critical path |
 | Runner samples: CPU, memory, disk and network counters, pressure stall figures, the **executable names** of the heaviest processes, test progress counters | The `sample` command in the job | Footprint per step, saturation findings |
 | Analyses: the findings and their evidence numbers | Computed by the server | History, "better or worse than before" |
 | Audit entries: time, actor, action, target | The server | Accountability |
 
-There are no dedicated telemetry fields for workflow logs, credentials, process arguments, environment, source code or artifacts. Titles and other free text can still contain sensitive information. Treat them as untrusted. The run table exists, but no production caller of PutRun was identified. The sampler records a process name only; it drops everything after the executable. Review dashboard escaping when the React sources are available.
+There are no dedicated telemetry fields for workflow logs, credentials, process arguments, environment, source code or artifacts. Titles and other free text can still contain sensitive information. Treat them as untrusted. In `platform.mode: ha` the server persists every run it reads or receives (same tenant policy, no new table); in single mode only the local `run` command writes the run table. The sampler records a process name only; it drops everything after the executable. Review dashboard escaping when the React sources are available.
 
 ## Permissions per mode
 
@@ -51,6 +52,16 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 - **Credentials.** The S3 settings hold the names of environment variables, never values; the error for a missing variable names the variable only.
 - **Partitions.** `sample_chunks` and `log_chunks` are partitioned like `samples`, created and dropped through `SECURITY DEFINER` functions with a fixed `search_path`, `EXECUTE` granted to `mitoshi_app` only.
 - **Known limit.** An object whose reference was renewed while the sweeper was deleting it can leave a reference with no object; readers fall back to the source (GitHub) when the object is missing, so nothing is returned wrongly.
+
+## Assistant retrieval
+
+`search_logs` in the assistant uses `internal/ai/retrieval` over `log_chunks` and, when embeddings are on, `chunk_embeddings`.
+
+- **Authorization before ranking.** The tenant of the conversation and the repositories the caller may read (`read_runs` and `export`, checked per repository) go to the store as SQL predicates, inside the query that is ranked and limited; nothing is filtered in Go after the top results are chosen, so an unreadable repository can neither appear nor push a readable line out of the list. The package refuses an empty, wildcard (`*`, `_system`) or malformed tenant and any repository whose owner is not the tenant. The tenant policy of `log_chunks` and `chunk_embeddings` (forced row-level security) is a second layer.
+- **Embeddings are derived data.** `chunk_embeddings` has the same tenant column, check constraint and forced policy as `log_chunks`; the app role holds table privileges only, and the index is created through a `SECURITY DEFINER` function with a fixed `search_path` that accepts a model name and a dimension and nothing else. Vectors travel as text literals bound as parameters; the model name that is inlined into the index predicate is checked against a fixed pattern first.
+- **Redaction and egress.** Text is redacted (`internal/redact`) before it is embedded, and the query text is redacted before it is embedded. An `external` embeddings provider is subject to `ai.egress.allowed_hosts`, and a tenant is embedded, and its queries are embedded, only when its `ai` setting is enabled and ticks `log_excerpts`; a `private` provider needs only the opt-in. Any other tenant gets the lexical list and never reaches the embedder. Embeddings can still leak meaning of the text they came from: treat the table with the sensitivity of the log lines.
+- **Retention.** Embedding rows whose line was removed by log retention are deleted by the next embedding job of the tenant; the start-up fan-out lists tenants from `job_logs` and `chunk_embeddings`, so a tenant whose lines all expired is still cleaned.
+- **Prompt injection.** Lines returned by the tool are untrusted CI output and stay under the `untrusted` key of the tool result like every other log text.
 
 ## Retention
 

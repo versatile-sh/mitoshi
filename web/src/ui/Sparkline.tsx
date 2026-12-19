@@ -6,6 +6,7 @@ const BAR = 6
 const GAP = 2
 const HEIGHT = 28
 const MIN = 3
+const MAX_SCALE = 2
 
 export const Sparkline = ({ points, label }: { points: SparkPoint[]; label: string }) => {
   const max = Math.max(1, ...points.map((p) => p.value))
@@ -15,6 +16,7 @@ export const Sparkline = ({ points, label }: { points: SparkPoint[]; label: stri
       className="sparkline"
       viewBox={`0 0 ${width} ${HEIGHT}`}
       preserveAspectRatio="none"
+      style={{ maxInlineSize: width * MAX_SCALE }}
       role="img"
       aria-label={label}
     >

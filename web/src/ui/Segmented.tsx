@@ -9,6 +9,11 @@ export type SegmentedProps<T extends string> = {
   onChange: (v: T) => void
 }
 
+const MIN_DIGITS = 3
+
+const fitLength = (label: string): number =>
+  Math.max(label.length, label.replace(/\d+/g, (d) => d.padEnd(MIN_DIGITS, '0')).length)
+
 export const Segmented = <T extends string>({ label, value, options, onChange }: SegmentedProps<T>) => {
   const name = useId()
   const index = Math.max(
@@ -23,7 +28,7 @@ export const Segmented = <T extends string>({ label, value, options, onChange }:
       style={{
         ['--seg-count' as string]: options.length,
         ['--seg-index' as string]: index,
-        ['--seg-fit' as string]: `${Math.max(...options.map((o) => o.label.length))}ch`,
+        ['--seg-fit' as string]: `${Math.max(...options.map((o) => fitLength(o.label)))}ch`,
       }}
     >
       <span className="segmented-thumb" aria-hidden />

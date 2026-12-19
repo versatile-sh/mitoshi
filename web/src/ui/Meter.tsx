@@ -3,10 +3,9 @@ export type MeterProps = {
   label: string
   tone?: 'accent' | 'ok' | 'warn' | 'danger' | 'neutral'
   indeterminate?: boolean
-  marker?: number
 }
 
-export const Meter = ({ value, label, tone = 'accent', indeterminate, marker }: MeterProps) => {
+export const Meter = ({ value, label, tone = 'accent', indeterminate }: MeterProps) => {
   const v = Math.max(0, Math.min(100, value))
   return (
     <span
@@ -18,9 +17,6 @@ export const Meter = ({ value, label, tone = 'accent', indeterminate, marker }: 
       aria-valuenow={indeterminate ? undefined : Math.round(v)}
     >
       <span className="meter-fill" style={indeterminate ? undefined : { ['--fill' as string]: v / 100 }} />
-      {marker !== undefined ? (
-        <span className="meter-marker" style={{ insetInlineStart: `${Math.min(100, marker)}%` }} />
-      ) : null}
     </span>
   )
 }

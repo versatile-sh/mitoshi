@@ -3,7 +3,6 @@ package mcp
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -124,14 +123,14 @@ func textResult(v any, isErr bool) CallResult {
 
 func decode(args json.RawMessage, v any) error {
 	if err := json.Unmarshal(args, v); err != nil {
-		return errors.New("invalid arguments")
+		return badArgs("invalid arguments")
 	}
 	return nil
 }
 
 func requireURL(name, v string) error {
 	if strings.TrimSpace(v) == "" {
-		return fmt.Errorf("%s is required", name)
+		return badArgs("%s is required", name)
 	}
 	return nil
 }
@@ -169,10 +168,10 @@ func listRuns(ctx context.Context, b RunLister, args json.RawMessage) (any, erro
 		return nil, err
 	}
 	if !validRepo(a.Repo) {
-		return nil, errors.New("repo must look like owner/name")
+		return nil, badArgs("repo must look like owner/name")
 	}
 	if a.Limit < 0 || a.Limit > maxLimit {
-		return nil, fmt.Errorf("limit must be between 1 and %d", maxLimit)
+		return nil, badArgs("limit must be between 1 and %d", maxLimit)
 	}
 	if a.Limit == 0 {
 		a.Limit = defaultLimit
@@ -232,12 +231,17 @@ func getFixPrompt(ctx context.Context, b RunViewer, args json.RawMessage) (any, 
 	if v.Diagnosis != nil {
 		in.Failures = v.Diagnosis.Failures
 	}
+	workflow := "none"
 	if wt, ok := b.(interface {
 		WorkflowText(context.Context, model.Run) (string, error)
 	}); ok {
-		in.WorkflowYAML, _ = wt.WorkflowText(ctx, v.Run)
+		in.WorkflowYAML, err = wt.WorkflowText(ctx, v.Run)
+		workflow = "included"
+		if err != nil {
+			in.WorkflowYAML, workflow = "", "unavailable"
+		}
 	}
-	return map[string]any{"run": v.Run.RunRef, "prompt": report.Prompt(in), "notice": UntrustedNotice}, nil
+	return map[string]any{"run": v.Run.RunRef, "prompt": report.Prompt(in), "workflow_yaml": workflow, "notice": UntrustedNotice}, nil
 }
 
 func getFindings(ctx context.Context, b RunViewer, args json.RawMessage) (any, error) {
@@ -253,7 +257,7 @@ func getFindings(ctx context.Context, b RunViewer, args json.RawMessage) (any, e
 	}
 	min := model.SeverityRank(a.MinSeverity)
 	if a.MinSeverity != "" && min == 0 {
-		return nil, fmt.Errorf("unknown min_severity %q", a.MinSeverity)
+		return nil, badArgs("unknown min_severity %q", a.MinSeverity)
 	}
 	v, err := b.RunView(ctx, a.URL)
 	if err != nil {
@@ -261,7 +265,7 @@ func getFindings(ctx context.Context, b RunViewer, args json.RawMessage) (any, e
 	}
 	out := []model.Finding{}
 	for _, f := range v.Analysis.Findings {
-		if r := model.SeverityRank(f.Severity); r > 0 && r >= min {
+		if r := model.SeverityRank(f.Severity); a.MinSeverity == "" || (r > 0 && r >= min) {
 			out = append(out, f)
 		}
 	}

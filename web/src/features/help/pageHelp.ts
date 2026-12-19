@@ -1,4 +1,4 @@
-import type { RepoTab, Route } from '../../app/route'
+import { isSettingsSection, type RepoTab, type Route, type SettingsSection } from '../../app/route'
 
 export type TourId = 'home' | 'run'
 
@@ -10,7 +10,10 @@ export type PageHelp = {
   tour?: TourId
 }
 
-export type HelpKey = Exclude<Route['name'], 'repo' | 'runs' | 'prs' | 'rules' | 'sinks'> | `repo-${RepoTab}`
+export type HelpKey =
+  | Exclude<Route['name'], 'repo' | 'runs' | 'prs' | 'rules' | 'sinks'>
+  | SettingsSection
+  | `repo-${RepoTab}`
 
 /** The help entry that explains a route; each repository tab has its own. */
 export const helpKeyOf = (route: Route): HelpKey => {
@@ -24,6 +27,8 @@ export const helpKeyOf = (route: Route): HelpKey => {
     case 'rules':
     case 'sinks':
       return 'alerting'
+    case 'settings':
+      return route.tab && isSettingsSection(route.tab) ? route.tab : 'settings'
     default:
       return route.name
   }
@@ -236,13 +241,18 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   settings: {
     title: 'Settings',
-    summary: 'How this server is configured and what it reports about itself.',
+    summary:
+      'How this server is configured and what it reports about itself. Integrations and, for administrators, Access, Audit log, Policy and Compliance are tabs of this page.',
     panels: [
       { name: 'Session', text: 'Your mode, user, GitHub link and whether the sampler is on.' },
       { name: 'Followed repositories', text: 'The repositories this server polls or receives webhooks for.' },
       {
         name: 'Detector thresholds',
         text: 'The limits a run is compared against before a finding is raised.',
+      },
+      {
+        name: 'Assistant',
+        text: "Administrators only, and only when the operator turned the assistant on: the operator ceiling, and this organization's opt-in, model, data classes, budgets and retention.",
       },
     ],
   },
@@ -265,7 +275,10 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     title: 'Integrations',
     summary: 'The outside services this server talks to and their health.',
     panels: [
-      { name: 'Services', text: 'GitHub and the notification sinks, with the state of each connection.' },
+      {
+        name: 'Services',
+        text: 'One card per integration with its status and one key number. Select a card to open its details, setup snippets and settings.',
+      },
     ],
   },
   login: {

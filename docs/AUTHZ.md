@@ -172,7 +172,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/run/analysis` | session, linked | `read_analysis`; `format=md` and `prompt` need `export` | one repository | decisions |
 | `GET /api/run/logs` | session, linked | `read_runs` and `export` | one repository; the job must belong to the run | decisions |
 | `GET /api/stream` | session, linked | `read_runs`, `read_samples`, `read_analysis` | one repository; rechecked every ping interval | decisions |
-| `GET /api/overview`, `/api/logs`, `/api/findings`, `/api/stats` | session, linked | `read_runs` (and `read_analysis` for findings) | each repository is filtered by the same checks | decisions |
+| `GET /api/overview`, `/api/logs`, `/api/findings`, `/api/stats`, `/api/tests` | session, linked | `read_runs` (and `read_analysis` for findings) | each repository is filtered by the same checks | decisions |
 | `GET /api/alerting`, `/api/setup`, `/api/retention` | session | none | none | no |
 | `GET /api/settings`, `/api/integrations` | session, linked | `admin_settings` | none | decisions |
 | `PATCH /api/settings`, `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear` | session, linked, same-origin, JSON | `admin_settings` | none | yes, with digests |

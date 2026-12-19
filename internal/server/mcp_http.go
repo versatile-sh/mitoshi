@@ -104,6 +104,8 @@ type mcpBackend struct {
 	s     *Server
 	r     *http.Request
 	actor string
+
+	tenant string
 }
 
 func (b *mcpBackend) allow(repo string, actions ...Action) error {

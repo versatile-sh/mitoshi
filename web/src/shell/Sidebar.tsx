@@ -1,12 +1,10 @@
-import { useConfig } from '../app/config'
 import { useAppDispatch } from '../app/hooks'
 import { toggleSidebar } from '../app/uiSlice'
 import { useOverview } from '../features/overview/api'
 import { Button, RouteLink } from '../ui'
 import { Logo, Wordmark } from './Logo'
-import { RepoSwitcher } from './RepoSwitcher'
-import { sessionOf } from './session'
-import { SidebarFooter } from './SidebarFooter'
+import { RepoSwitcher, SearchRow } from './RepoSwitcher'
+import { SidebarFooter, type SidebarToggle } from './SidebarFooter'
 import { SidebarNav } from './SidebarNav'
 
 export type SidebarProps = {
@@ -16,42 +14,45 @@ export type SidebarProps = {
   onClose?: () => void
 }
 
+/** The navigation: one tree in every mode, so folding it only changes its width and what shows in it. */
 export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarProps) => {
-  const config = useConfig()
   const { data } = useOverview()
-  const session = sessionOf(config)
   const dispatch = useAppDispatch()
-  const label = expanded ? 'Collapse sidebar' : 'Expand sidebar'
-  const toggle = collapsible ? (
-    <Button
-      variant="ghost"
-      icon="sidebar"
-      aria-label={label}
-      aria-expanded={expanded}
-      onClick={() => dispatch(toggleSidebar())}
-    />
-  ) : null
+  const toggle: SidebarToggle | null = collapsible
+    ? {
+        expanded,
+        label: expanded ? 'Collapse sidebar' : 'Expand sidebar',
+        onToggle: () => dispatch(toggleSidebar()),
+      }
+    : null
   return (
     <div className="sidebar" data-nav={expanded ? 'expanded' : 'rail'}>
       <div className="side-head">
         <RouteLink className="brand" to="#/" aria-label="Mitoshi, home" onNavigate={onNavigate}>
           <Logo size={26} />
-          {expanded ? <Wordmark /> : null}
+          <span aria-hidden={!expanded}>
+            <Wordmark />
+          </span>
         </RouteLink>
-        {onClose ? <Button variant="ghost" icon="x" aria-label="Close menu" onClick={onClose} /> : null}
-        {expanded ? toggle : null}
+        <div className="side-head-end" inert={!expanded}>
+          {onClose ? <Button variant="ghost" icon="x" aria-label="Close menu" onClick={onClose} /> : null}
+          {toggle ? (
+            <Button
+              variant="ghost"
+              icon="sidebar"
+              aria-label={toggle.label}
+              aria-expanded={toggle.expanded}
+              onClick={toggle.onToggle}
+            />
+          ) : null}
+        </div>
       </div>
-      {!expanded && toggle ? <div className="side-expand">{toggle}</div> : null}
       <div className="side-switch">
+        <SearchRow expanded={expanded} onNavigate={onNavigate} />
         <RepoSwitcher expanded={expanded} onNavigate={onNavigate} />
       </div>
-      <SidebarNav
-        expanded={expanded}
-        isAdmin={session.isAdmin}
-        repos={data?.repos ?? []}
-        onNavigate={onNavigate}
-      />
-      <SidebarFooter expanded={expanded} />
+      <SidebarNav expanded={expanded} repos={data?.repos ?? []} onNavigate={onNavigate} />
+      <SidebarFooter expanded={expanded} toggle={toggle} />
     </div>
   )
 }

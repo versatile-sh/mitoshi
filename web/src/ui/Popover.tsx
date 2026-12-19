@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import { lazyTrigger, type Gate } from './lazy'
 import { Tooltip, type TooltipPlacement } from './Tooltip'
 
-export type PopoverPlacement = 'start' | 'end' | 'right' | 'right-end'
+export type PopoverPlacement = 'start' | 'end' | 'right' | 'right-end' | 'top-start' | 'top-end'
 
 export type PopoverProps = {
   label: string

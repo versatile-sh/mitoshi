@@ -8,14 +8,9 @@ import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
 import { useAppSelector } from './hooks'
 import {
-  AccessPage,
   AlertingPage,
-  AuditPage,
-  CompliancePage,
-  IntegrationsPage,
   LocalPage,
   LoginPage,
-  PolicyPage,
   PrPage,
   RepoScope,
   ReposPage,
@@ -41,16 +36,6 @@ const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
       return <LocalPage />
     case 'alerting':
       return <AlertingPage tab={route.tab ?? 'rules'} />
-    case 'access':
-      return <AccessPage />
-    case 'audit':
-      return <AuditPage />
-    case 'policy':
-      return <PolicyPage />
-    case 'compliance':
-      return <CompliancePage />
-    case 'integrations':
-      return <IntegrationsPage />
     case 'settings':
       return <SettingsPage tab={route.tab ?? 'general'} />
     default:

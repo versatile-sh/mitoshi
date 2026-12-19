@@ -38,6 +38,8 @@ type PlatformRuntime struct {
 
 	Queue queue.Queue
 
+	AfterIngest func(repo string)
+
 	sealer  store.SampleSealer
 	sweeper *blob.Sweeper
 	source  func(repo string) (diagSource, bool)
@@ -187,9 +189,12 @@ func (p *PlatformRuntime) fetchAndStoreInline(ctx context.Context, run model.Run
 }
 
 func (p *PlatformRuntime) storeLog(ctx context.Context, run model.Run, job model.Job, jl model.JobLog) error {
-	_, err := p.Logs.Ingest(ctx, run, job, jl)
+	stored, err := p.Logs.Ingest(ctx, run, job, jl)
 	if err != nil {
 		p.log.WarnContext(ctx, "store job log failed", "repo", run.Repo, "job", job.ID, "err", err.Error())
+	}
+	if stored && p.AfterIngest != nil {
+		p.AfterIngest(run.Repo)
 	}
 	return err
 }

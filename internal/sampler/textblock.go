@@ -91,5 +91,8 @@ func ReadNDJSON(r io.Reader) ([]model.Sample, error) {
 			return out, err
 		}
 		out = append(out, s)
+		if len(out) >= maxRunSamples {
+			return out, nil
+		}
 	}
 }

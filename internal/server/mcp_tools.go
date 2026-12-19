@@ -149,7 +149,10 @@ func (b *mcpBackend) Trend(_ context.Context, repo, workflow string, limit int, 
 	return points, nil
 }
 
-func (b *mcpBackend) SearchLogs(_ context.Context, repo, query string, limit int, since, until string) (model.LogSearch, error) {
+func (b *mcpBackend) SearchLogs(ctx context.Context, repo, query string, limit int, since, until string) (model.LogSearch, error) {
+	if b.retrievalReady(query) {
+		return b.retrieveLogs(ctx, repo, query, limit, since, until)
+	}
 	q := url.Values{"limit": {strconv.Itoa(limit)}}
 	if repo != "" {
 		if err := b.allow(repo, ActionReadRuns, ActionExport); err != nil {

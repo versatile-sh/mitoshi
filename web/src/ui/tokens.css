@@ -77,8 +77,11 @@
   --search-width: 14rem;
   --key-col: 7rem;
   --nav-rail-width: 3.5rem;
-  --cat-rail-width: 3rem;
-  --icon-pick: 2rem;
+  --browser-width: 26rem;
+  --browser-height: 28rem;
+  --logo-size: 1.625rem;
+  --avatar-md: 1.75rem;
+  --health-dot: 0.625rem;
   --nav-row: 2.25rem;
   --segment-width: 5rem;
   --panel-tile: 4.5rem;
@@ -94,9 +97,13 @@
   --radius-bar: 2px;
   --radius-round: 9999px;
 
-  --duration-out: 120ms;
+  --duration-out: 150ms;
   --duration-in: 160ms;
-  --duration-fast: 150ms;
+  --duration-fast: var(--duration-in);
+  --duration-spin: 900ms;
+  --duration-loop: 1.4s;
+  --duration-fetch: 1.2s;
+  --duration-stagger: 15ms;
   --duration-settle: 220ms;
   --duration-page: 260ms;
   --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);

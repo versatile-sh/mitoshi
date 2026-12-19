@@ -22,8 +22,24 @@ export const prFilters = ['closed', 'all'] as const
 /** The pull request list filter kept in the hash of the prs tab; the open list is the default and is not written. */
 export type PrFilter = (typeof prFilters)[number]
 
-export const settingsTabs = ['general', 'detectors', 'display', 'data', 'tokens'] as const
+export const settingsSections = ['integrations', 'access', 'audit', 'policy', 'compliance'] as const
+/** The sections of Settings that are whole pages of their own, each mounted under a tab. */
+export type SettingsSection = (typeof settingsSections)[number]
+
+export const settingsTabs = [
+  'general',
+  'detectors',
+  'display',
+  'data',
+  'tokens',
+  'ai',
+  ...settingsSections,
+] as const
 export type SettingsTab = (typeof settingsTabs)[number]
+
+export const integrationKeys = ['mcp', 'clients', 'tools', 'github', 'sources', 'sinks'] as const
+/** The integration whose detail sheet is open, kept in the hash query of the integrations page as `open`. */
+export type IntegrationKey = (typeof integrationKeys)[number]
 
 export const repoTabs = ['overview', 'pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const
 export type RepoTab = (typeof repoTabs)[number]
@@ -39,12 +55,7 @@ export type Route =
   | { name: 'pr'; repo: string; number: number }
   | { name: 'local' }
   | { name: 'alerting'; tab?: AlertingTab }
-  | { name: 'access' }
-  | { name: 'audit' }
-  | { name: 'policy' }
-  | { name: 'compliance' }
-  | { name: 'integrations' }
-  | { name: 'settings'; tab?: SettingsTab }
+  | { name: 'settings'; tab?: SettingsTab; query?: string }
   | { name: 'login'; error?: string }
   | { name: 'runs'; repo: string }
   | { name: 'prs'; repo: string }
@@ -79,7 +90,6 @@ const positive = (v: string | null): number | null => {
 const pages: Record<string, Route> = {
   repos: { name: 'repos' },
   local: { name: 'local' },
-  integrations: { name: 'integrations' },
 }
 
 const isRepoTab = (v: string | undefined): v is RepoTab => repoTabs.some((t) => t === v)
@@ -87,6 +97,15 @@ const isRepoTab = (v: string | undefined): v is RepoTab => repoTabs.some((t) => 
 const isAlertingTab = (v: string | undefined): v is AlertingTab => alertingTabs.some((t) => t === v)
 
 const isSettingsTab = (v: string | undefined): v is SettingsTab => settingsTabs.some((t) => t === v)
+
+/** True for a Settings tab that is a whole page of its own. */
+export const isSettingsSection = (v: string | undefined): v is SettingsSection =>
+  settingsSections.some((t) => t === v)
+
+const settingsRoute = (tab: SettingsTab | undefined, query: URLSearchParams): Route => {
+  const rest = query.toString()
+  return { name: 'settings', ...(tab ? { tab } : {}), ...(rest ? { query: rest } : {}) }
+}
 
 const oneOf = <T extends string>(list: readonly T[], v: string | null): T | null =>
   list.find((x) => x === v) ?? null
@@ -105,19 +124,12 @@ const tabAliases: Record<string, RepoTab> = {
   trends: 'trends',
 }
 
-const adminPages: Record<string, Route> = {
-  access: { name: 'access' },
-  audit: { name: 'audit' },
-  policy: { name: 'policy' },
-  compliance: { name: 'compliance' },
-}
-
-export const parseRoute = (hash: string, fallbackRepo: string): Route => {
+const parseHash = (hash: string, fallbackRepo: string): Route => {
   const { path, query } = splitHash(hash)
   const parts = path.split('/').filter(Boolean).map(safeDecode)
   const head = parts[0] ?? ''
   if (head === 'run' && parts.length >= 4) {
-    const id = Number(parts[3])
+    const id = positive(parts[3] ?? null)
     const attempt = Number(parts[4] ?? 0)
     const job = positive(query.get('job'))
     const step = positive(query.get('step'))
@@ -126,12 +138,12 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
     const pane = oneOf(jobPanes, query.get('pane'))
     const open = names(query.getAll('open'))
     const shut = names(query.getAll('shut'))
-    if (Number.isSafeInteger(id)) {
+    if (id !== null) {
       const base = {
         name: 'run' as const,
         repo: `${parts[1]}/${parts[2]}`,
         id,
-        attempt: Number.isSafeInteger(attempt) ? attempt : 0,
+        attempt: Number.isSafeInteger(attempt) && attempt >= 0 ? attempt : 0,
       }
       return {
         ...base,
@@ -158,18 +170,33 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
   if (alias) return scoped(parts.length >= 3 ? `${parts[1]}/${parts[2]}` : fallbackRepo, alias)
   if (head === 'pr' && parts.length >= 4) {
-    const number = Number(parts[3])
-    if (Number.isSafeInteger(number)) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
+    const number = positive(parts[3] ?? null)
+    if (number !== null) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
   }
   if (head === 'login') {
     const error = query.get('error')
     return error ? { name: 'login', error } : { name: 'login' }
   }
-  if (head === 'admin') return own(adminPages, parts[1] ?? '') ?? { name: 'overview' }
+  if (head === 'admin') {
+    const page = parts[1]
+    return isSettingsSection(page) && page !== 'integrations'
+      ? settingsRoute(page, query)
+      : { name: 'overview' }
+  }
+  if (head === 'integrations') return settingsRoute('integrations', query)
   if (head === 'alerting') return { name: 'alerting', tab: isAlertingTab(parts[1]) ? parts[1] : 'rules' }
-  if (head === 'settings')
-    return isSettingsTab(parts[1]) ? { name: 'settings', tab: parts[1] } : { name: 'settings' }
+  if (head === 'settings') return settingsRoute(isSettingsTab(parts[1]) ? parts[1] : undefined, query)
   return own(pages, head) ?? { name: 'overview' }
+}
+
+let last: { hash: string; fallbackRepo: string; route: Route } | null = null
+
+/** Parses a location hash; repeated calls with the same input return the same object. */
+export const parseRoute = (hash: string, fallbackRepo: string): Route => {
+  if (last && last.hash === hash && last.fallbackRepo === fallbackRepo) return last.route
+  const route = parseHash(hash, fallbackRepo)
+  last = { hash, fallbackRepo, route }
+  return route
 }
 
 const focusQuery = (f: RunFocus): string => {
@@ -183,6 +210,10 @@ const focusQuery = (f: RunFocus): string => {
   for (const g of f.shut ?? []) q.append('shut', g)
   const out = q.toString()
   return out ? `?${out}` : ''
+}
+
+const unreachable = (value: never): never => {
+  throw new Error(`unhandled link target ${JSON.stringify(value)}`)
 }
 
 const repoHref = (repo: string, tab: RepoTab, state?: PrFilter): string =>
@@ -216,22 +247,12 @@ export const href = (r: Route): string => {
       return '#/alerting/rules'
     case 'sinks':
       return '#/alerting/sinks'
-    case 'access':
-      return '#/admin/access'
-    case 'audit':
-      return '#/admin/audit'
-    case 'policy':
-      return '#/admin/policy'
-    case 'compliance':
-      return '#/admin/compliance'
-    case 'integrations':
-      return '#/integrations'
     case 'settings':
-      return r.tab ? `#/settings/${r.tab}` : '#/settings'
+      return `${r.tab ? `#/settings/${r.tab}` : '#/settings'}${r.query ? `?${r.query}` : ''}`
     case 'login':
       return r.error ? `#/login?error=${encodeURIComponent(r.error)}` : '#/login'
     default:
-      return '#/'
+      return unreachable(r)
   }
 }
 
@@ -241,7 +262,7 @@ export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.
 
 const LAST_REPO = 'mitoshi-repo'
 
-const legacyHeads = new Set(Object.keys(tabAliases))
+const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations'])
 
 let lastRepo = readStored(LAST_REPO) ?? ''
 

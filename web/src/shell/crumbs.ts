@@ -2,6 +2,7 @@ import { href, type Route } from '../app/route'
 import { nameOf, ownerOf } from '../lib/repo'
 import type { IconName } from '../ui'
 import { repoTabIcon, repoTabLabel } from '../features/scope/tabs'
+import { settingsSectionInfos } from '../features/settings/tabs'
 import { navItem, navIdOf } from './nav'
 
 export type Crumb = { key: string; label: string; icon: IconName; href?: string; owner?: string }
@@ -63,6 +64,18 @@ export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => {
         ...(route.repo ? [repoCrumb(route.repo)] : []),
         { key: 'page', label: item?.label ?? route.name, icon: item?.icon ?? 'list' },
       ]
+    }
+    case 'settings': {
+      const item = navItem('settings')
+      const section = settingsSectionInfos.find((p) => p.value === route.tab)
+      const page: Crumb = { key: 'page', label: item?.label ?? 'Settings', icon: item?.icon ?? 'sliders' }
+      return section
+        ? [
+            ws,
+            { ...page, href: href({ name: 'settings' }) },
+            { key: 'tab', label: section.label, icon: section.icon },
+          ]
+        : [ws, page]
     }
     default: {
       const item = navItem(navIdOf(route))
