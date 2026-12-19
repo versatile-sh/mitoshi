@@ -91,6 +91,9 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(repos) == 0 && emptyReason != "" {
 		doc["empty_reason"] = emptyReason
+		if s.opt.Org != "" {
+			doc["org"] = s.opt.Org
+		}
 	}
 	if signedIn {
 		doc["features"] = dto.FeaturesView{Features: ac.Features, AI: s.opt.AI.Assistant()}

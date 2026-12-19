@@ -30,7 +30,7 @@ func simpleServer(t *testing.T, f *authFixture, extra string) (*Server, srvconfi
 	if policy == nil {
 		t.Fatal("simple access installed no policy")
 	}
-	opt := Options{Mode: core.ModeServer, Auth: f.auth, Repos: cfg.Repos, SecureCookies: true, Policy: policy}
+	opt := Options{Mode: core.ModeServer, Auth: f.auth, Repos: cfg.Repos, SecureCookies: true, Policy: policy, Org: strings.Join(cfg.Org, ",")}
 	opt.Authz = &guard.PolicyAuthorizer{Auth: f.auth, Policy: policy}
 	return newSimple(t, opt, func() []string { return []string{"acme/web", "acme/secret"} }), cfg
 }
@@ -79,6 +79,9 @@ func TestSimpleModeMemberSeesOnlyReadableRepos(t *testing.T) {
 	if _, has := doc["empty_reason"]; has {
 		t.Fatalf("empty_reason set on a non-empty list: %v", doc["empty_reason"])
 	}
+	if _, has := doc["org"]; has {
+		t.Fatalf("org set on a non-empty list: %v", doc["org"])
+	}
 	if roles, _ := doc["roles"].([]any); len(roles) != 1 || roles[0] != "viewer" {
 		t.Fatalf("roles = %v, want [viewer]", doc["roles"])
 	}
@@ -97,12 +100,13 @@ func TestSimpleModeEmptyReasons(t *testing.T) {
 	t.Parallel()
 	f := newAuthFixture(t)
 	s, _ := simpleServer(t, f, "")
-	if got := configDoc(t, s, "/api/config", nil)["empty_reason"]; got != "signed_out" {
-		t.Fatalf("signed out: %v", got)
+	signedOut := configDoc(t, s, "/api/config", nil)
+	if signedOut["empty_reason"] != "signed_out" || signedOut["org"] != "acme" {
+		t.Fatalf("signed out: reason=%v org=%v", signedOut["empty_reason"], signedOut["org"])
 	}
 	c := login(t, f, s.Handler())
 	doc := configDoc(t, s, "/api/config", func(r *http.Request) { r.AddCookie(c) })
-	if len(listed(doc)) != 0 || doc["empty_reason"] != "no_github_access" {
+	if len(listed(doc)) != 0 || doc["empty_reason"] != "no_github_access" || doc["org"] != "acme" {
 		t.Fatalf("no access: repos=%v reason=%v", doc["repos"], doc["empty_reason"])
 	}
 }
