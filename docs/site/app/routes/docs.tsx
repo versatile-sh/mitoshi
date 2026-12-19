@@ -32,14 +32,10 @@ export function loader({ params }: Route.LoaderArgs) {
   return pageData(params);
 }
 
-export async function clientLoader({ params }: Route.ClientLoaderArgs) {
-  const [data] = await Promise.all([pageData(params), preloadPage(params)]);
+export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
+  const data = await serverLoader();
+  await docs.getPage(data.path)?.preload();
   return data;
-}
-
-function preloadPage(params: { '*'?: string }) {
-  const page = source.getPage((params['*'] ?? '').split('/').filter((v) => v.length > 0));
-  return page ? docs.getPage(page.path)!.preload() : Promise.resolve();
 }
 
 export function meta({ loaderData: data }: Route.MetaArgs) {
