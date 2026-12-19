@@ -3,6 +3,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"math"
 	"sync"
 	"time"
@@ -119,7 +120,11 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 	var notes []model.Skipped
 	if e.Source != nil {
 		h, err := e.Source.History(ctx, run, cfg.HistoryRuns)
-		if err != nil {
+		var partial *model.PartialError
+		switch {
+		case errors.As(err, &partial):
+			notes = append(notes, model.Skipped{ID: "history", Reason: partial.Reason})
+		case err != nil:
 			notes = append(notes, model.Skipped{ID: "history", Reason: "history unavailable"})
 			e.sourceError("history", err)
 		}

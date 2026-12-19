@@ -226,6 +226,20 @@ func (s *Server) flakyContext(ctx context.Context, repo string, run model.Run) d
 	return in
 }
 
+func nonNilFailures(f []model.Failure) []model.Failure {
+	if f == nil {
+		return []model.Failure{}
+	}
+	return f
+}
+
+func nonNilAnnotations(a []model.Annotation) []model.Annotation {
+	if a == nil {
+		return []model.Annotation{}
+	}
+	return a
+}
+
 func (s *Server) handleDiagnosis(w http.ResponseWriter, r *http.Request) {
 	v, ok := s.viewWith(w, r, problemFail, ActionReadRuns)
 	if !ok {
@@ -237,33 +251,37 @@ func (s *Server) handleDiagnosis(w http.ResponseWriter, r *http.Request) {
 	src, hasSrc := s.diagSource(repo)
 	limited := s.deps.RateRemaining != nil && s.deps.RateRemaining() == 0
 	if hasSrc {
-		jobs := failedJobs(run)
-		results := make([]jobDiag, len(jobs))
-		var wg sync.WaitGroup
-		sem := make(chan struct{}, diagConcurrency)
-		for i := range jobs {
-			wg.Add(1)
-			sem <- struct{}{}
-			go func(ctx context.Context, i int) {
-				defer wg.Done()
-				defer func() { <-sem }()
-				results[i] = s.diagnoseJob(ctx, src, repo, jobs[i])
-			}(r.Context(), i)
-		}
-		wg.Wait()
-		var failures []model.Failure
-		for _, jr := range results {
-			failures = append(failures, jr.failures...)
-			res.Annotations = append(res.Annotations, jr.annotations...)
-			limited = limited || jr.limited
-		}
-		if len(failures) > 0 {
-			in := s.flakyContext(r.Context(), repo, run)
-			in.Failures = diag.Refine(diag.RefineInput{Run: run, History: in.History, Failures: failures})
-			failures = diag.MarkFlaky(in)
-		}
-		if failures != nil {
-			res.Failures = failures
+		if d := v.Diagnosis; d != nil {
+			res.Failures, res.Annotations = nonNilFailures(d.Failures), nonNilAnnotations(d.Annotations)
+		} else {
+			jobs := failedJobs(run)
+			results := make([]jobDiag, len(jobs))
+			var wg sync.WaitGroup
+			sem := make(chan struct{}, diagConcurrency)
+			for i := range jobs {
+				wg.Add(1)
+				sem <- struct{}{}
+				go func(ctx context.Context, i int) {
+					defer wg.Done()
+					defer func() { <-sem }()
+					results[i] = s.diagnoseJob(ctx, src, repo, jobs[i])
+				}(r.Context(), i)
+			}
+			wg.Wait()
+			var failures []model.Failure
+			for _, jr := range results {
+				failures = append(failures, jr.failures...)
+				res.Annotations = append(res.Annotations, jr.annotations...)
+				limited = limited || jr.limited
+			}
+			if len(failures) > 0 {
+				in := s.flakyContext(r.Context(), repo, run)
+				in.Failures = diag.Refine(diag.RefineInput{Run: run, History: in.History, Failures: failures})
+				failures = diag.MarkFlaky(in)
+			}
+			if failures != nil {
+				res.Failures = failures
+			}
 		}
 		res.Delivery = append(res.Delivery, s.deliveryIssues(r.Context(), src, repo, run)...)
 	}

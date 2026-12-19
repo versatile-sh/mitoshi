@@ -146,19 +146,29 @@ func (s *Server) handlePR(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	pr, err := src.PullRequest(github.WithStale(r.Context()), repo, number)
-	if err != nil {
-		s.log.Warn("pull request failed", "repo", repo, "number", number, "err", err.Error())
-		s.upstreamProblem(w, r, err, "pull request unavailable")
-		return
+	ctx := github.WithStale(r.Context())
+	var pr model.PRSummary
+	var checks []model.Check
+	if d, ok := src.(model.PRDetailSource); ok {
+		pr, checks, err = d.PullRequestDetail(ctx, repo, number)
+		if err != nil {
+			s.log.Warn("pull request failed", "repo", repo, "number", number, "err", err.Error())
+			s.upstreamProblem(w, r, err, "pull request unavailable")
+			return
+		}
+	} else {
+		if pr, err = src.PullRequest(ctx, repo, number); err != nil {
+			s.log.Warn("pull request failed", "repo", repo, "number", number, "err", err.Error())
+			s.upstreamProblem(w, r, err, "pull request unavailable")
+			return
+		}
+		if checks, err = src.Checks(ctx, repo, pr.HeadSHA, pr.Base); err != nil {
+			s.log.Warn("checks failed", "repo", repo, "number", number, "err", err.Error())
+			s.upstreamProblem(w, r, err, "checks unavailable")
+			return
+		}
+		pr.Checks = model.Rollup(checks)
 	}
-	checks, err := src.Checks(github.WithStale(r.Context()), repo, pr.HeadSHA, pr.Base)
-	if err != nil {
-		s.log.Warn("checks failed", "repo", repo, "number", number, "err", err.Error())
-		s.upstreamProblem(w, r, err, "checks unavailable")
-		return
-	}
-	pr.Checks = model.Rollup(checks)
 	writeJSON(w, http.StatusOK, model.PRDetail{PR: pr, Runs: s.runsOfChecks(repo, checks), Checks: checks})
 }
 

@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,6 +29,8 @@ const (
 	oauthTTL       = 10 * time.Minute
 	readCacheTTL   = 60 * time.Second
 	maxReadCache   = 10000
+	maxReaders     = 256
+	readerTTL      = 10 * time.Minute
 	rotateGrace    = 2 * time.Minute
 	deprovisionTTL = 30 * 24 * time.Hour
 	stateTimeout   = 5 * time.Second
@@ -67,6 +70,7 @@ type Auth struct {
 	mu        sync.Mutex
 	once      sync.Once
 	reads     map[string]readEntry
+	readers   map[string]readerEntry
 }
 
 type session struct {
@@ -105,6 +109,31 @@ type pendingAuth struct {
 	sid      string
 	provider string
 	exp      time.Time
+}
+
+type readerEntry struct {
+	r   RepoReader
+	exp time.Time
+}
+
+func (a *Auth) readerFor(token string) RepoReader {
+	sum := sha256.Sum256([]byte(token))
+	id := hex.EncodeToString(sum[:])
+	now := a.now()
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.readers == nil {
+		a.readers = map[string]readerEntry{}
+	}
+	if e, ok := a.readers[id]; ok && now.Before(e.exp) {
+		return e.r
+	}
+	if len(a.readers) >= maxReaders {
+		clear(a.readers)
+	}
+	r := a.NewClient(token)
+	a.readers[id] = readerEntry{r: r, exp: now.Add(readerTTL)}
+	return r
 }
 
 func (p pendingAuth) loginState() state.LoginState {
@@ -355,7 +384,7 @@ func (a *Auth) RepoInfo(ctx context.Context, u User, repo string) (RepoMeta, boo
 		Visibility string    `json:"visibility"`
 		Topics     *[]string `json:"topics"`
 	}
-	err := a.NewClient(u.token).GetJSON(ctx, "/repos/"+repo, &out)
+	err := a.readerFor(u.token).GetJSON(ctx, "/repos/"+repo, &out)
 	ok := err == nil
 	owner, name, _ := strings.Cut(repo, "/")
 	meta := RepoMeta{Owner: strings.ToLower(owner), Name: name}
