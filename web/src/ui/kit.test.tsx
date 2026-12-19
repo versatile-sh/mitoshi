@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { Avatar } from './Avatar'
 import { Card } from './Card'
 import { Chip } from './Chip'
+import { ClipLink } from './ClipLink'
 import { CopyButton } from './CopyButton'
 import { TextField } from './Field'
 import { ListOption } from './ListOption'
@@ -165,5 +166,31 @@ describe('Td', () => {
   })
   it('adds no label attribute without one', () => {
     expect(html(<Td>1h</Td>)).not.toContain('data-label')
+  })
+})
+
+describe('ClipLink', () => {
+  const link = html(
+    <ClipLink to="#/r/o/a" tip="o/a: a very long title that the column cuts">
+      A very long title
+    </ClipLink>,
+  )
+  it('is one anchor with the clip class and the route', () => {
+    expect(link).toContain('class="route-link clip"')
+    expect(link).toContain('href="#/r/o/a"')
+    expect(link.match(/<a /g)).toHaveLength(1)
+  })
+  it('keeps its own class beside clip and never uses the native title', () => {
+    const named = html(
+      <ClipLink to="#/x" tip="Full" className="hm-name">
+        Short
+      </ClipLink>,
+    )
+    expect(named).toContain('class="route-link clip hm-name"')
+    expect(named).not.toContain('title="')
+  })
+  it('describes the link with the full text for assistive technology', () => {
+    expect(link).toContain('aria-describedby=')
+    expect(link).toContain('o/a: a very long title that the column cuts')
   })
 })

@@ -1,6 +1,7 @@
 export { Badge, SeverityBadge, StatusIcon, statusLook, type Tone } from './Badge'
 export { Button, LinkButton } from './Button'
 export { RouteLink } from './RouteLink'
+export { ClipLink, type ClipLinkProps } from './ClipLink'
 export { Card, type CardProps } from './Card'
 export { Cell } from './Cell'
 export { CopyButton, type CopyButtonProps } from './CopyButton'

@@ -5,14 +5,28 @@ import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { duration, pct, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { isFailedConclusion } from '../../model/conclusion'
-import { Badge, Delta, Icon, RepoName, RouteLink, Sparkline, StatusIcon, Td, Tip } from '../../ui'
+import type { RunSummary } from '../../model/types'
+import {
+  Badge,
+  ClipLink,
+  Delta,
+  Icon,
+  RepoName,
+  RouteLink,
+  Sparkline,
+  StatusIcon,
+  Td,
+  Tip,
+  Tooltip,
+} from '../../ui'
 import { rateTone } from '../fleet/derive'
 import { RepoMark } from '../fleet/RepoMark'
+import { Age } from '../overview/Age'
 import { sparkLabel, sparkTone } from '../overview/derive'
 import type { RepoCardData } from '../overview/types'
 import { HealthDot, healthText, healthTone } from './RepoHealth'
 
-export type RepoSummaryProps = { card: RepoCardData; layout: 'card' | 'row' }
+export type RepoSummaryProps = { card: RepoCardData; layout: 'card' | 'row' | 'compact' }
 
 const failedOf = (card: RepoCardData): number =>
   card.sparkline.filter((p) => isFailedConclusion(p.conclusion)).length
@@ -223,6 +237,70 @@ const Row = ({ card }: { card: RepoCardData }) => (
   </tr>
 )
 
-/** One repository with its health, activity, success, median duration, open pull requests and last run, as a card or as a table row. */
-export const RepoSummary = ({ card, layout }: RepoSummaryProps) =>
-  layout === 'card' ? <Card card={card} /> : <Row card={card} />
+const LastRunAge = ({ run }: { run: RunSummary }) => (
+  <Tooltip title={run.title || run.workflow}>
+    {(bind) => (
+      <RouteLink
+        {...bind}
+        className="hm-age"
+        to={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
+      >
+        <Age at={run.created_at} />
+      </RouteLink>
+    )}
+  </Tooltip>
+)
+
+const CompactRow = ({ card }: { card: RepoCardData }) => {
+  const passed = card.sparkline.filter((p) => p.conclusion === 'success').length
+  return (
+    <tr>
+      <Td label="Repository">
+        <span className="dt-cell">
+          <span className="hm-mark">
+            <RepoMark repo={card.repo} size="sm" />
+          </span>
+          <HealthDot health={card.health} />
+          <ClipLink
+            className="hm-name hm-strong"
+            tip={card.repo}
+            to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
+          >
+            <RepoName repo={card.repo} />
+          </ClipLink>
+        </span>
+      </Td>
+      <Td label="Runs" className="col-num mono hm-runs">
+        {card.runs ?? '–'}
+      </Td>
+      <Td label="Failed 24 h" className={`col-num mono ${card.failed_24h > 0 ? 'is-bad' : 'muted'}`}>
+        {card.failed_24h}
+      </Td>
+      <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
+        {pct(card.success_rate_7d)}
+      </Td>
+      <Td label="p50" className="col-num mono hm-opt">
+        {duration(card.p50_duration_s)}
+      </Td>
+      <Td label="Last runs" className="hm-opt">
+        {card.sparkline.length > 0 ? (
+          <SparkBars
+            card={card}
+            label={`Last ${card.sparkline.length} runs: ${passed} passed, ${failedOf(card)} failed`}
+          />
+        ) : (
+          <span className="muted">–</span>
+        )}
+      </Td>
+      <Td label="Last run" className="col-num mono">
+        {card.last_run ? <LastRunAge run={card.last_run} /> : <span className="muted">–</span>}
+      </Td>
+    </tr>
+  )
+}
+
+/** One repository with its health, activity, success, median duration, open pull requests and last run, as a card, a table row or a one-line row for the home. */
+export const RepoSummary = ({ card, layout }: RepoSummaryProps) => {
+  if (layout === 'card') return <Card card={card} />
+  return layout === 'compact' ? <CompactRow card={card} /> : <Row card={card} />
+}
