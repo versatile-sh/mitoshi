@@ -10,7 +10,7 @@ import type { RunSummary } from '../../model/types'
 import { Button, Cell, ErrorState, Note, Page, SearchField, Segmented, Skeleton, Toolbar } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
 import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
-import { pausedLine, pausedUntil } from '../fleet/budget'
+import { haltOf, pausedLine } from '../fleet/budget'
 import { useRepoList } from '../fleet/api'
 import { useActiveOrg } from '../workspace/org'
 import { filterRuns, FLEET_KEY, mergeRuns } from './filter'
@@ -164,7 +164,7 @@ export const FleetRunsPage = () => {
           action={{ kind: 'button', label: 'Clear the variables', onClick: clearVariables }}
         />
       )
-    const paused = pausedUntil(sync.data)
+    const paused = haltOf(sync.data)
     return (
       <>
         {paused ? (

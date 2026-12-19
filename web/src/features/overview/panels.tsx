@@ -22,6 +22,7 @@ import { RunsTable } from '../runs/RunsTable'
 import { TrendPanel } from '../runs/TrendPanel'
 import { useState } from 'react'
 import { useOverview } from './api'
+import { useHalt } from '../fleet/useHalt'
 import { filterRepos, healthCounts, totals, type HealthFilter, type Totals } from './derive'
 import { RepoSummary } from '../repos/RepoSummary'
 import type { PanelSpec, PanelType, RepoCardData, StatMetric } from './types'
@@ -204,6 +205,7 @@ const PrsPanel = ({ spec }: PanelProps) => {
   const { data, isLoading, isError, error, refetch } = useOverview()
   const first = useFirstLoad(isLoading, data !== undefined)
   const followed = useFollowed()
+  const { gap } = useHalt()
   if (spec.repo) return <RepoPrs repo={spec.repo} />
   const withPrs = followed.filter((r) => r.open_prs > 0)
   return (
@@ -220,8 +222,8 @@ const PrsPanel = ({ spec }: PanelProps) => {
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : withPrs.length === 0 ? (
         <GuidedEmpty
-          title="No open pull requests"
-          why="Nothing is waiting on checks or review."
+          title={gap?.title ?? 'No open pull requests'}
+          why={gap?.why ?? 'Nothing is waiting on checks or review.'}
           action={routeAction({ name: 'repos' }, 'Open the repositories')}
         />
       ) : (

@@ -75,7 +75,13 @@ func UpstreamProblem(now func() time.Time, w http.ResponseWriter, r *http.Reques
 	if errors.As(err, &rl) {
 		wait := int(math.Ceil(rl.RateLimitReset().Sub(now()).Seconds()))
 		w.Header().Set("Retry-After", strconv.Itoa(max(wait, 1)))
-		WriteProblem(w, r, http.StatusTooManyRequests, "upstream rate limit reached")
+		h := w.Header()
+		h.Set("Content-Type", ProblemType)
+		w.WriteHeader(http.StatusTooManyRequests)
+		p := model.NewProblem(http.StatusTooManyRequests, "", "GitHub rate limit reached", r.URL.Path, h.Get(RequestIDHeader))
+		p.RetryAfterS = max(wait, 1)
+		p.PausedUntil = rl.RateLimitReset().UTC().Format(time.RFC3339)
+		_ = json.NewEncoder(w).Encode(p)
 		return
 	}
 	var api *github.APIError

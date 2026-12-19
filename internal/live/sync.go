@@ -63,6 +63,9 @@ func (p *Poller) Sync(repo string) (model.RepoSync, bool) {
 	out := model.RepoSync{Repo: r.name, Stored: len(r.runs), Syncing: r.syncedAt.IsZero() && r.actions != actionsNone && !(p.shared != nil && r.hasRuns)}
 	if pc := p.pace(); pc.Paused {
 		out.Stale = "budget"
+		if pc.Exhausted {
+			out.Stale = "rate_limit"
+		}
 		until := pc.Until
 		out.PausedUntil = &until
 		out.Syncing = false
