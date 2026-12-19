@@ -426,7 +426,7 @@
   min-inline-size: 0;
   min-block-size: var(--control-height);
   padding-inline-start: var(--foot-mark-x);
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .sidebar[data-nav='rail'] .side-user {
   row-gap: var(--space-2);
@@ -516,11 +516,15 @@
 }
 .side-rail-row {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
   padding-block-start: var(--space-1);
   padding-inline-start: var(--foot-icon-x);
 }
 .side-tools {
   display: flex;
+  align-items: center;
   gap: var(--space-1);
   padding-inline-start: var(--foot-icon-x);
 }

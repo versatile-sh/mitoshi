@@ -7,7 +7,7 @@ const markOf = (org: string, size: 'md') => (
   <Avatar name={org} github={!sameOrg(org, LOCAL_ORG)} size={size} />
 )
 
-/** The organization the portal is working in, a compact mark at the end of the account row; with more than one to see, a list to change it. */
+/** The organization the portal is working in, a compact mark beside Settings in the tools row; with more than one to see, a list to change it. */
 export const OrgSwitcher = ({ expanded }: { expanded: boolean }) => {
   const orgs = useOrgs()
   const org = useActiveOrg()
