@@ -26,7 +26,7 @@ The HTTP endpoint of a server (`POST /mcp`) adds six read-only tools that read t
 | `get_diagnosis` | `url` | The failures of the run's failed jobs: kind, location, excerpt, flaky mark and hint |
 | `get_insights` | `repo` (optional), `since` (default `7d`), `until`, `limit` (1 to 100, default 25) | Findings grouped by detector, workflow and target, with savings per week and trend |
 | `get_trend` | `repo` (required), `workflow`, `job`, `limit` (1 to 100, default 30), `since`, `until` | The duration series of completed runs, oldest first |
-| `get_queue` | `repo` (optional), `since` (default `7d`), `until` | Queue wait p50 and p95 and run time per runner label and repository, and the peak running and waiting jobs per label; labels are under `untrusted` |
+| `get_queue` | `repo` (optional), `since` (default `7d`), `until` | Queue wait p50 and p95 and run time per runner label and repository, and the peak running and waiting jobs per label, with runners online and busy when known; labels are under `untrusted` |
 | `search_logs` | `query`, `repo`, `limit` (1 to 200, default 50), `since`, `until` | Matching log lines of the cached job logs, same query language as the Logs page |
 | `get_pr` | `repo`, `number` | One pull request with its checks and the runs behind them |
 | `get_flaky_tests` | `repo` (optional), `limit` (1 to 50, default 20), `since`, `until` | The tests that failed and passed on the same commit with flip rate and last seen; quarantined ones in a separate list |
