@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 type record struct {
@@ -266,4 +267,54 @@ func (m *Memory) EndTurn(_ context.Context, tenant, id string) error {
 		delete(m.turns, id)
 	}
 	return nil
+}
+
+// Erased counts what EraseOwners removed, or would remove in a dry run.
+type Erased struct {
+	Conversations int `json:"conversations"`
+	Messages      int `json:"messages"`
+	Usage         int `json:"usage"`
+}
+
+// OwnerEraser deletes every conversation, message and usage row of the owners a match selects, across tenants.
+type OwnerEraser interface {
+	EraseOwners(ctx context.Context, who model.ActorMatch, dry bool) (Erased, error)
+}
+
+var _ OwnerEraser = (*Memory)(nil)
+
+// EraseOwners implements OwnerEraser.
+func (m *Memory) EraseOwners(_ context.Context, who model.ActorMatch, dry bool) (Erased, error) {
+	var out Erased
+	in := who.Matches
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for id, r := range m.convs {
+		if in(r.Owner) {
+			out.Conversations++
+			out.Messages += len(r.Messages)
+			if !dry {
+				delete(m.convs, id)
+			}
+		}
+	}
+	for k := range m.usage {
+		if in(k.user) {
+			out.Usage++
+			if !dry {
+				delete(m.usage, k)
+			}
+		}
+	}
+	if !dry {
+		for id, l := range m.turns {
+			if in(l.owner) {
+				delete(m.turns, id)
+			}
+		}
+	}
+	if dry || out == (Erased{}) {
+		return out, nil
+	}
+	return out, m.save()
 }

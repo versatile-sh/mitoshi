@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -323,6 +324,55 @@ func TestSweepDropsExpiredRows(t *testing.T) {
 			if x.Login == session(id).Login {
 				t.Fatal("an expired session survived the sweep")
 			}
+		}
+	})
+}
+
+func TestForgetLinkAndCloseOwnersHonourDryRun(t *testing.T) {
+	eachBackend(t, func(t *testing.T, s *state.Stores) {
+		ctx := context.Background()
+		sub, login, other := uid("sub"), uid("login"), uid("other")
+		ttl := time.Hour * 24 * 365 * 20
+		if err := s.Links.Bind(ctx, sub, login); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Links.Bind(ctx, other, other+"-l"); err != nil {
+			t.Fatal(err)
+		}
+		if n, err := s.Links.Forget(ctx, sub, login, true); err != nil || n < 1 {
+			t.Fatalf("dry forget = %d %v", n, err)
+		}
+		if err := s.Links.Bind(ctx, sub, "another"); !errors.Is(err, state.ErrLinkConflict) {
+			t.Fatalf("a dry run removed the link: %v", err)
+		}
+		if n, err := s.Links.Forget(ctx, sub, "", false); err != nil || n < 1 {
+			t.Fatalf("forget = %d %v", n, err)
+		}
+		if err := s.Links.Bind(ctx, sub, "another-"+login); err != nil {
+			t.Fatalf("link survived: %v", err)
+		}
+		if err := s.Links.Bind(ctx, other, "x"); !errors.Is(err, state.ErrLinkConflict) {
+			t.Fatalf("an unrelated link was forgotten: %v", err)
+		}
+
+		mine, theirs := uid("mcp"), uid("mcp")
+		for _, m := range []state.MCPSession{{ID: mine, Owner: sub + "/" + login, Seen: epoch}, {ID: theirs, Owner: other + "/x", Seen: epoch}} {
+			if ok, err := s.MCP.Open(ctx, m, 100000, ttl); err != nil || !ok {
+				t.Fatalf("open: %v %v", ok, err)
+			}
+		}
+		who := model.ActorsOf(login, "")
+		if n, err := s.MCP.CloseOwners(ctx, who, true); err != nil || n != 1 {
+			t.Fatalf("dry close = %d %v", n, err)
+		}
+		if n, err := s.MCP.CloseOwners(ctx, who, false); err != nil || n != 1 {
+			t.Fatalf("close = %d %v", n, err)
+		}
+		if _, ok, _ := s.MCP.Close(ctx, mine, sub+"/"+login); ok {
+			t.Fatal("the session survived")
+		}
+		if _, ok, _ := s.MCP.Close(ctx, theirs, other+"/x"); !ok {
+			t.Fatal("another owner's session was closed")
 		}
 	})
 }
