@@ -2,9 +2,6 @@
   "ci": {
     "collect": {
       "numberOfRuns": 3,
-      "startServerCommand": "../mitoshi serve --open=false --addr 127.0.0.1:7788",
-      "startServerReadyPattern": "mitoshi listening on",
-      "startServerReadyTimeout": 30000,
       "url": [
         "http://127.0.0.1:7788/?demo#/",
         "http://127.0.0.1:7788/?demo#/r/versatile-sh/vtc",

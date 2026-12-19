@@ -1,6 +1,6 @@
 # Lighthouse readiness
 
-Chromium is not available in CI or on the build machines, so this was done statically.
+The list below was built statically; the manual `ci` workflow is the measurement.
 
 ## What is in place
 
@@ -22,4 +22,9 @@ SEO may report "blocked from indexing" on purpose.
 
 ## CI gate
 
-The manual `ci` workflow runs `lighthouse-portal` (this dashboard in demo mode over Home, a repository, a run, Trends, Alerting and Settings) and `lighthouse-site` (the docs site), each with the mobile and desktop presets, and asserts Performance, Accessibility, Best practices and SEO at 100. Config: `web/lighthouserc.json`, `docs/site/lighthouserc.json`; reports are uploaded as artifacts. The portal config skips the `is-crawlable` audit because the dashboard is `noindex` on purpose.
+The manual `ci` workflow runs `lighthouse-portal` and `lighthouse-site`, each with the mobile and desktop presets, and asserts Performance, Accessibility, Best practices and SEO at 100.
+
+- `lighthouse-portal` builds `deploy/Dockerfile` (target `source`), checks the image user is `nonroot`, starts the container in local mode (`serve`, host network, `127.0.0.1:7788`), waits for `/readyz`, then audits Home, a repository, a run, Trends, Alerting and Settings in demo mode. `web/lighthouserc.json` holds no server command: whoever runs it starts the server first (`mitoshi serve` locally, the container in CI).
+- `lighthouse-site` audits the docs site with `docs/site/lighthouserc.json`.
+- The portal config skips the `is-crawlable` audit because the dashboard is `noindex` on purpose.
+- Reports and the container log are uploaded as artifacts.

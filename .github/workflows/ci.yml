@@ -13,9 +13,11 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
@@ -26,7 +28,14 @@ jobs:
       - name: Build
         run: go build ./...
       - name: Test
-        run: go test -race -count=1 ./...
+        shell: bash
+        run: go test -race -count=1 ./... 2>&1 | tee go-test.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: go-test-log
+          path: go-test.log
+          if-no-files-found: ignore
 
   cross:
     runs-on: ubuntu-latest
@@ -75,7 +84,35 @@ jobs:
       - name: Test store against Postgres
         run: go test -race -count=1 ./internal/store/...
 
-  lighthouse-portal:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/web-setup
+      - name: Typecheck
+        working-directory: web
+        run: pnpm typecheck
+      - name: Lint and layout guard
+        working-directory: web
+        run: pnpm lint
+      - name: Unit tests
+        working-directory: web
+        shell: bash
+        run: pnpm test 2>&1 | tee vitest.log
+      - name: Build
+        working-directory: web
+        run: pnpm build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: web-log
+          path: web/vitest.log
+          if-no-files-found: ignore
+
+  layout-integrity:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -85,17 +122,50 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - uses: ./.github/actions/web-setup
+      - name: Build the dashboard
+        working-directory: web
+        run: pnpm build
+      - name: Build the binary
+        run: go build -o mitoshi ./cmd/mitoshi
+      - name: Install the browser
+        working-directory: web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Layout integrity
+        working-directory: web
+        run: pnpm exec playwright test --trace retain-on-failure
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: layout-report
+          path: web/layout-report
+          if-no-files-found: ignore
+
+  lighthouse-portal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image
+        run: docker build --file deploy/Dockerfile --target source --build-arg VERSION=ci --tag mitoshi:ci .
+      - name: The image runs as a non-root user
+        run: test "$(docker image inspect --format '{{.Config.User}}' mitoshi:ci)" = nonroot
+      - name: Start the container
+        run: docker run --detach --name mitoshi --network host --env HOME=/home/nonroot mitoshi:ci serve --open=false --addr 127.0.0.1:7788
+      - name: Wait for /readyz
+        run: |
+          for _ in $(seq 1 60); do
+            curl --fail --silent --output /dev/null http://127.0.0.1:7788/readyz && exit 0
+            sleep 1
+          done
+          docker logs mitoshi
+          echo "::error::/readyz never answered 200"
+          exit 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - run: corepack enable
-      - name: Build the dashboard
-        working-directory: web
-        run: |
-          pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts
-          pnpm build
-      - name: Build the binary
-        run: go build -o mitoshi ./cmd/mitoshi
       - name: Lighthouse mobile
         working-directory: web
         run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --upload.outputDir=.lighthouseci/mobile
@@ -103,11 +173,16 @@ jobs:
         if: always()
         working-directory: web
         run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --collect.settings.preset=desktop --upload.outputDir=.lighthouseci/desktop
+      - name: Container log
+        if: always()
+        run: docker logs mitoshi > web/container.log 2>&1 || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: lighthouse-portal
-          path: web/.lighthouseci
+          path: |
+            web/.lighthouseci
+            web/container.log
           if-no-files-found: ignore
 
   lighthouse-site:
@@ -141,63 +216,22 @@ jobs:
           path: docs/site/.lighthouseci
           if-no-files-found: ignore
 
-  layout-integrity:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24"
-      - run: corepack enable
-      - name: Build the dashboard
-        working-directory: web
-        run: |
-          pnpm install --frozen-lockfile --node-linker=hoisted --ignore-scripts
-          pnpm build
-      - name: Build the binary
-        run: go build -o mitoshi ./cmd/mitoshi
-      - name: Install the browser
-        working-directory: web
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Layout integrity
-        working-directory: web
-        run: pnpm exec playwright test
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: layout-report
-          path: web/layout-report
-          if-no-files-found: ignore
-
   ci-ok:
     if: always()
-    needs: [check, cross, postgres, lighthouse-portal, lighthouse-site, layout-integrity]
+    needs: [check, cross, postgres, web, layout-integrity, lighthouse-portal, lighthouse-site]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'pull_request'
-        with:
-          fetch-depth: 2
-          persist-credentials: false
-      - name: the base the merge commit was made on
-        if: github.event_name == 'pull_request'
-        run: echo "::notice title=base::$(git rev-parse --verify HEAD^1)"
       - name: every job succeeded
         env:
           CHECK: ${{ needs.check.result }}
           CROSS: ${{ needs.cross.result }}
           POSTGRES: ${{ needs.postgres.result }}
+          WEB: ${{ needs.web.result }}
+          LAYOUT: ${{ needs.layout-integrity.result }}
           LH_PORTAL: ${{ needs.lighthouse-portal.result }}
           LH_SITE: ${{ needs.lighthouse-site.result }}
-          LAYOUT: ${{ needs.layout-integrity.result }}
         run: |
-          for r in "$CHECK" "$CROSS" "$POSTGRES" "$LH_PORTAL" "$LH_SITE" "$LAYOUT"; do
+          for r in "$CHECK" "$CROSS" "$POSTGRES" "$WEB" "$LAYOUT" "$LH_PORTAL" "$LH_SITE"; do
             test "$r" = success || { echo "::error::a job finished as $r"; exit 1; }
           done
