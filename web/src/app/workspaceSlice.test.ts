@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { emptyPreferences, type Preferences } from '../lib/workspace'
 import {
-  closeBrowser,
   hydrate,
   initialWorkspace,
-  openBrowser,
   selectFavourite,
   setOrg,
   syncSaved,
@@ -46,19 +44,6 @@ describe('organization', () => {
     const again = reduce(s, setOrg('zed'))
     expect(again.rev).toBe(s.rev)
     expect(again.dirty).toBe(false)
-  })
-})
-
-describe('repository browser', () => {
-  it('opens from the switcher unless told where it was opened from', () => {
-    expect(reduce(start(), openBrowser()).browserFrom).toBe('switcher')
-    expect(reduce(start(), openBrowser('more')).browserFrom).toBe('more')
-  })
-
-  it('opens and closes', () => {
-    const open = reduce(start(), openBrowser())
-    expect(open.browserOpen).toBe(true)
-    expect(reduce(open, closeBrowser()).browserOpen).toBe(false)
   })
 })
 

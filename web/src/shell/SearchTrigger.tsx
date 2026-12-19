@@ -1,8 +1,7 @@
 import { useAppDispatch } from '../app/hooks'
 import { setPalette } from '../app/uiSlice'
 import { Icon, Kbd } from '../ui'
-
-const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+import { paletteHint } from './shortcuts'
 
 export const SearchTrigger = () => {
   const dispatch = useAppDispatch()
@@ -16,7 +15,7 @@ export const SearchTrigger = () => {
     >
       <Icon name="search" />
       <span className="search-trigger-text">Search or jump to</span>
-      <Kbd>{mac ? '⌘K' : 'Ctrl K'}</Kbd>
+      <Kbd>{paletteHint}</Kbd>
     </button>
   )
 }

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { href, repoOf, useRoute } from '../app/route'
+import { openRepoPalette } from '../app/uiSlice'
 import { toggleFavourite } from '../app/workspaceSlice'
 import { useFavouriteRepos } from '../features/workspace/org'
 import type { RepoCardData } from '../features/overview/types'
 import { Badge, Button, Collapse, Icon, RepoName, RouteLink } from '../ui'
-import { useBrowserTrigger } from './browserOpener'
 import { navCounts, type NavCount } from './counts'
 import { navIdOf, navRoute, navSections, sectionOf, type NavItem } from './nav'
 import { isSectionOpen, setSectionOpen, useSectionChoices } from './sections'
@@ -148,7 +148,7 @@ const FavouritesSection = ({
   cards: Map<string, RepoCardData>
   onNavigate: () => void
 }) => {
-  const more = useBrowserTrigger('more')
+  const dispatch = useAppDispatch()
   return (
     <section className="nav-group">
       <h3 className="nav-heading" inert={!expanded}>
@@ -162,7 +162,12 @@ const FavouritesSection = ({
         ))}
       </ul>
       {total > rows.length ? (
-        <button type="button" className="nav-more" inert={!expanded} {...more}>
+        <button
+          type="button"
+          className="nav-more"
+          inert={!expanded}
+          onClick={() => dispatch(openRepoPalette())}
+        >
           Show all {total}
         </button>
       ) : null}

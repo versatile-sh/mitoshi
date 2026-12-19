@@ -15,39 +15,6 @@
   color: var(--fg);
 }
 
-.scope-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  min-inline-size: 0;
-}
-.scope-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-inline-size: 100%;
-  min-inline-size: 0;
-  block-size: var(--space-6);
-  padding-inline: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: transparent;
-  color: var(--fg-soft);
-  font-size: var(--text-meta);
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-settle),
-    border-color var(--duration-fast) var(--ease-settle);
-}
-.scope-chip:hover {
-  border-color: var(--accent-line);
-}
-.scope-chip.is-active {
-  border-color: var(--accent-fill);
-  background: var(--accent-fill);
-  color: var(--accent-on-fill);
-}
 .fav-mark {
   fill: currentColor;
   color: var(--accent);
@@ -56,20 +23,4 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-}
-.browse-fav {
-  padding: 0 var(--space-1);
-  border: 0;
-  background: transparent;
-  color: var(--fg-soft);
-  font-size: inherit;
-  cursor: pointer;
-}
-.browse-fav:hover:not(:disabled) {
-  color: var(--fg);
-  text-decoration: underline;
-}
-.browse-fav:disabled {
-  opacity: 0.45;
-  cursor: default;
 }

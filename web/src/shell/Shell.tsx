@@ -4,7 +4,6 @@ import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { go } from '../app/navigate'
 import { href, repoOf, scopeRepoOf, useHash, parseRoute } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
-import { openBrowser } from '../app/workspaceSlice'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
 import { Drawer, OrgScope } from '../ui'
@@ -15,7 +14,6 @@ import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { navModeOf } from './layout'
 import { navRoute } from './nav'
-import { RepoBrowser } from './RepoBrowser'
 import { useAnyFetching, useRefreshTimer } from './refresh'
 import { sessionOf } from './session'
 import { ShortcutsSheet } from './ShortcutsSheet'
@@ -60,7 +58,6 @@ export const Shell = ({ children }: { children: ReactNode }) => {
     (a: ShortcutAction) => {
       if (a === 'search' || a === 'palette') dispatch(setPalette(true))
       else if (a === 'help') dispatch(setHelp(true))
-      else if (a === 'browse') dispatch(openBrowser())
       else if (a === 'assistant') openAssistant()
       else if (a === 'sidebar') {
         if (viewport === 'wide') dispatch(toggleSidebar())
@@ -104,7 +101,6 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           </div>
         </div>
         <CommandPalette />
-        <RepoBrowser />
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
         {ai ? <AssistantLayer /> : null}

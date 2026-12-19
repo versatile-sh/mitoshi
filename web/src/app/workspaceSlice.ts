@@ -10,16 +10,12 @@ import { readList, readStored } from './persist'
 
 export type SyncState = 'idle' | 'saving' | 'error'
 
-export type BrowserOpener = 'switcher' | 'more'
-
 export type WorkspaceState = {
   prefs: Preferences
   remote: boolean
   dirty: boolean
   rev: number
   sync: SyncState
-  browserOpen: boolean
-  browserFrom: BrowserOpener
 }
 
 export const WORKSPACE_STORAGE = {
@@ -47,8 +43,6 @@ export const initialWorkspace = (): WorkspaceState => ({
   dirty: false,
   rev: 0,
   sync: 'idle',
-  browserOpen: false,
-  browserFrom: 'switcher',
 })
 
 const touch = (s: WorkspaceState): void => {
@@ -80,13 +74,6 @@ export const workspaceSlice = createSlice({
       s.prefs = flipFavourite(s.prefs, a.payload)
       touch(s)
     },
-    openBrowser: (s, a: PayloadAction<BrowserOpener | undefined>) => {
-      s.browserOpen = true
-      s.browserFrom = a.payload ?? 'switcher'
-    },
-    closeBrowser: (s) => {
-      s.browserOpen = false
-    },
     syncStarted: (s) => {
       s.sync = 'saving'
     },
@@ -101,17 +88,8 @@ export const workspaceSlice = createSlice({
   },
 })
 
-export const {
-  hydrate,
-  setRemote,
-  setOrg,
-  toggleFavourite,
-  openBrowser,
-  closeBrowser,
-  syncStarted,
-  syncSaved,
-  syncFailed,
-} = workspaceSlice.actions
+export const { hydrate, setRemote, setOrg, toggleFavourite, syncStarted, syncSaved, syncFailed } =
+  workspaceSlice.actions
 
 export const savesPreferences = [hydrate, setOrg, toggleFavourite] as const
 

@@ -99,18 +99,6 @@ export const states: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/pipelines
     },
     { id: `${tag}-time-range-dropdown`, hash, setup: openDropdown('Time range') },
     {
-      id: `${tag}-repo-browser`,
-      hash,
-      skipNarrow: true,
-      setup: async (page: Page) => {
-        await page
-          .getByRole('button', { name: /^Browse repositories/ })
-          .first()
-          .click()
-        await page.getByRole('combobox', { name: 'Browse repositories' }).waitFor()
-      },
-    },
-    {
       id: `${tag}-nav-drawer`,
       hash,
       narrowOnly: true,
