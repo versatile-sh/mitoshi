@@ -248,7 +248,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gutter-card);
-  min-block-size: 0;
 }
 .home-grid > .cell {
   min-block-size: 16rem;
@@ -256,7 +255,7 @@
 @container page (min-width: 56rem) {
   .home-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(min-content, 1fr));
   }
 }
 .home-repos {
@@ -306,10 +305,6 @@
 .home-repo-spark .sparkline {
   inline-size: 100%;
   block-size: 1.75rem;
-}
-.home-dashboard {
-  min-block-size: 0;
-  overflow: auto;
 }
 .home-repo-stats .repo-bad {
   color: var(--danger);

@@ -43,7 +43,7 @@ export const RepoScope = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   const active = tabs.includes(tab) ? tab : 'overview'
   const ids = tabIds(BASE, active)
   return (
-    <main className="page page-wide fit scope" data-repo={repo}>
+    <main className={`page page-wide scope${active === 'overview' ? ' fit' : ''}`} data-repo={repo}>
       <RepoHeader repo={repo} tab={active} />
       <div className="scope-tabs">
         <Tabs
@@ -58,7 +58,7 @@ export const RepoScope = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
       </div>
       <div
         key={`${repo}/${active}`}
-        className="fit-body scope-body"
+        className="page-body fit-body scope-body"
         role="tabpanel"
         id={ids.panel}
         aria-labelledby={ids.tab}

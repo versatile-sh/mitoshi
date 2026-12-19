@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { navModeOf } from './layout'
+import type { Route } from '../app/route'
+import { frameOf, navModeOf } from './layout'
 
 describe('navModeOf', () => {
   it('is a drawer on a phone, folded or not', () => {
@@ -15,5 +16,30 @@ describe('navModeOf', () => {
   it('is a rail on a middle width, whatever was chosen', () => {
     expect(navModeOf('mid', false)).toBe('rail')
     expect(navModeOf('mid', true)).toBe('rail')
+  })
+})
+
+describe('frameOf', () => {
+  it('fits the viewport on the fleet home and on a repository home', () => {
+    expect(frameOf({ name: 'overview' })).toBe('fit')
+    expect(frameOf({ name: 'repo', repo: 'a/b', tab: 'overview' })).toBe('fit')
+  })
+
+  it('flows on every repository tab that is not the home', () => {
+    for (const tab of ['pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const)
+      expect(frameOf({ name: 'repo', repo: 'a/b', tab })).toBe('flow')
+  })
+
+  it('flows on every other route', () => {
+    const routes: Route[] = [
+      { name: 'repos' },
+      { name: 'run', repo: 'a/b', id: 1, attempt: 0 },
+      { name: 'pr', repo: 'a/b', number: 1 },
+      { name: 'local' },
+      { name: 'alerting' },
+      { name: 'settings' },
+      { name: 'login' },
+    ]
+    for (const route of routes) expect(frameOf(route)).toBe('flow')
   })
 })

@@ -12,7 +12,7 @@ import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
-import { navModeOf } from './layout'
+import { frameOf, navModeOf } from './layout'
 import { navRoute } from './nav'
 import { useRefreshTimer } from './refresh'
 import { sessionOf } from './session'
@@ -69,7 +69,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
 
   return (
     <OrgScope.Provider value={org}>
-      <div className="shell" data-nav={nav}>
+      <div className="shell" data-nav={nav} data-frame={frameOf(route)}>
         <button
           type="button"
           className="skip-link"

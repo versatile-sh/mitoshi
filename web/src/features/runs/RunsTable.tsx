@@ -42,6 +42,7 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                   <RouteLink
                     className="run-title row-link"
                     to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
+                    title={r.title || r.workflow}
                   >
                     {r.title || r.workflow}
                   </RouteLink>

@@ -36,7 +36,7 @@
 .scope-filters .vars {
   inline-size: auto;
   max-inline-size: none;
-  min-block-size: 0;
+  min-block-size: auto;
   margin: 0;
   padding: 0;
   justify-content: flex-end;
@@ -85,7 +85,6 @@
   display: grid;
   grid-template-rows: auto minmax(min-content, 1fr);
   gap: var(--gutter-card);
-  min-block-size: 0;
   min-inline-size: 0;
 }
 .scope-stats {
@@ -102,7 +101,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--gutter-card);
-  min-block-size: 0;
 }
 @container page (min-width: 56rem) {
   .scope-panels {

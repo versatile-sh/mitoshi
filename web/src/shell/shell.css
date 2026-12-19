@@ -36,6 +36,9 @@
 .shell-content > * {
   min-inline-size: 0;
 }
+.shell-content > * {
+  flex-shrink: 0;
+}
 .shell-top {
   --shell-inset: max(
     calc(var(--gutter-page) + var(--scrollbar, 0px)),
@@ -808,6 +811,11 @@ button.crumb:hover {
 }
 @media (max-width: 48rem) {
   .crumb-list > li:not(:nth-last-child(-n + 3)) {
+    display: none;
+  }
+}
+@media (max-width: 30rem) {
+  .topbar-extra {
     display: none;
   }
 }

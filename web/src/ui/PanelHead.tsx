@@ -27,7 +27,11 @@ export const PanelHead = ({
   const Title = variant === 'stat' ? 'h3' : 'h2'
   return (
     <header className={variant === 'stat' ? 'stat-head' : 'cell-head'}>
-      <Title className={variant === 'stat' ? 'stat-title' : 'cell-title'} id={id ? `${id}-title` : undefined}>
+      <Title
+        className={variant === 'stat' ? 'stat-title' : 'cell-title'}
+        id={id ? `${id}-title` : undefined}
+        title={title}
+      >
         {title}
       </Title>
       {info ? (

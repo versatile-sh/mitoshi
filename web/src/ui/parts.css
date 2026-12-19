@@ -38,8 +38,9 @@
   margin-block-start: var(--space-2);
 }
 .crash-state.is-app {
-  align-content: center;
-  min-block-size: 100dvh;
+  align-content: safe center;
+  block-size: 100%;
+  overflow-y: auto;
 }
 .error-meta {
   display: flex;
@@ -181,6 +182,13 @@
   padding: var(--space-6) var(--gutter-page) var(--space-6);
   grid-template-columns: minmax(0, 1fr);
 }
+.page-body {
+  display: grid;
+  gap: var(--gutter-card);
+  align-content: start;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
 .page-narrow {
   max-inline-size: var(--page-narrow);
 }
@@ -218,15 +226,12 @@
   font-weight: 700;
   letter-spacing: var(--tracking-display);
   line-height: var(--leading-tight);
-  text-wrap: balance;
 }
 .page-sub {
   max-inline-size: var(--measure);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--muted);
   font-size: var(--text-label);
+  text-wrap: pretty;
 }
 .field {
   display: grid;

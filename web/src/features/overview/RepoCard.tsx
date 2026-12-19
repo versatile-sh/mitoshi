@@ -132,6 +132,7 @@ export const RepoCard = ({ card }: { card: RepoCardData }) => {
             <RouteLink
               className="repo-last-title"
               to={href({ name: 'run', repo: last.repo, id: last.id, attempt: last.attempt })}
+              title={last.title || last.workflow}
             >
               {last.title || last.workflow}
             </RouteLink>
