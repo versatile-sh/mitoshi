@@ -40,7 +40,11 @@ func tempDir(getenv func(string) string) string {
 	if d := getenv("RUNNER_TEMP"); d != "" {
 		return d
 	}
-	return os.TempDir()
+	dir := filepath.Join(os.TempDir(), fmt.Sprintf("mitoshi-%d", os.Getuid()))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return os.TempDir()
+	}
+	return dir
 }
 
 func (c config) pidFile(getenv func(string) string) string {

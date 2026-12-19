@@ -18,6 +18,10 @@ import (
 const (
 	artifactPrefix  = "mitoshi-samples-"
 	maxArtifactSize = 64 << 20
+	maxRunSamples   = 200000
+	maxZipEntries   = 64
+	checkRunPages   = 5
+	actionsAppSlug  = "github-actions"
 )
 
 // API is the read side of the GitHub client the reader needs.
@@ -35,7 +39,10 @@ func newGitHubSamples(api API) model.SampleSource { return githubSamples{api: ap
 
 type checkRunsPage struct {
 	CheckRuns []struct {
-		Name       string `json:"name"`
+		Name string `json:"name"`
+		App  struct {
+			Slug string `json:"slug"`
+		} `json:"app"`
 		ExternalID string `json:"external_id"`
 		Output     struct {
 			Text string `json:"text"`
@@ -94,23 +101,41 @@ func (g githubSamples) fetch(ctx context.Context, run model.Run) (map[int64][]mo
 }
 
 func (g githubSamples) fromCheckRuns(ctx context.Context, run model.Run, out map[int64][]model.Sample) error {
-	var page checkRunsPage
-	if err := g.api.GetJSON(ctx, fmt.Sprintf("/repos/%s/commits/%s/check-runs?per_page=100", run.Repo, run.SHA), &page); err != nil {
-		return err
-	}
-	for _, cr := range page.CheckRuns {
-		if !strings.HasPrefix(cr.Name, CheckRunPrefix) {
-			continue
+	base := fmt.Sprintf("/repos/%s/commits/%s/check-runs?per_page=100", run.Repo, run.SHA)
+	total := 0
+	for n := 1; n <= checkRunPages; n++ {
+		var page checkRunsPage
+		path := base
+		if n > 1 {
+			path = fmt.Sprintf("%s&page=%d", base, n)
 		}
-		runID, attempt, jobID, ok := parseExternalID(cr.ExternalID)
-		if ok && (runID != run.ID || (run.Attempt != 0 && attempt != 0 && attempt != run.Attempt)) {
-			continue
+		if err := g.api.GetJSON(ctx, path, &page); err != nil {
+			if n == 1 {
+				return err
+			}
+			return nil
 		}
-		samples, err := DecodeText(cr.Output.Text)
-		if err != nil || len(samples) == 0 {
-			continue
+		for _, cr := range page.CheckRuns {
+			if !strings.HasPrefix(cr.Name, CheckRunPrefix) || cr.App.Slug != actionsAppSlug {
+				continue
+			}
+			runID, attempt, jobID, ok := parseExternalID(cr.ExternalID)
+			if !ok || runID != run.ID || (run.Attempt != 0 && attempt != 0 && attempt != run.Attempt) {
+				continue
+			}
+			samples, err := DecodeText(cr.Output.Text)
+			if err != nil || len(samples) == 0 {
+				continue
+			}
+			if total+len(samples) > maxRunSamples {
+				return nil
+			}
+			total += len(samples)
+			addSamples(out, samples, jobID)
 		}
-		addSamples(out, samples, jobID)
+		if len(page.CheckRuns) < 100 {
+			return nil
+		}
 	}
 	return nil
 }
@@ -183,7 +208,13 @@ func samplesFromZip(data []byte) ([]model.Sample, error) {
 		return nil, err
 	}
 	var all []model.Sample
+	if len(zr.File) > maxZipEntries {
+		return nil, fmt.Errorf("artifact has %d entries, limit %d", len(zr.File), maxZipEntries)
+	}
 	for _, f := range zr.File {
+		if len(all) >= maxRunSamples {
+			break
+		}
 		if f.UncompressedSize64 > maxArtifactSize || !strings.HasSuffix(f.Name, ".ndjson") {
 			continue
 		}
@@ -193,7 +224,7 @@ func samplesFromZip(data []byte) ([]model.Sample, error) {
 		}
 		s, _ := ReadNDJSON(io.LimitReader(rc, maxArtifactSize))
 		rc.Close()
-		all = append(all, s...)
+		all = append(all, s[:min(len(s), maxRunSamples-len(all))]...)
 	}
 	return all, nil
 }

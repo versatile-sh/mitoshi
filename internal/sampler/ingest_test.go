@@ -307,3 +307,40 @@ func TestTokenSourceUsesConfiguredAudience(t *testing.T) {
 		t.Fatalf("query = %q", query)
 	}
 }
+
+func TestIngestStopsAfterRepeatedPermanentRejections(t *testing.T) {
+	t.Parallel()
+	srv := &ingestServer{status: http.StatusUnauthorized}
+	ts := httptest.NewServer(srv)
+	t.Cleanup(ts.Close)
+	var warn bytes.Buffer
+	r := newIngest(ts.URL, staticToken("t"), ts.Client(), newClock().now, &warn)
+	for i := 0; i < ingestMaxDeny+3; i++ {
+		r.Push(mk(0, 1, 1))
+		r.flush(context.Background())
+	}
+	srv.mu.Lock()
+	hits := len(srv.auth)
+	srv.mu.Unlock()
+	if hits != ingestMaxDeny || !r.off || len(r.queue) != 0 {
+		t.Fatalf("hits %d off %v queue %d", hits, r.off, len(r.queue))
+	}
+	if !strings.Contains(warn.String(), "ingest relay stopped") {
+		t.Fatalf("warnings: %q", warn.String())
+	}
+}
+
+func TestIngestKeepsRetryingTransientStatuses(t *testing.T) {
+	t.Parallel()
+	srv := &ingestServer{status: http.StatusTooManyRequests}
+	ts := httptest.NewServer(srv)
+	t.Cleanup(ts.Close)
+	r := newIngest(ts.URL, staticToken("t"), ts.Client(), newClock().now, &bytes.Buffer{})
+	for i := 0; i < ingestMaxDeny+2; i++ {
+		r.Push(mk(0, 1, 1))
+		r.flush(context.Background())
+	}
+	if r.off {
+		t.Fatal("relay stopped on 429")
+	}
+}
