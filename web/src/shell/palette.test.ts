@@ -13,7 +13,6 @@ const handlers: PaletteHandlers = {
   go: noop,
   toggleTheme: noop,
   toggleFavourite: noop,
-  browse: noop,
   switchOrg: noop,
   toggleSidebar: noop,
   copyAnalysis: noop,
@@ -25,6 +24,8 @@ const handlers: PaletteHandlers = {
 
 const ctx = (over: Partial<PaletteContext> = {}): PaletteContext => ({
   repos: ['o/a', 'o/b'],
+  favourites: [],
+  reposOnly: false,
   repo: 'o/a',
   orgs: ['o', 'p'],
   org: 'o',
@@ -70,6 +71,21 @@ describe('buildItems', () => {
     expect(ids(ctx())).not.toContain('page:audit')
     expect(ids(ctx({ isAdmin: true }))).toContain('page:audit')
   })
+  it('opens Integrations and the administration pages as tabs of Settings', () => {
+    const hashes: string[] = []
+    const go = (hash: string) => hashes.push(hash)
+    const items = buildItems(ctx({ isAdmin: true }), { ...handlers, go })
+    for (const id of ['page:integrations', 'page:access', 'page:audit', 'page:policy', 'page:compliance'])
+      items.find((i) => i.id === id)?.onSelect()
+    expect(hashes).toEqual([
+      '#/settings/integrations',
+      '#/settings/access',
+      '#/settings/audit',
+      '#/settings/policy',
+      '#/settings/compliance',
+    ])
+    expect(ids(ctx())).toContain('page:integrations')
+  })
   it('offers copy analysis only when a run is open', () => {
     expect(buildItems(ctx(), handlers).some((i) => i.id === 'act:copy')).toBe(false)
     expect(buildItems(ctx({ hasAnalysis: true }), handlers).some((i) => i.id === 'act:copy')).toBe(true)
@@ -78,9 +94,8 @@ describe('buildItems', () => {
     expect(favouriteLabel(ctx())).toBe('Add o/a to favourites')
     expect(favouriteLabel(ctx({ favourite: true }))).toBe('Remove o/a from favourites')
   })
-  it('offers to browse repositories and to switch to every other organization', () => {
+  it('switches to every other organization', () => {
     const found = buildItems(ctx({ orgs: ['o', 'p', 'local'] }), handlers)
-    expect(found.some((i) => i.id === 'act:browse')).toBe(true)
     expect(found.filter((i) => i.id.startsWith('org:')).map((i) => i.label)).toEqual([
       'Switch to p',
       'Switch to Local',
@@ -92,6 +107,25 @@ describe('buildItems', () => {
   })
   it('does not offer to switch to the organization already open', () => {
     expect(ids(ctx({ orgs: ['O', 'p'], org: 'o' }))).not.toContain('org:O')
+  })
+})
+
+describe('repositories', () => {
+  const c = ctx({ repos: ['o/a', 'o/b', 'o/c'], favourites: ['O/C'] })
+  it('lead with the favourites, in their own group', () => {
+    const found = searchItems(buildItems(c, handlers), 'o/', c, handlers).filter((i) =>
+      i.id.startsWith('repo:'),
+    )
+    expect(found.map((i) => [i.label, i.group])).toEqual([
+      ['o/c', 'Favourites'],
+      ['o/a', 'Repositories'],
+      ['o/b', 'Repositories'],
+    ])
+  })
+  it('are alone when the palette is scoped to them', () => {
+    const only = ctx({ ...c, reposOnly: true })
+    const found = searchItems(buildItems(only, handlers), '', only, handlers)
+    expect(found.map((i) => i.id)).toEqual(['repo:o/c', 'repo:o/a', 'repo:o/b'])
   })
 })
 

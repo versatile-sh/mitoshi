@@ -1,6 +1,5 @@
 import type { ListenerEffectAPI, ThunkDispatch, UnknownAction } from '@reduxjs/toolkit'
 import { savePreferences } from '../features/workspace/api'
-import { lensKey } from '../lib/workspace'
 import { writeStored } from './persist'
 import type { UiState } from './uiSlice'
 import { WORKSPACE_STORAGE, syncFailed, syncSaved, syncStarted, type WorkspaceState } from './workspaceSlice'
@@ -15,8 +14,8 @@ const ATTEMPTS_MS = [SAVE_DELAY_MS, 2000, 8000]
 /** Keeps the workspace on this device, so the next load paints it before the server answers. */
 export const persistWorkspace = (w: WorkspaceState): void => {
   writeStored(WORKSPACE_STORAGE.prefs, JSON.stringify(w.prefs))
-  writeStored(WORKSPACE_STORAGE.lens, lensKey(w.lens))
   writeStored(WORKSPACE_STORAGE.legacyPins, null)
+  writeStored(WORKSPACE_STORAGE.legacyLens, null)
 }
 
 const attempt = async (l: SyncApi, waits: number[]): Promise<void> => {

@@ -211,7 +211,7 @@ const Events = ({ filters }: { filters: AuditFilters }) => {
       }
       action={
         isFiltered(filters)
-          ? routeAction({ name: 'audit' }, 'Clear the filters')
+          ? routeAction({ name: 'settings', tab: 'audit' }, 'Clear the filters')
           : docsAction('AUTHZ.md', 'Read what is recorded', '#audit')
       }
     />

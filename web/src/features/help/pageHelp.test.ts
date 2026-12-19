@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { GLOSSARY } from './glossary'
-import { repoTabs } from '../../app/route'
+import { repoTabs, settingsSections } from '../../app/route'
 import { helpKeyOf, PAGE_HELP } from './pageHelp'
 
 describe('help content', () => {
@@ -42,5 +42,13 @@ describe('help content', () => {
       expect(PAGE_HELP[helpKeyOf({ name: 'repo', repo: 'o/r', tab })].title, tab).not.toBe('')
     expect(helpKeyOf({ name: 'alerting', tab: 'sinks' })).toBe('alerting')
     expect(helpKeyOf({ name: 'rules' })).toBe('alerting')
+  })
+
+  it('explains each page that is a tab of Settings under its own entry', () => {
+    expect(helpKeyOf({ name: 'settings' })).toBe('settings')
+    expect(helpKeyOf({ name: 'settings', tab: 'detectors' })).toBe('settings')
+    for (const tab of settingsSections)
+      expect(PAGE_HELP[helpKeyOf({ name: 'settings', tab })].title, tab).not.toBe('')
+    expect(helpKeyOf({ name: 'settings', tab: 'audit' })).toBe('audit')
   })
 })

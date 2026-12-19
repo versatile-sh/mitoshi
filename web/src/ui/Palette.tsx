@@ -13,6 +13,8 @@ export type PaletteItem = {
   onSelect: () => void
 }
 
+export type PalettePlacement = { kind: 'anchored'; to: string; side: 'bottom' | 'right' } | { kind: 'sheet' }
+
 export type PaletteProps = {
   open: boolean
   onClose: () => void
@@ -25,7 +27,8 @@ export type PaletteProps = {
   header?: ReactNode
   foot?: (highlighted: string | null) => ReactNode
   onItemKey?: (e: KeyboardEvent<HTMLElement>, highlighted: string | null) => void
+  placement?: PalettePlacement
 }
 
-/** The command palette: a dialog with a search field and grouped actions; its chunk loads on first open. */
+/** The command palette: a search field and grouped actions, a centered dialog or, with a `placement`, a panel hung from the element at `to` or a bottom sheet; its chunk loads on first open. */
 export const Palette = lazyOverlay<PaletteProps>(() => import('./sdk/Palette').then((m) => m.Palette))

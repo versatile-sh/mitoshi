@@ -91,5 +91,6 @@ const isPage = (name: string): name is keyof typeof pages => Object.hasOwn(pages
 /** Loads the code of the page a route opens and keeps it, so the swap mounts the page and not a placeholder. */
 export const preload = async (route: Route): Promise<void> => {
   if (!isPage(route.name)) return
-  await pages[route.name].warm()
+  const section = route.name === 'settings' && route.tab && isPage(route.tab) ? route.tab : null
+  await Promise.all([pages[route.name].warm(), section ? pages[section].warm() : null])
 }
