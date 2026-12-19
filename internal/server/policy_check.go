@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -87,15 +88,15 @@ func decodeCheck(w http.ResponseWriter, r *http.Request) (policyCheckRequest, er
 	return q, nil
 }
 
-func (s *Server) adminGate(w http.ResponseWriter, r *http.Request, action Action) (User, bool) {
+func (s *Server) adminGate(w http.ResponseWriter, r *http.Request, action Action) (auth.User, bool) {
 	sess, ok := s.liveSession(r)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
-		return User{}, false
+		return auth.User{}, false
 	}
 	if s.opt.Policy == nil {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-		return User{}, false
+		return auth.User{}, false
 	}
 	user := s.userOf(sess)
 	d := s.systemDecision(user, action)
@@ -104,7 +105,7 @@ func (s *Server) adminGate(w http.ResponseWriter, r *http.Request, action Action
 		return user, true
 	}
 	httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-	return User{}, false
+	return auth.User{}, false
 }
 
 func (s *Server) handlePolicyCheck(w http.ResponseWriter, r *http.Request) {
@@ -121,7 +122,7 @@ func (s *Server) handlePolicyCheck(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid policy check")
 		return
 	}
-	s.audit(r.Context(), actorOf(user), "policy.check", systemTenant, "action="+string(q.Action))
+	s.audit(r.Context(), auth.ActorOf(user), "policy.check", systemTenant, "action="+string(q.Action))
 	w.Header().Set("Cache-Control", "no-store")
 	httpx.WriteJSON(w, http.StatusOK, q.decide(s.opt.Policy))
 }

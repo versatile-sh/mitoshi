@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -104,7 +105,7 @@ func newIDPServer(t *testing.T) *idpServer {
 		delete(s.codes, r.PostForm.Get("code"))
 		s.mu.Unlock()
 		if !ok || r.PostForm.Get("client_secret") != ssoClientSecret || r.PostForm.Get("client_id") != ssoClientID ||
-			r.PostForm.Get("redirect_uri") != ssoPublicURL+"/auth/callback" || pkceChallenge(r.PostForm.Get("code_verifier")) != c.challenge {
+			r.PostForm.Get("redirect_uri") != ssoPublicURL+"/auth/callback" || auth.PKCEChallenge(r.PostForm.Get("code_verifier")) != c.challenge {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant"})
 			return
@@ -147,7 +148,7 @@ type ghRepo struct {
 type ssoFixture struct {
 	idp      *idpServer
 	gh       *httptest.Server
-	auth     *Auth
+	auth     *auth.Auth
 	store    model.Store
 	hub      *fakeHub
 	srv      *Server
@@ -233,14 +234,14 @@ func newSSOFixtureWith(t *testing.T, policyJSON string) *ssoFixture {
 		t.Fatal(err)
 	}
 	now := func() time.Time { return f.now }
-	f.auth = &Auth{
+	f.auth = &auth.Auth{
 		Key: testKey, ClientID: "cid", ClientSecret: "csecret", PublicURL: ssoPublicURL, WebBase: f.gh.URL,
 		Secure: true, Now: now, StaticLinks: f.policy.Links,
 		NewClient: func(token string) core.RepoReader { return ghClient{f: f, token: token} },
-		IDP: &IDP{
+		IDP: idpAdapter{&IDP{
 			Issuer: f.idp.URL, ClientID: ssoClientID, ClientSecret: ssoClientSecret, PublicURL: ssoPublicURL,
 			GroupsClaim: "groups", Scopes: []string{"openid", "email", "profile"}, Now: now,
-		},
+		}},
 	}
 	f.store, err = store.Open("memory")
 	if err != nil {
@@ -321,7 +322,7 @@ func (f *ssoFixture) idpLogin(t *testing.T, planted *http.Cookie, claims func(no
 		q.Get("redirect_uri") != ssoPublicURL+"/auth/callback" || !strings.Contains(q.Get("scope"), "openid") {
 		t.Fatalf("authorize query = %v", q)
 	}
-	oauth := cookieNamed(rec, oauthCookie)
+	oauth := cookieNamed(rec, auth.OAuthCookie)
 	if oauth == nil || !oauth.HttpOnly || !oauth.Secure {
 		t.Fatalf("oauth cookie = %+v", oauth)
 	}
@@ -332,7 +333,7 @@ func (f *ssoFixture) idpLogin(t *testing.T, planted *http.Cookie, claims func(no
 			r.AddCookie(planted)
 		}
 	})
-	return loginResult{code: cb.Code, session: cookieNamed(cb, sessionCookie), query: q}
+	return loginResult{code: cb.Code, session: cookieNamed(cb, auth.SessionCookie), query: q}
 }
 
 func (f *ssoFixture) link(t *testing.T, pre *http.Cookie, ghUser string) (*http.Cookie, int) {
@@ -347,12 +348,12 @@ func (f *ssoFixture) link(t *testing.T, pre *http.Cookie, ghUser string) (*http.
 		q.Get("redirect_uri") != ssoPublicURL+"/auth/link/callback" {
 		t.Fatalf("github authorize url = %v", loc)
 	}
-	oauth := cookieNamed(rec, oauthCookie)
+	oauth := cookieNamed(rec, auth.OAuthCookie)
 	cb := do(f.h, http.MethodGet, "/auth/link/callback?code=gh-"+ghUser+"&state="+url.QueryEscape(q.Get("state")), func(r *http.Request) {
 		r.AddCookie(oauth)
 		r.AddCookie(pre)
 	})
-	return cookieNamed(cb, sessionCookie), cb.Code
+	return cookieNamed(cb, auth.SessionCookie), cb.Code
 }
 
 func (f *ssoFixture) signIn(t *testing.T, sub string, groups []string, ghUser string) *http.Cookie {

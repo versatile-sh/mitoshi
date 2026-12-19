@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -191,27 +192,27 @@ func mergeAudit(ctx context.Context, sc store.AuditScanner, tenants []string, f 
 	return out, nil
 }
 
-func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...Action) (User, []string, store.AuditScanner, bool) {
+func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...Action) (auth.User, []string, store.AuditScanner, bool) {
 	sess, ok := s.liveSession(r)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
-		return User{}, nil, nil, false
+		return auth.User{}, nil, nil, false
 	}
 	sc, canScan := s.deps.Store.(store.AuditScanner)
 	if s.opt.Policy == nil || s.deps.Store == nil || !canScan {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-		return User{}, nil, nil, false
+		return auth.User{}, nil, nil, false
 	}
 	tenants := s.auditTenants()
 	if t := r.URL.Query().Get("tenant"); t != "" {
 		if !tenantPattern.MatchString(t) {
 			httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid tenant")
-			return User{}, nil, nil, false
+			return auth.User{}, nil, nil, false
 		}
 		t = strings.ToLower(t)
 		if !slices.Contains(tenants, t) {
 			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-			return User{}, nil, nil, false
+			return auth.User{}, nil, nil, false
 		}
 		tenants = []string{t}
 	}
@@ -230,7 +231,7 @@ func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...
 	}
 	if len(allowed) == 0 {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-		return User{}, nil, nil, false
+		return auth.User{}, nil, nil, false
 	}
 	return user, allowed, sc, true
 }
@@ -335,7 +336,7 @@ func (s *Server) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid audit query")
 		return
 	}
-	if !s.auditRequired(w, r, r.Context(), actorOf(user), "audit.export", "audit", exportSummary(q, format, tenants)) {
+	if !s.auditRequired(w, r, r.Context(), auth.ActorOf(user), "audit.export", "audit", exportSummary(q, format, tenants)) {
 		return
 	}
 	rc := http.NewResponseController(w)

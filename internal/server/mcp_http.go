@@ -20,6 +20,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
@@ -216,7 +217,7 @@ func (s *Server) mcpActor(w http.ResponseWriter, r *http.Request) (string, bool)
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return "", false
 	}
-	if !sess.linked {
+	if !sess.Linked() {
 		httpx.WriteProblem(w, r, http.StatusForbidden, msgLinkRequired)
 		return "", false
 	}
@@ -224,7 +225,7 @@ func (s *Server) mcpActor(w http.ResponseWriter, r *http.Request) (string, bool)
 		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return "", false
 	}
-	return actorOf(s.userOf(sess)), true
+	return auth.ActorOf(s.userOf(sess)), true
 }
 
 func wantsSSE(accept string) bool {

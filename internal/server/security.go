@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -81,7 +82,7 @@ func (s *Server) csrfGuard(next http.Handler) http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if unsafeMethod(r.Method) && !tokenAuthPath(r.URL.Path) && !strings.HasPrefix(r.URL.Path, "/auth/device/") && !s.csrfOK(r) {
-			if _, err := r.Cookie(sessionCookie); err == nil {
+			if _, err := r.Cookie(auth.SessionCookie); err == nil {
 				s.auditDenied(r, "anonymous", "csrf.denied", r.URL.Path, "")
 				httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 				return

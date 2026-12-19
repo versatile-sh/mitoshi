@@ -94,20 +94,20 @@ func (s *Server) discoveryMode(sess *session) string {
 	switch {
 	case s.deps.Discover == nil:
 		return discoveryOff
-	case sess == nil || sess.token == "":
+	case sess == nil || sess.Token() == "":
 		return discoveryRBACOnly
 	}
 	return discoveryGitHub
 }
 
-func discoveryKey(sess *session) string { return "team:" + strings.ToLower(sess.login) }
+func discoveryKey(sess *session) string { return "team:" + strings.ToLower(sess.Login()) }
 
 func (s *Server) discoveredFor(r *http.Request, sess *session, org string) []string {
 	d := s.deps.Discover
 	if s.discoveryMode(sess) != discoveryGitHub {
 		return nil
 	}
-	res, err := d.Finder.Find(r.Context(), discoveryKey(sess), nil, d.List(sess.token))
+	res, err := d.Finder.Find(r.Context(), discoveryKey(sess), nil, d.List(sess.Token()))
 	if err != nil {
 		s.log.Warn("repository discovery failed", "err", err.Error())
 	}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/discover"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 )
 
 type teamLister struct {
@@ -98,8 +99,8 @@ func TestTeamDiscoveryCacheIsKeyedPerViewer(t *testing.T) {
 	l := newTeamLister(map[string][]string{"tok-alice": {"o/a"}, "tok-bob": {"o/b"}})
 	s := newDiscoverServer(t, f, l, "o/*")
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	alice := &session{login: "alice", token: "tok-alice", linked: true}
-	bob := &session{login: "Bob", token: "tok-bob", linked: true}
+	alice := auth.NewSession("alice", "tok-alice", "", true)
+	bob := auth.NewSession("Bob", "tok-bob", "", true)
 	for range 3 {
 		if got := s.discoveredFor(req, alice, ""); !reflect.DeepEqual(got, []string{"o/a"}) {
 			t.Fatalf("alice = %v", got)
@@ -119,7 +120,7 @@ func TestTeamDiscoveryFallsBackToRBACWithoutAGitHubToken(t *testing.T) {
 	l := newTeamLister(map[string][]string{"": {"o/leak"}})
 	s := newDiscoverServer(t, f, l, "o/*")
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
-	oidc := &session{login: "carol", sub: "sub-1", linked: false}
+	oidc := auth.NewSession("carol", "", "sub-1", false)
 	if got := s.discoveryMode(oidc); got != discoveryRBACOnly {
 		t.Fatalf("mode = %q", got)
 	}
@@ -130,7 +131,7 @@ func TestTeamDiscoveryFallsBackToRBACWithoutAGitHubToken(t *testing.T) {
 		t.Fatalf("calls = %v followed = %v", l.calls, l.followed)
 	}
 	plain := New(Deps{Hub: newFakeHub(), UI: testUI}, Options{Mode: ModeServer, Auth: f.auth, Repos: []string{"o/*"}})
-	if got := plain.discoveryMode(&session{token: "tok-x"}); got != discoveryOff {
+	if got := plain.discoveryMode(auth.NewSession("", "tok-x", "", false)); got != discoveryOff {
 		t.Fatalf("mode without discovery = %q", got)
 	}
 }

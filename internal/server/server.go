@@ -19,6 +19,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
@@ -64,8 +65,8 @@ type Options struct {
 	HostPort       string
 	AccessToken    string
 	WebhookSecret  []byte
-	Auth           *Auth
-	Authz          Authorizer
+	Auth           *auth.Auth
+	Authz          auth.Authorizer
 	OIDC           *OIDCVerifier
 	Policy         *Policy
 	SCIMToken      string
@@ -96,6 +97,7 @@ type Server struct {
 	metrics     *obs.Metrics
 	log         *slog.Logger
 	auditW      *auditlog.Writer
+	authH       *auth.Handlers
 	now         func() time.Time
 	cache       *memo.Set
 	settings    *settingsCtl
@@ -154,6 +156,7 @@ func New(deps Deps, opt Options) *Server {
 		ingestTok:   opt.IngestToken,
 	}
 	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: s.denyLimiter, TrustedProxies: opt.TrustedProxies}
+	s.authH = &auth.Handlers{Auth: opt.Auth, Audit: s.auditW, Log: s.log, Limiter: s.limiter, TrustedProxies: opt.TrustedProxies}
 	s.discoverScope = newAllowlist(opt.Repos)
 	s.deliveries, s.mcpSessions = s.stateStores()
 	s.settings = newSettingsCtl(deps.Settings, s.now)
@@ -173,7 +176,7 @@ func New(deps Deps, opt Options) *Server {
 func (s *Server) stateStores() (state.Deliveries, *mcpSessions) {
 	st := s.opt.State
 	if st == nil && s.opt.Auth != nil {
-		s.opt.Auth.init()
+		s.opt.Auth.Init()
 		st = s.opt.Auth.State
 	}
 	if st == nil {
@@ -247,17 +250,17 @@ func (s *Server) routes(mux httpx.Router) {
 	mux.HandleFunc("GET /readyz", s.handleReady)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	if s.opt.Auth != nil {
-		mux.HandleFunc("GET /auth/login", s.handleLogin)
-		mux.HandleFunc("GET /auth/login/{provider}", s.handleLogin)
-		mux.HandleFunc("GET /auth/callback", s.handleCallback)
-		mux.HandleFunc("GET /auth/callback/{provider}", s.handleCallback)
-		mux.HandleFunc("POST /auth/logout", s.handleLogout)
+		mux.HandleFunc("GET /auth/login", s.authH.Login)
+		mux.HandleFunc("GET /auth/login/{provider}", s.authH.Login)
+		mux.HandleFunc("GET /auth/callback", s.authH.Callback)
+		mux.HandleFunc("GET /auth/callback/{provider}", s.authH.Callback)
+		mux.HandleFunc("POST /auth/logout", s.authH.Logout)
 		s.governanceRoutes(mux)
 		s.mountAI(mux)
 		s.mountAccess(mux)
-		if s.opt.Auth.hasIDP() {
-			mux.HandleFunc("GET /auth/link", s.handleLink)
-			mux.HandleFunc("GET /auth/link/callback", s.handleLinkCallback)
+		if s.opt.Auth.HasIDP() {
+			mux.HandleFunc("GET /auth/link", s.authH.Link)
+			mux.HandleFunc("GET /auth/link/callback", s.authH.LinkCallback)
 		}
 	}
 	if s.opt.SCIMToken != "" && s.opt.Auth != nil {

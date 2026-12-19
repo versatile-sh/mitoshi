@@ -13,6 +13,7 @@ import (
 	aipolicy "github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/fake"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
@@ -65,7 +66,7 @@ type assistantFixture struct {
 func newAssistantFixture(t *testing.T, role string, turns ...fake.Turn) *assistantFixture {
 	t.Helper()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: role}}, "o/web")
-	f.setMember(Membership{Orgs: []string{"acme"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	a := &assistantFixture{bindingFixture: f, cookie: login(t, f.authFixture, f.h), chats: conv.NewMemory(), prov: fake.New("anthropic", turns...)}
 	op := aiOperator(t)

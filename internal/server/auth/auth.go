@@ -1,4 +1,4 @@
-package server
+package auth
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
@@ -21,21 +22,24 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
+// Cookie names and the lifetimes the session and repository-read caches rely on.
 const (
-	sessionCookie  = "mitoshi_session"
-	oauthCookie    = "mitoshi_oauth"
-	sessionTTL     = 12 * time.Hour
+	SessionCookie  = "mitoshi_session"
+	OAuthCookie    = "mitoshi_oauth"
+	SessionTTL     = 12 * time.Hour
 	oauthTTL       = 10 * time.Minute
-	readCacheTTL   = 60 * time.Second
+	ReadCacheTTL   = 60 * time.Second
 	readErrorTTL   = 5 * time.Second
 	maxReadCache   = 10000
 	maxReaders     = 256
 	readerTTL      = 10 * time.Minute
-	rotateGrace    = 2 * time.Minute
+	RotateGrace    = 2 * time.Minute
 	deprovisionTTL = 30 * 24 * time.Hour
 )
 
@@ -51,10 +55,10 @@ type Auth struct {
 	Now          func() time.Time
 	NewClient    func(token string) core.RepoReader
 	Secure       bool
-	IDP          *IDP
-	IDPs         map[string]*IDP
+	IDP          IdentityProvider
+	IDPs         map[string]IdentityProvider
 	Providers    []ProviderInfo
-	Bindings     *BindingStore
+	Bindings     *rbac.BindingStore
 	Device       *DeviceFlow
 	Membership   MembershipSource
 	RefreshEvery time.Duration
@@ -71,7 +75,17 @@ type Auth struct {
 	readers   map[string]readerEntry
 }
 
-type session struct {
+// Handlers serves the login, callback, link, logout and device endpoints and resolves the live session of a request.
+type Handlers struct {
+	Auth           *Auth
+	Audit          *auditlog.Writer
+	Log            *slog.Logger
+	Limiter        *httpx.Limiter
+	TrustedProxies []netip.Prefix
+}
+
+// Session is one signed-in person: the identity, the token and the grants a request is authorized with.
+type Session struct {
 	sid    string
 	login  string
 	token  string
@@ -84,7 +98,7 @@ type session struct {
 	exp    time.Time
 
 	provider  string
-	grants    []Grant
+	grants    []rbac.Grant
 	orgs      []string
 	teams     []string
 	since     time.Time
@@ -94,7 +108,23 @@ type session struct {
 	retryAt   time.Time
 }
 
+// IdentityProvider is the single sign-in port the OAuth flow drives; the root adapts the OpenID Connect client to it.
+type IdentityProvider interface {
+	AuthorizeURL(ctx context.Context, state, nonce, verifier string) (string, error)
+	Exchange(ctx context.Context, code, verifier, nonce string) (Identity, error)
+}
+
+// Identity is the verified result of an identity provider sign-in.
+type Identity struct {
+	Subject  string
+	Email    string
+	Groups   []string
+	Claims   map[string]string
+	AuthTime time.Time
+}
+
 const (
+	maxIDPAge  = 12 * time.Hour
 	kindGitHub = "github"
 	kindIDP    = "idp"
 	kindLink   = "link"
@@ -164,7 +194,8 @@ func (a *Auth) now() time.Time {
 	return time.Now()
 }
 
-func (a *Auth) init() {
+// Init prepares the shared state stores; it is safe to call more than once.
+func (a *Auth) Init() {
 	a.once.Do(func() {
 		a.mu.Lock()
 		a.reads = map[string]readEntry{}
@@ -193,7 +224,8 @@ func (a *Auth) sign(payload string) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
-func (a *Auth) unsign(value string) (string, bool) {
+// Unsign returns the payload of a signed cookie value, or false when the signature does not match.
+func (a *Auth) Unsign(value string) (string, bool) {
 	p, s, ok := strings.Cut(value, ".")
 	if !ok {
 		return "", false
@@ -218,7 +250,7 @@ func (a *Auth) ttl() time.Duration {
 	if a.SessionTTL > 0 {
 		return a.SessionTTL
 	}
-	return sessionTTL
+	return SessionTTL
 }
 
 func (a *Auth) cookie(name, value string, ttl time.Duration) *http.Cookie {
@@ -229,14 +261,14 @@ func (a *Auth) cookie(name, value string, ttl time.Duration) *http.Cookie {
 }
 
 func sessionValue(r *http.Request) string {
-	if c, err := r.Cookie(sessionCookie); err == nil {
+	if c, err := r.Cookie(SessionCookie); err == nil {
 		return c.Value
 	}
 	return httpx.Bearer(r)
 }
 
 func (a *Auth) requestSID(r *http.Request) string {
-	payload, ok := a.unsign(sessionValue(r))
+	payload, ok := a.Unsign(sessionValue(r))
 	if !ok {
 		return ""
 	}
@@ -244,12 +276,12 @@ func (a *Auth) requestSID(r *http.Request) string {
 	return sid
 }
 
-func (a *Auth) session(r *http.Request) (*session, bool) {
+func (a *Auth) session(r *http.Request) (*Session, bool) {
 	value := sessionValue(r)
 	if value == "" {
 		return nil, false
 	}
-	payload, ok := a.unsign(value)
+	payload, ok := a.Unsign(value)
 	if !ok {
 		return nil, false
 	}
@@ -258,7 +290,7 @@ func (a *Auth) session(r *http.Request) (*session, bool) {
 	if !ok || err != nil || !a.now().Before(time.Unix(exp, 0)) {
 		return nil, false
 	}
-	a.init()
+	a.Init()
 	ctx, cancel := a.stateCtx(r.Context())
 	defer cancel()
 	now := a.now()
@@ -277,7 +309,7 @@ func (a *Auth) session(r *http.Request) (*session, bool) {
 	return s, true
 }
 
-func (a *Auth) load(ctx context.Context, sid string) (*session, bool) {
+func (a *Auth) load(ctx context.Context, sid string) (*Session, bool) {
 	rec, ok, err := a.State.Sessions.Get(ctx, sid, a.now())
 	if err != nil {
 		a.logger().Warn("session read failed", "err", err.Error())
@@ -294,8 +326,8 @@ func (a *Auth) load(ctx context.Context, sid string) (*session, bool) {
 	return s, true
 }
 
-func (a *Auth) putSession(ctx context.Context, s *session) (string, time.Time, error) {
-	a.init()
+func (a *Auth) putSession(ctx context.Context, s *Session) (string, time.Time, error) {
+	a.Init()
 	ctx, cancel := a.stateCtx(ctx)
 	defer cancel()
 	now := a.now()
@@ -322,7 +354,7 @@ func (a *Auth) putSession(ctx context.Context, s *session) (string, time.Time, e
 }
 
 func (a *Auth) setSessionCookie(w http.ResponseWriter, value string, exp time.Time) {
-	http.SetCookie(w, a.cookie(sessionCookie, a.sign(value), exp.Sub(a.now())))
+	http.SetCookie(w, a.cookie(SessionCookie, a.sign(value), exp.Sub(a.now())))
 }
 
 func (a *Auth) dropSession(r *http.Request) (actor, login string) {
@@ -330,7 +362,7 @@ func (a *Auth) dropSession(r *http.Request) (actor, login string) {
 	if sid == "" {
 		return "", ""
 	}
-	a.init()
+	a.Init()
 	ctx, cancel := a.stateCtx(r.Context())
 	defer cancel()
 	gone, ok, err := a.State.Sessions.Delete(ctx, sid)
@@ -341,7 +373,7 @@ func (a *Auth) dropSession(r *http.Request) (actor, login string) {
 	if !ok {
 		return "", ""
 	}
-	return actorOf(User{Login: gone.Login, Sub: gone.Sub}), gone.Login
+	return ActorOf(User{Login: gone.Login, Sub: gone.Sub}), gone.Login
 }
 
 // User identifies a logged-in person and carries the token of their own session.
@@ -351,7 +383,7 @@ type User struct {
 	Email  string
 	Groups []string
 	Claims map[string]string
-	Grants []Grant
+	Grants []rbac.Grant
 	token  string
 }
 
@@ -369,7 +401,7 @@ func (a *Auth) CanRead(ctx context.Context, u User, repo string) (bool, error) {
 // RepoInfo reads the repository with the user's own token; ok is false when GitHub refuses it. Cached for 60 s.
 func (a *Auth) RepoInfo(ctx context.Context, u User, repo string) (RepoMeta, bool) {
 	key := u.Login + "\x00" + strings.ToLower(repo)
-	a.init()
+	a.Init()
 	a.mu.Lock()
 	now := a.now()
 	if e, ok := a.reads[key]; ok && now.Before(e.exp) {
@@ -401,7 +433,7 @@ func (a *Auth) RepoInfo(ctx context.Context, u User, repo string) (RepoMeta, boo
 	if len(a.reads) >= maxReadCache {
 		clear(a.reads)
 	}
-	ttl := readCacheTTL
+	ttl := ReadCacheTTL
 	if transientReadError(err) {
 		ttl = readErrorTTL
 	}
@@ -422,16 +454,29 @@ func transientReadError(err error) bool {
 
 // PurgeUser forgets the cached repository permissions of one user on every replica.
 func (a *Auth) PurgeUser(login string) {
-	a.init()
+	a.Init()
 	a.purgeNotified(login)
 	a.State.Notify.Publish(state.TopicPermissions, login)
 }
 
 // PurgeAll forgets every cached repository permission on every replica.
 func (a *Auth) PurgeAll() {
-	a.init()
+	a.Init()
 	a.purgeNotified(state.AllIDs)
 	a.State.Notify.Publish(state.TopicPermissions, state.AllIDs)
+}
+
+// CachedReads counts the cached repository reads whose key starts with prefix.
+func (a *Auth) CachedReads(prefix string) int {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	n := 0
+	for k := range a.reads {
+		if strings.HasPrefix(k, prefix) {
+			n++
+		}
+	}
+	return n
 }
 
 func (a *Auth) purgeNotified(login string) {
@@ -449,7 +494,7 @@ func (a *Auth) purgeNotified(login string) {
 }
 
 func (a *Auth) startFlow(ctx context.Context, w http.ResponseWriter, p pendingAuth) (st string, out pendingAuth, err error) {
-	a.init()
+	a.Init()
 	st = httpx.RandomToken(24)
 	now := a.now()
 	p.verifier = httpx.RandomToken(48)
@@ -459,7 +504,7 @@ func (a *Auth) startFlow(ctx context.Context, w http.ResponseWriter, p pendingAu
 	if err := a.State.Logins.Put(sctx, st, p.loginState(), p.exp); err != nil {
 		return "", pendingAuth{}, err
 	}
-	http.SetCookie(w, a.cookie(oauthCookie, a.sign(st+"|"+strconv.FormatInt(p.exp.Unix(), 10)), oauthTTL))
+	http.SetCookie(w, a.cookie(OAuthCookie, a.sign(st+"|"+strconv.FormatInt(p.exp.Unix(), 10)), oauthTTL))
 	return st, p, nil
 }
 
@@ -468,7 +513,7 @@ func (a *Auth) githubURL(state, verifier, callback string) string {
 	q.Set("client_id", a.ClientID)
 	q.Set("redirect_uri", strings.TrimRight(a.PublicURL, "/")+callback)
 	q.Set("state", state)
-	q.Set("code_challenge", pkceChallenge(verifier))
+	q.Set("code_challenge", PKCEChallenge(verifier))
 	q.Set("code_challenge_method", "S256")
 	if a.Scope != "" {
 		q.Set("scope", a.Scope)
@@ -484,7 +529,7 @@ func (a *Auth) begin(ctx context.Context, w http.ResponseWriter) (string, error)
 	return a.githubURL(state, p.verifier, "/auth/callback"), nil
 }
 
-func (a *Auth) beginIDP(ctx context.Context, w http.ResponseWriter, idp *IDP, id string) (string, error) {
+func (a *Auth) beginIDP(ctx context.Context, w http.ResponseWriter, idp IdentityProvider, id string) (string, error) {
 	state, p, err := a.startFlow(ctx, w, pendingAuth{kind: kindIDP, nonce: httpx.RandomToken(24), provider: id})
 	if err != nil {
 		return "", err
@@ -500,11 +545,11 @@ var (
 )
 
 func (a *Auth) takePending(w http.ResponseWriter, r *http.Request, kind string) (pendingAuth, url.Values, error) {
-	c, err := r.Cookie(oauthCookie)
+	c, err := r.Cookie(OAuthCookie)
 	if err != nil {
 		return pendingAuth{}, nil, errOAuth
 	}
-	payload, ok := a.unsign(c.Value)
+	payload, ok := a.Unsign(c.Value)
 	if !ok {
 		return pendingAuth{}, nil, errOAuth
 	}
@@ -517,7 +562,7 @@ func (a *Auth) takePending(w http.ResponseWriter, r *http.Request, kind string) 
 	if q.Get("state") == "" || !hmac.Equal([]byte(q.Get("state")), []byte(state)) || q.Get("code") == "" {
 		return pendingAuth{}, nil, errOAuth
 	}
-	a.init()
+	a.Init()
 	sctx, cancel := a.stateCtx(r.Context())
 	defer cancel()
 	ls, ok, err := a.State.Logins.Take(sctx, state, a.now())
@@ -529,7 +574,7 @@ func (a *Auth) takePending(w http.ResponseWriter, r *http.Request, kind string) 
 	if !ok || p.kind != kind {
 		return pendingAuth{}, nil, errOAuth
 	}
-	http.SetCookie(w, &http.Cookie{Name: oauthCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.Secure})
+	http.SetCookie(w, &http.Cookie{Name: OAuthCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: a.Secure})
 	return p, q, nil
 }
 
@@ -556,7 +601,7 @@ func (a *Auth) finish(ctx context.Context, w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		return "", err
 	}
-	s := &session{login: login, token: token, linked: true, provider: githubProvider}
+	s := &Session{login: login, token: token, linked: true, provider: GitHubProvider}
 	if err := a.admit(ctx, s); err != nil {
 		return login, err
 	}
@@ -569,7 +614,7 @@ func (a *Auth) finish(ctx context.Context, w http.ResponseWriter, r *http.Reques
 	return login, nil
 }
 
-func (a *Auth) admit(ctx context.Context, s *session) error {
+func (a *Auth) admit(ctx context.Context, s *Session) error {
 	if a.Bindings == nil {
 		return nil
 	}
@@ -583,7 +628,7 @@ func (a *Auth) admit(ctx context.Context, s *session) error {
 	return nil
 }
 
-func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Request, idp *IDP, id string) (string, error) {
+func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Request, idp IdentityProvider, id string) (string, error) {
 	p, q, err := a.takePending(w, r, kindIDP)
 	if err != nil {
 		return "", err
@@ -599,9 +644,9 @@ func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Req
 		return "", errLinkDenied
 	}
 	now := a.now()
-	s := &session{
+	s := &Session{
 		sub: ident.Subject, email: ident.Email, groups: ident.Groups, claims: ident.Claims, provider: id,
-		cap: minTime(now.Add(a.ttl()), ident.AuthTime.Add(idpMaxAge)), exp: now.Add(oauthTTL),
+		cap: minTime(now.Add(a.ttl()), ident.AuthTime.Add(maxIDPAge)), exp: now.Add(oauthTTL),
 	}
 	if a.Bindings != nil {
 		if s.grants = a.resolveGrants(s); len(s.grants) == 0 && !a.Bindings.NeedsGitHub(id) {
@@ -625,7 +670,7 @@ func minTime(a, b time.Time) time.Time {
 }
 
 func (a *Auth) isRevoked(ctx context.Context, subjects ...string) bool {
-	a.init()
+	a.Init()
 	sctx, cancel := a.stateCtx(ctx)
 	defer cancel()
 	hit, err := a.State.Revocations.Revoked(sctx, subjects, a.now())
@@ -664,7 +709,7 @@ func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Re
 	if err := a.bindLink(ctx, sess, login); err != nil {
 		return sess.sub, login, err
 	}
-	linked := &session{
+	linked := &Session{
 		login: login, token: token, sub: sess.sub, email: sess.email, groups: sess.groups,
 		claims: sess.claims, linked: true, cap: sess.cap, exp: sess.cap, provider: sess.provider,
 	}
@@ -683,7 +728,7 @@ func (a *Auth) finishLink(ctx context.Context, w http.ResponseWriter, r *http.Re
 	return sess.sub, login, nil
 }
 
-func (a *Auth) bindLink(ctx context.Context, sess *session, login string) error {
+func (a *Auth) bindLink(ctx context.Context, sess *Session, login string) error {
 	lower := strings.ToLower(login)
 	if a.isRevoked(ctx, sess.sub, sess.email) {
 		return errLinkDenied
@@ -711,7 +756,7 @@ func (a *Auth) RevokeSubject(id string) int { return a.revokeSubject(id, oauthTT
 func (a *Auth) DeprovisionSubject(id string) int { return a.revokeSubject(id, deprovisionTTL) }
 
 func (a *Auth) revokeSubject(id string, block time.Duration) int {
-	a.init()
+	a.Init()
 	id = strings.ToLower(strings.TrimSpace(id))
 	if id == "" {
 		return 0
@@ -772,34 +817,36 @@ func (a *Auth) exchange(ctx context.Context, code, verifier, callback string) (s
 	return out.AccessToken, nil
 }
 
-func (a *Auth) hasIDP() bool { return a.IDP != nil || len(a.IDPs) > 0 }
+// HasIDP reports whether any identity provider is configured.
+func (a *Auth) HasIDP() bool { return a.IDP != nil || len(a.IDPs) > 0 }
 
-func (a *Auth) idpOf(id string) (*IDP, bool) {
-	if id == legacyIDPID && a.IDP != nil {
+func (a *Auth) idpOf(id string) (IdentityProvider, bool) {
+	if id == LegacyIDPID && a.IDP != nil {
 		return a.IDP, true
 	}
 	idp, ok := a.IDPs[id]
 	return idp, ok
 }
 
-func (a *Auth) githubLoginAllowed() bool {
+// GitHubLoginAllowed reports whether GitHub sign-in is on offer.
+func (a *Auth) GitHubLoginAllowed() bool {
 	if a.IDP != nil {
 		return false
 	}
 	if len(a.Providers) == 0 {
 		return true
 	}
-	return slices.ContainsFunc(a.Providers, func(p ProviderInfo) bool { return p.ID == githubProvider })
+	return slices.ContainsFunc(a.Providers, func(p ProviderInfo) bool { return p.ID == GitHubProvider })
 }
 
 func (a *Auth) defaultProvider() string {
 	switch {
 	case a.IDP != nil:
-		return legacyIDPID
+		return LegacyIDPID
 	case len(a.Providers) == 1:
 		return a.Providers[0].ID
 	case len(a.Providers) == 0:
-		return githubProvider
+		return GitHubProvider
 	}
 	return ""
 }
@@ -808,8 +855,9 @@ func wantsHTML(r *http.Request) bool {
 	return strings.Contains(r.Header.Get("Accept"), "text/html")
 }
 
-func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	a := s.opt.Auth
+// Login starts the sign-in of the requested provider.
+func (h *Handlers) Login(w http.ResponseWriter, r *http.Request) {
+	a := h.Auth
 	id := r.PathValue("provider")
 	if id == "" {
 		id = a.defaultProvider()
@@ -821,17 +869,17 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if idp, ok := a.idpOf(id); ok {
 		target, err := a.beginIDP(r.Context(), w, idp, id)
 		if err != nil {
-			s.log.Warn("idp sign-in not started", "provider", id, "err", err.Error())
+			h.Log.Warn("idp sign-in not started", "provider", id, "err", err.Error())
 			httpx.WriteProblem(w, r, http.StatusBadGateway, "identity provider unavailable")
 			return
 		}
 		http.Redirect(w, r, target, http.StatusFound)
 		return
 	}
-	if id == githubProvider && a.githubLoginAllowed() {
+	if id == GitHubProvider && a.GitHubLoginAllowed() {
 		target, err := a.begin(r.Context(), w)
 		if err != nil {
-			s.log.Warn("login state not stored", "err", err.Error())
+			h.Log.Warn("login state not stored", "err", err.Error())
 			httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "sign-in unavailable")
 			return
 		}
@@ -841,7 +889,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteProblem(w, r, http.StatusNotFound, "unknown provider")
 }
 
-func (s *Server) loginFailed(w http.ResponseWriter, r *http.Request, who string, err error) {
+func (h *Handlers) loginFailed(w http.ResponseWriter, r *http.Request, who string, err error) {
 	code, status, detail, action := "login_failed", http.StatusBadRequest, "login failed", "login.failed"
 	if errors.Is(err, errNoAccess) {
 		code, status, detail, action = "no_access", http.StatusForbidden, "no access binding matches this account", "login.denied"
@@ -849,7 +897,7 @@ func (s *Server) loginFailed(w http.ResponseWriter, r *http.Request, who string,
 	if who == "" || action == "login.failed" {
 		who = "anonymous"
 	}
-	s.audit(r.Context(), who, action, "", "")
+	h.Audit.Audit(r.Context(), who, action, "", "")
 	if wantsHTML(r) {
 		http.Redirect(w, r, "/#/login?error="+code, http.StatusSeeOther)
 		return
@@ -857,8 +905,9 @@ func (s *Server) loginFailed(w http.ResponseWriter, r *http.Request, who string,
 	httpx.WriteProblem(w, r, status, detail)
 }
 
-func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
-	a := s.opt.Auth
+// Callback finishes a sign-in and stores the session.
+func (h *Handlers) Callback(w http.ResponseWriter, r *http.Request) {
+	a := h.Auth
 	var who string
 	var err error
 	viaIDP := true
@@ -870,17 +919,17 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 		}
 		who, err = a.finishIDP(r.Context(), w, r, idp, id)
 	} else if a.IDP != nil {
-		who, err = a.finishIDP(r.Context(), w, r, a.IDP, legacyIDPID)
+		who, err = a.finishIDP(r.Context(), w, r, a.IDP, LegacyIDPID)
 	} else {
 		viaIDP = false
 		who, err = a.finish(r.Context(), w, r)
 	}
 	if err != nil {
-		s.loginFailed(w, r, who, err)
+		h.loginFailed(w, r, who, err)
 		return
 	}
-	s.opt.Auth.dropSession(r)
-	s.audit(r.Context(), who, "login", "", "")
+	h.Auth.dropSession(r)
+	h.Audit.Audit(r.Context(), who, "login", "", "")
 	if viaIDP {
 		http.Redirect(w, r, "/auth/link", http.StatusSeeOther)
 		return
@@ -888,8 +937,9 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func (s *Server) handleLink(w http.ResponseWriter, r *http.Request) {
-	target, err := s.opt.Auth.beginLink(r.Context(), w, r)
+// Link starts linking a GitHub account to an identity provider session.
+func (h *Handlers) Link(w http.ResponseWriter, r *http.Request) {
+	target, err := h.Auth.beginLink(r.Context(), w, r)
 	if err != nil {
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "sign in with the identity provider first")
 		return
@@ -897,10 +947,11 @@ func (s *Server) handleLink(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, target, http.StatusFound)
 }
 
-func (s *Server) handleLinkCallback(w http.ResponseWriter, r *http.Request) {
-	sub, login, err := s.opt.Auth.finishLink(r.Context(), w, r)
+// LinkCallback finishes linking a GitHub account.
+func (h *Handlers) LinkCallback(w http.ResponseWriter, r *http.Request) {
+	sub, login, err := h.Auth.finishLink(r.Context(), w, r)
 	if err != nil {
-		s.audit(r.Context(), sub, "link.refused", login, "")
+		h.Audit.Audit(r.Context(), sub, "link.refused", login, "")
 		if wantsHTML(r) {
 			http.Redirect(w, r, "/#/login?error=link_refused", http.StatusSeeOther)
 			return
@@ -908,37 +959,40 @@ func (s *Server) handleLinkCallback(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusForbidden, "account link refused")
 		return
 	}
-	s.audit(r.Context(), sub, "link", login, "")
+	h.Audit.Audit(r.Context(), sub, "link", login, "")
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
-func (s *Server) csrfOK(r *http.Request) bool {
-	return httpx.Bearer(r) != "" || s.originOK(r)
+// CSRFOK accepts a bearer request or a request whose Origin is the public URL.
+func (h *Handlers) CSRFOK(r *http.Request) bool {
+	return httpx.Bearer(r) != "" || h.OriginOK(r)
 }
 
-func (s *Server) originOK(r *http.Request) bool {
+// OriginOK reports whether the Origin header is the public URL of the server.
+func (h *Handlers) OriginOK(r *http.Request) bool {
 	origin := r.Header.Get("Origin")
 	if origin == "" {
 		return false
 	}
-	want, err := url.Parse(s.opt.Auth.PublicURL)
+	want, err := url.Parse(h.Auth.PublicURL)
 	if err != nil {
 		return false
 	}
 	return origin == want.Scheme+"://"+want.Host
 }
 
-func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
-	if !s.csrfOK(r) {
+// Logout drops the session and clears its cookie.
+func (h *Handlers) Logout(w http.ResponseWriter, r *http.Request) {
+	if !h.CSRFOK(r) {
 		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
-	if actor, login := s.opt.Auth.dropSession(r); actor != "" {
+	if actor, login := h.Auth.dropSession(r); actor != "" {
 		if login != "" {
-			s.opt.Auth.PurgeUser(login)
+			h.Auth.PurgeUser(login)
 		}
-		s.audit(r.Context(), actor, "logout", "", "")
+		h.Audit.Audit(r.Context(), actor, "logout", "", "")
 	}
-	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.opt.Auth.Secure})
+	http.SetCookie(w, &http.Cookie{Name: SessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: h.Auth.Secure})
 	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

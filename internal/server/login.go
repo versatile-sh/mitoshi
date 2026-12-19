@@ -14,6 +14,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/remote"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
@@ -129,14 +130,14 @@ func (c *deviceClient) now() time.Time {
 }
 
 func (c *deviceClient) Login(ctx context.Context) (Credential, error) {
-	var start DeviceStart
+	var start auth.DeviceStart
 	if err := c.call(ctx, "/auth/device/start", nil, &start); err != nil {
 		return Credential{}, err
 	}
 	say(c.Out, "Open", start.VerificationURI, "and enter the code:", start.UserCode)
 	interval := time.Duration(start.Interval) * time.Second
 	if interval <= 0 {
-		interval = defaultDeviceStep
+		interval = auth.DefaultDeviceStep
 	}
 	deadline := c.now().Add(time.Duration(start.ExpiresIn) * time.Second)
 	for {
@@ -150,19 +151,19 @@ func (c *deviceClient) Login(ctx context.Context) (Credential, error) {
 		if err := c.call(ctx, "/auth/device/poll", map[string]string{"handle": start.Handle}, &res); err != nil {
 			return Credential{}, err
 		}
-		switch deviceStatus(res.Status) {
-		case DevicePending:
-		case DeviceSlowDown:
+		switch auth.DeviceStatus(res.Status) {
+		case auth.DevicePending:
+		case auth.DeviceSlowDown:
 			if res.Interval > 0 {
 				interval = time.Duration(res.Interval) * time.Second
 			}
-		case DeviceAuthorized:
+		case auth.DeviceAuthorized:
 			exp, err := time.Parse(time.RFC3339, res.ExpiresAt)
 			if err != nil || res.Session == "" {
 				return Credential{}, errors.New("the server sent an unreadable session")
 			}
 			return Credential{Server: c.Server, Login: res.Login, Session: res.Session, ExpiresAt: exp}, nil
-		case DeviceDenied:
+		case auth.DeviceDenied:
 			if res.Reason == "no_access" {
 				return Credential{}, errors.New("signed in with GitHub, but no access binding matches this account")
 			}

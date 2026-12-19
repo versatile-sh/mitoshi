@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 )
 
 func newIDPUnderTest(t *testing.T, groupsClaim string) (*IDP, *idpServer) {
@@ -178,14 +180,14 @@ func TestDiscoveryMustMatchIssuerAndScheme(t *testing.T) {
 func TestExchangeRefusesBadCodeAndVerifier(t *testing.T) {
 	t.Parallel()
 	p, srv := newIDPUnderTest(t, "groups")
-	code := srv.register("n-1", pkceChallenge("verifier-1"), baseIDClaims(srv.URL))
+	code := srv.register("n-1", auth.PKCEChallenge("verifier-1"), baseIDClaims(srv.URL))
 	if _, err := p.Exchange(context.Background(), code, "wrong-verifier", "n-1"); err == nil {
 		t.Fatal("PKCE verifier mismatch accepted")
 	}
 	if _, err := p.Exchange(context.Background(), "unknown", "verifier-1", "n-1"); err == nil {
 		t.Fatal("unknown code accepted")
 	}
-	code = srv.register("n-1", pkceChallenge("verifier-1"), baseIDClaims(srv.URL))
+	code = srv.register("n-1", auth.PKCEChallenge("verifier-1"), baseIDClaims(srv.URL))
 	if id, err := p.Exchange(context.Background(), code, "verifier-1", "n-1"); err != nil || id.Subject != "u-1" {
 		t.Fatalf("exchange: %+v %v", id, err)
 	}

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
@@ -27,22 +28,22 @@ func routeOptionSets() []struct {
 	opt  Options
 } {
 	srv := Options{Mode: core.ModeServer, Repos: []string{"o/r"}}
-	withAuth := func(a *Auth) Options {
+	withAuth := func(a *auth.Auth) Options {
 		o := srv
 		o.Auth = a
 		return o
 	}
-	scim := withAuth(&Auth{ClientID: "c", ClientSecret: "s"})
+	scim := withAuth(&auth.Auth{ClientID: "c", ClientSecret: "s"})
 	scim.SCIMToken = "scim"
 	return []struct {
 		name string
 		opt  Options
 	}{
 		{"local", Options{Mode: core.ModeLocal, Repos: []string{"o/r"}}},
-		{"server-auth", withAuth(&Auth{ClientID: "c", ClientSecret: "s"})},
+		{"server-auth", withAuth(&auth.Auth{ClientID: "c", ClientSecret: "s"})},
 		{"server-auth-scim", scim},
-		{"server-auth-device", withAuth(&Auth{ClientID: "c", ClientSecret: "s", Device: &DeviceFlow{ClientID: "c"}})},
-		{"server-auth-idp", withAuth(&Auth{IDP: &IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}})},
+		{"server-auth-device", withAuth(&auth.Auth{ClientID: "c", ClientSecret: "s", Device: &auth.DeviceFlow{ClientID: "c"}})},
+		{"server-auth-idp", withAuth(&auth.Auth{IDP: idpAdapter{&IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}}})},
 	}
 }
 

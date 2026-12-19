@@ -90,7 +90,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		case !ok:
 			httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 			return
-		case !sess.linked:
+		case !sess.Linked():
 			httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
 			return
 		}

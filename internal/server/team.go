@@ -25,6 +25,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
@@ -270,28 +271,28 @@ func expandRepos(ctx context.Context, c *github.Client, patterns []string) ([]st
 
 const allowPrivilegedDBEnv = "MITOSHI_ALLOW_PRIVILEGED_DB"
 
-func newIdentity(ctx context.Context, cfg Config, secrets Secrets, policy *Policy, auth *Auth, bindings settings.Store) error {
+func newIdentity(ctx context.Context, cfg Config, secrets Secrets, policy *Policy, authn *auth.Auth, bindings settings.Store) error {
 	if cfg.Identity.Provider == "oidc" {
-		auth.IDP = &IDP{
+		authn.IDP = idpAdapter{&IDP{
 			Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
 			PublicURL: cfg.PublicURL, GroupsClaim: cfg.Identity.GroupsClaim, Scopes: cfg.Identity.Scopes,
-		}
+		}}
 		if policy != nil {
-			auth.StaticLinks = policy.Links
+			authn.StaticLinks = policy.Links
 		}
 	}
 	if len(cfg.Auth.Providers) > 0 {
-		auth.IDPs = map[string]*IDP{}
+		authn.IDPs = map[string]auth.IdentityProvider{}
 		for _, p := range cfg.Auth.Providers {
-			auth.Providers = append(auth.Providers, p.info())
-			if !p.isOIDC() {
-				auth.Scope = strings.Join(p.Scopes, " ")
+			authn.Providers = append(authn.Providers, p.Info())
+			if !p.IsOIDC() {
+				authn.Scope = strings.Join(p.Scopes, " ")
 				continue
 			}
-			auth.IDPs[p.ID] = &IDP{
+			authn.IDPs[p.ID] = idpAdapter{&IDP{
 				Issuer: p.Issuer, ClientID: p.ClientID, ClientSecret: secrets.Providers[p.ID],
 				PublicURL: cfg.PublicURL, GroupsClaim: p.GroupsClaim, Scopes: p.Scopes, CallbackPath: "/auth/callback/" + p.ID,
-			}
+			}}
 		}
 	}
 	stored, err := storedBindings(ctx, bindings)
@@ -308,13 +309,13 @@ func newIdentity(ctx context.Context, cfg Config, secrets Secrets, policy *Polic
 		if err != nil {
 			return err
 		}
-		auth.Bindings = store
-		auth.Membership = GitHubMembership(auth.NewClient)
-		if !strings.Contains(auth.Scope, "read:org") {
-			auth.Scope = strings.TrimSpace(auth.Scope + " read:org")
+		authn.Bindings = store
+		authn.Membership = auth.GitHubMembership(authn.NewClient)
+		if !strings.Contains(authn.Scope, "read:org") {
+			authn.Scope = strings.TrimSpace(authn.Scope + " read:org")
 		}
 	}
-	auth.Device = &DeviceFlow{ClientID: cfg.GitHub.ClientID, WebBase: auth.WebBase, Scope: auth.Scope, Store: auth.State.Devices}
+	authn.Device = &auth.DeviceFlow{ClientID: cfg.GitHub.ClientID, WebBase: authn.WebBase, Scope: authn.Scope, Store: authn.State.Devices}
 	return nil
 }
 
@@ -498,7 +499,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, OnCompleted: platform.Completed(act.completed(e)), Shared: shared})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
-	auth := &Auth{
+	authn := &auth.Auth{
 		Key: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
 		PublicURL: cfg.PublicURL, WebBase: webBase(cfg.GitHub.APIURL), Secure: secure,
 		SessionTTL: cfg.Session.TTL(), IdleTimeout: cfg.Session.Idle(), State: ps.stores, Log: log,
@@ -515,15 +516,15 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	sweeper := retention.NewSweeper(st, cfg.Retention, cfg.Store != "memory", log, time.Now)
 	sweeper.SetLogsPersisted(platform != nil && platform.Logs != nil)
-	if err := newIdentity(ctx, cfg, secrets, policy, auth, ps.settings); err != nil {
+	if err := newIdentity(ctx, cfg, secrets, policy, authn, ps.settings); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	if policy == nil && auth.Bindings != nil {
+	if policy == nil && authn.Bindings != nil {
 		policy = BindingsPolicy()
 	}
 	opt := Options{
-		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
+		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: authn,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
 		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores,
@@ -535,7 +536,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		opt.AI.Retrieval = retr.Searcher
 	}
 	if policy != nil {
-		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
+		opt.Authz = &PolicyAuthorizer{Auth: authn, Policy: policy}
 	}
 	hooks := &SettingsHooks{
 		Path: cfg.ActionsConfig, Env: os.Getenv, Config: act.cfg,
@@ -595,8 +596,8 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	say(stdout, "mitoshi server listening on", ln.Addr().String())
 	go ps.stores.Run(ctx, time.Now, func(err error) { log.Warn("state sweep failed", "err", err.Error()) })
 	go srv.settings.Watch(ctx, func(err error) { log.Warn("settings reload failed", "err", err.Error()) })
-	if auth.Bindings != nil {
-		go auth.Bindings.Watch(ctx, ps.stores.Notify, func(err error) { log.Warn("bindings reload failed", "err", err.Error()) })
+	if authn.Bindings != nil {
+		go authn.Bindings.Watch(ctx, ps.stores.Notify, func(err error) { log.Warn("bindings reload failed", "err", err.Error()) })
 	}
 	if shared != nil {
 		go func() { _ = shared.Run(ctx) }()
