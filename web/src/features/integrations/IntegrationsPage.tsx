@@ -1,12 +1,27 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { href, integrationKeys, replaceHash, type IntegrationKey } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Badge, Button, Cell, ErrorState, Page, Skeleton, tabIds, Table, Tabs, type TabItem } from '../../ui'
-import { KeyValueList } from '../settings/KeyValue'
+import {
+  Badge,
+  Button,
+  Cell,
+  Dialog,
+  ErrorState,
+  Icon,
+  KeyValueList,
+  Page,
+  Skeleton,
+  tabIds,
+  Table,
+  Tabs,
+  type TabItem,
+} from '../../ui'
 import { useIntegrationsQuery } from './api'
 import { RunSources } from './Sources'
 import { deliverySummary, type IntegrationsDoc, type McpClient, type Snippet } from './read'
+import { integrationCards, integrationLede, type IntegrationCard } from './summary'
 import './integrations.css'
 import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 import { MCP_COMMAND } from '../onboarding/snippets'
@@ -103,7 +118,7 @@ const Github = ({ doc }: { doc: IntegrationsDoc }) => {
     <KeyValueList
       items={[
         {
-          key: 'github app',
+          key: 'GitHub App',
           value: (
             <Badge tone={g.configured ? 'ok' : 'neutral'}>
               {g.configured ? 'Configured' : 'Not configured'}
@@ -114,11 +129,11 @@ const Github = ({ doc }: { doc: IntegrationsDoc }) => {
             : 'Team servers use an App; a local server uses your token.',
         },
         {
-          key: 'sign-in',
+          key: 'Sign-in',
           value: <Badge tone={g.oauth ? 'ok' : 'neutral'}>{g.oauth ? 'OAuth on' : 'Off'}</Badge>,
         },
         {
-          key: 'webhook',
+          key: 'Webhook',
           value: (
             <Badge tone={g.webhookConfigured ? 'ok' : 'neutral'}>
               {g.webhookConfigured ? 'Receiving' : 'Not configured'}
@@ -155,78 +170,109 @@ const Sinks = ({ doc }: { doc: IntegrationsDoc }) =>
     </ul>
   )
 
-const Body = ({ doc }: { doc: IntegrationsDoc }) => (
-  <div className="ig-grid">
-    <Cell
-      title="MCP server"
-      info="Your coding agent talks to mitoshi over MCP and reads runs, findings and fix prompts."
-      meta={<Badge tone="ok">stdio ready</Badge>}
-    >
-      <div className="ig-stack">
-        <KeyValueList
-          items={[
-            {
-              key: 'stdio',
-              value: doc.mcp.command,
-              hint: 'The client starts this command; nothing listens on a port.',
-            },
-            {
-              key: 'http endpoint',
-              value: <Badge tone="neutral">{doc.mcp.httpOffered ? 'Offered' : 'Not offered'}</Badge>,
-              hint: 'Only the stdio transport exists today.',
-            },
-            {
-              key: 'connection list',
-              value: (
-                <Badge tone={doc.mcp.reporting ? 'ok' : 'warn'}>
-                  {doc.mcp.reporting ? 'Sessions report here' : 'Needs the ingest token'}
-                </Badge>
-              ),
-              hint: 'Each mcp process tells this server about itself using the ingest token file.',
-            },
-          ]}
-        />
-        <Snippets snippets={doc.snippets} />
-      </div>
-    </Cell>
-    <Cell
-      title="Connected clients"
-      info="Sessions that reported in the last minutes; refreshed every few seconds."
-      meta={<span className="mono muted">{doc.mcp.clients.filter((c) => c.active).length} active</span>}
-      scroll
-    >
-      <Clients clients={doc.mcp.clients} />
-    </Cell>
-    <Cell
-      title="Tools"
-      info="What a connected client may call. All of them read only."
-      meta={<span className="mono muted">{doc.mcp.tools.length}</span>}
-      scroll
-    >
-      <Tools doc={doc} />
-    </Cell>
-    <Cell title="GitHub App and webhook" info="How a team server learns about runs.">
-      <Github doc={doc} />
-    </Cell>
-    <Cell
-      title="Run data source"
-      info="A repository with a healthy webhook is not polled except for a slow safety check; without one it is polled and backs off while idle."
-      scroll
-    >
-      <RunSources sources={doc.sources} />
-    </Cell>
-    <Cell
-      title="Notification sinks"
-      info="Where findings are delivered. URLs and secrets stay in environment variables."
-      scroll
-    >
-      <Sinks doc={doc} />
-    </Cell>
+const McpServer = ({ doc }: { doc: IntegrationsDoc }) => (
+  <div className="ig-stack">
+    <KeyValueList
+      items={[
+        {
+          key: 'Stdio',
+          value: doc.mcp.command,
+          hint: 'The client starts this command; nothing listens on a port.',
+        },
+        {
+          key: 'HTTP endpoint',
+          value: <Badge tone="neutral">{doc.mcp.httpOffered ? 'Offered' : 'Not offered'}</Badge>,
+          hint: 'Only the stdio transport exists today.',
+        },
+        {
+          key: 'Connection list',
+          value: (
+            <Badge tone={doc.mcp.reporting ? 'ok' : 'warn'}>
+              {doc.mcp.reporting ? 'Sessions report here' : 'Needs the ingest token'}
+            </Badge>
+          ),
+          hint: 'Each mcp process tells this server about itself using the ingest token file.',
+        },
+      ]}
+    />
+    <Snippets snippets={doc.snippets} />
   </div>
 )
 
-/** MCP server status, its live client list and copy-paste setup, plus the GitHub App, webhook and sink status. */
-export const IntegrationsPage = () => {
+const details: Record<IntegrationKey, (doc: IntegrationsDoc) => ReactNode> = {
+  mcp: (doc) => <McpServer doc={doc} />,
+  clients: (doc) => <Clients clients={doc.mcp.clients} />,
+  tools: (doc) => <Tools doc={doc} />,
+  github: (doc) => <Github doc={doc} />,
+  sources: (doc) => <RunSources sources={doc.sources} />,
+  sinks: (doc) => <Sinks doc={doc} />,
+}
+
+const Card = ({ card, onOpen }: { card: IntegrationCard; onOpen: (key: IntegrationKey) => void }) => (
+  <button type="button" className="ig-card" aria-haspopup="dialog" onClick={() => onOpen(card.key)}>
+    <span className="ig-card-icon">
+      <Icon name={card.icon} />
+    </span>
+    <span className="cell-title ig-card-title">{card.title}</span>
+    <span className="ig-card-meta">
+      <Badge tone={card.tone}>{card.status}</Badge>
+      <span className="ig-card-line" title={card.line}>
+        {card.line}
+      </span>
+    </span>
+    <Icon name="chevron-right" className="ig-card-go" />
+  </button>
+)
+
+const Ghosts = () => (
+  <ul className="ig-grid" aria-busy="true">
+    {integrationKeys.map((key) => (
+      <li key={key}>
+        <div className="ig-card is-ghost">
+          <span className="ig-card-icon" />
+          <Skeleton lines={2} />
+        </div>
+      </li>
+    ))}
+  </ul>
+)
+
+const openIntegration = (key: IntegrationKey | null): void =>
+  replaceHash(href(key === null ? { name: 'integrations' } : { name: 'integrations', open: key }))
+
+const Body = ({ doc, open }: { doc: IntegrationsDoc; open: IntegrationKey | undefined }) => {
+  const [last, setLast] = useState<IntegrationKey | null>(open ?? null)
+  if (open !== undefined && open !== last) setLast(open)
+  const cards = integrationCards(doc)
+  const shown = cards.find((c) => c.key === (open ?? last))
+  return (
+    <>
+      <ul className="ig-grid">
+        {cards.map((c) => (
+          <li key={c.key}>
+            <Card card={c} onOpen={openIntegration} />
+          </li>
+        ))}
+      </ul>
+      {shown ? (
+        <Dialog
+          open={open !== undefined}
+          onClose={() => openIntegration(null)}
+          title={shown.title}
+          size="wide"
+        >
+          <div className="ig-detail">
+            <p className="ig-lede">{integrationLede[shown.key]}</p>
+            {details[shown.key](doc)}
+          </div>
+        </Dialog>
+      ) : null}
+    </>
+  )
+}
+
+/** One summary card per integration (MCP, GitHub, run sources, sinks); a card opens its details in a sheet the URL names with `?open=`. */
+export const IntegrationsPage = ({ open }: { open?: IntegrationKey | undefined }) => {
   const { data, isLoading, isError, error, refetch } = useIntegrationsQuery(undefined, {
     pollingInterval: POLL_MS,
   })
@@ -237,15 +283,13 @@ export const IntegrationsPage = () => {
       width="wide"
     >
       {isLoading ? (
-        <Cell title="Loading">
-          <Skeleton lines={6} />
-        </Cell>
+        <Ghosts />
       ) : isError ? (
         <Cell title="Integrations">
           <ErrorState error={error} onRetry={() => void refetch()} />
         </Cell>
       ) : data ? (
-        <Body doc={data} />
+        <Body doc={data} open={open} />
       ) : (
         <GuidedEmpty
           title="Integrations unavailable"

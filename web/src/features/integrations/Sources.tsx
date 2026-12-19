@@ -1,7 +1,6 @@
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Badge } from '../../ui'
-import { KeyValueList } from '../settings/KeyValue'
+import { Badge, KeyValueList } from '../../ui'
 import type { RunSource } from './read'
 import { NoFollowedRepos } from '../onboarding/empty'
 
@@ -28,6 +27,7 @@ export const RunSources = ({ sources }: { sources: RunSource[] }) => {
     <KeyValueList
       items={sources.map((r) => ({
         key: r.repo,
+        code: true,
         value: (
           <Badge tone={r.source === 'webhook' ? 'ok' : 'neutral'}>
             {r.source === 'webhook' ? 'Webhook' : 'Polling'}

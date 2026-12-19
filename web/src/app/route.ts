@@ -26,6 +26,10 @@ export type PrFilter = (typeof prFilters)[number]
 export const settingsTabs = ['general', 'detectors', 'display', 'data', 'tokens', 'ai'] as const
 export type SettingsTab = (typeof settingsTabs)[number]
 
+export const integrationKeys = ['mcp', 'clients', 'tools', 'github', 'sources', 'sinks'] as const
+/** The integration whose detail sheet is open, kept in the hash query of the integrations page as `open`. */
+export type IntegrationKey = (typeof integrationKeys)[number]
+
 export const repoTabs = ['overview', 'pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const
 export type RepoTab = (typeof repoTabs)[number]
 
@@ -44,7 +48,7 @@ export type Route =
   | { name: 'audit' }
   | { name: 'policy' }
   | { name: 'compliance' }
-  | { name: 'integrations' }
+  | { name: 'integrations'; open?: IntegrationKey }
   | { name: 'settings'; tab?: SettingsTab }
   | { name: 'login'; error?: string }
   | { name: 'runs'; repo: string }
@@ -80,7 +84,6 @@ const positive = (v: string | null): number | null => {
 const pages: Record<string, Route> = {
   repos: { name: 'repos' },
   local: { name: 'local' },
-  integrations: { name: 'integrations' },
 }
 
 const isRepoTab = (v: string | undefined): v is RepoTab => repoTabs.some((t) => t === v)
@@ -168,6 +171,10 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
     const error = query.get('error')
     return error ? { name: 'login', error } : { name: 'login' }
   }
+  if (head === 'integrations') {
+    const open = oneOf(integrationKeys, query.get('open'))
+    return open === null ? { name: 'integrations' } : { name: 'integrations', open }
+  }
   if (head === 'admin') return own(adminPages, parts[1] ?? '') ?? { name: 'overview' }
   if (head === 'alerting') return { name: 'alerting', tab: isAlertingTab(parts[1]) ? parts[1] : 'rules' }
   if (head === 'settings')
@@ -229,7 +236,7 @@ export const href = (r: Route): string => {
     case 'compliance':
       return '#/admin/compliance'
     case 'integrations':
-      return '#/integrations'
+      return r.open ? `#/integrations?open=${r.open}` : '#/integrations'
     case 'settings':
       return r.tab ? `#/settings/${r.tab}` : '#/settings'
     case 'login':

@@ -269,7 +269,10 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     title: 'Integrations',
     summary: 'The outside services this server talks to and their health.',
     panels: [
-      { name: 'Services', text: 'GitHub and the notification sinks, with the state of each connection.' },
+      {
+        name: 'Services',
+        text: 'One card per integration with its status and one key number. Select a card to open its details, setup snippets and settings.',
+      },
     ],
   },
   login: {

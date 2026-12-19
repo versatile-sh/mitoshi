@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { href, parseRoute, repoOf, repoTabs, scopeRepoOf, type Route } from './route'
+import { href, integrationKeys, parseRoute, repoOf, repoTabs, scopeRepoOf, type Route } from './route'
 
 describe('parseRoute', () => {
   it('reads a run route', () => {
@@ -48,6 +48,8 @@ describe('parseRoute', () => {
     expect(parseRoute('#/local', '')).toEqual({ name: 'local' })
     expect(parseRoute('#/settings', '')).toEqual({ name: 'settings' })
     expect(parseRoute('#/integrations', '')).toEqual({ name: 'integrations' })
+    expect(parseRoute('#/integrations?open=github', '')).toEqual({ name: 'integrations', open: 'github' })
+    expect(parseRoute('#/integrations?open=nothing', '')).toEqual({ name: 'integrations' })
     expect(parseRoute('#/admin/audit', '')).toEqual({ name: 'audit' })
     expect(parseRoute('#/admin/access', '')).toEqual({ name: 'access' })
     expect(parseRoute('#/admin/policy', '')).toEqual({ name: 'policy' })
@@ -195,6 +197,7 @@ describe('href', () => {
       { name: 'policy' },
       { name: 'compliance' },
       { name: 'integrations' },
+      ...integrationKeys.map((open): Route => ({ name: 'integrations', open })),
       { name: 'settings' },
       { name: 'settings', tab: 'detectors' },
       { name: 'login' },

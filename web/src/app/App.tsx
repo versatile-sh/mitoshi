@@ -50,7 +50,7 @@ const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
     case 'compliance':
       return <CompliancePage />
     case 'integrations':
-      return <IntegrationsPage />
+      return <IntegrationsPage open={route.open} />
     case 'settings':
       return <SettingsPage tab={route.tab ?? 'general'} />
     default:

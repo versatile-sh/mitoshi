@@ -12,7 +12,7 @@ export const Dialog = ({ open, onClose, title, size = 'md', children }: DialogPr
     }}
   >
     <DialogBackdrop />
-    <DialogContent className={size === 'lg' ? 'dialog dialog-lg' : 'dialog'} data-size={size}>
+    <DialogContent className={`dialog dialog-${size}`} data-size={size}>
       <header data-slot="sheet-head" className="dialog-head">
         <DialogTitle className="dialog-title">{title}</DialogTitle>
         <DialogClose aria-label="Close" className="btn btn-ghost btn-icon">
