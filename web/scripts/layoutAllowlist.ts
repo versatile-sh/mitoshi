@@ -342,10 +342,4 @@ export const allowlist: Allow[] = [
     selector: '.pol-form',
     reason: 'Form fields, not panels: a short last row of fields is the rhythm of a form.',
   },
-  {
-    file: 'src/features/settings/settings.css',
-    rule: 'ragged-grid',
-    selector: '.st-ths',
-    reason: 'Threshold inputs inside one card, not panels: a short last row of fields is the rhythm of a form.',
-  },
 ]

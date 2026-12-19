@@ -15,7 +15,7 @@
   max-inline-size: var(--st-card-max);
 }
 .st-cols {
-  --fill-min: 26rem;
+  --fill-min: 21rem;
 }
 .st-sources {
   display: grid;
@@ -104,56 +104,18 @@
 }
 .st-detectors {
   display: grid;
-  grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
   gap: var(--gutter-card);
+  min-inline-size: 0;
 }
-.st-detectors .st-bar {
-  grid-column: 1 / -1;
+.st-dgrid {
+  --fill-min: 21rem;
 }
-.st-dlist {
+.st-dcard {
   display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.st-dlist li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1);
-  border-block-end: 1px solid var(--line);
-}
-.st-dlist li.is-selected {
-  background: var(--accent-soft);
-}
-.st-dpick {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--space-2);
   min-inline-size: 0;
-  min-block-size: var(--control-height);
-  padding: var(--space-1);
-  border: 0;
-  background: transparent;
-  text-align: start;
-  cursor: pointer;
-}
-.st-did {
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
-.st-dname {
-  flex: 1;
-  min-inline-size: 0;
-  overflow: hidden;
-  font-size: var(--text-label);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .st-ths {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
   gap: var(--space-3);
 }
 .st-th {
@@ -181,7 +143,7 @@
   flex: 1 1 12rem;
 }
 .st-row-control {
-  flex: 0 1 16rem;
+  flex: 1 1 18rem;
   min-inline-size: 0;
 }
 .st-preview {
@@ -194,11 +156,6 @@
   display: grid;
   gap: var(--space-1);
   max-inline-size: 16rem;
-}
-@media (max-width: 52rem) {
-  .st-detectors {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 .ai-providers {
