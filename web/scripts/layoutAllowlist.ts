@@ -217,14 +217,7 @@ export const allowlist: Allow[] = [
     file: 'src/ui/motion.css',
     rule: 'row-squeeze',
     selector: '.collapse',
-    reason:
-      'The collapse animation: the row animates between 0fr and 1fr and the inner box is hidden while closed.',
-  },
-  {
-    file: 'src/ui/motion.css',
-    rule: 'row-squeeze',
-    selector: ".collapse[data-appear][data-open='true']",
-    reason: 'The collapse starting style: the row animates in from 0fr.',
+    reason: 'A closed row must take no space while its inner box is hidden.',
   },
   {
     file: 'src/ui/motion.css',
@@ -256,6 +249,19 @@ export const allowlist: Allow[] = [
     rule: 'viewport-unit',
     selector: "[data-slot='dialog-content']",
     reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'min-height-zero',
+    selector:
+      "[data-slot='popover-content'] :is([data-slot='command'], [data-slot='pick']):has([data-slot='command-list'])",
+    reason: 'The command wrapper shrinks to the available popover height so the search field stays visible.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'min-height-zero',
+    selector: "[data-slot='popover-content'] [data-slot='command-list']",
+    reason: 'The list scrolls within the space left below the search field in a height-limited popover.',
   },
   {
     file: 'src/ui/sdk/sdk.css',

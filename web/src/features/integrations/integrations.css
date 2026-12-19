@@ -82,10 +82,10 @@ button.ig-card:hover::before {
 .ig-card-go {
   grid-area: go;
   color: var(--muted);
-  transition: translate var(--duration-fast) var(--ease-settle);
+  transition: transform var(--duration-fast) var(--ease-settle);
 }
 button.ig-card:hover .ig-card-go {
-  translate: var(--space-1) 0;
+  transform: translateX(var(--space-1));
   color: var(--fg);
 }
 .ig-card.is-ghost > .skeleton {
@@ -124,16 +124,6 @@ button.ig-card:hover .ig-card-go {
 .ig-where {
   margin: 0;
   font-size: var(--text-meta);
-}
-.ig-code {
-  inline-size: 100%;
-  margin: 0;
-  padding: var(--space-3);
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--canvas);
-  font-size: var(--text-label);
 }
 .ig-client {
   font-weight: 600;

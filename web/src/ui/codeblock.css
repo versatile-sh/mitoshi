@@ -1,27 +1,35 @@
 .codeblock {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   gap: var(--space-2);
   min-inline-size: 0;
   padding: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-key);
-  background: var(--sunken);
+  background: var(--code-surface);
+}
+.codeblock[data-lines='single'] {
+  align-items: center;
 }
 .codeblock-pre {
-  flex: 1 1 20rem;
+  max-block-size: 20rem;
   min-inline-size: 0;
   margin: 0;
   padding: var(--space-1) var(--space-2);
-  overflow-x: auto;
+  overflow: auto;
+  border-radius: var(--radius-inner);
   font-family: var(--font-mono);
   font-size: var(--text-label);
   line-height: var(--leading-body);
   tab-size: 2;
   white-space: pre;
+  scrollbar-width: thin;
+}
+.codeblock-pre:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .codeblock-copy {
   flex: none;
-  margin-inline-start: auto;
 }

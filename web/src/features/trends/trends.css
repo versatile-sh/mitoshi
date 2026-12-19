@@ -66,60 +66,57 @@
   min-inline-size: 0;
 }
 .tone-p50 {
-  --tc: var(--chart-cpu);
+  --tc: var(--accent);
 }
 .tone-p95 {
-  --tc: var(--chart-mem);
+  --tc: var(--warn);
 }
 .tone-queue {
   --tc: var(--chart-queue);
 }
 .tone-failed {
-  --tc: var(--danger);
+  --tc: var(--failure);
 }
 .tone-cost {
   --tc: var(--chart-mem);
 }
 .tone-count {
-  --tc: var(--muted);
+  --tc: var(--accent);
 }
 .tc-line {
   fill: none;
   stroke: var(--tc);
-  stroke-width: 2;
+  stroke-width: 2.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 .tc-line.is-dashed {
-  stroke-dasharray: 6 4;
-}
-.tc-line-group.is-previous {
-  opacity: 0.55;
+  stroke-dasharray: 5 5;
 }
 .tc-line-group.is-previous .tc-line {
   stroke-width: 1.5;
   stroke-dasharray: 2 4;
 }
-.tc-dot.is-previous {
-  opacity: 0.55;
+.tc-line-group.is-previous .tc-outline {
+  stroke: var(--raised);
+  stroke-width: 3.5;
 }
 .tc-dot {
   fill: var(--tc);
   stroke: var(--raised);
   stroke-width: 2;
 }
-.tc-bar,
-.tc-zero {
+.tc-bar {
   fill: var(--tc);
 }
 .tc-zero {
-  opacity: 0.6;
+  fill: var(--muted);
 }
 .tc-bar.is-hover {
-  fill-opacity: 0.8;
+  fill: color-mix(in srgb, var(--tc) 70%, var(--fg));
 }
 .tc-cross line {
-  stroke: var(--line-strong);
+  stroke: var(--muted);
   stroke-width: 1;
   shape-rendering: crispEdges;
 }
@@ -224,7 +221,6 @@
 }
 .tc-swatch.is-previous {
   border-block-start-style: dotted;
-  opacity: 0.7;
 }
 .tc-swatch.is-bar {
   inline-size: 0.625rem;

@@ -1,7 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
-import { Table } from '../../ui'
+import { CodeBlock, Table } from '../../ui'
 import { parseMarkdown, type Block, type Inline } from '../help/markdown'
-import { CodeBlock } from '../local/CodeBlock'
 
 const Nodes = ({ nodes }: { nodes: Inline[] }): ReactNode =>
   nodes.map((n, i) => {

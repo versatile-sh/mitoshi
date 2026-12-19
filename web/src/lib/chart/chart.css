@@ -28,7 +28,7 @@
 }
 .chart-plot[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
   border-radius: var(--radius-bar);
 }
 .chart-svg {
@@ -63,6 +63,7 @@
 }
 .chart-grid {
   stroke: var(--chart-grid);
+  stroke-dasharray: 3 4;
 }
 .chart-base,
 .chart-tick {

@@ -4,7 +4,6 @@
   grid-template-rows: minmax(0, 1fr);
   block-size: 100%;
   overflow: clip;
-  transition: grid-template-columns var(--duration-settle) var(--ease-settle);
 }
 .shell[data-nav='expanded'] {
   --shell-nav: var(--nav-width);
@@ -107,6 +106,7 @@
   text-decoration: none;
 }
 .brand .logo {
+  color: var(--brand);
   flex: none;
   inline-size: var(--logo-size);
   block-size: var(--logo-size);
@@ -167,7 +167,6 @@
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  transition: padding-inline-end var(--duration-settle) var(--ease-settle);
   grid-template-columns: minmax(0, 1fr);
 }
 .sidebar[data-nav='rail'] .side-scroll {
@@ -186,7 +185,6 @@
   margin: 0;
   overflow: clip;
   block-size: var(--control-height);
-  transition: block-size var(--duration-settle) var(--ease-settle);
 }
 .nav-heading::after {
   content: '';
@@ -221,17 +219,17 @@
   text-transform: uppercase;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-settle),
-    color var(--duration-fast) var(--ease-settle),
-    opacity var(--duration-fast) var(--ease-settle);
+  transition: opacity var(--duration-fast) var(--ease-settle);
 }
 .sidebar[data-nav='rail'] .nav-title {
   opacity: 0;
 }
+.nav-title:focus-visible {
+  outline-offset: -2px;
+}
 .nav-title:hover:not(:disabled) {
-  background: var(--sunken);
-  color: var(--fg);
+  background: var(--wash);
+  color: var(--brand);
 }
 .nav-title:disabled,
 .nav-title.is-static {
@@ -266,23 +264,19 @@
   font-size: var(--text-body);
   font-weight: 500;
   text-decoration: none;
-  transition: background-color var(--duration-fast) var(--ease-settle);
 }
 .nav-item:hover {
-  background: var(--sunken);
-  color: var(--fg);
+  background: var(--wash);
+  color: var(--brand);
 }
 .nav-item.is-active {
   background: var(--accent-soft);
-  color: var(--fg);
+  color: var(--accent);
 }
 .nav-item > .icon {
   flex: none;
   inline-size: var(--nav-icon);
   block-size: var(--nav-icon);
-}
-.nav-item.is-active .icon {
-  color: var(--accent);
 }
 .nav-item.is-active::before {
   content: '';
@@ -291,7 +285,7 @@
   inset-inline-start: calc(var(--space-2) * -1);
   inline-size: var(--nav-mark);
   border-radius: var(--radius-bar);
-  background: var(--accent-fill);
+  background: var(--accent);
 }
 .nav-label {
   flex: 1;
@@ -307,7 +301,13 @@
   display: inline-flex;
   flex: none;
 }
+.nav-item .tone-accent {
+  background: var(--info-soft);
+  color: var(--running);
+}
 .nav-item .nav-dot {
+  background: currentColor;
+  box-shadow: 0 0 0 1px var(--raised);
   position: absolute;
   inset-block-start: calc((var(--nav-row) - var(--nav-icon)) / 2 - var(--space-1));
   inset-inline-start: calc(var(--nav-pad) + var(--nav-icon) - var(--space-1));
@@ -368,9 +368,7 @@
 }
 .nav-more {
   overflow: hidden;
-  transition:
-    block-size var(--duration-settle) var(--ease-settle),
-    opacity var(--duration-fast) var(--ease-settle);
+  transition: opacity var(--duration-fast) var(--ease-settle);
 }
 .sidebar[data-nav='rail'] .nav-more {
   block-size: 0;
@@ -508,8 +506,8 @@
 .popover-trigger.side-menu-btn:hover,
 .popover-trigger.side-menu-btn[aria-expanded='true'] {
   border-color: transparent;
-  background: var(--sunken);
-  color: var(--fg);
+  background: var(--wash);
+  color: var(--brand);
 }
 
 .topbar {
@@ -547,7 +545,7 @@
 .crumb-sep {
   display: flex;
   flex: none;
-  color: var(--line-strong);
+  color: var(--muted);
 }
 .crumb {
   display: inline-flex;
@@ -561,9 +559,9 @@
   font-size: var(--text-label);
   text-decoration: none;
 }
-button.crumb:hover {
-  background: var(--sunken);
-  color: var(--fg);
+a.crumb:hover {
+  background: var(--wash);
+  color: var(--brand);
 }
 .crumb[aria-current] {
   color: var(--fg);
@@ -574,6 +572,9 @@ button.crumb:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.crumb[aria-current] > .icon {
+  color: var(--brand);
 }
 .crumb-owner {
   color: var(--muted);
@@ -695,8 +696,8 @@ button.crumb:hover {
   }
   .topbar-tools > .search-trigger:hover {
     border-color: transparent;
-    background: var(--sunken);
-    color: var(--fg);
+    background: var(--wash);
+    color: var(--brand);
   }
   .topbar-tools > .search-trigger > :not(.icon) {
     display: none;

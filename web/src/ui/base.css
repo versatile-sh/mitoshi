@@ -44,7 +44,7 @@ p {
 }
 
 a {
-  color: inherit;
+  color: var(--accent);
   text-decoration-color: var(--line-strong);
   text-underline-offset: 0.2em;
 }
@@ -58,7 +58,7 @@ a:hover {
   border: 0;
   border-radius: var(--radius-key);
   background: none;
-  color: inherit;
+  color: var(--accent);
   font: inherit;
   letter-spacing: inherit;
   text-align: start;
@@ -89,7 +89,7 @@ textarea {
 }
 :where([data-keyboard-focus]:focus-visible) {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 3px;
 }
 
 * {
@@ -100,7 +100,7 @@ textarea {
 *:focus-within {
   scrollbar-color: var(--scroll-thumb) transparent;
 }
-:is(.cell-body, .dt-wrap, .fix-code, .excerpt, .inspect-json, .codeblock-pre, .genui-raw, .genui-log-text) {
+:is(.cell-body, .dt-wrap, .excerpt, .inspect-json, .codeblock-pre, .genui-log-text) {
   scrollbar-color: var(--scroll-thumb) transparent;
 }
 .fade-end::after {
@@ -146,7 +146,8 @@ textarea {
   font-size: var(--text-splash);
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -0.02em;
+  color: var(--accent);
+  letter-spacing: var(--tracking-display);
 }
 .boot-text {
   margin: 0;
@@ -203,9 +204,7 @@ textarea {
   *,
   *::before,
   *::after {
-    animation-duration: 1ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+    animation: none !important;
+    transition: none !important;
   }
 }

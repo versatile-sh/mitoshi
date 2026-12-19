@@ -1,5 +1,5 @@
 import { Suspense } from 'react'
-import { CopyButton, Empty, ErrorState, Skeleton } from '../ui'
+import { CodeBlock, Empty, ErrorState, Skeleton } from '../ui'
 import { kindOfTool, resolveResult } from './registry'
 
 export type ToolState = 'pending' | 'done' | 'error'
@@ -17,8 +17,7 @@ const preview = (data: unknown): string => {
 const Fallback = ({ title, kind, data }: { title: string; kind: string; data: unknown }) => (
   <Empty title={title}>
     <span className="mono">{kind}</span>
-    <pre className="genui-raw mono">{preview(data)}</pre>
-    <CopyButton text={() => preview(data)} subject="result" />
+    <CodeBlock code={preview(data)} label="result" />
   </Empty>
 )
 

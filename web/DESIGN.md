@@ -1,6 +1,8 @@
 # Design of the Mitoshi web app
 
-The interface is calm and monochrome: ink on paper, inverse in the dark theme. Color is kept for data, so the one place it appears in force is a chart, and there every color is a token in `src/ui/tokens.css`. A value that is not a token is not used.
+The app shares the landing page’s paper and ink surfaces, violet actions and focus rings. `src/ui/tokens.css` defines both themes. Space Grotesk sets titles and figures, Noto Sans sets interface text and JetBrains Mono sets badges, logs and measurements. The compact type scale and density settings keep the existing panel geometry.
+
+Success uses green, failure red, running blue, queued amber and skipped muted ink. Labels, icons and patterns identify states alongside color. The live pill uses a lime dot and a pulsing halo. Motion uses transform and opacity and respects reduced motion.
 
 ## Chart palette
 
@@ -28,7 +30,7 @@ How the slots were chosen, and what the test in `src/ui/palette.test.ts` holds:
 - Every slot is at least 3:1 against the panel (`--raised`) in both themes, and sits inside OKLCH lightness 0.43 to 0.78 (light) and 0.48 to 0.70 (dark).
 - Every slot is at least 12 from `--danger` in normal vision and 6 under color blindness, so the failure ring is never lost against a bar.
 
-The same slots color the series of the other charts, in a fixed order: `--chart-mem` is `--viz-4`, `--chart-io` is `--viz-5`, a balanced shard bar is `--viz-4`. CPU keeps the ink (`--chart-cpu`).
+CPU uses ink (`--chart-cpu`). Memory and balanced shards use teal (`--chart-mem`), darkened in light mode for contrast on sunken surfaces. Disk uses amber (`--chart-io`). CPU and memory areas fade from 42% to 2% opacity.
 
 ## States of a bar
 
@@ -38,13 +40,13 @@ Color says what a step was. The state of the job is said by shape, never by colo
 | --- | --- | --- |
 | Failed | 2 px ring with a 1 px gap, red duration, a cross in the row | `--bar-fail` (`--danger`) |
 | Cancelled | diagonal hatch cut into the bar, dashed outline | `--muted` |
-| Running | sheen, a 2 px head at the live edge, the dashed remaining time | `--fg` |
-| Queued | flat grey lead segment, or the number left of the bar | `--bar-queue` |
-| Skipped, not started | a text note, no bar | `--muted` |
+| Running | sheen, a 2 px head at the live edge, the dashed remaining time | `--running` |
+| Queued | amber lead segment, or the number left of the bar | `--bar-queue` |
+| Skipped, not started | a text note, no bar | `--skipped` |
 | Critical path | 2 px outline, drawn outside the failure ring when both apply | `--accent-line` |
 | Matrix group | thin summary bar with end caps in the accent ink, never grey; red when a shard failed | `--accent-line`, `--bar-fail` |
 
-Neutral grey is kept for the queue and for the queue series of a trend (`--chart-queue`). A step kind is never a flat grey: `other` is a hatch.
+The queue series of a trend (`--chart-queue`) uses the same amber as the lead segment. The failure ring keeps its own red to stay distinguishable from the step colors under simulated color blindness. A step kind is never a flat grey: `other` is a hatch.
 
 ## Lists of failures
 
@@ -182,3 +184,7 @@ A team server says why a person sees no repository (`empty_reason` of `GET /api/
 - The organization is `org` of the config, else the first owner of `repos`, else `this organization`. The login line is left out for `sso` (a company identity that is not linked) and for nobody.
 - An empty state never opens a repository for the person: it only explains, and offers the one action that fixes it.
 - The state is one `GuidedEmpty` in the body of the panel that is empty, so the panel keeps its minimum height (`--panel-list`) and its geometry.
+
+## Code blocks
+
+Every snippet with a Copy action is the one `CodeBlock` (`src/ui/CodeBlock.tsx`) on the `--code-surface` token. The code and the button are two grid columns, so the text never runs under the button: one line centres Copy against the code, several lines pin it to the top. The code area scrolls on its own, in both axes up to 20rem tall, with a thin scrollbar and a visible focus ring; Copy turns to Copied and a polite status announces it. A feature never styles its own snippet box.

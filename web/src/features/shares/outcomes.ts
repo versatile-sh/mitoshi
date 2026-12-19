@@ -11,8 +11,8 @@ const LOOK: Record<OutcomeKey, Pick<Outcome, 'label' | 'tone' | 'filter'>> = {
   passed: { label: 'Passed', tone: 'ok', filter: 'success' },
   failed: { label: 'Failed', tone: 'danger', filter: 'failed' },
   cancelled: { label: 'Cancelled', tone: 'neutral', filter: null },
-  skipped: { label: 'Skipped', tone: 'info', filter: null },
-  running: { label: 'Running', tone: 'accent', filter: 'running' },
+  skipped: { label: 'Skipped', tone: 'neutral', filter: null },
+  running: { label: 'Running', tone: 'info', filter: 'running' },
   neutral: { label: 'Neutral', tone: 'neutral', filter: null },
 }
 

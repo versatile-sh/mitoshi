@@ -1,3 +1,4 @@
+import { scrollBehavior } from '../../lib/motion'
 import { runHref } from '../../app/route'
 import {
   Badge,
@@ -51,7 +52,7 @@ type Props = {
 
 export const revealLog = (): void => {
   requestAnimationFrame(() =>
-    document.getElementById('failure-log')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+    document.getElementById('failure-log')?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() }),
   )
 }
 

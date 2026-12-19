@@ -42,18 +42,6 @@
   margin: 0;
   font-size: var(--text-meta);
 }
-.genui-raw {
-  max-block-size: 18rem;
-  margin: 0;
-  padding: var(--space-3);
-  overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--sunken);
-  font-size: var(--text-meta);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
 .genui-facts {
   display: grid;
   gap: var(--space-2) var(--gutter-card);
@@ -100,10 +88,6 @@
 .genui-caption {
   margin: 0;
   font-size: var(--text-meta);
-}
-.genui-prompt .codeblock-pre {
-  max-block-size: 20rem;
-  overflow: auto;
 }
 .genui-logs {
   display: grid;

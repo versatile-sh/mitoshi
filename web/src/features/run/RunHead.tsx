@@ -32,7 +32,15 @@ export const RunHead = ({ view }: { view: RunView }) => {
             {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
             {run.event ? <span>{run.event}</span> : null}
             <span className="mono">attempt {run.attempt}</span>
-            <span className={`state tone-${look.tone}`}>{look.label}</span>
+            {run.status === 'in_progress' ? (
+              <span className="live-pill">
+                <span className="live-dot" aria-hidden />
+                <span aria-hidden>running</span>
+                <span className="visually-hidden">{look.label}</span>
+              </span>
+            ) : (
+              <span className={`state tone-${look.tone}`}>{look.label}</span>
+            )}
           </p>
         </div>
         <div className="run-actions">

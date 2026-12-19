@@ -98,8 +98,8 @@ export type RollupPart = { tone: Tone; count: number; label: string }
 export const rollupParts = (r: CheckRollup): RollupPart[] => [
   { tone: 'ok', count: r.success, label: 'passed' },
   { tone: 'danger', count: r.failure, label: 'failed' },
-  { tone: 'accent', count: r.running, label: 'running' },
-  { tone: 'info', count: r.queued, label: 'queued' },
+  { tone: 'info', count: r.running, label: 'running' },
+  { tone: 'warn', count: r.queued, label: 'queued' },
   { tone: 'neutral', count: r.skipped + r.cancelled, label: 'skipped or cancelled' },
 ]
 

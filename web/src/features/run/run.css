@@ -99,10 +99,13 @@
   color: var(--ok);
 }
 .state.tone-danger {
-  color: var(--danger);
+  color: var(--failure);
 }
-.state.tone-accent {
-  color: var(--accent);
+.state.tone-queued {
+  color: var(--queued);
+}
+.state.tone-neutral {
+  color: var(--skipped);
 }
 .run-actions {
   display: flex;
@@ -250,8 +253,8 @@
   outline-offset: -2px;
 }
 .job-row.is-selected {
-  background: var(--sunken);
-  box-shadow: inset 2px 0 0 var(--accent-fill);
+  background: var(--accent-soft);
+  box-shadow: inset 2px 0 0 var(--accent-line);
 }
 .job-row.is-group {
   font-weight: 600;
@@ -451,7 +454,7 @@
   display: block;
   block-size: 100%;
   border-radius: var(--radius-bar);
-  background: var(--line-strong);
+  background: var(--accent);
 }
 .cmp-fill.tone-danger {
   background: var(--danger);
@@ -545,7 +548,7 @@
   inset-block: 0;
   inset-inline-start: 0;
   border-radius: var(--radius-bar);
-  background: var(--viz-4);
+  background: var(--chart-mem);
 }
 .shard-fill.is-hot {
   background: var(--bar-fail);
@@ -558,7 +561,6 @@
     var(--gut) + var(--space-2) + (100% - var(--gut) - var(--end) - var(--space-2) * 2) * var(--ideal-frac, 0)
   );
   border-inline-start: 1px dashed var(--fg);
-  opacity: 0.5;
 }
 
 .job-grid {
@@ -600,10 +602,10 @@
   white-space: nowrap;
 }
 .job-steps tr.is-running {
-  background: var(--accent-soft);
+  background: var(--info-soft);
 }
 .job-steps tr.is-skipped td {
-  color: var(--muted);
+  color: var(--skipped);
 }
 .job-steps .col-share {
   min-inline-size: 0;
@@ -622,6 +624,7 @@
 }
 .kind-dot {
   flex: none;
+  box-shadow: 0 0 0 1px var(--raised);
   inline-size: 0.5rem;
   block-size: 0.5rem;
   border-radius: var(--radius-bar);
@@ -718,42 +721,49 @@
 }
 .fp-grid {
   stroke: var(--chart-grid);
-}
-.fp-limit {
-  stroke: var(--danger);
-  stroke-dasharray: 4 4;
-  opacity: 0.6;
+  stroke-dasharray: 3 3;
 }
 .fp-tick {
   fill: var(--muted);
   font-family: var(--font-mono);
   font-size: var(--text-micro);
 }
-.fp-cpu {
+.fp-line {
   fill: none;
-  stroke: var(--chart-cpu);
-  stroke-width: 1.75;
+  stroke: var(--raised);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
-.fp-cpu-area {
-  fill: var(--chart-cpu-fill);
+.fp-line use {
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.fp-limit {
+  color: var(--danger);
+  stroke-dasharray: 4 4;
+  stroke-linecap: butt;
+}
+.fp-limit use {
+  stroke-width: 1;
+}
+.fp-cpu {
+  color: var(--chart-cpu);
 }
 .fp-mem {
-  fill: none;
-  stroke: var(--chart-mem);
-  stroke-width: 1.5;
-}
-.fp-mem-area {
-  fill: var(--chart-mem-fill);
+  color: var(--chart-mem);
 }
 .fp-io {
-  fill: none;
-  stroke: var(--chart-io);
-  stroke-width: 1.5;
-  stroke-dasharray: 2 2;
+  color: var(--chart-io);
+  stroke-dasharray: 4 4;
 }
 .fp-cursor {
-  stroke: var(--fg);
-  opacity: 0.4;
+  stroke: var(--muted);
+}
+.fp-dot-cpu,
+.fp-dot-mem {
+  stroke: var(--raised);
+  stroke-width: 2;
 }
 .fp-dot-cpu {
   fill: var(--chart-cpu);

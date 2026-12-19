@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
-import { Button, Collapse } from '../../ui'
-import { CodeBlock } from '../local/CodeBlock'
+import { Button, CodeBlock, Collapse } from '../../ui'
 
 /** A copyable YAML snippet behind a disclosure button that opens it with an animated height. */
 export const YamlSnippet = ({ code, label }: { code: string; label: string }) => {

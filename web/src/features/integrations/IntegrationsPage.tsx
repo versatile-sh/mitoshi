@@ -1,12 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { href, integrationKeys, replaceHash, useRoute, type IntegrationKey } from '../../app/route'
-import { useClipboard } from '../../lib/clipboard'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import {
   Badge,
-  Button,
   Cell,
+  CodeBlock,
   Dialog,
   ErrorState,
   Icon,
@@ -33,7 +32,6 @@ const POLL_MS = 5000
 
 const Snippets = ({ snippets }: { snippets: Snippet[] }) => {
   const [id, setId] = useState(snippets[0]?.id ?? '')
-  const [copied, copy] = useClipboard()
   const current = snippets.find((s) => s.id === id) ?? snippets[0]
   const tabs: TabItem<string>[] = snippets.map((s) => ({ value: s.id, label: s.label }))
   if (!current) return null
@@ -43,12 +41,7 @@ const Snippets = ({ snippets }: { snippets: Snippet[] }) => {
       <Tabs label="MCP client" base="mcp-snippet" value={current.id} tabs={tabs} onChange={setId} />
       <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="ig-code-wrap">
         <p className="muted ig-where">{current.where}</p>
-        <pre className="ig-code mono">
-          <code>{current.text}</code>
-        </pre>
-        <Button variant="secondary" icon={copied ? 'check' : 'copy'} onClick={() => void copy(current.text)}>
-          {copied ? 'Copied' : 'Copy'}
-        </Button>
+        <CodeBlock code={current.text} label={`${current.label} configuration`} />
       </div>
     </div>
   )

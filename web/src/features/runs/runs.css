@@ -63,16 +63,16 @@
   block-size: 6.5rem;
 }
 .bar-ok {
-  fill: var(--line-strong);
+  fill: var(--success);
 }
 .bar-slow {
   fill: var(--warn);
 }
 .bar-fail {
-  fill: var(--danger);
+  fill: var(--failure);
 }
 .bar-live {
-  fill: var(--accent-line);
+  fill: var(--running);
 }
 .trend-median {
   stroke: var(--fg);
@@ -96,7 +96,7 @@
   background: var(--warn);
 }
 .swatch-fail {
-  background: var(--danger);
+  background: var(--failure);
 }
 .trend-stats {
   display: grid;

@@ -127,3 +127,37 @@ describe.each(['light', 'dark'] as const)('step colours, %s theme', (theme) => {
     })
   })
 })
+
+describe.each(['light', 'dark'] as const)('interface contrast, %s theme', (theme) => {
+  const block = blockOf(theme)
+  const color = (name: string): Vec => {
+    const alias = new RegExp(`${name}: var\\((--[a-z0-9-]+)\\);`).exec(block)?.[1]
+    return linear(hexOf(block, alias ?? name))
+  }
+
+  it.each(['--canvas', '--raised', '--sunken'])('keeps text and graphics legible on %s', (surface) => {
+    const background = color(surface)
+    for (const name of [
+      '--fg',
+      '--fg-soft',
+      '--muted',
+      '--brand',
+      '--success',
+      '--failure',
+      '--running',
+      '--queued',
+    ]) {
+      expect(contrast(color(name), background), name).toBeGreaterThanOrEqual(4.5)
+    }
+    for (const name of ['--control-line', '--chart-cpu', '--chart-mem', '--chart-io']) {
+      expect(contrast(color(name), background), name).toBeGreaterThanOrEqual(3)
+    }
+  })
+})
+
+it('keeps primary action text legible at rest and on hover', () => {
+  const text = linear(hexOf(tokens, '--accent-on-fill'))
+  for (const fill of ['--accent-fill', '--accent-hover']) {
+    expect(contrast(text, linear(hexOf(tokens, fill))), fill).toBeGreaterThanOrEqual(4.5)
+  }
+})

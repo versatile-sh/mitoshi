@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { Icon, Table } from '../../ui'
-import { CodeBlock } from '../local/CodeBlock'
+import { CodeBlock, Icon, Table } from '../../ui'
 import { linkTarget, type Block, type Inline } from './markdown'
 
 export type MarkdownProps = {
