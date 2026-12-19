@@ -20,6 +20,8 @@ const (
 	maxModelLen   = 128
 	maxURLLen     = 512
 	maxPriceMicro = 1_000_000_000
+
+	maxEmbeddingDims = 2000
 )
 
 var (
@@ -62,6 +64,19 @@ type Default struct {
 	Effort    string `json:"effort"`
 }
 
+// Embeddings turns on vector retrieval: the provider must implement provider.Embedder, and the model and its fixed dimension are stored with every vector.
+type Embeddings struct {
+	Enabled    bool   `json:"enabled"`
+	Provider   string `json:"provider"`
+	Model      string `json:"model"`
+	Dimensions int    `json:"dimensions"`
+}
+
+// Retrieval is the `ai.retrieval` block; lexical search needs no configuration.
+type Retrieval struct {
+	Embeddings Embeddings `json:"embeddings"`
+}
+
 // Operator is the server-config block `ai`: the providers and the ceiling every tenant setting stays under. It is never read from a repository file.
 type Operator struct {
 	Enabled   bool             `json:"enabled"`
@@ -71,6 +86,7 @@ type Operator struct {
 	Budgets   Budgets          `json:"budgets"`
 	Prices    map[string]Price `json:"prices"`
 	Egress    Egress           `json:"egress"`
+	Retrieval Retrieval        `json:"retrieval"`
 }
 
 // Provider returns the provider with the given id.
@@ -96,6 +112,9 @@ func (o *Operator) Normalize() error {
 		}
 	}
 	if !o.Enabled {
+		if o.Retrieval.Embeddings.Enabled {
+			return errors.New("config: ai.retrieval.embeddings.enabled needs ai.enabled")
+		}
 		return nil
 	}
 	o.Limits = o.Limits.withDefaults()
@@ -119,6 +138,9 @@ func (o *Operator) Normalize() error {
 	if err := o.Default.validate(o.Providers); err != nil {
 		return err
 	}
+	if err := o.Retrieval.Embeddings.validate(o.Providers); err != nil {
+		return err
+	}
 	for model, pr := range o.Prices {
 		if !modelRegexp.MatchString(model) || len(model) > maxModelLen {
 			return fmt.Errorf("config: ai.prices: invalid model %q", model)
@@ -127,6 +149,30 @@ func (o *Operator) Normalize() error {
 			pr.InputMicroUSD > maxPriceMicro || pr.OutputMicroUSD > maxPriceMicro || pr.CacheReadMicroUSD > maxPriceMicro {
 			return fmt.Errorf("config: ai.prices: %q is out of range", model)
 		}
+	}
+	return nil
+}
+
+func (e Embeddings) validate(providers []provider.Entry) error {
+	if !e.Enabled {
+		return nil
+	}
+	i := slices.IndexFunc(providers, func(p provider.Entry) bool { return p.ID == e.Provider })
+	if i < 0 {
+		return fmt.Errorf("config: ai.retrieval.embeddings.provider %q is not in ai.providers", e.Provider)
+	}
+	chosen := providers[i]
+	if chosen.Kind != openaicompat.Kind {
+		return fmt.Errorf("config: ai.retrieval.embeddings.provider %s must be of kind %s: Anthropic has no embeddings endpoint", chosen.ID, openaicompat.Kind)
+	}
+	if !slices.Contains(chosen.Models, e.Model) {
+		return fmt.Errorf("config: ai.retrieval.embeddings.model %q is not listed in provider %s", e.Model, chosen.ID)
+	}
+	if e.Dimensions < 1 || e.Dimensions > maxEmbeddingDims {
+		return fmt.Errorf("config: ai.retrieval.embeddings.dimensions must be between 1 and %d", maxEmbeddingDims)
+	}
+	if chosen.Dimensions > 0 && chosen.Dimensions != e.Dimensions {
+		return fmt.Errorf("config: ai.retrieval.embeddings.dimensions %d differs from ai.providers[%s].dimensions %d", e.Dimensions, chosen.ID, chosen.Dimensions)
 	}
 	return nil
 }

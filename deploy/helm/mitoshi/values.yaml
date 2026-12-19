@@ -24,8 +24,26 @@ strategy:
     maxSurge: 0
     maxUnavailable: 1
 
-# -- Seconds the pod has to drain in-flight requests on shutdown.
+# -- Seconds before the kubelet kills the pod. Must cover preStop.sleepSeconds plus the 5 seconds the server takes to drain and close its SSE streams, plus margin; the template fails below sleepSeconds plus 10.
 terminationGracePeriodSeconds: 30
+
+preStop:
+  # -- Seconds the container sleeps before SIGTERM, so the endpoint is removed from the Service and the Ingress before the server stops accepting. 0 renders no hook. Uses the native sleep action (Kubernetes 1.30 or newer; the image has no shell).
+  sleepSeconds: 10
+
+autoscaling:
+  # -- Render a HorizontalPodAutoscaler (autoscaling/v2) and drop spec.replicas from the Deployment. Needs ha.enabled when minReplicas or maxReplicas is above 1.
+  enabled: false
+  # -- Lower bound of replicas.
+  minReplicas: 2
+  # -- Upper bound of replicas.
+  maxReplicas: 5
+  # -- Target average CPU utilization of the requests, in percent. 0 drops the metric.
+  targetCPUUtilizationPercentage: 70
+  # -- Target average memory utilization of the requests, in percent. 0 drops the metric.
+  targetMemoryUtilizationPercentage: 80
+  # -- Optional autoscaling/v2 behavior block, rendered as written.
+  behavior: {}
 
 podDisruptionBudget:
   # -- Render a PodDisruptionBudget. Only useful with replicaCount above 1.
@@ -174,6 +192,20 @@ networkPolicy:
     cidrs: []
     # -- Database port.
     port: 5432
+  s3:
+    # -- Allow egress to the S3-compatible endpoint of platform.blobs. Off by default.
+    enabled: false
+    # -- Peers the endpoint lives behind, as NetworkPolicyPeer objects (ipBlock for a cloud endpoint, podSelector or namespaceSelector for in-cluster MinIO). Required when enabled.
+    peers: []
+    # -- Ports of the endpoint.
+    ports: [443]
+  ai:
+    # -- Allow egress to the AI providers of ai.providers. NetworkPolicy matches addresses, not hosts: list the provider addresses here and keep ai.egress.allowed_hosts as the server-side allow-list. Off by default.
+    enabled: false
+    # -- Peers of the providers (ipBlock for hosted APIs, podSelector or namespaceSelector for an in-cluster model server), as NetworkPolicyPeer objects. Required when enabled.
+    peers: []
+    # -- Ports of the providers.
+    ports: [443]
   # -- Extra ingress sources (for example your ingress controller namespace).
   ingressFrom: []
   # -- Extra egress rules appended as written (OIDC issuer, AI providers, IPv6 ranges).

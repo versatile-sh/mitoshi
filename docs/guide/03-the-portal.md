@@ -66,7 +66,7 @@ A finding states what happened and what it is compared with. Examples: the slowe
 
 | Page | What it shows |
 |---|---|
-| **Insights** | Findings of every detector across runs, grouped, with the time they could save |
+| **Insights** | Findings of every detector across runs, grouped, with the time they could save; below them a Tests section ranks the slowest, most failing and flakiest tests from JUnit XML reports. See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
 | **Failures** | Failed runs and what went wrong, ready to diagnose |
 | **Logs explorer** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
 | **Trends** | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |
@@ -88,17 +88,15 @@ Every panel states how many runs it counted. The poller keeps only the newest ru
 
 **Grafana and OTLP.** When the server exports metrics, a note on Trends (and on Home) says when the exporters started counting: Grafana and OTLP charts include runs that completed since then, and runs of the range that finished earlier are in the portal but not in them. With a Grafana address configured, **Open in Grafana** on Trends opens the dashboard with the same repository, workflows and branch type (`var-org`, `var-repo`, `var-workflow`, `var-ref_class`) and the same window (`from`, `to`). See [export](../EXPORT.md).
 
-## Alerting and administration
+## Alerting and Settings
 
 | Page | What it shows |
 |---|---|
 | **Rules** | The detector rules and thresholds in effect (read only; edit `mitoshi.yaml`) |
 | **Notification sinks** | Configured sinks with the host of each URL only (read only) |
-| **Access** | The roles and policy: who may read which repository (administrators, team server) |
-| **Audit log** | Who read what and who signed in (administrators, team server) |
-| **Settings** | Thresholds, rules, outputs and dashboard panels, read only |
+| **Settings** | One tab per concern: General, Detectors, Display, Data, Tokens and connection, and Integrations (the MCP server and its clients, the GitHub App and webhook, notification sinks). Administrators of a team server also get Access, Audit log, Policy and Compliance as tabs |
 
-Access and Audit appear only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
+Settings tabs have their own addresses, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right tab and keep their query. The Access, Audit log, Policy and Compliance tabs appear only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
 
 ## Live behaviour
 

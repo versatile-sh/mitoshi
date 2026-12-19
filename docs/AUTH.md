@@ -124,7 +124,7 @@ Every unsafe request that carries the session cookie must come from the server's
 
 ### Editing bindings
 
-Admins edit bindings at **Access** (`#/admin/access`) or through `PUT /api/admin/access/bindings`. The page lists the providers, the bindings, the signed-in people with their resolved role and the binding that gave it, and a dry run: enter a provider, groups, teams, organizations or a verified email (and a repository) to see who would get what without signing anyone in.
+Admins edit bindings at **Settings, Access** (`#/settings/access`) or through `PUT /api/admin/access/bindings`. The page lists the providers, the bindings, the signed-in people with their resolved role and the binding that gave it, and a dry run: enter a provider, groups, teams, organizations or a verified email (and a repository) to see who would get what without signing anyone in.
 
 `auth.bindings_file` makes edits survive a restart: the server writes it atomically with mode `0600`, and when the file exists it replaces `auth.bindings`. Without it, edits last until the process restarts. Every write is audited (`access.bindings.replace`, `access.revoke`, `access.resolve`), needs the `admin_access` action (the `admin` role), is refused with `403` without a same-origin `Origin` header, and is refused with `409` when it would remove the caller's own admin binding.
 

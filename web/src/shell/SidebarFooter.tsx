@@ -5,7 +5,8 @@ import { setHelp, toggleTheme } from '../app/uiSlice'
 import { useLogoutMutation } from '../features/login/api'
 import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
-import { Avatar, Button, Icon, Kbd, LinkButton, Popover, RouteLink } from '../ui'
+import { Avatar, Button, Collapse, Icon, Kbd, LinkButton, Popover, RouteLink } from '../ui'
+import { OrgSwitcher } from './OrgSwitcher'
 import { sessionOf } from './session'
 
 const DOCS = 'https://github.com/versatile-sh/mitoshi#readme'
@@ -125,7 +126,10 @@ const RailMenu = ({ a }: { a: Actions }) => (
   </Popover>
 )
 
-export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
+export type SidebarToggle = { expanded: boolean; label: string; onToggle: () => void }
+
+/** The account and the tools at the foot of the sidebar; the full row and the rail menu are both mounted, one open at a time. */
+export const SidebarFooter = ({ expanded, toggle }: { expanded: boolean; toggle: SidebarToggle | null }) => {
   const dispatch = useAppDispatch()
   const config = useConfig()
   const theme = useAppSelector((s) => s.ui.theme)
@@ -149,22 +153,24 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
     signOut: session.mode === 'team' && session.signedIn ? signOut : null,
   }
 
-  if (!expanded) {
-    return (
-      <footer className="side-foot">
-        <div className="side-user">
-          <Avatar name={session.name} github={session.signedIn} />
-        </div>
-        <RailMenu a={actions} />
-      </footer>
-    )
-  }
-
   return (
     <footer className="side-foot">
+      {toggle ? (
+        <Collapse open={!expanded}>
+          <div className="side-rail-row">
+            <Button
+              variant="ghost"
+              icon="sidebar"
+              aria-label={toggle.label}
+              aria-expanded={toggle.expanded}
+              onClick={toggle.onToggle}
+            />
+          </div>
+        </Collapse>
+      ) : null}
       <div className="side-user">
         <Avatar name={session.name} github={session.signedIn} />
-        <div className="side-user-text">
+        <div className="side-user-text" aria-hidden={!expanded}>
           <span className="side-user-name">{session.name}</span>
           <span className="side-user-sub">
             {demo ? (
@@ -180,9 +186,19 @@ export const SidebarFooter = ({ expanded }: { expanded: boolean }) => {
             )}
           </span>
         </div>
+        <OrgSwitcher expanded={expanded} />
       </div>
-      <Tools a={actions} />
-      {config.version ? <span className="side-version mono muted">v{config.version}</span> : null}
+      <Collapse open={expanded}>
+        <div className="side-more-tools">
+          <Tools a={actions} />
+          {config.version ? <span className="side-version mono muted">v{config.version}</span> : null}
+        </div>
+      </Collapse>
+      <Collapse open={!expanded}>
+        <div className="side-rail-row">
+          <RailMenu a={actions} />
+        </div>
+      </Collapse>
     </footer>
   )
 }

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { href, integrationKeys, replaceHash, type IntegrationKey } from '../../app/route'
+import { href, integrationKeys, replaceHash, useRoute, type IntegrationKey } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
@@ -238,7 +238,13 @@ const Ghosts = () => (
 )
 
 const openIntegration = (key: IntegrationKey | null): void =>
-  replaceHash(href(key === null ? { name: 'integrations' } : { name: 'integrations', open: key }))
+  replaceHash(
+    href(
+      key === null
+        ? { name: 'settings', tab: 'integrations' }
+        : { name: 'settings', tab: 'integrations', query: `open=${key}` },
+    ),
+  )
 
 const Body = ({ doc, open }: { doc: IntegrationsDoc; open: IntegrationKey | undefined }) => {
   const [last, setLast] = useState<IntegrationKey | null>(open ?? null)
@@ -271,8 +277,15 @@ const Body = ({ doc, open }: { doc: IntegrationsDoc; open: IntegrationKey | unde
   )
 }
 
+const openOf = (query: string | undefined): IntegrationKey | undefined => {
+  const v = new URLSearchParams(query ?? '').get('open')
+  return integrationKeys.find((k) => k === v)
+}
+
 /** One summary card per integration (MCP, GitHub, run sources, sinks); a card opens its details in a sheet the URL names with `?open=`. */
-export const IntegrationsPage = ({ open }: { open?: IntegrationKey | undefined }) => {
+export const IntegrationsPage = () => {
+  const route = useRoute('')
+  const open = route.name === 'settings' ? openOf(route.query) : undefined
   const { data, isLoading, isError, error, refetch } = useIntegrationsQuery(undefined, {
     pollingInterval: POLL_MS,
   })

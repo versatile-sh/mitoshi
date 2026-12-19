@@ -107,16 +107,16 @@ describe('filters in the hash', () => {
   it('round-trips only the non-empty filters', () => {
     const f = { ...emptyFilters, actor: 'ana', decision: 'deny' as const, since: '2026-12-01' }
     const hash = filtersHash(f)
-    expect(hash).toBe('#/admin/audit?actor=ana&decision=deny&since=2026-12-01')
+    expect(hash).toBe('#/settings/audit?actor=ana&decision=deny&since=2026-12-01')
     expect(readFilters(hash)).toEqual(f)
   })
 
   it('drops an unknown decision and a malformed date', () => {
-    expect(readFilters('#/admin/audit?decision=maybe&since=yesterday')).toEqual(emptyFilters)
+    expect(readFilters('#/settings/audit?decision=maybe&since=yesterday')).toEqual(emptyFilters)
   })
 
   it('has a bare hash when nothing is set', () => {
-    expect(filtersHash(emptyFilters)).toBe('#/admin/audit')
+    expect(filtersHash(emptyFilters)).toBe('#/settings/audit')
     expect(isFiltered(emptyFilters)).toBe(false)
     expect(isFiltered({ ...emptyFilters, resource: 'o/web' })).toBe(true)
   })

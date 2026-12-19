@@ -44,7 +44,7 @@ func checkRunsJSON(t *testing.T, entries ...[3]string) string {
 		if i > 0 {
 			sb.WriteString(",")
 		}
-		fmt.Fprintf(&sb, `{"name":%q,"external_id":%q,"output":{"text":%q}}`, e[0], e[1], e[2])
+		fmt.Fprintf(&sb, `{"name":%q,"app":{"slug":"github-actions"},"external_id":%q,"output":{"text":%q}}`, e[0], e[1], e[2])
 	}
 	sb.WriteString(`]}`)
 	return sb.String()
@@ -128,5 +128,43 @@ func TestParseExternalID(t *testing.T) {
 	}
 	if _, _, _, ok := parseExternalID("junk"); ok {
 		t.Fatal("junk accepted")
+	}
+}
+
+func TestGitHubSamplesIgnoresForeignAndUnidentifiedCheckRuns(t *testing.T) {
+	t.Parallel()
+	text, _ := EncodeText(ramp(4), 0)
+	body := fmt.Sprintf(`{"check_runs":[
+		{"name":%[1]q,"app":{"slug":"evil-app"},"external_id":"99/1/7/build","output":{"text":%[2]q}},
+		{"name":%[1]q,"app":{"slug":"github-actions"},"external_id":"","output":{"text":%[2]q}},
+		{"name":%[1]q,"app":{"slug":"github-actions"},"external_id":"99/1/8/lint","output":{"text":%[2]q}}]}`, CheckRunPrefix+"x", text)
+	api := &fakeAPI{json: map[string]string{"/repos/o/r/commits/abc/check-runs?per_page=100": body}}
+	run := model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 99, Attempt: 1}, SHA: "abc"}
+	got, err := newGitHubSamples(api).Samples(context.Background(), run)
+	if err != nil || len(got) != 1 || len(got[8]) != 4 {
+		t.Fatalf("got %v %v", got, err)
+	}
+}
+
+func TestSamplesFromZipRejectsTooManyEntries(t *testing.T) {
+	t.Parallel()
+	var zb bytes.Buffer
+	zw := zip.NewWriter(&zb)
+	for i := 0; i <= maxZipEntries; i++ {
+		w, _ := zw.Create(fmt.Sprintf("f%d.ndjson", i))
+		w.Write([]byte("{}\n"))
+	}
+	zw.Close()
+	if _, err := samplesFromZip(zb.Bytes()); err == nil {
+		t.Fatal("expected an error for too many entries")
+	}
+}
+
+func TestReadNDJSONStopsAtTheSampleCap(t *testing.T) {
+	t.Parallel()
+	line := "{\"t\":1}\n"
+	got, err := ReadNDJSON(strings.NewReader(strings.Repeat(line, maxRunSamples+10)))
+	if err != nil || len(got) != maxRunSamples {
+		t.Fatalf("got %d %v", len(got), err)
 	}
 }

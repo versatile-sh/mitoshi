@@ -270,3 +270,19 @@ func TestFileAppendRepairsATornLine(t *testing.T) {
 		t.Fatalf("status = %+v err=%v", st, err)
 	}
 }
+
+func TestPageAuditZeroLimitUsesDefault(t *testing.T) {
+	t.Parallel()
+	for _, b := range backends() {
+		t.Run(b.name, func(t *testing.T) {
+			s := b.open(t)
+			defer func() { _ = s.Close() }()
+			tenant := freshOwner()
+			seedAudit(t, s, tenant, 3, base)
+			rows, _, more, err := PageAudit(context.Background(), scanner(t, s), tenant, AuditFilter{}, 0, true, 0)
+			if err != nil || len(rows) != 3 || more {
+				t.Fatalf("rows=%d more=%v err=%v", len(rows), more, err)
+			}
+		})
+	}
+}

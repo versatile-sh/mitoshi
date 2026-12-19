@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { allNavItems, navIdOf, navRoute, sectionOf, visibleSections } from './nav'
+import { allNavItems, navIdOf, navRoute, navSections, sectionOf } from './nav'
 import { isSectionOpen } from './sections'
-
-const adminIds = (isAdmin: boolean) =>
-  visibleSections(isAdmin)
-    .find((s) => s.id === 'admin')
-    ?.items.map((i) => i.id)
 
 describe('nav', () => {
   it('maps the alerting routes to one entry', () => {
@@ -17,8 +12,12 @@ describe('nav', () => {
   it('keeps Settings out of the navigation groups', () => {
     expect(sectionOf('settings')).toBeUndefined()
     expect(allNavItems.some((i) => i.id === 'settings')).toBe(true)
-    expect(adminIds(false)).toEqual(['integrations'])
-    expect(adminIds(true)).toEqual(['access', 'audit', 'policy', 'compliance', 'integrations'])
+  })
+
+  it('has no Administration group: its pages are tabs of Settings', () => {
+    expect(navSections.some((s) => s.id === 'admin')).toBe(false)
+    expect(navIdOf({ name: 'settings', tab: 'audit' })).toBe('settings')
+    expect(navIdOf({ name: 'settings', tab: 'integrations' })).toBe('settings')
   })
 
   it('finds the section of an item', () => {
@@ -28,17 +27,17 @@ describe('nav', () => {
 })
 
 describe('isSectionOpen', () => {
-  it('collapses Administration by default and opens the rest', () => {
-    expect(isSectionOpen({}, 'admin', undefined)).toBe(false)
+  it('opens every section by default', () => {
     expect(isSectionOpen({}, 'observe', undefined)).toBe(true)
+    expect(isSectionOpen({}, 'analyze', undefined)).toBe(true)
   })
 
   it('follows the saved choice', () => {
-    expect(isSectionOpen({ admin: true }, 'admin', undefined)).toBe(true)
     expect(isSectionOpen({ observe: false }, 'observe', undefined)).toBe(false)
+    expect(isSectionOpen({ observe: true }, 'observe', undefined)).toBe(true)
   })
 
   it('always opens the section of the active page', () => {
-    expect(isSectionOpen({ admin: false }, 'admin', 'admin')).toBe(true)
+    expect(isSectionOpen({ observe: false }, 'observe', 'observe')).toBe(true)
   })
 })

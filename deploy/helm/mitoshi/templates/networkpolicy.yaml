@@ -57,6 +57,17 @@ spec:
         {{- end }}
       ports:
         - port: {{ .Values.networkPolicy.githubPort }}
+    {{- range $k := list "s3" "ai" }}
+    {{- $r := index $.Values.networkPolicy $k }}
+    {{- if $r.enabled }}
+    - to:
+        {{- toYaml $r.peers | nindent 8 }}
+      ports:
+        {{- range $r.ports }}
+        - port: {{ . }}
+        {{- end }}
+    {{- end }}
+    {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

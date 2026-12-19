@@ -328,7 +328,7 @@ func (a *adapter) Stream(ctx context.Context, req provider.Request) (iter.Seq2[p
 				if ctx.Err() != nil {
 					fail(ctx.Err())
 				} else {
-					fail(&provider.Error{Provider: a.entry.ID, Kind: provider.ErrNetwork, Message: a.scrub(err.Error())})
+					fail(provider.StreamReadError(a.entry.ID, err, a.scrub))
 				}
 				return
 			}

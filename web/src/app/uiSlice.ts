@@ -9,12 +9,15 @@ export type LiveInfo = { state: LiveState; at: number | null }
 
 export const NO_FILTER: RunFilter = { status: 'all', search: '' }
 
+export type PaletteScope = 'all' | 'repos'
+
 export type UiState = {
   theme: Theme
   runFilters: Record<string, RunFilter>
   repo: string
   sidebarCollapsed: boolean
   paletteOpen: boolean
+  paletteScope: PaletteScope
   helpOpen: boolean
   drawerOpen: boolean
   live: LiveInfo
@@ -34,6 +37,7 @@ const initialState = (): UiState => ({
   repo: '',
   sidebarCollapsed: readStored(STORAGE.sidebar) === 'collapsed',
   paletteOpen: false,
+  paletteScope: 'all',
   helpOpen: false,
   drawerOpen: false,
   live: { state: 'connecting', at: null },
@@ -58,6 +62,11 @@ export const uiSlice = createSlice({
     },
     setPalette: (s, a: PayloadAction<boolean>) => {
       s.paletteOpen = a.payload
+      if (a.payload) s.paletteScope = 'all'
+    },
+    openRepoPalette: (s) => {
+      s.paletteOpen = true
+      s.paletteScope = 'repos'
     },
     setHelp: (s, a: PayloadAction<boolean>) => {
       s.helpOpen = a.payload
@@ -71,8 +80,17 @@ export const uiSlice = createSlice({
   },
 })
 
-export const { toggleTheme, setRunFilter, setRepo, toggleSidebar, setPalette, setHelp, setDrawer, setLive } =
-  uiSlice.actions
+export const {
+  toggleTheme,
+  setRunFilter,
+  setRepo,
+  toggleSidebar,
+  setPalette,
+  openRepoPalette,
+  setHelp,
+  setDrawer,
+  setLive,
+} = uiSlice.actions
 
 /** The status and search filter of one repository's runs; every repository starts unfiltered. */
 export const selectRunFilter = (s: { ui: UiState }, repo: string): RunFilter =>

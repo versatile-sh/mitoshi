@@ -1,6 +1,9 @@
 package server
 
-import "errors"
+import (
+	"errors"
+	"slices"
+)
 
 const inlinePolicy = "inline"
 
@@ -18,6 +21,7 @@ func (c Config) policySource() (string, error) {
 func (c Config) LoadedPolicy() (*Policy, error) {
 	if c.Policy != nil {
 		p := *c.Policy
+		p.Rules = slices.Clone(c.Policy.Rules)
 		p.normalize()
 		return &p, nil
 	}

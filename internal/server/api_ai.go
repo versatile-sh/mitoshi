@@ -11,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/conv"
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
+	"github.com/versatile-sh/mitoshi/internal/ai/retrieval"
 )
 
 const maxAIBody = 16 << 10
@@ -21,6 +22,7 @@ type AIOptions struct {
 	Store     policy.Store
 	Providers *provider.Set
 	Chats     conv.Store
+	Retrieval *retrieval.Searcher
 }
 
 func (a AIOptions) assistant() bool {

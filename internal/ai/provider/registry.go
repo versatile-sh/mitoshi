@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/netip"
+	"net/url"
 	"regexp"
 	"slices"
 	"sort"
@@ -121,6 +123,9 @@ func Build(entries []Entry, d Deps) (*Set, error) {
 		regMu.RLock()
 		f := factories[e.Kind]
 		regMu.RUnlock()
+		if e.Locality == Private && e.BaseURL != "" && !looksPrivate(e.BaseURL) {
+			d.Log.Warn("provider is declared private but its base_url does not look local", "provider", e.ID)
+		}
 		p, err := f(e, d)
 		if err != nil {
 			return nil, fmt.Errorf("config: provider %s: %w", e.ID, err)
@@ -155,3 +160,23 @@ func (s *Set) Embedder(id string) (Embedder, bool) {
 
 // IDs lists provider ids in configuration order.
 func (s *Set) IDs() []string { return slices.Clone(s.order) }
+
+func looksPrivate(base string) bool {
+	u, err := url.Parse(base)
+	if err != nil || u.Hostname() == "" {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	if ip, err := netip.ParseAddr(h); err == nil {
+		return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
+	}
+	if h == "localhost" || !strings.Contains(h, ".") {
+		return true
+	}
+	for _, suffix := range []string{".local", ".internal", ".lan", ".localhost", ".svc", ".cluster.local"} {
+		if strings.HasSuffix(h, suffix) {
+			return true
+		}
+	}
+	return false
+}

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,7 +21,17 @@ const (
 	ingestQueue    = 1024
 	ingestChunk    = 256
 	ingestTimeout  = 15 * time.Second
+	ingestMaxDeny  = 5
 )
+
+type statusError int
+
+func (e statusError) Error() string { return fmt.Sprintf("status %d", int(e)) }
+
+func (e statusError) permanent() bool {
+	c := int(e)
+	return c >= 400 && c < 500 && c != http.StatusRequestTimeout && c != http.StatusTooManyRequests
+}
 
 type ingest struct {
 	url     string
@@ -36,6 +47,8 @@ type ingest struct {
 	last    time.Time
 	failed  bool
 	lastErr string
+	denied  int
+	off     bool
 	kick    chan struct{}
 	stop    chan struct{}
 	done    chan struct{}
@@ -70,6 +83,10 @@ func (r *ingest) worker() {
 
 func (r *ingest) Push(s model.Sample) {
 	r.mu.Lock()
+	if r.off {
+		r.mu.Unlock()
+		return
+	}
 	r.queue = append(r.queue, s)
 	if over := len(r.queue) - r.max; over > 0 {
 		r.queue = append(r.queue[:0], r.queue[over:]...)
@@ -102,6 +119,9 @@ func (r *ingest) flush(ctx context.Context) {
 	for len(batch) > 0 {
 		n := min(len(batch), ingestChunk)
 		if err := r.post(ctx, batch[:n]); err != nil {
+			if r.deny(err) {
+				return
+			}
 			r.requeue(batch)
 			r.mu.Lock()
 			changed := !r.failed || r.lastErr != err.Error()
@@ -118,8 +138,27 @@ func (r *ingest) flush(ctx context.Context) {
 	}
 	r.mu.Lock()
 	r.failed = false
+	r.denied = 0
 	r.every = r.base
 	r.mu.Unlock()
+}
+
+func (r *ingest) deny(err error) bool {
+	var se statusError
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !errors.As(err, &se) || !se.permanent() {
+		r.denied = 0
+		return false
+	}
+	r.denied++
+	if r.denied < ingestMaxDeny {
+		return false
+	}
+	r.off = true
+	r.queue = nil
+	warnf(r.warn, "ingest relay stopped: the server answered %d %d times in a row; check the OIDC audience and the repository binding", int(se), r.denied)
+	return true
 }
 
 func (r *ingest) requeue(batch []model.Sample) {
@@ -158,7 +197,7 @@ func (r *ingest) post(ctx context.Context, batch []model.Sample) error {
 	defer resp.Body.Close()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 	if resp.StatusCode/100 != 2 {
-		return fmt.Errorf("status %d", resp.StatusCode)
+		return statusError(resp.StatusCode)
 	}
 	return nil
 }

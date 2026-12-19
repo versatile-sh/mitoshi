@@ -17,12 +17,16 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/detect"
+	"github.com/versatile-sh/mitoshi/internal/httpretry"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 // Sink types.
@@ -146,7 +150,16 @@ type Payload struct {
 	Findings []FindingInfo `json:"findings"`
 }
 
-const maxFindings = 20
+const (
+	maxFindings     = 20
+	requestTimeout  = 10 * time.Second
+	clientTimeout   = 10 * time.Second
+	maxBackoff      = 30 * time.Second
+	drainTimeout    = 5 * time.Second
+	errorBodyCap    = 4096
+	maxSlackFinding = 5
+	contentJSON     = "application/json"
+)
 
 // Sign returns the signature header value for a delivery: "sha256=" and the hex HMAC of "<timestamp>.<body>".
 func Sign(secret []byte, timestamp string, body []byte) string {
@@ -157,9 +170,21 @@ func Sign(secret []byte, timestamp string, body []byte) string {
 	return "sha256=" + hex.EncodeToString(m.Sum(nil))
 }
 
-// Verify reports whether signature matches the delivery, comparing in constant time.
+// Verify reports whether signature matches the delivery, comparing in constant time; it does not check freshness, use VerifyAt.
 func Verify(secret []byte, timestamp string, body []byte, signature string) bool {
 	return hmac.Equal([]byte(Sign(secret, timestamp, body)), []byte(signature))
+}
+
+// VerifyAt is Verify plus a replay window: the timestamp must be within maxSkew of now.
+func VerifyAt(secret []byte, timestamp string, body []byte, signature string, now time.Time, maxSkew time.Duration) bool {
+	secs, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil {
+		return false
+	}
+	if skew := now.Sub(time.Unix(secs, 0)); skew > maxSkew || skew < -maxSkew {
+		return false
+	}
+	return Verify(secret, timestamp, body, signature)
 }
 
 // Options tune a Notifier; the zero value is production behaviour.
@@ -203,8 +228,10 @@ type Notifier struct {
 	seen  map[string]struct{}
 	order []string
 
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
+	cancel   context.CancelFunc
+	wg       sync.WaitGroup
+	stop     chan struct{}
+	stopOnce sync.Once
 }
 
 const seenCap = 8192
@@ -232,14 +259,14 @@ func New(ctx context.Context, specs []Spec, o Options) (*Notifier, error) {
 	}
 	if o.Client == nil {
 		o.Client = &http.Client{
-			Timeout:       10 * time.Second,
+			Timeout:       clientTimeout,
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		}
 	}
 	if o.Logger == nil {
 		o.Logger = slog.New(slog.DiscardHandler)
 	}
-	n := &Notifier{opt: o, started: o.Now(), seen: map[string]struct{}{}}
+	n := &Notifier{opt: o, started: o.Now(), seen: map[string]struct{}{}, stop: make(chan struct{})}
 	for i, sp := range specs {
 		if err := sp.Validate(); err != nil {
 			return nil, fmt.Errorf("sink %d: %w", i+1, err)
@@ -330,6 +357,15 @@ func sleep(ctx context.Context, d time.Duration) error {
 	}
 }
 
+func (n *Notifier) forget(key string) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	delete(n.seen, key)
+	if i := slices.Index(n.order, key); i >= 0 {
+		n.order = slices.Delete(n.order, i, i+1)
+	}
+}
+
 func (n *Notifier) markSeen(key string) bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -393,6 +429,7 @@ func (n *Notifier) Observe(v model.RunView) {
 			select {
 			case s.queue <- job{key: key, kind: kind, payload: payloadOf(kind, v, fs, now)}:
 			default:
+				n.forget(key)
 				n.opt.Logger.Warn("notification dropped: queue full", "sink", s.name, "event", eventName(kind, sev))
 			}
 		}
@@ -447,7 +484,7 @@ func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {
 	case EventRegression:
 		var out []model.Finding
 		for _, f := range fs {
-			if f.Detector == "REG001" {
+			if f.Detector == detect.RegressionID {
 				out = append(out, f)
 			}
 		}
@@ -468,46 +505,74 @@ func (n *Notifier) deliver(ctx context.Context, s *sink) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-n.stop:
+			n.drain(ctx, s)
+			return
 		case j := <-s.queue:
-			if err := n.send(ctx, s, j); err != nil && ctx.Err() == nil {
-				n.opt.Logger.WarnContext(ctx, "notification not delivered", "sink", s.name, "event", j.kind, "error", err.Error())
-			}
+			n.deliverOne(ctx, s, j)
 		}
 	}
 }
 
-func (n *Notifier) body(s *sink, j job) ([]byte, string) {
-	if s.incident() {
-		return incidentBody(s, j), "application/json"
+func (n *Notifier) drain(ctx context.Context, s *sink) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case j := <-s.queue:
+			n.deliverOne(ctx, s, j)
+		default:
+			return
+		}
 	}
-	if s.spec.Type == TypeSlack {
-		b, _ := json.Marshal(map[string]string{"text": slackText(j.payload)})
-		return b, "application/json"
+}
+
+func (n *Notifier) deliverOne(ctx context.Context, s *sink, j job) {
+	if err := n.send(ctx, s, j); err != nil && ctx.Err() == nil {
+		if j.alert.key == "" {
+			n.forget(j.key)
+		}
+		n.opt.Logger.WarnContext(ctx, "notification not delivered", "sink", s.name, "event", j.kind, "error", err.Error())
 	}
-	b, _ := json.Marshal(j.payload)
-	return b, "application/json"
+}
+
+func deliveryBody(s *sink, j job) ([]byte, error) {
+	switch {
+	case s.incident():
+		return incidentBody(s, j), nil
+	case s.spec.Type == TypeSlack:
+		return json.Marshal(map[string]string{"text": slackText(j.payload)})
+	}
+	return json.Marshal(j.payload)
 }
 
 type httpStatusError struct{ code int }
 
 func (e httpStatusError) Error() string { return "endpoint answered HTTP " + strconv.Itoa(e.code) }
 
+var errNotRetryable = errors.New("not retryable")
+
 func retryable(err error) bool {
+	if errors.Is(err, errNotRetryable) {
+		return false
+	}
 	var he httpStatusError
 	if errors.As(err, &he) {
-		return he.code == 408 || he.code == 425 || he.code == 429 || he.code >= 500
+		return he.code == http.StatusRequestTimeout || he.code == http.StatusTooEarly || he.code == http.StatusTooManyRequests || he.code >= http.StatusInternalServerError
 	}
 	return true
 }
 
 func (n *Notifier) send(ctx context.Context, s *sink, j job) error {
-	body, ctype := n.body(s, j)
+	body, err := deliveryBody(s, j)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errNotRetryable, err)
+	}
 	delivery := sha256.Sum256([]byte(j.key))
-	var err error
 	wait := n.opt.Backoff
 	for attempt := 1; attempt <= n.opt.Attempts; attempt++ {
 		var after time.Duration
-		after, err = n.post(ctx, s, j, body, ctype, hex.EncodeToString(delivery[:8]))
+		after, err = n.post(ctx, s, j, body, hex.EncodeToString(delivery[:8]))
 		if err == nil {
 			return nil
 		}
@@ -518,8 +583,8 @@ func (n *Notifier) send(ctx context.Context, s *sink, j job) error {
 		if after > d {
 			d = after
 		}
-		if d > 30*time.Second {
-			d = 30 * time.Second
+		if d > maxBackoff {
+			d = maxBackoff
 		}
 		if n.opt.Sleep(ctx, d) != nil {
 			break
@@ -529,14 +594,14 @@ func (n *Notifier) send(ctx context.Context, s *sink, j job) error {
 	return err
 }
 
-func (n *Notifier) post(ctx context.Context, s *sink, j job, body []byte, ctype, delivery string) (time.Duration, error) {
-	rctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+func (n *Notifier) post(ctx context.Context, s *sink, j job, body []byte, delivery string) (time.Duration, error) {
+	rctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(rctx, http.MethodPost, s.target(j), bytes.NewReader(body))
 	if err != nil {
-		return 0, errors.New("request could not be built")
+		return 0, fmt.Errorf("%w: request could not be built", errNotRetryable)
 	}
-	req.Header.Set("Content-Type", ctype)
+	req.Header.Set("Content-Type", contentJSON)
 	req.Header.Set("User-Agent", "mitoshi")
 	if s.spec.Type == TypeWebhook || s.spec.Type == TypeGeneric {
 		req.Header.Set(HeaderEvent, j.kind)
@@ -559,24 +624,18 @@ func (n *Notifier) post(ctx context.Context, s *sink, j job, body []byte, ctype,
 		return 0, fmt.Errorf("request failed: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, errorBodyCap))
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		return 0, nil
 	}
-	var after time.Duration
-	if secs, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil && secs > 0 {
-		after = time.Duration(secs) * time.Second
-	}
-	return after, httpStatusError{resp.StatusCode}
+	return httpretry.After(resp.Header, n.opt.Now()), httpStatusError{resp.StatusCode}
 }
 
 var slackEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
 func slackClean(s string, max int) string {
 	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > max {
-		s = s[:max]
-	}
+	s = textx.Clip(s, max)
 	return slackEscaper.Replace(s)
 }
 
@@ -593,8 +652,8 @@ func slackText(p Payload) string {
 	}
 	lines := []string{head}
 	for i, f := range p.Findings {
-		if i == 5 {
-			lines = append(lines, fmt.Sprintf("and %d more", len(p.Findings)-5))
+		if i == maxSlackFinding {
+			lines = append(lines, fmt.Sprintf("and %d more", len(p.Findings)-maxSlackFinding))
 			break
 		}
 		lines = append(lines, fmt.Sprintf("- %s %s: %s", slackClean(f.Severity, 20), slackClean(f.Detector, 40), slackClean(f.Title, 200)))
@@ -602,10 +661,20 @@ func slackText(p Payload) string {
 	return strings.Join(lines, "\n")
 }
 
-// Close stops the delivery goroutines; notifications still queued are dropped.
+// Close stops accepting work, delivers what is queued for at most five seconds, then stops the delivery goroutines.
 func (n *Notifier) Close() {
 	if n == nil {
 		return
+	}
+	n.stopOnce.Do(func() { close(n.stop) })
+	done := make(chan struct{})
+	go func() {
+		n.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(drainTimeout):
 	}
 	n.cancel()
 	n.wg.Wait()

@@ -28,7 +28,7 @@ const clients = (d: IntegrationsDoc): IntegrationCard => {
   return {
     key: 'clients',
     title: 'Connected clients',
-    icon: 'users',
+    icon: 'user',
     tone: active > 0 ? 'ok' : 'neutral',
     status: active > 0 ? `${active} active` : 'None active',
     line: total === 0 ? 'No session has reported yet' : `${count(total, 'session')} seen`,
@@ -38,7 +38,7 @@ const clients = (d: IntegrationsDoc): IntegrationCard => {
 const tools = (d: IntegrationsDoc): IntegrationCard => ({
   key: 'tools',
   title: 'Tools',
-  icon: 'wrench',
+  icon: 'sliders',
   tone: 'neutral',
   status: 'Read only',
   line: count(d.mcp.tools.length, 'tool'),

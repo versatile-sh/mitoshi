@@ -1,8 +1,8 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -196,8 +196,8 @@ func readQuoted(s string, at int) (string, int, error) {
 		case '\\':
 			i += 2
 		case '"':
-			v, err := strconv.Unquote(s[at : i+1])
-			if err != nil {
+			var v string
+			if err := json.Unmarshal([]byte(escapeControls(s[at:i+1])), &v); err != nil {
 				return "", 0, fmt.Errorf("invalid escape in quoted string")
 			}
 			return v, i + 1, nil
@@ -328,6 +328,31 @@ func (p *parser) flowText(l srcLine, rest string) (string, error) {
 	}
 }
 
+func escapeControls(s string) string {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] < 0x20 {
+			fmt.Fprintf(&b, `\u%04x`, s[i])
+			continue
+		}
+		b.WriteByte(s[i])
+	}
+	return b.String()
+}
+
+func opensQuote(s string, i int) bool {
+	for j := i - 1; j >= 0; j-- {
+		switch s[j] {
+		case ' ', '\t':
+			continue
+		case '[', '{', ',', ':':
+			return true
+		}
+		return false
+	}
+	return true
+}
+
 func flowDepth(s string) (int, error) {
 	d := 0
 	var quote byte
@@ -340,7 +365,7 @@ func flowDepth(s string) (int, error) {
 			if c == quote {
 				quote = 0
 			}
-		case c == '"' || c == '\'':
+		case (c == '"' || c == '\'') && opensQuote(s, i):
 			quote = c
 		case c == '{' || c == '[':
 			d++

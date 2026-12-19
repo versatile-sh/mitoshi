@@ -283,7 +283,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	r = r.WithContext(context.WithValue(ctx, viaKey{}, "via=assistant conv="+c.ID))
 	s.streamChat(w, r, agent.Turn{
 		Provider: prov,
-		Registry: mcp.NewCore(&mcpBackend{s: s, r: r, actor: actor}, mcp.ServerVersion()),
+		Registry: mcp.NewCore(&mcpBackend{s: s, r: r, actor: actor, tenant: c.Tenant}, mcp.ServerVersion()),
 		Scope:    agent.Scope{Tenant: c.Tenant, Repo: c.Context.Repo},
 		Decision: d, Price: s.opt.AI.Operator.Prices[d.Model], Effort: s.opt.AI.Operator.Default.Effort,
 		Sink:   &chatSink{s: s, actor: actor, tenant: c.Tenant, owner: actor, convID: c.ID},

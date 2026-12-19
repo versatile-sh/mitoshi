@@ -293,5 +293,5 @@ func esc(s string, limit int) string {
 		}
 		n++
 	}
-	return b.String()
+	return strings.ReplaceAll(b.String(), "://", ":\u200b//")
 }

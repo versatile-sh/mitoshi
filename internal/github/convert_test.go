@@ -38,7 +38,7 @@ func TestGroupIndex(t *testing.T) {
 
 func TestOSFromLabels(t *testing.T) {
 	t.Parallel()
-	tests := map[string]string{"macos-15-intel": "macos", "windows-latest": "windows", "ubuntu-latest": "linux", "self-hosted": "linux"}
+	tests := map[string]string{"macos-15-intel": "macos", "windows-latest": "windows", "ubuntu-latest": "linux", "self-hosted": "", "linux-arm64": "linux"}
 	for label, want := range tests {
 		if got := osFromLabels([]string{label}); got != want {
 			t.Errorf("osFromLabels(%q) = %q want %q", label, got, want)

@@ -186,3 +186,22 @@ func TestOpenFallsBackToTheUserFile(t *testing.T) {
 		t.Fatalf("Open = %+v, %v", c, err)
 	}
 }
+
+func TestSaveRejectsInjectedKeys(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), "mitoshi.yaml")
+	bad := map[string]map[string]float64{"REG001": {"x\ndetectors": 1}}
+	if err := Save(path, Patch{Thresholds: &bad}, noEnv); err == nil {
+		t.Fatal("expected an error")
+	}
+	if _, err := os.Stat(path); err == nil {
+		t.Fatal("file written")
+	}
+}
+
+func TestPollingRejectsReconcileBelowFast(t *testing.T) {
+	t.Parallel()
+	if _, err := Parse("m.yaml", []byte("polling: { fast_s: 30, slow_s: 60, reconcile_s: 5 }\n"), noEnv); err == nil {
+		t.Fatal("expected an error")
+	}
+}

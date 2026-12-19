@@ -107,7 +107,7 @@ func idOrNull(id json.RawMessage) json.RawMessage {
 func reply(id json.RawMessage, result any) []byte {
 	b, err := json.Marshal(response{JSONRPC: "2.0", ID: id, Result: result})
 	if err != nil {
-		return fail(id, codeInvalidRequest, "encode result")
+		return fail(id, codeInternal, "encode result")
 	}
 	return b
 }

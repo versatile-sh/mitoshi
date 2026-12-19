@@ -3,8 +3,6 @@ import { readStored, writeStored } from '../app/persist'
 
 const KEY = 'mitoshi-nav-sections'
 
-const CLOSED_BY_DEFAULT: ReadonlySet<string> = new Set(['admin', 'recent'])
-
 type Stored = Readonly<Record<string, boolean>>
 
 const listeners = new Set<() => void>()
@@ -35,9 +33,9 @@ const subscribe = (cb: () => void) => {
 /** The stored open or closed choice of each collapsible sidebar section. */
 export const useSectionChoices = (): Stored => useSyncExternalStore(subscribe, () => cache)
 
-/** A section is open when it holds the active page, or when the saved choice (or its default) says so. */
+/** A section is open when it holds the active page, or when the saved choice says so; with no choice saved it is open. */
 export const isSectionOpen = (choices: Stored, id: string, activeSection: string | undefined): boolean =>
-  id === activeSection || (choices[id] ?? !CLOSED_BY_DEFAULT.has(id))
+  id === activeSection || (choices[id] ?? true)
 
 export const setSectionOpen = (id: string, open: boolean): void => {
   cache = { ...cache, [id]: open }

@@ -32,8 +32,6 @@ type diagSource interface {
 	Deliveries(ctx context.Context, from, to time.Time) ([]model.DeliveryIssue, error)
 }
 
-type rateLimited interface{ RateLimitReset() time.Time }
-
 func (s *Server) diagSource(repo string) (diagSource, bool) {
 	src := s.deps.Source
 	if m, ok := src.(sourceMux); ok {
@@ -70,7 +68,7 @@ func diagProblem(w http.ResponseWriter, r *http.Request, status int, code, title
 }
 
 func (s *Server) retryAfter(err error) int {
-	var rl rateLimited
+	var rl rateLimitError
 	if errors.As(err, &rl) {
 		if d := rl.RateLimitReset().Sub(s.now()); d > 0 {
 			return int(d.Seconds()) + 1
