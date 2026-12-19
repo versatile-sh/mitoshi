@@ -77,6 +77,7 @@ export const states: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/pipelines
     {
       id: `${tag}-help-drawer`,
       hash,
+      skipNarrow: true,
       setup: async (page: Page) => {
         await page.getByRole('button', { name: /^Help, setup guide/ }).click()
         await page.getByRole('dialog', { name: 'Help' }).waitFor()

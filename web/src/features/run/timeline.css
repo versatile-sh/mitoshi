@@ -229,7 +229,6 @@
 }
 .bar {
   display: flex;
-  gap: 1px;
   overflow: hidden;
   border-radius: var(--radius-bar);
   background: var(--line);
@@ -270,7 +269,10 @@
 }
 .seg {
   flex-basis: 0;
-  min-inline-size: 1px;
+  min-inline-size: 0;
+}
+.seg + .seg {
+  box-shadow: inset 1px 0 0 var(--line);
 }
 .bar-eta {
   border: 1px dashed var(--accent-line);

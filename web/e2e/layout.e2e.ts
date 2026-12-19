@@ -36,7 +36,7 @@ const seed = async (page: Page, theme: Theme, extra: Record<string, string> = {}
 }
 
 const settle = async (page: Page) => {
-  await page.locator('#content').waitFor({ state: 'attached' })
+  await page.locator('#content, .lg-page').first().waitFor({ state: 'attached' })
   await page.waitForLoadState('networkidle')
   await expect(page.locator('[aria-busy="true"]'))
     .toHaveCount(0, { timeout: 5_000 })
@@ -87,7 +87,7 @@ for (const theme of themes) {
           Boolean(c.narrowOnly) && width >= MID,
           'the navigation drawer exists only on narrow screens',
         )
-        test.skip(Boolean(c.skipNarrow) && width < MID, 'the control lives inside the navigation drawer')
+        test.skip(Boolean(c.skipNarrow) && width < MID, 'the control is hidden on narrow screens')
         const errors = track(page)
         await seed(page, theme, c.collapsed ? { 'mitoshi-sidebar': 'collapsed' } : {})
         await open(page, c.hash)

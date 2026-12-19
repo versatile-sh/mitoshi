@@ -14,13 +14,6 @@ export const allowlist: Allow[] = [
     reason: 'The assistant thread is the scroller of a drawer exactly as tall as the screen.',
   },
   {
-    file: 'src/features/diagnosis/diagnosis.css',
-    rule: 'negative-margin',
-    selector: '.fail-actions',
-    reason:
-      'Optical alignment of ghost buttons with the text above, inside the card padding; no sibling is covered.',
-  },
-  {
     file: 'src/features/help/help.css',
     rule: 'viewport-unit',
     selector: '.help',
