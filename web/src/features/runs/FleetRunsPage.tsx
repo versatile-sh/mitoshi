@@ -11,12 +11,11 @@ import { Button, Cell, ErrorState, Note, Page, SearchField, Segmented, Skeleton,
 import { scopeRuns } from '../fleet/derive'
 import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
-import { filterRuns, mergeRuns } from './filter'
+import { filterRuns, FLEET_KEY, mergeRuns } from './filter'
 import { RunsTable } from './RunsTable'
 import './runs.css'
 
 const MAX_IN_FLIGHT = 6
-const FLEET_KEY = 'fleet'
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
   { value: 'all', label: 'All' },
