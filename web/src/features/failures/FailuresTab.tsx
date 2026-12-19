@@ -34,6 +34,7 @@ export const FailuresTab = () => {
         title="Recent failures"
         info="Runs that failed or timed out, newest first, for the repositories, workflows and time range selected above."
         meta={first ? undefined : `${failures.length} of ${failedTotal}`}
+        metaReserve="00 of 00"
         data={failures.map((r) => ({
           repo: r.repo,
           run: r.id,
@@ -47,7 +48,7 @@ export const FailuresTab = () => {
         {isError && data === undefined ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : first ? (
-          <Skeleton lines={8} />
+          <Skeleton lines={LIMIT} />
         ) : failures.length === 0 ? (
           <GuidedEmpty
             title="No failures"
@@ -66,6 +67,7 @@ export const FailuresTab = () => {
         title="Diagnosis"
         info="The causes found in the logs of the most recent failing runs, grouped by kind and title. A cause that repeats across runs comes first."
         meta={diagnosis.isLoading || diagnosis.runs === 0 ? undefined : `from ${diagnosis.runs} runs`}
+        metaReserve={diagnosis.isLoading ? 'from 00 runs' : undefined}
         data={causes.map((c) => ({
           kind: c.kind,
           title: c.title,
