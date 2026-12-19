@@ -9,28 +9,35 @@ const SEARCH = 'Search or jump to'
 
 type Props = { expanded: boolean; onNavigate?: () => void }
 
-/** The open repository; a click opens the command palette on the repositories. Nothing renders without an open repository. */
+/** The repository in work, always shown: the one in the address, else the last one used, else a prompt to pick; a click opens the command palette on the repositories. */
 export const RepoSwitcher = ({ expanded, onNavigate }: Props) => {
   const dispatch = useAppDispatch()
   const remembered = useAppSelector((s) => s.ui.repo)
   const route = useRoute(remembered)
-  const current = repoOf(route) ?? ''
-  if (!current) return null
+  const current = repoOf(route) || remembered
   return (
     <button
       type="button"
-      className="popover-trigger switcher-btn"
-      aria-label={`Switch repository, open: ${current}`}
+      className="popover-trigger switcher-btn repo-pin"
+      aria-label={current ? `Switch repository, open: ${current}` : 'Pick a repository'}
       aria-haspopup="dialog"
+      title={current || undefined}
       onClick={() => {
         onNavigate?.()
         dispatch(openRepoPalette())
       }}
     >
-      <RepoMark repo={current} />
+      {current ? (
+        <RepoMark repo={current} />
+      ) : (
+        <span className="avatar avatar-md" aria-hidden>
+          <Icon name="repo" size={14} />
+        </span>
+      )}
       <span className="switcher-name" aria-hidden={!expanded}>
-        <RepoName repo={current} />
+        {current ? <RepoName repo={current} /> : <span className="muted">Pick a repository</span>}
       </span>
+      <Icon name="chevron-down" size={12} />
     </button>
   )
 }

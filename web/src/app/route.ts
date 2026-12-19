@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
-import { readStored, writeStored } from './persist'
+import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
 
@@ -264,11 +264,9 @@ export const repoOf = (r: Route): string | null => ('repo' in r ? r.repo : null)
 
 export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
 
-const LAST_REPO = 'mitoshi-repo'
-
 const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations'])
 
-let lastRepo = readStored(LAST_REPO) ?? ''
+let lastRepo = readStored(LAST_REPO_KEY) ?? ''
 
 const settle = (): void => {
   const hash = location.hash
@@ -277,7 +275,7 @@ const settle = (): void => {
   const repo = repoOf(route)
   if (repo && repo !== lastRepo) {
     lastRepo = repo
-    writeStored(LAST_REPO, repo)
+    writeStored(LAST_REPO_KEY, repo)
   }
   const next = href(route)
   if (legacyHeads.has(head) && next !== hash)
