@@ -24,7 +24,7 @@
   <a href="docs/README.md">Docs</a>
 </p>
 
-Mitoshi (見通し, Japanese for visibility and foresight) lets you see every GitHub Actions run, before it ends. It is a live x-ray of runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on.
+Mitoshi lets you see every GitHub Actions run, before it ends. It is a live x-ray of runs for developers and the agents that work with them: every run, job and step with its share of the job, the CPU, memory and disk each step used, where the runner saturated, how well shards are balanced, whether a step got better or worse against its history, and findings an AI agent can act on. With the sampler in the job, it also shows the test function running right now with its own timer, and ranks the slowest and flakiest tests over many runs.
 
 **Status: there is no published release yet.** Every path below works from source today; the installer and the action switch to release archives, with checksums and provenance, the day a tag exists.
 
@@ -143,7 +143,7 @@ The packages and their boundaries are in [docs/CONTRACT.md](docs/CONTRACT.md).
 |---|---|---|
 | **Low-profile polling** | `serve`, `watch` | Polls the GitHub API at the pace GitHub allows. Needs nothing in your workflows |
 | **Expert, in-job sampler** | `sample` | Runs inside a job and adds CPU, memory, disk and pressure per step, saturation and the live progress of supported test runners |
-| **Team server** | `server` | Webhooks, a GitHub App, memory, local-file or Postgres storage, SSO, OIDC sample ingest and an audit log |
+| **Team server** | `server` | Webhooks, a GitHub App, memory, local-file or Postgres storage, GitHub sign-in limited to your organizations, SSO and SCIM provisioning, OIDC sample ingest, an audit log, and `mitoshi backup` and `mitoshi restore` |
 
 <a id="hotplug"></a>
 
