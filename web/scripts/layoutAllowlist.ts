@@ -265,19 +265,6 @@ export const allowlist: Allow[] = [
   {
     file: 'src/ui/sdk/sdk.css',
     rule: 'min-height-zero',
-    selector:
-      "[data-slot='popover-content'] :is([data-slot='command'], [data-slot='pick']):has([data-slot='command-list'])",
-    reason: 'The command wrapper shrinks to the available popover height so the search field stays visible.',
-  },
-  {
-    file: 'src/ui/sdk/sdk.css',
-    rule: 'min-height-zero',
-    selector: "[data-slot='popover-content'] [data-slot='command-list']",
-    reason: 'The list scrolls within the space left below the search field in a height-limited popover.',
-  },
-  {
-    file: 'src/ui/sdk/sdk.css',
-    rule: 'min-height-zero',
     selector: "[data-slot='sheet-body']",
     reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
   },

@@ -60,14 +60,14 @@ export const navSections: NavSection[] = [
       },
       {
         id: 'runs',
-        label: 'Pipelines',
+        label: 'Runs',
         description: 'Workflow runs of every followed repository, newest first, with jobs and steps.',
         icon: 'workflow',
       },
       {
         id: 'local',
         label: 'Local runs',
-        description: 'Commands you ran on this machine, measured like any other pipeline.',
+        description: 'Commands you ran on this machine, measured like any other run.',
         icon: 'terminal',
       },
     ],
@@ -151,7 +151,7 @@ export const navItem = (id: NavId): NavItem | undefined => allNavItems.find((i) 
 
 const tabNav: Record<RepoTab, NavId> = {
   overview: 'repos',
-  pipelines: 'runs',
+  runs: 'runs',
   prs: 'prs',
   insights: 'insights',
   failures: 'failures',

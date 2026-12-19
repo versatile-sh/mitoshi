@@ -73,7 +73,7 @@ An **admin** can quarantine a test with a reason. Its failures are then reported
 
 ## Repository scope and fleet scope
 
-Every page follows the repositories chosen in the top bar of the [portal](03-the-portal.md). Choosing one repository is **repository scope**: pipelines, pull requests and findings of that repository. Choosing several, or all, is **fleet scope**: the same pages across every followed repository, with the Repositories page ranking them by health.
+Every page follows the repositories chosen in the top bar of the [portal](03-the-portal.md). Choosing one repository is **repository scope**: runs, pull requests and findings of that repository. Choosing several, or all, is **fleet scope**: the same pages across every followed repository, with the Repositories page ranking them by health.
 
 The fleet is the set of repositories one Mitoshi follows. `serve` follows the `--repo` flags you pass and can add more while it runs, up to 200. The team server follows the repositories of its configuration, and its access policy decides which of them a person may see ([authorization model](../AUTHZ.md)).
 

@@ -68,7 +68,7 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
               const favourite = favourites.some((f) => f.toLowerCase() === r.toLowerCase())
               return (
                 <li key={r}>
-                  <ClipLink className="mono st-repo" to={href({ name: 'runs', repo: r })} tip={r}>
+                  <ClipLink className="mono st-repo row-link" to={href({ name: 'runs', repo: r })} tip={r}>
                     {r}
                   </ClipLink>
                   <Button

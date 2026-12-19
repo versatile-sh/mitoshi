@@ -23,9 +23,10 @@ import {
   failureLogJob,
   paneOf,
   resolveTab,
+  runTabLabel,
   withJob,
   withPane,
-  withPipelineJob,
+  withGraphJob,
   withTab,
   type RunRoute,
   type RunTab,
@@ -58,7 +59,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                 title="This run could not be loaded"
                 why="It may be private to you, deleted, or the link is wrong."
                 action={routeAction(
-                  { name: 'repo', repo: route.repo, tab: 'pipelines' },
+                  { name: 'repo', repo: route.repo, tab: 'runs' },
                   'Open the repository runs',
                 )}
               />
@@ -88,7 +89,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
   const openJob = (id: number) => go(withJob(route, id))
   const picked = route.job === undefined ? undefined : all.find((j) => j.id === route.job)
-  const pick = (id: number | undefined) => replaceHash(href(withPipelineJob(route, id)))
+  const pick = (id: number | undefined) => replaceHash(href(withGraphJob(route, id)))
   const togglePick = (id: number) => pick(id === picked?.id ? undefined : id)
   const closePick = (e: KeyboardEvent<HTMLElement>) => {
     if (e.key !== 'Escape' || !picked || isModalOpen()) return
@@ -99,12 +100,12 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   }
 
   const tabs: TabItem<RunTab>[] = [
-    { value: 'summary', label: 'Summary' },
-    { value: 'pipeline', label: 'Pipeline' },
-    { value: 'jobs', label: 'Jobs', count: all.length },
-    { value: 'insights', label: 'Insights', count: findings.length },
-    { value: 'failures', label: 'Failures', count: failures.length },
-    ...(sets.length > 0 ? [{ value: 'shards' as const, label: 'Shards', count: unbalanced }] : []),
+    { value: 'summary', label: runTabLabel.summary },
+    { value: 'graph', label: runTabLabel.graph },
+    { value: 'jobs', label: runTabLabel.jobs, count: all.length },
+    { value: 'insights', label: runTabLabel.insights, count: findings.length },
+    { value: 'failures', label: runTabLabel.failures, count: failures.length },
+    ...(sets.length > 0 ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }] : []),
   ]
 
   const logJob = failureLogJob(
@@ -116,9 +117,9 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
 
   const pane = (() => {
     switch (tab) {
-      case 'pipeline':
+      case 'graph':
         return (
-          <div className={`pane pane-pipeline${picked ? ' has-detail' : ''}`} onKeyDown={closePick}>
+          <div className={`pane pane-graph${picked ? ' has-detail' : ''}`} onKeyDown={closePick}>
             <Timeline
               view={view}
               drift={d}

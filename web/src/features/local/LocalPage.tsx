@@ -76,7 +76,7 @@ const Commands = ({ groups }: { groups: CommandGroup[] }) => {
           <tr key={g.name}>
             <td className="lc-name">
               <RouteLink
-                className="dt-name"
+                className="dt-name row-link"
                 to={href({
                   name: 'run',
                   repo: g.latest.repo,

@@ -17,7 +17,7 @@ import {
   useFirstLoad,
 } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
-import { recentFailures, slowestPipelines } from '../fleet/derive'
+import { recentFailures, slowestWorkflows } from '../fleet/derive'
 import { NothingInRange } from '../onboarding/empty'
 import { FLEET_KEY } from '../runs/filter'
 import { Age } from './Age'
@@ -26,7 +26,7 @@ const LIMIT = 6
 
 const RunLink = ({ run }: { run: RunSummary }) => (
   <ClipLink
-    className="hm-name"
+    className="hm-name row-link"
     tip={run.title || run.workflow}
     to={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
   >
@@ -109,18 +109,18 @@ export const RecentFailures = () => {
   )
 }
 
-export const SlowestPipelines = () => {
+export const SlowestWorkflows = () => {
   const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
   const first = useFirstLoad(isLoading, data !== undefined)
-  const slow = slowestPipelines(runs, LIMIT)
+  const slow = slowestWorkflows(runs, LIMIT)
   return (
     <Cell
-      id="slowest-pipelines"
+      id="slowest-workflows"
       body="list"
       stale={isError && data !== undefined}
-      title="Slowest pipelines"
+      title="Slowest workflows"
       info="Workflows ranked by the median duration of their finished runs in the selected range."
-      actions={<RouteLink to={href({ name: 'runs' })}>All pipelines</RouteLink>}
+      actions={<RouteLink to={href({ name: 'runs' })}>All runs</RouteLink>}
       data={slow.map((p) => ({
         repo: p.repo,
         workflow: p.workflow,
@@ -136,13 +136,13 @@ export const SlowestPipelines = () => {
       ) : slow.length === 0 ? (
         <NothingInRange
           title="No finished runs in this range"
-          why={`${plural(runs.length, 'run')} in this time range, none finished. Pipelines are ranked once a run completes.`}
+          why={`${plural(runs.length, 'run')} in this time range, none finished. Workflows are ranked once a run completes.`}
         />
       ) : (
-        <Table className="hm-table" label="Slowest pipelines">
+        <Table className="hm-table" label="Slowest workflows">
           <thead>
             <tr>
-              <Th>Pipeline</Th>
+              <Th>Workflow</Th>
               <Th num className="hm-w-count hm-opt">
                 Runs
               </Th>
@@ -157,11 +157,11 @@ export const SlowestPipelines = () => {
           <tbody>
             {slow.map((p) => (
               <tr key={`${p.repo}/${p.workflow}`}>
-                <Td label="Pipeline">
+                <Td label="Workflow">
                   <span className="dt-cell">
                     <Icon name="workflow" size={14} />
                     <ClipLink
-                      className="hm-name"
+                      className="hm-name row-link"
                       tip={`${p.repo} · ${p.workflow}`}
                       to={href({ name: 'repo', repo: p.repo, tab: 'trends' })}
                     >

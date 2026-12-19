@@ -57,7 +57,7 @@ describe('RepoSummary compact', () => {
 
   it('names the repository in a clipped link and never in a native title', () => {
     const html = row(card())
-    expect(html).toContain('class="route-link clip hm-name hm-strong"')
+    expect(html).toContain('class="route-link clip hm-name hm-strong row-link"')
     expect(html).not.toContain('title="')
   })
 
@@ -87,7 +87,7 @@ describe('RepoSummary compact', () => {
 describe('RepoSummary row', () => {
   it('names the repository in a clipped link and never in a native title', () => {
     const html = render(card(), 'row')
-    expect(html).toContain('class="route-link clip rp-repo"')
+    expect(html).toContain('class="route-link clip rp-repo row-link"')
     expect(html).not.toContain('title="acme/pipelines"')
   })
 

@@ -228,7 +228,7 @@ const PrsPanel = ({ spec }: PanelProps) => {
         <ul className="repo-pr-list">
           {withPrs.map((r) => (
             <li key={r.repo}>
-              <RouteLink className="mono" to={href({ name: 'repo', repo: r.repo, tab: 'prs' })}>
+              <RouteLink className="mono row-link" to={href({ name: 'repo', repo: r.repo, tab: 'prs' })}>
                 {r.repo}
               </RouteLink>
               <span className="mono muted">{r.open_prs} open</span>
@@ -257,7 +257,7 @@ const RunsPanel = ({ spec }: PanelProps) => {
       title="Recent runs"
       meta={repo}
       actions={
-        repo ? <RouteLink to={href({ name: 'repo', repo, tab: 'pipelines' })}>All</RouteLink> : undefined
+        repo ? <RouteLink to={href({ name: 'repo', repo, tab: 'runs' })}>All</RouteLink> : undefined
       }
     >
       {!repo || first ? (

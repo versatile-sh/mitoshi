@@ -1,0 +1,185 @@
+{
+  "labels": [
+    {
+      "label": "ubuntu-latest",
+      "kind": "github-hosted",
+      "jobs": 118,
+      "wait_p50_s": 6,
+      "wait_p95_s": 41,
+      "wait_max_s": 118,
+      "exec_p50_s": 214,
+      "exec_p95_s": 1260
+    },
+    {
+      "label": "macos-14",
+      "kind": "github-hosted",
+      "jobs": 22,
+      "wait_p50_s": 18,
+      "wait_p95_s": 96,
+      "wait_max_s": 240,
+      "exec_p50_s": 540,
+      "exec_p95_s": 1710
+    },
+    {
+      "label": "windows-latest",
+      "kind": "github-hosted",
+      "jobs": 21,
+      "wait_p50_s": 11,
+      "wait_p95_s": 63,
+      "wait_max_s": 150,
+      "exec_p50_s": 480,
+      "exec_p95_s": 1530
+    }
+  ],
+  "repos": [
+    {
+      "repo": "versatile-sh/vtc",
+      "jobs": 161,
+      "wait_p50_s": 8,
+      "wait_p95_s": 58,
+      "wait_max_s": 240
+    }
+  ],
+  "saturation": {
+    "since": "2026-12-18T22:00:00Z",
+    "until": "2026-12-19T22:00:00Z",
+    "bucket_s": 3600,
+    "series": [
+      {
+        "label": "ubuntu-latest",
+        "kind": "github-hosted",
+        "peak_running": 7,
+        "peak_waiting": 2,
+        "running": [
+          2,
+          3,
+          5,
+          6,
+          7,
+          5,
+          6,
+          6,
+          6,
+          6,
+          3,
+          3,
+          2,
+          2,
+          2,
+          -1,
+          0,
+          0,
+          1,
+          2,
+          0,
+          2,
+          3,
+          5
+        ],
+        "waiting": [
+          0,
+          1,
+          2,
+          2,
+          1,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          2,
+          1,
+          1,
+          2,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "runners_online": null,
+        "runners_busy": null
+      },
+      {
+        "label": "macos-14",
+        "kind": "github-hosted",
+        "peak_running": 3,
+        "peak_waiting": 2,
+        "running": [
+          1,
+          2,
+          3,
+          2,
+          3,
+          3,
+          2,
+          3,
+          3,
+          2,
+          2,
+          2,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "waiting": [
+          0,
+          0,
+          1,
+          1,
+          1,
+          2,
+          0,
+          0,
+          0,
+          1,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          1,
+          1,
+          2
+        ],
+        "runners_online": null,
+        "runners_busy": null
+      }
+    ],
+    "runners_online": null
+  },
+  "skipped": {
+    "unstarted": 0,
+    "invalid": 0
+  },
+  "runners": {
+    "read": 0,
+    "unavailable": 0
+  },
+  "coverage": {
+    "runs_considered": 12,
+    "runs_analysed": 12,
+    "runs_failed": 0,
+    "truncated": false
+  }
+}

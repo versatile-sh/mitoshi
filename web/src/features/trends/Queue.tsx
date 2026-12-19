@@ -166,7 +166,7 @@ export const Queue = ({ repo }: { repo: string }) => {
   if (isError && data === undefined)
     return (
       <div className="tr-grid">
-        <Cell id="trends-queue-error" title="Queue time" span="full" size="s">
+        <Cell id="trends-queue-error" title="Queue time" span="full">
           <div className="tr-slot">
             <ErrorState error={error} onRetry={() => void refetch()} />
           </div>

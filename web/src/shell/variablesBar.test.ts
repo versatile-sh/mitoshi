@@ -29,6 +29,6 @@ describe('repo header variables', () => {
   })
 
   it('shows the chips only on the tabs that read them', () => {
-    expect(repoTabs.filter(readsVariables)).toEqual(['pipelines', 'insights', 'failures', 'logs', 'trends'])
+    expect(repoTabs.filter(readsVariables)).toEqual(['runs', 'insights', 'failures', 'logs', 'trends'])
   })
 })

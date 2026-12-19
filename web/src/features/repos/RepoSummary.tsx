@@ -209,7 +209,7 @@ const Row = ({ card }: { card: RepoCardData }) => (
           <HealthDot health={card.health} />
         </span>
         <ClipLink
-          className="rp-repo"
+          className="rp-repo row-link"
           tip={card.repo}
           to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
         >
@@ -271,7 +271,7 @@ const CompactRow = ({ card }: { card: RepoCardData }) => {
           </span>
           <HealthDot health={card.health} />
           <ClipLink
-            className="hm-name hm-strong"
+            className="hm-name hm-strong row-link"
             tip={card.repo}
             to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
           >

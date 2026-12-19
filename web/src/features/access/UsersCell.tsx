@@ -1,4 +1,5 @@
-import { Badge, Button, Cell, ErrorState, Table } from '../../ui'
+import { useConfig } from '../../app/config'
+import { Badge, Button, Cell, ErrorState, Table, Tip } from '../../ui'
 import { useRevokeSessionsMutation } from './api'
 import type { UserRow } from './types'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
@@ -10,6 +11,7 @@ const since = (iso: string): string => (iso ? iso.slice(0, 16).replace('T', ' ')
 /** People with a live session, the role their bindings resolved to and why; an admin can end a session. */
 export const UsersCell = ({ users }: { users: UserRow[] }) => {
   const [revoke, { isLoading, isError, error }] = useRevokeSessionsMutation()
+  const demo = useConfig().mode === 'demo'
   return (
     <Cell
       id="access-users"
@@ -70,13 +72,24 @@ export const UsersCell = ({ users }: { users: UserRow[] }) => {
                 </td>
                 <td className="mono ac-nowrap">{since(u.since)}</td>
                 <td>
-                  <Button
-                    variant="ghost"
-                    icon="x-circle"
-                    disabled={isLoading}
-                    aria-label={`End sessions of ${who(u)}`}
-                    onClick={() => void revoke(u.login ? { login: u.login } : { sub: u.sub })}
-                  />
+                  {demo ? (
+                    <Tip tip="The demo is read only: run mitoshi serve to end a session.">
+                      <Button
+                        variant="ghost"
+                        icon="x-circle"
+                        disabled
+                        aria-label={`End sessions of ${who(u)}`}
+                      />
+                    </Tip>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      icon="x-circle"
+                      disabled={isLoading}
+                      aria-label={`End sessions of ${who(u)}`}
+                      onClick={() => void revoke(u.login ? { login: u.login } : { sub: u.sub })}
+                    />
+                  )}
                 </td>
               </tr>
             ))}

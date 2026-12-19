@@ -49,7 +49,7 @@ const AccountEditor = ({
   const set = (patch: Partial<AccountForm>) => setForm((f) => ({ ...f, ...patch }))
   return (
     <form
-      className="tk-form"
+      className="tk-form fill-grid"
       onSubmit={(e) => {
         e.preventDefault()
         if (problem === '' && !busy) void onSave(form).then((ok) => ok && setForm(emptyAccount(form.role)))

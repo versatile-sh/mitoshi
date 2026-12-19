@@ -16,9 +16,9 @@ const clickTab = (name: string) => async (page: Page) => {
 
 const settingsTabs = ['General', 'Detectors', 'Display', 'Data', 'Tokens & connection']
 
-const runTabs = ['summary', 'pipeline', 'jobs', 'insights', 'failures', 'shards']
+const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards']
 
-const repoTabs = ['overview', 'pipelines', 'prs', 'insights', 'failures', 'logs', 'trends']
+const repoTabs = ['overview', 'runs', 'prs', 'insights', 'failures', 'logs', 'trends']
 
 export const pages: PageCase[] = [
   { id: 'fleet-home', hash: '#/' },
@@ -71,7 +71,7 @@ const openDropdown = (name: string) => async (page: Page) => {
   await trigger.click()
 }
 
-export const states: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/pipelines`].flatMap((hash, i) => {
+export const states: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/runs`].flatMap((hash, i) => {
   const tag = ['fleet', 'run', 'repo'][i] ?? 'page'
   return [
     { id: `${tag}-sidebar-collapsed`, hash, wideOnly: true, collapsed: true },

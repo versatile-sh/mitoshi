@@ -191,7 +191,7 @@ Rows and panels:
 | Queue and capacity | runs in flight by state, queue time p50 and p95, queued runs now |
 | Cost and quota | cost by repository, GitHub quota per identity |
 
-Annotations mark when REG001 (a duration regression finding) fired and when a default branch turned red. Data links on the series and tables open the matching Mitoshi page (fleet, pipelines, pull requests or trends of the repository) with the dashboard time range, `var-workflow` and `var-ref`, and never a run id: the series have none, and Mitoshi is where a single run is read.
+Annotations mark when REG001 (a duration regression finding) fired and when a default branch turned red. Data links on the series and tables open the matching Mitoshi page (fleet, runs, pull requests or trends of the repository) with the dashboard time range, `var-workflow` and `var-ref`, and never a run id: the series have none, and Mitoshi is where a single run is read.
 
 When the series arrive through OTLP into Mimir or Grafana Cloud, names and labels are the same as in the Prometheus table, so the same dashboard works.
 

@@ -1,6 +1,6 @@
 # The portal
 
-The dashboard served by `serve`, `watch` and `server`. Navigation is on the left; press `?` for shortcuts and `ctrl+k` (or `cmd+k`) for the command palette. Chords: `g` then `o` Home, `r` Pipelines, `p` PRs, `R` Repositories, `i` Insights, `f` Failures, `l` Logs, `t` Trends, `m` Local runs, `s` Settings; `/` search, `[` sidebar, `a` the AI assistant when the operator turned it on (see [the AI assistant](18-ai-assistant.md)).
+The dashboard served by `serve`, `watch` and `server`. Navigation is on the left; press `?` for shortcuts and `ctrl+k` (or `cmd+k`) for the command palette. Chords: `g` then `o` Home, `r` Runs, `p` PRs, `R` Repositories, `i` Insights, `f` Failures, `l` Logs, `t` Trends, `m` Local runs, `s` Settings; `/` search, `[` sidebar, `a` the AI assistant when the operator turned it on (see [the AI assistant](18-ai-assistant.md)).
 
 Every page follows the repositories, time range and variables chosen in the top bar. Text that comes from CI (step names, titles, log lines) is shown escaped.
 
@@ -14,7 +14,7 @@ The filters sit in the header row of the page, above the content, which scrolls 
 | **Workflow**, **Branch**, **Event**, **Actor** | The values found in the runs shown | `var-workflow`, `var-branch`, `var-event`, `var-actor` |
 | **Branch type** | **Default branch** (the default branch of the repository, and scheduled runs), **Pull request** (pull request and merge queue events) or **Other** | `var-ref` with `default`, `pr` or `other` |
 
-Branch type follows the `ref_class` the server puts on each run. A run cached before the server knew it is classified in the browser by the same rule, and where the default branch is not known, `main`, `master` and `trunk` count as the default branch. Home, Pipelines, Failures and Trends follow it; pages whose rows carry no branch or event (Insights, Logs) leave it out. The time range and every variable live in the address, so a copied link reopens the same view.
+Branch type follows the `ref_class` the server puts on each run. A run cached before the server knew it is classified in the browser by the same rule, and where the default branch is not known, `main`, `master` and `trunk` count as the default branch. Home, Runs, Failures and Trends follow it; pages whose rows carry no branch or event (Insights, Logs) leave it out. The time range and every variable live in the address, so a copied link reopens the same view.
 
 **Saved views** keep a set of filters and a time range under a name. The **Views** button next to the filters lists them: pick one to apply it, copy its link, delete it, or save what is set now. A view holds the filters of the page it was saved on (the repository only on fleet pages) and its time range. A name is 1 to 40 characters and unique, and a browser keeps at most 20 views. Views are stored in this browser only; to share one, copy its link.
 
@@ -36,19 +36,19 @@ The empty panels of first use say why they are empty and give the one command or
 | Page | What it shows |
 |---|---|
 | **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; an attention list; panels you configure under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)) |
-| **Pipelines** | Workflow runs of one repository, live, newest first, with duration and a trend against earlier runs, jobs done and findings |
+| **Runs** | Workflow runs of every followed repository, or of one repository from its Runs tab, live, newest first, with duration and a trend against earlier runs, jobs done and findings |
 | **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, top findings and failing checks. Disabled by `features.prs: false` |
 | **Repositories** | Followed repositories, worst health first: success rate over 7 days, median duration and how it moved against the week before |
 | **Local runs** | Commands recorded with [`mitoshi run`](05-local-runs.md) |
 
 ## A run
 
-Open a run from Pipelines. The header shows title, workflow, branch, elapsed time and ETA. Tabs:
+Open a run from Runs. The header shows title, workflow, branch, elapsed time and ETA. Tabs:
 
 | Tab | Content |
 |---|---|
 | **Summary** | Stat panels: wall time, queue, runner time and billed minutes (hosted list price, rounded up per job); with samples, CPU average and p95, memory peak, disk I/O wait and pressure; the job list; the top insights, worst first, each with now, ideal and the action. A button copies the analysis as JSON for an AI assistant |
-| **Pipeline** | A timeline of the jobs on one shared time axis. Each bar is a job coloured by what its steps did (the legend names every colour), a red ring marks a failure, a hatched bar was cancelled, the black-outlined bars are the critical path that sets when the run ends, and the queue is a number beside the job or, with `Include queue`, a grey segment before the bar. Matrix jobs fold into one row that opens to its shards, a job opens to its steps, and a running job's bar grows live. Hover or focus a row to read its run, queue and share in place; click a bar, or press `Enter` on a row, to open the job detail with wall, queue, CPU, memory, steps, logs and findings. `↑` `↓` move between rows, `→` and `←` open and close, `Esc` closes the detail. The selected job and the open groups are in the address |
+| **Job graph** | A timeline of the jobs on one shared time axis. Each bar is a job coloured by what its steps did (the legend names every colour), a red ring marks a failure, a hatched bar was cancelled, the black-outlined bars are the critical path that sets when the run ends, and the queue is a number beside the job or, with `Include queue`, a grey segment before the bar. Matrix jobs fold into one row that opens to its shards, a job opens to its steps, and a running job's bar grows live. Hover or focus a row to read its run, queue and share in place; click a bar, or press `Enter` on a row, to open the job detail with wall, queue, CPU, memory, steps, logs and findings. `↑` `↓` move between rows, `→` and `←` open and close, `Esc` closes the detail. The selected job and the open groups are in the address |
 | **Jobs** | The job list on the left; on the right the steps with duration, percent of the job, progress, trend delta against history, saturation tag and, with samples, the footprint per step |
 | **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |

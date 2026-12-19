@@ -236,7 +236,7 @@ export const LogHitsView = ({ data }: { data: LogHitsResult }) =>
                 {clock(l.t)}
               </time>
               <RouteLink
-                className="genui-log-where"
+                className="genui-log-where row-link"
                 to={runHref(
                   { repo: l.repo, id: l.run_id, attempt: l.attempt },
                   l.job_id === undefined ? {} : { job: l.job_id, pane: 'logs' },
@@ -290,6 +290,7 @@ export const PrChecksView = ({ data }: { data: PrChecksResult }) => {
                     c.name
                   ) : (
                     <RouteLink
+                      className="row-link"
                       to={runHref(
                         { repo: pr.repo, id: c.run_id, attempt: 0 },
                         c.job_id === undefined ? {} : { job: c.job_id },

@@ -4,6 +4,16 @@ import { isFailed } from './derive'
 
 export type { RunTab } from '../../app/route'
 
+/** The tab names of a run page; none may reuse the name of a page that lists runs. */
+export const runTabLabel: Record<RunTab, string> = {
+  summary: 'Summary',
+  graph: 'Job graph',
+  jobs: 'Jobs',
+  insights: 'Insights',
+  failures: 'Failures',
+  shards: 'Shards',
+}
+
 export type RunRoute = Extract<Route, { name: 'run' }>
 
 type RunId = Pick<RunRoute, 'repo' | 'id' | 'attempt'>
@@ -42,9 +52,9 @@ export const withTab = (r: RunRoute, tab: RunTab, onScreen?: number): RunRoute =
 export const withJob = (r: RunRoute, job: number, pane?: JobPane): RunRoute =>
   build(r, { tab: 'jobs', job, pane })
 
-/** Picks a job on the Pipeline tab, or clears the pick with no job; the matrix groups the reader opened or shut stay as they were. */
-export const withPipelineJob = (r: RunRoute, job: number | undefined): RunRoute => ({
-  ...build(r, { tab: 'pipeline', job }),
+/** Picks a job on the Job graph tab, or clears the pick with no job; the matrix groups the reader opened or shut stay as they were. */
+export const withGraphJob = (r: RunRoute, job: number | undefined): RunRoute => ({
+  ...build(r, { tab: 'graph', job }),
   ...groupsOf(r),
 })
 

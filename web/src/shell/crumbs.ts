@@ -21,7 +21,7 @@ const repoCrumb = (repo: string): Crumb => {
 
 const FLEET_ROUTES: ReadonlySet<Route['name']> = new Set(['overview', 'repos', 'repo', 'run', 'pr', 'local'])
 
-export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => {
+const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
   const ws: Crumb = {
     key: 'ws',
     label: FLEET_ROUTES.has(route.name) ? 'Fleet' : ctx.workspace,
@@ -91,3 +91,11 @@ export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => {
     }
   }
 }
+
+const withoutSelfLink = (crumbs: Crumb[], route: Route): Crumb[] => {
+  const here = href(route)
+  return crumbs.map(({ href: to, ...rest }) => (to === undefined || to === here ? rest : { ...rest, href: to }))
+}
+
+/** The breadcrumbs of a route; a crumb that would link to the page already open carries no link. */
+export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => withoutSelfLink(buildCrumbs(route, ctx), route)

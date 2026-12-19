@@ -254,6 +254,10 @@
   list-style: none;
   grid-template-columns: minmax(0, 1fr);
 }
+.pr-finding,
+.pr-failing-row {
+  position: relative;
+}
 .pr-finding {
   display: grid;
   gap: var(--space-1);

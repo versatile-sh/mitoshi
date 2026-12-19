@@ -97,7 +97,10 @@ const History = ({ test, onClose }: { test: FlakyTest; onClose: () => void }) =>
                   {data.observations.map((o) => (
                     <tr key={`${o.run_id}-${o.attempt}`}>
                       <Td>
-                        <RouteLink to={runHref({ repo: test.repo, id: o.run_id, attempt: o.attempt })}>
+                        <RouteLink
+                          className="row-link"
+                          to={runHref({ repo: test.repo, id: o.run_id, attempt: o.attempt })}
+                        >
                           #{o.run_id}
                         </RouteLink>
                         <span className="muted"> {o.workflow}</span>

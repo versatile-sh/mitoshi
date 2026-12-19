@@ -8,7 +8,7 @@ import {
   rateTone,
   recentFailures,
   scopeRuns,
-  slowestPipelines,
+  slowestWorkflows,
   totalsOf,
 } from './derive'
 
@@ -59,7 +59,7 @@ describe('recentFailures', () => {
   })
 })
 
-describe('slowestPipelines', () => {
+describe('slowestWorkflows', () => {
   it('ranks workflows by median duration and ignores running runs', () => {
     const runs = [
       run({ id: 1, workflow: 'ci', duration_s: 300 }),
@@ -67,7 +67,7 @@ describe('slowestPipelines', () => {
       run({ id: 3, workflow: 'lint', duration_s: 40 }),
       run({ id: 4, workflow: 'ci', status: 'in_progress', conclusion: '', duration_s: 9000 }),
     ]
-    const stats = slowestPipelines(runs, 5)
+    const stats = slowestWorkflows(runs, 5)
     expect(stats.map((s) => s.workflow)).toEqual(['ci', 'lint'])
     expect(stats[0]?.runs).toBe(2)
     expect(stats[0]?.p50_s).toBe(300)

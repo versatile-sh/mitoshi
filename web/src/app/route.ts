@@ -4,13 +4,13 @@ import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
 
-export const runTabs = ['summary', 'pipeline', 'jobs', 'insights', 'failures', 'shards'] as const
+export const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards'] as const
 export type RunTab = (typeof runTabs)[number]
 
 export const jobPanes = ['steps', 'logs'] as const
 export type JobPane = (typeof jobPanes)[number]
 
-/** Pipeline selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
+/** Job graph selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
   tab?: RunTab
   pane?: JobPane
@@ -43,7 +43,7 @@ export const integrationKeys = ['mcp', 'clients', 'tools', 'github', 'sources', 
 /** The integration whose detail sheet is open, kept in the hash query of the integrations page as `open`. */
 export type IntegrationKey = (typeof integrationKeys)[number]
 
-export const repoTabs = ['overview', 'pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const
+export const repoTabs = ['overview', 'runs', 'prs', 'insights', 'failures', 'logs', 'trends'] as const
 export type RepoTab = (typeof repoTabs)[number]
 
 export const alertingTabs = ['rules', 'sinks', 'thresholds'] as const
@@ -128,13 +128,16 @@ const scoped = (repo: string, tab: RepoTab, state: PrFilter | null = null): Rout
 const names = (values: string[]): string[] => values.filter(Boolean)
 
 const tabAliases: Record<string, RepoTab> = {
-  runs: 'pipelines',
+  runs: 'runs',
+  pipelines: 'runs',
   prs: 'prs',
   insights: 'insights',
   failures: 'failures',
   logs: 'logs',
   trends: 'trends',
 }
+
+const runTabParam = (v: string | null): string | null => (v === 'pipeline' ? 'graph' : v)
 
 const isPickTab = (v: string): v is PickTab => pickTabs.some((t) => t === v)
 
@@ -148,7 +151,7 @@ const parseHash = (hash: string): Route => {
     const job = positive(query.get('job'))
     const step = positive(query.get('step'))
     const line = positive(query.get('line'))
-    const tab = oneOf(runTabs, query.get('tab'))
+    const tab = oneOf(runTabs, runTabParam(query.get('tab')))
     const pane = oneOf(jobPanes, query.get('pane'))
     const open = names(query.getAll('open'))
     const shut = names(query.getAll('shut'))
@@ -173,7 +176,7 @@ const parseHash = (hash: string): Route => {
   }
   if (head === 'r') {
     if (parts.length < 3) return { name: 'repos' }
-    const tab = parts[3]
+    const tab = parts[3] === 'pipelines' ? 'runs' : parts[3]
     const repoTab = isRepoTab(tab) ? tab : 'overview'
     return scoped(
       `${parts[1]}/${parts[2]}`,
@@ -187,7 +190,7 @@ const parseHash = (hash: string): Route => {
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
   if (head === 'profile')
     return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
-  if (head === 'pipelines' || (head === 'runs' && parts.length < 3)) return { name: 'runs' }
+  if ((head === 'pipelines' || head === 'runs') && parts.length < 3) return { name: 'runs' }
   if (alias && parts.length >= 3) return scoped(`${parts[1]}/${parts[2]}`, alias)
   if (isPickTab(head)) return { name: 'pick', tab: head }
   if (head === 'pr' && parts.length >= 4) {
@@ -262,7 +265,7 @@ export const href = (r: Route): string => {
     case 'repo':
       return repoHref(r.repo, r.tab, r.state)
     case 'runs':
-      return r.repo ? repoHref(r.repo, 'pipelines') : '#/pipelines'
+      return r.repo ? repoHref(r.repo, 'runs') : '#/runs'
     case 'prs':
       return r.repo ? repoHref(r.repo, 'prs') : '#/prs'
     case 'flaky':
@@ -322,20 +325,29 @@ export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.
 
 const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations'])
 
+/** The current form of a link written before a rename, or the hash itself when it is already current. */
+export const canonicalHash = (hash: string): string => {
+  const { path, query } = splitHash(hash)
+  const parts = path.split('/').filter(Boolean)
+  const head = parts[0] ?? ''
+  const legacy =
+    legacyHeads.has(head) ||
+    (head === 'r' && parts[3] === 'pipelines') ||
+    (head === 'run' && query.get('tab') === 'pipeline')
+  return legacy ? href(parseRoute(hash)) : hash
+}
+
 let lastRepo = readStored(LAST_REPO_KEY) ?? ''
 
 const settle = (): void => {
   const hash = location.hash
-  const head = splitHash(hash).path.split('/').find(Boolean) ?? ''
-  const route = parseRoute(hash)
-  const repo = repoOf(route)
+  const repo = repoOf(parseRoute(hash))
   if (repo && repo !== lastRepo) {
     lastRepo = repo
     writeStored(LAST_REPO_KEY, repo)
   }
-  const next = href(route)
-  if (legacyHeads.has(head) && next !== hash)
-    history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`)
+  const next = canonicalHash(hash)
+  if (next !== hash) history.replaceState(history.state, '', `${location.pathname}${location.search}${next}`)
 }
 
 if (typeof window !== 'undefined') {

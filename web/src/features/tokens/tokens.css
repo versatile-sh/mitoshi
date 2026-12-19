@@ -4,9 +4,8 @@
   min-inline-size: 0;
 }
 .tk-form {
-  display: grid;
+  --fill-min: 14rem;
   gap: var(--space-3);
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
   align-items: start;
 }
 .tk-scopes {
@@ -32,7 +31,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  grid-column: 1 / -1;
+}
+.tk-form > .tk-submit {
+  flex-basis: 100%;
 }
 .tk-hint {
   font-size: var(--text-meta);

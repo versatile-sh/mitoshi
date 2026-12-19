@@ -181,7 +181,7 @@ export const FleetRunsPage = () => {
 
   return (
     <Page
-      title="Pipelines"
+      title="Runs"
       subtitle="Recent workflow runs across the repositories this server follows, running first, then newest."
       width="wide"
     >

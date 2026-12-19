@@ -12,7 +12,7 @@ export const TOURS: Record<TourId, TourStop[]> = {
     {
       selectors: ['section[aria-label="Needs attention"]'],
       title: 'Start here when something broke',
-      text: 'The newest failures and the slowest pipelines. Open a row to land on that run with its findings.',
+      text: 'The newest failures and the slowest workflows. Open a row to land on that run with its findings.',
     },
     {
       selectors: ['section[aria-label="Workspace"]'],
@@ -29,7 +29,7 @@ export const TOURS: Record<TourId, TourStop[]> = {
     {
       selectors: ['[aria-label="Run sections"]'],
       title: 'Six views of one run',
-      text: 'Summary first. Pipeline shows the shape of the run, Jobs the steps, then Insights, Failures and, for matrix jobs, Shards.',
+      text: 'Summary first. Job graph shows the shape of the run, Jobs the steps, then Insights, Failures and, for matrix jobs, Shards.',
     },
     {
       selectors: ['#stat-wall'],

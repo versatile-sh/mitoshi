@@ -2,7 +2,7 @@ import type { StatusFilter } from '../../app/uiSlice'
 import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 
-/** The key under which the fleet Pipelines page keeps its status and search filter. */
+/** The key under which the fleet Runs page keeps its status and search filter. */
 export const FLEET_KEY = 'fleet'
 
 export const matchesStatus = (r: RunSummary, f: StatusFilter): boolean => {

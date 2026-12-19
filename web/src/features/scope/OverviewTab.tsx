@@ -68,7 +68,7 @@ const Attention = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
                 <span className="dt-cell">
                   <StatusIcon status={r.status} conclusion={r.conclusion} />
                   <ClipLink
-                    className="ln-name"
+                    className="ln-name row-link"
                     tip={r.title || r.workflow}
                     to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
                   >
@@ -103,7 +103,7 @@ const Attention = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
                 <span className="dt-cell">
                   <Icon name="workflow" size={14} />
                   <ClipLink
-                    className="ln-name"
+                    className="ln-name row-link"
                     tip={w.workflow}
                     to={href({ name: 'repo', repo, tab: 'trends' })}
                   >
@@ -201,7 +201,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           size="m"
           meta={first ? undefined : `${recent.length} of ${runs.length}`}
           {...(hidden > 0
-            ? { seeAll: { to: href({ name: 'repo', repo, tab: 'pipelines' }), label: 'All pipelines' } }
+            ? { seeAll: { to: href({ name: 'repo', repo, tab: 'runs' }), label: 'All runs' } }
             : {})}
           data={recent}
         >

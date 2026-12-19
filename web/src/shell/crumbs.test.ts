@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vite-plus/test'
+import { href, type Route } from '../app/route'
+import { crumbsOf } from './crumbs'
+
+const ctx = { workspace: 'Demo workspace' }
+
+const linked = (route: Route): string[] =>
+  crumbsOf(route, ctx).flatMap((c) => (c.href === undefined ? [] : [c.href]))
+
+describe('crumbsOf', () => {
+  it('links the Fleet crumb of a page below Home to Home', () => {
+    expect(linked({ name: 'repos' })).toEqual(['#/'])
+  })
+
+  it('leaves the Fleet crumb of Home without a link, because it would open the page already open', () => {
+    const crumbs = crumbsOf({ name: 'overview' }, ctx)
+    expect(crumbs.map((c) => c.label)).toEqual(['Fleet', 'Home'])
+    expect(crumbs.every((c) => c.href === undefined)).toBe(true)
+  })
+
+  it('never links a crumb to the address of the page it is on', () => {
+    const routes: Route[] = [
+      { name: 'overview' },
+      { name: 'repos' },
+      { name: 'repo', repo: 'o/r', tab: 'overview' },
+      { name: 'repo', repo: 'o/r', tab: 'runs' },
+      { name: 'run', repo: 'o/r', id: 9, attempt: 0 },
+      { name: 'run', repo: 'o/r', id: 9, attempt: 0, job: 3 },
+      { name: 'pr', repo: 'o/r', number: 4 },
+      { name: 'settings' },
+      { name: 'settings', tab: 'general' },
+      { name: 'runs', repo: 'o/r' },
+    ]
+    for (const route of routes) expect(linked(route)).not.toContain(href(route))
+  })
+
+  it('keeps the repository crumb a link on its own overview tab when the repository page is not the current one', () => {
+    expect(linked({ name: 'repo', repo: 'o/r', tab: 'runs' })).toContain('#/r/o/r')
+    expect(linked({ name: 'repo', repo: 'o/r', tab: 'overview' })).not.toContain('#/r/o/r')
+  })
+})

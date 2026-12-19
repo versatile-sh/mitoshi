@@ -7,7 +7,7 @@ const html = (node: React.ReactNode): string => renderToStaticMarkup(node)
 
 const data = [
   { key: 'ok', label: 'Passed', value: 8, tone: 'ok' as const },
-  { key: 'bad', label: 'Failed', value: 2, tone: 'danger' as const, to: '#/pipelines' },
+  { key: 'bad', label: 'Failed', value: 2, tone: 'danger' as const, to: '#/runs' },
 ]
 
 describe('Donut', () => {
@@ -26,7 +26,7 @@ describe('Donut', () => {
 
   it('links a segment that has a target and shows the rest as focusable rows', () => {
     const out = html(<Donut data={data} label="Run outcomes" />)
-    expect(out).toContain('href="#/pipelines"')
+    expect(out).toContain('href="#/runs"')
     expect(out).toContain('tabindex="0"')
   })
 

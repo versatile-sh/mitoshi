@@ -40,9 +40,9 @@ const ctx = (over: Partial<PaletteContext> = {}): PaletteContext => ({
 
 describe('rank', () => {
   it('prefers a prefix match over a later match and drops a miss', () => {
-    expect(rank('pip', 'Pipelines')).toBe(0)
-    expect(rank('lines', 'Pipelines') ?? 99).toBeGreaterThan(0)
-    expect(rank('zzz', 'Pipelines')).toBeNull()
+    expect(rank('run', 'Runs')).toBe(0)
+    expect(rank('uns', 'Runs') ?? 99).toBeGreaterThan(0)
+    expect(rank('zzz', 'Runs')).toBeNull()
   })
   it('matches the detail when the label does not', () => {
     expect(rank('findings', 'Insights', 'Findings of every detector')).not.toBeNull()

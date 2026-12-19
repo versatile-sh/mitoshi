@@ -35,7 +35,7 @@ const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) => (
   <GuidedEmpty
     title="No run has finished yet"
     why={`${plural(summary.runs, 'run is', 'runs are')} in this range and still running. This chart fills in as soon as one completes.`}
-    action={routeAction({ name: 'repo', repo, tab: 'pipelines' }, 'Watch the running runs')}
+    action={routeAction({ name: 'repo', repo, tab: 'runs' }, 'Watch the running runs')}
   />
 )
 
@@ -208,7 +208,7 @@ const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric
       ),
       info: 'Failed and timed-out runs over finished runs in each interval. Cancelled runs are left out.',
       means: 'The share of finished runs that failed in each interval.',
-      good: 'At or near 0%. A single spike is a bad commit; a steady climb is a flaky pipeline.',
+      good: 'At or near 0%. A single spike is a bad commit; a steady climb is a flaky workflow.',
       needsFinished: true,
       chart: <FailureRateChart frame={frame} {...(over ? { previous: over.failure } : {})} />,
     },

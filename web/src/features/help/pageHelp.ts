@@ -21,7 +21,7 @@ export const helpKeyOf = (route: Route): HelpKey => {
     case 'repo':
       return `repo-${route.tab}`
     case 'runs':
-      return 'repo-pipelines'
+      return 'repo-runs'
     case 'pick':
       return `repo-${route.tab}`
     case 'prs':
@@ -47,7 +47,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Needs attention',
-        text: 'The newest failed or timed-out runs, and the slowest pipelines ranked by the median duration of their finished runs.',
+        text: 'The newest failed or timed-out runs, and the slowest workflows ranked by the median duration of their finished runs.',
       },
       {
         name: 'Workspace',
@@ -55,7 +55,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
     ],
     reading:
-      'A red failure rate or a slow pipeline is a lead, not a verdict: open the run and read its insights, which compare the run with its own history.',
+      'A red failure rate or a slow workflow is a lead, not a verdict: open the run and read its insights, which compare the run with its own history.',
     tour: 'home',
   },
   repos: {
@@ -87,8 +87,8 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
     ],
   },
-  'repo-pipelines': {
-    title: 'Pipelines',
+  'repo-runs': {
+    title: 'Runs',
     summary: 'The workflow runs of one repository, newest first, updated live.',
     panels: [
       {
@@ -112,7 +112,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         text: 'Wall time, queue, runner time and billed minutes; with the sampler, CPU, memory and disk; the jobs; the top insights.',
       },
       {
-        name: 'Pipeline',
+        name: 'Job graph',
         text: 'The jobs on one time axis, with the critical path marked, queue time optional and a detail panel for the job you pick.',
       },
       {
@@ -248,7 +248,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     summary: 'How duration and failures move over the time range.',
     panels: [
       { name: 'Duration', text: 'The run durations of each followed repository over the range.' },
-      { name: 'Median duration by workflow', text: 'Which pipelines are slowest at the median.' },
+      { name: 'Median duration by workflow', text: 'Which workflows are slowest at the median.' },
       { name: 'Failure rate', text: 'The share of finished runs that failed, by day.' },
     ],
   },
