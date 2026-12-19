@@ -46,7 +46,7 @@ export function Hero() {
         <HeroScreen />
       </div>
       <div className="frame">
-        <ProductShot id="overview" priority sizes="(min-width: 76rem) 1216px, 100vw" className="shot-after" />
+        <ProductShot id="overview" sizes="(min-width: 76rem) 1216px, 100vw" className="shot-after" />
       </div>
     </section>
   );
