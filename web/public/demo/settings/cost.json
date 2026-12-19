@@ -1,0 +1,77 @@
+{
+  "version": 0,
+  "digest": "",
+  "persisted": false,
+  "micros_per_unit": 1000000,
+  "prices": {
+    "currency": "USD",
+    "classes": {
+      "linux": {
+        "multiplier": 1,
+        "rate_micros": 6000
+      },
+      "windows": {
+        "multiplier": 2,
+        "rate_micros": 10000
+      },
+      "macos": {
+        "multiplier": 10,
+        "rate_micros": 62000
+      },
+      "linux-arm": {
+        "multiplier": 1,
+        "rate_micros": 5000
+      },
+      "macos-large": {
+        "multiplier": 1,
+        "rate_micros": 77000
+      },
+      "macos-xl": {
+        "multiplier": 1,
+        "rate_micros": 102000
+      },
+      "linux-8-cores": {
+        "multiplier": 1,
+        "rate_micros": 22000
+      }
+    },
+    "self_hosted_rate_micros": 0
+  },
+  "defaults": {
+    "currency": "USD",
+    "classes": {
+      "linux": {
+        "multiplier": 1,
+        "rate_micros": 6000
+      },
+      "windows": {
+        "multiplier": 2,
+        "rate_micros": 10000
+      },
+      "macos": {
+        "multiplier": 10,
+        "rate_micros": 62000
+      },
+      "linux-arm": {
+        "multiplier": 1,
+        "rate_micros": 5000
+      },
+      "macos-large": {
+        "multiplier": 1,
+        "rate_micros": 77000
+      },
+      "macos-xl": {
+        "multiplier": 1,
+        "rate_micros": 102000
+      },
+      "linux-8-cores": {
+        "multiplier": 1,
+        "rate_micros": 22000
+      }
+    },
+    "self_hosted_rate_micros": 0
+  },
+  "defaults_as_of": "2026-12-18",
+  "defaults_source": "https://docs.github.com/en/billing/reference/actions-runner-pricing",
+  "versions": []
+}
