@@ -11,6 +11,7 @@
 | **Display** | Theme, density, time zone, number and duration formats, default time range and default refresh. Kept in this browser only |
 | **Data** | The store (kind and path), retention for runs, samples, logs and audit when the server exposes it, whether the sweep is enforced, the server caches, and buttons to clear the browser cache and the server caches |
 | **Tokens and connection** | Where the GitHub token comes from, its scopes and rate limit, the sampler ingest token, the run data source per repository and your session. Values are never shown |
+| **Organizations** | Administrators only, when the server discovers repositories: tick the owners to show (with their repository counts) or choose Show all. Saved, audited and applied at once to the sidebar, fleet pages and polling; read-only with the reason when `--org` or `discover.orgs` fixes it. See [quick start](02-quick-start-local.md) |
 | **Integrations** | MCP clients, the GitHub App and webhook, run sources and sinks: [data sources](22-data-sources.md) |
 | **Access**, **Audit log**, **Policy**, **Compliance** | Administrators of a team server only: [auth and access](07-auth-and-access.md) and [governance](../GOVERNANCE.md) |
 | **CI prices** | Administrators only: the multiplier and the dollars per minute of each runner class, and the self-hosted rate, that price the [CI cost](25-ci-cost.md) page. Saves are versioned and audited |

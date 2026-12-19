@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/versatile-sh/mitoshi/internal/discover"
+	"github.com/versatile-sh/mitoshi/internal/orgscope"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"net/http"
 	"os"
 	"slices"
@@ -53,6 +56,10 @@ type Hooks struct {
 	Base            *config.Config
 	Versions        map[string]int
 	Notify          state.Notifier
+	OrgScope        *orgscope.Scope
+	OrgPinnedBy     string
+	OrgPersisted    bool
+	OrgOwners       func(r *http.Request, sess *auth.Session) (discover.Owners, error)
 }
 
 // AppInfo names the GitHub App of a team server; it holds no key and no secret.

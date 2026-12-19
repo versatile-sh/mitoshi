@@ -3,6 +3,7 @@ import { timeLabel, useTimeRange } from '../../app/range'
 import { Cell, Page, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
 import { useFleetRuns } from '../fleet/api'
+import { OrgScopePrompt } from './OrgScopePrompt'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestPipelines } from './Attention'
@@ -72,6 +73,7 @@ export const OverviewPage = () => {
       <div className="page-body fit-body home">
         <div className="home-top">
           <SetupGuide />
+          <OrgScopePrompt />
           {view === 'fleet' || !custom ? <FleetExports /> : null}
           {view === 'fleet' || !custom ? <Tiles /> : null}
         </div>

@@ -40,6 +40,11 @@ const settingsApi = api.injectEndpoints({
   }),
 })
 
+/** Fetches `/api/config` again, so lists that follow the server configuration pick up a change at once. */
+export const refreshRawConfig = (dispatch: (action: ReturnType<typeof settingsApi.endpoints.rawConfig.initiate>) => unknown): void => {
+  void dispatch(settingsApi.endpoints.rawConfig.initiate(undefined, { forceRefetch: true }))
+}
+
 export const {
   useRawConfigQuery,
   useSettingsQuery,
