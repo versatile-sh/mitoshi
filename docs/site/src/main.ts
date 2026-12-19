@@ -1,6 +1,7 @@
 import { join, normalize } from 'node:path';
 import { contentType } from './content-type';
 import { csp, immutableCache, revalidateCache, securityHeaders } from './headers';
+import { groupRedirects } from './nav';
 
 const root = join(import.meta.dir, '../build/client');
 const policies = new Map<string, string>();
@@ -29,6 +30,8 @@ export async function handle(req: Request): Promise<Response> {
   if (path === '/up') return new Response('ok');
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
   if (path.length > 1 && path.endsWith('/')) return Response.redirect(new URL(path.replace(/\/+$/, ''), req.url).href, 301);
+  const folder = groupRedirects[path];
+  if (folder) return Response.redirect(new URL(folder, req.url).href, 302);
   const found = await file(path);
   if (found) return found;
   if (path.startsWith('/assets/')) {

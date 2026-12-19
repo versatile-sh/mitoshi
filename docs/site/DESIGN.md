@@ -71,7 +71,7 @@ Every color, size, radius, space, text size and duration is a token declared in 
 | Text | `--text-micro`, `--text-meta`, `--text-label`, `--text-body`, `--text-lead`, `--text-h3`, `--text-h2`, `--text-h1`, `--text-hero` |
 | Space | `--space-1` to `--space-9`, `--frame`, `--gutter` |
 | Controls | `--control` (button, field), `--control-sm` (small button, segmented option) |
-| Boxes | `--bar-h`, `--lane-h`, `--lane-label`, `--lane-state`, `--icon`, `--icon-card`, `--chart-h`, `--chart-label`, `--chart-value`, `--pane-h`, `--diagram-min`, `--prompt-h`, `--tour-side` |
+| Boxes | `--layout`, `--col-chips`, `--bar-h`, `--lane-h`, `--lane-label`, `--lane-state`, `--icon`, `--icon-card`, `--chart-h`, `--chart-label`, `--chart-value`, `--pane-h`, `--diagram-min`, `--prompt-h`, `--tour-side` |
 | Motion | `--duration-fast`, `--duration-settle`, `--duration-slow`, `--duration-stripes`, `--duration-pulse`, `--duration-spin`, `--duration-travel`, `--ease-settle`, `--ease-glide` |
 
 ### Radius relations
@@ -116,6 +116,18 @@ Persuade mode: one claim per section, proven by a screen the visitor can operate
 
 The Enterprise page of the docs (`docs/guide/19-enterprise.md`) is the reviewer's version of the same section: every claim there names the repository document that specifies it.
 
+## Docs and blog layout
+
+Every page outside the landing page sits in the same centered frame as the landing page, so the header, the sidebar and the content share one left edge at every width.
+
+- **One frame.** `--layout` (the frame plus its two gutters) is the width of the header, of `.frame` and of the docs grid (`--fd-layout-width` on `#nd-notebook-layout`). On a wide screen the sidebar, the content and the table of contents sit together in the middle with an empty gutter on each side; below that width the gutter shrinks to the page gutter.
+- **The header height is declared.** The docs layout computes its rows (`--fd-docs-row-1`, `-2`, `-3`) from `--fd-header-height`, which the stock header sets and our header slot does not, so `#nd-notebook-layout` sets it to `--header-h`. The sidebar, the table of contents and the mobile drawer all start below the header and end at the bottom of the viewport; nothing scrolls under the header.
+- **Sidebar.** 268 px, items start at the page gutter (the same edge as the logo), the active item is an accent tint with an accent bar for nested pages. Every folder and every page carries a Phosphor mark (`doc-marks.tsx` and `marks.tsx`), named once in `src/nav.ts` (`icon`), written to the generated front matter and `meta.json`, resolved by the loader in `app/lib/source.ts`. `scripts/check-sidebar.ts` fails the build when a sidebar link has no icon.
+- **Phone.** Below `md` the sidebar is a drawer opened from the trigger left of the logo (a Phosphor sidebar glyph, hidden from `md` up), starting under the header.
+- **Folder addresses.** `/docs/<group>` has no page of its own: the server and `_redirects` send it to the first page of the group, so the address never ends in a 404.
+- **Tables.** Inline code in a table cell never breaks inside an identifier: `white-space: nowrap`, and the table scrolls inside its own focusable wrapper. A first column that holds only a name is sized to its content; a cell with several code chips keeps `--col-chips` of width so the list wraps between chips. In running text `overflow-wrap: break-word` handles a long path or URL.
+- **Blog.** The index is a grid of post cards that fills the frame (`--card-min` columns, the whole card is the link); a post is a 44 rem reading column centered in the frame.
+
 ## Product shots
 
 Real captures of the portal, in demo data, sit beside the illustrative screens: the landing page shows what the product looks like, not only what it explains.
@@ -134,6 +146,7 @@ Real captures of the portal, in demo data, sit beside the illustrative screens: 
 - **Animation is transform and opacity only.** Bars grow with `scaleX`, the running check spins, the data dot travels with `translateX`, the chevron rotates. The stripes of a running bar are a layer one tile wider than the bar that slides by exactly one tile (`translateX`), looping with CSS alone; the leading edge pulses in opacity and the sweep over the expected end slides with `translateX`. Direct manipulation (the scrubber cursor) does not animate. `prefers-reduced-motion` ends every animation at once: the stripes stand still, the sweep and the travelling dot are hidden.
 - **Every illustrative screen carries `Sample data`.** Numbers come from one deterministic set in `app/lib/sample.ts` and agree with each other across screens (run #184, shard 3, 8 minutes now against 5 ideal).
 - **Container queries inside screens.** A screen adapts to the width it is given, not to the viewport: below 28 rem the lane state drops under its bar and the three key figures stack.
+- **Every arrow lands on a box.** In the data path each edge starts and ends on the border of a node, and no two edges share an anchor: the runner enters the team server on its left edge at mid height, GitHub enters it lower on the same edge and says how (`API and webhook`). An edge label sits on the line it names, in muted text.
 - **Nothing runs past the page.** Grid and flex children inside a section or a screen take `min-width: 0`, so a long command, path or table cannot widen their track. A single-line command scrolls inside its own box (`.command code`); a wide table, diagram or log scrolls inside its own focusable region; running text breaks with `overflow-wrap`. The page itself never scrolls sideways.
 - **Class names are scoped.** A bare name is used by one pattern only: the shell glyph is `command-prompt` and the setup card is `prompt`; the state ring is `state-ring`, so it cannot meet a Tailwind utility.
 - **Keyboard.** Tabs and segmented controls use a roving tabindex with arrow keys, Home and End. Every state change that has no visible focus move announces itself in a polite live region.

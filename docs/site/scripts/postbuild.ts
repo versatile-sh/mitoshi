@@ -2,7 +2,7 @@ import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, writeFileS
 import { dirname, join } from 'node:path';
 import { readPosts } from '../src/blog';
 import { headersFile } from '../src/headers';
-import { groups, routeOf } from '../src/nav';
+import { groupRedirects, groups, routeOf } from '../src/nav';
 import { installScript } from '../src/install';
 import { markdown, readPages } from '../src/pages';
 import { installCommand, rawUrl, repoBlob, repoUrl, siteUrl, skillPath, skillUrl } from '../src/site';
@@ -131,6 +131,8 @@ const routes = htmlFiles.map((f) => {
 });
 writeFileSync(join(out, '_headers'), headersFile(routes, ['/*.md', '/*.data', '/*.txt', '/*.xml', '/*.png', '/*.svg', '/install', '/api/search']));
 
+writeFileSync(join(out, '_redirects'), `${Object.entries(groupRedirects).map(([from, to]) => `${from} ${to} 302`).join('\n')}\n`);
+
 let installed = false;
 if (existsSync(installScript)) {
   copyFileSync(installScript, join(out, 'install'));
@@ -139,4 +141,4 @@ if (existsSync(installScript)) {
   console.warn(`postbuild: ${installScript} does not exist; /install is not served`);
 }
 if (!existsSync(join(import.meta.dir, '../../../', skillPath))) console.warn(`postbuild: ${rawUrl}${skillPath} has no source in this checkout`);
-console.log(`postbuild: ${pages.length} Markdown pages, llms.txt, llms-full.txt, sitemap.xml (${urls.length} URLs), robots.txt, blog/feed.xml, security.txt, 404.html, _headers (${routes.length} pages)${installed ? ', install' : ''}`);
+console.log(`postbuild: ${pages.length} Markdown pages, llms.txt, llms-full.txt, sitemap.xml (${urls.length} URLs), robots.txt, blog/feed.xml, security.txt, 404.html, _headers (${routes.length} pages), _redirects (${Object.keys(groupRedirects).length} groups)${installed ? ', install' : ''}`);

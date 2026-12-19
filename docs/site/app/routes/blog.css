@@ -14,19 +14,35 @@
 }
 .blog-list {
   display: grid;
-  gap: var(--space-6);
-  max-width: 44rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--card-min), 100%), 1fr));
+  gap: var(--space-4);
   list-style: none;
   padding: 0;
 }
 .blog-list article {
+  position: relative;
   display: grid;
+  align-content: start;
   gap: var(--space-2);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--line);
+  height: 100%;
+  padding: var(--space-5);
+  min-width: 0;
+  background: var(--raised);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-panel);
 }
 .blog-list h2 {
   font: 700 var(--text-h3) / 1.2 var(--font-serif);
+}
+.blog-list h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.blog-list article:hover,
+.blog-list article:has(a:focus-visible) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .blog-list h2 a:hover,
 .blog-list h2 a:focus-visible {
@@ -50,4 +66,5 @@
 }
 .blog-post {
   max-width: 44rem;
+  margin-inline: auto;
 }

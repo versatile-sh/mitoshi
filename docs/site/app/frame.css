@@ -1,6 +1,6 @@
 .frame {
   width: 100%;
-  max-width: calc(var(--frame) + 2 * var(--gutter));
+  max-width: var(--layout);
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
@@ -18,7 +18,7 @@
   align-items: center;
   gap: var(--space-3);
   height: 100%;
-  max-width: calc(var(--frame) + 2 * var(--gutter));
+  max-width: var(--layout);
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
@@ -104,6 +104,14 @@
 }
 .site-menu-button {
   display: inline-flex;
+}
+.site-sidebar-trigger {
+  margin-inline-start: calc(var(--space-2) * -1);
+}
+@media (min-width: 48rem) {
+  .site-sidebar-trigger {
+    display: none;
+  }
 }
 @media (min-width: 52rem) {
   .site-header-inner {

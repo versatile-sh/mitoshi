@@ -16,10 +16,11 @@ for (const file of new Glob('docs/**/index.html').scanSync(root)) {
   pages++;
   const side = html.slice(start, html.indexOf('</aside>', start));
   const hrefs = new Set<string>();
-  for (const [, href] of side.matchAll(/<a[^>]*href="(\/docs[^"]*)"/g)) {
+  for (const [, href, inner] of side.matchAll(/<a[^>]*href="(\/docs[^"]*)"[^>]*>([\s\S]*?)<\/a>/g)) {
     if (hrefs.has(href!)) problems.push(`${file}: ${href} is linked twice in the sidebar`);
     hrefs.add(href!);
     if (!existsSync(join(root, href!, 'index.html'))) problems.push(`${file}: sidebar link ${href} leads to no page`);
+    if (!inner!.includes('<svg')) problems.push(`${file}: sidebar link ${href} has no icon`);
   }
 }
 

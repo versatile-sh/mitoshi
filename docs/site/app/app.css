@@ -86,6 +86,7 @@
   --space-9: clamp(4rem, 3rem + 5vw, 7.5rem);
 
   --frame: 76rem;
+  --layout: calc(var(--frame) + 2 * var(--gutter));
   --gutter: clamp(1rem, 0.4rem + 3vw, 2.5rem);
   --header-h: 3.5rem;
   --control: 2.75rem;
@@ -143,6 +144,7 @@
   --col-mark: 2.75rem;
   --col-action: 6.5rem;
   --col-count: 14rem;
+  --col-chips: 14rem;
   --gutter-log: 5ch;
   --gutter-sign: 2ch;
   --review-h: 7.5rem;

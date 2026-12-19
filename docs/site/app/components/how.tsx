@@ -44,7 +44,10 @@ export function How() {
                 <circle cx="158" cy="88" r="3.5" className="dg-dot" />
               </g>
               <g className={`dg-edge ${on('pull')}`}>
-                <path d="M83 168V148H290" markerEnd="url(#how-arrow)" />
+                <path d="M120 168V143H224V112H290" markerEnd="url(#how-arrow)" />
+                <text x="126" y="137" className="dg-edge-label">
+                  API and webhook
+                </text>
               </g>
               <g className={`dg-edge ${on('db')}`}>
                 <path d="M370 124V178" markerEnd="url(#how-arrow)" />
@@ -97,14 +100,14 @@ export function How() {
               </g>
 
               <g className={`dg-edge ${on('local')}`}>
-                <path d="M83 228V288H290" markerEnd="url(#how-arrow)" />
+                <path d="M146 228V288H290" markerEnd="url(#how-arrow)" />
               </g>
               <g className={`dg-edge dg-optional ${on('ask')}`}>
                 <path d="M452 288H540" markerEnd="url(#how-arrow)" />
               </g>
 
               <text x="8" y="262" className="dg-boundary-label">
-                On your own machine
+                Your machine
               </text>
               <g className={`dg-node ${on('agent')}`}>
                 <rect x="290" y="260" width="162" height="56" />
