@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react'
-import { useAnyFetching } from './refresh'
+import { useRefreshBusy } from './refresh'
 
-/** The bar above the content; it alone follows the fetch state, so a query starting or settling never re-renders the shell around it. */
+/** The bar above the content; its progress line shows only while a click refresh settles, never for background polling. */
 export const ShellTop = ({ children }: { children: ReactNode }) => {
-  const fetching = useAnyFetching()
+  const fetching = useRefreshBusy()
   return (
     <div className="shell-top" {...(fetching ? { 'data-fetching': '' } : {})}>
       {children}

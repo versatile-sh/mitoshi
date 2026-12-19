@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { QueryStatus } from '@reduxjs/toolkit/query'
 import { api } from '../api/api'
-import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { useAppDispatch, useAppStore } from '../app/hooks'
 import { refreshMs, useRefresh, type Refresh } from '../app/refresh'
+import type { RootState } from '../app/store'
 import type { AppConfig } from '../model/types'
+import { refreshLock, settle } from './refreshLock'
 
 export const defaultRefresh = (mode: AppConfig['mode']): Refresh => (mode === 'demo' ? 'off' : '1m')
 
@@ -21,13 +23,25 @@ export const useRefreshTimer = (mode: AppConfig['mode']): void => {
   }, [interval, dispatch])
 }
 
+const pendingKeys = (s: RootState): ReadonlySet<string> =>
+  new Set(
+    Object.entries(s.api.queries)
+      .filter(([, q]) => q?.status === QueryStatus.pending)
+      .map(([key]) => key),
+  )
+
+/** A click refresh: one invalidation per click, ignored while the previous one settles (capped, see refreshLock). */
 export const useRefreshNow = (): (() => void) => {
   const dispatch = useAppDispatch()
-  return () => {
-    void dispatch(api.util.invalidateTags(['Live']))
-  }
+  const store = useAppStore()
+  return useCallback(() => {
+    refreshLock.run(
+      () => void dispatch(api.util.invalidateTags(['Live'])),
+      () => settle(() => pendingKeys(store.getState())),
+    )
+  }, [dispatch, store])
 }
 
-/** True while any query is fetching, including background refetches that keep their data on screen. */
-export const useAnyFetching = (): boolean =>
-  useAppSelector((s) => Object.values(s.api.queries).some((q) => q?.status === QueryStatus.pending))
+/** True only while a click refresh is settling; background polling never shows as busy. */
+export const useRefreshBusy = (): boolean =>
+  useSyncExternalStore(refreshLock.subscribe, refreshLock.isBusy, refreshLock.isBusy)
