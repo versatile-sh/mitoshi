@@ -8,8 +8,10 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
-// ContentSecurityPolicy is the policy sent with every response; style-src-attr admits by hash the fixed inline styles the UI kit sets.
-const ContentSecurityPolicy = "default-src 'self'; script-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com https://github.com; style-src 'self'; style-src-attr 'unsafe-hashes' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' 'sha256-9u2EGvpuInfY3Fk4hRaSLWaREwSEuF8lCdH1XdIbKx4=' 'sha256-aidO42mQLMrroOBpcjAiuuvS3fhAEWzqhB4ULldOSWg=' 'sha256-CLb9W4V1YksjK7ekIGscxQF0g02i4Rt2m/xwlT5Pj8Y=' 'sha256-sUqyOMYeeiyshuwgvvBO1Eybu8quEt11m1i/hcG1G50=' 'sha256-vsr/OxM6VcsnSwZP3mfvXgIpTAj251MICLsTVpOFjUM='; connect-src 'self'; font-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
+const uiStyleHashes = "'unsafe-hashes' 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' 'sha256-9u2EGvpuInfY3Fk4hRaSLWaREwSEuF8lCdH1XdIbKx4=' 'sha256-aidO42mQLMrroOBpcjAiuuvS3fhAEWzqhB4ULldOSWg=' 'sha256-CLb9W4V1YksjK7ekIGscxQF0g02i4Rt2m/xwlT5Pj8Y=' 'sha256-sUqyOMYeeiyshuwgvvBO1Eybu8quEt11m1i/hcG1G50=' 'sha256-vsr/OxM6VcsnSwZP3mfvXgIpTAj251MICLsTVpOFjUM=' 'sha256-wa7SAiSC0pu2mYjIKjkGUj88Viv+nuH//krpxSUd7BA='"
+
+// ContentSecurityPolicy is the policy sent with every response; style-src and style-src-attr admit by hash the fixed inline styles the UI kit sets.
+const ContentSecurityPolicy = "default-src 'self'; script-src 'self'; img-src 'self' data: https://avatars.githubusercontent.com https://github.com; style-src 'self' " + uiStyleHashes + "; style-src-attr " + uiStyleHashes + "; connect-src 'self'; font-src 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"
 
 // Limits and header values of the request-security middleware.
 const (

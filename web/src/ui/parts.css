@@ -503,6 +503,13 @@
   margin: calc(var(--pad-card) * -1);
   overflow-x: auto;
 }
+.cell-body > .dt-wrap:not(:first-child),
+.cell-body > .dt-wrap + * {
+  margin-block-start: var(--space-4);
+}
+.cell-body > .dt-wrap:not(:last-child) {
+  margin-block-end: 0;
+}
 .dt-wrap.is-flush {
   margin: 0;
 }
