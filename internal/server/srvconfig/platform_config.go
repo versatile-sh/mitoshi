@@ -1,4 +1,4 @@
-package server
+package srvconfig
 
 import (
 	"errors"
@@ -106,7 +106,7 @@ func (p PlatformConfig) validate(storeDSN string) error {
 	if err := p.Blobs.validate(postgres); err != nil {
 		return err
 	}
-	if err := p.Logs.validate(postgres, p.Blobs.enabled()); err != nil {
+	if err := p.Logs.validate(postgres, p.Blobs.Enabled()); err != nil {
 		return err
 	}
 	return p.validateRuntime()
@@ -132,19 +132,21 @@ func (p PlatformConfig) validateRuntime() error {
 	return nil
 }
 
-func (p PlatformConfig) runtimeConfig(onError func(leader.Role, error)) platform.Config {
+// RuntimeConfig maps the platform settings to the runtime configuration.
+func (p PlatformConfig) RuntimeConfig(onError func(leader.Role, error)) platform.Config {
 	return platform.Config{
 		Queue: p.Queue.Enabled,
 		QueueConfig: queue.Config{
 			Workers: p.Queue.Workers, Lease: time.Duration(p.Queue.LeaseS) * time.Second,
 			Poll: time.Duration(p.Queue.PollS) * time.Second, MaxAttempts: p.Queue.MaxAttempts,
 		},
-		Leader: p.Leader.Enabled || p.sharedState(), LeaderRetry: time.Duration(p.Leader.RetryS) * time.Second,
+		Leader: p.Leader.Enabled || p.SharedState(), LeaderRetry: time.Duration(p.Leader.RetryS) * time.Second,
 		Bus: p.Bus.Enabled, OnError: onError,
 	}
 }
 
-func (p PostgresConfig) storeOptions() store.Options {
+// StoreOptions maps the Postgres settings to store options.
+func (p PostgresConfig) StoreOptions() store.Options {
 	mode, _ := pg.ParseMode(p.Migrate)
 	return store.Options{
 		Migrate:   mode,

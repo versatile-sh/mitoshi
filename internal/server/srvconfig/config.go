@@ -1,4 +1,4 @@
-package server
+package srvconfig
 
 import (
 	"bytes"
@@ -10,7 +10,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -18,31 +17,36 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
 	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/retention"
 )
 
 // Config is the JSON file of the team server; secrets are named by environment variable, never held.
 type Config struct {
-	Listen         string          `json:"listen"`
-	PublicURL      string          `json:"public_url"`
-	TLSCert        string          `json:"tls_cert"`
-	TLSKey         string          `json:"tls_key"`
-	TrustedProxies []string        `json:"trusted_proxies"`
-	Store          string          `json:"store"`
-	Repos          []string        `json:"repos"`
-	Discover       DiscoverConfig  `json:"discover"`
-	RetentionDays  RetentionConfig `json:"retention_days"`
-	Retention      Retention       `json:"retention"`
-	GitHub         GitHubConfig    `json:"github"`
-	SessionKeyEnv  string          `json:"session_key_env"`
-	OIDC           OIDCConfig      `json:"oidc"`
-	Identity       IdentityConfig  `json:"identity"`
-	Auth           AuthConfig      `json:"auth"`
-	Session        SessionConfig   `json:"session"`
-	PolicyFile     string          `json:"policy_file"`
-	Policy         *Policy         `json:"policy,omitempty"`
-	ActionsConfig  string          `json:"actions_config"`
-	Platform       PlatformConfig  `json:"platform"`
-	AI             policy.Operator `json:"ai"`
+	Listen         string              `json:"listen"`
+	PublicURL      string              `json:"public_url"`
+	TLSCert        string              `json:"tls_cert"`
+	TLSKey         string              `json:"tls_key"`
+	TrustedProxies []string            `json:"trusted_proxies"`
+	Store          string              `json:"store"`
+	Repos          []string            `json:"repos"`
+	Discover       DiscoverConfig      `json:"discover"`
+	RetentionDays  RetentionConfig     `json:"retention_days"`
+	Retention      retention.Retention `json:"retention"`
+	GitHub         GitHubConfig        `json:"github"`
+	SessionKeyEnv  string              `json:"session_key_env"`
+	OIDC           OIDCConfig          `json:"oidc"`
+	Identity       IdentityConfig      `json:"identity"`
+	Auth           AuthConfig          `json:"auth"`
+	Session        SessionConfig       `json:"session"`
+	PolicyFile     string              `json:"policy_file"`
+	Policy         *rbac.Policy        `json:"policy,omitempty"`
+	ActionsConfig  string              `json:"actions_config"`
+	Platform       PlatformConfig      `json:"platform"`
+	AI             policy.Operator     `json:"ai"`
 }
 
 // DiscoverConfig lets each signed-in person see every allowed repository their own GitHub token can read; it is on unless enabled is false.
@@ -56,7 +60,8 @@ type DiscoverConfig struct {
 // On reports whether discovery runs.
 func (d DiscoverConfig) On() bool { return d.Enabled == nil || *d.Enabled }
 
-func (d DiscoverConfig) budget() int {
+// Budget is the hourly GitHub REST request allowance of discovery.
+func (d DiscoverConfig) Budget() int {
 	if d.APIBudget == nil {
 		return defaultAPIBudget
 	}
@@ -71,7 +76,7 @@ func (d DiscoverConfig) validate() error {
 		return errors.New("config: discover.api_budget cannot be negative")
 	}
 	for _, o := range d.Orgs {
-		if !tenantPattern.MatchString(o) {
+		if !rbac.TenantPattern.MatchString(o) {
 			return fmt.Errorf("config: invalid discover.orgs entry %q", o)
 		}
 	}
@@ -84,17 +89,19 @@ type SessionConfig struct {
 	IdleMinutes int `json:"idle_minutes"`
 }
 
+// Bounds, in minutes, of a configured session lifetime.
 const (
-	minSessionMinutes = 5
-	maxSessionMinutes = 7 * 24 * 60
+	MinSessionMinutes = 5
+	MaxSessionMinutes = 7 * 24 * 60
 )
 
-func (c SessionConfig) validate() error {
-	if c.TTLMinutes != 0 && (c.TTLMinutes < minSessionMinutes || c.TTLMinutes > maxSessionMinutes) {
-		return fmt.Errorf("config: session.ttl_minutes must be between %d and %d", minSessionMinutes, maxSessionMinutes)
+// Validate refuses session lifetimes outside the allowed bounds.
+func (c SessionConfig) Validate() error {
+	if c.TTLMinutes != 0 && (c.TTLMinutes < MinSessionMinutes || c.TTLMinutes > MaxSessionMinutes) {
+		return fmt.Errorf("config: session.ttl_minutes must be between %d and %d", MinSessionMinutes, MaxSessionMinutes)
 	}
-	if c.IdleMinutes < 0 || c.IdleMinutes > maxSessionMinutes {
-		return fmt.Errorf("config: session.idle_minutes must be between 0 and %d", maxSessionMinutes)
+	if c.IdleMinutes < 0 || c.IdleMinutes > MaxSessionMinutes {
+		return fmt.Errorf("config: session.idle_minutes must be between 0 and %d", MaxSessionMinutes)
 	}
 	if c.TTLMinutes != 0 && c.IdleMinutes > c.TTLMinutes {
 		return errors.New("config: session.idle_minutes cannot exceed session.ttl_minutes")
@@ -121,12 +128,13 @@ type IdentityConfig struct {
 
 // AuthConfig lists the sign-in providers and the bindings that turn identities into roles.
 type AuthConfig struct {
-	Providers    []ProviderConfig `json:"providers"`
-	Bindings     []Binding        `json:"bindings"`
-	BindingsFile string           `json:"bindings_file"`
+	Providers    []auth.ProviderConfig `json:"providers"`
+	Bindings     []rbac.Binding        `json:"bindings"`
+	BindingsFile string                `json:"bindings_file"`
 }
 
-func (a AuthConfig) enforced() bool {
+// Enforced reports whether any role binding is configured.
+func (a AuthConfig) Enforced() bool {
 	return len(a.Bindings) > 0 || a.BindingsFile != ""
 }
 
@@ -139,16 +147,16 @@ func (a AuthConfig) providerIDs(identityProvider string) []string {
 		}
 		return ids
 	case identityProvider == "oidc":
-		return []string{legacyIDPID}
+		return []string{auth.LegacyIDPID}
 	}
-	return []string{githubProvider}
+	return []string{auth.GitHubProvider}
 }
 
 func (a AuthConfig) validate(identityProvider string) error {
 	if len(a.Providers) > 0 && identityProvider == "oidc" {
 		return errors.New("config: use auth.providers or identity.provider oidc, not both")
 	}
-	if err := validateBindings(a.Bindings); err != nil {
+	if err := rbac.ValidateBindings(a.Bindings); err != nil {
 		return fmt.Errorf("config: auth.bindings: %w", err)
 	}
 	ids := a.providerIDs(identityProvider)
@@ -193,8 +201,6 @@ type Secrets struct {
 	Providers    map[string]string
 }
 
-var envName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
-
 // ParseConfig decodes and validates a config file, applying defaults.
 func ParseConfig(r io.Reader) (Config, error) {
 	var c Config
@@ -232,7 +238,7 @@ func ParseConfig(r io.Reader) (Config, error) {
 		c.OIDC.Audience = defaultAudience
 	}
 	var err error
-	if c.Auth.Providers, err = ExpandProviders(c.Auth.Providers); err != nil {
+	if c.Auth.Providers, err = auth.ExpandProviders(c.Auth.Providers); err != nil {
 		return Config{}, err
 	}
 	builtin.Register()
@@ -275,7 +281,7 @@ func (c Config) validate() error {
 	}
 	for _, r := range c.Repos {
 		owner, name, ok := strings.Cut(r, "/")
-		if !ok || owner == "" || (name != "*" && !validRepo(r)) {
+		if !ok || owner == "" || (name != "*" && !httpx.ValidRepo(r)) {
 			return fmt.Errorf("config: invalid repos entry %q", r)
 		}
 	}
@@ -284,7 +290,7 @@ func (c Config) validate() error {
 		"github.client_secret_env":  c.GitHub.ClientSecretEnv,
 		"session_key_env":           c.SessionKeyEnv,
 	} {
-		if !envName.MatchString(v) {
+		if !core.EnvName.MatchString(v) {
 			return fmt.Errorf("config: %s must name an environment variable, never hold the secret", field)
 		}
 	}
@@ -308,13 +314,13 @@ func (c Config) validate() error {
 	if err := c.Auth.validate(c.Identity.Provider); err != nil {
 		return err
 	}
-	if err := c.Identity.validate(policySource != "" || c.Auth.enforced()); err != nil {
+	if err := c.Identity.validate(policySource != "" || c.Auth.Enforced()); err != nil {
 		return err
 	}
 	if err := c.Retention.Validate(); err != nil {
 		return err
 	}
-	if err := c.Session.validate(); err != nil {
+	if err := c.Session.Validate(); err != nil {
 		return err
 	}
 	if err := c.Discover.validate(); err != nil {
@@ -349,10 +355,10 @@ func (i IdentityConfig) validate(hasPolicy bool) error {
 	if i.ClientID == "" {
 		return errors.New("config: identity.client_id is required")
 	}
-	if !envName.MatchString(i.ClientSecretEnv) {
+	if !core.EnvName.MatchString(i.ClientSecretEnv) {
 		return errors.New("config: identity.client_secret_env must name an environment variable, never hold the secret")
 	}
-	if i.SCIMTokenEnv != "" && !envName.MatchString(i.SCIMTokenEnv) {
+	if i.SCIMTokenEnv != "" && !core.EnvName.MatchString(i.SCIMTokenEnv) {
 		return errors.New("config: identity.scim_token_env must name an environment variable, never hold the secret")
 	}
 	if !slices.Contains(i.Scopes, "openid") {
@@ -436,7 +442,8 @@ func (c Config) Resolve(getenv func(string) string) (Secrets, error) {
 	return out, nil
 }
 
-func webBase(apiURL string) string {
+// WebBase returns the browser origin that matches a GitHub API URL.
+func WebBase(apiURL string) string {
 	if apiURL == "" || strings.Contains(apiURL, "api.github.com") {
 		return "https://github.com"
 	}
@@ -444,3 +451,10 @@ func webBase(apiURL string) string {
 	u = strings.TrimSuffix(u, "/api/v3")
 	return u
 }
+
+const (
+	defaultAPIBudget = 3000
+	maxFollowed      = 200
+	defaultIssuer    = "https://token.actions.githubusercontent.com"
+	defaultAudience  = "mitoshi"
+)

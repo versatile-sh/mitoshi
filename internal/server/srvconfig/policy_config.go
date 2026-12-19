@@ -1,8 +1,10 @@
-package server
+package srvconfig
 
 import (
 	"errors"
 	"slices"
+
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 const inlinePolicy = "inline"
@@ -18,7 +20,7 @@ func (c Config) policySource() (string, error) {
 }
 
 // LoadedPolicy returns the inline policy of the config, the one in policy_file, or nil when neither is set.
-func (c Config) LoadedPolicy() (*Policy, error) {
+func (c Config) LoadedPolicy() (*rbac.Policy, error) {
 	if c.Policy != nil {
 		p := *c.Policy
 		p.Rules = slices.Clone(c.Policy.Rules)
@@ -28,5 +30,5 @@ func (c Config) LoadedPolicy() (*Policy, error) {
 	if c.PolicyFile == "" {
 		return nil, nil
 	}
-	return LoadPolicy(c.PolicyFile)
+	return rbac.LoadPolicy(c.PolicyFile)
 }

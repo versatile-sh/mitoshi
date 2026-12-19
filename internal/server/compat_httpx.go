@@ -11,5 +11,3 @@ func newAllowlist(patterns []string) allowlist {
 }
 
 func (a allowlist) allows(repo string) bool { return a.Allowlist.Allows(repo) }
-
-func hostAllowed(host, port string) bool { return httpx.HostAllowed(host, port) }

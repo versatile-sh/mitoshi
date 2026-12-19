@@ -9,19 +9,18 @@ import (
 )
 
 type (
-	Action        = rbac.Action
-	Subject       = rbac.Subject
-	Resource      = rbac.Resource
-	Decision      = rbac.Decision
-	SubjectMatch  = rbac.SubjectMatch
-	ResourceMatch = rbac.ResourceMatch
-	Rule          = rbac.Rule
-	Policy        = rbac.Policy
-	GlobList      = rbac.GlobList
-	Binding       = rbac.Binding
-	Principal     = rbac.Principal
-	Grant         = rbac.Grant
-	BindingStore  = rbac.BindingStore
+	Action       = rbac.Action
+	Subject      = rbac.Subject
+	Resource     = rbac.Resource
+	Decision     = rbac.Decision
+	SubjectMatch = rbac.SubjectMatch
+	Rule         = rbac.Rule
+	Policy       = rbac.Policy
+	GlobList     = rbac.GlobList
+	Binding      = rbac.Binding
+	Principal    = rbac.Principal
+	Grant        = rbac.Grant
+	BindingStore = rbac.BindingStore
 )
 
 const (
@@ -41,11 +40,9 @@ const (
 )
 
 var (
-	tenantPattern = rbac.TenantPattern
-	providerID    = rbac.ProviderID
+	providerID = rbac.ProviderID
 )
 
-func LoadPolicy(file string) (*Policy, error)          { return rbac.LoadPolicy(file) }
 func ParsePolicy(r io.Reader) (*Policy, error)         { return rbac.ParsePolicy(r) }
 func ResolveBindings(b []Binding, p Principal) []Grant { return rbac.ResolveBindings(b, p) }
 func RoleSummary(g []Grant) []string                   { return rbac.RoleSummary(g) }
@@ -65,5 +62,3 @@ var (
 	validAction = rbac.ValidAction
 	lowerAll    = rbac.LowerAll
 )
-
-func validateBindings(list []Binding) error { return rbac.ValidateBindings(list) }

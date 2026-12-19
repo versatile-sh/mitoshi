@@ -1,4 +1,4 @@
-package server
+package platformrt
 
 import (
 	"context"
@@ -12,12 +12,12 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 )
 
+// Queue job kinds registered by the runtime.
 const (
-	kindSealRun    = "samples.seal_run"
-	kindSealIdle   = "samples.seal_idle"
-	kindFetchLog   = "logs.fetch_store"
-	kindSweepBlobs = "blobs.sweep"
-
+	KindSealRun    = "samples.seal_run"
+	KindSealIdle   = "samples.seal_idle"
+	KindFetchLog   = "logs.fetch_store"
+	KindSweepBlobs = "blobs.sweep"
 	enqueueTimeout = 5 * time.Second
 )
 
@@ -42,11 +42,12 @@ func bucketKey(name string, every time.Duration) string {
 	return fmt.Sprintf("%s:%d", name, time.Now().Unix()/int64(every.Seconds()))
 }
 
-func (p *PlatformRuntime) registerHandlers() error {
+// RegisterHandlers subscribes the runtime job kinds on the queue.
+func (p *Runtime) RegisterHandlers() error {
 	if p.Queue == nil {
 		return nil
 	}
-	handlers := map[string]queue.Handler{kindSealRun: p.handleSealRun, kindSealIdle: p.handleSealIdle, kindFetchLog: p.handleFetchLog, kindSweepBlobs: p.handleSweep}
+	handlers := map[string]queue.Handler{KindSealRun: p.handleSealRun, KindSealIdle: p.handleSealIdle, KindFetchLog: p.handleFetchLog, KindSweepBlobs: p.handleSweep}
 	for kind, h := range handlers {
 		if err := p.Queue.Handle(kind, h); err != nil {
 			return fmt.Errorf("platform jobs: %w", err)
@@ -55,7 +56,7 @@ func (p *PlatformRuntime) registerHandlers() error {
 	return nil
 }
 
-func (p *PlatformRuntime) dispatch(kind, repo, dedupe string, payload any, inline func(context.Context)) {
+func (p *Runtime) dispatch(kind, repo, dedupe string, payload any, inline func(context.Context)) {
 	if p.Queue != nil {
 		tenant, err := logs.TenantOf(repo)
 		if err == nil {
@@ -69,46 +70,46 @@ func (p *PlatformRuntime) dispatch(kind, repo, dedupe string, payload any, inlin
 	p.submit(inline)
 }
 
-func (p *PlatformRuntime) enqueue(ctx context.Context, tenant, kind, dedupe string, payload any) bool {
+func (p *Runtime) enqueue(ctx context.Context, tenant, kind, dedupe string, payload any) bool {
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return false
 	}
 	if _, err := p.Queue.Enqueue(ctx, queue.Spec{Tenant: tenant, Kind: kind, Payload: raw, DedupeKey: dedupe}); err != nil {
 		if !errors.Is(err, queue.ErrPayloadTooLarge) {
-			p.log.WarnContext(ctx, "enqueue platform job failed", "kind", kind, "err", err.Error())
+			p.Log.WarnContext(ctx, "enqueue platform job failed", "kind", kind, "err", err.Error())
 		}
 		return false
 	}
 	return true
 }
 
-func (p *PlatformRuntime) handleSealRun(ctx context.Context, j queue.Job) error {
+func (p *Runtime) handleSealRun(ctx context.Context, j queue.Job) error {
 	var in sealPayload
 	if err := json.Unmarshal(j.Payload, &in); err != nil {
 		return queue.Permanent(err)
 	}
-	if p.sealer == nil {
+	if p.Sealer == nil {
 		return nil
 	}
 	return p.sealRun(ctx, in.Ref)
 }
 
-func (p *PlatformRuntime) handleSealIdle(ctx context.Context, _ queue.Job) error {
-	if p.sealer == nil {
+func (p *Runtime) handleSealIdle(ctx context.Context, _ queue.Job) error {
+	if p.Sealer == nil {
 		return nil
 	}
 	return p.sealIdle(ctx)
 }
 
-func (p *PlatformRuntime) handleSweep(ctx context.Context, _ queue.Job) error {
+func (p *Runtime) handleSweep(ctx context.Context, _ queue.Job) error {
 	if p.sweeper == nil {
 		return nil
 	}
 	return p.sweepBlobs(ctx)
 }
 
-func (p *PlatformRuntime) handleFetchLog(ctx context.Context, j queue.Job) error {
+func (p *Runtime) handleFetchLog(ctx context.Context, j queue.Job) error {
 	var in fetchPayload
 	if err := json.Unmarshal(j.Payload, &in); err != nil {
 		return queue.Permanent(err)
@@ -116,5 +117,5 @@ func (p *PlatformRuntime) handleFetchLog(ctx context.Context, j queue.Job) error
 	if p.Logs == nil {
 		return nil
 	}
-	return p.fetchOnce(ctx, in.Run, in.Job)
+	return p.FetchOnce(ctx, in.Run, in.Job)
 }

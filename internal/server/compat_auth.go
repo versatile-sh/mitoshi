@@ -24,15 +24,4 @@ func (s *Server) csrfOK(r *http.Request) bool { return s.authH.CSRFOK(r) }
 
 func (s *Server) originOK(r *http.Request) bool { return s.authH.OriginOK(r) }
 
-// ProviderConfig keeps the legacy spelling for files that move later.
-type ProviderConfig = auth.ProviderConfig
-
-const (
-	legacyIDPID    = auth.LegacyIDPID
-	githubProvider = auth.GitHubProvider
-)
-
-// ExpandProviders keeps the legacy spelling for files that move later.
-func ExpandProviders(in []ProviderConfig) ([]ProviderConfig, error) { return auth.ExpandProviders(in) }
-
 func pkceChallenge(verifier string) string { return auth.PKCEChallenge(verifier) }

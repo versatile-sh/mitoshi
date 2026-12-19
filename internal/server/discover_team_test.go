@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"sort"
-	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -164,29 +163,6 @@ func TestTeamDiscoveryRepositoryOutsideTheViewerSetIsNotFound(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &ov)
 	if len(ov.Repos) != 1 || ov.Repos[0].Repo != "o/mine" {
 		t.Fatalf("overview = %s", rec.Body.String())
-	}
-}
-
-func TestParseConfigDiscover(t *testing.T) {
-	t.Parallel()
-	c, err := ParseConfig(strings.NewReader(validConfig))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !c.Discover.On() || c.Discover.budget() != defaultAPIBudget {
-		t.Fatalf("defaults = %+v", c.Discover)
-	}
-	off := strings.Replace(validConfig, `"session_key_env"`, `"discover": {"enabled": false, "orgs": ["acme"], "max_repos": 50, "api_budget": 0}, "session_key_env"`, 1)
-	c, err = ParseConfig(strings.NewReader(off))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.Discover.On() || c.Discover.MaxRepos != 50 || c.Discover.budget() != 0 {
-		t.Fatalf("explicit = %+v", c.Discover)
-	}
-	bad := strings.Replace(validConfig, `"session_key_env"`, `"discover": {"max_repos": 9999}, "session_key_env"`, 1)
-	if _, err := ParseConfig(strings.NewReader(bad)); err == nil {
-		t.Fatal("max_repos above the follow cap accepted")
 	}
 }
 

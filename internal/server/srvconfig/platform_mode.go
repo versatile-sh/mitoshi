@@ -1,9 +1,11 @@
-package server
+package srvconfig
 
 import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 const (
@@ -13,9 +15,11 @@ const (
 	settingsDatabase = "database"
 )
 
-func (p PlatformConfig) sharedState() bool { return p.Mode == platformHA }
+// SharedState reports whether replicas share state through Postgres (mode ha).
+func (p PlatformConfig) SharedState() bool { return p.Mode == platformHA }
 
-func (p PlatformConfig) settingsInDatabase() bool {
+// SettingsInDatabase reports whether settings are versioned in Postgres.
+func (p PlatformConfig) SettingsInDatabase() bool {
 	return p.Mode == platformHA || p.Settings == settingsDatabase
 }
 
@@ -32,7 +36,7 @@ func (c Config) validatePlatformMode() error {
 		return fmt.Errorf("config: platform.settings must be file or database, got %q", p.Settings)
 	}
 	postgres := strings.HasPrefix(c.Store, "postgres://") || strings.HasPrefix(c.Store, "postgresql://")
-	if p.settingsInDatabase() && !postgres {
+	if p.SettingsInDatabase() && !postgres {
 		return errors.New("config: platform.settings database and platform.mode ha need a postgres:// store")
 	}
 	if p.Mode == platformHA {
@@ -46,7 +50,7 @@ func (c Config) validatePlatformMode() error {
 			return errors.New("config: platform.mode ha refuses platform.settings file: the settings file is rewritten per replica; settings are edited in Postgres (settings_versions)")
 		}
 	}
-	if p.SessionKeyPreviousEnv != "" && !envName.MatchString(p.SessionKeyPreviousEnv) {
+	if p.SessionKeyPreviousEnv != "" && !core.EnvName.MatchString(p.SessionKeyPreviousEnv) {
 		return errors.New("config: platform.session_key_previous_env must name an environment variable, never hold the secret")
 	}
 	return nil

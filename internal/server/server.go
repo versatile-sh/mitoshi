@@ -31,6 +31,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/platformrt"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/server/stream"
@@ -60,7 +61,7 @@ type Deps struct {
 	Settings      *SettingsHooks
 	GitHub        func(ctx context.Context) github.Status
 	Identity      func(ctx context.Context, repo string) identityView
-	Platform      *PlatformRuntime
+	Platform      *platformrt.Runtime
 	Discover      *TeamDiscovery
 
 	PlatformMetrics func(w io.Writer)
