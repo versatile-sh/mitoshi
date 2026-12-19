@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -156,26 +157,52 @@ func (p *prSource) PullRequestsBatch(ctx context.Context, repos []string, state 
 		}
 	}
 	slices.Sort(valid)
-	for chunk := range slices.Chunk(valid, graphQLRepoChunk) {
-		p.graphQLChunk(ctx, chunk, state, limit, out)
+	byOwner := map[string][]string{}
+	var owners []string
+	for _, r := range valid {
+		owner, _, _ := strings.Cut(r, "/")
+		owner = strings.ToLower(owner)
+		if _, ok := byOwner[owner]; !ok {
+			owners = append(owners, owner)
+		}
+		byOwner[owner] = append(byOwner[owner], r)
+	}
+	for _, owner := range owners {
+		for chunk := range slices.Chunk(byOwner[owner], graphQLRepoChunk) {
+			p.graphQLChunk(ctx, owner, chunk, state, limit, out)
+		}
 	}
 	return out
 }
 
-func (p *prSource) graphQLOff() bool {
+func (p *prSource) graphQLOff(owner string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.now().Before(p.noGQL)
+	return p.now().Before(p.noGQL[strings.ToLower(owner)])
 }
 
-func (p *prSource) graphQLChunk(ctx context.Context, repos []string, state string, limit int, out map[string]model.PRBatchResult) {
-	if p.graphQLOff() {
+func (p *prSource) graphQLFailed(owner string, err error) {
+	wait := graphQLRetry
+	var api *APIError
+	if errors.As(err, &api) && (api.Status == http.StatusUnauthorized || api.Status == http.StatusForbidden || api.Status == http.StatusNotFound) {
+		wait = graphQLBackoff
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.noGQL) >= maxGQLOwners {
+		clear(p.noGQL)
+	}
+	p.noGQL[strings.ToLower(owner)] = p.now().Add(wait)
+}
+
+func (p *prSource) graphQLChunk(ctx context.Context, owner string, repos []string, state string, limit int, out map[string]model.PRBatchResult) {
+	if p.graphQLOff(owner) {
 		p.restChunk(ctx, repos, state, limit, out)
 		return
 	}
 	query, vars := buildPRQuery(repos, state, limit)
 	var data map[string]json.RawMessage
-	_, err := p.c.GraphQL(ctx, query, vars, &data)
+	_, err := p.c.GraphQL(withOwner(ctx, owner), query, vars, &data)
 	if err != nil {
 		var rl *RateLimitError
 		if errors.As(err, &rl) || ctx.Err() != nil {
@@ -184,9 +211,7 @@ func (p *prSource) graphQLChunk(ctx context.Context, repos []string, state strin
 			}
 			return
 		}
-		p.mu.Lock()
-		p.noGQL = p.now().Add(graphQLBackoff)
-		p.mu.Unlock()
+		p.graphQLFailed(owner, err)
 		p.restChunk(ctx, repos, state, limit, out)
 		return
 	}

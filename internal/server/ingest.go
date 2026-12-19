@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -74,6 +75,23 @@ func (s *Server) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef
 	return model.RunRef{Provider: providerOf(repo, s.opt.LocalRuns), Repo: repo, ID: id, Attempt: attempt}, true
 }
 
+func (s *Server) ingestRejected(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, live.ErrNotFollowed):
+		writeProblem(w, r, http.StatusNotFound, "repository not followed")
+	case errors.Is(err, live.ErrUnknownRun):
+		w.Header().Set("Retry-After", "5")
+		writeProblem(w, r, http.StatusConflict, "run not known yet")
+	case errors.Is(err, live.ErrUnknownJob):
+		writeProblem(w, r, http.StatusUnprocessableEntity, "job is not part of the run")
+	case errors.Is(err, live.ErrOversize), errors.Is(err, live.ErrTooManyJobs):
+		writeProblem(w, r, http.StatusRequestEntityTooLarge, "too many samples")
+	default:
+		s.log.Warn("ingest rejected", "repo", r.URL.Query().Get("repo"), "err", err.Error())
+		writeProblem(w, r, http.StatusInternalServerError, "ingest failed")
+	}
+}
+
 func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 	if !s.limiter.allow(s.clientIP(r)) {
 		w.Header().Set("Retry-After", "1")
@@ -122,8 +140,15 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusBadRequest, "no samples")
 		return
 	}
+	local := ref.Provider == "local"
+	if !local {
+		if err := s.deps.Hub.Ingest(ref, samples); err != nil {
+			s.ingestRejected(w, r, err)
+			return
+		}
+	}
 	st := s.deps.Store
-	if ref.Provider == "local" && s.deps.LocalStore != nil {
+	if local && s.deps.LocalStore != nil {
 		st = s.deps.LocalStore
 	}
 	if st != nil {
@@ -131,10 +156,12 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 			s.log.Warn("store samples failed", "repo", ref.Repo, "run", ref.ID, "err", err.Error())
 		}
 	}
-	if ref.Provider == "local" && s.deps.Follow != nil {
-		s.deps.Follow(ref.Repo)
+	if local {
+		if s.deps.Follow != nil {
+			s.deps.Follow(ref.Repo)
+		}
+		_ = s.deps.Hub.Ingest(ref, samples)
 	}
-	s.deps.Hub.Ingest(ref, samples)
 	s.metrics.samples.Add(uint64(len(samples)))
 	writeJSON(w, http.StatusAccepted, map[string]int{"accepted": len(samples)})
 }

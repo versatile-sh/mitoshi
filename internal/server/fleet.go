@@ -128,8 +128,8 @@ func (f *fleet) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 	return f.hubFor(repo).Subscribe(repo, id)
 }
 
-func (f *fleet) Ingest(ref model.RunRef, samples []model.Sample) {
-	f.hubFor(ref.Repo).Ingest(ref, samples)
+func (f *fleet) Ingest(ref model.RunRef, samples []model.Sample) error {
+	return f.hubFor(ref.Repo).Ingest(ref, samples)
 }
 
 func (f *fleet) Touch(repo string, id int64) { f.hubFor(repo).Touch(repo, id) }

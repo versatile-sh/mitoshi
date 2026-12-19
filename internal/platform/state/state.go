@@ -1,0 +1,181 @@
+// Package state is the home of identity and connection state that must be shared by every replica: sessions, pending sign-ins, identity links, revocations, MCP sessions, webhook de-duplication and device flows.
+// Each concern is a port with a memory adapter (local mode) and a Postgres adapter; identifiers cross the ports raw and are stored hashed.
+package state
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"strings"
+	"time"
+)
+
+// ErrLinkConflict reports an identity link that contradicts an existing one.
+var ErrLinkConflict = errors.New("state: identity link conflict")
+
+// HashID returns the hex SHA-256 of a raw identifier; adapters store and publish only this form.
+func HashID(id string) string {
+	sum := sha256.Sum256([]byte(id))
+	return hex.EncodeToString(sum[:])
+}
+
+// Session is one signed-in browser or CLI session; Token is the user's GitHub token and is sealed at rest.
+type Session struct {
+	ID    string
+	Login string
+	Sub   string
+	Email string
+	Token string
+	Data  []byte
+	Exp   time.Time
+	Seen  time.Time
+}
+
+// Selector picks the sessions of one person: by GitHub login, or by IDP subject or email; both compare lower-cased.
+type Selector struct {
+	Login   string
+	Subject string
+}
+
+// Sessions stores sessions by raw id.
+type Sessions interface {
+	Put(ctx context.Context, s Session) error
+	Get(ctx context.Context, id string, now time.Time) (Session, bool, error)
+	Touch(ctx context.Context, id string, seen time.Time) error
+	Update(ctx context.Context, s Session) (bool, error)
+	Rotate(ctx context.Context, oldID string, next Session, graceUntil time.Time) (bool, error)
+	Delete(ctx context.Context, id string) (Session, bool, error)
+	DeleteBy(ctx context.Context, sel Selector) ([]Session, error)
+	List(ctx context.Context, now time.Time) ([]Session, error)
+	Sweep(ctx context.Context, now time.Time) (int, error)
+}
+
+// LoginState is a pending sign-in: the PKCE verifier, nonce and the session a link flow belongs to.
+type LoginState struct {
+	Kind     string
+	Verifier string
+	Nonce    string
+	SID      string
+	Provider string
+}
+
+// LoginStates stores pending sign-ins until their callback or expiry.
+type LoginStates interface {
+	Put(ctx context.Context, id string, st LoginState, exp time.Time) error
+	Take(ctx context.Context, id string, now time.Time) (LoginState, bool, error)
+	Sweep(ctx context.Context, now time.Time) (int, error)
+}
+
+// Links pins the one-to-one pairing of an IDP subject and a GitHub login.
+type Links interface {
+	Bind(ctx context.Context, sub, login string) error
+}
+
+// Revocations remembers deprovisioned subjects so a live IDP session cannot sign them back in.
+type Revocations interface {
+	Revoke(ctx context.Context, subject string, until time.Time) error
+	Revoked(ctx context.Context, subjects []string, now time.Time) (bool, error)
+	Sweep(ctx context.Context, now time.Time) (int, error)
+}
+
+// MCPSession is one MCP HTTP session; the id is raw at the port.
+type MCPSession struct {
+	ID          string
+	Owner       string
+	Client      string
+	Version     string
+	Protocol    string
+	ConnectedAt time.Time
+	LastCallAt  *time.Time
+	LastTool    string
+	Calls       int
+	Seen        time.Time
+}
+
+// MCPSessions stores MCP sessions under one global cap.
+type MCPSessions interface {
+	Open(ctx context.Context, s MCPSession, limit int, idle time.Duration) (bool, error)
+	Touch(ctx context.Context, id, owner string, tools []string, now time.Time, idle time.Duration) (MCPSession, bool, error)
+	Close(ctx context.Context, id, owner string) (MCPSession, bool, error)
+}
+
+// Deliveries de-duplicates webhook deliveries across replicas.
+type Deliveries interface {
+	Claim(ctx context.Context, id string, now time.Time) (fresh bool, err error)
+	Prune(ctx context.Context, before time.Time) (int, error)
+}
+
+// DeviceFlow is one GitHub device flow; Code is the device code and is sealed at rest.
+type DeviceFlow struct {
+	Code     string
+	Interval time.Duration
+	Expires  time.Time
+	Next     time.Time
+}
+
+// DeviceGate says what a poll may do.
+type DeviceGate int
+
+// Outcomes of DeviceFlows.Gate.
+const (
+	DeviceGone DeviceGate = iota
+	DeviceOpen
+	DeviceSlow
+)
+
+// DeviceFlows stores device flows by raw handle.
+type DeviceFlows interface {
+	Put(ctx context.Context, handle string, f DeviceFlow, now time.Time) error
+	Gate(ctx context.Context, handle string, now time.Time, slowStep time.Duration) (DeviceFlow, DeviceGate, error)
+	Settle(ctx context.Context, handle string, interval time.Duration, now time.Time, done bool) error
+	Sweep(ctx context.Context, now time.Time) (int, error)
+}
+
+// Stores bundles every port and the notifier that keeps replicas' caches coherent.
+type Stores struct {
+	Sessions    Sessions
+	Logins      LoginStates
+	Links       Links
+	Revocations Revocations
+	MCP         MCPSessions
+	Deliveries  Deliveries
+	Devices     DeviceFlows
+	Notify      Notifier
+	Shared      bool
+}
+
+func lower(s string) string { return strings.ToLower(s) }
+
+// Sweep drops every expired row of every port and de-duplication ids older than 48 hours; it is idempotent, so every replica may run it.
+func (s *Stores) Sweep(ctx context.Context, now time.Time) error {
+	var errs []error
+	for _, fn := range []func() (int, error){
+		func() (int, error) { return s.Sessions.Sweep(ctx, now) },
+		func() (int, error) { return s.Logins.Sweep(ctx, now) },
+		func() (int, error) { return s.Revocations.Sweep(ctx, now) },
+		func() (int, error) { return s.Devices.Sweep(ctx, now) },
+		func() (int, error) { return s.Deliveries.Prune(ctx, now.Add(-deliveryKeep)) },
+	} {
+		if _, err := fn(); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// Run sweeps every minute until ctx ends.
+func (s *Stores) Run(ctx context.Context, now func() time.Time, onErr func(error)) {
+	t := time.NewTicker(time.Minute)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			if err := s.Sweep(ctx, now()); err != nil && onErr != nil {
+				onErr(err)
+			}
+		}
+	}
+}

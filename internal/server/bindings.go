@@ -2,17 +2,20 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
 const (
@@ -217,13 +220,15 @@ func BindingsPolicy() *Policy {
 	return p
 }
 
-// BindingStore holds the live bindings, bumps a generation on every change and persists edits to an optional file.
+// BindingStore holds the live bindings, bumps a generation on every change and persists edits through a settings store: a file, Postgres, or nothing.
 type BindingStore struct {
 	writeMu sync.Mutex
 	mu      sync.RWMutex
 	list    []Binding
 	gen     uint64
-	path    string
+	version int
+	backend settings.Store
+	file    bool
 }
 
 type bindingsFile struct {
@@ -242,31 +247,108 @@ func validateBindings(list []Binding) error {
 	return nil
 }
 
+func decodeBindings(body []byte) ([]Binding, error) {
+	var doc bindingsFile
+	dec := json.NewDecoder(io.LimitReader(bytes.NewReader(body), maxFileBytes))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&doc); err != nil {
+		return nil, err
+	}
+	return doc.Bindings, nil
+}
+
+func encodeBindings(list []Binding) ([]byte, error) {
+	if list == nil {
+		list = []Binding{}
+	}
+	return json.Marshal(bindingsFile{Bindings: list})
+}
+
+// ValidateBindingsDocument is the check every settings store applies to a stored bindings document, the same one the bindings file gets.
+func ValidateBindingsDocument(_ string, body []byte) error {
+	list, err := decodeBindings(body)
+	if err != nil {
+		return fmt.Errorf("bindings: %w", err)
+	}
+	return validateBindings(list)
+}
+
 // NewBindingStore validates initial and, when path names an existing file, loads the edited list from it instead.
 func NewBindingStore(initial []Binding, filePath string) (*BindingStore, error) {
-	s := &BindingStore{path: filePath, gen: 1}
-	list := initial
+	var backend settings.Store
 	if filePath != "" {
-		f, err := os.Open(filePath)
-		switch {
-		case err == nil:
-			defer func() { _ = f.Close() }()
-			var doc bindingsFile
-			dec := json.NewDecoder(io.LimitReader(f, maxFileBytes))
-			dec.DisallowUnknownFields()
-			if err := dec.Decode(&doc); err != nil {
-				return nil, fmt.Errorf("bindings file: %w", err)
+		backend = settings.NewFileDocument(filePath, settings.KeyBindings, nil)
+	}
+	return newBindingStore(context.Background(), initial, backend, filePath != "")
+}
+
+// NewBindingStoreOn loads the bindings from backend, seeding them from initial when it holds none; a nil backend keeps edits in memory only.
+func NewBindingStoreOn(ctx context.Context, initial []Binding, backend settings.Store) (*BindingStore, error) {
+	return newBindingStore(ctx, initial, backend, false)
+}
+
+func newBindingStore(ctx context.Context, initial []Binding, backend settings.Store, file bool) (*BindingStore, error) {
+	s := &BindingStore{gen: 1, backend: backend, file: file}
+	list := initial
+	if backend != nil {
+		rec, ok, err := backend.Get(ctx, settings.GlobalScope, settings.KeyBindings)
+		if err != nil {
+			return nil, fmt.Errorf("bindings store: %w", err)
+		}
+		if ok {
+			if list, err = decodeBindings(rec.Body); err != nil {
+				return nil, fmt.Errorf("bindings store: %w", err)
 			}
-			list = doc.Bindings
-		case !errors.Is(err, os.ErrNotExist):
-			return nil, fmt.Errorf("bindings file: %w", err)
+			s.version = rec.Version
 		}
 	}
 	if err := validateBindings(list); err != nil {
 		return nil, err
 	}
 	s.list = slices.Clone(list)
+	if backend != nil && s.version == 0 && len(list) > 0 && !s.file {
+		if err := s.seed(ctx, list); err != nil {
+			return nil, err
+		}
+	}
 	return s, nil
+}
+
+func (s *BindingStore) seed(ctx context.Context, list []Binding) error {
+	body, err := encodeBindings(list)
+	if err != nil {
+		return err
+	}
+	rec, err := s.backend.Put(ctx, settings.Write{Scope: settings.GlobalScope, Key: settings.KeyBindings, Body: body, Actor: "config"})
+	switch {
+	case errors.Is(err, settings.ErrConflict):
+		return s.reload(ctx)
+	case err != nil:
+		return fmt.Errorf("bindings store: %w", err)
+	}
+	s.version = rec.Version
+	return nil
+}
+
+func (s *BindingStore) reload(ctx context.Context) error {
+	rec, ok, err := s.backend.Get(ctx, settings.GlobalScope, settings.KeyBindings)
+	if err != nil || !ok {
+		return err
+	}
+	list, err := decodeBindings(rec.Body)
+	if err != nil {
+		return err
+	}
+	if err := validateBindings(list); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if rec.Version != s.version {
+		s.list, s.version = slices.Clone(list), rec.Version
+		s.gen++
+	}
+	return nil
 }
 
 // List returns a copy of the current bindings.
@@ -274,6 +356,13 @@ func (s *BindingStore) List() []Binding {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return slices.Clone(s.list)
+}
+
+// Version is the stored version of the bindings; 0 means none was ever saved.
+func (s *BindingStore) Version() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.version
 }
 
 // Gen changes whenever the bindings change; sessions resolved under an older value are re-resolved.
@@ -292,71 +381,94 @@ func (s *BindingStore) needsGitHub(provider string) bool {
 }
 
 // Persistent reports whether edits survive a restart.
-func (s *BindingStore) Persistent() bool { return s.path != "" }
+func (s *BindingStore) Persistent() bool { return s.backend != nil }
 
-// Replace validates and installs a new list, writing it to the file first when one is configured.
+// Shared reports whether other replicas read the same bindings, so an edit must name the version it was made against.
+func (s *BindingStore) Shared() bool { return s.backend != nil && !s.file }
+
+// Replace validates and installs a new list against the version this replica holds.
 func (s *BindingStore) Replace(list []Binding) error {
+	_, err := s.Edit(context.Background(), list, -1, "system", nil)
+	return err
+}
+
+// Edit validates and installs list as the next version; expected is the version the editor saw, or -1 for the current one.
+// A stale expected version is settings.ErrConflict; audit runs before the edit commits and an error from it abandons the edit.
+func (s *BindingStore) Edit(ctx context.Context, list []Binding, expected int, actor string, audit func(before, after settings.Record) error) (int, error) {
 	if err := validateBindings(list); err != nil {
-		return err
+		return 0, err
 	}
 	list = slices.Clone(list)
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
-	if s.path != "" {
-		if err := writeBindingsFile(s.path, list); err != nil {
-			return err
+	version := s.Version()
+	if expected >= 0 && expected != version {
+		return version, settings.ErrConflict
+	}
+	if s.backend != nil {
+		body, err := encodeBindings(list)
+		if err != nil {
+			return version, err
 		}
+		rec, err := s.backend.Put(ctx, settings.Write{Scope: settings.GlobalScope, Key: settings.KeyBindings, Expected: version, Body: body, Actor: actor, Record: audit})
+		if err != nil {
+			if errors.Is(err, settings.ErrConflict) {
+				_ = s.reload(ctx)
+			}
+			return version, err
+		}
+		version = rec.Version
+	} else if audit != nil {
+		if err := audit(settings.Record{}, settings.Record{Version: version + 1}); err != nil {
+			return version, err
+		}
+		version++
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.list = list
+	s.list, s.version = list, version
 	s.gen++
-	return nil
+	return version, nil
 }
 
-func writeBindingsFile(file string, list []Binding) error {
-	body, err := json.MarshalIndent(bindingsFile{Bindings: list}, "", "  ")
-	if err != nil {
-		return err
+// Reload re-reads the stored bindings and, when another replica saved a newer version, installs it and bumps the generation.
+func (s *BindingStore) Reload(ctx context.Context) error {
+	if s.backend == nil || s.file {
+		return nil
 	}
-	dir := filepath.Dir(file)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(dir, ".bindings-*")
-	if err != nil {
-		return err
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if _, err := io.Copy(tmp, bytes.NewReader(append(body, '\n'))); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp.Name(), file); err != nil {
-		return err
-	}
-	return syncDir(dir)
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	return s.reload(ctx)
 }
 
-func syncDir(dir string) error {
-	d, err := os.Open(dir)
-	if err != nil {
-		return err
+// Watch reloads the bindings when another replica announces a change and every 30 seconds, so a missed announcement costs one check.
+func (s *BindingStore) Watch(ctx context.Context, notify state.Notifier, onErr func(error)) {
+	if !s.Shared() {
+		return
 	}
-	err = d.Sync()
-	if cerr := d.Close(); err == nil {
-		err = cerr
+	wake := make(chan struct{}, 1)
+	if notify != nil {
+		stop := notify.Subscribe(state.TopicSettings, func(string) {
+			select {
+			case wake <- struct{}{}:
+			default:
+			}
+		})
+		defer stop()
 	}
-	return err
+	t := time.NewTicker(settingsCheckEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-wake:
+		case <-t.C:
+		}
+		rctx, cancel := context.WithTimeout(ctx, settingsKeyTimeout)
+		if err := s.Reload(rctx); err != nil && onErr != nil {
+			onErr(err)
+		}
+		cancel()
+	}
 }

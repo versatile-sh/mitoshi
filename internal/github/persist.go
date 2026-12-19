@@ -13,13 +13,14 @@ import (
 )
 
 const (
-	cacheKindHTTP  = "http"
-	cacheKindLog   = "log"
-	doneMarker     = "done|"
-	revalidateWait = 30 * time.Second
-	maxCacheBytes  = 64 << 20
-	maxEntryBytes  = 1 << 20
-	repoMetaTTL    = time.Hour
+	cacheKindHTTP   = "http"
+	cacheKindLog    = "log"
+	doneMarker      = "done|"
+	revalidateWait  = 30 * time.Second
+	maxCacheBytes   = 64 << 20
+	maxEntryBytes   = 1 << 20
+	repoMetaTTL     = time.Hour
+	touchSavedEvery = time.Hour
 )
 
 var (
@@ -65,9 +66,19 @@ const (
 
 const negativeTTL = time.Hour
 
+// Strict makes every read revalidate with GitHub through its ETag: no freshness window and no remembered 404, for permission checks.
+func (c *Client) Strict() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.strict = true
+}
+
 func (c *Client) negative(u string) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.strict {
+		return false
+	}
 	at, ok := c.neg[u]
 	if ok && c.now().Sub(at) < negativeTTL {
 		return true
@@ -79,6 +90,9 @@ func (c *Client) negative(u string) bool {
 func (c *Client) markMissing(u string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.strict {
+		return
+	}
 	if c.neg == nil || len(c.neg) >= cacheLimit {
 		c.neg = map[string]time.Time{}
 	}
@@ -143,7 +157,7 @@ func (c *Client) lookup(ctx context.Context, key string) (cacheEntry, bool) {
 	if err != nil || !found {
 		return cacheEntry{}, false
 	}
-	e = cacheEntry{etag: got.ETag, body: got.Body, next: got.Next, immutable: got.Immutable, fresh: got.Immutable, at: got.At}
+	e = cacheEntry{etag: got.ETag, body: got.Body, next: got.Next, immutable: got.Immutable, fresh: got.Immutable, at: got.At, saved: got.At}
 	c.remember(key, e)
 	return e, true
 }
@@ -172,6 +186,7 @@ func (c *Client) remember(key string, e cacheEntry) {
 func (c *Client) save(ctx context.Context, key string, e cacheEntry) {
 	e.fresh = true
 	e.at = c.now()
+	e.saved = e.at
 	c.remember(key, e)
 	c.mu.Lock()
 	p := c.persist
@@ -179,6 +194,21 @@ func (c *Client) save(ctx context.Context, key string, e cacheEntry) {
 	if p != nil {
 		_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{ETag: e.etag, Next: e.next, Immutable: e.immutable, Body: e.body, At: c.now()})
 	}
+}
+
+func (c *Client) touchSaved(ctx context.Context, key string, e *cacheEntry) {
+	now := c.now()
+	if now.Sub(e.saved) < touchSavedEvery {
+		return
+	}
+	c.mu.Lock()
+	p := c.persist
+	c.mu.Unlock()
+	if p == nil {
+		return
+	}
+	e.saved = now
+	_ = p.PutCache(ctx, cacheKindHTTP, key, model.CacheEntry{ETag: e.etag, Next: e.next, Immutable: e.immutable, Body: e.body, At: now})
 }
 
 func (c *Client) immutable(ctx context.Context, raw string, body []byte) bool {
@@ -289,6 +319,9 @@ func (c *Client) Save(ctx context.Context, kind, key string, body []byte) {
 }
 
 func (c *Client) metaFresh(raw string, e cacheEntry) bool {
+	c.mu.Lock()
+	strict := c.strict
+	c.mu.Unlock()
 	u, err := url.Parse(raw)
-	return err == nil && u.RawQuery == "" && repoRootPath.MatchString(u.Path) && !e.at.IsZero() && c.now().Sub(e.at) < repoMetaTTL
+	return !strict && err == nil && u.RawQuery == "" && repoRootPath.MatchString(u.Path) && !e.at.IsZero() && c.now().Sub(e.at) < repoMetaTTL
 }
