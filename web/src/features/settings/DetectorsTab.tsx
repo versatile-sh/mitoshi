@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge, Button, Cell, Field, Switch } from '../../ui'
+import { Badge, Button, Cell, Field, Input, Switch } from '../../ui'
 import { Feedback } from './Feedback'
 import {
   detectorPatch,
@@ -48,8 +48,8 @@ const ThresholdInput = ({
           </>
         }
       >
-        <input
-          className="field-input mono"
+        <Input
+          mono
           inputMode="decimal"
           value={shown}
           disabled={disabled}

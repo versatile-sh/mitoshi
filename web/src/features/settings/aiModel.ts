@@ -214,12 +214,6 @@ export const modelAfterSwitch = (operator: AiOperator, providerId: string, curre
   return models[0] ?? ''
 }
 
-/** Micro-dollars as dollars for a line of text. */
-export const microUsd = (micro: number): string => {
-  const usd = micro / MICRO
-  return usd < 0.01 && usd > 0 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(2)}`
-}
-
 /** The organization the portal asks the server about; empty lets a server with one organization answer for it. */
 export const tenantParam = (org: string, localOrg: string): string =>
   org === '' || org.toLowerCase() === localOrg ? '' : org.toLowerCase()

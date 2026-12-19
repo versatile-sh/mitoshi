@@ -12,17 +12,6 @@ export const ticks = (span: number): number[] => {
   return Array.from({ length: Math.floor(span / step) + 1 }, (_, i) => i * step)
 }
 
-export const tickLabel = (s: number): string => {
-  if (s < 60) return `${s}s`
-  if (s < 3600) {
-    const m = Math.floor(s / 60)
-    return s % 60 === 0 ? `${m}m` : `${m}m ${s % 60}s`
-  }
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  return m === 0 ? `${h}h` : `${h}h ${m}m`
-}
-
 export type RowKind = 'ran' | 'waiting' | 'skipped' | 'cancelled' | 'idle'
 
 export type StepBar = {

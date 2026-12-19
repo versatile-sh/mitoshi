@@ -5,6 +5,7 @@ import { rangeSeconds, useTimeRange } from '../../app/range'
 import { replaceSearch, useSearch } from '../../app/urlState'
 import { useVariables } from '../../app/variables'
 import { useNow } from '../../lib/now'
+import { isNotFound } from '../../lib/problem'
 import { usePrefs } from '../../lib/prefs'
 import { Button, Cell, Empty, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { useLogs } from './api'
@@ -49,9 +50,6 @@ const missingEndpoint = {
     detail: 'Log search needs a server version that serves /api/logs.',
   },
 }
-
-const isNotFound = (e: unknown): boolean =>
-  typeof e === 'object' && e !== null && 'status' in e && e.status === 404
 
 const Examples = () => (
   <Empty title="No lines match this query">

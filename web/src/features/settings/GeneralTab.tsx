@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { toggleFavourite } from '../../app/workspaceSlice'
-import { Button, Cell, Field, RouteLink } from '../../ui'
+import { Button, Cell, Field, Input, RouteLink, TextField } from '../../ui'
 import { Feedback } from './Feedback'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
 import { useSave } from './useSave'
@@ -36,8 +36,8 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
           }}
         >
           <Field label="Add by owner/repo" error={error}>
-            <input
-              className="field-input mono"
+            <Input
+              mono
               value={name}
               placeholder="owner/repo"
               disabled={!editable || saver.saving}
@@ -134,45 +134,36 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
       >
         <Feedback doc={doc} saver={saver} />
         <div className="st-grid2">
-          <Field
+          <TextField
+            mono
             label="Running runs, seconds"
             hint="Poll interval while a run is in progress."
             error={saver.errors['general.polling.fast_s']}
-          >
-            <input
-              className="field-input mono"
-              inputMode="numeric"
-              value={fast}
-              disabled={disabled}
-              onChange={(e) => setEdits((x) => ({ ...x, fast: e.target.value }))}
-            />
-          </Field>
-          <Field
+            inputMode="numeric"
+            value={fast}
+            disabled={disabled}
+            onChange={(v) => setEdits((x) => ({ ...x, fast: v }))}
+          />
+          <TextField
+            mono
             label="Idle repositories, seconds"
             hint={`Poll interval otherwise, up to ${polling.maxS}.`}
             error={saver.errors['general.polling.slow_s']}
-          >
-            <input
-              className="field-input mono"
-              inputMode="numeric"
-              value={slow}
-              disabled={disabled}
-              onChange={(e) => setEdits((x) => ({ ...x, slow: e.target.value }))}
-            />
-          </Field>
-          <Field
+            inputMode="numeric"
+            value={slow}
+            disabled={disabled}
+            onChange={(v) => setEdits((x) => ({ ...x, slow: v }))}
+          />
+          <TextField
+            mono
             label="History depth, runs"
             hint={`Earlier runs of a workflow used as the baseline (${history.min} to ${history.max}, default ${history.default}).`}
             error={saver.errors['general.history_runs']}
-          >
-            <input
-              className="field-input mono"
-              inputMode="numeric"
-              value={depth}
-              disabled={disabled}
-              onChange={(e) => setEdits((x) => ({ ...x, depth: e.target.value }))}
-            />
-          </Field>
+            inputMode="numeric"
+            value={depth}
+            disabled={disabled}
+            onChange={(v) => setEdits((x) => ({ ...x, depth: v }))}
+          />
         </div>
         <div className="st-actions">
           <Button variant="primary" type="submit" disabled={disabled || !dirty || !valid}>

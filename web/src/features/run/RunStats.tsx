@@ -1,7 +1,7 @@
 import { useTrendsQuery } from '../../api/api'
 import { bytes, duration, pct, plural, signedPct, usd } from '../../lib/format'
 import type { RunView } from '../../model/types'
-import { Icon, Row, Stat, type StatTone } from '../../ui'
+import { Icon, Row, Stat, StatGrid, type StatTone } from '../../ui'
 import { didRun, jobs, longestQueue, resources, wallOf } from './derive'
 
 export const SAMPLER_DOCS = 'https://github.com/versatile-sh/mitoshi/blob/main/action/README.md'
@@ -39,7 +39,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
   return (
     <>
       <Row title="Run">
-        <div className="stat-grid">
+        <StatGrid>
           <Stat
             id="stat-wall"
             title="Wall time"
@@ -86,10 +86,10 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
             sub={billed > 0 ? `${billed} billed min` : 'no billed minutes'}
             menu={{ data: { cost_usd: t.cost_usd, billed_min: t.billed_min } }}
           />
-        </div>
+        </StatGrid>
       </Row>
       <Row title="Runner resources" hint={res ? undefined : NEEDS_SAMPLER}>
-        <div className="stat-grid">
+        <StatGrid>
           <Stat
             id="stat-cpu"
             title="CPU avg / p95"
@@ -146,7 +146,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
                 }
               : { off: NEEDS_SAMPLER })}
           />
-        </div>
+        </StatGrid>
         {res ? null : (
           <p className="note run-stat-hint">
             <Icon name="cpu" size={14} />

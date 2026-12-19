@@ -12,7 +12,7 @@ import {
   Table,
   TextField,
 } from '../../ui'
-import { isNotFound } from '../access/api'
+import { isNotFound } from '../../lib/problem'
 import { usePolicyCheckMutation, usePolicyViewQuery } from './api'
 import {
   checkBody,

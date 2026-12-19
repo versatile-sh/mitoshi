@@ -1,6 +1,5 @@
 import { runHref } from '../../app/route'
-import { useClipboard } from '../../lib/clipboard'
-import { Badge, Button, Icon, LinkButton, Tip, RouteLink, type IconName, type Tone } from '../../ui'
+import { Badge, CopyButton, Icon, LinkButton, Tip, RouteLink, type IconName, type Tone } from '../../ui'
 import { failureMarkdown, focusIndex, kindLabel, locator } from './derive'
 import type { Failure, FailureKind } from './types'
 
@@ -40,7 +39,6 @@ type Props = {
 }
 
 export const FailureCard = ({ failure: f, run, jobNames, titles }: Props) => {
-  const [copied, copy] = useClipboard()
   const excerpt = f.excerpt ?? []
   const focus = focusIndex(f, excerpt)
   const where = locator(f)
@@ -132,14 +130,7 @@ export const FailureCard = ({ failure: f, run, jobNames, titles }: Props) => {
         <LinkButton href={logHref} icon="search">
           {f.log_line ? `Open in log, line ${f.log_line}` : 'Open job log'}
         </LinkButton>
-        <Button
-          variant="ghost"
-          icon={copied ? 'check' : 'copy'}
-          onClick={() => void copy(failureMarkdown(f))}
-          aria-live="polite"
-        >
-          {copied ? 'Copied' : 'Copy for AI'}
-        </Button>
+        <CopyButton text={() => failureMarkdown(f)} subject="failure for AI" label="Copy for AI" />
       </div>
     </li>
   )

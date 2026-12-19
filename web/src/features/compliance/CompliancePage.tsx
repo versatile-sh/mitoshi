@@ -1,5 +1,5 @@
 import { Badge, Cell, ErrorState, KeyValueList, LinkButton, NoAccess, Page, Skeleton, Table } from '../../ui'
-import { isNotFound } from '../access/api'
+import { isNotFound } from '../../lib/problem'
 import { useComplianceQuery } from './api'
 import { licenseSummary, shortCommit, type Compliance } from './read'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'

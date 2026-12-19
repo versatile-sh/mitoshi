@@ -1,3 +1,4 @@
+import { plural } from '../../lib/format'
 import type { AppConfig } from '../../model/types'
 import { sourceLabel, type GithubStatus } from './read'
 
@@ -26,8 +27,6 @@ export type SetupFacts = {
 }
 
 export type Step = { id: StepId; title: string; detail: string; done: boolean; manual: boolean }
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 const problemText: Record<string, string> = {
   bad_credentials: 'GitHub rejected the token',

@@ -1,5 +1,5 @@
 .page.run-page {
-  container: run / inline-size;
+  container: page run / inline-size;
   flex: 1 0 auto;
   inline-size: 100%;
   grid-template-rows: auto auto 1fr;
@@ -161,16 +161,6 @@
   }
 }
 
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--gutter-card);
-}
-@container run (max-width: 56rem) {
-  .stat-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 .overview-row {
   display: grid;
   gap: var(--space-2);

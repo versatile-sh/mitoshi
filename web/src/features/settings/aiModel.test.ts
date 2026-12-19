@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { microUsd } from '../../lib/format'
 import {
   draftOf,
   isDirty,
   isStale,
-  microUsd,
   modelAfterSwitch,
   readAiDoc,
   reachesAll,

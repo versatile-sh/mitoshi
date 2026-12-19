@@ -1,5 +1,5 @@
 import { usd } from '../format'
-import { tickLabel } from '../../features/run/chart'
+import { tickLabel } from './tickLabel'
 
 export const MINUTE = 60_000
 export const HOUR = 3_600_000
