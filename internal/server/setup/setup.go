@@ -20,6 +20,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
@@ -43,6 +44,13 @@ const (
 	clientFile   = "client_secret"
 	sessionFile  = "session_key"
 	callbackPath = "/setup/github/callback"
+)
+
+// Error codes carried by the ?error= query of the redirect to /setup after a failed callback.
+const (
+	ErrGitHubRefused  = "github_refused"
+	ErrInvalidState   = "invalid_state"
+	ErrExchangeFailed = "exchange_failed"
 )
 
 // Conversion is what GitHub returns for a manifest code.
@@ -144,13 +152,23 @@ func (f *Flow) Handler() http.Handler {
 	if f.opt.UI != nil {
 		mux.Handle("/", f.opt.UI)
 	}
-	return noStore(mux)
+	return f.secure(mux)
 }
 
-func noStore(next http.Handler) http.Handler {
+func (f *Flow) policy() string {
+	web := strings.TrimRight(srvconfig.WebBase(f.opt.Config.GitHub.APIURL), "/")
+	return strings.Replace(guard.ContentSecurityPolicy, "form-action 'self'", "form-action 'self' "+web, 1)
+}
+
+func (f *Flow) secure(next http.Handler) http.Handler {
+	csp := f.policy()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Referrer-Policy", "no-referrer")
+		h := w.Header()
+		h.Set("Cache-Control", "no-store")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", csp)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
 		next.ServeHTTP(w, r)
 	})
 }
@@ -174,13 +192,14 @@ func wantsPage(r *http.Request) bool {
 
 // StatusBody is the JSON of GET /setup.
 type StatusBody struct {
-	State           string `json:"state"`
-	PublicURL       string `json:"public_url"`
-	Org             string `json:"org"`
-	ManifestPostURL string `json:"manifest_post_url"`
-	InstallURL      string `json:"install_url,omitempty"`
-	RestartRequired bool   `json:"restart_required,omitempty"`
-	ExpiresAt       string `json:"expires_at"`
+	State           string            `json:"state"`
+	PublicURL       string            `json:"public_url"`
+	Org             string            `json:"org"`
+	ManifestPostURL string            `json:"manifest_post_url"`
+	Permissions     map[string]string `json:"permissions"`
+	InstallURL      string            `json:"install_url,omitempty"`
+	RestartRequired bool              `json:"restart_required,omitempty"`
+	ExpiresAt       string            `json:"expires_at"`
 }
 
 func (f *Flow) status(w http.ResponseWriter, r *http.Request) {
@@ -197,6 +216,7 @@ func (f *Flow) status(w http.ResponseWriter, r *http.Request) {
 		PublicURL:       f.opt.Config.PublicURL,
 		Org:             strings.Join(f.opt.Config.Org, ","),
 		ManifestPostURL: strings.TrimRight(f.opt.Config.PublicURL, "/") + "/api/setup/manifest",
+		Permissions:     f.newManifest("").Permissions,
 		ExpiresAt:       f.expires.UTC().Format(time.RFC3339),
 	}
 	f.mu.Lock()
@@ -306,19 +326,30 @@ func (f *Flow) manifest(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (f *Flow) newState() string {
-	nonce := httpx.RandomToken(tokenBytes)
+func (f *Flow) sign(nonce string) string {
 	mac := hmac.New(sha256.New, []byte(f.token))
 	mac.Write([]byte("mitoshi-setup-state\x00" + nonce))
-	return nonce + "." + hex.EncodeToString(mac.Sum(nil))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+func (f *Flow) newState() string {
+	nonce := httpx.RandomToken(tokenBytes)
+	return nonce + "." + f.sign(nonce)
+}
+
+func (f *Flow) stateSigned(presented string) bool {
+	nonce, sig, ok := strings.Cut(presented, ".")
+	return ok && subtle.ConstantTimeCompare([]byte(sig), []byte(f.sign(nonce))) == 1
 }
 
 func (f *Flow) takeState(presented string) bool {
 	f.mu.Lock()
-	want := f.state
+	defer f.mu.Unlock()
+	if f.state == "" || subtle.ConstantTimeCompare([]byte(presented), []byte(f.state)) != 1 {
+		return false
+	}
 	f.state = ""
-	f.mu.Unlock()
-	return want != "" && subtle.ConstantTimeCompare([]byte(presented), []byte(want)) == 1
+	return true
 }
 
 func alnum(r rune) rune {
@@ -330,8 +361,22 @@ func alnum(r rune) rune {
 
 func (f *Flow) callback(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	if !f.opt.Now().Before(f.expires) || !f.takeState(q.Get("state")) || q.Get("code") == "" {
+	if !f.opt.Now().Before(f.expires) {
 		f.deny(w, r, "setup.callback.denied")
+		return
+	}
+	if !f.stateSigned(q.Get("state")) {
+		f.deny(w, r, "setup.callback.denied")
+		return
+	}
+	if !f.takeState(q.Get("state")) {
+		f.opt.Log.Warn("audit", "event", "setup.callback.denied", "outcome", "deny", "reason", "state")
+		f.fail(w, r, ErrInvalidState)
+		return
+	}
+	if q.Get("code") == "" {
+		f.opt.Log.Warn("audit", "event", "setup.callback.denied", "outcome", "deny", "reason", "github_refused", "github_error", q.Get("error"))
+		f.fail(w, r, ErrGitHubRefused)
 		return
 	}
 	conv, err := f.opt.Exchange(r.Context(), q.Get("code"))
@@ -343,7 +388,7 @@ func (f *Flow) callback(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		f.opt.Log.Error("audit", "event", "setup.app.failed", "outcome", "error", "err", redactErr(err))
-		httpx.WriteProblem(w, r, http.StatusBadGateway, "app creation failed; see the server log")
+		f.fail(w, r, ErrExchangeFailed)
 		return
 	}
 	f.mu.Lock()
@@ -353,7 +398,15 @@ func (f *Flow) callback(w http.ResponseWriter, r *http.Request) {
 		f.opt.OnCreated(conv.Slug)
 	}
 	f.opt.Log.Info("audit", "event", "setup.app.created", "outcome", "allow", "app_id", conv.ID, "slug", conv.Slug)
-	http.Redirect(w, r, strings.TrimRight(f.opt.Config.PublicURL, "/")+"/setup?token="+url.QueryEscape(f.token), http.StatusSeeOther)
+	http.Redirect(w, r, f.setupPath(), http.StatusSeeOther)
+}
+
+func (f *Flow) fail(w http.ResponseWriter, r *http.Request, code string) {
+	http.Redirect(w, r, f.setupPath()+"&error="+url.QueryEscape(code), http.StatusSeeOther)
+}
+
+func (f *Flow) setupPath() string {
+	return strings.TrimRight(f.opt.Config.PublicURL, "/") + "/setup?token=" + url.QueryEscape(f.token)
 }
 
 func redactErr(err error) string {

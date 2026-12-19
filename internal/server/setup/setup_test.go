@@ -217,7 +217,8 @@ func TestCallbackRefusesUnboundState(t *testing.T) {
 	for _, bad := range []string{
 		"/setup/github/callback?code=good-code",
 		"/setup/github/callback?code=good-code&state=forged",
-		"/setup/github/callback?state=" + url.QueryEscape(state),
+		"/setup/github/callback?code=good-code&state=a.b",
+		"/setup/github/callback?code=good-code&state=" + url.QueryEscape(state+"0"),
 	} {
 		if code := f.get(bad, "").Code; code != http.StatusNotFound {
 			t.Fatalf("%s: %d, want 404", bad, code)
@@ -235,9 +236,7 @@ func TestCallbackStoresSecretsAndUpdatesConfig(t *testing.T) {
 	if rec := f.get(callbackURL(state), ""); rec.Code != http.StatusSeeOther {
 		t.Fatalf("callback: %d %s", rec.Code, rec.Body)
 	}
-	if code := f.get(callbackURL(state), "").Code; code != http.StatusNotFound {
-		t.Fatalf("state replay: %d, want 404", code)
-	}
+	f.wantFailure(t, callbackURL(state), ErrInvalidState)
 	secrets := filepath.Join(f.dir, secretsName)
 	if st, err := os.Stat(secrets); err != nil || st.Mode().Perm() != 0o700 {
 		t.Fatalf("secrets dir: %v %v", st, err)
@@ -305,10 +304,7 @@ func TestCallbackFailureStoresNothing(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t, false)
 	state := stateOf(t, f.issue(t, "user", "").PostURL)
-	rec := f.get("/setup/github/callback?code=expired&state="+url.QueryEscape(state), "")
-	if rec.Code != http.StatusBadGateway {
-		t.Fatalf("conversion failure: %d", rec.Code)
-	}
+	f.wantFailure(t, "/setup/github/callback?code=expired&state="+url.QueryEscape(state), ErrExchangeFailed)
 	if _, err := os.Stat(filepath.Join(f.dir, secretsName, "app.pem")); err == nil {
 		t.Fatal("a key was written for a failed conversion")
 	}
@@ -326,6 +322,60 @@ func TestBrowserNavigationGetsTheUI(t *testing.T) {
 		h.ServeHTTP(rec, req)
 		if rec.Code != want || (want == http.StatusOK && !strings.Contains(rec.Body.String(), "ui")) {
 			t.Fatalf("%s: %d %s", target, rec.Code, rec.Body)
+		}
+	}
+}
+
+func (f *fixture) wantFailure(t *testing.T, target, code string) {
+	t.Helper()
+	rec := f.get(target, "")
+	want := "https://m.example.org/setup?token=" + url.QueryEscape(f.flow.token) + "&error=" + code
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
+		t.Fatalf("%s: %d location %q, want 303 %q", target, rec.Code, rec.Header().Get("Location"), want)
+	}
+	if strings.Contains(f.logs.String(), clientValue) || strings.Contains(rec.Body.String(), pemMarker) {
+		t.Fatal("a failure leaked a secret")
+	}
+}
+
+func TestCallbackGitHubRefusalRedirectsWithCode(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, false)
+	state := stateOf(t, f.issue(t, "org", "acme").PostURL)
+	f.wantFailure(t, "/setup/github/callback?error=access_denied&state="+url.QueryEscape(state), ErrGitHubRefused)
+	if f.hits != 0 {
+		t.Fatal("GitHub was called for a refused manifest")
+	}
+}
+
+func TestStatusReportsManifestPermissions(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, false)
+	var body StatusBody
+	if err := json.Unmarshal(f.get("/setup?token="+f.flow.token, "application/json").Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	want := f.issue(t, "user", "").Manifest.Permissions
+	if len(body.Permissions) != len(want) || len(want) == 0 {
+		t.Fatalf("permissions = %v, want %v", body.Permissions, want)
+	}
+	for k, v := range want {
+		if body.Permissions[k] != v {
+			t.Fatalf("permission %s = %q, want %q", k, body.Permissions[k], v)
+		}
+	}
+}
+
+func TestSetupResponsesAllowTheManifestPost(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t, false)
+	for _, target := range []string{"/setup?token=" + f.flow.token, "/setup?token=wrong", "/setup/github/callback"} {
+		csp := f.get(target, "application/json").Header().Get("Content-Security-Policy")
+		if !strings.Contains(csp, "form-action 'self' "+srvconfig.WebBase(f.flow.opt.Config.GitHub.APIURL)+";") {
+			t.Fatalf("%s: csp = %q", target, csp)
+		}
+		if !strings.Contains(csp, "script-src 'self'") || !strings.Contains(csp, "frame-ancestors 'none'") {
+			t.Fatalf("%s: csp lost its base directives: %q", target, csp)
 		}
 	}
 }
