@@ -109,7 +109,7 @@ Authentication, policy decisions, admin changes, denied credentials, cross-site 
 | SOC 2 CC7 (operations and monitoring) | Detect and respond to anomalies | Append-only audit log, `/healthz` and `/metrics`, vulnerability reporting through SECURITY.md |
 | SOC 2 CC8 (change management) | Controlled, reviewed changes | Manual CI with race detector and Postgres suite, pinned actions, forward-only versioned migrations, tagged releases |
 | LGPD art. 6 (minimisation, purpose) | Collect only what is needed | No logs, arguments, secrets or source; process names only; logins, free text and identifiers may contain personal data |
-| LGPD art. 15-16 (end of processing) | Delete when the purpose ends | Daily retention sweep with configurable windows for runs, samples, logs and audit; backups and per-person erasure stay with the operator |
-| LGPD art. 18 and 46 (rights, security) | Access, deletion, safeguards | Operators must assess access and deletion requests against the append-only audit and backup policies |
+| LGPD art. 15-16 (end of processing) | Delete when the purpose ends | Daily retention sweep with configurable windows for runs, samples, logs and audit, plus on-demand erasure; retention of the audit log is by age, not by person; backups stay with the operator |
+| LGPD art. 18 and 46 (rights, security) | Access, deletion, safeguards | Audited admin erasure of a person, a repository or an organisation with a dry run and a typed confirmation ([Governance](GOVERNANCE.md#data-erasure)); a person's audit rows are pseudonymised so the hash chain still verifies. Operators still assess requests against backups, exports and the identity provider, which the server does not reach |
 
 These mappings describe how the controls line up; they are not a certification.

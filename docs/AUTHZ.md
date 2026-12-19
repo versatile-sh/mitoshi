@@ -60,7 +60,7 @@ Email is used by the policy only when the token carries `email_verified: true`. 
 | --- | --- |
 | `viewer` | `read_runs`, `read_samples`, `read_analysis` |
 | `maintainer` | viewer plus `export` and `use_ai` |
-| `admin` | maintainer plus `admin_audit`, `admin_access`, `admin_settings` and `admin_ai` |
+| `admin` | maintainer plus `admin_audit`, `admin_access`, `admin_settings`, `admin_ai` and `admin_erasure` |
 | `auditor` | `admin_audit` only |
 
 The role `admin` also grants `admin_settings` (`PATCH /api/settings`, token rotation, cache clear).
@@ -77,6 +77,7 @@ The role `admin` also grants `admin_settings` (`PATCH /api/settings`, token rota
 | `export` | `/api/run/analysis?format=md` |
 | `admin_audit` | `/api/admin/audit` (matched against the tenant, which is the repository owner, or `_system`) |
 | `admin_access` | `/api/admin/access*`: read and change providers, bindings and sessions; see [AUTH.md](AUTH.md) |
+| `admin_erasure` | `/api/admin/erasure/*`: preview and run the erasure of a person, a repository or an organisation; see [GOVERNANCE.md](GOVERNANCE.md#data-erasure) |
 
 `/api/stream` carries samples and analysis, so it needs `read_runs`, `read_samples` and `read_analysis` together.
 
@@ -160,6 +161,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `admin_access`, `admin_settings` | `admin` |
 | `use_ai` | `maintainer`, `admin` |
 | `admin_ai` | `admin` |
+| `admin_erasure` | `admin` |
 
 **Repository scope** is the intersection of four checks, all on every request: the server allowlist (`repos`), the person's own GitHub read permission, the policy rules (owners, repository globs, topics, visibility, groups) and the repository globs of the person's binding grants. Any failure answers `404`. Audit routes check `admin_audit` against each tenant (repository owner and `_system`) and list only the tenants that allow it. Global admin routes (bindings, revoke, settings, ingest token, cache, metrics, policy check, compliance) check the action against `_system` only, so an admin whose grants are scoped to one organization's repositories never reaches them; grant the role with no `repos` globs, or write a rule whose resource covers `_system`.
 
@@ -195,6 +197,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `POST /api/admin/policy/check` | session, same-origin | `admin_audit` | none | yes |
 | `GET /api/admin/access`, `/api/admin/access/resolve` | session | `admin_access` | none | decisions, resolve is audited |
 | `PUT /api/admin/access/bindings`, `POST /api/admin/access/revoke` | session, same-origin | `admin_access` | none | yes, with digests |
+| `POST /api/admin/erasure/user`, `/repo`, `/org` | session, same-origin, JSON | `admin_erasure` | none (checked against `_system`) | yes: `erasure.<scope>.preview` for a dry run; `.start`, then `.done` or `.failed` for a real run, counts only; a failed `.start` write refuses the erasure |
 | `POST /api/ingest` | ingest bearer token, or the job's Actions OIDC token | none | the repository must be allowlisted; with OIDC it must equal the token's repository, run and attempt | denials |
 | `POST /api/integrations/webhooks/setup`, `/verify` | session, linked, JSON, allowed origin | `admin_settings` | `repos` allowlist (`owner/name` or an allowed owner) | decisions, `webhook.setup`, `webhook.setup.done`, `webhook.setup.failed`, `webhook.verify` |
 | `POST /api/webhook` | HMAC-SHA256 signature | none | allowlisted repositories only | denials |

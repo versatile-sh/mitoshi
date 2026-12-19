@@ -30,6 +30,7 @@ See [Authentication and access](../guide/07-auth-and-access.md) and [AUTHZ.md](.
 - Each tenant has its own hash chain. In Postgres the rows are append-only by trigger and the application role cannot delete them. `GET /api/admin/audit/verify` walks the chain and names the first broken row. The chain makes edits evident but cannot stop a writer who rewrites the whole store: keep the reported head outside the server to detect that.
 - Audit export streams CSV or NDJSON, needs both the audit and export permissions, and writes its own audit row first.
 - The compliance page reports the build version and commit, the provenance status, an SBOM summary and the dependency policy. It is evidence to review, not a certification.
+- Data erasure answers LGPD art. 18 and GDPR art. 17: an admin can erase a person, a repository or an organisation from **Settings, Access, Erase data**, or through `POST /api/admin/erasure/{user,repo,org}`. Every request can be a dry run that returns row counts per table and the number of stored objects; a real run needs the typed name, is audited with who, scope and counts (never the erased content), and is safe to repeat. Erasing a person keeps the audit chain verifiable: their rows keep a pseudonym instead of their login. See [Governance](../GOVERNANCE.md#data-erasure).
 - Retention is a setting per kind of data. Defaults are 365 days for runs, 30 for samples, 7 for logs and 365 for audit; `-1` keeps a kind forever.
 
 See [Governance](../GOVERNANCE.md).

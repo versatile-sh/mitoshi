@@ -129,6 +129,9 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+POST /api/admin/erasure/user
+POST /api/admin/erasure/repo
+POST /api/admin/erasure/org
 GET /
 # server-auth-scim
 GET /api/config
@@ -204,6 +207,9 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+POST /api/admin/erasure/user
+POST /api/admin/erasure/repo
+POST /api/admin/erasure/org
 DELETE /scim/v2/Users/{id}
 GET /
 # server-auth-device
@@ -282,6 +288,9 @@ PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
 POST /auth/device/start
 POST /auth/device/poll
+POST /api/admin/erasure/user
+POST /api/admin/erasure/repo
+POST /api/admin/erasure/org
 GET /
 # server-auth-idp
 GET /api/config
@@ -357,6 +366,9 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+POST /api/admin/erasure/user
+POST /api/admin/erasure/repo
+POST /api/admin/erasure/org
 GET /auth/link
 GET /auth/link/callback
 GET /
