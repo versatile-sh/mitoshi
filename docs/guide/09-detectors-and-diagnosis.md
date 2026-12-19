@@ -17,6 +17,7 @@ mitoshi analyze <run-url> --format json
 | PAR004 | A step that dominates its job | Step share of the job (over 50% and at least 120 s) | Split or speed up that step |
 | PAR005 | The same step repeated in many jobs | Total runner time of all copies against running it once (3 or more jobs, 120 s or more) | Run it once and share the result by artifact or cache |
 | PAR006 | Jobs waiting for a runner | Queue per job (60 s or more) | Add runner capacity or lower parallel starts |
+| QUE001 | Runner label with a long p95 queue wait in one run | p95 wait of one label at 120 s or more over 3 or more started jobs | Add capacity for that label or lower parallel starts |
 | SET001 | Setup steps eat the job | Setup share of the job (over 25%) | Cache the toolchain or use a prebuilt image |
 | CAC001 | Slow cache restore or save | Cache step time (30 s per step, 60 s total) | Check the cache key and size |
 | RES001 | Idle runner | Average CPU below 25% on 4 or more cores | Use a smaller runner or parallelize inside the job |

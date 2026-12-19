@@ -54,6 +54,7 @@ A bad file exits with status 2 and the list of problems.
 | PAR001 shard imbalance | `ratio`, `gap_s` | 1.25, 30 |
 | PAR004 dominant step | `ratio`, `min_s` | 0.5, 120 |
 | PAR006 queue wait | `min_s` | 60 |
+| QUE001 queue wait p95 | `p95_s`, `min_jobs` | 120, 3 |
 | REL003 timeout proximity | `ratio` | 0.85 |
 | REG001 regression | `pct`, `min_s`, `history_runs` | 15, 20, 10 |
 | CST001 cost | `budget_usd` (0 is off) | 0 |

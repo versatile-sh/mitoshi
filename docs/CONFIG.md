@@ -51,6 +51,7 @@ polling: { fast_s: 3, slow_s: 15, reconcile_s: 600, idle_max_s: 300, hook_window
 | PAR001 shard imbalance | `ratio` (>= 1), `gap_s` (> 0) | 1.25, 30 |
 | PAR004 dominant step | `ratio` (0 to 1), `min_s` (>= 0) | 0.5, 120 |
 | PAR006 queue wait | `min_s` (> 0) | 60 |
+| QUE001 queue wait p95 | `p95_s` (> 0), `min_jobs` (whole, >= 1) | 120, 3 |
 | REL003 timeout proximity | `ratio` (0 to 1) | 0.85 |
 | REG001 regression | `pct`, `min_s`, `history_runs` (whole, 1 to 100) | 15, 20, 10 |
 | CST001 cost | `budget_usd` (>= 0, 0 is off) | 0 |
