@@ -4,6 +4,7 @@ import { useInsights } from './api'
 import { groupByDetector, rankInsights } from './derive'
 import { InsightsList } from './InsightsList'
 import { SavingsPanel } from './SavingsPanel'
+import { TestsSection } from './tests/TestsSection'
 import './insights.css'
 
 /** Findings of the open repository merged, ranked by the time they cost and each explained with a fix. */
@@ -26,14 +27,17 @@ export const InsightsTab = () => {
       </Cell>
     )
   return (
-    <div className="insights-body">
-      <InsightsList
-        list={insights}
-        coverage={
-          data?.coverage ?? { runs_considered: 0, runs_analysed: 0, runs_failed: 0, truncated: false }
-        }
-      />
-      <SavingsPanel groups={detectors} />
-    </div>
+    <>
+      <div className="insights-body">
+        <InsightsList
+          list={insights}
+          coverage={
+            data?.coverage ?? { runs_considered: 0, runs_analysed: 0, runs_failed: 0, truncated: false }
+          }
+        />
+        <SavingsPanel groups={detectors} />
+      </div>
+      <TestsSection />
+    </>
   )
 }

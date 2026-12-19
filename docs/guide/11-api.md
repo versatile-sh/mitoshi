@@ -20,6 +20,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/setup` | Where the GitHub token came from, its scopes and rate limit (never the token) |
 | `GET /api/runs` | Run summaries of a repository, newest first; `ref=default\|pr\|other` keeps one class of ref |
 | `GET /api/stats` | Jobs (p50, p95, failures) and runners (time, billed minutes, cost) of the recent runs of a window |
+| `GET /api/tests` | Slowest, most failing and flakiest tests of the recent runs, read from JUnit artifacts |
 | `GET /api/run` | One run view: jobs, steps, shards, analysis |
 | `GET /api/run/samples` | Runner samples of one job |
 | `GET /api/run/analysis` | The analysis as JSON, or `format=md` or `format=prompt` |

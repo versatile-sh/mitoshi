@@ -1,0 +1,55 @@
+package server
+
+import (
+	"testing"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+func runOf(repo string, id int64, sha string, cases ...model.TestCase) runTests {
+	return runTests{
+		run:   model.Run{RunRef: model.RunRef{Repo: repo, ID: id}, Workflow: "ci", SHA: sha},
+		tests: model.RunTests{Cases: cases, Artifacts: 1},
+	}
+}
+
+func TestBuildTestsRanksSlowFailingAndFlaky(t *testing.T) {
+	t.Parallel()
+	pass := func(name string, d float64) model.TestCase {
+		return model.TestCase{Suite: "s", Name: name, DurationS: d, Status: model.TestPassed}
+	}
+	fail := func(name string) model.TestCase {
+		return model.TestCase{Suite: "s", Name: name, DurationS: 1, Status: model.TestFailed}
+	}
+	rep := buildTests([]runTests{
+		runOf("o/r", 1, "a", pass("slow", 9), pass("fast", 1), fail("broken"), fail("rerun")),
+		runOf("o/r", 2, "a", pass("slow", 11), pass("fast", 1), fail("broken"), pass("rerun", 1)),
+		runOf("o/r", 3, "b", model.TestCase{Suite: "s", Name: "retry", Status: model.TestPassed, Flaky: true}),
+		{run: model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 4}, Workflow: "ci"}, tests: model.RunTests{Cases: []model.TestCase{}}},
+	})
+	if len(rep.Slowest) == 0 || rep.Slowest[0].Name != "slow" || rep.Slowest[0].P95S != 11 {
+		t.Fatalf("slowest = %+v", rep.Slowest)
+	}
+	if len(rep.Failing) != 2 || rep.Failing[0].Name != "broken" || rep.Failing[0].Failed != 2 {
+		t.Fatalf("failing = %+v", rep.Failing)
+	}
+	names := map[string]int{}
+	for _, f := range rep.Flaky {
+		names[f.Name] = f.Flaky
+	}
+	if names["rerun"] != 1 || names["retry"] != 1 || names["broken"] != 0 {
+		t.Fatalf("flaky = %+v", rep.Flaky)
+	}
+	c := rep.Coverage
+	if c.RunsScanned != 4 || c.RunsWithReports != 3 || c.RunsWithoutReports != 1 || c.Cases != 9 {
+		t.Fatalf("coverage = %+v", c)
+	}
+}
+
+func TestBuildTestsEmptyListsAreNotNull(t *testing.T) {
+	t.Parallel()
+	rep := buildTests(nil)
+	if rep.Slowest == nil || rep.Failing == nil || rep.Flaky == nil {
+		t.Fatalf("report = %+v", rep)
+	}
+}

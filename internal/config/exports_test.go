@@ -153,3 +153,24 @@ func TestExportsRejectABadGrafanaURL(t *testing.T) {
 		}
 	}
 }
+
+func TestTestsArtifactGlobsDefaultAndOverride(t *testing.T) {
+	t.Parallel()
+	d, err := config.Parse("x.yaml", []byte("disable: [PAR004]\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := d.TestArtifactGlobs(); len(got) != 2 || got[0] != "*junit*" {
+		t.Fatalf("default globs = %v", got)
+	}
+	c, err := config.Parse("x.yaml", []byte("tests:\n  artifact_globs: [\"reports-*\"]\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.TestArtifactGlobs(); len(got) != 1 || got[0] != "reports-*" {
+		t.Fatalf("globs = %v", got)
+	}
+	if _, err := config.Parse("x.yaml", []byte("tests:\n  artifact_globs: [\"[\"]\n"), nil); err == nil {
+		t.Fatal("a malformed pattern must be refused")
+	}
+}

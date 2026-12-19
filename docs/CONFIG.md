@@ -174,6 +174,15 @@ exports:
   grafana_url: https://grafana.example.com/d/mitoshi-ci-fleet
 ```
 
+## tests
+
+`tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as JUnit XML reports for the per-test ranking on Insights. The default is `["*junit*", "*test-results*"]`. Only artifacts that match, are not expired and are at most 20 MiB are downloaded, and only for runs inside the window the page asks for.
+
+```yaml
+tests:
+  artifact_globs: ["*junit*", "*test-results*"]
+```
+
 ## repos and polling
 
 `repos` lists the repositories a local `serve` follows at start (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; both 1 to 3600. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
