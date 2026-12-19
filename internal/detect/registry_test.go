@@ -26,12 +26,10 @@ func ids(ds []model.Detector) map[string]bool {
 }
 
 func TestRegisterAddsToCatalogAndRejectsDuplicates(t *testing.T) {
-	t.Parallel()
-	if !ids(detect.Catalog())["REGTEST1"] {
-		if err := detect.Register(fakeDetector{id: "REGTEST1"}); err != nil {
-			t.Fatal(err)
-		}
+	if err := detect.Register(fakeDetector{id: "REGTEST1"}); err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(func() { detect.UnregisterForTest("REGTEST1") })
 	if !ids(detect.Catalog())["REGTEST1"] {
 		t.Fatal("registered detector missing from the catalog")
 	}

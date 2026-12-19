@@ -78,7 +78,7 @@ const NavLink = ({
       className={active ? 'nav-item is-active' : 'nav-item'}
       to={target}
       current={active}
-      aria-label={count ? `${item.label}, ${count.value} ${count.label}` : item.label}
+      aria-label={count ? `${item.label} ${count.value} ${count.label}` : item.label}
       onNavigate={onNavigate}
     >
       <Icon name={item.icon} />

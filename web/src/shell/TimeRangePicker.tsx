@@ -76,6 +76,7 @@ export const TimeRangePicker = () => {
   return (
     <Popover
       label="Time range"
+      triggerName={`Time range ${timeShort(time)}`}
       tip={timeLabel(time)}
       tipPlacement="below"
       placement="end"

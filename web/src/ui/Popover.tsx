@@ -9,6 +9,7 @@ export type PopoverProps = {
   label: string
   trigger: ReactNode
   triggerClassName?: string
+  triggerName?: string | null
   title?: string
   tip?: string
   tipPlacement?: TooltipPlacement
@@ -24,6 +25,7 @@ export const PopoverStatic = ({
   label,
   trigger,
   triggerClassName,
+  triggerName,
   title,
   tip,
   tipPlacement = 'right',
@@ -37,7 +39,7 @@ export const PopoverStatic = ({
           {...bind}
           type="button"
           className={['popover-trigger', triggerClassName ?? ''].filter(Boolean).join(' ')}
-          aria-label={label}
+          aria-label={triggerName === undefined ? label : (triggerName ?? undefined)}
           aria-haspopup="dialog"
           aria-expanded={false}
           title={title}
