@@ -6,6 +6,8 @@ import (
 	"runtime/debug"
 	"sort"
 	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const docsBase = "https://github.com/versatile-sh/mitoshi/blob/main/docs/"
@@ -205,5 +207,5 @@ func (s *Server) handleCompliance(w http.ResponseWriter, r *http.Request) {
 	}
 	bi, _ := debug.ReadBuildInfo()
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, buildCompliance(bi, buildVersion, buildCommit, buildProvenance, embeddedSBOM))
+	httpx.WriteJSON(w, http.StatusOK, buildCompliance(bi, buildVersion, buildCommit, buildProvenance, embeddedSBOM))
 }

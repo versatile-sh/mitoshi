@@ -21,6 +21,8 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -35,13 +37,7 @@ const (
 	readerTTL      = 10 * time.Minute
 	rotateGrace    = 2 * time.Minute
 	deprovisionTTL = 30 * 24 * time.Hour
-	stateTimeout   = 5 * time.Second
 )
-
-// RepoReader reads the GitHub API with one user token; *github.Client satisfies it.
-type RepoReader interface {
-	GetJSON(ctx context.Context, path string, v any) error
-}
 
 // Auth runs the GitHub OAuth web flow; sessions, pending sign-ins and links live in State, in memory unless a shared store is set.
 type Auth struct {
@@ -53,7 +49,7 @@ type Auth struct {
 	Scope        string
 	HTTP         *http.Client
 	Now          func() time.Time
-	NewClient    func(token string) RepoReader
+	NewClient    func(token string) core.RepoReader
 	Secure       bool
 	IDP          *IDP
 	IDPs         map[string]*IDP
@@ -114,11 +110,11 @@ type pendingAuth struct {
 }
 
 type readerEntry struct {
-	r   RepoReader
+	r   core.RepoReader
 	exp time.Time
 }
 
-func (a *Auth) readerFor(token string) RepoReader {
+func (a *Auth) readerFor(token string) core.RepoReader {
 	sum := sha256.Sum256([]byte(token))
 	id := hex.EncodeToString(sum[:])
 	now := a.now()
@@ -184,11 +180,11 @@ func (a *Auth) logger() *slog.Logger {
 	if a.Log != nil {
 		return a.Log
 	}
-	return slog.New(slog.NewJSONHandler(discard{}, nil))
+	return slog.New(slog.NewJSONHandler(core.Discard{}, nil))
 }
 
 func (a *Auth) stateCtx(parent context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(parent), stateTimeout)
+	return context.WithTimeout(context.WithoutCancel(parent), core.StateTimeout)
 }
 
 func (a *Auth) sign(payload string) string {
@@ -236,7 +232,7 @@ func sessionValue(r *http.Request) string {
 	if c, err := r.Cookie(sessionCookie); err == nil {
 		return c.Value
 	}
-	return bearer(r)
+	return httpx.Bearer(r)
 }
 
 func (a *Auth) requestSID(r *http.Request) string {
@@ -303,7 +299,7 @@ func (a *Auth) putSession(ctx context.Context, s *session) (string, time.Time, e
 	ctx, cancel := a.stateCtx(ctx)
 	defer cancel()
 	now := a.now()
-	s.sid = randomToken(24)
+	s.sid = httpx.RandomToken(24)
 	if s.exp.IsZero() {
 		s.exp = now.Add(a.ttl())
 	}
@@ -452,16 +448,11 @@ func (a *Auth) purgeNotified(login string) {
 	}
 }
 
-func pkceChallenge(verifier string) string {
-	sum := sha256.Sum256([]byte(verifier))
-	return base64.RawURLEncoding.EncodeToString(sum[:])
-}
-
 func (a *Auth) startFlow(ctx context.Context, w http.ResponseWriter, p pendingAuth) (st string, out pendingAuth, err error) {
 	a.init()
-	st = randomToken(24)
+	st = httpx.RandomToken(24)
 	now := a.now()
-	p.verifier = randomToken(48)
+	p.verifier = httpx.RandomToken(48)
 	p.exp = now.Add(oauthTTL)
 	sctx, cancel := a.stateCtx(ctx)
 	defer cancel()
@@ -494,7 +485,7 @@ func (a *Auth) begin(ctx context.Context, w http.ResponseWriter) (string, error)
 }
 
 func (a *Auth) beginIDP(ctx context.Context, w http.ResponseWriter, idp *IDP, id string) (string, error) {
-	state, p, err := a.startFlow(ctx, w, pendingAuth{kind: kindIDP, nonce: randomToken(24), provider: id})
+	state, p, err := a.startFlow(ctx, w, pendingAuth{kind: kindIDP, nonce: httpx.RandomToken(24), provider: id})
 	if err != nil {
 		return "", err
 	}
@@ -831,7 +822,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		target, err := a.beginIDP(r.Context(), w, idp, id)
 		if err != nil {
 			s.log.Warn("idp sign-in not started", "provider", id, "err", err.Error())
-			writeProblem(w, r, http.StatusBadGateway, "identity provider unavailable")
+			httpx.WriteProblem(w, r, http.StatusBadGateway, "identity provider unavailable")
 			return
 		}
 		http.Redirect(w, r, target, http.StatusFound)
@@ -841,13 +832,13 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		target, err := a.begin(r.Context(), w)
 		if err != nil {
 			s.log.Warn("login state not stored", "err", err.Error())
-			writeProblem(w, r, http.StatusServiceUnavailable, "sign-in unavailable")
+			httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "sign-in unavailable")
 			return
 		}
 		http.Redirect(w, r, target, http.StatusFound)
 		return
 	}
-	writeProblem(w, r, http.StatusNotFound, "unknown provider")
+	httpx.WriteProblem(w, r, http.StatusNotFound, "unknown provider")
 }
 
 func (s *Server) loginFailed(w http.ResponseWriter, r *http.Request, who string, err error) {
@@ -863,7 +854,7 @@ func (s *Server) loginFailed(w http.ResponseWriter, r *http.Request, who string,
 		http.Redirect(w, r, "/#/login?error="+code, http.StatusSeeOther)
 		return
 	}
-	writeProblem(w, r, status, detail)
+	httpx.WriteProblem(w, r, status, detail)
 }
 
 func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
@@ -874,7 +865,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 	if id := r.PathValue("provider"); id != "" {
 		idp, ok := a.idpOf(id)
 		if !ok {
-			writeProblem(w, r, http.StatusNotFound, "unknown provider")
+			httpx.WriteProblem(w, r, http.StatusNotFound, "unknown provider")
 			return
 		}
 		who, err = a.finishIDP(r.Context(), w, r, idp, id)
@@ -900,7 +891,7 @@ func (s *Server) handleCallback(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleLink(w http.ResponseWriter, r *http.Request) {
 	target, err := s.opt.Auth.beginLink(r.Context(), w, r)
 	if err != nil {
-		writeProblem(w, r, http.StatusUnauthorized, "sign in with the identity provider first")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "sign in with the identity provider first")
 		return
 	}
 	http.Redirect(w, r, target, http.StatusFound)
@@ -914,7 +905,7 @@ func (s *Server) handleLinkCallback(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, "/#/login?error=link_refused", http.StatusSeeOther)
 			return
 		}
-		writeProblem(w, r, http.StatusForbidden, "account link refused")
+		httpx.WriteProblem(w, r, http.StatusForbidden, "account link refused")
 		return
 	}
 	s.audit(r.Context(), sub, "link", login, "")
@@ -922,7 +913,7 @@ func (s *Server) handleLinkCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) csrfOK(r *http.Request) bool {
-	return bearer(r) != "" || s.originOK(r)
+	return httpx.Bearer(r) != "" || s.originOK(r)
 }
 
 func (s *Server) originOK(r *http.Request) bool {
@@ -939,7 +930,7 @@ func (s *Server) originOK(r *http.Request) bool {
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if !s.csrfOK(r) {
-		writeProblem(w, r, http.StatusForbidden, "origin not allowed")
+		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
 	if actor, login := s.opt.Auth.dropSession(r); actor != "" {
@@ -949,5 +940,5 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		s.audit(r.Context(), actor, "logout", "", "")
 	}
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, Secure: s.opt.Auth.Secure})
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

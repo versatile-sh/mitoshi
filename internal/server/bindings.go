@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
@@ -94,7 +95,7 @@ func (b Binding) validate() error {
 	if b.conditions() != 1 {
 		return errors.New("binding: set exactly one of group, github_team, github_org, email_domain")
 	}
-	if len(b.Group) > maxClaimLen {
+	if len(b.Group) > core.MaxClaimLen {
 		return errors.New("binding: group is too long")
 	}
 	if b.GitHubTeam != "" {

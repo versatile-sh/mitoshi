@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 const mcpInit = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1"}}}`
@@ -32,7 +33,7 @@ func localMCP(t *testing.T) (http.Handler, *fakeHub, *fakeStore) {
 		{RunRef: model.RunRef{Repo: "o/r", ID: 2}, Workflow: "ci", Branch: "dev"},
 	}
 	st := &fakeStore{}
-	s := newTestServer(t, hub, st, Options{Mode: ModeLocal, IngestToken: "tok"})
+	s := newTestServer(t, hub, st, Options{Mode: core.ModeLocal, IngestToken: "tok"})
 	return s.Handler(), hub, st
 }
 

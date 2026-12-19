@@ -8,26 +8,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/versatile-sh/mitoshi/internal/ai/conv"
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
-	"github.com/versatile-sh/mitoshi/internal/ai/provider"
-	"github.com/versatile-sh/mitoshi/internal/ai/retrieval"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const maxAIBody = 16 << 10
-
-// AIOptions carries the operator `ai` block, the per-tenant settings store and, when the assistant is on, its providers and conversation store.
-type AIOptions struct {
-	Operator  policy.Operator
-	Store     policy.Store
-	Providers *provider.Set
-	Chats     conv.Store
-	Retrieval *retrieval.Searcher
-}
-
-func (a AIOptions) assistant() bool {
-	return a.Operator.Enabled && a.Providers != nil && a.Chats != nil
-}
 
 type aiProviderView struct {
 	ID       string   `json:"id"`
@@ -59,7 +44,7 @@ type aiPut struct {
 	Setting policy.Setting `json:"setting"`
 }
 
-func (s *Server) mountAI(mux *http.ServeMux) {
+func (s *Server) mountAI(mux httpx.Router) {
 	mux.HandleFunc("GET /api/admin/ai", s.handleAIGet)
 	mux.HandleFunc("PUT /api/admin/ai", s.handleAIPut)
 }
@@ -70,10 +55,10 @@ func (s *Server) aiTenant(w http.ResponseWriter, r *http.Request) (actor, tenant
 	sess, live := s.liveSession(r)
 	switch {
 	case !live:
-		writeProblem(w, r, http.StatusUnauthorized, "login required")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return "", "", false
 	case s.opt.Policy == nil || !sess.linked:
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return "", "", false
 	}
 	user := s.userOf(sess)
@@ -97,12 +82,12 @@ func (s *Server) aiTenant(w http.ResponseWriter, r *http.Request) (actor, tenant
 	switch len(allowed) {
 	case 0:
 		s.auditDecision(r.Context(), user, ActionAdminAI, "ai", Decision{Rule: "default-deny", Reason: "no rule allows this"})
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return "", "", false
 	case 1:
 		return actorOf(user), allowed[0], true
 	}
-	writeProblem(w, r, http.StatusBadRequest, "tenant is required")
+	httpx.WriteProblem(w, r, http.StatusBadRequest, "tenant is required")
 	return "", "", false
 }
 
@@ -126,10 +111,10 @@ func (s *Server) handleAIGet(w http.ResponseWriter, r *http.Request) {
 	}
 	v, err := s.aiStore().Get(r.Context(), tenant)
 	if err != nil {
-		writeProblem(w, r, http.StatusInternalServerError, "the AI setting could not be read")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the AI setting could not be read")
 		return
 	}
-	writeJSON(w, http.StatusOK, s.aiViewOf(tenant, v))
+	httpx.WriteJSON(w, http.StatusOK, s.aiViewOf(tenant, v))
 }
 
 func (s *Server) handleAIPut(w http.ResponseWriter, r *http.Request) {
@@ -138,29 +123,29 @@ func (s *Server) handleAIPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body aiPut
-	if !decodeJSON(w, r, maxAIBody, true, &body, "the body is not a valid AI setting") {
+	if !httpx.DecodeJSON(w, r, maxAIBody, true, &body, "the body is not a valid AI setting") {
 		return
 	}
 	op := s.opt.AI.Operator
 	if !op.Enabled {
-		writeProblem(w, r, http.StatusConflict, "the operator has not enabled the assistant")
+		httpx.WriteProblem(w, r, http.StatusConflict, "the operator has not enabled the assistant")
 		return
 	}
 	next := body.Setting.Normalized()
 	if errs := next.Validate(op); len(errs) > 0 {
 		res := applyResult{detail: "the AI setting is not valid"}
 		for _, e := range errs {
-			res.errs = append(res.errs, fieldError{Field: e.Field, Message: e.Message})
+			res.errs = append(res.errs, httpx.FieldError{Field: e.Field, Message: e.Message})
 		}
-		s.writeValidation(w, r, res)
+		httpx.WriteValidation(w, r, res.detail, res.errs)
 		return
 	}
 	ctx := withActor(context.WithoutCancel(r.Context()), actor)
 	var auditFailed bool
-	saved, err := s.aiStore().Put(ctx, tenant, body.Version, next, func(v policy.Setting) string { return digestOf(v) },
+	saved, err := s.aiStore().Put(ctx, tenant, body.Version, next, func(v policy.Setting) string { return httpx.DigestOf(v) },
 		func(before, after policy.Versioned) error {
 			detail := "tenant=" + tenant + " version=" + strconv.Itoa(after.Version) +
-				" before_digest=" + digestOf(before.Setting.Normalized()) + " after_digest=" + after.Digest
+				" before_digest=" + httpx.DigestOf(before.Setting.Normalized()) + " after_digest=" + after.Digest
 			if err := s.auditErr(ctx, actor, "ai.settings.update", tenant, detail); err != nil {
 				auditFailed = true
 				return err
@@ -169,13 +154,13 @@ func (s *Server) handleAIPut(w http.ResponseWriter, r *http.Request) {
 		})
 	switch {
 	case errors.Is(err, policy.ErrConflict):
-		writeProblem(w, r, http.StatusConflict, "the setting changed since you loaded it; reload and retry")
+		httpx.WriteProblem(w, r, http.StatusConflict, "the setting changed since you loaded it; reload and retry")
 	case auditFailed:
-		s.metrics.auditFailed.Add(1)
-		writeProblem(w, r, http.StatusInternalServerError, "the change could not be recorded in the audit log")
+		s.metrics.AuditFailed.Add(1)
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the change could not be recorded in the audit log")
 	case err != nil:
-		writeProblem(w, r, http.StatusInternalServerError, "the AI setting could not be saved")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the AI setting could not be saved")
 	default:
-		writeJSON(w, http.StatusOK, s.aiViewOf(tenant, saved))
+		httpx.WriteJSON(w, http.StatusOK, s.aiViewOf(tenant, saved))
 	}
 }

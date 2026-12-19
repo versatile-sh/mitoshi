@@ -12,26 +12,11 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
-const (
-	settingsCheckEvery = 30 * time.Second
-	settingsKeyTimeout = 10 * time.Second
-)
-
-type actorCtxKey struct{}
-
-func withActor(ctx context.Context, actor string) context.Context {
-	return context.WithValue(ctx, actorCtxKey{}, actor)
-}
-
-func actorFrom(ctx context.Context) string {
-	if a, ok := ctx.Value(actorCtxKey{}).(string); ok && a != "" {
-		return a
-	}
-	return "system"
-}
+const ()
 
 // SettingsValidators returns the validator of every settings key, so the database accepts exactly what the file path accepts.
 func SettingsValidators(env config.Env) map[string]func(scope string, body []byte) error {
@@ -322,19 +307,19 @@ func (s *Server) handleSettingsVersions(w http.ResponseWriter, r *http.Request) 
 	db := s.settings.db
 	key := r.URL.Query().Get("key")
 	if db == nil || !slices.Contains(config.SettingKeys(), key) {
-		writeProblem(w, r, http.StatusNotFound, "no versioned settings for this key")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "no versioned settings for this key")
 		return
 	}
 	hist, err := db.store.History(r.Context(), settings.GlobalScope, key, 50)
 	if err != nil {
-		writeProblem(w, r, http.StatusInternalServerError, "the history could not be read")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the history could not be read")
 		return
 	}
 	out := versionsView{Key: key, Versions: make([]versionRow, len(hist))}
 	for i, h := range hist {
 		out.Versions[i] = versionRow{Version: h.Version, Digest: h.Digest, Actor: h.Actor, CreatedAt: h.CreatedAt}
 	}
-	writeJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleSettingsRollback(w http.ResponseWriter, r *http.Request) {
@@ -347,16 +332,16 @@ func (s *Server) handleSettingsRollback(w http.ResponseWriter, r *http.Request) 
 		Version         int    `json:"version"`
 		ExpectedVersion int    `json:"expected_version"`
 	}
-	if !decodeJSON(w, r, maxSettingsBody, true, &body, "the body is not a valid rollback") {
+	if !httpx.DecodeJSON(w, r, maxSettingsBody, true, &body, "the body is not a valid rollback") {
 		return
 	}
 	c := s.settings
 	if c.db == nil || !slices.Contains(config.SettingKeys(), body.Key) {
-		writeProblem(w, r, http.StatusNotFound, "no versioned settings for this key")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "no versioned settings for this key")
 		return
 	}
 	if c.db.managed[body.Key] {
-		writeProblem(w, r, http.StatusConflict, "settings are managed by the file: change them in the configuration file")
+		httpx.WriteProblem(w, r, http.StatusConflict, "settings are managed by the file: change them in the configuration file")
 		return
 	}
 	ctx := context.WithoutCancel(r.Context())
@@ -378,18 +363,18 @@ func (s *Server) handleSettingsRollback(w http.ResponseWriter, r *http.Request) 
 	c.mu.Unlock()
 	switch {
 	case errors.Is(err, errAuditFailed):
-		s.metrics.auditFailed.Add(1)
-		writeProblem(w, r, http.StatusInternalServerError, "the change could not be recorded in the audit log")
+		s.metrics.AuditFailed.Add(1)
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the change could not be recorded in the audit log")
 	case errors.Is(err, settings.ErrConflict):
-		writeProblem(w, r, http.StatusConflict, "the settings were changed by someone else; reload and try again")
+		httpx.WriteProblem(w, r, http.StatusConflict, "the settings were changed by someone else; reload and try again")
 	case errors.Is(err, settings.ErrNotFound):
-		writeProblem(w, r, http.StatusNotFound, "that version does not exist")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "that version does not exist")
 	case err != nil:
-		writeProblem(w, r, http.StatusInternalServerError, "the rollback could not be applied")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the rollback could not be applied")
 	default:
 		if c.db.notify != nil {
 			c.db.notify.Publish(state.TopicSettings, settings.GlobalScope+"/"+rec.Key)
 		}
-		writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
+		httpx.WriteJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 	}
 }

@@ -8,13 +8,12 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -25,8 +24,6 @@ const (
 	maxExportRows     = 1000000
 	maxCursorBytes    = 4096
 )
-
-var tenantPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}$`)
 
 var errAuditInput = errors.New("invalid audit query")
 
@@ -54,20 +51,6 @@ type auditPageView struct {
 	Entries []auditRow `json:"entries"`
 	Next    string     `json:"next,omitempty"`
 	More    bool       `json:"more"`
-}
-
-func (s *Server) auditTenants() []string {
-	seen := map[string]bool{systemTenant: true}
-	for _, p := range s.opt.Repos {
-		owner, _, _ := strings.Cut(strings.ToLower(p), "/")
-		seen[owner] = true
-	}
-	out := make([]string, 0, len(seen))
-	for t := range seen {
-		out = append(out, t)
-	}
-	sort.Strings(out)
-	return out
 }
 
 func parseAuditTime(v string, endOfDay bool) (time.Time, error) {
@@ -211,23 +194,23 @@ func mergeAudit(ctx context.Context, sc store.AuditScanner, tenants []string, f 
 func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...Action) (User, []string, store.AuditScanner, bool) {
 	sess, ok := s.liveSession(r)
 	if !ok {
-		writeProblem(w, r, http.StatusUnauthorized, "login required")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return User{}, nil, nil, false
 	}
 	sc, canScan := s.deps.Store.(store.AuditScanner)
 	if s.opt.Policy == nil || s.deps.Store == nil || !canScan {
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return User{}, nil, nil, false
 	}
 	tenants := s.auditTenants()
 	if t := r.URL.Query().Get("tenant"); t != "" {
 		if !tenantPattern.MatchString(t) {
-			writeProblem(w, r, http.StatusBadRequest, "invalid tenant")
+			httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid tenant")
 			return User{}, nil, nil, false
 		}
 		t = strings.ToLower(t)
 		if !slices.Contains(tenants, t) {
-			writeProblem(w, r, http.StatusNotFound, "not found")
+			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 			return User{}, nil, nil, false
 		}
 		tenants = []string{t}
@@ -246,7 +229,7 @@ func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...
 		}
 	}
 	if len(allowed) == 0 {
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return User{}, nil, nil, false
 	}
 	return user, allowed, sc, true
@@ -261,17 +244,17 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 	filter, err := parseAuditFilter(q)
 	cursor, cerr := decodeAuditCursor(q.Get("cursor"))
 	if err != nil || cerr != nil {
-		writeProblem(w, r, http.StatusBadRequest, "invalid audit query")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid audit query")
 		return
 	}
-	limit, ok := intParam(r, "limit", auditDefaultLimit, 1, auditMaxLimit)
+	limit, ok := httpx.IntParam(r, "limit", auditDefaultLimit, 1, auditMaxLimit)
 	if !ok {
-		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid limit")
 		return
 	}
 	win, err := mergeAudit(r.Context(), sc, tenants, filter, cursor, q.Get("order") != "asc", limit)
 	if err != nil {
-		writeProblem(w, r, http.StatusBadGateway, "audit unavailable")
+		httpx.WriteProblem(w, r, http.StatusBadGateway, "audit unavailable")
 		return
 	}
 	view := auditPageView{Entries: make([]auditRow, 0, len(win.rows)), More: win.more}
@@ -282,7 +265,7 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 		view.Next = encodeAuditCursor(win.next)
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, view)
+	httpx.WriteJSON(w, http.StatusOK, view)
 }
 
 type chainReport struct {
@@ -299,14 +282,14 @@ func (s *Server) handleAdminAuditVerify(w http.ResponseWriter, r *http.Request) 
 	for _, t := range tenants {
 		st, err := store.VerifyAudit(r.Context(), sc, t)
 		if err != nil {
-			writeProblem(w, r, http.StatusBadGateway, "audit unavailable")
+			httpx.WriteProblem(w, r, http.StatusBadGateway, "audit unavailable")
 			return
 		}
 		report.OK = report.OK && st.OK
 		report.Tenants = append(report.Tenants, st)
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, report)
+	httpx.WriteJSON(w, http.StatusOK, report)
 }
 
 var exportColumns = []string{"tenant", "seq", "t", "actor", "action", "target", "detail", "decision", "prev", "hash"}
@@ -349,7 +332,7 @@ func (s *Server) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) 
 	}
 	filter, err := parseAuditFilter(q)
 	if err != nil || (format != "csv" && format != "ndjson") {
-		writeProblem(w, r, http.StatusBadRequest, "invalid audit query")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid audit query")
 		return
 	}
 	if !s.auditRequired(w, r, r.Context(), actorOf(user), "audit.export", "audit", exportSummary(q, format, tenants)) {
@@ -392,7 +375,7 @@ func (s *Server) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-func (s *Server) governanceRoutes(mux *http.ServeMux) {
+func (s *Server) governanceRoutes(mux httpx.Router) {
 	mux.HandleFunc("GET /api/admin/audit", s.handleAdminAudit)
 	mux.HandleFunc("GET /api/admin/audit/verify", s.handleAdminAuditVerify)
 	mux.HandleFunc("GET /api/admin/audit/export", s.handleAdminAuditExport)

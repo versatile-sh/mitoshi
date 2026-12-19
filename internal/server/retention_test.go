@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -78,13 +79,13 @@ func TestSweeperRecordsOutcomeAndSkipsWhenNotEnforced(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1700000000, 0)
 	st := &pruneStore{}
-	sw := newSweeper(st, Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(discard{}), func() time.Time { return now })
+	sw := newSweeper(st, Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(core.Discard{}), func() time.Time { return now })
 	status := sw.Sweep(context.Background())
 	if status.Swept != (store.Swept{Samples: 3, Runs: 2}) || status.Error != "" || sw.view().LastSweep == nil {
 		t.Fatalf("status = %+v", status)
 	}
 	idle := &pruneStore{}
-	newSweeper(idle, Retention{RunsDays: 365, SamplesDays: 30}, false, newLogger(discard{}), func() time.Time { return now }).Run(context.Background())
+	newSweeper(idle, Retention{RunsDays: 365, SamplesDays: 30}, false, newLogger(core.Discard{}), func() time.Time { return now }).Run(context.Background())
 	if idle.calls != 0 {
 		t.Fatalf("memory-style store was swept %d times", idle.calls)
 	}

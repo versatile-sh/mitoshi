@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 const membershipPages = 5
@@ -25,7 +26,7 @@ type Membership struct {
 type MembershipSource func(ctx context.Context, token string) (Membership, error)
 
 // GitHubMembership reads /user/orgs and /user/teams with the user's own token; the token needs read:org.
-func GitHubMembership(newClient func(token string) RepoReader) MembershipSource {
+func GitHubMembership(newClient func(token string) core.RepoReader) MembershipSource {
 	return func(ctx context.Context, token string) (Membership, error) {
 		c := newClient(token)
 		var m Membership

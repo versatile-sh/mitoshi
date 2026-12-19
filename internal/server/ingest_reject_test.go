@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/versatile-sh/mitoshi/internal/live"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 func TestIngestRejectedByTheHubIsNotStored(t *testing.T) {
@@ -23,7 +24,7 @@ func TestIngestRejectedByTheHubIsNotStored(t *testing.T) {
 			hub := newFakeHub()
 			hub.ingestErr = tc.err
 			st := &fakeStore{}
-			s := New(Deps{Hub: hub, UI: testUI, Store: st}, Options{Mode: ModeLocal, Repos: []string{"o/r"}, IngestToken: "secret"})
+			s := New(Deps{Hub: hub, UI: testUI, Store: st}, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}, IngestToken: "secret"})
 			rec := postIngest(s.Handler(), "/api/ingest?repo=o/r&run_id=5&run_attempt=1", "secret", ndjson(`{"job_id":1}`))
 			if rec.Code != tc.code {
 				t.Fatalf("code = %d, want %d", rec.Code, tc.code)

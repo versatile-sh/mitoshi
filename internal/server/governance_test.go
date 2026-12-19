@@ -15,6 +15,8 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -121,7 +123,7 @@ func TestAdminMutationsAreAuditedWithRequestIDAndSourceIP(t *testing.T) {
 	f, c := govAdmin(t)
 	hdr := func(r *http.Request) {
 		govWrite(c, govOrigin)(r)
-		r.Header.Set(requestIDHeader, "req-0123456789")
+		r.Header.Set(httpx.RequestIDHeader, "req-0123456789")
 	}
 	next := `{"bindings":[{"provider":"github","github_team":"acme/platform","role":"admin"},{"provider":"github","github_org":"acme","role":"maintainer"}]}`
 	for _, tc := range []struct{ method, path, body, action string }{
@@ -165,7 +167,7 @@ func TestSettingsAndTokenChangesCarryDigests(t *testing.T) {
 	published := ""
 	hooks := fk.hooks(seedFile(t))
 	hooks.PublishToken = func(tok string) (string, error) { published = tok; return "/tmp/ingest", nil }
-	s, st := newSettingsServer(t, hooks, Options{Mode: ModeLocal})
+	s, st := newSettingsServer(t, hooks, Options{Mode: core.ModeLocal})
 	s.ingestTok = "old-secret-token"
 	h := s.Handler()
 	if rec := send(h, http.MethodPost, "/api/settings/ingest-token/rotate", `{}`); rec.Code != http.StatusOK {
@@ -180,7 +182,7 @@ func TestSettingsAndTokenChangesCarryDigests(t *testing.T) {
 			t.Fatalf("the audit detail leaks a token: %q", rot[0].Detail)
 		}
 	}
-	if fingerprint("a") == fingerprint("b") || fingerprint("") != "none" {
+	if httpx.Fingerprint("a") == httpx.Fingerprint("b") || httpx.Fingerprint("") != "none" {
 		t.Fatal("fingerprint must distinguish tokens and name the empty one")
 	}
 }
@@ -420,7 +422,7 @@ func TestDeniedDecisionsAreAuditedButRateLimited(t *testing.T) {
 	if n == 0 || n > int(denyAuditBurst) {
 		t.Fatalf("recorded %d denials, want between 1 and %d", n, int(denyAuditBurst))
 	}
-	if f.srv.metrics.auditDropped.Load() == 0 {
+	if f.srv.metrics.AuditDropped.Load() == 0 {
 		t.Fatal("dropped denials are not counted")
 	}
 }
@@ -440,7 +442,7 @@ func TestAnonymousProbesAreAuditedWithoutFloodingTheLog(t *testing.T) {
 func TestBadCredentialsOnTokenEndpointsAreAudited(t *testing.T) {
 	t.Parallel()
 	st := &fakeStore{}
-	s := newTestServer(t, newFakeHub(), st, Options{Mode: ModeServer, IngestToken: "right-token-0123456789", WebhookSecret: []byte("whsec")})
+	s := newTestServer(t, newFakeHub(), st, Options{Mode: core.ModeServer, IngestToken: "right-token-0123456789", WebhookSecret: []byte("whsec")})
 	h := s.Handler()
 	do(h, http.MethodPost, "/api/ingest?repo=o/r&run_id=1&run_attempt=1", func(r *http.Request) { r.Header.Set("Authorization", "Bearer wrong") })
 	do(h, http.MethodPost, "/api/mcp/report", func(r *http.Request) { r.Header.Set("Authorization", "Bearer wrong") })
@@ -540,7 +542,7 @@ func TestRetentionSweepsAreAudited(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1700000000, 0)
-	sw := newSweeper(st, Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(discard{}), func() time.Time { return now })
+	sw := newSweeper(st, Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(core.Discard{}), func() time.Time { return now })
 	New(Deps{Hub: newFakeHub(), UI: testUI, Store: st, Now: func() time.Time { return now }}, Options{Repos: []string{"o/r"}, Retention: sw})
 	sw.Sweep(context.Background())
 	rows, err := st.(store.Reader).AuditEntries(context.Background(), "_system")
@@ -560,10 +562,10 @@ func TestRetentionSweepsAreAudited(t *testing.T) {
 
 func TestDetailHelpersAreDeterministic(t *testing.T) {
 	t.Parallel()
-	if joinDetail("", "") != "" || joinDetail("a", "") != "a" || joinDetail("", "b") != "b" || joinDetail("a", "b") != "a b" {
+	if httpx.JoinDetail("", "") != "" || httpx.JoinDetail("a", "") != "a" || httpx.JoinDetail("", "b") != "b" || httpx.JoinDetail("a", "b") != "a b" {
 		t.Fatal("joinDetail")
 	}
-	if digestOf(map[string]int{"b": 1, "a": 2}) != digestOf(map[string]int{"a": 2, "b": 1}) || digestOf(1) == digestOf(2) {
+	if httpx.DigestOf(map[string]int{"b": 1, "a": 2}) != httpx.DigestOf(map[string]int{"a": 2, "b": 1}) || httpx.DigestOf(1) == httpx.DigestOf(2) {
 		t.Fatal("digestOf must be stable and discriminating")
 	}
 	a := []Grant{{Role: "viewer", Source: "s1", Repos: []string{"x", "y"}}, {Role: "admin", Source: "s2"}}

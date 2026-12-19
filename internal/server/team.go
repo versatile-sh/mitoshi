@@ -25,6 +25,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -231,14 +233,14 @@ func (r *rotating) Samples(ctx context.Context, run model.Run) (map[int64][]mode
 }
 
 func expandRepos(ctx context.Context, c *github.Client, patterns []string) ([]string, error) {
-	al := newAllowlist(patterns)
+	al := httpx.NewAllowlist(patterns)
 	var out []string
 	for _, p := range patterns {
 		if !strings.HasSuffix(p, "/*") {
 			out = append(out, p)
 		}
 	}
-	if len(al.owners) == 0 {
+	if len(al.Owners) == 0 {
 		return out, nil
 	}
 	for page := 1; page <= 10; page++ {
@@ -251,10 +253,10 @@ func expandRepos(ctx context.Context, c *github.Client, patterns []string) ([]st
 			return out, err
 		}
 		for _, r := range doc.Repositories {
-			if _, ok := al.exact[strings.ToLower(r.FullName)]; ok {
+			if _, ok := al.Exact[strings.ToLower(r.FullName)]; ok {
 				continue
 			}
-			if al.allows(r.FullName) {
+			if al.Allows(r.FullName) {
 				out = append(out, r.FullName)
 			}
 		}
@@ -499,7 +501,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Key: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
 		PublicURL: cfg.PublicURL, WebBase: webBase(cfg.GitHub.APIURL), Secure: secure,
 		SessionTTL: cfg.Session.TTL(), IdleTimeout: cfg.Session.Idle(), State: ps.stores, Log: log,
-		NewClient: func(token string) RepoReader {
+		NewClient: func(token string) core.RepoReader {
 			c := github.NewClient(token, cfg.GitHub.APIURL)
 			c.Strict()
 			return c
@@ -520,10 +522,10 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		policy = BindingsPolicy()
 	}
 	opt := Options{
-		Mode: ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
+		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: auth,
 		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
-		AI: AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores,
+		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores,
 	}
 	if ps.settings != nil {
 		opt.AI.Store = settings.AIPolicy(ps.settings, actorFrom)
@@ -682,4 +684,12 @@ func openSharedRuns(cfg Config, st model.Store, rt *platform.Runtime, src *rotat
 	}
 	shared := live.NewShared(runs, rt.Bus, func() bool { return rt.Elector.Leading(leader.Poller) })
 	return shared, sharedRotating{rotating: src, runs: shared.Source(src, store.NewSource(runs, src.Provider())), counter: counter}, nil
+}
+
+func (r *rotating) RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return model.RunTests{}, err
+	}
+	return src.RunTests(ctx, repo, runID, globs)
 }

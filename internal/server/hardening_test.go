@@ -11,6 +11,9 @@ import (
 	"sync/atomic"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 func TestMethodNotAllowedIsProblemJSON(t *testing.T) {
@@ -20,7 +23,7 @@ func TestMethodNotAllowedIsProblemJSON(t *testing.T) {
 	if rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	if ct := rec.Header().Get("Content-Type"); ct != problemType {
+	if ct := rec.Header().Get("Content-Type"); ct != httpx.ProblemType {
 		t.Errorf("content type = %q", ct)
 	}
 	if rec.Header().Get("Allow") == "" {
@@ -35,13 +38,13 @@ func TestDiagProblemSharesTheEnvelope(t *testing.T) {
 	t.Parallel()
 	req := httptest.NewRequest(http.MethodGet, "/api/run/logs", nil)
 	rec := httptest.NewRecorder()
-	problemFail(rec, req, http.StatusUnauthorized, "login required")
+	httpx.ProblemFail(rec, req, http.StatusUnauthorized, "login required")
 	m := decode(t, rec)
 	if m["code"] != "unauthenticated" || m["type"] != "https://mitoshi.versatile.sh/problems/unauthenticated" {
 		t.Errorf("401 = %v", m)
 	}
 	rec = httptest.NewRecorder()
-	problemFail(rec, req, http.StatusBadGateway, "x")
+	httpx.ProblemFail(rec, req, http.StatusBadGateway, "x")
 	if m := decode(t, rec); m["code"] != "upstream_unavailable" {
 		t.Errorf("502 = %v", m)
 	}
@@ -50,7 +53,7 @@ func TestDiagProblemSharesTheEnvelope(t *testing.T) {
 func TestSettingsPatchOversizeIs413(t *testing.T) {
 	t.Parallel()
 	fk := &liveFake{}
-	s, _ := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: ModeLocal})
+	s, _ := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: core.ModeLocal})
 	big := `{"general":{"repos":{"add":["` + strings.Repeat("a", maxSettingsBody) + `"]}}}`
 	rec := send(s.Handler(), http.MethodPatch, "/api/settings", big)
 	if rec.Code != http.StatusRequestEntityTooLarge {
@@ -61,7 +64,7 @@ func TestSettingsPatchOversizeIs413(t *testing.T) {
 func TestSettingsPatchCapsRepositoriesPerChange(t *testing.T) {
 	t.Parallel()
 	fk := &liveFake{}
-	s, _ := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: ModeLocal})
+	s, _ := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: core.ModeLocal})
 	var add []string
 	for i := 0; i <= maxReposPerPatch; i++ {
 		add = append(add, fmt.Sprintf("%q", fmt.Sprintf("o/r%d", i)))
@@ -134,12 +137,12 @@ func TestRepoMetaDoesNotCacheFailures(t *testing.T) {
 	prs := &flakyMeta{}
 	prs.branchErr.Store(true)
 	s := prServer(t, newFakeHub(), prs, Options{}, nil)
-	if got := s.repoMeta(context.Background(), "o/r"); got.defaultBranch != "" {
-		t.Fatalf("branch = %q", got.defaultBranch)
+	if got := s.repoMeta(context.Background(), "o/r"); got.DefaultBranch != "" {
+		t.Fatalf("branch = %q", got.DefaultBranch)
 	}
 	prs.branchErr.Store(false)
-	if got := s.repoMeta(context.Background(), "o/r"); got.defaultBranch != "main" {
-		t.Fatalf("branch after recovery = %q", got.defaultBranch)
+	if got := s.repoMeta(context.Background(), "o/r"); got.DefaultBranch != "main" {
+		t.Fatalf("branch after recovery = %q", got.DefaultBranch)
 	}
 	s.repoMeta(context.Background(), "o/r")
 	if prs.calls.Load() != 2 {

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -79,7 +81,7 @@ func (a *Auth) refresh(ctx context.Context, sid string, rotate bool) (*session, 
 		}
 	}
 	if rotate && !sameGrants(old.grants, next.grants) {
-		next.sid = randomToken(24)
+		next.sid = httpx.RandomToken(24)
 		rec, err := next.record()
 		if err != nil {
 			return nil, false, "session unreadable"
@@ -157,9 +159,9 @@ func (s *Server) reissueCookie(r *http.Request, sess *session) *session {
 	if !hasSessionCookie(r) || a.requestSID(r) == sess.sid {
 		return sess
 	}
-	if slot, ok := r.Context().Value(cookieSlotKey{}).(*cookieSlot); ok {
+	if slot, ok := r.Context().Value(httpx.CookieSlotKey{}).(*httpx.CookieSlot); ok {
 		value := sess.sid + "|" + strconv.FormatInt(sess.exp.Unix(), 10)
-		slot.set(a.cookie(sessionCookie, a.sign(value), sess.exp.Sub(a.now())))
+		slot.Set(a.cookie(sessionCookie, a.sign(value), sess.exp.Sub(a.now())))
 	}
 	return sess
 }

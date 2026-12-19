@@ -3,14 +3,11 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/netip"
-	"regexp"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,27 +18,19 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/memo"
+	"github.com/versatile-sh/mitoshi/internal/server/obs"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
-// Hub is what the server needs from the live poller; *live.Poller satisfies it.
-type Hub interface {
-	Runs(repo string) []model.RunSummary
-	View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
-	Subscribe(repo string, id int64) (<-chan model.Event, func())
-	Ingest(ref model.RunRef, samples []model.Sample) error
-	Touch(repo string, id int64)
-}
-
 // Modes of the server.
-const (
-	ModeLocal  = "local"
-	ModeServer = "server"
-)
+const ()
 
 // Deps are the collaborators of a Server; only Hub is required.
 type Deps struct {
-	Hub           Hub
+	Hub           core.Hub
 	Store         model.Store
 	Source        model.Source
 	Samples       model.SampleSource
@@ -86,7 +75,7 @@ type Options struct {
 	Actions        *config.Config
 	Retention      *Sweeper
 	LocalUser      string
-	AI             AIOptions
+	AI             core.AIOptions
 	State          *state.Stores
 }
 
@@ -94,26 +83,23 @@ type Options struct {
 type Server struct {
 	deps        Deps
 	opt         Options
-	repos       allowlist
-	gate        *accessGate
-	ui          *staticHandler
+	repos       httpx.Allowlist
+	gate        *httpx.AccessGate
+	ui          *httpx.StaticHandler
 	deliveries  state.Deliveries
-	limiter     *limiter
-	authLimit   *limiter
-	denyLimiter *limiter
-	prefLimit   *limiter
-	metrics     *metrics
+	limiter     *httpx.Limiter
+	authLimit   *httpx.Limiter
+	denyLimiter *httpx.Limiter
+	prefLimit   *httpx.Limiter
+	metrics     *obs.Metrics
 	log         *slog.Logger
 	now         func() time.Time
-	prList      *ttlCache[[]model.PRSummary]
-	metaCache   *ttlCache[repoMeta]
-	runCache    *ttlCache[model.Run]
-	countCache  *ttlCache[model.RunCount]
+	cache       *memo.Set
 	settings    *settingsCtl
 	mcpClients  *mcpRegistry
 	mcpSessions *mcpSessions
 	chatOnce    sync.Once
-	chatLimit   *limiter
+	chatLimit   *httpx.Limiter
 	rotateMu    sync.Mutex
 	tokenMu     sync.RWMutex
 	ingestTok   string
@@ -131,13 +117,13 @@ func New(deps Deps, opt Options) *Server {
 		deps.Now = time.Now
 	}
 	if deps.Logger == nil {
-		deps.Logger = slog.New(slog.NewJSONHandler(discard{}, nil))
+		deps.Logger = slog.New(slog.NewJSONHandler(core.Discard{}, nil))
 	}
 	if deps.UI == nil {
 		deps.UI = web.FS()
 	}
 	if opt.Mode == "" {
-		opt.Mode = ModeLocal
+		opt.Mode = core.ModeLocal
 	}
 	if opt.AI.Store == nil {
 		opt.AI.Store = policy.NewMemoryStore()
@@ -151,19 +137,16 @@ func New(deps Deps, opt Options) *Server {
 	s := &Server{
 		deps:        deps,
 		opt:         opt,
-		repos:       newAllowlist(allowedPatterns(opt)),
-		ui:          &staticHandler{fsys: deps.UI},
-		limiter:     newLimiter(10, 20, deps.Now),
-		authLimit:   newLimiter(authRate, authBurst, deps.Now),
-		denyLimiter: newLimiter(denyAuditRate, denyAuditBurst, deps.Now),
-		prefLimit:   newLimiter(preferencesRate, preferencesBurst, deps.Now),
-		metrics:     newMetrics(),
+		repos:       httpx.NewAllowlist(allowedPatterns(opt)),
+		ui:          &httpx.StaticHandler{Fsys: deps.UI},
+		limiter:     httpx.NewLimiter(10, 20, deps.Now),
+		authLimit:   httpx.NewLimiter(authRate, authBurst, deps.Now),
+		denyLimiter: httpx.NewLimiter(denyAuditRate, denyAuditBurst, deps.Now),
+		prefLimit:   httpx.NewLimiter(preferencesRate, preferencesBurst, deps.Now),
+		metrics:     obs.NewMetrics(),
 		log:         deps.Logger,
 		now:         deps.Now,
-		prList:      newTTLCache[[]model.PRSummary](apiCacheTTL, deps.Now),
-		metaCache:   newTTLCache[repoMeta](apiCacheTTL, deps.Now),
-		runCache:    newTTLCache[model.Run](runCacheTTL, deps.Now),
-		countCache:  newTTLCache[model.RunCount](runCountTTL, deps.Now),
+		cache:       memo.NewSet(deps.Now),
 		mcpClients:  newMCPRegistry(deps.Now),
 		ingestTok:   opt.IngestToken,
 	}
@@ -178,7 +161,7 @@ func New(deps Deps, opt Options) *Server {
 		opt.Retention.audit = s.audit
 	}
 	if opt.AccessToken != "" {
-		s.gate = newAccessGate(opt.AccessToken, opt.SecureCookies)
+		s.gate = httpx.NewAccessGate(opt.AccessToken, opt.SecureCookies)
 	}
 	return s
 }
@@ -195,9 +178,9 @@ func (s *Server) stateStores() (state.Deliveries, *mcpSessions) {
 	return st.Deliveries, newMCPSessions(st.MCP, s.now, s.log)
 }
 
-func (s *Server) admitRepo(repo string) { s.repos.add(repo) }
+func (s *Server) admitRepo(repo string) { s.repos.Add(repo) }
 
-func (s *Server) revokeRepo(repo string) { s.repos.remove(repo) }
+func (s *Server) revokeRepo(repo string) { s.repos.Remove(repo) }
 
 func allowedPatterns(opt Options) []string {
 	if !opt.LocalRuns {
@@ -206,13 +189,28 @@ func allowedPatterns(opt Options) []string {
 	return append(append([]string(nil), opt.Repos...), "local/*")
 }
 
-type discard struct{}
-
-func (discard) Write(p []byte) (int, error) { return len(p), nil }
-
 // Handler returns the full HTTP handler with security headers, guards and metrics applied.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
+	s.routes(mux)
+	h := httpx.MethodProblems(mux)
+	if s.gate != nil {
+		h = s.gate.Wrap(h)
+	}
+	if s.opt.HostPort != "" {
+		h = httpx.HostGuard(s.opt.HostPort, h)
+	}
+	if s.opt.LocalRuns {
+		h = normalizeLocalRepo(h)
+	}
+	h = s.csrfGuard(h)
+	h = s.limitAuth(h)
+	h = s.instrument(h)
+	h = httpx.WithCookieSlot(h)
+	return httpx.WithRequestID(s.withRequestMeta(s.secureHeaders(h)))
+}
+
+func (s *Server) routes(mux httpx.Router) {
 	mux.HandleFunc("GET /api/config", s.handleConfig)
 	mux.HandleFunc("GET /api/alerting", s.handleAlerting)
 	mux.HandleFunc("GET /api/runs", s.handleRuns)
@@ -236,6 +234,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /api/webhook", s.handleWebhook)
 	mux.HandleFunc("POST /api/ingest", s.handleIngest)
 	s.registerSettings(mux)
+	mux.HandleFunc("GET /api/integrations", s.handleIntegrations)
+	mux.HandleFunc("POST /api/mcp/report", s.handleMCPReport)
 	s.registerPreferences(mux)
 	s.mountMCP(mux)
 	s.mountAssistant(mux)
@@ -260,78 +260,4 @@ func (s *Server) Handler() http.Handler {
 		mux.HandleFunc("DELETE /scim/v2/Users/{id}", s.handleSCIMDelete)
 	}
 	mux.Handle("GET /", s.ui)
-	h := methodProblems(mux)
-	if s.gate != nil {
-		h = s.gate.wrap(h)
-	}
-	if s.opt.HostPort != "" {
-		h = hostGuard(s.opt.HostPort, h)
-	}
-	if s.opt.LocalRuns {
-		h = normalizeLocalRepo(h)
-	}
-	h = s.csrfGuard(h)
-	h = s.limitAuth(h)
-	h = s.instrument(h)
-	h = withCookieSlot(h)
-	return withRequestID(s.withRequestMeta(s.secureHeaders(h)))
-}
-
-var repoPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
-
-func validRepo(repo string) bool {
-	if len(repo) > 140 || !repoPattern.MatchString(repo) {
-		return false
-	}
-	owner, name, _ := strings.Cut(repo, "/")
-	return owner != "." && owner != ".." && name != "." && name != ".."
-}
-
-type allowlist struct {
-	mu     *sync.RWMutex
-	exact  map[string]struct{}
-	owners map[string]struct{}
-}
-
-func newAllowlist(patterns []string) allowlist {
-	a := allowlist{mu: &sync.RWMutex{}, exact: map[string]struct{}{}, owners: map[string]struct{}{}}
-	for _, p := range patterns {
-		p = strings.ToLower(strings.TrimSpace(p))
-		if owner, ok := strings.CutSuffix(p, "/*"); ok {
-			a.owners[owner] = struct{}{}
-			continue
-		}
-		a.exact[p] = struct{}{}
-	}
-	return a
-}
-
-func (a allowlist) add(repo string) {
-	a.mu.Lock()
-	a.exact[strings.ToLower(repo)] = struct{}{}
-	a.mu.Unlock()
-}
-
-func (a allowlist) remove(repo string) {
-	a.mu.Lock()
-	delete(a.exact, strings.ToLower(repo))
-	a.mu.Unlock()
-}
-
-func (a allowlist) allows(repo string) bool {
-	a.mu.RLock()
-	defer a.mu.RUnlock()
-	repo = strings.ToLower(repo)
-	if _, ok := a.exact[repo]; ok {
-		return true
-	}
-	owner, _, _ := strings.Cut(repo, "/")
-	_, ok := a.owners[owner]
-	return ok
-}
-
-func writeJSON(w http.ResponseWriter, code int, v any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(code)
-	_ = json.NewEncoder(w).Encode(v)
 }

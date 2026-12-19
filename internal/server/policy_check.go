@@ -6,13 +6,14 @@ import (
 	"io"
 	"net/http"
 	"slices"
+
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
 	maxCheckBody   = 64 << 10
 	maxCheckItems  = 100
 	maxCheckString = 200
-	systemTenant   = "_system"
 )
 
 type checkSubject struct {
@@ -89,11 +90,11 @@ func decodeCheck(w http.ResponseWriter, r *http.Request) (policyCheckRequest, er
 func (s *Server) adminGate(w http.ResponseWriter, r *http.Request, action Action) (User, bool) {
 	sess, ok := s.liveSession(r)
 	if !ok {
-		writeProblem(w, r, http.StatusUnauthorized, "login required")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return User{}, false
 	}
 	if s.opt.Policy == nil {
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return User{}, false
 	}
 	user := s.userOf(sess)
@@ -102,13 +103,13 @@ func (s *Server) adminGate(w http.ResponseWriter, r *http.Request, action Action
 	if d.Allow {
 		return user, true
 	}
-	writeProblem(w, r, http.StatusNotFound, "not found")
+	httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 	return User{}, false
 }
 
 func (s *Server) handlePolicyCheck(w http.ResponseWriter, r *http.Request) {
 	if !s.originOK(r) {
-		writeProblem(w, r, http.StatusForbidden, "origin not allowed")
+		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
 	user, ok := s.adminGate(w, r, ActionAdminAudit)
@@ -117,12 +118,12 @@ func (s *Server) handlePolicyCheck(w http.ResponseWriter, r *http.Request) {
 	}
 	q, err := decodeCheck(w, r)
 	if err != nil {
-		writeProblem(w, r, http.StatusBadRequest, "invalid policy check")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid policy check")
 		return
 	}
 	s.audit(r.Context(), actorOf(user), "policy.check", systemTenant, "action="+string(q.Action))
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, q.decide(s.opt.Policy))
+	httpx.WriteJSON(w, http.StatusOK, q.decide(s.opt.Policy))
 }
 
 type policyRulesView struct {
@@ -141,5 +142,5 @@ func (s *Server) handlePolicyRules(w http.ResponseWriter, r *http.Request) {
 		v.Grants[name] = actions
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, v)
+	httpx.WriteJSON(w, http.StatusOK, v)
 }

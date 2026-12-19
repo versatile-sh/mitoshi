@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -37,7 +38,7 @@ func (s *Server) learnDefaultBranches(ctx context.Context) {
 		if i >= branchLearnLimit || ctx.Err() != nil {
 			return
 		}
-		if src == nil || !validRepo(repo) {
+		if src == nil || !httpx.ValidRepo(repo) {
 			continue
 		}
 		if b, err := src.DefaultBranch(ctx, repo); err == nil {

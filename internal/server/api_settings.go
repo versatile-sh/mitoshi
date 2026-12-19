@@ -2,14 +2,14 @@ package server
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/detect"
-	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/memo"
 )
 
 const maxSettingsBody = 64 << 10
@@ -101,69 +101,28 @@ type tokensView struct {
 	Ingest ingestView      `json:"ingest"`
 }
 
-type validationProblem struct {
-	model.Problem
-	Errors []fieldError `json:"errors"`
-}
-
-func (s *Server) registerSettings(mux *http.ServeMux) {
+func (s *Server) registerSettings(mux httpx.Router) {
 	mux.HandleFunc("GET /api/settings", s.handleSettings)
 	mux.HandleFunc("PATCH /api/settings", s.handleSettingsPatch)
 	mux.HandleFunc("GET /api/settings/versions", s.handleSettingsVersions)
 	mux.HandleFunc("POST /api/settings/rollback", s.handleSettingsRollback)
 	mux.HandleFunc("POST /api/settings/ingest-token/rotate", s.handleRotateToken)
 	mux.HandleFunc("POST /api/settings/cache/clear", s.handleClearCache)
-	mux.HandleFunc("GET /api/integrations", s.handleIntegrations)
-	mux.HandleFunc("POST /api/mcp/report", s.handleMCPReport)
 }
 
 func (s *Server) caches() []cacheView {
 	return []cacheView{
-		{Name: "Pull requests", Entries: s.prList.size(), TTLS: int(apiCacheTTL / time.Second)},
-		{Name: "Repository metadata", Entries: s.metaCache.size(), TTLS: int(apiCacheTTL / time.Second)},
-		{Name: "Runs", Entries: s.runCache.size(), TTLS: int(runCacheTTL / time.Second)},
+		{Name: "Pull requests", Entries: s.cache.PRList.Size(), TTLS: int(memo.APICacheTTL / time.Second)},
+		{Name: "Repository metadata", Entries: s.cache.Meta.Size(), TTLS: int(memo.APICacheTTL / time.Second)},
+		{Name: "Runs", Entries: s.cache.Run.Size(), TTLS: int(memo.RunCacheTTL / time.Second)},
 	}
-}
-
-func (c *ttlCache[V]) size() int {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return len(c.m)
-}
-
-func (c *ttlCache[V]) clear() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	clear(c.m)
-}
-
-func (s *Server) ingestToken() string {
-	s.tokenMu.RLock()
-	defer s.tokenMu.RUnlock()
-	return s.ingestTok
-}
-
-func (s *Server) settingsActor(w http.ResponseWriter, r *http.Request) (string, bool) {
-	return s.sessionActor(w, r, ActionAdminSettings, "settings")
-}
-
-func (s *Server) mutationAllowed(w http.ResponseWriter, r *http.Request) bool {
-	if !strings.HasPrefix(strings.ToLower(r.Header.Get("Content-Type")), "application/json") {
-		writeProblem(w, r, http.StatusUnsupportedMediaType, "send application/json")
-		return false
-	}
-	if s.opt.Auth != nil && !s.originOK(r) {
-		writeProblem(w, r, http.StatusForbidden, "origin not allowed")
-		return false
-	}
-	return true
 }
 
 func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.settingsActor(w, r); !ok {
 		return
 	}
-	writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
+	httpx.WriteJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 }
 
 func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
@@ -172,7 +131,7 @@ func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var p settingsPatch
-	if !decodeJSON(w, r, maxSettingsBody, true, &p, "the body is not a valid settings patch") {
+	if !httpx.DecodeJSON(w, r, maxSettingsBody, true, &p, "the body is not a valid settings patch") {
 		return
 	}
 	var audit func(applyResult) error
@@ -185,14 +144,14 @@ func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 	res := s.settings.apply(r.Context(), p, actor, audit)
 	switch {
 	case res.auditFailed:
-		s.metrics.auditFailed.Add(1)
-		writeProblem(w, r, res.status, res.detail)
+		s.metrics.AuditFailed.Add(1)
+		httpx.WriteProblem(w, r, res.status, res.detail)
 		return
 	case res.status == http.StatusUnprocessableEntity:
-		s.writeValidation(w, r, res)
+		httpx.WriteValidation(w, r, res.detail, res.errs)
 		return
 	case res.status != 0:
-		writeProblem(w, r, res.status, res.detail)
+		httpx.WriteProblem(w, r, res.status, res.detail)
 		return
 	}
 	s.syncAllowlist(p)
@@ -202,7 +161,7 @@ func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
+	httpx.WriteJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 }
 
 func (s *Server) syncAllowlist(p settingsPatch) {
@@ -215,21 +174,14 @@ func (s *Server) syncAllowlist(p settingsPatch) {
 	}
 	for _, r := range p.General.Repos.Add {
 		if followed[strings.ToLower(r)] {
-			s.repos.add(r)
+			s.repos.Add(r)
 		}
 	}
 	for _, r := range p.General.Repos.Remove {
 		if !followed[strings.ToLower(r)] {
-			s.repos.remove(r)
+			s.repos.Remove(r)
 		}
 	}
-}
-
-func (s *Server) writeValidation(w http.ResponseWriter, r *http.Request, res applyResult) {
-	pr := model.NewProblem(http.StatusUnprocessableEntity, model.CodeBadRequest, res.detail, r.URL.Path, w.Header().Get(requestIDHeader))
-	w.Header().Set("Content-Type", problemType)
-	w.WriteHeader(http.StatusUnprocessableEntity)
-	_ = json.NewEncoder(w).Encode(validationProblem{Problem: pr, Errors: res.errs})
 }
 
 func (s *Server) handleRotateToken(w http.ResponseWriter, r *http.Request) {
@@ -239,20 +191,20 @@ func (s *Server) handleRotateToken(w http.ResponseWriter, r *http.Request) {
 	}
 	h := s.settings.h
 	if h.PublishToken == nil {
-		writeProblem(w, r, http.StatusConflict, "the sampler ingest token is managed outside this process")
+		httpx.WriteProblem(w, r, http.StatusConflict, "the sampler ingest token is managed outside this process")
 		return
 	}
-	before := fingerprint(s.ingestToken())
+	before := httpx.Fingerprint(s.ingestToken())
 	if !s.rotateIngestToken(h.PublishToken) {
 		s.audit(context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings", "outcome=failed before_digest="+before)
-		writeProblem(w, r, http.StatusInternalServerError, "the new token could not be written")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the new token could not be written")
 		return
 	}
 	if !s.auditRequired(w, r, context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings",
-		"outcome=ok before_digest="+before+" after_digest="+fingerprint(s.ingestToken())) {
+		"outcome=ok before_digest="+before+" after_digest="+httpx.Fingerprint(s.ingestToken())) {
 		return
 	}
-	writeJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
+	httpx.WriteJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
 }
 
 func (s *Server) handleClearCache(w http.ResponseWriter, r *http.Request) {
@@ -260,26 +212,10 @@ func (s *Server) handleClearCache(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.mutationAllowed(w, r) {
 		return
 	}
-	entries := s.prList.size() + s.metaCache.size() + s.runCache.size()
-	s.prList.clear()
-	s.metaCache.clear()
-	s.runCache.clear()
+	entries := s.cache.Size()
+	s.cache.Clear()
 	if !s.auditRequired(w, r, context.WithoutCancel(r.Context()), actor, "settings.cache.clear", "settings", "entries_before="+strconv.Itoa(entries)+" entries_after=0") {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string][]cacheView{"caches": s.caches()})
-}
-
-func (s *Server) rotateIngestToken(publish func(string) (string, error)) bool {
-	s.rotateMu.Lock()
-	defer s.rotateMu.Unlock()
-	next := randomToken(24)
-	if _, err := publish(next); err != nil {
-		s.log.Warn("ingest token rotation failed", "err", err.Error())
-		return false
-	}
-	s.tokenMu.Lock()
-	s.ingestTok = next
-	s.tokenMu.Unlock()
-	return true
+	httpx.WriteJSON(w, http.StatusOK, map[string][]cacheView{"caches": s.caches()})
 }

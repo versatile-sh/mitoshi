@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 var webhookSecret = []byte("whsec-test")
@@ -37,7 +38,7 @@ func TestWebhook(t *testing.T) {
 	t.Parallel()
 	hub := newFakeHub()
 	st := &fakeStore{}
-	s := newTestServer(t, hub, st, Options{Mode: ModeServer, WebhookSecret: webhookSecret})
+	s := newTestServer(t, hub, st, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret})
 	h := s.Handler()
 	good := sign(webhookSecret, []byte(runPayload))
 
@@ -67,7 +68,7 @@ func TestWebhook(t *testing.T) {
 func TestWebhookIgnoresRepoOutsideAllowlist(t *testing.T) {
 	t.Parallel()
 	hub := newFakeHub()
-	s := newTestServer(t, hub, nil, Options{Mode: ModeServer, WebhookSecret: webhookSecret, Repos: []string{"other/*"}})
+	s := newTestServer(t, hub, nil, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret, Repos: []string{"other/*"}})
 	rec := postWebhook(s.Handler(), "workflow_run", "d-9", sign(webhookSecret, []byte(runPayload)), runPayload)
 	if rec.Code != http.StatusAccepted || hub.touchedCount() != 0 {
 		t.Fatalf("%d touched=%d", rec.Code, hub.touchedCount())
@@ -84,7 +85,7 @@ func TestWebhookDisabledInLocalMode(t *testing.T) {
 
 func TestWebhookBodyLimit(t *testing.T) {
 	t.Parallel()
-	s := newTestServer(t, newFakeHub(), nil, Options{Mode: ModeServer, WebhookSecret: webhookSecret})
+	s := newTestServer(t, newFakeHub(), nil, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret})
 	big := strings.Repeat("a", maxWebhookBody+1)
 	if rec := postWebhook(s.Handler(), "workflow_run", "d", sign(webhookSecret, []byte("x")), big); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("code %d", rec.Code)
@@ -95,7 +96,7 @@ func TestPullRequestWebhookDropsThePRCache(t *testing.T) {
 	t.Parallel()
 	hub := newFakeHub()
 	prs := &fakePRs{list: []model.PRSummary{{Repo: "o/r", Number: 7, State: "open", Checks: model.Rollup(nil)}}}
-	s := prServer(t, hub, prs, Options{Mode: ModeServer, WebhookSecret: webhookSecret}, nil)
+	s := prServer(t, hub, prs, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret}, nil)
 	h := s.Handler()
 	for range 2 {
 		do(h, http.MethodGet, "/api/prs?repo=o/r", nil)
@@ -118,7 +119,7 @@ func TestPullRequestWebhookDropsThePRCache(t *testing.T) {
 
 func TestWebhookRejectsMalformedSignatureBeforeReadingTheBody(t *testing.T) {
 	t.Parallel()
-	s := newTestServer(t, newFakeHub(), nil, Options{Mode: ModeServer, WebhookSecret: webhookSecret})
+	s := newTestServer(t, newFakeHub(), nil, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret})
 	big := strings.Repeat("a", maxWebhookBody+1)
 	for _, sig := range []string{"", "x", "sha256=zz", "sha1=" + strings.Repeat("a", 40)} {
 		if rec := postWebhook(s.Handler(), "workflow_run", "d", sig, big); rec.Code != http.StatusUnauthorized {
@@ -129,7 +130,7 @@ func TestWebhookRejectsMalformedSignatureBeforeReadingTheBody(t *testing.T) {
 
 func TestWebhookIsRateLimitedPerClient(t *testing.T) {
 	t.Parallel()
-	s := newTestServer(t, newFakeHub(), nil, Options{Mode: ModeServer, WebhookSecret: webhookSecret})
+	s := newTestServer(t, newFakeHub(), nil, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret})
 	limited := false
 	for i := 0; i < 100 && !limited; i++ {
 		limited = postWebhook(s.Handler(), "workflow_run", "d", "", runPayload).Code == http.StatusTooManyRequests

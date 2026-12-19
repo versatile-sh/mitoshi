@@ -5,6 +5,9 @@ import (
 	"crypto/subtle"
 	"net/http"
 	"strconv"
+
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 // ActionAuthorizer decides one action on one repository and explains the decision.
@@ -37,29 +40,15 @@ func (p *PolicyAuthorizer) CanRead(ctx context.Context, u User, repo string) (bo
 	return d.Allow, err
 }
 
-func actorOf(u User) string {
-	switch {
-	case u.Sub != "" && u.Login != "":
-		return u.Sub + "/" + u.Login
-	case u.Sub != "":
-		return u.Sub
-	}
-	return u.Login
-}
-
 func (s *Server) auditDecision(ctx context.Context, u User, action Action, target string, d Decision) {
 	verdict := "deny"
 	if d.Allow {
 		verdict = "allow"
-	} else if !s.denyLimiter.allow(actorOf(u) + "\x00" + string(action)) {
-		s.metrics.auditDropped.Add(1)
+	} else if !s.denyLimiter.Allow(actorOf(u) + "\x00" + string(action)) {
+		s.metrics.AuditDropped.Add(1)
 		return
 	}
 	s.audit(ctx, actorOf(u), string(action), target, verdict+" rule="+d.Rule+" reason="+d.Reason)
-}
-
-func (s *Server) userOf(sess *session) User {
-	return User{Login: sess.login, Sub: sess.sub, Email: sess.email, Groups: sess.groups, Claims: sess.claims, Grants: sess.grants, token: sess.token}
 }
 
 func (s *Server) check(r *http.Request, repo string, actions ...Action) (int, string) {
@@ -77,7 +66,7 @@ func (s *Server) checkWith(r *http.Request, repo string, audit bool, actions ...
 	if !sess.linked {
 		return http.StatusForbidden, msgLinkRequired
 	}
-	if !s.repos.allows(repo) {
+	if !s.repos.Allows(repo) {
 		if audit {
 			s.auditDenied(r, actorOf(s.userOf(sess)), "authz.repo-not-allowed", repo, "")
 		}
@@ -117,20 +106,20 @@ func (s *Server) checkWith(r *http.Request, repo string, audit bool, actions ...
 const msgLinkRequired = "account link required"
 
 func (s *Server) handleSCIMDelete(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow(s.clientIP(r)) {
+	if !s.limiter.Allow(httpx.ClientIP(r, s.opt.TrustedProxies)) {
 		w.Header().Set("Retry-After", "1")
-		writeProblem(w, r, http.StatusTooManyRequests, "rate limited")
+		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
 		return
 	}
-	tok := bearer(r)
+	tok := httpx.Bearer(r)
 	if s.opt.SCIMToken == "" || tok == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(s.opt.SCIMToken)) != 1 {
 		s.auditDenied(r, "anonymous", "scim.denied", "", "reason=invalid_token")
-		writeProblem(w, r, http.StatusUnauthorized, "invalid token")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "invalid token")
 		return
 	}
 	id := r.PathValue("id")
-	if id == "" || len(id) > maxClaimLen {
-		writeProblem(w, r, http.StatusBadRequest, "invalid id")
+	if id == "" || len(id) > core.MaxClaimLen {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid id")
 		return
 	}
 	n := s.opt.Auth.DeprovisionSubject(id)
@@ -171,9 +160,9 @@ func (s *Server) sessionActor(w http.ResponseWriter, r *http.Request, action Act
 	case 0:
 		return actor, true
 	case http.StatusUnauthorized:
-		writeProblem(w, r, status, "login required")
+		httpx.WriteProblem(w, r, status, "login required")
 	default:
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 	}
 	return "", false
 }

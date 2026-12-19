@@ -13,6 +13,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -67,13 +68,13 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	ref, workflow := q.Get("ref"), q.Get("workflow")
 	if ref != "" && !model.ValidRefClass(ref) {
-		writeProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return
 	}
 	var repos []string
 	if one := q.Get("repo"); one != "" {
 		if !s.canDo(r, one, ActionReadRuns) {
-			writeProblem(w, r, http.StatusNotFound, "not found")
+			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 		repos = []string{one}
@@ -94,7 +95,7 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 	}
 	rep := buildStats(views, prices)
 	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated}
-	writeJSON(w, http.StatusOK, rep)
+	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
 type jobAcc struct {
@@ -218,7 +219,7 @@ func (s *Server) inFlight() []export.InFlight {
 	repos := s.configRepos()
 	out := make([]export.InFlight, 0, len(repos))
 	for _, repo := range repos {
-		if !validRepo(repo) {
+		if !httpx.ValidRepo(repo) {
 			continue
 		}
 		f := export.InFlight{Repo: repo}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 func TestSecurityHeadersOnEveryResponse(t *testing.T) {
@@ -306,7 +307,7 @@ func TestClientIPTrustedProxies(t *testing.T) {
 	}
 	for _, tc := range tests {
 		r := httpRequest(tc.remote, tc.xff)
-		if got := s.clientIP(r); got != tc.want {
+		if got := httpx.ClientIP(r, s.opt.TrustedProxies); got != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
 		}
 	}

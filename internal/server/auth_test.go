@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 var testKey = []byte("0123456789abcdef0123456789abcdef")
@@ -64,7 +66,7 @@ func newAuthFixture(t *testing.T) *authFixture {
 	f.auth = &Auth{
 		Key: testKey, ClientID: "cid", ClientSecret: "csecret", PublicURL: "https://va.example.com",
 		WebBase: f.idp.URL, Secure: true, Now: func() time.Time { return f.now },
-		NewClient: func(token string) RepoReader {
+		NewClient: func(token string) core.RepoReader {
 			return fakeReader{mu: &f.mu, token: token, readable: f.readable, calls: &f.calls}
 		},
 	}
@@ -73,7 +75,7 @@ func newAuthFixture(t *testing.T) *authFixture {
 
 func (f *authFixture) server(t *testing.T, hub *fakeHub, repos ...string) *Server {
 	t.Helper()
-	return newTestServer(t, hub, &fakeStore{}, Options{Mode: ModeServer, Auth: f.auth, Repos: repos, SecureCookies: true})
+	return newTestServer(t, hub, &fakeStore{}, Options{Mode: core.ModeServer, Auth: f.auth, Repos: repos, SecureCookies: true})
 }
 
 func login(t *testing.T, f *authFixture, h http.Handler) *http.Cookie {
@@ -278,7 +280,7 @@ func TestWebhookPurgesPermissionCache(t *testing.T) {
 	t.Parallel()
 	f := newAuthFixture(t)
 	hub := newFakeHub()
-	s := newTestServer(t, hub, &fakeStore{}, Options{Mode: ModeServer, Auth: f.auth, Repos: []string{"o/r"}, WebhookSecret: webhookSecret})
+	s := newTestServer(t, hub, &fakeStore{}, Options{Mode: core.ModeServer, Auth: f.auth, Repos: []string{"o/r"}, WebhookSecret: webhookSecret})
 	h := s.Handler()
 	c := login(t, f, h)
 	f.readable["tok-alice|o/r"] = true
@@ -349,7 +351,7 @@ func (denyAll) CanRead(ctx context.Context, u User, repo string) (bool, error) {
 func TestAuthorizerIsPluggable(t *testing.T) {
 	t.Parallel()
 	f := newAuthFixture(t)
-	s := newTestServer(t, newFakeHub(), nil, Options{Mode: ModeServer, Auth: f.auth, Authz: denyAll{}, Repos: []string{"o/r"}})
+	s := newTestServer(t, newFakeHub(), nil, Options{Mode: core.ModeServer, Auth: f.auth, Authz: denyAll{}, Repos: []string{"o/r"}})
 	h := s.Handler()
 	c := login(t, f, h)
 	f.readable["tok-alice|o/r"] = true
