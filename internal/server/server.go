@@ -38,6 +38,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/platformrt"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
+	"github.com/versatile-sh/mitoshi/internal/server/scim"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/server/stream"
@@ -85,6 +86,7 @@ type Options struct {
 	OIDC           *oidc.OIDCVerifier
 	Policy         *rbac.Policy
 	SCIMToken      string
+	SCIMRoles      []rbac.GroupRole
 	TrustedProxies []netip.Prefix
 	SecureCookies  bool
 	PingEvery      time.Duration
@@ -119,6 +121,7 @@ type Server struct {
 	accessH       *accessapi.Handlers
 	erasureH      *erasure.Handlers
 	govH          *governance.Handlers
+	scimH         *scim.Handlers
 	api           *api.Handlers
 	mcpH          *mcpapi.Handlers
 	aiH           *aiapi.Handlers
@@ -177,6 +180,7 @@ func New(deps Deps, opt Options) *Server {
 	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Metrics: s.metrics, Log: s.log})
 	s.erasureH = s.newErasure()
 	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store})
+	s.scimH = s.newSCIM()
 	s.discoverScope = httpx.NewAllowlist(opt.Repos)
 	deliveries, mcpStore := s.stateStores()
 	s.settingsH = settingsapi.New(settingsapi.Config{G: s.guard, Sessions: s.authH, Auth: opt.Auth, Hooks: deps.Settings, Mode: opt.Mode, Store: deps.Store, LocalStore: deps.LocalStore, Retention: opt.Retention, Repos: s.repos, Cache: s.cache, Metrics: s.metrics, Log: s.log, Now: s.now})
@@ -240,6 +244,22 @@ func (s *Server) newMCP() *mcpapi.Handlers {
 
 func (s *Server) newStream() *stream.Handlers {
 	return stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: s.deps.Hub, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: s.opt.Auth != nil, MaxStreams: s.opt.MaxStreams, PingEvery: s.opt.PingEvery})
+}
+
+func (s *Server) newSCIM() *scim.Handlers {
+	a := s.opt.Auth
+	if s.opt.SCIMToken == "" || a == nil {
+		return nil
+	}
+	a.Init()
+	if a.State.Directory == nil {
+		a.State.Directory = state.NewMemoryDirectory()
+	}
+	grants := scim.NewGrants(a.State.Directory, s.opt.SCIMRoles)
+	if len(s.opt.SCIMRoles) > 0 {
+		a.Directory = grants
+	}
+	return &scim.Handlers{Guard: s.guard, Auth: a, Dir: a.State.Directory, Grants: grants, BaseURL: s.opt.PublicURL, Log: s.log, Now: s.now}
 }
 
 func (s *Server) newAI() *aiapi.Handlers {
@@ -323,7 +343,7 @@ func (s *Server) routes(mux httpx.Router) {
 		}
 	}
 	if s.opt.SCIMToken != "" && s.opt.Auth != nil {
-		mux.HandleFunc("DELETE /scim/v2/Users/{id}", s.guard.SCIMDelete)
+		s.scimH.Mount(mux)
 	}
 	mux.Handle("GET /", s.ui)
 }
@@ -349,6 +369,7 @@ func (s *Server) newAPI() *api.Handlers {
 		Log:           s.log,
 		Now:           s.now,
 		Hub:           s.deps.Hub,
+		LocalStore:    s.deps.LocalStore,
 		Store:         s.deps.Store,
 		Source:        s.deps.Source,
 		Samples:       s.deps.Samples,

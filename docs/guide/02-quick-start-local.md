@@ -43,11 +43,13 @@ With a GitHub token, `serve` follows every repository the token can see (owned, 
 | Flag | Effect |
 |---|---|
 | `--discover=false` | Follow only `--repo` (and local runs) |
-| `--org acme` | Discover only repositories owned by `acme`; repeatable |
+| `--org acme` | Discover only repositories owned by `acme`; repeatable. Fixes the organization scope: Settings, Organizations then shows it read-only |
 | `--max-repos 100` | Cap on discovered repositories, most recently pushed first. `--repo` pins are never counted or dropped. A warning in the log says when the cap cuts the list |
 | `--api-budget 3000` | REST requests per hour the discovered repositories may use |
 
 Discovery lists `GET /user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100` (paged; the answer is cached for 5 minutes and re-checked every minute). GitHub does not say in that list whether Actions is enabled, so a repository without Actions simply shows no runs.
+
+To pick the organizations from the app instead, open Settings, Organizations: it lists every owner your token sees with its repository count, and you tick the ones to show (or choose "Show all"). The choice is saved in the state directory (`org-scope.json`), applies at once to the sidebar, the fleet pages and the poller, and the unselected organizations stop being polled. Precedence: `--org` (or `discover.orgs` in a team config) wins and the section is read-only with that reason; otherwise the saved choice; otherwise every owner. With more than one owner and no choice yet, Home shows a one-time prompt that links to the section. Repositories you follow by hand with `--repo` or the Followed repositories list are never hidden by the scope.
 
 Polling cost stays bounded. Each discovered repository has its own poller with the usual fast (runs in progress) and slow (idle) intervals, ETag requests and webhook promotion to active. The budget stretches the intervals so that `n` discovered repositories poll at most `--api-budget` requests an hour: idle repositories wait `n x 3600 / budget` seconds (about 2 minutes for 100 repositories at 3000 an hour), running ones a tenth of that (about 12 seconds), never faster than `--fast` and `--slow`. Pinned repositories keep your own intervals and are not part of the budget. The team server has the same discovery, per signed-in person; see [the team server guide](06-team-server.md#repository-discovery).
 

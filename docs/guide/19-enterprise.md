@@ -19,7 +19,8 @@ Everything here applies to `mitoshi server`. Local mode has no sign-in: it liste
 - A repository is served only when GitHub says the person can read it and the policy allows the action. The default answer is no. Both checks run on every request, including live streams.
 - The tenant is the repository owner. Every table in Postgres forces row-level security, and the server refuses to start on a database role that is a superuser or can bypass it.
 - A person who lacks an action sees `404` on admin routes, so the route does not reveal itself.
-- Sessions have an absolute lifetime and an optional idle timeout, rotate on a role change, and end at once on logout, revocation or SCIM deprovisioning.
+- Sessions have an absolute lifetime and an optional idle timeout, rotate on a role change, and end at once on logout, revocation, SCIM deactivation or deletion.
+- SCIM 2.0 provisioning (`/scim/v2`: Users, Groups, filters, pagination, `PATCH` as Okta and Entra ID send it) keeps the directory in step with the identity provider, and `identity.scim_group_roles` turns group membership into roles. Every write is audited.
 - Access bindings are replaced through an admin endpoint and every change is audited. With database-backed settings they are also versioned, and a concurrent edit is refused instead of overwritten.
 
 See [Authentication and access](../guide/07-auth-and-access.md) and [AUTHZ.md](../AUTHZ.md).

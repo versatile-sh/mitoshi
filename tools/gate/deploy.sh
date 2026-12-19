@@ -10,6 +10,7 @@ skipped=()
 if have helm; then
   helm lint deploy/helm/mitoshi
   helm template check deploy/helm/mitoshi >/dev/null
+  helm template check deploy/helm/mitoshi --set backup.enabled=true --set backup.persistence.existingClaim=backups >/dev/null
   if helm template check deploy/helm/mitoshi | grep -q 'kind: ServiceMonitor'; then
     echo 'deploy gate: ServiceMonitor must be off by default' >&2
     exit 1

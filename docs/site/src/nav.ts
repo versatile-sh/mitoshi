@@ -93,7 +93,7 @@ export const groups: Group[] = [
       { slug: 'deploy', icon: 'Rocket', source: 'docs/DEPLOY.md', title: 'Deploy Mitoshi', description: 'Run Mitoshi locally, on one host with Postgres, or on Kubernetes with Helm, with configuration and prerequisites.' },
       { slug: 'team-server', icon: 'HardDrives', source: 'docs/guide/06-team-server.md', description: 'Run one shared Mitoshi for a team: webhooks, a read-only GitHub App, storage, sign-in and the audit log.' },
       { slug: 'upgrades', icon: 'ArrowCircleUp', source: 'docs/DEPLOY.md', section: 'Upgrades', title: 'Upgrade Mitoshi', description: 'Back up, roll out the new image or binary, let the forward-only migrations run and check readiness.' },
-      { slug: 'backups', icon: 'Archive', source: 'docs/DEPLOY.md', section: 'Backups', title: 'Backups', description: 'What to back up on a team server: Postgres, the audit table and a file store.' },
+      { slug: 'backups', icon: 'Archive', source: 'docs/DEPLOY.md', section: 'Backup and restore', title: 'Backup and restore', description: 'What to back up on a team server, the mitoshi backup and restore commands, RPO and RTO, and a quarterly restore drill.' },
     ],
   },
   {

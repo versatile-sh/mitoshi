@@ -3,10 +3,11 @@ import { timeLabel, useTimeRange } from '../../app/range'
 import { Cell, Page, Segmented, Skeleton, useFirstLoad } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
 import { useFleetRuns } from '../fleet/api'
+import { OrgScopePrompt } from './OrgScopePrompt'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestPipelines } from './Attention'
-import { FleetFailureRate, HealthByRepo } from './FleetPanels'
+import { FleetFailureRate, FleetFailureSources, FleetOutcomes, HealthByRepo } from './FleetPanels'
 import { defaultPanels } from './panelConfig'
 import { panelRegistry } from './panels'
 import { Tiles } from './Tiles'
@@ -72,6 +73,7 @@ export const OverviewPage = () => {
       <div className="page-body fit-body home">
         <div className="home-top">
           <SetupGuide />
+          <OrgScopePrompt />
           {view === 'fleet' || !custom ? <FleetExports /> : null}
           {view === 'fleet' || !custom ? <Tiles /> : null}
         </div>
@@ -81,6 +83,8 @@ export const OverviewPage = () => {
             <FleetFailureRate />
             <SlowestPipelines />
             <RecentFailures />
+            <FleetOutcomes />
+            <FleetFailureSources />
           </div>
         ) : (
           <Dashboard />

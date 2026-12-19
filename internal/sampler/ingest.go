@@ -35,6 +35,7 @@ func (e statusError) permanent() bool {
 
 type ingest struct {
 	url     string
+	query   string
 	tokens  TokenSource
 	client  *http.Client
 	now     func() time.Time
@@ -52,12 +53,19 @@ type ingest struct {
 	kick    chan struct{}
 	stop    chan struct{}
 	done    chan struct{}
+	tests   testsState
 }
 
 // NewIngestRelay returns a Relay that POSTs NDJSON batches to endpoint/api/ingest every 5 s while the job runs.
 // It backs off to one minute on failure and drops the oldest samples when the queue is full.
 func NewIngestRelay(endpoint string, tokens TokenSource, client *http.Client, now func() time.Time, warn io.Writer) Relay {
+	return NewIngestRelayFor(endpoint, "", tokens, client, now, warn)
+}
+
+// NewIngestRelayFor is NewIngestRelay with a query string appended to every request, for servers that identify the run by query instead of by OIDC claims.
+func NewIngestRelayFor(endpoint, query string, tokens TokenSource, client *http.Client, now func() time.Time, warn io.Writer) Relay {
 	r := newIngest(endpoint, tokens, client, now, warn)
+	r.query = query
 	go r.worker()
 	return r
 }
@@ -71,8 +79,12 @@ func newIngest(endpoint string, tokens TokenSource, client *http.Client, now fun
 
 func (r *ingest) worker() {
 	defer close(r.done)
+	tick := time.NewTicker(testsEvery)
+	defer tick.Stop()
 	for {
 		select {
+		case <-tick.C:
+			r.flushTests(context.Background(), false)
 		case <-r.kick:
 			r.flush(context.Background())
 		case <-r.stop:
@@ -105,6 +117,7 @@ func (r *ingest) Close(ctx context.Context) {
 	close(r.stop)
 	<-r.done
 	r.flush(ctx)
+	r.flushTests(ctx, true)
 }
 
 func (r *ingest) flush(ctx context.Context) {
@@ -184,7 +197,7 @@ func (r *ingest) post(ctx context.Context, batch []model.Sample) error {
 			return err
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.url, &body)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, r.url+r.query, &body)
 	if err != nil {
 		return err
 	}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { bps, coverageLine, money, sharePct, sparkOf, totalMicros } from './derive'
+import { bps, costShares, coverageLine, money, sharePct, sparkOf, totalMicros } from './derive'
 import { readCost, type CostPoint, type CostRow } from './types'
 
 const row = (over: Partial<CostRow> = {}): CostRow => ({
@@ -92,5 +92,15 @@ describe('readCost', () => {
   it('refuses a body that is not an object', () => {
     expect(() => readCost(null)).toThrow()
     expect(() => readCost([])).toThrow()
+  })
+})
+
+describe('costShares', () => {
+  it('keeps the row order and adds hosted and self-hosted cost', () => {
+    const rows = [row({ costMicros: 100, selfHostedCostMicros: 50 }), row({ repo: 'o/b', workflow: 'lint', costMicros: 10 })]
+    expect(costShares(rows, (r) => ({ text: r.workflow, sub: r.repo }))).toEqual([
+      { key: '0', label: 'ci · o/r', value: 150 },
+      { key: '1', label: 'lint · o/b', value: 10 },
+    ])
   })
 })

@@ -156,6 +156,7 @@ type Poller struct {
 	shared  *Shared
 	claims  memClaims
 	samples *sampleStore
+	tests   *testStore
 	seq     atomic.Int64
 	fast    atomic.Int64
 	slow    atomic.Int64
@@ -195,6 +196,7 @@ func New(opt Options) *Poller {
 	p := &Poller{
 		opt:          opt,
 		samples:      newSampleStore(),
+		tests:        newTestStore(),
 		repos:        make(map[string]*repoState, len(opt.Repos)),
 		now:          time.Now,
 		unwatchAfter: unwatchAfter,
@@ -815,7 +817,7 @@ func wants(s *sub, e model.Event) bool {
 	if s.id == 0 {
 		return e.Type == model.EventRuns
 	}
-	return e.Run != nil && e.Run.ID == s.id && (e.Type == model.EventRunView || e.Type == model.EventRunCompleted)
+	return e.Run != nil && e.Run.ID == s.id && (e.Type == model.EventRunView || e.Type == model.EventRunCompleted || e.Type == model.EventRunTests)
 }
 
 func sameView(a, b model.RunView) bool {

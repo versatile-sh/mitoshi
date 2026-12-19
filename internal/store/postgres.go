@@ -489,6 +489,7 @@ func (p *postgres) PruneAnalyses(ctx context.Context, before time.Time) (int, er
 	err := p.withTenant(ctx, adminTenant, func(tx pgx.Tx) error {
 		for _, q := range []string{
 			"DELETE FROM analyses WHERE at < $1",
+			"DELETE FROM test_results WHERE finished_at < $1",
 			"DELETE FROM runs WHERE created_at < $1",
 		} {
 			tag, err := tx.Exec(ctx, q, before)

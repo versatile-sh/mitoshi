@@ -33,6 +33,8 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 | `preferences.update` | `favourites` (count), `before_digest`, `after_digest`; the target is `preferences` and the actor is the person, never the content |
 | `access.bindings.replace` | `before`, `after` (counts), `before_digest`, `after_digest`, `persisted` |
 | `access.revoke`, `scim.deprovision` | sessions dropped |
+| `scim.user.create`, `scim.user.update`, `scim.user.patch`, `scim.user.delete`, `scim.user.reactivate` | `userName` and `active`; the actor is `scim` |
+| `scim.group.create`, `scim.group.update`, `scim.group.patch`, `scim.group.delete` | `displayName`, members added and removed (counts); the actor is `scim` |
 | `retention.sweep` | rows removed, outcome (actor `system`) |
 | `ai.turn` | provider, model, token counts, cost, tool-call count, stop reason, SHA-256 digests of the redacted prompt and answer (the text only with `audit_content: full`) |
 | `ai.denied`, `ai.budget` | refusal category, policy code or budget scope; no text |

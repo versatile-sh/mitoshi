@@ -4,6 +4,8 @@ import type { QueueGroup, QueueReport, QueueRepo, SaturationSeries } from '../..
 import {
   Badge,
   Cell,
+  Donut,
+  DonutSkeleton,
   ErrorState,
   Meter,
   Skeleton,
@@ -17,6 +19,7 @@ import { ClipText } from '../fleet/ClipText'
 import { NothingInRange } from '../onboarding/empty'
 import { useQueue } from './api'
 import { Note } from './parts'
+import { jobsByLabel } from './shares'
 import { headcount, kindLabel, runnersLine, skippedLine, waitTone } from './queue'
 
 const LABEL_ROWS = 12
@@ -189,7 +192,10 @@ export const Queue = ({ repo }: { repo: string }) => {
       >
         <div className="tr-slot">
           {first ? (
-            <Skeleton lines={5} />
+            <>
+              <DonutSkeleton />
+              <Skeleton lines={5} />
+            </>
           ) : labels.length === 0 ? (
             <NothingInRange
               title="No started jobs in this range"
@@ -197,6 +203,7 @@ export const Queue = ({ repo }: { repo: string }) => {
             />
           ) : (
             <>
+              <Donut data={jobsByLabel(data?.labels ?? [])} label="Jobs by runner label" unit="jobs" />
               <LabelRows labels={labels} />
               {hiddenLabels > 0 ? (
                 <p className="muted tr-none">

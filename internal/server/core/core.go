@@ -41,6 +41,12 @@ type Hub interface {
 	Touch(repo string, id int64)
 }
 
+// TestHub is the optional part of a Hub that keeps the live per-test state pushed by samplers; *live.Poller satisfies it.
+type TestHub interface {
+	IngestTests(ref model.RunRef, b model.TestBatch) error
+	RunTests(ref model.RunRef) []model.JobTests
+}
+
 // Modes of the server.
 const (
 	// ModeLocal runs the server for one local user without team authentication.

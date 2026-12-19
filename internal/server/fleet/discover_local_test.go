@@ -165,3 +165,37 @@ func TestDiscoveryKeepsFollowedReposWhenListingFails(t *testing.T) {
 		t.Fatalf("a failed listing must not unfollow: %v", got)
 	}
 }
+
+func TestRescopeDropsTheOtherOwnersAndKickRunsAPass(t *testing.T) {
+	t.Parallel()
+	fl := New(newFakeHub(), nil, func(string) PollerHub { return &intervalPoller{fakeHub: newFakeHub()} })
+	visible := []discover.Repo{{Name: "acme/a"}, {Name: "ana/dots"}}
+	d, allowed := newTestDiscovery(&visible, nil, 10, fl)
+	d.pass(context.Background())
+	if !allowed.set["acme/a"] || !allowed.set["ana/dots"] {
+		t.Fatalf("allowed = %v", allowed.set)
+	}
+	d.Finder.SetOrgs([]string{"acme"})
+	d.pass(context.Background())
+	if !allowed.set["acme/a"] || allowed.set["ana/dots"] {
+		t.Fatalf("allowed after scope = %v", allowed.set)
+	}
+	d.Kick()
+	d.Kick()
+	if len(d.wakeCh()) != 1 {
+		t.Fatalf("kicks must coalesce, got %d", len(d.wakeCh()))
+	}
+}
+
+func TestTeamRescopeUnfollowsOutOfScopeAtOnce(t *testing.T) {
+	t.Parallel()
+	var gone []string
+	d := &TeamDiscovery{Finder: discover.New(discover.Options{}), Unfollow: func(r string) bool { gone = append(gone, r); return true }}
+	d.note("acme/a", true)
+	d.note("ana/dots", true)
+	d.Finder.SetOrgs([]string{"acme"})
+	d.Rescope()
+	if !reflect.DeepEqual(gone, []string{"ana/dots"}) {
+		t.Fatalf("unfollowed = %v", gone)
+	}
+}

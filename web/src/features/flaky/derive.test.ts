@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { flipPct, flipTone, historyPoints } from './derive'
-import type { Observation } from './types'
+import { flakyShares, flipPct, flipTone, historyPoints } from './derive'
+import type { FlakyTest, Observation } from './types'
 
 const obs = (run_id: number, status: Observation['status'], flip = false): Observation => ({
   run_id,
@@ -41,5 +41,33 @@ describe('historyPoints', () => {
       expect(pts[1]?.label).toContain('flipped')
       expect(pts[1]?.value).toBeGreaterThan(pts[2]?.value ?? 0)
     })
+  })
+})
+
+const t = (name: string, flip_rate: number, over: Partial<FlakyTest> = {}): FlakyTest => ({
+  repo: 'o/r',
+  workflow: 'ci',
+  suite: 's',
+  name,
+  runs: 4,
+  shas: 4,
+  flips: 1,
+  flip_rate,
+  last_seen: '',
+  last_flip: '',
+  quarantined: false,
+  ...over,
+})
+
+describe('flakyShares', () => {
+  it('bands the tests by flip rate', () => {
+    const out = flakyShares({ tests: [t('a', 0.6), t('b', 0.3), t('c', 0.05)], quarantined: [] })
+    expect(out.bands.map((b) => b.value)).toEqual([1, 1, 1])
+  })
+
+  it('counts a test listed twice once and splits active from quarantined', () => {
+    const held = t('a', 0.6, { quarantined: true })
+    const out = flakyShares({ tests: [held, t('b', 0.1)], quarantined: [held] })
+    expect(out.states.map((s) => s.value)).toEqual([1, 1])
   })
 })

@@ -37,6 +37,9 @@ func eventKey(e model.Event) string {
 	if e.Run == nil {
 		return e.Type
 	}
+	if b, ok := e.Data.(model.TestBatch); ok {
+		return e.Type + "/" + strconv.FormatInt(b.JobID, 10) + "/" + strconv.FormatInt(b.Seq, 10)
+	}
 	return e.Type + "/" + e.Run.Repo + "/" + strconv.FormatInt(e.Run.ID, 10) + "/" + strconv.FormatInt(int64(e.Run.Attempt), 10)
 }
 
