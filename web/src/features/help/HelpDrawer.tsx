@@ -1,5 +1,4 @@
-import { useAppDispatch, useAppSelector } from '../../app/hooks'
-import { parseRoute, useHash } from '../../app/route'
+import { useAppDispatch, useCurrentRoute } from '../../app/hooks'
 import { setHelp } from '../../app/uiSlice'
 import { Button, Drawer, Tabs, tabIds, type TabItem } from '../../ui'
 import { showSetupGuide } from '../onboarding/setupState'
@@ -65,8 +64,7 @@ const openSetup = (): void => {
 const Content = () => {
   const help = useHelp()
   const dispatch = useAppDispatch()
-  const remembered = useAppSelector((s) => s.ui.repo)
-  const route = helpKeyOf(parseRoute(useHash(), remembered))
+  const route = helpKeyOf(useCurrentRoute())
   const page = PAGE_HELP[route]
   const ids = tabIds(BASE, help.view)
 

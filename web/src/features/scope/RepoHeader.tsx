@@ -2,11 +2,11 @@ import { setCompare, useCompare } from '../../app/compare'
 import { useConfig } from '../../app/config'
 import { href, repoTabs, type RepoTab } from '../../app/route'
 import { relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
 import { readsVariables, repoVariableKeys, VariablesBar } from '../../shell/VariablesBar'
 import { Badge, Icon, LinkButton, RouteLink, StatusIcon, Switch } from '../../ui'
-import { useOverview } from '../overview/api'
+import { useOverviewData } from '../overview/api'
 import { HealthDot, healthText } from '../overview/RepoCard'
 import { isLocalRepo } from '../fleet/derive'
 import { repoTabLabel } from './tabs'
@@ -18,9 +18,9 @@ const FILTER_NOTE = `Filters apply to ${readers.slice(0, -1).join(', ')} and ${r
 /** Repository name, the variable chips (dimmed on the tabs that ignore them), the GitHub link and the facts of the open repository. */
 export const RepoHeader = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   const config = useConfig()
-  const now = useNow()
-  const { data } = useOverview()
-  const card = data?.repos.find((r) => r.repo === repo)
+  const now = useNow(RELATIVE_TICK_MS)
+  const overview = useOverviewData()
+  const card = overview?.repos.find((r) => r.repo === repo)
   const followed = card !== undefined || config.repos.includes(repo)
   const last = card?.last_run
   const applies = readsVariables(tab)

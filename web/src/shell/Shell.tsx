@@ -1,8 +1,8 @@
 import { useCallback, type ReactNode } from 'react'
 import { useConfig } from '../app/config'
-import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { useAppDispatch, useAppSelector, useAppStore, useCurrentRoute } from '../app/hooks'
 import { go } from '../app/navigate'
-import { href, repoOf, scopeRepoOf, useHash, parseRoute } from '../app/route'
+import { href, repoOf, scopeRepoOf } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
@@ -14,8 +14,9 @@ import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { navModeOf } from './layout'
 import { navRoute } from './nav'
-import { useAnyFetching, useRefreshTimer } from './refresh'
+import { useRefreshTimer } from './refresh'
 import { sessionOf } from './session'
+import { ShellTop } from './ShellTop'
 import { ShortcutsSheet } from './ShortcutsSheet'
 import { Sidebar } from './Sidebar'
 import { useShortcuts, type ShortcutAction } from './shortcuts'
@@ -37,11 +38,9 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed)
   const drawerOpen = useAppSelector((s) => s.ui.drawerOpen)
   const help = useAppSelector((s) => s.ui.helpOpen)
-  const remembered = useAppSelector((s) => s.ui.repo)
-  const hash = useHash()
-  const route = parseRoute(hash, remembered)
+  const store = useAppStore()
+  const route = useCurrentRoute()
   const routeRepo = repoOf(route)
-  const repo = routeRepo || remembered
   const scopedRepo = scopeRepoOf(route) ?? ''
   const variables = variablesFor(route)
   const nav = navModeOf(viewport, collapsed)
@@ -52,7 +51,6 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   useOverflowGuard()
   useScrollbarSize()
   usePreferencesSync()
-  const fetching = useAnyFetching()
 
   const onAction = useCallback(
     (a: ShortcutAction) => {
@@ -61,9 +59,9 @@ export const Shell = ({ children }: { children: ReactNode }) => {
       else if (a === 'assistant') openAssistant()
       else if (a === 'sidebar') {
         if (viewport === 'wide') dispatch(toggleSidebar())
-      } else go(href(navRoute(a, repo)))
+      } else go(href(navRoute(a, routeRepo || store.getState().ui.repo)))
     },
-    [dispatch, viewport, repo],
+    [dispatch, viewport, routeRepo, store],
   )
   useShortcuts(onAction, ai)
 
@@ -89,10 +87,10 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           </aside>
         )}
         <div className="shell-main">
-          <div className="shell-top" {...(fetching ? { 'data-fetching': '' } : {})}>
+          <ShellTop>
             <TopBar menu={viewport === 'narrow'} />
             <ConnectionBanner />
-          </div>
+          </ShellTop>
           <div id="content" tabIndex={-1} className="shell-content fade-end">
             {variables.length > 0 ? (
               <VariablesBar keys={variables} {...(scopedRepo ? { repo: scopedRepo } : {})} />

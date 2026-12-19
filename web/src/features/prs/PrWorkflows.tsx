@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { href } from '../../app/route'
 import { duration, pct } from '../../lib/format'
+import { safeHref } from '../../lib/safeHref'
 import { Badge, Button, Icon, Meter, RouteLink, StatusIcon } from '../../ui'
 import { capPassing, isFailingState, type JobNode, type WorkflowNode } from './derive'
 import { GuidedEmpty } from '../onboarding/empty'
@@ -47,7 +48,7 @@ const JobRow = ({ job, repo, node }: { job: JobNode; repo: string; node: Workflo
   return (
     <li>
       {job.url ? (
-        <a className={cls} href={job.url} target="_blank" rel="noreferrer noopener">
+        <a className={cls} href={safeHref(job.url)} target="_blank" rel="noreferrer noopener">
           <JobBody job={job} />
         </a>
       ) : (

@@ -155,16 +155,30 @@ describe('run focus', () => {
 })
 
 describe('view state in the hash', () => {
-  it('reads the canvas node and the shard groups of a run', () => {
-    expect(parseRoute('#/run/o/r/9/1?tab=pipeline&node=grp%3Atest&open=a&open=b&shut=c', '')).toEqual({
+  it('reads the shard groups of a run', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=pipeline&open=a&open=b&shut=c', '')).toEqual({
       name: 'run',
       repo: 'o/r',
       id: 9,
       attempt: 1,
       tab: 'pipeline',
-      node: 'grp:test',
       open: ['a', 'b'],
       shut: ['c'],
+    })
+  })
+  it('opens the timeline for an old canvas address, ignoring the view and node it carried', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=pipeline&view=canvas&node=grp%3Atest', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      tab: 'pipeline',
+    })
+    expect(parseRoute('#/run/o/r/9/1?view=canvas', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
     })
   })
   it('reads the pull request filter of the prs tab only', () => {
@@ -201,7 +215,7 @@ describe('href', () => {
         open: ['a', 'b c'],
         shut: ['d'],
       },
-      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'pipeline', node: 'grp:test' },
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'pipeline', open: ['grp:test'] },
       { name: 'repo', repo: 'o/r', tab: 'prs', state: 'closed' },
       { name: 'repo', repo: 'o/r', tab: 'prs', state: 'all' },
       { name: 'pr', repo: 'o/r', number: 3 },
@@ -261,5 +275,29 @@ describe('hostile hashes', () => {
 
   it('keeps the raw part when decoding fails', () => {
     expect(parseRoute('#/r/org/repo%', '')).toMatchObject({ name: 'repo', repo: 'org/repo%' })
+  })
+})
+
+describe('run and pull request numbers', () => {
+  it.each(['#/run/o/r/0', '#/run/o/r/-4', '#/run/o/r/1e3', '#/run/o/r/1.5', '#/pr/o/r/0'])(
+    'refuses %s',
+    (hash) => {
+      expect(parseRoute(hash, '').name).toBe('overview')
+    },
+  )
+
+  it('treats a negative attempt as the latest', () => {
+    expect(parseRoute('#/run/o/r/9/-2', '')).toMatchObject({ id: 9, attempt: 0 })
+  })
+
+  it('returns the same object for the same hash', () => {
+    expect(parseRoute('#/run/o/r/9', 'x/y')).toBe(parseRoute('#/run/o/r/9', 'x/y'))
+  })
+})
+
+describe('link shortcuts', () => {
+  it('point at the tabs they stand for', () => {
+    expect(href({ name: 'runs', repo: 'o/r' })).toBe('#/r/o/r/pipelines')
+    expect(href({ name: 'sinks' })).toBe('#/alerting/sinks')
   })
 })

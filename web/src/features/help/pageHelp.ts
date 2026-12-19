@@ -111,7 +111,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Pipeline',
-        text: 'The jobs scaled to time, or as a canvas joined by needs, with the critical path marked.',
+        text: 'The jobs on one time axis, with the critical path marked, queue time optional and a detail panel for the job you pick.',
       },
       {
         name: 'Jobs',
@@ -275,7 +275,10 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     title: 'Integrations',
     summary: 'The outside services this server talks to and their health.',
     panels: [
-      { name: 'Services', text: 'GitHub and the notification sinks, with the state of each connection.' },
+      {
+        name: 'Services',
+        text: 'One card per integration with its status and one key number. Select a card to open its details, setup snippets and settings.',
+      },
     ],
   },
   login: {

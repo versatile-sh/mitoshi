@@ -411,7 +411,11 @@
   margin: 0;
 }
 .dt-wrap.is-sticky {
+  margin-block-start: 0;
   overflow: visible;
+}
+.cell-body:has(> .dt-wrap.is-sticky:first-child) {
+  padding-block-start: 0;
 }
 .dt-wrap.is-stack {
   container: dt / inline-size;
@@ -568,9 +572,6 @@
   .dt.is-stack .col-main {
     flex: 1 1 100%;
   }
-  .dt.is-stack .col-end {
-    margin-inline-start: auto;
-  }
   .dt.is-stack .col-aux,
   .dt.is-stack .is-none {
     display: none;
@@ -693,4 +694,61 @@
   inline-size: 1.25rem;
   block-size: 1.25rem;
   font-size: var(--text-micro);
+}
+.kv {
+  container: kv / inline-size;
+  display: grid;
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.kv-row {
+  display: grid;
+  align-items: baseline;
+  gap: var(--space-1) var(--col-gap);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--line);
+  grid-template-columns: minmax(8rem, 14rem) minmax(0, 1fr);
+}
+.kv-row:first-child {
+  padding-block-start: 0;
+}
+.kv-row:last-child {
+  padding-block-end: 0;
+  border-block-end: 0;
+}
+.kv-key {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kv-key:not(.kv-code)::first-letter {
+  text-transform: uppercase;
+}
+.kv-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--col-gap);
+  min-inline-size: 0;
+  margin: 0;
+}
+.kv-val {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-label);
+}
+.kv-hint {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+@container kv (max-width: 24rem) {
+  .kv-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

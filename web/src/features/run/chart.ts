@@ -1,5 +1,6 @@
-import type { JobView, RunView } from '../../model/types'
-import { didRun, isWaiting, jobDuration, jobs, queueOf } from './derive'
+import { duration } from '../../lib/format'
+import type { Conclusion, JobView, RunView, Status, StepKind } from '../../model/types'
+import { didRun, isWaiting, jobDuration, jobs, queueOf, shareOfRun, stepDuration, type Lane } from './derive'
 
 export const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400]
 
@@ -24,15 +25,27 @@ export const tickLabel = (s: number): string => {
 
 export type RowKind = 'ran' | 'waiting' | 'skipped' | 'cancelled' | 'idle'
 
+export type StepBar = {
+  number: number
+  name: string
+  kind: StepKind
+  status: Status
+  conclusion: Conclusion
+  from: number
+  to: number
+}
+
 export type JobRow = {
   job: JobView
   kind: RowKind
+  critical: boolean
   queue_s: number
   queueFrom: number
   queueTo: number
   runFrom: number
   runTo: number
   etaTo: number
+  steps: StepBar[]
 }
 
 export type Chart = {
@@ -40,6 +53,7 @@ export type Chart = {
   span: number
   ticks: number[]
   now: number | null
+  critical: boolean
 }
 
 const ms = (iso: string | null | undefined): number | null => {
@@ -53,6 +67,29 @@ const kindOf = (j: JobView): RowKind => {
   if (didRun(j)) return 'ran'
   if (j.conclusion === 'cancelled') return 'cancelled'
   return isWaiting(j) ? 'waiting' : 'idle'
+}
+
+const stepBars = (job: JobView, from: number, d: number, rel: (t: number) => number): StepBar[] => {
+  const out: StepBar[] = []
+  let cursor = from
+  for (const s of job.step_views ?? []) {
+    const dur = stepDuration(s, d)
+    if (dur <= 0 && s.status !== 'in_progress') continue
+    const started = ms(s.started_at)
+    const start = started === null ? cursor : rel(started)
+    const end = start + dur
+    out.push({
+      number: s.number,
+      name: s.name,
+      kind: s.kind,
+      status: s.status,
+      conclusion: s.conclusion ?? '',
+      from: start,
+      to: end,
+    })
+    cursor = end
+  }
+  return out
 }
 
 export const buildChart = (view: RunView, d: number, withQueue: boolean): Chart => {
@@ -93,13 +130,80 @@ export const buildChart = (view: RunView, d: number, withQueue: boolean): Chart 
     rows.set(r.job.id, {
       job: r.job,
       kind: r.kind,
+      critical: r.job.critical,
       queue_s: queueOf(r.job, d),
       queueFrom: rel(r.created),
       queueTo: rel(r.queueTo),
       runFrom: rel(r.runFrom),
       runTo: rel(r.runTo),
       etaTo: rel(r.etaTo),
+      steps: r.kind === 'ran' ? stepBars(r.job, rel(r.runFrom), d, rel) : [],
     })
   const span = rel(end)
-  return { rows, span, ticks: ticks(span), now: running ? rel(now) : null }
+  return {
+    rows,
+    span,
+    ticks: ticks(span),
+    now: running ? rel(now) : null,
+    critical: raw.some((r) => r.job.critical),
+  }
+}
+
+const startOf = (row: JobRow): number => (row.kind === 'ran' ? row.runFrom : Number.POSITIVE_INFINITY)
+
+/** Lanes ordered by when their first job starts, so the chart reads top to bottom in time; jobs that never started come last and ties keep the workflow order. */
+export const orderedLanes = (chart: Chart, lanes: readonly Lane[]): Lane[] => {
+  const first = (lane: Lane): number =>
+    Math.min(
+      ...lane.jobs.flatMap((j) => {
+        const row = chart.rows.get(j.id)
+        return row ? [startOf(row)] : []
+      }),
+    )
+  return lanes.toSorted((a, b) => {
+    const x = first(a)
+    const y = first(b)
+    return x === y ? 0 : x < y ? -1 : 1
+  })
+}
+
+export type Span = { from: number; to: number; etaTo: number; critical: boolean }
+
+/** The stretch of time a matrix group covers, from its first shard start to its last end; null when no shard ran. */
+export const groupSpan = (chart: Chart, lane: Lane): Span | null => {
+  const ran = lane.jobs.flatMap((j) => {
+    const row = chart.rows.get(j.id)
+    return row && row.kind === 'ran' ? [row] : []
+  })
+  if (ran.length === 0) return null
+  return {
+    from: Math.min(...ran.map((r) => r.runFrom)),
+    to: Math.max(...ran.map((r) => r.runTo)),
+    etaTo: Math.max(...ran.map((r) => r.etaTo)),
+    critical: ran.some((r) => r.critical),
+  }
+}
+
+/** The one line a row says on hover or focus: what the job did, how long it waited, its share of the run. */
+export const readout = (row: JobRow, d: number, wall: number): string => {
+  switch (row.kind) {
+    case 'skipped':
+      return 'skipped'
+    case 'cancelled':
+      return 'cancelled before it started'
+    case 'idle':
+      return 'did not start'
+    case 'waiting':
+      return `waiting ${duration(row.queue_s)} for a runner`
+    default: {
+      const share = shareOfRun(row.job, wall, d)
+      return [
+        `ran ${duration(jobDuration(row.job, d))}`,
+        row.queue_s > 0 ? `queued ${duration(row.queue_s)}` : '',
+        share > 0 ? `${Math.round(share)}% of run` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    }
+  }
 }

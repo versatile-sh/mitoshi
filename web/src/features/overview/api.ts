@@ -39,3 +39,13 @@ export const useOverview = () => {
   const result = useOverviewQuery({ ...timeQuery(useTimeRange()), org })
   return { ...result, data: result.data ? scoped(result.data, org) : result.data }
 }
+
+/** Only the overview data: a reader that never shows the fetch state does not render again when a refetch starts or ends. */
+export const useOverviewData = (): Overview | undefined => {
+  const org = useActiveOrg()
+  const { data } = useOverviewQuery(
+    { ...timeQuery(useTimeRange()), org },
+    { selectFromResult: (result) => ({ data: result.data }) },
+  )
+  return data ? scoped(data, org) : data
+}

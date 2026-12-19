@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
 import { duration, pct, relative, signedPct, usd } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import {
   Cell,
@@ -17,7 +17,7 @@ import {
   type StatTone,
 } from '../../ui'
 import { isFailed, newestFirst } from '../fleet/derive'
-import { useOverview } from '../overview/api'
+import { useOverviewData } from '../overview/api'
 import { RunsTable } from '../runs/RunsTable'
 import { useRepoRuns } from '../trends/api'
 import { CiStats } from '../trends/CiStats'
@@ -32,7 +32,7 @@ const rateTone = (rate: number | null): StatTone =>
   rate === null ? 'neutral' : rate <= 10 ? 'ok' : rate <= 30 ? 'warn' : 'danger'
 
 const Failures = ({ runs }: { runs: RunSummary[] }) => {
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   const failures = newestFirst(runs.filter(isFailed)).slice(0, ATTENTION)
   if (failures.length === 0) return <p className="muted scope-none">No failed run in this range.</p>
   return (
@@ -82,7 +82,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
   const time = useTimeRange()
   const { data, runs, isLoading, isError, error, refetch } = useRepoRuns(repo, false)
   const first = useFirstLoad(isLoading, data !== undefined)
-  const { data: overview } = useOverview()
+  const overview = useOverviewData()
   const card = overview?.repos.find((r) => r.repo === repo)
   const s = useMemo(() => summarize(runs), [runs])
   const recent = useMemo(() => newestFirst(runs).slice(0, RECENT), [runs])

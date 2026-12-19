@@ -1,12 +1,11 @@
 import { href } from '../../app/route'
 import { duration, relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Chip, Delta, Meter, RouteLink, SeverityBadge, StatusIcon, Table, Th } from '../../ui'
-import { CanvasLink } from '../canvas/CanvasLink'
 
 export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
-  const now = useNow()
+  const now = useNow(runs.some((r) => r.status !== 'completed') ? 1000 : RELATIVE_TICK_MS)
   return (
     <Table className="runs-table" density="roomy" sticky stack>
       <thead>
@@ -27,9 +26,6 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
           <Th tip="Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet.">
             Findings
           </Th>
-          <th scope="col" className="col-act col-end">
-            <span className="visually-hidden">Actions</span>
-          </th>
         </tr>
       </thead>
       <tbody>
@@ -97,9 +93,6 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                 ) : (
                   <span className="muted">–</span>
                 )}
-              </td>
-              <td className="col-act col-end">
-                <CanvasLink run={r} name={r.title || r.workflow} />
               </td>
             </tr>
           )

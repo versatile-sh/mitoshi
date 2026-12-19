@@ -1,14 +1,22 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react'
+import { safeHref } from '../lib/safeHref'
 import { Icon, type IconName } from './Icon'
 import { RouteLink } from './RouteLink'
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost'
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+type ButtonBase = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children'> & {
   variant?: ButtonVariant
   icon?: IconName
-  children?: ReactNode
 }
+
+/** A button with a visible label, or an icon-only one that must carry an accessible name. */
+export type ButtonProps = ButtonBase &
+  (
+    | { children: ReactNode }
+    | { children?: undefined; 'aria-label': string }
+    | { children?: undefined; 'aria-labelledby': string }
+  )
 
 export const Button = ({
   variant = 'secondary',
@@ -59,7 +67,7 @@ export const LinkButton = ({ href, icon, children, external, label, download, ..
   return (
     <a
       className={className}
-      href={href}
+      href={external ? safeHref(href) : href}
       aria-label={label}
       {...(download === undefined ? {} : { download })}
       {...rest}

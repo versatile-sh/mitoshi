@@ -30,7 +30,10 @@
   color: var(--accent-on-fill);
 }
 .btn-primary:hover {
-  background: var(--accent-line);
+  background: color-mix(in srgb, var(--accent-fill) 85%, var(--canvas));
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
 }
 .btn-secondary {
   border-color: var(--line-strong);
@@ -106,7 +109,7 @@
   color: var(--accent);
 }
 .spin {
-  animation: spin 900ms linear infinite;
+  animation: spin var(--duration-spin) linear infinite;
 }
 @keyframes spin {
   to {
@@ -119,8 +122,10 @@
   display: inline-grid;
   grid-template-columns: repeat(var(--seg-count), var(--seg-w));
   flex: none;
+  max-inline-size: 100%;
   block-size: var(--control-height);
   padding: var(--space-0);
+  overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-key);
   background: var(--sunken);
@@ -144,6 +149,7 @@
   padding-inline: var(--space-2);
   font-size: var(--text-label);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
   white-space: nowrap;
   cursor: pointer;
@@ -330,14 +336,7 @@
 .meter.is-indeterminate .meter-fill {
   inset-inline-end: 65%;
   transform: none;
-  animation: slide 1.4s var(--ease-glide) infinite;
-}
-.meter-marker {
-  position: absolute;
-  inset-block: -2px;
-  inline-size: 2px;
-  background: var(--fg);
-  opacity: 0.6;
+  animation: slide var(--duration-loop) var(--ease-glide) infinite;
 }
 @keyframes slide {
   from {
@@ -357,7 +356,7 @@
   border-radius: var(--radius-bar);
   background: linear-gradient(90deg, var(--sunken), var(--line), var(--sunken));
   background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
+  animation: shimmer var(--duration-loop) linear infinite;
 }
 .skeleton-line:last-child {
   inline-size: 60%;
@@ -762,55 +761,4 @@
 .btn.is-on {
   background: var(--accent-soft);
   color: var(--accent);
-}
-.pill-switch {
-  --pill-pad: var(--space-0);
-  position: relative;
-  display: inline-grid;
-  grid-template-columns: repeat(var(--pill-count), 1fr);
-  flex: none;
-  block-size: var(--control-height);
-  padding: var(--pill-pad);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-round);
-  background: var(--sunken);
-}
-.pill-switch-thumb {
-  position: absolute;
-  inset-block: var(--pill-pad);
-  inset-inline-start: var(--pill-pad);
-  inline-size: calc((100% - 2 * var(--pill-pad)) / var(--pill-count));
-  border-radius: var(--radius-round);
-  background: var(--raised);
-  box-shadow: var(--shadow-key);
-  transform: translateX(calc(var(--pill-index) * 100%));
-  transition: transform var(--duration-settle) var(--ease-settle);
-}
-.pill-switch-item {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-inline-size: 0;
-  padding-inline: var(--space-3);
-  border-radius: var(--radius-round);
-  font-size: var(--text-label);
-  font-weight: 600;
-  color: var(--muted);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: color var(--duration-fast) var(--ease-settle);
-}
-.pill-switch-item input {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-}
-.pill-switch-item.is-active {
-  color: var(--accent);
-}
-.pill-switch-item:has(input[data-keyboard-focus]:focus-visible) {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
 }

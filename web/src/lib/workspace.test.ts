@@ -32,6 +32,8 @@ describe('organizations', () => {
   it('opens the organization of the open repository before the saved one', () => {
     const orgs = orgsOf(repos)
     expect(resolveOrg(orgs, 'zed/lib', 'acme')).toBe('zed')
+    expect(resolveOrg(orgs, 'ZED/lib', 'acme')).toBe('zed')
+    expect(resolveOrg(orgs, 'gone/lib', 'acme')).toBe('gone')
     expect(resolveOrg(orgs, '', 'ZED')).toBe('zed')
     expect(resolveOrg(orgs, '', 'gone')).toBe('acme')
     expect(resolveOrg([], '', 'acme')).toBe('')

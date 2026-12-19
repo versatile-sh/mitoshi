@@ -3,14 +3,11 @@
   grid-column: 1 / -1;
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
 }
 .job-pane {
   display: grid;
-  min-block-size: 0;
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
   animation: fade-up var(--duration-in) var(--ease-settle) both;
 }
 .job-section .cell-head .cell-actions {

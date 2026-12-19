@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
-import { readStored, writeStored } from './persist'
+import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
 
@@ -10,11 +10,10 @@ export type RunTab = (typeof runTabs)[number]
 export const jobPanes = ['steps', 'logs'] as const
 export type JobPane = (typeof jobPanes)[number]
 
-/** Pipeline selection and shard groups in the hash query: `node` a canvas node without a job, `open` and `shut` the groups forced open or closed. */
+/** Pipeline selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
   tab?: RunTab
   pane?: JobPane
-  node?: string
   open?: string[]
   shut?: string[]
 }
@@ -37,6 +36,10 @@ export const settingsTabs = [
   ...settingsSections,
 ] as const
 export type SettingsTab = (typeof settingsTabs)[number]
+
+export const integrationKeys = ['mcp', 'clients', 'tools', 'github', 'sources', 'sinks'] as const
+/** The integration whose detail sheet is open, kept in the hash query of the integrations page as `open`. */
+export type IntegrationKey = (typeof integrationKeys)[number]
 
 export const repoTabs = ['overview', 'pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const
 export type RepoTab = (typeof repoTabs)[number]
@@ -121,27 +124,26 @@ const tabAliases: Record<string, RepoTab> = {
   trends: 'trends',
 }
 
-export const parseRoute = (hash: string, fallbackRepo: string): Route => {
+const parseHash = (hash: string, fallbackRepo: string): Route => {
   const { path, query } = splitHash(hash)
   const parts = path.split('/').filter(Boolean).map(safeDecode)
   const head = parts[0] ?? ''
   if (head === 'run' && parts.length >= 4) {
-    const id = Number(parts[3])
+    const id = positive(parts[3] ?? null)
     const attempt = Number(parts[4] ?? 0)
     const job = positive(query.get('job'))
     const step = positive(query.get('step'))
     const line = positive(query.get('line'))
     const tab = oneOf(runTabs, query.get('tab'))
     const pane = oneOf(jobPanes, query.get('pane'))
-    const node = query.get('node')
     const open = names(query.getAll('open'))
     const shut = names(query.getAll('shut'))
-    if (Number.isSafeInteger(id)) {
+    if (id !== null) {
       const base = {
         name: 'run' as const,
         repo: `${parts[1]}/${parts[2]}`,
         id,
-        attempt: Number.isSafeInteger(attempt) ? attempt : 0,
+        attempt: Number.isSafeInteger(attempt) && attempt >= 0 ? attempt : 0,
       }
       return {
         ...base,
@@ -150,7 +152,6 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
         ...(step === null ? {} : { step }),
         ...(line === null ? {} : { line }),
         ...(pane === null ? {} : { pane }),
-        ...(node ? { node } : {}),
         ...(open.length ? { open } : {}),
         ...(shut.length ? { shut } : {}),
       }
@@ -169,8 +170,8 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
   if (alias) return scoped(parts.length >= 3 ? `${parts[1]}/${parts[2]}` : fallbackRepo, alias)
   if (head === 'pr' && parts.length >= 4) {
-    const number = Number(parts[3])
-    if (Number.isSafeInteger(number)) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
+    const number = positive(parts[3] ?? null)
+    if (number !== null) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
   }
   if (head === 'login') {
     const error = query.get('error')
@@ -188,6 +189,16 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
   return own(pages, head) ?? { name: 'overview' }
 }
 
+let last: { hash: string; fallbackRepo: string; route: Route } | null = null
+
+/** Parses a location hash; repeated calls with the same input return the same object. */
+export const parseRoute = (hash: string, fallbackRepo: string): Route => {
+  if (last && last.hash === hash && last.fallbackRepo === fallbackRepo) return last.route
+  const route = parseHash(hash, fallbackRepo)
+  last = { hash, fallbackRepo, route }
+  return route
+}
+
 const focusQuery = (f: RunFocus): string => {
   const q = new URLSearchParams()
   if (f.tab) q.set('tab', f.tab)
@@ -195,11 +206,14 @@ const focusQuery = (f: RunFocus): string => {
   if (f.step) q.set('step', String(f.step))
   if (f.line) q.set('line', String(f.line))
   if (f.pane) q.set('pane', f.pane)
-  if (f.node) q.set('node', f.node)
   for (const g of f.open ?? []) q.append('open', g)
   for (const g of f.shut ?? []) q.append('shut', g)
   const out = q.toString()
   return out ? `?${out}` : ''
+}
+
+const unreachable = (value: never): never => {
+  throw new Error(`unhandled link target ${JSON.stringify(value)}`)
 }
 
 const repoHref = (repo: string, tab: RepoTab, state?: PrFilter): string =>
@@ -238,19 +252,30 @@ export const href = (r: Route): string => {
     case 'login':
       return r.error ? `#/login?error=${encodeURIComponent(r.error)}` : '#/login'
     default:
-      return '#/'
+      return unreachable(r)
   }
 }
 
 export const repoOf = (r: Route): string | null => ('repo' in r ? r.repo : null)
 
-export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
+/** The React key of the page a route opens: one per entity page (run, pull request), none otherwise.
+ * A switch of repository then reuses the scope in place. */
+export const pageKey = (r: Route): string | undefined => {
+  switch (r.name) {
+    case 'run':
+      return `${r.repo}/${r.id}/${r.attempt}`
+    case 'pr':
+      return `${r.repo}/${r.number}`
+    default:
+      return undefined
+  }
+}
 
-const LAST_REPO = 'mitoshi-repo'
+export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
 
 const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations'])
 
-let lastRepo = readStored(LAST_REPO) ?? ''
+let lastRepo = readStored(LAST_REPO_KEY) ?? ''
 
 const settle = (): void => {
   const hash = location.hash
@@ -259,7 +284,7 @@ const settle = (): void => {
   const repo = repoOf(route)
   if (repo && repo !== lastRepo) {
     lastRepo = repo
-    writeStored(LAST_REPO, repo)
+    writeStored(LAST_REPO_KEY, repo)
   }
   const next = href(route)
   if (legacyHeads.has(head) && next !== hash)
@@ -278,7 +303,11 @@ const subscribe = (cb: () => void) => {
 
 export const useHash = (): string => useSyncExternalStore(subscribe, () => location.hash)
 
-export const useRoute = (fallbackRepo: string): Route => parseRoute(useHash(), fallbackRepo)
+/** The route of the location hash, parsed again only when the hash or the fallback repository changes. */
+export const useRoute = (fallbackRepo: string): Route => {
+  const hash = useHash()
+  return useMemo(() => parseRoute(hash, fallbackRepo), [hash, fallbackRepo])
+}
 
 export const useScopeRepo = (): string | null => scopeRepoOf(parseRoute(useHash(), ''))
 

@@ -1,28 +1,8 @@
-import { api, currentTransport } from '../../api/api'
-import { redirectToLogin } from '../login/redirect'
+import { api } from '../../api/api'
 import { toProblem } from '../../lib/problem'
 import { isPlainRecord } from '../../lib/record'
 import { bindingToWire, readAccess, readResolution } from './read'
 import type { Access, BindingRow, Resolution, ResolveArgs } from './types'
-
-type Sent = { data: unknown } | { error: { status: number | 'FETCH_ERROR'; data?: unknown; error?: string } }
-
-const send = async (method: 'PUT' | 'POST', path: string, body: unknown): Promise<Sent> => {
-  try {
-    const res = await fetch(`api/${path}`, {
-      method,
-      headers: { 'content-type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify(body),
-      credentials: 'same-origin',
-    })
-    const data: unknown = await res.json().catch(() => null)
-    if (res.ok) return { data }
-    redirectToLogin(res.status, currentTransport().mode)
-    return { error: { status: res.status, data } }
-  } catch {
-    return { error: { status: 'FETCH_ERROR', error: 'network' } }
-  }
-}
 
 const accessApi = api.injectEndpoints({
   endpoints: (b) => ({
@@ -48,10 +28,12 @@ const accessApi = api.injectEndpoints({
       transformResponse: (body: unknown) => readResolution(body),
     }),
     saveBindings: b.mutation<Access | null, BindingRow[]>({
-      queryFn: async (rows) => {
-        const out = await send('PUT', 'admin/access/bindings', { bindings: rows.map(bindingToWire) })
-        return 'error' in out ? { error: out.error } : { data: readAccess(out.data) }
-      },
+      query: (rows) => ({
+        path: 'admin/access/bindings',
+        method: 'PUT',
+        body: { bindings: rows.map(bindingToWire) },
+      }),
+      transformResponse: (body: unknown) => readAccess(body),
       onQueryStarted: async (_rows, { dispatch, queryFulfilled }) => {
         try {
           const { data } = await queryFulfilled
@@ -60,14 +42,13 @@ const accessApi = api.injectEndpoints({
           return
         }
       },
-      invalidatesTags: ['Access'],
+      invalidatesTags: (data) => (data ? [] : ['Access']),
     }),
     revokeSessions: b.mutation<number, { login?: string; sub?: string }>({
-      queryFn: async (who) => {
-        const out = await send('POST', 'admin/access/revoke', who)
-        if ('error' in out) return { error: out.error }
-        const n = isPlainRecord(out.data) ? out.data['revoked'] : 0
-        return { data: typeof n === 'number' ? n : 0 }
+      query: (who) => ({ path: 'admin/access/revoke', method: 'POST', body: who }),
+      transformResponse: (body: unknown) => {
+        const n = isPlainRecord(body) ? body['revoked'] : 0
+        return typeof n === 'number' ? n : 0
       },
       invalidatesTags: ['Access'],
     }),

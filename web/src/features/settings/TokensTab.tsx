@@ -5,11 +5,10 @@ import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { toProblem } from '../../lib/problem'
 import type { AppConfig } from '../../model/types'
-import { Badge, Banner, Button, Cell, ChipList, Meter, Note } from '../../ui'
+import { Badge, Banner, Button, Cell, ChipList, KeyValueList, Meter, Note, type KeyValueItem } from '../../ui'
 import { useIntegrationsQuery } from '../integrations/api'
 import { RunSources } from '../integrations/Sources'
 import { useRotateIngestTokenMutation } from './api'
-import { KeyValueList, type KeyValueItem } from './KeyValue'
 import type { SettingsDoc } from './model'
 
 const sourceLabel: Record<string, string> = {
