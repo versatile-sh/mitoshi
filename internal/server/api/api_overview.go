@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"context"
@@ -11,28 +11,35 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
-const (
-	overviewWorkers   = 4
-	sparklineRuns     = 20
-	trendWindow       = 10
-	trendMinRuns      = 3
-	warnSuccessRate   = 80.0
-	failedWindow      = 24 * time.Hour
-	successRateWindow = 7 * 24 * time.Hour
-	runCountBucket    = 5 * time.Minute
-)
+const overviewWorkers = 4
 
-func (s *Server) visibleRepos(r *http.Request, audit bool, org string) []string {
-	all := s.configReposIn(org)
+const sparklineRuns = 20
+
+const trendWindow = 10
+
+const trendMinRuns = 3
+
+const warnSuccessRate = 80.0
+
+const failedWindow = 24 * time.Hour
+
+const successRateWindow = 7 * 24 * time.Hour
+
+const runCountBucket = 5 * time.Minute
+
+func (s *Handlers) visibleRepos(r *http.Request, audit bool, org string) []string {
+	all := s.ConfigReposIn(org)
 	if s.opt.Auth == nil {
 		return all
 	}
-	all = s.withDiscovered(r, all, org)
+	all = s.discovery.WithDiscovered(r, all, org)
 	allowed := make([]bool, len(all))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, overviewWorkers)
@@ -44,7 +51,7 @@ func (s *Server) visibleRepos(r *http.Request, audit bool, org string) []string 
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			code, _ := s.checkWith(r, repo, audit, ActionReadRuns)
+			code, _ := s.G.CheckWith(r, repo, audit, rbac.ActionReadRuns)
 			allowed[i] = code == 0
 		}()
 	}
@@ -58,7 +65,8 @@ func (s *Server) visibleRepos(r *http.Request, audit bool, org string) []string 
 	return out
 }
 
-func (s *Server) repoMeta(ctx context.Context, repo string) memo.RepoMeta {
+// RepoMeta returns the cached default branch and open pull request count of a repository.
+func (s *Handlers) RepoMeta(ctx context.Context, repo string) memo.RepoMeta {
 	ctx = github.WithStale(ctx)
 	src := s.prSource(repo)
 	if src == nil {
@@ -83,15 +91,16 @@ func (s *Server) repoMeta(ctx context.Context, repo string) memo.RepoMeta {
 	return m
 }
 
-func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+// Overview serves the repository cards and the summary.
+func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Auth != nil {
-		sess, ok := s.liveSession(r)
+		sess, ok := s.live(r)
 		switch {
 		case !ok:
 			httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 			return
 		case !sess.Linked():
-			httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
+			httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, guard.MsgLinkRequired)
 			return
 		}
 	}
@@ -101,7 +110,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	}
 	repos := s.visibleRepos(r, true, org)
 	now := s.now()
-	since, until, ok := timeRange(w, r, now)
+	since, until, ok := TimeRange(w, r, now)
 	if !ok {
 		return
 	}
@@ -114,9 +123,9 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		sem <- struct{}{}
 		go func() {
 			defer func() { <-sem; wg.Done() }()
-			meta := s.repoMeta(r.Context(), repo)
-			runsOf[i] = inRange(s.deps.Hub.Runs(repo), since, until)
-			cards[i] = buildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, runsOf[i], now)
+			meta := s.RepoMeta(r.Context(), repo)
+			runsOf[i] = InRange(s.deps.Hub.Runs(repo), since, until)
+			cards[i] = BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, runsOf[i], now)
 			cards[i].Runs, cards[i].FailedRuns = s.rangeCounts(r.Context(), repo, since, until, runsOf[i])
 		}()
 	}
@@ -124,14 +133,14 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	if cards == nil {
 		cards = []model.RepoCard{}
 	}
-	sum := summarize(runsOf)
+	sum := Summarize(runsOf)
 	for _, c := range cards {
 		sum.Runs += c.Runs
 	}
 	httpx.WriteJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: sum, At: now.UTC()})
 }
 
-func (s *Server) runCounter() model.RunCounter {
+func (s *Handlers) runCounter() model.RunCounter {
 	if c, ok := s.deps.Source.(model.RunCounter); ok {
 		return c
 	}
@@ -141,7 +150,7 @@ func (s *Server) runCounter() model.RunCounter {
 	return nil
 }
 
-func (s *Server) rangeCounts(ctx context.Context, repo string, since, until time.Time, rows []model.RunSummary) (runs, failed int) {
+func (s *Handlers) rangeCounts(ctx context.Context, repo string, since, until time.Time, rows []model.RunSummary) (runs, failed int) {
 	runs = len(rows)
 	for _, rs := range rows {
 		if rs.Status == model.StatusCompleted && isFailure(rs.Conclusion) {
@@ -179,7 +188,8 @@ func median(v []float64) float64 {
 	return (s[n/2-1] + s[n/2]) / 2
 }
 
-func buildCard(repo, provider string, meta memo.RepoMeta, runs []model.RunSummary, now time.Time) model.RepoCard {
+// BuildCard builds the overview card of a repository from its runs.
+func BuildCard(repo, provider string, meta memo.RepoMeta, runs []model.RunSummary, now time.Time) model.RepoCard {
 	card := model.RepoCard{
 		Repo: repo, Provider: provider, DefaultBranch: meta.DefaultBranch, OpenPRs: meta.OpenPRs,
 		Health: model.HealthUnknown, Sparkline: []model.SparkPoint{},
@@ -271,14 +281,15 @@ func healthOf(completed []model.RunSummary, card model.RepoCard) string {
 	return model.HealthOK
 }
 
-func timeRange(w http.ResponseWriter, r *http.Request, now time.Time) (since, until time.Time, ok bool) {
+// TimeRange parses the since and until query values, writing a problem and returning false when they are invalid.
+func TimeRange(w http.ResponseWriter, r *http.Request, now time.Time) (since, until time.Time, ok bool) {
 	q := r.URL.Query()
 	parse := func(name string) (time.Time, bool) {
 		v := q.Get(name)
 		if v == "" {
 			return time.Time{}, true
 		}
-		if d, rel := relativeSpan(v); rel {
+		if d, rel := RelativeSpan(v); rel {
 			return now.Add(-d), true
 		}
 		t, err := time.Parse(time.RFC3339, v)
@@ -297,7 +308,8 @@ func timeRange(w http.ResponseWriter, r *http.Request, now time.Time) (since, un
 
 const maxSpanDays = 366
 
-func relativeSpan(v string) (time.Duration, bool) {
+// RelativeSpan parses a relative span such as 7d or 12h.
+func RelativeSpan(v string) (time.Duration, bool) {
 	if len(v) < 2 {
 		return 0, false
 	}
@@ -316,7 +328,8 @@ func within(t, since, until time.Time) bool {
 	return (since.IsZero() || !t.Before(since)) && (until.IsZero() || !t.After(until))
 }
 
-func inRange(runs []model.RunSummary, since, until time.Time) []model.RunSummary {
+// InRange keeps the runs created inside the range.
+func InRange(runs []model.RunSummary, since, until time.Time) []model.RunSummary {
 	if since.IsZero() && until.IsZero() {
 		return runs
 	}
@@ -329,7 +342,8 @@ func inRange(runs []model.RunSummary, since, until time.Time) []model.RunSummary
 	return out
 }
 
-func summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
+// Summarize totals queue, duration and cost across the runs of several repositories.
+func Summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
 	var queues []float64
 	for _, runs := range runsOf {
 		for _, rs := range runs {

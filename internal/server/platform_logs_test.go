@@ -20,6 +20,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/blob/file"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
 	"github.com/versatile-sh/mitoshi/internal/platform/queue"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -92,7 +93,7 @@ func TestRunLogsAreServedFromTheBlobStoreWhenStored(t *testing.T) {
 	}
 	fake := newDiagFake()
 	fake.logErr = map[int64]error{10: model.ErrLogGone}
-	h := diagServer(t, fake, func(s *Server) { s.deps.Platform = plat })
+	h := diagServer(t, fake, func(s *Server) { s.deps.Platform = plat; s.resyncAPI() })
 	rec := do(h, http.MethodGet, "/api/run/logs?repo=o/r&id=1&job=10", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
@@ -116,7 +117,7 @@ func TestRunLogsAreServedFromTheBlobStoreWhenStored(t *testing.T) {
 func TestRunLogsFromTheSourceAreStoredLater(t *testing.T) {
 	t.Parallel()
 	plat, idx := platformFor(t, logs.ModeFailed)
-	h := diagServer(t, newDiagFake(), func(s *Server) { s.deps.Platform = plat })
+	h := diagServer(t, newDiagFake(), func(s *Server) { s.deps.Platform = plat; s.resyncAPI() })
 	if rec := do(h, http.MethodGet, "/api/run/logs?repo=o/r&id=1&job=10", nil); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
@@ -153,6 +154,7 @@ func TestLogSearchUsesTheIndexAndKeepsTheResponseShape(t *testing.T) {
 		{RunRef: model.RunRef{Repo: "o/r", ID: 1, Attempt: 1}, Workflow: "ci", Status: model.StatusCompleted, Conclusion: model.ConclusionFailure},
 	})
 	srv.deps.Platform = plat
+	srv.resyncAPI()
 	rec := do(srv.Handler(), "GET", `/api/logs?query=retry+-flaky+%22exit+code%22+repo:o+level:error&limit=10`, nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
@@ -168,7 +170,7 @@ func TestLogSearchUsesTheIndexAndKeepsTheResponseShape(t *testing.T) {
 	if c.Source != "index" || c.JobsSearched != 1 || c.JobsNotCached != 1 || c.RunsScanned != 2 {
 		t.Fatalf("coverage = %+v", c)
 	}
-	if out.Fields["level"][0].Count != 1 || len(out.Histogram) != logHistBuckets {
+	if out.Fields["level"][0].Count != 1 || len(out.Histogram) != api.LogHistBuckets {
 		t.Fatalf("facets = %v histogram %d", out.Fields, len(out.Histogram))
 	}
 	if len(idx.queries) != 1 {
@@ -188,7 +190,7 @@ func TestLogSearchUsesTheIndexAndKeepsTheResponseShape(t *testing.T) {
 
 func TestIndexQueryMapsFieldsAndNegations(t *testing.T) {
 	t.Parallel()
-	q := indexQuery(parseLogQuery(`timeout -flaky "exit code" -"not this" repo:web -repo:old workflow:ci job:test step:build -level:info run:42`), time.Time{}, time.Time{})
+	q := api.IndexQuery(api.ParseLogQuery(`timeout -flaky "exit code" -"not this" repo:web -repo:old workflow:ci job:test step:build -level:info run:42`), time.Time{}, time.Time{})
 	want := `timeout -flaky "exit code" -"not this"`
 	if q.Text != want {
 		t.Errorf("text = %q, want %q", q.Text, want)
@@ -217,8 +219,8 @@ func TestScopesGroupRunsByLowerCasedOwner(t *testing.T) {
 		{RunRef: model.RunRef{Repo: "Acme/web", ID: 1}}, {RunRef: model.RunRef{Repo: "Acme/api", ID: 2}},
 		{RunRef: model.RunRef{Repo: "Acme/web", ID: 3}}, {RunRef: model.RunRef{Repo: "other/x", ID: 4}}, {RunRef: model.RunRef{Repo: "noslash", ID: 5}},
 	}
-	got := scopesOf(runs)
-	if len(got) != 2 || !slices.Equal(got["acme"].repos, []string{"Acme/web", "Acme/api"}) || !slices.Equal(got["acme"].runIDs, []int64{1, 2, 3}) {
+	got := api.ScopesOf(runs)
+	if len(got) != 2 || !slices.Equal(got["acme"].Repos, []string{"Acme/web", "Acme/api"}) || !slices.Equal(got["acme"].RunIDs, []int64{1, 2, 3}) {
 		t.Fatalf("scopes = %+v", got)
 	}
 }
@@ -249,6 +251,7 @@ func TestPresignBlobOnlyAboveTheProxyLimitAndWritesAnAuditRow(t *testing.T) {
 	srv := newTestServer(t, hub, st, Options{})
 	signer := &presignStore{url: "https://s3.example/"}
 	srv.deps.Platform = &PlatformRuntime{Blobs: signer, Presign: PresignSettings{TTL: 2 * time.Minute, ProxyMaxBytes: 100}}
+	srv.resyncAPI()
 	ctx := context.Background()
 	if _, ok := srv.PresignBlob(ctx, "ana", "o/r", "t/o/logs/aa", 100, blob.PresignOptions{}); ok {
 		t.Fatal("a download at the proxy limit was redirected")

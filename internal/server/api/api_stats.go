@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"cmp"
@@ -14,28 +14,29 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-const (
-	statsRunsPerRepo = 25
-	statsRunsTotal   = 150
-)
+const statsRunsPerRepo = 25
 
-func (s *Server) refOf(repo string, rs model.RunSummary) string {
+const statsRunsTotal = 150
+
+// RefOf classifies a run as pull request, default branch or other.
+func (s *Handlers) RefOf(repo string, rs model.RunSummary) string {
 	if rs.RefClass != "" {
 		return rs.RefClass
 	}
 	return model.RefClass(rs.Event, rs.Branch, s.deps.Branches.Get(repo))
 }
 
-func (s *Server) statsTargets(repos []string, since, until time.Time, ref, workflow string) (refs []scanRef, truncated bool) {
+func (s *Handlers) statsTargets(repos []string, since, until time.Time, ref, workflow string) (refs []scanRef, truncated bool) {
 	for _, repo := range repos {
 		var picked []model.RunSummary
-		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
+		for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
 			if rs.Status != model.StatusCompleted || (workflow != "" && !strings.EqualFold(rs.Workflow, workflow)) {
 				continue
 			}
-			if ref != "" && s.refOf(repo, rs) != ref {
+			if ref != "" && s.RefOf(repo, rs) != ref {
 				continue
 			}
 			picked = append(picked, rs)
@@ -53,11 +54,12 @@ func (s *Server) statsTargets(repos []string, since, until time.Time, ref, workf
 	return refs, truncated
 }
 
-func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
+// Stats serves the statistics of recent runs.
+func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	since, until, ok := timeRange(w, r, s.now())
+	since, until, ok := TimeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -73,14 +75,14 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 	}
 	var repos []string
 	if one := q.Get("repo"); one != "" {
-		if !s.canDo(r, one, ActionReadRuns) {
+		if !s.CanDo(r, one, rbac.ActionReadRuns) {
 			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 		repos = []string{one}
 	} else {
-		for _, repo := range s.configReposIn(org) {
-			if s.canDo(r, repo, ActionReadRuns) {
+		for _, repo := range s.ConfigReposIn(org) {
+			if s.CanDo(r, repo, rbac.ActionReadRuns) {
 				repos = append(repos, repo)
 			}
 		}
@@ -93,7 +95,7 @@ func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Actions != nil {
 		prices = cost.New(s.opt.Actions.CostPrices)
 	}
-	rep := buildStats(views, prices)
+	rep := BuildStats(views, prices)
 	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated}
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
@@ -129,7 +131,8 @@ func percentileOf(v []float64, p float64) float64 {
 	return roundTo(nearestRank(s, p), 1)
 }
 
-func buildStats(views []model.RunView, prices cost.Table) model.StatsReport {
+// BuildStats builds the statistics report of the given runs.
+func BuildStats(views []model.RunView, prices cost.Table) model.StatsReport {
 	jobs := map[jobStatKey]*jobAcc{}
 	runners := map[runnerStatKey]*runnerAcc{}
 	for _, v := range views {
@@ -195,7 +198,7 @@ func buildStats(views []model.RunView, prices cost.Table) model.StatsReport {
 	return rep
 }
 
-func (s *Server) exportsView(ac *config.Config) map[string]any {
+func (s *Handlers) exportsView(ac *config.Config) map[string]any {
 	if s.deps.Export == nil {
 		return nil
 	}
@@ -215,7 +218,8 @@ func (s *Server) exportsView(ac *config.Config) map[string]any {
 	return doc
 }
 
-func (s *Server) inFlight() []export.InFlight {
+// InFlight lists, per repository, the runs still in flight.
+func (s *Handlers) InFlight() []export.InFlight {
 	repos := s.configRepos()
 	out := make([]export.InFlight, 0, len(repos))
 	for _, repo := range repos {

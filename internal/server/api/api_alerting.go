@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"net/http"
@@ -23,7 +23,8 @@ type alertParam struct {
 	Meaning    string  `json:"meaning"`
 }
 
-type alertDetector struct {
+// AlertDetector is one detector row of the alerting view.
+type AlertDetector struct {
 	ID          string       `json:"id"`
 	Category    string       `json:"category"`
 	Title       string       `json:"title"`
@@ -66,10 +67,11 @@ type alertSink struct {
 	YAML    string   `json:"yaml"`
 }
 
-type alertingView struct {
+// AlertingView is the body of the alerting endpoint.
+type AlertingView struct {
 	ConfigFile string          `json:"config_file"`
 	Sampler    bool            `json:"sampler"`
-	Detectors  []alertDetector `json:"detectors"`
+	Detectors  []AlertDetector `json:"detectors"`
 	Rules      []alertRule     `json:"rules"`
 	External   []alertExternal `json:"external"`
 	Sinks      []alertSink     `json:"sinks"`
@@ -85,7 +87,8 @@ var sinkSummary = map[string]string{
 	notify.TypeOpsgenie:   "Opens an Opsgenie alert when a run matches and closes it when the workflow goes green.",
 }
 
-func (s *Server) handleAlerting(w http.ResponseWriter, r *http.Request) {
+// Alerting serves the detector catalog with the active thresholds.
+func (s *Handlers) Alerting(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
@@ -93,12 +96,12 @@ func (s *Server) handleAlerting(w http.ResponseWriter, r *http.Request) {
 	if ac == nil {
 		ac = config.Default()
 	}
-	sampler := s.opt.IngestToken != "" || s.opt.OIDC != nil
+	sampler := s.opt.IngestToken != "" || s.opt.OIDCEnabled
 	file := ""
 	if ac.Path != "" {
 		file = filepath.Base(ac.Path)
 	}
-	httpx.WriteJSON(w, http.StatusOK, alertingView{
+	httpx.WriteJSON(w, http.StatusOK, AlertingView{
 		ConfigFile: file,
 		Sampler:    sampler,
 		Detectors:  alertDetectors(ac, sampler),
@@ -108,8 +111,8 @@ func (s *Server) handleAlerting(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func alertDetectors(ac *config.Config, sampler bool) []alertDetector {
-	out := []alertDetector{}
+func alertDetectors(ac *config.Config, sampler bool) []AlertDetector {
+	out := []AlertDetector{}
 	for _, d := range detect.Catalog() {
 		id := d.ID()
 		info := infoOf(id)
@@ -126,20 +129,20 @@ func alertDetectors(ac *config.Config, sampler bool) []alertDetector {
 			state = "needs_samples"
 		}
 		set := ac.Thresholds[id]
-		params := make([]alertParam, 0, len(info.params))
-		for _, p := range info.params {
-			v, over := set[p.key]
+		params := make([]alertParam, 0, len(info.Params))
+		for _, p := range info.Params {
+			v, over := set[p.Key]
 			if !over {
 				v = p.def
 			}
-			params = append(params, alertParam{Key: p.key, Value: v, Default: p.def, Overridden: over, Unit: p.unit, Meaning: p.meaning})
+			params = append(params, alertParam{Key: p.Key, Value: v, Default: p.def, Overridden: over, Unit: p.unit, Meaning: p.meaning})
 		}
 		var floor *float64
 		if v, ok := set[detect.MinSavingKey]; ok {
 			floor = &v
 		}
-		out = append(out, alertDetector{
-			ID: id, Category: info.category, Title: info.title, Summary: info.summary, Needs: needs,
+		out = append(out, AlertDetector{
+			ID: id, Category: info.Category, Title: info.Title, Summary: info.Summary, Needs: needs,
 			State: state, Enabled: enabled, Params: params, MinSavingS: floor,
 			YAML: detectorYAML(id, params, floor), DisableYAML: "disable: [" + id + "]",
 		})

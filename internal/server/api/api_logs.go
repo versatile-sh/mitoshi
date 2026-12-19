@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"context"
@@ -13,42 +13,62 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/diag"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-const (
-	logDefaultLimit  = 1000
-	logMaxLimit      = 5000
-	logMaxQuery      = 512
-	logRunsPerRepo   = 30
-	logRunsTotal     = 150
-	logMatchCap      = 200000
-	logHistBuckets   = 48
-	logFacetTop      = 10
-	logRunWorkers    = 4
-	logSearchBudget  = 25 * time.Second
-	logSourceCache   = "cache"
-	logSourceIndex   = "index"
-	logFacetRepo     = "repo"
-	logFacetWorkflow = "workflow"
-	logFacetJob      = "job"
-	logFacetStep     = "step"
-	logFacetLevel    = "level"
-	logFieldRun      = "run"
-)
+const logDefaultLimit = 1000
+
+const logMaxLimit = 5000
+
+const logMaxQuery = 512
+
+const logRunsPerRepo = 30
+
+const logRunsTotal = 150
+
+const logMatchCap = 200000
+
+// LogHistBuckets is the bucket count of a log histogram.
+const LogHistBuckets = 48
+
+const logFacetTop = 10
+
+const logRunWorkers = 4
+
+const logSearchBudget = 25 * time.Second
+
+const logSourceCache = "cache"
+
+const logSourceIndex = "index"
+
+const logFacetRepo = "repo"
+
+const logFacetWorkflow = "workflow"
+
+const logFacetJob = "job"
+
+const logFacetStep = "step"
+
+const logFacetLevel = "level"
+
+const logFieldRun = "run"
 
 var logFields = []string{logFacetRepo, logFacetWorkflow, logFacetJob, logFacetStep, logFacetLevel, logFieldRun}
 
 var logTokenPattern = regexp.MustCompile(`\s*(-?)(?:([A-Za-z_]+):)?(?:"([^"]*)"|(\S+))`)
 
-type logTerm struct {
-	field  string
-	value  string
-	negate bool
+// LogTerm is one term of a parsed log query.
+type LogTerm struct {
+	Field  string
+	Value  string
+	Negate bool
 }
 
-func parseLogQuery(q string) []logTerm {
-	var terms []logTerm
+// ParseLogQuery splits a log search into field, negated and quoted terms.
+func ParseLogQuery(q string) []LogTerm {
+	var terms []LogTerm
 	for _, m := range logTokenPattern.FindAllStringSubmatch(q, -1) {
 		negate := m[1] == "-"
 		name := strings.ToLower(m[2])
@@ -62,29 +82,29 @@ func parseLogQuery(q string) []logTerm {
 		}
 		switch {
 		case name != "" && slices.Contains(logFields, name):
-			terms = append(terms, logTerm{field: name, value: strings.ToLower(value), negate: negate})
+			terms = append(terms, LogTerm{Field: name, Value: strings.ToLower(value), Negate: negate})
 		case name != "":
 			if m[4] == "" {
 				value = `"` + value + `"`
 			}
-			terms = append(terms, logTerm{value: strings.ToLower(name + ":" + value), negate: negate})
+			terms = append(terms, LogTerm{Value: strings.ToLower(name + ":" + value), Negate: negate})
 		default:
-			terms = append(terms, logTerm{value: strings.ToLower(value), negate: negate})
+			terms = append(terms, LogTerm{Value: strings.ToLower(value), Negate: negate})
 		}
 	}
 	return terms
 }
 
-func (t logTerm) hits(l model.LogLine) bool {
-	switch t.field {
+func (t LogTerm) hits(l model.LogLine) bool {
+	switch t.Field {
 	case "":
-		return strings.Contains(strings.ToLower(l.Text), t.value)
+		return strings.Contains(strings.ToLower(l.Text), t.Value)
 	case logFieldRun:
-		return strconv.FormatInt(l.RunID, 10) == t.value
+		return strconv.FormatInt(l.RunID, 10) == t.Value
 	case logFacetLevel:
-		return l.Level == t.value
+		return l.Level == t.Value
 	}
-	return strings.Contains(strings.ToLower(logField(l, t.field)), t.value)
+	return strings.Contains(strings.ToLower(logField(l, t.Field)), t.Value)
 }
 
 func logField(l model.LogLine, field string) string {
@@ -103,25 +123,26 @@ func logField(l model.LogLine, field string) string {
 	return strconv.FormatInt(l.RunID, 10)
 }
 
-func matchesLog(l model.LogLine, terms []logTerm) bool {
+// MatchesLog reports whether a log line satisfies every term.
+func MatchesLog(l model.LogLine, terms []LogTerm) bool {
 	for _, t := range terms {
-		if t.negate && t.hits(l) {
+		if t.Negate && t.hits(l) {
 			return false
 		}
 	}
 	byField := map[string]bool{}
 	for _, t := range terms {
-		if t.negate {
+		if t.Negate {
 			continue
 		}
 		hit := t.hits(l)
-		if t.field == "" {
+		if t.Field == "" {
 			if !hit {
 				return false
 			}
 			continue
 		}
-		byField[t.field] = byField[t.field] || hit
+		byField[t.Field] = byField[t.Field] || hit
 	}
 	for _, ok := range byField {
 		if !ok {
@@ -131,11 +152,11 @@ func matchesLog(l model.LogLine, terms []logTerm) bool {
 	return true
 }
 
-func positiveValues(terms []logTerm, field string) []string {
+func positiveValues(terms []LogTerm, field string) []string {
 	var out []string
 	for _, t := range terms {
-		if t.field == field && !t.negate {
-			out = append(out, t.value)
+		if t.Field == field && !t.Negate {
+			out = append(out, t.Value)
 		}
 	}
 	return out
@@ -149,38 +170,40 @@ func anyContains(values []string, s string) bool {
 	return slices.ContainsFunc(values, func(v string) bool { return strings.Contains(s, v) })
 }
 
-func levelOf(text string) string { return logs.LevelOf(text) }
+// LevelOf classifies a log line as error, warning or info.
+func LevelOf(text string) string { return logs.LevelOf(text) }
 
 func lineTime(raw string, fallback time.Time) time.Time { return logs.LineTime(raw, fallback) }
 
-func (s *Server) requireLinked(w http.ResponseWriter, r *http.Request) bool {
+func (s *Handlers) requireLinked(w http.ResponseWriter, r *http.Request) bool {
 	if s.opt.Auth == nil {
 		return true
 	}
-	sess, ok := s.liveSession(r)
+	sess, ok := s.live(r)
 	switch {
 	case !ok:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return false
 	case !sess.Linked():
-		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
+		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, guard.MsgLinkRequired)
 		return false
 	}
 	return true
 }
 
-func (s *Server) canDo(r *http.Request, repo string, actions ...Action) bool {
+// CanDo reports whether the caller may perform every action on repo, without writing a response.
+func (s *Handlers) CanDo(r *http.Request, repo string, actions ...rbac.Action) bool {
 	if !httpx.ValidRepo(repo) {
 		return false
 	}
 	if s.opt.Auth != nil {
-		code, _ := s.check(r, repo, actions...)
+		code, _ := s.G.Check(r, repo, actions...)
 		return code == 0
 	}
 	return s.repos.Allows(repo)
 }
 
-func (s *Server) repoRun(ctx context.Context, repo string, rs model.RunSummary) (model.Run, bool) {
+func (s *Handlers) repoRun(ctx context.Context, repo string, rs model.RunSummary) (model.Run, bool) {
 	key := repo + "#" + strconv.FormatInt(rs.ID, 10) + "#" + strconv.Itoa(rs.Attempt)
 	if run, ok := s.cache.Run.Get(key); ok {
 		return run, true
@@ -205,18 +228,18 @@ func failedRun(c model.Conclusion) bool {
 	return c == model.ConclusionFailure || c == model.ConclusionTimedOut || c == model.ConclusionCancelled
 }
 
-func (s *Server) logTargets(r *http.Request, terms []logTerm, since, until time.Time, org string) ([]scanRef, bool) {
+func (s *Handlers) logTargets(r *http.Request, terms []LogTerm, since, until time.Time, org string) ([]scanRef, bool) {
 	repoTerms := positiveValues(terms, logFacetRepo)
 	wfTerms := positiveValues(terms, logFacetWorkflow)
 	runTerms := positiveValues(terms, logFieldRun)
 	var refs []scanRef
 	truncated := false
-	for _, repo := range s.configReposIn(org) {
-		if !anyContains(repoTerms, repo) || !s.canDo(r, repo, ActionReadRuns, ActionExport) {
+	for _, repo := range s.ConfigReposIn(org) {
+		if !anyContains(repoTerms, repo) || !s.CanDo(r, repo, rbac.ActionReadRuns, rbac.ActionExport) {
 			continue
 		}
 		var failed, other []model.RunSummary
-		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
+		for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
 			if rs.Status != model.StatusCompleted || !anyContains(wfTerms, rs.Workflow) {
 				continue
 			}
@@ -243,7 +266,7 @@ func (s *Server) logTargets(r *http.Request, terms []logTerm, since, until time.
 	return refs, truncated
 }
 
-func (s *Server) loadRuns(ctx context.Context, refs []scanRef) []model.Run {
+func (s *Handlers) loadRuns(ctx context.Context, refs []scanRef) []model.Run {
 	runs := make([]model.Run, len(refs))
 	ok := make([]bool, len(refs))
 	var wg sync.WaitGroup
@@ -267,7 +290,7 @@ func (s *Server) loadRuns(ctx context.Context, refs []scanRef) []model.Run {
 }
 
 type logScan struct {
-	terms     []logTerm
+	terms     []LogTerm
 	since     time.Time
 	until     time.Time
 	limit     int
@@ -321,15 +344,16 @@ func (sc *logScan) job(run model.Run, job model.Job, jl model.JobLog) {
 				T: t.UTC(), Repo: run.Repo, Workflow: run.Workflow, RunID: run.ID, Attempt: run.Attempt,
 				Job: job.Name, JobID: job.ID, Step: seg.Name, Text: seg.Lines[i],
 			}
-			l.Level = levelOf(l.Text)
-			if matchesLog(l, sc.terms) {
+			l.Level = LevelOf(l.Text)
+			if MatchesLog(l, sc.terms) {
 				sc.add(l)
 			}
 		}
 	}
 }
 
-func histogramOf(times []int64, errs []bool, since, until time.Time) []model.LogBucket {
+// HistogramOf buckets log times and error flags into a fixed number of buckets.
+func HistogramOf(times []int64, errs []bool, since, until time.Time) []model.LogBucket {
 	if len(times) == 0 {
 		return []model.LogBucket{}
 	}
@@ -343,13 +367,13 @@ func histogramOf(times []int64, errs []bool, since, until time.Time) []model.Log
 	if to <= from {
 		to = from + 1000
 	}
-	size := float64(to-from) / logHistBuckets
-	out := make([]model.LogBucket, logHistBuckets)
+	size := float64(to-from) / LogHistBuckets
+	out := make([]model.LogBucket, LogHistBuckets)
 	for i := range out {
 		out[i].T = time.UnixMilli(from + int64(float64(i)*size)).UTC()
 	}
 	for i, ms := range times {
-		b := min(logHistBuckets-1, max(0, int(float64(ms-from)/size)))
+		b := min(LogHistBuckets-1, max(0, int(float64(ms-from)/size)))
 		out[b].Count++
 		if errs[i] {
 			out[b].Errors++
@@ -376,11 +400,12 @@ func facetsOf(counts map[string]map[string]int) map[string][]model.FacetValue {
 	return out
 }
 
-func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
+// LogSearch serves the log search across runs.
+func (s *Handlers) LogSearch(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	since, until, ok := timeRange(w, r, s.now())
+	since, until, ok := TimeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -398,7 +423,7 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid limit")
 		return
 	}
-	sc := &logScan{terms: parseLogQuery(q), since: since, until: until, limit: limit, facets: map[string]map[string]int{}}
+	sc := &logScan{terms: ParseLogQuery(q), since: since, until: until, limit: limit, facets: map[string]map[string]int{}}
 	refs, truncated := s.logTargets(r, sc.terms, since, until, org)
 	lctx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
@@ -407,7 +432,7 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 	jobTerms := positiveValues(sc.terms, logFacetJob)
 	source := logSourceCache
 	indexed := map[logs.JobKey]bool{}
-	if svc := s.indexedLogs(); svc != nil {
+	if svc := s.IndexedLogs(); svc != nil {
 		source = logSourceIndex
 		indexed = s.indexedJobs(lctx, svc, runs)
 		s.searchIndexed(lctx, svc, sc, runs)
@@ -445,7 +470,7 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, model.LogSearch{
 		Lines:     sc.kept,
 		Total:     sc.total,
-		Histogram: histogramOf(sc.times, sc.errs, since, until),
+		Histogram: HistogramOf(sc.times, sc.errs, since, until),
 		Fields:    facetsOf(sc.facets),
 		Coverage: model.LogCoverage{
 			Source: source, RunsScanned: len(runs), JobsSearched: sc.jobsFound,

@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"bytes"
@@ -13,17 +13,20 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/diag"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-const (
-	maxDiagJobs     = 12
-	diagConcurrency = 4
-	maxAttempts     = 4
-	historyRuns     = 20
-	deliveryLead    = 2 * time.Minute
-)
+const maxDiagJobs = 12
 
-func (s *Server) retryAfter(err error) int {
+const diagConcurrency = 4
+
+const maxAttempts = 4
+
+const historyRuns = 20
+
+const deliveryLead = 2 * time.Minute
+
+func (s *Handlers) retryAfter(err error) int {
 	var rl httpx.RateLimitError
 	if errors.As(err, &rl) {
 		if d := rl.RateLimitReset().Sub(s.now()); d > 0 {
@@ -43,7 +46,8 @@ func findJob(run model.Run, id int64) (model.Job, bool) {
 	return model.Job{}, false
 }
 
-func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
+// Logs serves the log of one job of a run.
+func (s *Handlers) Logs(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	jobID, err := strconv.ParseInt(q.Get("job"), 10, 64)
 	if err != nil || jobID <= 0 {
@@ -57,7 +61,7 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	v, ok := s.viewWith(w, r, httpx.ProblemFail, ActionReadRuns, ActionExport)
+	v, ok := s.viewWith(w, r, httpx.ProblemFail, rbac.ActionReadRuns, rbac.ActionExport)
 	if !ok {
 		return
 	}
@@ -91,7 +95,7 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 			httpx.DiagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
 			return
 		}
-		s.deps.Platform.StoreLater(v.Run, job, jl)
+		s.deps.StoreLater(v.Run, job, jl)
 	}
 	body := diag.StripANSI(jl.Text)
 	if step > 0 {
@@ -126,7 +130,7 @@ type jobDiag struct {
 	limited     bool
 }
 
-func (s *Server) diagnoseJob(ctx context.Context, src diagSource, repo string, job model.Job) jobDiag {
+func (s *Handlers) diagnoseJob(ctx context.Context, src diagSource, repo string, job model.Job) jobDiag {
 	var out jobDiag
 	in := diag.Input{Job: job}
 	jl, err := src.JobLog(ctx, repo, job.ID, true)
@@ -162,7 +166,7 @@ func failedJobs(run model.Run) []model.Job {
 	return jobs
 }
 
-func (s *Server) flakyContext(ctx context.Context, repo string, run model.Run) diag.FlakyInput {
+func (s *Handlers) flakyContext(ctx context.Context, repo string, run model.Run) diag.FlakyInput {
 	in := diag.FlakyInput{Run: run}
 	if s.deps.Source == nil {
 		return in
@@ -194,8 +198,9 @@ func nonNilAnnotations(a []model.Annotation) []model.Annotation {
 	return a
 }
 
-func (s *Server) handleDiagnosis(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.viewWith(w, r, httpx.ProblemFail, ActionReadRuns)
+// Diagnosis serves the failure diagnosis of a run.
+func (s *Handlers) Diagnosis(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.viewWith(w, r, httpx.ProblemFail, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}
@@ -243,7 +248,7 @@ func (s *Server) handleDiagnosis(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
-func (s *Server) suites(ctx context.Context, src diagSource, hasSrc bool, repo string, run model.Run) []model.CheckSuite {
+func (s *Handlers) suites(ctx context.Context, src diagSource, hasSrc bool, repo string, run model.Run) []model.CheckSuite {
 	if !hasSrc || run.SHA == "" {
 		return nil
 	}
@@ -254,7 +259,7 @@ func (s *Server) suites(ctx context.Context, src diagSource, hasSrc bool, repo s
 	return suites
 }
 
-func (s *Server) deliveryIssues(ctx context.Context, src diagSource, repo string, run model.Run) []model.DeliveryIssue {
+func (s *Handlers) deliveryIssues(ctx context.Context, src diagSource, repo string, run model.Run) []model.DeliveryIssue {
 	issues, err := src.Deliveries(ctx, run.CreatedAt.Add(-deliveryLead), s.now())
 	if err != nil {
 		s.log.WarnContext(ctx, "deliveries failed", "repo", repo, "err", err.Error())

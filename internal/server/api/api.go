@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"context"
@@ -13,13 +13,17 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/report"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/dto"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
 // TrendPoint is one completed run of a workflow with the durations of its jobs and steps.
 type TrendPoint = model.TrendPoint
 
-func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
+// Config serves the dashboard configuration for the caller.
+func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 	var user any
 	linked := true
 	repos := s.configRepos()
@@ -30,15 +34,15 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	if a := s.opt.Auth; a != nil {
 		providers = a.PublicProviders()
 		repos = []string{}
-		discovery = s.discoveryMode(nil)
-		if sess, ok := s.liveSession(r); ok {
+		discovery = s.discovery.Mode(nil)
+		if sess, ok := s.live(r); ok {
 			signedIn = true
 			user, linked = sess.Login(), sess.Linked()
 			if !sess.Linked() {
 				user = "sso"
 			}
-			roles = s.rolesOf(sess)
-			discovery = s.discoveryMode(sess)
+			roles = s.G.RolesOf(sess)
+			discovery = s.discovery.Mode(sess)
 			repos = s.visibleRepos(r, false, "")
 		}
 	} else if s.opt.LocalUser != "" {
@@ -55,8 +59,8 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		"linked":      linked,
 		"roles":       roles,
 		"providers":   providers,
-		"sampler":     s.ingestToken() != "" || s.opt.OIDC != nil,
-		"preferences": s.preferencesAvailable(),
+		"sampler":     s.G.IngestToken() != "" || s.opt.OIDCEnabled,
+		"preferences": s.settings.PreferencesAvailable(),
 	}
 	if discovery != "" {
 		doc["discovery"] = discovery
@@ -64,7 +68,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	if signedIn {
 		doc["features"] = dto.FeaturesView{Features: ac.Features, AI: s.opt.AI.Assistant()}
 		doc["dashboard"] = ac.Dashboard
-		if live, ok := s.settings.liveDashboard(); ok {
+		if live, ok := s.settings.LiveDashboard(); ok {
 			doc["dashboard"] = live
 		}
 		doc["sinks"] = dto.MaskSinks(ac.Sinks)
@@ -78,7 +82,8 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, doc)
 }
 
-func (s *Server) configReposIn(org string) []string {
+// ConfigReposIn lists the configured repositories of one owner.
+func (s *Handlers) ConfigReposIn(org string) []string {
 	all := s.configRepos()
 	if org == "" {
 		return all
@@ -94,14 +99,14 @@ func (s *Server) configReposIn(org string) []string {
 
 func orgParam(w http.ResponseWriter, r *http.Request) (string, bool) {
 	org := r.URL.Query().Get("org")
-	if org != "" && !tenantPattern.MatchString(org) {
+	if org != "" && !rbac.TenantPattern.MatchString(org) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid org")
 		return "", false
 	}
 	return org, true
 }
 
-func (s *Server) configRepos() []string {
+func (s *Handlers) configRepos() []string {
 	repos := make([]string, 0, len(s.opt.Repos))
 	seen := map[string]struct{}{}
 	add := func(list []string) {
@@ -112,8 +117,8 @@ func (s *Server) configRepos() []string {
 			}
 		}
 	}
-	if s.settings.canFollow() {
-		add(s.settings.followed())
+	if s.settings.CanFollow() {
+		add(s.settings.Followed())
 	} else {
 		add(s.opt.Repos)
 	}
@@ -123,18 +128,19 @@ func (s *Server) configRepos() []string {
 	return repos
 }
 
-func (s *Server) authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...Action) bool {
+// Authorize writes the problem response and reports false when the caller may not perform every action on repo.
+func (s *Handlers) Authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...rbac.Action) bool {
 	return s.authorizeWith(w, r, httpx.PlainFail, repo, actions...)
 }
 
-func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, repo string, actions ...Action) bool {
+func (s *Handlers) authorizeWith(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, repo string, actions ...rbac.Action) bool {
 	if !httpx.ValidRepo(repo) {
 		fail(w, r, http.StatusBadRequest, "invalid repo")
 		return false
 	}
 	if s.opt.Auth != nil {
-		if code, msg := s.check(r, repo, actions...); code != 0 {
-			if msg == msgLinkRequired {
+		if code, msg := s.G.Check(r, repo, actions...); code != 0 {
+			if msg == guard.MsgLinkRequired {
 				httpx.WriteProblemCode(w, r, code, model.CodeNotLinked, msg)
 			} else {
 				fail(w, r, code, msg)
@@ -150,7 +156,8 @@ func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail http
 	return true
 }
 
-func runParams(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc) (repo string, id int64, attempt int, ok bool) {
+// RunParams reads and validates repo, id and attempt from the query, writing the problem through fail.
+func RunParams(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc) (repo string, id int64, attempt int, ok bool) {
 	q := r.URL.Query()
 	repo = q.Get("repo")
 	id, err := strconv.ParseInt(q.Get("id"), 10, 64)
@@ -168,13 +175,14 @@ func runParams(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc) (rep
 	return repo, id, attempt, true
 }
 
-func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
+// Runs serves the run list of a repository.
+func (s *Handlers) Runs(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo := q.Get("repo")
-	if !s.authorize(w, r, repo, ActionReadRuns) {
+	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
 		return
 	}
-	since, until, ok := timeRange(w, r, s.now())
+	since, until, ok := TimeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -189,14 +197,14 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]model.RunSummary, 0, limit)
-	for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
+	for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
 		if workflow != "" && !strings.EqualFold(rs.Workflow, workflow) {
 			continue
 		}
 		if branch != "" && rs.Branch != branch {
 			continue
 		}
-		if ref != "" && s.refOf(repo, rs) != ref {
+		if ref != "" && s.RefOf(repo, rs) != ref {
 			continue
 		}
 		out = append(out, rs)
@@ -207,12 +215,12 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) view(w http.ResponseWriter, r *http.Request, actions ...Action) (model.RunView, bool) {
+func (s *Handlers) view(w http.ResponseWriter, r *http.Request, actions ...rbac.Action) (model.RunView, bool) {
 	return s.viewWith(w, r, httpx.PlainFail, actions...)
 }
 
-func (s *Server) viewWith(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, actions ...Action) (model.RunView, bool) {
-	repo, id, attempt, ok := runParams(w, r, fail)
+func (s *Handlers) viewWith(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, actions ...rbac.Action) (model.RunView, bool) {
+	repo, id, attempt, ok := RunParams(w, r, fail)
 	if !ok || !s.authorizeWith(w, r, fail, repo, actions...) {
 		return model.RunView{}, false
 	}
@@ -225,26 +233,28 @@ func (s *Server) viewWith(w http.ResponseWriter, r *http.Request, fail httpx.Fai
 	return v, true
 }
 
-func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.view(w, r, ActionReadRuns)
+// Run serves one run with its jobs.
+func (s *Handlers) Run(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.view(w, r, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}
 	if s.opt.Auth != nil {
-		if code, _ := s.check(r, r.URL.Query().Get("repo"), ActionReadAnalysis); code != 0 {
+		if code, _ := s.G.Check(r, r.URL.Query().Get("repo"), rbac.ActionReadAnalysis); code != 0 {
 			v.Analysis = model.Analysis{}
 		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, v)
 }
 
-func (s *Server) handleSamples(w http.ResponseWriter, r *http.Request) {
+// Samples serves the resource samples of a run.
+func (s *Handlers) Samples(w http.ResponseWriter, r *http.Request) {
 	job, err := strconv.ParseInt(r.URL.Query().Get("job"), 10, 64)
 	if err != nil || job <= 0 {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid job")
 		return
 	}
-	v, ok := s.view(w, r, ActionReadSamples)
+	v, ok := s.view(w, r, rbac.ActionReadSamples)
 	if !ok {
 		return
 	}
@@ -255,7 +265,7 @@ func (s *Server) handleSamples(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) loadSamples(ctx context.Context, run model.Run) map[int64][]model.Sample {
+func (s *Handlers) loadSamples(ctx context.Context, run model.Run) map[int64][]model.Sample {
 	if s.deps.Store != nil {
 		if m, err := s.deps.Store.Samples(ctx, run.RunRef); err == nil && len(m) > 0 {
 			return m
@@ -269,15 +279,16 @@ func (s *Server) loadSamples(ctx context.Context, run model.Run) map[int64][]mod
 	return nil
 }
 
-func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
+// Analysis serves the analysis of a run.
+func (s *Handlers) Analysis(w http.ResponseWriter, r *http.Request) {
 	format := r.URL.Query().Get("format")
 	if format != "" && format != "json" && format != "md" && format != "prompt" {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid format")
 		return
 	}
-	action := ActionReadAnalysis
+	action := rbac.ActionReadAnalysis
 	if format == "md" || format == "prompt" {
-		action = ActionExport
+		action = rbac.ActionExport
 	}
 	v, ok := s.view(w, r, action)
 	if !ok {
@@ -293,7 +304,7 @@ func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 		if v.Diagnosis != nil {
 			in.Failures = v.Diagnosis.Failures
 		}
-		if wt, ok := s.deps.Workflows.(model.WorkflowTextSource); ok && !(s.opt.LocalRuns && isLocalRepo(v.Run.Repo)) {
+		if wt, ok := s.deps.Workflows.(model.WorkflowTextSource); ok && !(s.opt.LocalRuns && sources.IsLocalRepo(v.Run.Repo)) {
 			text, err := wt.WorkflowText(r.Context(), v.Run)
 			if err != nil {
 				s.log.Warn("workflow text unavailable", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
@@ -307,13 +318,14 @@ func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, v.Analysis)
 }
 
-func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
+// Trends serves the duration trend of a workflow.
+func (s *Handlers) Trends(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo, workflow := q.Get("repo"), q.Get("workflow")
-	if !s.authorize(w, r, repo, ActionReadRuns) {
+	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
 		return
 	}
-	since, until, ok := timeRange(w, r, s.now())
+	since, until, ok := TimeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -350,7 +362,7 @@ func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
 		have[run.ID] = struct{}{}
 		points = append(points, trendPoint(run))
 	}
-	for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
+	for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
 		if _, dup := have[rs.ID]; dup || rs.Status != model.StatusCompleted || (workflow != "" && !strings.EqualFold(rs.Workflow, workflow)) {
 			continue
 		}

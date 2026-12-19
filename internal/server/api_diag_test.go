@@ -115,6 +115,7 @@ func diagServer(t *testing.T, fake *fakeDiag, mutate func(*Server)) http.Handler
 	srv := newTestServer(t, hub, nil, Options{})
 	if fake != nil {
 		srv.deps.Source = fake
+		srv.resyncAPI()
 	}
 	if mutate != nil {
 		mutate(srv)
@@ -251,7 +252,7 @@ func TestLogsNeedASourceThatServesThem(t *testing.T) {
 func TestLogsThroughTheLocalSourceMux(t *testing.T) {
 	t.Parallel()
 	fake := newDiagFake()
-	h := diagServer(t, nil, func(s *Server) { s.deps.Source = sourceMux{Local: nil, Remote: fake} })
+	h := diagServer(t, nil, func(s *Server) { s.deps.Source = sourceMux{Local: nil, Remote: fake}; s.resyncAPI() })
 	if rec := do(h, http.MethodGet, "/api/run/logs?repo=o/r&id=1&job=10", nil); rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
 	}
@@ -275,7 +276,7 @@ func TestDiagnosisReturnsFailuresAnnotationsAndDelivery(t *testing.T) {
 	fake := newDiagFake()
 	fake.suites = []model.CheckSuite{{ID: 7, App: "github-actions", Status: "queued", RunCount: 0, CreatedAt: diagNow.Add(-20 * time.Minute)}}
 	fake.deliveries = []model.DeliveryIssue{{Kind: model.DeliveryWebhookFailed, Detail: "event push was answered with HTTP 502", At: diagNow.Add(-59 * time.Minute), DeliveryID: "g1"}}
-	h := diagServer(t, fake, func(s *Server) { s.deps.RateRemaining = func() int { return 0 } })
+	h := diagServer(t, fake, func(s *Server) { s.deps.RateRemaining = func() int { return 0 }; s.resyncAPI() })
 	d := getDiagnosis(t, h)
 	if len(d.Failures) != 1 {
 		t.Fatalf("failures = %+v", d.Failures)
@@ -380,6 +381,7 @@ func TestAuthorizationOfLogsAndDiagnosis(t *testing.T) {
 	t.Parallel()
 	f := newSSOFixture(t)
 	f.srv.deps.Source = newDiagFake()
+	f.srv.resyncAPI()
 	f.hub.view = diagView("o/web")
 	alice := f.signIn(t, "alice", []string{"platform"}, "alice")
 	carol := f.signIn(t, "carol", []string{"contractors"}, "carol")
@@ -410,6 +412,7 @@ func TestLogsAreAuditedAsExport(t *testing.T) {
 	t.Parallel()
 	f := newSSOFixture(t)
 	f.srv.deps.Source = newDiagFake()
+	f.srv.resyncAPI()
 	f.hub.view = diagView("o/web")
 	carol := f.signIn(t, "carol", []string{"contractors"}, "carol")
 	f.allow("carol", "o/web")
@@ -459,6 +462,7 @@ func TestAnonymousLogsAndDiagnosisAreProblems(t *testing.T) {
 	t.Parallel()
 	f := newSSOFixture(t)
 	f.srv.deps.Source = newDiagFake()
+	f.srv.resyncAPI()
 	f.hub.view = diagView("o/web")
 	for _, target := range []string{"/api/run/logs?repo=o/web&id=1&job=10", "/api/run/diagnosis?repo=o/web&id=1"} {
 		rec := f.get(target, nil)

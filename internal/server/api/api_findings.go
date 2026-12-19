@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"context"
@@ -11,13 +11,15 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-const (
-	findingsRunsPerRepo = 25
-	findingsRunsTotal   = 150
-	findingsWorkers     = 4
-)
+// FindingsRunsPerRepo caps the runs scanned for findings per repository.
+const FindingsRunsPerRepo = 25
+
+const findingsRunsTotal = 150
+
+const findingsWorkers = 4
 
 var severityOrder = map[string]int{
 	model.SeverityCritical: 4,
@@ -43,17 +45,18 @@ func savedS(f model.Finding) float64 {
 	return *f.Savings.Seconds
 }
 
-func (s *Server) findingTargets(repos []string, since, until time.Time) (refs []scanRef, truncated bool, starts map[string]time.Time) {
+// FindingTargets picks the runs to scan for findings and reports whether the cap truncated them.
+func (s *Handlers) FindingTargets(repos []string, since, until time.Time) (refs []scanRef, truncated bool, starts map[string]time.Time) {
 	cut := map[string]bool{}
 	for _, repo := range repos {
 		var picked []model.RunSummary
-		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
+		for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
 			if rs.Status == model.StatusCompleted && rs.Findings > 0 {
 				picked = append(picked, rs)
 			}
 		}
-		if len(picked) > findingsRunsPerRepo {
-			picked, truncated, cut[repo] = picked[:findingsRunsPerRepo], true, true
+		if len(picked) > FindingsRunsPerRepo {
+			picked, truncated, cut[repo] = picked[:FindingsRunsPerRepo], true, true
 		}
 		for _, rs := range picked {
 			refs = append(refs, scanRef{repo: repo, rs: rs})
@@ -81,7 +84,7 @@ func (s *Server) findingTargets(repos []string, since, until time.Time) (refs []
 	return refs, truncated, starts
 }
 
-func (s *Server) analysedRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed int) {
+func (s *Handlers) analysedRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed int) {
 	results := make([]*model.RunView, len(refs))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, findingsWorkers)
@@ -108,7 +111,8 @@ func (s *Server) analysedRuns(ctx context.Context, refs []scanRef) (views []mode
 	return views, failed
 }
 
-func aggregateFindings(views []model.RunView) []model.FindingGroup {
+// AggregateFindings groups the findings of several runs by detector and target.
+func AggregateFindings(views []model.RunView) []model.FindingGroup {
 	accs := map[findingKey]*findingAcc{}
 	var order []findingKey
 	var lo, hi time.Time
@@ -148,7 +152,7 @@ func aggregateFindings(views []model.RunView) []model.FindingGroup {
 				g.Title = f.Title
 				g.Occurrence = f
 			}
-			g.Confidence = lowerConfidence(g.Confidence, f.Confidence)
+			g.Confidence = LowerConfidence(g.Confidence, f.Confidence)
 			if severityOrder[f.Severity] >= severityOrder[g.Severity] {
 				g.Severity = f.Severity
 			}
@@ -169,7 +173,7 @@ func aggregateFindings(views []model.RunView) []model.FindingGroup {
 		}
 		g := a.group
 		g.Runs = len(a.runSet)
-		g.Trend = trendOf(early, late)
+		g.Trend = TrendOf(early, late)
 		out = append(out, g)
 	}
 	slices.SortFunc(out, func(a, b model.FindingGroup) int {
@@ -189,7 +193,8 @@ func aggregateFindings(views []model.RunView) []model.FindingGroup {
 
 var confidenceOrder = map[string]int{"low": 0, "medium": 1, "high": 2}
 
-func lowerConfidence(a, b string) string {
+// LowerConfidence returns the weaker of two confidence labels.
+func LowerConfidence(a, b string) string {
 	oa, okA := confidenceOrder[a]
 	ob, okB := confidenceOrder[b]
 	if !okA || (okB && ob < oa) {
@@ -205,7 +210,8 @@ func roundTo(v float64, places int) float64 {
 	return math.Round(v*p) / p
 }
 
-func rateGroups(groups []model.FindingGroup, starts map[string]time.Time, until, now time.Time) {
+// RateGroups fills the occurrence rate of each group over its observation window.
+func RateGroups(groups []model.FindingGroup, starts map[string]time.Time, until, now time.Time) {
 	end := until
 	if end.IsZero() || end.After(now) {
 		end = now
@@ -227,7 +233,8 @@ func rateGroups(groups []model.FindingGroup, starts map[string]time.Time, until,
 	}
 }
 
-func trendOf(early, late int) string {
+// TrendOf labels how a count moved from the early half to the late half.
+func TrendOf(early, late int) string {
 	switch {
 	case early == 0:
 		return model.TrendNew
@@ -239,11 +246,12 @@ func trendOf(early, late int) string {
 	return model.TrendSteady
 }
 
-func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
+// Findings serves the findings aggregated over recent runs.
+func (s *Handlers) Findings(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	since, until, ok := timeRange(w, r, s.now())
+	since, until, ok := TimeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -253,24 +261,24 @@ func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
 	}
 	var repos []string
 	if one := r.URL.Query().Get("repo"); one != "" {
-		if !s.canDo(r, one, ActionReadRuns, ActionReadAnalysis) {
+		if !s.CanDo(r, one, rbac.ActionReadRuns, rbac.ActionReadAnalysis) {
 			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 		repos = []string{one}
 	} else {
-		for _, repo := range s.configReposIn(org) {
-			if s.canDo(r, repo, ActionReadRuns, ActionReadAnalysis) {
+		for _, repo := range s.ConfigReposIn(org) {
+			if s.CanDo(r, repo, rbac.ActionReadRuns, rbac.ActionReadAnalysis) {
 				repos = append(repos, repo)
 			}
 		}
 	}
-	refs, truncated, starts := s.findingTargets(repos, since, until)
+	refs, truncated, starts := s.FindingTargets(repos, since, until)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	views, failed := s.analysedRuns(actx, refs)
-	groups := aggregateFindings(views)
-	rateGroups(groups, starts, until, s.now())
+	groups := AggregateFindings(views)
+	RateGroups(groups, starts, until, s.now())
 	rep := model.FindingsReport{
 		Groups: groups,
 		Coverage: model.FindingsCoverage{

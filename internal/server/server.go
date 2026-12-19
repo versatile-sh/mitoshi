@@ -18,6 +18,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
@@ -107,6 +108,7 @@ type Server struct {
 	chatOnce    sync.Once
 	chatLimit   *httpx.Limiter
 	guard       *guard.Guard
+	api         *api.Handlers
 	draining    atomic.Bool
 
 	discoverScope allowlist
@@ -159,9 +161,10 @@ func New(deps Deps, opt Options) *Server {
 	s.discoverScope = newAllowlist(opt.Repos)
 	s.deliveries, s.mcpSessions = s.stateStores()
 	s.settings = newSettingsCtl(deps.Settings, s.now)
+	s.api = s.newAPI()
 	if deps.Export != nil {
-		deps.Export.SetRates(func() map[string]int { return s.ciRates(context.Background()) })
-		deps.Export.SetInFlight(s.inFlight)
+		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
+		deps.Export.SetInFlight(func() []export.InFlight { return s.api.InFlight() })
 	}
 	if opt.Retention != nil {
 		opt.Retention.SetAudit(s.audit)
@@ -217,24 +220,7 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) routes(mux httpx.Router) {
-	mux.HandleFunc("GET /api/config", s.handleConfig)
-	mux.HandleFunc("GET /api/alerting", s.handleAlerting)
-	mux.HandleFunc("GET /api/runs", s.handleRuns)
-	mux.HandleFunc("GET /api/run", s.handleRun)
-	mux.HandleFunc("GET /api/run/samples", s.handleSamples)
-	mux.HandleFunc("GET /api/run/analysis", s.handleAnalysis)
-	mux.HandleFunc("GET /api/run/logs", s.handleLogs)
-	mux.HandleFunc("GET /api/run/diagnosis", s.handleDiagnosis)
-	mux.HandleFunc("GET /api/trends", s.handleTrends)
-	mux.HandleFunc("GET /api/overview", s.handleOverview)
-	mux.HandleFunc("GET /api/setup", s.handleSetup)
-	mux.HandleFunc("GET /api/logs", s.handleLogSearch)
-	mux.HandleFunc("GET /api/findings", s.handleFindings)
-	mux.HandleFunc("GET /api/stats", s.handleStats)
-	mux.HandleFunc("GET /api/tests", s.handleTests)
-	mux.HandleFunc("GET /api/prs", s.handlePRs)
-	mux.HandleFunc("GET /api/pr", s.handlePR)
-	mux.HandleFunc("GET /api/run/graph", s.handleGraph)
+	s.api.Mount(mux)
 	mux.HandleFunc("GET /api/retention", s.handleRetention)
 	mux.HandleFunc("GET /api/stream", s.handleStream)
 	mux.HandleFunc("POST /api/webhook", s.handleWebhook)

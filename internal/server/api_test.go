@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -223,7 +224,7 @@ func TestTrendsFromStore(t *testing.T) {
 	st := &fakeStore{runs: []model.Run{mk(1, 0, 60*time.Second), mk(2, 1, 90*time.Second), mk(1, 0, 60*time.Second), running}}
 	s := newTestServer(t, newFakeHub(), st, Options{})
 	rec := do(s.Handler(), http.MethodGet, "/api/trends?repo=o/r&workflow=.github/workflows/ci.yml&limit=10", nil)
-	var pts []TrendPoint
+	var pts []api.TrendPoint
 	if err := json.Unmarshal(rec.Body.Bytes(), &pts); err != nil || rec.Code != 200 {
 		t.Fatalf("%d %v", rec.Code, err)
 	}

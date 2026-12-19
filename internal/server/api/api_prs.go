@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"net/http"
@@ -7,19 +7,22 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
-func (s *Server) prSource(repo string) model.PRSource {
-	if s.deps.PRs == nil || (s.opt.LocalRuns && isLocalRepo(repo)) {
+func (s *Handlers) prSource(repo string) model.PRSource {
+	if s.deps.PRs == nil || (s.opt.LocalRuns && sources.IsLocalRepo(repo)) {
 		return nil
 	}
 	return s.deps.PRs
 }
 
-func (s *Server) handlePRs(w http.ResponseWriter, r *http.Request) {
+// PRs serves the pull request list of a repository.
+func (s *Handlers) PRs(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo := q.Get("repo")
-	if !s.authorize(w, r, repo, ActionReadRuns) {
+	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
 		return
 	}
 	state := q.Get("state")
@@ -59,10 +62,11 @@ func (s *Server) handlePRs(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, list)
 }
 
-func (s *Server) handlePR(w http.ResponseWriter, r *http.Request) {
+// PR serves one pull request with its checks.
+func (s *Handlers) PR(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo := q.Get("repo")
-	if !s.authorize(w, r, repo, ActionReadRuns) {
+	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
 		return
 	}
 	number, err := strconv.Atoi(q.Get("number"))
@@ -101,7 +105,7 @@ func (s *Server) handlePR(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, model.PRDetail{PR: pr, Runs: s.runsOfChecks(repo, checks), Checks: checks})
 }
 
-func (s *Server) runsOfChecks(repo string, checks []model.Check) []model.RunSummary {
+func (s *Handlers) runsOfChecks(repo string, checks []model.Check) []model.RunSummary {
 	ids := map[int64]struct{}{}
 	for _, c := range checks {
 		if c.RunID != 0 {

@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"cmp"
@@ -10,32 +10,35 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
-const (
-	testsRunsTotal = 40
-	testsTopN      = 20
-)
+const testsRunsTotal = 40
 
-func (s *Server) testSource(repo string) (testReportSource, bool) {
+const testsTopN = 20
+
+func (s *Handlers) testSource(repo string) (sources.TestReportSource, bool) {
 	src := s.deps.Source
-	if m, ok := src.(sourceMux); ok {
+	if m, ok := src.(sources.Mux); ok {
 		src = m.Pick(repo)
 	}
-	t, ok := src.(testReportSource)
+	t, ok := src.(sources.TestReportSource)
 	return t, ok
 }
 
-type runTests struct {
-	run   model.Run
-	tests model.RunTests
+// RunTests holds the tests of one run.
+type RunTests struct {
+	Run   model.Run
+	Tests model.RunTests
 }
 
-func (s *Server) handleTests(w http.ResponseWriter, r *http.Request) {
+// Tests serves the test report of recent runs.
+func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	since, until, ok := timeRange(w, r, s.now())
+	since, until, ok := TimeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -51,14 +54,14 @@ func (s *Server) handleTests(w http.ResponseWriter, r *http.Request) {
 	}
 	var repos []string
 	if one := q.Get("repo"); one != "" {
-		if !s.canDo(r, one, ActionReadRuns) {
+		if !s.CanDo(r, one, rbac.ActionReadRuns) {
 			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 		repos = []string{one}
 	} else {
-		for _, repo := range s.configReposIn(org) {
-			if s.canDo(r, repo, ActionReadRuns) {
+		for _, repo := range s.ConfigReposIn(org) {
+			if s.CanDo(r, repo, rbac.ActionReadRuns) {
 				repos = append(repos, repo)
 			}
 		}
@@ -71,7 +74,7 @@ func (s *Server) handleTests(w http.ResponseWriter, r *http.Request) {
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	results, failed := s.scanTests(actx, refs, globs)
-	rep := buildTests(results)
+	rep := BuildTests(results)
 	rep.Coverage.RunsConsidered = len(refs)
 	rep.Coverage.RunsFailed = failed
 	rep.Coverage.Truncated = truncated
@@ -79,8 +82,8 @@ func (s *Server) handleTests(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
-func (s *Server) scanTests(ctx context.Context, refs []scanRef, globs []string) (out []runTests, failed int) {
-	results := make([]*runTests, len(refs))
+func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string) (out []RunTests, failed int) {
+	results := make([]*RunTests, len(refs))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, findingsWorkers)
 	for i := range refs {
@@ -91,7 +94,7 @@ func (s *Server) scanTests(ctx context.Context, refs []scanRef, globs []string) 
 			run := model.Run{RunRef: refs[i].rs.RunRef, Workflow: refs[i].rs.Workflow}
 			src, ok := s.testSource(refs[i].repo)
 			if !ok {
-				results[i] = &runTests{run: run, tests: model.RunTests{Cases: []model.TestCase{}}}
+				results[i] = &RunTests{Run: run, Tests: model.RunTests{Cases: []model.TestCase{}}}
 				return
 			}
 			if v, err := s.deps.Hub.View(ctx, refs[i].repo, refs[i].rs.ID, refs[i].rs.Attempt); err == nil {
@@ -101,7 +104,7 @@ func (s *Server) scanTests(ctx context.Context, refs []scanRef, globs []string) 
 			if err != nil {
 				return
 			}
-			results[i] = &runTests{run: run, tests: t}
+			results[i] = &RunTests{Run: run, Tests: t}
 		}()
 	}
 	wg.Wait()
@@ -123,19 +126,20 @@ type testAcc struct {
 	bySHA     map[string][2]bool
 }
 
-func buildTests(runs []runTests) model.TestsReport {
+// BuildTests builds the test report of the given runs.
+func BuildTests(runs []RunTests) model.TestsReport {
 	accs := map[testStatKey]*testAcc{}
 	rep := model.TestsReport{Slowest: []model.TestStat{}, Failing: []model.TestStat{}, Flaky: []model.TestStat{}}
 	for _, rt := range runs {
 		rep.Coverage.RunsScanned++
-		if rt.tests.Artifacts == 0 {
+		if rt.Tests.Artifacts == 0 {
 			rep.Coverage.RunsWithoutReports++
 			continue
 		}
 		rep.Coverage.RunsWithReports++
-		for _, c := range rt.tests.Cases {
+		for _, c := range rt.Tests.Cases {
 			rep.Coverage.Cases++
-			k := testStatKey{rt.run.Repo, rt.run.Workflow, c.Suite, c.Name, c.File}
+			k := testStatKey{rt.Run.Repo, rt.Run.Workflow, c.Suite, c.Name, c.File}
 			a := accs[k]
 			if a == nil {
 				a = &testAcc{stat: model.TestStat{Repo: k.repo, Workflow: k.workflow, Suite: k.suite, Name: k.name, File: k.file}, bySHA: map[string][2]bool{}}
@@ -154,14 +158,14 @@ func buildTests(runs []runTests) model.TestsReport {
 			if c.Status != model.TestSkipped {
 				a.durations = append(a.durations, c.DurationS)
 			}
-			if rt.run.SHA != "" && c.Status != model.TestSkipped && !c.Flaky {
-				seen := a.bySHA[rt.run.SHA]
+			if rt.Run.SHA != "" && c.Status != model.TestSkipped && !c.Flaky {
+				seen := a.bySHA[rt.Run.SHA]
 				if c.Failing() {
 					seen[0] = true
 				} else {
 					seen[1] = true
 				}
-				a.bySHA[rt.run.SHA] = seen
+				a.bySHA[rt.Run.SHA] = seen
 			}
 		}
 	}

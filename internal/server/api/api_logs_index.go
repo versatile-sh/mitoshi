@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"context"
@@ -11,20 +11,19 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
 )
 
-func (s *Server) indexedLogs() *logs.Service {
-	p := s.deps.Platform
-	if p == nil || p.Logs == nil || !p.Logs.Indexing() {
+// IndexedLogs returns the log service when indexing is on, otherwise nil.
+func (s *Handlers) IndexedLogs() *logs.Service {
+	if s.deps.Logs == nil || !s.deps.Logs.Indexing() {
 		return nil
 	}
-	return p.Logs
+	return s.deps.Logs
 }
 
-func (s *Server) storedJobLog(ctx context.Context, run model.Run, job model.Job) (model.JobLog, bool) {
-	p := s.deps.Platform
-	if p == nil || p.Logs == nil || job.Status != model.StatusCompleted {
+func (s *Handlers) storedJobLog(ctx context.Context, run model.Run, job model.Job) (model.JobLog, bool) {
+	if s.deps.Logs == nil || job.Status != model.StatusCompleted {
 		return model.JobLog{}, false
 	}
-	jl, ok, err := p.Logs.Read(ctx, run.RunRef, job.ID)
+	jl, ok, err := s.deps.Logs.Read(ctx, run.RunRef, job.ID)
 	if err != nil {
 		s.log.WarnContext(ctx, "stored job log failed", "repo", run.Repo, "job", job.ID, "err", err.Error())
 		return model.JobLog{}, false
@@ -33,11 +32,12 @@ func (s *Server) storedJobLog(ctx context.Context, run model.Run, job model.Job)
 }
 
 type tenantScope struct {
-	repos  []string
-	runIDs []int64
+	Repos  []string
+	RunIDs []int64
 }
 
-func scopesOf(runs []model.Run) map[string]*tenantScope {
+// ScopesOf groups runs by tenant.
+func ScopesOf(runs []model.Run) map[string]*tenantScope {
 	out := map[string]*tenantScope{}
 	for _, run := range runs {
 		owner, _, ok := strings.Cut(run.Repo, "/")
@@ -50,22 +50,22 @@ func scopesOf(runs []model.Run) map[string]*tenantScope {
 			g = &tenantScope{}
 			out[tenant] = g
 		}
-		if !slices.Contains(g.repos, run.Repo) {
-			g.repos = append(g.repos, run.Repo)
+		if !slices.Contains(g.Repos, run.Repo) {
+			g.Repos = append(g.Repos, run.Repo)
 		}
-		if !slices.Contains(g.runIDs, run.ID) {
-			g.runIDs = append(g.runIDs, run.ID)
+		if !slices.Contains(g.RunIDs, run.ID) {
+			g.RunIDs = append(g.RunIDs, run.ID)
 		}
 	}
 	return out
 }
 
-func (s *Server) indexedJobs(ctx context.Context, svc *logs.Service, runs []model.Run) map[logs.JobKey]bool {
+func (s *Handlers) indexedJobs(ctx context.Context, svc *logs.Service, runs []model.Run) map[logs.JobKey]bool {
 	out := map[logs.JobKey]bool{}
-	scopes := scopesOf(runs)
+	scopes := ScopesOf(runs)
 	for _, tenant := range slices.Sorted(maps.Keys(scopes)) {
 		g := scopes[tenant]
-		got, err := svc.Index.IndexedJobs(ctx, tenant, g.repos, g.runIDs)
+		got, err := svc.Index.IndexedJobs(ctx, tenant, g.Repos, g.RunIDs)
 		if err != nil {
 			s.log.WarnContext(ctx, "indexed jobs lookup failed", "tenant", tenant, "err", err.Error())
 			continue
@@ -75,25 +75,26 @@ func (s *Server) indexedJobs(ctx context.Context, svc *logs.Service, runs []mode
 	return out
 }
 
-func addFilter(f *logs.Filter, t logTerm) {
-	if t.negate {
-		f.Exclude = append(f.Exclude, t.value)
+func addFilter(f *logs.Filter, t LogTerm) {
+	if t.Negate {
+		f.Exclude = append(f.Exclude, t.Value)
 		return
 	}
-	f.Include = append(f.Include, t.value)
+	f.Include = append(f.Include, t.Value)
 }
 
-func indexQuery(terms []logTerm, since, until time.Time) logs.Query {
+// IndexQuery turns log terms and a range into an index query.
+func IndexQuery(terms []LogTerm, since, until time.Time) logs.Query {
 	q := logs.Query{Since: since, Until: until}
 	var text []string
 	for _, t := range terms {
-		switch t.field {
+		switch t.Field {
 		case "":
-			tok := t.value
+			tok := t.Value
 			if strings.ContainsAny(tok, " \t") {
 				tok = `"` + tok + `"`
 			}
-			if t.negate {
+			if t.Negate {
 				tok = "-" + tok
 			}
 			text = append(text, tok)
@@ -115,13 +116,13 @@ func indexQuery(terms []logTerm, since, until time.Time) logs.Query {
 	return q
 }
 
-func (s *Server) searchIndexed(ctx context.Context, svc *logs.Service, sc *logScan, runs []model.Run) {
-	base := indexQuery(sc.terms, sc.since, sc.until)
-	scopes := scopesOf(runs)
+func (s *Handlers) searchIndexed(ctx context.Context, svc *logs.Service, sc *logScan, runs []model.Run) {
+	base := IndexQuery(sc.terms, sc.since, sc.until)
+	scopes := ScopesOf(runs)
 	for _, tenant := range slices.Sorted(maps.Keys(scopes)) {
 		g := scopes[tenant]
 		q := base
-		q.Tenant, q.Repos, q.RunIDs = tenant, g.repos, g.runIDs
+		q.Tenant, q.Repos, q.RunIDs = tenant, g.Repos, g.RunIDs
 		err := svc.Index.SearchLogs(ctx, q, func(l model.LogLine) bool {
 			if sc.total >= logMatchCap {
 				sc.capped = true

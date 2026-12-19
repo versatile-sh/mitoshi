@@ -1,30 +1,35 @@
-package server
+package api
 
 type paramInfo struct {
-	key     string
+	Key     string
 	def     float64
 	unit    string
 	meaning string
 }
 
 type detectorInfo struct {
-	category string
-	title    string
-	summary  string
-	params   []paramInfo
+	Category string
+	Title    string
+	Summary  string
+	Params   []paramInfo
 }
 
-const (
-	catDuration  = "duration"
-	catSharding  = "sharding"
-	catCache     = "cache"
-	catResources = "resources"
-	catFailures  = "failures"
-	catOps       = "ops"
-)
+const catDuration = "duration"
 
-var detectorCatalog = map[string]detectorInfo{
-	"PAR001": {catSharding, "Shard imbalance", "Flags parallel shards where the slowest job runs far longer than the group mean, so the run waits on one straggler.", []paramInfo{
+// CatSharding is the alerting category of sharding detectors.
+const CatSharding = "sharding"
+
+const catCache = "cache"
+
+const catResources = "resources"
+
+const catFailures = "failures"
+
+const catOps = "ops"
+
+// DetectorCatalog describes every detector the alerting view can list, keyed by detector id.
+var DetectorCatalog = map[string]detectorInfo{
+	"PAR001": {CatSharding, "Shard imbalance", "Flags parallel shards where the slowest job runs far longer than the group mean, so the run waits on one straggler.", []paramInfo{
 		{"ratio", 1.25, "x", "Slowest job over the group mean that counts as imbalanced."},
 		{"gap_s", 30, "s", "Smallest gap between the slowest job and the mean worth reporting."},
 	}},
@@ -33,7 +38,7 @@ var detectorCatalog = map[string]detectorInfo{
 		{"ratio", 0.5, "share", "Share of the job a single step takes."},
 		{"min_s", 120, "s", "Shortest step worth reporting."},
 	}},
-	"PAR005": {catSharding, "Duplicate work", "Finds the same step repeated across jobs of one run: work that could run once and be shared.", nil},
+	"PAR005": {CatSharding, "Duplicate work", "Finds the same step repeated across jobs of one run: work that could run once and be shared.", nil},
 	"PAR006": {catDuration, "Queue wait", "Flags runs whose jobs waited a long time for a runner before they started.", []paramInfo{
 		{"min_s", 60, "s", "Total queue wait before it is reported."},
 	}},
@@ -76,8 +81,8 @@ var detectorCatalog = map[string]detectorInfo{
 }
 
 func infoOf(id string) detectorInfo {
-	if info, ok := detectorCatalog[id]; ok {
+	if info, ok := DetectorCatalog[id]; ok {
 		return info
 	}
-	return detectorInfo{category: catOps, title: id, summary: "A detector added through the Go extension point."}
+	return detectorInfo{Category: catOps, Title: id, Summary: "A detector added through the Go extension point."}
 }

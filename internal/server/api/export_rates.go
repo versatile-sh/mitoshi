@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"context"
@@ -6,12 +6,12 @@ import (
 	"time"
 )
 
-const (
-	maxRateIdentities = 20
-	rateScrapeBudget  = 5 * time.Second
-)
+const maxRateIdentities = 20
 
-func (s *Server) ciRates(ctx context.Context) map[string]int {
+const rateScrapeBudget = 5 * time.Second
+
+// CiRates reports the remaining rate budget of each GitHub identity.
+func (s *Handlers) CiRates(ctx context.Context) map[string]int {
 	if s.deps.Identity == nil {
 		return nil
 	}
@@ -25,11 +25,11 @@ func (s *Server) ciRates(ctx context.Context) map[string]int {
 			continue
 		}
 		owners[owner] = struct{}{}
-		v := s.deps.Identity(ctx, repo)
-		if v.Remaining == nil {
+		name, remaining := s.deps.Identity(ctx, repo)
+		if remaining == nil {
 			continue
 		}
-		out[v.Name+" @"+owner] = *v.Remaining
+		out[name+" @"+owner] = *remaining
 	}
 	return out
 }

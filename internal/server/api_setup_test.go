@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 )
 
 func TestSetupWithoutProbeReportsNoSource(t *testing.T) {
@@ -18,7 +19,7 @@ func TestSetupWithoutProbeReportsNoSource(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
-	var body setupBody
+	var body api.SetupBody
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
@@ -36,6 +37,7 @@ func TestSetupReportsProbeWithoutCredential(t *testing.T) {
 			Rate: &github.RateStatus{Limit: 5000, Remaining: 4000, Reset: time.Unix(1700000000, 0).UTC()},
 		}
 	}
+	s.resyncAPI()
 	rec := do(s.Handler(), http.MethodGet, "/api/setup", nil)
 	var raw map[string]map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &raw); err != nil {

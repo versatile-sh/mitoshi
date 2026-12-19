@@ -1,4 +1,4 @@
-package server
+package api
 
 import (
 	"net/http"
@@ -7,13 +7,15 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
-type setupBody struct {
+// SetupBody is the body of the setup endpoint.
+type SetupBody struct {
 	GitHub github.Status `json:"github"`
 }
 
-func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
+// Setup serves the GitHub connection status.
+func (s *Handlers) Setup(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Auth != nil {
-		if _, ok := s.liveSession(r); !ok {
+		if _, ok := s.live(r); !ok {
 			httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 			return
 		}
@@ -22,5 +24,5 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	if s.deps.GitHub != nil {
 		st = s.deps.GitHub(r.Context())
 	}
-	httpx.WriteJSON(w, http.StatusOK, setupBody{GitHub: st})
+	httpx.WriteJSON(w, http.StatusOK, SetupBody{GitHub: st})
 }
