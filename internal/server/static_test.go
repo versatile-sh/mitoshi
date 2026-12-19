@@ -52,3 +52,20 @@ func TestStaticGzip(t *testing.T) {
 		t.Fatalf("unexpected body %q", out[:20])
 	}
 }
+
+func TestStaticContentTypes(t *testing.T) {
+	cases := map[string]string{
+		"app.js":           "text/javascript; charset=utf-8",
+		"font.woff2":       "font/woff2",
+		"hero.webp":        "image/webp",
+		"hero.avif":        "image/avif",
+		"photo.jpg":        "image/jpeg",
+		"site.webmanifest": "application/manifest+json; charset=utf-8",
+		"unknown.bin":      "application/octet-stream",
+	}
+	for name, want := range cases {
+		if got := contentType(name); got != want {
+			t.Errorf("%s: Content-Type = %q, want %q", name, got, want)
+		}
+	}
+}
