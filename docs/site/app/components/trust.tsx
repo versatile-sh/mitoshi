@@ -14,7 +14,7 @@ export function Trust() {
   const [id, setId] = useState<Id>('maya');
   const who = identities.find((i) => i.id === id) ?? identities[0];
   return (
-    <section id="enterprise" className="section" aria-labelledby="trust-title">
+    <section id="trust" className="section" aria-labelledby="trust-title">
       <div className="frame">
         <SectionHead id="trust-title" title={trust.title} lead={trust.lead} />
         <div className="trust">

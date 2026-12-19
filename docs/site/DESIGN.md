@@ -47,10 +47,13 @@ Persuade mode: one claim per section, proven by a screen the visitor can operate
 5. Add the sampler: the real diff of a workflow, and the step table before and after.
 6. Local or team: one toggle that can be linked by hash, with the four deploy methods and their prerequisites.
 7. Who can read a private run: two sample people, one allowed and one denied, and the four controls behind the answer.
-8. The agent: the full setup prompt with one copy button, the skill line, the MCP line, what to check afterwards.
-9. A comparison of the two setups, as a table.
-10. FAQ: native disclosures, each linkable.
-11. A closing call to action.
+8. Enterprise: six text groups (identity and access, audit and evidence, data and retention, supply chain, hardening, AI under the same rules) in a ruled grid, each ending in a link to the document that specifies it, then one note on what is not claimed. It reuses `SectionHead`, `button` and the wash section. No icons, no cards.
+9. The agent: the full setup prompt with one copy button, the skill line, the MCP line, what to check afterwards.
+10. A comparison of the two setups, as a table.
+11. FAQ: native disclosures, each linkable.
+12. A closing call to action.
+
+The Enterprise page of the docs (`docs/guide/19-enterprise.md`) is the reviewer's version of the same section: every claim there names the repository document that specifies it.
 
 ## Rules the screens follow
 
@@ -68,6 +71,7 @@ The landing page states what is verifiable and labels estimates. It does not sta
 - Run cost is an estimate at list price unless `cost.prices` is set.
 - The even-split saving is a modeled opportunity with its assumptions one click away.
 - No release is published yet, so supply-chain wording is in the future tense and the install note says the installer builds from source.
+- Enterprise wording stays factual: no certification, no SLSA level and no compliance badge is claimed (the homologation checklist says approval is pending), and the audit chain is described as tamper-evident only.
 - Self-hosting means no upload to a vendor-hosted Mitoshi service; GitHub, identity providers and AI clients have their own data flows.
 
 ## What the page does not do

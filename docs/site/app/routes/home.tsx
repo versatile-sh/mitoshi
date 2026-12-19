@@ -10,6 +10,7 @@ import { How } from '@/components/how';
 import { Hotplug } from '@/components/hotplug';
 import { Setup } from '@/components/setup';
 import { Trust } from '@/components/trust';
+import { Enterprise } from '@/components/enterprise';
 import { Agent } from '@/components/agent';
 import { Compare } from '@/components/compare';
 import { Faq } from '@/components/faq';
@@ -33,6 +34,7 @@ export default function Home() {
         <Hotplug />
         <Setup />
         <Trust />
+        <Enterprise />
         <Agent />
         <Compare />
         <Faq />

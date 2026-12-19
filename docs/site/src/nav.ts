@@ -61,6 +61,7 @@ export const groups: Group[] = [
     id: 'security',
     title: 'Security',
     entries: [
+      { slug: 'enterprise', source: 'docs/guide/19-enterprise.md', title: 'Mitoshi for enterprise', description: 'Identity, access, audit, retention, supply chain and deployment controls of the team server, each with where it is specified, and what is not claimed.' },
       { slug: 'security-and-verification', source: 'docs/guide/12-security-and-verification.md', description: 'What Mitoshi reads and stores, how releases are verified and where to report a vulnerability.' },
       { slug: 'auth-and-access', source: 'docs/guide/07-auth-and-access.md', description: 'How sign-in, single sign-on and repository access work in the team server.' },
       { slug: 'authorization-model', source: 'docs/AUTHZ.md', description: 'Who may see which repository in the team server, how the policy is checked and the bypasses it blocks.' },
@@ -112,6 +113,7 @@ export const docRoutes = {
   securityModel: '/docs/security/security-model',
   authModel: '/docs/security/authorization-model',
   governance: '/docs/security/governance',
+  enterprise: '/docs/security/enterprise',
   verify: '/docs/security/verify-a-release',
   mcp: '/docs/guides/cli-tui-mcp#mcp',
   tui: '/docs/guides/terminal-dashboard',
@@ -123,5 +125,6 @@ export const docRoutes = {
   troubleshooting: '/docs/start/troubleshooting',
   concepts: '/docs/concepts/concepts',
   agents: '/docs/agents/agents-and-mcp',
+  assistant: '/docs/agents/ai-assistant',
   releases: '/docs/releases/releases',
 } as const;
