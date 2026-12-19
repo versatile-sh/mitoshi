@@ -4,7 +4,7 @@ The list below was built statically; the manual `ci` workflow is the measurement
 
 ## What is in place
 
-- `index.html`: a static boot screen inside `#root` (painted with the stylesheet, before any script runs; React replaces it), `lang`, `viewport`, `description`, light and dark `theme-color`, `color-scheme`, `robots: noindex` (a local tool, never indexed), preload of the two fonts used above the fold (`font-display: swap` in `tokens.css`).
+- `index.html`: a static boot screen inside `#root` (painted with the stylesheet, before any script runs; React replaces it). The wordmark is sized (`--text-splash`) to be the largest text of the first screen, so the Largest Contentful Paint is the boot screen itself and never waits for the data behind the first real render, `lang`, `viewport`, `description`, light and dark `theme-color`, `color-scheme`, `robots: noindex` (a local tool, never indexed), preload of the two fonts used above the fold (`font-display: swap` in `tokens.css`).
 - One render-blocking stylesheet (the entry bundle); route chunks load lazily.
 - Static serving (`internal/server/static.go`): hashed `assets/*` get `Cache-Control: public, max-age=31536000, immutable`; fonts `max-age=31536000, immutable`; `index.html` and `theme.js` `no-cache`; every text asset is gzip-compressed once and cached in memory, with `ETag` and `Vary: Accept-Encoding`.
 - Polling pauses while the tab is hidden (`skipPollingIfUnfocused`, the 1 s clock, the refresh timer).
