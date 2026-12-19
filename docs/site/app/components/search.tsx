@@ -1,30 +1,15 @@
-'use client';
-import {
-  SearchDialog,
-  SearchDialogClose,
-  SearchDialogContent,
-  SearchDialogHeader,
-  SearchDialogIcon,
-  SearchDialogInput,
-  SearchDialogList,
-  SearchDialogOverlay,
-  type SharedProps,
-} from 'fumadocs-ui/components/dialog/search';
-import { useStaticSearch } from 'fumadocs-core/search/client';
+import { lazy, Suspense, useState } from 'react';
+import type { SharedProps } from 'fumadocs-ui/components/dialog/search';
 
-export default function DefaultSearchDialog(props: SharedProps) {
-  const search = useStaticSearch({});
-  return (
-    <SearchDialog {...search} {...props}>
-      <SearchDialogOverlay />
-      <SearchDialogContent>
-        <SearchDialogHeader>
-          <SearchDialogIcon />
-          <SearchDialogInput />
-          <SearchDialogClose />
-        </SearchDialogHeader>
-        <SearchDialogList />
-      </SearchDialogContent>
-    </SearchDialog>
-  );
+const Dialog = lazy(() => import('./search-dialog'));
+
+/** The search dialog: its code and the search index load on the first open, not with the page. */
+export default function SearchDialog(props: SharedProps) {
+  const [armed, setArmed] = useState(false);
+  if (props.open && !armed) setArmed(true);
+  return armed ? (
+    <Suspense fallback={null}>
+      <Dialog {...props} />
+    </Suspense>
+  ) : null;
 }
