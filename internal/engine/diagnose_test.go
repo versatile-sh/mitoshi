@@ -3,13 +3,16 @@ package engine_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
 const goFailLog = "2024-01-01T00:00:00.0000000Z ##[group]Run go test ./...\n" +
@@ -191,5 +194,54 @@ func TestFirstSeenRunFromCachedHistory(t *testing.T) {
 	got := viewWith(t, e, failedRun(1, model.ConclusionFailure))
 	if got == nil || len(got.Failures) == 0 || got.Failures[0].FirstSeenRun != 3 {
 		t.Fatalf("diagnosis = %+v", got)
+	}
+}
+
+func TestQuarantinedFailuresAreMarkedAndRaiseNoFindings(t *testing.T) {
+	t.Parallel()
+	st, err := store.Open("memory")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = st.Close() })
+	q := st.(model.QuarantineStore)
+	run := failedRun(1, model.ConclusionFailure)
+	e := engine.New(&diagFake{}, nil)
+	e.Store = st
+	e.Detectors = detect.All()
+	findings := func() []string {
+		v, err := e.View(context.Background(), run)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []string
+		for _, f := range v.Analysis.Findings {
+			ids = append(ids, f.Detector)
+		}
+		return ids
+	}
+	if got := findings(); !slices.Contains(got, "FAIL001") {
+		t.Fatalf("before the quarantine the failing test must raise FAIL001, got %v", got)
+	}
+	if _, err := q.PutQuarantine(context.Background(), model.QuarantineEntry{Repo: "o/r", Suite: "pay", Name: "TestPay", Actor: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := findings(); slices.Contains(got, "FAIL001") || slices.Contains(got, "FAIL007") {
+		t.Fatalf("a quarantined failure must not raise a finding, got %v", got)
+	}
+	cap := &captureDetector{}
+	e.Detectors = []model.Detector{cap}
+	if _, err := e.View(context.Background(), run); err != nil {
+		t.Fatal(err)
+	}
+	if cap.got == nil || len(cap.got.Failures) == 0 || !cap.got.Failures[0].Quarantined {
+		t.Fatalf("the diagnosis must still list the failure, marked: %+v", cap.got)
+	}
+	if _, err := q.DeleteQuarantine(context.Background(), "o/r", "pay", "TestPay"); err != nil {
+		t.Fatal(err)
+	}
+	e.Detectors = detect.All()
+	if got := findings(); !slices.Contains(got, "FAIL001") {
+		t.Fatalf("after lifting the quarantine FAIL001 must return, got %v", got)
 	}
 }
