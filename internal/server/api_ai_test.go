@@ -44,6 +44,7 @@ func TestAIEndpointsAreHiddenFromNonAdmins(t *testing.T) {
 	t.Parallel()
 	f, c := govViewer(t)
 	f.srv.opt.AI = core.AIOptions{Operator: aiOperator(t), Store: aipolicy.NewMemoryStore()}
+	f.srv.resyncAPI()
 	if code, _ := doBody(f.h, http.MethodGet, "/api/admin/ai", "", govWrite(c, "")); code != http.StatusNotFound {
 		t.Fatalf("viewer GET = %d", code)
 	}
@@ -62,6 +63,7 @@ func TestAISettingWriteIsVersionedValidatedAndAudited(t *testing.T) {
 	t.Parallel()
 	f, c := govAdmin(t)
 	f.srv.opt.AI = core.AIOptions{Operator: aiOperator(t), Store: aipolicy.NewMemoryStore()}
+	f.srv.resyncAPI()
 	w := govWrite(c, govOrigin)
 
 	code, body := doBody(f.h, http.MethodGet, "/api/admin/ai", "", w)
@@ -99,6 +101,7 @@ func TestAISettingWriteFailsClosedWithoutAudit(t *testing.T) {
 	t.Parallel()
 	f, c := govAdmin(t)
 	f.srv.opt.AI = core.AIOptions{Operator: aiOperator(t), Store: aipolicy.NewMemoryStore()}
+	f.srv.resyncAPI()
 	f.st.auditErr = errors.New("audit store down")
 	w := govWrite(c, govOrigin)
 	if code, _ := doBody(f.h, http.MethodPut, "/api/admin/ai", aiBody(0, nil), w); code != http.StatusInternalServerError {

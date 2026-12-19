@@ -10,23 +10,24 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 )
 
 func TestDetectorCatalogIsDescribed(t *testing.T) {
 	t.Parallel()
 	tunable := detect.Tunables()
 	for _, d := range detect.Catalog() {
-		info, ok := detectorCatalog[d.ID()]
+		info, ok := api.DetectorCatalog[d.ID()]
 		if !ok {
 			t.Errorf("detector %s has no entry in the alerting catalog", d.ID())
 			continue
 		}
-		if info.title == "" || info.summary == "" || info.category == "" {
+		if info.Title == "" || info.Summary == "" || info.Category == "" {
 			t.Errorf("detector %s has an incomplete entry", d.ID())
 		}
-		keys := make([]string, 0, len(info.params))
-		for _, p := range info.params {
-			keys = append(keys, p.key)
+		keys := make([]string, 0, len(info.Params))
+		for _, p := range info.Params {
+			keys = append(keys, p.Key)
 		}
 		slices.Sort(keys)
 		if !slices.Equal(keys, tunable[d.ID()]) {
@@ -58,19 +59,19 @@ func TestAlertingReportsConfig(t *testing.T) {
 			t.Fatalf("response leaks %q", leak)
 		}
 	}
-	var out alertingView
+	var out api.AlertingView
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
 	}
 	if out.ConfigFile != "mitoshi.yaml" || out.Sampler {
 		t.Fatalf("file %q sampler %v", out.ConfigFile, out.Sampler)
 	}
-	byID := map[string]alertDetector{}
+	byID := map[string]api.AlertDetector{}
 	for _, d := range out.Detectors {
 		byID[d.ID] = d
 	}
 	par1 := byID["PAR001"]
-	if par1.Category != catSharding || par1.State != "active" || len(par1.Params) != 2 || !par1.Params[0].Overridden || par1.Params[0].Value != 2 || par1.Params[0].Default != 1.25 {
+	if par1.Category != api.CatSharding || par1.State != "active" || len(par1.Params) != 2 || !par1.Params[0].Overridden || par1.Params[0].Value != 2 || par1.Params[0].Default != 1.25 {
 		t.Fatalf("PAR001 = %+v", par1)
 	}
 	if !strings.Contains(par1.YAML, "PAR001: { ratio: 2, gap_s: 30 }") || par1.DisableYAML != "disable: [PAR001]" {
@@ -97,7 +98,7 @@ func TestAlertingWithoutConfigListsTheCatalog(t *testing.T) {
 	t.Parallel()
 	s := newTestServer(t, newFakeHub(), nil, Options{IngestToken: "x"})
 	rec := do(s.Handler(), http.MethodGet, "/api/alerting", nil)
-	var out alertingView
+	var out api.AlertingView
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%d %v", rec.Code, err)
 	}

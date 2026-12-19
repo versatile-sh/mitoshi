@@ -71,6 +71,7 @@ func newAssistantFixture(t *testing.T, role string, turns ...fake.Turn) *assista
 	a := &assistantFixture{bindingFixture: f, cookie: login(t, f.authFixture, f.h), chats: conv.NewMemory(), prov: fake.New("anthropic", turns...)}
 	op := aiOperator(t)
 	f.srv.opt.AI = core.AIOptions{Operator: op, Store: aipolicy.NewMemoryStore(), Providers: provider.NewSet(a.prov), Chats: a.chats}
+	f.srv.resyncAPI()
 	set := aipolicy.Setting{Enabled: true, Provider: "anthropic", Model: "claude-opus-5-5", Classes: []aipolicy.Class{aipolicy.ClassRunMetadata}}
 	if _, err := f.srv.opt.AI.Store.Put(context.Background(), "o", 0, set.Normalized(), func(s aipolicy.Setting) string { return httpx.DigestOf(s) }, nil); err != nil {
 		t.Fatal(err)
@@ -229,6 +230,7 @@ func TestAssistantRateLimitsAndCapsActiveTurns(t *testing.T) {
 	t.Parallel()
 	a := newAssistantFixture(t, "maintainer")
 	a.srv.opt.AI.Operator.Limits.RequestsPerMinute = 1
+	a.srv.resyncAPI()
 	sawLimit := false
 	for range 4 {
 		if code, _, _ := a.chat(newChat); code == http.StatusTooManyRequests {

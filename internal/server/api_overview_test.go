@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 )
@@ -32,7 +33,7 @@ func TestBuildCard(t *testing.T) {
 		run(3, model.StatusCompleted, model.ConclusionFailure, "feat", 5*time.Hour, 10),
 		run(2, model.StatusCompleted, model.ConclusionSuccess, "main", 10*24*time.Hour, 40),
 	}
-	c := buildCard("o/r", "github", memo.RepoMeta{DefaultBranch: "main", OpenPRs: 4}, runs, now)
+	c := api.BuildCard("o/r", "github", memo.RepoMeta{DefaultBranch: "main", OpenPRs: 4}, runs, now)
 	if c.Running != 1 || c.Queued != 1 || c.OpenPRs != 4 || c.DefaultBranch != "main" || c.Provider != "github" {
 		t.Fatalf("counts = %+v", c)
 	}
@@ -67,11 +68,11 @@ func TestBuildCardTrendAndUnknown(t *testing.T) {
 			CreatedAt: now.Add(-time.Duration(i+1) * time.Minute), DurationS: dur,
 		})
 	}
-	c := buildCard("o/r", "github", memo.RepoMeta{}, runs, now)
+	c := api.BuildCard("o/r", "github", memo.RepoMeta{}, runs, now)
 	if !ptrEq(c.P50TrendPct, 25) || c.Health != model.HealthOK || len(c.Sparkline) != 20 {
 		t.Fatalf("trend = %v health = %s spark = %d", c.P50TrendPct, c.Health, len(c.Sparkline))
 	}
-	empty := buildCard("local/x", "local", memo.RepoMeta{}, nil, now)
+	empty := api.BuildCard("local/x", "local", memo.RepoMeta{}, nil, now)
 	if empty.Health != model.HealthUnknown || empty.SuccessRate7d != nil || empty.P50DurationS != nil || empty.Sparkline == nil || empty.LastRun != nil {
 		t.Fatalf("empty = %+v", empty)
 	}

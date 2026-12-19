@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -49,14 +50,14 @@ func writeEvent(w http.ResponseWriter, ev model.Event) error {
 func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo := q.Get("repo")
-	if !s.authorize(w, r, repo, ActionReadRuns, ActionReadSamples, ActionReadAnalysis) {
+	if !s.api.Authorize(w, r, repo, ActionReadRuns, ActionReadSamples, ActionReadAnalysis) {
 		return
 	}
 	var id int64
 	var attempt int
 	if q.Has("id") {
 		var ok bool
-		if _, id, attempt, ok = runParams(w, r, httpx.PlainFail); !ok {
+		if _, id, attempt, ok = api.RunParams(w, r, httpx.PlainFail); !ok {
 			return
 		}
 	}
