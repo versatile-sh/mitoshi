@@ -140,6 +140,11 @@ func (f *Flow) SetupURL() string {
 	return strings.TrimRight(f.opt.Config.PublicURL, "/") + "/setup?token=" + url.QueryEscape(f.token)
 }
 
+// LocalURL is the setup URL on the address the server listens on, for an operator who has no proxy yet.
+func (f *Flow) LocalURL(scheme, addr string) string {
+	return scheme + "://" + addr + "/setup?token=" + url.QueryEscape(f.token)
+}
+
 // Expires is when the token stops working.
 func (f *Flow) Expires() time.Time { return f.expires }
 

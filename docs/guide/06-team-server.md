@@ -1,6 +1,6 @@
 # Team server
 
-`mitoshi server --config config.yaml` (or `.json`) runs one shared instance. The fastest start is [simple mode](20-quick-start-team.md#the-short-way-simple-mode): `public_url`, `org` and `mitoshi server --setup`. It receives GitHub webhooks, acts as a read-only GitHub App, keeps history in storage, signs people in, checks access per repository and appends every sign-in and administrative action to an audit log. Samplers push to it with the job's own OIDC token, so no shared secret sits in a workflow.
+`mitoshi server --config config.yaml` (or `.json`) runs one shared instance. The fastest start is [simple mode](20-quick-start-team.md#the-short-way-simple-mode): `public_url`, `org` and `mitoshi server --config <file> --setup`. It receives GitHub webhooks, acts as a read-only GitHub App, keeps history in storage, signs people in, checks access per repository and appends every sign-in and administrative action to an audit log. Samplers push to it with the job's own OIDC token, so no shared secret sits in a workflow.
 
 The full reference with every command is [DEPLOY.md](../DEPLOY.md). This page is the short path.
 
@@ -71,7 +71,7 @@ Every delivery is checked by HMAC.
 
 | Target | How |
 |---|---|
-| Docker Compose | In `deploy/compose`, fill `server.env`, `postgres.env`, `server.json` and `github-app.pem`, then `docker compose up -d`. It binds `127.0.0.1`; put a TLS proxy in front |
+| Docker Compose | In `deploy/compose`, copy `.env.example` to `.env` and fill it, then fill `server.json` and `github-app.pem`, then `docker compose up -d`. It binds `127.0.0.1`; put a TLS proxy in front |
 | Helm | `helm install mitoshi deploy/helm/mitoshi -f my-values.yaml`. Secrets are referenced by name only (`secrets.envSecretName`, `secrets.privateKeySecretName`) |
 | systemd | Binary at `/usr/local/bin/mitoshi`, config in `/etc/mitoshi/`, unit `deploy/systemd/mitoshi.service` |
 

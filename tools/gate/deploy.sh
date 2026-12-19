@@ -10,7 +10,12 @@ skipped=()
 if have helm; then
   helm lint deploy/helm/mitoshi
   helm template check deploy/helm/mitoshi >/dev/null
-  helm template check deploy/helm/mitoshi --set networkPolicy.postgres.podSelector=null --set 'networkPolicy.postgres.cidrs={10.0.0.0/24}' --set replicaCount=2 --set podDisruptionBudget.enabled=true >/dev/null
+  if helm template check deploy/helm/mitoshi | grep -q 'kind: ServiceMonitor'; then
+    echo 'deploy gate: ServiceMonitor must be off by default' >&2
+    exit 1
+  fi
+  helm template check deploy/helm/mitoshi --set metrics.serviceMonitor.enabled=true | grep -q 'kind: ServiceMonitor'
+  helm template check deploy/helm/mitoshi --set networkPolicy.postgres.podSelector=null --set 'networkPolicy.postgres.cidrs={10.0.0.0/24}' --set replicaCount=2 --set ha.enabled=true --set ha.leaderElection=true --set podDisruptionBudget.enabled=true >/dev/null
 else
   skipped+=(helm)
 fi
