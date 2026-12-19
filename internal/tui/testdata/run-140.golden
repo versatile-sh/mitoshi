@@ -47,7 +47,7 @@ elapsed 31m27s  eta done  ██████████████████
   portability (windows-latest)      4 jobs  ratio 2.70x  max 13m42s  mean 5m05s  imbalanced
   race                              6 jobs  ratio 1.20x  max 5m17s  mean 4m23s  balanced
   test-shard                        4 jobs  ratio 1.14x  max 5m55s  mean 5m13s  balanced
-── findings (13) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+── findings (14) ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 > HIGH Shard imbalance: slowest job is 2.16x the group mean                                siblings mean 845 s                 save 16m2…
   HIGH Shard imbalance: slowest job is 2.70x the group mean                                siblings mean 305 s                 save 8m37s
 
