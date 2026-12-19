@@ -213,3 +213,25 @@ func TestWebhookHealthCountsDeliveriesPerRepository(t *testing.T) {
 		t.Fatalf("view = %v", doc)
 	}
 }
+
+func TestMCPWebhookHealthReadsOnlyReadableRepositories(t *testing.T) {
+	t.Parallel()
+	seen := time.Unix(1700000000, 0)
+	hub := &hookHub{fakeHub: newFakeHub(), sources: []live.SourceInfo{
+		{Repo: "o/r", Source: live.SourceWebhook, LastDelivery: seen},
+		{Repo: "other/x", Source: live.SourcePolling},
+	}}
+	s := New(Deps{Hub: hub, Store: &fakeStore{}, UI: testUI, Now: func() time.Time { return seen }}, Options{Mode: core.ModeLocal, IngestToken: "tok", Repos: []string{"o/*"}})
+	h := s.Handler()
+	text, isErr := toolText(t, mcpPostReq(h, mcpCall("get_webhook_health", `{}`), withToken))
+	if isErr || !strings.Contains(text, `"repo":"o/r"`) || strings.Contains(text, "other/x") || !strings.Contains(text, `"status":"healthy"`) {
+		t.Fatalf("all = %s", text)
+	}
+	text, isErr = toolText(t, mcpPostReq(h, mcpCall("get_webhook_health", `{"repo":"o/r"}`), withToken))
+	if isErr || !strings.Contains(text, `"repo":"o/r"`) {
+		t.Fatalf("one = %s", text)
+	}
+	if text, isErr = toolText(t, mcpPostReq(h, mcpCall("get_webhook_health", `{"repo":"other/x"}`), withToken)); !isErr || !strings.Contains(text, "not found") {
+		t.Fatalf("denied = %s", text)
+	}
+}

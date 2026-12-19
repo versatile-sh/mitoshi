@@ -13,6 +13,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/hookhealth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -29,6 +30,7 @@ type Config struct {
 	Repos          httpx.Allowlist
 	Limiter        *httpx.Limiter
 	Store          state.MCPSessions
+	Health         *hookhealth.Tracker
 	Log            *slog.Logger
 	Now            func() time.Time
 }
@@ -55,6 +57,7 @@ type Handlers struct {
 	limiter  *httpx.Limiter
 	log      *slog.Logger
 	now      func() time.Time
+	health   *hookhealth.Tracker
 	clients  *Registry
 	store    *sessions
 }
@@ -69,6 +72,7 @@ func New(cfg Config) *Handlers {
 		limiter: cfg.Limiter,
 		log:     cfg.Log,
 		now:     cfg.Now,
+		health:  cfg.Health,
 		clients: NewRegistry(cfg.Now),
 		store:   newSessions(cfg.Store, cfg.Now, cfg.Log),
 	}

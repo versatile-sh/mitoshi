@@ -28,6 +28,9 @@ POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/integrations
+GET /api/integrations/webhooks
+POST /api/integrations/webhooks/setup
+POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
@@ -72,6 +75,9 @@ POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/integrations
+GET /api/integrations/webhooks
+POST /api/integrations/webhooks/setup
+POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
@@ -134,6 +140,9 @@ POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/integrations
+GET /api/integrations/webhooks
+POST /api/integrations/webhooks/setup
+POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
@@ -197,6 +206,9 @@ POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/integrations
+GET /api/integrations/webhooks
+POST /api/integrations/webhooks/setup
+POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
@@ -261,6 +273,9 @@ POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/integrations
+GET /api/integrations/webhooks
+POST /api/integrations/webhooks/setup
+POST /api/integrations/webhooks/verify
 POST /api/mcp/report
 GET /api/me/preferences
 PUT /api/me/preferences
