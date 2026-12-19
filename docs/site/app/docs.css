@@ -58,6 +58,7 @@
   z-index: 30;
   grid-area: header;
   grid-column: 1 / -1;
+  contain: inline-size;
 }
 #nd-sidebar [data-id$='viewport'] {
   padding-inline: var(--gutter) var(--space-3);
@@ -85,6 +86,9 @@ article h3 {
   letter-spacing: var(--tracking-snug);
 }
 article h1 {
+  font-weight: 700;
+}
+article :is(h2, h3) button {
   font-weight: 700;
 }
 article table {
