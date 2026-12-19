@@ -25,6 +25,7 @@ var detectorNames = map[string]string{
 	"PAR004":  "Dominant step",
 	"PAR005":  "Duplicate work",
 	"PAR006":  "Queue wait",
+	"QUE001":  "Queue wait p95",
 	"SET001":  "Setup overhead",
 	"CAC001":  "Cache cost",
 	"RES001":  "Underused runner",
@@ -52,6 +53,8 @@ var extraDefaults = map[string]float64{
 	"RES001.min_job_s":   120,
 	"RES001.cpu_avg_pct": 25,
 	"RES001.min_cores":   4,
+	"QUE001.p95_s":       queueP95DefaultS,
+	"QUE001.min_jobs":    queueMinJobs,
 	"SET001.min_job_s":   60,
 	"SET001.share":       0.25,
 }

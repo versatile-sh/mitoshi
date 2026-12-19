@@ -15,7 +15,7 @@ import (
 // All returns every built-in detector in a stable order.
 func All() []model.Detector {
 	return append([]model.Detector{
-		shardImbalance{}, criticalPath{}, dominantStep{}, duplicateWork{}, queueWait{},
+		shardImbalance{}, criticalPath{}, dominantStep{}, duplicateWork{}, queueWait{}, queueP95{},
 		setupOverhead{}, cacheCost{},
 		underusedRunner{}, cpuSaturation{}, memoryPressure{}, ioBound{},
 		timeoutProximity{}, regression{}, cost{},
