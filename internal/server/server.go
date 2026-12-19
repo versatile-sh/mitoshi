@@ -47,6 +47,7 @@ type Deps struct {
 	Logger        *slog.Logger
 	RateRemaining func() int
 	Export        *export.Exporter
+	Branches      *model.BranchBook
 	LocalStore    model.Store
 	ExtraRepos    func() []string
 	PRs           model.PRSource
@@ -158,6 +159,7 @@ func New(deps Deps, opt Options) *Server {
 	s.settings = newSettingsCtl(deps.Settings, s.now)
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.ciRates(context.Background()) })
+		deps.Export.SetInFlight(s.inFlight)
 	}
 	if opt.Retention != nil {
 		opt.Retention.audit = s.audit
@@ -195,6 +197,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/setup", s.handleSetup)
 	mux.HandleFunc("GET /api/logs", s.handleLogSearch)
 	mux.HandleFunc("GET /api/findings", s.handleFindings)
+	mux.HandleFunc("GET /api/stats", s.handleStats)
 	mux.HandleFunc("GET /api/prs", s.handlePRs)
 	mux.HandleFunc("GET /api/pr", s.handlePR)
 	mux.HandleFunc("GET /api/run/graph", s.handleGraph)

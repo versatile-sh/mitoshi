@@ -409,7 +409,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		identity = teamIdentity(cfg.GitHub.AppID, src.rate)
 	}
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Logger: log, ExtraRepos: hub.Repos,
+		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos,
 		PRs: src, Workflows: src, Settings: hooks, Identity: identity,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
@@ -420,6 +420,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	say(stdout, "mitoshi server listening on", ln.Addr().String())
 	go func() { _ = poller.Run(ctx) }()
 	go hub.Run(ctx)
+	go srv.LearnDefaultBranches(ctx)
 	follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
 		c, err := src.apiClient(ctx)
 		if err != nil {

@@ -165,11 +165,13 @@ Opt-in export of CI data to Prometheus and OTLP collectors; off unless declared.
 | `otlp.traces`, `otlp.metrics` | signals to send, default `true`, at least one |
 | `otlp.batch` | runs per traces request, 1 to 1000, default 64 |
 | `otlp.flush_s` | partial batch wait, 1 to 3600, default 15 |
+| `grafana_url` | address of the Grafana dashboard (for example the imported `mitoshi-ci-fleet`); the portal shows `Open in Grafana` with the filters of the page when an export is on. An `http` or `https` URL without credentials, at most 512 characters. Not a secret and sends nothing |
 
 ```yaml
 exports:
   prometheus: { enabled: true }
   otlp: { endpoint_env: MITOSHI_OTLP_ENDPOINT, headers_env: MITOSHI_OTLP_HEADERS }
+  grafana_url: https://grafana.example.com/d/mitoshi-ci-fleet
 ```
 
 ## repos and polling

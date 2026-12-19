@@ -1,0 +1,643 @@
+{
+  "apiVersion": 1,
+  "groups": [
+    {
+      "orgId": 1,
+      "name": "mitoshi-ci",
+      "folder": "Mitoshi",
+      "interval": "1m",
+      "rules": [
+        {
+          "uid": "mitoshi-default-branch-failure-rate",
+          "title": "Mitoshi: default branch failure rate above 30%",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "${MITOSHI_PROMETHEUS_UID}",
+              "model": {
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "${MITOSHI_PROMETHEUS_UID}"
+                },
+                "expr": "(sum by (org, repo) (increase(mitoshi_ci_runs_total{ref_class=\"default\",conclusion=~\"failure|timed_out\"}[1h])) or sum by (org, repo) (increase(mitoshi_ci_runs_total{ref_class=\"default\"}[1h])) * 0) / sum by (org, repo) (increase(mitoshi_ci_runs_total{ref_class=\"default\"}[1h]))",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                },
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "C",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.3
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "C"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    },
+                    "type": "query"
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "15m",
+          "isPaused": false,
+          "labels": {
+            "severity": "warning",
+            "team": "ci",
+            "source": "mitoshi"
+          },
+          "annotations": {
+            "summary": "{{ $labels.org }}/{{ $labels.repo }}: more than 30% of default branch runs failed in the last hour",
+            "description": "Failed and timed out runs of the default branch over all its completed runs, one alert per repository. Pull request runs are not counted. Setup: set the environment variable MITOSHI_PROMETHEUS_UID to the uid of your Prometheus data source before Grafana loads this file; file provisioning expands it in datasourceUid. Create the folder named in the group, or change it. Alert queries cannot use dashboard variables, so the label matchers here are fixed: narrow them by org or repo if you need to."
+          }
+        },
+        {
+          "uid": "mitoshi-default-branch-red",
+          "title": "Mitoshi: default branch red for more than 1 hour",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "${MITOSHI_PROMETHEUS_UID}",
+              "model": {
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "${MITOSHI_PROMETHEUS_UID}"
+                },
+                "expr": "max by (org, repo, workflow) (mitoshi_ci_default_branch_red)",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                },
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "C",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0.5
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "C"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    },
+                    "type": "query"
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "1h",
+          "isPaused": false,
+          "labels": {
+            "severity": "critical",
+            "team": "ci",
+            "source": "mitoshi"
+          },
+          "annotations": {
+            "summary": "{{ $labels.org }}/{{ $labels.repo }} {{ $labels.workflow }} has been red on the default branch for over an hour",
+            "description": "mitoshi_ci_default_branch_red is 1 while the latest settled default branch run of a workflow failed and 0 once a run passes. The alert resolves by itself on the next green run."
+          }
+        },
+        {
+          "uid": "mitoshi-run-duration-regression",
+          "title": "Mitoshi: p95 run duration 50% above last week",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 86400,
+                "to": 0
+              },
+              "datasourceUid": "${MITOSHI_PROMETHEUS_UID}",
+              "model": {
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "${MITOSHI_PROMETHEUS_UID}"
+                },
+                "expr": "histogram_quantile(0.95, sum by (le, org, repo, workflow) (increase(mitoshi_ci_run_duration_seconds_bucket[1d]))) / histogram_quantile(0.95, sum by (le, org, repo, workflow) (increase(mitoshi_ci_run_duration_seconds_bucket[1d] offset 1w)))",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 86400,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                },
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 86400,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "C",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        1.5
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "C"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    },
+                    "type": "query"
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "30m",
+          "isPaused": false,
+          "labels": {
+            "severity": "warning",
+            "team": "ci",
+            "source": "mitoshi"
+          },
+          "annotations": {
+            "summary": "{{ $labels.org }}/{{ $labels.repo }} {{ $labels.workflow }}: p95 run duration is over 1.5 times its value a week ago",
+            "description": "p95 run duration of the last day divided by the p95 of the same day one week earlier. A workflow with no runs in either window has no value and stays quiet."
+          }
+        },
+        {
+          "uid": "mitoshi-queue-p95",
+          "title": "Mitoshi: queue p95 above 5 minutes",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "${MITOSHI_PROMETHEUS_UID}",
+              "model": {
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "${MITOSHI_PROMETHEUS_UID}"
+                },
+                "expr": "histogram_quantile(0.95, sum by (le, org, repo) (increase(mitoshi_ci_run_queue_seconds_bucket[15m])))",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                },
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "C",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        300
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "C"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    },
+                    "type": "query"
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "15m",
+          "isPaused": false,
+          "labels": {
+            "severity": "warning",
+            "team": "ci",
+            "source": "mitoshi"
+          },
+          "annotations": {
+            "summary": "{{ $labels.org }}/{{ $labels.repo }}: runs wait over 5 minutes for a runner at p95",
+            "description": "Seconds between a run being created and its first job starting, p95 over the last 15 minutes. Look at the runs in flight panel for a capacity shortfall."
+          }
+        },
+        {
+          "uid": "mitoshi-series-dropped",
+          "title": "Mitoshi: export series cap reached",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "${MITOSHI_PROMETHEUS_UID}",
+              "model": {
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "${MITOSHI_PROMETHEUS_UID}"
+                },
+                "expr": "sum(increase(mitoshi_ci_series_dropped_total[15m]))",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                },
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 900,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "C",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        0
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "C"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    },
+                    "type": "query"
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "OK",
+          "execErrState": "Error",
+          "for": "5m",
+          "isPaused": false,
+          "labels": {
+            "severity": "warning",
+            "team": "ci",
+            "source": "mitoshi"
+          },
+          "annotations": {
+            "summary": "Mitoshi refused new export series because the 10000 series cap was reached",
+            "description": "mitoshi_ci_series_dropped_total grew in the last 15 minutes. Runs, jobs or runners of a repository are missing from the charts until the cap is raised or repositories are unfollowed."
+          }
+        },
+        {
+          "uid": "mitoshi-export-stale",
+          "title": "Mitoshi: no run exported for 24 hours",
+          "condition": "C",
+          "data": [
+            {
+              "refId": "A",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "${MITOSHI_PROMETHEUS_UID}",
+              "model": {
+                "datasource": {
+                  "type": "prometheus",
+                  "uid": "${MITOSHI_PROMETHEUS_UID}"
+                },
+                "expr": "time() - max(mitoshi_ci_last_run_timestamp_seconds)",
+                "instant": true,
+                "range": false,
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "refId": "A"
+              }
+            },
+            {
+              "refId": "B",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "reduce",
+                "expression": "A",
+                "reducer": "last",
+                "settings": {
+                  "mode": "dropNN"
+                },
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "B",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200
+              }
+            },
+            {
+              "refId": "C",
+              "relativeTimeRange": {
+                "from": 3600,
+                "to": 0
+              },
+              "datasourceUid": "__expr__",
+              "model": {
+                "type": "threshold",
+                "expression": "B",
+                "datasource": {
+                  "type": "__expr__",
+                  "uid": "__expr__"
+                },
+                "refId": "C",
+                "intervalMs": 1000,
+                "maxDataPoints": 43200,
+                "conditions": [
+                  {
+                    "evaluator": {
+                      "type": "gt",
+                      "params": [
+                        86400
+                      ]
+                    },
+                    "operator": {
+                      "type": "and"
+                    },
+                    "query": {
+                      "params": [
+                        "C"
+                      ]
+                    },
+                    "reducer": {
+                      "type": "last",
+                      "params": []
+                    },
+                    "type": "query"
+                  }
+                ]
+              }
+            }
+          ],
+          "noDataState": "Alerting",
+          "execErrState": "Error",
+          "for": "5m",
+          "isPaused": false,
+          "labels": {
+            "severity": "warning",
+            "team": "ci",
+            "source": "mitoshi"
+          },
+          "annotations": {
+            "summary": "Mitoshi has exported no completed run for a day",
+            "description": "Seconds since the latest run completion Mitoshi exported. When the series is absent, Mitoshi has exported no run since it started, or Prometheus cannot reach it, so no data counts as alerting here. Lower the threshold for fleets that run less than daily."
+          }
+        }
+      ]
+    }
+  ]
+}

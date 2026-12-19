@@ -1,10 +1,11 @@
+import { setCompare, useCompare } from '../../app/compare'
 import { useConfig } from '../../app/config'
 import { href, repoTabs, type RepoTab } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
 import { readsVariables, repoVariableKeys, VariablesBar } from '../../shell/VariablesBar'
-import { Badge, Icon, LinkButton, RouteLink, StatusIcon } from '../../ui'
+import { Badge, Icon, LinkButton, RouteLink, StatusIcon, Switch } from '../../ui'
 import { useOverview } from '../overview/api'
 import { HealthDot, healthText } from '../overview/RepoCard'
 import { isLocalRepo } from '../fleet/derive'
@@ -23,6 +24,7 @@ export const RepoHeader = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   const followed = card !== undefined || config.repos.includes(repo)
   const last = card?.last_run
   const applies = readsVariables(tab)
+  const compare = useCompare()
   return (
     <header className="page-head scope-head">
       <h1 className="page-title scope-title" title={repo}>
@@ -32,6 +34,9 @@ export const RepoHeader = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
         <div className="scope-filters" data-applies={applies} {...(applies ? {} : { title: FILTER_NOTE })}>
           <VariablesBar keys={repoVariableKeys} repo={repo} disabled={!applies} />
         </div>
+        {tab === 'trends' && config.mode !== 'demo' ? (
+          <Switch label="Compare to previous period" checked={compare} onChange={setCompare} />
+        ) : null}
         {isLocalRepo(repo) ? null : (
           <LinkButton href={`https://github.com/${repo}`} icon="external" external>
             Open on GitHub

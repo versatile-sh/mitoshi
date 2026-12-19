@@ -312,3 +312,47 @@ func TestOTLPSpecValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestOTLPPushesTheInFlightGaugeEvenWhenNoRunSettled(t *testing.T) {
+	t.Parallel()
+	col := newCollector(t)
+	spec := export.Spec{OTLP: &export.OTLPSpec{EndpointEnv: "OTLP_URL", Metrics: true, Batch: 1, FlushS: 3600}}
+	x := newExporter(t, spec, map[string]string{"OTLP_URL": col.srv.URL}, export.Options{})
+	x.SetInFlight(func() []export.InFlight { return []export.InFlight{{Repo: "acme/app", Queued: 3, Running: 1}} })
+	x.Close()
+	req := col.next(t)
+	if req.path != "/v1/metrics" || !strings.Contains(string(req.body), export.MetricInFlight) || !strings.Contains(string(req.body), `"asInt":"3"`) {
+		t.Fatalf("metrics request = %s %s", req.path, req.body)
+	}
+}
+
+func TestStatusReportsWhatIsOnAndHowManyRunsAreHeld(t *testing.T) {
+	t.Parallel()
+	x := newExporter(t, export.Spec{Prometheus: true}, nil, export.Options{})
+	if st := x.Status(); !st.Prometheus || st.OTLP || st.Observed != 0 || !st.Since.Equal(t0) {
+		t.Fatalf("status = %+v", st)
+	}
+	x.Observe(fixtureView(1, 1, model.ConclusionSuccess), nil)
+	x.Observe(fixtureView(1, 1, model.ConclusionSuccess), nil)
+	if st := x.Status(); st.Observed != 1 {
+		t.Fatalf("a run attempt counts once: %+v", st)
+	}
+	var none *export.Exporter
+	if st := none.Status(); st.Prometheus || st.OTLP || st.Observed != 0 {
+		t.Fatalf("nil status = %+v", st)
+	}
+}
+
+func TestCheckGrafanaURLAcceptsOnlyPlainHTTPAddresses(t *testing.T) {
+	t.Parallel()
+	for _, ok := range []string{"https://grafana.example.com/d/mitoshi-ci-fleet", "http://localhost:3000"} {
+		if err := export.CheckGrafanaURL(ok); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "grafana.example.com", "ftp://grafana.example.com", "https://", "https://u:p@grafana.example.com", "https://grafana.example.com/" + strings.Repeat("a", 600)} {
+		if err := export.CheckGrafanaURL(bad); err == nil {
+			t.Errorf("%q must be refused", bad)
+		}
+	}
+}

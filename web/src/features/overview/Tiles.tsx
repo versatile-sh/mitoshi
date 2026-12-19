@@ -3,6 +3,7 @@ import { duration, pct, usd } from '../../lib/format'
 import { Stat, useFirstLoad } from '../../ui'
 import { totalsOf } from '../fleet/derive'
 import { useFleetRuns } from '../fleet/api'
+import { CiStats } from '../trends/CiStats'
 import { useOverview } from './api'
 
 type Tile = {
@@ -79,6 +80,7 @@ export const Tiles = () => {
           menu={{ data: { title: t.title, value: t.value, detail: t.sub } }}
         />
       ))}
+      <CiStats runs={runs} loading={first || failed} idPrefix="tile" stale={isError && data !== undefined} />
     </div>
   )
 }
