@@ -7,4 +7,4 @@ END
 $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON runs, samples, analyses TO mitoshi_app;
-GRANT SELECT, INSERT, DELETE ON audit TO mitoshi_app;
+GRANT SELECT, INSERT ON audit TO mitoshi_app;

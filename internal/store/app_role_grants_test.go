@@ -43,7 +43,7 @@ func TestPostgresAppRoleGetsGrantsWhenTheRoleExistedBeforeMigrating(t *testing.T
 		"runs":     {"SELECT", "INSERT", "UPDATE", "DELETE"},
 		"samples":  {"SELECT", "INSERT", "UPDATE", "DELETE"},
 		"analyses": {"SELECT", "INSERT", "UPDATE", "DELETE"},
-		"audit":    {"SELECT", "INSERT", "DELETE"},
+		"audit":    {"SELECT", "INSERT"},
 	} {
 		for _, priv := range privs {
 			var ok bool
@@ -53,9 +53,11 @@ func TestPostgresAppRoleGetsGrantsWhenTheRoleExistedBeforeMigrating(t *testing.T
 			}
 		}
 	}
-	var updatable bool
-	must(t, conn.QueryRow(ctx, "SELECT has_table_privilege('mitoshi_app', 'audit', 'UPDATE')").Scan(&updatable))
-	if updatable {
-		t.Error("mitoshi_app must not update audit")
+	for _, priv := range []string{"UPDATE", "DELETE"} {
+		var held bool
+		must(t, conn.QueryRow(ctx, "SELECT has_table_privilege('mitoshi_app', 'audit', $1)", priv).Scan(&held))
+		if held {
+			t.Errorf("mitoshi_app must not hold %s on audit", priv)
+		}
 	}
 }
