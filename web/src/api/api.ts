@@ -52,7 +52,7 @@ export const api = createApi({
   baseQuery,
   keepUnusedDataFor: 300,
   refetchOnReconnect: true,
-  tagTypes: ['Live', 'Access', 'Chats'],
+  tagTypes: ['Live', 'Access', 'Chats', 'Flaky'],
   endpoints: (b) => ({
     runs: b.query<RunSummary[], { repo: string }>({
       query: ({ repo }) => ({ path: 'runs', params: { repo, limit: 50 } }),

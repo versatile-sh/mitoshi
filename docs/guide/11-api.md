@@ -21,6 +21,9 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/runs` | Run summaries of a repository, newest first; `ref=default\|pr\|other` keeps one class of ref |
 | `GET /api/stats` | Jobs (p50, p95, failures) and runners (time, billed minutes, cost) of the recent runs of a window |
 | `GET /api/tests` | Slowest, most failing and flakiest tests of the recent runs, read from JUnit artifacts |
+| `GET /api/flaky` | Tests that failed and passed on the same commit, flakiest first, with flip rate and last seen; the quarantined ones come apart |
+| `GET /api/flaky/history` | Every run a test appeared in, newest first, with the commits that flipped |
+| `PUT` / `DELETE /api/flaky/quarantine` | Admin only: set a test aside, or lift it; audited |
 | `GET /api/run` | One run view: jobs, steps, shards, analysis |
 | `GET /api/run/samples` | Runner samples of one job |
 | `GET /api/run/analysis` | The analysis as JSON, or `format=md` or `format=prompt` |

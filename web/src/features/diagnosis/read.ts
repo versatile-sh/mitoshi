@@ -69,6 +69,7 @@ const readFailure = (r: Json): Failure | null => {
     ...(logLine > 0 ? { log_line: logLine } : {}),
     ...(firstSeen > 0 ? { first_seen_run: firstSeen } : {}),
     ...(r['flaky'] === true ? { flaky: true } : {}),
+    ...(r['quarantined'] === true ? { quarantined: true } : {}),
     hint: str(r['hint']),
   }
 }

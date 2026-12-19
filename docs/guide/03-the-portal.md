@@ -67,6 +67,7 @@ A finding states what happened and what it is compared with. Examples: the slowe
 | Page | What it shows |
 |---|---|
 | **Insights** | Findings of every detector across runs, grouped, with the time they could save; below them a Tests section ranks the slowest, most failing and flakiest tests from JUnit XML reports. See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
+| **Flaky tests** | The tests that failed and passed on the same commit across the organization, or for one repository: flip rate, last seen, the history of each test and, for an admin, quarantine. See [Flaky tests](14-concepts.md#flaky-tests-and-quarantine) |
 | **Failures** | Failed runs and what went wrong, ready to diagnose |
 | **Logs explorer** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
 | **Trends** | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |

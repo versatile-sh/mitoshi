@@ -29,6 +29,7 @@ export type Failure = {
   log_line?: number
   first_seen_run?: number
   flaky?: boolean
+  quarantined?: boolean
   hint: string
 }
 

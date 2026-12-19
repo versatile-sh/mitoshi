@@ -65,6 +65,12 @@ The Tests section of Insights ranks single tests. Mitoshi reads them from the JU
 
 The tables show the slowest tests by the 95th percentile of their duration, the tests that failed in most runs, and the flaky ones. A test is **flaky** when its report records a retry that passed (`flakyFailure`, `flakyError`), when the same case appears failed and then passed in one report, or when it failed in one run and passed in another run of the same commit and workflow. Each table says how many runs had a report; runs without one are counted, not guessed. Reports uploaded by `mitoshi run` are not read yet.
 
+## Flaky tests and quarantine
+
+The **Flaky tests** page (and the Flaky section of a repository's Insights) ranks the tests that failed and passed on the **same commit**. It uses the same JUnit reports as the Tests section, so it needs the same artifacts. For each test it counts the commits it ran on and the **flips**: commits of one workflow where it failed in one report and passed in another (a re-run or another attempt), or whose report records a retry that passed. The **flip rate** is flips over commits, so a test that fails every time is not flaky and never shows. **Last seen** is the newest report that held the test. Open a row to see its history: every run, the commit and the outcome, with the flipped commits marked. Runs without a commit are never counted as flips.
+
+An **admin** can quarantine a test with a reason. Its failures are then reported apart: the diagnosis lists them under "Quarantined tests" and does not count them, the failure detectors raise no finding for them (so no alert), and the Tests section moves them out of the failing and flaky tables. Quarantine hides a failure from alerts, it does not fix the test; lift it when the test is fixed. Quarantining and lifting are audited actions (`flaky.quarantine`, `flaky.unquarantine`) that need `admin_settings` on the repository; in local mode the person at the machine can do both. The list is kept per repository in the store you configured (memory, file or Postgres).
+
 ## Repository scope and fleet scope
 
 Every page follows the repositories chosen in the top bar of the [portal](03-the-portal.md). Choosing one repository is **repository scope**: pipelines, pull requests and findings of that repository. Choosing several, or all, is **fleet scope**: the same pages across every followed repository, with the Repositories page ranking them by health.

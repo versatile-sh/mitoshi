@@ -9,6 +9,7 @@ export type NavId =
   | 'local'
   | 'insights'
   | 'failures'
+  | 'flaky'
   | 'logs'
   | 'trends'
   | 'alerting'
@@ -83,6 +84,13 @@ export const navSections: NavSection[] = [
         id: 'failures',
         label: 'Failures',
         description: 'Failed runs and what went wrong, ready to diagnose.',
+        icon: 'alert',
+      },
+      {
+        id: 'flaky',
+        label: 'Flaky tests',
+        description:
+          'Tests that failed and passed on the same commit, ranked, with their history and quarantine.',
         icon: 'alert',
       },
       {

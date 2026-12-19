@@ -63,6 +63,7 @@ export type Route =
   | { name: 'login'; error?: string }
   | { name: 'runs'; repo?: string }
   | { name: 'prs'; repo?: string }
+  | { name: 'flaky'; repo?: string }
   | { name: 'pick'; tab: PickTab }
   | { name: 'rules' }
   | { name: 'sinks' }
@@ -175,6 +176,8 @@ const parseHash = (hash: string): Route => {
   }
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
   if (head === 'prs' && parts.length < 3) return { name: 'prs' }
+  if (head === 'flaky')
+    return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
   if (head === 'pipelines' || (head === 'runs' && parts.length < 3)) return { name: 'runs' }
   if (alias && parts.length >= 3) return scoped(`${parts[1]}/${parts[2]}`, alias)
   if (isPickTab(head)) return { name: 'pick', tab: head }
@@ -244,6 +247,8 @@ export const href = (r: Route): string => {
       return r.repo ? repoHref(r.repo, 'pipelines') : '#/pipelines'
     case 'prs':
       return r.repo ? repoHref(r.repo, 'prs') : '#/prs'
+    case 'flaky':
+      return r.repo ? `#/flaky/${r.repo}` : '#/flaky'
     case 'pick':
       return `#/${r.tab}`
     case 'run':

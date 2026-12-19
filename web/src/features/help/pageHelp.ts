@@ -141,6 +141,23 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     ],
     reading: 'A repository that fails to load is named above the list; the others still show.',
   },
+  flaky: {
+    title: 'Flaky tests',
+    summary:
+      'Tests that failed and passed on the same commit, flakiest first, across the organization or for one repository.',
+    panels: [
+      {
+        name: 'Flaky tests',
+        text: 'The flip rate is the share of commits a test ran on where it both failed and passed. Open the history to see every run, and quarantine a test with a reason.',
+      },
+      {
+        name: 'Quarantined',
+        text: 'Tests an admin set aside. Their failures show apart in the diagnosis and raise no finding or alert.',
+      },
+    ],
+    reading:
+      'The ranking reads the JUnit reports of recent runs, so a repository that uploads none shows nothing. Quarantine hides a failure from alerts, it does not fix the test.',
+  },
   'repo-prs': {
     title: 'Pull requests',
     summary: 'Pull requests of one repository with the state of their checks.',

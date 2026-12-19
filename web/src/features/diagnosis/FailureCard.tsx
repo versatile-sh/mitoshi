@@ -86,6 +86,11 @@ export const FailureCard = ({ failure: f, run, jobNames, titles }: Props) => {
             <Badge tone="warn">flaky</Badge>
           </Tip>
         ) : null}
+        {f.quarantined ? (
+          <Tip tip="An admin quarantined this test: its failures are listed apart and are not counted as a regression">
+            <Badge tone="neutral">quarantined</Badge>
+          </Tip>
+        ) : null}
         {f.first_seen_run ? (
           <RouteLink
             className="fail-seen mono"
