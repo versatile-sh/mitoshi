@@ -1,0 +1,33 @@
+# Settings
+
+**Settings** (`g` then `s`) is one page with a tab for each concern. Tabs have their own addresses, such as `#/settings/data`, so you can link to one. Changes to followed repositories, polling, detectors and thresholds are written to the `mitoshi.yaml` in use and applied to the running server.
+
+## Tabs
+
+| Tab | What you do there |
+|---|---|
+| **General** | Follow or unfollow repositories (adding one checks that the token can read it), set the fast and slow poll intervals, set how many history runs detectors compare with, and star favourites |
+| **Detectors** | Turn a detector on or off and tune its thresholds. An empty box goes back to the default |
+| **Display** | Theme, density, time zone, number and duration formats, default time range and default refresh. Kept in this browser only |
+| **Data** | The store (kind and path), retention for runs, samples, logs and audit when the server exposes it, whether the sweep is enforced, the server caches, and buttons to clear the browser cache and the server caches |
+| **Tokens and connection** | Where the GitHub token comes from, its scopes and rate limit, the sampler ingest token, the run data source per repository and your session. Values are never shown |
+| **Integrations** | MCP clients, the GitHub App and webhook, run sources and sinks: [data sources](22-data-sources.md) |
+| **Access**, **Audit log**, **Policy**, **Compliance** | Administrators of a team server only: [auth and access](07-auth-and-access.md) and [governance](../GOVERNANCE.md) |
+| **Assistant** | Administrators only, and only when the operator configured the assistant: the operator ceiling and the organization switches. See [the AI assistant](18-ai-assistant.md) |
+
+## Where changes go
+
+| Mode | Behaviour |
+|---|---|
+| `serve` with a config file | Edits rewrite the keys the page manages (`repos`, `polling`, `thresholds`, `disable`). Comments and ordering are kept and the write is atomic |
+| `serve` with no file | The first save creates `$XDG_CONFIG_HOME/mitoshi/mitoshi.yaml` with mode 0600 |
+| Read only | The page says why, for example that the file or the server manages the section |
+| Team server with `platform.settings: database` | Bindings and the `detectors`, `polling` and `dashboard` sections are versioned in Postgres, and two editors cannot overwrite each other. See [governance](../GOVERNANCE.md#versioned-settings) |
+
+An invalid value is refused with the field named. A new repository is rejected when GitHub does not let the token read it.
+
+## What stays in the file
+
+Sinks, your own rules, external detectors, the dashboard panels and `features` are edited in `mitoshi.yaml`: see [configuration](08-configuration.md). Keys the page does not manage are left untouched when it saves.
+
+The API behind the page is `GET` and `PATCH /api/settings`, described in [CONFIG.md](../CONFIG.md#repos-and-polling).

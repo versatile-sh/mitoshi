@@ -21,5 +21,8 @@
 | Local run missing from the dashboard | `mitoshi run` and `serve` must share the same `--store` (default `~/.local/state/mitoshi`) |
 | `/healthz` fails on the team server | Check the Postgres DSN and that `mitoshi_role` exists; read the server log for the migration error |
 | Webhooks never arrive | Check the App's recent deliveries on GitHub, the `public_url`, the webhook secret and that the repository is in `repos` |
+| A repository shows **Idle** or **No Actions** in Integrations | Idle: no run in progress and no push for 30 minutes, so polling sleeps and wakes on a push. No Actions: the repository has no workflows. Neither is an error; see [data sources](22-data-sources.md) |
+| A repository is polled although you set up a webhook | The state is **Webhook** only while a verified delivery arrived in the last 15 minutes. Check the delivery list of the App, the secret and the URL `<public_url>/api/webhook` |
+| Settings cannot be saved | The page is read only when the file or the server manages that section; it says why. Edit the file, or see [settings](23-settings.md) |
 
-Still stuck? Open an issue with the command, the output (token redacted) and `mitoshi version`.
+Quick answers are in the [FAQ](24-faq.md). Still stuck? Open an issue with the command, the output (token redacted) and `mitoshi version`.
