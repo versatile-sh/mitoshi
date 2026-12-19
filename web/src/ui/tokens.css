@@ -97,6 +97,10 @@
   --panel-tile: 4.5rem;
   --panel-list: 16rem;
   --panel-chart: 12rem;
+  --panel-max-s: 16rem;
+  --panel-max-m: 24rem;
+  --panel-max-l: 32rem;
+  --chart-plot: 11rem;
   --count-width: 22ch;
   --page-wide: 90rem;
   --page-narrow: 60rem;

@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
 import { Badge } from './Badge'
 import { Icon } from './Icon'
+import { RouteLink } from './RouteLink'
 import { Tip } from './Tip'
+
+export type SeeAll = { to: string; label: string }
 
 export type PanelHeadProps = {
   id?: string | undefined
@@ -9,6 +12,7 @@ export type PanelHeadProps = {
   info?: ReactNode
   meta?: ReactNode
   actions?: ReactNode
+  seeAll?: SeeAll | undefined
   menu?: ReactNode
   stale?: boolean
   variant?: 'cell' | 'stat'
@@ -20,6 +24,7 @@ export const PanelHead = ({
   info,
   meta,
   actions,
+  seeAll,
   menu,
   stale = false,
   variant = 'cell',
@@ -49,9 +54,10 @@ export const PanelHead = ({
           <Badge tone="warn">stale</Badge>
         </Tip>
       ) : null}
-      {actions || menu ? (
+      {actions || seeAll || menu ? (
         <span className="cell-actions">
           {actions}
+          {seeAll ? <RouteLink to={seeAll.to}>{seeAll.label}</RouteLink> : null}
           {menu}
         </span>
       ) : null}

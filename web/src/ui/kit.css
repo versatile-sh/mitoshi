@@ -229,6 +229,7 @@
   }
 }
 .cell {
+  --panel-max: var(--panel-max-l);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -288,9 +289,21 @@
   flex: 1;
   min-block-size: 0;
   min-inline-size: 0;
+  max-block-size: var(--panel-max);
   overflow-x: clip;
+  overflow-y: auto;
   padding: var(--pad-card);
   transition: opacity var(--duration-settle) var(--ease-settle);
+}
+.cell[data-panel-size='s'] {
+  --panel-max: var(--panel-max-s);
+}
+.cell[data-panel-size='m'] {
+  --panel-max: var(--panel-max-m);
+}
+.cell[data-panel-size='flow'] > .cell-body {
+  max-block-size: none;
+  overflow-y: visible;
 }
 .cell-body-tile {
   min-block-size: var(--panel-tile);
@@ -413,6 +426,7 @@
   border-radius: 0;
 }
 .cell:fullscreen > .cell-body {
+  max-block-size: none;
   overflow: auto;
 }
 .panel-menu {

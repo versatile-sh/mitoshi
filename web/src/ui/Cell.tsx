@@ -1,16 +1,22 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { panelParam } from '../lib/panelLink'
-import { PanelHead } from './PanelHead'
+import { PanelHead, type SeeAll } from './PanelHead'
 import { PanelMenu } from './PanelMenu'
 import { RunPanelMenu, type PanelTools } from './RunPanelMenu'
 
-export type CellProps = {
+export type PanelSize = 's' | 'm' | 'l'
+
+/** The height contract of a panel: `s`, `m` or `l` caps the scrolling body at 16, 24 or 32 rem (default `l`); `flow` lifts the cap and must say why. */
+export type PanelSizing = { size?: PanelSize; reason?: undefined } | { size: 'flow'; reason: string }
+
+export type CellProps = PanelSizing & {
   title: string
   meta?: ReactNode
   info?: ReactNode
   actions?: ReactNode
   data?: unknown
   menu?: PanelTools
+  seeAll?: SeeAll
   span?: 'wide' | 'full' | 'narrow'
   scroll?: boolean
   body?: 'tile' | 'list' | 'chart'
@@ -27,6 +33,9 @@ export const Cell = ({
   actions,
   data,
   menu,
+  seeAll,
+  size = 'l',
+  reason,
   span = 'narrow',
   scroll,
   body,
@@ -53,6 +62,8 @@ export const Cell = ({
     <section
       ref={ref}
       id={id}
+      data-panel-size={size}
+      data-panel-reason={reason}
       className={`cell cell-${span}${scroll ? ' cell-scroll' : ''}${linked ? ' is-linked' : ''}${busy ? ' is-busy' : ''}`}
       aria-labelledby={id ? `${id}-title` : undefined}
     >
@@ -62,6 +73,7 @@ export const Cell = ({
         info={info}
         meta={meta}
         actions={actions}
+        seeAll={seeAll}
         menu={tools}
         stale={stale ?? false}
       />
