@@ -367,7 +367,7 @@ func TestLogoutPurgesSessionAndCaches(t *testing.T) {
 	}
 }
 
-func scim(f *ssoFixture, id, token string) int {
+func scimDelete(f *ssoFixture, id, token string) int {
 	return do(f.h, http.MethodDelete, "/scim/v2/Users/"+id, func(r *http.Request) {
 		if token != "" {
 			r.Header.Set("Authorization", "Bearer "+token)
@@ -384,16 +384,16 @@ func TestSCIMDeprovisionPurgesSessionsAndCaches(t *testing.T) {
 	f.allow("alice", "o/web")
 	f.allow("carol", "o/web")
 	f.get("/api/runs?repo=o/web", c)
-	if got := scim(f, "alice", ""); got != 401 {
+	if got := scimDelete(f, "alice", ""); got != 401 {
 		t.Fatalf("no token: %d", got)
 	}
-	if got := scim(f, "alice", "wrong"); got != 401 {
+	if got := scimDelete(f, "alice", "wrong"); got != 401 {
 		t.Fatalf("bad token: %d", got)
 	}
 	if got := f.get("/api/runs?repo=o/web", c).Code; got != 200 {
 		t.Fatalf("rejected SCIM calls removed the session: %d", got)
 	}
-	if got := scim(f, "alice", ssoScimToken); got != 204 {
+	if got := scimDelete(f, "alice", ssoScimToken); got != 204 {
 		t.Fatalf("deprovision: %d", got)
 	}
 	if got := f.get("/api/runs?repo=o/web", c).Code; got != 401 {
@@ -423,7 +423,7 @@ func TestSCIMByEmailAndDisabledWithoutToken(t *testing.T) {
 	f := newSSOFixture(t)
 	c := f.signIn(t, "alice", []string{"platform"}, "alice")
 	f.allow("alice", "o/web")
-	if got := scim(f, "alice@corp.example", ssoScimToken); got != 204 {
+	if got := scimDelete(f, "alice@corp.example", ssoScimToken); got != 204 {
 		t.Fatalf("by email: %d", got)
 	}
 	if got := f.get("/api/runs?repo=o/web", c).Code; got != 401 {
@@ -432,7 +432,7 @@ func TestSCIMByEmailAndDisabledWithoutToken(t *testing.T) {
 	g := newSSOFixture(t)
 	g.srv = newTestServer(t, newFakeHub(), g.store, Options{Mode: core.ModeServer, Auth: g.auth, Repos: []string{"o/*"}})
 	g.h = g.srv.Handler()
-	if got := scim(g, "alice", ssoScimToken); got == 204 {
+	if got := scimDelete(g, "alice", ssoScimToken); got == 204 {
 		t.Fatalf("SCIM answered without a configured token: %d", got)
 	}
 }

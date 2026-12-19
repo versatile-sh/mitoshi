@@ -278,6 +278,13 @@ func (m *memoryRevocations) Revoke(_ context.Context, subject string, until time
 	return nil
 }
 
+func (m *memoryRevocations) Clear(_ context.Context, subject string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.rows, strings.ToLower(subject))
+	return nil
+}
+
 func (m *memoryRevocations) Revoked(_ context.Context, subjects []string, now time.Time) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -461,6 +468,6 @@ func (m *memoryDevices) Sweep(_ context.Context, now time.Time) (int, error) {
 func NewMemory() *Stores {
 	return &Stores{
 		Sessions: NewMemorySessions(), Logins: NewMemoryLogins(), Links: NewMemoryLinks(), Revocations: NewMemoryRevocations(),
-		MCP: NewMemoryMCP(), Deliveries: NewMemoryDeliveries(), Devices: NewMemoryDevices(), Notify: NewLocalNotifier(),
+		MCP: NewMemoryMCP(), Deliveries: NewMemoryDeliveries(), Devices: NewMemoryDevices(), Directory: NewMemoryDirectory(), Notify: NewLocalNotifier(),
 	}
 }

@@ -34,7 +34,8 @@ Without a policy file, inline policy or bindings, a GitHub-only server runs in s
 | `identity.client_id`, `client_secret_env` | The confidential client registered at the provider; the secret is read from the named environment variable |
 | `identity.groups_claim` | Name of the ID token claim that holds the groups, a list or a single string (default `groups`). At most 500 groups are read |
 | `identity.scopes` | Must contain `openid` |
-| `identity.scim_token_env` | Optional. Names the variable holding a bearer token of at least 32 bytes; turns on the SCIM deprovision endpoint |
+| `identity.scim_token_env` | Optional. Names the variable holding a bearer token of at least 32 bytes; turns on the SCIM 2.0 endpoint under `/scim/v2` |
+| `identity.scim_group_roles` | Optional list of `{"group", "role", "repos"}`. Everyone in the SCIM group with that `displayName` (case-insensitive) gets the role, limited to the `repos` globs when set. Needs `scim_token_env` and `auth.bindings` or `auth.bindings_file` |
 | `policy_file` | Path of `policy.json`. Required with `oidc`; with `github` it adds the same rules on top of the GitHub permission check |
 
 Register two redirect URIs: the provider gets `<public_url>/auth/callback`; the GitHub OAuth App gets `<public_url>/auth/link/callback` when the provider is `oidc`, or `<public_url>/auth/callback` when it is `github`. The policy file is read at start; restart to change it.
@@ -200,7 +201,9 @@ Every route the team server registers, what it requires and who gets through. "S
 | `POST /api/integrations/webhooks/setup`, `/verify` | session, linked, JSON, allowed origin | `admin_settings` | `repos` allowlist (`owner/name` or an allowed owner) | decisions, `webhook.setup`, `webhook.setup.done`, `webhook.setup.failed`, `webhook.verify` |
 | `POST /api/webhook` | HMAC-SHA256 signature | none | allowlisted repositories only | denials |
 | `POST /api/mcp/report` | ingest bearer token | none | none | denials |
-| `DELETE /scim/v2/Users/{id}` | SCIM bearer token | none | none | yes |
+| `GET /scim/v2/ServiceProviderConfig`, `/ResourceTypes`, `/Schemas` | SCIM bearer token | none | none | no |
+| `GET`, `POST /scim/v2/Users`, `GET`, `PUT`, `PATCH`, `DELETE /scim/v2/Users/{id}` | SCIM bearer token | none | none | every write |
+| `GET`, `POST /scim/v2/Groups`, `GET`, `PUT`, `PATCH`, `DELETE /scim/v2/Groups/{id}` | SCIM bearer token | none | none | every write |
 | `GET /auth/login`, `/auth/callback`, `/auth/link`, `/auth/link/callback` | none (the flow is bound to a signed state cookie) | none | none | yes |
 | `POST /auth/logout` | session, same-origin or bearer | none | none | yes |
 | `POST /auth/device/start`, `/auth/device/poll` | none (GitHub device flow, rate limited) | none | none | yes |
@@ -214,9 +217,40 @@ Every repository read decision (allow and deny) is written to the audit store wi
 
 `GET /api/admin/audit?tenant=<owner>&limit=<n>` (at most 500, newest first, cursor pages) needs `admin_audit` on that tenant; without `tenant` it returns the tenants the caller may audit. A caller without the right gets `404`. Filters, export, the hash chain and its verification are in [GOVERNANCE.md](GOVERNANCE.md). It does not require the GitHub link, because audit data belongs to this server and not to GitHub.
 
-## SCIM deprovisioning (optional)
+## SCIM provisioning (optional)
 
-`DELETE /scim/v2/Users/{id}` with `Authorization: Bearer <token from scim_token_env>`. `{id}` is the IdP subject or the verified email. The server drops every session of that user, purges their permission cache, and refuses a new sign-in of that subject for 10 minutes (the window of a sign-in already in flight). The answer is `204` whether or not a session existed. The endpoint is rate limited per client address and does not exist when no token is configured. The identity provider remains the authority: it must stop issuing tokens for the user.
+`identity.scim_token_env` turns on a SCIM 2.0 server (RFC 7643, RFC 7644) at `/scim/v2`, usable as an Okta or Entra ID provisioning app. Every request carries `Authorization: Bearer <token from scim_token_env>`; it is compared in constant time, rate limited per client address, and the whole surface does not exist when no token is configured. Answers use `application/scim+json` and the SCIM error body (`schemas`, `status`, `scimType`, `detail`).
+
+| Endpoint | Behaviour |
+| --- | --- |
+| `GET /ServiceProviderConfig`, `/ResourceTypes`, `/ResourceTypes/{id}`, `/Schemas`, `/Schemas/{id}` | Discovery: patch and filter supported (at most 200 results), bulk, sort, etag and password change not |
+| `POST /Users` | Creates a user. `userName` is required and unique (case-insensitive, `409 uniqueness`). `active` defaults to true |
+| `GET /Users`, `GET /Users/{id}` | List with `filter`, `startIndex` (1-based) and `count` (default 100, at most 200; `0` returns only `totalResults`) |
+| `PUT /Users/{id}`, `PATCH /Users/{id}` | Replace, or `add`, `replace` and `remove` operations as Okta and Entra send them: with or without `path`, `active` as a boolean or the string `"False"`, `name.givenName`, `emails`, `emails[type eq "work"].value`. Unknown attributes (enterprise extension, phone numbers) are ignored |
+| `DELETE /Users/{id}` | Removes the user and deprovisions them. An id the directory does not know is deprovisioned as an IdP subject or email, as before, and answers `204` |
+| `POST`, `GET`, `PUT`, `PATCH`, `DELETE /Groups[/{id}]` | Groups by `displayName` (unique, case-insensitive). `PATCH` adds, removes (`members[value eq "<id>"]`) and replaces `members`; a member must be an existing user id. `excludedAttributes=members` omits the members |
+
+Filters support `eq` on `userName`, `externalId`, `id`, `displayName` and `emails.value` (groups: `id`, `externalId`, `displayName`), joined by `and`; anything else is `400 invalidFilter`.
+
+**Deactivation.** A user turned inactive (`active: false` by `PATCH` or `PUT`, or created inactive) loses every session, and the sign-in of their user name, emails, external id and IdP subjects stays blocked for 30 days or until the user is activated again, which lifts the block. `DELETE` blocks the same way and cannot be undone; use deactivation for offboarding that may be reversed.
+
+**Groups to roles.** With `identity.scim_group_roles`, a person whose verified sign-in email equals the `userName` or an email of an active SCIM user in a mapped group gets that role as a grant with source `scim: group=<name>`, next to the grants of `auth.bindings`. A change to a user or group takes effect on the next request of every session on the replica that took the write, and on other replicas within 5 minutes; a person who no longer has any grant is signed out.
+
+```json
+{
+  "identity": {
+    "scim_token_env": "MITOSHI_SCIM_TOKEN",
+    "scim_group_roles": [
+      {"group": "Platform Admins", "role": "admin"},
+      {"group": "Engineers", "role": "viewer", "repos": ["acme/*"]}
+    ]
+  }
+}
+```
+
+Every write is audited with the actor `scim`: `scim.user.create`, `scim.user.update`, `scim.user.patch`, `scim.user.delete`, `scim.user.reactivate`, `scim.group.create`, `scim.group.update`, `scim.group.patch`, `scim.group.delete` and `scim.deprovision` (sessions dropped); a failed audit write answers `500`. Provisioned users and groups live in the `scim_users`, `scim_groups` and `scim_group_members` tables (memory without `platform.mode: ha` and a Postgres store). The identity provider remains the authority: it must stop issuing tokens for the user.
+
+**Okta.** Create a SCIM 2.0 app with base URL `<public_url>/scim/v2`, unique identifier `userName`, HTTP header authentication with the token, and enable push of new users, profile updates, deactivation and groups. **Entra ID.** Create an enterprise application, set provisioning mode to automatic, tenant URL `<public_url>/scim/v2` and the secret token; the default mappings work.
 
 ## Bypass analysis
 
