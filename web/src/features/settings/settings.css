@@ -15,13 +15,7 @@
   max-inline-size: var(--st-card-max);
 }
 .st-cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
-  gap: var(--gutter-card);
-  align-items: start;
-}
-.st-cols-even {
-  align-items: stretch;
+  --fill-min: 26rem;
 }
 .st-sources {
   display: grid;

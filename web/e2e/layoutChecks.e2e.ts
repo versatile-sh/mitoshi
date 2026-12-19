@@ -58,4 +58,42 @@ test.describe('layoutChecks', () => {
     )
     expect(unbounded(said.violations)).toEqual([])
   })
+
+  const grid = (columns: string, items: string, style = '') =>
+    `<style>.cell{border:1px solid #888;display:block}</style><div id="content" class="shell-content"><div style="display:grid;grid-template-columns:${columns};gap:16px;${style}">${items}</div></div>`
+  const cell = (style = '') => `<section class="cell" style="${style}"><p style="margin:0">panel</p></section>`
+  const bands = (violations: { check: string }[]) => violations.filter((v) => v.check === 'empty-band')
+  const heights = (violations: { check: string }[]) =>
+    violations.filter((v) => v.check === 'row-height-mismatch')
+
+  test('a panel on its own row that leaves a band beside it is reported', async ({ page }) => {
+    const result = await run(
+      page,
+      grid('1fr 1fr', `${cell('grid-column:1/-1')}${cell('grid-column:1')}`),
+    )
+    expect(bands(result.violations)).toHaveLength(1)
+  })
+
+  test('panels that fill every row are not reported', async ({ page }) => {
+    const filled = await run(
+      page,
+      grid('1fr 1fr', `${cell()}${cell()}${cell('grid-column:1/-1')}`),
+    )
+    expect(bands(filled.violations)).toEqual([])
+  })
+
+  test('two panels that leave empty tracks of a grid are reported', async ({ page }) => {
+    const result = await run(page, grid('repeat(3, 1fr)', `${cell()}${cell()}`))
+    expect(bands(result.violations)).toHaveLength(1)
+  })
+
+  test('panels in one row of different heights are reported', async ({ page }) => {
+    const result = await run(
+      page,
+      grid('1fr 1fr', `${cell('align-self:start;block-size:80px')}${cell('align-self:start;block-size:160px')}`),
+    )
+    expect(heights(result.violations)).toHaveLength(1)
+    const even = await run(page, grid('1fr 1fr', `${cell('block-size:80px')}${cell()}`))
+    expect(heights(even.violations)).toEqual([])
+  })
 })

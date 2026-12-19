@@ -336,4 +336,16 @@ export const allowlist: Allow[] = [
     selector: "[data-slot='popover-content'][data-variant='palette'] [data-slot='command']",
     reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
   },
+  {
+    file: 'src/features/policy/policy.css',
+    rule: 'ragged-grid',
+    selector: '.pol-form',
+    reason: 'Form fields, not panels: a short last row of fields is the rhythm of a form.',
+  },
+  {
+    file: 'src/features/settings/settings.css',
+    rule: 'ragged-grid',
+    selector: '.st-ths',
+    reason: 'Threshold inputs inside one card, not panels: a short last row of fields is the rhythm of a form.',
+  },
 ]
