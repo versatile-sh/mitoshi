@@ -36,8 +36,41 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- $sums | join "" | sha256sum -}}
 {{- end -}}
 
+{{- define "mitoshi.maxReplicas" -}}
+{{- if .Values.autoscaling.enabled -}}
+{{- max (int .Values.autoscaling.minReplicas) (int .Values.autoscaling.maxReplicas) -}}
+{{- else -}}
+{{- int .Values.replicaCount -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "mitoshi.guard" -}}
-{{- $replicas := int .Values.replicaCount -}}
+{{- $replicas := int (include "mitoshi.maxReplicas" .) -}}
+{{- if .Values.autoscaling.enabled -}}
+{{- if lt (int .Values.autoscaling.minReplicas) 1 -}}
+{{- fail "autoscaling.minReplicas must be at least 1" -}}
+{{- end -}}
+{{- if lt (int .Values.autoscaling.maxReplicas) (int .Values.autoscaling.minReplicas) -}}
+{{- fail "autoscaling.maxReplicas must not be below autoscaling.minReplicas" -}}
+{{- end -}}
+{{- if and (not (int .Values.autoscaling.targetCPUUtilizationPercentage)) (not (int .Values.autoscaling.targetMemoryUtilizationPercentage)) -}}
+{{- fail "autoscaling needs targetCPUUtilizationPercentage or targetMemoryUtilizationPercentage" -}}
+{{- end -}}
+{{- if and (gt $replicas 1) (not .Values.ha.enabled) -}}
+{{- fail "autoscaling above 1 replica needs ha.enabled=true: with local state each pod would poll GitHub on its own" -}}
+{{- end -}}
+{{- end -}}
+{{- if lt (int .Values.terminationGracePeriodSeconds) (add (int .Values.preStop.sleepSeconds) 10) -}}
+{{- fail "terminationGracePeriodSeconds must be at least preStop.sleepSeconds plus 10 (5 seconds of server drain and margin)" -}}
+{{- end -}}
+{{- if .Values.networkPolicy.enabled -}}
+{{- range $k := list "s3" "ai" -}}
+{{- $r := index $.Values.networkPolicy $k -}}
+{{- if and $r.enabled (not $r.peers) -}}
+{{- fail (printf "networkPolicy.%s.enabled needs at least one entry in networkPolicy.%s.peers" $k $k) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
 {{- if gt $replicas 1 -}}
 {{- if not .Values.ha.enabled -}}
 {{- fail "replicaCount above 1 needs ha.enabled=true: with local state each pod would poll GitHub on its own" -}}
