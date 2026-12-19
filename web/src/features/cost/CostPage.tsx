@@ -16,26 +16,32 @@ import {
   StatGrid,
   Table,
   Th,
+  Tip,
+  capped,
   useFirstLoad,
 } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, NothingInRange, docsAction } from '../onboarding/empty'
 import { csvUrl, useCost } from './api'
 import { allMinutes, bps, coverageLine, money, sharePct, sparkOf, totalMicros, workflowName } from './derive'
 import type { CostPoint, CostReport, CostRow } from './types'
+import '../bounded.css'
 import './cost.css'
 
 const ROWS = 15
 
 const Name = ({ text, sub }: { text: string; sub?: string }) => (
   <td className="cost-name">
-    <span className="dt-name" title={text}>
-      {text}
+    <span className="cost-line">
+      <ClipText className="dt-name" tip={sub ? `${text} · ${sub}` : text}>
+        {text}
+      </ClipText>
+      {sub ? (
+        <ClipText className="cost-sub" tabbable={false}>
+          {sub}
+        </ClipText>
+      ) : null}
     </span>
-    {sub ? (
-      <span className="cost-sub" title={sub}>
-        {sub}
-      </span>
-    ) : null}
   </td>
 )
 
@@ -48,7 +54,7 @@ type RowsProps = {
 }
 
 const Rows = ({ label, heading, rows, totals, name }: RowsProps) => (
-  <Table label={label} density="tight">
+  <Table label={label} density="tight" sticky>
     <thead>
       <tr>
         <th scope="col">{heading}</th>
@@ -76,13 +82,14 @@ const Rows = ({ label, heading, rows, totals, name }: RowsProps) => (
             <td className="col-num mono">{r.minutes}</td>
             <td className="col-num mono">{r.billableMinutes}</td>
             <td className="col-num mono">{money(r.costMicros)}</td>
-            <td
-              className="col-num mono"
-              title={`${plural(r.selfHostedMinutes, 'minute')} at ${money(r.selfHostedCostMicros)}`}
-            >
-              {r.selfHostedMinutes > 0
-                ? `${r.selfHostedMinutes} min · ${money(r.selfHostedCostMicros)}`
-                : '–'}
+            <td className="col-num mono">
+              {r.selfHostedMinutes > 0 ? (
+                <Tip tip={`${plural(r.selfHostedMinutes, 'minute')} at ${money(r.selfHostedCostMicros)}`}>
+                  {`${r.selfHostedMinutes} min · ${money(r.selfHostedCostMicros)}`}
+                </Tip>
+              ) : (
+                '–'
+              )}
             </td>
             <td className="cost-share">
               <Meter label={`${name(r).text} share of the cost`} value={sharePct(r, totals)} />
@@ -121,12 +128,13 @@ const Panel = ({
   name,
   span = 'full',
 }: PanelProps) => {
-  const shown = rows.slice(0, ROWS)
+  const { rows: shown, hidden } = capped(rows, ROWS)
   return (
     <Cell
       id={id}
       title={title}
       span={span}
+      size="m"
       scroll
       info={info}
       meta={first ? undefined : plural(rows.length, noun)}
@@ -144,9 +152,9 @@ const Panel = ({
         ) : (
           <>
             <Rows label={title} heading={heading} rows={shown} totals={report.totals} name={name} />
-            {rows.length > ROWS ? (
+            {hidden > 0 ? (
               <p className="muted cost-foot">
-                The {ROWS} costliest of {rows.length}.
+                The {ROWS} costliest of {rows.length}. The CSV holds every row.
               </p>
             ) : null}
           </>
@@ -166,11 +174,13 @@ const Trend = ({
   stale: boolean
 }) => {
   const days = useMemo(() => (report?.trend ?? []).toReversed(), [report])
+  const { rows: shown, hidden } = capped(days, ROWS)
   return (
     <Cell
       id="cost-trend"
       title="Daily trend"
       span="full"
+      size="m"
       scroll
       info="Cost and billable minutes per UTC day of the runs counted, newest first."
       meta={first ? undefined : plural(days.length, 'day')}
@@ -188,7 +198,7 @@ const Trend = ({
         ) : (
           <>
             <Sparkline points={sparkOf(report.trend)} label="Daily cost" />
-            <Table label="Cost per day" density="tight">
+            <Table label="Cost per day" density="tight" sticky>
               <thead>
                 <tr>
                   <th scope="col">Day</th>
@@ -199,7 +209,7 @@ const Trend = ({
                 </tr>
               </thead>
               <tbody>
-                {days.slice(0, ROWS).map((p: CostPoint) => (
+                {shown.map((p: CostPoint) => (
                   <tr key={p.day}>
                     <td className="mono">{p.day}</td>
                     <td className="col-num mono">{p.jobs}</td>
@@ -214,6 +224,11 @@ const Trend = ({
                 ))}
               </tbody>
             </Table>
+            {hidden > 0 ? (
+              <p className="muted cost-foot">
+                The newest {ROWS} of {days.length} days. The CSV holds every day.
+              </p>
+            ) : null}
           </>
         )}
       </div>
@@ -229,52 +244,61 @@ const Drivers = ({
   report: CostReport | undefined
   first: boolean
   stale: boolean
-}) => (
-  <Cell
-    id="cost-drivers"
-    title="Top cost drivers"
-    span="full"
-    scroll
-    info="The jobs that spend the most, with matrix and shard expansions counted as one job."
-    meta={first ? undefined : plural(report?.drivers.length ?? 0, 'job')}
-    data={report?.drivers}
-    stale={stale}
-  >
-    <div className="cost-slot">
-      {first ? (
-        <Skeleton lines={4} />
-      ) : report === undefined || report.drivers.length === 0 ? (
-        <NothingInRange
-          title="No cost in this range"
-          why="Jobs appear here once completed runs fall inside the range."
-        />
-      ) : (
-        <Table label="Top cost drivers" density="tight">
-          <thead>
-            <tr>
-              <th scope="col">Job</th>
-              <Th num>Runs</Th>
-              <Th num>Billable</Th>
-              <Th num>Cost</Th>
-              <Th num>Share</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {report.drivers.map((d) => (
-              <tr key={`${d.repo}/${d.workflow}/${d.job}`}>
-                <Name text={d.job} sub={`${d.repo} · ${workflowName(d)}`} />
-                <td className="col-num mono">{d.jobs}</td>
-                <td className="col-num mono">{d.billableMinutes}</td>
-                <td className="col-num mono">{money(totalMicros(d))}</td>
-                <td className="col-num mono">{bps(d.shareBps)}</td>
+}) => {
+  const { rows: shown, hidden } = capped(report?.drivers ?? [], ROWS)
+  return (
+    <Cell
+      id="cost-drivers"
+      title="Top cost drivers"
+      span="full"
+      size="m"
+      scroll
+      info="The jobs that spend the most, with matrix and shard expansions counted as one job."
+      meta={first ? undefined : plural(report?.drivers.length ?? 0, 'job')}
+      data={report?.drivers}
+      stale={stale}
+    >
+      <div className="cost-slot">
+        {first ? (
+          <Skeleton lines={4} />
+        ) : report === undefined || report.drivers.length === 0 ? (
+          <NothingInRange
+            title="No cost in this range"
+            why="Jobs appear here once completed runs fall inside the range."
+          />
+        ) : (
+          <Table label="Top cost drivers" density="tight" sticky>
+            <thead>
+              <tr>
+                <th scope="col">Job</th>
+                <Th num>Runs</Th>
+                <Th num>Billable</Th>
+                <Th num>Cost</Th>
+                <Th num>Share</Th>
               </tr>
-            ))}
-          </tbody>
-        </Table>
-      )}
-    </div>
-  </Cell>
-)
+            </thead>
+            <tbody>
+              {shown.map((d) => (
+                <tr key={`${d.repo}/${d.workflow}/${d.job}`}>
+                  <Name text={d.job} sub={`${d.repo} · ${workflowName(d)}`} />
+                  <td className="col-num mono">{d.jobs}</td>
+                  <td className="col-num mono">{d.billableMinutes}</td>
+                  <td className="col-num mono">{money(totalMicros(d))}</td>
+                  <td className="col-num mono">{bps(d.shareBps)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
+        {hidden > 0 ? (
+          <p className="muted cost-foot">
+            The {ROWS} costliest of {report?.drivers.length}. The CSV holds every row.
+          </p>
+        ) : null}
+      </div>
+    </Cell>
+  )
+}
 
 const Tiles = ({ report }: { report: CostReport | undefined }) => {
   const t = report?.totals

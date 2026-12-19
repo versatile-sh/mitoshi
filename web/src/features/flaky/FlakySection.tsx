@@ -22,10 +22,13 @@ import {
   TextField,
   Th,
 } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 import { useFlakyHistoryQuery, useFlaky, useQuarantineMutation, useUnquarantineMutation } from './api'
 import { flipPct, flipTone, historyPoints, testKey } from './derive'
+import type { PanelSizing } from '../../ui'
 import type { FlakyCoverage, FlakyTest } from './types'
+import '../bounded.css'
 import './flaky.css'
 
 const coverageNote = (c: FlakyCoverage): string =>
@@ -192,17 +195,27 @@ const Row = ({
 }: RowProps) => (
   <tr>
     <Td label="Test">
-      <span className="fk-name" title={`${t.suite} · ${t.name}${t.file ? ` (${t.file})` : ''}`}>
+      <ClipText
+        className="fk-name"
+        tip={
+          <span className="ln-tip">
+            <span>{t.name}</span>
+            <span className="ln-tip-meta">
+              {[t.suite, t.file, t.quarantine?.reason].filter(Boolean).join(' · ')}
+            </span>
+          </span>
+        }
+      >
         {t.name}
-      </span>
-      <span className="fk-suite mono muted">{t.suite}</span>
-      {showRepo ? (
-        <ClipLink to={href({ name: 'flaky', repo: t.repo })} tip={t.repo} className="fk-repo">
+      </ClipText>
+    </Td>
+    {showRepo ? (
+      <Td label="Repository" className="fk-col-repo">
+        <ClipLink to={href({ name: 'flaky', repo: t.repo })} tip={t.repo} className="ln-quiet">
           <RepoName repo={t.repo} />
         </ClipLink>
-      ) : null}
-      {t.quarantine?.reason ? <span className="fk-reason muted">{t.quarantine.reason}</span> : null}
-    </Td>
+      </Td>
+    ) : null}
     <Td label="Flip rate" className="col-num">
       {t.shas > 0 ? (
         <Badge
@@ -214,7 +227,6 @@ const Row = ({
       ) : (
         <span className="muted">–</span>
       )}
-      {t.shas > 0 ? <span className="fk-of mono muted">{`${t.flips}/${t.shas}`}</span> : null}
     </Td>
     <Td label="Last seen" className="mono col-num">
       {t.last_seen ? relative(t.last_seen, now) : '–'}
@@ -251,6 +263,7 @@ const Ranking = ({
   none,
   meta,
   showRepo,
+  size,
   ...rowProps
 }: {
   id: string
@@ -260,33 +273,43 @@ const Ranking = ({
   none: string
   meta: string
   showRepo: boolean
-} & Omit<RowProps, 'test' | 'showRepo'>) => (
-  <Cell id={id} scroll title={title} info={info} meta={meta} data={rows}>
-    {rows.length === 0 ? (
-      <Empty title={none} />
-    ) : (
-      <Table className="fk-table" label={title}>
-        <thead>
-          <tr>
-            <Th>Test</Th>
-            <Th num tip="Commits where the test failed and passed, over the commits it ran on.">
-              Flip rate
-            </Th>
-            <Th num>Last seen</Th>
-            <Th>
-              <span className="sr-only">Actions</span>
-            </Th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((t) => (
-            <Row key={testKey(t)} test={t} showRepo={showRepo} {...rowProps} />
-          ))}
-        </tbody>
-      </Table>
-    )}
-  </Cell>
-)
+  size: PanelSizing
+} & Omit<RowProps, 'test' | 'showRepo'>) => {
+  return (
+    <Cell id={id} scroll {...size} title={title} info={info} meta={meta} data={rows}>
+      {rows.length === 0 ? (
+        <Empty title={none} />
+      ) : (
+        <Table className="ln-table fk-table" label={title} sticky>
+          <thead>
+            <tr>
+              <Th>Test</Th>
+              {showRepo ? <Th className="fk-col-repo">Repository</Th> : null}
+              <Th
+                num
+                className="fk-col-rate"
+                tip="Commits where the test failed and passed, over the commits it ran on."
+              >
+                Flip rate
+              </Th>
+              <Th num className="ln-w-age">
+                Last seen
+              </Th>
+              <Th className="fk-col-actions">
+                <span className="sr-only">Actions</span>
+              </Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((t) => (
+              <Row key={testKey(t)} test={t} showRepo={showRepo} {...rowProps} />
+            ))}
+          </tbody>
+        </Table>
+      )}
+    </Cell>
+  )
+}
 
 /** The tests that failed and passed on the same commit, flakiest first, for one repository or the active organization; an admin quarantines a test from it. */
 export const FlakySection = ({ repo = '' }: { repo?: string }) => {
@@ -298,20 +321,20 @@ export const FlakySection = ({ repo = '' }: { repo?: string }) => {
   const [lift, { isLoading: lifting, isError: liftFailed, error: liftError }] = useUnquarantineMutation()
   if (isError && data === undefined)
     return (
-      <Cell id="flaky-error" body="list" title="Flaky tests">
+      <Cell id="flaky-error" body="list" size="s" title="Flaky tests">
         <ErrorState error={error} onRetry={refetch} />
       </Cell>
     )
   if (isLoading || data === undefined)
     return (
-      <Cell id="flaky-loading" body="list" title="Flaky tests" data={[]}>
+      <Cell id="flaky-loading" body="list" size="s" title="Flaky tests" data={[]}>
         <Skeleton lines={4} />
       </Cell>
     )
   const meta = coverageNote(data.coverage)
   if (data.coverage.runs_with_reports === 0 && data.quarantined.length === 0)
     return (
-      <Cell id="flaky" title="Flaky tests" meta={meta} data={[]}>
+      <Cell id="flaky" size="s" title="Flaky tests" meta={meta} data={[]}>
         <NoReports globs={data.coverage.globs} />
       </Cell>
     )
@@ -330,6 +353,11 @@ export const FlakySection = ({ repo = '' }: { repo?: string }) => {
         id="flaky"
         title="Flaky tests"
         info="Tests that failed and passed on the same commit, in different runs or on a retry. The flip rate is the share of the commits they ran on that did both."
+        size={{
+          size: 'flow',
+          reason:
+            'The ranking is the content of the page, so the page scrolls and the sticky head sticks to it.',
+        }}
         rows={data.tests}
         none="No flaky test found in the scanned runs."
         meta={meta}
@@ -340,6 +368,7 @@ export const FlakySection = ({ repo = '' }: { repo?: string }) => {
           id="flaky-quarantined"
           title="Quarantined"
           info="Tests an admin set aside. Their failures are listed apart and do not count as a regression."
+          size={{ size: 'm' }}
           rows={data.quarantined}
           none="Nothing is quarantined."
           meta={plural(data.quarantined.length, 'test')}

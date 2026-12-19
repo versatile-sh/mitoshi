@@ -130,3 +130,10 @@ The run page and the Logs page follow the panel contract above: every `Cell` has
 - **No native title.** A cut job name, step, finding, link or log line shows its full text in the kit `Tooltip` (focus and hover, 600 ms, one at a time), and the dot, the ratio flag and the saturation badge use the kit `Tip` or an accessible name. The `title` of `PanelHead`, `StatusIcon` and `Badge` is the kit's own and is not touched here.
 - **A chart has a fixed height.** The footprint chart is measured for its width (`useElementSize`) and drawn 200 px tall, so it does not grow with its column. The job grid takes two columns (steps and a 26rem chart) from 84rem of the run container, one column below.
 - **Run title.** The run title is cut at two lines; the kit tooltip carries the whole title when it is long.
+
+## Flaky, queue, cost and webhook panels
+
+- Flaky tests is `flow` with a reason (the ranking is the page); Quarantined, the Queue panels and the cost tables are `m`; the Price table form is `flow` with a reason; the loading, error and defaults cards are `s`. Rows are one line: `ClipText` or `ClipLink` with the extra facts (suite, file, reason, repository) in the kit tooltip.
+- The cost tables and the queue lists show at most 15 and 12 rows (`capped`) with a note that says how many are left out. They have no `seeAll` because no other page lists more; the CSV holds every cost row.
+- The repository list of the webhook health card takes `bound-list`.
+- `PanelHead`, `StatusIcon`, `Badge` and `KeyValueList` use the kit tooltip, not the native `title`. The panel title and the key open it only when they are cut; `StatusIcon` keeps its `aria-label`; a `Badge` with a `title` is a `Tip`, so it is also reachable by keyboard.

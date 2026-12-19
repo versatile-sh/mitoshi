@@ -21,22 +21,22 @@
 }
 .cost-name {
   min-inline-size: 8rem;
-  max-inline-size: 20rem;
+  max-inline-size: 24rem;
 }
-.cost-name .dt-name {
-  display: block;
-  overflow: hidden;
+.cost-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.cost-line .dt-name {
+  flex: 0 1 auto;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.cost-sub {
-  display: block;
-  overflow: hidden;
+.cost-line .cost-sub {
+  flex: 1 1 0;
   color: var(--muted);
   font-size: var(--text-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .cost-share {
   min-inline-size: 5rem;

@@ -5,20 +5,6 @@
   min-inline-size: 0;
   margin-block-start: var(--gutter-card);
 }
-.fk-name {
-  display: block;
-  overflow-wrap: anywhere;
-}
-.fk-suite,
-.fk-repo,
-.fk-reason {
-  display: block;
-  overflow-wrap: anywhere;
-  font-size: var(--text-meta);
-}
-.fk-of {
-  margin-inline-start: var(--space-2);
-}
 .fk-actions {
   white-space: nowrap;
   text-align: end;
@@ -41,4 +27,22 @@
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
+}
+.fk-name {
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.fk-table {
+  --ln-repo: 12rem;
+  --ln-rate: 5.5rem;
+  --ln-actions: 11rem;
+}
+.fk-table .fk-col-repo {
+  inline-size: var(--ln-repo);
+}
+.fk-table .fk-col-rate {
+  inline-size: var(--ln-rate);
+}
+.fk-table .fk-col-actions {
+  inline-size: var(--ln-actions);
 }

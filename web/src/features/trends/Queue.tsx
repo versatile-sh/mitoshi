@@ -1,7 +1,19 @@
 import { useMemo } from 'react'
 import { dateTime, duration, plural } from '../../lib/format'
 import type { QueueGroup, QueueReport, QueueRepo, SaturationSeries } from '../../model/types'
-import { Badge, Cell, ErrorState, Meter, Skeleton, Table, Th, Trendline, useFirstLoad } from '../../ui'
+import {
+  Badge,
+  Cell,
+  ErrorState,
+  Meter,
+  Skeleton,
+  Table,
+  Th,
+  Trendline,
+  capped,
+  useFirstLoad,
+} from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { NothingInRange } from '../onboarding/empty'
 import { useQueue } from './api'
 import { Note } from './parts'
@@ -34,9 +46,7 @@ const LabelRows = ({ labels }: { labels: QueueGroup[] }) => {
           <tr key={g.label}>
             <td className="trends-name">
               <span className="trends-runner">
-                <span className="dt-name" title={g.label}>
-                  {g.label}
-                </span>
+                <ClipText className="dt-name">{g.label}</ClipText>
                 <Badge tone="neutral">{kindLabel(g.kind)}</Badge>
               </span>
             </td>
@@ -75,9 +85,7 @@ const RepoRows = ({ repos }: { repos: QueueRepo[] }) => {
         {repos.map((r) => (
           <tr key={r.repo}>
             <td className="trends-name">
-              <span className="dt-name" title={r.repo}>
-                {r.repo}
-              </span>
+              <ClipText className="dt-name">{r.repo}</ClipText>
             </td>
             <td className="col-num mono">{r.jobs}</td>
             <td className="trends-bar-cell">
@@ -117,9 +125,7 @@ const SaturationRows = ({ series }: { series: SaturationSeries[] }) => (
       {series.map((s) => (
         <tr key={s.label}>
           <td className="trends-name">
-            <span className="dt-name" title={s.label}>
-              {s.label}
-            </span>
+            <ClipText className="dt-name">{s.label}</ClipText>
           </td>
           <td className="trends-bar-cell">
             <Trendline
@@ -147,16 +153,16 @@ const SaturationRows = ({ series }: { series: SaturationSeries[] }) => (
 export const Queue = ({ repo }: { repo: string }) => {
   const { data, isLoading, isError, error, refetch } = useQueue(repo)
   const first = useFirstLoad(isLoading, data !== undefined)
-  const labels = useMemo(() => (data?.labels ?? []).slice(0, LABEL_ROWS), [data])
+  const { rows: labels, hidden: hiddenLabels } = useMemo(() => capped(data?.labels ?? [], LABEL_ROWS), [data])
   const fleet = repo === ''
   const own = fleet ? undefined : data?.repos.find((r) => r.repo === repo)
-  const repos = useMemo(() => (data?.repos ?? []).slice(0, LABEL_ROWS), [data])
+  const { rows: repos, hidden: hiddenRepos } = useMemo(() => capped(data?.repos ?? [], LABEL_ROWS), [data])
   const skipped = data ? skippedLine(data.skipped) : ''
 
   if (isError && data === undefined)
     return (
       <div className="tr-grid">
-        <Cell id="trends-queue-error" title="Queue time" span="full">
+        <Cell id="trends-queue-error" title="Queue time" span="full" size="s">
           <div className="tr-slot">
             <ErrorState error={error} onRetry={() => void refetch()} />
           </div>
@@ -169,6 +175,7 @@ export const Queue = ({ repo }: { repo: string }) => {
         id="trends-queue"
         title="Queue wait"
         span="full"
+        size="m"
         info="Time from a job being created to a runner starting it, per runner label: GitHub-hosted, larger, self-hosted and ARC scale sets. The percentiles are nearest rank over the jobs that started in the newest runs of the range."
         meta={
           first
@@ -191,7 +198,7 @@ export const Queue = ({ repo }: { repo: string }) => {
           ) : (
             <>
               <LabelRows labels={labels} />
-              {(data?.labels.length ?? 0) > LABEL_ROWS ? (
+              {hiddenLabels > 0 ? (
                 <p className="muted tr-none">
                   The {LABEL_ROWS} slowest of {data?.labels.length} runner labels.
                 </p>
@@ -211,6 +218,7 @@ export const Queue = ({ repo }: { repo: string }) => {
           id="queue-repos"
           title="Queue wait by repository"
           span="full"
+          size="m"
           info="The p50 and p95 wait of the started jobs of each repository, slowest first."
           meta={first ? undefined : plural(data?.repos.length ?? 0, 'repository', 'repositories')}
           data={repos}
@@ -218,7 +226,7 @@ export const Queue = ({ repo }: { repo: string }) => {
         >
           <div className="tr-slot">
             {first ? <Skeleton lines={4} /> : repos.length === 0 ? null : <RepoRows repos={repos} />}
-            {(data?.repos.length ?? 0) > LABEL_ROWS ? (
+            {hiddenRepos > 0 ? (
               <p className="muted tr-none">
                 The {LABEL_ROWS} slowest of {data?.repos.length} repositories.
               </p>
@@ -230,6 +238,7 @@ export const Queue = ({ repo }: { repo: string }) => {
         id="trends-saturation"
         title="Runner saturation"
         span="full"
+        size="m"
         info="Peak concurrent jobs per interval of the range, per runner label. Jobs waiting while others run mean the pool is full."
         meta={
           first || !data || data.saturation.series.length === 0

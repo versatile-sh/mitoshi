@@ -14,6 +14,7 @@ import {
   Skeleton,
   Table,
   Th,
+  capped,
 } from '../../ui'
 import { useCostPricesQuery, useSaveCostPricesMutation } from './costApi'
 import { draftOf, isDirty, isStale, toPut, type CostDoc, type CostDraft } from './costModel'
@@ -45,6 +46,8 @@ const Form = ({ doc, saver }: { doc: CostDoc; saver: Saver }) => {
     <Cell
       title="Price table"
       span="full"
+      size="flow"
+      reason="An editable form of every runner class: all its fields must be reachable on the page, with one scroller."
       scroll
       info="Billable minutes are whole minutes times the multiplier; cost is whole minutes times the rate in dollars per minute. Larger runners are billed per minute at their own rate."
       meta={<span className="mono muted">v{doc.version}</span>}
@@ -153,34 +156,40 @@ const Form = ({ doc, saver }: { doc: CostDoc; saver: Saver }) => {
   )
 }
 
-const About = ({ doc }: { doc: CostDoc }) => (
-  <Cell
-    title="Defaults and history"
-    span="full"
-    info="The list prices the table starts from, and who changed it."
-  >
-    <KeyValueList
-      items={[
-        {
-          key: 'List prices taken',
-          value: doc.defaultsAsOf,
-          hint: 'GitHub hosted runner list prices, public repository discounts not applied.',
-        },
-        { key: 'Source', value: doc.defaultsSource },
-        { key: 'Unit', value: `${doc.microsPerUnit.toLocaleString('en-US')} micro-dollars to the dollar` },
-        {
-          key: 'Saved versions',
-          value:
-            doc.versions.length === 0
-              ? 'none yet'
-              : doc.versions
-                  .map((v) => `v${v.version} by ${v.actor} on ${dateTime(Date.parse(v.createdAt))}`)
-                  .join('; '),
-        },
-      ]}
-    />
-  </Cell>
-)
+const SAVED_ROWS = 5
+
+const About = ({ doc }: { doc: CostDoc }) => {
+  const saved = capped(doc.versions, SAVED_ROWS)
+  return (
+    <Cell
+      title="Defaults and history"
+      span="full"
+      size="s"
+      info="The list prices the table starts from, and who changed it."
+    >
+      <KeyValueList
+        items={[
+          {
+            key: 'List prices taken',
+            value: doc.defaultsAsOf,
+            hint: 'GitHub hosted runner list prices, public repository discounts not applied.',
+          },
+          { key: 'Source', value: doc.defaultsSource },
+          { key: 'Unit', value: `${doc.microsPerUnit.toLocaleString('en-US')} micro-dollars to the dollar` },
+          {
+            key: 'Saved versions',
+            value:
+              doc.versions.length === 0
+                ? 'none yet'
+                : saved.rows
+                    .map((v) => `v${v.version} by ${v.actor} on ${dateTime(Date.parse(v.createdAt))}`)
+                    .join('; ') + (saved.hidden > 0 ? `; ${saved.hidden} older` : ''),
+          },
+        ]}
+      />
+    </Cell>
+  )
+}
 
 /** Admin tab for the CI price table: multipliers and dollars per minute per runner class, the self-hosted rate, the date the list prices were taken and the saved versions. */
 export const CostTab = () => {
@@ -188,7 +197,7 @@ export const CostTab = () => {
   const [save, state] = useSaveCostPricesMutation()
   if (isLoading)
     return (
-      <Cell title="Loading">
+      <Cell title="Loading" size="s">
         <Skeleton lines={6} />
       </Cell>
     )
@@ -196,13 +205,13 @@ export const CostTab = () => {
     return isNotFound(error) ? (
       <NoAccess cell="CI prices" what="the CI price table" need="Changing settings" roles="admin" />
     ) : (
-      <Cell title="CI prices">
+      <Cell title="CI prices" size="s">
         <ErrorState error={error} onRetry={() => void refetch()} />
       </Cell>
     )
   if (!data)
     return (
-      <Cell title="CI prices">
+      <Cell title="CI prices" size="s">
         <Note icon="info">This server version does not expose the CI price table.</Note>
       </Cell>
     )

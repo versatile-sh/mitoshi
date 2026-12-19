@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNow } from '../../lib/now'
 import { toProblem } from '../../lib/problem'
 import { Badge, Banner, Button, Field, Input, KeyValueList } from '../../ui'
+import '../bounded.css'
 import { useSetupWebhookMutation, useVerifyWebhookMutation, useWebhooksQuery } from './api'
 import {
   hookHint,
@@ -102,22 +103,24 @@ const Body = ({ doc }: { doc: WebhooksDoc }) => {
           {resultLine(result)}
         </Banner>
       ) : null}
-      <KeyValueList
-        items={doc.repos.map((r) => ({
-          key: r.repo,
-          code: true,
-          value: (
-            <Row
-              r={r}
-              canManage={doc.canManage && (!needsUrl || callback.trim() !== '')}
-              busy={busy}
-              onSetup={(repo) => void run('setup', repo)}
-              onVerify={(repo) => void run('verify', repo)}
-            />
-          ),
-          hint: hookHint(r, now),
-        }))}
-      />
+      <div className="bound-list">
+        <KeyValueList
+          items={doc.repos.map((r) => ({
+            key: r.repo,
+            code: true,
+            value: (
+              <Row
+                r={r}
+                canManage={doc.canManage && (!needsUrl || callback.trim() !== '')}
+                busy={busy}
+                onSetup={(repo) => void run('setup', repo)}
+                onVerify={(repo) => void run('verify', repo)}
+              />
+            ),
+            hint: hookHint(r, now),
+          }))}
+        />
+      </div>
     </div>
   )
 }
