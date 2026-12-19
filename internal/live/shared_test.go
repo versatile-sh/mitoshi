@@ -104,8 +104,20 @@ type pod struct {
 	leading atomic.Bool
 }
 
-func newPod(t *testing.T, runs model.RevisionedRuns, b bus.Bus, lead bool) *pod {
+type subscribedBus struct {
+	bus.Bus
+	subs atomic.Int32
+}
+
+func (b *subscribedBus) Subscribe(ctx context.Context, kinds ...string) <-chan bus.Event {
+	ch := b.Bus.Subscribe(ctx, kinds...)
+	b.subs.Add(1)
+	return ch
+}
+
+func newPod(t *testing.T, runs model.RevisionedRuns, inner bus.Bus, lead bool) *pod {
 	t.Helper()
+	b := &subscribedBus{Bus: inner}
 	d := &pod{src: newFakeSource()}
 	d.leading.Store(lead)
 	d.sh = NewShared(runs, b, d.leading.Load)
@@ -124,6 +136,7 @@ func newPod(t *testing.T, runs model.RevisionedRuns, b bus.Bus, lead bool) *pod 
 		cancel()
 		<-done
 	})
+	waitFor(t, func() bool { return b.subs.Load() > 0 })
 	return d
 }
 
@@ -254,6 +267,7 @@ func TestCompletionNotifiesOnceAcrossPods(t *testing.T) {
 	now := time.Now()
 	run := mkRun(4, model.StatusInProgress, 1)
 	run.CreatedAt, run.UpdatedAt = now, now
+	a.src.setRun(run)
 	if _, err := a.sh.Put(context.Background(), run); err != nil {
 		t.Fatal(err)
 	}
