@@ -42,6 +42,10 @@ act --json | mitoshi run --from-act -
 
 Runner samples are not recorded for act runs: the work happened in containers, not on the sampled host.
 
+## Job logs
+
+The combined stdout and stderr of every step is also kept as the job log, in the GitHub log format (`##[group]Run <step>`, the command, `##[endgroup]`, then timestamped output lines), so the run page shows it under Logs. The log is written after each step, so a running job shows the steps finished so far. Each job keeps at most 8 MiB: past that the head is dropped and a `Log truncated` warning leads the log. The values of environment variables whose names contain token, secret, passw, key, credential or auth are replaced by `***` in the stored log; your terminal still receives the output untouched. Because the step output is also captured, a step no longer writes to the terminal directly, so tools that detect a terminal may drop colours. `--from-act` runs keep no log. Postgres stores keep no local logs; the file and memory stores do.
+
 ## Where runs go
 
 | Flag | Default | Meaning |

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { poll, useSamplesQuery } from '../../api/api'
 import { bytes, duration, pct, signedDuration } from '../../lib/format'
 import type { JobView, RunView, StepView, Mode } from '../../model/types'
@@ -58,11 +59,13 @@ export const JobPanel = ({
   job,
   drift,
   mode,
+  toggle,
 }: {
   view: RunView
   job: JobView
   drift: number
   mode: Mode
+  toggle?: ReactNode
 }) => {
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt, job: job.id }
   const { currentData: samples } = useSamplesQuery(key, {
@@ -90,9 +93,10 @@ export const JobPanel = ({
         data: { job: { id: job.id, name: job.name, status: job.status, conclusion: job.conclusion }, steps },
       }}
       actions={
-        job.url ? (
-          <LinkButton href={job.url} icon="external" external label="Open job on GitHub" />
-        ) : undefined
+        <>
+          {toggle}
+          {job.url ? <LinkButton href={job.url} icon="external" external label="Open job on GitHub" /> : null}
+        </>
       }
     >
       {steps.length === 0 ? (

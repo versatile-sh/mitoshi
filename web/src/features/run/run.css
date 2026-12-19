@@ -67,15 +67,13 @@
   overflow-x: clip;
 }
 .pane-jobs .job-section {
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--space-2);
   block-size: 100%;
   min-block-size: 0;
 }
-.pane-jobs .job-section > .cell {
+.pane-jobs .job-pane > .cell {
   min-block-size: 0;
 }
-.pane-jobs .job-section > .cell > .cell-body {
+.pane-jobs .job-pane > .cell > .cell-body {
   overflow: auto;
   scrollbar-gutter: stable both-edges;
 }
