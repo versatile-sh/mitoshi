@@ -9,6 +9,7 @@ export type LayoutCheck =
   | 'unreachable-content'
   | 'content-not-scrollable'
   | 'card-squeezed'
+  | 'unbounded-panel'
   | 'row-overlap'
   | 'ignore-without-reason'
 
@@ -309,6 +310,53 @@ export const layoutChecks = (): LayoutResult => {
         el,
         el.scrollHeight - el.clientHeight,
         'the card is shorter than its content, which spills over what follows',
+      )
+  }
+
+  const pixels = (value: string): number => (value.endsWith('px') ? parseFloat(value) : NaN)
+  const probe = document.createElement('div')
+  probe.style.cssText =
+    'position:absolute;visibility:hidden;pointer-events:none;block-size:var(--panel-max-l)'
+  document.body.appendChild(probe)
+  const largestBody = probe.getBoundingClientRect().height
+  probe.remove()
+  for (const el of all) {
+    if (!el.matches('.cell') || el.closest(IGNORE) || el.matches(':fullscreen')) continue
+    const body = [...el.children].find((c) => c.classList.contains('cell-body'))
+    if (!body) continue
+    const rect = el.getBoundingClientRect()
+    if (el.getAttribute('data-panel-size') === 'flow') {
+      if ((el.getAttribute('data-panel-reason') ?? '').trim().length < 8)
+        add(
+          'unbounded-panel',
+          el,
+          rect.height,
+          'a flow panel must carry the reason it grows with its page, for example reason="the page is this one table"',
+        )
+      continue
+    }
+    const chrome = rect.height - body.getBoundingClientRect().height
+    const caps = [
+      pixels(getComputedStyle(el).maxBlockSize),
+      pixels(getComputedStyle(body).maxBlockSize) + chrome,
+    ]
+    const declared = Math.min(...caps.filter((c) => Number.isFinite(c)))
+    if (!Number.isFinite(declared)) {
+      add(
+        'unbounded-panel',
+        el,
+        rect.height,
+        'neither the panel nor its body has a max-block-size: it can grow without limit',
+      )
+      continue
+    }
+    const limit = Math.max(window.innerHeight * 0.6, Math.min(declared, largestBody + chrome))
+    if (rect.height > limit + TOL)
+      add(
+        'unbounded-panel',
+        el,
+        rect.height - limit,
+        `the panel is ${Math.round(rect.height)}px tall, over max(60vh, its declared max) of ${Math.round(limit)}px`,
       )
   }
 

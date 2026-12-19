@@ -233,6 +233,13 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/ui/kit.css',
+    rule: 'unbounded-panel',
+    selector: ".cell[data-panel-size='flow'] > .cell-body",
+    reason:
+      'A flow panel lifts the cap on purpose: it is the content of its page, which scrolls, and it must carry the reason in data-panel-reason.',
+  },
+  {
+    file: 'src/ui/kit.css',
     rule: 'min-height-zero',
     selector: '.cell-scroll',
     reason: 'A scroll cell scrolls inside by design; its page bounds it with a max-block-size or a fit row.',

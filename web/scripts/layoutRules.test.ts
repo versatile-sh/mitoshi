@@ -41,6 +41,32 @@ describe('scan', () => {
     expect(rulesOf('.a { grid-template-rows: auto minmax(min-content, 1fr); }')).toEqual([])
   })
 
+  it('flags a panel that can grow without limit', () => {
+    expect(rulesOf('.cell { max-block-size: none; }')).toEqual(['unbounded-panel'])
+    expect(rulesOf('.x > .cell-body { max-height: unset; }')).toEqual(['unbounded-panel'])
+    expect(rulesOf('.cell-body-list { overflow-y: visible; }')).toEqual(['unbounded-panel'])
+    expect(rulesOf('.cell-body { overflow: hidden visible; }')).toEqual(['unbounded-panel'])
+    expect(rulesOf('.cell { min-block-size: 40rem; }')).toEqual(['unbounded-panel'])
+    expect(rulesOf('.cell-body { block-size: 640px; }')).toEqual(['unbounded-panel'])
+  })
+
+  it('lets a panel be bounded in any way that is a size', () => {
+    expect(rulesOf('.cell { max-block-size: 24rem; }')).toEqual([])
+    expect(rulesOf('.cell { max-block-size: var(--logs-card-max); }')).toEqual([])
+    expect(rulesOf('.cell-body { min-block-size: 32rem; overflow-y: auto; }')).toEqual([])
+    expect(rulesOf('.cell { overflow: visible; }')).toEqual([])
+  })
+
+  it('reads the subject of a selector, and lets a fullscreen panel fill the screen', () => {
+    expect(rulesOf('.cell:fullscreen > .cell-body { max-block-size: none; }')).toEqual([])
+    expect(rulesOf('.cell:hover .panel-menu-btn { max-block-size: none; }')).toEqual([])
+    expect(rulesOf('.cell-head, .cell-body { max-block-size: none; }')).toEqual(['unbounded-panel'])
+    expect(rulesOf(".cell[data-panel-size='flow'] > .cell-body { max-block-size: none; }")).toEqual([
+      'unbounded-panel',
+    ])
+    expect(rulesOf('.cellar { max-block-size: none; }')).toEqual([])
+  })
+
   it('reads rules nested in at-rules and ignores comments and strings', () => {
     const css = [
       '@media (min-height: 34rem) {',
