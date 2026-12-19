@@ -1,17 +1,19 @@
 import { mean, median } from '../../lib/stats'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { Tone } from '../../ui'
+import { DEFAULT_REPO_SORT, sortRepos } from '../repos/sort'
 import type { Health, RepoCardData, SparkRun } from './types'
 
 export type HealthFilter = 'all' | Exclude<Health, 'unknown'>
 
-const rank: Record<Health, number> = { failing: 0, warn: 1, unknown: 2, ok: 3 }
-
 export const filterRepos = (repos: RepoCardData[], health: HealthFilter, search: string): RepoCardData[] => {
   const q = search.trim().toLowerCase()
-  return repos
-    .filter((r) => (health === 'all' || r.health === health) && (!q || r.repo.toLowerCase().includes(q)))
-    .toSorted((a, b) => rank[a.health] - rank[b.health] || a.repo.localeCompare(b.repo))
+  return sortRepos(
+    repos.filter(
+      (r) => (health === 'all' || r.health === health) && (!q || r.repo.toLowerCase().includes(q)),
+    ),
+    DEFAULT_REPO_SORT,
+  )
 }
 
 export const healthCounts = (repos: RepoCardData[]): Record<HealthFilter, number> => ({

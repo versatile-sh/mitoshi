@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { filterRepos, healthCounts, sparkTone, totals } from './derive'
 import { defaultPanels, readPanels } from './panelConfig'
+import { runAt } from '../repos/runAt.fixture'
 import type { Health, RepoCardData } from './types'
 
 const card = (repo: string, health: Health, extra: Partial<RepoCardData> = {}): RepoCardData => ({
@@ -22,8 +23,13 @@ const card = (repo: string, health: Health, extra: Partial<RepoCardData> = {}): 
 const repos = [card('o/ok', 'ok'), card('o/bad', 'failing'), card('o/meh', 'warn'), card('o/new', 'unknown')]
 
 describe('filterRepos', () => {
-  it('sorts by attention', () => {
-    expect(filterRepos(repos, 'all', '').map((r) => r.repo)).toEqual(['o/bad', 'o/meh', 'o/new', 'o/ok'])
+  it('sorts by the most recent run, never-run last', () => {
+    const dated = [
+      card('o/old', 'ok', { last_run: runAt('2026-01-01T00:00:00Z') }),
+      card('o/none', 'failing'),
+      card('o/new', 'ok', { last_run: runAt('2026-01-02T00:00:00Z') }),
+    ]
+    expect(filterRepos(dated, 'all', '').map((r) => r.repo)).toEqual(['o/new', 'o/old', 'o/none'])
   })
   it('filters by health and search', () => {
     expect(filterRepos(repos, 'failing', '').map((r) => r.repo)).toEqual(['o/bad'])
