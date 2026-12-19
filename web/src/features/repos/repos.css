@@ -1,16 +1,20 @@
-.rp-table td {
-  white-space: nowrap;
+.rp-table {
+  --dt-cols: minmax(12rem, 2.4fr) minmax(8rem, 1.5fr) minmax(4.5rem, 0.7fr) minmax(5.5rem, 0.9fr)
+    minmax(4rem, 0.6fr) minmax(10rem, 2fr);
 }
-.rp-pin-cell {
-  inline-size: 2.5rem;
-  padding-inline-end: 0;
+.rp-name {
+  gap: var(--space-2);
+}
+.rp-name > .badge {
+  flex: none;
 }
 .rp-pin {
   display: inline-grid;
+  flex: none;
   place-items: center;
   inline-size: var(--control-height);
   block-size: var(--control-height);
-  margin-inline: calc(var(--space-2) * -1);
+  margin-inline: calc(var(--space-2) * -1) calc(var(--space-1) * -1);
   border: 0;
   border-radius: var(--radius-key);
   background: transparent;
@@ -28,12 +32,12 @@
   fill: currentColor;
 }
 .rp-repo {
-  max-inline-size: 20rem;
   min-inline-size: 0;
   overflow: hidden;
   font-weight: 600;
   text-decoration: none;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rp-repo:hover {
   color: var(--accent);
@@ -42,9 +46,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-inline-size: 0;
 }
 .rp-active {
+  min-inline-size: 0;
+  overflow: hidden;
   font-size: var(--text-meta);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rp-spark {
   display: block;
@@ -67,10 +76,26 @@
   min-inline-size: 0;
 }
 .rp-last-title {
-  max-inline-size: 18rem;
+  flex: 0 1 auto;
+  min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rp-when {
+  flex: none;
   font-size: var(--text-meta);
+}
+@container dt (max-width: 68rem) {
+  .rp-spark {
+    display: none;
+  }
+}
+@container dt (max-width: 52rem) {
+  .rp-table .col-last {
+    flex: 1 1 100%;
+  }
+  .rp-last-title {
+    flex: 1 1 0;
+  }
 }

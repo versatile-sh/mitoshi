@@ -136,7 +136,7 @@
   font-size: var(--text-label);
 }
 .su-gives .icon {
-  margin-block-start: 2px;
+  margin-block-start: var(--space-0);
   color: var(--muted);
 }
 .su-repos {

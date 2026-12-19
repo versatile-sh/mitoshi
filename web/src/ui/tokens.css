@@ -63,6 +63,9 @@
   --gutter-page: var(--space-6);
   --gutter-card: var(--space-4);
   --pad-card: var(--space-4);
+  --col-gap: var(--space-4);
+  --touch: 2.75rem;
+  --label-offset: calc(var(--text-label) * var(--leading-body) + var(--space-1));
   --row-height: 2.25rem;
   --control-height: 2rem;
   --header-height: 3rem;
@@ -82,7 +85,7 @@
   --panel-list: 16rem;
   --panel-chart: 12rem;
   --count-width: 22ch;
-  --page-wide: 110rem;
+  --page-wide: 90rem;
   --page-narrow: 60rem;
 
   --radius-bubble: 0.75rem;

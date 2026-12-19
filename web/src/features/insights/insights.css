@@ -120,7 +120,7 @@
 }
 .facts li {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0);
 }
 .facts .muted {
   font-size: var(--text-meta);

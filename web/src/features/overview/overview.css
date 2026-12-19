@@ -120,7 +120,7 @@
 }
 .repo-stat {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0);
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
 }
