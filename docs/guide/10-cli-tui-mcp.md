@@ -5,6 +5,8 @@ usage: mitoshi <command> [flags]
   serve    local live dashboard for one or more repositories
   watch    local live dashboard opened on one run URL
   server   team server: webhooks, GitHub App, storage, access control
+  migrate  apply pending Postgres migrations with the schema-owner credential
+  access   explain why a person can or cannot read a repository on a team server
   login    sign in to a team server with GitHub (device flow)
   logout   sign out of a team server and delete the saved session
   app      create a GitHub App for serve to use instead of your gh token
@@ -42,6 +44,14 @@ usage: mitoshi <command> [flags]
 ## server
 
 `mitoshi server --config <file> [--setup]`: the path of the YAML or JSON config, and `--setup` to create the GitHub App from a manifest (it also starts by itself when no GitHub App or OAuth client is configured). `mitoshi access explain --config <file> --user <login> --repo <owner/name>` prints allow or deny and the deciding rule. See [team server](06-team-server.md) and [simple mode](20-quick-start-team.md#the-short-way-simple-mode).
+
+## migrate
+
+`mitoshi migrate` applies the pending Postgres migrations with the schema-owner credential (`--config <file>`, `--store <dsn>` or `MITOSHI_STORE`), so the pods can keep a login role that never runs DDL. See [DEPLOY.md](../DEPLOY.md#migration-modes-and-the-migrate-command).
+
+## access
+
+`mitoshi access explain --config <file> --user <login> --repo <owner/name>` prints allow or deny and the rule behind every step. On a config that has no GitHub App or OAuth client yet it tells you to run `mitoshi server --config <file> --setup` first.
 
 ## analyze
 

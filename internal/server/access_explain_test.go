@@ -1,7 +1,10 @@
 package server
 
 import (
+	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -66,5 +69,18 @@ func TestExplainAccessRejectsBadRepo(t *testing.T) {
 	t.Parallel()
 	if _, err := ExplainAccess(context.Background(), explainCfg(t, ""), "bob", "nope", ghAnswer(true, true)); err == nil {
 		t.Fatal("bad repo accepted")
+	}
+}
+
+func TestMainAccessBeforeSetupPointsToSetup(t *testing.T) {
+	t.Parallel()
+	cfg := filepath.Join(t.TempDir(), "server.yaml")
+	if err := os.WriteFile(cfg, []byte("public_url: https://m.example.org\norg: acme\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	got := MainAccess(context.Background(), []string{"explain", "--config", cfg, "--user", "alice", "--repo", "acme/api"}, &out, &errOut)
+	if got != 2 || !strings.Contains(errOut.String(), "server --config "+cfg+" --setup` first") {
+		t.Fatalf("exit %d: %s", got, errOut.String())
 	}
 }
