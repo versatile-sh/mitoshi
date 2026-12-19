@@ -1,4 +1,4 @@
-// Package api serves the read-only dashboard API: config, runs, samples, analysis, trends, overview, logs, findings, stats, tests, pull requests, graph, setup and alerting.
+// Package api serves the dashboard API: config, runs, samples, analysis, trends, overview, logs, findings, stats, tests, flaky tests and their quarantine, pull requests, graph, setup and alerting.
 package api
 
 import (
@@ -101,7 +101,7 @@ type Config struct {
 	AI            core.AIOptions
 }
 
-// Handlers are the dashboard read endpoints.
+// Handlers are the dashboard endpoints: reads, and the audited quarantine of flaky tests.
 type Handlers struct {
 	G         *guard.Guard
 	deps      deps
@@ -155,6 +155,11 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/findings", s.Findings)
 	mux.HandleFunc("GET /api/stats", s.Stats)
 	mux.HandleFunc("GET /api/tests", s.Tests)
+	mux.HandleFunc("GET /api/flaky", s.Flaky)
+	mux.HandleFunc("GET /api/flaky/history", s.FlakyHistory)
+	mux.HandleFunc("GET /api/flaky/quarantine", s.QuarantineList)
+	mux.HandleFunc("PUT /api/flaky/quarantine", s.QuarantinePut)
+	mux.HandleFunc("DELETE /api/flaky/quarantine", s.QuarantineDelete)
 	mux.HandleFunc("GET /api/prs", s.PRs)
 	mux.HandleFunc("GET /api/pr", s.PR)
 	mux.HandleFunc("GET /api/run/graph", s.Graph)
