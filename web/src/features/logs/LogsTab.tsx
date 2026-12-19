@@ -3,18 +3,26 @@ import { useConfig } from '../../app/config'
 import { rangeSeconds, useTimeRange } from '../../app/range'
 import { replaceSearch, useSearch } from '../../app/urlState'
 import { useVariables } from '../../app/variables'
+import { useNow } from '../../lib/now'
+import { usePrefs } from '../../lib/prefs'
 import { Button, Cell, Empty, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { useLogs } from './api'
 import {
-  bucketize,
   bucketsFromHistogram,
+  bucketsOver,
   extent,
+  FACET_LIMIT,
   facetFields,
   facetValues,
   filterLines,
+  formatCount,
   lineKey,
+  linesLabel,
   narrowByVariables,
+  rebin,
+  shownLabel,
 } from './derive'
+import { ExportMenu } from './ExportMenu'
 import { Facets } from './Facets'
 import { Histogram } from './Histogram'
 import { LogRow } from './LogRow'
@@ -23,7 +31,6 @@ import { toggleTerm, type Field } from './query'
 import './logs.css'
 
 const PAGE = 200
-const BUCKETS = 48
 const EXAMPLES = ['level:error', 'job:test-shard -level:info']
 const PARAM = 'q'
 
@@ -68,9 +75,12 @@ const LogsResults = ({ query }: { query: string }) => {
   const time = useTimeRange()
   const { mode } = useConfig()
   const scope = vars.repo[0]
-  const { data, isLoading, isFetching, error, refetch } = useLogs(
+  const { data, isLoading, isFetching, error, refetch, fulfilledTimeStamp } = useLogs(
     scope ? `${query} repo:${scope}`.trim() : query,
   )
+  const { timezone: zone } = usePrefs()
+  const mounted = useNow(null)
+  const stamp = fulfilledTimeStamp ?? mounted
   const first = useFirstLoad(isLoading, data !== undefined)
   const [shown, setShown] = useState(PAGE)
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set())
@@ -86,20 +96,18 @@ const LogsResults = ({ query }: { query: string }) => {
   const total = exact && data ? data.total : lines.length
   const facets = useMemo(
     () =>
-      exact && data ? data.fields : Object.fromEntries(facetFields.map((f) => [f, facetValues(lines, f, 8)])),
+      exact && data
+        ? data.fields
+        : Object.fromEntries(facetFields.map((f) => [f, facetValues(lines, f, FACET_LIMIT)])),
     [exact, data, lines],
   )
+  const rangeFrom = time.kind === 'custom' ? Date.parse(time.from) : stamp - rangeSeconds[time.preset] * 1000
+  const rangeTo = time.kind === 'custom' ? Date.parse(time.to) : stamp
   const buckets = useMemo(() => {
-    if (exact && data) return bucketsFromHistogram(data.histogram)
-    const now = Date.now()
-    const span =
-      mode === 'demo' || lines.length === 0
-        ? extent(lines)
-        : time.kind === 'custom'
-          ? { from: Date.parse(time.from), to: Date.parse(time.to) }
-          : { from: now - rangeSeconds[time.preset] * 1000, to: now }
-    return bucketize(lines, span.from, span.to, BUCKETS)
-  }, [lines, mode, time, exact, data])
+    if (exact && data) return rebin(bucketsFromHistogram(data.histogram), rangeFrom, rangeTo, zone)
+    const span = mode === 'demo' && lines.length > 0 ? extent(lines) : { from: rangeFrom, to: rangeTo }
+    return bucketsOver(lines, span.from, span.to, zone)
+  }, [lines, mode, exact, data, rangeFrom, rangeTo, zone])
 
   const toggleField = (field: Field, value: string) => setQuery(toggleTerm(query, field, value))
   const toggleRow = (key: string) =>
@@ -132,68 +140,89 @@ const LogsResults = ({ query }: { query: string }) => {
             body="chart"
             title="Matching lines over time"
             info="Lines that match the query, grouped in equal time buckets. The red part of a bar is the share of error lines."
-            meta={`${total} lines · ${errors} errors`}
+            meta={`${formatCount(total)} lines · ${formatCount(errors)} errors`}
             data={buckets.map((b) => ({
               from: new Date(b.from).toISOString(),
               lines: b.total,
               errors: b.errors,
             }))}
           >
-            {first ? <Skeleton lines={3} /> : <Histogram buckets={buckets} total={total} />}
+            <div className="logs-chart">
+              {first ? <Skeleton lines={3} /> : <Histogram buckets={buckets} />}
+            </div>
           </Cell>
           <div className="logs-body">
             <Cell
               id="logs-fields"
               body="list"
-              scroll
               title="Fields"
               info="The most frequent values of each field among the matching lines. Click a value to add it to the query, click it again to remove it."
               data={lines.slice(0, PAGE)}
             >
               {first ? (
-                <Skeleton lines={6} />
+                <div className="logs-pad">
+                  <Skeleton lines={6} />
+                </div>
               ) : (
-                <Facets facets={facets} query={query} onToggle={toggleField} />
+                <div className="logs-pane">
+                  <div className="logs-scroll" tabIndex={0} role="region" aria-label="Fields, scrollable">
+                    <Facets facets={facets} query={query} onToggle={toggleField} />
+                  </div>
+                </div>
               )}
             </Cell>
             <Cell
               id="logs-lines"
               body="list"
-              scroll
               title="Lines"
               info="Newest first. Select a line to see its full text and the run it came from."
-              meta={
-                first
-                  ? undefined
-                  : `${lines.length} lines${lines.length > shown ? ` · showing first ${shown}` : ''}${isFetching ? ' · updating' : ''}`
+              meta={first ? undefined : `${linesLabel(lines.length)}${isFetching ? ' · updating' : ''}`}
+              actions={
+                first || lines.length === 0 ? undefined : (
+                  <ExportMenu lines={lines} visible={visible} total={total} query={query} />
+                )
               }
               data={visible}
             >
               {first ? (
-                <Skeleton lines={8} />
+                <div className="logs-pad">
+                  <Skeleton lines={8} />
+                </div>
               ) : lines.length === 0 ? (
-                <Examples />
+                <div className="logs-pad">
+                  <Examples />
+                </div>
               ) : (
-                <>
-                  <ul className="lg-list">
-                    {visible.map((l, i) => {
-                      const key = lineKey(l)
-                      return (
-                        <LogRow
-                          key={`${i}-${key}`}
-                          line={l}
-                          open={open.has(key)}
-                          onToggle={() => toggleRow(key)}
-                        />
-                      )
-                    })}
-                  </ul>
-                  {lines.length > shown ? (
-                    <div className="lg-more">
-                      <Button onClick={() => setShown((n) => n + PAGE)}>Show more</Button>
-                    </div>
-                  ) : null}
-                </>
+                <div className="logs-pane">
+                  <div
+                    className="logs-scroll is-flush"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Log lines, scrollable"
+                  >
+                    <ul className="lg-list">
+                      {visible.map((l, i) => {
+                        const key = lineKey(l)
+                        return (
+                          <LogRow
+                            key={`${i}-${key}`}
+                            line={l}
+                            open={open.has(key)}
+                            onToggle={() => toggleRow(key)}
+                          />
+                        )
+                      })}
+                    </ul>
+                  </div>
+                  <div className="lg-foot">
+                    <span className="lg-count mono">{shownLabel(visible.length, lines.length, total)}</span>
+                    {lines.length > shown ? (
+                      <Button onClick={() => setShown((n) => n + PAGE)}>
+                        {`Show ${formatCount(Math.min(PAGE, lines.length - shown))} more`}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               )}
             </Cell>
           </div>

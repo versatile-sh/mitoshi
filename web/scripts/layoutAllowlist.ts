@@ -82,10 +82,24 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/features/logs/logs.css',
-    rule: 'negative-margin',
-    selector: '.lg-list',
+    rule: 'min-height-zero',
+    selector: '.logs-pane',
     reason:
-      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
+      'The Lines and Fields cards are capped by max-block-size; the pane must shrink so its inner list scrolls.',
+  },
+  {
+    file: 'src/features/logs/logs.css',
+    rule: 'min-height-zero',
+    selector: '.logs-scroll',
+    reason:
+      'The internal scroller of a card capped by max-block-size; it scrolls instead of growing the page.',
+  },
+  {
+    file: 'src/features/logs/logs.css',
+    rule: 'contain-size',
+    selector: '.lg-row',
+    reason:
+      'Up to 1000 log rows render lazily; contain-intrinsic-block-size auto keeps the measured height after first paint.',
   },
   {
     file: 'src/features/prs/prs.css',

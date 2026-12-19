@@ -1,9 +1,8 @@
+import { useState } from 'react'
 import { Badge } from '../../ui'
-import { facetFields } from './derive'
+import { facetFields, formatCount, splitFacet } from './derive'
 import { hasTerm, type Field } from './query'
 import type { FacetCount } from './types'
-
-const TOP = 8
 
 const FacetGroup = ({
   field,
@@ -16,6 +15,8 @@ const FacetGroup = ({
   query: string
   onToggle: (field: Field, value: string) => void
 }) => {
+  const [expanded, setExpanded] = useState(false)
+  const { shown, more } = splitFacet(values, expanded)
   return (
     <details className="logs-facet" open>
       <summary className="logs-facet-head">
@@ -23,7 +24,7 @@ const FacetGroup = ({
         <span className="mono muted">{values.length}</span>
       </summary>
       <ul className="logs-facet-list">
-        {values.map((v) => {
+        {shown.map((v) => {
           const on = hasTerm(query, field, v.value)
           return (
             <li key={v.value}>
@@ -35,11 +36,23 @@ const FacetGroup = ({
                 onClick={() => onToggle(field, v.value)}
               >
                 <span className="logs-facet-value">{v.value}</span>
-                <Badge tone={on ? 'accent' : 'neutral'}>{v.count}</Badge>
+                <Badge tone={on ? 'accent' : 'neutral'}>{formatCount(v.count)}</Badge>
               </button>
             </li>
           )
         })}
+        {more > 0 ? (
+          <li>
+            <button
+              type="button"
+              className="logs-facet-more"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+            >
+              {expanded ? 'Show fewer' : `Show ${more} more`}
+            </button>
+          </li>
+        ) : null}
       </ul>
     </details>
   )
@@ -56,13 +69,7 @@ export const Facets = ({
 }) => (
   <div className="logs-facets">
     {facetFields.map((f) => (
-      <FacetGroup
-        key={f}
-        field={f}
-        values={(facets[f] ?? []).slice(0, TOP)}
-        query={query}
-        onToggle={onToggle}
-      />
+      <FacetGroup key={f} field={f} values={facets[f] ?? []} query={query} onToggle={onToggle} />
     ))}
   </div>
 )

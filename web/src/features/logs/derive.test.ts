@@ -2,12 +2,23 @@ import { describe, expect, it } from 'vite-plus/test'
 import { readVariables } from '../../app/variables'
 import {
   bucketize,
+  bucketRange,
+  bucketSpoken,
   bucketsFromHistogram,
+  bucketsOver,
+  countTick,
   extent,
   facetValues,
   filterLines,
   firstLine,
+  formatCount,
   narrowByVariables,
+  rebin,
+  shownLabel,
+  spanLabel,
+  splitFacet,
+  timeOfDay,
+  type Bucket,
 } from './derive'
 import type { LogLine } from './types'
 import { isLogLine, readLogLines, readLogSearch } from './types'
@@ -140,5 +151,134 @@ describe('bucketsFromHistogram', () => {
     expect(b.map((x) => x.total)).toEqual([2, 0])
     expect(b[0]?.to).toBe(b[1]?.from)
     expect((b[1]?.to ?? 0) - (b[1]?.from ?? 0)).toBe(60000)
+  })
+})
+
+const T0 = Date.parse('2026-12-18T15:00:00Z')
+const MIN = 60_000
+
+const bucket = (i: number, size: number, total = 0, errors = 0): Bucket => ({
+  from: T0 + i * size,
+  to: T0 + (i + 1) * size,
+  total,
+  errors,
+})
+
+describe('bucketsOver', () => {
+  it('uses one round width and starts on a clock boundary of the zone', () => {
+    const b = bucketsOver([], T0 + 7 * MIN, T0 + 67 * MIN, 'UTC')
+    const widths = new Set(b.map((x) => x.to - x.from))
+    expect(widths.size).toBe(1)
+    expect([...widths][0]).toBe(2 * MIN)
+    expect((b[0]?.from ?? 1) % (2 * MIN)).toBe(0)
+    expect(b[b.length - 1]?.to ?? 0).toBeGreaterThanOrEqual(T0 + 67 * MIN)
+  })
+
+  it('shows empty buckets as zero and counts every line in range once', () => {
+    const inRange = [at(5), at(65, 'error'), at(3000)]
+    const b = bucketsOver([...inRange, at(-600), at(99_999)], T0, T0 + 3600_000, 'UTC')
+    expect(b.reduce((n, x) => n + x.total, 0)).toBe(3)
+    expect(b.reduce((n, x) => n + x.errors, 0)).toBe(1)
+    expect(b.filter((x) => x.total === 0).length).toBeGreaterThan(b.length / 2)
+  })
+
+  it('keeps a day range at thirty minutes and a month at one day', () => {
+    expect(bucketsOver([], T0, T0 + 24 * 3600_000, 'UTC')[0]?.to).toBe(T0 + 30 * MIN)
+    const month = bucketsOver([], T0, T0 + 30 * 86_400_000, 'UTC')
+    expect(month.length).toBeLessThanOrEqual(49)
+    expect((month[0]?.to ?? 0) - (month[0]?.from ?? 0)).toBe(86_400_000)
+  })
+
+  it('never returns an empty chart for an empty range', () => {
+    expect(bucketsOver([], T0, T0, 'UTC').length).toBeGreaterThan(0)
+  })
+})
+
+const DAY = 24 * 3600_000
+
+const served = (n: number, start: number, width: number): Bucket[] =>
+  Array.from({ length: n }, (_, i) => ({
+    from: start + i * width,
+    to: start + (i + 1) * width,
+    total: i + 1,
+    errors: i % 3 === 0 ? 1 : 0,
+  }))
+
+describe('rebin', () => {
+  it('keeps every line and error and gives the buckets one round width over the range', () => {
+    const width = (23 * 3600_000) / 48
+    const input = served(48, T0 - DAY, width)
+    const out = rebin(input, T0 - DAY, T0, 'UTC')
+    expect(out.reduce((n, b) => n + b.total, 0)).toBe(input.reduce((n, b) => n + b.total, 0))
+    expect(out.reduce((n, b) => n + b.errors, 0)).toBe(input.reduce((n, b) => n + b.errors, 0))
+    expect(new Set(out.map((b) => b.to - b.from))).toEqual(new Set([30 * MIN]))
+    expect(out[0]?.from ?? Infinity).toBeLessThanOrEqual(T0 - DAY)
+    expect(out[out.length - 1]?.to ?? 0).toBeGreaterThanOrEqual(T0)
+  })
+
+  it('draws matches clustered in the first hour as a spike followed by empty buckets up to the end', () => {
+    const input = served(48, T0 - DAY, 75_000)
+    const out = rebin(input, T0 - DAY, T0, 'UTC')
+    expect(out.reduce((n, b) => n + b.total, 0)).toBe(input.reduce((n, b) => n + b.total, 0))
+    expect(out.slice(4).every((b) => b.total === 0)).toBe(true)
+    expect(out[out.length - 1]?.to ?? 0).toBeGreaterThanOrEqual(T0)
+  })
+
+  it('keeps buckets that fall outside the range on its edges', () => {
+    const out = rebin(served(2, T0 - 5 * 3600_000, 2 * 3600_000), T0, T0 + 3600_000, 'UTC')
+    expect(out.reduce((n, b) => n + b.total, 0)).toBe(3)
+  })
+})
+
+describe('timeOfDay', () => {
+  it('reads the clock of the given zone', () => {
+    const ms = Date.parse('2026-12-18T15:10:05Z')
+    expect(timeOfDay(ms, true, 'UTC')).toBe('15:10:05')
+    expect(timeOfDay(ms, false, 'UTC')).toBe('15:10')
+    expect(timeOfDay(ms, false, 'America/Sao_Paulo')).toBe('12:10')
+  })
+})
+
+describe('labels', () => {
+  it('writes the width of a bucket in words', () => {
+    expect(spanLabel(12_000)).toBe('12 s')
+    expect(spanLabel(30 * MIN)).toBe('30 min')
+    expect(spanLabel(90 * MIN)).toBe('90 min')
+    expect(spanLabel(6 * 3600_000)).toBe('6 h')
+    expect(spanLabel(86_400_000)).toBe('1 d')
+  })
+
+  it('shortens whole thousands on the axis', () => {
+    expect([0, 5, 200, 1000, 1500, 20_000].map(countTick)).toEqual(['0', '5', '200', '1k', '1.5k', '20k'])
+  })
+
+  it('reads a bucket with its range, lines and errors', () => {
+    const b = bucket(0, 30 * MIN, 12, 3)
+    expect(bucketRange(b, 'UTC')).toContain('15:00')
+    expect(bucketRange(b, 'UTC')).toContain('15:30')
+    expect(bucketSpoken(b, 'UTC')).toContain('12 lines, 3 errors')
+    expect(bucketSpoken(bucket(0, MIN, 1, 1), 'UTC')).toContain('1 line, 1 error')
+    expect(bucketRange(bucket(0, 10_000), 'UTC')).toContain('15:00:00 to 15:00:10')
+  })
+
+  it('tells how many lines are on screen, loaded and matching in all', () => {
+    expect(shownLabel(200, 1000, 1000)).toBe(`Showing 200 of ${formatCount(1000)} lines loaded`)
+    expect(shownLabel(37, 37, 12_340)).toBe(
+      `Showing 37 of 37 lines loaded, ${formatCount(12_340)} match in all`,
+    )
+  })
+})
+
+describe('splitFacet', () => {
+  const values = Array.from({ length: 9 }, (_, i) => ({ value: `v${i}`, count: 9 - i }))
+
+  it('shows the top values and counts the ones behind show more', () => {
+    expect(splitFacet(values, false)).toMatchObject({ more: 4 })
+    expect(splitFacet(values, false).shown).toHaveLength(5)
+  })
+
+  it('shows every value once expanded and never offers more for a short list', () => {
+    expect(splitFacet(values, true).shown).toHaveLength(9)
+    expect(splitFacet(values.slice(0, 3), false)).toEqual({ shown: values.slice(0, 3), more: 0 })
   })
 })
