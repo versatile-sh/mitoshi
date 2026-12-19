@@ -91,6 +91,7 @@ export const FindingsTable = ({ groups, analysed }: { groups: DetectorGroup[]; a
                     </td>
                     <td className="mono">
                       <RouteLink
+                        className="row-link"
                         to={href({
                           name: 'run',
                           repo: f.worst.repo,

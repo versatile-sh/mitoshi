@@ -6,7 +6,7 @@ import { useFleetRuns } from '../fleet/api'
 import { OrgScopePrompt } from './OrgScopePrompt'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
-import { RecentFailures, SlowestPipelines } from './Attention'
+import { RecentFailures, SlowestWorkflows } from './Attention'
 import { FleetFailureRate, FleetFailureSources, FleetOutcomes, HealthByRepo } from './FleetPanels'
 import { defaultPanels } from './panelConfig'
 import { panelRegistry } from './panels'
@@ -54,7 +54,7 @@ export const OverviewPage = () => {
   return (
     <Page
       title="Fleet"
-      subtitle={`Every followed repository together, ${timeLabel(time).toLowerCase()}. Open a repository for its pipelines, pull requests and trends.`}
+      subtitle={`Every followed repository together, ${timeLabel(time).toLowerCase()}. Open a repository for its runs, pull requests and trends.`}
       className="fit"
       actions={
         custom ? (
@@ -81,7 +81,7 @@ export const OverviewPage = () => {
           <div className="home-grid">
             <HealthByRepo />
             <FleetFailureRate />
-            <SlowestPipelines />
+            <SlowestWorkflows />
             <RecentFailures />
             <FleetOutcomes />
             <FleetFailureSources />

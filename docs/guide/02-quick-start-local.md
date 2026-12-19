@@ -63,7 +63,7 @@ To open one run directly:
 
 ## 4. Look around
 
-Open `http://127.0.0.1:7788`. Home lists the followed repositories; open **Pipelines** for a repository, then a run. Press `?` for the keyboard shortcuts. See [the portal](03-the-portal.md).
+Open `http://127.0.0.1:7788`. Home lists the followed repositories; open **Runs** for a repository, then a run. Press `?` for the keyboard shortcuts. See [the portal](03-the-portal.md).
 
 ## Keep history
 

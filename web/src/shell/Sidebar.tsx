@@ -1,4 +1,4 @@
-import { useAppDispatch } from '../app/hooks'
+import { useAppDispatch, useCurrentRoute } from '../app/hooks'
 import { toggleSidebar } from '../app/uiSlice'
 import { useOverview } from '../features/overview/api'
 import { Button, Collapse, RouteLink } from '../ui'
@@ -19,6 +19,7 @@ export type SidebarProps = {
 export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarProps) => {
   const { data } = useOverview()
   const dispatch = useAppDispatch()
+  const atHome = useCurrentRoute().name === 'overview'
   const toggle: SidebarToggle | null = collapsible
     ? {
         expanded,
@@ -29,12 +30,21 @@ export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarP
   return (
     <div className="sidebar" data-nav={expanded ? 'expanded' : 'rail'}>
       <div className="side-head">
-        <RouteLink className="brand" to="#/" aria-label="Mitoshi, home" onNavigate={onNavigate}>
-          <Logo size={26} />
-          <span aria-hidden={!expanded}>
-            <Wordmark />
+        {atHome ? (
+          <span className="brand">
+            <Logo size={26} />
+            <span aria-hidden={!expanded}>
+              <Wordmark />
+            </span>
           </span>
-        </RouteLink>
+        ) : (
+          <RouteLink className="brand" to="#/" aria-label="Mitoshi, home" onNavigate={onNavigate}>
+            <Logo size={26} />
+            <span aria-hidden={!expanded}>
+              <Wordmark />
+            </span>
+          </RouteLink>
+        )}
         <div className="side-head-end" inert={!expanded}>
           {onClose ? <Button variant="ghost" icon="x" aria-label="Close menu" onClick={onClose} /> : null}
           {toggle ? (

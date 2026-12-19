@@ -12,7 +12,7 @@ describe('guides', () => {
     for (const name of [
       'overview',
       'repos',
-      'repo-pipelines',
+      'repo-runs',
       'run',
       'repo-insights',
       'local',

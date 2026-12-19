@@ -1133,8 +1133,8 @@
           },
           "links": [
             {
-              "title": "Open pipelines in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}&var-ref=default#/r/${__field.labels.org}/${__field.labels.repo}/pipelines",
+              "title": "Open runs in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}&var-ref=default#/r/${__field.labels.org}/${__field.labels.repo}/runs",
               "targetBlank": true
             }
           ]
@@ -1194,8 +1194,8 @@
           "unit": "s",
           "links": [
             {
-              "title": "Open pipelines in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}&var-ref=default#/r/${__data.fields.Org}/${__data.fields.Repository}/pipelines",
+              "title": "Open runs in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}&var-ref=default#/r/${__data.fields.Org}/${__data.fields.Repository}/runs",
               "targetBlank": true
             }
           ]
@@ -1745,8 +1745,8 @@
           "unit": "s",
           "links": [
             {
-              "title": "Open pipelines in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/pipelines",
+              "title": "Open runs in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/runs",
               "targetBlank": true
             }
           ]
@@ -1831,8 +1831,8 @@
           },
           "links": [
             {
-              "title": "Open pipelines in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}#/r/${__field.labels.org}/${__field.labels.repo}/pipelines",
+              "title": "Open runs in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}#/r/${__field.labels.org}/${__field.labels.repo}/runs",
               "targetBlank": true
             }
           ]
@@ -1892,8 +1892,8 @@
           "unit": "percentunit",
           "links": [
             {
-              "title": "Open pipelines in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/pipelines",
+              "title": "Open runs in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/runs",
               "targetBlank": true
             }
           ]
@@ -2358,8 +2358,8 @@
           },
           "links": [
             {
-              "title": "Open pipelines in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/pipelines",
+              "title": "Open runs in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/runs",
               "targetBlank": true
             }
           ]
@@ -2418,8 +2418,8 @@
           "unit": "s",
           "links": [
             {
-              "title": "Open pipelines in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/pipelines",
+              "title": "Open runs in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/runs",
               "targetBlank": true
             }
           ]
@@ -2892,8 +2892,8 @@
           },
           "links": [
             {
-              "title": "Open pipelines in Mitoshi",
-              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/pipelines",
+              "title": "Open runs in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/runs",
               "targetBlank": true
             }
           ]

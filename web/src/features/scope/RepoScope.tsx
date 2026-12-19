@@ -17,7 +17,7 @@ const TrendsTab = lazy(() => import('../trends/TrendsTab').then((m) => ({ defaul
 
 const Body = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   switch (tab) {
-    case 'pipelines':
+    case 'runs':
       return <RunsTab repo={repo} />
     case 'prs':
       return <PrsTab repo={repo} />

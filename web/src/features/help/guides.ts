@@ -37,7 +37,7 @@ const forRoute: Record<HelpKey, string> = {
   overview: '03-the-portal',
   repos: '03-the-portal',
   'repo-overview': '03-the-portal',
-  'repo-pipelines': '03-the-portal',
+  'repo-runs': '03-the-portal',
   run: '09-detectors-and-diagnosis',
   prs: '03-the-portal',
   'repo-prs': '03-the-portal',

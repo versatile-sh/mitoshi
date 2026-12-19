@@ -40,6 +40,6 @@ describe('the repository scope', () => {
     const base = scope('acme/web', 'overview').body.key
     expect(scope('acme/web', 'overview').body.key).toBe(base)
     expect(scope('acme/api', 'overview').body.key).not.toBe(base)
-    expect(scope('acme/web', 'pipelines').body.key).not.toBe(base)
+    expect(scope('acme/web', 'runs').body.key).not.toBe(base)
   })
 })

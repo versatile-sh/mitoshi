@@ -546,9 +546,27 @@
   position: absolute;
   inset: 0;
 }
-.dt tbody tr :is(.btn, a):not(.row-link) {
-  position: relative;
+.dt .row-link::after {
   z-index: var(--z-raise);
+}
+:where(li, article):where(:has(.row-link)) {
+  position: relative;
+}
+:where(.dt tbody tr, li, article):where(:has(.row-link))
+  :where(.btn, a, button, label, input, select, [role='button']):not(.row-link) {
+  position: relative;
+  z-index: var(--z-float);
+}
+:where(.dt tbody tr, li, article):where(:hover:has(.row-link)) {
+  background: var(--sunken);
+}
+.row-link[data-keyboard-focus]:focus-visible {
+  outline: none;
+}
+.row-link[data-keyboard-focus]:focus-visible::after {
+  border-radius: var(--radius-key);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .dt {
   --dt-pad: var(--space-3);
@@ -641,7 +659,7 @@
 .dt.is-sticky th {
   position: sticky;
   inset-block-start: 0;
-  z-index: var(--z-raise);
+  z-index: var(--z-float);
   background: var(--sunken);
 }
 .dt .dt-group td {
@@ -694,7 +712,7 @@
   .dt.is-stack.is-sticky thead {
     position: sticky;
     inset-block-start: 0;
-    z-index: var(--z-raise);
+    z-index: var(--z-float);
     background: var(--raised);
   }
 }

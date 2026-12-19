@@ -122,7 +122,7 @@ export const FleetFailureRate = () => {
       body="chart"
       stale={isError && data !== undefined}
       title="Failure rate"
-      info="Failed and timed-out runs over finished runs of every followed repository, per interval of the selected range. Cancelled runs are left out. At or near 0% is good: a spike is one bad commit, a steady climb is a flaky pipeline."
+      info="Failed and timed-out runs over finished runs of every followed repository, per interval of the selected range. Cancelled runs are left out. At or near 0% is good: a spike is one bad commit, a steady climb is a flaky workflow."
       data={frame.buckets.map((b) => ({
         from: new Date(b.start).toISOString(),
         runs: b.runs,

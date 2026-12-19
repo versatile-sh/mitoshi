@@ -26,7 +26,7 @@ describe('frameOf', () => {
   })
 
   it('flows on every repository tab that is not the home', () => {
-    for (const tab of ['pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const)
+    for (const tab of ['runs', 'prs', 'insights', 'failures', 'logs', 'trends'] as const)
       expect(frameOf({ name: 'repo', repo: 'a/b', tab })).toBe('flow')
   })
 

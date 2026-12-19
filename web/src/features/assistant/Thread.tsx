@@ -92,7 +92,7 @@ export const Thread = ({ chat, starters, onAsk }: ThreadProps) => {
     >
       {chat.messages.length === 0 ? (
         <div className="as-start">
-          <p className="as-start-title">Ask about your pipelines</p>
+          <p className="as-start-title">Ask about your runs</p>
           <p className="as-start-text muted">
             It reads runs, findings, logs, trends and pull requests that you can already see. It never changes
             anything.

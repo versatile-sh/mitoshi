@@ -14,9 +14,9 @@ describe('groups in the address', () => {
     expect(groupsHash(hash, { open: [], shut: [] })).toBe('#/run/o/r/12/1?tab=jobs&job=3')
   })
 
-  it('keeps the pipeline tab and its selected job', () => {
-    const hash = '#/run/o/r/12/1?tab=pipeline&job=5'
-    expect(groupsHash(hash, { open: ['x'], shut: [] })).toBe('#/run/o/r/12/1?tab=pipeline&job=5&open=x')
+  it('keeps the job graph tab and its selected job', () => {
+    const hash = '#/run/o/r/12/1?tab=graph&job=5'
+    expect(groupsHash(hash, { open: ['x'], shut: [] })).toBe('#/run/o/r/12/1?tab=graph&job=5&open=x')
   })
 
   it('reads no groups from another page', () => {

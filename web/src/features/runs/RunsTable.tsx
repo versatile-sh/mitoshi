@@ -94,7 +94,7 @@ export const RunsTable = ({
                 <Td label="Repository" className="col-repo">
                   <span className="dt-name run-repo">
                     <RepoMark repo={r.repo} size="sm" />
-                    <RouteLink to={href({ name: 'repo', repo: r.repo, tab: 'pipelines' })}>
+                    <RouteLink to={href({ name: 'repo', repo: r.repo, tab: 'runs' })}>
                       <RepoName repo={r.repo} />
                     </RouteLink>
                   </span>

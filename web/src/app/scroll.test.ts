@@ -8,7 +8,7 @@ describe('scrollIdentity', () => {
     expect(scrollIdentity('#/run/o/r/1/1?tab=insights')).toBe('run/o/r/1/1?tab=insights')
   })
   it('tells two pages apart', () => {
-    expect(scrollIdentity('#/r/o/r/pipelines')).not.toBe(scrollIdentity('#/r/o/r/prs'))
+    expect(scrollIdentity('#/r/o/r/runs')).not.toBe(scrollIdentity('#/r/o/r/prs'))
     expect(scrollIdentity('#/')).toBe('')
   })
 })

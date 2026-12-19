@@ -3,7 +3,7 @@ import { matchesRun, type Variables } from '../../app/variables'
 import { median } from '../../lib/stats'
 import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
-import type { Facets, PipelineStat } from './types'
+import type { Facets, WorkflowStat } from './types'
 
 export const isLocalRepo = (repo: string): boolean => repo.startsWith('local/')
 
@@ -28,7 +28,7 @@ export const scopeRuns = (
 export const recentFailures = (runs: RunSummary[], limit: number): RunSummary[] =>
   newestFirst(runs.filter(isFailed)).slice(0, limit)
 
-export const slowestPipelines = (runs: RunSummary[], limit: number): PipelineStat[] => {
+export const slowestWorkflows = (runs: RunSummary[], limit: number): WorkflowStat[] => {
   const groups = new Map<string, RunSummary[]>()
   for (const r of runs) {
     if (r.status !== 'completed') continue
@@ -37,7 +37,7 @@ export const slowestPipelines = (runs: RunSummary[], limit: number): PipelineSta
     if (group) group.push(r)
     else groups.set(key, [r])
   }
-  const stats: PipelineStat[] = []
+  const stats: WorkflowStat[] = []
   for (const group of groups.values()) {
     const last = newestFirst(group)[0]
     if (!last) continue

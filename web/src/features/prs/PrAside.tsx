@@ -39,7 +39,7 @@ export const PrFindings = ({ detail }: { detail: PrDetail }) => {
               {note ? <span className="pr-finding-save mono muted">{note}</span> : null}
             </span>
             <ClipLink
-              className="pr-finding-title"
+              className="pr-finding-title row-link"
               tip={f.title}
               to={href({
                 name: 'run',
@@ -82,7 +82,7 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
                 <ClipText className="pr-failing-name">{c.name}</ClipText>
               ) : (
                 <ClipLink
-                  className="pr-failing-name"
+                  className="pr-failing-name row-link"
                   tip={c.name}
                   to={href({
                     name: 'run',

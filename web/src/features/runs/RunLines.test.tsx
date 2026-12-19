@@ -29,9 +29,17 @@ describe('RunLines', () => {
 
   it('keeps the title on one line in a clipped link and never in a native title', () => {
     const html = render([run({ id: 1 })])
-    expect(html).toContain('class="route-link clip ln-name"')
+    expect(html).toContain('class="route-link clip ln-name row-link"')
     expect(html).not.toMatch(/<a [^>]*title=/)
     expect(html).not.toMatch(/<span class="clip[^>]*title=/)
+  })
+
+  it('makes the whole row open the run through one stretched link, with the other cells left plain text', () => {
+    const body = render([run({ id: 1 }), run({ id: 2 })]).match(/<tbody>[\s\S]*<\/tbody>/)?.[0] ?? ''
+    for (const row of body.match(/<tr>[\s\S]*?<\/tr>/g) ?? []) {
+      expect(row.match(/<a /g)).toHaveLength(1)
+      expect(row).toMatch(/<a [^>]*class="[^"]*\brow-link\b/)
+    }
   })
 
   it('shows the age in a few characters and the findings with their severity', () => {

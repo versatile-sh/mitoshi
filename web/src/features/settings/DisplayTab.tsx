@@ -24,15 +24,21 @@ const zones = (): string[] => {
 
 const durationLabel: Record<DurationFormat, string> = { short: '1h 02m', clock: '1:02:05', seconds: '3725s' }
 
-const Row = ({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) => (
-  <div className="st-row">
-    <div className="st-row-text">
-      <span className="field-label">{label}</span>
-      {hint ? <span className="field-hint muted">{hint}</span> : null}
-    </div>
-    <div className="st-row-control">{children}</div>
-  </div>
-)
+type RowProps = { label: string; hint?: string; opens?: boolean; children: React.ReactNode }
+
+/** A settings row: its name and hint beside its control; with `opens` the whole row is a label, so a click on the text opens the picker. */
+export const Row = ({ label, hint, opens, children }: RowProps) => {
+  const Tag = opens ? 'label' : 'div'
+  return (
+    <Tag className="st-row">
+      <div className="st-row-text">
+        <span className="field-label">{label}</span>
+        {hint ? <span className="field-hint muted">{hint}</span> : null}
+      </div>
+      <div className="st-row-control">{children}</div>
+    </Tag>
+  )
+}
 
 type ChoiceProps = {
   label: string
@@ -103,7 +109,7 @@ const Formats = () => {
       info="How times, durations and numbers read on every page. Pages you open next use them at once."
     >
       <div className="st-stack">
-        <Row label="Time zone" hint="Used for clock times and custom ranges.">
+        <Row label="Time zone" hint="Used for clock times and custom ranges." opens>
           <Choice
             label="Time zone"
             searchable
@@ -112,7 +118,7 @@ const Formats = () => {
             onSelect={(v) => setPref('timezone', v)}
           />
         </Row>
-        <Row label="Numbers" hint="Decimal and group separators.">
+        <Row label="Numbers" hint="Decimal and group separators." opens>
           <Choice
             label="Number format"
             value={prefs.numberLocale}
@@ -128,7 +134,7 @@ const Formats = () => {
             onChange={(v) => setPref('durationFormat', v)}
           />
         </Row>
-        <Row label="Default time range" hint="When the URL names no range.">
+        <Row label="Default time range" hint="When the URL names no range." opens>
           <Choice
             label="Default time range"
             value={prefs.range ?? ''}
@@ -139,7 +145,7 @@ const Formats = () => {
             onSelect={(v) => setPref('range', v === '' ? null : v)}
           />
         </Row>
-        <Row label="Default refresh" hint="When the URL names no refresh interval.">
+        <Row label="Default refresh" hint="When the URL names no refresh interval." opens>
           <Choice
             label="Default refresh"
             value={prefs.refresh ?? ''}

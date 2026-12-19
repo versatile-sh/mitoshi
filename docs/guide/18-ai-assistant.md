@@ -1,6 +1,6 @@
 # AI assistant (optional)
 
-Mitoshi can host an assistant that answers questions about your pipelines with the same read-only tools that the MCP server exposes. It is **off by default** and nothing in Mitoshi depends on it: without it, every page, the CLI, the TUI and the MCP server work the same.
+Mitoshi can host an assistant that answers questions about your runs with the same read-only tools that the MCP server exposes. It is **off by default** and nothing in Mitoshi depends on it: without it, every page, the CLI, the TUI and the MCP server work the same.
 
 ## Status
 

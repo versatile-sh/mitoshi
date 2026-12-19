@@ -52,7 +52,7 @@ export const RunLines = ({
                 <span className="dt-cell">
                   {status ? <StatusIcon status={r.status} conclusion={r.conclusion} /> : null}
                   <ClipLink
-                    className="ln-name"
+                    className="ln-name row-link"
                     to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
                     tip={
                       <span className="ln-tip">

@@ -6,7 +6,7 @@ const rows: Row[] = [
   { keys: ['Ctrl', 'K'], text: 'Open the command palette (⌘ K on a Mac)', join: '+' },
   { keys: ['/'], text: 'Search or jump to anything' },
   { keys: ['g', 'o'], text: 'Go to Home' },
-  { keys: ['g', 'r'], text: 'Go to Pipelines of the current repository' },
+  { keys: ['g', 'r'], text: 'Go to Runs of the current repository' },
   { keys: ['g', 'p'], text: 'Go to Pull requests of the current repository' },
   { keys: ['g', 'R'], text: 'Go to Repositories' },
   { keys: ['g', 'i'], text: 'Go to Insights' },

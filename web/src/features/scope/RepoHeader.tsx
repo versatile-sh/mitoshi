@@ -57,9 +57,13 @@ export const RepoHeader = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
         {card ? (
           <li>
             <Icon name="pr" size={14} />
-            <RouteLink to={href({ name: 'repo', repo, tab: 'prs' })}>
-              {plural(card.open_prs, 'open pull request')}
-            </RouteLink>
+            {tab === 'prs' ? (
+              <span>{plural(card.open_prs, 'open pull request')}</span>
+            ) : (
+              <RouteLink to={href({ name: 'repo', repo, tab: 'prs' })}>
+                {plural(card.open_prs, 'open pull request')}
+              </RouteLink>
+            )}
           </li>
         ) : null}
         {last ? (

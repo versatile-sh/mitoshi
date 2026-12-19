@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { href, parseRoute, repoOf, repoTabs, scopeRepoOf, settingsTabs, type Route } from './route'
+import { canonicalHash, href, parseRoute, repoOf, repoTabs, scopeRepoOf, settingsTabs, type Route } from './route'
 
 describe('the queue route', () => {
   it('opens the fleet with every repository, and keeps a chosen filter in the address', () => {
@@ -125,7 +125,8 @@ describe('repository scope', () => {
     expect(parseRoute('#/r/o')).toEqual({ name: 'repos' })
   })
   it('redirects the old repository pages to their tab', () => {
-    expect(parseRoute('#/runs/o/r')).toEqual({ name: 'repo', repo: 'o/r', tab: 'pipelines' })
+    expect(parseRoute('#/runs/o/r')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs' })
+    expect(parseRoute('#/pipelines/o/r')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs' })
     expect(parseRoute('#/prs/o/r')).toEqual({ name: 'repo', repo: 'o/r', tab: 'prs' })
     expect(parseRoute('#/insights/o/r')).toEqual({ name: 'repo', repo: 'o/r', tab: 'insights' })
   })
@@ -146,10 +147,11 @@ describe('repository scope', () => {
     expect(href({ name: 'flaky' })).toBe('#/flaky')
     expect(href({ name: 'flaky', repo: 'o/r' })).toBe('#/flaky/o/r')
   })
-  it('opens the pipelines of every repository for #/pipelines and #/runs with no repository', () => {
-    expect(parseRoute('#/pipelines')).toEqual({ name: 'runs' })
+  it('opens the runs of every repository for #/runs and the old #/pipelines with no repository', () => {
     expect(parseRoute('#/runs')).toEqual({ name: 'runs' })
-    expect(parseRoute('#/r/o/r/pipelines')).toEqual({ name: 'repo', repo: 'o/r', tab: 'pipelines' })
+    expect(parseRoute('#/pipelines')).toEqual({ name: 'runs' })
+    expect(parseRoute('#/r/o/r/runs')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs' })
+    expect(parseRoute('#/r/o/r/pipelines')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs' })
   })
   it('opens the repository picker for a page that needs one repository, never a repository', () => {
     for (const tab of ['insights', 'failures', 'logs', 'trends'] as const) {
@@ -215,23 +217,23 @@ describe('run focus', () => {
 
 describe('view state in the hash', () => {
   it('reads the shard groups of a run', () => {
-    expect(parseRoute('#/run/o/r/9/1?tab=pipeline&open=a&open=b&shut=c')).toEqual({
+    expect(parseRoute('#/run/o/r/9/1?tab=graph&open=a&open=b&shut=c')).toEqual({
       name: 'run',
       repo: 'o/r',
       id: 9,
       attempt: 1,
-      tab: 'pipeline',
+      tab: 'graph',
       open: ['a', 'b'],
       shut: ['c'],
     })
   })
-  it('opens the timeline for an old canvas address, ignoring the view and node it carried', () => {
+  it('opens the job graph for an old canvas address, ignoring the view and node it carried', () => {
     expect(parseRoute('#/run/o/r/9/1?tab=pipeline&view=canvas&node=grp%3Atest')).toEqual({
       name: 'run',
       repo: 'o/r',
       id: 9,
       attempt: 1,
-      tab: 'pipeline',
+      tab: 'graph',
     })
     expect(parseRoute('#/run/o/r/9/1?view=canvas')).toEqual({
       name: 'run',
@@ -268,13 +270,13 @@ describe('href', () => {
         repo: 'o/r',
         id: 5,
         attempt: 1,
-        tab: 'pipeline',
+        tab: 'graph',
         job: 7,
         step: 2,
         open: ['a', 'b c'],
         shut: ['d'],
       },
-      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'pipeline', open: ['grp:test'] },
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'graph', open: ['grp:test'] },
       { name: 'repo', repo: 'o/r', tab: 'prs', state: 'closed' },
       { name: 'repo', repo: 'o/r', tab: 'prs', state: 'all' },
       { name: 'pr', repo: 'o/r', number: 3 },
@@ -302,10 +304,10 @@ describe('href', () => {
     for (const route of routes) expect(parseRoute(href(route))).toEqual(route)
   })
   it('writes the canonical form of an old route', () => {
-    expect(href({ name: 'runs', repo: 'o/r' })).toBe('#/r/o/r/pipelines')
+    expect(href({ name: 'runs', repo: 'o/r' })).toBe('#/r/o/r/runs')
     expect(href({ name: 'prs', repo: 'o/r' })).toBe('#/r/o/r/prs')
     expect(href({ name: 'prs' })).toBe('#/prs')
-    expect(href({ name: 'runs' })).toBe('#/pipelines')
+    expect(href({ name: 'runs' })).toBe('#/runs')
     expect(href({ name: 'rules' })).toBe('#/alerting/rules')
     expect(href({ name: 'sinks' })).toBe('#/alerting/sinks')
     expect(href({ name: 'alerting' })).toBe('#/alerting/rules')
@@ -365,7 +367,39 @@ describe('run and pull request numbers', () => {
 
 describe('link shortcuts', () => {
   it('point at the tabs they stand for', () => {
-    expect(href({ name: 'runs', repo: 'o/r' })).toBe('#/r/o/r/pipelines')
+    expect(href({ name: 'runs', repo: 'o/r' })).toBe('#/r/o/r/runs')
     expect(href({ name: 'sinks' })).toBe('#/alerting/sinks')
+  })
+})
+
+describe('canonicalHash', () => {
+  it('rewrites the links written before Pipelines became Runs', () => {
+    expect(canonicalHash('#/pipelines')).toBe('#/runs')
+    expect(canonicalHash('#/pipelines/o/r')).toBe('#/r/o/r/runs')
+    expect(canonicalHash('#/r/o/r/pipelines')).toBe('#/r/o/r/runs')
+    expect(canonicalHash('#/runs/o/r')).toBe('#/r/o/r/runs')
+  })
+  it('rewrites the Pipeline tab of a run to the Job graph tab and keeps the rest of the focus', () => {
+    expect(canonicalHash('#/run/o/r/9/1?tab=pipeline')).toBe('#/run/o/r/9/1?tab=graph')
+    expect(canonicalHash('#/run/o/r/9/1?tab=pipeline&job=5&open=a')).toBe(
+      '#/run/o/r/9/1?tab=graph&job=5&open=a',
+    )
+  })
+  it('leaves a current link alone', () => {
+    for (const hash of [
+      '',
+      '#/',
+      '#/runs',
+      '#/r/o/r/runs',
+      '#/r/o/r',
+      '#/run/o/r/9/1',
+      '#/run/o/r/9/1?tab=graph&job=5',
+      '#/run/o/r/9/1?tab=jobs',
+    ])
+      expect(canonicalHash(hash)).toBe(hash)
+  })
+  it('is a fixed point: a rewritten link is current', () => {
+    for (const hash of ['#/pipelines', '#/r/o/r/pipelines', '#/run/o/r/9/1?tab=pipeline&job=5'])
+      expect(canonicalHash(canonicalHash(hash))).toBe(canonicalHash(hash))
   })
 })

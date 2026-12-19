@@ -19,7 +19,7 @@ import { SavedViews } from './SavedViews'
 /** The variable keys of one open repository: every key but the repository itself. */
 export const repoVariableKeys: VarKey[] = variableKeys.filter((k) => k !== 'repo')
 
-const filtered: ReadonlySet<RepoTab> = new Set(['pipelines', 'insights', 'failures', 'logs', 'trends'])
+const filtered: ReadonlySet<RepoTab> = new Set(['runs', 'insights', 'failures', 'logs', 'trends'])
 
 /** Whether a tab of an open repository reads the variables, so its header shows the chips. */
 export const readsVariables = (tab: RepoTab): boolean => filtered.has(tab)
