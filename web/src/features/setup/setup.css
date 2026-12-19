@@ -22,14 +22,14 @@
   block-size: var(--space-1);
   border-radius: var(--radius-bar);
   background: var(--line-strong);
-  transition: transform var(--duration-settle) var(--ease-settle);
+  transition: block-size var(--duration-settle) var(--ease-settle);
 }
 .ghs-bar.is-done {
   background: var(--accent-line);
 }
 .ghs-bar.is-current {
   background: var(--accent-line);
-  transform: scaleY(2);
+  block-size: var(--space-2);
 }
 .ghs-caption {
   margin: 0;
