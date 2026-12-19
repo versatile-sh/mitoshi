@@ -26,12 +26,13 @@ type RunnerStat struct {
 	QueueP50S float64  `json:"queue_p50_s"`
 }
 
-// StatsCoverage says how many runs fed a stats report: considered by the scan, analysed, and failed to load.
+// StatsCoverage says how many runs fed a stats report: considered by the scan, analysed, failed to load, and still loading in the background (Pending).
 type StatsCoverage struct {
 	RunsConsidered int  `json:"runs_considered"`
 	RunsAnalysed   int  `json:"runs_analysed"`
 	RunsFailed     int  `json:"runs_failed"`
 	Truncated      bool `json:"truncated"`
+	Pending        int  `json:"pending,omitempty"`
 }
 
 // StatsReport is the answer of GET /api/stats: jobs slowest first and runners by runner time.

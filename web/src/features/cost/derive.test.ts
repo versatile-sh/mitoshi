@@ -58,9 +58,17 @@ describe('sparkOf', () => {
 
 describe('coverageLine', () => {
   it('says when the scan was cut', () => {
-    expect(coverageLine({ runsConsidered: 150, runsAnalysed: 148, runsFailed: 2, truncated: true })).toBe(
+    expect(coverageLine({ runsConsidered: 150, runsAnalysed: 148, runsFailed: 2, truncated: true, pending: 0 })).toBe(
       'Counted from the newest completed runs of the range: 148 of 150 runs analysed, 2 could not be read. The scan hit its limit, so older runs of the range are left out.',
     )
+  })
+})
+
+describe('coverageLine while the server is still loading runs', () => {
+  it('names how many runs are still loading', () => {
+    expect(
+      coverageLine({ runsConsidered: 150, runsAnalysed: 90, runsFailed: 0, truncated: false, pending: 60 }),
+    ).toBe('Counted from the newest completed runs of the range: 90 of 150 runs analysed, 60 still loading.')
   })
 })
 

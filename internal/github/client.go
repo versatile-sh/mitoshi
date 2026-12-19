@@ -88,6 +88,7 @@ type Client struct {
 	bytes     int
 	blocked   map[string]time.Time
 	strict    bool
+	governor  *Governor
 	reads     flight.Group[readResult]
 
 	sem    chan struct{}
@@ -226,6 +227,11 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 		return nil, err
 	}
 	defer func() { <-c.sem }()
+	if g := c.budget(); g != nil {
+		if p := g.Pace(); p.Paused {
+			return nil, &RateLimitError{Reset: p.Until}
+		}
+	}
 	var rd io.Reader
 	if body != nil {
 		rd = bytes.NewReader(body)
@@ -255,12 +261,25 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 		return nil, errors.New("github: request failed")
 	}
 	c.observe(resp)
+	countRequest(rawURL, resp.StatusCode)
 	return resp, nil
 }
 
 func (c *Client) observe(resp *http.Response) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.governor != nil {
+		limit, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Limit"))
+		remaining, err := strconv.Atoi(resp.Header.Get("X-RateLimit-Remaining"))
+		reset, _ := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64)
+		if err == nil {
+			var at time.Time
+			if reset > 0 {
+				at = time.Unix(reset, 0)
+			}
+			c.governor.Observe(limit, remaining, at)
+		}
+	}
 	if v := resp.Header.Get("X-RateLimit-Remaining"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			c.remaining = n
@@ -503,3 +522,19 @@ func (c *Client) PollInterval() time.Duration {
 
 // RateLimitReset returns when the rate limit lifts.
 func (e *RateLimitError) RateLimitReset() time.Time { return e.Reset }
+
+// SetGovernor makes the client stop sending requests while g says the budget is spent.
+func (c *Client) SetGovernor(g *Governor) {
+	c.mu.Lock()
+	c.governor = g
+	c.mu.Unlock()
+	if g != nil {
+		registerGovernor(g)
+	}
+}
+
+func (c *Client) budget() *Governor {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.governor
+}

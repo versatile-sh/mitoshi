@@ -1,0 +1,101 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const (
+	coldStarts   = 4
+	coldPatience = 250 * time.Millisecond
+)
+
+func (p *Poller) coldSlot(ctx context.Context, r *repoState) func() {
+	r.mu.Lock()
+	cold := !r.hasRuns
+	r.mu.Unlock()
+	if !cold {
+		return func() {}
+	}
+	tick := time.NewTicker(coldPatience)
+	defer tick.Stop()
+	for {
+		select {
+		case p.cold <- struct{}{}:
+			return func() { <-p.cold }
+		case <-ctx.Done():
+			return func() {}
+		case <-tick.C:
+			r.mu.Lock()
+			watched := len(r.subs) > 0
+			r.mu.Unlock()
+			if watched {
+				return func() {}
+			}
+		}
+	}
+}
+
+// Pacer tells a poller how much of the token's budget is left; *github.Governor satisfies it.
+type Pacer interface {
+	Pace() github.Pace
+}
+
+func (p *Poller) pace() github.Pace {
+	if p.opt.Budget == nil {
+		return github.Pace{Stretch: 1}
+	}
+	return p.opt.Budget.Pace()
+}
+
+// Sync reports how fresh the stored runs of repo are: when this process last listed it, whether the first listing is still pending, and how many rows are stored.
+func (p *Poller) Sync(repo string) (model.RepoSync, bool) {
+	r := p.repo(repo)
+	if r == nil {
+		return model.RepoSync{}, false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := model.RepoSync{Repo: r.name, Stored: len(r.runs), Syncing: r.syncedAt.IsZero() && r.actions != actionsNone && !(p.shared != nil && r.hasRuns)}
+	if pc := p.pace(); pc.Paused {
+		out.Stale = "budget"
+		until := pc.Until
+		out.PausedUntil = &until
+		out.Syncing = false
+	}
+	if !r.syncedAt.IsZero() {
+		at := r.syncedAt
+		out.SyncedAt = &at
+	}
+	return out, true
+}
+
+// RunJobs returns run with its jobs without building a view or watching it: from a watched view, a stored settled view, else one source read.
+func (p *Poller) RunJobs(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
+	r := p.repo(repo)
+	if r == nil {
+		return model.Run{}, errors.New("live: repository not polled")
+	}
+	if p.opt.Source == nil {
+		return model.Run{}, errors.New("live: no source")
+	}
+	r.mu.Lock()
+	w := r.watchOfLocked(id, attempt)
+	if w != nil && w.has {
+		run := w.view.Run
+		r.mu.Unlock()
+		return run, nil
+	}
+	r.mu.Unlock()
+	if attempt > 0 {
+		var v model.RunView
+		if p.load(kindView, viewKey(r.name, watchKey{id, attempt}), &v) && v.Run.Status == model.StatusCompleted {
+			return v.Run, nil
+		}
+	}
+	return p.opt.Source.GetRun(github.WithoutDefs(ctx), r.name, id, attempt)
+}

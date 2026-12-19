@@ -186,3 +186,14 @@ const (
 	EventFindingFinal  = "finding.final"
 	EventRunCompleted  = "run.completed"
 )
+
+// RepoSync is how fresh the stored runs of one repository are: SyncedAt is the last listing of this process, nil while Syncing; Stored counts the rows served now; Stale is budget with PausedUntil while polling is paused to protect the token quota.
+type RepoSync struct {
+	Repo     string     `json:"repo"`
+	SyncedAt *time.Time `json:"synced_at"`
+	Syncing  bool       `json:"syncing"`
+	Stored   int        `json:"stored"`
+
+	Stale       string     `json:"stale,omitempty"`
+	PausedUntil *time.Time `json:"paused_until,omitempty"`
+}

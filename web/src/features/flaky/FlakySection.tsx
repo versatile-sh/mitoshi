@@ -35,6 +35,7 @@ import './flaky.css'
 const coverageNote = (c: FlakyCoverage): string =>
   `${c.runs_with_reports} of ${c.runs_scanned} runs had a report` +
   (c.runs_failed > 0 ? `, ${c.runs_failed} could not be read` : '') +
+  (c.pending ? `, ${c.pending} still loading` : '') +
   (c.truncated ? ', newest runs only' : '')
 
 const NoReports = ({ globs }: { globs: string[] }) => (

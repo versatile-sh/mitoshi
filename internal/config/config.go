@@ -62,6 +62,28 @@ type Polling struct {
 	HookWindowS int `json:"hook_window_s"`
 }
 
+// GitHub holds the GitHub settings of the file: BudgetPercent is the share of the token's hourly request limit Mitoshi may spend, zero meaning the default of 20.
+type GitHub struct {
+	BudgetPercent int `json:"budget_percent"`
+}
+
+func (d *decoder) github(p pair, c *Config) {
+	f := d.fields(p.val, "github", "budget_percent")
+	fp, ok := f["budget_percent"]
+	if !ok {
+		return
+	}
+	v, ok := d.integer(fp, "github.budget_percent")
+	if !ok {
+		return
+	}
+	if v < 1 || v > 100 {
+		d.fail(fp.line, "github.budget_percent must be between 1 and 100")
+		return
+	}
+	c.GitHub.BudgetPercent = v
+}
+
 // MaxPollS is the longest poll interval, in seconds, a file may set.
 const MaxPollS = 3600
 
@@ -99,6 +121,7 @@ type Config struct {
 	Path       string
 	Repos      []string
 	Polling    Polling
+	GitHub     GitHub
 	Thresholds map[string]map[string]float64
 	Disable    []string
 	Detectors  []External
@@ -327,7 +350,7 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests")
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests", "github")
 	if p, ok := f["cost"]; ok {
 		d.cost(p, c)
 	}
@@ -336,6 +359,9 @@ func (d *decoder) top(root *node, c *Config) {
 	}
 	if p, ok := f["polling"]; ok {
 		d.polling(p, c)
+	}
+	if p, ok := f["github"]; ok {
+		d.github(p, c)
 	}
 	if p, ok := f["thresholds"]; ok {
 		d.thresholds(p, c)

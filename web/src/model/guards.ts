@@ -3,6 +3,7 @@ import type {
   JobStat,
   LiveEvent,
   RunnerStat,
+  RepoSync,
   RunSummary,
   RunView,
   Sample,
@@ -50,6 +51,17 @@ export const isRunSummary = (v: unknown): v is RunSummary =>
   isNumber(v['findings'])
 
 export const isRunSummaries = (v: unknown): v is RunSummary[] => Array.isArray(v) && v.every(isRunSummary)
+
+export const isRepoSyncs = (v: unknown): v is RepoSync[] =>
+  Array.isArray(v) &&
+  v.every(
+    (r) =>
+      isRecord(r) &&
+      typeof r['repo'] === 'string' &&
+      typeof r['syncing'] === 'boolean' &&
+      isNumber(r['stored']) &&
+      (r['synced_at'] === null || typeof r['synced_at'] === 'string'),
+  )
 
 export const isSamples = (v: unknown): v is Sample[] => v === null || Array.isArray(v)
 

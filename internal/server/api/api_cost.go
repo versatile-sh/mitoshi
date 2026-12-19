@@ -74,12 +74,12 @@ func (s *Handlers) Cost(w http.ResponseWriter, r *http.Request) {
 	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
-	views, failed := s.analysedRuns(actx, refs)
+	views, failed, pending := s.lightRuns(actx, refs)
 	out := cost.Response{
 		Report:        cost.BuildReport(CostLines(views, prices)),
 		MicrosPerUnit: cost.MicrosPerUnit,
 		PricesVersion: version,
-		Coverage:      model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated},
+		Coverage:      model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated, Pending: pending},
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	if format == "csv" {

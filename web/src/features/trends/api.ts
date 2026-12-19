@@ -1,5 +1,5 @@
-import { useMemo } from 'react'
-import { api, narrow, useRunsQuery } from '../../api/api'
+import { useMemo, useState } from 'react'
+import { api, narrow, pendingPoll, useRunsQuery } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables, type Variables } from '../../app/variables'
@@ -41,7 +41,11 @@ export const { useRepoRunsQuery, useStatsQuery, useQueueQuery } = repoRunsApi
 /** Queue wait and saturation for the selected range: of one repository, or of every readable one when `repo` is empty. */
 export const useQueue = (repo: string) => {
   const time = useTimeRange()
-  return useQueueQuery({ repo, ...timeQuery(time) }, { refetchOnMountOrArgChange: 60 })
+  const [pending, setPending] = useState(0)
+  const result = useQueueQuery({ repo, ...timeQuery(time) }, { refetchOnMountOrArgChange: 60, ...pendingPoll(pending) })
+  const reported = result.data?.coverage.pending ?? 0
+  if (reported !== pending) setPending(reported)
+  return result
 }
 
 /** Every run the server holds for the repository in the selected time range, narrowed by the URL variables unless `filtered` is off. */
@@ -66,10 +70,13 @@ const only = (values: string[]): string | undefined => (values.length === 1 ? va
 export const useStats = (repo: string) => {
   const time = useTimeRange()
   const vars = useVariables()
+  const [pending, setPending] = useState(0)
   const result = useStatsQuery(
     { repo, ...timeQuery(time), workflow: only(vars.workflow), ref: only(vars.ref) },
-    { skip: !repo, refetchOnMountOrArgChange: 60 },
+    { skip: !repo, refetchOnMountOrArgChange: 60, ...pendingPoll(pending) },
   )
+  const reported = result.data?.coverage.pending ?? 0
+  if (reported !== pending) setPending(reported)
   const report = useMemo(() => {
     const data = result.data
     if (!data) return undefined

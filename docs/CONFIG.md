@@ -184,6 +184,14 @@ tests:
   artifact_globs: ["*junit*", "*test-results*"]
 ```
 
+## github budget
+
+`github.budget_percent` (1 to 100, default 20; the flag `--github-budget` wins) is the share of the token's hourly GitHub request limit Mitoshi may spend; the rest is left to you. Mitoshi reads `X-RateLimit-Limit`, `X-RateLimit-Remaining` and `X-RateLimit-Reset` on every response (a 304 does not lower the remaining count, so it is free). Below half of its share it stretches every poll interval, up to 20 times as remaining approaches the floor (`limit x (100 - percent) / 100`). At the floor it sends no request until the reset: pages are served from the store, `GET /api/sync` marks each repository `stale: "budget"` with `paused_until`, and the portal says "Paused to protect your GitHub quota until HH:MM". The team server reads the same key under `github` in its configuration. `GET /metrics` exposes `mitoshi_github_budget_floor`, `mitoshi_github_budget_paused` and `mitoshi_github_budget_stretch`.
+
+```yaml
+github: { budget_percent: 20 }
+```
+
 ## repos and polling
 
 `repos` lists the repositories a local `serve` follows at start (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).

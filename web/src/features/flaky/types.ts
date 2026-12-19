@@ -33,6 +33,7 @@ export type FlakyCoverage = {
   runs_without_reports: number
   runs_failed: number
   truncated: boolean
+  pending?: number
   globs: string[]
 }
 
@@ -123,6 +124,7 @@ export const readFlaky = (body: unknown): FlakyReport => {
       runs_without_reports: num(c['runs_without_reports']),
       runs_failed: num(c['runs_failed']),
       truncated: c['truncated'] === true,
+      pending: num(c['pending']),
       globs: Array.isArray(c['globs']) ? c['globs'].filter((g): g is string => typeof g === 'string') : [],
     },
   }

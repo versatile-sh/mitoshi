@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -37,6 +38,7 @@ type testScan struct {
 	runs       []runTests
 	considered int
 	failed     int
+	pending    int
 	truncated  bool
 	globs      []string
 	repos      []string
@@ -45,6 +47,7 @@ type testScan struct {
 func (t testScan) coverage(rep model.TestsCoverage) model.TestsCoverage {
 	rep.RunsConsidered = t.considered
 	rep.RunsFailed = t.failed
+	rep.Pending = t.pending
 	rep.Truncated = t.truncated
 	rep.Globs = t.globs
 	return rep
@@ -79,8 +82,8 @@ func (s *Handlers) scanRequest(w http.ResponseWriter, r *http.Request) (testScan
 	globs := s.opt.Actions.TestArtifactGlobs()
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
-	results, failed := s.scanTests(actx, refs, globs)
-	return testScan{runs: results, considered: len(refs), failed: failed, truncated: truncated, globs: globs, repos: repos}, true
+	results, failed, pending := s.scanTestsLoaded(actx, refs)
+	return testScan{runs: results, considered: len(refs), failed: failed, pending: pending, truncated: truncated, globs: globs, repos: repos}, true
 }
 
 // Tests serves the test report of recent runs; quarantined tests are listed apart and leave the failing list.
@@ -108,6 +111,26 @@ func (s *Handlers) quarantinedTests(ctx context.Context, repos []string) func(mo
 	return func(t model.TestStat) bool { return set[strings.ToLower(t.Repo)+"\x00"+t.Suite+"\x00"+t.Name] }
 }
 
+func (s *Handlers) scanOne(ctx context.Context, ref scanRef) (runTests, error) {
+	run := model.Run{RunRef: ref.rs.RunRef, Workflow: ref.rs.Workflow}
+	src, ok := s.testSource(ref.repo)
+	if !ok {
+		return runTests{Run: run, Tests: model.RunTests{Cases: []model.TestCase{}}}, nil
+	}
+	if got, err := s.loader.one(ctx, ref); err == nil {
+		run = got.Run
+	}
+	t, err := s.runTestsOf(ctx, src, ref, s.opt.Actions.TestArtifactGlobs())
+	if err != nil {
+		return runTests{}, err
+	}
+	return runTests{Run: run, Tests: t}, nil
+}
+
+func (s *Handlers) scanTestsLoaded(ctx context.Context, refs []scanRef) (out []runTests, failed, pending int) {
+	return s.testLoader.gather(ctx, refs, s.lightWait)
+}
+
 func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string) (out []runTests, failed int) {
 	results := make([]*runTests, len(refs))
 	var wg sync.WaitGroup
@@ -123,10 +146,10 @@ func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string
 				results[i] = &runTests{Run: run, Tests: model.RunTests{Cases: []model.TestCase{}}}
 				return
 			}
-			if v, err := s.deps.Hub.View(ctx, refs[i].repo, refs[i].rs.ID, refs[i].rs.Attempt); err == nil {
-				run = v.Run
+			if got, err := s.loader.one(ctx, refs[i]); err == nil {
+				run = got.Run
 			}
-			t, err := src.RunTests(ctx, refs[i].repo, refs[i].rs.ID, globs)
+			t, err := s.runTestsOf(ctx, src, refs[i], globs)
 			if err != nil {
 				return
 			}
@@ -252,4 +275,16 @@ func topTests(all []model.TestStat, keep func(model.TestStat) bool, order func(a
 		out = out[:testsTopN]
 	}
 	return out
+}
+
+func (s *Handlers) runTestsOf(ctx context.Context, src sources.TestReportSource, ref scanRef, globs []string) (model.RunTests, error) {
+	key := ref.repo + "#" + strconv.FormatInt(ref.rs.ID, 10) + "#" + strings.Join(globs, ",")
+	if t, ok := s.testCache.Get(key); ok {
+		return t, nil
+	}
+	t, err := src.RunTests(ctx, ref.repo, ref.rs.ID, globs)
+	if err == nil {
+		s.testCache.Put(key, t)
+	}
+	return t, err
 }

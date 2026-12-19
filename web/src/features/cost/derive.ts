@@ -43,7 +43,8 @@ export const sparkOf = (trend: CostPoint[]): SparkPoint[] =>
 export const coverageLine = (c: CostCoverage): string => {
   const base = `Counted from the newest completed runs of the range: ${c.runsAnalysed} of ${c.runsConsidered} runs analysed`
   const unread = c.runsFailed > 0 ? `, ${c.runsFailed} could not be read` : ''
-  return `${base}${unread}${c.truncated ? '. The scan hit its limit, so older runs of the range are left out.' : '.'}`
+  const loading = c.pending > 0 ? `, ${c.pending} still loading` : ''
+  return `${base}${unread}${loading}${c.truncated ? '. The scan hit its limit, so older runs of the range are left out.' : '.'}`
 }
 
 /** One share segment per cost row, in row order, sized by hosted and self-hosted cost together. */

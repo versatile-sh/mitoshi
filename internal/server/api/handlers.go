@@ -111,23 +111,28 @@ type Config struct {
 
 // Handlers are the dashboard endpoints: reads, and the audited quarantine of flaky tests.
 type Handlers struct {
-	G         *guard.Guard
-	deps      deps
-	opt       opt
-	repos     httpx.Allowlist
-	cache     *memo.Set
-	log       *slog.Logger
-	now       func() time.Time
-	live      func(r *http.Request) (*auth.Session, bool)
-	discovery Discovery
-	settings  Settings
-	oidc      RunVerifier
-	timings   *httpx.Limiter
+	G           *guard.Guard
+	deps        deps
+	opt         opt
+	repos       httpx.Allowlist
+	cache       *memo.Set
+	log         *slog.Logger
+	now         func() time.Time
+	live        func(r *http.Request) (*auth.Session, bool)
+	discovery   Discovery
+	settings    Settings
+	oidc        RunVerifier
+	timings     *httpx.Limiter
+	loader      *loader[model.RunView]
+	testLoader  *loader[runTests]
+	runnerCache *memo.Cache[runnerList]
+	testCache   *memo.Cache[model.RunTests]
+	lightWait   time.Duration
 }
 
 // New builds Handlers from cfg.
 func New(cfg Config) *Handlers {
-	return &Handlers{
+	h := &Handlers{
 		G: cfg.G,
 		deps: deps{
 			Hub: cfg.Hub, Store: cfg.Store, LocalStore: cfg.LocalStore, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
@@ -148,7 +153,13 @@ func New(cfg Config) *Handlers {
 		settings:  cfg.Settings,
 		oidc:      cfg.OIDC,
 		timings:   httpx.NewLimiter(1, 10, cfg.Now),
+		lightWait: lightWait,
 	}
+	h.runnerCache = memo.NewCache[runnerList](runnersTTL, cfg.Now)
+	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now)
+	h.loader = newLoader(cfg.Now, h.fetchRun, runViewTTL)
+	h.testLoader = newLoader(cfg.Now, h.scanOne, func(runTests) time.Duration { return testsTTL })
+	return h
 }
 
 // Mount registers the dashboard read routes in their fixed order.
@@ -156,6 +167,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/config", s.Config)
 	mux.HandleFunc("GET /api/alerting", s.Alerting)
 	mux.HandleFunc("GET /api/runs", s.Runs)
+	mux.HandleFunc("GET /api/sync", s.Sync)
 	mux.HandleFunc("GET /api/run", s.Run)
 	mux.HandleFunc("GET /api/run/samples", s.Samples)
 	mux.HandleFunc("GET /api/run/tests", s.RunTests)

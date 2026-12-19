@@ -27,7 +27,8 @@ const LABEL_ROWS = 12
 const coverageLine = (c: QueueReport['coverage']): string => {
   const base = `Counted from the newest runs of the range: ${c.runs_analysed} of ${c.runs_considered} runs analysed`
   const unread = c.runs_failed > 0 ? `, ${c.runs_failed} could not be read` : ''
-  return `${base}${unread}${c.truncated ? '. The scan hit its limit, so older runs of the range are left out.' : '.'}`
+  const loading = c.pending ? `, ${c.pending} still loading` : ''
+  return `${base}${unread}${loading}${c.truncated ? '. The scan hit its limit, so older runs of the range are left out.' : '.'}`
 }
 
 const LabelRows = ({ labels }: { labels: QueueGroup[] }) => {
