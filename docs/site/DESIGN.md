@@ -20,20 +20,21 @@ Colour is a role, not a decoration. Every colour below is a token in `app/app.cs
 | Sunken | `--sunken` | Banded sections, the bar of a screen, the track of a segmented control, table headers |
 | Ink | `--ink`, `--ink-soft`, `--muted`, `--faint` | Text from headline to caption; `--faint` only for line numbers |
 | Lines | `--line`, `--line-strong`, `--wash`, `--wash-strong`, `--dot` | Hairlines, hover washes, the dot grid behind the hero and the closing call |
-| Brand accent | `--accent`, `--accent-fill`, `--accent-on-fill`, `--accent-soft` | The one brand colour: primary button, links, focus ring, selection, the selected control, key figures, the live state, the active step of the data path |
-| Success | `--ok`, `--ok-soft` | A passed check, a finished lane, an added line, an allowed person |
+| Brand accent | `--accent`, `--accent-fill`, `--accent-on-fill`, `--accent-soft`, `--accent-glow` | The one brand colour: primary button, links, focus ring, selection, the selected control, key figures, the live state (hatched, moving), the active step of the data path |
+| Success | `--ok`, `--ok-soft` | A passed check, a finished lane (solid), an added line, an allowed person |
 | Warning | `--warn`, `--warn-soft` | A modelled opportunity: the slowest shard in the findings |
-| Failure | `--danger`, `--danger-soft` | A failed check or shard, the log line that broke, a denied person |
+| Failure | `--danger`, `--danger-soft` | A failed check or shard (solid), the log line that broke, a denied person |
 | Info | `--info`, `--info-soft` | Reserved; follows the product |
 | Charts | `--chart-cpu`, `--chart-mem`, `--chart-io` | CPU in ink, memory in the accent blue, disk in amber, as in the product |
 
 Rules for colour:
 
 - **One secondary colour.** The accent is the only chromatic colour outside the status colours. It marks what you can act on or what is live; it never marks a state of success or failure.
-- **Status colour is always doubled.** Passed is a filled disc with a check and a hatched bar, running is a half-filled ring that turns, failed is a square with a cross and a solid bar, queued is a dashed ring. Every one has its text label next to it.
+- **Solid is finished, hatched is running.** A finished bar or segment is a solid fill: green when it passed, red when it failed. A running one is hatched blue, with stripes that drift continuously, so a live run is never mistaken for a done one. Amber (`--warn`) is a modelled opportunity, drawn solid. Every legend says the same.
+- **Status colour is always doubled.** Passed is a filled disc with a check and a solid green bar, running is a half-filled ring that turns and a hatched blue bar, failed is a square with a cross and a solid red bar, queued is a dashed ring. Every one has its text label next to it (Finished, Running, Failed).
 - **Filled status chips and bars carry `--paper` text**, which passes 4.5:1 on `--ok`, `--danger`, `--warn` and `--accent` in both themes. Soft fills carry the status colour or `--ink`, never `--muted`.
 - **Primary actions use `--accent-fill`.** The product's own primary button is ink. If the site should match it exactly, set `--accent-fill` to `--ink` and `--accent-on-fill` to `--paper`; nothing else changes.
-- **Hatch tokens** (`--hatch`, `--hatch-ok`, `--hatch-accent`, `--hatch-danger`) draw the fill pattern that backs the colour.
+- **Hatch tokens**: `--hatch-run` is the one running pattern (a 135 degree stripe on a `--stripe` tile, in the accent) and sits on an `--accent-soft` fill with an accent hairline; `--hatch` and `--hatch-dense` tell two chart series apart and never mean a status.
 - **Focus** is a 2 px accent outline at 3 px offset; **selection** is a tint of the accent. A selected control is told apart by a raised fill and an accent ring, not by colour alone.
 
 ### Mapping from the product
@@ -64,14 +65,14 @@ Every color, size, radius, space, text size and duration is a token declared in 
 | --- | --- |
 | Surfaces and ink | `--paper`, `--raised`, `--sunken`, `--ink`, `--ink-soft`, `--muted`, `--faint`, `--wash`, `--wash-strong`, `--line`, `--line-strong`, `--dot` |
 | Accent and status | `--accent`, `--accent-fill`, `--accent-on-fill`, `--accent-soft`, `--ok`, `--warn`, `--danger`, `--info` and each `-soft`, `--neutral-soft`, `--chart-cpu`, `--chart-mem`, `--chart-io` |
-| Patterns | `--hatch`, `--hatch-dense`, `--hatch-ok`, `--hatch-accent`, `--hatch-danger`, `--dots`, `--dot-pitch`: the way to tell two series apart without color |
+| Patterns | `--hatch`, `--hatch-dense`, `--hatch-run`, `--stripe`, `--dots`, `--dot-pitch`: the way to tell two series apart without color, and the one running fill |
 | Radius | `--radius-panel`, `--radius-chip`, `--radius-pill`, `--radius-bar`, `--radius-inner`, `--radius-nest` |
 | Depth | `--shadow-raise` (the hero screen), `--shadow-key`, `--ring`, `--ring-accent`, `--ring-ok`, `--ring-danger` |
 | Text | `--text-micro`, `--text-meta`, `--text-label`, `--text-body`, `--text-lead`, `--text-h3`, `--text-h2`, `--text-h1`, `--text-hero` |
 | Space | `--space-1` to `--space-9`, `--frame`, `--gutter` |
 | Controls | `--control` (button, field), `--control-sm` (small button, segmented option) |
 | Boxes | `--bar-h`, `--lane-h`, `--lane-label`, `--lane-state`, `--icon`, `--chart-h`, `--chart-label`, `--chart-value`, `--pane-h`, `--diagram-min`, `--prompt-h`, `--tour-side` |
-| Motion | `--duration-fast`, `--duration-settle`, `--duration-slow`, `--ease-settle`, `--ease-glide` |
+| Motion | `--duration-fast`, `--duration-settle`, `--duration-slow`, `--duration-stripes`, `--duration-pulse`, `--duration-spin`, `--duration-travel`, `--ease-settle`, `--ease-glide` |
 
 ### Radius relations
 
@@ -100,7 +101,7 @@ One primitive per pattern.
 Persuade mode: one claim per section, proven by a screen the visitor can operate.
 
 1. Hero: the value in one headline, the install command with its copy button, the Deploy choice, and a pull request with its last check advancing.
-2. The problem: three checks passed, one is running. Selecting it opens the four shards.
+2. The problem: three checks passed, one is running. Selecting it opens the four shards: three solid green lanes that finished and one hatched blue lane whose stripes keep drifting, its leading edge pulsing and a soft sweep crossing the dashed expected end, so the run reads as live.
 3. The tour: five stops (live runs, pipeline canvas, processes, diagnosis, findings), one frame, previous and next, and a static view of every screen.
 4. The data path: a diagram with five steps; the optional AI client is revealed only on its own step.
 5. Add the sampler: the real diff of a workflow, and the step table before and after.
@@ -123,13 +124,13 @@ Real captures of the portal, in demo data, sit beside the illustrative screens: 
 - The theme follows the page: until hydration the `<picture>` follows the system colour scheme, so the browser fetches one image; after hydration the resolved theme decides and an override of the system choice swaps the source in place. The theme is read only behind a hydrated flag, because the stored theme is known on the first client render and the server render cannot know it.
 - Only the first shot (the repository overview under the hero) is eager; every other shot is lazy and only the active tab of the gallery is rendered.
 - The gallery is one frame with six tabs (`Segmented`), each tab a question the screen answers. Crops sit where their claim is made: the shard lanes under the problem, the runner readings under the data path, the compliance page in the enterprise section.
-- The Grafana panel is drawn, not captured: HTML and SVG from the series and alert rules of `deploy/grafana`, in sample data, labelled as such. Status is told by colour, shape (`StateIcon`, hatch) and word; colour falls back to ink when a status token is missing.
+- The Grafana panel is drawn, not captured: HTML and SVG from the series and alert rules of `deploy/grafana`, in sample data, labelled as such. Status is told by colour, shape (`StateIcon`, solid or hatched fill) and word; colour falls back to ink when a status token is missing.
 - Status colours come from the portal palette (`--ok`, `--warn`, `--danger` and their `-soft` forms). A screenshot that shows a failure next to successes is preferred.
 
 ## Rules the screens follow
 
 - **No layout shift.** Panels that swap (tour stops, local and team, before and after, open and closed lanes) are stacked in one grid cell, so the box is as tall as the tallest state. Hidden states are `visibility: hidden` and `inert`.
-- **Animation is transform and opacity only.** Bars grow with `scaleX`, the running check spins, the data dot travels with `translateX`, the chevron rotates. Direct manipulation (the scrubber cursor) does not animate. `prefers-reduced-motion` ends every animation at once and hides the travelling dot.
+- **Animation is transform and opacity only.** Bars grow with `scaleX`, the running check spins, the data dot travels with `translateX`, the chevron rotates. The stripes of a running bar are a layer one tile wider than the bar that slides by exactly one tile (`translateX`), looping with CSS alone; the leading edge pulses in opacity and the sweep over the expected end slides with `translateX`. Direct manipulation (the scrubber cursor) does not animate. `prefers-reduced-motion` ends every animation at once: the stripes stand still, the sweep and the travelling dot are hidden.
 - **Every illustrative screen carries `Sample data`.** Numbers come from one deterministic set in `app/lib/sample.ts` and agree with each other across screens (run #184, shard 3, 8 minutes now against 5 ideal).
 - **Container queries inside screens.** A screen adapts to the width it is given, not to the viewport: below 28 rem the lane state drops under its bar and the three key figures stack.
 - **Nothing runs past the page.** Grid and flex children inside a section or a screen take `min-width: 0`, so a long command, path or table cannot widen their track. A single-line command scrolls inside its own box (`.command code`); a wide table, diagram or log scrolls inside its own focusable region; running text breaks with `overflow-wrap`. The page itself never scrolls sideways.

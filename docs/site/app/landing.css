@@ -147,10 +147,6 @@
   background: var(--ok);
   border-color: var(--ok);
 }
-.pr-segment-running {
-  background: var(--hatch-accent), var(--accent-soft);
-  border-color: var(--accent);
-}
 .pr-count {
   margin-block: var(--space-3) var(--space-3);
   color: var(--ink-soft);
@@ -181,9 +177,9 @@
 .progress-fill {
   display: block;
   height: 100%;
-  background: var(--accent);
+  width: calc(var(--to) * 100%);
+  border-radius: var(--radius-bar);
   transform-origin: left;
-  transform: scaleX(var(--to));
   animation: fill var(--duration-slow) var(--ease-settle) both;
 }
 @keyframes fill {
@@ -779,8 +775,8 @@
   text-transform: uppercase;
   border: var(--hairline) solid var(--danger);
   border-radius: var(--radius-chip);
-  background: var(--hatch-danger), var(--danger-soft);
-  color: var(--danger);
+  background: var(--danger);
+  color: var(--paper);
 }
 .gate-checks li[data-pass] .gate-mark {
   border-color: var(--ok);

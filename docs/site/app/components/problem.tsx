@@ -61,8 +61,12 @@ export function Problem() {
               <p className="lanes-hint">Select Tests to open its four shards.</p>
               <div className="lanes-body" aria-hidden={!open}>
                 <div className="lanes-summary">
-                  <span>Finished 3</span>
-                  <span>Running 1</span>
+                  <span>
+                    <span className="key key-passed" aria-hidden="true" /> Finished 3
+                  </span>
+                  <span>
+                    <span className="key key-running" aria-hidden="true" /> Running 1
+                  </span>
                 </div>
                 <ol className="lane-list">
                   {shards.map((s) => {

@@ -218,6 +218,11 @@
   font: 600 var(--text-meta) / 1.4 var(--font-mono);
   color: var(--muted);
 }
+.lanes-summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
 .lane-list {
   list-style: none;
   display: grid;
@@ -262,16 +267,37 @@
   }
 }
 .lane-bar-done {
-  background: var(--hatch-ok), var(--ok-soft);
-  box-shadow: var(--ring-ok);
-}
-.lane-bar-running {
-  background: var(--accent);
+  background: var(--ok);
 }
 .lane-bar-expected {
   left: calc(var(--from) * 100%);
   background: transparent;
   border: var(--hairline) dashed var(--accent);
+  overflow: hidden;
+}
+.lane-bar-expected::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--accent-glow), transparent);
+}
+.lanes[data-open] .lane-bar-expected::before {
+  animation: sweep var(--duration-travel) var(--ease-glide) infinite;
+}
+@keyframes sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lane-bar-expected::before {
+    display: none;
+  }
 }
 .lane-now {
   position: absolute;
@@ -279,6 +305,14 @@
   left: calc(var(--at) * 100%);
   width: var(--rule);
   background: var(--accent);
+}
+.lanes[data-open] .lane-now {
+  animation: pulse var(--duration-pulse) ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
 }
 .lane-axis {
   display: flex;
@@ -377,10 +411,6 @@
   width: calc(var(--w) * 100%);
   background: var(--ok);
 }
-.step-fill-running {
-  background: var(--hatch-accent), var(--accent-soft);
-  box-shadow: var(--ring-accent);
-}
 .step-detail {
   margin-top: var(--space-3);
   min-height: var(--lines-4);
@@ -416,11 +446,11 @@
   border: var(--hairline) solid var(--ink);
   border-radius: var(--radius-bar);
 }
-.key-hatch {
-  background: var(--hatch-ok), var(--ok-soft);
+.key-passed {
+  background: var(--ok);
   border-color: var(--ok);
 }
-.key-solid {
+.key-failed {
   background: var(--danger);
   border-color: var(--danger);
 }
@@ -428,6 +458,43 @@
   height: var(--rule-bold);
   border: 0;
   background: var(--accent);
+}
+.step-fill-running,
+.pr-segment-running,
+.progress-fill,
+.key-running {
+  position: relative;
+}
+.lane-bar-running,
+.step-fill-running,
+.pr-segment-running,
+.progress-fill,
+.key-running {
+  overflow: hidden;
+  background: var(--accent-soft);
+  border: var(--hairline) solid var(--accent);
+}
+.lane-bar-running::before,
+.step-fill-running::before,
+.pr-segment-running::before,
+.progress-fill::before,
+.key-running::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 calc(var(--stripe) * -1);
+  background: var(--hatch-run) 0 0 / var(--stripe) var(--stripe);
+}
+.step-fill-running::before,
+.pr-segment-running::before,
+.progress-fill::before,
+.key-running::before,
+.lanes[data-open] .lane-bar-running::before {
+  animation: stripes var(--duration-stripes) linear infinite;
+}
+@keyframes stripes {
+  to {
+    transform: translateX(var(--stripe));
+  }
 }
 .canvas-scroll {
   overflow-x: auto;
@@ -465,17 +532,11 @@
   fill: var(--muted);
   font: 400 var(--text-svg-sm) var(--font-mono);
 }
-.cv-hatch {
-  stroke: var(--ok);
-  stroke-width: 1;
-}
-.cv-bar-hatch {
-  fill: url(#canvas-hatch);
-  stroke: var(--ok);
-  stroke-width: 1;
+.cv-bar-passed {
+  fill: var(--ok);
   rx: 2;
 }
-.cv-bar-solid {
+.cv-bar-failed {
   fill: var(--danger);
   rx: 2;
 }

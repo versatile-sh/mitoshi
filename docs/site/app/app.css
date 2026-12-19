@@ -52,9 +52,9 @@
 
   --hatch: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 5px);
   --hatch-dense: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 3px);
-  --hatch-ok: repeating-linear-gradient(135deg, var(--ok) 0 1px, transparent 1px 3px);
-  --hatch-accent: repeating-linear-gradient(135deg, var(--accent) 0 1px, transparent 1px 3px);
-  --hatch-danger: repeating-linear-gradient(135deg, var(--danger) 0 1px, transparent 1px 3px);
+  --stripe: 0.5rem;
+  --hatch-run: linear-gradient(135deg, var(--accent) 0 20%, transparent 20% 50%, var(--accent) 50% 70%, transparent 70%);
+  --accent-glow: color-mix(in srgb, var(--accent) 24%, transparent);
   --dots: radial-gradient(var(--dot) 1px, transparent 1px);
   --dot-pitch: 1.5rem;
   --selection: color-mix(in srgb, var(--accent) 26%, transparent);
@@ -126,6 +126,8 @@
   --text-svg-lg: 13px;
   --duration-spin: 2.4s;
   --duration-travel: 2.2s;
+  --duration-stripes: 0.9s;
+  --duration-pulse: 1.6s;
   --travel: 132px;
   --measure-s: 28rem;
   --measure-m: 36rem;

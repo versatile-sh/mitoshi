@@ -125,7 +125,7 @@ export function GrafanaPanel() {
               <StateIcon state="passed" label="" /> Green
             </li>
             <li>
-              <StateIcon state="failed" label="" /> Red (hatched)
+              <StateIcon state="failed" label="" /> Red
             </li>
           </ul>
         </Panel>

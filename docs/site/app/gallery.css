@@ -4,7 +4,6 @@
   --gp-stat: clamp(1.25rem, 1rem + 1.2vw, 2rem);
   --gp-spark-h: 1.5rem;
   --gp-chart-max: var(--measure-s);
-  --hatch-paper: repeating-linear-gradient(135deg, var(--paper) 0 1px, transparent 1px 4px);
 }
 
 .shot {
@@ -353,7 +352,7 @@
   left: calc(var(--from) * 100%);
   width: calc((var(--to) - var(--from)) * 100%);
   background-color: var(--danger, var(--ink));
-  background-image: var(--hatch-paper);
+  border-inline: var(--hairline) solid var(--paper);
 }
 .gp-lane-sum {
   grid-column: 2;
