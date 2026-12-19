@@ -1,6 +1,5 @@
-import { Badge, Cell, Table } from '../../ui'
+import { Badge, Cell, KeyValueList, Table } from '../../ui'
 import { ConfigGate } from './ConfigGate'
-import { KeyValueList } from './KeyValue'
 import { readFeatures, readPanelRows } from './read'
 import type { Json } from '../../model/read'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
@@ -55,6 +54,7 @@ const Features = ({ config }: { config: Json }) => {
     <KeyValueList
       items={rows.map((f) => ({
         key: f.name,
+        code: true,
         value: <Badge tone={f.enabled ? 'ok' : 'neutral'}>{f.enabled ? 'Enabled' : 'Disabled'}</Badge>,
       }))}
     />

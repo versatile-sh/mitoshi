@@ -49,6 +49,9 @@
 [data-slot='dialog-content'][data-size='lg'] {
   inline-size: min(72rem, calc(100% - var(--space-6)));
 }
+[data-slot='dialog-content'][data-size='wide'] {
+  inline-size: min(46rem, calc(100% - var(--space-6)));
+}
 [data-slot='dialog-content'][data-variant='palette'] {
   inset-block: 12dvh auto;
   inline-size: min(36rem, calc(100% - var(--space-6)));
@@ -80,6 +83,29 @@
 }
 [data-slot='dialog-content'] > .auto-height {
   min-block-size: 0;
+}
+@media (max-width: 37.5rem) {
+  [data-slot='dialog-content'][data-size]:not([data-variant='palette']) {
+    inset: auto 0 0;
+    inline-size: 100%;
+    max-block-size: calc(100dvh - var(--space-6));
+    margin: 0;
+    border-inline-width: 0;
+    border-block-end-width: 0;
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+  [data-slot='dialog-content'][data-size]:not([data-variant='palette']):is(
+      [data-starting-style],
+      [data-ending-style]
+    ) {
+    opacity: 1;
+    translate: 0 100%;
+    scale: 1;
+  }
+  [data-slot='dialog-content'][data-size]:not([data-variant='palette']) [data-slot='sheet-body'] {
+    padding-block-end: max(var(--space-4), env(safe-area-inset-bottom));
+  }
 }
 [data-slot='inspect-actions'] {
   display: flex;
