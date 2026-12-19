@@ -4,8 +4,8 @@ import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables, type Variables } from '../../app/variables'
 import { useNow } from '../../lib/now'
-import { isStatsReport } from '../../model/guards'
-import type { RunSummary, StatsReport } from '../../model/types'
+import { isQueueReport, isStatsReport } from '../../model/guards'
+import type { QueueReport, RunSummary, StatsReport } from '../../model/types'
 import { scopeRuns } from '../fleet/derive'
 
 export const RUN_LIMIT = 200
@@ -29,10 +29,20 @@ const repoRunsApi = api.injectEndpoints({
       }),
       transformResponse: narrow(isStatsReport, 'stats'),
     }),
+    queue: b.query<QueueReport, TimeQuery & { repo: string }>({
+      query: ({ repo, since, until }) => ({ path: 'queue', params: { repo, since, until } }),
+      transformResponse: narrow(isQueueReport, 'queue'),
+    }),
   }),
 })
 
-export const { useRepoRunsQuery, useStatsQuery } = repoRunsApi
+export const { useRepoRunsQuery, useStatsQuery, useQueueQuery } = repoRunsApi
+
+/** Queue wait and saturation of the repository for the selected range; an empty repository skips the request, it never falls back to one. */
+export const useQueue = (repo: string) => {
+  const time = useTimeRange()
+  return useQueueQuery({ repo, ...timeQuery(time) }, { skip: !repo, refetchOnMountOrArgChange: 60 })
+}
 
 /** Every run the server holds for the repository in the selected time range, narrowed by the URL variables unless `filtered` is off. */
 export const useRepoRuns = (repo: string, filtered = true) => {

@@ -11,6 +11,7 @@ import { FEW_RUNS } from '../../lib/chart/chartKit'
 import { Chart, ChartKey, type Key, type Series } from './charts'
 import { overlayValues } from './compare'
 import { Jobs } from './Jobs'
+import { Queue } from './Queue'
 import { FailureRateChart, Note, previousSeries } from './parts'
 import { Reliability } from './Reliability'
 import { TrendTiles } from './TrendTiles'
@@ -27,7 +28,7 @@ import {
 import './trends.css'
 import { GuidedEmpty, NothingInRange, docsAction, routeAction } from '../onboarding/empty'
 
-type View = 'charts' | 'workflows' | 'health' | 'jobs'
+type View = 'charts' | 'workflows' | 'health' | 'jobs' | 'queue'
 
 const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) => (
   <GuidedEmpty
@@ -464,12 +465,15 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
             { value: 'workflows', label: 'Workflows' },
             { value: 'health', label: 'Health' },
             { value: 'jobs', label: 'Jobs' },
+            { value: 'queue', label: 'Queue' },
           ]}
           onChange={setView}
         />
       </div>
       {view === 'jobs' ? (
         <Jobs repo={repo} />
+      ) : view === 'queue' ? (
+        <Queue repo={repo} />
       ) : runs.length === 0 ? (
         <Cell id="trends-empty" title="Trends" data={[]}>
           <NothingInRange
