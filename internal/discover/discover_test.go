@@ -130,3 +130,68 @@ func TestFindServesStaleOnTransientErrorButNotOnLostAccess(t *testing.T) {
 		t.Fatalf("after lost access the cache must be gone, got %v", res.Repos)
 	}
 }
+
+func TestStoredOrgsNarrowTheCachedAnswerWithoutAskingAgain(t *testing.T) {
+	t.Parallel()
+	var calls int
+	visible := []Repo{{Name: "acme/api"}, {Name: "acme/web"}, {Name: "ana/dots"}, {Name: "zed/x"}}
+	list := func(context.Context, int) ([]Repo, bool, error) { calls++; return visible, false, nil }
+	f := New(Options{})
+	all, _ := f.Find(context.Background(), "k", nil, list)
+	if len(all.Repos) != 4 {
+		t.Fatalf("unscoped = %v", all.Repos)
+	}
+	f.SetOrgs([]string{"ACME"})
+	got, _ := f.Find(context.Background(), "k", nil, list)
+	if want := []string{"acme/api", "acme/web"}; !reflect.DeepEqual(got.Repos, want) || got.Found != 2 {
+		t.Fatalf("scoped = %v found %d, want %v", got.Repos, got.Found, want)
+	}
+	if calls != 1 {
+		t.Fatalf("list calls = %d, want 1", calls)
+	}
+	f.SetOrgs(nil)
+	if again, _ := f.Find(context.Background(), "k", nil, list); len(again.Repos) != 4 {
+		t.Fatalf("show all = %v", again.Repos)
+	}
+}
+
+func TestPinnedOrgsWinOverTheStoredChoice(t *testing.T) {
+	t.Parallel()
+	f := New(Options{Orgs: []string{"acme"}})
+	f.SetOrgs([]string{"zed"})
+	if !f.Pinned() || !reflect.DeepEqual(f.Orgs(), []string{"acme"}) || f.InScope("zed/x") || !f.InScope("acme/api") {
+		t.Fatalf("pinned = %v orgs = %v", f.Pinned(), f.Orgs())
+	}
+}
+
+func TestPinsSurviveTheOrgScope(t *testing.T) {
+	t.Parallel()
+	f := New(Options{})
+	f.SetOrgs([]string{"acme"})
+	list := func(context.Context, int) ([]Repo, bool, error) { return []Repo{{Name: "ana/dots"}}, false, nil }
+	got, _ := f.Find(context.Background(), "k", []string{"zed/pinned"}, list)
+	if want := []string{"zed/pinned"}; !reflect.DeepEqual(got.Repos, want) {
+		t.Fatalf("repos = %v, want %v", got.Repos, want)
+	}
+}
+
+func TestOwnersCountsVisibleReposFromTheCache(t *testing.T) {
+	t.Parallel()
+	var calls int
+	list := func(context.Context, int) ([]Repo, bool, error) {
+		calls++
+		return []Repo{{Name: "acme/a"}, {Name: "Acme/b"}, {Name: "ana/dots"}, {Name: "acme/old", Archived: true}}, true, nil
+	}
+	f := New(Options{})
+	got, err := f.Owners(context.Background(), "k", list)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Owners{List: []Owner{{Login: "acme", Repos: 2}, {Login: "ana", Repos: 1}}, Partial: true}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("owners = %+v, want %+v", got, want)
+	}
+	if _, err := f.Find(context.Background(), "k", nil, list); err != nil || calls != 1 {
+		t.Fatalf("calls = %d err = %v", calls, err)
+	}
+}

@@ -48,6 +48,21 @@ type LocalDiscovery struct {
 	mu     sync.Mutex
 	have   map[string]string
 	capped bool
+	wake   chan struct{}
+	once   sync.Once
+}
+
+func (d *LocalDiscovery) wakeCh() chan struct{} {
+	d.once.Do(func() { d.wake = make(chan struct{}, 1) })
+	return d.wake
+}
+
+// Kick asks Run for a discovery pass now, so a changed organization scope narrows the followed list without waiting for the next tick.
+func (d *LocalDiscovery) Kick() {
+	select {
+	case d.wakeCh() <- struct{}{}:
+	default:
+	}
 }
 
 // ViewerList lists the repositories the GitHub client's viewer can read.
@@ -128,6 +143,8 @@ func (d *LocalDiscovery) Run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-t.C:
+			d.pass(ctx)
+		case <-d.wakeCh():
 			d.pass(ctx)
 		}
 	}

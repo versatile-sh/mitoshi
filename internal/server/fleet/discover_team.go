@@ -95,6 +95,26 @@ func (d *TeamDiscovery) Sweep() {
 	}
 }
 
+// Rescope stops following at once the discovered repositories the organization scope no longer keeps.
+func (d *TeamDiscovery) Rescope() {
+	if d.Unfollow == nil {
+		return
+	}
+	d.mu.Lock()
+	var gone []string
+	for low, repo := range d.followed {
+		if !d.Finder.InScope(repo) {
+			gone = append(gone, repo)
+			delete(d.followed, low)
+			delete(d.lastSeen, low)
+		}
+	}
+	d.mu.Unlock()
+	for _, repo := range gone {
+		d.Unfollow(repo)
+	}
+}
+
 // Resolver answers, for one session, how repositories are discovered and which discovered ones to add to a list.
 type Resolver struct {
 	Discover *TeamDiscovery

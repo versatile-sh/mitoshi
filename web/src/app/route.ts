@@ -33,6 +33,7 @@ export const settingsTabs = [
   'data',
   'tokens',
   'cost',
+  'orgs',
   'ai',
   ...settingsSections,
 ] as const

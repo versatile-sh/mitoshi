@@ -37,6 +37,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -94,6 +96,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -169,6 +173,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -245,6 +251,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -322,6 +330,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
