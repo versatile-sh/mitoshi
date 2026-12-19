@@ -78,6 +78,7 @@
 
 .sidebar {
   --rail-col: calc(var(--nav-rail-width) / 2);
+  --nav-pad: calc(var(--rail-col) - var(--space-2) - var(--nav-icon) / 2);
   display: flex;
   flex-direction: column;
   inline-size: 100%;
@@ -129,11 +130,11 @@
 .sidebar[data-nav='rail'] .side-head-end {
   opacity: 0;
 }
-.side-switch {
-  display: grid;
-  flex: none;
-  padding: var(--space-2);
-  grid-template-columns: minmax(0, 1fr);
+.side-rail-toggle {
+  display: flex;
+  padding-block: var(--space-2);
+  padding-inline-start: max(0px, calc(var(--rail-col) - var(--control-height) / 2));
+  border-block-end: 1px solid var(--rail);
 }
 .popover-trigger.switcher-btn {
   inline-size: 100%;
@@ -142,11 +143,6 @@
   border-color: transparent;
   background: transparent;
   color: var(--fg);
-}
-.side-switch .search-trigger {
-  inline-size: 100%;
-  padding-inline-start: calc(var(--space-3) - 1px);
-  overflow: hidden;
 }
 .switcher-btn:hover {
   border-color: transparent;
@@ -186,9 +182,6 @@
 }
 .popover-trigger.org-btn[aria-expanded='true'] > .popover-caret {
   transform: rotate(0deg);
-}
-.side-switch .popover {
-  inline-size: 100%;
 }
 .switcher-name {
   flex: 1;
@@ -319,15 +312,15 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   inline-size: 100%;
   min-inline-size: 0;
-  block-size: var(--control-height);
-  padding-inline: var(--space-3);
+  block-size: var(--nav-row);
+  padding-inline: var(--nav-pad);
   text-align: start;
   border-radius: var(--radius-key);
   color: var(--fg-soft);
-  font-size: var(--text-label);
+  font-size: var(--text-body);
   font-weight: 500;
   text-decoration: none;
   transition: background-color var(--duration-fast) var(--ease-settle);
@@ -339,6 +332,11 @@
 .nav-item.is-active {
   background: var(--accent-soft);
   color: var(--fg);
+}
+.nav-item > .icon {
+  flex: none;
+  inline-size: var(--nav-icon);
+  block-size: var(--nav-icon);
 }
 .nav-item.is-active .icon {
   color: var(--accent);
@@ -368,8 +366,8 @@
 }
 .nav-item .nav-dot {
   position: absolute;
-  inset-block-start: calc((var(--control-height) - var(--nav-icon)) / 2 - var(--space-1));
-  inset-inline-start: calc(var(--space-3) + var(--nav-icon) - var(--space-1));
+  inset-block-start: calc((var(--nav-row) - var(--nav-icon)) / 2 - var(--space-1));
+  inset-inline-start: calc(var(--nav-pad) + var(--nav-icon) - var(--space-1));
   inline-size: var(--space-2);
   min-inline-size: 0;
   block-size: var(--space-2);
@@ -386,7 +384,7 @@
   opacity: 1;
 }
 .nav-pin {
-  --pin-slot: var(--control-height);
+  --pin-slot: var(--nav-row);
   position: relative;
 }
 .nav-pin .nav-item {
@@ -404,6 +402,7 @@
   inset-block-start: 0;
   inset-inline-end: 0;
   inline-size: var(--pin-slot);
+  block-size: var(--pin-slot);
   opacity: 0;
 }
 .nav-pin:hover .pin-btn,

@@ -5,8 +5,8 @@ import { paletteHint } from './shortcuts'
 
 const LABEL = 'Search or jump to'
 
-/** The one trigger of the command palette, shown in the top bar and at the head of the sidebar; `onNavigate` runs first so a drawer closes. */
-export const PaletteTrigger = ({ onNavigate }: { onNavigate?: () => void }) => {
+/** The one trigger of the command palette, in the top bar. */
+export const PaletteTrigger = () => {
   const dispatch = useAppDispatch()
   return (
     <SearchTrigger
@@ -15,10 +15,7 @@ export const PaletteTrigger = ({ onNavigate }: { onNavigate?: () => void }) => {
       trailing={<Kbd>{paletteHint}</Kbd>}
       aria-haspopup="dialog"
       aria-keyshortcuts="Control+K Meta+K"
-      onClick={() => {
-        onNavigate?.()
-        dispatch(setPalette(true))
-      }}
+      onClick={() => dispatch(setPalette(true))}
     />
   )
 }
