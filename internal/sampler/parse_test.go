@@ -79,10 +79,10 @@ func TestIsWholeDisk(t *testing.T) {
 	}
 }
 
-func TestParseNetDevSkipsLoopback(t *testing.T) {
+func TestParseNetDevSkipsLoopbackAndBridges(t *testing.T) {
 	t.Parallel()
 	rx, tx := parseNetDev(open(t, "proc_net_dev"))
-	if rx != 2000000 || tx != 900000 {
+	if rx != 1500000 || tx != 800000 {
 		t.Fatalf("got %d %d", rx, tx)
 	}
 }
@@ -161,5 +161,14 @@ func TestParseNetstatCountsLinkRowsOnce(t *testing.T) {
 	rx, tx := parseNetstat(open(t, "netstat_ib"))
 	if rx != 40000000 || tx != 10000000 {
 		t.Fatalf("got %d %d", rx, tx)
+	}
+}
+
+func TestIsVirtualInterface(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]bool{"lo": true, "docker0": true, "veth1a2b": true, "br-0f3c": true, "eth0": false, "ens5": false, "enp0s3": false} {
+		if got := isVirtualInterface(name); got != want {
+			t.Fatalf("%s = %v, want %v", name, got, want)
+		}
 	}
 }

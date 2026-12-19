@@ -134,6 +134,18 @@ func parseDiskstats(r io.Reader) (readBytes, writeBytes uint64) {
 	return readBytes, writeBytes
 }
 
+func isVirtualInterface(name string) bool {
+	if name == "lo" {
+		return true
+	}
+	for _, p := range []string{"docker", "veth", "br-", "virbr", "cni", "flannel", "cali"} {
+		if strings.HasPrefix(name, p) {
+			return true
+		}
+	}
+	return false
+}
+
 func parseNetDev(r io.Reader) (rx, tx uint64) {
 	sc := bufio.NewScanner(r)
 	for sc.Scan() {
@@ -141,7 +153,7 @@ func parseNetDev(r io.Reader) (rx, tx uint64) {
 		if !ok {
 			continue
 		}
-		if strings.TrimSpace(name) == "lo" {
+		if isVirtualInterface(strings.TrimSpace(name)) {
 			continue
 		}
 		f := strings.Fields(rest)
