@@ -197,7 +197,7 @@ const Trend = ({
     <Cell
       id="cost-trend"
       title="Daily trend"
-      span="full"
+      span="narrow"
       size="m"
       scroll
       info="Cost and billable minutes per UTC day of the runs counted, newest first."
@@ -268,7 +268,7 @@ const Drivers = ({
     <Cell
       id="cost-drivers"
       title="Top cost drivers"
-      span="full"
+      span="narrow"
       size="m"
       scroll
       info="The jobs that spend the most, with matrix and shard expansions counted as one job."
@@ -389,16 +389,7 @@ const Body = ({ cost }: { cost: ReturnType<typeof useCost> }): ReactNode => {
           heading="Repository"
           name={repoName}
           link={repoRuns}
-          {...common}
-        />
-        <Panel
-          id="cost-workflows"
-          title="By workflow"
-          info="Cost per workflow of each repository, costliest first."
-          rows={report?.workflows ?? []}
-          noun="workflow"
-          heading="Workflow"
-          name={workflowOf}
+          span="narrow"
           {...common}
         />
         <Panel
@@ -409,6 +400,17 @@ const Body = ({ cost }: { cost: ReturnType<typeof useCost> }): ReactNode => {
           noun="runner class"
           heading="Runner class"
           name={runnerName}
+          span="narrow"
+          {...common}
+        />
+        <Panel
+          id="cost-workflows"
+          title="By workflow"
+          info="Cost per workflow of each repository, costliest first."
+          rows={report?.workflows ?? []}
+          noun="workflow"
+          heading="Workflow"
+          name={workflowOf}
           {...common}
         />
         <Drivers {...common} />

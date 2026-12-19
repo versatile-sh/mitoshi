@@ -225,7 +225,7 @@ export const Queue = ({ repo }: { repo: string }) => {
         <Cell
           id="queue-repos"
           title="Queue wait by repository"
-          span="full"
+          span="narrow"
           size="m"
           info="The p50 and p95 wait of the started jobs of each repository, slowest first."
           meta={first ? undefined : plural(data?.repos.length ?? 0, 'repository', 'repositories')}
@@ -245,7 +245,7 @@ export const Queue = ({ repo }: { repo: string }) => {
       <Cell
         id="trends-saturation"
         title="Runner saturation"
-        span="full"
+        span="narrow"
         size="m"
         info="Peak concurrent jobs per interval of the range, per runner label. Jobs waiting while others run mean the pool is full."
         meta={

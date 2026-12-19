@@ -10,9 +10,14 @@ describe('run panel css', () => {
     expect(timeline).not.toMatch(/\bvh\b|dvh/)
   })
 
-  it('keeps the screen-tied height to the log viewer, which is a flow panel', () => {
+  it('ties only the log viewer and the run page height caps to the screen', () => {
     const rules = [...run.matchAll(/([^{}]+)\{[^}]*\b100dvh\b[^}]*\}/g)].map((m) => (m[1] ?? '').trim())
-    expect(rules).toEqual(['.pane-jobs .log-scroll,\n.pane-failures .log-scroll'])
+    expect(rules).toEqual(['.page.run-page', '.pane-jobs .log-scroll,\n.pane-failures .log-scroll'])
+  })
+
+  it('never lets a screen-tied cap fall below its row floor', () => {
+    expect(run).toMatch(/--run-tl-max: max\(calc\(var\(--control-height\) \* \(var\(--run-tl-rows\) \+ 1\)\), /)
+    expect(run).toMatch(/--run-steps-max: max\(calc\(var\(--control-height\) \* 11\), /)
   })
 
   it('draws the footprint chart at a fixed height, never a ratio of its width', () => {

@@ -2,6 +2,12 @@ import type { Allow } from './layoutRules.ts'
 
 export const allowlist: Allow[] = [
   {
+    file: 'src/features/run/run.css',
+    rule: 'viewport-unit',
+    selector: '.page.run-page',
+    reason: 'The timeline and the job steps grow to the bottom of the screen, never below their 11-row floor; both scroll inside.',
+  },
+  {
     file: 'src/ui/sdk/sdk.css',
     rule: 'min-height-zero',
     selector: "[data-slot='popover-content'] :is([data-slot='command'], [data-slot='pick']):has([data-slot='command-list'])",
