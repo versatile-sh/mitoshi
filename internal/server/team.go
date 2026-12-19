@@ -336,6 +336,14 @@ func newIdentity(ctx context.Context, cfg srvconfig.Config, secrets srvconfig.Se
 	return nil
 }
 
+func applySimpleAccess(cfg srvconfig.Config, authn *auth.Auth, policy *rbac.Policy) *rbac.Policy {
+	if policy != nil || authn.Bindings != nil || !cfg.SimpleAccess() {
+		return policy
+	}
+	authn.Implicit = cfg.AccessGrants
+	return rbac.BindingsPolicy()
+}
+
 func storedBindings(ctx context.Context, st settings.Store) (bool, error) {
 	if st == nil {
 		return false, nil
@@ -540,6 +548,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if policy == nil && authn.Bindings != nil {
 		policy = rbac.BindingsPolicy()
 	}
+	policy = applySimpleAccess(cfg, authn, policy)
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,
 		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
