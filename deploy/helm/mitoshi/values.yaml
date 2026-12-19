@@ -89,6 +89,46 @@ migrations:
       limits:
         memory: 256Mi
 
+backup:
+  # -- Render a CronJob that writes a pg_dump custom-format dump of the database to a volume. It covers the database only: blobs, config and secrets need their own protection (docs/DEPLOY.md, Backup and restore). Use `mitoshi backup` for a dump plus blobs plus manifest.
+  enabled: false
+  # -- Cron schedule, in the cluster time zone (UTC by default).
+  schedule: "17 2 * * *"
+  # -- Image that carries pg_dump and pg_restore. Use a major version at least as new as the server.
+  image:
+    repository: postgres
+    tag: "17"
+    # -- Digest (sha256:...) that replaces the tag when set.
+    digest: ""
+  # -- Secret holding the DSN of a role with BYPASSRLS and read access to every table (a dump role, not the schema owner), created by you. Leave `mitoshi_role` out of it.
+  secretName: mitoshi-backup
+  # -- Key of that Secret with the postgres:// DSN, including the password. Passed as MITOSHI_BACKUP_STORE.
+  secretKey: MITOSHI_BACKUP_STORE
+  persistence:
+    # -- Existing PersistentVolumeClaim the dumps are written to. Required when backup.enabled is true. Put it on storage that survives the cluster, or copy the dumps off it.
+    existingClaim: ""
+    # -- Optional sub-directory of the volume.
+    subPath: ""
+  # -- Dumps older than this many days are deleted after a successful run.
+  keepDays: 14
+  # -- Seconds a missed run may still start late.
+  startingDeadlineSeconds: 3600
+  # -- Seconds before the Job is killed.
+  activeDeadlineSeconds: 3600
+  # -- Job retries.
+  backoffLimit: 1
+  # -- Finished Jobs kept, successful.
+  successfulJobsHistoryLimit: 3
+  # -- Finished Jobs kept, failed.
+  failedJobsHistoryLimit: 3
+  # -- Job resources.
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
 probes:
   startup:
     # -- Seconds between startup checks of /healthz; the pod gets failureThreshold times this to start (migrations run first).

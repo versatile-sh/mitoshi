@@ -10,6 +10,7 @@ skipped=()
 if have helm; then
   helm lint deploy/helm/mitoshi
   helm template check deploy/helm/mitoshi >/dev/null
+  helm template check deploy/helm/mitoshi --set backup.enabled=true --set backup.persistence.existingClaim=backups >/dev/null
   helm template check deploy/helm/mitoshi --set networkPolicy.postgres.podSelector=null --set 'networkPolicy.postgres.cidrs={10.0.0.0/24}' --set replicaCount=2 --set podDisruptionBudget.enabled=true >/dev/null
 else
   skipped+=(helm)
