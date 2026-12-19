@@ -30,10 +30,11 @@ type repoIndex struct {
 }
 
 type fileStore struct {
-	mu    sync.Mutex
-	dir   string
-	repos map[string]*repoIndex
-	heads map[string]auditHead
+	mu     sync.Mutex
+	dir    string
+	repos  map[string]*repoIndex
+	heads  map[string]auditHead
+	tokens *tokenBook
 }
 
 type fileAudit struct {

@@ -54,8 +54,13 @@ func (g *Guard) RotateIngestToken(publish func(string) (string, error)) bool {
 	return true
 }
 
-// IngestTokenOK reports whether the request carries the current ingest token.
-func (g *Guard) IngestTokenOK(r *http.Request) bool {
+func (g *Guard) sharedIngestOK(r *http.Request) bool {
 	want, tok := g.IngestToken(), httpx.Bearer(r)
 	return want != "" && tok != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(want)) == 1
+}
+
+// IngestTokenOK reports whether the request carries the current ingest token or an unrestricted API token with the ingest scope.
+func (g *Guard) IngestTokenOK(r *http.Request) bool {
+	id, ok := g.IngestAuthorize(r)
+	return ok && len(id.Repos) == 0
 }

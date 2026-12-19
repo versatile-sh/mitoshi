@@ -360,6 +360,16 @@ platform:
 
 An unknown key, a `file` or `s3` block that does not match `kind`, an `s3.kms_key_id` without `sse: kms`, a static credential without both variable names, a variable name that is not a valid identifier, and a `presign_ttl_s` above 300 fail start-up.
 
+### API tokens
+
+```yaml
+tokens:
+  default_days: 90    # lifetime of a token that asks for none; 0 keeps 90
+  max_days: 365       # longest lifetime a token can ask for; 0 keeps 365, at most 3650
+```
+
+`tokens.default_days` cannot exceed `tokens.max_days`. The tokens themselves are created in the portal or through the API, never in the config ([AUTH.md](AUTH.md#api-tokens)).
+
 ### Identity keys (server config only)
 
 | Key | Meaning |

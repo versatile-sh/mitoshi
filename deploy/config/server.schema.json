@@ -77,6 +77,14 @@
         "idle_minutes": { "type": "integer", "minimum": 0, "maximum": 10080 }
       }
     },
+    "tokens": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default_days": { "type": "integer", "minimum": 0, "maximum": 3650 },
+        "max_days": { "type": "integer", "minimum": 0, "maximum": 3650 }
+      }
+    },
     "oidc": {
       "type": "object",
       "additionalProperties": false,

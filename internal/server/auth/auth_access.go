@@ -76,7 +76,14 @@ func (a *Auth) RevokeLogin(login string) int {
 		a.logger().Warn("sessions not revoked", "err", err.Error())
 	}
 	a.PurgeUser(login)
+	a.loginEnded(login)
 	return len(gone)
+}
+
+func (a *Auth) loginEnded(login string) {
+	if login = strings.ToLower(strings.TrimSpace(login)); login != "" && a.OnLoginEnded != nil {
+		a.OnLoginEnded(login)
+	}
 }
 
 // ActorOf is the audit actor name of a user: sub/login, or whichever of the two is set.
@@ -104,5 +111,5 @@ type AccessUser struct {
 
 // User is the identity the session authorizes requests as.
 func (s *Session) User() User {
-	return User{Login: s.login, Sub: s.sub, Email: s.email, Groups: s.groups, Claims: s.claims, Grants: s.grants, token: s.token}
+	return User{Login: s.login, Sub: s.sub, Email: s.email, Groups: s.groups, Claims: s.claims, Grants: s.grants, Service: s.provider == ServiceProvider, token: s.token}
 }

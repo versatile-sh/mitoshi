@@ -42,6 +42,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/server/stream"
+	"github.com/versatile-sh/mitoshi/internal/server/tokenapi"
+	"github.com/versatile-sh/mitoshi/internal/server/tokens"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -74,30 +76,32 @@ type Deps struct {
 
 // Options select the mode and the security posture of a Server.
 type Options struct {
-	Mode           string
-	Repos          []string
-	IngestToken    string
-	HostPort       string
-	AccessToken    string
-	WebhookSecret  []byte
-	PublicURL      string
-	Auth           *auth.Auth
-	Authz          auth.Authorizer
-	OIDC           *oidc.OIDCVerifier
-	Policy         *rbac.Policy
-	SCIMToken      string
-	SCIMRoles      []rbac.GroupRole
-	TrustedProxies []netip.Prefix
-	SecureCookies  bool
-	PingEvery      time.Duration
-	MaxStreams     int
-	LocalRuns      bool
-	Actions        *config.Config
-	Retention      *retention.Sweeper
-	LocalUser      string
-	AI             core.AIOptions
-	State          *state.Stores
-	Org            string
+	Mode            string
+	Repos           []string
+	IngestToken     string
+	HostPort        string
+	AccessToken     string
+	WebhookSecret   []byte
+	PublicURL       string
+	Auth            *auth.Auth
+	Authz           auth.Authorizer
+	OIDC            *oidc.OIDCVerifier
+	Policy          *rbac.Policy
+	SCIMToken       string
+	SCIMRoles       []rbac.GroupRole
+	TrustedProxies  []netip.Prefix
+	SecureCookies   bool
+	PingEvery       time.Duration
+	MaxStreams      int
+	LocalRuns       bool
+	Actions         *config.Config
+	Retention       *retention.Sweeper
+	LocalUser       string
+	AI              core.AIOptions
+	State           *state.Stores
+	Org             string
+	TokenDefaultTTL time.Duration
+	TokenMaxTTL     time.Duration
 }
 
 // Server is the HTTP surface of mitoshi.
@@ -118,6 +122,8 @@ type Server struct {
 	settingsH     *settingsapi.Handlers
 	intakeH       *intake.Handlers
 	guard         *guard.Guard
+	tokenSvc      *tokens.Service
+	tokenH        *tokenapi.Handlers
 	accessH       *accessapi.Handlers
 	erasureH      *erasure.Handlers
 	govH          *governance.Handlers
@@ -176,7 +182,15 @@ func New(deps Deps, opt Options) *Server {
 	denyLimiter := httpx.NewLimiter(guard.DenyAuditRate, guard.DenyAuditBurst, deps.Now)
 	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: denyLimiter, TrustedProxies: opt.TrustedProxies}
 	s.authH = &auth.Handlers{Auth: opt.Auth, Audit: s.auditW, Log: s.log, Limiter: limiter, TrustedProxies: opt.TrustedProxies}
-	s.guard = guard.New(guard.Config{Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, DenyLimit: denyLimiter, Log: s.log})
+	var tokenAuthority auth.TokenAuthority
+	if s.tokenSvc = s.newTokens(); s.tokenSvc != nil {
+		tokenAuthority = s.tokenSvc
+	}
+	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, DenyLimit: denyLimiter, Log: s.log})
+	if s.tokenSvc != nil && opt.Auth != nil {
+		s.tokenH = tokenapi.New(tokenapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Tokens: s.tokenSvc, Log: s.log, Now: s.now})
+		opt.Auth.OnLoginEnded = s.revokeTokensOf
+	}
 	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Metrics: s.metrics, Log: s.log})
 	s.erasureH = s.newErasure()
 	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store})
@@ -207,6 +221,26 @@ func New(deps Deps, opt Options) *Server {
 		s.gate = httpx.NewAccessGate(opt.AccessToken, opt.SecureCookies)
 	}
 	return s
+}
+
+func (s *Server) newTokens() *tokens.Service {
+	store, ok := s.deps.Store.(model.TokenStore)
+	if !ok {
+		return nil
+	}
+	return tokens.New(tokens.Config{Store: store, Now: s.now, DefaultTTL: s.opt.TokenDefaultTTL, MaxTTL: s.opt.TokenMaxTTL})
+}
+
+func (s *Server) revokeTokensOf(login string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ended, err := s.tokenSvc.RevokeOwnerTokens(ctx, login)
+	if err != nil {
+		s.log.Warn("owner tokens not revoked", "err", err.Error())
+	}
+	for _, t := range ended {
+		s.auditW.Audit(ctx, "system", "token.revoke", t.ID, "name="+t.Name+" owner="+t.OwnerKind+":"+t.Owner+" reason=owner_deprovisioned")
+	}
 }
 
 func (s *Server) newErasure() *erasure.Handlers {
@@ -303,6 +337,7 @@ func (s *Server) Handler() http.Handler {
 	if s.opt.LocalRuns {
 		h = sources.NormalizeLocalRepo(h)
 	}
+	h = s.guard.TokenAuth(h)
 	h = s.guard.CSRFGuard(h)
 	h = s.guard.LimitAuth(h)
 	h = s.instrument(h)
@@ -336,6 +371,9 @@ func (s *Server) routes(mux httpx.Router) {
 		s.govH.Mount(mux)
 		s.aiH.MountAI(mux)
 		s.accessH.Mount(mux)
+		if s.tokenH != nil {
+			s.tokenH.Mount(mux)
+		}
 		s.erasureH.Mount(mux)
 		if s.opt.Auth.HasIDP() {
 			mux.HandleFunc("GET /auth/link", s.authH.Link)

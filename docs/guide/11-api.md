@@ -39,6 +39,9 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization and favourites |
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
 | `GET /api/stream` | Server-Sent Events: run lists and run views as they change |
+| `GET`, `POST /api/tokens`, `DELETE /api/tokens/{id}` | Your own API tokens: list, create (the secret is shown once), revoke ([AUTH.md](../AUTH.md#api-tokens)) |
+| `GET /api/admin/tokens`, `DELETE /api/admin/tokens/{id}` | Admin only: every token, and revoke any |
+| `GET`, `PUT`, `DELETE /api/admin/service-accounts[/{name}]`, `POST .../{name}/tokens` | Admin only: service accounts and their tokens |
 | `POST /api/ingest` | Sampler push (NDJSON) |
 | `POST /api/webhook` | GitHub webhook, server mode only |
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text |
@@ -59,6 +62,7 @@ Every error is `application/problem+json` (RFC 9457) and every response carries 
 |---|---|
 | `serve`, `watch` | No sign-in, loopback only. With `--allow-remote`, open the one-time URL once to get a cookie |
 | `server` | A session cookie from `/auth/login`. Without a valid session the answer is `401`. With an identity provider, until the GitHub account is linked the answer is `403`. Each endpoint needs an action of the policy ([auth and access](07-auth-and-access.md)) |
-| Sampler ingest | `Authorization: Bearer <OIDC token>` in server mode; a per-process token in local mode |
+| Sampler ingest | `Authorization: Bearer <OIDC token>` in server mode; a per-process token in local mode; an `ingest` API token in either |
+| Scripts and automation | `Authorization: Bearer mts_...`, an API token with `read`, `ingest` or `admin` scopes, optional repository limits and a required expiry. It can do what its scopes and its owner's role both allow ([AUTH.md](../AUTH.md#api-tokens)) |
 
 The GitHub token never leaves the server and no endpoint returns it.
