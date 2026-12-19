@@ -8,7 +8,7 @@ const listsRuns = [navItem('runs')?.label, repoTabLabel.runs, 'Pipeline', 'Pipel
 
 describe('the tab names of a run page', () => {
   it('name every tab', () => {
-    expect(Object.keys(runTabLabel).sort()).toEqual([...runTabs].sort())
+    expect(Object.keys(runTabLabel).toSorted()).toEqual(runTabs.toSorted())
   })
 
   it('never reuse the name of a page that lists runs', () => {

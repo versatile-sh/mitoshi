@@ -35,13 +35,13 @@ describe('OutcomesPanel', () => {
       />,
     )
     expect(out).toContain('Run outcomes: Passed 2 runs (50%), Failed 1 runs (25%), Cancelled 1 runs (25%)')
-    expect(out).toContain('href="#/pipelines"')
+    expect(out).toContain('href="#/runs"')
     expect(out).toContain('4 runs')
   })
 
   it('opens the repository runs when scoped to one', () => {
     const out = html(<OutcomesPanel id="t" loading={false} stale={false} repo="o/r" runs={[run(1, 'failure')]} />)
-    expect(out).toContain('href="#/r/o/r/pipelines"')
+    expect(out).toContain('href="#/r/o/r/runs"')
   })
 
   it('keeps the chart box while loading', () => {
