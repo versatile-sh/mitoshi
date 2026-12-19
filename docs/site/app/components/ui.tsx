@@ -124,10 +124,10 @@ type StateKind = 'passed' | 'running' | 'failed' | 'queued';
 
 const stateLabel: Record<StateKind, string> = { passed: 'Passed', running: 'Running', failed: 'Failed', queued: 'Queued' };
 
-/** A check state told by shape and text, never by colour: a filled disc, a half-hatched ring, a square with a cross, a hollow ring. */
-export function StateIcon({ state }: { state: StateKind }) {
+/** A check state told by shape and text, never by colour: a filled disc, a half-hatched ring, a square with a cross, a hollow ring. An empty label makes it decorative, for a place that already prints the state. */
+export function StateIcon({ state, label = stateLabel[state] }: { state: StateKind; label?: string }) {
   return (
-    <span className={`state state-${state}`} role="img" aria-label={stateLabel[state]}>
+    <span className={`state state-${state}`} role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true}>
       <svg viewBox="0 0 16 16" aria-hidden="true">
         {state === 'passed' ? (
           <>

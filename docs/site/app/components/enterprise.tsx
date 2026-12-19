@@ -1,6 +1,8 @@
 import { ArrowRight } from 'lucide-react';
 import { Link } from '@/components/site-link';
+import { ProductShot } from '@/components/product-shot';
 import { SectionHead } from '@/components/ui';
+import { shotCopy } from '@/lib/shots';
 import { button } from '@/lib/skin';
 import { enterprise } from '@/lib/copy';
 import { docRoutes } from '../../src/nav';
@@ -21,6 +23,16 @@ export function Enterprise() {
             </Link>
           </div>
         </SectionHead>
+        <div className="shot-split">
+          <ProductShot id="compliance" caption={false} sizes="(min-width: 56rem) 720px, 100vw" />
+          <div className="shot-split-copy">
+            <p>{shotCopy.compliance.caption}</p>
+            <Link className={button({ variant: 'secondary', size: 'sm' })} to={docRoutes.governance}>
+              Audit, policy and compliance
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
         <div className="enterprise-groups">
           {enterprise.groups.map((group) => (
             <section key={group.title} className="enterprise-group" aria-labelledby={`enterprise-${group.to}`}>

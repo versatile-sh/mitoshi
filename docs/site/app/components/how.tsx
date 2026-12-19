@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ProductShot } from '@/components/product-shot';
 import { SectionHead } from '@/components/ui';
 import { how } from '@/lib/copy';
 
@@ -133,6 +134,7 @@ export function How() {
             ))}
           </ol>
         </div>
+        <ProductShot id="runner" sizes="(min-width: 76rem) 1216px, 100vw" className="shot-after" />
       </div>
     </section>
   );

@@ -114,6 +114,18 @@ Persuade mode: one claim per section, proven by a screen the visitor can operate
 
 The Enterprise page of the docs (`docs/guide/19-enterprise.md`) is the reviewer's version of the same section: every claim there names the repository document that specifies it.
 
+## Product shots
+
+Real captures of the portal, in demo data, sit beside the illustrative screens: the landing page shows what the product looks like, not only what it explains.
+
+- Ten captures at 1440 by 900 (seven full, three cropped to the content area) are encoded by `scripts/build-shots.ts` into `public/shots/`: AVIF at half, three quarters and full width, WebP at the first two, in a dark and a light theme. `app/lib/shot-files.ts` holds the geometry, `app/lib/shots.ts` the titles, alternative texts and captions.
+- `ProductShot` is the one frame: the `Screen` bar with the capture title and a `Demo data` label, then a fixed-ratio box with the `<picture>`. Width and height are always set, so nothing shifts. An idle shot keeps the frame and loads nothing.
+- The theme follows the page: until hydration the `<picture>` follows the system colour scheme, so the browser fetches one image; after hydration the resolved theme decides and an override of the system choice swaps the source in place. The theme is read only behind a hydrated flag, because the stored theme is known on the first client render and the server render cannot know it.
+- Only the first shot (the repository overview under the hero) is eager; every other shot is lazy and only the active tab of the gallery is rendered.
+- The gallery is one frame with six tabs (`Segmented`), each tab a question the screen answers. Crops sit where their claim is made: the shard lanes under the problem, the runner readings under the data path, the compliance page in the enterprise section.
+- The Grafana panel is drawn, not captured: HTML and SVG from the series and alert rules of `deploy/grafana`, in sample data, labelled as such. Status is told by colour, shape (`StateIcon`, hatch) and word; colour falls back to ink when a status token is missing.
+- Status colours come from the portal palette (`--ok`, `--warn`, `--danger` and their `-soft` forms). A screenshot that shows a failure next to successes is preferred.
+
 ## Rules the screens follow
 
 - **No layout shift.** Panels that swap (tour stops, local and team, before and after, open and closed lanes) are stacked in one grid cell, so the box is as tall as the tallest state. Hidden states are `visibility: hidden` and `inert`.

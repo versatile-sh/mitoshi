@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { ProductShot } from '@/components/product-shot';
 import { Screen, SectionHead, StateIcon } from '@/components/ui';
 import { problem } from '@/lib/copy';
 import { checks, clock, elapsedNow, jobMinutes, pullRequest, shards } from '@/lib/sample';
@@ -98,6 +99,7 @@ export function Problem() {
             <p>The run ends when the slowest shard does, so the other three lanes cannot move it.</p>
           </aside>
         </div>
+        <ProductShot id="shards" sizes="(min-width: 76rem) 1216px, 100vw" className="shot-after" />
       </div>
     </section>
   );
