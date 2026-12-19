@@ -22,6 +22,7 @@ var (
 
 const (
 	defaultListLimit = 100
+	maxListLimit     = 1000
 	systemTenant     = "_system"
 )
 
@@ -238,7 +239,7 @@ func normalizeLimit(n int) int {
 	if n <= 0 {
 		return defaultListLimit
 	}
-	return n
+	return min(n, maxListLimit)
 }
 
 func matchesRun(opt model.ListOptions, r model.Run) bool {
