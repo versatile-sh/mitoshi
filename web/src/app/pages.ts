@@ -58,6 +58,10 @@ const pages = {
     () => import('../features/prs/FleetPrsPage'),
     (m) => m.FleetPrsPage,
   ),
+  runs: entry(
+    () => import('../features/runs/FleetRunsPage'),
+    (m) => m.FleetRunsPage,
+  ),
   repos: entry(
     () => import('../features/repos/ReposPage'),
     (m) => m.ReposPage,
@@ -86,6 +90,7 @@ export const IntegrationsPage = pages.integrations.Page
 export const LocalPage = pages.local.Page
 export const PrPage = pages.pr.Page
 export const FleetPrsPage = pages.prs.Page
+export const FleetRunsPage = pages.runs.Page
 export const ReposPage = pages.repos.Page
 export const RepoScope = pages.repo.Page
 export const RunPage = pages.run.Page
