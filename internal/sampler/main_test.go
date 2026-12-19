@@ -67,7 +67,7 @@ func TestMainNeverFailsTheJob(t *testing.T) {
 	if code := Main(context.Background(), []string{"--relay", "bogus"}, &bytes.Buffer{}, &errBuf); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	if !strings.Contains(errBuf.String(), "::warning::") {
+	if !strings.Contains(errBuf.String(), "::error::") {
 		t.Fatalf("stderr = %q", errBuf.String())
 	}
 	if code := Main(context.Background(), []string{"--nope"}, &bytes.Buffer{}, &bytes.Buffer{}); code != 0 {

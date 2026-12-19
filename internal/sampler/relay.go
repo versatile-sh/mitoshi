@@ -19,6 +19,10 @@ type noneRelay struct{}
 func (noneRelay) Push(model.Sample)     {}
 func (noneRelay) Close(context.Context) {}
 
+func errorf(w io.Writer, format string, args ...any) {
+	fmt.Fprintf(w, "::error::mitoshi sampler: "+format+"\n", args...)
+}
+
 func warnf(w io.Writer, format string, args ...any) {
 	fmt.Fprintf(w, "::warning::mitoshi sampler: "+format+"\n", args...)
 }

@@ -111,7 +111,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	cfg, err := parseFlags(args, os.Getenv, stderr)
 	if err != nil {
 		if !errors.Is(err, flag.ErrHelp) {
-			warnf(stderr, "%v", err)
+			errorf(stderr, "invalid options, the sampler did not start: %v", err)
 		}
 		return 0
 	}
