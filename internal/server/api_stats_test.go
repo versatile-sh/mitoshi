@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -245,20 +246,27 @@ func TestExporterWiresTheInFlightGauge(t *testing.T) {
 type branchSource struct {
 	model.PRSource
 	branches map[string]string
+	served   *atomic.Int32
+	stop     context.CancelFunc
 }
 
 func (b branchSource) DefaultBranch(_ context.Context, repo string) (string, error) {
+	if b.served != nil && int(b.served.Add(1)) == len(b.branches) {
+		defer b.stop()
+	}
 	return b.branches[repo], nil
 }
 
 func TestLearnDefaultBranchesFillsTheBookFromTheSource(t *testing.T) {
 	t.Parallel()
 	branches := &model.BranchBook{}
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
 	srv := New(Deps{
 		Hub: newFakeHub(), UI: testUI, Now: time.Now, Branches: branches,
-		PRs: branchSource{branches: map[string]string{"o/r": "develop", "o/p": "trunk"}},
+		PRs: branchSource{branches: map[string]string{"o/r": "develop", "o/p": "trunk"}, served: &atomic.Int32{}, stop: stop},
 	}, Options{Repos: []string{"o/r", "o/p", "o/*"}})
-	srv.LearnDefaultBranches(context.Background())
+	srv.LearnDefaultBranches(ctx)
 	if got := branches.Get("o/r"); got != "develop" {
 		t.Fatalf("o/r = %q", got)
 	}

@@ -648,6 +648,7 @@ func TestStreamEndsWhenTheSessionIsRevoked(t *testing.T) {
 	t.Parallel()
 	f, c := govViewer(t)
 	f.srv.opt.PingEvery = 10 * time.Millisecond
+	f.srv.resyncAPI()
 	ts := httptest.NewServer(f.h)
 	t.Cleanup(ts.Close)
 	rd, _, resp := openStream(t, ts, "/api/stream?repo=o/web", map[string]string{"Cookie": auth.SessionCookie + "=" + c.Value})

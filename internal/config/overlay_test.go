@@ -9,13 +9,13 @@ func TestOverlayReplacesOnlyStoredSections(t *testing.T) {
 	t.Parallel()
 	base := Default()
 	got, err := base.Overlay(map[string][]byte{
-		SettingDetectors: []byte(`{"disable":["slow-test"]}`),
+		SettingDetectors: []byte(`{"disable":["PAR004"]}`),
 		SettingPolling:   []byte(`{"fast_s":20}`),
 	}, noEnv)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got.Disable) != 1 || got.Disable[0] != "slow-test" || got.Polling.FastS != 20 {
+	if len(got.Disable) != 1 || got.Disable[0] != "PAR004" || got.Polling.FastS != 20 {
 		t.Fatalf("overlay = %+v", got)
 	}
 	if len(base.Disable) != 0 {

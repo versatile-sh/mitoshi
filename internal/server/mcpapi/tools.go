@@ -4,13 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
@@ -52,10 +52,10 @@ func (b *mcpBackend) dispatch(h http.HandlerFunc, path string, q url.Values, out
 	h(rec, req)
 	switch {
 	case rec.over:
-		return errors.New("result too large")
+		return mcp.Public("result too large")
 	case rec.status == http.StatusOK:
 		if err := json.Unmarshal(rec.body.Bytes(), out); err != nil {
-			return errors.New("unavailable")
+			return mcp.Public("unavailable")
 		}
 		return nil
 	case rec.status == http.StatusUnauthorized, rec.status == http.StatusForbidden, rec.status == http.StatusNotFound:
@@ -63,13 +63,13 @@ func (b *mcpBackend) dispatch(h http.HandlerFunc, path string, q url.Values, out
 	case rec.status == http.StatusBadRequest:
 		var p model.Problem
 		if json.Unmarshal(rec.body.Bytes(), &p) == nil && p.Detail != "" {
-			return errors.New(p.Detail)
+			return mcp.Public(p.Detail)
 		}
-		return errors.New("invalid request")
+		return mcp.Public("invalid request")
 	case rec.status == http.StatusTooManyRequests:
-		return errors.New("rate limited, retry later")
+		return mcp.Public("rate limited, retry later")
 	}
-	return errors.New("unavailable")
+	return mcp.Public("unavailable")
 }
 
 func (b *mcpBackend) noteReads(repos []string) {
@@ -95,7 +95,7 @@ func windowQuery(q url.Values, since, until string) {
 func (b *mcpBackend) RunDiagnosis(_ context.Context, runURL string) (model.RunRef, model.Diagnosis, error) {
 	repo, id, attempt, err := github.ParseRunURL(runURL)
 	if err != nil {
-		return model.RunRef{}, model.Diagnosis{}, errors.New("not a GitHub Actions run URL")
+		return model.RunRef{}, model.Diagnosis{}, mcp.Public("not a GitHub Actions run URL")
 	}
 	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return model.RunRef{}, model.Diagnosis{}, err

@@ -90,10 +90,22 @@ func decodeCheck(w http.ResponseWriter, r *http.Request) (policyCheckRequest, er
 	return q, nil
 }
 
-func (s *Handlers) adminGate(w http.ResponseWriter, r *http.Request, action rbac.Action) (auth.User, bool) {
+func (s *Handlers) linkedSession(w http.ResponseWriter, r *http.Request) (*auth.Session, bool) {
 	sess, ok := s.sessions.LiveSession(r)
-	if !ok {
+	switch {
+	case !ok:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
+	case !sess.Linked():
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+	default:
+		return sess, true
+	}
+	return nil, false
+}
+
+func (s *Handlers) adminGate(w http.ResponseWriter, r *http.Request, action rbac.Action) (auth.User, bool) {
+	sess, ok := s.linkedSession(w, r)
+	if !ok {
 		return auth.User{}, false
 	}
 	if s.policy == nil {

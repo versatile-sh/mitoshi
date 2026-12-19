@@ -301,7 +301,7 @@ func TestFleetRoutesMixedCaseLocalRepo(t *testing.T) {
 	t.Parallel()
 	base := newFakeHub()
 	extra := &fakePoller{fakeHub: newFakeHub(), ran: make(chan struct{})}
-	extra.runs["local/myapp"] = []model.RunSummary{{RunRef: model.RunRef{ID: 9}}}
+	extra.runs["local/MyApp"] = []model.RunSummary{{RunRef: model.RunRef{ID: 9}}}
 	f := fleet.New(base, nil, func(string) fleet.PollerHub { return extra })
 	if !f.Add("local/MyApp") || f.Add("local/myapp") {
 		t.Fatal("mixed-case repo must be followed once")
