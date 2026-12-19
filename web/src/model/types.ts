@@ -275,6 +275,7 @@ export type AppConfig = {
   linked?: boolean
   roles?: string[]
   providers?: { id: string; kind: string; display_name: string; login_url: string }[]
+  features?: Partial<Record<'prs' | 'logs' | 'diagnosis' | 'graph' | 'ai', boolean>>
   version?: string
 }
 
