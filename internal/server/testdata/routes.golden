@@ -4,6 +4,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -17,6 +18,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -29,6 +32,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions
@@ -61,6 +65,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -74,6 +79,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -86,6 +93,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions
@@ -136,6 +144,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -149,6 +158,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -161,6 +172,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions
@@ -212,6 +224,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -225,6 +238,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -237,6 +252,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions
@@ -289,6 +305,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -302,6 +319,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -314,6 +333,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions

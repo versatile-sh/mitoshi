@@ -316,6 +316,7 @@ func (s *Server) newAPI() *api.Handlers {
 		Log:           s.log,
 		Now:           s.now,
 		Hub:           s.deps.Hub,
+		LocalStore:    s.deps.LocalStore,
 		Store:         s.deps.Store,
 		Source:        s.deps.Source,
 		Samples:       s.deps.Samples,

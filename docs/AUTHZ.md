@@ -173,10 +173,12 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/pr`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
 | `GET /api/run` | session, linked | `read_runs`; the analysis block also needs `read_analysis` | one repository | decisions |
 | `GET /api/run/samples` | session, linked | `read_samples` | one repository; the job must belong to the run | decisions |
+| `GET /api/run/tests` | session, linked | `read_samples` | one repository | decisions |
 | `GET /api/run/analysis` | session, linked | `read_analysis`; `format=md` and `prompt` need `export` | one repository | decisions |
 | `GET /api/run/logs` | session, linked | `read_runs` and `export` | one repository; the job must belong to the run | decisions |
 | `GET /api/stream` | session, linked | `read_runs`, `read_samples`, `read_analysis` | one repository; rechecked every ping interval | decisions |
 | `GET /api/overview`, `/api/logs`, `/api/findings`, `/api/stats`, `/api/queue`, `/api/cost`, `/api/tests` | session, linked | `read_runs` (and `read_analysis` for findings) | each repository is filtered by the same checks | decisions |
+| `GET /api/tests/profile`, `/api/tests/history` | session, linked | `read_runs` | each repository is filtered by the same checks | decisions |
 | `GET /api/tests/timings` | session (or the bearer session of `mitoshi login`), linked; or the Actions job OIDC token, the verifier of `POST /api/ingest` | `read_runs` for a session; a token needs none and opens only the repository of its `repository` claim | one repository, required; a session passes the caller's own GitHub read check, a token must name its own repository and be on the allowlist, else `404`; read-only, rate limited per repository | decisions; `timings.oidc` per token use (actor `github-actions/<repo>`, detail `run=<id>`), `timings.denied` on a refusal |
 | `GET /api/flaky`, `/api/flaky/history`, `/api/flaky/quarantine` | session, linked | `read_runs` | each repository is filtered by the same checks | decisions |
 | `PUT` and `DELETE /api/flaky/quarantine` | session, linked, same-origin, JSON | `read_runs` and `admin_settings` on the repository | one repository | yes, `flaky.quarantine` and `flaky.unquarantine` with the suite and test; fails when the audit row cannot be written |
@@ -195,6 +197,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `POST /api/admin/policy/check` | session, same-origin | `admin_audit` | none | yes |
 | `GET /api/admin/access`, `/api/admin/access/resolve` | session | `admin_access` | none | decisions, resolve is audited |
 | `PUT /api/admin/access/bindings`, `POST /api/admin/access/revoke` | session, same-origin | `admin_access` | none | yes, with digests |
+| `POST /api/ingest/tests` | ingest bearer token, or the job's Actions OIDC token | none | same as `POST /api/ingest` | denials |
 | `POST /api/ingest` | ingest bearer token, or the job's Actions OIDC token | none | the repository must be allowlisted; with OIDC it must equal the token's repository, run and attempt | denials |
 | `POST /api/integrations/webhooks/setup`, `/verify` | session, linked, JSON, allowed origin | `admin_settings` | `repos` allowlist (`owner/name` or an allowed owner) | decisions, `webhook.setup`, `webhook.setup.done`, `webhook.setup.failed`, `webhook.verify` |
 | `POST /api/webhook` | HMAC-SHA256 signature | none | allowlisted repositories only | denials |

@@ -60,7 +60,7 @@ func unsafeMethod(m string) bool {
 }
 
 func tokenAuthPath(p string) bool {
-	return p == "/api/ingest" || p == "/api/webhook" || p == "/api/mcp/report" || strings.HasPrefix(p, "/scim/")
+	return p == "/api/ingest" || p == "/api/ingest/tests" || p == "/api/webhook" || p == "/api/mcp/report" || strings.HasPrefix(p, "/scim/")
 }
 
 // LimitAuth caps request bodies and rate limits the auth and admin mutation paths.

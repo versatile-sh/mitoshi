@@ -37,6 +37,12 @@ func (l *loop) tick() {
 	if l.tail != nil {
 		s.Progress = l.tail.Poll()
 	}
+	if tr, ok := l.relay.(TestsRelay); ok && l.tail != nil {
+		if b := l.tail.Tests(); b != nil {
+			b.JobID = l.jobID
+			tr.PushTests(*b)
+		}
+	}
 	if l.self != nil {
 		s.Overhead = l.self()
 	}
