@@ -331,6 +331,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate, Export: act.x, Branches: act.branches,
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
+		HookClient: localHookClient(client),
 	}, opt)
 	fleet.Follow(ctx, min(f.slow, localDiscoverEvery), sources.LocalRepoLister(stateDir), hub.Add, log)
 	if f.discover && token != "" && client != nil {
@@ -462,3 +463,10 @@ func serveHTTPWith(ctx context.Context, h http.Handler, ln net.Listener, certFil
 }
 
 func say(w io.Writer, a ...any) { _, _ = fmt.Fprintln(w, a...) }
+
+func localHookClient(c *github.Client) func(context.Context) (*github.Client, error) {
+	if c == nil {
+		return nil
+	}
+	return func(context.Context) (*github.Client, error) { return c, nil }
+}
