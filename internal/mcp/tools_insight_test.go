@@ -27,6 +27,13 @@ func (insightBackend) Insights(context.Context, string, string, string) (model.F
 	return model.FindingsReport{Groups: []model.FindingGroup{{Detector: "PAR001", Repo: "o/r", Target: injected, Workflow: injected, Title: injected, Count: 2}}}, nil
 }
 
+func (insightBackend) Queue(context.Context, string, string, string) (model.QueueReport, error) {
+	return model.QueueReport{
+		Labels: []model.QueueGroup{{Label: injected, Kind: "self-hosted", Jobs: 4, WaitP50S: 3, WaitP95S: 9}},
+		Repos:  []model.QueueRepo{{Repo: "o/r", Jobs: 4, WaitP95S: 9}},
+	}, nil
+}
+
 func (insightBackend) Trend(context.Context, string, string, int, string, string) ([]model.TrendPoint, error) {
 	return []model.TrendPoint{{RunID: 1, DurationS: 3, Jobs: map[string]float64{"build": 2}}, {RunID: 2, DurationS: 5}}, nil
 }
@@ -56,6 +63,7 @@ func TestInsightToolsKeepCIOnlyUnderUntrustedAndCapResults(t *testing.T) {
 		"search_logs":     `{"query":"x"}`,
 		"get_pr":          `{"repo":"o/r","number":1}`,
 		"get_flaky_tests": `{}`,
+		"get_queue":       `{}`,
 	}
 	for name, args := range calls {
 		res, ok := c.Call(context.Background(), name, json.RawMessage(args))
@@ -134,6 +142,7 @@ func TestInsightToolsRejectBadArguments(t *testing.T) {
 		"get_pr":          `{"repo":"o/r","number":-1}`,
 		"get_flaky_tests": `{"limit":51}`,
 		"get_diagnosis":   `{}`,
+		"get_queue":       `{"repo":"nope"}`,
 	} {
 		if res, _ := c.Call(context.Background(), name, json.RawMessage(args)); !res.IsError {
 			t.Errorf("%s %s accepted", name, args)

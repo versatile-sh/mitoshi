@@ -22,6 +22,7 @@ var newToolCalls = map[string]string{
 	"get_pr":             `{"repo":"x/y","number":1}`,
 	"get_flaky_tests":    `{"repo":"x/y"}`,
 	"get_webhook_health": `{"repo":"x/y"}`,
+	"get_queue":          `{"repo":"x/y"}`,
 }
 
 func TestMCPHTTPListsTheReadTools(t *testing.T) {
