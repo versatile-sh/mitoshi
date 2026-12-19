@@ -62,7 +62,7 @@ export const stepLook = (outcome: ToolOutcome | null, live: boolean): StepLook =
 
 export const omittedNote = (tool: string): string =>
   tool === 'get_fix_prompt'
-    ? 'The prompt is too long to stream here. Open the run and use Copy for AI.'
+    ? 'The prompt is too long to stream here. Open the run and use Results for AI.'
     : 'This result was too large to show here.'
 
 /** The result kind to render with: the one the server named, else the one the tool maps to, else none. */

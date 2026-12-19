@@ -37,8 +37,8 @@ describe('stepLook and omittedNote', () => {
     expect(stepLook({ status: 'error', kind: null, code: 'limit' }, false)).toBe('failed')
   })
 
-  it('sends a fix prompt to the Copy for AI button of the run page', () => {
-    expect(omittedNote('get_fix_prompt')).toMatch(/Copy for AI/)
-    expect(omittedNote('list_runs')).not.toMatch(/Copy for AI/)
+  it('sends a fix prompt to the Results for AI button of the run page', () => {
+    expect(omittedNote('get_fix_prompt')).toMatch(/Results for AI/)
+    expect(omittedNote('list_runs')).not.toMatch(/Results for AI/)
   })
 })

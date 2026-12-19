@@ -24,16 +24,16 @@ export const RunHead = ({ view }: { view: RunView }) => {
             {run.event ? <span>{run.event}</span> : null}
             <span className="mono">attempt {run.attempt}</span>
             <span className={`state tone-${look.tone}`}>{look.label}</span>
-            <DataSources view={view} />
           </p>
         </div>
         <div className="run-actions">
-          <CopyForAI analysis={analysis} />
+          <DataSources view={view} />
           {run.url ? (
             <LinkButton href={run.url} icon="external" external>
               GitHub
             </LinkButton>
           ) : null}
+          <CopyForAI analysis={analysis} />
         </div>
       </div>
       {running ? (
