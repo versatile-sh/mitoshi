@@ -48,9 +48,16 @@
   line-height: 1.55;
 }
 
+#nd-notebook-layout,
 #nd-docs-layout,
 #nd-page {
   --fd-nav-height: var(--header-h);
+}
+#nd-notebook-layout > .site-header {
+  position: sticky;
+  inset-block-start: var(--fd-docs-row-1, 0);
+  z-index: 10;
+  grid-area: header;
 }
 .prose h1,
 .prose h2,
