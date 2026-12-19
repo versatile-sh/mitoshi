@@ -1,4 +1,4 @@
-import { createElement, type ComponentType, type ReactNode } from 'react'
+import { createElement, lazy, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
 import {
   isAnalysisResult,
   isCompareResult,
@@ -11,41 +11,44 @@ import {
   isRunSummaryResult,
   isTrendSeriesResult,
 } from './guards'
-import {
-  AnalysisView,
-  CompareView,
-  DiagnosisView,
-  FindingView,
-  FixPromptView,
-  InsightView,
-  LogHitsView,
-  PrChecksView,
-  RunSummaryView,
-  TrendSeriesView,
-} from './views'
+import type * as Views from './views'
 
 export type ResultKind = {
   accepts: (data: unknown) => boolean
   render: (data: unknown) => ReactNode
 }
 
-const kind = <T>(guard: (v: unknown) => v is T, View: ComponentType<{ data: T }>): ResultKind => ({
-  accepts: guard,
-  render: (data) => (guard(data) ? createElement(View, { data }) : null),
-})
+type ViewProps<T> = { data: T }
+
+const kind = <T>(
+  guard: (v: unknown) => v is T,
+  load: () => Promise<{ default: ComponentType<ViewProps<T>> }>,
+): ResultKind => {
+  const View: LazyExoticComponent<ComponentType<ViewProps<T>>> = lazy(load)
+  return {
+    accepts: guard,
+    render: (data) => (guard(data) ? createElement(View, { data }) : null),
+  }
+}
+
+const views = () => import('./views')
+const view =
+  <K extends keyof typeof Views>(name: K) =>
+  () =>
+    views().then((m) => ({ default: m[name] }))
 
 /** Result kinds the portal can render, each with the guard that vets its payload. */
 export const registry = {
-  insight: kind(isInsightResult, InsightView),
-  finding: kind(isFindingResult, FindingView),
-  diagnosis: kind(isDiagnosisResult, DiagnosisView),
-  run_summary: kind(isRunSummaryResult, RunSummaryView),
-  trend_series: kind(isTrendSeriesResult, TrendSeriesView),
-  analysis: kind(isAnalysisResult, AnalysisView),
-  compare: kind(isCompareResult, CompareView),
-  fix_prompt: kind(isFixPromptResult, FixPromptView),
-  log_hits: kind(isLogHitsResult, LogHitsView),
-  pr_checks: kind(isPrChecksResult, PrChecksView),
+  insight: kind(isInsightResult, view('InsightView')),
+  finding: kind(isFindingResult, view('FindingView')),
+  diagnosis: kind(isDiagnosisResult, view('DiagnosisView')),
+  run_summary: kind(isRunSummaryResult, view('RunSummaryView')),
+  trend_series: kind(isTrendSeriesResult, view('TrendSeriesView')),
+  analysis: kind(isAnalysisResult, view('AnalysisView')),
+  compare: kind(isCompareResult, view('CompareView')),
+  fix_prompt: kind(isFixPromptResult, view('FixPromptView')),
+  log_hits: kind(isLogHitsResult, view('LogHitsView')),
+  pr_checks: kind(isPrChecksResult, view('PrChecksView')),
 } as const satisfies Record<string, ResultKind>
 
 export type ResultKindName = keyof typeof registry
