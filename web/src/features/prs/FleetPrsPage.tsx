@@ -3,8 +3,8 @@ import { matchesRepo, useVariables } from '../../app/variables'
 import { Banner, Button, Cell, ErrorState, Page, SearchField, Skeleton, Toolbar } from '../../ui'
 import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
-import { usePrsQuery } from './api'
-import { mergeOpenPrs, searchPrs } from './derive'
+import { useOpenPrsQuery } from './api'
+import { isTruncatedOpen, mergeOpenPrs, searchPrs } from './derive'
 import { PrsTable } from './PrsTable'
 import type { PrSummary } from './types'
 import './prs.css'
@@ -25,7 +25,7 @@ type GatherProps = { repos: string[]; slices: RepoPrs[]; children: (slices: Repo
 const Gather = ({ repos, slices, children }: GatherProps) => {
   const [repo, ...rest] = repos
   const busy = slices.filter((s) => s.fetching).length
-  const query = usePrsQuery({ repo: repo ?? '' }, { skip: repo === undefined || busy >= MAX_IN_FLIGHT })
+  const query = useOpenPrsQuery({ repo: repo ?? '' }, { skip: repo === undefined || busy >= MAX_IN_FLIGHT })
   if (repo === undefined) return children(slices)
   const failed = query.isError && query.data === undefined ? query.error : null
   const slice: RepoPrs = {
@@ -48,6 +48,7 @@ type RowsProps = { slices: RepoPrs[]; search: string; onClear: () => void }
 const Rows = ({ slices, search, onClear }: RowsProps) => {
   const merged = mergeOpenPrs(slices.map((s) => s.prs))
   const rows = searchPrs(merged, search)
+  const truncated = new Set(slices.filter((s) => isTruncatedOpen(s.prs.length)).map((s) => s.repo))
   const failed = slices.filter((s) => s.failed !== null)
   const waiting = slices.some((s) => s.pending)
   return (
@@ -61,7 +62,7 @@ const Rows = ({ slices, search, onClear }: RowsProps) => {
         </Banner>
       ))}
       {rows.length > 0 ? (
-        <PrsTable prs={rows} showRepo />
+        <PrsTable prs={rows} showRepo truncated={truncated} />
       ) : waiting ? (
         <Skeleton lines={8} />
       ) : failed.length === slices.length && slices.length > 0 ? (

@@ -545,6 +545,32 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
+.dt-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.dt-sort:hover,
+.dt-sort.is-active {
+  color: var(--fg);
+}
+.dt-sort:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.dt-sort-icon {
+  display: inline-flex;
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+}
 .dt td {
   padding: var(--space-2) var(--dt-pad);
   border-block-end: 1px solid var(--line);
