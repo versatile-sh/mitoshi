@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/notify"
 )
@@ -188,6 +189,7 @@ type sourceView struct {
 	Source        string        `json:"source"`
 	LastDelivery  *time.Time    `json:"last_delivery"`
 	PollIntervalS *float64      `json:"poll_interval_s"`
+	State         string        `json:"state"`
 	CallsPerHour  int           `json:"api_calls_per_hour"`
 	BilledPerHour int           `json:"billed_calls_per_hour"`
 	CondPerHour   int           `json:"conditional_hits_per_hour"`
@@ -240,7 +242,7 @@ func (s *Server) sourcesView(ctx context.Context) []sourceView {
 		if isLocalRepo(in.Repo) {
 			continue
 		}
-		v := sourceView{Repo: in.Repo, Source: in.Source, CallsPerHour: in.CallsPerHour, BilledPerHour: in.BilledPerHour, CondPerHour: in.ConditionalPerHour, CacheHits: in.CacheHitsPerHour, RateLimitLow: in.RateLimitLow}
+		v := sourceView{Repo: in.Repo, Source: in.Source, State: in.State, CallsPerHour: in.CallsPerHour, BilledPerHour: in.BilledPerHour, CondPerHour: in.ConditionalPerHour, CacheHits: in.CacheHitsPerHour, RateLimitLow: in.RateLimitLow}
 		if in.PollInterval > 0 {
 			sec := in.PollInterval.Seconds()
 			v.PollIntervalS = &sec
@@ -255,7 +257,20 @@ func (s *Server) sourcesView(ctx context.Context) []sourceView {
 		}
 		out = append(out, v)
 	}
+	sort.SliceStable(out, func(i, j int) bool { return stateRank(out[i].State) < stateRank(out[j].State) })
 	return out
+}
+
+func stateRank(state string) int {
+	switch state {
+	case live.StateActive:
+		return 0
+	case live.StateWebhook:
+		return 1
+	case live.StateIdle:
+		return 2
+	}
+	return 3
 }
 
 func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {

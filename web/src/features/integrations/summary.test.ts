@@ -6,6 +6,7 @@ import { integrationCards, integrationLede } from './summary'
 const source: RunSource = {
   repo: 'o/r',
   source: 'webhook',
+  state: 'webhook',
   lastDelivery: null,
   pollIntervalS: 600,
   callsPerHour: 6,

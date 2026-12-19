@@ -121,6 +121,28 @@ func readTail(r io.Reader, limit int) (model.JobLog, error) {
 	return model.JobLog{Text: string(buf), SkippedLines: skipped, Truncated: truncated}, nil
 }
 
+// HasWorkflows reports whether the repository defines any Actions workflow; it is unsupported when the wrapped source cannot tell.
+func (d *DiagSource) HasWorkflows(ctx context.Context, repo string) (bool, error) {
+	p, ok := d.Source.(interface {
+		HasWorkflows(context.Context, string) (bool, error)
+	})
+	if !ok {
+		return false, errors.ErrUnsupported
+	}
+	return p.HasWorkflows(ctx, repo)
+}
+
+// PushedAt reads when the repository last received a push; it is unsupported when the wrapped source cannot tell.
+func (d *DiagSource) PushedAt(ctx context.Context, repo string) (time.Time, error) {
+	p, ok := d.Source.(interface {
+		PushedAt(context.Context, string) (time.Time, error)
+	})
+	if !ok {
+		return time.Time{}, errors.ErrUnsupported
+	}
+	return p.PushedAt(ctx, repo)
+}
+
 // CountRuns counts runs through the wrapped source; it reports errors.ErrUnsupported when that source cannot count.
 func (d *DiagSource) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
 	c, ok := d.Source.(model.RunCounter)

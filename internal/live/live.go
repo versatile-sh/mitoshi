@@ -136,6 +136,14 @@ type repoState struct {
 	lastErr     string
 	lastErrAt   time.Time
 	reconciled  time.Time
+	actions     int
+	actionsAt   time.Time
+	actionsPush time.Time
+	pushedAt    time.Time
+	feedAt      time.Time
+	lastActive  time.Time
+	noProbe     bool
+	wake        bool
 	calls       *hourCounter
 	cond        *hourCounter
 	hits        *hourCounter
@@ -234,6 +242,7 @@ func newRepoState(name string, now time.Time) *repoState {
 		watches: make(map[watchKey]*watch),
 		counts:  make(map[model.RunRef]jobCounts),
 		known:   make(map[model.RunRef]model.Run),
+		wake:    true,
 		calls:   newHourCounter(now),
 		cond:    newHourCounter(now),
 		hits:    newHourCounter(now),
@@ -374,7 +383,7 @@ func (p *Poller) touchMode(r *repoState) int {
 	defer r.mu.Unlock()
 	light := !r.kickList && (r.kickSamples || p.hookedLocked(r))
 	r.kickList, r.kickSamples = false, false
-	r.idle = 0
+	r.idle, r.wake = 0, true
 	if light {
 		return modeLight
 	}
@@ -422,7 +431,12 @@ func (p *Poller) nextWait(r *repoState, active bool) time.Duration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	var wait time.Duration
+	if active {
+		r.lastActive = p.now()
+	}
 	switch {
+	case !active && p.dormantLocked(r):
+		wait = p.dormantWaitLocked(r)
 	case p.hookedLocked(r):
 		r.idle = 0
 		wait = max(p.opt.Reconcile-p.now().Sub(r.reconciled), time.Duration(p.fast.Load()))
@@ -459,8 +473,15 @@ func (p *Poller) nextWait(r *repoState, active bool) time.Duration {
 func (p *Poller) cycle(ctx context.Context, r *repoState, mode int) bool {
 	r.mu.Lock()
 	backoff := r.until.After(p.now())
+	wake := r.wake
+	if !backoff {
+		r.wake = false
+	}
 	r.mu.Unlock()
 	if backoff || p.rateLow() {
+		return false
+	}
+	if !p.gate(ctx, r, wake) {
 		return false
 	}
 	if mode == modeFull {
@@ -888,7 +909,11 @@ func (p *Poller) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 		return s.out, func() {}
 	}
 	r.mu.Lock()
+	wasDormant := p.dormantLocked(r)
 	r.subs[s] = struct{}{}
+	if id == 0 && wasDormant {
+		r.kickList, r.wake = true, true
+	}
 	if id == 0 && r.hasRuns {
 		s.push(p.event(model.EventRuns, r.runsRev, nil, append([]model.RunSummary(nil), r.runs...)))
 	}
@@ -901,6 +926,8 @@ func (p *Poller) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 			s.push(p.event(model.EventRunView, w.rev, &ref, w.view))
 		}
 		r.mu.Unlock()
+		p.signal(r)
+	} else if wasDormant {
 		p.signal(r)
 	}
 	cancel := func() {

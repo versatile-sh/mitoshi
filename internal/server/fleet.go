@@ -200,6 +200,17 @@ func (f *fleet) ApplyHook(h github.Hook) {
 	}
 }
 
+type pushNoter interface {
+	NotePush(repo string, at time.Time)
+}
+
+// NotePush forwards the last push time GitHub reported for repo to the poller that follows it.
+func (f *fleet) NotePush(repo string, at time.Time) {
+	if n, ok := f.hubFor(repo).(pushNoter); ok {
+		n.NotePush(repo, at)
+	}
+}
+
 type sourcer interface {
 	Sources() []live.SourceInfo
 }

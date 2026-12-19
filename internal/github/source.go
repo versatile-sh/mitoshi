@@ -85,6 +85,36 @@ func (s *source) ListRuns(ctx context.Context, repo string, opt model.ListOption
 	return runs, nil
 }
 
+// HasWorkflows reports whether the repository defines any Actions workflow, in one one-item request that GitHub answers 304 while nothing changed.
+func (s *source) HasWorkflows(ctx context.Context, repo string) (bool, error) {
+	base, err := repoPath(repo)
+	if err != nil {
+		return false, err
+	}
+	var out struct {
+		Total int `json:"total_count"`
+	}
+	if err := s.c.GetJSON(ctx, base+"/actions/workflows?per_page=1", &out); err != nil {
+		return false, err
+	}
+	return out.Total > 0, nil
+}
+
+// PushedAt reads when the repository last received a push, in one request that GitHub answers 304 while nothing changed.
+func (s *source) PushedAt(ctx context.Context, repo string) (time.Time, error) {
+	base, err := repoPath(repo)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var out struct {
+		PushedAt time.Time `json:"pushed_at"`
+	}
+	if err := s.c.GetJSON(ctx, base, &out); err != nil {
+		return time.Time{}, err
+	}
+	return out.PushedAt, nil
+}
+
 func (s *source) total(ctx context.Context, repo string, q url.Values) (int, error) {
 	base, err := repoPath(repo)
 	if err != nil {

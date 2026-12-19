@@ -35,6 +35,7 @@ type discovery struct {
 	key    string
 	pins   func() []string
 	add    func(string) bool
+	push   func(string, time.Time)
 	remove func(string) bool
 	admit  func(string)
 	revoke func(string)
@@ -51,9 +52,20 @@ func viewerList(c *github.Client) discover.ListFunc {
 		repos, more, err := c.ViewerRepos(ctx, limit)
 		out := make([]discover.Repo, len(repos))
 		for i, r := range repos {
-			out[i] = discover.Repo{Name: r.FullName, Archived: r.Archived, Disabled: r.Disabled}
+			out[i] = discover.Repo{Name: r.FullName, Archived: r.Archived, Disabled: r.Disabled, PushedAt: r.PushedAt}
 		}
 		return out, more, err
+	}
+}
+
+func notePushes(push func(string, time.Time), res discover.Result) {
+	if push == nil {
+		return
+	}
+	for _, name := range res.Repos {
+		if at, ok := res.Pushed[strings.ToLower(name)]; ok {
+			push(name, at)
+		}
 	}
 }
 
@@ -70,6 +82,7 @@ func (d *discovery) pass(ctx context.Context) {
 	for _, p := range pins {
 		delete(want, strings.ToLower(p))
 	}
+	notePushes(d.push, res)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.have == nil {

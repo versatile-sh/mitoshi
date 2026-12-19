@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -60,6 +61,22 @@ func (m sourceMux) GetRun(ctx context.Context, repo string, id int64, attempt in
 
 func (m sourceMux) History(ctx context.Context, run model.Run, n int) ([]model.Run, error) {
 	return m.pick(run.Repo).History(ctx, run, n)
+}
+
+func (m sourceMux) HasWorkflows(ctx context.Context, repo string) (bool, error) {
+	p, ok := m.pick(repo).(live.ActivityProbe)
+	if !ok {
+		return false, errors.ErrUnsupported
+	}
+	return p.HasWorkflows(ctx, repo)
+}
+
+func (m sourceMux) PushedAt(ctx context.Context, repo string) (time.Time, error) {
+	p, ok := m.pick(repo).(live.ActivityProbe)
+	if !ok {
+		return time.Time{}, errors.ErrUnsupported
+	}
+	return p.PushedAt(ctx, repo)
 }
 
 func (m sourceMux) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
