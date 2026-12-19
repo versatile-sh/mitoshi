@@ -13,6 +13,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/cost
 GET /api/tests
 GET /api/prs
 GET /api/pr
@@ -27,6 +28,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 POST /api/mcp/report
 GET /api/me/preferences
@@ -57,6 +60,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/cost
 GET /api/tests
 GET /api/prs
 GET /api/pr
@@ -71,6 +75,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 POST /api/mcp/report
 GET /api/me/preferences
@@ -119,6 +125,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/cost
 GET /api/tests
 GET /api/prs
 GET /api/pr
@@ -133,6 +140,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 POST /api/mcp/report
 GET /api/me/preferences
@@ -182,6 +191,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/cost
 GET /api/tests
 GET /api/prs
 GET /api/pr
@@ -196,6 +206,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 POST /api/mcp/report
 GET /api/me/preferences
@@ -246,6 +258,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/cost
 GET /api/tests
 GET /api/prs
 GET /api/pr
@@ -260,6 +273,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 POST /api/mcp/report
 GET /api/me/preferences

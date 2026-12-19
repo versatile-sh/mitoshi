@@ -73,19 +73,9 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return
 	}
-	var repos []string
-	if one := q.Get("repo"); one != "" {
-		if !s.CanDo(r, one, rbac.ActionReadRuns) {
-			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-			return
-		}
-		repos = []string{one}
-	} else {
-		for _, repo := range s.ConfigReposIn(org) {
-			if s.CanDo(r, repo, rbac.ActionReadRuns) {
-				repos = append(repos, repo)
-			}
-		}
+	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
+	if !ok {
+		return
 	}
 	refs, truncated := s.statsTargets(repos, since, until, ref, workflow)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
@@ -98,6 +88,23 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	rep := BuildStats(views, prices)
 	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated}
 	httpx.WriteJSON(w, http.StatusOK, rep)
+}
+
+func (s *Handlers) readableRepos(w http.ResponseWriter, r *http.Request, org string, actions ...rbac.Action) ([]string, bool) {
+	if one := r.URL.Query().Get("repo"); one != "" {
+		if !s.CanDo(r, one, actions...) {
+			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+			return nil, false
+		}
+		return []string{one}, true
+	}
+	var repos []string
+	for _, repo := range s.ConfigReposIn(org) {
+		if s.CanDo(r, repo, actions...) {
+			repos = append(repos, repo)
+		}
+	}
+	return repos, true
 }
 
 type jobAcc struct {
