@@ -38,6 +38,7 @@ BEGIN
         AS $fn$
         DECLARE
             part text := 'sample_chunks_p' || to_char(day, 'YYYYMMDD');
+            sch text := (SELECT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = 'sample_chunks'::regclass);
             lo timestamptz := day::timestamp AT TIME ZONE 'UTC';
             hi timestamptz := (day + 1)::timestamp AT TIME ZONE 'UTC';
         BEGIN
@@ -46,7 +47,7 @@ BEGIN
                 RETURN false;
             END IF;
             EXECUTE 'ALTER TABLE sample_chunks_default NO FORCE ROW LEVEL SECURITY';
-            EXECUTE format('CREATE TABLE %I (LIKE sample_chunks INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING STORAGE)', part);
+            EXECUTE format('CREATE TABLE %I.%I (LIKE sample_chunks INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING STORAGE)', sch, part);
             EXECUTE format('WITH m AS (DELETE FROM sample_chunks_default WHERE t_from >= %L AND t_from < %L RETURNING *) INSERT INTO %I SELECT * FROM m', lo, hi, part);
             EXECUTE 'ALTER TABLE sample_chunks_default FORCE ROW LEVEL SECURITY';
             EXECUTE format('ALTER TABLE sample_chunks ATTACH PARTITION %I FOR VALUES FROM (%L) TO (%L)', part, lo, hi);
