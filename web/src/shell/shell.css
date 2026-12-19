@@ -155,6 +155,40 @@
   background: var(--sunken);
   color: var(--fg);
 }
+.repo-pin-box {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.repo-pin-label {
+  padding-inline: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sidebar[data-nav='rail'] .repo-pin-label {
+  display: none;
+}
+.popover-trigger.switcher-btn.repo-pin {
+  border-color: var(--line);
+  background: var(--canvas);
+}
+.popover-trigger.switcher-btn.repo-pin:hover {
+  border-color: var(--accent-line);
+  background: var(--canvas);
+}
+.sidebar[data-nav='rail'] .popover-trigger.switcher-btn.repo-pin {
+  border-color: transparent;
+  background: transparent;
+}
+.popover-trigger.org-btn > .popover-caret {
+  transform: rotate(180deg);
+}
+.popover-trigger.org-btn[aria-expanded='true'] > .popover-caret {
+  transform: rotate(0deg);
+}
 .side-switch .popover {
   inline-size: 100%;
 }
@@ -525,8 +559,9 @@
 .side-tools {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-1);
-  padding-inline-start: var(--foot-icon-x);
+  padding-inline: var(--foot-icon-x);
 }
 .popover-trigger.side-menu-btn {
   justify-content: center;
