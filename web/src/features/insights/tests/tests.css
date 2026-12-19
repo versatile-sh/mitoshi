@@ -24,3 +24,9 @@
 .tests-suite {
   font-size: var(--text-meta);
 }
+.tests-sub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
