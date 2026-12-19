@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -19,23 +18,29 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/accessapi"
+	"github.com/versatile-sh/mitoshi/internal/server/aiapi"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/governance"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/intake"
+	"github.com/versatile-sh/mitoshi/internal/server/integrations"
+	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
+	"github.com/versatile-sh/mitoshi/internal/server/platformrt"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/server/stream"
 	"github.com/versatile-sh/mitoshi/web"
 )
-
-// Modes of the server.
-const ()
 
 // Deps are the collaborators of a Server; only Hub is required.
 type Deps struct {
@@ -54,11 +59,11 @@ type Deps struct {
 	PRs           model.PRSource
 	Workflows     model.WorkflowSource
 	Follow        func(repo string) bool
-	Settings      *SettingsHooks
+	Settings      *settingsapi.Hooks
 	GitHub        func(ctx context.Context) github.Status
-	Identity      func(ctx context.Context, repo string) identityView
-	Platform      *PlatformRuntime
-	Discover      *TeamDiscovery
+	Identity      func(ctx context.Context, repo string) fleet.IdentityView
+	Platform      *platformrt.Runtime
+	Discover      *fleet.TeamDiscovery
 
 	PlatformMetrics func(w io.Writer)
 }
@@ -73,8 +78,8 @@ type Options struct {
 	WebhookSecret  []byte
 	Auth           *auth.Auth
 	Authz          auth.Authorizer
-	OIDC           *OIDCVerifier
-	Policy         *Policy
+	OIDC           *oidc.OIDCVerifier
+	Policy         *rbac.Policy
 	SCIMToken      string
 	TrustedProxies []netip.Prefix
 	SecureCookies  bool
@@ -82,7 +87,7 @@ type Options struct {
 	MaxStreams     int
 	LocalRuns      bool
 	Actions        *config.Config
-	Retention      *Sweeper
+	Retention      *retention.Sweeper
 	LocalUser      string
 	AI             core.AIOptions
 	State          *state.Stores
@@ -90,35 +95,31 @@ type Options struct {
 
 // Server is the HTTP surface of mitoshi.
 type Server struct {
-	deps        Deps
-	opt         Options
-	repos       httpx.Allowlist
-	gate        *httpx.AccessGate
-	ui          *httpx.StaticHandler
-	deliveries  state.Deliveries
-	limiter     *httpx.Limiter
-	authLimit   *httpx.Limiter
-	denyLimiter *httpx.Limiter
-	metrics     *obs.Metrics
-	log         *slog.Logger
-	auditW      *auditlog.Writer
-	authH       *auth.Handlers
-	now         func() time.Time
-	cache       *memo.Set
-	settings    *settingsCtl
-	settingsH   *settingsapi.Handlers
-	intakeH     *intake.Handlers
-	mcpClients  *mcpRegistry
-	mcpSessions *mcpSessions
-	chatOnce    sync.Once
-	chatLimit   *httpx.Limiter
-	guard       *guard.Guard
-	accessH     *accessapi.Handlers
-	govH        *governance.Handlers
-	api         *api.Handlers
-	draining    atomic.Bool
+	deps          Deps
+	opt           Options
+	repos         httpx.Allowlist
+	gate          *httpx.AccessGate
+	ui            *httpx.StaticHandler
+	metrics       *obs.Metrics
+	log           *slog.Logger
+	auditW        *auditlog.Writer
+	authH         *auth.Handlers
+	now           func() time.Time
+	cache         *memo.Set
+	settings      *settingsapi.Ctl
+	settingsH     *settingsapi.Handlers
+	intakeH       *intake.Handlers
+	guard         *guard.Guard
+	accessH       *accessapi.Handlers
+	govH          *governance.Handlers
+	api           *api.Handlers
+	mcpH          *mcpapi.Handlers
+	aiH           *aiapi.Handlers
+	integrationsH *integrations.Handlers
+	draining      atomic.Bool
+	streamH       *stream.Handlers
 
-	discoverScope allowlist
+	discoverScope httpx.Allowlist
 }
 
 // New builds a Server; it panics only when Hub is nil.
@@ -148,40 +149,43 @@ func New(deps Deps, opt Options) *Server {
 		opt.MaxStreams = 512
 	}
 	s := &Server{
-		deps:        deps,
-		opt:         opt,
-		repos:       httpx.NewAllowlist(allowedPatterns(opt)),
-		ui:          &httpx.StaticHandler{Fsys: deps.UI},
-		limiter:     httpx.NewLimiter(10, 20, deps.Now),
-		authLimit:   httpx.NewLimiter(authRate, authBurst, deps.Now),
-		denyLimiter: httpx.NewLimiter(denyAuditRate, denyAuditBurst, deps.Now),
-		metrics:     obs.NewMetrics(),
-		log:         deps.Logger,
-		now:         deps.Now,
-		cache:       memo.NewSet(deps.Now),
-		mcpClients:  newMCPRegistry(deps.Now),
+		deps:    deps,
+		opt:     opt,
+		repos:   httpx.NewAllowlist(allowedPatterns(opt)),
+		ui:      &httpx.StaticHandler{Fsys: deps.UI},
+		metrics: obs.NewMetrics(),
+		log:     deps.Logger,
+		now:     deps.Now,
+		cache:   memo.NewSet(deps.Now),
 	}
-	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: s.denyLimiter, TrustedProxies: opt.TrustedProxies}
-	s.authH = &auth.Handlers{Auth: opt.Auth, Audit: s.auditW, Log: s.log, Limiter: s.limiter, TrustedProxies: opt.TrustedProxies}
-	s.guard = guard.New(guard.Config{Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: s.limiter, AuthLimit: s.authLimit, DenyLimit: s.denyLimiter, Log: s.log})
+	limiter := httpx.NewLimiter(10, 20, deps.Now)
+	authLimit := httpx.NewLimiter(guard.AuthRate, guard.AuthBurst, deps.Now)
+	denyLimiter := httpx.NewLimiter(guard.DenyAuditRate, guard.DenyAuditBurst, deps.Now)
+	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: denyLimiter, TrustedProxies: opt.TrustedProxies}
+	s.authH = &auth.Handlers{Auth: opt.Auth, Audit: s.auditW, Log: s.log, Limiter: limiter, TrustedProxies: opt.TrustedProxies}
+	s.guard = guard.New(guard.Config{Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, DenyLimit: denyLimiter, Log: s.log})
 	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Metrics: s.metrics, Log: s.log})
 	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store})
-	s.discoverScope = newAllowlist(opt.Repos)
-	s.deliveries, s.mcpSessions = s.stateStores()
+	s.discoverScope = httpx.NewAllowlist(opt.Repos)
+	deliveries, mcpStore := s.stateStores()
 	s.settingsH = settingsapi.New(settingsapi.Config{G: s.guard, Sessions: s.authH, Auth: opt.Auth, Hooks: deps.Settings, Mode: opt.Mode, Store: deps.Store, LocalStore: deps.LocalStore, Retention: opt.Retention, Repos: s.repos, Cache: s.cache, Metrics: s.metrics, Log: s.log, Now: s.now})
-	s.settings = &settingsCtl{s.settingsH.Ctl}
+	s.settings = s.settingsH.Ctl
 	var runs intake.RunVerifier
 	if opt.OIDC != nil {
-		runs = oidcRuns{opt.OIDC}
+		runs = opt.OIDC
 	}
-	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: s.limiter, Metrics: s.metrics, Deliveries: s.deliveries, Cache: s.cache, Log: s.log, Now: s.now})
+	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Metrics: s.metrics, Deliveries: deliveries, Cache: s.cache, Log: s.log, Now: s.now})
 	s.api = s.newAPI()
+	s.mcpH = mcpapi.New(mcpapi.Config{G: s.guard, Sessions: s.authH, API: s.api, Hub: deps.Hub, Auth: opt.Auth, AI: opt.AI, LocalUser: opt.LocalUser, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Store: mcpStore, Log: s.log, Now: s.now})
+	s.aiH = aiapi.New(aiapi.Config{G: s.guard, Sessions: s.authH, MCP: s.mcpH, Auth: opt.Auth, Policy: opt.Policy, AI: opt.AI, PingEvery: opt.PingEvery, Metrics: s.metrics, Log: s.log, Now: s.now})
+	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: opt.Actions, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics})
+	s.streamH = stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: deps.Hub, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: opt.Auth != nil, MaxStreams: opt.MaxStreams, PingEvery: opt.PingEvery})
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
 		deps.Export.SetInFlight(func() []export.InFlight { return s.api.InFlight() })
 	}
 	if opt.Retention != nil {
-		opt.Retention.SetAudit(s.audit)
+		opt.Retention.SetAudit(s.auditW.Audit)
 	}
 	if opt.AccessToken != "" {
 		s.gate = httpx.NewAccessGate(opt.AccessToken, opt.SecureCookies)
@@ -189,7 +193,7 @@ func New(deps Deps, opt Options) *Server {
 	return s
 }
 
-func (s *Server) stateStores() (state.Deliveries, *mcpSessions) {
+func (s *Server) stateStores() (state.Deliveries, state.MCPSessions) {
 	st := s.opt.State
 	if st == nil && s.opt.Auth != nil {
 		s.opt.Auth.Init()
@@ -198,7 +202,7 @@ func (s *Server) stateStores() (state.Deliveries, *mcpSessions) {
 	if st == nil {
 		st = state.NewMemory()
 	}
-	return st.Deliveries, newMCPSessions(st.MCP, s.now, s.log)
+	return st.Deliveries, st.MCP
 }
 
 func (s *Server) admitRepo(repo string) { s.repos.Add(repo) }
@@ -226,24 +230,24 @@ func (s *Server) Handler() http.Handler {
 	if s.opt.LocalRuns {
 		h = sources.NormalizeLocalRepo(h)
 	}
-	h = s.csrfGuard(h)
-	h = s.limitAuth(h)
+	h = s.guard.CSRFGuard(h)
+	h = s.guard.LimitAuth(h)
 	h = s.instrument(h)
 	h = httpx.WithCookieSlot(h)
-	return httpx.WithRequestID(s.withRequestMeta(s.secureHeaders(h)))
+	return httpx.WithRequestID(s.guard.WithRequestMeta(s.guard.SecureHeaders(h)))
 }
 
 func (s *Server) routes(mux httpx.Router) {
 	s.api.Mount(mux)
 	mux.HandleFunc("GET /api/retention", s.settingsH.Retention)
-	mux.HandleFunc("GET /api/stream", s.handleStream)
+	s.streamH.Mount(mux)
 	s.intakeH.Mount(mux)
 	s.settingsH.Mount(mux)
-	mux.HandleFunc("GET /api/integrations", s.handleIntegrations)
-	mux.HandleFunc("POST /api/mcp/report", s.handleMCPReport)
+	mux.HandleFunc("GET /api/integrations", s.integrationsH.Handle)
+	mux.HandleFunc("POST /api/mcp/report", s.mcpH.Report)
 	s.settingsH.MountPreferences(mux)
-	s.mountMCP(mux)
-	s.mountAssistant(mux)
+	s.mcpH.Mount(mux)
+	s.aiH.MountAssistant(mux)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /readyz", s.handleReady)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
@@ -254,7 +258,7 @@ func (s *Server) routes(mux httpx.Router) {
 		mux.HandleFunc("GET /auth/callback/{provider}", s.authH.Callback)
 		mux.HandleFunc("POST /auth/logout", s.authH.Logout)
 		s.govH.Mount(mux)
-		s.mountAI(mux)
+		s.aiH.MountAI(mux)
 		s.accessH.Mount(mux)
 		if s.opt.Auth.HasIDP() {
 			mux.HandleFunc("GET /auth/link", s.authH.Link)
@@ -262,7 +266,68 @@ func (s *Server) routes(mux httpx.Router) {
 		}
 	}
 	if s.opt.SCIMToken != "" && s.opt.Auth != nil {
-		mux.HandleFunc("DELETE /scim/v2/Users/{id}", s.handleSCIMDelete)
+		mux.HandleFunc("DELETE /scim/v2/Users/{id}", s.guard.SCIMDelete)
 	}
 	mux.Handle("GET /", s.ui)
 }
+
+type apiSettings struct{ s *Server }
+
+func (a apiSettings) CanFollow() bool { return a.s.settings.CanFollow() }
+
+func (a apiSettings) Followed() []string { return a.s.settings.Followed() }
+
+func (a apiSettings) LiveDashboard() (config.Dashboard, bool) { return a.s.settings.LiveDashboard() }
+
+func (a apiSettings) PreferencesAvailable() bool { return a.s.settingsH.PreferencesAvailable() }
+
+func (s *Server) newAPI() *api.Handlers {
+	cfg := api.Config{
+		G:             s.guard,
+		Live:          s.authH.LiveSession,
+		Discovery:     &fleet.Resolver{Discover: s.deps.Discover, Live: s.authH.LiveSession, Scope: s.discoverScope, Log: s.log},
+		Settings:      apiSettings{s},
+		Repos:         s.repos,
+		Cache:         s.cache,
+		Log:           s.log,
+		Now:           s.now,
+		Hub:           s.deps.Hub,
+		Store:         s.deps.Store,
+		Source:        s.deps.Source,
+		Samples:       s.deps.Samples,
+		Branches:      s.deps.Branches,
+		ExtraRepos:    s.deps.ExtraRepos,
+		PRs:           s.deps.PRs,
+		Workflows:     s.deps.Workflows,
+		RateRemaining: s.deps.RateRemaining,
+		Export:        s.deps.Export,
+		GitHub:        s.deps.GitHub,
+		StoreLater:    s.deps.Platform.StoreLater,
+		Mode:          s.opt.Mode,
+		OptRepos:      s.opt.Repos,
+		Actions:       s.opt.Actions,
+		Auth:          s.opt.Auth,
+		Retention:     s.opt.Retention,
+		LocalUser:     s.opt.LocalUser,
+		LocalRuns:     s.opt.LocalRuns,
+		OIDCEnabled:   s.opt.OIDC != nil,
+		IngestToken:   s.opt.IngestToken,
+		AI:            s.opt.AI,
+	}
+	if id := s.deps.Identity; id != nil {
+		cfg.Identity = func(ctx context.Context, repo string) (string, *int) {
+			v := id(ctx, repo)
+			return v.Name, v.Remaining
+		}
+	}
+	if p := s.deps.Platform; p != nil {
+		cfg.Logs = p.Logs
+	}
+	return api.New(cfg)
+}
+
+// LearnDefaultBranches reads the default branch of every followed repository now and periodically until ctx ends.
+func (s *Server) LearnDefaultBranches(ctx context.Context) { s.api.LearnDefaultBranches(ctx) }
+
+// StartAssistantSweeper runs the conversation retention sweep until ctx ends; it does nothing while the assistant is off.
+func (s *Server) StartAssistantSweeper(ctx context.Context) { s.aiH.StartAssistantSweeper(ctx) }

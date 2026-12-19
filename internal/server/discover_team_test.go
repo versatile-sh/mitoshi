@@ -7,13 +7,14 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"sort"
-	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 )
 
 type teamLister struct {
@@ -47,14 +48,14 @@ func (l *teamLister) follow(repo string) bool {
 	return true
 }
 
-func (l *teamLister) deps() *TeamDiscovery {
-	return &TeamDiscovery{Finder: discover.New(discover.Options{Max: 10, TTL: time.Hour}), List: l.list, Follow: l.follow}
+func (l *teamLister) deps() *fleet.TeamDiscovery {
+	return &fleet.TeamDiscovery{Finder: discover.New(discover.Options{Max: 10, TTL: time.Hour}), List: l.list, Follow: l.follow}
 }
 
 func newDiscoverServer(t *testing.T, f *authFixture, l *teamLister, repos ...string) *Server {
 	t.Helper()
 	deps := Deps{Hub: newFakeHub(), UI: testUI, Now: func() time.Time { return f.now }, Discover: l.deps()}
-	return New(deps, Options{Mode: ModeServer, Auth: f.auth, Repos: repos, SecureCookies: true})
+	return New(deps, Options{Mode: core.ModeServer, Auth: f.auth, Repos: repos, SecureCookies: true})
 }
 
 func configRepos(t *testing.T, h http.Handler, c *http.Cookie) ([]string, string) {
@@ -84,7 +85,7 @@ func TestTeamDiscoveryShowsOnlyRepositoriesTheUserCanRead(t *testing.T) {
 	if want := []string{"o/mine", "o/shared"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("repos = %v, want %v", got, want)
 	}
-	if mode != discoveryGitHub {
+	if mode != fleet.DiscoveryGitHub {
 		t.Fatalf("discovery = %q", mode)
 	}
 	sort.Strings(l.followed)
@@ -102,10 +103,10 @@ func TestTeamDiscoveryCacheIsKeyedPerViewer(t *testing.T) {
 	alice := auth.NewSession("alice", "tok-alice", "", true)
 	bob := auth.NewSession("Bob", "tok-bob", "", true)
 	for range 3 {
-		if got := s.discoveredFor(req, alice, ""); !reflect.DeepEqual(got, []string{"o/a"}) {
+		if got := resolverOf(s).DiscoveredFor(req, alice, ""); !reflect.DeepEqual(got, []string{"o/a"}) {
 			t.Fatalf("alice = %v", got)
 		}
-		if got := s.discoveredFor(req, bob, ""); !reflect.DeepEqual(got, []string{"o/b"}) {
+		if got := resolverOf(s).DiscoveredFor(req, bob, ""); !reflect.DeepEqual(got, []string{"o/b"}) {
 			t.Fatalf("bob = %v", got)
 		}
 	}
@@ -121,17 +122,17 @@ func TestTeamDiscoveryFallsBackToRBACWithoutAGitHubToken(t *testing.T) {
 	s := newDiscoverServer(t, f, l, "o/*")
 	req := httptest.NewRequest(http.MethodGet, "/api/config", nil)
 	oidc := auth.NewSession("carol", "", "sub-1", false)
-	if got := s.discoveryMode(oidc); got != discoveryRBACOnly {
+	if got := resolverOf(s).Mode(oidc); got != fleet.DiscoveryRBACOnly {
 		t.Fatalf("mode = %q", got)
 	}
-	if got := s.discoveredFor(req, oidc, ""); len(got) != 0 {
+	if got := resolverOf(s).DiscoveredFor(req, oidc, ""); len(got) != 0 {
 		t.Fatalf("discovered = %v", got)
 	}
 	if len(l.calls) != 0 || len(l.followed) != 0 {
 		t.Fatalf("calls = %v followed = %v", l.calls, l.followed)
 	}
-	plain := New(Deps{Hub: newFakeHub(), UI: testUI}, Options{Mode: ModeServer, Auth: f.auth, Repos: []string{"o/*"}})
-	if got := plain.discoveryMode(auth.NewSession("", "tok-x", "", false)); got != discoveryOff {
+	plain := New(Deps{Hub: newFakeHub(), UI: testUI}, Options{Mode: core.ModeServer, Auth: f.auth, Repos: []string{"o/*"}})
+	if got := resolverOf(plain).Mode(auth.NewSession("", "tok-x", "", false)); got != fleet.DiscoveryOff {
 		t.Fatalf("mode without discovery = %q", got)
 	}
 }
@@ -167,61 +168,6 @@ func TestTeamDiscoveryRepositoryOutsideTheViewerSetIsNotFound(t *testing.T) {
 	}
 }
 
-func TestParseConfigDiscover(t *testing.T) {
-	t.Parallel()
-	c, err := ParseConfig(strings.NewReader(validConfig))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !c.Discover.On() || c.Discover.budget() != defaultAPIBudget {
-		t.Fatalf("defaults = %+v", c.Discover)
-	}
-	off := strings.Replace(validConfig, `"session_key_env"`, `"discover": {"enabled": false, "orgs": ["acme"], "max_repos": 50, "api_budget": 0}, "session_key_env"`, 1)
-	c, err = ParseConfig(strings.NewReader(off))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.Discover.On() || c.Discover.MaxRepos != 50 || c.Discover.budget() != 0 {
-		t.Fatalf("explicit = %+v", c.Discover)
-	}
-	bad := strings.Replace(validConfig, `"session_key_env"`, `"discover": {"max_repos": 9999}, "session_key_env"`, 1)
-	if _, err := ParseConfig(strings.NewReader(bad)); err == nil {
-		t.Fatal("max_repos above the follow cap accepted")
-	}
-}
-
-func TestTeamDiscoverySweepsReposNoViewerSeesAnyMore(t *testing.T) {
-	t.Parallel()
-	now := time.Unix(1_000_000, 0)
-	var removed []string
-	fl := newFleet(newFakeHub(), []string{"acme/pinned"}, func(string) pollerHub { return &intervalPoller{fakeHub: newFakeHub()} })
-	d := &TeamDiscovery{
-		Follow: fl.Add,
-		Unfollow: func(r string) bool {
-			removed = append(removed, r)
-			return fl.Remove(r)
-		},
-		Now: func() time.Time { return now },
-	}
-	d.note("acme/pinned", fl.Add("acme/pinned"))
-	d.note("acme/a", fl.Add("acme/a"))
-	now = now.Add(teamGrace - time.Minute)
-	d.Sweep()
-	if len(removed) != 0 {
-		t.Fatalf("removed %v before the grace period", removed)
-	}
-	d.note("acme/a", fl.Add("acme/a"))
-	now = now.Add(teamGrace)
-	d.Sweep()
-	if len(removed) != 0 {
-		t.Fatalf("removed %v although a viewer saw the repo inside the grace period", removed)
-	}
-	now = now.Add(teamGrace + teamSweepEvery)
-	d.Sweep()
-	if !reflect.DeepEqual(removed, []string{"acme/a"}) {
-		t.Fatalf("removed %v, want only the discovered repo", removed)
-	}
-	if got := fl.Repos(); len(got) != 0 {
-		t.Fatalf("still followed %v", got)
-	}
+func resolverOf(s *Server) *fleet.Resolver {
+	return &fleet.Resolver{Discover: s.deps.Discover, Live: s.authH.LiveSession, Scope: s.discoverScope, Log: s.log}
 }

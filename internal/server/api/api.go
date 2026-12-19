@@ -182,7 +182,7 @@ func (s *Handlers) Runs(w http.ResponseWriter, r *http.Request) {
 	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
 		return
 	}
-	since, until, ok := TimeRange(w, r, s.now())
+	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -197,7 +197,7 @@ func (s *Handlers) Runs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := make([]model.RunSummary, 0, limit)
-	for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
+	for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
 		if workflow != "" && !strings.EqualFold(rs.Workflow, workflow) {
 			continue
 		}
@@ -325,7 +325,7 @@ func (s *Handlers) Trends(w http.ResponseWriter, r *http.Request) {
 	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
 		return
 	}
-	since, until, ok := TimeRange(w, r, s.now())
+	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -362,7 +362,7 @@ func (s *Handlers) Trends(w http.ResponseWriter, r *http.Request) {
 		have[run.ID] = struct{}{}
 		points = append(points, trendPoint(run))
 	}
-	for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
+	for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
 		if _, dup := have[rs.ID]; dup || rs.Status != model.StatusCompleted || (workflow != "" && !strings.EqualFold(rs.Workflow, workflow)) {
 			continue
 		}

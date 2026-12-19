@@ -28,6 +28,37 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `web` | The embedded dashboard (`web.FS()`) | none |
 | `action` | The GitHub Action that starts the sampler in a job | the binary |
 
+## internal/server packages
+
+`internal/server` is the composition root (`Deps`, `Options`, `New`, `Handler`, the serve, watch, server, login, app and migrate commands, ops endpoints). Every other responsibility lives in a sub-package; sub-packages never import the root and the import graph has no cycle.
+
+| Package | Owns |
+| --- | --- |
+| `internal/server/core` | Ports and flags shared by all: `Hub`, the local and server modes, `RepoReader`, `EnvName`, `AIOptions`, the discard writer |
+| `internal/server/httpx` | HTTP plumbing without domain: problem+JSON, request id, static handler, limiter, access gate, host guard, cookie slot, SSE writer, repository allowlist, field validation |
+| `internal/server/memo` | TTL caches for pull requests, repository metadata, runs and counts, with the TTL constants |
+| `internal/server/obs` | Request, webhook and audit counters and the Prometheus text writer |
+| `internal/server/dto` | Wire shapes shared by more than one handler package: masked sinks, features and identity views |
+| `internal/server/rbac` | The policy engine (`Policy`, `Decide`), role bindings and their store, `Principal`, `Grant`, the tenant constants |
+| `internal/server/sources` | Local-mode sources: repository normalisation, the source and sample muxes, the disabled source, the diagnosis source, the owner check |
+| `internal/server/retention` | `Retention` periods, legacy fallback and validation, and the `Sweeper` that prunes the store |
+| `internal/server/auditlog` | The audit writer: `Audit`, `Err`, `Required` and `Denied`, with metrics and denial rate limiting |
+| `internal/server/auth` | Sessions, cookies, OAuth and OIDC login state, providers, membership, device flow, refresh, and the login, callback, logout and link handlers |
+| `internal/server/guard` | The authorization kernel: `Check`, `CheckWith`, policy authorizer, SCIM delete, security middleware (headers, CSRF, auth rate limit, request meta), the ingest token holder |
+| `internal/server/accessapi` | The admin access API: users, bindings, resolve, revoke |
+| `internal/server/governance` | Admin audit view, verify and export, compliance (SBOM, provenance, build info), policy check and rules |
+| `internal/server/intake` | Sampler ingest and the GitHub webhook, with delivery de-duplication |
+| `internal/server/settingsapi` | Settings read, patch and rollback, tokens, caches, preferences, the retention view, the settings controller |
+| `internal/server/api` | The dashboard read API: config, runs, samples, analysis, trends, overview, logs, diagnosis, findings, stats, tests, pull requests, graph, setup, alerting |
+| `internal/server/mcpapi` | The MCP HTTP endpoint, client sessions and registry, setup snippets and tool dispatch |
+| `internal/server/aiapi` | AI administration and the assistant chat with its SSE stream |
+| `internal/server/integrations` | The integrations view of settings |
+| `internal/server/stream` | The `/api/stream` SSE endpoint and its snapshot, with revocation checks at every ping |
+| `internal/server/oidc` | The Actions OIDC verifier and the identity provider client for human sign-in |
+| `internal/server/fleet` | The poller fleet, local and team repository discovery, identity resolution |
+| `internal/server/srvconfig` | The server `Config`, YAML and environment loading, validation, platform and blob configuration |
+| `internal/server/platformrt` | The high-availability runtime: background jobs, log blobs, presign settings, retrieval jobs |
+
 ## Commands
 
 Every command is a `func(ctx, args, stdout, stderr) int` registered in `cmd/mitoshi/main.go`.

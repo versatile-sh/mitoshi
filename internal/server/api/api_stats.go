@@ -32,7 +32,7 @@ func (s *Handlers) RefOf(repo string, rs model.RunSummary) string {
 func (s *Handlers) statsTargets(repos []string, since, until time.Time, ref, workflow string) (refs []scanRef, truncated bool) {
 	for _, repo := range repos {
 		var picked []model.RunSummary
-		for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
+		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
 			if rs.Status != model.StatusCompleted || (workflow != "" && !strings.EqualFold(rs.Workflow, workflow)) {
 				continue
 			}
@@ -59,7 +59,7 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	since, until, ok := TimeRange(w, r, s.now())
+	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
 		return
 	}

@@ -16,8 +16,8 @@ type sinkView struct {
 	Enabled bool     `json:"enabled"`
 }
 
-// HostOnly returns the host name of raw, or an empty string when raw does not parse.
-func HostOnly(raw string) string {
+// hostOnly returns the host name of raw, or an empty string when raw does not parse.
+func hostOnly(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return ""
@@ -37,7 +37,7 @@ func MaskSinks(specs []notify.Spec) []sinkView {
 		if on == nil {
 			on = []string{notify.EventFailure}
 		}
-		out = append(out, sinkView{ID: id, Kind: sp.Type, Target: HostOnly(os.Getenv(sp.URLEnv)), On: on, Enabled: true})
+		out = append(out, sinkView{ID: id, Kind: sp.Type, Target: hostOnly(os.Getenv(sp.URLEnv)), On: on, Enabled: true})
 	}
 	return out
 }

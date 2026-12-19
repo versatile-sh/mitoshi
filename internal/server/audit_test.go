@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/governance"
 )
 
 type govFixture struct {
@@ -57,11 +58,11 @@ func TestAuditListFiltersAndPaginates(t *testing.T) {
 	g := newGovFixture(t)
 	g.record(t, 5, "zed", "export.test", "allow rule=r reason=ok")
 	g.record(t, 2, "amy", "export.test", "deny rule=r reason=no")
-	var seen []auditRow
+	var seen []governance.AuditRow
 	cursor := ""
 	for page := 0; page < 10; page++ {
 		rec := g.get("/api/admin/audit?tenant=o&action=export.test&limit=3&cursor="+cursor, g.admin)
-		var v auditPageView
+		var v governance.AuditPageView
 		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &v) != nil {
 			t.Fatalf("page %d: %d %s", page, rec.Code, rec.Body.String())
 		}
@@ -83,7 +84,7 @@ func TestAuditListFiltersAndPaginates(t *testing.T) {
 		}
 	}
 	rec := g.get("/api/admin/audit?tenant=o&action=export.test&decision=deny&actor=AM", g.admin)
-	var v auditPageView
+	var v governance.AuditPageView
 	if json.Unmarshal(rec.Body.Bytes(), &v) != nil || len(v.Entries) != 2 || v.Entries[0].Decision != "deny" {
 		t.Fatalf("filtered = %s", rec.Body.String())
 	}
@@ -103,7 +104,7 @@ func TestAuditVerifyEndpointReportsIntactChain(t *testing.T) {
 	g := newGovFixture(t)
 	g.record(t, 3, "zed", "verify.test", "")
 	rec := g.get("/api/admin/audit/verify?tenant=o", g.auditor)
-	var report chainReport
+	var report governance.ChainReport
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &report) != nil || !report.OK || len(report.Tenants) != 1 || report.Tenants[0].Entries == 0 {
 		t.Fatalf("verify = %d %s", rec.Code, rec.Body.String())
 	}
@@ -140,7 +141,7 @@ func TestAuditExportIsAdminOnlyAndAudited(t *testing.T) {
 		t.Fatalf("csv = %v err=%v", rows, err)
 	}
 	nd := g.get("/api/admin/audit/export?tenant=o&format=ndjson&action=export.test", g.admin)
-	var row auditRow
+	var row governance.AuditRow
 	if nd.Code != 200 || json.Unmarshal([]byte(strings.TrimSpace(nd.Body.String())), &row) != nil || row.Actor != "=HYPERLINK(x)" {
 		t.Fatalf("ndjson = %d %s", nd.Code, nd.Body.String())
 	}
@@ -159,9 +160,9 @@ func TestPolicyCheckDryRun(t *testing.T) {
 	t.Parallel()
 	g := newGovFixture(t)
 	const body = `{"subject":{"login":"x","groups":["contractors"]},"action":"%s","resource":{"owner":"o","name":"web","topics":["public-ci"],"visibility":"public"}}`
-	check := func(action string) (policyCheckResult, int) {
+	check := func(action string) (governance.PolicyCheckResult, int) {
 		rec := g.post("/api/admin/policy/check", strings.Replace(body, "%s", action, 1), g.auditor, ssoPublicURL)
-		var out policyCheckResult
+		var out governance.PolicyCheckResult
 		_ = json.Unmarshal(rec.Body.Bytes(), &out)
 		return out, rec.Code
 	}
@@ -194,7 +195,7 @@ func TestPolicyRulesViewIsAdminOnly(t *testing.T) {
 	t.Parallel()
 	g := newGovFixture(t)
 	rec := g.get("/api/admin/policy/rules", g.admin)
-	var v policyRulesView
+	var v governance.PolicyRulesView
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &v) != nil || len(v.Rules) != 4 || len(v.Grants["admin"]) == 0 {
 		t.Fatalf("rules = %d %s", rec.Code, rec.Body.String())
 	}
@@ -210,7 +211,7 @@ func TestComplianceEndpointIsAdminOnly(t *testing.T) {
 	t.Parallel()
 	g := newGovFixture(t)
 	rec := g.get("/api/admin/compliance", g.admin)
-	var v complianceView
+	var v governance.ComplianceView
 	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &v) != nil || v.Version == "" || v.SBOM.Embedded || v.SBOM.Note == "" {
 		t.Fatalf("compliance = %d %s", rec.Code, rec.Body.String())
 	}

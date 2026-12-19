@@ -10,7 +10,9 @@ import (
 	aipolicy "github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/builtin"
+	"github.com/versatile-sh/mitoshi/internal/server/aiapi"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 func aiOperator(t *testing.T) aipolicy.Operator {
@@ -36,7 +38,7 @@ func aiBody(version int, mutate func(*aipolicy.Setting)) string {
 	if mutate != nil {
 		mutate(&s)
 	}
-	raw, _ := json.Marshal(aiPut{Version: version, Setting: s})
+	raw, _ := json.Marshal(aiapi.AIPut{Version: version, Setting: s})
 	return string(raw)
 }
 
@@ -123,40 +125,22 @@ func TestAIWriteRefusedWhileOperatorHasItOff(t *testing.T) {
 
 func TestAIActionsFollowTheRoleTable(t *testing.T) {
 	t.Parallel()
-	has := func(role string, a Action) bool { return containsAction(roleActions[role], a) }
+	has := func(role string, a rbac.Action) bool { return containsAction(rbac.RoleActions[role], a) }
 	for role, want := range map[string][2]bool{"viewer": {false, false}, "maintainer": {true, false}, "admin": {true, true}, "auditor": {false, false}} {
-		if has(role, ActionUseAI) != want[0] || has(role, ActionAdminAI) != want[1] {
-			t.Errorf("%s: use_ai=%v admin_ai=%v", role, has(role, ActionUseAI), has(role, ActionAdminAI))
+		if has(role, rbac.ActionUseAI) != want[0] || has(role, rbac.ActionAdminAI) != want[1] {
+			t.Errorf("%s: use_ai=%v admin_ai=%v", role, has(role, rbac.ActionUseAI), has(role, rbac.ActionAdminAI))
 		}
 	}
-	if !validAction(ActionUseAI) || !validAction(ActionAdminAI) {
+	if !rbac.ValidAction(rbac.ActionUseAI) || !rbac.ValidAction(rbac.ActionAdminAI) {
 		t.Fatal("new actions are not valid policy actions")
 	}
 }
 
-func containsAction(list []Action, a Action) bool {
+func containsAction(list []rbac.Action, a rbac.Action) bool {
 	for _, x := range list {
 		if x == a {
 			return true
 		}
 	}
 	return false
-}
-
-func TestServerConfigAIBlockIsStrict(t *testing.T) {
-	t.Parallel()
-	base := strings.Replace(validConfig, `"session_key_env"`, `"ai": %s, "session_key_env"`, 1)
-	for name, ai := range map[string]string{
-		"unknown field": `{"enabled":false,"mystery":1}`,
-		"disabled+set":  `{"enabled":false,"default":"x"}`,
-		"no providers":  `{"enabled":true}`,
-		"tenant fields": `{"enabled":true,"providers":[],"classes":["findings"]}`,
-	} {
-		if _, err := ParseConfig(strings.NewReader(strings.Replace(base, "%s", ai, 1))); err == nil {
-			t.Errorf("%s: want error", name)
-		}
-	}
-	if _, err := ParseConfig(strings.NewReader(strings.Replace(base, "%s", `{"enabled":false}`, 1))); err != nil {
-		t.Fatalf("disabled block: %v", err)
-	}
 }

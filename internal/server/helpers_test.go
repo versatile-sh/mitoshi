@@ -150,3 +150,5 @@ func do(h http.Handler, method, target string, mutate func(*http.Request)) *http
 	h.ServeHTTP(rec, req)
 	return rec
 }
+
+func (s *Server) resyncAPI() { *s.api = *s.newAPI() }

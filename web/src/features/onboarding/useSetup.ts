@@ -43,7 +43,6 @@ export const useSetup = (): Setup => {
     github,
     signedIn: Boolean(config.user) && config.linked !== false,
     followed: repos.filter((r) => !isLocalRepo(r)),
-    ...(config.discovery === undefined ? {} : { discovery: config.discovery }),
     sampled,
     localRepos: repos.filter(isLocalRepo),
     confirmed: saved.confirmed,

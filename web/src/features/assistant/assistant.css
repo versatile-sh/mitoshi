@@ -345,12 +345,25 @@
 .as-input {
   flex: 1 1 0;
   min-inline-size: 0;
-}
-.as-input .field-textarea {
+  min-block-size: var(--control-height);
   max-block-size: 8rem;
+  padding: var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
+  background: var(--canvas);
+  color: var(--fg);
+  font: inherit;
   font-size: var(--text-body);
+  line-height: var(--leading-body);
   resize: none;
   field-sizing: content;
+}
+.as-input:focus-visible {
+  border-color: var(--accent-line);
+  outline-offset: 0;
+}
+.as-input[aria-invalid='true'] {
+  border-color: var(--danger);
 }
 .as-send {
   flex: none;

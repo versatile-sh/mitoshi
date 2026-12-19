@@ -110,7 +110,7 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	}
 	repos := s.visibleRepos(r, true, org)
 	now := s.now()
-	since, until, ok := TimeRange(w, r, now)
+	since, until, ok := timeRange(w, r, now)
 	if !ok {
 		return
 	}
@@ -124,7 +124,7 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 		go func() {
 			defer func() { <-sem; wg.Done() }()
 			meta := s.RepoMeta(r.Context(), repo)
-			runsOf[i] = InRange(s.deps.Hub.Runs(repo), since, until)
+			runsOf[i] = inRange(s.deps.Hub.Runs(repo), since, until)
 			cards[i] = BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, runsOf[i], now)
 			cards[i].Runs, cards[i].FailedRuns = s.rangeCounts(r.Context(), repo, since, until, runsOf[i])
 		}()
@@ -133,7 +133,7 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	if cards == nil {
 		cards = []model.RepoCard{}
 	}
-	sum := Summarize(runsOf)
+	sum := summarize(runsOf)
 	for _, c := range cards {
 		sum.Runs += c.Runs
 	}
@@ -281,8 +281,8 @@ func healthOf(completed []model.RunSummary, card model.RepoCard) string {
 	return model.HealthOK
 }
 
-// TimeRange parses the since and until query values, writing a problem and returning false when they are invalid.
-func TimeRange(w http.ResponseWriter, r *http.Request, now time.Time) (since, until time.Time, ok bool) {
+// timeRange parses the since and until query values, writing a problem and returning false when they are invalid.
+func timeRange(w http.ResponseWriter, r *http.Request, now time.Time) (since, until time.Time, ok bool) {
 	q := r.URL.Query()
 	parse := func(name string) (time.Time, bool) {
 		v := q.Get(name)
@@ -328,8 +328,8 @@ func within(t, since, until time.Time) bool {
 	return (since.IsZero() || !t.Before(since)) && (until.IsZero() || !t.After(until))
 }
 
-// InRange keeps the runs created inside the range.
-func InRange(runs []model.RunSummary, since, until time.Time) []model.RunSummary {
+// inRange keeps the runs created inside the range.
+func inRange(runs []model.RunSummary, since, until time.Time) []model.RunSummary {
 	if since.IsZero() && until.IsZero() {
 		return runs
 	}
@@ -342,8 +342,8 @@ func InRange(runs []model.RunSummary, since, until time.Time) []model.RunSummary
 	return out
 }
 
-// Summarize totals queue, duration and cost across the runs of several repositories.
-func Summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
+// summarize totals queue, duration and cost across the runs of several repositories.
+func summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
 	var queues []float64
 	for _, runs := range runsOf {
 		for _, rs := range runs {

@@ -18,6 +18,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
+	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 )
 
 const settingsSeed = "# keep me\nsinks:\n  - type: slack\n    url_env: MITOSHI_TEST_UNSET_HOOK\n    name: ops\n"
@@ -32,8 +34,8 @@ type liveFake struct {
 	published   []string
 }
 
-func (l *liveFake) hooks(path string) *SettingsHooks {
-	return &SettingsHooks{
+func (l *liveFake) hooks(path string) *settingsapi.Hooks {
+	return &settingsapi.Hooks{
 		Path: path,
 		Env:  func(string) string { return "" },
 		Follow: func(r string) bool {
@@ -84,8 +86,8 @@ func (l *liveFake) hooks(path string) *SettingsHooks {
 			return nil
 		},
 		TokenSource: "GH_TOKEN",
-		Probe: func(context.Context) (TokenProbe, error) {
-			return TokenProbe{Scopes: []string{"repo"}, ScopesKnown: true, Limit: 5000, Remaining: 4321, Reset: time.Unix(1700003600, 0)}, nil
+		Probe: func(context.Context) (settingsapi.TokenProbe, error) {
+			return settingsapi.TokenProbe{Scopes: []string{"repo"}, ScopesKnown: true, Limit: 5000, Remaining: 4321, Reset: time.Unix(1700003600, 0)}, nil
 		},
 		StoreDSN: "file:/var/lib/mitoshi",
 		PublishToken: func(t string) (string, error) {
@@ -98,7 +100,7 @@ func (l *liveFake) hooks(path string) *SettingsHooks {
 	}
 }
 
-func newSettingsServer(t *testing.T, hooks *SettingsHooks, opt Options) (*Server, *fakeStore) {
+func newSettingsServer(t *testing.T, hooks *settingsapi.Hooks, opt Options) (*Server, *fakeStore) {
 	t.Helper()
 	st := &fakeStore{}
 	if opt.Repos == nil {
@@ -416,21 +418,21 @@ func TestMCPReportsAppearInIntegrations(t *testing.T) {
 func TestMCPRegistryBoundsAndExpires(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1700000000, 0)
-	g := newMCPRegistry(func() time.Time { return now })
-	for i := 0; i < maxMCPClients; i++ {
-		if !g.put(sessionNamed(string(rune('a'+i%26)) + strings.Repeat("x", i/26))) {
+	g := mcpapi.NewRegistry(func() time.Time { return now })
+	for i := 0; i < mcpapi.MaxClients; i++ {
+		if !g.Put(sessionNamed(string(rune('a'+i%26)) + strings.Repeat("x", i/26))) {
 			t.Fatalf("rejected session %d", i)
 		}
 	}
-	if g.put(sessionNamed("overflow")) {
+	if g.Put(sessionNamed("overflow")) {
 		t.Fatal("registry grew past its cap")
 	}
-	now = now.Add(mcpForgetAfter + time.Minute)
-	if !g.put(sessionNamed("fresh")) || len(g.list()) != 1 {
-		t.Fatalf("stale sessions kept: %d", len(g.list()))
+	now = now.Add(mcpapi.ForgetAfter + time.Minute)
+	if !g.Put(sessionNamed("fresh")) || len(g.List()) != 1 {
+		t.Fatalf("stale sessions kept: %d", len(g.List()))
 	}
-	now = now.Add(mcpActiveWindow + time.Second)
-	if g.list()[0].Active {
+	now = now.Add(mcpapi.ActiveWindow + time.Second)
+	if g.List()[0].Active {
 		t.Fatal("a silent session stays active")
 	}
 }
