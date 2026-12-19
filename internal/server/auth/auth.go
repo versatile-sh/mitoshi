@@ -59,6 +59,7 @@ type Auth struct {
 	IDPs         map[string]IdentityProvider
 	Providers    []ProviderInfo
 	Bindings     *rbac.BindingStore
+	Directory    GrantSource
 	Implicit     func(login string) []rbac.Grant
 	Device       *DeviceFlow
 	Membership   MembershipSource
@@ -347,7 +348,7 @@ func (a *Auth) persist(ctx context.Context, s *Session) (string, time.Time, erro
 	}
 	s.refreshed = now
 	if a.Bindings != nil {
-		s.gen = a.Bindings.Gen()
+		s.gen = a.grantGen()
 	}
 	rec, err := s.record()
 	if err != nil {
@@ -631,7 +632,7 @@ func (a *Auth) admit(ctx context.Context, s *Session) error {
 	if err := a.loadMembership(ctx, s); err != nil {
 		return errOAuth
 	}
-	s.grants = a.resolveGrants(s)
+	s.grants = a.resolveGrants(ctx, s)
 	if len(s.grants) == 0 {
 		return errNoAccess
 	}
@@ -659,7 +660,7 @@ func (a *Auth) finishIDP(ctx context.Context, w http.ResponseWriter, r *http.Req
 		cap: minTime(now.Add(a.ttl()), ident.AuthTime.Add(maxIDPAge)), exp: now.Add(oauthTTL),
 	}
 	if a.Bindings != nil {
-		if s.grants = a.resolveGrants(s); len(s.grants) == 0 && !a.Bindings.NeedsGitHub(id) {
+		if s.grants = a.resolveGrants(ctx, s); len(s.grants) == 0 && !a.Bindings.NeedsGitHub(id) {
 			return ident.Subject, errNoAccess
 		}
 	}
@@ -760,16 +761,41 @@ func (a *Auth) bindLink(ctx context.Context, sess *Session, login string) error 
 }
 
 // RevokeSubject drops every session of an IDP user (by subject or email), blocks their sign-in for ten minutes and forgets their cached permissions.
-func (a *Auth) RevokeSubject(id string) int { return a.revokeSubject(id, oauthTTL) }
+func (a *Auth) RevokeSubject(id string) int {
+	n, _ := a.revokeSubject(id, oauthTTL)
+	return n
+}
 
-// DeprovisionSubject is RevokeSubject for an identity provider deprovision call: the sign-in stays blocked for 30 days, even when the person had no live session.
-func (a *Auth) DeprovisionSubject(id string) int { return a.revokeSubject(id, deprovisionTTL) }
-
-func (a *Auth) revokeSubject(id string, block time.Duration) int {
+// ReinstateSubject lifts the sign-in block a deprovision left on id.
+func (a *Auth) ReinstateSubject(id string) {
 	a.Init()
 	id = strings.ToLower(strings.TrimSpace(id))
 	if id == "" {
-		return 0
+		return
+	}
+	ctx, cancel := a.stateCtx(context.Background())
+	defer cancel()
+	if err := a.State.Revocations.Clear(ctx, id); err != nil {
+		a.logger().Warn("revocation not cleared", "err", err.Error())
+	}
+}
+
+// DeprovisionSubject is RevokeSubject for an identity provider deprovision call: the sign-in stays blocked for 30 days, even when the person had no live session.
+func (a *Auth) DeprovisionSubject(id string) int {
+	n, _ := a.revokeSubject(id, deprovisionTTL)
+	return n
+}
+
+// DeprovisionIdentity is DeprovisionSubject that also returns the identity provider subjects of the ended sessions, which the caller keeps to lift the block later.
+func (a *Auth) DeprovisionIdentity(id string) (int, []string) {
+	return a.revokeSubject(id, deprovisionTTL)
+}
+
+func (a *Auth) revokeSubject(id string, block time.Duration) (int, []string) {
+	a.Init()
+	id = strings.ToLower(strings.TrimSpace(id))
+	if id == "" {
+		return 0, nil
 	}
 	ctx, cancel := a.stateCtx(context.Background())
 	defer cancel()
@@ -781,15 +807,17 @@ func (a *Auth) revokeSubject(id string, block time.Duration) int {
 	if err != nil {
 		a.logger().Warn("sessions not revoked", "err", err.Error())
 	}
+	var subs []string
 	for _, s := range gone {
 		if s.Sub != "" {
 			_ = a.State.Revocations.Revoke(ctx, s.Sub, until)
+			subs = append(subs, strings.ToLower(s.Sub))
 		}
 		if s.Login != "" {
 			a.PurgeUser(s.Login)
 		}
 	}
-	return len(gone)
+	return len(gone), subs
 }
 
 func (a *Auth) exchange(ctx context.Context, code, verifier, callback string) (string, error) {

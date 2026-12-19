@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { runHref } from '../../app/route'
 import { plural, usd } from '../../lib/format'
 import type { Finding, RunRef, RunView, Severity } from '../../model/types'
-import { Badge, Button, capped, Note, RouteLink, Row, SeverityBadge, Tip, Tooltip } from '../../ui'
+import { Badge, Button, capped, Note, RouteLink, Row, SeverityBadge, ShareStack, Tip, Tooltip, type ShareDatum, type Tone } from '../../ui'
 import { costOf, fixOf, happenedOf, matterOf } from '../insights/explain'
 import { ConfidenceBadge, FixBlock } from '../insights/parts'
 import {
@@ -240,6 +240,23 @@ const InsightGroup = ({
   )
 }
 
+const SEVERITY_SHARE: { severity: Severity; label: string; tone: Tone }[] = [
+  { severity: 'critical', label: 'Critical', tone: 'danger' },
+  { severity: 'high', label: 'High', tone: 'warn' },
+  { severity: 'medium', label: 'Medium', tone: 'accent' },
+  { severity: 'low', label: 'Low', tone: 'info' },
+  { severity: 'info', label: 'Info', tone: 'neutral' },
+]
+
+/** Findings counted per severity, most severe first, as the segments of a share chart. */
+export const severityShares = (findings: readonly Finding[]): ShareDatum[] =>
+  SEVERITY_SHARE.map(({ severity, label, tone }) => ({
+    key: severity,
+    label,
+    tone,
+    value: findings.filter((f) => f.severity === severity).length,
+  }))
+
 export const Insights = ({ view, onOpenJob }: { view: RunView; onOpenJob: (id: number) => void }) => {
   const list = (view.analysis.findings ?? []).toSorted(byImpact)
   const t = view.analysis.totals
@@ -261,6 +278,7 @@ export const Insights = ({ view, onOpenJob }: { view: RunView; onOpenJob: (id: n
           </>
         ) : null}
       </p>
+      <ShareStack data={severityShares(list)} label="Insights by severity" />
       {GROUPS.map((g) => {
         const part = list.filter((f) => g.of.includes(f.severity))
         return part.length ? (

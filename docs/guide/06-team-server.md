@@ -41,7 +41,7 @@ The file is JSON or YAML (the same subset as `mitoshi.yaml`, decoded strictly: a
 | `repos` | Repositories (or owners) the server accepts events for |
 | `access` | `default_role` (`viewer` by default, `maintainer`, `none`) and `admins` (GitHub logins) when there is no policy file or binding |
 | `setup` | `secrets_dir` where first-run setup keeps the secrets GitHub returns |
-| `discover` | Per-person repository discovery, on unless `enabled` is `false`; see [Repository discovery](#repository-discovery) |
+| `discover` | Per-person repository discovery, on unless `enabled` is `false` (`discover.orgs` fixes the organization scope); see [Repository discovery](#repository-discovery) |
 | `retention_days` | `samples` (default 30) and `analyses` (default 365) |
 | `github` | API URL, App id and key, installation id, webhook secret, OAuth client |
 | `oidc` | Issuer and audience that sampler tokens must carry; the action input `audience` must equal it (default `mitoshi`) |
@@ -96,7 +96,7 @@ steps:
 
 ## Backups and upgrades
 
-Postgres is the only state: run `pg_dump -Fc` on a schedule. To upgrade, back up, roll out the new image or binary (migrations run at start) and check `/healthz`. Details are in [DEPLOY.md](../DEPLOY.md).
+Postgres holds the state: run `mitoshi backup` on a schedule (a dump, the blob directory and a manifest), and `mitoshi restore` into an empty database, which applies migrations and verifies the audit chain. To upgrade, back up, roll out the new image or binary (migrations run at start) and check `/healthz`. The runbook, with RPO, RTO and a quarterly drill, is in [DEPLOY.md](../DEPLOY.md#backup-and-restore).
 
 ## Repository discovery
 
@@ -109,8 +109,10 @@ Each signed-in person sees exactly the repositories their own GitHub identity ca
 | Key | Effect |
 |---|---|
 | `enabled` | `false` turns discovery off; the server follows only what `repos` names |
-| `orgs` | Limit discovery to these owners; empty means every owner `repos` allows |
+| `orgs` | Limit discovery to these owners; empty means every owner `repos` allows. When set it wins over the choice saved in Settings, Organizations, which then shows it read-only |
 | `max_repos` | Cap of discovered repositories per person, most recently pushed first (default 100, at most 200) |
 | `api_budget` | REST requests per hour the followed repositories may use; polling slows to stay under it (default 3000, `0` removes the bound) |
+
+Organization scope: an administrator can also pick the owners from Settings, Organizations. The choice is the global settings key `org_scope`; it is stored in the settings database with `platform.settings: database` (replicas pick a change up within 30 seconds) and held in memory otherwise, so without the database it is lost on restart. Precedence: `discover.orgs`, then the saved choice, then every owner. Narrowing applies at once: discovery filters its cached answer without another GitHub call and the repositories that fall out of scope stop being polled. The change is audited as `settings.update`.
 
 A discovered repository must also match `repos`: discovery never widens the allowlist. When the session has no GitHub token (an OIDC session that is not linked), `GET /api/config` reports `"discovery": "rbac-only"` and the person sees the followed repositories filtered by roles and policy. `"discovery": "github"` means the list comes from GitHub; `"off"` means it is disabled. Followed repositories stay followed until restart.

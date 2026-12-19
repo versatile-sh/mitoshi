@@ -26,3 +26,9 @@ func errorf(w io.Writer, format string, args ...any) {
 func warnf(w io.Writer, format string, args ...any) {
 	fmt.Fprintf(w, "::warning::mitoshi sampler: "+format+"\n", args...)
 }
+
+// TestsRelay is a Relay that also forwards per-test batches; PushTests never blocks on the network.
+type TestsRelay interface {
+	Relay
+	PushTests(b model.TestBatch)
+}

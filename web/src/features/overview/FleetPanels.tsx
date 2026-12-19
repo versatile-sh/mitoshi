@@ -5,7 +5,9 @@ import { href } from '../../app/route'
 import { useVariables, matchesRepo } from '../../app/variables'
 import { useNow } from '../../lib/now'
 import { Cell, ErrorState, RouteLink, Skeleton, Table, Th, useFirstLoad } from '../../ui'
+import { OutcomesPanel } from '../shares/OutcomesPanel'
 import { useFleetRuns } from '../fleet/api'
+import { FailureSourcesPanel } from '../shares/FailureSourcesPanel'
 import { bucketsFor, summarize } from '../trends/derive'
 import { FailureRateChart } from '../trends/parts'
 import { useOverview } from './api'
@@ -143,5 +145,27 @@ export const FleetFailureRate = () => {
         </div>
       )}
     </Cell>
+  )
+}
+
+/** How the runs of every followed repository ended, as a donut. */
+export const FleetOutcomes = () => {
+  const { data, runs, isLoading, isError } = useFleetRuns()
+  const first = useFirstLoad(isLoading, data !== undefined)
+  return <OutcomesPanel id="home-outcomes" runs={runs} loading={first} stale={isError && data !== undefined} />
+}
+
+/** Where the failed runs of the range come from, repository by repository. */
+export const FleetFailureSources = () => {
+  const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
+  const first = useFirstLoad(isLoading, data !== undefined)
+  return (
+    <FailureSourcesPanel
+      id="home-failure-sources"
+      runs={runs}
+      loading={first}
+      stale={isError && data !== undefined}
+      error={isError && data === undefined ? { error, retry: () => void refetch() } : null}
+    />
   )
 }

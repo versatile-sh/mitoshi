@@ -2,6 +2,7 @@ import { createApi, fetchBaseQuery, type BaseQueryFn } from '@reduxjs/toolkit/qu
 import type { RunSummary, RunView, Sample, TrendPoint } from '../model/types'
 import { isRunSummaries, isRunView, isSamples, isTrendPoints } from '../model/guards'
 import { redirectToLogin } from '../features/login/redirect'
+import { readRunTests, type RunTests } from '../features/livetests/types'
 import { createTransport, type Transport } from './transport'
 
 let transport: Transport = createTransport('demo')
@@ -69,6 +70,11 @@ export const api = createApi({
       providesTags: ['Live'],
       transformResponse: narrow(isSamples, 'samples', () => []),
     }),
+    runTests: b.query<RunTests, RunKey>({
+      query: ({ repo, id, attempt }) => ({ path: 'run/tests', params: { repo, id, attempt } }),
+      providesTags: ['Live'],
+      transformResponse: (body: unknown) => readRunTests(body),
+    }),
     trends: b.query<TrendPoint[], { repo: string; workflow?: string; since?: string; until?: string }>({
       query: ({ repo, workflow, since, until }) => ({
         path: 'trends',
@@ -80,4 +86,4 @@ export const api = createApi({
   }),
 })
 
-export const { useRunsQuery, useRunQuery, useSamplesQuery, useTrendsQuery } = api
+export const { useRunsQuery, useRunQuery, useSamplesQuery, useTrendsQuery, useRunTestsQuery } = api

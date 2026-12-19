@@ -188,6 +188,10 @@ tests:
 
 `repos` lists the repositories a local `serve` follows at start (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
 
+## Organization scope
+
+Which owners Mitoshi shows is not a key of this file. Precedence: `discover.orgs` of the team server config or `serve --org` (repeatable) when set, which fixes the scope and makes Settings, Organizations read-only with that reason; otherwise the choice saved from that page (`GET` and `PUT /api/settings/orgs`, the global settings key `org_scope`); otherwise every owner the token sees. `serve` keeps the saved choice in `org-scope.json` of its state directory; a team server keeps it in the settings database with `platform.settings: database`, or in memory without it.
+
 ## Settings page and `/api/settings`
 
 The Settings page edits `repos`, `polling`, `thresholds` and `disable` of the file in use and applies them to the running server. Without a file, `serve` creates `$XDG_CONFIG_HOME/mitoshi/mitoshi.yaml` (mode 0600) on the first save. Keys the page does not manage, comments and ordering are kept, and the write is atomic and re-validated.
@@ -365,6 +369,13 @@ tokens:
 ```
 
 `tokens.default_days` cannot exceed `tokens.max_days`. The tokens themselves are created in the portal or through the API, never in the config ([AUTH.md](AUTH.md#api-tokens)).
+
+### Identity keys (server config only)
+
+| Key | Meaning |
+| --- | --- |
+| `identity.scim_token_env` | Name of the variable holding the SCIM bearer token (at least 32 bytes); turns on `/scim/v2` |
+| `identity.scim_group_roles` | List of `{"group", "role", "repos"}`: members of the SCIM group get the role, limited to the `repos` globs. Needs `scim_token_env` and `auth.bindings` or `auth.bindings_file`. See [AUTHZ.md](AUTHZ.md#scim-provisioning-optional) |
 
 ## Extending in Go
 

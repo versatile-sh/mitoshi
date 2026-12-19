@@ -31,7 +31,7 @@ func (a *Auth) refreshDue(s *Session) bool {
 		return false
 	}
 	now := a.now()
-	return s.gen != a.Bindings.Gen() || (!now.Before(s.refreshed.Add(a.refreshEvery())) && !now.Before(s.retryAt))
+	return s.gen != a.grantGen() || (!now.Before(s.refreshed.Add(a.refreshEvery())) && !now.Before(s.retryAt))
 }
 
 func (a *Auth) dropSID(ctx context.Context, sid, login string) {
@@ -74,8 +74,8 @@ func (a *Auth) refresh(ctx context.Context, sid string, rotate bool) (*Session, 
 		}
 	}
 	if a.Bindings != nil {
-		next.grants = a.resolveGrants(&next)
-		next.gen = a.Bindings.Gen()
+		next.grants = a.resolveGrants(sctx, &next)
+		next.gen = a.grantGen()
 		if len(next.grants) == 0 && old.linked {
 			a.dropSID(sctx, old.sid, old.login)
 			return nil, false, "no binding matches any more"

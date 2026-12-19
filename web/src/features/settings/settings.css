@@ -268,3 +268,36 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.st-orgs {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.st-orgs li {
+  border-block-end: 1px solid var(--line);
+}
+.st-orgs li:last-child {
+  border-block-end: 0;
+}
+.st-org {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  min-block-size: var(--control-height-lg);
+  padding-block: var(--space-1);
+  cursor: pointer;
+}
+.st-org:has(input:disabled) {
+  cursor: default;
+}
+.st-org-name {
+  flex: 1;
+  min-inline-size: 0;
+}
+.st-org-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}

@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useState } from 'react'
 import { useAppDispatch } from '../app/hooks'
 import { setLive } from '../app/uiSlice'
 import { isLiveEvent, isRunSummaries, isRunView } from '../model/guards'
+import { applyBatch } from '../features/livetests/derive'
+import { readBatch } from '../features/livetests/types'
 import type { LiveEvent } from '../model/types'
 import { api, currentTransport, type RunKey } from './api'
 
@@ -88,6 +90,20 @@ export const useLiveRun = (key: RunKey): LiveState => {
   const dispatch = useAppDispatch()
   const { repo, id, attempt } = key
   return useStream(currentTransport().stream({ repo, id, attempt }), (e) => {
+    if (e.type === 'run.tests') {
+      const batch = readBatch(e.data)
+      if (!batch) return
+      let gap = false
+      dispatch(
+        api.util.updateQueryData('runTests', { repo, id, attempt }, (cached) => {
+          const next = applyBatch(cached.jobs, batch, Date.now())
+          gap = next.gap
+          return { jobs: next.jobs }
+        }),
+      )
+      if (gap) void dispatch(api.endpoints.runTests.initiate({ repo, id, attempt }, { forceRefetch: true }))
+      return
+    }
     if (e.type !== 'run.view' && e.type !== 'run.completed') return
     if (!isRunView(e.data)) return
     const view = e.data

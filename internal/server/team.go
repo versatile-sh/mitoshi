@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/orgscope"
 	"github.com/versatile-sh/mitoshi/internal/platform"
 	"github.com/versatile-sh/mitoshi/internal/platform/leader"
 	"github.com/versatile-sh/mitoshi/internal/platform/queue"
@@ -392,6 +394,8 @@ func openPlatformState(ctx context.Context, cfg srvconfig.Config, secrets srvcon
 	return out, nil
 }
 
+const orgScopeRefresh = 30 * time.Second
+
 // MainServer runs the team server with webhooks, storage and access control.
 func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("server", flag.ContinueOnError)
@@ -556,7 +560,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,
 		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
-		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
+		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.Identity.SCIMGroupRoles, Actions: act.cfg, Retention: sweeper,
 		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores, Org: strings.Join(cfg.Org, ","), TokenDefaultTTL: cfg.Tokens.Default(), TokenMaxTTL: cfg.Tokens.Max(),
 	}
 	if ps.settings != nil {
@@ -596,6 +600,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		identity = fleet.TeamIdentity(cfg.GitHub.AppID, src.rate)
 	}
 	var teamFind *fleet.TeamDiscovery
+	var orgScope *orgscope.Scope
 	if cfg.Discover.On() {
 		hub.SetIntervals(fleet.TeamFast, fleet.TeamSlow)
 		hub.SetBudget(cfg.Discover.Budget())
@@ -609,6 +614,27 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			Follow:   hub.Add,
 			Push:     hub.NotePush,
 			Unfollow: hub.Remove,
+		}
+	}
+	if teamFind != nil {
+		var backend settings.Store = settings.NewMemory(time.Now)
+		if ps.settings != nil {
+			backend = ps.settings
+		}
+		scope := orgscope.New(backend, teamFind.Finder, teamFind.Rescope)
+		if err := scope.Load(ctx); err != nil {
+			log.Warn("organization scope not loaded", "err", err.Error())
+		}
+		orgScope = scope
+		hooks.OrgScope, hooks.OrgPersisted = scope, ps.settings != nil
+		hooks.OrgPinnedBy = "discover.orgs in the server config"
+		hooks.OrgOwners = func(r *http.Request, sess *auth.Session) (discover.Owners, error) {
+			if sess == nil || sess.Token() == "" {
+				return discover.Owners{}, errors.New("no GitHub session")
+			}
+			c := github.NewClient(sess.Token(), cfg.GitHub.APIURL)
+			c.Strict()
+			return teamFind.Finder.Owners(r.Context(), "team:"+strings.ToLower(sess.Login()), fleet.ViewerList(c))
 		}
 	}
 	srv := New(Deps{
@@ -625,6 +651,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	say(stdout, "mitoshi server listening on", ln.Addr().String())
 	go ps.stores.Run(ctx, time.Now, func(err error) { log.Warn("state sweep failed", "err", err.Error()) })
+	if orgScope != nil && ps.settings != nil {
+		go orgScope.Run(ctx, orgScopeRefresh, func(err error) { log.Warn("organization scope reload failed", "err", err.Error()) })
+	}
 	go srv.settings.Watch(ctx, func(err error) { log.Warn("settings reload failed", "err", err.Error()) })
 	if authn.Bindings != nil {
 		go authn.Bindings.Watch(ctx, ps.stores.Notify, func(err error) { log.Warn("bindings reload failed", "err", err.Error()) })

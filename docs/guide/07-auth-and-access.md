@@ -13,7 +13,7 @@ This applies to `mitoshi server`. In local mode (`serve`, `watch`, `tui`) there 
 | Access page | **Settings, Access** lists providers, bindings and signed-in people, edits bindings (with `auth.bindings_file` they survive a restart) and runs a dry run for any identity |
 | Terminal sign-in | `mitoshi login --server <url>` runs the GitHub device flow through the team server |
 | Audit log | Sign-ins, denials, reads and administrative actions; see [audit and governance](../GOVERNANCE.md) |
-| SCIM deprovision endpoint | `scim_token_env`; ends the sessions of a removed person |
+| SCIM 2.0 provisioning | `scim_token_env`; Okta and Entra ID create, update, deactivate and delete users and groups; deactivation ends the sessions of the person; `scim_group_roles` maps a group to a role |
 | Shared sessions | `platform.mode: ha` keeps sessions in Postgres so a restart signs nobody out |
 
 Provider fields, binding fields, session refresh and session lifetime are specified in [AUTH.md](../AUTH.md). The legacy single `identity` block below still works; it cannot be combined with `auth.providers`.
@@ -40,6 +40,8 @@ Any OpenID Connect issuer works. The single-provider form below uses the `identi
   "policy_file": "/etc/mitoshi/policy.json"
 }
 ```
+
+To also give roles through SCIM groups, add `"scim_group_roles": [{"group": "Platform Admins", "role": "admin"}]` to the `identity` block; it needs `auth.bindings` or `auth.bindings_file`. The endpoint is `<public_url>/scim/v2`, see [AUTHZ.md](../AUTHZ.md#scim-provisioning-optional).
 
 | Provider | Issuer | Notes |
 |---|---|---|

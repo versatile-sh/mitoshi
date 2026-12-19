@@ -4,11 +4,9 @@ import (
 	"context"
 	"crypto/subtle"
 	"net/http"
-	"strconv"
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
-	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
@@ -124,29 +122,20 @@ func (g *Guard) CheckWith(r *http.Request, repo string, audit bool, actions ...r
 // MsgLinkRequired is the problem detail for a session without a linked account.
 const MsgLinkRequired = "account link required"
 
-// SCIMDelete deprovisions a subject through the SCIM bearer token.
-func (g *Guard) SCIMDelete(w http.ResponseWriter, r *http.Request) {
+// SCIMAuthorize rate limits the caller and checks the SCIM bearer token; on failure it has already answered and returns false.
+func (g *Guard) SCIMAuthorize(w http.ResponseWriter, r *http.Request, problem func(http.ResponseWriter, *http.Request, int, string)) bool {
 	if !g.cfg.Limiter.Allow(httpx.ClientIP(r, g.cfg.TrustedProxies)) {
 		w.Header().Set("Retry-After", "1")
-		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
-		return
+		problem(w, r, http.StatusTooManyRequests, "rate limited")
+		return false
 	}
 	tok := httpx.Bearer(r)
 	if g.cfg.SCIMToken == "" || tok == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(g.cfg.SCIMToken)) != 1 {
 		g.Denied(r, "anonymous", "scim.denied", "", "reason=invalid_token")
-		httpx.WriteProblem(w, r, http.StatusUnauthorized, "invalid token")
-		return
+		problem(w, r, http.StatusUnauthorized, "invalid token")
+		return false
 	}
-	id := r.PathValue("id")
-	if id == "" || len(id) > core.MaxClaimLen {
-		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid id")
-		return
-	}
-	n := g.cfg.Auth.DeprovisionSubject(id)
-	if !g.Required(w, r, r.Context(), "scim", "scim.deprovision", id, "sessions="+strconv.Itoa(n)) {
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
+	return true
 }
 
 // AdminDecision decides a global admin action for the request's session; local mode (no Auth) is always allowed.

@@ -64,6 +64,7 @@ export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => {
       ]
     case 'runs':
     case 'flaky':
+    case 'profile':
     case 'prs': {
       const item = navItem(navIdOf(route))
       return [

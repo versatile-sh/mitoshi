@@ -112,7 +112,7 @@ Bindings are evaluated at sign-in and again at most every 5 minutes on the next 
 | GitHub says the token is no longer valid (`401`) | Same as above |
 | GitHub is unreachable or rate limited | The session keeps its last membership for another interval; bindings edited meanwhile are still applied to it |
 
-Group changes at an OIDC provider only take effect at the next provider sign-in (at most 12 h), or at once through SCIM deprovisioning ([AUTHZ.md](AUTHZ.md#scim-deprovisioning-optional)).
+Group changes at an OIDC provider only take effect at the next provider sign-in (at most 12 h), or at once through SCIM deprovisioning ([AUTHZ.md](AUTHZ.md#scim-provisioning-optional)). SCIM group membership mapped with `identity.scim_group_roles` is re-resolved on every refresh and at once on the replica that took the SCIM write.
 
 ### Session lifetime, rotation and logout
 
@@ -135,7 +135,7 @@ A sign-in always creates a new session id and destroys the session the browser p
 
 - Ids are stored as SHA-256 hashes. The GitHub token is sealed with AES-256-GCM under a key derived (HKDF) from `session_key_env`, bound to the row; `platform.session_key_previous_env` names the previous key while the session key rotates. No plaintext token or session id is in a table.
 - A replica caches a session for at most 5 seconds. Logout, an admin revoke, SCIM deprovisioning, a lost membership and a role change delete or replace the row and publish the id on the platform bus (`state.*` events) (the id hash only, always a hint): the other replicas drop it at once, and when the notification is lost the cache bound is the worst case, so a revoked session works for at most 5 seconds on another replica.
-- Revocation tombstones are always written: an admin revoke by subject keeps 10 minutes, SCIM deprovisioning keeps 30 days; a sign-in checks the subject and the lower-cased email.
+- Revocation tombstones are always written: an admin revoke by subject keeps 10 minutes, SCIM deprovisioning and deactivation keep 30 days and activating the user again lifts them; a sign-in checks the subject and the lower-cased email.
 - If the membership refresh fails with anything but `401`, the session keeps its last membership, the next try is 30 seconds later, and after 30 minutes without a successful refresh the session is dropped.
 - A store failure while loading a session or a tombstone fails closed (`401`/`503`); only webhook de-duplication fails open, because GitHub redelivers.
 - The MCP session cap (256) is enforced in SQL under an advisory lock; device-flow polling is gated by one atomic update, so replicas never poll GitHub twice inside the interval. A janitor on every replica sweeps expired rows each minute.

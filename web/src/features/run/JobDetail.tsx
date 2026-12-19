@@ -19,12 +19,13 @@ import {
   Tip,
   Tooltip,
 } from '../../ui'
+import { LiveTests, useRunningCount } from '../livetests/LiveTests'
 import { stepDuration } from './derive'
 import { findingsOfJob, jobFacts, satHint, satLabel, type JobFacts } from './jobFacts'
 import { stepMetrics } from './metrics'
 import './detail.css'
 
-type DetailTab = 'steps' | 'findings'
+type DetailTab = 'steps' | 'findings' | 'tests'
 
 const reveal = (el: HTMLElement | null): void => {
   el?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
@@ -185,6 +186,7 @@ export const JobDetail = ({ view, job, drift, onClose }: JobDetailProps) => {
   const facts = jobFacts(job, drift)
   const findings = findingsOfJob(view.analysis.findings ?? [], job)
   const run = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
+  const running = useRunningCount(run, job.id)
   return (
     <aside className="job-detail" id="job-detail" aria-label={`Details of ${job.name}`} ref={reveal}>
       <Cell
@@ -212,9 +214,14 @@ export const JobDetail = ({ view, job, drift, onClose }: JobDetailProps) => {
             options={[
               { value: 'steps', label: 'Steps' },
               { value: 'findings', label: findings.length > 0 ? `Findings ${findings.length}` : 'Findings' },
+              { value: 'tests', label: running > 0 ? `Tests ${running}` : 'Tests' },
             ]}
           />
-          {tab === 'findings' ? (
+          {tab === 'tests' ? (
+            <section className="detail-section" aria-label="Tests">
+              <LiveTests run={run} job={job.id} />
+            </section>
+          ) : tab === 'findings' ? (
             <section className="detail-section" aria-label="Findings">
               <FindingList findings={findings} />
             </section>

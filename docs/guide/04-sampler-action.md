@@ -77,6 +77,18 @@ Tee the test runner output to a file and name it:
 - run: go test -json ./... | tee test.json
 ```
 
+### Per-test data
+
+With `go test -json` (also vtc output and JUnit XML) the sampler sends, besides the counters, which test functions are running now and which finished. Every 2 s, only when something changed (a heartbeat every 10 s otherwise), it POSTs one JSON batch to `<endpoint>/api/ingest/tests` with the same token as the samples.
+
+| Sent | Detail |
+|---|---|
+| Running now | package, test (subtests included, `TestX/case`), seconds running; a test paused by `t.Parallel()` shows `paused` and its time stands still |
+| Finished since the last batch | package, test, `pass`, `fail` or `skip`, duration; a package row has no test name |
+| Failures | the last 40 output lines of the failed test (or of the package, for a panic or a build failure), 400 bytes per line at most |
+
+Caps: 200 running tests, 500 results and 64 KiB of output per batch, 20,000 results per job. When a cap bites, the oldest passing results go first and failures last; the count of left-out results is shown in the panel. Failure output goes through the same redaction as logs (tokens, passwords, keys, bearer values) before it leaves the runner. Test names and output otherwise reach the server in clear, so do not print secrets in a test. A server that predates `/api/ingest/tests` answers 404: after five answers the sampler stops sending per-test data and keeps sending samples. Self-hosted and local runs without GitHub job lookup can set `MITOSHI_JOB_ID`.
+
 ## Without the action
 
 The command is `mitoshi sample`; its flags are in [CLI, TUI and MCP](10-cli-tui-mcp.md#sample). Use `--background` at the start and `--stop --summary` at the end.

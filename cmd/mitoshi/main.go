@@ -29,6 +29,8 @@ func commands() []command {
 	return []command{
 		{"serve", "local live dashboard for one or more repositories", server.MainServe},
 		{"watch", "local live dashboard opened on one run URL", server.MainWatch},
+		{"backup", "write a backup directory: Postgres dump, file blobs and a manifest", server.MainBackup},
+		{"restore", "restore a backup into an empty database, migrate and verify the audit chain", server.MainRestore},
 		{"migrate", "apply pending Postgres migrations with the schema-owner credential", server.MainMigrate},
 		{"server", "team server: webhooks, GitHub App, storage, access control", server.MainServer},
 		{"access", "explain why a person can or cannot read a repository on a team server", server.MainAccess},

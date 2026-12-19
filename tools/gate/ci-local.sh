@@ -102,7 +102,7 @@ job_postgres() {
   done
   docker exec "$name" pg_isready -U postgres -d mitoshi_test
   MITOSHI_TEST_POSTGRES_DSN="postgres://postgres:postgres@127.0.0.1:$port/mitoshi_test?sslmode=disable" \
-    go test -race -count=1 ./internal/store/...
+    go test -race -count=1 ./internal/store/... ./internal/backup/...
 }
 
 job_web() {

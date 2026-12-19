@@ -112,6 +112,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("POST /api/settings/ingest-token/rotate", s.handleRotateToken)
 	mux.HandleFunc("POST /api/settings/cache/clear", s.handleClearCache)
 	s.MountCost(mux)
+	s.MountOrgs(mux)
 }
 
 func (s *Handlers) caches() []cacheView {

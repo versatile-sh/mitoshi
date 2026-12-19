@@ -1,7 +1,5 @@
 .drawer.help-drawer {
   inline-size: min(36rem, calc(100dvw - var(--space-10)));
-  border-inline-end: 0;
-  border-inline-start: 1px solid var(--line-strong);
 }
 
 .help {

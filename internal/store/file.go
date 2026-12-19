@@ -722,6 +722,11 @@ func (f *fileStore) PruneAnalyses(ctx context.Context, before time.Time) (int, e
 			return err
 		}
 		total += n
+		pn, err := f.pruneTestResults(dir, before)
+		if err != nil {
+			return err
+		}
+		total += pn
 		delete(f.repos, dir)
 		idx, err := f.index(repo)
 		if err != nil {
