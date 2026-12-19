@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -17,10 +18,15 @@ import (
 
 func replicaOf(t *testing.T, f *authFixture, shared *state.Stores) http.Handler {
 	t.Helper()
-	other := *f.auth
-	other.State = shared
-	other.Bindings = nil
-	s := newTestServer(t, newFakeHub(), &fakeStore{}, Options{Mode: core.ModeServer, Auth: &other, Repos: []string{"o/r"}, SecureCookies: true})
+	src := f.auth
+	other := &auth.Auth{
+		Key: src.Key, ClientID: src.ClientID, ClientSecret: src.ClientSecret, PublicURL: src.PublicURL,
+		WebBase: src.WebBase, Scope: src.Scope, HTTP: src.HTTP, Now: src.Now, NewClient: src.NewClient,
+		Secure: src.Secure, IDP: src.IDP, IDPs: src.IDPs, Providers: src.Providers, Device: src.Device,
+		Membership: src.Membership, RefreshEvery: src.RefreshEvery, StaticLinks: src.StaticLinks,
+		SessionTTL: src.SessionTTL, IdleTimeout: src.IdleTimeout, Log: src.Log, State: shared,
+	}
+	s := newTestServer(t, newFakeHub(), &fakeStore{}, Options{Mode: core.ModeServer, Auth: other, Repos: []string{"o/r"}, SecureCookies: true})
 	return s.Handler()
 }
 

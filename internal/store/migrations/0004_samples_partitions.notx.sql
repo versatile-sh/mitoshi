@@ -30,6 +30,7 @@ BEGIN
         AS $fn$
         DECLARE
             part text := 'samples_p' || to_char(day, 'YYYYMMDD');
+            sch text := (SELECT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = 'samples'::regclass);
             lo timestamptz := day::timestamp AT TIME ZONE 'UTC';
             hi timestamptz := (day + 1)::timestamp AT TIME ZONE 'UTC';
         BEGIN
@@ -38,7 +39,7 @@ BEGIN
                 RETURN false;
             END IF;
             EXECUTE 'ALTER TABLE samples_default NO FORCE ROW LEVEL SECURITY';
-            EXECUTE format('CREATE TABLE %I (LIKE samples INCLUDING DEFAULTS INCLUDING CONSTRAINTS)', part);
+            EXECUTE format('CREATE TABLE %I.%I (LIKE samples INCLUDING DEFAULTS INCLUDING CONSTRAINTS)', sch, part);
             EXECUTE format('WITH m AS (DELETE FROM samples_default WHERE t >= %L AND t < %L RETURNING *) INSERT INTO %I SELECT * FROM m', lo, hi, part);
             EXECUTE 'ALTER TABLE samples_default FORCE ROW LEVEL SECURITY';
             EXECUTE format('ALTER TABLE samples ATTACH PARTITION %I FOR VALUES FROM (%L) TO (%L)', part, lo, hi);
