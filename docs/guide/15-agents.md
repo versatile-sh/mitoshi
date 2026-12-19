@@ -28,6 +28,7 @@ The HTTP endpoint of a server (`POST /mcp`) adds five read-only tools that read 
 | `get_trend` | `repo` (required), `workflow`, `job`, `limit` (1 to 100, default 30), `since`, `until` | The duration series of completed runs, oldest first |
 | `search_logs` | `query`, `repo`, `limit` (1 to 200, default 50), `since`, `until` | Matching log lines of the cached job logs, same query language as the Logs page |
 | `get_pr` | `repo`, `number` | One pull request with its checks and the runs behind them |
+| `get_webhook_health` | `repo` (optional) | Whether webhooks arrive for a repository or every one you can read: status, last delivery, accepted and rejected counts, signature mismatches and the polling interval |
 
 A repository you cannot read answers `not found`, as in the portal. Text from CI in these results sits under `untrusted` keys.
 

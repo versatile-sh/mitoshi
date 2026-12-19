@@ -7,7 +7,7 @@ Mitoshi reads a run either by polling the GitHub API or from a webhook delivery.
 | State | Meaning | What Mitoshi does |
 |---|---|---|
 | **Active** | The repository has workflows and recent activity | Polls every `polling.fast_s` (3 s) while a run is in progress. When nothing runs, the interval doubles from `polling.slow_s` (15 s) up to `polling.idle_max_s` (300 s), or 60 s while a browser is subscribed. Any change resets it |
-| **Webhook** | A verified delivery arrived in the last 15 minutes | Stops polling the run list. A safety reconcile lists runs every `polling.reconcile_s` (default 600 s) |
+| **Webhook** | A verified delivery arrived inside the hook window (`polling.hook_window_s`, default 15 minutes) | Stops polling the run list. A safety reconcile lists runs every `polling.reconcile_s` (default 600 s) |
 | **Idle** | No run in progress, no push in the last 30 minutes and no browser watching | Sleeps. It asks GitHub only for the last push time and wakes on a new push |
 | **No Actions** | The repository defines no workflows | Does not poll runs; it checks again for workflows every 6 hours or after a push |
 
@@ -15,7 +15,31 @@ A repository stays active unless Mitoshi knows it is idle or has no workflows. A
 
 Each row also shows the last delivery, the poll interval, the billed calls per hour (requests that returned a fresh body and use quota), the free conditional calls and the reads served from the store with no request. A note such as "paused near the rate limit" tells you why a repository is slower.
 
-## Get a repository onto webhooks
+## Webhook first, polling as the fallback
+
+A webhook is the cheap path, so a repository with a healthy webhook is read from deliveries and polled only for the slow safety reconcile. Mitoshi moves each repository between the two by itself:
+
+- A verified delivery makes the repository **Webhook** and starts a window of `polling.hook_window_s` (default 900 s, 1 to 3600).
+- Inside the window the run list is not polled; the only poll is the reconcile every `polling.reconcile_s`.
+- When no delivery arrives for the whole window, the repository drops back to **Active** or **Idle** and polling resumes at its normal cadence. The next delivery moves it back.
+
+```yaml
+polling: { reconcile_s: 600, hook_window_s: 900 }
+```
+
+## Webhook health
+
+**Settings, Integrations, Run data source** lists one row per repository above the states: **Healthy**, **Silent** (deliveries stopped, polling resumed), **Secret mismatch** (GitHub signs with a different secret than the server holds) or **No delivery**, with the last delivery, accepted and not applied counts, signature mismatches and the polling it falls back to. The same data is `GET /api/integrations/webhooks` and the MCP tool `get_webhook_health` ([agents and MCP](15-agents.md)). Counts reset on restart.
+
+## Register the webhook from Settings
+
+An administrator (`admin_settings`) can register or check the webhook of a repository without leaving the page. **Set up** creates the webhook, or rewrites the secret, events and active flag of the one that already points at this server, then asks GitHub to ping it; **Verify** only reads it and reports whether it is active, subscribed to every event and what its last delivery answered.
+
+- The server needs a webhook secret and a GitHub credential that may manage hooks: a token with `admin:repo_hook` (`admin:org_hook` for an organization), or a GitHub App with the Webhooks read and write permission. Without it GitHub answers `404` and the page names the missing scope.
+- The callback is `<public_url>/api/webhook`. A local `serve` has no public URL, so the page asks for one.
+- The secret goes to GitHub and is never shown or logged. Every setup and verification is in the audit log (`webhook.setup`, `webhook.setup.done`, `webhook.setup.failed`, `webhook.verify`).
+
+## Get a repository onto webhooks by hand
 
 - Team server: register the App with the webhook URL `<public_url>/api/webhook` and subscribe it to `workflow_run`, `workflow_job`, `check_run` and `pull_request`. See [Registering the GitHub App](../DEPLOY.md#registering-the-github-app).
 - Local `serve`: set `MITOSHI_WEBHOOK_SECRET` (at least 16 bytes) before starting and forward deliveries with `gh webhook forward`. The repository returns to polling 15 minutes after the forward stops. See [Webhooks for a local serve](../DEPLOY.md#webhooks-for-a-local-serve).
