@@ -109,7 +109,7 @@ Every finding is deterministic, with its evidence, its baseline and a suggested 
 | Step summary | `analyze <run-url> --summary` appends it to `$GITHUB_STEP_SUMMARY` |
 | Pull request comment | `analyze <run-url> --comment` keeps one comment up to date; needs `pull-requests: write` |
 | Exit status | `--fail-on <severity>` |
-| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`; on the server endpoint also `get_diagnosis`, `get_insights`, `get_trend`, `search_logs`, `get_pr`, `get_flaky_tests`, `get_webhook_health`, `get_queue`, `get_cost` |
+| MCP | `list_runs`, `get_run`, `analyze_run`, `get_fix_prompt`, `get_findings`, `compare_runs`; on the server endpoint also `get_diagnosis`, `get_insights`, `get_trend`, `search_logs`, `get_pr`, `get_flaky_tests`, `get_test_profile`, `get_webhook_health`, `get_queue`, `get_cost` |
 
 <a id="how-it-works"></a>
 
@@ -254,6 +254,7 @@ The [guide](docs/README.md) walks through every feature, task by task:
 | [Quick start](docs/guide/02-quick-start-local.md) | Your first run on `127.0.0.1:7788` |
 | [The portal](docs/guide/03-the-portal.md) | Every page and panel |
 | [Sampler action](docs/guide/04-sampler-action.md) | CPU, memory and disk per step |
+| [vtc](docs/guide/26-vtc.md) | Read vtc run records, cache and flaky data, and give timings back to vtc |
 | [Team server](docs/guide/06-team-server.md) | One shared instance |
 | [Detectors and diagnosis](docs/guide/09-detectors-and-diagnosis.md) | Every finding |
 | [CLI, TUI and MCP](docs/guide/10-cli-tui-mcp.md) | Every command and flag |

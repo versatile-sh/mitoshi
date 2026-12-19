@@ -22,7 +22,8 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/cost` | Billable minutes and cost of the recent runs of a window, per repository, workflow and runner class, with a daily trend, the top cost drivers and `format=csv` |
 | `GET /api/stats` | Jobs (p50, p95, failures) and runners (time, billed minutes, cost) of the recent runs of a window |
 | `GET /api/queue` | Queue wait (p50, p95, max) and run time per runner label and per repository, and concurrent running and waiting jobs per runner label over the window, with the self-hosted runners online and busy when the token can list them |
-| `GET /api/tests` | Slowest, most failing and flakiest tests of the recent runs, read from JUnit artifacts |
+| `GET /api/tests` | Slowest, most failing and flakiest tests of the recent runs, read from JUnit artifacts and [vtc run records](26-vtc.md), with the vtc cache totals |
+| `GET /api/tests/timings` | The timing file [vtc](26-vtc.md) reads, built from the vtc run records of one repository and branch |
 | `GET /api/flaky` | Tests that failed and passed on the same commit, flakiest first, with flip rate and last seen; the quarantined ones come apart |
 | `GET /api/flaky/history` | Every run a test appeared in, newest first, with the commits that flipped |
 | `PUT` / `DELETE /api/flaky/quarantine` | Admin only: set a test aside, or lift it; audited |

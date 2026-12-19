@@ -173,6 +173,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/run/logs` | session, linked | `read_runs` and `export` | one repository; the job must belong to the run | decisions |
 | `GET /api/stream` | session, linked | `read_runs`, `read_samples`, `read_analysis` | one repository; rechecked every ping interval | decisions |
 | `GET /api/overview`, `/api/logs`, `/api/findings`, `/api/stats`, `/api/queue`, `/api/cost`, `/api/tests` | session, linked | `read_runs` (and `read_analysis` for findings) | each repository is filtered by the same checks | decisions |
+| `GET /api/tests/timings` | session (or the bearer session of `mitoshi login`), linked | `read_runs` | one repository, required; the caller's own GitHub read access is checked as for runs | decisions |
 | `GET /api/flaky`, `/api/flaky/history`, `/api/flaky/quarantine` | session, linked | `read_runs` | each repository is filtered by the same checks | decisions |
 | `PUT` and `DELETE /api/flaky/quarantine` | session, linked, same-origin, JSON | `read_runs` and `admin_settings` on the repository | one repository | yes, `flaky.quarantine` and `flaky.unquarantine` with the suite and test; fails when the audit row cannot be written |
 | `GET /api/alerting`, `/api/setup`, `/api/retention` | session | none | none | no |

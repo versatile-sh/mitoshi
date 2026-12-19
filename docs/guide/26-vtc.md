@@ -1,0 +1,50 @@
+# vtc
+
+[vtc](https://github.com/versatile-sh/vtc) writes one versioned run record per run or CI shard: `.vtc/runs/<id>/run.json`, schema `vtc.run/1` (the older `shinsoku.run/1` is read too). It holds what a dashboard needs and never a command or an environment value: per test the outcome, time, whether the test cache replayed it, retries and flaky label; per run CPU, peak memory, cache hits and misses, the time the cache saved, and vtc's own hints. Mitoshi reads those records with no change to vtc.
+
+## Send the records
+
+Wrap the job that runs vtc with the [sampler action](04-sampler-action.md). These are the two lines that matter; nothing else is needed:
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+  - uses: versatile-sh/mitoshi/action@<commit-sha>
+  - run: vtc test --shard ${{ matrix.shard }} --plan plan.json
+  - uses: versatile-sh/mitoshi/action@<commit-sha>
+    if: always()
+    with:
+      command: stop
+      artifact-suffix: shard-${{ matrix.shard }}
+```
+
+At `stop` the sampler copies the run records written during the job (`.vtc/runs/*/run.json` under the workspace, newer than the job start, at most 16 records and 32 MiB, regular files only) into its artifact `mitoshi-samples-<suffix>` under `vtc/<run id>/run.json`. Set `vtc-records: "false"` on the `stop` step to leave them out. The artifact keeps its 7 days.
+
+The server reads the artifact once per run, like a JUnit report, and keeps what it found in its cache. A record with another schema is skipped with a debug log line; a record over 8 MiB, a malformed one or an unsafe archive path is skipped too. Numbers are clamped and text is clipped, so a hostile record cannot grow a report.
+
+## What Mitoshi shows
+
+| Where | What comes from the records |
+|---|---|
+| **Tests** (Insights) | The tests of the records join the JUnit ones, counted once when both name the same test. A `vtc` badge marks a test read from a record. Cached tests are left out of the p50 and p95. The flaky list gains a **Retries** column. The panel notes read `vtc cache 82% hit, 1m 12s saved` |
+| **Flaky** | A test vtc labelled `flaky` (it failed and then passed on a rerun) is an exact flake signal for its run; the commit heuristics stay as the fallback |
+| **Findings** | vtc's hints become `VTC001` findings: one per kind and subject in a run, at most 10, with the impact vtc estimated as the saving. See the [detector catalog](09-detectors-and-diagnosis.md) |
+| `GET /api/tests` | `vtc` totals (records, cache hit rate, time saved, CPU, peak memory) and the shard sets with their balance (slowest shard over the mean of the shards of one run) |
+| MCP `get_test_profile` | The same for an agent, for one repository and optionally one test or package |
+
+## Give the timings back to vtc
+
+vtc balances shards from a timing file (`--times`, default `.vtc/times.json`). Mitoshi can build one from the records of the last 20 completed runs of a branch: the median time of each package and test, in the same format vtc writes, so vtc reads it unchanged.
+
+```sh
+mkdir -p .vtc
+curl -fsS -H "Authorization: Bearer $MITOSHI_TOKEN" \
+  "$MITOSHI/api/tests/timings?repo=owner/name&branch=main" > .vtc/times.json
+vtc plan unit --shards 4
+```
+
+- `repo` is required and must be one the caller may read: the same checks as the runs list (`read_runs`, and the caller's own GitHub read access). A repository the caller cannot read answers `404`.
+- `branch` limits the runs to one branch; leave it out for every branch. `step` keeps the records of one vtc task and names it in the file; vtc ignores a file that names another step.
+- A test the vtc cache replayed carries no time and is not exported. A unit that failed in some runs is timed from the runs where it passed.
+- The answer is `application/json` with `Cache-Control: no-store`, and the header `X-Timing-Records` counts the records used. With no records it is an empty valid file, so the step never breaks a pipeline.
+- `Authorization: Bearer` takes the session that `mitoshi login --server` saves (`~/.config/mitoshi/keyring/<server>.json`), valid up to 12 hours. Mitoshi has no longer-lived token for this route yet, so use it from a trusted machine or a job that refreshes the session.
