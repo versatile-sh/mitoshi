@@ -75,6 +75,10 @@ var tunables = map[string][]tunable{
 	"PAR006": {
 		{key: "min_s", lo: 0, loOpen: true, hi: 86400, set: func(c *model.Config, v float64) { c.QueueMinS = v }},
 	},
+	"QUE001": {
+		{key: "p95_s", lo: 0, loOpen: true, hi: 86400},
+		{key: "min_jobs", lo: 1, hi: 10000, integer: true},
+	},
 	"REL003": {
 		{key: "ratio", lo: 0, loOpen: true, hi: 1, set: func(c *model.Config, v float64) { c.TimeoutRatio = v }},
 	},

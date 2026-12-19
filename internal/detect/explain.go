@@ -21,6 +21,8 @@ func RuleText(id string, cfg model.Config) string {
 		return "the same build, install or setup step in at least 3 jobs and at least 120 s in total"
 	case "PAR006":
 		return "a job waited " + f0(cfg.QueueMinS) + " s or more for a runner"
+	case "QUE001":
+		return "the p95 queue wait of one runner label at or above " + f0(Param(cfg, "QUE001", "p95_s", queueP95DefaultS)) + " s over at least " + f0(Param(cfg, "QUE001", "min_jobs", queueMinJobs)) + " started jobs of the run"
 	case "SET001":
 		return "setup steps above " + f0(Param(cfg, "SET001", "share", 0.25)*100) + "% of a job of at least " + f0(Param(cfg, "SET001", "min_job_s", 60)) + " s"
 	case "CAC001":
