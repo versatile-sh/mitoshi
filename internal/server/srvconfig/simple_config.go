@@ -135,11 +135,11 @@ func (c Config) validateSetup() error {
 			return fmt.Errorf("config: invalid org %q", o)
 		}
 	}
-	if c.Setup.SecretsDir == "" {
-		return errors.New("config: setup.secrets_dir is required for first-run setup")
-	}
 	return nil
 }
+
+// NeedsSetup reports whether no GitHub App or OAuth client is configured, so the first-run setup applies.
+func (c Config) NeedsSetup() bool { return c.GitHub.AppID == 0 && c.GitHub.ClientID == "" }
 
 func (g GitHubConfig) validateApp(hasOrg bool) error {
 	hasID, hasKey := g.AppID != 0, g.PrivateKeyFile != ""

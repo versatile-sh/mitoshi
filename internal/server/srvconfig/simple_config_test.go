@@ -123,10 +123,14 @@ func TestSecretRefRefusesBoth(t *testing.T) {
 
 func TestLoadSetupConfigNeedsOnlySetupFields(t *testing.T) {
 	c, err := LoadSetupConfig(writeFile(t, "server.yaml", "public_url: https://m.example.org\norg: acme\nsetup:\n  secrets_dir: /var/lib/mitoshi/secrets\n"))
-	if err != nil || c.Setup.SecretsDir == "" {
+	if err != nil || c.Setup.SecretsDir == "" || !c.NeedsSetup() {
 		t.Fatalf("%v %+v", err, c.Setup)
 	}
-	if _, err := LoadSetupConfig(writeFile(t, "server.yaml", "public_url: https://m.example.org\norg: acme\n")); err == nil {
-		t.Fatal("setup without secrets_dir accepted")
+	if _, err := LoadSetupConfig(writeFile(t, "server.yaml", "public_url: ftp://x\norg: acme\n")); err == nil {
+		t.Fatal("setup with a bad public_url accepted")
+	}
+	c, err = LoadSetupConfig(writeFile(t, "server.yaml", "public_url: https://m.example.org\norg: acme\ngithub:\n  client_id: Iv1.abc\n"))
+	if err != nil || c.NeedsSetup() {
+		t.Fatalf("a configured client still needs setup: %v", err)
 	}
 }

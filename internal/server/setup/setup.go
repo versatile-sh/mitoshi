@@ -80,6 +80,7 @@ type Options struct {
 	Log        *slog.Logger
 	Now        func() time.Time
 	Token      string
+	OnCreated  func(slug string)
 }
 
 // Flow is the setup mode: one token, one pending manifest state and the handlers that serve them.
@@ -348,6 +349,9 @@ func (f *Flow) callback(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	f.created = &created{appID: conv.ID, slug: conv.Slug, pem: []byte(conv.PEM)}
 	f.mu.Unlock()
+	if f.opt.OnCreated != nil {
+		f.opt.OnCreated(conv.Slug)
+	}
 	f.opt.Log.Info("audit", "event", "setup.app.created", "outcome", "allow", "app_id", conv.ID, "slug", conv.Slug)
 	http.Redirect(w, r, strings.TrimRight(f.opt.Config.PublicURL, "/")+"/setup?token="+url.QueryEscape(f.token), http.StatusSeeOther)
 }
