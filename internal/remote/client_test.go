@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"testing"
@@ -134,5 +135,38 @@ func TestDeleteCredentialIsIdempotent(t *testing.T) {
 	}
 	if filepath.Dir(file) != dir {
 		t.Fatalf("file outside dir: %s", file)
+	}
+}
+
+func TestClientNeverFollowsARedirectWithTheBearer(t *testing.T) {
+	t.Parallel()
+	var leaked bool
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		leaked = r.Header.Get("Authorization") != ""
+	}))
+	defer target.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	}))
+	defer srv.Close()
+	c := New(srv.URL, Credential{Login: "alice", Session: "sess-1"})
+	if _, err := c.Repos(context.Background()); err == nil || leaked {
+		t.Fatalf("err = %v leaked = %v", err, leaked)
+	}
+}
+
+func TestClientKeepsTheTransportCauseWithoutTheURL(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.NotFoundHandler())
+	url := srv.URL
+	srv.Close()
+	c := New(url, Credential{Session: "sess-1"})
+	_, err := c.Repos(context.Background())
+	if err == nil || !contains(err.Error(), "not reachable") || contains(err.Error(), "/api/config") {
+		t.Fatalf("err = %v", err)
+	}
+	var ue *neturl.Error
+	if errors.As(err, &ue) {
+		t.Fatalf("url.Error leaked: %v", err)
 	}
 }
