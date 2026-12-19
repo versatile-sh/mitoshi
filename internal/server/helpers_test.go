@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
 type ingestCall struct {
@@ -20,6 +21,7 @@ type ingestCall struct {
 type fakeHub struct {
 	mu        sync.Mutex
 	runs      map[string][]model.RunSummary
+	views     map[int64]model.RunView
 	view      model.RunView
 	viewErr   error
 	events    chan model.Event
@@ -45,6 +47,9 @@ func (h *fakeHub) Runs(repo string) []model.RunSummary {
 }
 
 func (h *fakeHub) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+	if v, ok := h.views[id]; ok {
+		return v, nil
+	}
 	return h.view, h.viewErr
 }
 
@@ -81,6 +86,32 @@ type fakeStore struct {
 	audits   []model.AuditEntry
 	auditErr error
 	runs     []model.Run
+	quar     model.QuarantineStore
+}
+
+func (s *fakeStore) quarantine() model.QuarantineStore {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.quar == nil {
+		mem, err := store.Open("memory")
+		if err != nil {
+			panic(err)
+		}
+		s.quar = mem.(model.QuarantineStore)
+	}
+	return s.quar
+}
+
+func (s *fakeStore) ListQuarantine(ctx context.Context, repo string) ([]model.QuarantineEntry, error) {
+	return s.quarantine().ListQuarantine(ctx, repo)
+}
+
+func (s *fakeStore) PutQuarantine(ctx context.Context, e model.QuarantineEntry) (bool, error) {
+	return s.quarantine().PutQuarantine(ctx, e)
+}
+
+func (s *fakeStore) DeleteQuarantine(ctx context.Context, repo, suite, name string) (bool, error) {
+	return s.quarantine().DeleteQuarantine(ctx, repo, suite, name)
 }
 
 func (s *fakeStore) Samples(ctx context.Context, ref model.RunRef) (map[int64][]model.Sample, error) {

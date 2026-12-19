@@ -245,6 +245,7 @@ func (s *Handlers) Diagnosis(w http.ResponseWriter, r *http.Request) {
 		res.Delivery = append(res.Delivery, s.deliveryIssues(r.Context(), src, repo, run)...)
 	}
 	res.Delivery = append(res.Delivery, diag.Inferred(run, s.suites(r.Context(), src, hasSrc, repo, run), s.now(), limited)...)
+	res.Failures = s.markQuarantined(r.Context(), repo, res.Failures)
 	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
