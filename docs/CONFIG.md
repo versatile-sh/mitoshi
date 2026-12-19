@@ -279,7 +279,7 @@ platform:
 | `pool` | `max_conns`, `min_conns`, `max_conn_lifetime_s`; zero keeps the driver default |
 | `partitions.ahead_days` | Daily `samples` partitions kept ahead of today, 0 to 366; zero selects 7 |
 | `queue` | Durable job queue (`internal/platform/queue`). With a `postgres://` store it is the `jobs` table with `FOR UPDATE SKIP LOCKED` dequeue, leases, exponential backoff and dead letters; with `memory` or `file:` it is an in-process goroutine pool whose jobs do not survive a restart. Nothing enqueues work yet, so turning it on only starts idle workers |
-| `leader` | Leader election (`internal/platform/leader`) with one session advisory lock per role (`poller`, `sweeper`, `partitions`, `reconciler`). Without Postgres every role is always led by the process. Nothing consumes it yet; the poller is not tied to leadership |
+| `leader` | Leader election (`internal/platform/leader`) with one session advisory lock per role (`poller`, `sweeper`, `partitions`, `reconciler`). Without Postgres every role is always led by the process. With `platform.mode: ha` the `poller` role gates GitHub polling to one pod (see [CONTRACT.md](CONTRACT.md#shared-runs-platformmode-ha)); `ha` turns the elector on without `leader.enabled` |
 | `bus` | `LISTEN/NOTIFY` bus (`internal/platform/bus`) carrying ids only as a wake-up hint. With Postgres it also wakes idle queue workers on every pod when a job is enqueued; without it the bus is in-process |
 
 ### Mode and settings

@@ -48,6 +48,10 @@ func settledRow(s model.RunSummary) bool {
 }
 
 func (p *Poller) warm(r *repoState) {
+	if p.shared != nil {
+		p.reload(context.Background(), r)
+		return
+	}
 	var rows []model.RunSummary
 	if !p.load(kindRuns, r.name, &rows) {
 		return
