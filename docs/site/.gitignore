@@ -4,3 +4,7 @@ build/
 .lighthouseci/
 content/docs/
 public/favicon.svg
+public/favicon*.png
+public/favicon.ico
+public/apple-touch-icon.png
+public/og-*.png

@@ -23,7 +23,7 @@
   --sunken: #ebebe6;
   --ink: #0e1116;
   --ink-soft: #262b33;
-  --muted: #5a6270;
+  --muted: #525a6c;
   --faint: #606775;
   --wash: rgb(14 17 22 / 0.04);
   --wash-strong: rgb(14 17 22 / 0.09);
@@ -31,10 +31,16 @@
   --line-strong: rgb(14 17 22 / 0.3);
   --dot: rgb(14 17 22 / 0.09);
 
-  --accent: #0b62b8;
-  --accent-fill: #0b62b8;
-  --accent-on-fill: var(--paper);
-  --accent-soft: rgb(11 98 184 / 0.1);
+  --brand: #6234ce;
+  --mist: #e9e4fe;
+  --accent: var(--brand);
+  --accent-fill: #6437db;
+  --accent-on-fill: white;
+  --accent-soft: color-mix(in srgb, var(--brand) 10%, transparent);
+  --success: #08795b;
+  --failure: #bc2941;
+  --running: #1264ba;
+  --queued: #865000;
   --ok: #2f6b0a;
   --ok-soft: #e4f2b8;
   --warn: #8a5300;
@@ -88,7 +94,7 @@
   --frame: 76rem;
   --layout: calc(var(--frame) + 2 * var(--gutter));
   --gutter: clamp(1rem, 0.4rem + 3vw, 2.5rem);
-  --header-h: 3.5rem;
+  --header-h: 4.25rem;
   --control: 2.75rem;
   --control-sm: 2.25rem;
   --duration-fast: 150ms;
@@ -161,7 +167,6 @@
   --tracking-snug: -0.01em;
   --control-lg: 3.5rem;
   --col-copy: 5.5rem;
-  --measure-brand: 34ch;
   --card-min: 16rem;
   --indent-list: 1.25em;
   --underline-offset: 0.25em;
@@ -175,6 +180,11 @@
   --color-fd-card: var(--raised);
   --color-fd-card-foreground: var(--ink);
   --color-fd-border: var(--line);
+  --color-fd-info: var(--brand);
+  --color-fd-success: var(--success);
+  --color-fd-warning: var(--queued);
+  --color-fd-error: var(--failure);
+  --color-fd-idea: var(--brand);
   --color-fd-primary: var(--accent);
   --color-fd-primary-foreground: var(--accent-on-fill);
   --color-fd-secondary: var(--sunken);
@@ -190,7 +200,7 @@
   --sunken: #0a0d11;
   --ink: #f5f5f2;
   --ink-soft: #dcdcd6;
-  --muted: #8a919c;
+  --muted: #adb5c5;
   --faint: #7b8290;
   --wash: rgb(245 245 242 / 0.05);
   --wash-strong: rgb(245 245 242 / 0.1);
@@ -198,9 +208,12 @@
   --line-strong: rgb(245 245 242 / 0.3);
   --dot: rgb(245 245 242 / 0.07);
 
-  --accent: #7cc8ff;
-  --accent-fill: #7cc8ff;
-  --accent-soft: rgb(124 200 255 / 0.09);
+  --brand: #baa1ff;
+  --mist: #211b3c;
+  --success: #49dfb0;
+  --failure: #ff8997;
+  --running: #6eb9ff;
+  --queued: #ffc569;
   --ok: #a9dc6f;
   --ok-soft: rgb(169 220 111 / 0.14);
   --warn: #f0b44c;
@@ -220,7 +233,15 @@
 html {
   color-scheme: light;
   background: var(--paper);
-  scroll-padding-top: calc(var(--header-h) + var(--space-4));
+  scroll-behavior: smooth;
+}
+@media (max-width: 46rem) {
+  :root {
+    --header-h: 3.5rem;
+  }
+}
+[id] {
+  scroll-margin-top: var(--header-h);
 }
 html.dark {
   color-scheme: dark;

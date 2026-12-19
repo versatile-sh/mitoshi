@@ -1,0 +1,89 @@
+article:has(> .prose) {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+article > .prose {
+  color: var(--ink-soft);
+  line-height: 1.75;
+}
+.prose :is(h2, h3, h4) {
+  font-family: var(--font-serif);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  line-height: 1.25;
+  color: var(--ink);
+  text-wrap: pretty;
+}
+.prose :is(h2, h3, h4) > a {
+  min-width: 0;
+}
+.prose a:not([data-card], .start-card) {
+  color: var(--brand);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--brand) 45%, transparent);
+  text-underline-offset: var(--underline-offset);
+}
+.prose a:hover {
+  text-decoration-color: currentColor;
+}
+.prose :not(pre) > code {
+  background: var(--accent-soft);
+  color: var(--ink);
+  border: none;
+  border-radius: var(--radius-chip);
+  padding: var(--inset-xs) var(--space-1);
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.prose figure.shiki,
+.prose div:has(> table) {
+  background: var(--raised);
+  border: var(--hairline) solid var(--line);
+  border-radius: var(--radius-panel);
+}
+.prose figure.shiki .fd-scroll-container {
+  line-height: 1.7;
+  padding-block: var(--space-4);
+}
+.prose figure.shiki figcaption {
+  background: var(--sunken);
+  font: 500 var(--text-meta) / 1.5 var(--font-mono);
+}
+.prose :is(blockquote, [style*='--callout-color']) {
+  background: color-mix(in srgb, var(--callout-color, var(--brand)) 6%, var(--raised));
+  border: var(--hairline) solid color-mix(in srgb, var(--callout-color, var(--brand)) 28%, transparent);
+  border-radius: var(--radius-panel);
+  color: var(--ink-soft);
+  font-style: normal;
+}
+.prose blockquote {
+  padding: var(--space-4) var(--space-5);
+}
+.prose table {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+.prose table :is(th, td) {
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  text-align: start;
+}
+.prose table th {
+  background: var(--sunken);
+  color: var(--ink);
+  font-weight: 600;
+}
+.prose table tr {
+  border-color: var(--line);
+}
+.prose table td:first-child:has(> code) {
+  width: 1%;
+}
+.prose table td:not(:first-child):has(> code ~ code) {
+  min-width: var(--col-chips);
+}
+.prose table code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}

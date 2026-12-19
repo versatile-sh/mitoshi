@@ -1,101 +1,60 @@
-import { useState } from 'react';
-import { Screen } from '@/components/ui';
-import { clock, failingTest, processes, resources, resourceUnits, sampleCount } from '@/lib/sample';
+import { Cpu } from '@/components/marks';
 
-const last = sampleCount - 1;
-const stepSeconds = 410;
-const x = (i: number) => (i / last) * 100;
-const polygon = (values: number[], max: number) => `${values.map((v, i) => `${x(i)}% ${100 - (v / max) * 100}%`).join(', ')}, 100% 100%, 0% 100%`;
-const points = (values: number[], max: number) => values.map((v, i) => `${i},${100 - (v / max) * 100}`).join(' ');
-const memoryMax = 7;
-const diskMax = 100;
+const steps = [
+  ['Checkout', '12%', '0.3 GB', '15 17 8 16 16 14 17 12 15 17 16 17', '18 17 17 17 16 17 17 16 16 16 16 16'],
+  ['Install packages', '47%', '1.1 GB', '17 15 9 12 5 13 12 7 8 14 8 12', '17 17 16 16 16 14 14 13 13 13 12 12'],
+  ['Compile', '96%', '2.6 GB', '16 8 3 7 2 5 2 7 2 3 5 15', '15 14 13 12 11 10 11 10 8 8 7 7'],
+  ['Run tests', '74%', '3.2 GB', '14 7 11 9 4 6 11 4 6 9 4 6', '14 12 13 10 11 8 8 6 5 4 5 3'],
+] as const;
 
-/** Step, processes, tests: CPU, memory and disk aligned on one timeline that you scrub, and the process behind the failing test. */
-export function ResourcesScreen() {
-  const [at, setAt] = useState(31);
-  const [chosen, setChosen] = useState<number | null>(null);
-  const seconds = Math.round((at / last) * stepSeconds);
-  const picked = processes.find((p) => p.id === chosen);
+function Spark({ values }: { values: string }) {
   return (
-    <Screen title="Run tests › Processes · shard 3">
-      <div className="charts" style={{ '--at': x(at) } as React.CSSProperties}>
-        <div className="chart">
-          <span className="chart-label">CPU</span>
-          <div className="chart-plot" role="img" aria-label="CPU use over the Run tests step, between 30 and 98 percent after the first minute">
-            <span className="area" style={{ clipPath: `polygon(${polygon(resources.cpu, 100)})` }} />
-            <svg viewBox={`0 0 ${last} 100`} preserveAspectRatio="none" aria-hidden="true">
-              <polyline points={points(resources.cpu, 100)} className="line" />
-            </svg>
-          </div>
-          <span className="chart-value">
-            {resources.cpu[at]}
-            {resourceUnits.cpu}
-          </span>
-        </div>
-        <div className="chart">
-          <span className="chart-label">Memory</span>
-          <div className="chart-plot" role="img" aria-label="Memory use rising from about 1 to about 3.5 gigabytes over the step">
-            <span className="area area-soft" style={{ clipPath: `polygon(${polygon(resources.memory, memoryMax)})` }} />
-            <svg viewBox={`0 0 ${last} 100`} preserveAspectRatio="none" aria-hidden="true">
-              <polyline points={points(resources.memory, memoryMax)} className="line line-bold" />
-            </svg>
-          </div>
-          <span className="chart-value">
-            {resources.memory[at]}
-            {resourceUnits.memory}
-          </span>
-        </div>
-        <div className="chart">
-          <span className="chart-label">Disk</span>
-          <div className="chart-plot chart-bars" role="img" aria-label="Disk throughput, mostly low with a spike every eleven samples">
-            {resources.disk.map((v, i) => (
-              <span key={i} className="bar" style={{ height: `${Math.max(2, (v / diskMax) * 100)}%` }} />
-            ))}
-          </div>
-          <span className="chart-value">
-            {resources.disk[at]}
-            {resourceUnits.disk}
-          </span>
-        </div>
-      </div>
+    <svg viewBox="0 0 88 20" aria-hidden="true">
+      <polyline
+        points={values
+          .split(' ')
+          .map((y, i) => `${i * 8},${y}`)
+          .join(' ')}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
-      <div className="scrub">
-        <label htmlFor="scrub-input">
-          Sample at <strong>+{clock(seconds)}</strong> of Run tests
-        </label>
-        <input id="scrub-input" type="range" min={0} max={last} value={at} onChange={(event) => setAt(Number(event.target.value))} aria-valuetext={`${clock(seconds)} into the step: CPU ${resources.cpu[at]} percent, memory ${resources.memory[at]} gigabytes, disk ${resources.disk[at]} megabytes per second`} />
-      </div>
-
-      <table className="procs">
-        <caption className="sr-only">Heaviest process groups of the step. Select one to see which test it ran.</caption>
+/** Resource peaks alongside their traces for the selected job. */
+export function Resources() {
+  return (
+    <figure className="resources panel">
+      <figcaption>
+        <Cpu /> Unit tests <span>ubuntu-latest</span>
+      </figcaption>
+      <table>
         <thead>
           <tr>
-            <th scope="col">Process group</th>
-            <th scope="col">CPU share</th>
-            <th scope="col">Peak memory</th>
+            <th>Step</th>
+            <th>Peak CPU</th>
+            <th>Peak RAM</th>
           </tr>
         </thead>
         <tbody>
-          {processes.map((p) => (
-            <tr key={p.id} data-selected={p.id === chosen || undefined}>
-              <th scope="row">
-                <button type="button" aria-pressed={p.id === chosen} onClick={() => setChosen(p.id === chosen ? null : p.id)}>
-                  {p.name}
-                </button>
-              </th>
-              <td>{p.cpu}%</td>
-              <td>{p.memory} GB</td>
+          {steps.map(([name, cpu, ram, cpuLine, ramLine]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>
+                <Spark values={cpuLine} />
+                {cpu}
+              </td>
+              <td>
+                <Spark values={ramLine} />
+                {ram}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="proc-detail" aria-live="polite">
-        {picked === undefined
-          ? 'Select checkout.test to see what it was running.'
-          : picked.test
-            ? `${picked.name} ran ${failingTest.name}, which failed at ${failingTest.file}:${failingTest.line} with “${failingTest.message}”.`
-            : `${picked.name} ran no test of this step.`}
-      </p>
-    </Screen>
+    </figure>
   );
 }

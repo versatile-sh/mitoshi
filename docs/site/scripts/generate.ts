@@ -1,9 +1,10 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { groups, routeOf } from '../src/nav';
 import { describe, dropMissingImages, escapeMdx, escapeTablePipes, rewriteLinks, sections, stripComments, stripTitle, titleOf, type Registry } from '../src/markdown';
 import { schemaPage } from '../src/schema-page';
 import { lastModified } from '../src/lastmod';
+import { generateBrandAssets } from './brand-assets';
 
 const site = join(import.meta.dir, '..');
 const repo = join(site, '../..');
@@ -70,5 +71,5 @@ for (const group of groups) {
   }
 }
 mkdirSync(join(site, 'public'), { recursive: true });
-copyFileSync(join(repo, 'docs/assets/brand/favicon.svg'), join(site, 'public/favicon.svg'));
+generateBrandAssets(site);
 console.log(`generate: ${pages} docs pages in content/docs`);

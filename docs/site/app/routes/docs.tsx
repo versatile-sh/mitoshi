@@ -1,3 +1,4 @@
+import '../prose.css';
 import '../docs.css';
 import type { Route } from './+types/docs';
 import { use, useEffect } from 'react';

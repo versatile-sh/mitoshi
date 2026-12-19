@@ -6,7 +6,7 @@ type Post = { published: string; author: string };
 type Doc = { updated?: string };
 type PageSeo = { path: string; title: string; description: string; ogTitle?: string; ogDescription?: string; crumbs?: Crumb[]; post?: Post; doc?: Doc; extra?: Record<string, unknown>[] };
 
-const ogImage = `${siteUrl}/og.png`;
+const homeImage = `${siteUrl}/og-home.png`;
 
 const organization = { '@type': 'Organization', '@id': `${org.url}/#organization`, name: org.name, url: org.url, logo: `${siteUrl}/favicon.svg`, sameAs: [org.github] };
 const website = { '@type': 'WebSite', '@id': `${siteUrl}/#website`, url: siteUrl, name: 'Mitoshi', description: siteMeta.description, inLanguage: 'en', publisher: { '@id': organization['@id'] } };
@@ -16,6 +16,9 @@ export function seo({ path, title, description, ogTitle, ogDescription, crumbs, 
   const url = `${siteUrl}${path}`;
   const graph: Record<string, unknown>[] = [organization, ...(path === '' ? [website] : []), ...extra];
   const isDoc = path === '/docs' || path.startsWith('/docs/');
+  const isBlog = path === '/blog' || path.startsWith('/blog/');
+  const ogImage = `${siteUrl}/og-${isDoc ? 'docs' : isBlog ? 'blog' : 'home'}.png`;
+  const imageAlt = isDoc ? 'mitoshi documentation' : isBlog ? 'mitoshi blog: notes on CI observability, governance and coding agents' : `mitoshi: ${siteMeta.ogTitle}`;
   if (isDoc) {
     graph.push({
       '@type': 'TechArticle',
@@ -65,11 +68,12 @@ export function seo({ path, title, description, ogTitle, ogDescription, crumbs, 
     { property: 'og:image', content: ogImage },
     { property: 'og:image:width', content: '1200' },
     { property: 'og:image:height', content: '630' },
-    { property: 'og:image:alt', content: 'Mitoshi: GitHub Actions runs, live and AI-ready' },
+    { property: 'og:image:alt', content: imageAlt },
     { name: 'twitter:card', content: 'summary_large_image' },
     { name: 'twitter:title', content: ogTitle ?? title },
     { name: 'twitter:description', content: ogDescription ?? description },
     { name: 'twitter:image', content: ogImage },
+    { name: 'twitter:image:alt', content: imageAlt },
     { 'script:ld+json': { '@context': 'https://schema.org', '@graph': graph } },
   ];
 }
@@ -84,7 +88,7 @@ export function softwareApplication() {
     operatingSystem: 'Linux, macOS, Windows',
     description: siteMeta.description,
     url: siteUrl,
-    image: ogImage,
+    image: homeImage,
     license: 'https://opensource.org/licenses/MIT',
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },

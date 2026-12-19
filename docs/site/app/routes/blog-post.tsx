@@ -1,4 +1,6 @@
+import '../prose.css';
 import './blog.css';
+import { ArrowRight } from '@/components/icons';
 import type { Route } from './+types/blog-post';
 import { use } from 'react';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
@@ -63,7 +65,7 @@ export default function Post({ loaderData: post }: Route.ComponentProps) {
       <main id="main" className="frame page-main blog">
         <article className="blog-post">
           <nav aria-label="Breadcrumb" className="blog-back">
-            <Link to="/blog">All posts</Link>
+            <Link to="/blog"><ArrowRight /> All posts</Link>
           </nav>
           <header className="blog-head">
             <h1>{post.title}</h1>

@@ -15,15 +15,15 @@ export function NotFoundMeta() {
   );
 }
 
-export default function NotFound() {
+export default function NotFound({ error }: { error?: string }) {
   return (
     <PageShell>
       <SiteHeader />
-      <NotFoundMeta />
+      {error ? <title>Mitoshi · Error</title> : <NotFoundMeta />}
       <main id="main" className="frame page-main">
         <div className="not-found">
-          <h1>This page is not here.</h1>
-          <p>Check the address, or start from the documentation.</p>
+          <h1>{error ? 'This page could not load.' : 'This page is not here.'}</h1>
+          <p>{error ?? 'Check the address, or start from the documentation.'}</p>
           <Link className={button()} to={docRoutes.home}>
             Open the docs
           </Link>
