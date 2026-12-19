@@ -12,6 +12,7 @@ export type NavId =
   | 'flaky'
   | 'logs'
   | 'trends'
+  | 'queue'
   | 'alerting'
   | 'settings'
 
@@ -104,6 +105,13 @@ export const navSections: NavSection[] = [
         label: 'Trends',
         description: 'How duration and failure rate move over time, per repository and workflow.',
         icon: 'trend',
+      },
+      {
+        id: 'queue',
+        label: 'Queue time',
+        description:
+          'How long jobs wait for a runner and how full each runner pool is, across every repository.',
+        icon: 'clock',
       },
       {
         id: 'alerting',

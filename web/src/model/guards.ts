@@ -117,6 +117,8 @@ export const isStatsReport = (v: unknown): v is StatsReport => {
 
 const QUEUE_KINDS = new Set(['github-hosted', 'larger', 'self-hosted', 'arc'])
 
+const isNullableNumber = (v: unknown): boolean => v === null || isNumber(v)
+
 const isNumbers = (v: unknown): boolean => Array.isArray(v) && v.every(isNumber)
 
 const isQueueGroup = (v: unknown): boolean =>
@@ -145,7 +147,9 @@ const isSaturationSeries = (v: unknown): boolean =>
   isNumber(v['peak_running']) &&
   isNumber(v['peak_waiting']) &&
   isNumbers(v['running']) &&
-  isNumbers(v['waiting'])
+  isNumbers(v['waiting']) &&
+  isNullableNumber(v['runners_online']) &&
+  isNullableNumber(v['runners_busy'])
 
 export const isQueueReport = (v: unknown): v is QueueReport => {
   if (!isRecord(v) || !isRecord(v['coverage']) || !isRecord(v['saturation']) || !isRecord(v['skipped']))
@@ -160,7 +164,10 @@ export const isQueueReport = (v: unknown): v is QueueReport => {
     Array.isArray(sat['series']) &&
     sat['series'].every(isSaturationSeries) &&
     isNumber(sat['bucket_s']) &&
-    (sat['runners_online'] === null || isNumber(sat['runners_online'])) &&
+    isNullableNumber(sat['runners_online']) &&
+    isRecord(v['runners']) &&
+    isNumber(v['runners']['read']) &&
+    isNumber(v['runners']['unavailable']) &&
     isNumber(v['skipped']['unstarted']) &&
     isNumber(v['skipped']['invalid']) &&
     isNumber(cov['runs_considered']) &&

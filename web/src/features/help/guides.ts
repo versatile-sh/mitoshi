@@ -45,6 +45,7 @@ const forRoute: Record<HelpKey, string> = {
   'repo-failures': '09-detectors-and-diagnosis',
   'repo-logs': '03-the-portal',
   'repo-trends': '03-the-portal',
+  queue: '03-the-portal',
   local: '05-local-runs',
   alerting: '21-alerting',
   access: '07-auth-and-access',

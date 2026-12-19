@@ -38,10 +38,10 @@ const repoRunsApi = api.injectEndpoints({
 
 export const { useRepoRunsQuery, useStatsQuery, useQueueQuery } = repoRunsApi
 
-/** Queue wait and saturation of the repository for the selected range; an empty repository skips the request, it never falls back to one. */
+/** Queue wait and saturation for the selected range: of one repository, or of every readable one when `repo` is empty. */
 export const useQueue = (repo: string) => {
   const time = useTimeRange()
-  return useQueueQuery({ repo, ...timeQuery(time) }, { skip: !repo, refetchOnMountOrArgChange: 60 })
+  return useQueueQuery({ repo, ...timeQuery(time) }, { refetchOnMountOrArgChange: 60 })
 }
 
 /** Every run the server holds for the repository in the selected time range, narrowed by the URL variables unless `filtered` is off. */

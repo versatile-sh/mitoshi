@@ -231,6 +231,21 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       { name: 'Failure rate', text: 'The share of finished runs that failed, by day.' },
     ],
   },
+  queue: {
+    title: 'Queue time',
+    summary: 'How long jobs wait for a runner, and how full each runner pool is, across every repository.',
+    panels: [
+      {
+        name: 'Queue wait',
+        text: 'The p50 and p95 wait for a runner per runner label, next to how long the jobs then ran.',
+      },
+      { name: 'Queue wait by repository', text: 'The same wait per repository, slowest first.' },
+      {
+        name: 'Runner saturation',
+        text: 'Peak running and waiting jobs over the range per label, and the busy and online self-hosted runners when the token can list them.',
+      },
+    ],
+  },
   local: {
     title: 'Local runs',
     summary: 'Commands you ran on this machine with mitoshi run.',

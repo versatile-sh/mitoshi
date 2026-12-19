@@ -20,6 +20,7 @@ import {
   ReposPage,
   RunPage,
   SettingsPage,
+  FleetQueuePage,
 } from './pages'
 import { pageKey, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
@@ -39,6 +40,8 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return route.repo ? <RepoScope repo={route.repo} tab="prs" /> : <FleetPrsPage />
     case 'flaky':
       return <FlakyPage {...(route.repo ? { repo: route.repo } : {})} />
+    case 'queue':
+      return <FleetQueuePage {...(route.only ? { only: route.only } : {})} />
     case 'pick':
       return <RepoPicker tab={route.tab} />
     case 'run':

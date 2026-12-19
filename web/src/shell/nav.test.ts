@@ -31,6 +31,12 @@ describe('nav', () => {
     expect(navIdOf({ name: 'flaky', repo: 'o/r' })).toBe('flaky')
   })
 
+  it('puts queue time in the fleet views, not behind the repository picker', () => {
+    expect(navRoute('queue')).toEqual({ name: 'queue' })
+    expect(navIdOf({ name: 'queue', only: 'o/r' })).toBe('queue')
+    expect(sectionOf('queue')).toBe('analyze')
+  })
+
   it('finds the section of an item', () => {
     expect(sectionOf('runs')).toBe('observe')
     expect(sectionOf('alerting')).toBe('analyze')
