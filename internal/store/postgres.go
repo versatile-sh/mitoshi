@@ -79,6 +79,11 @@ func openPostgres(dsn string, opt Options) (*postgres, error) {
 		if _, err := pg.Migrate(ctx, migrationDSN(dsn, opt), src); err != nil {
 			return nil, fmt.Errorf("store: %w", err)
 		}
+		if opt.Vector {
+			if _, err := MigrateVector(ctx, dsn, opt.DirectDSN); err != nil {
+				return nil, fmt.Errorf("store: %w", err)
+			}
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
@@ -91,6 +96,16 @@ func openPostgres(dsn string, opt Options) (*postgres, error) {
 		if err := db.Verify(ctx, src); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("store: %w", err)
+		}
+		if opt.Vector {
+			vsrc, err := vectorSource()
+			if err == nil {
+				err = db.Verify(ctx, vsrc)
+			}
+			if err != nil {
+				db.Close()
+				return nil, fmt.Errorf("store: %w", err)
+			}
 		}
 	}
 	if mode != pg.Off {

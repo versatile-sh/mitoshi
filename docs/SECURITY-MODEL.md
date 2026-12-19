@@ -52,6 +52,16 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 - **Partitions.** `sample_chunks` and `log_chunks` are partitioned like `samples`, created and dropped through `SECURITY DEFINER` functions with a fixed `search_path`, `EXECUTE` granted to `mitoshi_app` only.
 - **Known limit.** An object whose reference was renewed while the sweeper was deleting it can leave a reference with no object; readers fall back to the source (GitHub) when the object is missing, so nothing is returned wrongly.
 
+## Assistant retrieval
+
+`search_logs` in the assistant uses `internal/ai/retrieval` over `log_chunks` and, when embeddings are on, `chunk_embeddings`.
+
+- **Authorization before ranking.** The tenant of the conversation and the repositories the caller may read (`read_runs` and `export`, checked per repository) go to the store as SQL predicates, inside the query that is ranked and limited; nothing is filtered in Go after the top results are chosen, so an unreadable repository can neither appear nor push a readable line out of the list. The package refuses an empty, wildcard (`*`, `_system`) or malformed tenant and any repository whose owner is not the tenant. The tenant policy of `log_chunks` and `chunk_embeddings` (forced row-level security) is a second layer.
+- **Embeddings are derived data.** `chunk_embeddings` has the same tenant column, check constraint and forced policy as `log_chunks`; the app role holds table privileges only, and the index is created through a `SECURITY DEFINER` function with a fixed `search_path` that accepts a model name and a dimension and nothing else. Vectors travel as text literals bound as parameters; the model name that is inlined into the index predicate is checked against a fixed pattern first.
+- **Redaction and egress.** Text is redacted (`internal/redact`) before it is embedded, and the query text is redacted before it is embedded. An `external` embeddings provider is subject to `ai.egress.allowed_hosts`, and a tenant is embedded, and its queries are embedded, only when its `ai` setting is enabled and ticks `log_excerpts`; a `private` provider needs only the opt-in. Any other tenant gets the lexical list and never reaches the embedder. Embeddings can still leak meaning of the text they came from: treat the table with the sensitivity of the log lines.
+- **Retention.** Embedding rows whose line was removed by log retention are deleted by the next embedding job of the tenant; the start-up fan-out lists tenants from `job_logs` and `chunk_embeddings`, so a tenant whose lines all expired is still cleaned.
+- **Prompt injection.** Lines returned by the tool are untrusted CI output and stay under the `untrusted` key of the tool result like every other log text.
+
 ## Retention
 
 | Data | Configured default | Setting |

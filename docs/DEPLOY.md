@@ -55,6 +55,15 @@ CREATE DATABASE mitoshi OWNER mitoshi_owner;
 
 A migration file named `NNNN_name.notx.sql` runs statement by statement outside a transaction, so it can hold `CREATE INDEX CONCURRENTLY` or a table copy-and-swap. It must be safe to run again (`IF NOT EXISTS`, or its own `BEGIN` … `COMMIT` that also inserts its row into `schema_migrations`). Do not run `.notx.sql` migrations from `auto` on a large table: the pod waits for them.
 
+### pgvector for embeddings
+
+Only when `ai.retrieval.embeddings.enabled` is true ([CONFIG](CONFIG.md#retrieval)); lexical search needs nothing here.
+
+- Install the `pgvector` extension, version 0.8 or newer (the HNSW iterative scan setting `hnsw.iterative_scan` needs it), in a schema on the app role's `search_path` (`public` by default). It is under the PostgreSQL licence.
+- The vector migration `0019_chunk_embeddings.notx.sql` is separate from the main set and is applied only when embeddings are enabled: by the server in `auto` mode, or by `mitoshi migrate --config server.json` (the config must enable embeddings) in `verify` mode. It runs `CREATE EXTENSION IF NOT EXISTS vector`, so either pre-create the extension as a superuser or let the owner role create it (a trusted extension on managed Postgres). The numbering of the main set may have gaps (this file is 0019): the runner applies every file it carries that `schema_migrations` lacks, in version order, and never requires contiguous numbers.
+- The HNSW index is created per model and dimension (a partial index on `model` and `dim`) by the `SECURITY DEFINER` function `chunk_embeddings_ensure_index`, the first time a model embeds, and takes a short write lock on an empty slice of the table. Changing `model` or `dimensions` needs no migration: the queue re-embeds and the old rows are deleted once the new ones are complete. Old partial indexes stay and cost nothing.
+- Memory: an HNSW index wants to fit in `shared_buffers`; plan about `dimensions * 4` bytes per indexed log line plus graph overhead.
+
 ### Queue, leader election and bus
 
 `platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. None is wired to a duty yet.

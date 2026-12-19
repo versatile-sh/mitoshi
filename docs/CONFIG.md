@@ -223,6 +223,22 @@ The assistant is off at two layers. The operator block `ai` of the server config
 | `ai.budgets` | `user_day_micro_usd` and `tenant_day_micro_usd`, required and positive while `enabled` is true; a tenant can only lower them |
 | `ai.prices` | Micro-USD per million tokens by model (`input`, `output`, `cache_read`) |
 | `ai.egress.allowed_hosts` | Hosts the server may reach for the assistant |
+| `ai.retrieval.embeddings.enabled` | Adds vector search to `search_logs` next to the full-text search. Off by default; needs `ai.enabled`, a `postgres://` store with the `pgvector` extension (see [DEPLOY](DEPLOY.md#pgvector-for-embeddings)) and `platform.queue.enabled` |
+| `ai.retrieval.embeddings.provider` | Id of an `ai.providers` entry of kind `openai_compat` (the only kind that embeds; Anthropic has no embeddings endpoint). An `external` provider is also bound by `ai.egress` and by the tenant's `log_excerpts` class |
+| `ai.retrieval.embeddings.model` | A model listed in that provider's `models` |
+| `ai.retrieval.embeddings.dimensions` | The vector size the model returns, 1 to 2000; it must equal the provider's `dimensions` when that is set. A vector of any other size is refused, never stored |
+
+### Retrieval
+
+`search_logs` in the assistant ranks the lines of the job log index (`log_chunks`, see [Blob store and job logs](#blob-store-and-job-logs)) with `websearch_to_tsquery` and `ts_rank_cd`. The tenant is the conversation's, and only repositories the caller can read with `read_runs` and `export` are searched: both are SQL predicates applied before ranking and `LIMIT`. A query that uses `field:value` or `-term` syntax, or has no text, still goes through the structured search of `GET /api/logs`. With embeddings on, the vector list (cosine distance over `chunk_embeddings`, HNSW with iterative scans) is merged with the lexical list by reciprocal rank fusion (`k = 60`); if embedding the query fails, the answer is the lexical list and `coverage.source` reads `retrieval:lexical_fallback` (`retrieval:lexical` or `retrieval:hybrid` otherwise). At most 100 lines come back.
+
+```json
+"ai": {
+  "retrieval": {"embeddings": {"enabled": true, "provider": "vllm", "model": "bge-m3", "dimensions": 1024}}
+}
+```
+
+Embedding is a background queue job per tenant (`retrieval.embed`), started when a job log is stored and once at start-up (`retrieval.fanout`) so a changed `model` or `dimensions` re-embeds every line. A tenant is embedded only when its `ai` setting is enabled and, for an `external` provider, ticks `log_excerpts`. The text sent is redacted first. Rows carry their model and dimension and a search reads only the configured pair, so models never mix; rows of an older pair are deleted once the new one is complete.
 
 Anthropic requests never send `thinking`, `budget_tokens`, `temperature` or a forced `tool_choice`; tools use `strict` schemas and `eager_input_streaming`, and every tool input is validated against its schema before it is returned as a call.
 

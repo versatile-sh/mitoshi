@@ -132,6 +132,7 @@ type Options struct {
 	DirectDSN       string
 	Pool            pg.PoolConfig
 	PartitionsAhead int
+	Vector          bool
 }
 
 const defaultPartitionsAhead = 7
