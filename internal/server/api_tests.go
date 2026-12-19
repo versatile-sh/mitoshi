@@ -20,7 +20,7 @@ const (
 func (s *Server) testSource(repo string) (testReportSource, bool) {
 	src := s.deps.Source
 	if m, ok := src.(sourceMux); ok {
-		src = m.pick(repo)
+		src = m.Pick(repo)
 	}
 	t, ok := src.(testReportSource)
 	return t, ok

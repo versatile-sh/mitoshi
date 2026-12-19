@@ -27,6 +27,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -512,8 +513,8 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	sweeper := newSweeper(st, cfg.Retention, cfg.Store != "memory", log, time.Now)
-	sweeper.logsPersisted = platform != nil && platform.Logs != nil
+	sweeper := retention.NewSweeper(st, cfg.Retention, cfg.Store != "memory", log, time.Now)
+	sweeper.SetLogsPersisted(platform != nil && platform.Logs != nil)
 	if err := newIdentity(ctx, cfg, secrets, policy, auth, ps.settings); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2

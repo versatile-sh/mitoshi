@@ -15,6 +15,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
 type tagSource struct {
@@ -57,8 +58,8 @@ func TestMuxRoutesLocalRepos(t *testing.T) {
 	var mu sync.Mutex
 	l := tagSource{"local", &calls, &mu}
 	g := tagSource{"github", &calls, &mu}
-	m := sourceMux{local: l, remote: g}
-	sm := sampleMux{local: l, remote: g}
+	m := sourceMux{Local: l, Remote: g}
+	sm := sampleMux{Local: l, Remote: g}
 	ctx := context.Background()
 	_, _ = m.ListRuns(ctx, "local/app", model.ListOptions{})
 	_, _ = m.GetRun(ctx, "o/r", 1, 1)
@@ -84,7 +85,7 @@ func TestPublishTokenPrivateAndRemoved(t *testing.T) {
 		}
 		return ""
 	}
-	path, cleanup, err := publishToken(getenv, 1000, "tok123")
+	path, cleanup, err := sources.PublishToken(getenv, 1000, "tok123")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +102,7 @@ func TestPublishTokenPrivateAndRemoved(t *testing.T) {
 	if fi, _ := os.Stat(filepath.Dir(path)); fi.Mode().Perm() != 0o700 {
 		t.Fatalf("dir mode = %v", fi.Mode().Perm())
 	}
-	if _, _, err := publishToken(getenv, 1000, "tok456"); err != nil {
+	if _, _, err := sources.PublishToken(getenv, 1000, "tok456"); err != nil {
 		t.Fatalf("overwrite: %v", err)
 	}
 	cleanup()
@@ -134,7 +135,7 @@ func TestPublishTokenTightensLooseDir(t *testing.T) {
 		}
 		return ""
 	}
-	if _, _, err := publishToken(getenv, 1, "t"); err != nil {
+	if _, _, err := sources.PublishToken(getenv, 1, "t"); err != nil {
 		t.Fatal(err)
 	}
 	if fi, _ := os.Stat(dir); fi.Mode().Perm() != 0o700 {
@@ -145,7 +146,7 @@ func TestPublishTokenTightensLooseDir(t *testing.T) {
 func TestLocalRepoLister(t *testing.T) {
 	t.Parallel()
 	state := t.TempDir()
-	list := localRepoLister(state)
+	list := sources.LocalRepoLister(state)
 	if got, err := list(context.Background()); err != nil || len(got) != 0 {
 		t.Fatalf("missing dir: %v %v", got, err)
 	}
@@ -318,7 +319,7 @@ func TestDisabledSourceFailsClosed(t *testing.T) {
 	if _, err := src.ListRuns(context.Background(), "o/r", model.ListOptions{}); err == nil {
 		t.Fatal("disabled source listed runs")
 	}
-	mux := sourceMux{local: tagSource{tag: "local", calls: &[]string{}, mu: &sync.Mutex{}}, remote: src}
+	mux := sourceMux{Local: tagSource{tag: "local", calls: &[]string{}, mu: &sync.Mutex{}}, Remote: src}
 	if _, err := mux.ListRuns(context.Background(), "o/r", model.ListOptions{}); err == nil {
 		t.Fatal("remote repo must fail without a token")
 	}

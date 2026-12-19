@@ -25,6 +25,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -244,7 +245,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			say(stdout, "github identity:", fmt.Sprintf("app %d (%s) per organization, %s elsewhere", orgs.AppID(), orgs.Slug(), tokenFallbackName(token, source)))
 		}
 		if token != "" {
-			localLogin = localUser(ctx, client)
+			localLogin = sources.LocalUser(ctx, client)
 			ghStatus = client.StatusFunc(source, 30*time.Second)
 			probe = probeFromStatus(ghStatus)
 		}
@@ -252,8 +253,8 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		remoteSrc, remoteSamples, rate = github.NewDiagSource(github.NewSource(client), client, nil), sampler.GitHubSamples(client), client.RateRemaining
 		prs = github.NewPRSource(client)
 	}
-	src := sourceMux{local: localSrc, remote: remoteSrc}
-	samples := sampleMux{local: localSamples, remote: remoteSamples}
+	src := sources.Mux{Local: localSrc, Remote: remoteSrc}
+	samples := sources.SampleMux{Local: localSamples, Remote: remoteSamples}
 	eng := engine.New(src, samples)
 	eng.Store = st
 	if err := act.configure(eng); err != nil {
@@ -293,7 +294,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	} else {
 		opt.AccessToken = httpx.RandomToken(24)
 	}
-	tokenPath, removeToken, err := publishToken(os.Getenv, os.Getuid(), opt.IngestToken)
+	tokenPath, removeToken, err := sources.PublishToken(os.Getenv, os.Getuid(), opt.IngestToken)
 	if err != nil {
 		log.Warn("ingest token file not written", "err", err.Error())
 		tokenPath = ""
@@ -328,7 +329,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 	}, opt)
-	follow(ctx, min(f.slow, localDiscoverEvery), localRepoLister(stateDir), hub.Add, log)
+	follow(ctx, min(f.slow, localDiscoverEvery), sources.LocalRepoLister(stateDir), hub.Add, log)
 	if f.discover && token != "" && client != nil {
 		hub.SetIntervals(f.fast, f.slow)
 		hub.setBudget(f.apiBudget)
@@ -369,7 +370,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 const localDiscoverEvery = 2 * time.Second
 
 func republishToken(getenv func(string) string, uid int, token string) (string, error) {
-	path, _, err := publishToken(getenv, uid, token)
+	path, _, err := sources.PublishToken(getenv, uid, token)
 	return path, err
 }
 

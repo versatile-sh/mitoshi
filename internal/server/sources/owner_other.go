@@ -1,6 +1,6 @@
 //go:build !unix
 
-package server
+package sources
 
 import "os"
 

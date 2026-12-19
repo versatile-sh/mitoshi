@@ -22,6 +22,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -158,7 +159,7 @@ func New(deps Deps, opt Options) *Server {
 		deps.Export.SetInFlight(s.inFlight)
 	}
 	if opt.Retention != nil {
-		opt.Retention.audit = s.audit
+		opt.Retention.SetAudit(s.audit)
 	}
 	if opt.AccessToken != "" {
 		s.gate = httpx.NewAccessGate(opt.AccessToken, opt.SecureCookies)
@@ -201,7 +202,7 @@ func (s *Server) Handler() http.Handler {
 		h = httpx.HostGuard(s.opt.HostPort, h)
 	}
 	if s.opt.LocalRuns {
-		h = normalizeLocalRepo(h)
+		h = sources.NormalizeLocalRepo(h)
 	}
 	h = s.csrfGuard(h)
 	h = s.limitAuth(h)

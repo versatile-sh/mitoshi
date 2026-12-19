@@ -14,6 +14,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/remote"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
 // Credential is the session a CLI keeps for one team server.
@@ -30,7 +31,7 @@ func credentialFile(dir, server string) string { return remote.CredentialFile(di
 
 // SaveCredential writes the credential with mode 0600 inside a 0700 directory.
 func SaveCredential(dir string, c Credential) error {
-	if err := privateDir(dir); err != nil {
+	if err := sources.PrivateDir(dir); err != nil {
 		return err
 	}
 	body, err := json.Marshal(c)

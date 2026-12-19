@@ -17,6 +17,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -542,7 +543,7 @@ func TestRetentionSweepsAreAudited(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1700000000, 0)
-	sw := newSweeper(st, Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(core.Discard{}), func() time.Time { return now })
+	sw := retention.NewSweeper(st, Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(core.Discard{}), func() time.Time { return now })
 	New(Deps{Hub: newFakeHub(), UI: testUI, Store: st, Now: func() time.Time { return now }}, Options{Repos: []string{"o/r"}, Retention: sw})
 	sw.Sweep(context.Background())
 	rows, err := st.(store.Reader).AuditEntries(context.Background(), "_system")
