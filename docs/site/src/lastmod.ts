@@ -1,11 +1,52 @@
-/** The date (YYYY-MM-DD) of the last commit that touched a file of the repository, or undefined when git or the history is unavailable. */
-export function lastModified(repo: string, path: string): string | undefined {
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { groups } from './nav';
+
+const datesFile = join(import.meta.dir, '../content-dates.json');
+const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+function git(repo: string, args: string[]): string | undefined {
   try {
-    const run = Bun.spawnSync(['git', 'log', '-1', '--format=%cs', '--', path], { cwd: repo, stdout: 'pipe', stderr: 'ignore' });
-    if (run.exitCode !== 0) return undefined;
-    const date = run.stdout.toString().trim();
-    return /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : undefined;
+    const run = Bun.spawnSync(['git', ...args], { cwd: repo, stdout: 'pipe', stderr: 'ignore' });
+    return run.exitCode === 0 ? run.stdout.toString().trim() : undefined;
   } catch {
     return undefined;
   }
 }
+
+function today(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
+/** The author date (YYYY-MM-DD) of the last commit that touched a path, today when the path has uncommitted changes, undefined when git or the history is unavailable. */
+export function gitDate(repo: string, path: string): string | undefined {
+  if (git(repo, ['status', '--porcelain', '--', path])) return today();
+  const date = git(repo, ['log', '-1', '--format=%as', '--', path]);
+  return date !== undefined && isDate(date) ? date : undefined;
+}
+
+/** True when git can report the full history of the repository. */
+export function hasHistory(repo: string): boolean {
+  return git(repo, ['rev-parse', '--is-shallow-repository']) === 'false';
+}
+
+/** Every docs source path listed in the navigation. */
+export function docSources(): string[] {
+  return [...new Set(groups.flatMap((group) => group.entries.map((entry) => entry.source)))].sort();
+}
+
+/** The committed dates, keyed by source path. */
+export function committedDates(): Record<string, string> {
+  if (!existsSync(datesFile)) return {};
+  const parsed: unknown = JSON.parse(readFileSync(datesFile, 'utf8'));
+  if (typeof parsed !== 'object' || parsed === null) return {};
+  return Object.fromEntries(Object.entries(parsed).filter((pair): pair is [string, string] => typeof pair[1] === 'string' && isDate(pair[1])));
+}
+
+/** The last modification date of a docs source: from git, else from the committed dates file. */
+export function lastModified(repo: string, path: string): string | undefined {
+  return gitDate(repo, path) ?? committedDates()[path];
+}
+
+export { datesFile };

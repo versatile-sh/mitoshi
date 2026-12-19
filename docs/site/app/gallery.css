@@ -46,6 +46,9 @@
   overflow: clip;
   overflow-clip-margin: var(--space-4);
 }
+.gallery-stage[data-sized] {
+  transition: block-size var(--duration-settle) var(--ease-settle);
+}
 .gallery-panel {
   position: absolute;
   inset: 0 0 auto;

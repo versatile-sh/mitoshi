@@ -9,6 +9,7 @@ import { DiagnosisScreen } from '@/components/screens/diagnosis';
 import { FindingsScreen } from '@/components/screens/findings';
 import { button } from '@/lib/skin';
 import { tour } from '@/lib/copy';
+import { useStageHeight } from '@/lib/use-stage-height';
 
 const marks: Record<(typeof tour.blocks)[number]['id'], Icon> = { live: Pulse, canvas: FlowArrow, runner: Gauge, evidence: Stethoscope, ideal: Lightbulb };
 
@@ -25,6 +26,7 @@ export function Tour() {
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
   const blocks = tour.blocks;
+  const stage = useStageHeight<HTMLDivElement>(blocks[index]!.id, !all);
   const last = blocks.length - 1;
   const select = (next: number) => {
     setIndex(next);
@@ -88,7 +90,7 @@ export function Tour() {
             </a>
           </div>
           <div className="tour-main">
-            <div className="tour-stage" data-all={all || undefined}>
+            <div ref={stage} className="tour-stage" data-all={all || undefined}>
               {blocks.map((b, i) => {
                 const on = all || i === index;
                 return (
