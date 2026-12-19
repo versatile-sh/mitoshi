@@ -693,20 +693,38 @@
     white-space: nowrap;
   }
   .dt.is-stack tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--col-gap);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    align-items: start;
+    gap: var(--space-2) var(--col-gap);
     padding-block: var(--space-3);
   }
   .dt.is-stack.is-roomy td {
     padding-block: 0;
   }
   .dt.is-stack .col-main {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
   }
-  .dt.is-stack .is-none {
-    display: none;
+  .dt.is-stack td[data-label] {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--space-1);
+    text-align: start;
+  }
+  .dt.is-stack td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+  }
+  .dt.is-stack td[data-label].col-figure {
+    display: grid;
+  }
+  .dt.is-stack td[data-label].col-figure > * {
+    justify-self: start;
   }
 }
 .dt-cell {

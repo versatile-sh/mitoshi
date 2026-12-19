@@ -76,6 +76,6 @@
 }
 @container dt (max-width: 52rem) {
   .rp-table .col-last {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
   }
 }

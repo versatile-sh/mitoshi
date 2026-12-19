@@ -22,10 +22,12 @@ export { Switch } from './Switch'
 export {
   SortButton,
   Table,
+  Td,
   Th,
   type SortButtonProps,
   type SortDir,
   type TableProps,
+  type TdProps,
   type ThProps,
 } from './Table'
 export { Toolbar } from './Toolbar'

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { href } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Chip, Icon, RepoName, RouteLink, SortButton, Table, Th } from '../../ui'
+import { Chip, Icon, RepoName, RouteLink, SortButton, Table, Td, Th } from '../../ui'
 import { RepoMark } from '../fleet/RepoMark'
 import { DEFAULT_PR_SORT, sortPrs, toggleSort, type PrSort, type PrSortKey } from './derive'
 import { PrRollup, PrStateBadge } from './PrBits'
@@ -70,12 +70,11 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
       <tbody>
         {sorted.map((p) => (
           <tr key={`${p.repo}#${p.number}`}>
-            <td className="col-pr col-main">
+            <Td className="col-pr col-main">
               <div className="row-text">
                 <RouteLink
                   className="row-title row-link"
                   to={href({ name: 'pr', repo: p.repo, number: p.number })}
-                  title={p.title}
                 >
                   {p.title}
                 </RouteLink>
@@ -90,9 +89,9 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
                   </Chip>
                 </span>
               </div>
-            </td>
+            </Td>
             {showRepo ? (
-              <td className="col-repo">
+              <Td label="Repository" className="col-repo">
                 <span className="dt-name pr-repo">
                   <RepoMark repo={p.repo} size="sm" />
                   <RouteLink to={href({ name: 'repo', repo: p.repo, tab: 'overview' })} title={p.repo}>
@@ -100,12 +99,14 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
                   </RouteLink>
                 </span>
                 {truncated?.has(p.repo) ? <span className="row-meta muted">{TRUNCATED_NOTE}</span> : null}
-              </td>
+              </Td>
             ) : null}
-            <td className="col-num mono muted">{relative(p.updated_at, now)}</td>
-            <td className="col-checks">
+            <Td label="Updated" className="col-num mono muted">
+              {relative(p.updated_at, now)}
+            </Td>
+            <Td label="Checks" className="col-checks">
               <PrRollup checks={p.checks} />
-            </td>
+            </Td>
           </tr>
         ))}
       </tbody>
