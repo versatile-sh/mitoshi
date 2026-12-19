@@ -2,6 +2,13 @@ import type { Allow } from './layoutRules.ts'
 
 export const allowlist: Allow[] = [
   {
+    file: 'src/shell/shell.css',
+    rule: 'row-squeeze',
+    selector: '.shell',
+    reason:
+      'The app frame is exactly as tall as the screen; its one row must not grow with the sidebar, whose own list scrolls.',
+  },
+  {
     file: 'src/features/assistant/assistant.css',
     rule: 'viewport-unit',
     selector: '.as',
