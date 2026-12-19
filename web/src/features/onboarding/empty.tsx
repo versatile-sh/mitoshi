@@ -98,11 +98,15 @@ export const NothingInRange = ({ title, why }: { title: string; why: ReactNode }
 
 /** No repository is followed: the command that follows one, or who to ask on a team server. */
 export const NoFollowedRepos = () => {
-  const { mode } = useConfig()
+  const { mode, discovery } = useConfig()
   return mode === 'server' ? (
     <GuidedEmpty
       title="No repository followed yet"
-      why="This team server follows the repositories of its configuration, and none is set. Ask an administrator to add yours."
+      why={
+        discovery === 'rbac-only'
+          ? 'Repositories come from RBAC bindings, not GitHub discovery, and none is bound to you. Ask an administrator for a binding.'
+          : 'This team server follows the repositories of its configuration, and none is set. Ask an administrator to add yours.'
+      }
       action={{ kind: 'link', href: href({ name: 'settings' }), label: 'Open Settings' }}
     />
   ) : (
