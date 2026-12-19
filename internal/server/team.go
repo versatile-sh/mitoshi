@@ -21,6 +21,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform"
 	"github.com/versatile-sh/mitoshi/internal/platform/leader"
+	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/settings"
@@ -392,7 +393,6 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	rt := platform.Open(pool, cfg.Platform.runtimeConfig(func(role leader.Role, err error) {
 		log.Warn("leader duty failed", "role", string(role), "err", err.Error())
 	}))
-	rt.Start(ctx)
 	defer rt.Close()
 	var aiChats conv.Store
 	if aiProviders != nil {
@@ -415,6 +415,16 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if err != nil {
 		log.Warn("repository wildcards not fully expanded", "err", err.Error())
 	}
+	var jobs queue.Queue
+	if rt != nil {
+		jobs = rt.Queue
+	}
+	platform, err := newPlatformRuntime(ctx, cfg, st, jobs, os.Getenv, func(string) (diagSource, bool) { return src, true }, log)
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 1
+	}
+	rt.Start(ctx)
 	act, err := loadActions(ctx, cfg.ActionsConfig, ".", stderr)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
@@ -440,12 +450,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(withTuning(live.Options{Repos: repos, Source: src, Engine: eng, Remaining: src.rate, OnCompleted: act.completed(eng)}, act.cfg.Polling))
+	poller := live.New(withTuning(live.Options{Repos: repos, Source: src, Engine: eng, Remaining: src.rate, OnCompleted: platform.Completed(act.completed(eng))}, act.cfg.Polling))
 	hub := newFleet(poller, repos, func(repo string) pollerHub {
 		e := engine.New(src, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e, OnCompleted: act.completed(e)})
+		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e, OnCompleted: platform.Completed(act.completed(e))})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	auth := &Auth{
@@ -460,6 +470,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	sweeper := newSweeper(st, cfg.Retention, cfg.Store != "memory", log, time.Now)
+	sweeper.logsPersisted = platform != nil && platform.Logs != nil
 	if err := newIdentity(ctx, cfg, secrets, policy, auth, ps.settings); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
@@ -508,7 +519,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity, PlatformMetrics: rt.WriteMetrics,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics,
 	}, opt)
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {
@@ -531,6 +542,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return expandRepos(ctx, c, cfg.Repos)
 	}, hub.Add, log)
 	go sweeper.Run(ctx)
+	go platform.Run(ctx)
 	srv.StartAssistantSweeper(ctx)
 	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
 		say(stderr, "mitoshi:", err)

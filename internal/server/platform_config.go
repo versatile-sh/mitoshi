@@ -32,6 +32,8 @@ type PlatformConfig struct {
 	Queue                 QueueConfig    `json:"queue"`
 	Leader                LeaderConfig   `json:"leader"`
 	Bus                   BusConfig      `json:"bus"`
+	Blobs                 BlobsConfig    `json:"blobs"`
+	Logs                  LogsConfig     `json:"logs"`
 }
 
 // QueueConfig turns the job queue on (off by default) and tunes its workers; zero values select the defaults of the queue package.
@@ -100,6 +102,12 @@ func (p PlatformConfig) validate(storeDSN string) error {
 	}
 	if a := pc.Partitions.AheadDays; a < 0 || a > maxPartitionsAhead {
 		return fmt.Errorf("config: platform.postgres.partitions.ahead_days must be between 0 and %d", maxPartitionsAhead)
+	}
+	if err := p.Blobs.validate(postgres); err != nil {
+		return err
+	}
+	if err := p.Logs.validate(postgres, p.Blobs.enabled()); err != nil {
+		return err
 	}
 	return p.validateRuntime()
 }

@@ -57,6 +57,7 @@ type Deps struct {
 	Settings      *SettingsHooks
 	GitHub        func(ctx context.Context) github.Status
 	Identity      func(ctx context.Context, repo string) identityView
+	Platform      *PlatformRuntime
 
 	PlatformMetrics func(w io.Writer)
 }
