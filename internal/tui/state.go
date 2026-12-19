@@ -163,6 +163,8 @@ func (s *state) setPRs(rows map[string][]model.PRSummary) {
 	s.clamp()
 }
 
+const maxQuery = 80
+
 func (s *state) setRuns(repo string, rows []model.RunSummary) {
 	s.runs[repo] = rows
 	s.polled[repo] = true
@@ -220,7 +222,7 @@ func (s *state) keyRuns(k string) action {
 				s.query = string(r[:len(r)-1])
 			}
 		default:
-			if r := []rune(k); len(r) == 1 {
+			if r := []rune(k); len(r) == 1 && len([]rune(s.query)) < maxQuery {
 				s.query += k
 			}
 		}
