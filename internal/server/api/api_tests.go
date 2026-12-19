@@ -89,7 +89,8 @@ func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rep := buildTests(scan.runs, s.quarantinedTests(r.Context(), scan.repos))
+	rep := buildTests(narrowTests(scan.runs, r.URL.Query().Get("test")), s.quarantinedTests(r.Context(), scan.repos))
+	rep.VTC = summarizeVTC(scan.runs)
 	rep.Coverage = scan.coverage(rep.Coverage)
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
@@ -155,7 +156,6 @@ type testAcc struct {
 func buildTests(runs []runTests, quarantined func(model.TestStat) bool) model.TestsReport {
 	accs := map[testStatKey]*testAcc{}
 	rep := model.TestsReport{Slowest: []model.TestStat{}, Failing: []model.TestStat{}, Flaky: []model.TestStat{}, Quarantined: []model.TestStat{}}
-	rep.VTC = summarizeVTC(runs)
 	for _, rt := range runs {
 		rep.Coverage.RunsScanned++
 		if rt.Tests.Artifacts == 0 {

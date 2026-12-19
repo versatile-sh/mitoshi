@@ -121,3 +121,19 @@ func (s *Handlers) TestTimings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(body)
 }
+
+func testMatches(c model.TestCase, want string) bool {
+	return c.Name == want || c.Suite == want || c.Suite+"."+c.Name == want || c.Suite+" "+c.Name == want
+}
+
+func narrowTests(runs []runTests, want string) []runTests {
+	if want == "" {
+		return runs
+	}
+	out := make([]runTests, len(runs))
+	for i, rt := range runs {
+		rt.Tests.Cases = slices.DeleteFunc(slices.Clone(rt.Tests.Cases), func(c model.TestCase) bool { return !testMatches(c, want) })
+		out[i] = rt
+	}
+	return out
+}

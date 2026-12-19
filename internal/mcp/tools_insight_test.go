@@ -63,18 +63,27 @@ func (insightBackend) FlakyTests(context.Context, string, string, string) (model
 	return model.FlakyReport{Tests: []model.FlakyTest{t}, Quarantined: []model.FlakyTest{q}}, nil
 }
 
+func (insightBackend) TestProfile(context.Context, string, string, string, string) (model.TestsReport, error) {
+	t := model.TestStat{Repo: "o/r", Workflow: injected, Suite: injected, Name: injected, File: injected, Runs: 3, P95S: 2, Cached: 1, Retries: 2, VTC: true}
+	return model.TestsReport{
+		Slowest: []model.TestStat{t},
+		VTC:     model.VTCSummary{Records: 2, CacheUnits: 10, CacheHits: 5, HitRate: 0.5, Shards: []model.VTCShardSet{{RunID: 1, Task: injected, Shards: 2, MaxMS: 9, MeanMS: 6, Balance: 1.5}}},
+	}, nil
+}
+
 func TestInsightToolsKeepCIOnlyUnderUntrustedAndCapResults(t *testing.T) {
 	t.Parallel()
 	c := NewCore(insightBackend{newBackend()}, "test")
 	calls := map[string]string{
-		"get_diagnosis":   `{"url":"https://github.com/o/r/actions/runs/1"}`,
-		"get_insights":    `{}`,
-		"get_trend":       `{"repo":"o/r"}`,
-		"search_logs":     `{"query":"x"}`,
-		"get_pr":          `{"repo":"o/r","number":1}`,
-		"get_flaky_tests": `{}`,
-		"get_queue":       `{}`,
-		"get_cost":        `{}`,
+		"get_diagnosis":    `{"url":"https://github.com/o/r/actions/runs/1"}`,
+		"get_insights":     `{}`,
+		"get_trend":        `{"repo":"o/r"}`,
+		"search_logs":      `{"query":"x"}`,
+		"get_pr":           `{"repo":"o/r","number":1}`,
+		"get_flaky_tests":  `{}`,
+		"get_test_profile": `{"repo":"o/r"}`,
+		"get_queue":        `{}`,
+		"get_cost":         `{}`,
 	}
 	for name, args := range calls {
 		res, ok := c.Call(context.Background(), name, json.RawMessage(args))
@@ -147,14 +156,15 @@ func TestInsightToolsRejectBadArguments(t *testing.T) {
 	t.Parallel()
 	c := NewCore(insightBackend{newBackend()}, "test")
 	for name, args := range map[string]string{
-		"get_trend":       `{"repo":"nope"}`,
-		"get_insights":    `{"limit":101}`,
-		"search_logs":     `{"limit":201}`,
-		"get_pr":          `{"repo":"o/r","number":-1}`,
-		"get_flaky_tests": `{"limit":51}`,
-		"get_diagnosis":   `{}`,
-		"get_queue":       `{"repo":"nope"}`,
-		"get_cost":        `{"limit":101}`,
+		"get_trend":        `{"repo":"nope"}`,
+		"get_insights":     `{"limit":101}`,
+		"search_logs":      `{"limit":201}`,
+		"get_pr":           `{"repo":"o/r","number":-1}`,
+		"get_flaky_tests":  `{"limit":51}`,
+		"get_test_profile": `{"repo":"o/r","limit":21}`,
+		"get_diagnosis":    `{}`,
+		"get_queue":        `{"repo":"nope"}`,
+		"get_cost":         `{"limit":101}`,
 	} {
 		if res, _ := c.Call(context.Background(), name, json.RawMessage(args)); !res.IsError {
 			t.Errorf("%s %s accepted", name, args)
