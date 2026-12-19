@@ -1,7 +1,8 @@
+import { useId, useState } from 'react'
 import { runHref } from '../../app/route'
 import { approx, plural, relative, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { RouteLink, SeverityBadge } from '../../ui'
+import { Collapse, Icon, RouteLink, SeverityBadge, Tooltip } from '../../ui'
 import { plainTitle } from '../run/insight'
 import { costOf, fixOf, happenedOf, matterOf } from './explain'
 import { ConfidenceBadge, Facts, FixBlock } from './parts'
@@ -28,9 +29,11 @@ export const impactOf = (i: Insight): { head: string; basis: string } => {
   return { head: 'No time estimate', basis: 'This check reports a risk, not a time you would win back.' }
 }
 
-/** One finding group as a card: what happened, the evidence, why it matters and a fix to copy. */
-export const InsightItem = ({ i }: { i: Insight }) => {
+/** One finding group as a one-line row (severity, detector, title, yield) that opens to what happened, the evidence, why it matters and a fix to copy. */
+export const InsightItem = ({ i, defaultOpen = false }: { i: Insight; defaultOpen?: boolean }) => {
   const now = useNow()
+  const [open, setOpen] = useState(defaultOpen)
+  const bodyId = useId()
   const f = i.occurrence
   const impact = impactOf(i)
   const cost = f ? costOf(f) : null
@@ -42,58 +45,82 @@ export const InsightItem = ({ i }: { i: Insight }) => {
   const job = f?.untrusted?.['job'] ?? f?.untrusted?.['worst_job'] ?? ''
   return (
     <li className="ins">
-      <header className="ins-head">
-        <span className="ins-tags">
-          <SeverityBadge severity={i.severity} />
-          <ConfidenceBadge
-            confidence={i.confidence}
-            {...(f?.rule ? { rule: f.rule } : {})}
-            {...(f?.vs ? { vs: f.vs } : {})}
-          />
-          <span className="mono muted ins-id" title={detectorNames[i.detector] ?? ''}>
-            {i.detector}
-          </span>
-        </span>
-        <span className="ins-impact">
-          <strong className="mono">{impact.head}</strong>
-        </span>
-      </header>
-      <h3 className="ins-title">{title}</h3>
-      <dl className="ins-rows">
-        <dt>Happened</dt>
-        <dd>{f ? happenedOf(f) : i.title}</dd>
-        <dt>Evidence</dt>
-        <dd>
-          {f ? <Facts f={f} /> : null}
-          <p className="ins-seen muted">
-            Seen {i.count}× in {plural(i.runs, 'run')} of {i.workflows.join(', ')}, {day(i.firstSeen)}
-            {day(i.firstSeen) === day(i.lastSeen) ? '' : ` to ${day(i.lastSeen)}`} (last{' '}
-            {relative(i.lastSeen, now)}), {i.trend}.
+      <h3 className="ins-title">
+        <Tooltip
+          title={
+            <span className="ins-tip">
+              <span>{title}</span>
+              <span className="ins-tip-meta">
+                {i.detector} {detectorNames[i.detector] ?? ''}
+              </span>
+            </span>
+          }
+        >
+          {(bind) => (
+            <button
+              type="button"
+              {...bind}
+              className="ins-toggle"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              onClick={() => setOpen((o) => !o)}
+            >
+              <Icon name="chevron-down" className={open ? 'row-caret' : 'row-caret is-closed'} />
+              <SeverityBadge severity={i.severity} />
+              <span className="ins-id mono muted">{i.detector}</span>
+              <span className="ins-name clip">{title}</span>
+              <span className="ins-impact mono">{impact.head}</span>
+            </button>
+          )}
+        </Tooltip>
+      </h3>
+      <Collapse open={open} id={bodyId}>
+        <div className="ins-body">
+          <p className="ins-tags">
+            <ConfidenceBadge
+              confidence={i.confidence}
+              {...(f?.rule ? { rule: f.rule } : {})}
+              {...(f?.vs ? { vs: f.vs } : {})}
+            />
+            <span className="muted">{detectorNames[i.detector] ?? ''}</span>
           </p>
-          <p className="ins-links">
-            <RouteLink to={link({})} className="mono">
-              Worst run #{i.worst.run_id}
-            </RouteLink>
-            {f?.job_id ? (
-              <RouteLink to={link({ job: f.job_id })}>{job ? `Job ${job}` : 'Job'}</RouteLink>
-            ) : null}
-            {f?.job_id && f.step ? (
-              <RouteLink to={link({ job: f.job_id, step: f.step })}>Step {f.step}</RouteLink>
-            ) : null}
-          </p>
-        </dd>
-        <dt>Why it matters</dt>
-        <dd>
-          {matter}
-          {cost ? ` Each occurrence costs about ${cost.text}.` : ''} {impact.basis}
-          {cost?.method ? <span className="muted"> Estimated as: {cost.method}.</span> : null}
-        </dd>
-        <dt>Fix</dt>
-        <dd>
-          {f?.action.text ? <p className="ins-fix">{f.action.text}</p> : null}
-          {fix ? <FixBlock fix={fix} /> : null}
-        </dd>
-      </dl>
+          <dl className="ins-rows">
+            <dt>Happened</dt>
+            <dd>{f ? happenedOf(f) : i.title}</dd>
+            <dt>Evidence</dt>
+            <dd>
+              {f ? <Facts f={f} /> : null}
+              <p className="ins-seen muted">
+                Seen {i.count}× in {plural(i.runs, 'run')} of {i.workflows.join(', ')}, {day(i.firstSeen)}
+                {day(i.firstSeen) === day(i.lastSeen) ? '' : ` to ${day(i.lastSeen)}`} (last{' '}
+                {relative(i.lastSeen, now)}), {i.trend}.
+              </p>
+              <p className="ins-links">
+                <RouteLink to={link({})} className="mono">
+                  Worst run #{i.worst.run_id}
+                </RouteLink>
+                {f?.job_id ? (
+                  <RouteLink to={link({ job: f.job_id })}>{job ? `Job ${job}` : 'Job'}</RouteLink>
+                ) : null}
+                {f?.job_id && f.step ? (
+                  <RouteLink to={link({ job: f.job_id, step: f.step })}>Step {f.step}</RouteLink>
+                ) : null}
+              </p>
+            </dd>
+            <dt>Why it matters</dt>
+            <dd>
+              {matter}
+              {cost ? ` Each occurrence costs about ${cost.text}.` : ''} {impact.basis}
+              {cost?.method ? <span className="muted"> Estimated as: {cost.method}.</span> : null}
+            </dd>
+            <dt>Fix</dt>
+            <dd>
+              {f?.action.text ? <p className="ins-fix">{f.action.text}</p> : null}
+              {fix ? <FixBlock fix={fix} /> : null}
+            </dd>
+          </dl>
+        </div>
+      </Collapse>
     </li>
   )
 }

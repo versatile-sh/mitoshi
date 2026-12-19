@@ -1,6 +1,7 @@
 import { href } from '../../app/route'
 import { duration, usd } from '../../lib/format'
-import { Badge, LinkButton, RouteLink, SeverityBadge, StatusIcon } from '../../ui'
+import { Badge, ClipLink, LinkButton, SeverityBadge, StatusIcon } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { failingChecks, topFindings } from './derive'
 import type { PrDetail, PrFinding } from './types'
 import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
@@ -37,8 +38,9 @@ export const PrFindings = ({ detail }: { detail: PrDetail }) => {
               <span className="mono muted">{f.detector}</span>
               {note ? <span className="pr-finding-save mono muted">{note}</span> : null}
             </span>
-            <RouteLink
+            <ClipLink
               className="pr-finding-title"
+              tip={f.title}
               to={href({
                 name: 'run',
                 repo: detail.pr.repo,
@@ -48,7 +50,7 @@ export const PrFindings = ({ detail }: { detail: PrDetail }) => {
               })}
             >
               {f.title}
-            </RouteLink>
+            </ClipLink>
           </li>
         )
       })}
@@ -77,10 +79,11 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
             <li key={c.id} className="pr-failing-row">
               <StatusIcon status={c.status} conclusion={c.conclusion} />
               {c.run_id === undefined ? (
-                <span className="pr-failing-name">{c.name}</span>
+                <ClipText className="pr-failing-name">{c.name}</ClipText>
               ) : (
-                <RouteLink
+                <ClipLink
                   className="pr-failing-name"
+                  tip={c.name}
                   to={href({
                     name: 'run',
                     repo: detail.pr.repo,
@@ -90,7 +93,7 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
                   })}
                 >
                   {c.name}
-                </RouteLink>
+                </ClipLink>
               )}
               {c.required ? <Badge tone="info">required</Badge> : null}
             </li>

@@ -1,7 +1,6 @@
 .insights-body {
   display: grid;
   gap: var(--gutter-card);
-  align-items: start;
   min-inline-size: 0;
 }
 @container page (min-width: 56rem) {
@@ -20,49 +19,74 @@
   color: var(--fg);
 }
 .ins-list {
-  display: grid;
-  gap: var(--gutter-card);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .ins {
-  display: grid;
-  gap: var(--space-3);
   min-inline-size: 0;
-  padding: var(--pad-card);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-bubble);
-  border-end-start-radius: var(--radius-tail);
-  background: var(--raised);
+  border-block-end: 1px solid var(--line);
 }
-.ins-head {
+.ins:last-child {
+  border-block-end: 0;
+}
+.ins-title {
+  margin: 0;
+  font-size: var(--text-label);
+  font-weight: 400;
+}
+.ins-toggle {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: var(--row-height);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.ins-toggle:hover .ins-name {
+  color: var(--accent);
+}
+.ins-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.ins-id {
+  font-size: var(--text-meta);
+}
+.ins-name {
+  font-weight: 600;
+}
+.ins-impact {
+  font-size: var(--text-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ins-tip {
+  display: grid;
+  gap: var(--space-0);
+}
+.ins-tip-meta {
+  color: var(--muted);
+  font-size: var(--text-micro);
+}
+.ins-body {
+  padding-block-end: var(--space-3);
+  padding-inline-start: calc(var(--icon-status) + var(--space-2));
 }
 .ins-tags {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  min-inline-size: 0;
-}
-.ins-id {
-  font-size: var(--text-meta);
-}
-.ins-impact {
-  text-align: end;
-  font-size: var(--text-label);
-}
-.ins-title {
   margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-title);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  text-wrap: balance;
+  font-size: var(--text-meta);
 }
 .ins-rows {
   display: grid;
@@ -171,6 +195,8 @@
 .insights-bars {
   display: grid;
   gap: var(--space-3);
+  margin: 0;
+  padding: 0;
   list-style: none;
   grid-template-columns: minmax(0, 1fr);
 }

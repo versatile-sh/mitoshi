@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { duration } from '../../../lib/format'
 import { Cell, Empty, ErrorState, Skeleton, Table, Th } from '../../../ui'
+import { ClipText } from '../../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../../onboarding/empty'
 import { useTests } from './api'
 import type { TestStat, TestsCoverage } from './types'
@@ -50,24 +51,33 @@ const Ranking = ({
     {rows.length === 0 ? (
       <Empty title={none} />
     ) : (
-      <Table className="tests-table" label={title}>
+      <Table className="tests-table" label={title} sticky>
         <thead>
           <tr>
             <Th>Test</Th>
-            <Th num tip="Median and 95th percentile of the duration over the scanned runs.">
+            <Th
+              num
+              className="tests-w-time"
+              tip="Median and 95th percentile of the duration over the scanned runs."
+            >
               p50 / p95
             </Th>
-            <Th num>{column}</Th>
+            <Th num className="tests-w-count">
+              {column}
+            </Th>
           </tr>
         </thead>
         <tbody>
           {rows.map((t) => (
             <tr key={`${t.repo}#${t.workflow}#${t.suite}#${t.name}#${t.file ?? ''}`}>
               <td>
-                <span className="tests-name" title={`${t.suite} · ${t.name}${t.file ? ` (${t.file})` : ''}`}>
+                <ClipText
+                  className="tests-name"
+                  tip={`${t.suite} · ${t.name}${t.file ? ` (${t.file})` : ''}`}
+                >
                   {t.name}
-                </span>
-                <span className="tests-suite mono muted">{t.suite}</span>
+                </ClipText>
+                <ClipText className="tests-suite mono muted">{t.suite}</ClipText>
               </td>
               <td className="mono col-num">
                 {duration(t.p50_s)} / {duration(t.p95_s)}

@@ -1,7 +1,6 @@
 .tests-grid {
   display: grid;
   gap: var(--gutter-card);
-  align-items: start;
   min-inline-size: 0;
   margin-block-start: var(--gutter-card);
 }
@@ -10,12 +9,18 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+.dt.tests-table {
+  table-layout: fixed;
+}
+.tests-w-time {
+  inline-size: 9rem;
+}
+.tests-w-count {
+  inline-size: 4rem;
+}
 .tests-name {
-  display: block;
-  overflow-wrap: anywhere;
+  font-weight: 600;
 }
 .tests-suite {
-  display: block;
-  overflow-wrap: anywhere;
   font-size: var(--text-meta);
 }
