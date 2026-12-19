@@ -24,7 +24,10 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
+	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -75,7 +78,7 @@ func newLocalFlags(name string, openDefault bool, stderr io.Writer) (*flag.FlagS
 	fs.BoolVar(&f.discover, "discover", true, "follow every repository the GitHub token can see, besides --repo (set to false to follow only --repo)")
 	fs.Var(&f.orgs, "org", "limit discovery to this owner (organization or user); repeatable")
 	fs.IntVar(&f.maxRepos, "max-repos", discover.DefaultMax, "most discovered repositories followed, most recently pushed first; --repo pins never count")
-	fs.IntVar(&f.apiBudget, "api-budget", defaultAPIBudget, "GitHub REST requests per hour the discovered repositories may use; polling slows down to stay under it")
+	fs.IntVar(&f.apiBudget, "api-budget", fleet.DefaultAPIBudget, "GitHub REST requests per hour the discovered repositories may use; polling slows down to stay under it")
 	return fs, f
 }
 
@@ -184,9 +187,9 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	if p := act.cfg.Polling; p.SlowS > 0 && !f.set["slow"] {
 		f.slow = time.Duration(p.SlowS) * time.Second
 	}
-	f.repos = mergeRepos(f.repos, act.cfg.Repos)
+	f.repos = settingsapi.MergeRepos(f.repos, act.cfg.Repos)
 	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
-	orgs, err := loadOrgTokens(stateDir, f.apiURL)
+	orgs, err := fleet.LoadOrgTokens(stateDir, f.apiURL)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
@@ -227,29 +230,29 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	defer func() { _ = lst.Close() }()
 	localSrc := local.NewSourceFromDSN(localDSN)
 	localSamples := local.NewSampleSourceFromDSN(localDSN)
-	var remoteSrc model.Source = disabledSource{}
-	var remoteSamples model.SampleSource = disabledSource{}
+	var remoteSrc model.Source = sources.DisabledSource{}
+	var remoteSamples model.SampleSource = sources.DisabledSource{}
 	var rate func() int
 	var ghStatus func(context.Context) github.Status
 	var prs model.PRSource
 	var localLogin string
 	var client *github.Client
 	cache, _ := st.(model.Cache)
-	var probe func(context.Context) (TokenProbe, error)
-	var identity func(ctx context.Context, repo string) identityView
+	var probe func(context.Context) (settingsapi.TokenProbe, error)
+	var identity func(ctx context.Context, repo string) fleet.IdentityView
 	if token != "" || orgs != nil {
 		client = github.NewClient(token, f.apiURL)
 		client.SetCache(cache)
 		if orgs != nil {
 			client.UseApp(orgs)
-			say(stdout, "github identity:", fmt.Sprintf("app %d (%s) per organization, %s elsewhere", orgs.AppID(), orgs.Slug(), tokenFallbackName(token, source)))
+			say(stdout, "github identity:", fmt.Sprintf("app %d (%s) per organization, %s elsewhere", orgs.AppID(), orgs.Slug(), fleet.TokenFallbackName(token, source)))
 		}
 		if token != "" {
 			localLogin = sources.LocalUser(ctx, client)
 			ghStatus = client.StatusFunc(source, 30*time.Second)
-			probe = probeFromStatus(ghStatus)
+			probe = settingsapi.ProbeFromStatus(ghStatus)
 		}
-		identity = identityOf(orgs, source, token != "", client.RateRemaining)
+		identity = fleet.IdentityOf(orgs, source, token != "", client.RateRemaining)
 		remoteSrc, remoteSamples, rate = github.NewDiagSource(github.NewSource(client), client, nil), sampler.GitHubSamples(client), client.RateRemaining
 		prs = github.NewPRSource(client)
 	}
@@ -263,19 +266,19 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}
 	log := newLogger(stderr)
 	if pr, ok := st.(model.CachePruner); ok {
-		go pruneCache(ctx, pr, log, cachePruneEvery, cacheBudget)
+		go settingsapi.PruneCache(ctx, pr, log, settingsapi.CachePruneEvery, settingsapi.CacheBudget)
 	}
-	poller := live.New(withTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, OnCompleted: act.completed(eng), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, OnCompleted: act.completed(eng), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
 	if client != nil {
 		client.OnRead(poller.Read)
 	}
-	hub := newFleet(poller, f.repos, func(repo string) pollerHub {
+	hub := fleet.New(poller, f.repos, func(repo string) fleet.PollerHub {
 		fast, slow := poller.Intervals()
-		if !isLocalRepo(repo) {
+		if !sources.IsLocalRepo(repo) {
 			e := engine.New(src, samples)
 			e.Store = st
 			_ = act.configure(e)
-			return live.New(withTuning(live.Options{Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, OnCompleted: act.completed(e), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+			return live.New(intake.WithTuning(live.Options{Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, OnCompleted: act.completed(e), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
 		}
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
@@ -288,7 +291,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: localWebhookSecret(os.Getenv)}
+	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv)}
 	if loopback {
 		opt.HostPort = port
 	} else {
@@ -301,7 +304,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	} else {
 		defer removeToken()
 	}
-	hooks := &SettingsHooks{
+	hooks := &settingsapi.Hooks{
 		Path: f.configPath, Env: os.Getenv, Config: act.cfg,
 		Follow: poller.Follow, Unfollow: poller.Unfollow, Followed: poller.Followed,
 		Intervals: poller.Intervals,
@@ -310,7 +313,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			hub.SetIntervals(fast, slow)
 		},
 		Reconfigure: act.reconfigure,
-		TokenSource: localTokenSource(token != "", orgs != nil),
+		TokenSource: fleet.LocalTokenSource(token != "", orgs != nil),
 		Probe:       probe,
 		StoreDSN:    dsn,
 		PublishToken: func(t string) (string, error) {
@@ -329,18 +332,18 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 	}, opt)
-	follow(ctx, min(f.slow, localDiscoverEvery), sources.LocalRepoLister(stateDir), hub.Add, log)
+	fleet.Follow(ctx, min(f.slow, localDiscoverEvery), sources.LocalRepoLister(stateDir), hub.Add, log)
 	if f.discover && token != "" && client != nil {
 		hub.SetIntervals(f.fast, f.slow)
-		hub.setBudget(f.apiBudget)
-		maxRepos := min(f.maxRepos, maxFollowed)
-		d := &discovery{
-			finder: discover.New(discover.Options{Orgs: f.orgs, Max: maxRepos, Recheck: isAuthLost}),
-			list:   viewerList(client), key: "local:" + localLogin, pins: poller.Followed,
-			add: hub.Add, push: hub.NotePush, remove: hub.Remove, admit: srv.admitRepo, revoke: srv.revokeRepo,
-			log: log, max: maxRepos,
+		hub.SetBudget(f.apiBudget)
+		maxRepos := min(f.maxRepos, fleet.MaxFollowed)
+		d := &fleet.LocalDiscovery{
+			Finder: discover.New(discover.Options{Orgs: f.orgs, Max: maxRepos, Recheck: fleet.IsAuthLost}),
+			List:   fleet.ViewerList(client), Key: "local:" + localLogin, Pins: poller.Followed,
+			Add: hub.Add, Push: hub.NotePush, Remove: hub.Remove, Admit: srv.admitRepo, Revoke: srv.revokeRepo,
+			Log: log, Max: maxRepos,
 		}
-		go d.run(ctx)
+		go d.Run(ctx)
 	}
 	base := "http://" + localHost(ln.Addr().String())
 	landing := base + "/" + fragment

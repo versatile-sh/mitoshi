@@ -239,7 +239,7 @@ func (s *Handlers) logTargets(r *http.Request, terms []LogTerm, since, until tim
 			continue
 		}
 		var failed, other []model.RunSummary
-		for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
+		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
 			if rs.Status != model.StatusCompleted || !anyContains(wfTerms, rs.Workflow) {
 				continue
 			}
@@ -405,7 +405,7 @@ func (s *Handlers) LogSearch(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	since, until, ok := TimeRange(w, r, s.now())
+	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
 		return
 	}

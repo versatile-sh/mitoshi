@@ -10,6 +10,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
 )
 
 type hookHub struct {
@@ -111,16 +112,16 @@ func TestLocalWebhookSecretNeedsSixteenBytes(t *testing.T) {
 	t.Parallel()
 	env := func(v string) func(string) string {
 		return func(k string) string {
-			if k == LocalWebhookSecretEnv {
+			if k == intake.LocalWebhookSecretEnv {
 				return v
 			}
 			return ""
 		}
 	}
-	if localWebhookSecret(env("short")) != nil || localWebhookSecret(env("")) != nil {
+	if intake.LocalWebhookSecret(env("short")) != nil || intake.LocalWebhookSecret(env("")) != nil {
 		t.Fatal("weak secret accepted")
 	}
-	if string(localWebhookSecret(env("0123456789abcdef"))) != "0123456789abcdef" {
+	if string(intake.LocalWebhookSecret(env("0123456789abcdef"))) != "0123456789abcdef" {
 		t.Fatal("strong secret rejected")
 	}
 }
@@ -156,11 +157,11 @@ func TestIntegrationsSourcesEmptyWhenHubHasNone(t *testing.T) {
 
 func TestWithTuningUsesDefaultsAndFileValues(t *testing.T) {
 	t.Parallel()
-	o := withTuning(live.Options{}, config.Polling{})
+	o := intake.WithTuning(live.Options{}, config.Polling{})
 	if o.Reconcile != 10*time.Minute || o.IdleMax != 5*time.Minute {
 		t.Fatalf("defaults = %v %v", o.Reconcile, o.IdleMax)
 	}
-	o = withTuning(live.Options{}, config.Polling{ReconcileS: 120, IdleMaxS: 30})
+	o = intake.WithTuning(live.Options{}, config.Polling{ReconcileS: 120, IdleMaxS: 30})
 	if o.Reconcile != 2*time.Minute || o.IdleMax != 30*time.Second {
 		t.Fatalf("file = %v %v", o.Reconcile, o.IdleMax)
 	}

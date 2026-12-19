@@ -9,6 +9,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 )
 
 func exportServer(t *testing.T, spec export.Spec) *Server {
@@ -30,8 +31,8 @@ func exportServer(t *testing.T, spec export.Spec) *Server {
 	remaining := 4321
 	deps := Deps{
 		Hub: newFakeHub(), UI: testUI, Now: func() time.Time { return base }, Export: x,
-		Identity: func(context.Context, string) identityView {
-			return identityView{Kind: "app", Name: "acme-app (7)", Remaining: &remaining}
+		Identity: func(context.Context, string) fleet.IdentityView {
+			return fleet.IdentityView{Kind: "app", Name: "acme-app (7)", Remaining: &remaining}
 		},
 	}
 	return New(deps, Options{Repos: []string{"acme/app"}})

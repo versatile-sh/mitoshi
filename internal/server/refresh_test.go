@@ -12,8 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/accessapi"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 type bindingFixture struct {
@@ -26,10 +30,10 @@ type bindingFixture struct {
 	memErr error
 }
 
-func newBindingFixture(t *testing.T, bindings []Binding, repos ...string) *bindingFixture {
+func newBindingFixture(t *testing.T, bindings []rbac.Binding, repos ...string) *bindingFixture {
 	t.Helper()
 	f := &bindingFixture{authFixture: newAuthFixture(t), st: &fakeStore{}}
-	store, err := NewBindingStore(bindings, "")
+	store, err := rbac.NewBindingStore(bindings, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,10 +44,10 @@ func newBindingFixture(t *testing.T, bindings []Binding, repos ...string) *bindi
 		defer f.memMu.Unlock()
 		return f.member, f.memErr
 	}
-	policy := BindingsPolicy()
+	policy := rbac.BindingsPolicy()
 	f.srv = newTestServer(t, newFakeHub(), f.st, Options{
 		Mode: core.ModeServer, Auth: f.auth, Repos: repos, SecureCookies: true, Policy: policy,
-		Authz: &PolicyAuthorizer{Auth: f.auth, Policy: policy},
+		Authz: &guard.PolicyAuthorizer{Auth: f.auth, Policy: policy},
 	})
 	f.h = f.srv.Handler()
 	return f
@@ -76,7 +80,7 @@ func (f *bindingFixture) beginLogin(t *testing.T, accept string) (state string, 
 
 func TestSessionRefreshRevokesOnLostMembership(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubTeam: "acme/platform", Role: "viewer"}}, "o/web")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubTeam: "acme/platform", Role: "viewer"}}, "o/web")
 	f.setMember(auth.Membership{Teams: []string{"acme/platform"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
@@ -101,7 +105,7 @@ func TestSessionRefreshRevokesOnLostMembership(t *testing.T) {
 
 func TestSessionRefreshRevokesWhenTheTokenIsRevoked(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
 	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
@@ -114,7 +118,7 @@ func TestSessionRefreshRevokesWhenTheTokenIsRevoked(t *testing.T) {
 
 func TestSessionRefreshSurvivesATransientGitHubError(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
 	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
@@ -127,11 +131,11 @@ func TestSessionRefreshSurvivesATransientGitHubError(t *testing.T) {
 
 func TestBindingEditAppliesToLiveSessionsAtOnce(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
 	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
-	if err := f.auth.Bindings.Replace([]Binding{{Provider: "github", GitHubOrg: "other", Role: "viewer"}}); err != nil {
+	if err := f.auth.Bindings.Replace([]rbac.Binding{{Provider: "github", GitHubOrg: "other", Role: "viewer"}}); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.get("/api/runs?repo=o/web", c); got != http.StatusUnauthorized {
@@ -141,7 +145,7 @@ func TestBindingEditAppliesToLiveSessionsAtOnce(t *testing.T) {
 
 func TestLoginWithoutAMatchingBindingIsDenied(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
 	f.setMember(auth.Membership{Orgs: []string{"other"}}, nil)
 	callback := func(accept string) *http.Cookie {
 		state, oauth := f.beginLogin(t, accept)
@@ -174,7 +178,7 @@ func TestLoginWithoutAMatchingBindingIsDenied(t *testing.T) {
 
 func TestRepoScopedBindingHidesOtherRepos(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer", Repos: GlobList{"o/web"}}}, "o/web", "o/api")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer", Repos: rbac.GlobList{"o/web"}}}, "o/web", "o/api")
 	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	f.readable["tok-alice|o/api"] = true
@@ -198,7 +202,7 @@ func TestRepoScopedBindingHidesOtherRepos(t *testing.T) {
 
 func TestEveryListEndpointMirrorsGitHubPermissions(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "admin"}}, "o/web", "o/secret")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "admin"}}, "o/web", "o/secret")
 	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
@@ -247,7 +251,7 @@ func doBody(h http.Handler, method, target, body string, mutate func(*http.Reque
 
 func TestAccessAdminEndpoints(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{
+	f := newBindingFixture(t, []rbac.Binding{
 		{Provider: "github", GitHubTeam: "acme/platform", Role: "admin"},
 		{Provider: "github", GitHubOrg: "acme", Role: "viewer"},
 	}, "o/web")
@@ -263,7 +267,7 @@ func TestAccessAdminEndpoints(t *testing.T) {
 		t.Fatalf("anonymous: %d", code)
 	}
 	code, body := doBody(f.h, http.MethodGet, "/api/admin/access", "", withCookie)
-	var doc accessDoc
+	var doc accessapi.AccessDoc
 	if code != http.StatusOK || json.Unmarshal([]byte(body), &doc) != nil || len(doc.Bindings) != 2 || len(doc.Users) != 1 || !doc.Editable {
 		t.Fatalf("access = %d %s", code, body)
 	}
@@ -272,7 +276,7 @@ func TestAccessAdminEndpoints(t *testing.T) {
 	}
 
 	code, body = doBody(f.h, http.MethodGet, "/api/admin/access/resolve?provider=github&team=Acme/Platform&repo=o/web", "", withCookie)
-	var res resolveDoc
+	var res accessapi.ResolveDoc
 	if code != http.StatusOK || json.Unmarshal([]byte(body), &res) != nil || res.Roles[0] != "admin" || !res.Access || len(res.Decisions) != 4 {
 		t.Fatalf("resolve = %d %s", code, body)
 	}
@@ -313,7 +317,7 @@ func TestAccessAdminEndpoints(t *testing.T) {
 
 func TestAccessAdminHiddenFromNonAdmins(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
 	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	c := login(t, f.authFixture, f.h)
 	hdr := func(r *http.Request) {
@@ -342,7 +346,7 @@ func TestProvidersEndpointListsButleaksNoSecret(t *testing.T) {
 		{ID: "github", Kind: "github", DisplayName: "GitHub", LoginURL: "/auth/login/github"},
 		{ID: "okta", Kind: "okta", DisplayName: "Okta", LoginURL: "/auth/login/okta"},
 	}
-	f.auth.IDPs = map[string]auth.IdentityProvider{"okta": idpAdapter{&IDP{Issuer: "https://acme.okta.com", ClientID: "c", ClientSecret: "top-secret"}}}
+	f.auth.IDPs = map[string]auth.IdentityProvider{"okta": &oidc.IDP{Issuer: "https://acme.okta.com", ClientID: "c", ClientSecret: "top-secret"}}
 	rec := do(f.h, http.MethodGet, "/api/auth/providers", nil)
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "top-secret") || strings.Contains(rec.Body.String(), "acme.okta.com") {
 		t.Fatalf("providers = %d %s", rec.Code, rec.Body.String())

@@ -18,6 +18,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 )
 
 var (
@@ -112,7 +116,7 @@ func TestOIDCVerify(t *testing.T) {
 	t.Parallel()
 	a, b := testKeys(t)
 	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
-	v := &OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
+	v := &oidc.OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
 	base := goodClaims(js.URL)
 	tests := []struct {
 		name  string
@@ -139,7 +143,7 @@ func TestOIDCVerify(t *testing.T) {
 		if (err == nil) != tc.ok {
 			t.Errorf("%s: err=%v, want ok=%v", tc.name, err, tc.ok)
 		}
-		if tc.ok && (c.Repository != "o/r" || c.runID != 42 || c.runAttempt != 2) {
+		if tc.ok && (c.Repository != "o/r" || c.RunID() != 42 || c.RunAttempt() != 2) {
 			t.Errorf("%s: claims = %+v", tc.name, c)
 		}
 	}
@@ -149,7 +153,7 @@ func TestOIDCRejectsNonRS256(t *testing.T) {
 	t.Parallel()
 	a, _ := testKeys(t)
 	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
-	v := &OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
+	v := &oidc.OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
 	for _, alg := range []string{"none", "HS256"} {
 		hdr, _ := json.Marshal(map[string]string{"alg": alg, "kid": "kid-a"})
 		pl, _ := json.Marshal(goodClaims(js.URL))
@@ -164,7 +168,7 @@ func TestOIDCJWKSCacheAndRotation(t *testing.T) {
 	a, b := testKeys(t)
 	js := newJWKS(t, jwk("kid-a", &a.PublicKey))
 	now := oidcNow
-	v := &OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return now }}
+	v := &oidc.OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return now }}
 	ctx := context.Background()
 	tokA := mint(t, a, "kid-a", goodClaims(js.URL))
 	for range 3 {
@@ -185,7 +189,7 @@ func TestOIDCJWKSCacheAndRotation(t *testing.T) {
 	if _, err := v.Verify(ctx, tokB); err == nil {
 		t.Fatal("refetch ran inside the minimum interval")
 	}
-	now = now.Add(jwksMinRefetch + time.Second)
+	now = now.Add(oidc.JWKSMinRefetch + time.Second)
 	claims := goodClaims(js.URL)
 	claims["exp"] = now.Add(time.Minute).Unix()
 	claims["nbf"] = now.Add(-time.Minute).Unix()
@@ -203,8 +207,8 @@ func ingestServer(t *testing.T, js *jwksServer, repos ...string) (*Server, *fake
 	t.Helper()
 	hub := newFakeHub()
 	st := &fakeStore{}
-	v := &OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
-	s := newTestServer(t, hub, st, Options{Mode: ModeServer, OIDC: v, Repos: repos})
+	v := &oidc.OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
+	s := newTestServer(t, hub, st, Options{Mode: core.ModeServer, OIDC: v, Repos: repos})
 	return s, hub, st
 }
 
@@ -274,14 +278,14 @@ func TestIngestLimits(t *testing.T) {
 	s, _, _ := ingestServer(t, js, "o/r")
 	tok := mint(t, a, "kid-a", goodClaims(js.URL))
 
-	lines := make([]string, maxIngestSamples+1)
+	lines := make([]string, intake.MaxIngestSamples+1)
 	for i := range lines {
 		lines[i] = `{"job_id":1}`
 	}
 	if rec := postIngest(s.Handler(), "/api/ingest", tok, ndjson(lines...)); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("too many samples: %d", rec.Code)
 	}
-	big := fmt.Sprintf(`{"job_id":1,"cpu_model":"%s"}`, strings.Repeat("x", maxIngestBody))
+	big := fmt.Sprintf(`{"job_id":1,"cpu_model":"%s"}`, strings.Repeat("x", intake.MaxIngestBody))
 	if rec := postIngest(s.Handler(), "/api/ingest", tok, ndjson(big)); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized body: %d", rec.Code)
 	}

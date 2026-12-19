@@ -12,6 +12,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
 )
 
 var webhookSecret = []byte("whsec-test")
@@ -86,7 +87,7 @@ func TestWebhookDisabledInLocalMode(t *testing.T) {
 func TestWebhookBodyLimit(t *testing.T) {
 	t.Parallel()
 	s := newTestServer(t, newFakeHub(), nil, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret})
-	big := strings.Repeat("a", maxWebhookBody+1)
+	big := strings.Repeat("a", intake.MaxWebhookBody+1)
 	if rec := postWebhook(s.Handler(), "workflow_run", "d", sign(webhookSecret, []byte("x")), big); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("code %d", rec.Code)
 	}
@@ -120,7 +121,7 @@ func TestPullRequestWebhookDropsThePRCache(t *testing.T) {
 func TestWebhookRejectsMalformedSignatureBeforeReadingTheBody(t *testing.T) {
 	t.Parallel()
 	s := newTestServer(t, newFakeHub(), nil, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret})
-	big := strings.Repeat("a", maxWebhookBody+1)
+	big := strings.Repeat("a", intake.MaxWebhookBody+1)
 	for _, sig := range []string{"", "x", "sha256=zz", "sha1=" + strings.Repeat("a", 40)} {
 		if rec := postWebhook(s.Handler(), "workflow_run", "d", sig, big); rec.Code != http.StatusUnauthorized {
 			t.Errorf("signature %q: %d, want 401", sig, rec.Code)

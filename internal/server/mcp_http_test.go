@@ -9,6 +9,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
 )
 
 const mcpInit = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"probe","version":"1"}}}`
@@ -173,7 +174,7 @@ func TestMCPHTTPRejectsBadTransportInput(t *testing.T) {
 		"foreign":       {mcpInit, func(r *http.Request) { withToken(r); r.Header.Set("Origin", "https://evil.example") }, http.StatusForbidden},
 		"empty":         {"", withToken, http.StatusBadRequest},
 		"empty batch":   {"[]", withToken, http.StatusBadRequest},
-		"oversize body": {`{"jsonrpc":"2.0","id":1,"method":"` + strings.Repeat("a", maxMCPRequest) + `"}`, withToken, http.StatusRequestEntityTooLarge},
+		"oversize body": {`{"jsonrpc":"2.0","id":1,"method":"` + strings.Repeat("a", mcpapi.MaxRequest) + `"}`, withToken, http.StatusRequestEntityTooLarge},
 	}
 	for name, c := range cases {
 		if rec := mcpPostReq(h, c.body, c.mutate); rec.Code != c.want {

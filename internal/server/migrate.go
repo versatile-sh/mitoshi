@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -25,7 +26,7 @@ func MainMigrate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	var vector bool
 	switch {
 	case *path != "":
-		cfg, err := LoadConfig(*path)
+		cfg, err := srvconfig.LoadConfig(*path)
 		if err != nil {
 			say(stderr, "mitoshi:", err)
 			return 2

@@ -166,9 +166,7 @@ const FollowBody = ({ facts }: BodyProps) => (
     ) : null}
     {facts.mode === 'server' ? (
       <p className="su-text muted">
-        {facts.discovery === 'rbac-only'
-          ? 'Repositories come from RBAC bindings, not GitHub discovery. Ask an administrator for a binding.'
-          : 'A team server follows the repositories of its configuration. Ask an administrator to add yours.'}
+        A team server follows the repositories of its configuration. Ask an administrator to add yours.
       </p>
     ) : (
       <>

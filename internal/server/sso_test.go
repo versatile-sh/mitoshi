@@ -22,6 +22,9 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -153,7 +156,7 @@ type ssoFixture struct {
 	hub      *fakeHub
 	srv      *Server
 	h        http.Handler
-	policy   *Policy
+	policy   *rbac.Policy
 	now      time.Time
 	mu       sync.Mutex
 	readable map[string]bool
@@ -230,7 +233,7 @@ func newSSOFixtureWith(t *testing.T, policyJSON string) *ssoFixture {
 	}))
 	t.Cleanup(f.gh.Close)
 	var err error
-	if f.policy, err = ParsePolicy(strings.NewReader(policyJSON)); err != nil {
+	if f.policy, err = rbac.ParsePolicy(strings.NewReader(policyJSON)); err != nil {
 		t.Fatal(err)
 	}
 	now := func() time.Time { return f.now }
@@ -238,10 +241,10 @@ func newSSOFixtureWith(t *testing.T, policyJSON string) *ssoFixture {
 		Key: testKey, ClientID: "cid", ClientSecret: "csecret", PublicURL: ssoPublicURL, WebBase: f.gh.URL,
 		Secure: true, Now: now, StaticLinks: f.policy.Links,
 		NewClient: func(token string) core.RepoReader { return ghClient{f: f, token: token} },
-		IDP: idpAdapter{&IDP{
+		IDP: &oidc.IDP{
 			Issuer: f.idp.URL, ClientID: ssoClientID, ClientSecret: ssoClientSecret, PublicURL: ssoPublicURL,
 			GroupsClaim: "groups", Scopes: []string{"openid", "email", "profile"}, Now: now,
-		}},
+		},
 	}
 	f.store, err = store.Open("memory")
 	if err != nil {
@@ -249,7 +252,7 @@ func newSSOFixtureWith(t *testing.T, policyJSON string) *ssoFixture {
 	}
 	f.hub = newFakeHub()
 	f.srv = newTestServer(t, f.hub, f.store, Options{
-		Mode: core.ModeServer, Auth: f.auth, Authz: &PolicyAuthorizer{Auth: f.auth, Policy: f.policy}, Policy: f.policy,
+		Mode: core.ModeServer, Auth: f.auth, Authz: &guard.PolicyAuthorizer{Auth: f.auth, Policy: f.policy}, Policy: f.policy,
 		Repos: []string{"o/*"}, SecureCookies: true, SCIMToken: ssoScimToken,
 	})
 	f.h = f.srv.Handler()

@@ -12,6 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -185,7 +186,7 @@ func TestPreferencesChangesAreAuditedWithoutTheirContent(t *testing.T) {
 func TestPreferencesIgnoreCategoriesStoredByOlderVersions(t *testing.T) {
 	t.Parallel()
 	old := `{"org":"o","favourites":["o/web"],"categories":[{"id":"c1","org":"o","name":"Web","icon":"globe","repos":["o/web"]}],"updated_at":"2026-12-18T10:00:00Z"}`
-	st := &prefsStore{fakeStore: &fakeStore{}, docs: map[string][]byte{localUserKey: []byte(old)}}
+	st := &prefsStore{fakeStore: &fakeStore{}, docs: map[string][]byte{settingsapi.LocalUserKey: []byte(old)}}
 	s := New(Deps{Hub: newFakeHub(), UI: testUI, Store: st}, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}})
 	rec := do(s.Handler(), http.MethodGet, preferencesURL, nil)
 	p := preferencesOf(t, rec)

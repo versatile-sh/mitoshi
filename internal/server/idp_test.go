@@ -14,12 +14,13 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 )
 
-func newIDPUnderTest(t *testing.T, groupsClaim string) (*IDP, *idpServer) {
+func newIDPUnderTest(t *testing.T, groupsClaim string) (*oidc.IDP, *idpServer) {
 	t.Helper()
 	srv := newIDPServer(t)
-	p := &IDP{
+	p := &oidc.IDP{
 		Issuer: srv.URL, ClientID: ssoClientID, ClientSecret: ssoClientSecret, PublicURL: ssoPublicURL,
 		GroupsClaim: groupsClaim, Scopes: []string{"openid"}, Now: func() time.Time { return oidcNow },
 	}
@@ -141,13 +142,13 @@ func TestGroupsClaimIsConfigurable(t *testing.T) {
 	if len(id.Groups) != 0 {
 		t.Fatalf("the default groups claim must be ignored when another is configured: %v", id.Groups)
 	}
-	huge := make([]string, maxGroups+50)
+	huge := make([]string, oidc.MaxGroups+50)
 	for i := range huge {
 		huge[i] = "g"
 	}
 	id, _ = p.VerifyIDToken(context.Background(), srv.sign(with(baseIDClaims(srv.URL), "roles", huge), "rsa"), "n-1")
-	if len(id.Groups) != maxGroups {
-		t.Fatalf("groups = %d, want capped at %d", len(id.Groups), maxGroups)
+	if len(id.Groups) != oidc.MaxGroups {
+		t.Fatalf("groups = %d, want capped at %d", len(id.Groups), oidc.MaxGroups)
 	}
 }
 
@@ -161,7 +162,7 @@ func TestDiscoveryMustMatchIssuerAndScheme(t *testing.T) {
 		})
 	}))
 	t.Cleanup(ts.Close)
-	p := &IDP{Issuer: ts.URL, ClientID: "c", PublicURL: ssoPublicURL, Scopes: []string{"openid"}}
+	p := &oidc.IDP{Issuer: ts.URL, ClientID: "c", PublicURL: ssoPublicURL, Scopes: []string{"openid"}}
 	issuerInDoc, tokenEndpoint = "https://other.example", ts.URL+"/t"
 	if _, err := p.AuthorizeURL(context.Background(), "s", "n", "v"); err == nil {
 		t.Fatal("discovery with a different issuer accepted")

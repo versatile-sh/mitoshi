@@ -14,6 +14,8 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
+	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 )
 
 func TestMethodNotAllowedIsProblemJSON(t *testing.T) {
@@ -54,7 +56,7 @@ func TestSettingsPatchOversizeIs413(t *testing.T) {
 	t.Parallel()
 	fk := &liveFake{}
 	s, _ := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: core.ModeLocal})
-	big := `{"general":{"repos":{"add":["` + strings.Repeat("a", maxSettingsBody) + `"]}}}`
+	big := `{"general":{"repos":{"add":["` + strings.Repeat("a", settingsapi.MaxSettingsBody) + `"]}}}`
 	rec := send(s.Handler(), http.MethodPatch, "/api/settings", big)
 	if rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
@@ -66,7 +68,7 @@ func TestSettingsPatchCapsRepositoriesPerChange(t *testing.T) {
 	fk := &liveFake{}
 	s, _ := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: core.ModeLocal})
 	var add []string
-	for i := 0; i <= maxReposPerPatch; i++ {
+	for i := 0; i <= settingsapi.MaxReposPerPatch; i++ {
 		add = append(add, fmt.Sprintf("%q", fmt.Sprintf("o/r%d", i)))
 	}
 	rec := send(s.Handler(), http.MethodPatch, "/api/settings", `{"general":{"repos":{"add":[`+strings.Join(add, ",")+`]}}}`)
@@ -94,7 +96,7 @@ func TestRotateIngestTokenSerializesPublishAndMemory(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if !s.rotateIngestToken(publish) {
+			if !s.guard.RotateIngestToken(publish) {
 				t.Error("rotation failed")
 			}
 		}()
@@ -102,19 +104,19 @@ func TestRotateIngestTokenSerializesPublishAndMemory(t *testing.T) {
 	wg.Wait()
 	mu.Lock()
 	defer mu.Unlock()
-	if s.ingestToken() != last {
-		t.Errorf("memory token %q differs from published %q", s.ingestToken(), last)
+	if s.guard.IngestToken() != last {
+		t.Errorf("memory token %q differs from published %q", s.guard.IngestToken(), last)
 	}
 }
 
 func TestRotateIngestTokenKeepsOldOnPublishFailure(t *testing.T) {
 	t.Parallel()
 	s := newTestServer(t, newFakeHub(), nil, Options{IngestToken: "old"})
-	if s.rotateIngestToken(func(string) (string, error) { return "", errors.New("disk") }) {
+	if s.guard.RotateIngestToken(func(string) (string, error) { return "", errors.New("disk") }) {
 		t.Fatal("rotation reported success")
 	}
-	if s.ingestToken() != "old" {
-		t.Errorf("token = %q", s.ingestToken())
+	if s.guard.IngestToken() != "old" {
+		t.Errorf("token = %q", s.guard.IngestToken())
 	}
 }
 
@@ -152,9 +154,9 @@ func TestRepoMetaDoesNotCacheFailures(t *testing.T) {
 
 func TestCleanFieldKeepsValidUTF8(t *testing.T) {
 	t.Parallel()
-	in := strings.Repeat("é", maxMCPField)
-	out := cleanField(in)
-	if !utf8.ValidString(out) || len(out) > maxMCPField {
+	in := strings.Repeat("é", mcpapi.MaxField)
+	out := mcpapi.CleanField(in)
+	if !utf8.ValidString(out) || len(out) > mcpapi.MaxField {
 		t.Errorf("len = %d valid = %v", len(out), utf8.ValidString(out))
 	}
 }

@@ -21,6 +21,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
 	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
+	"github.com/versatile-sh/mitoshi/internal/server/platformrt"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -70,7 +72,7 @@ func (m *memIndex) SearchLogs(_ context.Context, q logs.Query, fn func(model.Log
 	return nil
 }
 
-func platformFor(t *testing.T, mode logs.Mode) (*PlatformRuntime, *memIndex) {
+func platformFor(t *testing.T, mode logs.Mode) (*platformrt.Runtime, *memIndex) {
 	t.Helper()
 	blobs, err := file.New(t.TempDir())
 	if err != nil {
@@ -78,9 +80,9 @@ func platformFor(t *testing.T, mode logs.Mode) (*PlatformRuntime, *memIndex) {
 	}
 	idx := newMemIndex()
 	svc := &logs.Service{Blobs: blobs, Index: idx, Mode: mode}
-	return &PlatformRuntime{
-		Blobs: blobs, Logs: svc, log: slog.New(slog.NewJSONHandler(io.Discard, nil)),
-		tasks: make(chan func(context.Context), workerBacklog),
+	return &platformrt.Runtime{
+		Blobs: blobs, Logs: svc, Log: slog.New(slog.NewJSONHandler(io.Discard, nil)),
+		Tasks: make(chan func(context.Context), platformrt.WorkerBacklog),
 	}, idx
 }
 
@@ -121,15 +123,15 @@ func TestRunLogsFromTheSourceAreStoredLater(t *testing.T) {
 	if rec := do(h, http.MethodGet, "/api/run/logs?repo=o/r&id=1&job=10", nil); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	if len(plat.tasks) != 1 {
-		t.Fatalf("%d background tasks queued, want 1", len(plat.tasks))
+	if len(plat.Tasks) != 1 {
+		t.Fatalf("%d background tasks queued, want 1", len(plat.Tasks))
 	}
-	(<-plat.tasks)(context.Background())
+	(<-plat.Tasks)(context.Background())
 	if _, ok := idx.recs[10]; !ok {
 		t.Fatal("the fetched log was not stored")
 	}
-	if rec := do(h, http.MethodGet, "/api/run/logs?repo=o/r&id=1&job=12", nil); rec.Code != http.StatusOK || len(plat.tasks) != 0 {
-		t.Fatalf("a passing job under the failed mode queued work: status %d, tasks %d", rec.Code, len(plat.tasks))
+	if rec := do(h, http.MethodGet, "/api/run/logs?repo=o/r&id=1&job=12", nil); rec.Code != http.StatusOK || len(plat.Tasks) != 0 {
+		t.Fatalf("a passing job under the failed mode queued work: status %d, tasks %d", rec.Code, len(plat.Tasks))
 	}
 }
 
@@ -250,7 +252,7 @@ func TestPresignBlobOnlyAboveTheProxyLimitAndWritesAnAuditRow(t *testing.T) {
 	hub := newFakeHub()
 	srv := newTestServer(t, hub, st, Options{})
 	signer := &presignStore{url: "https://s3.example/"}
-	srv.deps.Platform = &PlatformRuntime{Blobs: signer, Presign: PresignSettings{TTL: 2 * time.Minute, ProxyMaxBytes: 100}}
+	srv.deps.Platform = &platformrt.Runtime{Blobs: signer, Presign: platformrt.PresignSettings{TTL: 2 * time.Minute, ProxyMaxBytes: 100}}
 	srv.resyncAPI()
 	ctx := context.Background()
 	if _, ok := srv.PresignBlob(ctx, "ana", "o/r", "t/o/logs/aa", 100, blob.PresignOptions{}); ok {
@@ -283,24 +285,24 @@ func TestCompletedRunsQueueSealingAndLogStorage(t *testing.T) {
 	t.Parallel()
 	plat, _ := platformFor(t, logs.ModeFailed)
 	sealer := &countingSealer{}
-	plat.sealer = sealer
-	plat.source = func(string) (diagSource, bool) { return newDiagFake(), true }
+	plat.Sealer = sealer
+	plat.Source = func(string) (sources.DiagSource, bool) { return newDiagFake(), true }
 	var base int
 	chained := plat.Completed(func(model.RunView) { base++ })
 	chained(diagView("o/r"))
 	if base != 1 {
 		t.Fatal("the base callback did not run")
 	}
-	if len(plat.tasks) != 2 {
-		t.Fatalf("%d tasks queued, want 1 seal and 1 failed-job log", len(plat.tasks))
+	if len(plat.Tasks) != 2 {
+		t.Fatalf("%d tasks queued, want 1 seal and 1 failed-job log", len(plat.Tasks))
 	}
-	for len(plat.tasks) > 0 {
-		(<-plat.tasks)(context.Background())
+	for len(plat.Tasks) > 0 {
+		(<-plat.Tasks)(context.Background())
 	}
-	if sealer.runs != 1 || plat.sealed.Load() != 1 {
-		t.Fatalf("sealed runs = %d, counted %d", sealer.runs, plat.sealed.Load())
+	if sealer.runs != 1 || plat.Sealed.Load() != 1 {
+		t.Fatalf("sealed runs = %d, counted %d", sealer.runs, plat.Sealed.Load())
 	}
-	var nilPlat *PlatformRuntime
+	var nilPlat *platformrt.Runtime
 	if got := nilPlat.Completed(nil); got != nil {
 		t.Fatal("a nil runtime must return the base callback")
 	}
@@ -319,18 +321,18 @@ func (c *countingSealer) SealIdle(context.Context, time.Time, time.Duration) (in
 
 func TestWriteMetricsListsTheBlobAndSealCounters(t *testing.T) {
 	t.Parallel()
-	plat := &PlatformRuntime{Counters: blob.NewCounters()}
+	plat := &platformrt.Runtime{Counters: blob.NewCounters()}
 	plat.Counters.Op("put", blob.ResultOK)
-	plat.sealed.Add(3)
+	plat.Sealed.Add(3)
 	var b bytes.Buffer
-	plat.writeMetrics(&b)
+	plat.WriteMetrics(&b)
 	for _, want := range []string{`mitoshi_blob_ops_total{op="put",result="ok"} 1`, "mitoshi_samples_sealed_total 3", "mitoshi_blob_bytes_total"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("metrics lack %q:\n%s", want, b.String())
 		}
 	}
-	var none *PlatformRuntime
-	none.writeMetrics(&b)
+	var none *platformrt.Runtime
+	none.WriteMetrics(&b)
 }
 
 type fakeQueue struct {
@@ -368,19 +370,19 @@ func TestCompletedRunsGoThroughTheQueueWhenItIsOn(t *testing.T) {
 	plat, idx := platformFor(t, logs.ModeFailed)
 	q := newFakeQueue()
 	plat.Queue = q
-	plat.sealer = &countingSealer{}
-	plat.source = func(string) (diagSource, bool) { return newDiagFake(), true }
-	if err := plat.registerHandlers(); err != nil {
+	plat.Sealer = &countingSealer{}
+	plat.Source = func(string) (sources.DiagSource, bool) { return newDiagFake(), true }
+	if err := plat.RegisterHandlers(); err != nil {
 		t.Fatal(err)
 	}
-	for _, kind := range []string{kindSealRun, kindSealIdle, kindFetchLog, kindSweepBlobs} {
+	for _, kind := range []string{platformrt.KindSealRun, platformrt.KindSealIdle, platformrt.KindFetchLog, platformrt.KindSweepBlobs} {
 		if q.handlers[kind] == nil {
 			t.Errorf("no handler for %s", kind)
 		}
 	}
 	plat.Completed(nil)(diagView("o/r"))
-	if len(plat.tasks) != 0 {
-		t.Fatalf("%d in-process tasks queued although the queue is on", len(plat.tasks))
+	if len(plat.Tasks) != 0 {
+		t.Fatalf("%d in-process tasks queued although the queue is on", len(plat.Tasks))
 	}
 	if len(q.specs) != 2 {
 		t.Fatalf("%d jobs enqueued, want a seal and a log fetch: %+v", len(q.specs), q.specs)
@@ -398,7 +400,7 @@ func TestCompletedRunsGoThroughTheQueueWhenItIsOn(t *testing.T) {
 	if _, ok := idx.recs[10]; !ok {
 		t.Fatal("the log fetch job did not store the failed job's log")
 	}
-	if plat.sealer.(*countingSealer).runs != 1 {
+	if plat.Sealer.(*countingSealer).runs != 1 {
 		t.Fatal("the seal job did not seal the run")
 	}
 }
@@ -409,10 +411,10 @@ func TestQueueRefusalFallsBackToTheInProcessWorker(t *testing.T) {
 	q := newFakeQueue()
 	q.full = true
 	plat.Queue = q
-	plat.sealer = &countingSealer{}
+	plat.Sealer = &countingSealer{}
 	plat.Completed(nil)(diagView("o/r"))
-	if len(plat.tasks) != 2 {
-		t.Fatalf("%d in-process tasks, want 2 after the queue refused", len(plat.tasks))
+	if len(plat.Tasks) != 2 {
+		t.Fatalf("%d in-process tasks, want 2 after the queue refused", len(plat.Tasks))
 	}
 }
 
@@ -421,13 +423,13 @@ func TestFetchJobRetriesWhenTheLogIsNotReady(t *testing.T) {
 	plat, _ := platformFor(t, logs.ModeFailed)
 	fake := newDiagFake()
 	fake.logErr = map[int64]error{10: model.ErrLogNotReady}
-	plat.source = func(string) (diagSource, bool) { return fake, true }
+	plat.Source = func(string) (sources.DiagSource, bool) { return fake, true }
 	run := diagView("o/r").Run
-	if err := plat.fetchOnce(context.Background(), run, run.Jobs[0]); !errors.Is(err, model.ErrLogNotReady) {
+	if err := plat.FetchOnce(context.Background(), run, run.Jobs[0]); !errors.Is(err, model.ErrLogNotReady) {
 		t.Fatalf("fetchOnce = %v, want the retryable error so the queue backs off", err)
 	}
 	fake.logErr[10] = model.ErrLogGone
-	if err := plat.fetchOnce(context.Background(), run, run.Jobs[0]); err != nil {
+	if err := plat.FetchOnce(context.Background(), run, run.Jobs[0]); err != nil {
 		t.Fatalf("a log that is gone must end the job quietly: %v", err)
 	}
 }

@@ -13,9 +13,11 @@ import (
 	aipolicy "github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/fake"
+	"github.com/versatile-sh/mitoshi/internal/server/aiapi"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 type sseEvent struct {
@@ -65,7 +67,7 @@ type assistantFixture struct {
 
 func newAssistantFixture(t *testing.T, role string, turns ...fake.Turn) *assistantFixture {
 	t.Helper()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: role}}, "o/web")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: role}}, "o/web")
 	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	a := &assistantFixture{bindingFixture: f, cookie: login(t, f.authFixture, f.h), chats: conv.NewMemory(), prov: fake.New("anthropic", turns...)}
@@ -121,7 +123,7 @@ func TestAssistantStreamsATurnWithOneToolCall(t *testing.T) {
 			t.Errorf("events %s lack %s", names, want)
 		}
 	}
-	if evs[0].name != "start" || evs[0].data["schema"] != chatSchema {
+	if evs[0].name != "start" || evs[0].data["schema"] != aiapi.ChatSchema {
 		t.Errorf("start = %+v", evs[0])
 	}
 	for _, e := range evs {
@@ -244,20 +246,20 @@ func TestAssistantRateLimitsAndCapsActiveTurns(t *testing.T) {
 
 func TestAssistantOversizedResultTravelsAsARef(t *testing.T) {
 	t.Parallel()
-	ev := agentEvent("list_runs", strings.Repeat("x", chatInlineMax+1))
-	out := chatResult(ev, json.RawMessage(`{"repo":"o/web","limit":5}`))
+	ev := agentEvent("list_runs", strings.Repeat("x", aiapi.ChatInlineMax+1))
+	out := aiapi.ChatResult(ev, json.RawMessage(`{"repo":"o/web","limit":5}`))
 	if out.Data != nil || out.Ref == nil || out.Ref.Path != "/api/runs" || out.Ref.Query["repo"] != "o/web" || out.Ref.Query["limit"] != "5" {
 		t.Errorf("result = %+v", out)
 	}
-	small := chatResult(agentEvent("list_runs", `{"a":1}`), nil)
+	small := aiapi.ChatResult(agentEvent("list_runs", `{"a":1}`), nil)
 	if string(small.Data) != `{"a":1}` || small.Ref != nil {
 		t.Errorf("small result = %+v", small)
 	}
-	unknown := chatResult(agentEvent("compare_runs", strings.Repeat("x", chatInlineMax+1)), nil)
+	unknown := aiapi.ChatResult(agentEvent("compare_runs", strings.Repeat("x", aiapi.ChatInlineMax+1)), nil)
 	if !unknown.Omitted {
 		t.Errorf("unmapped oversized result = %+v", unknown)
 	}
-	run := refFor("get_diagnosis", json.RawMessage(`{"url":"https://github.com/o/web/actions/runs/12/attempts/2"}`))
+	run := aiapi.RefFor("get_diagnosis", json.RawMessage(`{"url":"https://github.com/o/web/actions/runs/12/attempts/2"}`))
 	if run == nil || run.Path != "/api/run/diagnosis" || run.Query["id"] != "12" || run.Query["attempt"] != "2" || run.Query["repo"] != "o/web" {
 		t.Errorf("run ref = %+v", run)
 	}
@@ -305,10 +307,10 @@ func TestChatEventsHaveAPinnedJSONShape(t *testing.T) {
 	cases := map[string]any{
 		"delta":       map[string]string{"delta": "hi"},
 		"tool_call":   map[string]any{"call_id": "c1", "tool": "list_runs", "input": json.RawMessage(`{"repo":"o/web"}`)},
-		"tool_result": chatToolResult{CallID: "c1", Tool: "list_runs", Kind: "run_summary", Data: json.RawMessage(`{"runs":[]}`)},
-		"tool_error":  chatToolResult{CallID: "c2", Tool: "list_runs", Error: "not_found"},
-		"tool_ref":    chatToolResult{CallID: "c3", Tool: "get_trend", Kind: "trend_series", Ref: &chatRef{Path: "/api/trends", Query: map[string]string{"repo": "o/web"}}},
-		"usage":       usageView(agentUsage()),
+		"tool_result": aiapi.ChatToolResult{CallID: "c1", Tool: "list_runs", Kind: "run_summary", Data: json.RawMessage(`{"runs":[]}`)},
+		"tool_error":  aiapi.ChatToolResult{CallID: "c2", Tool: "list_runs", Error: "not_found"},
+		"tool_ref":    aiapi.ChatToolResult{CallID: "c3", Tool: "get_trend", Kind: "trend_series", Ref: &aiapi.ChatRef{Path: "/api/trends", Query: map[string]string{"repo": "o/web"}}},
+		"usage":       aiapi.UsageView(agentUsage()),
 	}
 	want := map[string]string{
 		"delta":       `{"delta":"hi"}`,

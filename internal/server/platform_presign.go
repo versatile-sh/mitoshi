@@ -16,7 +16,7 @@ func (s *Server) PresignBlob(ctx context.Context, actor, repo, key string, size 
 	if p == nil || p.Blobs == nil || size <= p.Presign.ProxyMaxBytes {
 		return "", false
 	}
-	if err := s.auditErr(ctx, actor, auditBlobPresign, repo, fmt.Sprintf("key=%s ttl_s=%d size=%d", key, int(p.Presign.TTL.Seconds()), size)); err != nil {
+	if err := s.auditW.Err(ctx, actor, auditBlobPresign, repo, fmt.Sprintf("key=%s ttl_s=%d size=%d", key, int(p.Presign.TTL.Seconds()), size)); err != nil {
 		return "", false
 	}
 	u, err := p.Blobs.Presign(ctx, key, p.Presign.TTL, opt)
