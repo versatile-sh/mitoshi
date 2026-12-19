@@ -1,6 +1,10 @@
+import { Suspense, type ReactNode } from 'react'
+import { useConfig } from '../../app/config'
 import { go } from '../../app/navigate'
-import { href, type SettingsTab } from '../../app/route'
-import { Cell, ErrorState, Page, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
+import { AccessPage, AuditPage, CompliancePage, IntegrationsPage, PolicyPage } from '../../app/pages'
+import { href, isSettingsSection, type SettingsSection, type SettingsTab } from '../../app/route'
+import { sessionOf } from '../../shell/session'
+import { Cell, ErrorState, NestedPages, Page, Skeleton, Tabs, tabIds } from '../../ui'
 import { useSettingsQuery } from './api'
 import { DataTab } from './DataTab'
 import { DetectorsTab } from './DetectorsTab'
@@ -8,16 +12,17 @@ import { DisplayTab } from './DisplayTab'
 import { GeneralTab } from './GeneralTab'
 import type { SettingsDoc } from './model'
 import { TokensTab } from './TokensTab'
+import { visibleSettingsTabs } from './tabs'
 import './settings.css'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
-const tabs: TabItem<SettingsTab>[] = [
-  { value: 'general', label: 'General' },
-  { value: 'detectors', label: 'Detectors' },
-  { value: 'display', label: 'Display' },
-  { value: 'data', label: 'Data' },
-  { value: 'tokens', label: 'Tokens & connection' },
-]
+const sections: Record<SettingsSection, (props: object) => ReactNode> = {
+  integrations: IntegrationsPage,
+  access: AccessPage,
+  audit: AuditPage,
+  policy: PolicyPage,
+  compliance: CompliancePage,
+}
 
 const panel = (tab: SettingsTab, doc: SettingsDoc) => {
   switch (tab) {
@@ -34,14 +39,56 @@ const panel = (tab: SettingsTab, doc: SettingsDoc) => {
   }
 }
 
-/** Settings of this server and this browser, one tab per concern; the page fits the viewport and each tab scrolls inside. */
-export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
+const Settings = ({ tab }: { tab: SettingsTab }) => {
   const { data, isLoading, isError, error, refetch } = useSettingsQuery()
+  if (isLoading)
+    return (
+      <Cell title="Loading">
+        <Skeleton lines={6} />
+      </Cell>
+    )
+  if (isError)
+    return (
+      <Cell title="Settings">
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      </Cell>
+    )
+  if (!data)
+    return (
+      <GuidedEmpty
+        title="Settings unavailable"
+        why="This server version does not expose its settings."
+        action={docsAction('CONFIG.md', 'Read the configuration reference')}
+      />
+    )
+  return panel(tab, data)
+}
+
+const Section = ({ page }: { page: SettingsSection }) => {
+  const Body = sections[page]
+  return (
+    <NestedPages value>
+      <Suspense
+        fallback={
+          <Cell title="Loading">
+            <Skeleton lines={6} />
+          </Cell>
+        }
+      >
+        <Body />
+      </Suspense>
+    </NestedPages>
+  )
+}
+
+/** Settings of this server and this browser, one tab per concern, with the integrations and the administration pages as tabs of their own; each tab scrolls inside the page. */
+export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
+  const { isAdmin } = sessionOf(useConfig())
   const ids = tabIds('settings', tab)
   return (
     <Page
       title="Settings"
-      subtitle="What this server follows, how it detects, and how this browser shows it."
+      subtitle="What this server follows, how it detects, who may use it, and how this browser shows it."
       width="wide"
       className="settings-page"
     >
@@ -49,29 +96,13 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
         label="Settings sections"
         base="settings"
         value={tab}
-        tabs={tabs}
+        tabs={visibleSettingsTabs(isAdmin, tab).map(({ value, label }) => ({ value, label }))}
         onChange={(t) => {
           go(href({ name: 'settings', tab: t }))
         }}
       />
       <div className="st-panel" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-        {isLoading ? (
-          <Cell title="Loading">
-            <Skeleton lines={6} />
-          </Cell>
-        ) : isError ? (
-          <Cell title="Settings">
-            <ErrorState error={error} onRetry={() => void refetch()} />
-          </Cell>
-        ) : data ? (
-          panel(tab, data)
-        ) : (
-          <GuidedEmpty
-            title="Settings unavailable"
-            why="This server version does not expose its settings."
-            action={docsAction('CONFIG.md', 'Read the configuration reference')}
-          />
-        )}
+        {isSettingsSection(tab) ? <Section page={tab} /> : <Settings tab={tab} />}
       </div>
     </Page>
   )

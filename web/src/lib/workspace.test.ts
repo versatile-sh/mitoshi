@@ -1,34 +1,25 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
-  ALL_LENS,
-  CATEGORIES_PER_ORG,
-  categoryIssue,
+  bodyOf,
   emptyPreferences,
   favouritesFirst,
+  favouritesOf,
   firstRepoOf,
   inOrg,
-  lensKey,
-  lensRepos,
+  isEmpty,
   orgsOf,
-  readLens,
   readPreferences,
-  removeCategory,
   resolveOrg,
-  settleLens,
+  scopeRepos,
   toggleFavourite,
-  upsertCategory,
-  type Category,
   type Preferences,
 } from './workspace'
 
 const repos = ['acme/web', 'acme/api', 'acme/docs', 'zed/lib', 'local/scratch']
 
-const web: Category = { id: 'c1', org: 'acme', name: 'Web', icon: 'globe', repos: ['acme/web', 'acme/docs'] }
-
 const prefs = (over: Partial<Preferences> = {}): Preferences => ({
   ...emptyPreferences(),
   org: 'acme',
-  categories: [web],
   ...over,
 })
 
@@ -68,77 +59,23 @@ describe('favourites', () => {
       'acme/api',
     ])
   })
+
+  it('are listed for one organization only', () => {
+    expect(favouritesOf(repos, prefs({ favourites: ['zed/lib', 'acme/docs'] }), 'acme')).toEqual([
+      'acme/docs',
+    ])
+  })
 })
 
-describe('lenses', () => {
+describe('scopes', () => {
   const p = prefs({ favourites: ['acme/docs', 'zed/lib'] })
 
   it('let the whole organization through, favourites first', () => {
-    expect(lensRepos(repos, ALL_LENS, p, 'acme')).toEqual(['acme/docs', 'acme/web', 'acme/api'])
+    expect(scopeRepos(repos, 'all', p, 'acme')).toEqual(['acme/docs', 'acme/web', 'acme/api'])
   })
 
   it('narrow to the favourites of the organization only', () => {
-    expect(lensRepos(repos, { kind: 'favourites' }, p, 'acme')).toEqual(['acme/docs'])
-  })
-
-  it('narrow to a category, favourites first', () => {
-    expect(lensRepos(repos, { kind: 'category', id: 'c1' }, p, 'acme')).toEqual(['acme/docs', 'acme/web'])
-  })
-
-  it('fall back to the organization when the category is gone', () => {
-    expect(lensRepos(repos, { kind: 'category', id: 'nope' }, p, 'acme')).toHaveLength(3)
-    expect(settleLens({ kind: 'category', id: 'nope' }, p, 'acme')).toEqual(ALL_LENS)
-    expect(settleLens({ kind: 'category', id: 'c1' }, p, 'zed')).toEqual(ALL_LENS)
-    expect(settleLens({ kind: 'category', id: 'c1' }, p, 'acme')).toEqual({ kind: 'category', id: 'c1' })
-  })
-
-  it('survive a round trip through storage', () => {
-    for (const l of [ALL_LENS, { kind: 'favourites' } as const, { kind: 'category', id: 'c1' } as const])
-      expect(readLens(lensKey(l))).toEqual(l)
-    expect(readLens('category:')).toEqual(ALL_LENS)
-    expect(readLens(null)).toEqual(ALL_LENS)
-  })
-})
-
-describe('categories', () => {
-  const draft = {
-    id: 'c2',
-    org: 'acme',
-    name: '  Core   platform ',
-    icon: 'cpu',
-    repos: ['acme/api', 'ACME/api', 'zed/lib'],
-  }
-
-  it('are named, within a size, uniquely inside their organization', () => {
-    expect(categoryIssue(prefs(), { ...draft, name: '   ' })).not.toBeNull()
-    expect(categoryIssue(prefs(), { ...draft, name: 'x'.repeat(41) })).not.toBeNull()
-    expect(categoryIssue(prefs(), { ...draft, name: 'web' })).not.toBeNull()
-    expect(categoryIssue(prefs(), { ...draft, id: 'c1', name: 'WEB' })).toBeNull()
-    expect(categoryIssue(prefs(), { ...draft, org: 'zed', name: 'Web' })).toBeNull()
-  })
-
-  it('stop at the limit of one organization', () => {
-    const many = prefs({
-      categories: Array.from({ length: CATEGORIES_PER_ORG }, (_, i) => ({
-        ...web,
-        id: `k${i}`,
-        name: `n${i}`,
-      })),
-    })
-    expect(categoryIssue(many, draft)).not.toBeNull()
-    expect(categoryIssue(many, { ...draft, id: 'k0', name: 'renamed' })).toBeNull()
-  })
-
-  it('are saved clean: trimmed name, only repositories of their organization, each once', () => {
-    const saved = upsertCategory(prefs(), draft).categories.find((c) => c.id === 'c2')
-    expect(saved).toEqual({ id: 'c2', org: 'acme', name: 'Core platform', icon: 'cpu', repos: ['acme/api'] })
-  })
-
-  it('are replaced in place when saved again, and removed by id', () => {
-    const renamed = upsertCategory(prefs(), { ...web, name: 'Frontend' })
-    expect(renamed.categories).toHaveLength(1)
-    expect(renamed.categories[0]?.name).toBe('Frontend')
-    expect(removeCategory(renamed, 'c1').categories).toEqual([])
+    expect(scopeRepos(repos, 'favourites', p, 'acme')).toEqual(['acme/docs'])
   })
 })
 
@@ -152,15 +89,19 @@ describe('reading a stored document', () => {
     const read = readPreferences({
       org: 'acme',
       favourites: ['acme/web', 3],
-      categories: [web, { id: 1 }, null],
       updated_at: '2026-12-18T10:00:00Z',
     })
-    expect(read).toEqual({
+    expect(read).toEqual({ org: 'acme', favourites: ['acme/web'], updated_at: '2026-12-18T10:00:00Z' })
+  })
+
+  it('reads a document an older version stored with categories as one without them', () => {
+    const read = readPreferences({
       org: 'acme',
       favourites: ['acme/web'],
-      categories: [web],
-      updated_at: '2026-12-18T10:00:00Z',
+      categories: [{ id: 'c1', org: 'acme', name: 'Web', icon: 'globe', repos: ['acme/web'] }],
     })
+    expect(read).toEqual({ org: 'acme', favourites: ['acme/web'] })
+    expect(read).not.toHaveProperty('categories')
   })
 
   it('drops a favourite that is not an owner and a name', () => {
@@ -169,9 +110,12 @@ describe('reading a stored document', () => {
     ])
   })
 
-  it('gives a category without an icon the folder', () => {
-    expect(readPreferences({ categories: [{ id: 'a', org: 'o', name: 'n' }] })?.categories[0]?.icon).toBe(
-      'folder',
-    )
+  it('sends the server only what it accepts', () => {
+    expect(bodyOf({ org: 'acme', favourites: ['acme/web'], updated_at: '2026-12-18T10:00:00Z' })).toEqual({
+      org: 'acme',
+      favourites: ['acme/web'],
+    })
+    expect(isEmpty(emptyPreferences())).toBe(true)
+    expect(isEmpty(prefs())).toBe(false)
   })
 })

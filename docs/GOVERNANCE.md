@@ -29,7 +29,7 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 | `settings.update` | changed fields, `before_digest`, `after_digest` |
 | `settings.ingest_token.rotate` | `outcome`, `before_digest`, `after_digest` (a truncated hash of each token, never the token) |
 | `settings.cache.clear` | `entries_before`, `entries_after` |
-| `preferences.update` | `favourites`, `categories` (counts), `before_digest`, `after_digest`; the target is `preferences` and the actor is the person, never the content |
+| `preferences.update` | `favourites` (count), `before_digest`, `after_digest`; the target is `preferences` and the actor is the person, never the content |
 | `access.bindings.replace` | `before`, `after` (counts), `before_digest`, `after_digest`, `persisted` |
 | `access.revoke`, `scim.deprovision` | sessions dropped |
 | `retention.sweep` | rows removed, outcome (actor `system`) |

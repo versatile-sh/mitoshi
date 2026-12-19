@@ -1,27 +1,23 @@
-import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { useAppSelector } from '../app/hooks'
 import { repoOf, useRoute } from '../app/route'
-import { openBrowser } from '../app/workspaceSlice'
 import { RepoMark } from '../features/fleet/RepoMark'
 import { Icon, Kbd, RepoName } from '../ui'
+import { useBrowserTrigger } from './browserOpener'
 
 const LABEL = 'Browse repositories'
 
-/** The sidebar's way into the repository browser; it shows the open repository and the shortcut. */
+/** The sidebar button that opens the repository browser from itself; it shows the open repository and the shortcut. */
 export const RepoSwitcher = ({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) => {
-  const dispatch = useAppDispatch()
   const remembered = useAppSelector((s) => s.ui.repo)
   const route = useRoute(remembered)
   const current = repoOf(route) ?? ''
+  const trigger = useBrowserTrigger('switcher', onNavigate)
   return (
     <button
       type="button"
       className="popover-trigger switcher-btn"
       aria-label={current ? `${LABEL}, open: ${current}` : LABEL}
-      aria-haspopup="dialog"
-      onClick={() => {
-        onNavigate?.()
-        dispatch(openBrowser())
-      }}
+      {...trigger}
     >
       {current ? (
         <RepoMark repo={current} />
@@ -30,12 +26,12 @@ export const RepoSwitcher = ({ expanded, onNavigate }: { expanded: boolean; onNa
           <Icon name="search" size={14} />
         </span>
       )}
-      {expanded ? (
-        <>
-          <span className="switcher-name">{current ? <RepoName repo={current} /> : LABEL}</span>
-          <Kbd>b</Kbd>
-        </>
-      ) : null}
+      <span className="switcher-name" aria-hidden={!expanded}>
+        {current ? <RepoName repo={current} /> : LABEL}
+      </span>
+      <span className="switcher-key" aria-hidden>
+        <Kbd>b</Kbd>
+      </span>
     </button>
   )
 }

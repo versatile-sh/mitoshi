@@ -7,8 +7,17 @@ const markOf = (org: string, size: 'sm' | 'md') => (
   <Avatar name={org} github={!sameOrg(org, LOCAL_ORG)} size={size} />
 )
 
-/** The organization the portal is working in; with more than one to see, a list to change it. */
-export const OrgSwitcher = () => {
+const Row = ({ org, expanded }: { org: string; expanded: boolean }) => (
+  <>
+    {markOf(org, 'md')}
+    <span className="switcher-name" aria-hidden={!expanded}>
+      {orgLabel(org)}
+    </span>
+  </>
+)
+
+/** The organization the portal is working in, at the top of the sidebar; with more than one to see, a list to change it. */
+export const OrgSwitcher = ({ expanded }: { expanded: boolean }) => {
   const orgs = useOrgs()
   const org = useActiveOrg()
   const all = useAllRepos()
@@ -26,21 +35,23 @@ export const OrgSwitcher = () => {
   if (org === '') return null
   if (orgs.length < 2)
     return (
-      <span className="rail-org" role="img" aria-label={`Organization ${orgLabel(org)}`}>
-        {markOf(org, 'md')}
-      </span>
+      <div
+        className="popover-trigger switcher-btn org-static"
+        role="img"
+        aria-label={`Organization ${orgLabel(org)}`}
+      >
+        <Row org={org} expanded={expanded} />
+      </div>
     )
   return (
     <Picker
       label="Switch organization"
-      tipPlacement="right"
-      triggerClassName="rail-org"
+      triggerClassName="switcher-btn org-btn"
       options={options}
       value={org}
       onSelect={switchOrg}
-      placement="right"
-      caret={false}
-      trigger={markOf(org, 'md')}
+      placement={expanded ? 'start' : 'right'}
+      trigger={<Row org={org} expanded={expanded} />}
     />
   )
 }

@@ -55,17 +55,15 @@ A finding states what happened and what it is compared with. Examples: the slowe
 | **Logs explorer** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
 | **Trends** | Median duration by workflow, failure rate by day, and duration of a repository over the time range |
 
-## Alerting and administration
+## Alerting and Settings
 
 | Page | What it shows |
 |---|---|
 | **Rules** | The detector rules and thresholds in effect (read only; edit `mitoshi.yaml`) |
 | **Notification sinks** | Configured sinks with the host of each URL only (read only) |
-| **Access** | The roles and policy: who may read which repository (administrators, team server) |
-| **Audit log** | Who read what and who signed in (administrators, team server) |
-| **Settings** | Thresholds, rules, outputs and dashboard panels, read only |
+| **Settings** | One tab per concern: General, Detectors, Display, Data, Tokens and connection, and Integrations (the MCP server and its clients, the GitHub App and webhook, notification sinks). Administrators of a team server also get Access, Audit log, Policy and Compliance as tabs |
 
-Access and Audit appear only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
+Settings tabs have their own addresses, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right tab and keep their query. The Access, Audit log, Policy and Compliance tabs appear only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
 
 ## Live behaviour
 

@@ -68,6 +68,21 @@ describe('buildItems', () => {
     expect(ids(ctx())).not.toContain('page:audit')
     expect(ids(ctx({ isAdmin: true }))).toContain('page:audit')
   })
+  it('opens Integrations and the administration pages as tabs of Settings', () => {
+    const hashes: string[] = []
+    const go = (hash: string) => hashes.push(hash)
+    const items = buildItems(ctx({ isAdmin: true }), { ...handlers, go })
+    for (const id of ['page:integrations', 'page:access', 'page:audit', 'page:policy', 'page:compliance'])
+      items.find((i) => i.id === id)?.onSelect()
+    expect(hashes).toEqual([
+      '#/settings/integrations',
+      '#/settings/access',
+      '#/settings/audit',
+      '#/settings/policy',
+      '#/settings/compliance',
+    ])
+    expect(ids(ctx())).toContain('page:integrations')
+  })
   it('offers copy analysis only when a run is open', () => {
     expect(buildItems(ctx(), handlers).some((i) => i.id === 'act:copy')).toBe(false)
     expect(buildItems(ctx({ hasAnalysis: true }), handlers).some((i) => i.id === 'act:copy')).toBe(true)

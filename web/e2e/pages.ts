@@ -53,11 +53,11 @@ export const pages: PageCase[] = [
     hash: '#/settings',
     prepare: clickTab(t),
   })),
-  { id: 'integrations', hash: '#/integrations' },
-  { id: 'access', hash: '#/admin/access' },
-  { id: 'audit', hash: '#/admin/audit' },
-  { id: 'policy', hash: '#/admin/policy' },
-  { id: 'compliance', hash: '#/admin/compliance' },
+  { id: 'integrations', hash: '#/settings/integrations' },
+  { id: 'access', hash: '#/settings/access' },
+  { id: 'audit', hash: '#/settings/audit' },
+  { id: 'policy', hash: '#/settings/policy' },
+  { id: 'compliance', hash: '#/settings/compliance' },
   { id: 'login', hash: '#/login' },
   { id: 'login-error', hash: '#/login?error=denied' },
 ]
@@ -108,15 +108,6 @@ export const states: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/pipelines
           .first()
           .click()
         await page.getByRole('combobox', { name: 'Browse repositories' }).waitFor()
-      },
-    },
-    {
-      id: `${tag}-category-editor`,
-      hash,
-      skipNarrow: true,
-      setup: async (page: Page) => {
-        await page.getByRole('button', { name: 'New category' }).first().click()
-        await page.getByRole('dialog', { name: 'New category' }).waitFor()
       },
     },
     {

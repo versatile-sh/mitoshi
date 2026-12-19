@@ -1,8 +1,9 @@
 import { href } from '../app/route'
 import { ranges, rangeLabel, type Range } from '../app/range'
 import { orgLabel, sameOrg } from '../lib/workspace'
+import { settingsSectionInfos } from '../features/settings/tabs'
 import type { PaletteItem } from '../ui'
-import { navRoute, settingsItem, visibleSections } from './nav'
+import { allNavItems, navRoute } from './nav'
 
 export type PaletteContext = {
   repos: string[]
@@ -57,16 +58,26 @@ export const numericTarget = (query: string): number | null => {
 }
 
 export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem[] => {
-  const pages: PaletteItem[] = [...visibleSections(ctx.isAdmin).flatMap((s) => s.items), settingsItem].map(
-    (i) => ({
+  const pages: PaletteItem[] = [
+    ...allNavItems.map((i) => ({
       id: `page:${i.id}`,
       group: 'Pages',
       label: i.label,
       detail: i.description,
       icon: i.icon,
       onSelect: () => h.go(href(navRoute(i.id, ctx.repo))),
-    }),
-  )
+    })),
+    ...settingsSectionInfos
+      .filter((p) => !p.admin || ctx.isAdmin)
+      .map((p) => ({
+        id: `page:${p.value}`,
+        group: 'Pages',
+        label: p.label,
+        detail: p.description,
+        icon: p.icon,
+        onSelect: () => h.go(href({ name: 'settings', tab: p.value })),
+      })),
+  ]
   const repos: PaletteItem[] = ctx.repos.flatMap((r) => [
     {
       id: `repo:${r}`,

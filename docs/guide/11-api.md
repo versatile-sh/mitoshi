@@ -27,7 +27,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/graph` | Jobs and `needs:` edges for the canvas |
 | `GET /api/trends` | Duration points per run, oldest first |
 | `GET /api/overview` | Repository cards and a summary; `org=` keeps one organization |
-| `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization, favourites and categories |
+| `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization and favourites |
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
 | `GET /api/stream` | Server-Sent Events: run lists and run views as they change |
 | `POST /api/ingest` | Sampler push (NDJSON) |

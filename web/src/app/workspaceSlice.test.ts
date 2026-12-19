@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { emptyPreferences, type Preferences } from '../lib/workspace'
 import {
+  closeBrowser,
   hydrate,
   initialWorkspace,
-  removeCategory,
-  saveCategory,
+  openBrowser,
   selectFavourite,
-  setLens,
   setOrg,
   syncSaved,
   toggleFavourite,
@@ -36,11 +35,9 @@ describe('favourites', () => {
 })
 
 describe('organization', () => {
-  it('is remembered, and a new one starts from the whole organization', () => {
-    let s = reduce(start(), setLens({ kind: 'favourites' }))
-    s = reduce(s, setOrg('zed'))
+  it('is remembered and marks the document as changed', () => {
+    const s = reduce(start(), setOrg('zed'))
     expect(s.prefs.org).toBe('zed')
-    expect(s.lens).toEqual({ kind: 'all' })
     expect(s.dirty).toBe(true)
   })
 
@@ -52,25 +49,16 @@ describe('organization', () => {
   })
 })
 
-describe('categories', () => {
-  const input = { org: 'acme', name: 'Web', icon: 'globe', repos: ['acme/web'] }
-
-  it('get an identifier when they are new, and keep it when they are edited', () => {
-    let s = reduce(start(), saveCategory(input))
-    const id = s.prefs.categories[0]?.id ?? ''
-    expect(id).not.toBe('')
-    s = reduce(s, saveCategory({ ...input, id, name: 'Frontend' }))
-    expect(s.prefs.categories).toHaveLength(1)
-    expect(s.prefs.categories[0]?.name).toBe('Frontend')
+describe('repository browser', () => {
+  it('opens from the switcher unless told where it was opened from', () => {
+    expect(reduce(start(), openBrowser()).browserFrom).toBe('switcher')
+    expect(reduce(start(), openBrowser('more')).browserFrom).toBe('more')
   })
 
-  it('leave the lens when the category it shows is removed', () => {
-    let s = reduce(start(), saveCategory(input))
-    const id = s.prefs.categories[0]?.id ?? ''
-    s = reduce(s, setLens({ kind: 'category', id }))
-    s = reduce(s, removeCategory(id))
-    expect(s.prefs.categories).toEqual([])
-    expect(s.lens).toEqual({ kind: 'all' })
+  it('opens and closes', () => {
+    const open = reduce(start(), openBrowser())
+    expect(open.browserOpen).toBe(true)
+    expect(reduce(open, closeBrowser()).browserOpen).toBe(false)
   })
 })
 
