@@ -2,6 +2,7 @@ package intake
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -69,6 +70,7 @@ func (s *Handlers) Webhook(w http.ResponseWriter, r *http.Request) {
 	}
 	if !signatureShaped(r.Header.Get("X-Hub-Signature-256")) {
 		s.metrics.Webhook("bad_signature")
+		s.health.Mismatch("")
 		s.G.Denied(r, "anonymous", "webhook.denied", "", "reason=bad_signature")
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "bad signature")
 		return
@@ -87,6 +89,7 @@ func (s *Handlers) Webhook(w http.ResponseWriter, r *http.Request) {
 	}
 	if !github.VerifyWebhook(s.opt.WebhookSecret, body, r.Header.Get("X-Hub-Signature-256")) {
 		s.metrics.Webhook("bad_signature")
+		s.health.Mismatch(s.claimedRepo(body))
 		s.G.Denied(r, "anonymous", "webhook.denied", "", "reason=bad_signature")
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "bad signature")
 		return
@@ -99,6 +102,7 @@ func (s *Handlers) Webhook(w http.ResponseWriter, r *http.Request) {
 	}
 	event := r.Header.Get("X-GitHub-Event")
 	s.metrics.Webhook("accepted")
+	s.health.Accepted(s.claimedRepo(body))
 	httpx.WriteJSON(w, http.StatusAccepted, map[string]string{"status": "accepted"})
 	switch event {
 	case "member", "membership", "repository", "installation_repositories":
@@ -111,6 +115,18 @@ func (s *Handlers) Webhook(w http.ResponseWriter, r *http.Request) {
 	case "workflow_run", "workflow_job", "check_run", "push":
 		s.applyHook(context.WithoutCancel(r.Context()), event, body)
 	}
+}
+
+func (s *Handlers) claimedRepo(body []byte) string {
+	var p struct {
+		Repository struct {
+			FullName string `json:"full_name"`
+		} `json:"repository"`
+	}
+	if json.Unmarshal(body, &p) != nil || !s.repos.Allows(p.Repository.FullName) {
+		return ""
+	}
+	return p.Repository.FullName
 }
 
 func (s *Handlers) claimDelivery(ctx context.Context, id string) bool {
@@ -141,6 +157,7 @@ type HookApplier interface {
 func (s *Handlers) applyHook(ctx context.Context, event string, body []byte) {
 	h, ok := github.ParseHook(event, body, s.now())
 	if !ok || !s.repos.Allows(h.Repo) {
+		s.health.Rejected(s.claimedRepo(body))
 		return
 	}
 	if ap, ok := s.deps.Hub.(HookApplier); ok {

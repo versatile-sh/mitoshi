@@ -26,6 +26,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/governance"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/hookhealth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/intake"
 	"github.com/versatile-sh/mitoshi/internal/server/integrations"
@@ -101,6 +102,7 @@ type Server struct {
 	gate          *httpx.AccessGate
 	ui            *httpx.StaticHandler
 	metrics       *obs.Metrics
+	health        *hookhealth.Tracker
 	log           *slog.Logger
 	auditW        *auditlog.Writer
 	authH         *auth.Handlers
@@ -156,6 +158,7 @@ func New(deps Deps, opt Options) *Server {
 		repos:   httpx.NewAllowlist(allowedPatterns(opt)),
 		ui:      &httpx.StaticHandler{Fsys: deps.UI},
 		metrics: obs.NewMetrics(),
+		health:  hookhealth.New(deps.Now),
 		log:     deps.Logger,
 		now:     deps.Now,
 		cache:   memo.NewSet(deps.Now),
@@ -176,7 +179,7 @@ func New(deps Deps, opt Options) *Server {
 	if opt.OIDC != nil {
 		runs = opt.OIDC
 	}
-	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Metrics: s.metrics, Deliveries: deliveries, Cache: s.cache, Log: s.log, Now: s.now})
+	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Metrics: s.metrics, Deliveries: deliveries, Health: s.health, Cache: s.cache, Log: s.log, Now: s.now})
 	s.api = s.newAPI()
 	s.mcpLimiter, s.mcpStore = limiter, mcpStore
 	s.mcpH = s.newMCP()
