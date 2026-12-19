@@ -35,8 +35,6 @@ func readStart(path string) (time.Time, bool) {
 	return t, err == nil
 }
 
-// collectVTCRecords copies the vtc run records written since start (`.vtc/runs/<id>/run.json` under workspace) into <dest>/<id>/run.json and returns how many.
-// It takes regular files only, at most 16 records of at most vtcrun.MaxRecordBytes and 32 MiB in all, and never fails the job.
 func collectVTCRecords(workspace, dest string, start time.Time) int {
 	if workspace == "" {
 		return 0

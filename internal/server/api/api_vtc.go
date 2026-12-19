@@ -91,8 +91,8 @@ func (s *Handlers) vtcRecords(ctx context.Context, refs []scanRef) []model.VTCRu
 	return out
 }
 
-// TestTimings serves the vtc timing file built from the vtc run records of the last completed runs of one repository and branch: the median time of each package and test.
-// repo is required; branch limits the runs, step keeps one vtc task. Same permission as the runs list.
+// TestTimings serves the vtc timing file built from the vtc run records of the last completed runs of one repository (repo, required) and branch.
+// step keeps one vtc task; the permission is that of the runs list.
 func (s *Handlers) TestTimings(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return

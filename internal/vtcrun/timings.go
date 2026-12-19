@@ -32,8 +32,8 @@ type observed struct {
 	pass bool
 }
 
-// Timings renders the timing file vtc reads (schema 2, `--times .vtc/times.json`) from the units of vtc records: one sample per package or test,
-// the median of its measured runs. Cached units carry no time and are left out; step, when set, keeps the records of that task and names it in the file.
+// Timings renders the timing file vtc reads from the units of vtc records: the median measured time of each package and test, cached units left out.
+// step, when set, keeps the records of that task and names it in the file.
 func Timings(runs []model.VTCRun, step string) []byte {
 	seen := map[string][]observed{}
 	for _, r := range runs {
