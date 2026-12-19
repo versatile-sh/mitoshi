@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 const driverRows = 10
@@ -134,4 +136,12 @@ func BuildReport(lines []Line) Report {
 		rep.Drivers = append(rep.Drivers, d)
 	}
 	return rep
+}
+
+// Response is the answer of GET /api/cost: the report, the unit of its money fields, the version of the prices that made it and how many runs fed it.
+type Response struct {
+	Report
+	MicrosPerUnit int                 `json:"micros_per_unit"`
+	PricesVersion int                 `json:"prices_version"`
+	Coverage      model.StatsCoverage `json:"coverage"`
 }
