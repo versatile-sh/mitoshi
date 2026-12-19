@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -31,6 +32,7 @@ func DiagProblem(w http.ResponseWriter, r *http.Request, status int, code, title
 	p.Title = title
 	if retryAfter > 0 {
 		p.RetryAfterS = retryAfter
+		p.PausedUntil = time.Now().Add(time.Duration(retryAfter) * time.Second).UTC().Format(time.RFC3339)
 		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 	}
 	w.Header().Set("Content-Type", ProblemType)

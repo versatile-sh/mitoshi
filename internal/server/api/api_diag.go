@@ -89,7 +89,7 @@ func (s *Handlers) Logs(w http.ResponseWriter, r *http.Request) {
 		case err != nil:
 			s.log.WarnContext(r.Context(), "job log failed", "repo", repo, "job", job.ID, "err", err.Error())
 			if ra := s.retryAfter(err); ra > 0 {
-				httpx.DiagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "GitHub rate limit", "the GitHub API budget is exhausted", ra)
+				httpx.DiagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "GitHub rate limit", "GitHub's rate limit for this token is reached", ra)
 				return
 			}
 			httpx.DiagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
