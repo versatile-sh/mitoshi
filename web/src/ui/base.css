@@ -95,26 +95,9 @@ select {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
-*:hover {
+*:hover,
+*:focus-within {
   scrollbar-color: var(--scroll-thumb) transparent;
-}
-::-webkit-scrollbar {
-  inline-size: 8px;
-  block-size: 8px;
-}
-::-webkit-scrollbar-track,
-::-webkit-scrollbar-corner {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: var(--radius-round);
-}
-*:hover::-webkit-scrollbar-thumb {
-  background: var(--scroll-thumb);
-}
-::-webkit-scrollbar-button {
-  display: none;
 }
 .fade-end::after {
   content: '';
@@ -167,6 +150,7 @@ select {
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }

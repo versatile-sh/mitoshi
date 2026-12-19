@@ -37,10 +37,10 @@ describe('writeTimeRange', () => {
     expect(q.get('range')).toBe('7d')
     expect(q.has('demo')).toBe(true)
   })
-  it('leaves the query clean for the default preset', () => {
+  it('writes the default preset too, so a shared url means the same range for every reader', () => {
     const q = new URLSearchParams('?range=7d&from=a&to=b')
     writeTimeRange(q, { kind: 'preset', preset: DEFAULT_RANGE })
-    expect(q.toString()).toBe('')
+    expect(q.toString()).toBe(`range=${DEFAULT_RANGE}`)
   })
   it('writes a custom window', () => {
     const q = new URLSearchParams()

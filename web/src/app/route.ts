@@ -125,12 +125,12 @@ const tabAliases: Record<string, RepoTab> = {
   trends: 'trends',
 }
 
-export const parseRoute = (hash: string, fallbackRepo: string): Route => {
+const parseHash = (hash: string, fallbackRepo: string): Route => {
   const { path, query } = splitHash(hash)
   const parts = path.split('/').filter(Boolean).map(safeDecode)
   const head = parts[0] ?? ''
   if (head === 'run' && parts.length >= 4) {
-    const id = Number(parts[3])
+    const id = positive(parts[3] ?? null)
     const attempt = Number(parts[4] ?? 0)
     const job = positive(query.get('job'))
     const step = positive(query.get('step'))
@@ -140,12 +140,12 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
     const node = query.get('node')
     const open = names(query.getAll('open'))
     const shut = names(query.getAll('shut'))
-    if (Number.isSafeInteger(id)) {
+    if (id !== null) {
       const base = {
         name: 'run' as const,
         repo: `${parts[1]}/${parts[2]}`,
         id,
-        attempt: Number.isSafeInteger(attempt) ? attempt : 0,
+        attempt: Number.isSafeInteger(attempt) && attempt >= 0 ? attempt : 0,
       }
       return {
         ...base,
@@ -173,8 +173,8 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
   if (alias) return scoped(parts.length >= 3 ? `${parts[1]}/${parts[2]}` : fallbackRepo, alias)
   if (head === 'pr' && parts.length >= 4) {
-    const number = Number(parts[3])
-    if (Number.isSafeInteger(number)) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
+    const number = positive(parts[3] ?? null)
+    if (number !== null) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
   }
   if (head === 'login') {
     const error = query.get('error')
@@ -192,6 +192,16 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
   return own(pages, head) ?? { name: 'overview' }
 }
 
+let last: { hash: string; fallbackRepo: string; route: Route } | null = null
+
+/** Parses a location hash; repeated calls with the same input return the same object. */
+export const parseRoute = (hash: string, fallbackRepo: string): Route => {
+  if (last && last.hash === hash && last.fallbackRepo === fallbackRepo) return last.route
+  const route = parseHash(hash, fallbackRepo)
+  last = { hash, fallbackRepo, route }
+  return route
+}
+
 const focusQuery = (f: RunFocus): string => {
   const q = new URLSearchParams()
   if (f.tab) q.set('tab', f.tab)
@@ -204,6 +214,10 @@ const focusQuery = (f: RunFocus): string => {
   for (const g of f.shut ?? []) q.append('shut', g)
   const out = q.toString()
   return out ? `?${out}` : ''
+}
+
+const unreachable = (value: never): never => {
+  throw new Error(`unhandled link target ${JSON.stringify(value)}`)
 }
 
 const repoHref = (repo: string, tab: RepoTab, state?: PrFilter): string =>
@@ -242,7 +256,7 @@ export const href = (r: Route): string => {
     case 'login':
       return r.error ? `#/login?error=${encodeURIComponent(r.error)}` : '#/login'
     default:
-      return '#/'
+      return unreachable(r)
   }
 }
 

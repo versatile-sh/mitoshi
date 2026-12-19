@@ -28,9 +28,6 @@
   .tr-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tr-grid > .tr-span {
-    grid-column: 1 / -1;
-  }
 }
 .tr-metric {
   display: grid;

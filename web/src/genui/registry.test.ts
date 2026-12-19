@@ -52,6 +52,12 @@ const summary = {
 
 describe('result guards', () => {
   describe('finding', () => {
+    it('refuses savings whose numbers are missing', () => {
+      expect(isFindingResult({ findings: [{ ...finding, savings: {} }] })).toBe(false)
+      expect(isFindingResult({ findings: [{ ...finding, savings: { seconds: 'x', usd: null } }] })).toBe(
+        false,
+      )
+    })
     it('accepts findings with a savings object and an action text', () => {
       expect(isFindingResult({ findings: [finding] })).toBe(true)
     })

@@ -1,19 +1,10 @@
-import { useState } from 'react'
+import { useClipboard } from '../../lib/clipboard'
 import { Button } from '../../ui'
 import './codeblock.css'
 
 /** Preformatted snippet with a Copy button that announces its result. */
 export const CodeBlock = ({ code, label }: { code: string; label: string }) => {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1600)
-    } catch {
-      setCopied(false)
-    }
-  }
+  const [copied, copy] = useClipboard()
   return (
     <div className="codeblock">
       <pre className="codeblock-pre" tabIndex={0} aria-label={label}>
@@ -22,7 +13,7 @@ export const CodeBlock = ({ code, label }: { code: string; label: string }) => {
       <Button
         className="codeblock-copy"
         icon={copied ? 'check' : 'copy'}
-        onClick={() => void copy()}
+        onClick={() => void copy(code)}
         aria-label={`Copy ${label}`}
       >
         {copied ? 'Copied' : 'Copy'}

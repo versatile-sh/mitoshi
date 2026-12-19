@@ -263,3 +263,27 @@ describe('hostile hashes', () => {
     expect(parseRoute('#/r/org/repo%', '')).toMatchObject({ name: 'repo', repo: 'org/repo%' })
   })
 })
+
+describe('run and pull request numbers', () => {
+  it.each(['#/run/o/r/0', '#/run/o/r/-4', '#/run/o/r/1e3', '#/run/o/r/1.5', '#/pr/o/r/0'])(
+    'refuses %s',
+    (hash) => {
+      expect(parseRoute(hash, '').name).toBe('overview')
+    },
+  )
+
+  it('treats a negative attempt as the latest', () => {
+    expect(parseRoute('#/run/o/r/9/-2', '')).toMatchObject({ id: 9, attempt: 0 })
+  })
+
+  it('returns the same object for the same hash', () => {
+    expect(parseRoute('#/run/o/r/9', 'x/y')).toBe(parseRoute('#/run/o/r/9', 'x/y'))
+  })
+})
+
+describe('link shortcuts', () => {
+  it('point at the tabs they stand for', () => {
+    expect(href({ name: 'runs', repo: 'o/r' })).toBe('#/r/o/r/pipelines')
+    expect(href({ name: 'sinks' })).toBe('#/alerting/sinks')
+  })
+})

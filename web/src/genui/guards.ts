@@ -31,6 +31,8 @@ const failureKinds: ReadonlySet<string> = new Set<FailureKind>([
 
 const trendTones: ReadonlySet<string> = new Set<TrendTone>(['neutral', 'ok', 'warn', 'danger'])
 
+const isNumberOrNull = (v: unknown): v is number | null => v === null || isNumber(v)
+
 const isFinding = (v: unknown): v is Finding =>
   isRecord(v) &&
   typeof v['id'] === 'string' &&
@@ -39,6 +41,8 @@ const isFinding = (v: unknown): v is Finding =>
   typeof v['severity'] === 'string' &&
   severities.has(v['severity']) &&
   isRecord(v['savings']) &&
+  isNumberOrNull(v['savings']['seconds']) &&
+  isNumberOrNull(v['savings']['usd']) &&
   isRecord(v['action']) &&
   typeof v['action']['text'] === 'string'
 
