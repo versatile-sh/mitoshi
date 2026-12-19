@@ -66,7 +66,7 @@ export type StateCase = {
 }
 
 const openDropdown = (name: string) => async (page: Page) => {
-  const trigger = page.getByRole('button', { name, exact: true }).first()
+  const trigger = page.getByRole('button', { name: new RegExp(`^${name}`) }).first()
   await trigger.click()
 }
 
