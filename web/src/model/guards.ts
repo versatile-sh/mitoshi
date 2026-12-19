@@ -1,4 +1,14 @@
-import type { AppConfig, LiveEvent, RunSummary, RunView, Sample, TrendPoint } from './types'
+import type {
+  AppConfig,
+  JobStat,
+  LiveEvent,
+  RunnerStat,
+  RunSummary,
+  RunView,
+  Sample,
+  StatsReport,
+  TrendPoint,
+} from './types'
 import { isRecord } from '../lib/record'
 
 export const isLiveEvent = (v: unknown): v is LiveEvent =>
@@ -53,5 +63,53 @@ export const isTrendPoints = (v: unknown): v is TrendPoint[] =>
       typeof p['conclusion'] === 'string',
   )
 
+const isExportsConfig = (v: unknown): boolean =>
+  v === undefined ||
+  (isRecord(v) &&
+    (v['since'] === undefined || typeof v['since'] === 'string') &&
+    (v['observed'] === undefined || isNumber(v['observed'])) &&
+    (v['grafana_url'] === undefined || typeof v['grafana_url'] === 'string'))
+
 export const isAppConfig = (v: unknown): v is AppConfig =>
-  isRecord(v) && (v['mode'] === 'local' || v['mode'] === 'server') && Array.isArray(v['repos'])
+  isRecord(v) &&
+  (v['mode'] === 'local' || v['mode'] === 'server') &&
+  Array.isArray(v['repos']) &&
+  isExportsConfig(v['exports'])
+
+const isJobStat = (v: unknown): v is JobStat =>
+  isRecord(v) &&
+  typeof v['repo'] === 'string' &&
+  typeof v['workflow'] === 'string' &&
+  typeof v['job'] === 'string' &&
+  isNumber(v['runs']) &&
+  isNumber(v['failed']) &&
+  isNumber(v['cancelled']) &&
+  isNumber(v['p50_s']) &&
+  isNumber(v['p95_s']) &&
+  isNumber(v['queue_p50_s']) &&
+  isNumber(v['billed_min'])
+
+const isRunnerStat = (v: unknown): v is RunnerStat =>
+  isRecord(v) &&
+  typeof v['runner'] === 'string' &&
+  typeof v['os'] === 'string' &&
+  isNumber(v['jobs']) &&
+  isNumber(v['runner_s']) &&
+  isNumber(v['billed_min']) &&
+  (v['cost_usd'] === null || isNumber(v['cost_usd'])) &&
+  isNumber(v['queue_p50_s'])
+
+export const isStatsReport = (v: unknown): v is StatsReport => {
+  if (!isRecord(v) || !isRecord(v['coverage'])) return false
+  const cov = v['coverage']
+  return (
+    Array.isArray(v['jobs']) &&
+    v['jobs'].every(isJobStat) &&
+    Array.isArray(v['runners']) &&
+    v['runners'].every(isRunnerStat) &&
+    isNumber(cov['runs_considered']) &&
+    isNumber(cov['runs_analysed']) &&
+    isNumber(cov['runs_failed']) &&
+    typeof cov['truncated'] === 'boolean'
+  )
+}

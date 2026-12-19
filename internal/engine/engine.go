@@ -16,7 +16,7 @@ import (
 )
 
 // Engine computes run views; every field but Source may be nil or zero.
-// When Source also serves job logs and annotations, DiagTimeout (default 10 s) bounds the failure diagnosis of a view.
+// When Source also serves job logs and annotations, DiagTimeout (default 10 s) bounds the failure diagnosis of a view; DefaultBranch must not block.
 type Engine struct {
 	Source        model.Source
 	Samples       model.SampleSource
@@ -29,6 +29,7 @@ type Engine struct {
 	Prices        cost.Table
 	OnReconfigure func()
 	OnSourceError func(source string, err error)
+	DefaultBranch func(repo string) string
 
 	diags  diagCache
 	latest latestSummaries
@@ -170,6 +171,7 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 		Workflow:   run.Workflow,
 		Branch:     run.Branch,
 		Event:      run.Event,
+		RefClass:   e.refClass(run),
 		Title:      run.Title,
 		Actor:      run.Actor,
 		URL:        run.URL,
@@ -193,6 +195,14 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 		s.CostUSD = e.Prices.Run(run, now)
 	}
 	return s
+}
+
+func (e *Engine) refClass(run model.Run) string {
+	def := ""
+	if e.DefaultBranch != nil {
+		def = e.DefaultBranch(run.Repo)
+	}
+	return model.RefClassOf(run, def)
 }
 
 // New returns an engine with every built-in detector and the default configuration.

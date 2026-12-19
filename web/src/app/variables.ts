@@ -1,9 +1,10 @@
 import { useMemo } from 'react'
+import { refClassOf } from '../lib/refClass'
 import type { RunSummary } from '../model/types'
 import { useScopeRepo } from './route'
 import { replaceSearch, useSearch } from './urlState'
 
-export const variableKeys = ['repo', 'workflow', 'branch', 'event', 'actor'] as const
+export const variableKeys = ['repo', 'workflow', 'branch', 'event', 'actor', 'ref'] as const
 export type VarKey = (typeof variableKeys)[number]
 export type Variables = Record<VarKey, string[]>
 
@@ -13,6 +14,7 @@ export const variableLabel: Record<VarKey, string> = {
   branch: 'Branch',
   event: 'Event',
   actor: 'Actor',
+  ref: 'Branch type',
 }
 
 const param = (k: VarKey): string => `var-${k}`
@@ -26,6 +28,7 @@ export const readVariables = (search: string): Variables => {
     branch: get('branch'),
     event: get('event'),
     actor: get('actor'),
+    ref: get('ref'),
   }
 }
 
@@ -67,4 +70,5 @@ export const matchesRun = (r: RunSummary, v: Variables): boolean =>
   oneOf(v.workflow, r.workflow) &&
   oneOf(v.branch, r.branch) &&
   oneOf(v.event, r.event) &&
-  oneOf(v.actor, r.actor)
+  oneOf(v.actor, r.actor) &&
+  oneOf(v.ref, refClassOf(r))

@@ -97,3 +97,31 @@ func TestRunNilUntilAJobStarts(t *testing.T) {
 		t.Fatalf("self-hosted only = %v, want 0", got)
 	}
 }
+
+func TestClassNamesTheRunnerWithABoundedVocabulary(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		labels []string
+		os     string
+		want   string
+	}{
+		{[]string{"ubuntu-latest"}, "", "linux"},
+		{[]string{"ubuntu-22.04-arm"}, "", "linux-arm"},
+		{[]string{"ubuntu-latest-8-cores"}, "", "linux-8-cores"},
+		{[]string{"ubuntu-latest-100-cores"}, "", "linux-96-cores"},
+		{[]string{"windows-2022"}, "", "windows"},
+		{[]string{"windows-latest-16-cores"}, "", "windows-16-cores"},
+		{[]string{"macos-14"}, "", "macos"},
+		{[]string{"macos-13-large"}, "", "macos-large"},
+		{[]string{"macos-14-xlarge"}, "", "macos-xl"},
+		{[]string{"self-hosted", "linux", "x64", "gpu"}, "", "self-hosted"},
+		{nil, "Windows", "windows"},
+		{nil, "", "linux"},
+	}
+	for _, c := range cases {
+		j := model.Job{Labels: c.labels, OS: c.os}
+		if got := Class(j); got != c.want {
+			t.Errorf("Class(%v, os=%q) = %q, want %q", c.labels, c.os, got, c.want)
+		}
+	}
+}

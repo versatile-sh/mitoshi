@@ -80,3 +80,15 @@ export const metric = (m: { v: number; u: string }): string => {
       return `${Number.isInteger(m.v) ? m.v : m.v.toFixed(2)}${m.u === 'count' ? '' : ` ${m.u}`}`
   }
 }
+
+/** A moment as a short date and time in the timezone chosen in the preferences. */
+export const dateTime = (ms: number): string => {
+  const zone = getPrefs().timezone
+  return new Date(ms).toLocaleString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    ...(zone === 'local' ? {} : { timeZone: zone }),
+  })
+}
