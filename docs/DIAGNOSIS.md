@@ -1,6 +1,6 @@
 # Logs and diagnosis
 
-How a failed job becomes a list of failures with a hint. The pure part is `internal/diag`; GitHub access is `internal/github` (`DiagSource`); the HTTP surface is `internal/server/api_diag.go`; the findings are `internal/detect/fail.go`.
+How a failed job becomes a list of failures with a hint. The pure part is `internal/diag`; GitHub access is `internal/github` (`DiagSource`); the HTTP surface is `internal/server/api/api_diag.go`; the findings are `internal/detect/fail.go`.
 
 ## Endpoints
 

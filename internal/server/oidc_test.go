@@ -19,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 )
 
@@ -206,7 +208,7 @@ func ingestServer(t *testing.T, js *jwksServer, repos ...string) (*Server, *fake
 	hub := newFakeHub()
 	st := &fakeStore{}
 	v := &oidc.OIDCVerifier{Issuer: js.URL, Audience: "mitoshi", Now: func() time.Time { return oidcNow }}
-	s := newTestServer(t, hub, st, Options{Mode: ModeServer, OIDC: v, Repos: repos})
+	s := newTestServer(t, hub, st, Options{Mode: core.ModeServer, OIDC: v, Repos: repos})
 	return s, hub, st
 }
 
@@ -276,14 +278,14 @@ func TestIngestLimits(t *testing.T) {
 	s, _, _ := ingestServer(t, js, "o/r")
 	tok := mint(t, a, "kid-a", goodClaims(js.URL))
 
-	lines := make([]string, maxIngestSamples+1)
+	lines := make([]string, intake.MaxIngestSamples+1)
 	for i := range lines {
 		lines[i] = `{"job_id":1}`
 	}
 	if rec := postIngest(s.Handler(), "/api/ingest", tok, ndjson(lines...)); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("too many samples: %d", rec.Code)
 	}
-	big := fmt.Sprintf(`{"job_id":1,"cpu_model":"%s"}`, strings.Repeat("x", maxIngestBody))
+	big := fmt.Sprintf(`{"job_id":1,"cpu_model":"%s"}`, strings.Repeat("x", intake.MaxIngestBody))
 	if rec := postIngest(s.Handler(), "/api/ingest", tok, ndjson(big)); rec.Code != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized body: %d", rec.Code)
 	}

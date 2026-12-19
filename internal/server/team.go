@@ -28,10 +28,15 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/platformrt"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
+	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
@@ -275,7 +280,7 @@ func expandRepos(ctx context.Context, c *github.Client, patterns []string) ([]st
 
 const allowPrivilegedDBEnv = "MITOSHI_ALLOW_PRIVILEGED_DB"
 
-func newIdentity(ctx context.Context, cfg srvconfig.Config, secrets srvconfig.Secrets, policy *Policy, authn *auth.Auth, bindings settings.Store) error {
+func newIdentity(ctx context.Context, cfg srvconfig.Config, secrets srvconfig.Secrets, policy *rbac.Policy, authn *auth.Auth, bindings settings.Store) error {
 	if cfg.Identity.Provider == "oidc" {
 		authn.IDP = &oidc.IDP{
 			Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
@@ -304,11 +309,11 @@ func newIdentity(ctx context.Context, cfg srvconfig.Config, secrets srvconfig.Se
 		return err
 	}
 	if cfg.Auth.Enforced() || stored {
-		var store *BindingStore
+		var store *rbac.BindingStore
 		if bindings != nil {
-			store, err = NewBindingStoreOn(ctx, cfg.Auth.Bindings, bindings)
+			store, err = rbac.NewBindingStoreOn(ctx, cfg.Auth.Bindings, bindings)
 		} else {
-			store, err = NewBindingStore(cfg.Auth.Bindings, cfg.Auth.BindingsFile)
+			store, err = rbac.NewBindingStore(cfg.Auth.Bindings, cfg.Auth.BindingsFile)
 		}
 		if err != nil {
 			return err
@@ -366,7 +371,7 @@ func openPlatformState(ctx context.Context, cfg srvconfig.Config, secrets srvcon
 		if !isPostgres {
 			return out, errors.New("platform.settings database needs a postgres:// store")
 		}
-		out.settings = settings.WithValidation(settings.NewPostgres(pool), SettingsValidators(os.Getenv))
+		out.settings = settings.WithValidation(settings.NewPostgres(pool), settingsapi.Validators(os.Getenv))
 	}
 	return out, nil
 }
@@ -446,7 +451,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if rt != nil {
 		jobs = rt.Queue
 	}
-	platform, err := platformrt.New(ctx, cfg, st, jobs, os.Getenv, func(string) (diagSource, bool) { return src, true }, log)
+	platform, err := platformrt.New(ctx, cfg, st, jobs, os.Getenv, func(string) (sources.DiagSource, bool) { return src, true }, log)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
@@ -479,7 +484,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	fileCfg := act.cfg
 	var settingsVersions map[string]int
 	if ps.settings != nil {
-		if act.cfg, settingsVersions, err = LoadSettings(ctx, ps.settings, fileCfg, os.Getenv); err != nil {
+		if act.cfg, settingsVersions, err = settingsapi.LoadSettings(ctx, ps.settings, fileCfg, os.Getenv); err != nil {
 			say(stderr, "mitoshi: settings:", err)
 			return 2
 		}
@@ -495,7 +500,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(withTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, OnCompleted: platform.Completed(act.completed(eng)), Shared: shared}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, OnCompleted: platform.Completed(act.completed(eng)), Shared: shared}, act.cfg.Polling))
 	hub := fleet.New(poller, repos, func(repo string) fleet.PollerHub {
 		e := engine.New(runSrc, src)
 		e.Store = st
@@ -525,7 +530,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	if policy == nil && authn.Bindings != nil {
-		policy = BindingsPolicy()
+		policy = rbac.BindingsPolicy()
 	}
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: authn,
@@ -534,31 +539,31 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores,
 	}
 	if ps.settings != nil {
-		opt.AI.Store = settings.AIPolicy(ps.settings, actorFrom)
+		opt.AI.Store = settings.AIPolicy(ps.settings, guard.ActorFrom)
 	}
 	if retr != nil {
 		opt.AI.Retrieval = retr.Searcher
 	}
 	if policy != nil {
-		opt.Authz = &PolicyAuthorizer{Auth: authn, Policy: policy}
+		opt.Authz = &guard.PolicyAuthorizer{Auth: authn, Policy: policy}
 	}
-	hooks := &SettingsHooks{
+	hooks := &settingsapi.Hooks{
 		Path: cfg.ActionsConfig, Env: os.Getenv, Config: act.cfg,
 		Reconfigure: act.reconfigure,
-		TokenSource: tokenSourceOf(os.Getenv, true),
-		Probe: func(ctx context.Context) (TokenProbe, error) {
+		TokenSource: sources.TokenSourceOf(os.Getenv, true),
+		Probe: func(ctx context.Context) (settingsapi.TokenProbe, error) {
 			c, err := src.apiClient(ctx)
 			if err != nil {
-				return TokenProbe{}, err
+				return settingsapi.TokenProbe{}, err
 			}
-			return githubProbe(c)(ctx)
+			return settingsapi.GitHubProbe(c)(ctx)
 		},
 		StoreDSN:  cfg.Store,
 		Retention: sweeper,
 	}
 	if cfg.GitHub.AppID != 0 {
 		hooks.TokenSource = "app"
-		hooks.App = &AppInfo{AppID: cfg.GitHub.AppID, InstallationID: cfg.GitHub.InstallationID}
+		hooks.App = &settingsapi.AppInfo{AppID: cfg.GitHub.AppID, InstallationID: cfg.GitHub.InstallationID}
 	}
 	if ps.settings != nil {
 		hooks.Store, hooks.Base, hooks.Versions, hooks.Notify = ps.settings, fileCfg, settingsVersions, ps.stores.Notify
@@ -590,7 +595,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics, Discover: teamFind,
 	}, opt)
 	if retr != nil {
-		retr.SetPolicy(srv.aiStore())
+		retr.SetPolicy(srv.aiH.AIStore())
 	}
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {

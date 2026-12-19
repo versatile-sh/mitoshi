@@ -27,8 +27,8 @@ func (s *Handlers) testSource(repo string) (sources.TestReportSource, bool) {
 	return t, ok
 }
 
-// RunTests holds the tests of one run.
-type RunTests struct {
+// runTests holds the tests of one run.
+type runTests struct {
 	Run   model.Run
 	Tests model.RunTests
 }
@@ -38,7 +38,7 @@ func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	since, until, ok := TimeRange(w, r, s.now())
+	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
 		return
 	}
@@ -74,7 +74,7 @@ func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	results, failed := s.scanTests(actx, refs, globs)
-	rep := BuildTests(results)
+	rep := buildTests(results)
 	rep.Coverage.RunsConsidered = len(refs)
 	rep.Coverage.RunsFailed = failed
 	rep.Coverage.Truncated = truncated
@@ -82,8 +82,8 @@ func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
-func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string) (out []RunTests, failed int) {
-	results := make([]*RunTests, len(refs))
+func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string) (out []runTests, failed int) {
+	results := make([]*runTests, len(refs))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, findingsWorkers)
 	for i := range refs {
@@ -94,7 +94,7 @@ func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string
 			run := model.Run{RunRef: refs[i].rs.RunRef, Workflow: refs[i].rs.Workflow}
 			src, ok := s.testSource(refs[i].repo)
 			if !ok {
-				results[i] = &RunTests{Run: run, Tests: model.RunTests{Cases: []model.TestCase{}}}
+				results[i] = &runTests{Run: run, Tests: model.RunTests{Cases: []model.TestCase{}}}
 				return
 			}
 			if v, err := s.deps.Hub.View(ctx, refs[i].repo, refs[i].rs.ID, refs[i].rs.Attempt); err == nil {
@@ -104,7 +104,7 @@ func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string
 			if err != nil {
 				return
 			}
-			results[i] = &RunTests{Run: run, Tests: t}
+			results[i] = &runTests{Run: run, Tests: t}
 		}()
 	}
 	wg.Wait()
@@ -126,8 +126,8 @@ type testAcc struct {
 	bySHA     map[string][2]bool
 }
 
-// BuildTests builds the test report of the given runs.
-func BuildTests(runs []RunTests) model.TestsReport {
+// buildTests builds the test report of the given runs.
+func buildTests(runs []runTests) model.TestsReport {
 	accs := map[testStatKey]*testAcc{}
 	rep := model.TestsReport{Slowest: []model.TestStat{}, Failing: []model.TestStat{}, Flaky: []model.TestStat{}}
 	for _, rt := range runs {

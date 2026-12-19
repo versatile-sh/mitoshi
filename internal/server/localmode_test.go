@@ -59,8 +59,8 @@ func TestMuxRoutesLocalRepos(t *testing.T) {
 	var mu sync.Mutex
 	l := tagSource{"local", &calls, &mu}
 	g := tagSource{"github", &calls, &mu}
-	m := sourceMux{Local: l, Remote: g}
-	sm := sampleMux{Local: l, Remote: g}
+	m := sources.Mux{Local: l, Remote: g}
+	sm := sources.SampleMux{Local: l, Remote: g}
 	ctx := context.Background()
 	_, _ = m.ListRuns(ctx, "local/app", model.ListOptions{})
 	_, _ = m.GetRun(ctx, "o/r", 1, 1)
@@ -316,11 +316,11 @@ func TestFleetRoutesMixedCaseLocalRepo(t *testing.T) {
 
 func TestDisabledSourceFailsClosed(t *testing.T) {
 	t.Parallel()
-	var src model.Source = disabledSource{}
+	var src model.Source = sources.DisabledSource{}
 	if _, err := src.ListRuns(context.Background(), "o/r", model.ListOptions{}); err == nil {
 		t.Fatal("disabled source listed runs")
 	}
-	mux := sourceMux{Local: tagSource{tag: "local", calls: &[]string{}, mu: &sync.Mutex{}}, Remote: src}
+	mux := sources.Mux{Local: tagSource{tag: "local", calls: &[]string{}, mu: &sync.Mutex{}}, Remote: src}
 	if _, err := mux.ListRuns(context.Background(), "o/r", model.ListOptions{}); err == nil {
 		t.Fatal("remote repo must fail without a token")
 	}

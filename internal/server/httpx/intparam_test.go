@@ -1,10 +1,8 @@
-package server
+package httpx
 
 import (
 	"net/http/httptest"
 	"testing"
-
-	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 func TestIntParamReportsUnparsableValues(t *testing.T) {
@@ -26,7 +24,7 @@ func TestIntParamReportsUnparsableValues(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			r := httptest.NewRequest("GET", "/api/runs?"+tc.query, nil)
-			got, ok := httpx.IntParam(r, "limit", 50, 1, 200)
+			got, ok := IntParam(r, "limit", 50, 1, 200)
 			if got != tc.want || ok != tc.ok {
 				t.Fatalf("intParam(%q) = %d, %v; want %d, %v", tc.query, got, ok, tc.want, tc.ok)
 			}

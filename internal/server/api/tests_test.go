@@ -1,14 +1,13 @@
-package server
+package api
 
 import (
 	"testing"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
-	"github.com/versatile-sh/mitoshi/internal/server/api"
 )
 
-func runOf(repo string, id int64, sha string, cases ...model.TestCase) api.RunTests {
-	return api.RunTests{
+func runOf(repo string, id int64, sha string, cases ...model.TestCase) runTests {
+	return runTests{
 		Run:   model.Run{RunRef: model.RunRef{Repo: repo, ID: id}, Workflow: "ci", SHA: sha},
 		Tests: model.RunTests{Cases: cases, Artifacts: 1},
 	}
@@ -22,7 +21,7 @@ func TestBuildTestsRanksSlowFailingAndFlaky(t *testing.T) {
 	fail := func(name string) model.TestCase {
 		return model.TestCase{Suite: "s", Name: name, DurationS: 1, Status: model.TestFailed}
 	}
-	rep := api.BuildTests([]api.RunTests{
+	rep := buildTests([]runTests{
 		runOf("o/r", 1, "a", pass("slow", 9), pass("fast", 1), fail("broken"), fail("rerun")),
 		runOf("o/r", 2, "a", pass("slow", 11), pass("fast", 1), fail("broken"), pass("rerun", 1)),
 		runOf("o/r", 3, "b", model.TestCase{Suite: "s", Name: "retry", Status: model.TestPassed, Flaky: true}),
@@ -49,7 +48,7 @@ func TestBuildTestsRanksSlowFailingAndFlaky(t *testing.T) {
 
 func TestBuildTestsEmptyListsAreNotNull(t *testing.T) {
 	t.Parallel()
-	rep := api.BuildTests(nil)
+	rep := buildTests(nil)
 	if rep.Slowest == nil || rep.Failing == nil || rep.Flaky == nil {
 		t.Fatalf("report = %+v", rep)
 	}

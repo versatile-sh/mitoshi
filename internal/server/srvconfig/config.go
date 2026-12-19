@@ -19,7 +19,9 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 )
@@ -63,14 +65,14 @@ func (d DiscoverConfig) On() bool { return d.Enabled == nil || *d.Enabled }
 // Budget is the hourly GitHub REST request allowance of discovery.
 func (d DiscoverConfig) Budget() int {
 	if d.APIBudget == nil {
-		return defaultAPIBudget
+		return fleet.DefaultAPIBudget
 	}
 	return *d.APIBudget
 }
 
 func (d DiscoverConfig) validate() error {
-	if d.MaxRepos < 0 || d.MaxRepos > maxFollowed {
-		return fmt.Errorf("config: discover.max_repos must be between 0 and %d", maxFollowed)
+	if d.MaxRepos < 0 || d.MaxRepos > fleet.MaxFollowed {
+		return fmt.Errorf("config: discover.max_repos must be between 0 and %d", fleet.MaxFollowed)
 	}
 	if d.APIBudget != nil && *d.APIBudget < 0 {
 		return errors.New("config: discover.api_budget cannot be negative")
@@ -232,10 +234,10 @@ func ParseConfig(r io.Reader) (Config, error) {
 	}
 	c.Retention = c.Retention.WithDefaults(c.RetentionDays.Analyses, c.RetentionDays.Samples)
 	if c.OIDC.Issuer == "" {
-		c.OIDC.Issuer = defaultIssuer
+		c.OIDC.Issuer = oidc.DefaultIssuer
 	}
 	if c.OIDC.Audience == "" {
-		c.OIDC.Audience = defaultAudience
+		c.OIDC.Audience = oidc.DefaultAudience
 	}
 	var err error
 	if c.Auth.Providers, err = auth.ExpandProviders(c.Auth.Providers); err != nil {
@@ -451,10 +453,3 @@ func WebBase(apiURL string) string {
 	u = strings.TrimSuffix(u, "/api/v3")
 	return u
 }
-
-const (
-	defaultAPIBudget = 3000
-	maxFollowed      = 200
-	defaultIssuer    = "https://token.actions.githubusercontent.com"
-	defaultAudience  = "mitoshi"
-)

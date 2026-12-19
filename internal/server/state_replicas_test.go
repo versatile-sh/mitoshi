@@ -10,6 +10,8 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
@@ -64,24 +66,24 @@ func TestRevokeIsImmediateAcrossReplicasPostgres(t *testing.T) {
 func TestBindingEditConflictIsRefused(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	st := settings.WithValidation(settings.NewMemory(time.Now), map[string]func(string, []byte) error{settings.KeyBindings: ValidateBindingsDocument})
-	first := []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}
-	a, err := NewBindingStoreOn(ctx, first, st)
+	st := settings.WithValidation(settings.NewMemory(time.Now), map[string]func(string, []byte) error{settings.KeyBindings: rbac.ValidateBindingsDocument})
+	first := []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}
+	a, err := rbac.NewBindingStoreOn(ctx, first, st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := NewBindingStoreOn(ctx, first, st)
+	b, err := rbac.NewBindingStoreOn(ctx, first, st)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a.Version() != 1 || b.Version() != 1 {
 		t.Fatalf("seed versions = %d %d", a.Version(), b.Version())
 	}
-	next := []Binding{{Provider: "github", GitHubOrg: "acme", Role: "admin"}}
+	next := []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "admin"}}
 	if _, err := a.Edit(ctx, next, 1, "alice", nil); err != nil {
 		t.Fatal(err)
 	}
-	other := []Binding{{Provider: "github", GitHubOrg: "acme", Role: "maintainer"}}
+	other := []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "maintainer"}}
 	if _, err := b.Edit(ctx, other, 1, "bob", nil); !errors.Is(err, settings.ErrConflict) {
 		t.Fatalf("stale edit = %v", err)
 	}
@@ -104,12 +106,12 @@ func TestBindingEditAuditFailureAbandonsTheEdit(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := settings.NewMemory(time.Now)
-	s, err := NewBindingStoreOn(ctx, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, st)
+	s, err := rbac.NewBindingStoreOn(ctx, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, st)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = s.Edit(ctx, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "admin"}}, 1, "alice", func(_, _ settings.Record) error { return errAuditFailed })
-	if !errors.Is(err, errAuditFailed) || s.List()[0].Role != "viewer" || s.Version() != 1 {
+	_, err = s.Edit(ctx, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "admin"}}, 1, "alice", func(_, _ settings.Record) error { return guard.ErrAuditFailed })
+	if !errors.Is(err, guard.ErrAuditFailed) || s.List()[0].Role != "viewer" || s.Version() != 1 {
 		t.Fatalf("err=%v list=%v v%d", err, s.List(), s.Version())
 	}
 }

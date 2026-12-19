@@ -10,6 +10,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -19,7 +20,7 @@ func TestSecurityHeadersOnEveryResponse(t *testing.T) {
 	for _, target := range []string{"/", "/api/config", "/healthz", "/missing.js", "/api/nope"} {
 		rec := do(s.Handler(), http.MethodGet, target, nil)
 		h := rec.Header()
-		if h.Get("Content-Security-Policy") != contentSecurityPolicy {
+		if h.Get("Content-Security-Policy") != guard.ContentSecurityPolicy {
 			t.Errorf("%s: csp = %q", target, h.Get("Content-Security-Policy"))
 		}
 		if h.Get("X-Content-Type-Options") != "nosniff" || h.Get("Referrer-Policy") != "no-referrer" {

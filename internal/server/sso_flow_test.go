@@ -11,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/governance"
 )
 
 func TestOIDCLoginRejectsBadIDTokens(t *testing.T) {
@@ -252,7 +253,7 @@ func TestAdminAuditEndpoint(t *testing.T) {
 	}
 	for name, c := range map[string]*http.Cookie{"admin": alice, "auditor": dave} {
 		rec := f.get("/api/admin/audit?tenant=o&limit=50", c)
-		var page auditPageView
+		var page governance.AuditPageView
 		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &page) != nil || len(page.Entries) == 0 {
 			t.Fatalf("%s: %d %s", name, rec.Code, rec.Body.String())
 		}

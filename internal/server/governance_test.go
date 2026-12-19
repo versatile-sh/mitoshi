@@ -17,7 +17,9 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/store"
@@ -27,7 +29,7 @@ const govOrigin = "https://va.example.com"
 
 func govAdmin(t *testing.T) (*bindingFixture, *http.Cookie) {
 	t.Helper()
-	f := newBindingFixture(t, []Binding{
+	f := newBindingFixture(t, []rbac.Binding{
 		{Provider: "github", GitHubTeam: "acme/platform", Role: "admin"},
 		{Provider: "github", GitHubOrg: "acme", Role: "viewer"},
 	}, "o/web")
@@ -38,7 +40,7 @@ func govAdmin(t *testing.T) (*bindingFixture, *http.Cookie) {
 
 func govViewer(t *testing.T) (*bindingFixture, *http.Cookie) {
 	t.Helper()
-	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
+	f := newBindingFixture(t, []rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
 	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	return f, login(t, f.authFixture, f.h)
@@ -111,7 +113,7 @@ func TestSecurityHeadersAreComplete(t *testing.T) {
 			if strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "script-src 'self' 'unsafe-inline'") {
 				t.Errorf("%s %s: csp allows inline or eval scripts: %s", tc.name, target, csp)
 			}
-			if got := h.Get("Strict-Transport-Security"); (got != "") != tc.tls || (tc.tls && got != hstsValue) {
+			if got := h.Get("Strict-Transport-Security"); (got != "") != tc.tls || (tc.tls && got != guard.HSTSValue) {
 				t.Errorf("%s %s: hsts = %q", tc.name, target, got)
 			}
 			if got := strings.Contains(csp, "upgrade-insecure-requests"); got != tc.tls {
@@ -297,7 +299,7 @@ func TestSessionRotatesWhenTheRoleChanges(t *testing.T) {
 	t.Parallel()
 	f, old := govViewer(t)
 	const path = "/api/runs?repo=o/web"
-	if err := f.auth.Bindings.Replace([]Binding{{Provider: "github", GitHubOrg: "acme", Role: "maintainer"}}); err != nil {
+	if err := f.auth.Bindings.Replace([]rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "maintainer"}}); err != nil {
 		t.Fatal(err)
 	}
 	rec := do(f.h, http.MethodGet, path, func(r *http.Request) { r.AddCookie(old) })
@@ -327,7 +329,7 @@ func TestBearerSessionsAreNotRotatedByARoleChange(t *testing.T) {
 	t.Parallel()
 	f, c := govViewer(t)
 	token := c.Value
-	if err := f.auth.Bindings.Replace([]Binding{{Provider: "github", GitHubOrg: "acme", Role: "maintainer"}}); err != nil {
+	if err := f.auth.Bindings.Replace([]rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "maintainer"}}); err != nil {
 		t.Fatal(err)
 	}
 	f.now = f.now.Add(10 * time.Minute)
@@ -411,7 +413,7 @@ func TestDeniedDecisionsAreAuditedButRateLimited(t *testing.T) {
 	f := newSSOFixture(t)
 	carol := f.signIn(t, "carol", []string{"contractors"}, "carol")
 	f.allow("carol", "o/web", "o/secret")
-	for i := 0; i < 3*int(denyAuditBurst); i++ {
+	for i := 0; i < 3*int(guard.DenyAuditBurst); i++ {
 		if got := f.get("/api/runs?repo=o/secret", carol).Code; got != http.StatusNotFound {
 			t.Fatalf("denied read: %d", got)
 		}
@@ -422,8 +424,8 @@ func TestDeniedDecisionsAreAuditedButRateLimited(t *testing.T) {
 			n++
 		}
 	}
-	if n == 0 || n > int(denyAuditBurst) {
-		t.Fatalf("recorded %d denials, want between 1 and %d", n, int(denyAuditBurst))
+	if n == 0 || n > int(guard.DenyAuditBurst) {
+		t.Fatalf("recorded %d denials, want between 1 and %d", n, int(guard.DenyAuditBurst))
 	}
 	if f.srv.metrics.AuditDropped.Load() == 0 {
 		t.Fatal("dropped denials are not counted")
@@ -433,12 +435,12 @@ func TestDeniedDecisionsAreAuditedButRateLimited(t *testing.T) {
 func TestAnonymousProbesAreAuditedWithoutFloodingTheLog(t *testing.T) {
 	t.Parallel()
 	f, _ := govViewer(t)
-	for i := 0; i < 3*int(denyAuditBurst); i++ {
+	for i := 0; i < 3*int(guard.DenyAuditBurst); i++ {
 		do(f.h, http.MethodGet, "/api/runs?repo=o/web", nil)
 	}
 	n := len(govEntries(f.st, "authz.unauthenticated"))
-	if n == 0 || n > int(denyAuditBurst) {
-		t.Fatalf("recorded %d unauthenticated probes, want between 1 and %d", n, int(denyAuditBurst))
+	if n == 0 || n > int(guard.DenyAuditBurst) {
+		t.Fatalf("recorded %d unauthenticated probes, want between 1 and %d", n, int(guard.DenyAuditBurst))
 	}
 }
 
@@ -463,7 +465,7 @@ func TestAuthEndpointsAreRateLimited(t *testing.T) {
 	f, _ := govViewer(t)
 	var last *httptest.ResponseRecorder
 	limited := 0
-	for i := 0; i < int(authBurst)+10; i++ {
+	for i := 0; i < int(guard.AuthBurst)+10; i++ {
 		last = do(f.h, http.MethodGet, "/auth/login", nil)
 		if last.Code == http.StatusTooManyRequests {
 			limited++
@@ -489,13 +491,13 @@ func TestWriteBodiesAreCappedExceptTokenEndpoints(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusOK)
 	})
-	h := s.limitAuth(inner)
+	h := s.guard.LimitAuth(inner)
 	for path, want := range map[string]int{
 		"/api/settings": http.StatusRequestEntityTooLarge, "/auth/logout": http.StatusRequestEntityTooLarge,
 		"/api/ingest": http.StatusOK, "/api/webhook": http.StatusOK,
 	} {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, bytes.NewReader(make([]byte, maxRequestBody+1))))
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, path, bytes.NewReader(make([]byte, guard.MaxRequestBody+1))))
 		if rec.Code != want {
 			t.Errorf("POST %s: %d, want %d", path, rec.Code, want)
 		}
@@ -547,7 +549,7 @@ func TestRetentionSweepsAreAudited(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1700000000, 0)
-	sw := retention.NewSweeper(st, Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(core.Discard{}), func() time.Time { return now })
+	sw := retention.NewSweeper(st, retention.Retention{RunsDays: 365, SamplesDays: 30, AuditDays: -1}, true, newLogger(core.Discard{}), func() time.Time { return now })
 	New(Deps{Hub: newFakeHub(), UI: testUI, Store: st, Now: func() time.Time { return now }}, Options{Repos: []string{"o/r"}, Retention: sw})
 	sw.Sweep(context.Background())
 	rows, err := st.(store.Reader).AuditEntries(context.Background(), "_system")
@@ -573,8 +575,8 @@ func TestDetailHelpersAreDeterministic(t *testing.T) {
 	if httpx.DigestOf(map[string]int{"b": 1, "a": 2}) != httpx.DigestOf(map[string]int{"a": 2, "b": 1}) || httpx.DigestOf(1) == httpx.DigestOf(2) {
 		t.Fatal("digestOf must be stable and discriminating")
 	}
-	a := []Grant{{Role: "viewer", Source: "s1", Repos: []string{"x", "y"}}, {Role: "admin", Source: "s2"}}
-	b := []Grant{{Role: "admin", Source: "s2"}, {Role: "viewer", Source: "s1", Repos: []string{"y", "x"}}}
+	a := []rbac.Grant{{Role: "viewer", Source: "s1", Repos: []string{"x", "y"}}, {Role: "admin", Source: "s2"}}
+	b := []rbac.Grant{{Role: "admin", Source: "s2"}, {Role: "viewer", Source: "s1", Repos: []string{"y", "x"}}}
 	if !auth.SameGrants(a, b) || auth.SameGrants(a, a[:1]) {
 		t.Fatal("sameGrants must ignore order and notice removals")
 	}
@@ -678,7 +680,7 @@ func TestAdminRoutesApplyBindingEditsAtOnce(t *testing.T) {
 	if got := get("/api/settings"); got != http.StatusOK {
 		t.Fatalf("admin settings: %d", got)
 	}
-	if err := f.auth.Bindings.Replace([]Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}); err != nil {
+	if err := f.auth.Bindings.Replace([]rbac.Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}); err != nil {
 		t.Fatal(err)
 	}
 	for _, target := range []string{"/api/settings", "/api/integrations", "/api/admin/policy/rules", "/api/admin/compliance", "/api/admin/access", "/metrics"} {
@@ -690,8 +692,8 @@ func TestAdminRoutesApplyBindingEditsAtOnce(t *testing.T) {
 
 func TestAdminOfOneOrganizationCannotReachGlobalAdminRoutes(t *testing.T) {
 	t.Parallel()
-	f := newBindingFixture(t, []Binding{
-		{Provider: "github", GitHubTeam: "acme/platform", Role: "admin", Repos: GlobList{"acme/*"}},
+	f := newBindingFixture(t, []rbac.Binding{
+		{Provider: "github", GitHubTeam: "acme/platform", Role: "admin", Repos: rbac.GlobList{"acme/*"}},
 		{Provider: "github", GitHubOrg: "acme", Role: "viewer"},
 	}, "acme/web", "other/api")
 	f.setMember(auth.Membership{Orgs: []string{"acme"}, Teams: []string{"acme/platform"}}, nil)

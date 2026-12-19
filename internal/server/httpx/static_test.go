@@ -1,4 +1,4 @@
-package server
+package httpx
 
 import (
 	"compress/gzip"
@@ -8,13 +8,11 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-
-	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
-func newStatic() *httpx.StaticHandler {
+func newStatic() *StaticHandler {
 	big := strings.Repeat("console.log(1);", 200)
-	return &httpx.StaticHandler{Fsys: fstest.MapFS{
+	return &StaticHandler{Fsys: fstest.MapFS{
 		"index.html":             {Data: []byte("<html></html>")},
 		"assets/app-AbCd1234.js": {Data: []byte(big)},
 	}}
@@ -66,7 +64,7 @@ func TestStaticContentTypes(t *testing.T) {
 		"unknown.bin":      "application/octet-stream",
 	}
 	for name, want := range cases {
-		if got := httpx.ContentType(name); got != want {
+		if got := ContentType(name); got != want {
 			t.Errorf("%s: Content-Type = %q, want %q", name, got, want)
 		}
 	}
@@ -74,7 +72,7 @@ func TestStaticContentTypes(t *testing.T) {
 
 func TestStaticBrotli(t *testing.T) {
 	big := strings.Repeat("console.log(1);", 200)
-	h := &httpx.StaticHandler{Fsys: fstest.MapFS{
+	h := &StaticHandler{Fsys: fstest.MapFS{
 		"assets/app-AbCd1234.js":    {Data: []byte(big)},
 		"assets/app-AbCd1234.js.br": {Data: []byte("brotli-bytes")},
 	}}

@@ -22,6 +22,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/queue"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/platformrt"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -285,7 +286,7 @@ func TestCompletedRunsQueueSealingAndLogStorage(t *testing.T) {
 	plat, _ := platformFor(t, logs.ModeFailed)
 	sealer := &countingSealer{}
 	plat.Sealer = sealer
-	plat.Source = func(string) (diagSource, bool) { return newDiagFake(), true }
+	plat.Source = func(string) (sources.DiagSource, bool) { return newDiagFake(), true }
 	var base int
 	chained := plat.Completed(func(model.RunView) { base++ })
 	chained(diagView("o/r"))
@@ -370,7 +371,7 @@ func TestCompletedRunsGoThroughTheQueueWhenItIsOn(t *testing.T) {
 	q := newFakeQueue()
 	plat.Queue = q
 	plat.Sealer = &countingSealer{}
-	plat.Source = func(string) (diagSource, bool) { return newDiagFake(), true }
+	plat.Source = func(string) (sources.DiagSource, bool) { return newDiagFake(), true }
 	if err := plat.RegisterHandlers(); err != nil {
 		t.Fatal(err)
 	}
@@ -422,7 +423,7 @@ func TestFetchJobRetriesWhenTheLogIsNotReady(t *testing.T) {
 	plat, _ := platformFor(t, logs.ModeFailed)
 	fake := newDiagFake()
 	fake.logErr = map[int64]error{10: model.ErrLogNotReady}
-	plat.Source = func(string) (diagSource, bool) { return fake, true }
+	plat.Source = func(string) (sources.DiagSource, bool) { return fake, true }
 	run := diagView("o/r").Run
 	if err := plat.FetchOnce(context.Background(), run, run.Jobs[0]); !errors.Is(err, model.ErrLogNotReady) {
 		t.Fatalf("fetchOnce = %v, want the retryable error so the queue backs off", err)

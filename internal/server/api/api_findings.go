@@ -50,7 +50,7 @@ func (s *Handlers) FindingTargets(repos []string, since, until time.Time) (refs 
 	cut := map[string]bool{}
 	for _, repo := range repos {
 		var picked []model.RunSummary
-		for _, rs := range InRange(s.deps.Hub.Runs(repo), since, until) {
+		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
 			if rs.Status == model.StatusCompleted && rs.Findings > 0 {
 				picked = append(picked, rs)
 			}
@@ -251,7 +251,7 @@ func (s *Handlers) Findings(w http.ResponseWriter, r *http.Request) {
 	if !s.requireLinked(w, r) {
 		return
 	}
-	since, until, ok := TimeRange(w, r, s.now())
+	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
 		return
 	}

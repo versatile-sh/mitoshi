@@ -1,4 +1,4 @@
-package server
+package mcpapi
 
 import (
 	"encoding/json"
@@ -6,7 +6,7 @@ import (
 )
 
 func TestMCPSnippetsJSONIsValid(t *testing.T) {
-	all := append(mcpSnippets(), mcpHTTPSnippets(&mcpHTTPView{URL: "https://mitoshi.example.com/mcp", Team: true})...)
+	all := append(Snippets(), HTTPSnippets(&HTTPView{URL: "https://mitoshi.example.com/mcp", Team: true})...)
 	roots := map[string]string{
 		"claude-desktop": "mcpServers",
 		"cursor":         "mcpServers",

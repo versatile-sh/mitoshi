@@ -13,6 +13,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 )
 
@@ -54,7 +55,7 @@ func (l *teamLister) deps() *fleet.TeamDiscovery {
 func newDiscoverServer(t *testing.T, f *authFixture, l *teamLister, repos ...string) *Server {
 	t.Helper()
 	deps := Deps{Hub: newFakeHub(), UI: testUI, Now: func() time.Time { return f.now }, Discover: l.deps()}
-	return New(deps, Options{Mode: ModeServer, Auth: f.auth, Repos: repos, SecureCookies: true})
+	return New(deps, Options{Mode: core.ModeServer, Auth: f.auth, Repos: repos, SecureCookies: true})
 }
 
 func configRepos(t *testing.T, h http.Handler, c *http.Cookie) ([]string, string) {
@@ -130,7 +131,7 @@ func TestTeamDiscoveryFallsBackToRBACWithoutAGitHubToken(t *testing.T) {
 	if len(l.calls) != 0 || len(l.followed) != 0 {
 		t.Fatalf("calls = %v followed = %v", l.calls, l.followed)
 	}
-	plain := New(Deps{Hub: newFakeHub(), UI: testUI}, Options{Mode: ModeServer, Auth: f.auth, Repos: []string{"o/*"}})
+	plain := New(Deps{Hub: newFakeHub(), UI: testUI}, Options{Mode: core.ModeServer, Auth: f.auth, Repos: []string{"o/*"}})
 	if got := resolverOf(plain).Mode(auth.NewSession("", "tok-x", "", false)); got != fleet.DiscoveryOff {
 		t.Fatalf("mode without discovery = %q", got)
 	}
@@ -168,5 +169,5 @@ func TestTeamDiscoveryRepositoryOutsideTheViewerSetIsNotFound(t *testing.T) {
 }
 
 func resolverOf(s *Server) *fleet.Resolver {
-	return &fleet.Resolver{Discover: s.deps.Discover, Live: s.authH.LiveSession, Scope: s.discoverScope.Allowlist, Log: s.log}
+	return &fleet.Resolver{Discover: s.deps.Discover, Live: s.authH.LiveSession, Scope: s.discoverScope, Log: s.log}
 }

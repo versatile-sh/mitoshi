@@ -6,6 +6,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 func (s *Server) instrument(next http.Handler) http.Handler {
@@ -30,16 +31,16 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) metricsAllowed(r *http.Request) bool {
-	if s.opt.Auth == nil || s.ingestTokenOK(r) {
+	if s.opt.Auth == nil || s.guard.IngestTokenOK(r) {
 		return true
 	}
-	_, status := s.adminDecision(r, ActionAdminSettings, "metrics")
+	_, status := s.guard.AdminDecision(r, rbac.ActionAdminSettings, "metrics")
 	return status == 0
 }
 
 func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
 	if !s.metricsAllowed(r) {
-		s.auditDenied(r, "anonymous", "authz.metrics", "metrics", "")
+		s.auditW.Denied(r, "anonymous", "authz.metrics", "metrics", "")
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "token or admin session required")
 		return
 	}

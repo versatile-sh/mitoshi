@@ -4,7 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 )
 
 const validConfig = `{
@@ -26,7 +28,7 @@ func TestParseConfigDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.Store != "memory" || c.RetentionDays.Samples != 30 || c.RetentionDays.Analyses != 365 ||
-		c.OIDC.Issuer != defaultIssuer || c.OIDC.Audience != "mitoshi" {
+		c.OIDC.Issuer != oidc.DefaultIssuer || c.OIDC.Audience != "mitoshi" {
 		t.Fatalf("defaults = %+v", c)
 	}
 	p, err := c.Prefixes()
@@ -138,7 +140,7 @@ func TestParseConfigDiscover(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.Discover.On() || c.Discover.Budget() != defaultAPIBudget {
+	if !c.Discover.On() || c.Discover.Budget() != fleet.DefaultAPIBudget {
 		t.Fatalf("defaults = %+v", c.Discover)
 	}
 	off := strings.Replace(validConfig, `"session_key_env"`, `"discover": {"enabled": false, "orgs": ["acme"], "max_repos": 50, "api_budget": 0}, "session_key_env"`, 1)
