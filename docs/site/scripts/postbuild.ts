@@ -16,10 +16,21 @@ if (posts.length === 0) throw new Error('content/blog has no posts');
 const prerendered = globSync('**/*.html', { cwd: out }).filter((file) => file !== '__spa-fallback.html');
 if (!prerendered.includes('index.html')) throw new Error('Missing prerendered home page');
 const modulePreload = /<link rel="modulepreload"[^>]*\/>/g;
+const bootScript = /<script type="module" async="">([\s\S]*?)<\/script>/;
+const afterLoad = 'await new Promise((resolve) => (document.readyState === "complete" ? resolve() : addEventListener("load", () => resolve(), { once: true })));\n';
+const deferHydration = (html: string) =>
+  html.replace(bootScript, (_, code: string) => {
+    const dynamic = code
+      .replace(/^import "([^"]+)";/gm, 'await import("$1");')
+      .replace(/^import \* as (\w+) from "([^"]+)";/gm, 'const $1 = await import("$2");')
+      .replace(/^import\("([^"]+)"\);/gm, 'await import("$1");');
+    if (/^import\s/m.test(dynamic)) throw new Error('boot script keeps a static import');
+    return `<script type="module">${afterLoad}${dynamic}</script>`;
+  });
 for (const file of [...prerendered, '__spa-fallback.html']) {
   const path = join(out, file);
   const html = readFileSync(path, 'utf8');
-  writeFileSync(path, html.replace(modulePreload, ''));
+  writeFileSync(path, deferHydration(html.replace(modulePreload, '')));
 }
 for (const page of pages) {
   const file = `${page.url.slice(1)}/index.html`;

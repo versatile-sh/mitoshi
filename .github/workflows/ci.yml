@@ -166,13 +166,15 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-      - name: Lighthouse mobile
-        working-directory: web
-        run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --upload.outputDir=.lighthouseci/mobile
-      - name: Lighthouse desktop
+      - uses: ./.github/actions/lhci
+        with:
+          working-directory: web
+          preset: mobile
+      - uses: ./.github/actions/lhci
         if: always()
-        working-directory: web
-        run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --collect.settings.preset=desktop --upload.outputDir=.lighthouseci/desktop
+        with:
+          working-directory: web
+          preset: desktop
       - name: Container log
         if: always()
         run: docker logs mitoshi > web/container.log 2>&1 || true
@@ -203,13 +205,15 @@ jobs:
         run: |
           bun install --frozen-lockfile
           bun run build
-      - name: Lighthouse mobile
-        working-directory: docs/site
-        run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --upload.outputDir=.lighthouseci/mobile
-      - name: Lighthouse desktop
+      - uses: ./.github/actions/lhci
+        with:
+          working-directory: docs/site
+          preset: mobile
+      - uses: ./.github/actions/lhci
         if: always()
-        working-directory: docs/site
-        run: npx --yes @lhci/cli@0.15.1 autorun --config=lighthouserc.json --collect.settings.preset=desktop --upload.outputDir=.lighthouseci/desktop
+        with:
+          working-directory: docs/site
+          preset: desktop
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

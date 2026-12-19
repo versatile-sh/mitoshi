@@ -28,6 +28,7 @@ export function ShotImage({ id, sizes, priority = false }: ImageProps) {
         height={file.height}
         alt={shotCopy[id].alt}
         loading={priority ? 'eager' : 'lazy'}
+        fetchPriority={priority ? 'high' : 'low'}
         decoding="async"
       />
     </picture>
