@@ -28,7 +28,7 @@
   align-items: center;
   gap: var(--space-1);
   max-inline-size: 100%;
-  block-size: 1.5rem;
+  block-size: var(--control-height);
   padding-inline: var(--space-2);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-key);
@@ -48,7 +48,7 @@
 
 .logs-chart {
   min-block-size: calc(
-    var(--lh-readout) + var(--lh-plot) + var(--lh-axis) + var(--lh-keys) + var(--space-1) * 3
+    var(--chart-readout) + var(--chart-plot) + var(--chart-axis) + var(--lh-keys) + var(--space-1) * 3
   );
 }
 .lh {
@@ -57,104 +57,6 @@
   margin: 0;
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
-}
-.lh-readout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  align-content: start;
-  gap: var(--space-1) var(--space-3);
-  min-block-size: var(--lh-readout);
-  margin: 0;
-  font-size: var(--text-label);
-}
-.lh-hint,
-.lh-range,
-.lh-split {
-  color: var(--muted);
-  font-size: var(--text-meta);
-  text-wrap: pretty;
-}
-.lh-range {
-  color: var(--fg-soft);
-  font-variant-numeric: tabular-nums;
-}
-.lh-count {
-  color: var(--fg);
-  font-weight: 600;
-}
-.lh-frame {
-  display: grid;
-  grid-template-columns: var(--lh-gutter) minmax(0, 1fr);
-  grid-template-rows: var(--lh-plot) var(--lh-axis);
-  min-inline-size: 0;
-}
-.lh-y {
-  position: relative;
-  grid-column: 1;
-  grid-row: 1;
-}
-.lh-ytick {
-  position: absolute;
-  inset-inline-end: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-micro);
-  line-height: 1;
-  white-space: nowrap;
-  transform: translateY(-50%);
-}
-.lh-plot {
-  position: relative;
-  grid-column: 2;
-  grid-row: 1;
-  min-inline-size: 0;
-  touch-action: pan-y;
-  cursor: crosshair;
-}
-.lh-plot[data-keyboard-focus]:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-  border-radius: var(--radius-bar);
-}
-.lh-svg {
-  position: absolute;
-  inset: 0;
-  display: block;
-  overflow: visible;
-}
-.lh-x {
-  position: relative;
-  grid-column: 2;
-  grid-row: 2;
-  min-inline-size: 0;
-}
-.lh-xtick {
-  position: absolute;
-  inset-block-start: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-micro);
-  line-height: 1;
-  white-space: nowrap;
-}
-.lh-xtick.is-major {
-  color: var(--fg-soft);
-  font-weight: 600;
-}
-.lh-grid,
-.lh-base,
-.lh-tick {
-  stroke-width: 1;
-  shape-rendering: crispEdges;
-}
-.lh-grid {
-  stroke: var(--chart-grid);
-}
-.lh-base,
-.lh-tick {
-  stroke: var(--line-strong);
-}
-.lh-band {
-  fill: var(--accent-soft);
 }
 .lh-ok {
   fill: var(--accent-line);
@@ -171,13 +73,7 @@
   fill-opacity: 0.75;
 }
 .lh-bars {
-  animation: lh-rise var(--duration-settle) var(--ease-settle) both;
-}
-@keyframes lh-rise {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
+  animation: chart-rise var(--duration-settle) var(--ease-settle) both;
 }
 .lh-keys {
   display: flex;
@@ -209,11 +105,11 @@
 .logs-root {
   --logs-card-max: min(60vh, 36rem);
   --logs-fields-max: min(40vh, 22rem);
-  --lh-plot: 8rem;
-  --lh-readout: 1.5rem;
-  --lh-axis: 1.5rem;
+  --chart-plot: 8rem;
+  --chart-readout: 1.5rem;
+  --chart-axis: 1.5rem;
+  --chart-gutter: 2.75rem;
   --lh-keys: 1.25rem;
-  --lh-gutter: 2.75rem;
   --lg-row: var(--row-height);
   display: grid;
   grid-template-rows: auto auto auto minmax(0, 1fr);
@@ -260,7 +156,7 @@
 }
 @container page (max-width: 34rem) {
   .logs-root {
-    --lh-readout: 2.5rem;
+    --chart-readout: 2.5rem;
   }
 }
 .logs-pane {
@@ -324,7 +220,7 @@
   justify-content: space-between;
   gap: var(--space-2);
   inline-size: 100%;
-  min-block-size: 1.75rem;
+  min-block-size: var(--control-height);
   padding-inline: var(--space-2);
   border: 0;
   border-radius: var(--radius-key);
@@ -344,7 +240,7 @@
 }
 .logs-facet-more {
   inline-size: 100%;
-  min-block-size: 1.75rem;
+  min-block-size: var(--control-height);
   padding-inline: var(--space-2);
   border: 0;
   border-radius: var(--radius-key);
@@ -402,12 +298,14 @@
 .lg-head:focus-visible {
   outline-offset: -2px;
 }
-.lg-crumb,
-.lg-text {
+.lg-crumb {
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.lg-text {
+  min-inline-size: 0;
 }
 @container page (max-width: 48rem) {
   .logs-root {
@@ -469,6 +367,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .logs-example {
+  min-block-size: var(--control-height);
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-key);
@@ -484,11 +383,7 @@
   font-size: var(--text-meta);
 }
 @media (max-width: 48rem), (pointer: coarse) {
-  .logs-facet-item,
-  .logs-facet-more,
-  .lg-head,
-  .logs-term,
-  .logs-example {
+  .lg-head {
     min-block-size: var(--touch);
   }
   .logs-root {

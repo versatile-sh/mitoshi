@@ -1,6 +1,5 @@
-import { duration, pct, usd } from '../../lib/format'
+import { approx, duration, pct, ratio as ratioLabel, usd } from '../../lib/format'
 import type { Finding } from '../../model/types'
-import { approx } from '../run/insight'
 
 export type Fix = { lang: 'yaml' | 'bash'; code: string; note: string }
 
@@ -35,7 +34,7 @@ export const happenedOf = (f: Finding): string => {
       const ratio = e('ratio')
       if (max === null || mean === null) break
       const of = e('jobs') === null ? 'the jobs' : `${e('jobs')} jobs`
-      return `The slowest of ${of} in this matrix ran ${seconds(max)} against a mean of ${seconds(mean)}${ratio === null ? '' : `, ${ratio.toFixed(2)}x the mean`}.`
+      return `The slowest of ${of} in this matrix ran ${seconds(max)} against a mean of ${seconds(mean)}${ratio === null ? '' : `, ${ratioLabel(ratio)} the mean`}.`
     }
     case 'PAR002': {
       const path = e('path_s')

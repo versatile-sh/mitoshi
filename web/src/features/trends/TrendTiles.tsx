@@ -1,6 +1,7 @@
 import { duration, pct, usd } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
 import { Stat, type StatTone } from '../../ui'
+import { StatGrid } from '../overview/StatGrid'
 import { CiStats } from './CiStats'
 import { moveOf, type Goodness, type Move } from './compare'
 import type { Summary } from './derive'
@@ -24,7 +25,7 @@ const moveBetween = (now: number | null, before: number | undefined | null, good
 export const TrendTiles = ({ runs, summary: s, previous }: TrendTilesProps) => {
   const prev = previous
   return (
-    <div className="tr-tiles">
+    <StatGrid>
       <Stat
         id="trends-tile-runs"
         title="Runs"
@@ -67,6 +68,6 @@ export const TrendTiles = ({ runs, summary: s, previous }: TrendTilesProps) => {
         {...moveBetween(s.costUsd, prev?.costUsd, 'lower')}
       />
       <CiStats runs={runs} loading={false} idPrefix="trends" />
-    </div>
+    </StatGrid>
   )
 }

@@ -16,29 +16,14 @@
     grid-column: span 12;
   }
 }
-.ov-stat {
-  display: grid;
-  gap: var(--space-1);
-  grid-template-columns: minmax(0, 1fr);
-}
-.ov-stat-value {
-  font-family: var(--font-display);
-  font-size: var(--text-display);
-  font-weight: 700;
-  letter-spacing: var(--tracking-display);
-  line-height: var(--leading-tight);
-}
-.ov-stat-value.is-bad {
-  color: var(--danger);
-}
-.ov-stat-hint {
-  font-size: var(--text-meta);
-}
-
 .repo-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
   gap: var(--gutter-card);
+}
+.repo-card,
+.rp-table {
+  --spark-height: var(--control-height);
 }
 .repo-card {
   display: grid;
@@ -61,12 +46,11 @@
   border-color: var(--accent-line);
 }
 .repo-card-head .badge {
+  display: inline-block;
   flex: none;
-  max-inline-size: 45%;
+  max-inline-size: 7rem;
   overflow: hidden;
   text-overflow: ellipsis;
-  display: inline-block;
-  line-height: 1.25rem;
 }
 .repo-card-head .health-dot {
   flex: none;
@@ -167,7 +151,7 @@
 .repo-spark-empty {
   display: grid;
   place-items: center;
-  block-size: 1.75rem;
+  block-size: var(--spark-height);
   border: 1px dashed var(--line);
   border-radius: var(--radius-bar);
   font-size: var(--text-meta);
@@ -176,25 +160,39 @@
 .repo-spark-caption {
   font-size: var(--text-micro);
 }
+.repo-spark .sparkline {
+  block-size: var(--spark-height);
+}
 .repo-last {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-block-size: 1.5rem;
+  min-block-size: var(--control-height);
   padding-block-start: var(--space-3);
   border-block-start: 1px solid var(--line);
   font-size: var(--text-label);
 }
-.repo-last-title {
-  flex: 1;
-  min-inline-size: 0;
+.clamp-2 {
+  display: -webkit-box;
   overflow: hidden;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
-.repo-last > .status-icon,
-.repo-last > svg {
+.repo-run {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.repo-last-title {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  text-decoration: none;
+}
+.repo-run > .status-icon,
+.repo-run > svg {
   flex: none;
 }
 .repo-last-time {
@@ -225,13 +223,13 @@
   border-block-end: 0;
 }
 
-.ov-tiles {
+.stat-tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--gutter-card);
 }
 @container page (max-width: 56rem) {
-  .ov-tiles {
+  .stat-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -257,66 +255,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(2, minmax(min-content, 1fr));
   }
-}
-.home-repos {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
-  gap: var(--space-3);
-}
-.home-repo {
-  display: grid;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--canvas);
-  color: inherit;
-  text-decoration: none;
-  transition: border-color var(--duration-fast) var(--ease-settle);
-}
-.home-repo:hover,
-.home-repo:focus-visible {
-  border-color: var(--accent-line);
-}
-.home-repo-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-.home-repo-name {
-  overflow: hidden;
-  font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.home-repo-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  font-size: var(--text-meta);
-}
-.home-repo-spark {
-  display: block;
-  min-block-size: 1.75rem;
-  font-size: var(--text-meta);
-}
-.home-repo-spark .sparkline {
-  inline-size: 100%;
-  block-size: 1.75rem;
-}
-.home-repo-stats .repo-bad {
-  color: var(--danger);
-}
-.home-repo-stats .repo-rate.is-ok {
-  color: var(--ok);
-}
-.home-repo-stats .repo-rate.is-warn {
-  color: var(--warn);
-}
-.home-repo-stats .repo-rate.is-bad {
-  color: var(--danger);
 }
 .col-act {
   inline-size: var(--touch);

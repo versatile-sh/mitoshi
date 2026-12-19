@@ -14,7 +14,7 @@
   place-items: center;
   inline-size: var(--control-height);
   block-size: var(--control-height);
-  margin-inline: calc(var(--space-2) * -1) calc(var(--space-1) * -1);
+  margin-inline: calc(var(--space-2) * -1);
   border: 0;
   border-radius: var(--radius-key);
   background: transparent;
@@ -69,23 +69,6 @@
 .rp-table .is-warn {
   color: var(--warn);
 }
-.rp-last {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-inline-size: 0;
-}
-.rp-last-title {
-  flex: 0 1 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.rp-when {
-  flex: none;
-  font-size: var(--text-meta);
-}
 @container dt (max-width: 68rem) {
   .rp-spark {
     display: none;
@@ -94,8 +77,5 @@
 @container dt (max-width: 52rem) {
   .rp-table .col-last {
     flex: 1 1 100%;
-  }
-  .rp-last-title {
-    flex: 1 1 0;
   }
 }

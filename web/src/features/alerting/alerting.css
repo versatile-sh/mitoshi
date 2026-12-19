@@ -1,9 +1,14 @@
+.al-item,
+.al-section {
+  --al-id: 4.5rem;
+  --al-indent: calc(var(--al-id) + var(--space-3));
+}
 .al-note {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
   margin: 0 0 var(--space-4);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3);
   border-radius: var(--radius-key);
   background: var(--sunken);
   color: var(--muted);
@@ -42,10 +47,6 @@
   margin: 0;
   font-size: var(--text-label);
 }
-.al-none {
-  margin: 0;
-  font-size: var(--text-label);
-}
 .al-list {
   display: grid;
   margin: 0;
@@ -61,19 +62,17 @@
   border-block-end: 1px solid var(--line);
 }
 .al-item-head {
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--al-id) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-3);
   min-inline-size: 0;
 }
 .al-id {
-  flex: none;
-  min-inline-size: 4.5rem;
   color: var(--muted);
   font-size: var(--text-label);
 }
 .al-title {
-  flex: 1;
   min-inline-size: 0;
   overflow: hidden;
   font-weight: 600;
@@ -90,7 +89,7 @@
 .al-facts {
   max-inline-size: var(--measure);
   margin: 0;
-  padding-inline-start: calc(4.5rem + var(--space-3));
+  padding-inline-start: var(--al-indent);
   font-size: var(--text-label);
 }
 .al-facts {
@@ -101,24 +100,16 @@
   color: var(--fg-soft);
 }
 .al-yaml {
-  padding-inline-start: calc(4.5rem + var(--space-3));
+  padding-inline-start: var(--al-indent);
   font-size: var(--text-meta);
 }
-.al-yaml > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.al-yaml-toggle {
   color: var(--muted);
-  cursor: pointer;
-  list-style: none;
 }
-.al-yaml > summary::-webkit-details-marker {
-  display: none;
+.al-yaml-toggle .icon {
+  transition: transform var(--duration-fast) var(--ease-settle);
 }
-.al-yaml > summary:hover {
-  color: var(--fg);
-}
-.al-yaml[open] > summary .icon {
+.al-yaml-toggle[aria-expanded='true'] .icon {
   transform: rotate(90deg);
 }
 .al-yaml .codeblock {
@@ -138,7 +129,14 @@
   .al-yaml {
     padding-inline-start: 0;
   }
+  .al-item,
+  .al-section {
+    --al-indent: 0px;
+  }
   .al-item-head {
-    flex-wrap: wrap;
+    grid-template-columns: var(--al-id) minmax(0, 1fr);
+  }
+  .al-state {
+    grid-column: 2;
   }
 }

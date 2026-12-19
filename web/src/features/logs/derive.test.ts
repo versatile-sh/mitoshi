@@ -149,8 +149,8 @@ describe('bucketsFromHistogram', () => {
       { t: '2026-12-18T15:01:00Z', count: 0, errors: 0 },
     ])
     expect(b.map((x) => x.total)).toEqual([2, 0])
-    expect(b[0]?.to).toBe(b[1]?.from)
-    expect((b[1]?.to ?? 0) - (b[1]?.from ?? 0)).toBe(60000)
+    expect(b[0]?.end).toBe(b[1]?.start)
+    expect((b[1]?.end ?? 0) - (b[1]?.start ?? 0)).toBe(60000)
   })
 })
 
@@ -158,8 +158,8 @@ const T0 = Date.parse('2026-12-18T15:00:00Z')
 const MIN = 60_000
 
 const bucket = (i: number, size: number, total = 0, errors = 0): Bucket => ({
-  from: T0 + i * size,
-  to: T0 + (i + 1) * size,
+  start: T0 + i * size,
+  end: T0 + (i + 1) * size,
   total,
   errors,
 })
@@ -167,11 +167,11 @@ const bucket = (i: number, size: number, total = 0, errors = 0): Bucket => ({
 describe('bucketsOver', () => {
   it('uses one round width and starts on a clock boundary of the zone', () => {
     const b = bucketsOver([], T0 + 7 * MIN, T0 + 67 * MIN, 'UTC')
-    const widths = new Set(b.map((x) => x.to - x.from))
+    const widths = new Set(b.map((x) => x.end - x.start))
     expect(widths.size).toBe(1)
     expect([...widths][0]).toBe(2 * MIN)
-    expect((b[0]?.from ?? 1) % (2 * MIN)).toBe(0)
-    expect(b[b.length - 1]?.to ?? 0).toBeGreaterThanOrEqual(T0 + 67 * MIN)
+    expect((b[0]?.start ?? 1) % (2 * MIN)).toBe(0)
+    expect(b[b.length - 1]?.end ?? 0).toBeGreaterThanOrEqual(T0 + 67 * MIN)
   })
 
   it('shows empty buckets as zero and counts every line in range once', () => {
@@ -183,10 +183,10 @@ describe('bucketsOver', () => {
   })
 
   it('keeps a day range at thirty minutes and a month at one day', () => {
-    expect(bucketsOver([], T0, T0 + 24 * 3600_000, 'UTC')[0]?.to).toBe(T0 + 30 * MIN)
+    expect(bucketsOver([], T0, T0 + 24 * 3600_000, 'UTC')[0]?.end).toBe(T0 + 30 * MIN)
     const month = bucketsOver([], T0, T0 + 30 * 86_400_000, 'UTC')
     expect(month.length).toBeLessThanOrEqual(49)
-    expect((month[0]?.to ?? 0) - (month[0]?.from ?? 0)).toBe(86_400_000)
+    expect((month[0]?.end ?? 0) - (month[0]?.start ?? 0)).toBe(86_400_000)
   })
 
   it('never returns an empty chart for an empty range', () => {
@@ -198,8 +198,8 @@ const DAY = 24 * 3600_000
 
 const served = (n: number, start: number, width: number): Bucket[] =>
   Array.from({ length: n }, (_, i) => ({
-    from: start + i * width,
-    to: start + (i + 1) * width,
+    start: start + i * width,
+    end: start + (i + 1) * width,
     total: i + 1,
     errors: i % 3 === 0 ? 1 : 0,
   }))
@@ -211,9 +211,9 @@ describe('rebin', () => {
     const out = rebin(input, T0 - DAY, T0, 'UTC')
     expect(out.reduce((n, b) => n + b.total, 0)).toBe(input.reduce((n, b) => n + b.total, 0))
     expect(out.reduce((n, b) => n + b.errors, 0)).toBe(input.reduce((n, b) => n + b.errors, 0))
-    expect(new Set(out.map((b) => b.to - b.from))).toEqual(new Set([30 * MIN]))
-    expect(out[0]?.from ?? Infinity).toBeLessThanOrEqual(T0 - DAY)
-    expect(out[out.length - 1]?.to ?? 0).toBeGreaterThanOrEqual(T0)
+    expect(new Set(out.map((b) => b.end - b.start))).toEqual(new Set([30 * MIN]))
+    expect(out[0]?.start ?? Infinity).toBeLessThanOrEqual(T0 - DAY)
+    expect(out[out.length - 1]?.end ?? 0).toBeGreaterThanOrEqual(T0)
   })
 
   it('draws matches clustered in the first hour as a spike followed by empty buckets up to the end', () => {
@@ -221,7 +221,7 @@ describe('rebin', () => {
     const out = rebin(input, T0 - DAY, T0, 'UTC')
     expect(out.reduce((n, b) => n + b.total, 0)).toBe(input.reduce((n, b) => n + b.total, 0))
     expect(out.slice(4).every((b) => b.total === 0)).toBe(true)
-    expect(out[out.length - 1]?.to ?? 0).toBeGreaterThanOrEqual(T0)
+    expect(out[out.length - 1]?.end ?? 0).toBeGreaterThanOrEqual(T0)
   })
 
   it('keeps buckets that fall outside the range on its edges', () => {

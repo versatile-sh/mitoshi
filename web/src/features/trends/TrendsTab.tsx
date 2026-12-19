@@ -1,13 +1,13 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useConfig } from '../../app/config'
 import { timeLabel, useTimeRange } from '../../app/range'
-import { dateTime, duration, pct, usd } from '../../lib/format'
+import { dateTime, duration, pct, plural, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Cell, Delta, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
 import { RUN_LIMIT, useRepoRuns } from './api'
-import { FEW_RUNS } from './chartKit'
+import { FEW_RUNS } from '../../lib/chart/chartKit'
 import { Chart, ChartKey, type Key, type Series } from './charts'
 import { overlayValues } from './compare'
 import { Jobs } from './Jobs'
@@ -29,12 +29,10 @@ import { GuidedEmpty, NothingInRange, docsAction, routeAction } from '../onboard
 
 type View = 'charts' | 'workflows' | 'health' | 'jobs'
 
-const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
-
 const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) => (
   <GuidedEmpty
     title="No run has finished yet"
-    why={`${count(summary.runs, 'run is', 'runs are')} in this range and still running. This chart fills in as soon as one completes.`}
+    why={`${plural(summary.runs, 'run is', 'runs are')} in this range and still running. This chart fills in as soon as one completes.`}
     action={routeAction({ name: 'repo', repo, tab: 'pipelines' }, 'Watch the running runs')}
   />
 )
@@ -51,7 +49,7 @@ type Metric = {
   chart: ReactNode
 }
 
-const runsLine = (b: Bucket): string => count(b.runs, 'run', 'runs')
+const runsLine = (b: Bucket): string => plural(b.runs, 'run', 'runs')
 
 const line = (
   id: string,
@@ -186,8 +184,8 @@ const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric
             b.finished === 0
               ? runsLine(b)
               : b.finished < FEW_RUNS
-                ? `${count(b.finished, 'finished run', 'finished runs')}. With under ${FEW_RUNS}, p95 is the slowest one.`
-                : count(b.finished, 'finished run', 'finished runs')
+                ? `${plural(b.finished, 'finished run', 'finished runs')}. With under ${FEW_RUNS}, p95 is the slowest one.`
+                : plural(b.finished, 'finished run', 'finished runs')
           }
           vacant={(b) => (b.runs === 0 ? 'No run in this interval' : 'No run finished in this interval')}
         />
@@ -335,7 +333,7 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
       id="trends-workflows"
       title="Slowest workflows"
       info="Workflows ranked by the median duration of their finished runs in the range. The move compares the older half of their runs with the newer half."
-      meta={count(stats.length, 'workflow', 'workflows')}
+      meta={plural(stats.length, 'workflow', 'workflows')}
       data={stats}
     >
       {stats.length === 0 ? (

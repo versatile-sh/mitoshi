@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Icon } from '../../ui'
-import { CodeBlock } from '../local/CodeBlock'
+import { YamlSnippet } from './YamlSnippet'
 
 export type ItemProps = {
   id: string
@@ -23,13 +23,7 @@ export const Item = ({ id, title, summary, state, facts, yaml }: ItemProps) => (
     </div>
     <p className="al-summary">{summary}</p>
     {facts ? <p className="al-facts">{facts}</p> : null}
-    <details className="al-yaml">
-      <summary>
-        <Icon name="chevron-right" size={12} />
-        YAML snippet
-      </summary>
-      <CodeBlock code={yaml} label={`${id} YAML`} />
-    </details>
+    <YamlSnippet code={yaml} label={`${id} YAML`} />
   </li>
 )
 

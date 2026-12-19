@@ -1,13 +1,11 @@
 import { runHref } from '../../app/route'
-import { relative, usd } from '../../lib/format'
+import { approx, plural, relative, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { RouteLink, SeverityBadge } from '../../ui'
-import { approx, plainTitle } from '../run/insight'
+import { plainTitle } from '../run/insight'
 import { costOf, fixOf, happenedOf, matterOf } from './explain'
 import { ConfidenceBadge, Facts, FixBlock } from './parts'
 import { detectorNames, type Insight } from './types'
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 const day = (iso: string): string =>
   new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
@@ -21,7 +19,7 @@ export const impactOf = (i: Insight): { head: string; basis: string } => {
     }
   if (i.savingS > 0)
     return {
-      head: `~${approx(i.savingS)} in ${plural(i.runs, 'run', 'runs')}`,
+      head: `~${approx(i.savingS)} in ${plural(i.runs, 'run')}`,
       basis:
         i.basisDays > 0 && i.basisDays < 1
           ? 'Less than a day was observed, too short to project a week.'
@@ -45,14 +43,16 @@ export const InsightItem = ({ i }: { i: Insight }) => {
   return (
     <li className="ins">
       <header className="ins-head">
-        <SeverityBadge severity={i.severity} />
-        <ConfidenceBadge
-          confidence={i.confidence}
-          {...(f?.rule ? { rule: f.rule } : {})}
-          {...(f?.vs ? { vs: f.vs } : {})}
-        />
-        <span className="mono muted ins-id" title={detectorNames[i.detector] ?? ''}>
-          {i.detector}
+        <span className="ins-tags">
+          <SeverityBadge severity={i.severity} />
+          <ConfidenceBadge
+            confidence={i.confidence}
+            {...(f?.rule ? { rule: f.rule } : {})}
+            {...(f?.vs ? { vs: f.vs } : {})}
+          />
+          <span className="mono muted ins-id" title={detectorNames[i.detector] ?? ''}>
+            {i.detector}
+          </span>
         </span>
         <span className="ins-impact">
           <strong className="mono">{impact.head}</strong>
@@ -66,7 +66,7 @@ export const InsightItem = ({ i }: { i: Insight }) => {
         <dd>
           {f ? <Facts f={f} /> : null}
           <p className="ins-seen muted">
-            Seen {i.count}× in {plural(i.runs, 'run', 'runs')} of {i.workflows.join(', ')}, {day(i.firstSeen)}
+            Seen {i.count}× in {plural(i.runs, 'run')} of {i.workflows.join(', ')}, {day(i.firstSeen)}
             {day(i.firstSeen) === day(i.lastSeen) ? '' : ` to ${day(i.lastSeen)}`} (last{' '}
             {relative(i.lastSeen, now)}), {i.trend}.
           </p>

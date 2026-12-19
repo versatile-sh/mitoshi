@@ -20,17 +20,16 @@
   list-style: none;
   grid-template-columns: minmax(0, 1fr);
 }
-.failures-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .failures-cause {
   display: grid;
   gap: var(--space-1);
-  padding-block: var(--space-2);
+  padding: var(--space-2);
   border-block-end: 1px solid var(--line);
   font-size: var(--text-label);
+  transition: background-color var(--duration-fast) var(--ease-settle);
+}
+.failures-cause:hover {
+  background: var(--sunken);
 }
 .failures-cause-head {
   display: grid;

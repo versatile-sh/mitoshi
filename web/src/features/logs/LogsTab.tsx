@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { plural } from '../../lib/format'
 import { useConfig } from '../../app/config'
 import { rangeSeconds, useTimeRange } from '../../app/range'
 import { replaceSearch, useSearch } from '../../app/urlState'
@@ -126,7 +127,7 @@ const LogsResults = ({ query }: { query: string }) => {
     <>
       {coverage ? (
         <p className="logs-coverage muted">
-          {`Searched ${coverage.jobs_searched} cached ${coverage.jobs_searched === 1 ? 'job log' : 'job logs'} of ${coverage.runs_scanned} ${coverage.runs_scanned === 1 ? 'run' : 'runs'}. ${coverage.jobs_not_cached} ${coverage.jobs_not_cached === 1 ? 'job has' : 'jobs have'} no cached log and ${coverage.jobs_not_cached === 1 ? 'is' : 'are'} not searched; open a run to cache its logs.${coverage.truncated ? ' The scan was cut at its limit.' : ''}`}
+          {`Searched ${plural(coverage.jobs_searched, 'cached job log')} of ${plural(coverage.runs_scanned, 'run')}. ${plural(coverage.jobs_not_cached, 'job has', 'jobs have')} no cached log and ${coverage.jobs_not_cached === 1 ? 'is' : 'are'} not searched; open a run to cache its logs.${coverage.truncated ? ' The scan was cut at its limit.' : ''}`}
         </p>
       ) : null}
       {error ? (
@@ -142,7 +143,7 @@ const LogsResults = ({ query }: { query: string }) => {
             info="Lines that match the query, grouped in equal time buckets. The red part of a bar is the share of error lines."
             meta={`${formatCount(total)} lines · ${formatCount(errors)} errors`}
             data={buckets.map((b) => ({
-              from: new Date(b.from).toISOString(),
+              from: new Date(b.start).toISOString(),
               lines: b.total,
               errors: b.errors,
             }))}

@@ -1,3 +1,5 @@
+import { mean, median } from '../../lib/stats'
+import { isFailedConclusion } from '../../model/conclusion'
 import type { Tone } from '../../ui'
 import type { Health, RepoCardData, SparkRun } from './types'
 
@@ -20,12 +22,10 @@ export const healthCounts = (repos: RepoCardData[]): Record<HealthFilter, number
 })
 
 export const sparkTone = (conclusion: string): Tone => {
+  if (isFailedConclusion(conclusion)) return 'danger'
   switch (conclusion) {
     case 'success':
       return 'ok'
-    case 'failure':
-    case 'timed_out':
-      return 'danger'
     case 'cancelled':
     case 'skipped':
       return 'neutral'
@@ -45,14 +45,9 @@ export type Totals = {
   p50_duration_s: number | null
 }
 
-const mean = (xs: number[]): number | null => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null)
+const meanOrNull = (xs: number[]): number | null => (xs.length ? mean(xs) : null)
 
-const median = (xs: number[]): number | null => {
-  if (xs.length === 0) return null
-  const s = xs.toSorted((a, b) => a - b)
-  const mid = Math.floor((s.length - 1) / 2)
-  return s[mid] ?? null
-}
+const medianOrNull = (xs: number[]): number | null => (xs.length ? median(xs) : null)
 
 const nonNull = (xs: (number | null)[]): number[] => xs.filter((x): x is number => x !== null)
 
@@ -61,6 +56,6 @@ export const totals = (repos: RepoCardData[]): Totals => ({
   queued: repos.reduce((n, r) => n + r.queued, 0),
   failed_24h: repos.reduce((n, r) => n + r.failed_24h, 0),
   open_prs: repos.reduce((n, r) => n + r.open_prs, 0),
-  success_rate_7d: mean(nonNull(repos.map((r) => r.success_rate_7d))),
-  p50_duration_s: median(nonNull(repos.map((r) => r.p50_duration_s))),
+  success_rate_7d: meanOrNull(nonNull(repos.map((r) => r.success_rate_7d))),
+  p50_duration_s: medianOrNull(nonNull(repos.map((r) => r.p50_duration_s))),
 })

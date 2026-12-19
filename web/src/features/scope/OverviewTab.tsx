@@ -7,6 +7,7 @@ import type { RunSummary } from '../../model/types'
 import {
   Cell,
   Delta,
+  Empty,
   ErrorState,
   Icon,
   RouteLink,
@@ -24,6 +25,7 @@ import { CiStats } from '../trends/CiStats'
 import { summarize, TREND_MIN_PCT, workflowStats } from '../trends/derive'
 import '../runs/runs.css'
 import { NothingInRange } from '../onboarding/empty'
+import { StatGrid } from '../overview/StatGrid'
 
 const RECENT = 12
 const ATTENTION = 5
@@ -34,7 +36,7 @@ const rateTone = (rate: number | null): StatTone =>
 const Failures = ({ runs }: { runs: RunSummary[] }) => {
   const now = useNow(RELATIVE_TICK_MS)
   const failures = newestFirst(runs.filter(isFailed)).slice(0, ATTENTION)
-  if (failures.length === 0) return <p className="muted scope-none">No failed run in this range.</p>
+  if (failures.length === 0) return <Empty title="No failed run in this range" />
   return (
     <ul className="scope-list">
       {failures.map((r) => (
@@ -56,7 +58,7 @@ const Failures = ({ runs }: { runs: RunSummary[] }) => {
 
 const Slowest = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
   const slow = useMemo(() => workflowStats(runs).slice(0, 3), [runs])
-  if (slow.length === 0) return <p className="muted scope-none">No finished run to rank yet.</p>
+  if (slow.length === 0) return <Empty title="No finished run to rank yet" />
   return (
     <ul className="scope-list">
       {slow.map((w) => (
@@ -97,7 +99,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
   const trend = card?.p50_trend_pct ?? null
   return (
     <div className="scope-overview">
-      <div className="scope-stats">
+      <StatGrid>
         <Stat
           id="repo-runs"
           title="Runs"
@@ -144,7 +146,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           sub="estimated, list price"
         />
         <CiStats runs={runs} loading={first} idPrefix="repo" stale={isError && data !== undefined} />
-      </div>
+      </StatGrid>
       <div className="scope-panels">
         <Cell
           id="repo-recent"

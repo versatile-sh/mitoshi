@@ -4,7 +4,7 @@ import { Cell, ErrorState, Page, SearchField, Segmented, Skeleton, Table, Th, To
 import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { filterRepos, healthCounts, type HealthFilter } from '../overview/derive'
-import { RepoRow } from './RepoRow'
+import { RepoSummary } from './RepoSummary'
 import './repos.css'
 
 /** Followed repositories with health, activity and the last run of each. */
@@ -60,7 +60,7 @@ export const ReposPage = () => {
         </thead>
         <tbody>
           {rows.map((card) => (
-            <RepoRow key={card.repo} card={card} />
+            <RepoSummary key={card.repo} card={card} layout="row" />
           ))}
         </tbody>
       </Table>

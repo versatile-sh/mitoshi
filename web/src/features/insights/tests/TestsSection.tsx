@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { duration } from '../../../lib/format'
-import { Cell, ErrorState, Skeleton, Table, Th } from '../../../ui'
+import { Cell, Empty, ErrorState, Skeleton, Table, Th } from '../../../ui'
 import { GuidedEmpty, docsAction } from '../../onboarding/empty'
 import { useTests } from './api'
 import type { TestStat, TestsCoverage } from './types'
@@ -48,7 +48,7 @@ const Ranking = ({
 }) => (
   <Cell id={id} scroll title={title} info={info} meta={meta} data={rows}>
     {rows.length === 0 ? (
-      <p className="tests-none">{none}</p>
+      <Empty title={none} />
     ) : (
       <Table className="tests-table" label={title}>
         <thead>

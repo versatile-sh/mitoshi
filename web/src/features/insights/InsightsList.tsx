@@ -1,10 +1,8 @@
-import { approx } from '../run/insight'
+import { approx, plural } from '../../lib/format'
 import { Cell } from '../../ui'
 import { InsightItem } from './InsightItem'
 import type { FindingsCoverage, Insight } from './types'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
-
-const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 const rows = (list: Insight[]): unknown[] =>
   list.map((i) => ({

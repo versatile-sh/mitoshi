@@ -1,15 +1,13 @@
 import { useMemo, type ReactNode } from 'react'
-import { dateTime, duration, pct, relative } from '../../lib/format'
+import { dateTime, duration, pct, plural, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Cell, Meter, Table, Th } from '../../ui'
+import { Cell, Empty, Meter, Table, Th } from '../../ui'
 import { defaultHealth, flakyOf, inFlightOf, MIN_EPISODES, redEpisodes, timeToGreen, wasteOf } from './ci'
 import { MIN_FINISHED } from './compare'
 import { Note } from './parts'
 
 const SPELLS = 6
-
-const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 type Fact = { label: string; value: string; sub?: ReactNode; tone?: 'ok' | 'danger' }
 
@@ -37,7 +35,7 @@ const HealthCell = ({ runs }: { runs: RunSummary[] }) => {
       title="Default-branch health"
       span="full"
       info="How the default branch fared in the range: the share of finished runs that passed, whether it is green now, and how long red spells lasted before the next success."
-      meta={count(health.finished, 'finished run', 'finished runs')}
+      meta={plural(health.finished, 'finished run', 'finished runs')}
       data={{ health, green, spells }}
     >
       <div className="tr-panel">
@@ -66,7 +64,7 @@ const HealthCell = ({ runs }: { runs: RunSummary[] }) => {
               label: 'Time to green',
               value: green.enough ? duration(green.medianS) : '–',
               sub: green.enough
-                ? `median of ${count(green.closed, 'spell', 'spells')}`
+                ? `median of ${plural(green.closed, 'spell', 'spells')}`
                 : `not enough episodes: ${green.closed} of ${MIN_EPISODES}`,
             },
             {
@@ -77,7 +75,7 @@ const HealthCell = ({ runs }: { runs: RunSummary[] }) => {
           ]}
         />
         {spells.length === 0 ? (
-          <p className="muted tr-none">No red spell on the default branch in this range.</p>
+          <Empty title="No red spell on the default branch in this range" />
         ) : (
           <Table label="Red spells of the default branch">
             <thead>
@@ -119,7 +117,7 @@ const FlakyCell = ({ runs }: { runs: RunSummary[] }) => {
       id="trends-flaky"
       title="Flaky runs"
       info="Finished runs that passed only on a rerun, as a share of finished runs; the pull requests they hit, and the run time the reruns used."
-      meta={count(flaky.finished, 'finished run', 'finished runs')}
+      meta={plural(flaky.finished, 'finished run', 'finished runs')}
       data={flaky}
     >
       <div className="tr-panel">
@@ -143,11 +141,11 @@ const FlakyCell = ({ runs }: { runs: RunSummary[] }) => {
         />
         {few ? (
           <p className="muted tr-none">
-            Only {count(flaky.finished, 'finished run', 'finished runs')}: too few for the rate to mean much.
+            Only {plural(flaky.finished, 'finished run')}: too few for the rate to mean much.
           </p>
         ) : null}
         {flaky.top.length === 0 ? (
-          <p className="muted tr-none">No run passed only on a rerun in this range.</p>
+          <Empty title="No run passed only on a rerun in this range" />
         ) : (
           <ul className="tr-rank" aria-label="Workflows that flake most">
             {flaky.top.map((w) => (
@@ -180,7 +178,7 @@ const WasteCell = ({ runs }: { runs: RunSummary[] }) => {
       id="trends-waste"
       title="Waste and queue"
       info="Run time spent without a result: cancelled runs and reruns, the skipped runs that cost nothing, and what is queued or running now."
-      meta={count(runs.length, 'run', 'runs')}
+      meta={plural(runs.length, 'run', 'runs')}
       data={{ ...waste, ...flight }}
     >
       <div className="tr-panel">

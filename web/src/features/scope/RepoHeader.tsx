@@ -1,13 +1,13 @@
 import { setCompare, useCompare } from '../../app/compare'
 import { useConfig } from '../../app/config'
 import { href, repoTabs, type RepoTab } from '../../app/route'
-import { relative } from '../../lib/format'
+import { plural, relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
 import { readsVariables, repoVariableKeys, VariablesBar } from '../../shell/VariablesBar'
 import { Badge, Icon, LinkButton, RouteLink, StatusIcon, Switch } from '../../ui'
 import { useOverviewData } from '../overview/api'
-import { HealthDot, healthText } from '../overview/RepoCard'
+import { HealthDot, healthText } from '../repos/RepoHealth'
 import { isLocalRepo } from '../fleet/derive'
 import { repoTabLabel } from './tabs'
 
@@ -58,7 +58,7 @@ export const RepoHeader = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
           <li>
             <Icon name="pr" size={14} />
             <RouteLink to={href({ name: 'repo', repo, tab: 'prs' })}>
-              {card.open_prs} open {card.open_prs === 1 ? 'pull request' : 'pull requests'}
+              {plural(card.open_prs, 'open pull request')}
             </RouteLink>
           </li>
         ) : null}

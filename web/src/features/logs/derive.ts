@@ -1,7 +1,8 @@
 import type { Variables } from '../../app/variables'
 import { getPrefs, localeOf } from '../../lib/prefs'
 import { pad } from '../../model/read'
-import { bucketSize, bucketTitle, dayLabel, floorTo, MINUTE, zoneOffset } from '../trends/chartKit'
+import type { TimeBucket } from '../../lib/chart/buckets'
+import { bucketSize, bucketTitle, dayLabel, floorTo, MINUTE, zoneOffset } from '../../lib/chart/chartKit'
 import { fields, parseQuery, type Field, type Term } from './query'
 import type { FacetCount, HistogramBucket, LogLine } from './types'
 
@@ -73,14 +74,14 @@ export const facetValues = (lines: LogLine[], field: Field, limit: number): Face
     .slice(0, limit)
 }
 
-export type Bucket = { from: number; to: number; total: number; errors: number }
+export type Bucket = TimeBucket & { total: number; errors: number }
 
 export const bucketize = (lines: LogLine[], from: number, to: number, count: number): Bucket[] => {
   const span = Math.max(1, to - from)
   const size = span / count
   const buckets: Bucket[] = Array.from({ length: count }, (_, i) => ({
-    from: from + i * size,
-    to: from + (i + 1) * size,
+    start: from + i * size,
+    end: from + (i + 1) * size,
     total: 0,
     errors: 0,
   }))
@@ -115,13 +116,13 @@ export const bucketsOver = (lines: LogLine[], from: number, to: number, zone: st
 export const rebin = (served: Bucket[], from: number, to: number, zone: string): Bucket[] => {
   const { start, size, count } = roundFrame(from, to, zone)
   const out: Bucket[] = Array.from({ length: count }, (_, i) => ({
-    from: start + i * size,
-    to: start + (i + 1) * size,
+    start: start + i * size,
+    end: start + (i + 1) * size,
     total: 0,
     errors: 0,
   }))
   for (const s of served) {
-    const at = Math.min(count - 1, Math.max(0, Math.floor(((s.from + s.to) / 2 - start) / size)))
+    const at = Math.min(count - 1, Math.max(0, Math.floor(((s.start + s.end) / 2 - start) / size)))
     const b = out[at]
     if (!b) continue
     b.total += s.total
@@ -174,10 +175,10 @@ export const spanLabel = (ms: number): string => {
 
 /** When a bucket starts and ends: a day for day buckets, otherwise the day and the clock span, with seconds under a minute. */
 export const bucketRange = (b: Bucket, zone = getPrefs().timezone): string => {
-  const size = b.to - b.from
+  const size = b.end - b.start
   return size >= MINUTE
-    ? bucketTitle(b.from, b.to, size, zone)
-    : `${dayLabel(b.from, zone)}, ${timeOfDay(b.from, true, zone)} to ${timeOfDay(b.to, true, zone)}`
+    ? bucketTitle(b.start, b.end, size, zone)
+    : `${dayLabel(b.start, zone)}, ${timeOfDay(b.start, true, zone)} to ${timeOfDay(b.end, true, zone)}`
 }
 
 /** What a screen reader hears for one bucket. */
@@ -195,8 +196,8 @@ export const bucketsFromHistogram = (h: HistogramBucket[]): Bucket[] => {
   const starts = h.map((b) => Date.parse(b.t))
   const width = starts.length > 1 ? (starts[starts.length - 1] ?? 0) - (starts[starts.length - 2] ?? 0) : 1000
   return h.map((b, i) => ({
-    from: starts[i] ?? 0,
-    to: starts[i + 1] ?? (starts[i] ?? 0) + width,
+    start: starts[i] ?? 0,
+    end: starts[i + 1] ?? (starts[i] ?? 0) + width,
     total: b.count,
     errors: b.errors,
   }))

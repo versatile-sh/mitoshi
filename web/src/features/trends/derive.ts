@@ -1,14 +1,14 @@
 import { rangeSeconds, type TimeRange } from '../../app/range'
 import { getPrefs } from '../../lib/prefs'
+import { percentile, sum } from '../../lib/stats'
 import type { RunSummary } from '../../model/types'
 import { isFailed } from '../fleet/derive'
-import { bucketSize, floorTo, HOUR } from './chartKit'
+import type { TimeBucket } from '../../lib/chart/buckets'
+import { bucketSize, floorTo, HOUR } from '../../lib/chart/chartKit'
 
 export { bucketSize }
 
-export type Bucket = {
-  start: number
-  end: number
+export type Bucket = TimeBucket & {
   runs: number
   finished: number
   failed: number
@@ -42,19 +42,14 @@ export type WorkflowStat = {
 
 export const TREND_MIN_PCT = 10
 
-/** Nearest-rank percentile of an ascending list; null when it is empty. */
-export const percentile = (sorted: number[], p: number): number | null => {
-  if (sorted.length === 0) return null
-  const rank = Math.max(1, Math.ceil((p / 100) * sorted.length))
-  return sorted[Math.min(sorted.length, rank) - 1] ?? null
-}
+export { percentile }
 
 const ascending = (xs: number[]): number[] => xs.toSorted((a, b) => a - b)
 
 const isFinished = (r: RunSummary): boolean =>
   r.status === 'completed' && r.conclusion !== 'cancelled' && r.conclusion !== 'skipped'
 
-const sum = (xs: number[]): number | null => (xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0))
+const sumOrNull = (xs: number[]): number | null => (xs.length === 0 ? null : sum(xs))
 
 const costs = (runs: RunSummary[]): number[] =>
   runs.flatMap((r) => (typeof r.cost_usd === 'number' ? [r.cost_usd] : []))
@@ -75,7 +70,7 @@ export const summarize = (runs: RunSummary[]): Summary => {
     p50: percentile(durations, 50),
     p95: percentile(durations, 95),
     queueP50: percentile(ascending(queues(runs)), 50),
-    costUsd: sum(costs(runs)),
+    costUsd: sumOrNull(costs(runs)),
   }
 }
 
