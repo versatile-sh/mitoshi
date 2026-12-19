@@ -49,6 +49,7 @@ func contentType(name string) string {
 type asset struct {
 	data []byte
 	gz   []byte
+	br   []byte
 	etag string
 }
 
@@ -74,6 +75,18 @@ func cacheControl(name string) string {
 	return "public, max-age=3600"
 }
 
+func acceptsEncoding(header, coding string) bool {
+	for _, part := range strings.Split(header, ",") {
+		name, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if !strings.EqualFold(strings.TrimSpace(name), coding) {
+			continue
+		}
+		q := strings.ReplaceAll(strings.TrimSpace(params), " ", "")
+		return q != "q=0" && q != "q=0.0" && q != "q=0.00" && q != "q=0.000"
+	}
+	return false
+}
+
 func gzipBytes(data []byte) []byte {
 	var buf bytes.Buffer
 	zw, _ := gzip.NewWriterLevel(&buf, gzip.BestCompression)
@@ -95,6 +108,9 @@ func (h *staticHandler) load(name string) (*asset, bool) {
 	a := &asset{data: data, etag: `"` + hex.EncodeToString(sum[:16]) + `"`}
 	if compressible(name) && len(data) > 512 {
 		a.gz = gzipBytes(data)
+		if br, err := fs.ReadFile(h.fsys, name+".br"); err == nil && len(br) > 0 {
+			a.br = br
+		}
 	}
 	h.cache.Store(name, a)
 	return a, true
@@ -122,10 +138,13 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	hd := w.Header()
-	body, etag := a.data, a.etag
-	gzipped := a.gz != nil && strings.Contains(r.Header.Get("Accept-Encoding"), "gzip")
-	if gzipped {
-		body, etag = a.gz, strings.TrimSuffix(a.etag, `"`)+`-gzip"`
+	body, etag, encoding := a.data, a.etag, ""
+	accept := r.Header.Get("Accept-Encoding")
+	switch {
+	case a.br != nil && acceptsEncoding(accept, "br"):
+		body, etag, encoding = a.br, strings.TrimSuffix(a.etag, `"`)+`-br"`, "br"
+	case a.gz != nil && acceptsEncoding(accept, "gzip"):
+		body, etag, encoding = a.gz, strings.TrimSuffix(a.etag, `"`)+`-gzip"`, "gzip"
 	}
 	hd.Set("Content-Type", contentType(name))
 	hd.Set("ETag", etag)
@@ -137,8 +156,8 @@ func (h *staticHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if gzipped {
-		hd.Set("Content-Encoding", "gzip")
+	if encoding != "" {
+		hd.Set("Content-Encoding", encoding)
 	}
 	hd.Set("Content-Length", strconv.Itoa(len(body)))
 	_, _ = w.Write(body)

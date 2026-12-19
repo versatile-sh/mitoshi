@@ -69,3 +69,33 @@ func TestStaticContentTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestStaticBrotli(t *testing.T) {
+	big := strings.Repeat("console.log(1);", 200)
+	h := &staticHandler{fsys: fstest.MapFS{
+		"assets/app-AbCd1234.js":    {Data: []byte(big)},
+		"assets/app-AbCd1234.js.br": {Data: []byte("brotli-bytes")},
+	}}
+	cases := []struct {
+		accept, encoding, body string
+	}{
+		{"gzip, deflate, br", "br", "brotli-bytes"},
+		{"br;q=0, gzip", "gzip", ""},
+		{"identity", "", big},
+	}
+	for _, c := range cases {
+		req := httptest.NewRequest(http.MethodGet, "/assets/app-AbCd1234.js", nil)
+		req.Header.Set("Accept-Encoding", c.accept)
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Content-Encoding"); got != c.encoding {
+			t.Errorf("%q: Content-Encoding = %q, want %q", c.accept, got, c.encoding)
+		}
+		if c.body != "" && rec.Body.String() != c.body {
+			t.Errorf("%q: unexpected body", c.accept)
+		}
+		if !strings.Contains(rec.Header().Get("Vary"), "Accept-Encoding") {
+			t.Errorf("%q: missing Vary", c.accept)
+		}
+	}
+}
