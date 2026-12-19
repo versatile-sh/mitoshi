@@ -124,12 +124,13 @@ func (p *postgres) PutRun(ctx context.Context, r model.Run) error {
 	}
 	return p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO runs
-			(tenant, provider, repo, run_id, attempt, workflow, workflow_path, branch, status, created_at, data)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			(tenant, provider, repo, run_id, attempt, workflow, workflow_path, branch, status, created_at, data, github_updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 			ON CONFLICT (provider, repo, run_id, attempt) DO UPDATE SET
 			workflow = EXCLUDED.workflow, workflow_path = EXCLUDED.workflow_path, branch = EXCLUDED.branch,
-			status = EXCLUDED.status, created_at = EXCLUDED.created_at, data = EXCLUDED.data`,
-			tenant, r.Provider, r.Repo, r.ID, r.Attempt, r.Workflow, r.WorkflowPath, r.Branch, string(r.Status), r.CreatedAt, raw)
+			status = EXCLUDED.status, created_at = EXCLUDED.created_at, data = EXCLUDED.data,
+			github_updated_at = $12, rev = runs.rev + 1`,
+			tenant, r.Provider, r.Repo, r.ID, r.Attempt, r.Workflow, r.WorkflowPath, r.Branch, string(r.Status), r.CreatedAt, raw, r.UpdatedAt)
 		return err
 	})
 }
