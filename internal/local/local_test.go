@@ -3,6 +3,7 @@ package local
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -141,8 +142,8 @@ func TestExecuteRecordsStepsAndExit(t *testing.T) {
 				t.Fatalf("stored run = %v %v %v", got.Conclusion, ok, err)
 			}
 			samples, err := d.Store.Samples(context.Background(), run.RunRef)
-			if err != nil || len(samples[1]) < 2 {
-				t.Fatalf("stored samples = %d, err %v", len(samples[1]), err)
+			if err != nil || len(samples[run.Jobs[0].ID]) < 2 {
+				t.Fatalf("stored samples = %d, err %v", len(samples[run.Jobs[0].ID]), err)
 			}
 			pusher := d.Pusher.(*fakePusher)
 			if pusher.n < 2 || pusher.refs[0] != run.RunRef {
@@ -474,5 +475,67 @@ func TestResolveTokenReadsTempFallback(t *testing.T) {
 	}
 	if got := ResolveToken("", none, read); got != "fallback" {
 		t.Fatalf("token = %q", got)
+	}
+}
+
+type jobLogReader interface {
+	JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error)
+}
+
+func TestSourceJobLogServesMaskedStepOutput(t *testing.T) {
+	t.Parallel()
+	d, _, _ := helperDeps(t)
+	d.Env = append(d.Env, "DEPLOY_TOKEN=s3cr3t-value")
+	p := Plan{Name: "demo", Dir: t.TempDir(), Steps: []StepSpec{
+		{Name: "build", Command: "echo compiling"},
+		{Name: "deploy", Command: "echo pushing s3cr3t-value now"},
+	}}
+	run, code := Execute(context.Background(), p, d)
+	if code != 0 {
+		t.Fatalf("exit = %d", code)
+	}
+	src, ok := NewSource(d.Store).(jobLogReader)
+	if !ok {
+		t.Fatal("local source does not serve job logs")
+	}
+	jl, err := src.JobLog(context.Background(), run.Repo, run.Jobs[0].ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"##[group]Run build", "compiling", "##[group]Run deploy", "pushing *** now", "##[endgroup]"} {
+		if !strings.Contains(jl.Text, want) {
+			t.Fatalf("log lacks %q:\n%s", want, jl.Text)
+		}
+	}
+	if strings.Contains(jl.Text, "s3cr3t-value") {
+		t.Fatalf("secret leaked into the stored log:\n%s", jl.Text)
+	}
+	first, _, _ := strings.Cut(jl.Text, "\n")
+	if len(first) < len("2026-12-18T09:00:00.0000000Z ##[group]") || first[10] != 'T' || !strings.HasSuffix(first, "##[group]Run build") {
+		t.Fatalf("first line = %q", first)
+	}
+}
+
+func TestSourceJobLogStates(t *testing.T) {
+	t.Parallel()
+	d, _, _ := helperDeps(t)
+	src := NewSource(d.Store).(jobLogReader)
+	if _, err := src.JobLog(context.Background(), "local/demo", 42, false); !errors.Is(err, model.ErrLogNotReady) {
+		t.Fatalf("running job without log: %v", err)
+	}
+	if _, err := src.JobLog(context.Background(), "local/demo", 42, true); !errors.Is(err, model.ErrLogGone) {
+		t.Fatalf("completed job without log: %v", err)
+	}
+}
+
+func TestLogSinkKeepsTailWithMarker(t *testing.T) {
+	t.Parallel()
+	l := newLogSink(nil, 256)
+	for i := 0; i < 200; i++ {
+		fmt.Fprintf(l, "line %03d\n", i)
+	}
+	text := l.text()
+	if !strings.Contains(text, "##[warning]"+truncatedMarker) || !strings.Contains(text, "line 199") || strings.Contains(text, "line 000") {
+		t.Fatalf("tail not kept:\n%s", text)
 	}
 }
