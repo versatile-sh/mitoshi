@@ -162,6 +162,7 @@ type failureRow struct {
 	LogLine      int            `json:"log_line,omitempty"`
 	FirstSeenRun int64          `json:"first_seen_run,omitempty"`
 	Flaky        bool           `json:"flaky,omitempty"`
+	Quarantined  bool           `json:"quarantined,omitempty"`
 	Count        int            `json:"count,omitempty"`
 	Untrusted    map[string]any `json:"untrusted"`
 }
@@ -187,7 +188,7 @@ func getDiagnosis(ctx context.Context, b DiagnosisReader, args json.RawMessage) 
 		}
 		rows = append(rows, failureRow{
 			ID: f.ID, JobID: f.JobID, StepNumber: f.StepNumber, Kind: f.Kind, Line: f.Line, LogLine: f.LogLine,
-			FirstSeenRun: f.FirstSeenRun, Flaky: f.Flaky, Count: f.Count,
+			FirstSeenRun: f.FirstSeenRun, Flaky: f.Flaky, Quarantined: f.Quarantined, Count: f.Count,
 			Untrusted: map[string]any{
 				"title": clipText(f.Title, clipLine), "tool": clipText(f.Tool, clipLine), "test": clipText(f.Test, clipLine), "file": clipText(f.File, clipLine),
 				"message": clipText(f.Message, clipMessage), "hint": clipText(f.Hint, clipMessage), "excerpt": clipAll(f.Excerpt, maxExcerpt, clipLine),

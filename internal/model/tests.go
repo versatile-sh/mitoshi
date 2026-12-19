@@ -57,10 +57,11 @@ type TestsCoverage struct {
 	Globs              []string `json:"globs"`
 }
 
-// TestsReport is the answer of GET /api/tests: the slowest by p95, the most failing and the flakiest tests.
+// TestsReport is the answer of GET /api/tests: the slowest by p95, the most failing and the flakiest tests; Quarantined holds the quarantined tests that would otherwise rank as failing or flaky.
 type TestsReport struct {
-	Slowest  []TestStat    `json:"slowest"`
-	Failing  []TestStat    `json:"failing"`
-	Flaky    []TestStat    `json:"flaky"`
-	Coverage TestsCoverage `json:"coverage"`
+	Slowest     []TestStat    `json:"slowest"`
+	Failing     []TestStat    `json:"failing"`
+	Flaky       []TestStat    `json:"flaky"`
+	Quarantined []TestStat    `json:"quarantined"`
+	Coverage    TestsCoverage `json:"coverage"`
 }
