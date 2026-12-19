@@ -43,10 +43,10 @@ export const navSections: NavSection[] = [
     icon: 'grid',
     items: [
       {
-        id: 'runs',
-        label: 'Pipelines',
-        description: 'Workflow runs of every followed repository, newest first, with jobs and steps.',
-        icon: 'workflow',
+        id: 'repos',
+        label: 'Repositories',
+        description: 'Followed repositories with health, success rate and median duration.',
+        icon: 'repo',
       },
       {
         id: 'prs',
@@ -55,10 +55,10 @@ export const navSections: NavSection[] = [
         icon: 'pr',
       },
       {
-        id: 'repos',
-        label: 'Repositories',
-        description: 'Followed repositories with health, success rate and median duration.',
-        icon: 'repo',
+        id: 'runs',
+        label: 'Pipelines',
+        description: 'Workflow runs of every followed repository, newest first, with jobs and steps.',
+        icon: 'workflow',
       },
       {
         id: 'local',
