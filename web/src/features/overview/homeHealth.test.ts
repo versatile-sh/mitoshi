@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { homeHealth } from './FleetPanels'
+import { runAt } from '../repos/runAt.fixture'
 import type { RepoCardData } from './types'
 
 const card = (repo: string, over: Partial<RepoCardData> = {}): RepoCardData => ({
@@ -29,5 +30,12 @@ describe('homeHealth', () => {
   it('puts failing first and never-run repositories last', () => {
     const out = homeHealth([card('o/empty'), card('o/ok', ran), card('o/bad', { ...ran, health: 'failing' })])
     expect(out.map((r) => r.repo)).toEqual(['o/bad', 'o/ok', 'o/empty'])
+  })
+
+  it('takes the most recent repositories among equals', () => {
+    const repos = Array.from({ length: 8 }, (_, i) =>
+      card(`o/r${i}`, { ...ran, last_run: runAt(`2026-01-0${i + 1}T00:00:00Z`) }),
+    )
+    expect(homeHealth(repos).map((r) => r.repo)).toEqual(['o/r7', 'o/r6', 'o/r5', 'o/r4', 'o/r3', 'o/r2'])
   })
 })
