@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { matchesRepo, useVariables } from '../../app/variables'
-import { Banner, Button, Cell, ErrorState, Page, SearchField, Skeleton, Toolbar } from '../../ui'
+import { Button, Cell, ErrorState, Note, Page, SearchField, Skeleton, Toolbar } from '../../ui'
 import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { useOpenPrsQuery } from './api'
@@ -53,14 +53,23 @@ const Rows = ({ slices, search, onClear }: RowsProps) => {
   const waiting = slices.some((s) => s.pending)
   return (
     <>
-      {failed.map((s) => (
-        <Banner key={s.repo} tone="danger">
-          Pull requests of {s.repo} could not be loaded.{' '}
-          <Button variant="ghost" onClick={s.retry}>
-            Retry
-          </Button>
-        </Banner>
-      ))}
+      {failed.length > 0 && failed.length < slices.length ? (
+        <Note
+          icon="alert"
+          tone="danger"
+          action={
+            <Button variant="ghost" onClick={() => failed.forEach((s) => s.retry())}>
+              Retry
+            </Button>
+          }
+        >
+          {failed.length === 1
+            ? 'Pull requests of '
+            : `Pull requests of ${failed.length} repositories could not be loaded: `}
+          {failed.map((s) => s.repo).join(', ')}
+          {failed.length === 1 ? ' could not be loaded.' : '.'}
+        </Note>
+      ) : null}
       {rows.length > 0 ? (
         <PrsTable prs={rows} showRepo truncated={truncated} />
       ) : waiting ? (

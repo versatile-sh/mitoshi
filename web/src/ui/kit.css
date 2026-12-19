@@ -556,6 +556,29 @@
   color: var(--muted);
   font-size: var(--text-label);
 }
+.note-text {
+  flex: 1;
+  min-inline-size: 0;
+}
+.note.tone-danger,
+.note.tone-warn {
+  margin-block-end: var(--space-3);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--line);
+  border-inline-start: 2px solid currentColor;
+  border-radius: var(--radius-key);
+  background: var(--raised);
+}
+.note.tone-danger {
+  color: var(--danger);
+}
+.note.tone-warn {
+  color: var(--warn);
+}
+.note.tone-danger .note-text,
+.note.tone-warn .note-text {
+  color: var(--fg);
+}
 .share {
   display: grid;
   grid-template-columns: minmax(2rem, 1fr) 3rem;
