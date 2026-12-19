@@ -15,6 +15,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
@@ -226,7 +227,7 @@ func TestFleetAddsAndRoutes(t *testing.T) {
 	t.Parallel()
 	base := newFakeHub()
 	var made []*fakePoller
-	f := newFleet(base, []string{"o/r"}, func(repo string) pollerHub {
+	f := fleet.New(base, []string{"o/r"}, func(repo string) fleet.PollerHub {
 		p := &fakePoller{fakeHub: newFakeHub(), repo: repo, ran: make(chan struct{})}
 		made = append(made, p)
 		return p
@@ -271,16 +272,16 @@ func TestFleetAddsAndRoutes(t *testing.T) {
 
 func TestFleetCapsFollowedRepos(t *testing.T) {
 	t.Parallel()
-	f := newFleet(newFakeHub(), nil, func(repo string) pollerHub {
+	f := fleet.New(newFakeHub(), nil, func(repo string) fleet.PollerHub {
 		return &fakePoller{fakeHub: newFakeHub(), repo: repo, ran: make(chan struct{})}
 	})
 	added := 0
-	for i := 0; i < maxFollowed+10; i++ {
+	for i := 0; i < fleet.MaxFollowed+10; i++ {
 		if f.Add(fmt.Sprintf("local/r%d", i)) {
 			added++
 		}
 	}
-	if added != maxFollowed {
+	if added != fleet.MaxFollowed {
 		t.Fatalf("added = %d", added)
 	}
 }
@@ -301,7 +302,7 @@ func TestFleetRoutesMixedCaseLocalRepo(t *testing.T) {
 	base := newFakeHub()
 	extra := &fakePoller{fakeHub: newFakeHub(), ran: make(chan struct{})}
 	extra.runs["local/myapp"] = []model.RunSummary{{RunRef: model.RunRef{ID: 9}}}
-	f := newFleet(base, nil, func(string) pollerHub { return extra })
+	f := fleet.New(base, nil, func(string) fleet.PollerHub { return extra })
 	if !f.Add("local/MyApp") || f.Add("local/myapp") {
 		t.Fatal("mixed-case repo must be followed once")
 	}

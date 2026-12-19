@@ -14,6 +14,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 )
 
 type bindingFixture struct {
@@ -342,7 +343,7 @@ func TestProvidersEndpointListsButleaksNoSecret(t *testing.T) {
 		{ID: "github", Kind: "github", DisplayName: "GitHub", LoginURL: "/auth/login/github"},
 		{ID: "okta", Kind: "okta", DisplayName: "Okta", LoginURL: "/auth/login/okta"},
 	}
-	f.auth.IDPs = map[string]auth.IdentityProvider{"okta": idpAdapter{&IDP{Issuer: "https://acme.okta.com", ClientID: "c", ClientSecret: "top-secret"}}}
+	f.auth.IDPs = map[string]auth.IdentityProvider{"okta": &oidc.IDP{Issuer: "https://acme.okta.com", ClientID: "c", ClientSecret: "top-secret"}}
 	rec := do(f.h, http.MethodGet, "/api/auth/providers", nil)
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "top-secret") || strings.Contains(rec.Body.String(), "acme.okta.com") {
 		t.Fatalf("providers = %d %s", rec.Code, rec.Body.String())

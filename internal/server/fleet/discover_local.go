@@ -1,4 +1,4 @@
-package server
+package fleet
 
 import (
 	"context"
@@ -13,15 +13,17 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 )
 
+// DefaultAPIBudget is the REST requests per hour discovery may spend by default.
+const DefaultAPIBudget = 3000
+
 const (
-	defaultAPIBudget   = 3000
 	discoverEvery      = time.Minute
 	activeShareDivisor = 10
 )
 
-// budgetIntervals stretches the poll intervals so n discovered repositories, each polled about once per interval, stay within perHour REST requests.
+// BudgetIntervals stretches the poll intervals so n discovered repositories, each polled about once per interval, stay within perHour REST requests.
 // Idle repositories share the budget evenly; running ones may poll ten times as often as that share.
-func budgetIntervals(n, perHour int, fast, slow time.Duration) (time.Duration, time.Duration) {
+func BudgetIntervals(n, perHour int, fast, slow time.Duration) (time.Duration, time.Duration) {
 	if n <= 0 || perHour <= 0 {
 		return fast, slow
 	}
@@ -29,25 +31,27 @@ func budgetIntervals(n, perHour int, fast, slow time.Duration) (time.Duration, t
 	return max(fast, idle/activeShareDivisor), max(slow, idle)
 }
 
-type discovery struct {
-	finder *discover.Finder
-	list   discover.ListFunc
-	key    string
-	pins   func() []string
-	add    func(string) bool
-	push   func(string, time.Time)
-	remove func(string) bool
-	admit  func(string)
-	revoke func(string)
-	log    *slog.Logger
-	max    int
+// LocalDiscovery follows every repository the local GitHub token can see and stops following the ones that disappear.
+type LocalDiscovery struct {
+	Finder *discover.Finder
+	List   discover.ListFunc
+	Key    string
+	Pins   func() []string
+	Add    func(string) bool
+	Push   func(string, time.Time)
+	Remove func(string) bool
+	Admit  func(string)
+	Revoke func(string)
+	Log    *slog.Logger
+	Max    int
 
 	mu     sync.Mutex
 	have   map[string]string
 	capped bool
 }
 
-func viewerList(c *github.Client) discover.ListFunc {
+// ViewerList lists the repositories the GitHub client's viewer can read.
+func ViewerList(c *github.Client) discover.ListFunc {
 	return func(ctx context.Context, limit int) ([]discover.Repo, bool, error) {
 		repos, more, err := c.ViewerRepos(ctx, limit)
 		out := make([]discover.Repo, len(repos))
@@ -69,11 +73,11 @@ func notePushes(push func(string, time.Time), res discover.Result) {
 	}
 }
 
-func (d *discovery) pass(ctx context.Context) {
-	pins := d.pins()
-	res, err := d.finder.Find(ctx, d.key, pins, d.list)
+func (d *LocalDiscovery) pass(ctx context.Context) {
+	pins := d.Pins()
+	res, err := d.Finder.Find(ctx, d.Key, pins, d.List)
 	if err != nil {
-		d.log.Warn("repository discovery failed", "err", err.Error())
+		d.Log.Warn("repository discovery failed", "err", err.Error())
 	}
 	want := make(map[string]string, len(res.Repos))
 	for _, r := range res.Repos {
@@ -82,7 +86,7 @@ func (d *discovery) pass(ctx context.Context) {
 	for _, p := range pins {
 		delete(want, strings.ToLower(p))
 	}
-	notePushes(d.push, res)
+	notePushes(d.Push, res)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if d.have == nil {
@@ -95,8 +99,8 @@ func (d *discovery) pass(ctx context.Context) {
 		if _, ok := d.have[low]; ok {
 			continue
 		}
-		if d.add(name) {
-			d.admit(name)
+		if d.Add(name) {
+			d.Admit(name)
 			d.have[low] = name
 		}
 	}
@@ -104,17 +108,18 @@ func (d *discovery) pass(ctx context.Context) {
 		if _, ok := want[low]; ok {
 			continue
 		}
-		d.remove(name)
-		d.revoke(name)
+		d.Remove(name)
+		d.Revoke(name)
 		delete(d.have, low)
 	}
 	if res.Capped && !d.capped {
-		d.log.Warn("repository discovery capped", "followed", len(d.have), "max", d.max, "visible", res.Found)
+		d.Log.Warn("repository discovery capped", "followed", len(d.have), "max", d.Max, "visible", res.Found)
 	}
 	d.capped = res.Capped
 }
 
-func (d *discovery) run(ctx context.Context) {
+// Run discovers once and then every minute until ctx ends.
+func (d *LocalDiscovery) Run(ctx context.Context) {
 	d.pass(ctx)
 	t := time.NewTicker(discoverEvery)
 	defer t.Stop()
@@ -128,7 +133,8 @@ func (d *discovery) run(ctx context.Context) {
 	}
 }
 
-func isAuthLost(err error) bool {
+// IsAuthLost reports whether err means the credential no longer reaches the repository.
+func IsAuthLost(err error) bool {
 	var api *github.APIError
 	if errors.As(err, &api) {
 		return api.Status == http.StatusUnauthorized || api.Status == http.StatusNotFound

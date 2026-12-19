@@ -1,4 +1,4 @@
-package server
+package fleet
 
 import (
 	"context"
@@ -11,22 +11,28 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
-const maxFollowed = 200
+// MaxFollowed caps how many repositories one process follows.
+const MaxFollowed = 200
 
-type pollerHub interface {
-	Hub
+// PollerHub is a Hub that also polls its own repository.
+type PollerHub interface {
+	core.Hub
 	Run(ctx context.Context) error
 }
 
-type fleet struct {
-	base Hub
-	mk   func(repo string) pollerHub
+// Fleet routes each repository to the poller that follows it and starts pollers as repositories are added.
+type Fleet struct {
+	base core.Hub
+	mk   func(repo string) PollerHub
 
 	mu      sync.Mutex
 	known   map[string]struct{}
-	extra   map[string]pollerHub
+	extra   map[string]PollerHub
 	started map[string]context.CancelFunc
 	ctx     context.Context
 	wg      sync.WaitGroup
@@ -35,11 +41,12 @@ type fleet struct {
 	fast, slow time.Duration
 }
 
-func newFleet(base Hub, baseRepos []string, mk func(repo string) pollerHub) *fleet {
-	f := &fleet{
+// New builds a Fleet over base, with baseRepos already followed and mk creating a poller per added repository.
+func New(base core.Hub, baseRepos []string, mk func(repo string) PollerHub) *Fleet {
+	f := &Fleet{
 		base: base, mk: mk,
 		known:   map[string]struct{}{},
-		extra:   map[string]pollerHub{},
+		extra:   map[string]PollerHub{},
 		started: map[string]context.CancelFunc{},
 	}
 	for _, r := range baseRepos {
@@ -48,11 +55,12 @@ func newFleet(base Hub, baseRepos []string, mk func(repo string) pollerHub) *fle
 	return f
 }
 
-func (f *fleet) Add(repo string) bool {
+// Add starts following repo; it reports false when it is already followed or the cap is reached.
+func (f *Fleet) Add(repo string) bool {
 	repo = local.NormalizeRepo(repo)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if _, ok := f.known[repo]; ok || len(f.extra) >= maxFollowed {
+	if _, ok := f.known[repo]; ok || len(f.extra) >= MaxFollowed {
 		return false
 	}
 	f.known[repo] = struct{}{}
@@ -63,7 +71,7 @@ func (f *fleet) Add(repo string) bool {
 }
 
 // Remove stops and forgets a followed local repo, freeing its slot; it reports whether the repo was followed here.
-func (f *fleet) Remove(repo string) bool {
+func (f *Fleet) Remove(repo string) bool {
 	repo = local.NormalizeRepo(repo)
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -80,7 +88,7 @@ func (f *fleet) Remove(repo string) bool {
 	return true
 }
 
-func (f *fleet) startLocked(repo string) {
+func (f *Fleet) startLocked(repo string) {
 	if f.ctx == nil {
 		return
 	}
@@ -97,7 +105,7 @@ func (f *fleet) startLocked(repo string) {
 	}()
 }
 
-func (f *fleet) Run(ctx context.Context) {
+func (f *Fleet) Run(ctx context.Context) {
 	f.mu.Lock()
 	f.ctx = ctx
 	for repo := range f.extra {
@@ -113,7 +121,7 @@ func (f *fleet) Run(ctx context.Context) {
 }
 
 // SetIntervals changes the base poll intervals of every followed repository; zero keeps the current value.
-func (f *fleet) SetIntervals(fast, slow time.Duration) {
+func (f *Fleet) SetIntervals(fast, slow time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if fast > 0 {
@@ -125,24 +133,25 @@ func (f *fleet) SetIntervals(fast, slow time.Duration) {
 	f.applyLocked()
 }
 
-func (f *fleet) setBudget(perHour int) {
+// SetBudget sets the REST requests per hour the remote repositories may spend.
+func (f *Fleet) SetBudget(perHour int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.perHour = perHour
 	f.applyLocked()
 }
 
-func (f *fleet) applyLocked() {
+func (f *Fleet) applyLocked() {
 	if f.fast <= 0 && f.slow <= 0 {
 		return
 	}
 	remote := 0
 	for repo := range f.extra {
-		if !isLocalRepo(repo) {
+		if !sources.IsLocalRepo(repo) {
 			remote++
 		}
 	}
-	rfast, rslow := budgetIntervals(remote, f.perHour, f.fast, f.slow)
+	rfast, rslow := BudgetIntervals(remote, f.perHour, f.fast, f.slow)
 	for repo, h := range f.extra {
 		si, ok := h.(interface {
 			SetIntervals(fast, slow time.Duration)
@@ -150,7 +159,7 @@ func (f *fleet) applyLocked() {
 		if !ok {
 			continue
 		}
-		if isLocalRepo(repo) {
+		if sources.IsLocalRepo(repo) {
 			si.SetIntervals(f.fast, f.slow)
 		} else {
 			si.SetIntervals(rfast, rslow)
@@ -158,7 +167,7 @@ func (f *fleet) applyLocked() {
 	}
 }
 
-func (f *fleet) Repos() []string {
+func (f *Fleet) Repos() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := make([]string, 0, len(f.extra))
@@ -169,7 +178,7 @@ func (f *fleet) Repos() []string {
 	return out
 }
 
-func (f *fleet) hubFor(repo string) Hub {
+func (f *Fleet) hubFor(repo string) core.Hub {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if h, ok := f.extra[local.NormalizeRepo(repo)]; ok {
@@ -178,24 +187,24 @@ func (f *fleet) hubFor(repo string) Hub {
 	return f.base
 }
 
-func (f *fleet) Runs(repo string) []model.RunSummary { return f.hubFor(repo).Runs(repo) }
+func (f *Fleet) Runs(repo string) []model.RunSummary { return f.hubFor(repo).Runs(repo) }
 
-func (f *fleet) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+func (f *Fleet) View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
 	return f.hubFor(repo).View(ctx, repo, id, attempt)
 }
 
-func (f *fleet) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
+func (f *Fleet) Subscribe(repo string, id int64) (<-chan model.Event, func()) {
 	return f.hubFor(repo).Subscribe(repo, id)
 }
 
-func (f *fleet) Ingest(ref model.RunRef, samples []model.Sample) error {
+func (f *Fleet) Ingest(ref model.RunRef, samples []model.Sample) error {
 	return f.hubFor(ref.Repo).Ingest(ref, samples)
 }
 
-func (f *fleet) Touch(repo string, id int64) { f.hubFor(repo).Touch(repo, id) }
+func (f *Fleet) Touch(repo string, id int64) { f.hubFor(repo).Touch(repo, id) }
 
-func (f *fleet) ApplyHook(h github.Hook) {
-	if a, ok := f.hubFor(h.Repo).(hookApplier); ok {
+func (f *Fleet) ApplyHook(h github.Hook) {
+	if a, ok := f.hubFor(h.Repo).(intake.HookApplier); ok {
 		a.ApplyHook(h)
 	}
 }
@@ -205,7 +214,7 @@ type pushNoter interface {
 }
 
 // NotePush forwards the last push time GitHub reported for repo to the poller that follows it.
-func (f *fleet) NotePush(repo string, at time.Time) {
+func (f *Fleet) NotePush(repo string, at time.Time) {
 	if n, ok := f.hubFor(repo).(pushNoter); ok {
 		n.NotePush(repo, at)
 	}
@@ -215,13 +224,13 @@ type sourcer interface {
 	Sources() []live.SourceInfo
 }
 
-func (f *fleet) Sources() []live.SourceInfo {
+func (f *Fleet) Sources() []live.SourceInfo {
 	var out []live.SourceInfo
 	if s, ok := f.base.(sourcer); ok {
 		out = append(out, s.Sources()...)
 	}
 	f.mu.Lock()
-	extra := make([]pollerHub, 0, len(f.extra))
+	extra := make([]PollerHub, 0, len(f.extra))
 	for _, h := range f.extra {
 		extra = append(extra, h)
 	}
@@ -235,7 +244,8 @@ func (f *fleet) Sources() []live.SourceInfo {
 	return out
 }
 
-func follow(ctx context.Context, every time.Duration, list func(context.Context) ([]string, error), add func(string) bool, log *slog.Logger) {
+// Follow adds every repository list returns now and then every interval until ctx ends.
+func Follow(ctx context.Context, every time.Duration, list func(context.Context) ([]string, error), add func(string) bool, log *slog.Logger) {
 	pass := func() {
 		repos, err := list(ctx)
 		if err != nil {

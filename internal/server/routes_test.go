@@ -9,6 +9,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 )
 
 var updateRoutes = flag.Bool("update-routes", false, "rewrite testdata/routes.golden")
@@ -43,7 +44,7 @@ func routeOptionSets() []struct {
 		{"server-auth", withAuth(&auth.Auth{ClientID: "c", ClientSecret: "s"})},
 		{"server-auth-scim", scim},
 		{"server-auth-device", withAuth(&auth.Auth{ClientID: "c", ClientSecret: "s", Device: &auth.DeviceFlow{ClientID: "c"}})},
-		{"server-auth-idp", withAuth(&auth.Auth{IDP: idpAdapter{&IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}}})},
+		{"server-auth-idp", withAuth(&auth.Auth{IDP: &oidc.IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}})},
 	}
 }
 

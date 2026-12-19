@@ -1,24 +1,29 @@
-package server
+package fleet
 
 import (
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/discover"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
-	discoveryOff      = "off"
-	discoveryGitHub   = "github"
-	discoveryRBACOnly = "rbac-only"
+	DiscoveryOff      = "off"
+	DiscoveryGitHub   = "github"
+	DiscoveryRBACOnly = "rbac-only"
+)
 
+const (
 	teamGrace      = 30 * time.Minute
 	teamSweepEvery = time.Minute
 
-	teamFast = 3 * time.Second
-	teamSlow = 15 * time.Second
+	TeamFast = 3 * time.Second
+	TeamSlow = 15 * time.Second
 )
 
 // TeamDiscovery finds the repositories each signed-in person can read on GitHub with their own token.
@@ -90,31 +95,41 @@ func (d *TeamDiscovery) Sweep() {
 	}
 }
 
-func (s *Server) discoveryMode(sess *session) string {
-	switch {
-	case s.deps.Discover == nil:
-		return discoveryOff
-	case sess == nil || sess.Token() == "":
-		return discoveryRBACOnly
-	}
-	return discoveryGitHub
+// Resolver answers, for one session, how repositories are discovered and which discovered ones to add to a list.
+type Resolver struct {
+	Discover *TeamDiscovery
+	Live     func(*http.Request) (*auth.Session, bool)
+	Scope    httpx.Allowlist
+	Log      *slog.Logger
 }
 
-func discoveryKey(sess *session) string { return "team:" + strings.ToLower(sess.Login()) }
+// Mode reports how repositories are discovered for sess: off, rbac-only or github.
+func (v *Resolver) Mode(sess *auth.Session) string {
+	switch {
+	case v.Discover == nil:
+		return DiscoveryOff
+	case sess == nil || sess.Token() == "":
+		return DiscoveryRBACOnly
+	}
+	return DiscoveryGitHub
+}
 
-func (s *Server) discoveredFor(r *http.Request, sess *session, org string) []string {
-	d := s.deps.Discover
-	if s.discoveryMode(sess) != discoveryGitHub {
+func discoveryKey(sess *auth.Session) string { return "team:" + strings.ToLower(sess.Login()) }
+
+// DiscoveredFor lists the repositories sess can read inside the allowlist and org, following the new ones.
+func (v *Resolver) DiscoveredFor(r *http.Request, sess *auth.Session, org string) []string {
+	d := v.Discover
+	if v.Mode(sess) != DiscoveryGitHub {
 		return nil
 	}
 	res, err := d.Finder.Find(r.Context(), discoveryKey(sess), nil, d.List(sess.Token()))
 	if err != nil {
-		s.log.Warn("repository discovery failed", "err", err.Error())
+		v.Log.Warn("repository discovery failed", "err", err.Error())
 	}
 	notePushes(d.Push, res)
 	out := make([]string, 0, len(res.Repos))
 	for _, repo := range res.Repos {
-		if !validRepo(repo) || !s.discoverScope.allows(repo) || !inOrg(repo, org) {
+		if !httpx.ValidRepo(repo) || !v.Scope.Allows(repo) || !inOrg(repo, org) {
 			continue
 		}
 		added := false
@@ -136,11 +151,12 @@ func inOrg(repo, org string) bool {
 	return strings.EqualFold(owner, org)
 }
 
-func (s *Server) withDiscovered(r *http.Request, all []string, org string) []string {
-	if s.deps.Discover == nil {
+// WithDiscovered appends to all the repositories the signed-in viewer discovers that it does not list yet.
+func (v *Resolver) WithDiscovered(r *http.Request, all []string, org string) []string {
+	if v.Discover == nil {
 		return all
 	}
-	sess, ok := s.liveSession(r)
+	sess, ok := v.Live(r)
 	if !ok {
 		return all
 	}
@@ -148,7 +164,7 @@ func (s *Server) withDiscovered(r *http.Request, all []string, org string) []str
 	for _, repo := range all {
 		seen[strings.ToLower(repo)] = struct{}{}
 	}
-	for _, repo := range s.discoveredFor(r, sess, org) {
+	for _, repo := range v.DiscoveredFor(r, sess, org) {
 		if _, dup := seen[strings.ToLower(repo)]; !dup {
 			seen[strings.ToLower(repo)] = struct{}{}
 			all = append(all, repo)

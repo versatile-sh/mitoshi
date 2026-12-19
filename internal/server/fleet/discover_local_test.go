@@ -1,4 +1,4 @@
-package server
+package fleet
 
 import (
 	"context"
@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/discover"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
 func TestBudgetIntervals(t *testing.T) {
@@ -29,7 +30,7 @@ func TestBudgetIntervals(t *testing.T) {
 		{"two hundred repos", 200, 3000, 24 * time.Second, 4 * time.Minute},
 	}
 	for _, c := range cases {
-		gf, gs := budgetIntervals(c.n, c.hour, fast, slow)
+		gf, gs := BudgetIntervals(c.n, c.hour, fast, slow)
 		if gf != c.fast || gs != c.slow {
 			t.Errorf("%s: got %v/%v, want %v/%v", c.name, gf, gs, c.fast, c.slow)
 		}
@@ -59,13 +60,13 @@ func (p *intervalPoller) got() (time.Duration, time.Duration) {
 func TestFleetBudgetStretchesOnlyGitHubRepos(t *testing.T) {
 	t.Parallel()
 	made := map[string]*intervalPoller{}
-	f := newFleet(newFakeHub(), nil, func(repo string) pollerHub {
+	f := New(newFakeHub(), nil, func(repo string) PollerHub {
 		p := &intervalPoller{fakeHub: newFakeHub()}
 		made[repo] = p
 		return p
 	})
 	f.SetIntervals(3*time.Second, 15*time.Second)
-	f.setBudget(3000)
+	f.SetBudget(3000)
 	f.Add("local/a")
 	for i := range 100 {
 		f.Add("o/r" + strings.Repeat("x", i%3) + string(rune('a'+i%26)) + string(rune('a'+i/26)))
@@ -75,7 +76,7 @@ func TestFleetBudgetStretchesOnlyGitHubRepos(t *testing.T) {
 	}
 	remote := 0
 	for repo, p := range made {
-		if isLocalRepo(repo) {
+		if sources.IsLocalRepo(repo) {
 			continue
 		}
 		remote++
@@ -88,16 +89,16 @@ func TestFleetBudgetStretchesOnlyGitHubRepos(t *testing.T) {
 	}
 }
 
-func newTestDiscovery(visible *[]discover.Repo, pins []string, max int, fl *fleet) (*discovery, *allowSet) {
+func newTestDiscovery(visible *[]discover.Repo, pins []string, max int, fl *Fleet) (*LocalDiscovery, *allowSet) {
 	al := &allowSet{set: map[string]bool{}}
-	d := &discovery{
-		finder: discover.New(discover.Options{Max: max, TTL: time.Nanosecond}),
-		list: func(context.Context, int) ([]discover.Repo, bool, error) {
+	d := &LocalDiscovery{
+		Finder: discover.New(discover.Options{Max: max, TTL: time.Nanosecond}),
+		List: func(context.Context, int) ([]discover.Repo, bool, error) {
 			return append([]discover.Repo(nil), *visible...), false, nil
 		},
-		key: "k", pins: func() []string { return pins },
-		add: fl.Add, remove: fl.Remove, admit: al.add, revoke: al.remove,
-		log: slog.New(slog.NewTextHandler(io.Discard, nil)), max: max,
+		Key: "k", Pins: func() []string { return pins },
+		Add: fl.Add, Remove: fl.Remove, Admit: al.add, Revoke: al.remove,
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil)), Max: max,
 	}
 	return d, al
 }
@@ -112,7 +113,7 @@ func (a *allowSet) remove(r string) { a.mu.Lock(); delete(a.set, r); a.mu.Unlock
 
 func TestDiscoveryFollowsVisibleReposAndDropsLostOnes(t *testing.T) {
 	t.Parallel()
-	fl := newFleet(newFakeHub(), []string{"acme/pinned"}, func(string) pollerHub { return &intervalPoller{fakeHub: newFakeHub()} })
+	fl := New(newFakeHub(), []string{"acme/pinned"}, func(string) PollerHub { return &intervalPoller{fakeHub: newFakeHub()} })
 	visible := []discover.Repo{{Name: "acme/pinned"}, {Name: "acme/a"}, {Name: "acme/b"}, {Name: "acme/gone", Archived: true}}
 	d, allowed := newTestDiscovery(&visible, []string{"acme/pinned"}, 10, fl)
 	d.pass(context.Background())
@@ -137,7 +138,7 @@ func TestDiscoveryFollowsVisibleReposAndDropsLostOnes(t *testing.T) {
 
 func TestDiscoveryCapKeepsPinsAndMostRecent(t *testing.T) {
 	t.Parallel()
-	fl := newFleet(newFakeHub(), []string{"z/pin"}, func(string) pollerHub { return &intervalPoller{fakeHub: newFakeHub()} })
+	fl := New(newFakeHub(), []string{"z/pin"}, func(string) PollerHub { return &intervalPoller{fakeHub: newFakeHub()} })
 	visible := []discover.Repo{{Name: "o/1"}, {Name: "o/2"}, {Name: "o/3"}}
 	d, _ := newTestDiscovery(&visible, []string{"z/pin"}, 2, fl)
 	d.pass(context.Background())
@@ -153,12 +154,12 @@ func TestDiscoveryCapKeepsPinsAndMostRecent(t *testing.T) {
 
 func TestDiscoveryKeepsFollowedReposWhenListingFails(t *testing.T) {
 	t.Parallel()
-	fl := newFleet(newFakeHub(), nil, func(string) pollerHub { return &intervalPoller{fakeHub: newFakeHub()} })
+	fl := New(newFakeHub(), nil, func(string) PollerHub { return &intervalPoller{fakeHub: newFakeHub()} })
 	visible := []discover.Repo{{Name: "o/1"}}
 	d, _ := newTestDiscovery(&visible, nil, 5, fl)
 	d.pass(context.Background())
-	d.finder = discover.New(discover.Options{Max: 5})
-	d.list = func(context.Context, int) ([]discover.Repo, bool, error) { return nil, false, context.DeadlineExceeded }
+	d.Finder = discover.New(discover.Options{Max: 5})
+	d.List = func(context.Context, int) ([]discover.Repo, bool, error) { return nil, false, context.DeadlineExceeded }
 	d.pass(context.Background())
 	if got := fl.Repos(); !reflect.DeepEqual(got, []string{"o/1"}) {
 		t.Fatalf("a failed listing must not unfollow: %v", got)

@@ -23,6 +23,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/governance"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -31,6 +32,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/server/stream"
@@ -59,9 +61,9 @@ type Deps struct {
 	Follow        func(repo string) bool
 	Settings      *SettingsHooks
 	GitHub        func(ctx context.Context) github.Status
-	Identity      func(ctx context.Context, repo string) identityView
+	Identity      func(ctx context.Context, repo string) fleet.IdentityView
 	Platform      *PlatformRuntime
-	Discover      *TeamDiscovery
+	Discover      *fleet.TeamDiscovery
 
 	PlatformMetrics func(w io.Writer)
 }
@@ -76,7 +78,7 @@ type Options struct {
 	WebhookSecret  []byte
 	Auth           *auth.Auth
 	Authz          auth.Authorizer
-	OIDC           *OIDCVerifier
+	OIDC           *oidc.OIDCVerifier
 	Policy         *Policy
 	SCIMToken      string
 	TrustedProxies []netip.Prefix
@@ -175,13 +177,13 @@ func New(deps Deps, opt Options) *Server {
 	s.settings = &settingsCtl{s.settingsH.Ctl}
 	var runs intake.RunVerifier
 	if opt.OIDC != nil {
-		runs = oidcRuns{opt.OIDC}
+		runs = opt.OIDC
 	}
 	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: s.limiter, Metrics: s.metrics, Deliveries: s.deliveries, Cache: s.cache, Log: s.log, Now: s.now})
 	s.api = s.newAPI()
 	s.mcpH = mcpapi.New(mcpapi.Config{G: s.guard, Sessions: s.authH, API: s.api, Hub: deps.Hub, Auth: opt.Auth, AI: opt.AI, LocalUser: opt.LocalUser, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: s.limiter, Store: mcpStore, Log: s.log, Now: s.now})
 	s.aiH = aiapi.New(aiapi.Config{G: s.guard, Sessions: s.authH, MCP: s.mcpH, Auth: opt.Auth, Policy: opt.Policy, AI: opt.AI, PingEvery: opt.PingEvery, Metrics: s.metrics, Log: s.log, Now: s.now})
-	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: integrationIdentity(deps.Identity), Actions: opt.Actions, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics})
+	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: opt.Actions, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics})
 	s.streamH = stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: deps.Hub, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: opt.Auth != nil, MaxStreams: opt.MaxStreams, PingEvery: opt.PingEvery})
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })

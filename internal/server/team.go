@@ -27,7 +27,9 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
@@ -273,10 +275,10 @@ const allowPrivilegedDBEnv = "MITOSHI_ALLOW_PRIVILEGED_DB"
 
 func newIdentity(ctx context.Context, cfg Config, secrets Secrets, policy *Policy, authn *auth.Auth, bindings settings.Store) error {
 	if cfg.Identity.Provider == "oidc" {
-		authn.IDP = idpAdapter{&IDP{
+		authn.IDP = &oidc.IDP{
 			Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
 			PublicURL: cfg.PublicURL, GroupsClaim: cfg.Identity.GroupsClaim, Scopes: cfg.Identity.Scopes,
-		}}
+		}
 		if policy != nil {
 			authn.StaticLinks = policy.Links
 		}
@@ -289,10 +291,10 @@ func newIdentity(ctx context.Context, cfg Config, secrets Secrets, policy *Polic
 				authn.Scope = strings.Join(p.Scopes, " ")
 				continue
 			}
-			authn.IDPs[p.ID] = idpAdapter{&IDP{
+			authn.IDPs[p.ID] = &oidc.IDP{
 				Issuer: p.Issuer, ClientID: p.ClientID, ClientSecret: secrets.Providers[p.ID],
 				PublicURL: cfg.PublicURL, GroupsClaim: p.GroupsClaim, Scopes: p.Scopes, CallbackPath: "/auth/callback/" + p.ID,
-			}}
+			}
 		}
 	}
 	stored, err := storedBindings(ctx, bindings)
@@ -492,7 +494,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 2
 	}
 	poller := live.New(withTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, OnCompleted: platform.Completed(act.completed(eng)), Shared: shared}, act.cfg.Polling))
-	hub := newFleet(poller, repos, func(repo string) pollerHub {
+	hub := fleet.New(poller, repos, func(repo string) fleet.PollerHub {
 		e := engine.New(runSrc, src)
 		e.Store = st
 		_ = act.configure(e)
@@ -525,7 +527,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, Auth: authn,
-		OIDC:           &OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
+		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, Actions: act.cfg, Retention: sweeper,
 		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores,
 	}
@@ -561,20 +563,20 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	} else if cfg.ActionsConfig == "" && act.cfg.Path == "" {
 		hooks.ManagedReason = "the team server is configured by its server config file; set actions_config to a writable file to edit detectors here"
 	}
-	var identity func(context.Context, string) identityView
+	var identity func(context.Context, string) fleet.IdentityView
 	if cfg.GitHub.AppID != 0 {
-		identity = teamIdentity(cfg.GitHub.AppID, src.rate)
+		identity = fleet.TeamIdentity(cfg.GitHub.AppID, src.rate)
 	}
-	var teamFind *TeamDiscovery
+	var teamFind *fleet.TeamDiscovery
 	if cfg.Discover.On() {
-		hub.SetIntervals(teamFast, teamSlow)
-		hub.setBudget(cfg.Discover.budget())
-		teamFind = &TeamDiscovery{
-			Finder: discover.New(discover.Options{Orgs: cfg.Discover.Orgs, Max: cfg.Discover.MaxRepos, Recheck: isAuthLost}),
+		hub.SetIntervals(fleet.TeamFast, fleet.TeamSlow)
+		hub.SetBudget(cfg.Discover.budget())
+		teamFind = &fleet.TeamDiscovery{
+			Finder: discover.New(discover.Options{Orgs: cfg.Discover.Orgs, Max: cfg.Discover.MaxRepos, Recheck: fleet.IsAuthLost}),
 			List: func(token string) discover.ListFunc {
 				c := github.NewClient(token, cfg.GitHub.APIURL)
 				c.Strict()
-				return viewerList(c)
+				return fleet.ViewerList(c)
 			},
 			Follow:   hub.Add,
 			Push:     hub.NotePush,
@@ -616,7 +618,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		go hub.Run(ctx)
 	}
 	go srv.LearnDefaultBranches(ctx)
-	follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
+	fleet.Follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
 		c, err := src.apiClient(ctx)
 		if err != nil {
 			return nil, err
