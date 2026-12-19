@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { loader } from 'fumadocs-core/source';
 import { pageSchema } from 'fumadocs-core/source/schema';
+import { z } from 'zod';
 import { defineDocs } from 'fumadocs-mdx/macro';
 import { applyMdxPreset } from 'fumadocs-mdx/config';
 import { docsRoute } from './shared';
@@ -13,7 +14,7 @@ export const docs = defineDocs({
   docs: {
     async: true,
     mdxOptions: applyMdxPreset({ rehypeCodeOptions: { themes: codeThemes } }),
-    schema: pageSchema,
+    schema: pageSchema.extend({ updated: z.string().optional() }),
   },
 });
 

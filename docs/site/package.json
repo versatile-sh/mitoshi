@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "bun scripts/generate.ts && react-router dev --port 3013",
     "generate": "bun scripts/generate.ts",
-    "build": "bun scripts/check-patches.ts && bun scripts/generate.ts && react-router build && bun scripts/postbuild.ts && bun scripts/check-links.ts && bun scripts/check-sidebar.ts && bun scripts/check-client.ts && bun scripts/check-claims.ts",
+    "build": "bun scripts/check-patches.ts && bun scripts/generate.ts && react-router build && bun scripts/postbuild.ts && bun scripts/check-links.ts && bun scripts/check-sidebar.ts && bun scripts/check-client.ts && bun scripts/check-claims.ts && bun scripts/check-seo.ts",
     "start": "bun src/main.ts",
     "typecheck": "react-router typegen && tsc --noEmit"
   },

@@ -1,19 +1,36 @@
 import type { MetaDescriptor } from 'react-router';
-import { meta as siteMeta, org, siteUrl } from './shared';
+import { meta as siteMeta, org, repoUrl, siteUrl } from './shared';
 
 type Crumb = { name: string; path: string };
 type Post = { published: string; author: string };
-type PageSeo = { path: string; title: string; description: string; ogTitle?: string; ogDescription?: string; crumbs?: Crumb[]; post?: Post; extra?: Record<string, unknown>[] };
+type Doc = { updated?: string };
+type PageSeo = { path: string; title: string; description: string; ogTitle?: string; ogDescription?: string; crumbs?: Crumb[]; post?: Post; doc?: Doc; extra?: Record<string, unknown>[] };
 
 const ogImage = `${siteUrl}/og.png`;
 
-const organization = { '@type': 'Organization', '@id': `${org.url}/#organization`, name: org.name, url: org.url, sameAs: [org.github] };
+const organization = { '@type': 'Organization', '@id': `${org.url}/#organization`, name: org.name, url: org.url, logo: `${siteUrl}/favicon.svg`, sameAs: [org.github] };
+const website = { '@type': 'WebSite', '@id': `${siteUrl}/#website`, url: siteUrl, name: 'Mitoshi', description: siteMeta.description, inLanguage: 'en', publisher: { '@id': organization['@id'] } };
 
 /** Search and social metadata of one page: title, description, canonical, Open Graph, Twitter and JSON-LD. */
-export function seo({ path, title, description, ogTitle, ogDescription, crumbs, post, extra = [] }: PageSeo): MetaDescriptor[] {
+export function seo({ path, title, description, ogTitle, ogDescription, crumbs, post, doc, extra = [] }: PageSeo): MetaDescriptor[] {
   const url = `${siteUrl}${path}`;
-  const graph: Record<string, unknown>[] = [organization, ...extra];
-  if (path.startsWith('/docs/')) graph.push({ '@type': 'TechArticle', headline: title, description, url, inLanguage: 'en', publisher: { '@id': organization['@id'] } });
+  const graph: Record<string, unknown>[] = [organization, ...(path === '' ? [website] : []), ...extra];
+  const isDoc = path === '/docs' || path.startsWith('/docs/');
+  if (isDoc) {
+    graph.push({
+      '@type': 'TechArticle',
+      headline: title,
+      description,
+      url,
+      mainEntityOfPage: url,
+      inLanguage: 'en',
+      image: ogImage,
+      ...(doc?.updated ? { dateModified: doc.updated } : {}),
+      isPartOf: { '@id': website['@id'] },
+      author: { '@id': organization['@id'] },
+      publisher: { '@id': organization['@id'] },
+    });
+  }
   if (post) {
     graph.push({
       '@type': 'BlogPosting',
@@ -36,13 +53,15 @@ export function seo({ path, title, description, ogTitle, ogDescription, crumbs, 
     { title },
     { name: 'description', content: description },
     { tagName: 'link', rel: 'canonical', href: url },
-    { property: 'og:type', content: path === '' ? 'website' : 'article' },
+    ...(isDoc ? [{ tagName: 'link', rel: 'alternate', type: 'text/markdown', href: `${url}.md` }] : []),
+    { property: 'og:type', content: post || isDoc ? 'article' : 'website' },
     { property: 'og:site_name', content: 'Mitoshi' },
     { property: 'og:title', content: ogTitle ?? title },
     { property: 'og:description', content: ogDescription ?? description },
     { property: 'og:url', content: url },
     { property: 'og:locale', content: 'en_US' },
-    ...(post ? [{ property: 'article:published_time', content: post.published }, { property: 'article:author', content: post.author }] : []),
+    ...(post ? [{ property: 'article:published_time', content: post.published }, { property: 'article:modified_time', content: post.published }, { property: 'article:author', content: post.author }] : []),
+    ...(doc?.updated ? [{ property: 'article:modified_time', content: doc.updated }] : []),
     { property: 'og:image', content: ogImage },
     { property: 'og:image:width', content: '1200' },
     { property: 'og:image:height', content: '630' },
@@ -58,14 +77,22 @@ export function seo({ path, title, description, ogTitle, ogDescription, crumbs, 
 /** The structured data of the landing page: the software itself. */
 export function softwareApplication() {
   return {
-    '@type': 'SoftwareApplication',
+    '@type': ['SoftwareApplication', 'SoftwareSourceCode'],
+    '@id': `${siteUrl}/#software`,
     name: 'Mitoshi',
     applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Linux, macOS, Windows',
     description: siteMeta.description,
     url: siteUrl,
+    image: ogImage,
     license: 'https://opensource.org/licenses/MIT',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     programmingLanguage: 'Go',
+    codeRepository: repoUrl,
+    sameAs: [repoUrl],
     author: { '@id': organization['@id'] },
+    publisher: { '@id': organization['@id'] },
   };
 }
 

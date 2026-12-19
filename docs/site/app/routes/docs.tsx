@@ -19,7 +19,7 @@ async function pageData(params: { '*'?: string }) {
   const crumbs = getBreadcrumbItems(page.url, source.getPageTree(), { includePage: true, includeRoot: true })
     .filter((c) => typeof c.name === 'string' && c.url)
     .map((c) => ({ name: c.name as string, path: c.url! }));
-  return { path: page.path, url: page.url, title: page.data.title, description: page.data.description ?? '', crumbs, pageTree: await source.serializePageTree(source.getPageTree()) };
+  return { path: page.path, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs, pageTree: await source.serializePageTree(source.getPageTree()) };
 }
 
 export function loader({ params }: Route.LoaderArgs) {
@@ -34,7 +34,7 @@ export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
 
 export function meta({ loaderData: data }: Route.MetaArgs) {
   if (!data) return [{ title: 'Mitoshi' }];
-  return seo({ path: data.url, title: `Mitoshi docs · ${data.title}`, description: data.description, crumbs: data.crumbs });
+  return seo({ path: data.url, title: `Mitoshi docs · ${data.title}`, description: data.description, crumbs: data.crumbs, doc: { updated: data.updated } });
 }
 
 function Content({ path }: { path: string }) {

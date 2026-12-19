@@ -188,6 +188,9 @@ export const faq = {
   title: 'Before your first run',
   lead: 'Check what changes in your workflow and where the data goes.',
   items: [
+    { id: 'what', q: 'What is Mitoshi?', a: 'Mitoshi shows a GitHub Actions run while it executes and after it ends: every job and step with its share of the job, shard balance, findings with their evidence and, when the sampler runs, CPU, memory and disk by step. It is open source under the MIT license.' },
+    { id: 'difference', q: 'How is it different from the GitHub Actions page?', a: 'The Actions page tells you that a check is running or failed. Mitoshi adds which step holds it up, how each step compares with earlier runs, how evenly matrix shards share the work and the failure cut out of the job log, and hands the same findings to an agent as JSON, Markdown or over MCP.' },
+    { id: 'data', q: 'What data does it read?', a: 'Local mode reads the GitHub API with your token: runs, jobs, steps and job logs. The sampler adds CPU, memory and disk readings only in the jobs where you add it. The GitHub App of the team server requests read-only permissions, and the MCP server is read-only.' },
     { id: 'server', q: 'Do I need a team server?', a: 'No. You can run Mitoshi locally with the CLI. Deploy a server when you want a shared portal, sign-in and history for a team.' },
     { id: 'sampler', q: 'Do I need the sampler?', a: 'No. Without it Mitoshi shows runs, jobs, steps, shares of the job, shard balance and trends from the GitHub API. Add the sampler to the jobs where you want CPU, memory and disk readings by step.' },
     { id: 'upload', q: 'Does Mitoshi upload my local run?', a: 'Local mode supports zero upload to a Mitoshi server: the dashboard listens on 127.0.0.1 and your token stays inside the process. Check the network calls made by your workflow and by any integration you enable, such as a GitHub comment or a notification sink.' },
