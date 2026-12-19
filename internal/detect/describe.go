@@ -44,6 +44,7 @@ var detectorNames = map[string]string{
 	"FAIL007": "Flaky failures",
 	"OPS001":  "Webhook delivery",
 	"OPS002":  "Queued or offline runners",
+	"VTC001":  "vtc hints",
 }
 
 var extraDefaults = map[string]float64{

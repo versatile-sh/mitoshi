@@ -46,6 +46,7 @@ type Input struct {
 	Now       time.Time
 	Config    Config
 	Diagnosis *Diagnosis
+	VTC       []VTCRun
 }
 
 // Detector turns an Input into findings without side effects.

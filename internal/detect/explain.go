@@ -44,6 +44,8 @@ func RuleText(id string, cfg model.Config) string {
 			return "billed minutes at list price; severity rises above the budget of $" + f2(cfg.BudgetUSD)
 		}
 		return "billed minutes at list price; informational while no budget is set"
+	case "VTC001":
+		return "a hint vtc recorded in a run record of the job artifact; one finding per kind and subject, at most 10 per run"
 	}
 	return ""
 }

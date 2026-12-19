@@ -19,7 +19,7 @@ func All() []model.Detector {
 		setupOverhead{}, cacheCost{},
 		underusedRunner{}, cpuSaturation{}, memoryPressure{}, ioBound{},
 		timeoutProximity{}, regression{}, cost{},
-	}, failureDetectors()...)
+	}, append(failureDetectors(), vtcHints{})...)
 }
 
 // CriticalPath returns the job IDs, in time order, of the chain that sets the run end.
