@@ -84,6 +84,12 @@ type Store interface {
 	Close() error
 }
 
+// LogStore persists the text of one job log per run; a Store may implement it, and only local runs write to it.
+type LogStore interface {
+	PutJobLog(ctx context.Context, ref RunRef, jobID int64, text string) error
+	JobLog(ctx context.Context, ref RunRef, jobID int64) (string, bool, error)
+}
+
 // CacheEntry is one persisted GitHub response or hub snapshot; an Immutable entry is never revalidated.
 type CacheEntry struct {
 	ETag      string    `json:"etag,omitempty"`

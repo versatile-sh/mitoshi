@@ -1,12 +1,31 @@
 .job-section {
   display: grid;
   grid-column: 1 / -1;
-  gap: var(--space-3);
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
-.job-section > .segmented {
-  justify-self: start;
+.job-pane {
+  display: grid;
+  min-block-size: 0;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  animation: fade-up var(--duration-in) var(--ease-settle) both;
+}
+.job-section .cell-head .cell-actions {
+  inline-size: auto;
+}
+.job-section .cell-head .cell-meta {
+  flex: 0 100 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-pane {
+    animation: none;
+  }
 }
 
 .logs {
