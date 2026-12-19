@@ -205,3 +205,22 @@ func TestPollingRejectsReconcileBelowFast(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestPollingHookWindowParsesAndRoundTrips(t *testing.T) {
+	t.Parallel()
+	c, err := Parse("m.yaml", []byte("polling: { hook_window_s: 120 }\n"), noEnv)
+	if err != nil || c.Polling.HookWindowS != 120 {
+		t.Fatalf("Parse = %+v, %v", c.Polling, err)
+	}
+	path := filepath.Join(t.TempDir(), "mitoshi.yaml")
+	if err := Save(path, Patch{Polling: &Polling{HookWindowS: 90}}, noEnv); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Open(path, t.TempDir(), noEnv)
+	if err != nil || got.Polling.HookWindowS != 90 {
+		t.Fatalf("Open = %+v, %v", got.Polling, err)
+	}
+	if _, err := Parse("m.yaml", []byte("polling: { hook_window_s: 0 }\n"), noEnv); err == nil {
+		t.Fatal("zero window must fail")
+	}
+}

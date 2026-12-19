@@ -178,6 +178,36 @@ func TestHookExpiresBackToPolling(t *testing.T) {
 	}
 }
 
+func TestHookWindowBacksPollingOffAndResumes(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	p := New(Options{Repos: []string{repo}, Fast: 3 * time.Second, Slow: 15 * time.Second, Reconcile: 10 * time.Minute, HookTTL: 2 * time.Minute})
+	p.now = func() time.Time { return now }
+	r := p.repo(repo)
+	r.reconciled = now
+	p.ApplyHook(github.Hook{Event: "push", Repo: repo})
+	if w := p.nextWait(r, false); w != 10*time.Minute {
+		t.Fatalf("healthy wait = %v, want the reconcile cadence", w)
+	}
+	if p.timerMode(r) != modeWatch {
+		t.Fatal("healthy webhook must not list runs")
+	}
+	now = now.Add(119 * time.Second)
+	if got := p.Sources()[0].Source; got != SourceWebhook {
+		t.Fatalf("inside the window source = %s", got)
+	}
+	now = now.Add(2 * time.Second)
+	if got := p.Sources()[0].Source; got != SourcePolling {
+		t.Fatalf("after the window source = %s", got)
+	}
+	if w := p.nextWait(r, false); w != 15*time.Second {
+		t.Fatalf("resumed wait = %v, want the slow poll", w)
+	}
+	if p.timerMode(r) != modeFull {
+		t.Fatal("polling must resume after the window")
+	}
+}
+
 func TestIdleBackoffDoublesToCeilingAndResets(t *testing.T) {
 	t.Parallel()
 	p := New(Options{Repos: []string{repo}, Slow: 10 * time.Second, IdleMax: 80 * time.Second})

@@ -161,8 +161,8 @@ func TestWithTuningUsesDefaultsAndFileValues(t *testing.T) {
 	if o.Reconcile != 10*time.Minute || o.IdleMax != 5*time.Minute {
 		t.Fatalf("defaults = %v %v", o.Reconcile, o.IdleMax)
 	}
-	o = intake.WithTuning(live.Options{}, config.Polling{ReconcileS: 120, IdleMaxS: 30})
-	if o.Reconcile != 2*time.Minute || o.IdleMax != 30*time.Second {
-		t.Fatalf("file = %v %v", o.Reconcile, o.IdleMax)
+	o = intake.WithTuning(live.Options{}, config.Polling{ReconcileS: 120, IdleMaxS: 30, HookWindowS: 60})
+	if o.Reconcile != 2*time.Minute || o.IdleMax != 30*time.Second || o.HookTTL != time.Minute {
+		t.Fatalf("file = %v %v %v", o.Reconcile, o.IdleMax, o.HookTTL)
 	}
 }

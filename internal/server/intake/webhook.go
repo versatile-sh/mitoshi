@@ -41,6 +41,9 @@ func WithTuning(o live.Options, p config.Polling) live.Options {
 	if p.ReconcileS > 0 {
 		o.Reconcile = time.Duration(p.ReconcileS) * time.Second
 	}
+	if p.HookWindowS > 0 {
+		o.HookTTL = time.Duration(p.HookWindowS) * time.Second
+	}
 	if p.IdleMaxS > 0 {
 		o.IdleMax = time.Duration(p.IdleMaxS) * time.Second
 	}
