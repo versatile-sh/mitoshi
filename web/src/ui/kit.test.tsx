@@ -11,6 +11,7 @@ import { SearchField } from './SearchField'
 import { SearchTrigger } from './SearchTrigger'
 import { Empty } from './Skeleton'
 import { StatGrid } from './StatGrid'
+import { Td } from './Table'
 
 const html = (node: React.ReactNode): string => renderToStaticMarkup(node)
 
@@ -155,5 +156,14 @@ describe('Card and StatGrid', () => {
 
   it('wraps tiles in the auto grid', () => {
     expect(html(<StatGrid>x</StatGrid>)).toContain('stat-tiles')
+  })
+})
+
+describe('Td', () => {
+  it('names its column for the stacked card when given a label', () => {
+    expect(html(<Td label="Started">1h</Td>)).toContain('data-label="Started"')
+  })
+  it('adds no label attribute without one', () => {
+    expect(html(<Td>1h</Td>)).not.toContain('data-label')
   })
 })

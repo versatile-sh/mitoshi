@@ -576,15 +576,8 @@
   .job-steps td {
     min-block-size: 0;
   }
-  .job-steps .col-share {
-    flex: 1 1 8rem;
-  }
   .job-steps .col-prog {
-    flex: 1 1 100%;
-  }
-  .job-steps .col-hist,
-  .job-steps .col-press {
-    flex: none;
+    grid-column: 1 / -1;
   }
 }
 

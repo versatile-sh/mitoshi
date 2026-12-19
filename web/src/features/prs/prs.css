@@ -63,7 +63,7 @@
 }
 @container dt (max-width: 52rem) {
   .prs-table .col-checks {
-    flex: 1 1 12rem;
+    grid-column: 1 / -1;
   }
 }
 

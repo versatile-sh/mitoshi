@@ -13,7 +13,7 @@ export type TableProps = {
 }
 
 /**
- * The one data table, scrolling sideways inside its own wrapper; `stack` lays rows on `--dt-cols` and folds each to two lines when narrow.
+ * The one data table, scrolling sideways inside its own wrapper; `stack` lays rows on `--dt-cols` and folds each into a labelled card when narrow.
  */
 export const Table = ({
   label,
@@ -92,3 +92,16 @@ export const Th = ({ tip, num = false, className, sorted, onSort, children }: Th
     </th>
   )
 }
+
+export type TdProps = {
+  label?: string
+  className?: string
+  children?: ReactNode
+}
+
+/** A body cell; `label` names its column and shows above the value when the stacked table folds a row into a card. */
+export const Td = ({ label, className, children }: TdProps) => (
+  <td {...(className ? { className } : {})} {...(label ? { 'data-label': label } : {})}>
+    {children}
+  </td>
+)

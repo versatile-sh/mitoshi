@@ -5,7 +5,7 @@ import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { duration, pct, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { isFailedConclusion } from '../../model/conclusion'
-import { Badge, Delta, Icon, RepoName, RouteLink, Sparkline, StatusIcon, Tip } from '../../ui'
+import { Badge, Delta, Icon, RepoName, RouteLink, Sparkline, StatusIcon, Td, Tip } from '../../ui'
 import { rateTone } from '../fleet/derive'
 import { RepoMark } from '../fleet/RepoMark'
 import { sparkLabel, sparkTone } from '../overview/derive'
@@ -183,7 +183,7 @@ const Card = ({ card }: { card: RepoCardData }) => {
 
 const Row = ({ card }: { card: RepoCardData }) => (
   <tr>
-    <td className="col-main">
+    <Td className="col-main">
       <span className="dt-name rp-name">
         <FavouriteToggle repo={card.repo} />
         <RepoMark repo={card.repo} size="sm" />
@@ -196,8 +196,8 @@ const Row = ({ card }: { card: RepoCardData }) => (
         </RouteLink>
         <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
       </span>
-    </td>
-    <td>
+    </Td>
+    <Td label="Runs">
       <span className="rp-runs">
         <span className="mono rp-active">{activity(card)}</span>
         {card.sparkline.length > 0 ? (
@@ -206,18 +206,20 @@ const Row = ({ card }: { card: RepoCardData }) => (
           </span>
         ) : null}
       </span>
-    </td>
-    <td className={`col-num mono ${rateTone(card.success_rate_7d)}`}>{pct(card.success_rate_7d)}</td>
-    <td className="col-num col-figure mono">
+    </Td>
+    <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
+      {pct(card.success_rate_7d)}
+    </Td>
+    <Td label="p50" className="col-num col-figure mono">
       <Delta pct={card.p50_trend_pct} />
       <span>{duration(card.p50_duration_s)}</span>
-    </td>
-    <td className="col-num mono">
+    </Td>
+    <Td label="Open PRs" className="col-num mono">
       <OpenPrs card={card} />
-    </td>
-    <td className="col-last">
+    </Td>
+    <Td label="Last run" className="col-last">
       <LastRun card={card} />
-    </td>
+    </Td>
   </tr>
 )
 
