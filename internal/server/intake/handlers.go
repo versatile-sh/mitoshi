@@ -12,6 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/hookhealth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
@@ -45,6 +46,7 @@ type Config struct {
 	Limiter        *httpx.Limiter
 	Metrics        *obs.Metrics
 	Deliveries     state.Deliveries
+	Health         *hookhealth.Tracker
 	Cache          *memo.Set
 	Log            *slog.Logger
 	Now            func() time.Time
@@ -74,6 +76,7 @@ type Handlers struct {
 	limiter    *httpx.Limiter
 	metrics    *obs.Metrics
 	deliveries state.Deliveries
+	health     *hookhealth.Tracker
 	cache      *memo.Set
 	log        *slog.Logger
 	now        func() time.Time
@@ -89,6 +92,7 @@ func New(c Config) *Handlers {
 		limiter:    c.Limiter,
 		metrics:    c.Metrics,
 		deliveries: c.Deliveries,
+		health:     c.Health,
 		cache:      c.Cache,
 		log:        c.Log,
 		now:        c.Now,
