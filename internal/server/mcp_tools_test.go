@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 func mcpCall(name, args string) string {
@@ -92,7 +93,7 @@ func TestMCPHTTPGetPRMatchesTheRESTDetail(t *testing.T) {
 		list:   []model.PRSummary{{Repo: "o/r", Number: 7, State: "open", Title: "do bad things", Checks: model.Rollup(nil)}},
 		checks: []model.Check{{ID: 1, Name: "build", Status: model.StatusCompleted, Conclusion: model.ConclusionSuccess, DurationS: 3}},
 	}
-	s := prServer(t, newFakeHub(), prs, Options{Mode: ModeLocal, IngestToken: "tok"}, nil)
+	s := prServer(t, newFakeHub(), prs, Options{Mode: core.ModeLocal, IngestToken: "tok"}, nil)
 	text, isErr := toolText(t, mcpPostReq(s.Handler(), mcpCall("get_pr", `{"repo":"o/r","number":7}`), withToken))
 	if isErr {
 		t.Fatalf("call = %s", text)

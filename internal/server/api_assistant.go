@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -16,9 +15,9 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/agent"
 	"github.com/versatile-sh/mitoshi/internal/ai/conv"
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
-	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -73,12 +72,7 @@ type chatConversationView struct {
 	Messages []chatMessageView `json:"messages"`
 }
 
-type featuresView struct {
-	config.Features
-	AI bool `json:"ai,omitempty"`
-}
-
-func (s *Server) mountAssistant(mux *http.ServeMux) {
+func (s *Server) mountAssistant(mux httpx.Router) {
 	mux.HandleFunc("POST /api/assistant/chat", s.handleChat)
 	mux.HandleFunc("GET /api/assistant/conversations", s.handleChatList)
 	mux.HandleFunc("GET /api/assistant/conversations/{id}", s.handleChatGet)
@@ -86,7 +80,7 @@ func (s *Server) mountAssistant(mux *http.ServeMux) {
 }
 
 func (s *Server) assistantOn() bool {
-	return s.opt.Auth != nil && s.opt.Policy != nil && s.opt.AI.assistant()
+	return s.opt.Auth != nil && s.opt.Policy != nil && s.opt.AI.Assistant()
 }
 
 func (s *Server) chatAllow(actor string) bool {
@@ -95,23 +89,23 @@ func (s *Server) chatAllow(actor string) bool {
 		if rpm <= 0 {
 			rpm = 20
 		}
-		s.chatLimit = newLimiter(rpm/60, rpm, s.now)
+		s.chatLimit = httpx.NewLimiter(rpm/60, rpm, s.now)
 	})
-	return s.chatLimit.allow(actor)
+	return s.chatLimit.Allow(actor)
 }
 
 func (s *Server) assistantSession(w http.ResponseWriter, r *http.Request) (User, bool) {
 	if !s.assistantOn() {
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return User{}, false
 	}
 	sess, ok := s.liveSession(r)
 	switch {
 	case !ok:
-		writeProblem(w, r, http.StatusUnauthorized, "login required")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return User{}, false
 	case !sess.linked:
-		writeProblem(w, r, http.StatusForbidden, msgLinkRequired)
+		httpx.WriteProblem(w, r, http.StatusForbidden, msgLinkRequired)
 		return User{}, false
 	}
 	return s.userOf(sess), true
@@ -140,46 +134,7 @@ func (s *Server) findChat(ctx context.Context, tenants []string, owner, id strin
 }
 
 func validChatContext(c *chatContext) bool {
-	return c != nil && validRepo(c.Repo) && c.RunID >= 0 && c.Attempt >= 0 && c.Attempt <= 1000 && c.Job >= 0 && c.PR >= 0 && c.PR <= 10_000_000
-}
-
-type sseWriter struct {
-	w  http.ResponseWriter
-	rc *http.ResponseController
-}
-
-func newSSE(w http.ResponseWriter) *sseWriter {
-	rc := http.NewResponseController(w)
-	_ = rc.SetWriteDeadline(time.Time{})
-	h := w.Header()
-	h.Set("Content-Type", "text/event-stream")
-	h.Set("Cache-Control", "no-cache")
-	h.Set("X-Accel-Buffering", "no")
-	w.WriteHeader(http.StatusOK)
-	return &sseWriter{w: w, rc: rc}
-}
-
-func (e *sseWriter) send(event string, id int, data any) error {
-	b, err := json.Marshal(data)
-	if err != nil {
-		return err
-	}
-	if id > 0 {
-		if _, err := fmt.Fprintf(e.w, "id: %d\n", id); err != nil {
-			return err
-		}
-	}
-	if _, err := fmt.Fprintf(e.w, "event: %s\ndata: %s\n\n", event, b); err != nil {
-		return err
-	}
-	return e.rc.Flush()
-}
-
-func (e *sseWriter) ping() error {
-	if _, err := fmt.Fprint(e.w, ": ping\n\n"); err != nil {
-		return err
-	}
-	return e.rc.Flush()
+	return c != nil && httpx.ValidRepo(c.Repo) && c.RunID >= 0 && c.Attempt >= 0 && c.Attempt <= 1000 && c.Job >= 0 && c.PR >= 0 && c.PR <= 10_000_000
 }
 
 type chatSink struct {
@@ -214,16 +169,16 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	actor := actorOf(user)
 	if !s.chatAllow(actor) {
 		w.Header().Set("Retry-After", "3")
-		writeProblem(w, r, http.StatusTooManyRequests, "rate limited")
+		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
 		return
 	}
 	var body chatRequest
-	if !decodeJSON(w, r, maxChatBody, true, &body, "the body is not a valid chat request") {
+	if !httpx.DecodeJSON(w, r, maxChatBody, true, &body, "the body is not a valid chat request") {
 		return
 	}
 	msg := strings.TrimSpace(body.Message)
 	if msg == "" || len(msg) > maxChatMessage || !utf8.ValidString(msg) {
-		writeProblem(w, r, http.StatusBadRequest, "message must be 1 to 8000 characters of text")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "message must be 1 to 8000 characters of text")
 		return
 	}
 	ctx := r.Context()
@@ -234,15 +189,15 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	}
 	if code, _ := s.check(r, c.Context.Repo, ActionReadRuns, ActionUseAI); code != 0 {
 		if code == http.StatusUnauthorized {
-			writeProblem(w, r, code, "login required")
+			httpx.WriteProblem(w, r, code, "login required")
 		} else {
-			writeProblem(w, r, http.StatusNotFound, "not found")
+			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		}
 		return
 	}
 	setting, err := s.opt.AI.Store.Get(ctx, c.Tenant)
 	if err != nil {
-		writeProblem(w, r, http.StatusInternalServerError, "the assistant is unavailable")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the assistant is unavailable")
 		return
 	}
 	d := policy.Decide(ctx, policy.Input{
@@ -255,32 +210,32 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	}
 	prov, ok := s.opt.AI.Providers.Provider(d.Provider.ID)
 	if !ok {
-		writeProblem(w, r, http.StatusServiceUnavailable, "the assistant is unavailable")
+		httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "the assistant is unavailable")
 		return
 	}
 	lease := time.Duration(d.Limits.TurnSeconds)*time.Second + turnLeaseSlack
 	turnID, granted, err := s.opt.AI.Chats.BeginTurn(ctx, s.now(), c.Tenant, actor, d.Limits.ActiveTurns, lease)
 	switch {
 	case err != nil:
-		writeProblem(w, r, http.StatusInternalServerError, "the assistant is unavailable")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the assistant is unavailable")
 		return
 	case !granted:
 		w.Header().Set("Retry-After", "5")
-		writeProblem(w, r, http.StatusTooManyRequests, "too many active turns")
+		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "too many active turns")
 		return
 	}
 	defer func() { _ = s.opt.AI.Chats.EndTurn(context.WithoutCancel(ctx), c.Tenant, turnID) }()
 	var history []conv.Message
 	if existing {
 		if history, err = s.opt.AI.Chats.Messages(ctx, c.Tenant, actor, c.ID); err != nil {
-			writeProblem(w, r, http.StatusInternalServerError, "the conversation could not be read")
+			httpx.WriteProblem(w, r, http.StatusInternalServerError, "the conversation could not be read")
 			return
 		}
 	} else if err := s.opt.AI.Chats.Create(ctx, c); err != nil {
-		writeProblem(w, r, http.StatusInternalServerError, "the conversation could not be created")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the conversation could not be created")
 		return
 	}
-	r = r.WithContext(context.WithValue(ctx, viaKey{}, "via=assistant conv="+c.ID))
+	r = r.WithContext(context.WithValue(ctx, httpx.ViaKey{}, "via=assistant conv="+c.ID))
 	s.streamChat(w, r, agent.Turn{
 		Provider: prov,
 		Registry: mcp.NewCore(&mcpBackend{s: s, r: r, actor: actor, tenant: c.Tenant}, mcp.ServerVersion()),
@@ -295,18 +250,18 @@ func (s *Server) chatTarget(w http.ResponseWriter, r *http.Request, body chatReq
 	if body.ConversationID != "" {
 		c, found := s.findChat(r.Context(), tenants, actor, body.ConversationID)
 		if !found {
-			writeProblem(w, r, http.StatusNotFound, "not found")
+			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		}
 		return c, true, found
 	}
 	if !validChatContext(body.Context) {
-		writeProblem(w, r, http.StatusBadRequest, "context.repo is required and must be owner/name")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "context.repo is required and must be owner/name")
 		return conv.Conversation{}, false, false
 	}
 	owner, _, _ := strings.Cut(body.Context.Repo, "/")
 	tenant := strings.ToLower(owner)
 	if !slices.Contains(tenants, tenant) {
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return conv.Conversation{}, false, false
 	}
 	now := s.now().UTC()
@@ -321,13 +276,13 @@ func (s *Server) chatDenied(w http.ResponseWriter, r *http.Request, actor string
 	switch d.Code {
 	case policy.CodeBudgetUser, policy.CodeBudgetTenant:
 		s.audit(ctx, actor, "ai.budget", c.Tenant, "code="+string(d.Code))
-		sse := newSSE(w)
-		_ = sse.send("error", 0, map[string]string{"code": agent.CodeBudget})
+		sse := httpx.NewSSE(w)
+		_ = sse.Send("error", 0, map[string]string{"code": agent.CodeBudget})
 	case policy.CodeMeter:
-		writeProblem(w, r, http.StatusServiceUnavailable, "the assistant is unavailable")
+		httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "the assistant is unavailable")
 	default:
 		s.audit(ctx, actor, "ai.denied", c.Tenant, "code="+string(d.Code))
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 	}
 }
 
@@ -348,8 +303,8 @@ func (s *Server) streamChat(w http.ResponseWriter, r *http.Request, turn agent.T
 		}
 	}()
 	defer func() { cancel(); <-done }()
-	sse := newSSE(w)
-	if sse.send("start", 0, map[string]string{"schema": chatSchema, "conversation_id": c.ID, "turn_id": turnID, "model": turn.Decision.Model}) != nil {
+	sse := httpx.NewSSE(w)
+	if sse.Send("start", 0, map[string]string{"schema": chatSchema, "conversation_id": c.ID, "turn_id": turnID, "model": turn.Decision.Model}) != nil {
 		return
 	}
 	inputs := map[string]json.RawMessage{}
@@ -360,7 +315,7 @@ func (s *Server) streamChat(w http.ResponseWriter, r *http.Request, turn agent.T
 		case <-r.Context().Done():
 			return
 		case <-ping.C:
-			if sse.ping() != nil {
+			if sse.Ping() != nil {
 				return
 			}
 		case ev, open := <-events:
@@ -371,7 +326,7 @@ func (s *Server) streamChat(w http.ResponseWriter, r *http.Request, turn agent.T
 				inputs[ev.CallID] = ev.Input
 			}
 			name, data := s.chatEvent(ev, c, inputs[ev.CallID])
-			if sse.send(name, ev.Seq, data) != nil {
+			if sse.Send(name, ev.Seq, data) != nil {
 				return
 			}
 		}
@@ -475,7 +430,7 @@ func (s *Server) handleChatList(w http.ResponseWriter, r *http.Request) {
 	for _, t := range s.assistantTenants(user) {
 		list, err := s.opt.AI.Chats.List(r.Context(), t, actor, chatListMax)
 		if err != nil {
-			writeProblem(w, r, http.StatusInternalServerError, "the conversations could not be listed")
+			httpx.WriteProblem(w, r, http.StatusInternalServerError, "the conversations could not be listed")
 			return
 		}
 		out = append(out, list...)
@@ -484,7 +439,7 @@ func (s *Server) handleChatList(w http.ResponseWriter, r *http.Request) {
 	if len(out) > chatListMax {
 		out = out[:chatListMax]
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"conversations": out})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"conversations": out})
 }
 
 func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request) {
@@ -495,19 +450,19 @@ func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request) {
 	actor := actorOf(user)
 	c, found := s.findChat(r.Context(), s.assistantTenants(user), actor, r.PathValue("id"))
 	if !found {
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
 	msgs, err := s.opt.AI.Chats.Messages(r.Context(), c.Tenant, actor, c.ID)
 	if err != nil {
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
 	view := chatConversationView{Conversation: c, Messages: make([]chatMessageView, 0, len(msgs))}
 	for _, m := range msgs {
 		view.Messages = append(view.Messages, chatMessageView{Seq: m.Seq, Role: string(m.Role), Parts: m.Parts, Model: m.Model, CreatedAt: m.CreatedAt})
 	}
-	writeJSON(w, http.StatusOK, view)
+	httpx.WriteJSON(w, http.StatusOK, view)
 }
 
 func (s *Server) handleChatDelete(w http.ResponseWriter, r *http.Request) {
@@ -516,21 +471,21 @@ func (s *Server) handleChatDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.csrfOK(r) {
-		writeProblem(w, r, http.StatusForbidden, "origin not allowed")
+		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
 	actor := actorOf(user)
 	ctx := context.WithoutCancel(r.Context())
 	c, found := s.findChat(ctx, s.assistantTenants(user), actor, r.PathValue("id"))
 	if !found {
-		writeProblem(w, r, http.StatusNotFound, "not found")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
 	if !s.auditRequired(w, r, ctx, actor, "ai.conversation.delete", c.ID, "tenant="+c.Tenant) {
 		return
 	}
 	if _, err := s.opt.AI.Chats.Delete(ctx, c.Tenant, actor, c.ID); err != nil {
-		writeProblem(w, r, http.StatusInternalServerError, "the conversation could not be deleted")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the conversation could not be deleted")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -572,7 +527,7 @@ func (s *Server) sweepAssistant(ctx context.Context) {
 
 // StartAssistantSweeper runs the conversation retention sweep until ctx ends; it does nothing while the assistant is off.
 func (s *Server) StartAssistantSweeper(ctx context.Context) {
-	if s.opt.AI.assistant() {
+	if s.opt.AI.Assistant() {
 		go s.sweepAssistant(ctx)
 	}
 }

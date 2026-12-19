@@ -7,6 +7,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/server/dto"
 )
 
 func TestHostOnlyDropsPathQueryAndUserinfo(t *testing.T) {
@@ -18,7 +19,7 @@ func TestHostOnlyDropsPathQueryAndUserinfo(t *testing.T) {
 		"":               "",
 	}
 	for in, want := range cases {
-		if got := hostOnly(in); got != want {
+		if got := dto.HostOnly(in); got != want {
 			t.Errorf("hostOnly(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -26,7 +27,7 @@ func TestHostOnlyDropsPathQueryAndUserinfo(t *testing.T) {
 
 func TestMaskSinksShowsHostOnly(t *testing.T) {
 	t.Setenv("MITOSHI_TEST_HOOK_URL", "https://hooks.example.com/services/secret")
-	got := maskSinks([]notify.Spec{{Type: notify.TypeSlack, URLEnv: "MITOSHI_TEST_HOOK_URL"}})
+	got := dto.MaskSinks([]notify.Spec{{Type: notify.TypeSlack, URLEnv: "MITOSHI_TEST_HOOK_URL"}})
 	if len(got) != 1 || got[0].Target != "hooks.example.com" || got[0].ID != "slack-1" || len(got[0].On) != 1 {
 		t.Fatalf("got %+v", got)
 	}

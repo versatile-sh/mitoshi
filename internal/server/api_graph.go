@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
@@ -19,5 +20,5 @@ func (s *Server) handleGraph(w http.ResponseWriter, r *http.Request) {
 			defs = nil
 		}
 	}
-	writeJSON(w, http.StatusOK, model.BuildGraph(v, defs))
+	httpx.WriteJSON(w, http.StatusOK, model.BuildGraph(v, defs))
 }

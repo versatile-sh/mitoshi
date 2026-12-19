@@ -1,4 +1,4 @@
-package server
+package dto
 
 import (
 	"net/url"
@@ -16,7 +16,8 @@ type sinkView struct {
 	Enabled bool     `json:"enabled"`
 }
 
-func hostOnly(raw string) string {
+// HostOnly returns the host name of raw, or an empty string when raw does not parse.
+func HostOnly(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return ""
@@ -24,7 +25,8 @@ func hostOnly(raw string) string {
 	return u.Hostname()
 }
 
-func maskSinks(specs []notify.Spec) []sinkView {
+// MaskSinks converts notification specs to views that show only the host of each target, never its full URL.
+func MaskSinks(specs []notify.Spec) []sinkView {
 	out := make([]sinkView, 0, len(specs))
 	for i, sp := range specs {
 		id := sp.Name
@@ -35,7 +37,7 @@ func maskSinks(specs []notify.Spec) []sinkView {
 		if on == nil {
 			on = []string{notify.EventFailure}
 		}
-		out = append(out, sinkView{ID: id, Kind: sp.Type, Target: hostOnly(os.Getenv(sp.URLEnv)), On: on, Enabled: true})
+		out = append(out, sinkView{ID: id, Kind: sp.Type, Target: HostOnly(os.Getenv(sp.URLEnv)), On: on, Enabled: true})
 	}
 	return out
 }

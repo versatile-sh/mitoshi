@@ -9,16 +9,13 @@ import (
 	"sync"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
 	testsRunsTotal = 40
 	testsTopN      = 20
 )
-
-type testReportSource interface {
-	RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error)
-}
 
 func (s *Server) testSource(repo string) (testReportSource, bool) {
 	src := s.deps.Source
@@ -27,22 +24,6 @@ func (s *Server) testSource(repo string) (testReportSource, bool) {
 	}
 	t, ok := src.(testReportSource)
 	return t, ok
-}
-
-func (m sourceMux) RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error) {
-	t, ok := m.pick(repo).(testReportSource)
-	if !ok {
-		return model.RunTests{Cases: []model.TestCase{}}, nil
-	}
-	return t.RunTests(ctx, repo, runID, globs)
-}
-
-func (r *rotating) RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error) {
-	src, _, err := r.get(ctx)
-	if err != nil {
-		return model.RunTests{}, err
-	}
-	return src.RunTests(ctx, repo, runID, globs)
 }
 
 type runTests struct {
@@ -65,13 +46,13 @@ func (s *Server) handleTests(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	ref, workflow := q.Get("ref"), q.Get("workflow")
 	if ref != "" && !model.ValidRefClass(ref) {
-		writeProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return
 	}
 	var repos []string
 	if one := q.Get("repo"); one != "" {
 		if !s.canDo(r, one, ActionReadRuns) {
-			writeProblem(w, r, http.StatusNotFound, "not found")
+			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 		repos = []string{one}
@@ -95,7 +76,7 @@ func (s *Server) handleTests(w http.ResponseWriter, r *http.Request) {
 	rep.Coverage.RunsFailed = failed
 	rep.Coverage.Truncated = truncated
 	rep.Coverage.Globs = globs
-	writeJSON(w, http.StatusOK, rep)
+	httpx.WriteJSON(w, http.StatusOK, rep)
 }
 
 func (s *Server) scanTests(ctx context.Context, refs []scanRef, globs []string) (out []runTests, failed int) {

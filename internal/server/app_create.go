@@ -18,6 +18,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/local"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -186,13 +187,13 @@ func MainApp(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	}
 	appName := *name
 	if appName == "" {
-		appName = "mitoshi-" + strings.ToLower(strings.Map(alnum, randomToken(8)))
+		appName = "mitoshi-" + strings.ToLower(strings.Map(alnum, httpx.RandomToken(8)))
 	}
 	base := "http://" + ln.Addr().String()
 	flow := &appCreateFlow{
 		manifest: localManifest(appName, base+"/callback"),
 		action:   appActionURL(*webHost, *org),
-		state:    randomToken(24),
+		state:    httpx.RandomToken(24),
 		exchange: githubExchange(*apiURL),
 		stateDir: stateDir,
 		webHost:  *webHost,

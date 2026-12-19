@@ -11,6 +11,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/report"
+	"github.com/versatile-sh/mitoshi/internal/server/dto"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 // TrendPoint is one completed run of a workflow with the durations of its jobs and steps.
@@ -59,12 +61,12 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		doc["discovery"] = discovery
 	}
 	if signedIn {
-		doc["features"] = featuresView{Features: ac.Features, AI: s.opt.AI.assistant()}
+		doc["features"] = dto.FeaturesView{Features: ac.Features, AI: s.opt.AI.Assistant()}
 		doc["dashboard"] = ac.Dashboard
 		if live, ok := s.settings.liveDashboard(); ok {
 			doc["dashboard"] = live
 		}
-		doc["sinks"] = maskSinks(ac.Sinks)
+		doc["sinks"] = dto.MaskSinks(ac.Sinks)
 		if s.opt.Retention != nil {
 			doc["retention"] = s.opt.Retention.view()
 		}
@@ -72,7 +74,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 			doc["exports"] = x
 		}
 	}
-	writeJSON(w, http.StatusOK, doc)
+	httpx.WriteJSON(w, http.StatusOK, doc)
 }
 
 func (s *Server) configReposIn(org string) []string {
@@ -92,7 +94,7 @@ func (s *Server) configReposIn(org string) []string {
 func orgParam(w http.ResponseWriter, r *http.Request) (string, bool) {
 	org := r.URL.Query().Get("org")
 	if org != "" && !tenantPattern.MatchString(org) {
-		writeProblem(w, r, http.StatusBadRequest, "invalid org")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid org")
 		return "", false
 	}
 	return org, true
@@ -120,29 +122,19 @@ func (s *Server) configRepos() []string {
 	return repos
 }
 
-type failFunc func(w http.ResponseWriter, r *http.Request, code int, msg string)
-
-func plainFail(w http.ResponseWriter, r *http.Request, code int, msg string) {
-	writeProblem(w, r, code, msg)
-}
-
-func problemFail(w http.ResponseWriter, r *http.Request, code int, msg string) {
-	diagProblem(w, r, code, model.ProblemCodeFor(code), http.StatusText(code), msg, 0)
-}
-
 func (s *Server) authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...Action) bool {
-	return s.authorizeWith(w, r, plainFail, repo, actions...)
+	return s.authorizeWith(w, r, httpx.PlainFail, repo, actions...)
 }
 
-func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail failFunc, repo string, actions ...Action) bool {
-	if !validRepo(repo) {
+func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, repo string, actions ...Action) bool {
+	if !httpx.ValidRepo(repo) {
 		fail(w, r, http.StatusBadRequest, "invalid repo")
 		return false
 	}
 	if s.opt.Auth != nil {
 		if code, msg := s.check(r, repo, actions...); code != 0 {
 			if msg == msgLinkRequired {
-				writeProblemCode(w, r, code, model.CodeNotLinked, msg)
+				httpx.WriteProblemCode(w, r, code, model.CodeNotLinked, msg)
 			} else {
 				fail(w, r, code, msg)
 			}
@@ -150,26 +142,14 @@ func (s *Server) authorizeWith(w http.ResponseWriter, r *http.Request, fail fail
 		}
 		return true
 	}
-	if !s.repos.allows(repo) {
+	if !s.repos.Allows(repo) {
 		fail(w, r, http.StatusNotFound, "not found")
 		return false
 	}
 	return true
 }
 
-func intParam(r *http.Request, name string, def, lo, hi int) (int, bool) {
-	raw := r.URL.Query().Get(name)
-	if raw == "" {
-		return def, true
-	}
-	v, err := strconv.Atoi(raw)
-	if err != nil {
-		return 0, false
-	}
-	return min(max(v, lo), hi), true
-}
-
-func runParams(w http.ResponseWriter, r *http.Request, fail failFunc) (repo string, id int64, attempt int, ok bool) {
+func runParams(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc) (repo string, id int64, attempt int, ok bool) {
 	q := r.URL.Query()
 	repo = q.Get("repo")
 	id, err := strconv.ParseInt(q.Get("id"), 10, 64)
@@ -197,14 +177,14 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	limit, ok := intParam(r, "limit", 50, 1, 200)
+	limit, ok := httpx.IntParam(r, "limit", 50, 1, 200)
 	if !ok {
-		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid limit")
 		return
 	}
 	workflow, branch, ref := q.Get("workflow"), q.Get("branch"), q.Get("ref")
 	if ref != "" && !model.ValidRefClass(ref) {
-		writeProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return
 	}
 	out := make([]model.RunSummary, 0, limit)
@@ -223,14 +203,14 @@ func (s *Server) handleRuns(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	writeJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) view(w http.ResponseWriter, r *http.Request, actions ...Action) (model.RunView, bool) {
-	return s.viewWith(w, r, plainFail, actions...)
+	return s.viewWith(w, r, httpx.PlainFail, actions...)
 }
 
-func (s *Server) viewWith(w http.ResponseWriter, r *http.Request, fail failFunc, actions ...Action) (model.RunView, bool) {
+func (s *Server) viewWith(w http.ResponseWriter, r *http.Request, fail httpx.FailFunc, actions ...Action) (model.RunView, bool) {
 	repo, id, attempt, ok := runParams(w, r, fail)
 	if !ok || !s.authorizeWith(w, r, fail, repo, actions...) {
 		return model.RunView{}, false
@@ -238,7 +218,7 @@ func (s *Server) viewWith(w http.ResponseWriter, r *http.Request, fail failFunc,
 	v, err := s.deps.Hub.View(r.Context(), repo, id, attempt)
 	if err != nil {
 		s.log.Warn("view failed", "repo", repo, "run", id, "err", err.Error())
-		s.upstreamProblem(w, r, err, "run unavailable")
+		httpx.UpstreamProblem(s.now, w, r, err, "run unavailable")
 		return model.RunView{}, false
 	}
 	return v, true
@@ -254,13 +234,13 @@ func (s *Server) handleRun(w http.ResponseWriter, r *http.Request) {
 			v.Analysis = model.Analysis{}
 		}
 	}
-	writeJSON(w, http.StatusOK, v)
+	httpx.WriteJSON(w, http.StatusOK, v)
 }
 
 func (s *Server) handleSamples(w http.ResponseWriter, r *http.Request) {
 	job, err := strconv.ParseInt(r.URL.Query().Get("job"), 10, 64)
 	if err != nil || job <= 0 {
-		writeProblem(w, r, http.StatusBadRequest, "invalid job")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid job")
 		return
 	}
 	v, ok := s.view(w, r, ActionReadSamples)
@@ -271,7 +251,7 @@ func (s *Server) handleSamples(w http.ResponseWriter, r *http.Request) {
 	if out == nil {
 		out = []model.Sample{}
 	}
-	writeJSON(w, http.StatusOK, out)
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) loadSamples(ctx context.Context, run model.Run) map[int64][]model.Sample {
@@ -291,7 +271,7 @@ func (s *Server) loadSamples(ctx context.Context, run model.Run) map[int64][]mod
 func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 	format := r.URL.Query().Get("format")
 	if format != "" && format != "json" && format != "md" && format != "prompt" {
-		writeProblem(w, r, http.StatusBadRequest, "invalid format")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid format")
 		return
 	}
 	action := ActionReadAnalysis
@@ -323,7 +303,7 @@ func (s *Server) handleAnalysis(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(report.Prompt(in)))
 		return
 	}
-	writeJSON(w, http.StatusOK, v.Analysis)
+	httpx.WriteJSON(w, http.StatusOK, v.Analysis)
 }
 
 func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
@@ -336,9 +316,9 @@ func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	limit, ok := intParam(r, "limit", 30, 1, 100)
+	limit, ok := httpx.IntParam(r, "limit", 30, 1, 100)
 	if !ok {
-		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid limit")
 		return
 	}
 	opt := model.ListOptions{Workflow: workflow, Limit: limit}
@@ -380,7 +360,7 @@ func (s *Server) handleTrends(w http.ResponseWriter, r *http.Request) {
 	if len(points) > limit {
 		points = points[len(points)-limit:]
 	}
-	writeJSON(w, http.StatusOK, points)
+	httpx.WriteJSON(w, http.StatusOK, points)
 }
 
 func summaryPoint(rs model.RunSummary) TrendPoint {

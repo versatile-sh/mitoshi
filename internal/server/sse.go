@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 func (s *Server) snapshot(ctx context.Context, repo string, id int64, attempt int) (model.Event, error) {
@@ -55,22 +56,22 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	var attempt int
 	if q.Has("id") {
 		var ok bool
-		if _, id, attempt, ok = runParams(w, r, plainFail); !ok {
+		if _, id, attempt, ok = runParams(w, r, httpx.PlainFail); !ok {
 			return
 		}
 	}
-	if s.metrics.streams.Add(1) > int64(s.opt.MaxStreams) {
-		s.metrics.streams.Add(-1)
-		writeProblem(w, r, http.StatusServiceUnavailable, "too many streams")
+	if s.metrics.Streams.Add(1) > int64(s.opt.MaxStreams) {
+		s.metrics.Streams.Add(-1)
+		httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "too many streams")
 		return
 	}
-	defer s.metrics.streams.Add(-1)
+	defer s.metrics.Streams.Add(-1)
 	ch, cancel := s.deps.Hub.Subscribe(repo, id)
 	defer cancel()
 	first, err := s.snapshot(r.Context(), repo, id, attempt)
 	if err != nil {
 		s.log.Warn("snapshot failed", "repo", repo, "run", id, "err", err.Error())
-		writeProblem(w, r, http.StatusBadGateway, "run unavailable")
+		httpx.WriteProblem(w, r, http.StatusBadGateway, "run unavailable")
 		return
 	}
 	rc := http.NewResponseController(w)

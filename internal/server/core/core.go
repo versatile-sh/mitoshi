@@ -1,0 +1,64 @@
+package core
+
+import (
+	"context"
+	"regexp"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/ai/conv"
+	"github.com/versatile-sh/mitoshi/internal/ai/policy"
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
+	"github.com/versatile-sh/mitoshi/internal/ai/retrieval"
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+// AIOptions carries the operator `ai` block, the per-tenant settings store and, when the assistant is on, its providers and conversation store.
+type AIOptions struct {
+	Operator  policy.Operator
+	Store     policy.Store
+	Providers *provider.Set
+	Chats     conv.Store
+	Retrieval *retrieval.Searcher
+}
+
+// Assistant reports whether the AI assistant is enabled and has its providers and chat store.
+func (a AIOptions) Assistant() bool {
+	return a.Operator.Enabled && a.Providers != nil && a.Chats != nil
+}
+
+// MaxClaimLen caps the length of identity claims accepted from a provider.
+const MaxClaimLen = 256
+
+// EnvName matches a valid environment variable name.
+var EnvName = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
+
+// Hub is what the server needs from the live poller; *live.Poller satisfies it.
+type Hub interface {
+	Runs(repo string) []model.RunSummary
+	View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
+	Subscribe(repo string, id int64) (<-chan model.Event, func())
+	Ingest(ref model.RunRef, samples []model.Sample) error
+	Touch(repo string, id int64)
+}
+
+// Modes of the server.
+const (
+	// ModeLocal runs the server for one local user without team authentication.
+	ModeLocal = "local"
+	// ModeServer runs the server for a team with authenticated users.
+	ModeServer = "server"
+)
+
+// Discard is a writer that drops everything.
+type Discard struct{}
+
+// Write discards p and reports it as fully written.
+func (Discard) Write(p []byte) (int, error) { return len(p), nil }
+
+// StateTimeout bounds one shared-state call.
+const StateTimeout = 5 * time.Second
+
+// RepoReader reads the GitHub API with one user token; *github.Client satisfies it.
+type RepoReader interface {
+	GetJSON(ctx context.Context, path string, v any) error
+}

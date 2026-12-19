@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 type setupBody struct {
@@ -13,7 +14,7 @@ type setupBody struct {
 func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Auth != nil {
 		if _, ok := s.liveSession(r); !ok {
-			writeProblem(w, r, http.StatusUnauthorized, "login required")
+			httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 			return
 		}
 	}
@@ -21,5 +22,5 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	if s.deps.GitHub != nil {
 		st = s.deps.GitHub(r.Context())
 	}
-	writeJSON(w, http.StatusOK, setupBody{GitHub: st})
+	httpx.WriteJSON(w, http.StatusOK, setupBody{GitHub: st})
 }

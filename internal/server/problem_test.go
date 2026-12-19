@@ -11,6 +11,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 func decodeProblem(t *testing.T, rec *httptest.ResponseRecorder) model.Problem {
@@ -79,7 +80,7 @@ func TestProblemRetryAfter(t *testing.T) {
 	t.Parallel()
 	rec := httptest.NewRecorder()
 	rec.Header().Set("Retry-After", "7")
-	writeProblem(rec, httptest.NewRequest(http.MethodGet, "/api/x", nil), http.StatusTooManyRequests, "slow down")
+	httpx.WriteProblem(rec, httptest.NewRequest(http.MethodGet, "/api/x", nil), http.StatusTooManyRequests, "slow down")
 	p := decodeProblem(t, rec)
 	if p.Code != model.CodeRateLimited || p.RetryAfterS != 7 {
 		t.Fatalf("problem = %+v", p)
@@ -108,7 +109,7 @@ func TestUpstreamProblemMapping(t *testing.T) {
 	}
 	for _, tc := range tests {
 		rec := httptest.NewRecorder()
-		s.upstreamProblem(rec, httptest.NewRequest(http.MethodGet, "/api/pr", nil), tc.err, "unavailable")
+		httpx.UpstreamProblem(s.now, rec, httptest.NewRequest(http.MethodGet, "/api/pr", nil), tc.err, "unavailable")
 		p := decodeProblem(t, rec)
 		if rec.Code != tc.status || p.Code != tc.code || p.RetryAfterS != tc.retry {
 			t.Errorf("%s: %d %+v", tc.name, rec.Code, p)

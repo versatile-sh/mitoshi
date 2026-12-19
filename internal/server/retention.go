@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"sync"
 	"time"
 
@@ -38,9 +37,9 @@ func orDefault(v, def int) int {
 	return v
 }
 
-func (r Retention) withDefaults(legacy RetentionConfig) Retention {
-	r.RunsDays = orDefault(r.RunsDays, orDefault(legacy.Analyses, defaultRunsDays))
-	r.SamplesDays = orDefault(r.SamplesDays, orDefault(legacy.Samples, defaultSamplesDays))
+func (r Retention) WithDefaults(legacyRuns, legacySamples int) Retention {
+	r.RunsDays = orDefault(r.RunsDays, orDefault(legacyRuns, defaultRunsDays))
+	r.SamplesDays = orDefault(r.SamplesDays, orDefault(legacySamples, defaultSamplesDays))
 	r.LogsDays = orDefault(r.LogsDays, defaultLogsDays)
 	r.AuditDays = orDefault(r.AuditDays, defaultAuditDays)
 	return r
@@ -151,21 +150,6 @@ func (w *Sweeper) view() retentionView {
 		v.LastSweep = &last
 	}
 	return v
-}
-
-func (s *Server) handleRetention(w http.ResponseWriter, r *http.Request) {
-	if s.opt.Auth != nil {
-		if _, ok := s.liveSession(r); !ok {
-			writeProblem(w, r, http.StatusUnauthorized, "login required")
-			return
-		}
-	}
-	if s.opt.Retention == nil {
-		writeProblem(w, r, http.StatusNotFound, "not found")
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, s.opt.Retention.view())
 }
 
 func sweepOutcome(err error) string {

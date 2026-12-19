@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 type bindingFixture struct {
@@ -39,7 +41,7 @@ func newBindingFixture(t *testing.T, bindings []Binding, repos ...string) *bindi
 	}
 	policy := BindingsPolicy()
 	f.srv = newTestServer(t, newFakeHub(), f.st, Options{
-		Mode: ModeServer, Auth: f.auth, Repos: repos, SecureCookies: true, Policy: policy,
+		Mode: core.ModeServer, Auth: f.auth, Repos: repos, SecureCookies: true, Policy: policy,
 		Authz: &PolicyAuthorizer{Auth: f.auth, Policy: policy},
 	})
 	f.h = f.srv.Handler()

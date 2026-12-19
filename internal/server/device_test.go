@@ -12,6 +12,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 type fakeDeviceGitHub struct {
@@ -210,7 +212,7 @@ func TestDeviceEndpointsIssueABearerSession(t *testing.T) {
 	c := &clock{t: time.Unix(1700000000, 0)}
 	f.auth.Device = newDeviceFlow(gh, c)
 	st := &fakeStore{}
-	s := newTestServer(t, newFakeHub(), st, Options{Mode: ModeServer, Auth: f.auth, Repos: []string{"o/r"}, SecureCookies: true})
+	s := newTestServer(t, newFakeHub(), st, Options{Mode: core.ModeServer, Auth: f.auth, Repos: []string{"o/r"}, SecureCookies: true})
 	h := s.Handler()
 
 	rec := postJSON(h, "/auth/device/start", "", nil)
@@ -373,7 +375,7 @@ func TestDeviceFlowIsOffWhenGitHubIsNotASignInMethod(t *testing.T) {
 	f := newAuthFixture(t)
 	f.auth.IDP = &IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}
 	f.auth.Device = newDeviceFlow(gh, &clock{t: time.Unix(1700000000, 0)})
-	s := newTestServer(t, newFakeHub(), &fakeStore{}, Options{Mode: ModeServer, Auth: f.auth, Repos: []string{"o/r"}})
+	s := newTestServer(t, newFakeHub(), &fakeStore{}, Options{Mode: core.ModeServer, Auth: f.auth, Repos: []string{"o/r"}})
 	for _, path := range []string{"/auth/device/start", "/auth/device/poll"} {
 		if rec := postJSON(s.Handler(), path, `{"handle":"x"}`, nil); rec.Code == http.StatusOK {
 			t.Fatalf("%s must not issue a GitHub session when the identity provider is the sign-in method", path)

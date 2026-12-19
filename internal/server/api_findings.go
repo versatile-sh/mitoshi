@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -253,7 +254,7 @@ func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
 	var repos []string
 	if one := r.URL.Query().Get("repo"); one != "" {
 		if !s.canDo(r, one, ActionReadRuns, ActionReadAnalysis) {
-			writeProblem(w, r, http.StatusNotFound, "not found")
+			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 			return
 		}
 		repos = []string{one}
@@ -282,5 +283,5 @@ func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
 		rep.Totals.SavingS += g.SavingS
 		rep.Totals.SavingUSD += g.SavingUSD
 	}
-	writeJSON(w, http.StatusOK, rep)
+	httpx.WriteJSON(w, http.StatusOK, rep)
 }

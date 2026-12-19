@@ -3,9 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -15,6 +12,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/diag"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -25,50 +23,8 @@ const (
 	deliveryLead    = 2 * time.Minute
 )
 
-type diagSource interface {
-	JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error)
-	Annotations(ctx context.Context, repo string, jobID int64) ([]model.Annotation, error)
-	CheckSuites(ctx context.Context, repo, sha string) ([]model.CheckSuite, error)
-	Deliveries(ctx context.Context, from, to time.Time) ([]model.DeliveryIssue, error)
-}
-
-func (s *Server) diagSource(repo string) (diagSource, bool) {
-	src := s.deps.Source
-	if m, ok := src.(sourceMux); ok {
-		src = m.pick(repo)
-	}
-	d, ok := src.(diagSource)
-	return d, ok
-}
-
-func requestID(w http.ResponseWriter, r *http.Request) string {
-	if id := w.Header().Get("X-Request-Id"); id != "" {
-		return id
-	}
-	id := r.Header.Get("X-Request-Id")
-	if id == "" || len(id) > 64 || strings.ContainsAny(id, "\r\n ") {
-		b := make([]byte, 8)
-		_, _ = rand.Read(b)
-		id = hex.EncodeToString(b)
-	}
-	w.Header().Set("X-Request-Id", id)
-	return id
-}
-
-func diagProblem(w http.ResponseWriter, r *http.Request, status int, code, title, detail string, retryAfter int) {
-	p := model.NewProblem(status, code, detail, r.URL.Path, requestID(w, r))
-	p.Title = title
-	if retryAfter > 0 {
-		p.RetryAfterS = retryAfter
-		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
-	}
-	w.Header().Set("Content-Type", problemType)
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(p)
-}
-
 func (s *Server) retryAfter(err error) int {
-	var rl rateLimitError
+	var rl httpx.RateLimitError
 	if errors.As(err, &rl) {
 		if d := rl.RateLimitReset().Sub(s.now()); d > 0 {
 			return int(d.Seconds()) + 1
@@ -91,48 +47,48 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	jobID, err := strconv.ParseInt(q.Get("job"), 10, 64)
 	if err != nil || jobID <= 0 {
-		diagProblem(w, r, http.StatusBadRequest, "bad_request", "Invalid job", "job must be a positive job id", 0)
+		httpx.DiagProblem(w, r, http.StatusBadRequest, "bad_request", "Invalid job", "job must be a positive job id", 0)
 		return
 	}
 	step := 0
 	if v := q.Get("step"); v != "" {
 		if step, err = strconv.Atoi(v); err != nil || step <= 0 {
-			diagProblem(w, r, http.StatusBadRequest, "bad_request", "Invalid step", "step must be a positive step number", 0)
+			httpx.DiagProblem(w, r, http.StatusBadRequest, "bad_request", "Invalid step", "step must be a positive step number", 0)
 			return
 		}
 	}
-	v, ok := s.viewWith(w, r, problemFail, ActionReadRuns, ActionExport)
+	v, ok := s.viewWith(w, r, httpx.ProblemFail, ActionReadRuns, ActionExport)
 	if !ok {
 		return
 	}
 	repo := q.Get("repo")
 	job, found := findJob(v.Run, jobID)
 	if !found {
-		diagProblem(w, r, http.StatusNotFound, "not_found", "Job not found", "this run has no such job", 0)
+		httpx.DiagProblem(w, r, http.StatusNotFound, "not_found", "Job not found", "this run has no such job", 0)
 		return
 	}
 	jl, fromStore := s.storedJobLog(r.Context(), v.Run, job)
 	if !fromStore {
 		src, ok := s.diagSource(repo)
 		if !ok {
-			diagProblem(w, r, http.StatusNotFound, "not_found", "Logs unavailable", "this source does not serve job logs", 0)
+			httpx.DiagProblem(w, r, http.StatusNotFound, "not_found", "Logs unavailable", "this source does not serve job logs", 0)
 			return
 		}
 		jl, err = src.JobLog(r.Context(), repo, job.ID, job.Status == model.StatusCompleted)
 		switch {
 		case errors.Is(err, model.ErrLogNotReady):
-			diagProblem(w, r, http.StatusConflict, "not_ready", "Log not ready", "GitHub serves the log after the job completes; use the step status while it runs", 0)
+			httpx.DiagProblem(w, r, http.StatusConflict, "not_ready", "Log not ready", "GitHub serves the log after the job completes; use the step status while it runs", 0)
 			return
 		case errors.Is(err, model.ErrLogGone):
-			diagProblem(w, r, http.StatusNotFound, "not_found", "Log not found", "the log expired or was never produced", 0)
+			httpx.DiagProblem(w, r, http.StatusNotFound, "not_found", "Log not found", "the log expired or was never produced", 0)
 			return
 		case err != nil:
 			s.log.WarnContext(r.Context(), "job log failed", "repo", repo, "job", job.ID, "err", err.Error())
 			if ra := s.retryAfter(err); ra > 0 {
-				diagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "GitHub rate limit", "the GitHub API budget is exhausted", ra)
+				httpx.DiagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "GitHub rate limit", "the GitHub API budget is exhausted", ra)
 				return
 			}
-			diagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
+			httpx.DiagProblem(w, r, http.StatusBadGateway, "upstream_unavailable", "Log unavailable", "GitHub did not return the log", 0)
 			return
 		}
 		s.deps.Platform.StoreLater(v.Run, job, jl)
@@ -147,7 +103,7 @@ func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if lines == nil {
-			diagProblem(w, r, http.StatusNotFound, "not_found", "Step not in log", "the log has no output for this step", 0)
+			httpx.DiagProblem(w, r, http.StatusNotFound, "not_found", "Step not in log", "the log has no output for this step", 0)
 			return
 		}
 		body = strings.Join(lines, "\n") + "\n"
@@ -239,7 +195,7 @@ func nonNilAnnotations(a []model.Annotation) []model.Annotation {
 }
 
 func (s *Server) handleDiagnosis(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.viewWith(w, r, problemFail, ActionReadRuns)
+	v, ok := s.viewWith(w, r, httpx.ProblemFail, ActionReadRuns)
 	if !ok {
 		return
 	}
@@ -284,7 +240,7 @@ func (s *Server) handleDiagnosis(w http.ResponseWriter, r *http.Request) {
 		res.Delivery = append(res.Delivery, s.deliveryIssues(r.Context(), src, repo, run)...)
 	}
 	res.Delivery = append(res.Delivery, diag.Inferred(run, s.suites(r.Context(), src, hasSrc, repo, run), s.now(), limited)...)
-	writeJSON(w, http.StatusOK, res)
+	httpx.WriteJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) suites(ctx context.Context, src diagSource, hasSrc bool, repo string, run model.Run) []model.CheckSuite {

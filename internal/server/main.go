@@ -23,6 +23,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -285,11 +287,11 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	opt := Options{Mode: ModeLocal, Repos: f.repos, IngestToken: randomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: localWebhookSecret(os.Getenv)}
+	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: localWebhookSecret(os.Getenv)}
 	if loopback {
 		opt.HostPort = port
 	} else {
-		opt.AccessToken = randomToken(24)
+		opt.AccessToken = httpx.RandomToken(24)
 	}
 	tokenPath, removeToken, err := publishToken(os.Getenv, os.Getuid(), opt.IngestToken)
 	if err != nil {

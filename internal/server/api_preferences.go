@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -17,13 +19,13 @@ const (
 	localUserKey     = "local"
 )
 
-func (s *Server) registerPreferences(mux *http.ServeMux) {
+func (s *Server) registerPreferences(mux httpx.Router) {
 	mux.HandleFunc("GET /api/me/preferences", s.handlePreferencesGet)
 	mux.HandleFunc("PUT /api/me/preferences", s.handlePreferencesPut)
 }
 
 func (s *Server) preferenceStore() store.Preferences {
-	if s.opt.Auth == nil && s.opt.Mode != ModeLocal {
+	if s.opt.Auth == nil && s.opt.Mode != core.ModeLocal {
 		return nil
 	}
 	if s.opt.Auth == nil {
@@ -46,7 +48,7 @@ type preferenceOwner struct {
 func (s *Server) preferenceOwner(w http.ResponseWriter, r *http.Request) (preferenceOwner, bool) {
 	st := s.preferenceStore()
 	if st == nil {
-		writeProblem(w, r, http.StatusNotFound, "preferences are not stored by this server")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "preferences are not stored by this server")
 		return preferenceOwner{}, false
 	}
 	if s.opt.Auth == nil {
@@ -55,10 +57,10 @@ func (s *Server) preferenceOwner(w http.ResponseWriter, r *http.Request) (prefer
 	sess, ok := s.liveSession(r)
 	switch {
 	case !ok:
-		writeProblem(w, r, http.StatusUnauthorized, "login required")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return preferenceOwner{}, false
 	case !sess.linked:
-		writeProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
+		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
 		return preferenceOwner{}, false
 	}
 	subject := sess.sub
@@ -86,7 +88,7 @@ func decodePreferences(raw []byte) model.Preferences {
 func preferencesDigest(p model.Preferences) string {
 	p.UpdatedAt = nil
 	raw, _ := json.Marshal(p)
-	return fingerprint(string(raw))
+	return httpx.Fingerprint(string(raw))
 }
 
 func (s *Server) loadPreferences(ctx context.Context, o preferenceOwner) (model.Preferences, bool, error) {
@@ -105,11 +107,11 @@ func (s *Server) handlePreferencesGet(w http.ResponseWriter, r *http.Request) {
 	p, _, err := s.loadPreferences(r.Context(), o)
 	if err != nil {
 		s.log.Warn("preferences read failed", "err", err.Error())
-		writeProblem(w, r, http.StatusInternalServerError, "preferences could not be read")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "preferences could not be read")
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, p)
+	httpx.WriteJSON(w, http.StatusOK, p)
 }
 
 func (s *Server) handlePreferencesPut(w http.ResponseWriter, r *http.Request) {
@@ -117,35 +119,35 @@ func (s *Server) handlePreferencesPut(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.mutationAllowed(w, r) {
 		return
 	}
-	if !s.prefLimit.allow(o.key) {
+	if !s.prefLimit.Allow(o.key) {
 		w.Header().Set("Retry-After", "1")
-		writeProblem(w, r, http.StatusTooManyRequests, "rate limited")
+		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
 		return
 	}
 	var in model.Preferences
-	if !decodeJSON(w, r, model.MaxPreferencesBytes, true, &in, "the body is not a valid preferences document") {
+	if !httpx.DecodeJSON(w, r, model.MaxPreferencesBytes, true, &in, "the body is not a valid preferences document") {
 		return
 	}
 	next, issues := in.Normalize()
 	if len(issues) > 0 {
-		errs := make([]fieldError, len(issues))
+		errs := make([]httpx.FieldError, len(issues))
 		for i, is := range issues {
-			errs[i] = fieldError{Field: is.Field, Message: is.Message}
+			errs[i] = httpx.FieldError{Field: is.Field, Message: is.Message}
 		}
-		s.writeValidation(w, r, applyResult{detail: "the preferences are not valid", errs: errs})
+		httpx.WriteValidation(w, r, "the preferences are not valid", errs)
 		return
 	}
 	ctx := context.WithoutCancel(r.Context())
 	prev, found, err := s.loadPreferences(ctx, o)
 	if err != nil {
 		s.log.Warn("preferences read failed", "err", err.Error())
-		writeProblem(w, r, http.StatusInternalServerError, "preferences could not be read")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "preferences could not be read")
 		return
 	}
 	before, after := preferencesDigest(prev), preferencesDigest(next)
 	if found && before == after {
 		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, prev)
+		httpx.WriteJSON(w, http.StatusOK, prev)
 		return
 	}
 	now := s.now().UTC()
@@ -156,7 +158,7 @@ func (s *Server) handlePreferencesPut(w http.ResponseWriter, r *http.Request) {
 	}
 	if err != nil {
 		s.log.Warn("preferences write failed", "err", err.Error())
-		writeProblem(w, r, http.StatusInternalServerError, "preferences could not be saved")
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "preferences could not be saved")
 		return
 	}
 	detail := "favourites=" + strconv.Itoa(len(next.Favourites)) + " before_digest=" + before + " after_digest=" + after
@@ -164,5 +166,5 @@ func (s *Server) handlePreferencesPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, next)
+	httpx.WriteJSON(w, http.StatusOK, next)
 }

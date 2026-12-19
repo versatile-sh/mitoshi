@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -235,7 +236,7 @@ func newSSOFixtureWith(t *testing.T, policyJSON string) *ssoFixture {
 	f.auth = &Auth{
 		Key: testKey, ClientID: "cid", ClientSecret: "csecret", PublicURL: ssoPublicURL, WebBase: f.gh.URL,
 		Secure: true, Now: now, StaticLinks: f.policy.Links,
-		NewClient: func(token string) RepoReader { return ghClient{f: f, token: token} },
+		NewClient: func(token string) core.RepoReader { return ghClient{f: f, token: token} },
 		IDP: &IDP{
 			Issuer: f.idp.URL, ClientID: ssoClientID, ClientSecret: ssoClientSecret, PublicURL: ssoPublicURL,
 			GroupsClaim: "groups", Scopes: []string{"openid", "email", "profile"}, Now: now,
@@ -247,7 +248,7 @@ func newSSOFixtureWith(t *testing.T, policyJSON string) *ssoFixture {
 	}
 	f.hub = newFakeHub()
 	f.srv = newTestServer(t, f.hub, f.store, Options{
-		Mode: ModeServer, Auth: f.auth, Authz: &PolicyAuthorizer{Auth: f.auth, Policy: f.policy}, Policy: f.policy,
+		Mode: core.ModeServer, Auth: f.auth, Authz: &PolicyAuthorizer{Auth: f.auth, Policy: f.policy}, Policy: f.policy,
 		Repos: []string{"o/*"}, SecureCookies: true, SCIMToken: ssoScimToken,
 	})
 	f.h = f.srv.Handler()

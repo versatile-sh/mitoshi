@@ -4,9 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 const (
@@ -19,8 +20,6 @@ const (
 	legacyIDPID     = "idp"
 	maxProviders    = 16
 )
-
-var providerID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,31}$`)
 
 // ProviderConfig is one sign-in method of the team server; secrets are named by environment variable, never held.
 type ProviderConfig struct {
@@ -120,7 +119,7 @@ func (p ProviderConfig) validate() error {
 	if p.ClientID == "" {
 		return fmt.Errorf("config: auth.providers %q: client_id is required", p.ID)
 	}
-	if !envName.MatchString(p.ClientSecretEnv) {
+	if !core.EnvName.MatchString(p.ClientSecretEnv) {
 		return fmt.Errorf("config: auth.providers %q: client_secret_env must name an environment variable, never hold the secret", p.ID)
 	}
 	if !slices.Contains(p.Scopes, "openid") {

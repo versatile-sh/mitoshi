@@ -11,6 +11,8 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/memo"
 )
 
 const (
@@ -21,14 +23,8 @@ const (
 	warnSuccessRate   = 80.0
 	failedWindow      = 24 * time.Hour
 	successRateWindow = 7 * 24 * time.Hour
-	runCountTTL       = 5 * time.Minute
 	runCountBucket    = 5 * time.Minute
 )
-
-type repoMeta struct {
-	defaultBranch string
-	openPRs       int
-}
 
 func (s *Server) visibleRepos(r *http.Request, audit bool, org string) []string {
 	all := s.configReposIn(org)
@@ -40,7 +36,7 @@ func (s *Server) visibleRepos(r *http.Request, audit bool, org string) []string 
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, overviewWorkers)
 	for i, repo := range all {
-		if !validRepo(repo) {
+		if !httpx.ValidRepo(repo) {
 			continue
 		}
 		wg.Add(1)
@@ -61,27 +57,27 @@ func (s *Server) visibleRepos(r *http.Request, audit bool, org string) []string 
 	return out
 }
 
-func (s *Server) repoMeta(ctx context.Context, repo string) repoMeta {
+func (s *Server) repoMeta(ctx context.Context, repo string) memo.RepoMeta {
 	ctx = github.WithStale(ctx)
 	src := s.prSource(repo)
 	if src == nil {
-		return repoMeta{}
+		return memo.RepoMeta{}
 	}
-	if m, ok := s.metaCache.get(repo); ok {
+	if m, ok := s.cache.Meta.Get(repo); ok {
 		return m
 	}
-	var m repoMeta
+	var m memo.RepoMeta
 	b, errBranch := src.DefaultBranch(ctx, repo)
 	n, errPRs := src.OpenPRCount(ctx, repo)
 	if errBranch == nil {
-		m.defaultBranch = b
+		m.DefaultBranch = b
 		s.deps.Branches.Set(repo, b)
 	}
 	if errPRs == nil {
-		m.openPRs = n
+		m.OpenPRs = n
 	}
 	if errBranch == nil && errPRs == nil {
-		s.metaCache.put(repo, m)
+		s.cache.Meta.Put(repo, m)
 	}
 	return m
 }
@@ -91,10 +87,10 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		sess, ok := s.liveSession(r)
 		switch {
 		case !ok:
-			writeProblem(w, r, http.StatusUnauthorized, "login required")
+			httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 			return
 		case !sess.linked:
-			writeProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
+			httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
 			return
 		}
 	}
@@ -131,7 +127,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	for _, c := range cards {
 		sum.Runs += c.Runs
 	}
-	writeJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: sum, At: now.UTC()})
+	httpx.WriteJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: sum, At: now.UTC()})
 }
 
 func (s *Server) runCounter() model.RunCounter {
@@ -157,13 +153,13 @@ func (s *Server) rangeCounts(ctx context.Context, repo string, since, until time
 	}
 	since = since.UTC().Truncate(runCountBucket)
 	key := repo + "|" + since.Format(time.RFC3339)
-	c, ok := s.countCache.get(key)
+	c, ok := s.cache.Count.Get(key)
 	if !ok {
 		var err error
 		if c, err = counter.CountRuns(ctx, repo, since); err != nil {
 			return runs, failed
 		}
-		s.countCache.put(key, c)
+		s.cache.Count.Put(key, c)
 	}
 	return max(runs, c.Total), max(failed, c.Failed)
 }
@@ -182,9 +178,9 @@ func median(v []float64) float64 {
 	return (s[n/2-1] + s[n/2]) / 2
 }
 
-func buildCard(repo, provider string, meta repoMeta, runs []model.RunSummary, now time.Time) model.RepoCard {
+func buildCard(repo, provider string, meta memo.RepoMeta, runs []model.RunSummary, now time.Time) model.RepoCard {
 	card := model.RepoCard{
-		Repo: repo, Provider: provider, DefaultBranch: meta.defaultBranch, OpenPRs: meta.openPRs,
+		Repo: repo, Provider: provider, DefaultBranch: meta.DefaultBranch, OpenPRs: meta.OpenPRs,
 		Health: model.HealthUnknown, Sparkline: []model.SparkPoint{},
 	}
 	for _, rs := range runs {
@@ -200,10 +196,10 @@ func buildCard(repo, provider string, meta repoMeta, runs []model.RunSummary, no
 		card.LastRun = &last
 	}
 	scoped := runs
-	if meta.defaultBranch != "" {
+	if meta.DefaultBranch != "" {
 		var onDefault []model.RunSummary
 		for _, rs := range runs {
-			if rs.Branch == meta.defaultBranch {
+			if rs.Branch == meta.DefaultBranch {
 				onDefault = append(onDefault, rs)
 			}
 		}
@@ -286,7 +282,7 @@ func timeRange(w http.ResponseWriter, r *http.Request, now time.Time) (since, un
 		}
 		t, err := time.Parse(time.RFC3339, v)
 		if err != nil {
-			writeProblem(w, r, http.StatusBadRequest, name+" must be an RFC3339 time or a span such as 24h or 7d")
+			httpx.WriteProblem(w, r, http.StatusBadRequest, name+" must be an RFC3339 time or a span such as 24h or 7d")
 			return time.Time{}, false
 		}
 		return t, true

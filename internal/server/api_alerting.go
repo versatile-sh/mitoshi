@@ -10,6 +10,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/notify"
+	"github.com/versatile-sh/mitoshi/internal/server/dto"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 type alertParam struct {
@@ -96,7 +98,7 @@ func (s *Server) handleAlerting(w http.ResponseWriter, r *http.Request) {
 	if ac.Path != "" {
 		file = filepath.Base(ac.Path)
 	}
-	writeJSON(w, http.StatusOK, alertingView{
+	httpx.WriteJSON(w, http.StatusOK, alertingView{
 		ConfigFile: file,
 		Sampler:    sampler,
 		Detectors:  alertDetectors(ac, sampler),
@@ -243,7 +245,7 @@ func alertExternals(ac *config.Config) []alertExternal {
 }
 
 func alertSinks(ac *config.Config) []alertSink {
-	views := maskSinks(ac.Sinks)
+	views := dto.MaskSinks(ac.Sinks)
 	out := make([]alertSink, 0, len(views))
 	for i, v := range views {
 		sp := ac.Sinks[i]

@@ -16,6 +16,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const settingsSeed = "# keep me\nsinks:\n  - type: slack\n    url_env: MITOSHI_TEST_UNSET_HOOK\n    name: ops\n"
@@ -135,7 +137,7 @@ func seedFile(t *testing.T) string {
 func TestSettingsGetDescribesTheRunningServer(t *testing.T) {
 	t.Parallel()
 	fk := &liveFake{repos: []string{"o/r"}, fast: 3 * time.Second, slow: 15 * time.Second}
-	s, _ := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: ModeLocal})
+	s, _ := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: core.ModeLocal})
 	rec := send(s.Handler(), http.MethodGet, "/api/settings", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
@@ -174,7 +176,7 @@ func TestSettingsPatchPersistsAndAppliesLive(t *testing.T) {
 	t.Parallel()
 	path := seedFile(t)
 	fk := &liveFake{repos: []string{"o/r"}, fast: 3 * time.Second, slow: 15 * time.Second}
-	s, st := newSettingsServer(t, fk.hooks(path), Options{Mode: ModeLocal})
+	s, st := newSettingsServer(t, fk.hooks(path), Options{Mode: core.ModeLocal})
 	body := `{"general":{"repos":{"add":["o/new"],"remove":["o/r"]},"polling":{"fast_s":2,"slow_s":20},"history_runs":12},` +
 		`"detectors":{"PAR001":{"enabled":false,"thresholds":{"ratio":2}}}}`
 	rec := send(s.Handler(), http.MethodPatch, "/api/settings", body)
@@ -199,7 +201,7 @@ func TestSettingsPatchPersistsAndAppliesLive(t *testing.T) {
 	if len(fk.reconfigure) != 1 || fk.reconfigure[0].Disable[0] != "PAR001" || fk.reconfigure[0].Thresholds["PAR001"]["ratio"] != 2 {
 		t.Fatalf("reconfigure = %+v", fk.reconfigure)
 	}
-	if !s.repos.allows("o/new") || s.repos.allows("o/r") {
+	if !s.repos.Allows("o/new") || s.repos.Allows("o/r") {
 		t.Fatal("allowlist not synced")
 	}
 	var found bool
@@ -221,14 +223,14 @@ func TestSettingsPatchValidationNamesEveryField(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "mitoshi.yaml")
 	fk := &liveFake{repos: []string{"o/r"}, fast: 3 * time.Second, slow: 15 * time.Second}
-	s, _ := newSettingsServer(t, fk.hooks(path), Options{Mode: ModeLocal})
+	s, _ := newSettingsServer(t, fk.hooks(path), Options{Mode: core.ModeLocal})
 	body := `{"general":{"repos":{"add":["nope","o/missing","o/r"],"remove":["x/y"]},"polling":{"fast_s":0}},` +
 		`"detectors":{"ZZZ":{"enabled":false},"PAR001":{"thresholds":{"ratio":0.5,"bogus":1}}}}`
 	rec := send(s.Handler(), http.MethodPatch, "/api/settings", body)
 	if rec.Code != http.StatusUnprocessableEntity || rec.Header().Get("Content-Type") != "application/problem+json" {
 		t.Fatalf("status %d type %q", rec.Code, rec.Header().Get("Content-Type"))
 	}
-	var p validationProblem
+	var p httpx.ValidationProblem
 	if err := json.Unmarshal(rec.Body.Bytes(), &p); err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +258,7 @@ func TestSettingsPatchManagedByFileIs409(t *testing.T) {
 	t.Parallel()
 	hooks := (&liveFake{}).hooks(seedFile(t))
 	hooks.ManagedReason = "the server config file owns these settings"
-	s, _ := newSettingsServer(t, hooks, Options{Mode: ModeServer})
+	s, _ := newSettingsServer(t, hooks, Options{Mode: core.ModeServer})
 	rec := send(s.Handler(), http.MethodPatch, "/api/settings", `{"detectors":{"PAR001":{"enabled":false}}}`)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "managed by the file") {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
@@ -276,7 +278,7 @@ func TestSettingsPatchReadOnlyFileIs409(t *testing.T) {
 	if err := os.Chmod(path, 0o400); err != nil {
 		t.Fatal(err)
 	}
-	s, _ := newSettingsServer(t, (&liveFake{}).hooks(path), Options{Mode: ModeLocal})
+	s, _ := newSettingsServer(t, (&liveFake{}).hooks(path), Options{Mode: core.ModeLocal})
 	rec := send(s.Handler(), http.MethodPatch, "/api/settings", `{"detectors":{"PAR001":{"enabled":false}}}`)
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "read only") {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body.String())
@@ -285,7 +287,7 @@ func TestSettingsPatchReadOnlyFileIs409(t *testing.T) {
 
 func TestSettingsPatchRejectsBadRequests(t *testing.T) {
 	t.Parallel()
-	s, _ := newSettingsServer(t, (&liveFake{}).hooks(seedFile(t)), Options{Mode: ModeLocal})
+	s, _ := newSettingsServer(t, (&liveFake{}).hooks(seedFile(t)), Options{Mode: core.ModeLocal})
 	h := s.Handler()
 	req := httptest.NewRequest(http.MethodPatch, "/api/settings", strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "text/plain")
@@ -305,7 +307,7 @@ func TestSettingsPatchRejectsBadRequests(t *testing.T) {
 func TestSettingsNothingToChangeWritesNothing(t *testing.T) {
 	t.Parallel()
 	path := seedFile(t)
-	s, st := newSettingsServer(t, (&liveFake{}).hooks(path), Options{Mode: ModeLocal})
+	s, st := newSettingsServer(t, (&liveFake{}).hooks(path), Options{Mode: core.ModeLocal})
 	if rec := send(s.Handler(), http.MethodPatch, "/api/settings", `{}`); rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
@@ -320,7 +322,7 @@ func TestSettingsNothingToChangeWritesNothing(t *testing.T) {
 func TestRotateIngestTokenInvalidatesTheOldOne(t *testing.T) {
 	t.Parallel()
 	fk := &liveFake{}
-	s, st := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: ModeLocal, IngestToken: "old-token", LocalRuns: true})
+	s, st := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: core.ModeLocal, IngestToken: "old-token", LocalRuns: true})
 	h := s.Handler()
 	probe := func(tok string) int {
 		req := httptest.NewRequest(http.MethodPost, "/api/ingest", strings.NewReader(""))
@@ -352,15 +354,15 @@ func TestRotateIngestTokenInvalidatesTheOldOne(t *testing.T) {
 
 func TestClearCacheEmptiesServerCaches(t *testing.T) {
 	t.Parallel()
-	s, _ := newSettingsServer(t, (&liveFake{}).hooks(seedFile(t)), Options{Mode: ModeLocal})
-	s.runCache.put("k", model.Run{})
-	if s.runCache.size() != 1 {
+	s, _ := newSettingsServer(t, (&liveFake{}).hooks(seedFile(t)), Options{Mode: core.ModeLocal})
+	s.cache.Run.Put("k", model.Run{})
+	if s.cache.Run.Size() != 1 {
 		t.Fatal("cache not seeded")
 	}
 	if rec := send(s.Handler(), http.MethodPost, "/api/settings/cache/clear", `{}`); rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
-	if s.runCache.size() != 0 {
+	if s.cache.Run.Size() != 0 {
 		t.Fatal("cache not cleared")
 	}
 }
@@ -371,7 +373,7 @@ func TestMCPReportsAppearInIntegrations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, _ := newSettingsServer(t, (&liveFake{}).hooks(seedFile(t)), Options{Mode: ModeLocal, IngestToken: "tok", Actions: sinks})
+	s, _ := newSettingsServer(t, (&liveFake{}).hooks(seedFile(t)), Options{Mode: core.ModeLocal, IngestToken: "tok", Actions: sinks})
 	h := s.Handler()
 	report := func(tok, body string) int {
 		req := httptest.NewRequest(http.MethodPost, "/api/mcp/report", strings.NewReader(body))
@@ -458,13 +460,13 @@ func sessionNamed(id string) mcp.Session {
 func TestSettingsPatchFailsClosedWhenTheAuditWriteFails(t *testing.T) {
 	t.Parallel()
 	fk := &liveFake{repos: []string{"o/r"}, fast: 3 * time.Second, slow: 15 * time.Second}
-	s, st := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: ModeLocal})
+	s, st := newSettingsServer(t, fk.hooks(seedFile(t)), Options{Mode: core.ModeLocal})
 	st.auditErr = errors.New("audit store down")
 	rec := send(s.Handler(), http.MethodPatch, "/api/settings", `{"general":{"history_runs":12}}`)
 	if rec.Code < 500 {
 		t.Fatalf("status %d, want 5xx: %s", rec.Code, rec.Body.String())
 	}
-	if s.metrics.auditFailed.Load() != 1 {
-		t.Fatalf("auditFailed = %d", s.metrics.auditFailed.Load())
+	if s.metrics.AuditFailed.Load() != 1 {
+		t.Fatalf("auditFailed = %d", s.metrics.AuditFailed.Load())
 	}
 }

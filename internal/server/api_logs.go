@@ -13,6 +13,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/diag"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -26,7 +27,6 @@ const (
 	logFacetTop      = 10
 	logRunWorkers    = 4
 	logSearchBudget  = 25 * time.Second
-	runCacheTTL      = 10 * time.Minute
 	logSourceCache   = "cache"
 	logSourceIndex   = "index"
 	logFacetRepo     = "repo"
@@ -160,29 +160,29 @@ func (s *Server) requireLinked(w http.ResponseWriter, r *http.Request) bool {
 	sess, ok := s.liveSession(r)
 	switch {
 	case !ok:
-		writeProblem(w, r, http.StatusUnauthorized, "login required")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return false
 	case !sess.linked:
-		writeProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
+		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
 		return false
 	}
 	return true
 }
 
 func (s *Server) canDo(r *http.Request, repo string, actions ...Action) bool {
-	if !validRepo(repo) {
+	if !httpx.ValidRepo(repo) {
 		return false
 	}
 	if s.opt.Auth != nil {
 		code, _ := s.check(r, repo, actions...)
 		return code == 0
 	}
-	return s.repos.allows(repo)
+	return s.repos.Allows(repo)
 }
 
 func (s *Server) repoRun(ctx context.Context, repo string, rs model.RunSummary) (model.Run, bool) {
 	key := repo + "#" + strconv.FormatInt(rs.ID, 10) + "#" + strconv.Itoa(rs.Attempt)
-	if run, ok := s.runCache.get(key); ok {
+	if run, ok := s.cache.Run.Get(key); ok {
 		return run, true
 	}
 	if s.deps.Source == nil {
@@ -192,7 +192,7 @@ func (s *Server) repoRun(ctx context.Context, repo string, rs model.RunSummary) 
 	if err != nil {
 		return model.Run{}, false
 	}
-	s.runCache.put(key, run)
+	s.cache.Run.Put(key, run)
 	return run, true
 }
 
@@ -390,12 +390,12 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query().Get("query")
 	if len(q) > logMaxQuery {
-		writeProblem(w, r, http.StatusBadRequest, "query is too long")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "query is too long")
 		return
 	}
-	limit, ok := intParam(r, "limit", logDefaultLimit, 1, logMaxLimit)
+	limit, ok := httpx.IntParam(r, "limit", logDefaultLimit, 1, logMaxLimit)
 	if !ok {
-		writeProblem(w, r, http.StatusBadRequest, "invalid limit")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid limit")
 		return
 	}
 	sc := &logScan{terms: parseLogQuery(q), since: since, until: until, limit: limit, facets: map[string]map[string]int{}}
@@ -442,7 +442,7 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 	if sc.kept == nil {
 		sc.kept = []model.LogLine{}
 	}
-	writeJSON(w, http.StatusOK, model.LogSearch{
+	httpx.WriteJSON(w, http.StatusOK, model.LogSearch{
 		Lines:     sc.kept,
 		Total:     sc.total,
 		Histogram: histogramOf(sc.times, sc.errs, since, until),

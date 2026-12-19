@@ -20,6 +20,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const (
@@ -48,14 +50,14 @@ func newMCPSessions(store state.MCPSessions, now func() time.Time, log *slog.Log
 }
 
 func (g *mcpSessions) ctx(parent context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(parent), stateTimeout)
+	return context.WithTimeout(context.WithoutCancel(parent), core.StateTimeout)
 }
 
 func (g *mcpSessions) open(parent context.Context, owner, client, version, protocol string) (string, bool) {
 	ctx, cancel := g.ctx(parent)
 	defer cancel()
 	now := g.now()
-	id := randomToken(24)
+	id := httpx.RandomToken(24)
 	ok, err := g.store.Open(ctx, state.MCPSession{ID: id, Owner: owner, Client: client, Version: version, Protocol: protocol, ConnectedAt: now.UTC(), Seen: now}, maxMCPSessions, mcpSessionIdle)
 	if err != nil {
 		g.log.Warn("mcp session not stored", "err", err.Error())
@@ -94,7 +96,7 @@ func snapshot(s state.MCPSession, closed bool) mcp.Session {
 	}
 }
 
-func (s *Server) mountMCP(mux *http.ServeMux) {
+func (s *Server) mountMCP(mux httpx.Router) {
 	for _, method := range []string{http.MethodPost, http.MethodGet, http.MethodDelete} {
 		mux.HandleFunc(method+" "+mcpPath, s.handleMCP)
 	}
@@ -109,10 +111,10 @@ type mcpBackend struct {
 }
 
 func (b *mcpBackend) allow(repo string, actions ...Action) error {
-	if !validRepo(repo) {
+	if !httpx.ValidRepo(repo) {
 		return errors.New("repo must look like owner/name")
 	}
-	ok := b.s.repos.allows(repo)
+	ok := b.s.repos.Allows(repo)
 	if b.s.opt.Auth != nil {
 		code, _ := b.s.check(b.r, repo, actions...)
 		ok = code == 0
@@ -193,13 +195,13 @@ func (s *Server) mcpActor(w http.ResponseWriter, r *http.Request) (string, bool)
 	if s.opt.Auth == nil {
 		if !s.ingestTokenOK(r) {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="mitoshi"`)
-			writeProblem(w, r, http.StatusUnauthorized, "token required")
+			httpx.WriteProblem(w, r, http.StatusUnauthorized, "token required")
 			return "", false
 		}
 		if o := r.Header.Get("Origin"); o != "" {
 			u, err := url.Parse(o)
 			if err != nil || u.Host != r.Host {
-				writeProblem(w, r, http.StatusForbidden, "origin not allowed")
+				httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 				return "", false
 			}
 		}
@@ -211,15 +213,15 @@ func (s *Server) mcpActor(w http.ResponseWriter, r *http.Request) (string, bool)
 	sess, ok := s.liveSession(r)
 	if !ok {
 		w.Header().Set("WWW-Authenticate", `Bearer realm="mitoshi"`)
-		writeProblem(w, r, http.StatusUnauthorized, "login required")
+		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return "", false
 	}
 	if !sess.linked {
-		writeProblem(w, r, http.StatusForbidden, msgLinkRequired)
+		httpx.WriteProblem(w, r, http.StatusForbidden, msgLinkRequired)
 		return "", false
 	}
 	if r.Header.Get("Origin") != "" && !s.csrfOK(r) {
-		writeProblem(w, r, http.StatusForbidden, "origin not allowed")
+		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return "", false
 	}
 	return actorOf(s.userOf(sess)), true
@@ -240,9 +242,9 @@ func wantsSSE(accept string) bool {
 }
 
 func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
-	if !s.limiter.allow(s.clientIP(r)) {
+	if !s.limiter.Allow(httpx.ClientIP(r, s.opt.TrustedProxies)) {
 		w.Header().Set("Retry-After", "1")
-		writeProblem(w, r, http.StatusTooManyRequests, "rate limited")
+		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
 		return
 	}
 	actor, ok := s.mcpActor(w, r)
@@ -256,14 +258,14 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		s.mcpDelete(w, r, actor)
 	default:
 		w.Header().Set("Allow", "POST, DELETE")
-		writeProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
+		httpx.WriteProblem(w, r, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 func (s *Server) mcpDelete(w http.ResponseWriter, r *http.Request, actor string) {
 	snap, ok := s.mcpSessions.close(r.Context(), r.Header.Get(mcpSessionHeader), actor)
 	if !ok {
-		writeProblem(w, r, http.StatusNotFound, "unknown session")
+		httpx.WriteProblem(w, r, http.StatusNotFound, "unknown session")
 		return
 	}
 	s.mcpClients.put(snap)
@@ -281,32 +283,32 @@ func supportedMCPVersion(v string) bool {
 
 func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
-		writeProblem(w, r, http.StatusUnsupportedMediaType, "content type must be application/json")
+		httpx.WriteProblem(w, r, http.StatusUnsupportedMediaType, "content type must be application/json")
 		return
 	}
 	if v := r.Header.Get(mcpVersionHeader); v != "" && !supportedMCPVersion(v) {
-		writeProblem(w, r, http.StatusBadRequest, "unsupported protocol version")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "unsupported protocol version")
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxMCPRequest))
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
-			writeProblem(w, r, http.StatusRequestEntityTooLarge, "body too large")
+			httpx.WriteProblem(w, r, http.StatusRequestEntityTooLarge, "body too large")
 			return
 		}
-		writeProblem(w, r, http.StatusBadRequest, "unreadable body")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "unreadable body")
 		return
 	}
 	msgs, batch, ok := splitMCP(body)
 	if !ok {
-		writeProblem(w, r, http.StatusBadRequest, "invalid json-rpc body")
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid json-rpc body")
 		return
 	}
 	sid := r.Header.Get(mcpSessionHeader)
 	if sid != "" && !hasInitialize(msgs) {
 		if _, known := s.mcpSessions.touch(r.Context(), sid, actor, nil); !known {
-			writeProblem(w, r, http.StatusNotFound, "unknown session")
+			httpx.WriteProblem(w, r, http.StatusNotFound, "unknown session")
 			return
 		}
 	}
@@ -321,7 +323,7 @@ func (s *Server) mcpPost(w http.ResponseWriter, r *http.Request, actor string) {
 	if obs.inited {
 		id, opened := s.mcpSessions.open(r.Context(), actor, obs.name, obs.version, mcp.Negotiate(obs.proto))
 		if !opened {
-			writeProblem(w, r, http.StatusServiceUnavailable, "too many sessions")
+			httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "too many sessions")
 			return
 		}
 		sid = id

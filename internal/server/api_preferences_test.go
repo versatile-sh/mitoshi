@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -114,7 +116,7 @@ func TestPreferencesRejectBadRequests(t *testing.T) {
 	}
 	rec := f.putPreferences(alice, `{"favourites":["nope"]}`)
 	var body struct {
-		Errors []fieldError `json:"errors"`
+		Errors []httpx.FieldError `json:"errors"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || len(body.Errors) != 1 || body.Errors[0].Field != "favourites[0]" {
 		t.Fatalf("422 body = %s", rec.Body.String())
@@ -184,7 +186,7 @@ func TestPreferencesIgnoreCategoriesStoredByOlderVersions(t *testing.T) {
 	t.Parallel()
 	old := `{"org":"o","favourites":["o/web"],"categories":[{"id":"c1","org":"o","name":"Web","icon":"globe","repos":["o/web"]}],"updated_at":"2026-12-18T10:00:00Z"}`
 	st := &prefsStore{fakeStore: &fakeStore{}, docs: map[string][]byte{localUserKey: []byte(old)}}
-	s := New(Deps{Hub: newFakeHub(), UI: testUI, Store: st}, Options{Mode: ModeLocal, Repos: []string{"o/r"}})
+	s := New(Deps{Hub: newFakeHub(), UI: testUI, Store: st}, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}})
 	rec := do(s.Handler(), http.MethodGet, preferencesURL, nil)
 	p := preferencesOf(t, rec)
 	if p.Org != "o" || len(p.Favourites) != 1 || p.Favourites[0] != "o/web" || p.UpdatedAt == nil {
@@ -198,13 +200,13 @@ func TestPreferencesIgnoreCategoriesStoredByOlderVersions(t *testing.T) {
 func TestPreferencesFailClosedWhenTheAuditWriteFails(t *testing.T) {
 	t.Parallel()
 	st := &prefsStore{fakeStore: &fakeStore{auditErr: errors.New("audit store down")}, docs: map[string][]byte{}}
-	s := New(Deps{Hub: newFakeHub(), UI: testUI, Store: st}, Options{Mode: ModeLocal, Repos: []string{"o/r"}})
+	s := New(Deps{Hub: newFakeHub(), UI: testUI, Store: st}, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}})
 	rec := send(s.Handler(), http.MethodPut, preferencesURL, sampleDoc)
 	if rec.Code < 500 {
 		t.Fatalf("status %d, want 5xx", rec.Code)
 	}
-	if s.metrics.auditFailed.Load() != 1 {
-		t.Fatalf("auditFailed = %d", s.metrics.auditFailed.Load())
+	if s.metrics.AuditFailed.Load() != 1 {
+		t.Fatalf("auditFailed = %d", s.metrics.AuditFailed.Load())
 	}
 }
 
@@ -230,7 +232,7 @@ func TestPreferencesLocalModeKeepsOneDocumentInTheStateStore(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	s := New(Deps{Hub: newFakeHub(), UI: testUI, Store: &fakeStore{}, LocalStore: st}, Options{Mode: ModeLocal, Repos: []string{"o/r"}})
+	s := New(Deps{Hub: newFakeHub(), UI: testUI, Store: &fakeStore{}, LocalStore: st}, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}})
 	h := s.Handler()
 	if got := decode(t, do(h, http.MethodGet, "/api/config", nil))["preferences"]; got != true {
 		t.Fatalf("config.preferences = %v", got)
@@ -247,7 +249,7 @@ func TestPreferencesAreNotStoredWithoutAnIdentity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := newTestServer(t, newFakeHub(), st, Options{Mode: ModeServer, Repos: []string{"o/r"}})
+	s := newTestServer(t, newFakeHub(), st, Options{Mode: core.ModeServer, Repos: []string{"o/r"}})
 	h := s.Handler()
 	if got := do(h, http.MethodGet, preferencesURL, nil).Code; got != http.StatusNotFound {
 		t.Fatalf("GET: %d", got)
@@ -264,7 +266,7 @@ func TestOverviewScopesToAnOrganization(t *testing.T) {
 	t.Parallel()
 	hub := newFakeHub()
 	s := New(Deps{Hub: hub, UI: testUI, Store: &fakeStore{}, ExtraRepos: func() []string { return []string{"o/a", "p/b"} }},
-		Options{Mode: ModeLocal, Repos: []string{"o/a", "p/b"}})
+		Options{Mode: core.ModeLocal, Repos: []string{"o/a", "p/b"}})
 	h := s.Handler()
 	repos := func(target string) []string {
 		var ov model.Overview

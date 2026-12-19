@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 func TestOIDCLoginRejectsBadIDTokens(t *testing.T) {
@@ -433,7 +434,7 @@ func TestSCIMByEmailAndDisabledWithoutToken(t *testing.T) {
 		t.Fatalf("session survived: %d", got)
 	}
 	g := newSSOFixture(t)
-	g.srv = newTestServer(t, newFakeHub(), g.store, Options{Mode: ModeServer, Auth: g.auth, Repos: []string{"o/*"}})
+	g.srv = newTestServer(t, newFakeHub(), g.store, Options{Mode: core.ModeServer, Auth: g.auth, Repos: []string{"o/*"}})
 	g.h = g.srv.Handler()
 	if got := scim(g, "alice", ssoScimToken); got == 204 {
 		t.Fatalf("SCIM answered without a configured token: %d", got)

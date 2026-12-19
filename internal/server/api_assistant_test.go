@@ -13,6 +13,8 @@ import (
 	aipolicy "github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider/fake"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 type sseEvent struct {
@@ -67,9 +69,9 @@ func newAssistantFixture(t *testing.T, role string, turns ...fake.Turn) *assista
 	f.readable["tok-alice|o/web"] = true
 	a := &assistantFixture{bindingFixture: f, cookie: login(t, f.authFixture, f.h), chats: conv.NewMemory(), prov: fake.New("anthropic", turns...)}
 	op := aiOperator(t)
-	f.srv.opt.AI = AIOptions{Operator: op, Store: aipolicy.NewMemoryStore(), Providers: provider.NewSet(a.prov), Chats: a.chats}
+	f.srv.opt.AI = core.AIOptions{Operator: op, Store: aipolicy.NewMemoryStore(), Providers: provider.NewSet(a.prov), Chats: a.chats}
 	set := aipolicy.Setting{Enabled: true, Provider: "anthropic", Model: "claude-opus-5-5", Classes: []aipolicy.Class{aipolicy.ClassRunMetadata}}
-	if _, err := f.srv.opt.AI.Store.Put(context.Background(), "o", 0, set.Normalized(), func(s aipolicy.Setting) string { return digestOf(s) }, nil); err != nil {
+	if _, err := f.srv.opt.AI.Store.Put(context.Background(), "o", 0, set.Normalized(), func(s aipolicy.Setting) string { return httpx.DigestOf(s) }, nil); err != nil {
 		t.Fatal(err)
 	}
 	return a
@@ -185,7 +187,7 @@ func TestAssistantRefusesCallersWithoutUseAIOrAnOptIn(t *testing.T) {
 		t.Errorf("viewer list = %d", code)
 	}
 	optedOut := newAssistantFixture(t, "maintainer", fake.Text("x"))
-	if _, err := optedOut.srv.opt.AI.Store.Put(context.Background(), "o", 1, aipolicy.Setting{}.Normalized(), func(s aipolicy.Setting) string { return digestOf(s) }, nil); err != nil {
+	if _, err := optedOut.srv.opt.AI.Store.Put(context.Background(), "o", 1, aipolicy.Setting{}.Normalized(), func(s aipolicy.Setting) string { return httpx.DigestOf(s) }, nil); err != nil {
 		t.Fatal(err)
 	}
 	if code, _, _ := optedOut.chat(newChat); code != http.StatusNotFound {

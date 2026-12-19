@@ -15,6 +15,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
@@ -64,11 +65,6 @@ type TokenProbe struct {
 	Limit       int
 	Remaining   int
 	Reset       time.Time
-}
-
-type fieldError struct {
-	Field   string `json:"field"`
-	Message string `json:"message"`
 }
 
 type settingsPatch struct {
@@ -246,7 +242,7 @@ func cloneThresholds(in map[string]map[string]float64) map[string]map[string]flo
 
 func validateRepoName(repo string) string {
 	switch {
-	case !validRepo(repo):
+	case !httpx.ValidRepo(repo):
 		return "must look like owner/name"
 	case isLocalRepo(repo):
 		return "local runs are discovered, not followed"
@@ -258,7 +254,7 @@ type applyResult struct {
 	before      string
 	after       string
 	changed     []string
-	errs        []fieldError
+	errs        []httpx.FieldError
 	status      int
 	detail      string
 	audited     bool
@@ -266,7 +262,7 @@ type applyResult struct {
 }
 
 func (r *applyResult) bad(field, msg string) {
-	r.errs = append(r.errs, fieldError{Field: field, Message: msg})
+	r.errs = append(r.errs, httpx.FieldError{Field: field, Message: msg})
 }
 
 func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, audit func(applyResult) error) applyResult {
@@ -359,7 +355,7 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, 
 func settingsDigest(cfg *config.Config, followed []string) string {
 	repos := slices.Clone(followed)
 	sort.Strings(repos)
-	return digestOf(struct {
+	return httpx.DigestOf(struct {
 		Disable    []string
 		Thresholds map[string]map[string]float64
 		Polling    config.Polling
@@ -590,18 +586,6 @@ func storeOf(dsn string) storeView {
 	}
 	kind, _, _ := strings.Cut(dsn, ":")
 	return storeView{Kind: kind}
-}
-
-func tokenSourceOf(getenv func(string) string, hasToken bool) string {
-	for _, name := range []string{"MITOSHI_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"} {
-		if strings.TrimSpace(getenv(name)) != "" {
-			return name
-		}
-	}
-	if hasToken {
-		return "gh"
-	}
-	return "none"
 }
 
 func mergeRepos(lists ...[]string) []string {

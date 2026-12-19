@@ -14,6 +14,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 type tagSource struct {
@@ -170,7 +171,7 @@ func TestIngestLocalRepo(t *testing.T) {
 	hub := newFakeHub()
 	lst := &fakeStore{}
 	deps := Deps{Hub: hub, UI: testUI, LocalStore: lst}
-	s := New(deps, Options{Mode: ModeLocal, Repos: []string{"o/r"}, IngestToken: "secret", LocalRuns: true})
+	s := New(deps, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}, IngestToken: "secret", LocalRuns: true})
 	body := `{"job_id":1,"seq":1}`
 	rec := postIngest(s.Handler(), "/api/ingest?repo=local/app&run_id=5&run_attempt=1", "secret", ndjson(body))
 	if rec.Code != http.StatusAccepted {
@@ -190,7 +191,7 @@ func TestIngestLocalRepo(t *testing.T) {
 
 func TestIngestLocalRepoDeniedOutsideLocalMode(t *testing.T) {
 	t.Parallel()
-	s := New(Deps{Hub: newFakeHub(), UI: testUI}, Options{Mode: ModeLocal, Repos: []string{"o/r"}, IngestToken: "secret"})
+	s := New(Deps{Hub: newFakeHub(), UI: testUI}, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}, IngestToken: "secret"})
 	rec := postIngest(s.Handler(), "/api/ingest?repo=local/app&run_id=5&run_attempt=1", "secret", ndjson(`{"job_id":1}`))
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("code = %d", rec.Code)
@@ -200,7 +201,7 @@ func TestIngestLocalRepoDeniedOutsideLocalMode(t *testing.T) {
 func TestConfigListsExtraRepos(t *testing.T) {
 	t.Parallel()
 	deps := Deps{Hub: newFakeHub(), UI: testUI, ExtraRepos: func() []string { return []string{"local/app", "o/r"} }}
-	s := New(deps, Options{Mode: ModeLocal, Repos: []string{"o/r"}, LocalRuns: true})
+	s := New(deps, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}, LocalRuns: true})
 	rec := do(s.Handler(), http.MethodGet, "/api/config", nil)
 	body := rec.Body.String()
 	if !strings.Contains(body, `"repos":["o/r","local/app"]`) {
@@ -287,7 +288,7 @@ func TestMixedCaseLocalRepoResolves(t *testing.T) {
 	t.Parallel()
 	hub := newFakeHub()
 	hub.runs["local/myapp"] = []model.RunSummary{{RunRef: model.RunRef{ID: 1}}}
-	s := New(Deps{Hub: hub, UI: testUI}, Options{Mode: ModeLocal, LocalRuns: true})
+	s := New(Deps{Hub: hub, UI: testUI}, Options{Mode: core.ModeLocal, LocalRuns: true})
 	rec := do(s.Handler(), http.MethodGet, "/api/runs?repo=local/MyApp", nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"id":1`) {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
@@ -328,7 +329,7 @@ func TestDisabledSourceFailsClosed(t *testing.T) {
 
 func TestConfigWorksWithoutRepos(t *testing.T) {
 	t.Parallel()
-	s := New(Deps{Hub: newFakeHub(), UI: testUI, ExtraRepos: func() []string { return nil }}, Options{Mode: ModeLocal, LocalRuns: true})
+	s := New(Deps{Hub: newFakeHub(), UI: testUI, ExtraRepos: func() []string { return nil }}, Options{Mode: core.ModeLocal, LocalRuns: true})
 	rec := do(s.Handler(), http.MethodGet, "/api/config", nil)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"repos":[]`) {
 		t.Fatalf("config = %d %s", rec.Code, rec.Body.String())
@@ -386,7 +387,7 @@ func TestIngestFollowsNewLocalRepoBeforeIngesting(t *testing.T) {
 		order = append(order, "follow "+repo+" after "+fmt.Sprint(len(hub.ingested)))
 		return true
 	}}
-	s := New(deps, Options{Mode: ModeLocal, Repos: []string{"o/r"}, IngestToken: "secret", LocalRuns: true})
+	s := New(deps, Options{Mode: core.ModeLocal, Repos: []string{"o/r"}, IngestToken: "secret", LocalRuns: true})
 	rec := postIngest(s.Handler(), "/api/ingest?repo=local/app&run_id=5&run_attempt=1", "secret", ndjson(`{"job_id":1,"seq":1}`))
 	if rec.Code != http.StatusAccepted || len(order) != 1 || order[0] != "follow local/app after 0" {
 		t.Fatalf("code=%d order=%v", rec.Code, order)

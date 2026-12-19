@@ -13,11 +13,13 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const localUserTimeout = 5 * time.Second
 
-func localUser(ctx context.Context, c RepoReader) string {
+func localUser(ctx context.Context, c core.RepoReader) string {
 	ctx, cancel := context.WithTimeout(ctx, localUserTimeout)
 	defer cancel()
 	var u struct {
@@ -124,7 +126,7 @@ func localRepoLister(stateDir string) func(context.Context) ([]string, error) {
 		var out []string
 		for _, e := range entries {
 			repo := local.NormalizeRepo(local.Provider + "/" + e.Name())
-			if e.IsDir() && validRepo(repo) {
+			if e.IsDir() && httpx.ValidRepo(repo) {
 				out = append(out, repo)
 			}
 		}

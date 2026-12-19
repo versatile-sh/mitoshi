@@ -9,6 +9,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 type hookHub struct {
@@ -49,7 +50,7 @@ const (
 func TestWebhookAppliesParsedPayloadsToTheHub(t *testing.T) {
 	t.Parallel()
 	hub := &hookHub{fakeHub: newFakeHub()}
-	h := newHookServer(t, hub, Options{Mode: ModeServer, WebhookSecret: webhookSecret}).Handler()
+	h := newHookServer(t, hub, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret}).Handler()
 	for i, tc := range []struct{ event, body string }{
 		{"workflow_job", jobPayload}, {"pull_request", prPayload}, {"workflow_run", fullPayload},
 	} {
@@ -70,7 +71,7 @@ func TestWebhookAppliesParsedPayloadsToTheHub(t *testing.T) {
 func TestWebhookDuplicateAndBadSignatureNeverReachTheHub(t *testing.T) {
 	t.Parallel()
 	hub := &hookHub{fakeHub: newFakeHub()}
-	h := newHookServer(t, hub, Options{Mode: ModeServer, WebhookSecret: webhookSecret}).Handler()
+	h := newHookServer(t, hub, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret}).Handler()
 	good := sign(webhookSecret, []byte(jobPayload))
 	postWebhook(h, "workflow_job", "d1", good, jobPayload)
 	postWebhook(h, "workflow_job", "d1", good, jobPayload)
@@ -83,7 +84,7 @@ func TestWebhookDuplicateAndBadSignatureNeverReachTheHub(t *testing.T) {
 func TestWebhookOutsideAllowlistIsNotApplied(t *testing.T) {
 	t.Parallel()
 	hub := &hookHub{fakeHub: newFakeHub()}
-	h := newHookServer(t, hub, Options{Mode: ModeServer, WebhookSecret: webhookSecret, Repos: []string{"other/*"}}).Handler()
+	h := newHookServer(t, hub, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret, Repos: []string{"other/*"}}).Handler()
 	postWebhook(h, "workflow_job", "d1", sign(webhookSecret, []byte(jobPayload)), jobPayload)
 	if n := len(hub.applied()); n != 0 {
 		t.Fatalf("applied %d", n)
@@ -93,14 +94,14 @@ func TestWebhookOutsideAllowlistIsNotApplied(t *testing.T) {
 func TestLocalModeAcceptsForwardedWebhooksOnlyWithASecret(t *testing.T) {
 	t.Parallel()
 	hub := &hookHub{fakeHub: newFakeHub()}
-	h := newHookServer(t, hub, Options{Mode: ModeLocal, WebhookSecret: webhookSecret}).Handler()
+	h := newHookServer(t, hub, Options{Mode: core.ModeLocal, WebhookSecret: webhookSecret}).Handler()
 	if rec := postWebhook(h, "workflow_job", "d1", sign(webhookSecret, []byte(jobPayload)), jobPayload); rec.Code != http.StatusAccepted {
 		t.Fatalf("signed forward: %d", rec.Code)
 	}
 	if rec := postWebhook(h, "workflow_job", "d2", "sha256=00", jobPayload); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("unsigned forward: %d", rec.Code)
 	}
-	off := newHookServer(t, hub, Options{Mode: ModeLocal}).Handler()
+	off := newHookServer(t, hub, Options{Mode: core.ModeLocal}).Handler()
 	if rec := postWebhook(off, "workflow_job", "d3", "sha256=00", jobPayload); rec.Code != http.StatusNotFound {
 		t.Fatalf("no secret: %d", rec.Code)
 	}
@@ -131,7 +132,7 @@ func TestIntegrationsListsTheSourceOfEachRepository(t *testing.T) {
 		{Repo: "o/a", Source: live.SourceWebhook, LastDelivery: seen, PollInterval: 10 * time.Minute, CallsPerHour: 6},
 		{Repo: "o/b", Source: live.SourcePolling, PollInterval: 3 * time.Second, CallsPerHour: 1200, RateLimitLow: true},
 	}}
-	h := newHookServer(t, hub, Options{Mode: ModeLocal}).Handler()
+	h := newHookServer(t, hub, Options{Mode: core.ModeLocal}).Handler()
 	rows := decode(t, send(h, http.MethodGet, "/api/integrations", ""))["sources"].([]any)
 	if len(rows) != 2 {
 		t.Fatalf("sources = %v", rows)
@@ -147,7 +148,7 @@ func TestIntegrationsListsTheSourceOfEachRepository(t *testing.T) {
 
 func TestIntegrationsSourcesEmptyWhenHubHasNone(t *testing.T) {
 	t.Parallel()
-	h := newHookServer(t, &hookHub{fakeHub: newFakeHub()}, Options{Mode: ModeLocal}).Handler()
+	h := newHookServer(t, &hookHub{fakeHub: newFakeHub()}, Options{Mode: core.ModeLocal}).Handler()
 	if rows := decode(t, send(h, http.MethodGet, "/api/integrations", ""))["sources"].([]any); len(rows) != 0 {
 		t.Fatalf("sources = %v", rows)
 	}

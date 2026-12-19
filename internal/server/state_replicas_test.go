@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
@@ -17,7 +18,7 @@ func replicaOf(t *testing.T, f *authFixture, shared *state.Stores) http.Handler 
 	other := *f.auth
 	other.State = shared
 	other.Bindings = nil
-	s := newTestServer(t, newFakeHub(), &fakeStore{}, Options{Mode: ModeServer, Auth: &other, Repos: []string{"o/r"}, SecureCookies: true})
+	s := newTestServer(t, newFakeHub(), &fakeStore{}, Options{Mode: core.ModeServer, Auth: &other, Repos: []string{"o/r"}, SecureCookies: true})
 	return s.Handler()
 }
 
