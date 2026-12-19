@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -46,15 +47,27 @@ type Result struct {
 }
 
 type entry struct {
-	names  []string
-	pushed map[string]time.Time
-	more   bool
-	exp    time.Time
+	repos []Repo
+	more  bool
+	exp   time.Time
+}
+
+// Owner is one account or organization that owns visible repositories, with how many.
+type Owner struct {
+	Login string
+	Repos int
+}
+
+// Owners is the owner breakdown of one viewer's visible repositories; Partial says the list was cut short so counts are lower bounds.
+type Owners struct {
+	List    []Owner
+	Partial bool
 }
 
 // Finder lists the repositories of each viewer, caches the answer per viewer and applies the organization filter and the cap.
 type Finder struct {
-	opt Options
+	opt    Options
+	stored atomic.Pointer[[]string]
 
 	mu    sync.Mutex
 	cache map[string]entry
@@ -95,8 +108,7 @@ func (f *Finder) Find(ctx context.Context, key string, pins []string, list ListF
 		}
 		return f.result(entry{}, pins), err
 	}
-	names := f.scope(repos)
-	e = entry{names: names, pushed: pushedOf(repos, names), more: more, exp: now.Add(f.opt.TTL)}
+	e = entry{repos: visible(repos), more: more, exp: now.Add(f.opt.TTL)}
 	f.mu.Lock()
 	if len(f.cache) >= maxViewers {
 		clear(f.cache)
@@ -113,48 +125,99 @@ func (f *Finder) Forget(key string) {
 	f.mu.Unlock()
 }
 
-func (f *Finder) scope(repos []Repo) []string {
-	var out []string
-	seen := map[string]struct{}{}
+func visible(repos []Repo) []Repo {
+	out := make([]Repo, 0, len(repos))
+	seen := make(map[string]struct{}, len(repos))
 	for _, r := range repos {
 		low := strings.ToLower(r.Name)
-		if r.Archived || r.Disabled || !f.inScope(low) {
+		if r.Archived || r.Disabled {
 			continue
 		}
 		if _, dup := seen[low]; dup {
 			continue
 		}
 		seen[low] = struct{}{}
-		out = append(out, r.Name)
+		out = append(out, r)
 	}
 	return out
 }
 
-func pushedOf(repos []Repo, names []string) map[string]time.Time {
-	kept := make(map[string]struct{}, len(names))
-	for _, n := range names {
-		kept[strings.ToLower(n)] = struct{}{}
-	}
-	out := make(map[string]time.Time, len(names))
-	for _, r := range repos {
-		low := strings.ToLower(r.Name)
-		if _, ok := kept[low]; ok && !r.PushedAt.IsZero() {
-			out[low] = r.PushedAt
-		}
-	}
-	return out
+// Pinned reports whether the organization filter is fixed by Options.Orgs, which a stored choice cannot override.
+func (f *Finder) Pinned() bool { return len(f.opt.Orgs) > 0 }
+
+// SetOrgs sets the stored organization choice; it applies on the next Find without asking GitHub again and is ignored while Pinned. Empty means every owner.
+func (f *Finder) SetOrgs(orgs []string) {
+	c := slices.Clone(orgs)
+	f.stored.Store(&c)
 }
 
-func (f *Finder) inScope(lower string) bool {
-	if len(f.opt.Orgs) == 0 {
+// Orgs returns the owners currently kept, empty meaning all of them.
+func (f *Finder) Orgs() []string {
+	if f.Pinned() {
+		return slices.Clone(f.opt.Orgs)
+	}
+	if p := f.stored.Load(); p != nil {
+		return slices.Clone(*p)
+	}
+	return nil
+}
+
+// InScope reports whether a repository named owner/name is kept by the current organization filter.
+func (f *Finder) InScope(repo string) bool {
+	orgs := f.Orgs()
+	if len(orgs) == 0 {
 		return true
 	}
-	owner, _, _ := strings.Cut(lower, "/")
-	return slices.ContainsFunc(f.opt.Orgs, func(o string) bool { return strings.EqualFold(o, owner) })
+	owner, _, _ := strings.Cut(repo, "/")
+	return slices.ContainsFunc(orgs, func(o string) bool { return strings.EqualFold(o, owner) })
+}
+
+// Owners lists the owners of the viewer's visible repositories, from the cached answer when fresh and otherwise through one list call.
+func (f *Finder) Owners(ctx context.Context, key string, list ListFunc) (Owners, error) {
+	now := f.opt.Now()
+	f.mu.Lock()
+	e, ok := f.cache[key]
+	f.mu.Unlock()
+	if !ok || !now.Before(e.exp) {
+		repos, more, err := list(ctx, f.opt.Max*2)
+		if err != nil {
+			if !ok {
+				return Owners{}, err
+			}
+		} else {
+			e = entry{repos: visible(repos), more: more, exp: now.Add(f.opt.TTL)}
+			f.mu.Lock()
+			if len(f.cache) >= maxViewers {
+				clear(f.cache)
+			}
+			f.cache[key] = e
+			f.mu.Unlock()
+		}
+	}
+	counts := map[string]*Owner{}
+	for _, r := range e.repos {
+		owner, _, _ := strings.Cut(r.Name, "/")
+		low := strings.ToLower(owner)
+		if counts[low] == nil {
+			counts[low] = &Owner{Login: owner}
+		}
+		counts[low].Repos++
+	}
+	out := make([]Owner, 0, len(counts))
+	for _, o := range counts {
+		out = append(out, *o)
+	}
+	slices.SortFunc(out, func(a, b Owner) int {
+		if a.Repos != b.Repos {
+			return b.Repos - a.Repos
+		}
+		return strings.Compare(strings.ToLower(a.Login), strings.ToLower(b.Login))
+	})
+	return Owners{List: out, Partial: e.more}, nil
 }
 
 func (f *Finder) result(e entry, pins []string) Result {
-	out := Result{Repos: make([]string, 0, len(pins)+f.opt.Max), Pushed: e.pushed}
+	out := Result{Repos: make([]string, 0, len(pins)+f.opt.Max), Pushed: map[string]time.Time{}}
 	seen := make(map[string]struct{}, len(pins))
 	for _, p := range pins {
 		low := strings.ToLower(p)
@@ -164,14 +227,18 @@ func (f *Finder) result(e entry, pins []string) Result {
 		}
 	}
 	taken := 0
-	for _, r := range e.names {
-		if _, dup := seen[strings.ToLower(r)]; dup {
+	for _, r := range e.repos {
+		low := strings.ToLower(r.Name)
+		if _, dup := seen[low]; dup || !f.InScope(r.Name) {
 			continue
 		}
 		out.Found++
 		if taken < f.opt.Max {
-			out.Repos = append(out.Repos, r)
+			out.Repos = append(out.Repos, r.Name)
 			taken++
+			if !r.PushedAt.IsZero() {
+				out.Pushed[low] = r.PushedAt
+			}
 		}
 	}
 	out.Capped = out.Found > taken || e.more

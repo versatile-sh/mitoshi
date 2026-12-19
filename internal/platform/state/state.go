@@ -76,6 +76,7 @@ type Links interface {
 type Revocations interface {
 	Revoke(ctx context.Context, subject string, until time.Time) error
 	Revoked(ctx context.Context, subjects []string, now time.Time) (bool, error)
+	Clear(ctx context.Context, subject string) error
 	Sweep(ctx context.Context, now time.Time) (int, error)
 }
 
@@ -141,6 +142,7 @@ type Stores struct {
 	MCP         MCPSessions
 	Deliveries  Deliveries
 	Devices     DeviceFlows
+	Directory   Directory
 	Notify      Notifier
 	Shared      bool
 }

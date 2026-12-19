@@ -158,6 +158,27 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     reading:
       'The ranking reads the JUnit reports of recent runs, so a repository that uploads none shows nothing. Quarantine hides a failure from alerts, it does not fix the test.',
   },
+  profile: {
+    title: 'Test profile',
+    summary:
+      'Which tests take longest, vary most, got slower or fail, and how the test time splits across packages, for the organization or one repository.',
+    panels: [
+      {
+        name: 'Slowest tests',
+        text: 'Ranked by the 95th percentile over the analysed runs. Open a row to see its duration over the runs as a sparkline.',
+      },
+      {
+        name: 'Regressions',
+        text: 'The latest run of a test against the median of its earlier runs, shown at +50% and at least 50 ms slower.',
+      },
+      {
+        name: 'Time by package',
+        text: 'The share of the measured test time each package took.',
+      },
+    ],
+    reading:
+      'The profile reads the per-test results the sampler stored while jobs ran, so a repository whose jobs never pass go test -json to the sampler shows nothing.',
+  },
   'repo-prs': {
     title: 'Pull requests',
     summary: 'Pull requests of one repository with the state of their checks.',

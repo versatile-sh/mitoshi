@@ -103,4 +103,5 @@ func New(c Config) *Handlers {
 func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("POST /api/webhook", s.Webhook)
 	mux.HandleFunc("POST /api/ingest", s.Ingest)
+	mux.HandleFunc("POST /api/ingest/tests", s.IngestTests)
 }

@@ -85,11 +85,35 @@ func (a *Auth) Principal(s *Session) rbac.Principal {
 	}
 }
 
-func (a *Auth) resolveGrants(s *Session) []rbac.Grant {
+// GrantSource adds grants for a principal from a provisioned directory; Gen changes whenever its answers may change.
+type GrantSource interface {
+	GrantsFor(ctx context.Context, p rbac.Principal) ([]rbac.Grant, error)
+	Gen() uint64
+}
+
+func (a *Auth) grantGen() uint64 {
+	gen := a.Bindings.Gen()
+	if a.Directory != nil {
+		gen += a.Directory.Gen() << 32
+	}
+	return gen
+}
+
+func (a *Auth) resolveGrants(ctx context.Context, s *Session) []rbac.Grant {
 	if a.Bindings == nil {
 		return nil
 	}
-	return rbac.ResolveBindings(a.Bindings.List(), a.Principal(s))
+	p := a.Principal(s)
+	out := rbac.ResolveBindings(a.Bindings.List(), p)
+	if a.Directory == nil {
+		return out
+	}
+	extra, err := a.Directory.GrantsFor(ctx, p)
+	if err != nil {
+		a.logger().Warn("directory grants not resolved", "err", err.Error())
+		return out
+	}
+	return append(out, extra...)
 }
 
 func (a *Auth) loadMembership(ctx context.Context, s *Session) error {

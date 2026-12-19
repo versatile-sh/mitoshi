@@ -130,6 +130,8 @@ type IdentityConfig struct {
 	GroupsClaim     string   `json:"groups_claim"`
 	Scopes          []string `json:"scopes"`
 	SCIMTokenEnv    string   `json:"scim_token_env"`
+
+	SCIMGroupRoles []rbac.GroupRole `json:"scim_group_roles"`
 }
 
 // AuthConfig lists the sign-in providers and the bindings that turn identities into roles.
@@ -393,6 +395,9 @@ func (c Config) validate() error {
 	if err := c.Identity.validate(policySource != "" || c.Auth.Enforced()); err != nil {
 		return err
 	}
+	if err := c.validateSCIMGroupRoles(); err != nil {
+		return err
+	}
 	if err := c.Retention.Validate(); err != nil {
 		return err
 	}
@@ -410,6 +415,23 @@ func (c Config) validate() error {
 	}
 	if c.RetentionDays.Samples < 1 || c.RetentionDays.Analyses < 1 {
 		return errors.New("config: retention_days must be positive")
+	}
+	return nil
+}
+
+func (c Config) validateSCIMGroupRoles() error {
+	roles := c.Identity.SCIMGroupRoles
+	if len(roles) == 0 {
+		return nil
+	}
+	if err := rbac.ValidateGroupRoles(roles); err != nil {
+		return fmt.Errorf("config: identity.scim_group_roles: %w", err)
+	}
+	if c.Identity.SCIMTokenEnv == "" {
+		return errors.New("config: identity.scim_group_roles needs identity.scim_token_env")
+	}
+	if !c.Auth.Enforced() {
+		return errors.New("config: identity.scim_group_roles needs auth.bindings or auth.bindings_file")
 	}
 	return nil
 }

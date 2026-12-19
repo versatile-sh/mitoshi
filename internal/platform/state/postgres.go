@@ -31,7 +31,7 @@ func NewPostgres(db *pg.Pool, seal *Sealer, notify Notifier) *Stores {
 	p := &postgresState{db: db, seal: seal}
 	return &Stores{
 		Sessions: pgSessions{p}, Logins: pgLogins{p}, Links: pgLinks{p}, Revocations: pgRevocations{p},
-		MCP: pgMCP{p}, Deliveries: pgDeliveries{p}, Devices: pgDevices{p}, Notify: notify, Shared: true,
+		MCP: pgMCP{p}, Deliveries: pgDeliveries{p}, Devices: pgDevices{p}, Directory: pgDirectory{p}, Notify: notify, Shared: true,
 	}
 }
 
@@ -309,6 +309,13 @@ func (p pgRevocations) Revoke(ctx context.Context, subject string, until time.Ti
 	return p.tx(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO identity_revocations (subject, until) VALUES ($1,$2)
 			ON CONFLICT (subject) DO UPDATE SET until = GREATEST(identity_revocations.until, EXCLUDED.until)`, lower(subject), until)
+		return err
+	})
+}
+
+func (p pgRevocations) Clear(ctx context.Context, subject string) error {
+	return p.tx(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM identity_revocations WHERE subject = $1`, lower(subject))
 		return err
 	})
 }

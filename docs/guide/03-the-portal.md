@@ -68,9 +68,14 @@ A finding states what happened and what it is compared with. Examples: the slowe
 |---|---|
 | **Insights** | Findings of every detector across runs, grouped, with the time they could save; below them a Tests section ranks the slowest, most failing and flakiest tests from JUnit XML reports. See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
 | **Flaky tests** | The tests that failed and passed on the same commit across the organization, or for one repository: flip rate, last seen, the history of each test and, for an admin, quarantine. See [Flaky tests](14-concepts.md#flaky-tests-and-quarantine) |
+| **Test profile** | From the per-test results the sampler stored ([per-test data](04-sampler-action.md#per-test-data)): the slowest tests (p50 and p95 over the latest 10, 30 or 100 runs), the most variable (coefficient of variation), regressions (latest run against the median of the earlier ones, from +50% and 50 ms), the most failing and the share of test time per package; open a row for its duration over the runs. For the organization or one repository |
 | **Failures** | Failed runs and what went wrong, ready to diagnose |
 | **Logs explorer** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
 | **Trends** | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |
+
+### Live tests
+
+On a run, open a job and choose its **Tests** tab: the test functions running now, each with its own timer (paused ones stand still), a summary (done, total, failed, skipped, slowest so far) and the finished tests ordered by slowest, recent or failed; a failure opens to its output. The panel scrolls inside a fixed box and shows 100 rows at a time. It updates over the live stream. A finished run shows the stored results.
 
 ### Queue time
 
@@ -99,7 +104,7 @@ Every panel states how many runs it counted. The poller keeps only the newest ru
 | Page | What it shows |
 |---|---|
 | **Alerting** | Three read-only tabs: **Rules** (every detector by group, your own rules and external detectors, with the YAML to tune each), **Sinks** (notification sinks by kind, with the host of each URL only) and **Thresholds** (every parameter against its default). See [alerting](21-alerting.md); edit `mitoshi.yaml` to change it |
-| **Settings** | One tab per concern: General, Detectors, Display, Data, Tokens and connection, and Integrations. Administrators of a team server also get Access, Audit log, Policy and Compliance, and, when the operator turned the assistant on, Assistant. See [settings](23-settings.md) |
+| **Settings** | One tab per concern: General, Detectors, Display, Data, Tokens and connection, Organizations (administrators: which owners to show, see the [quick start](02-quick-start-local.md)) and Integrations. Administrators of a team server also get Access, Audit log, Policy and Compliance, and, when the operator turned the assistant on, Assistant. See [settings](23-settings.md) |
 
 Settings tabs have their own addresses, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right tab and keep their query. **Integrations** shows, per repository, whether runs arrive by webhook or by polling and what that costs ([data sources](22-data-sources.md)). The Access, Audit log, Policy and Compliance tabs appear only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
 
