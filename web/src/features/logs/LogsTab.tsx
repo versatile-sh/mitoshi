@@ -123,11 +123,6 @@ const LogsResults = ({ query }: { query: string }) => {
 
   return (
     <>
-      {coverage ? (
-        <p className="logs-coverage muted">
-          {`Searched ${plural(coverage.jobs_searched, 'cached job log')} of ${plural(coverage.runs_scanned, 'run')}. ${plural(coverage.jobs_not_cached, 'job has', 'jobs have')} no cached log and ${coverage.jobs_not_cached === 1 ? 'is' : 'are'} not searched; open a run to cache its logs.${coverage.truncated ? ' The scan was cut at its limit.' : ''}`}
-        </p>
-      ) : null}
       {error ? (
         <Cell title="Logs" id="logs-error">
           <ErrorState error={isNotFound(error) ? missingEndpoint : error} onRetry={() => void refetch()} />
@@ -228,6 +223,11 @@ const LogsResults = ({ query }: { query: string }) => {
           </div>
         </>
       )}
+      {coverage ? (
+        <p className="logs-coverage muted">
+          {`Searched ${plural(coverage.jobs_searched, 'cached job log')} of ${plural(coverage.runs_scanned, 'run')}. ${plural(coverage.jobs_not_cached, 'job has', 'jobs have')} no cached log and ${coverage.jobs_not_cached === 1 ? 'is' : 'are'} not searched; open a run to cache its logs.${coverage.truncated ? ' The scan was cut at its limit.' : ''}`}
+        </p>
+      ) : null}
     </>
   )
 }

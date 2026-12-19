@@ -58,11 +58,13 @@ const StepRow = ({ n, title, detail, done, open, onToggle, children }: RowProps)
 }
 
 export const SetupGuideBody = () => {
-  const { facts, steps, recheck } = useSetup()
+  const { facts, steps, settled, recheck } = useSetup()
   const [picked, setPicked] = useState<Picked>(null)
+  const [first, setFirst] = useState<Picked>(null)
   const { done, total } = progressOf(steps)
   const next = firstOpen(steps)
-  const open: Picked = picked ?? next ?? 'done'
+  if (settled && first === null) setFirst(next ?? 'done')
+  const open: Picked = picked ?? first ?? 'none'
   const toggle = (id: Exclude<Picked, null>) => setPicked(open === id ? 'none' : id)
   return (
     <Cell

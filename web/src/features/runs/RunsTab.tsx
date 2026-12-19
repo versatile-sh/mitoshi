@@ -46,6 +46,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
       info="Every run of this repository in the selected time range, newest first."
       data={runs}
       meta={data ? `${runs.length} of ${data.length} · ${active} running` : undefined}
+      metaReserve="000 of 000 · 00 running"
       actions={
         <Toolbar>
           <SearchField

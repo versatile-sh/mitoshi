@@ -6,7 +6,7 @@ import { useGithubStatusQuery } from './api'
 import { useSetupState } from './setupState'
 import { deriveSteps, type GithubFacts, type SampledFacts, type SetupFacts, type Step } from './steps'
 
-export type Setup = { facts: SetupFacts; steps: Step[]; recheck: () => void }
+export type Setup = { facts: SetupFacts; steps: Step[]; settled: boolean; recheck: () => void }
 
 /** Collects what the API already shows about the setup and derives the checklist from it. */
 export const useSetup = (): Setup => {
@@ -14,7 +14,7 @@ export const useSetup = (): Setup => {
   const saved = useSetupState()
   const status = useGithubStatusQuery(undefined, { skip: config.mode !== 'local' })
   const repos = useRepoList()
-  const { all } = useFleetRuns()
+  const { all, isLoading: runsLoading } = useFleetRuns()
   const newest = all.find((r) => !isLocalRepo(r.repo) && r.status === 'completed')
   const view = useRunQuery(
     { repo: newest?.repo ?? '', id: newest?.id ?? 0, attempt: newest?.attempt ?? 0 },
@@ -47,5 +47,6 @@ export const useSetup = (): Setup => {
     localRepos: repos.filter(isLocalRepo),
     confirmed: saved.confirmed,
   }
-  return { facts, steps: deriveSteps(facts), recheck: () => void status.refetch() }
+  const settled = !runsLoading && github.kind !== 'loading' && sampled.kind !== 'loading'
+  return { facts, steps: deriveSteps(facts), settled, recheck: () => void status.refetch() }
 }
