@@ -62,7 +62,7 @@ func RandomToken(n int) string {
 }
 
 func gateExempt(path string) bool {
-	return path == "/api/ingest" || path == "/mcp" || path == "/api/webhook" || path == "/healthz" || path == "/readyz"
+	return path == "/api/ingest" || path == "/api/ingest/tests" || path == "/mcp" || path == "/api/webhook" || path == "/healthz" || path == "/readyz"
 }
 
 func (g *AccessGate) valid(r *http.Request) bool {

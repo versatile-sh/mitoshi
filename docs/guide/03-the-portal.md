@@ -68,9 +68,14 @@ A finding states what happened and what it is compared with. Examples: the slowe
 |---|---|
 | **Insights** | Findings of every detector across runs, grouped, with the time they could save; below them a Tests section ranks the slowest, most failing and flakiest tests from JUnit XML reports. See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
 | **Flaky tests** | The tests that failed and passed on the same commit across the organization, or for one repository: flip rate, last seen, the history of each test and, for an admin, quarantine. See [Flaky tests](14-concepts.md#flaky-tests-and-quarantine) |
+| **Test profile** | From the per-test results the sampler stored ([per-test data](04-sampler-action.md#per-test-data)): the slowest tests (p50 and p95 over the latest 10, 30 or 100 runs), the most variable (coefficient of variation), regressions (latest run against the median of the earlier ones, from +50% and 50 ms), the most failing and the share of test time per package; open a row for its duration over the runs. For the organization or one repository |
 | **Failures** | Failed runs and what went wrong, ready to diagnose |
 | **Logs explorer** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
 | **Trends** | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |
+
+### Live tests
+
+On a run, open a job and choose its **Tests** tab: the test functions running now, each with its own timer (paused ones stand still), a summary (done, total, failed, skipped, slowest so far) and the finished tests ordered by slowest, recent or failed; a failure opens to its output. The panel scrolls inside a fixed box and shows 100 rows at a time. It updates over the live stream. A finished run shows the stored results.
 
 ### Queue time
 

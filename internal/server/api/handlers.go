@@ -39,6 +39,7 @@ type Settings interface {
 type deps struct {
 	Hub           core.Hub
 	Store         model.Store
+	LocalStore    model.Store
 	Source        model.Source
 	Samples       model.SampleSource
 	Branches      *model.BranchBook
@@ -80,6 +81,7 @@ type Config struct {
 	Now           func() time.Time
 	Hub           core.Hub
 	Store         model.Store
+	LocalStore    model.Store
 	Source        model.Source
 	Samples       model.SampleSource
 	Branches      *model.BranchBook
@@ -128,7 +130,7 @@ func New(cfg Config) *Handlers {
 	return &Handlers{
 		G: cfg.G,
 		deps: deps{
-			Hub: cfg.Hub, Store: cfg.Store, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
+			Hub: cfg.Hub, Store: cfg.Store, LocalStore: cfg.LocalStore, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
 			ExtraRepos: cfg.ExtraRepos, PRs: cfg.PRs, Workflows: cfg.Workflows, RateRemaining: cfg.RateRemaining,
 			Export: cfg.Export, GitHub: cfg.GitHub, Identity: cfg.Identity, Logs: cfg.Logs, StoreLater: cfg.StoreLater,
 			Prices: cfg.Prices,
@@ -156,6 +158,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/runs", s.Runs)
 	mux.HandleFunc("GET /api/run", s.Run)
 	mux.HandleFunc("GET /api/run/samples", s.Samples)
+	mux.HandleFunc("GET /api/run/tests", s.RunTests)
 	mux.HandleFunc("GET /api/run/analysis", s.Analysis)
 	mux.HandleFunc("GET /api/run/logs", s.Logs)
 	mux.HandleFunc("GET /api/run/diagnosis", s.Diagnosis)
@@ -169,6 +172,8 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/cost", s.Cost)
 	mux.HandleFunc("GET /api/tests", s.Tests)
 	mux.HandleFunc("GET /api/tests/timings", s.TestTimings)
+	mux.HandleFunc("GET /api/tests/profile", s.TestProfile)
+	mux.HandleFunc("GET /api/tests/history", s.TestHistory)
 	mux.HandleFunc("GET /api/flaky", s.Flaky)
 	mux.HandleFunc("GET /api/flaky/history", s.FlakyHistory)
 	mux.HandleFunc("GET /api/flaky/quarantine", s.QuarantineList)

@@ -68,6 +68,7 @@ export type Route =
   | { name: 'runs'; repo?: string }
   | { name: 'prs'; repo?: string }
   | { name: 'flaky'; repo?: string }
+  | { name: 'profile'; repo?: string }
   | { name: 'queue'; only?: string }
   | { name: 'pick'; tab: PickTab }
   | { name: 'rules' }
@@ -184,6 +185,8 @@ const parseHash = (hash: string): Route => {
   if (head === 'prs' && parts.length < 3) return { name: 'prs' }
   if (head === 'flaky')
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
+  if (head === 'profile')
+    return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
   if (head === 'pipelines' || (head === 'runs' && parts.length < 3)) return { name: 'runs' }
   if (alias && parts.length >= 3) return scoped(`${parts[1]}/${parts[2]}`, alias)
   if (isPickTab(head)) return { name: 'pick', tab: head }
@@ -264,6 +267,8 @@ export const href = (r: Route): string => {
       return r.repo ? repoHref(r.repo, 'prs') : '#/prs'
     case 'flaky':
       return r.repo ? `#/flaky/${r.repo}` : '#/flaky'
+    case 'profile':
+      return r.repo ? `#/profile/${r.repo}` : '#/profile'
     case 'queue':
       return r.only ? `#/queue?repo=${encodeURIComponent(r.only)}` : '#/queue'
     case 'pick':

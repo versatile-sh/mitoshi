@@ -74,6 +74,10 @@ const pages = {
     () => import('../features/flaky/FlakyPage'),
     (m) => m.FlakyPage,
   ),
+  profile: entry(
+    () => import('../features/livetests/ProfilePage'),
+    (m) => m.ProfilePage,
+  ),
   runs: entry(
     () => import('../features/runs/FleetRunsPage'),
     (m) => m.FleetRunsPage,
@@ -114,6 +118,7 @@ export const PrPage = pages.pr.Page
 export const RepoPicker = pages.pick.Page
 export const FleetPrsPage = pages.prs.Page
 export const FlakyPage = pages.flaky.Page
+export const ProfilePage = pages.profile.Page
 export const FleetRunsPage = pages.runs.Page
 export const ReposPage = pages.repos.Page
 export const FleetQueuePage = pages.queue.Page

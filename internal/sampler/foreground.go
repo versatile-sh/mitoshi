@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -15,6 +16,9 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/progress"
 )
+
+// JobIDEnv names the variable that gives the job id when the sampler cannot look it up on GitHub, for example on a self-hosted or local run.
+const JobIDEnv = "MITOSHI_JOB_ID"
 
 const finishWait = 8 * time.Second
 
@@ -31,8 +35,8 @@ func runForeground(ctx context.Context, cfg config, getenv func(string) string, 
 	if token, err := github.Token(ctx); err == nil && token != "" {
 		api = github.NewClient(token, getenv("GITHUB_API_URL"))
 	}
-	var jobID int64
-	if api != nil {
+	jobID, _ := strconv.ParseInt(getenv(JobIDEnv), 10, 64)
+	if jobID <= 0 && api != nil {
 		jobID = ResolveJobID(ctx, api, getenv("GITHUB_REPOSITORY"), getenv("GITHUB_RUN_ID"), getenv("GITHUB_RUN_ATTEMPT"), getenv("RUNNER_NAME"), time.Sleep)
 	}
 	relay := buildRelay(ctx, cfg, getenv, api, jobID, now, stderr)
@@ -80,9 +84,20 @@ func buildRelay(ctx context.Context, cfg config, getenv func(string) string, api
 			warnf(warn, "%v; using the artifact only", err)
 			return noneRelay{}
 		}
-		return NewIngestRelay(cfg.endpoint, tokens, client, now, warn)
+		return NewIngestRelayFor(cfg.endpoint, runQuery(getenv), tokens, client, now, warn)
 	}
 	return noneRelay{}
+}
+
+func runQuery(getenv func(string) string) string {
+	if getenv(IngestTokenEnv) == "" {
+		return ""
+	}
+	repo, id, attempt := getenv("GITHUB_REPOSITORY"), getenv("GITHUB_RUN_ID"), getenv("GITHUB_RUN_ATTEMPT")
+	if repo == "" || id == "" || attempt == "" {
+		return ""
+	}
+	return "?" + url.Values{"repo": {repo}, "run_id": {id}, "run_attempt": {attempt}}.Encode()
 }
 
 func headSHA(getenv func(string) string, readFile func(string) ([]byte, error)) string {

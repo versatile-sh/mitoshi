@@ -1,0 +1,142 @@
+package api
+
+import (
+	"net/http"
+	"strconv"
+	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/testprofile"
+)
+
+const (
+	profileDefaultRuns = 30
+	profileMaxRuns     = 100
+	profileMaxRepos    = 50
+)
+
+func (s *Handlers) resultStore(repo string) model.TestResultStore {
+	st := s.deps.Store
+	if sources.IsLocalRepo(repo) && s.deps.LocalStore != nil {
+		st = s.deps.LocalStore
+	}
+	rs, _ := st.(model.TestResultStore)
+	return rs
+}
+
+// RunTests serves the per-test state of every job of a run: the live state while a sampler pushes it, the stored results otherwise.
+func (s *Handlers) RunTests(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.view(w, r, rbac.ActionReadSamples)
+	if !ok {
+		return
+	}
+	out := model.RunLiveTests{Jobs: []model.JobTests{}}
+	have := map[int64]bool{}
+	if hub, ok := s.deps.Hub.(core.TestHub); ok {
+		for _, j := range hub.RunTests(v.Run.RunRef) {
+			have[j.JobID] = true
+			out.Jobs = append(out.Jobs, j)
+		}
+	}
+	if rs := s.resultStore(v.Run.Repo); rs != nil {
+		if stored, err := rs.RunTestResults(r.Context(), v.Run.RunRef); err == nil {
+			for job, list := range stored {
+				if !have[job] {
+					out.Jobs = append(out.Jobs, storedJob(job, list))
+				}
+			}
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func storedJob(job int64, list []model.TestResult) model.JobTests {
+	j := model.JobTests{JobID: job, Runner: "stored", Running: []model.LiveTest{}, Finished: list}
+	for _, t := range list {
+		if t.Name == "" {
+			continue
+		}
+		if !strings.Contains(t.Name, "/") {
+			j.Done++
+		}
+		if t.Outcome == model.OutcomeFail && !strings.Contains(t.Name, "/") {
+			j.Failed++
+		}
+	}
+	j.Total = j.Done
+	if len(j.Finished) > model.MaxLiveFinished {
+		j.Finished = j.Finished[len(j.Finished)-model.MaxLiveFinished:]
+	}
+	return j
+}
+
+func intParam(r *http.Request, name string, def, max int) int {
+	n, err := strconv.Atoi(r.URL.Query().Get(name))
+	if err != nil || n <= 0 {
+		return def
+	}
+	return min(n, max)
+}
+
+// TestProfile serves the per-test profile of one repository, or of every readable repository of an organization, from the stored results of the latest runs.
+func (s *Handlers) TestProfile(w http.ResponseWriter, r *http.Request) {
+	if !s.requireLinked(w, r) {
+		return
+	}
+	org, ok := orgParam(w, r)
+	if !ok {
+		return
+	}
+	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
+	if !ok {
+		return
+	}
+	runs := intParam(r, "runs", profileDefaultRuns, profileMaxRuns)
+	var rows []testprofile.RepoRows
+	for _, repo := range repos[:min(len(repos), profileMaxRepos)] {
+		rs := s.resultStore(repo)
+		if rs == nil {
+			continue
+		}
+		h, err := rs.TestHistory(r.Context(), repo, runs)
+		if err != nil {
+			s.log.Warn("test history failed", "repo", repo, "err", err.Error())
+			continue
+		}
+		if len(h) > 0 {
+			rows = append(rows, testprofile.RepoRows{Repo: repo, Rows: h})
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, testprofile.Build(rows, testprofile.Options{Top: intParam(r, "top", testprofile.DefaultTop, 100)}))
+}
+
+// TestHistory serves the durations of one test over the latest runs of a repository, oldest first.
+func (s *Handlers) TestHistory(w http.ResponseWriter, r *http.Request) {
+	if !s.requireLinked(w, r) {
+		return
+	}
+	q := r.URL.Query()
+	repo, pkg := q.Get("repo"), q.Get("pkg")
+	if repo == "" || pkg == "" || len(pkg) > model.MaxTestNameLen || len(q.Get("name")) > model.MaxTestNameLen {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "repo and pkg are required")
+		return
+	}
+	if !s.CanDo(r, repo, rbac.ActionReadRuns) {
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+		return
+	}
+	points := []model.TestHistoryPoint{}
+	if rs := s.resultStore(repo); rs != nil {
+		h, err := rs.TestHistory(r.Context(), repo, intParam(r, "runs", profileMaxRuns, profileMaxRuns))
+		if err != nil {
+			httpx.WriteProblem(w, r, http.StatusBadGateway, "history unavailable")
+			return
+		}
+		points = append(points, testprofile.History(h, pkg, q.Get("name"))...)
+	}
+	httpx.WriteJSON(w, http.StatusOK, points)
+}
