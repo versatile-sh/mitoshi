@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { AppWindow, Cpu, Database, HardDrives, Laptop, type Icon } from '@/components/marks';
+import { ProductShot } from '@/components/product-shot';
 import { SectionHead } from '@/components/ui';
 import { how } from '@/lib/copy';
 
@@ -11,6 +13,8 @@ const lit: Record<Node, string[]> = {
   portal: ['server', 'db', 'store', 'view', 'portal'],
   agent: ['github', 'local', 'agent', 'ask', 'client'],
 };
+
+const marks: Record<Node, Icon> = { runner: Cpu, server: HardDrives, store: Database, portal: AppWindow, agent: Laptop };
 
 /** The data path as one diagram and a step list: select a step to light its nodes, and the last step reveals the optional AI client. */
 export function How() {
@@ -40,7 +44,10 @@ export function How() {
                 <circle cx="158" cy="88" r="3.5" className="dg-dot" />
               </g>
               <g className={`dg-edge ${on('pull')}`}>
-                <path d="M83 168V148H290" markerEnd="url(#how-arrow)" />
+                <path d="M120 168V143H224V112H290" markerEnd="url(#how-arrow)" />
+                <text x="126" y="137" className="dg-edge-label">
+                  API and webhook
+                </text>
               </g>
               <g className={`dg-edge ${on('db')}`}>
                 <path d="M370 124V178" markerEnd="url(#how-arrow)" />
@@ -93,14 +100,14 @@ export function How() {
               </g>
 
               <g className={`dg-edge ${on('local')}`}>
-                <path d="M83 228V288H290" markerEnd="url(#how-arrow)" />
+                <path d="M146 228V288H290" markerEnd="url(#how-arrow)" />
               </g>
               <g className={`dg-edge dg-optional ${on('ask')}`}>
                 <path d="M452 288H540" markerEnd="url(#how-arrow)" />
               </g>
 
               <text x="8" y="262" className="dg-boundary-label">
-                On your own machine
+                Your machine
               </text>
               <g className={`dg-node ${on('agent')}`}>
                 <rect x="290" y="260" width="162" height="56" />
@@ -123,16 +130,23 @@ export function How() {
             </svg>
           </figure>
           <ol className="how-steps">
-            {how.steps.map((s, i) => (
-              <li key={s.node}>
-                <button type="button" className="how-step" aria-pressed={i === step} onClick={() => setStep(i)}>
-                  <span className="how-step-label">{s.label}</span>
-                  <span className="how-step-text">{s.text}</span>
-                </button>
-              </li>
-            ))}
+            {how.steps.map((s, i) => {
+              const Mark = marks[s.node];
+              return (
+                <li key={s.node}>
+                  <button type="button" className="how-step" aria-pressed={i === step} onClick={() => setStep(i)}>
+                    <span className="how-step-label card-title">
+                      <Mark className="card-icon" />
+                      {s.label}
+                    </span>
+                    <span className="how-step-text">{s.text}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         </div>
+        <ProductShot id="runner" sizes="(min-width: 76rem) 1216px, 100vw" className="shot-after" />
       </div>
     </section>
   );

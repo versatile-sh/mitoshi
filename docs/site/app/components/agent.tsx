@@ -1,4 +1,5 @@
-import { ArrowRight, Check, Copy } from 'lucide-react';
+import { ArrowRight, Check, Copy } from '@/components/icons';
+import { ListChecks, PlugsConnected, PuzzlePiece } from '@/components/marks';
 import { CopyCommand, Inline, SectionHead } from '@/components/ui';
 import { button } from '@/lib/skin';
 import { useCopy } from '@/lib/use-copy';
@@ -40,17 +41,26 @@ export function Agent() {
           </div>
           <div className="agent-side">
             <div>
-              <h3>Install the skill</h3>
+              <h3 className="card-title">
+                <PuzzlePiece className="card-icon" />
+                Install the skill
+              </h3>
               <p>The skill carries the same steps, so your agent can set up Mitoshi again later.</p>
               <CopyCommand command={agent.skillInstall} label="Copy" prompt={false} />
             </div>
             <div>
-              <h3>Connect the MCP server</h3>
+              <h3 className="card-title">
+                <PlugsConnected className="card-icon" />
+                Connect the MCP server
+              </h3>
               <p>Read-only. Register it in the client that should read your runs.</p>
               <CopyCommand command="claude mcp add mitoshi -- mitoshi mcp" label="Copy" />
             </div>
             <div>
-              <h3>What to check afterwards</h3>
+              <h3 className="card-title">
+                <ListChecks className="card-icon" />
+                What to check afterwards
+              </h3>
               <ol className="check-list">
                 {agent.checklist.map((c) => (
                   <li key={c}>

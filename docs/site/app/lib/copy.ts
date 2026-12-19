@@ -69,6 +69,78 @@ export const setup = {
   },
 } as const;
 
+export const enterprise = {
+  title: 'Built to be reviewed by your security team.',
+  lead: 'The team server is one self-hosted binary on Postgres. Each control below names the document that specifies it, so a reviewer can check the claim instead of taking it from this page.',
+  groups: [
+    {
+      title: 'Identity and access',
+      items: [
+        'Single sign-on through any OpenID Connect issuer or GitHub, with PKCE.',
+        'Roles from identity provider groups, GitHub teams or verified email domains: viewer, maintainer, admin, auditor.',
+        'A repository opens only when GitHub and the policy both allow it. The default answer is no.',
+        'Tenants isolated by Postgres row-level security, forced on every table.',
+      ],
+      to: 'authModel',
+      link: 'Authorization model',
+    },
+    {
+      title: 'Audit and evidence',
+      items: [
+        'Every sign-in, denial and admin change is an audit row with request id and source address.',
+        'A hash chain per tenant, append-only in Postgres, with an API call that verifies it.',
+        'Filtered export to CSV or NDJSON, itself audited.',
+        'A compliance page with the build version, provenance status and SBOM summary.',
+      ],
+      to: 'governance',
+      link: 'Governance',
+    },
+    {
+      title: 'Data and retention',
+      items: [
+        'Retention set per kind: runs, samples, logs and audit.',
+        'In Postgres, samples expire by dropping daily partitions, with no row deletes.',
+        'Self-hosted: no upload to a vendor-hosted Mitoshi service.',
+        'Optional S3-compatible store for job logs, off by default.',
+      ],
+      to: 'securityModel',
+      link: 'Security model',
+    },
+    {
+      title: 'Supply chain',
+      items: [
+        'Releases are built to ship signatures, build provenance and SBOMs.',
+        'You verify them yourself with gh attestation and cosign.',
+        'Permissive dependency licences only, each direct one reviewed.',
+      ],
+      to: 'verify',
+      link: 'Verify a release',
+    },
+    {
+      title: 'Hardened by default',
+      items: [
+        'A strict content security policy, frame denial and no-store on API paths.',
+        'GitHub webhooks verified by HMAC in constant time.',
+        'Samplers authenticate with the job’s own Actions OIDC token.',
+        'The server refuses a database role that can bypass row-level security.',
+      ],
+      to: 'security',
+      link: 'Security overview',
+    },
+    {
+      title: 'AI under the same rules',
+      items: [
+        'The MCP server and the optional assistant only read.',
+        'They use the same per-repository checks and audit entries as a person.',
+        'The assistant is off until both operator and organization turn it on.',
+      ],
+      to: 'assistant',
+      link: 'The assistant',
+    },
+  ],
+  honest: 'Approval is pending: Mitoshi claims no certification and no SLSA level. The review checklist marks each control implemented, configured, operator-owned or planned, and lists the open gaps.',
+} as const;
+
 export const trust = {
   title: 'Who can read a private run?',
   lead: 'Use GitHub login or single sign-on with Okta, Keycloak, Microsoft Entra ID or Google. GitHub permissions govern repository access, and the organization policy can narrow them. Set retention and inspect the audit hash chain.',
@@ -116,6 +188,9 @@ export const faq = {
   title: 'Before your first run',
   lead: 'Check what changes in your workflow and where the data goes.',
   items: [
+    { id: 'what', q: 'What is Mitoshi?', a: 'Mitoshi shows a GitHub Actions run while it executes and after it ends: every job and step with its share of the job, shard balance, findings with their evidence and, when the sampler runs, CPU, memory and disk by step. It is open source under the MIT license.' },
+    { id: 'difference', q: 'How is it different from the GitHub Actions page?', a: 'The Actions page tells you that a check is running or failed. Mitoshi adds which step holds it up, how each step compares with earlier runs, how evenly matrix shards share the work and the failure cut out of the job log, and hands the same findings to an agent as JSON, Markdown or over MCP.' },
+    { id: 'data', q: 'What data does it read?', a: 'Local mode reads the GitHub API with your token: runs, jobs, steps and job logs. The sampler adds CPU, memory and disk readings only in the jobs where you add it. The GitHub App of the team server requests read-only permissions, and the MCP server is read-only.' },
     { id: 'server', q: 'Do I need a team server?', a: 'No. You can run Mitoshi locally with the CLI. Deploy a server when you want a shared portal, sign-in and history for a team.' },
     { id: 'sampler', q: 'Do I need the sampler?', a: 'No. Without it Mitoshi shows runs, jobs, steps, shares of the job, shard balance and trends from the GitHub API. Add the sampler to the jobs where you want CPU, memory and disk readings by step.' },
     { id: 'upload', q: 'Does Mitoshi upload my local run?', a: 'Local mode supports zero upload to a Mitoshi server: the dashboard listens on 127.0.0.1 and your token stays inside the process. Check the network calls made by your workflow and by any integration you enable, such as a GitHub comment or a notification sink.' },

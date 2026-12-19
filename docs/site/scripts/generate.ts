@@ -3,6 +3,7 @@ import { dirname, join } from 'node:path';
 import { groups, routeOf } from '../src/nav';
 import { describe, dropMissingImages, escapeMdx, escapeTablePipes, rewriteLinks, sections, stripComments, stripTitle, titleOf, type Registry } from '../src/markdown';
 import { schemaPage } from '../src/schema-page';
+import { lastModified } from '../src/lastmod';
 
 const site = join(import.meta.dir, '..');
 const repo = join(site, '../..');
@@ -13,8 +14,9 @@ const dropped = [/^Screenshots are placeholders\b/];
 const registry: Registry = new Map();
 for (const group of groups) for (const entry of group.entries) if (!entry.section) registry.set(entry.source, routeOf(group, entry));
 
-function front(title: string, description: string): string {
-  return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\n---\n\n`;
+function front(title: string, description: string, icon: string, updated?: string): string {
+  const date = updated ? `updated: ${JSON.stringify(updated)}\n` : '';
+  return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\nicon: ${JSON.stringify(icon)}\n${date}---\n\n`;
 }
 
 function body(source: string, raw: string, section?: string): { title: string; text: string } {
@@ -43,7 +45,7 @@ let pages = 1;
 for (const group of groups) {
   const dir = join(out, group.id);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'meta.json'), `${JSON.stringify({ title: group.title, defaultOpen: group.open ?? false, pages: group.entries.map((e) => e.slug) }, null, 2)}\n`);
+  writeFileSync(join(dir, 'meta.json'), `${JSON.stringify({ title: group.title, icon: group.icon, defaultOpen: group.open ?? false, pages: group.entries.map((e) => e.slug) }, null, 2)}\n`);
   for (const entry of group.entries) {
     const path = join(repo, entry.source);
     if (!existsSync(path)) throw new Error(`${entry.source} is listed in src/nav.ts but does not exist`);
@@ -63,7 +65,7 @@ for (const group of groups) {
       description = entry.description ?? describe(raw);
     }
     if (!title || !description) throw new Error(`${entry.source}: needs a title and a description`);
-    writeFileSync(join(dir, `${entry.slug}.mdx`), `${front(title, description)}${text.trim()}\n`);
+    writeFileSync(join(dir, `${entry.slug}.mdx`), `${front(title, description, entry.icon, lastModified(repo, entry.source))}${text.trim()}\n`);
     pages++;
   }
 }

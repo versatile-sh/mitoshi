@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { CaretDown } from '@/components/icons';
+import { ProductShot } from '@/components/product-shot';
 import { Screen, SectionHead, StateIcon } from '@/components/ui';
 import { problem } from '@/lib/copy';
 import { checks, clock, elapsedNow, jobMinutes, pullRequest, shards } from '@/lib/sample';
@@ -43,7 +44,7 @@ export function Problem() {
                       <span className="check-time">{clock(c.seconds)} so far</span>
                       <span className="check-action">
                         {open ? 'Close' : 'Open Tests'}
-                        <ChevronDown aria-hidden="true" className="chevron" data-open={open || undefined} />
+                        <CaretDown aria-hidden="true" className="chevron" data-open={open || undefined} />
                       </span>
                     </button>
                   </li>
@@ -60,8 +61,12 @@ export function Problem() {
               <p className="lanes-hint">Select Tests to open its four shards.</p>
               <div className="lanes-body" aria-hidden={!open}>
                 <div className="lanes-summary">
-                  <span>Finished 3</span>
-                  <span>Running 1</span>
+                  <span>
+                    <span className="key key-passed" aria-hidden="true" /> Finished 3
+                  </span>
+                  <span>
+                    <span className="key key-running" aria-hidden="true" /> Running 1
+                  </span>
                 </div>
                 <ol className="lane-list">
                   {shards.map((s) => {
@@ -98,6 +103,7 @@ export function Problem() {
             <p>The run ends when the slowest shard does, so the other three lanes cannot move it.</p>
           </aside>
         </div>
+        <ProductShot id="shards" sizes="(min-width: 76rem) 1216px, 100vw" className="shot-after" />
       </div>
     </section>
   );

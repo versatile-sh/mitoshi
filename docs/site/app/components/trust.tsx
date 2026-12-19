@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/components/icons';
+import { Hourglass, ListMagnifyingGlass, Package, SignIn, type Icon } from '@/components/marks';
 import { Link } from '@/components/site-link';
 import { Screen, SectionHead, Segmented } from '@/components/ui';
 import { button } from '@/lib/skin';
@@ -9,12 +10,14 @@ import { docRoutes } from '../../src/nav';
 
 type Id = (typeof identities)[number]['id'];
 
+const marks: Record<(typeof trust.items)[number]['title'], Icon> = { 'Sign-in': SignIn, Retention: Hourglass, Audit: ListMagnifyingGlass, 'Supply chain': Package };
+
 /** Two sample people open the same private run: one is allowed by GitHub and by the policy, the other is told no, and the four controls behind that answer. */
 export function Trust() {
   const [id, setId] = useState<Id>('maya');
   const who = identities.find((i) => i.id === id) ?? identities[0];
   return (
-    <section id="enterprise" className="section" aria-labelledby="trust-title">
+    <section id="trust" className="section" aria-labelledby="trust-title">
       <div className="frame">
         <SectionHead id="trust-title" title={trust.title} lead={trust.lead} />
         <div className="trust">
@@ -46,12 +49,18 @@ export function Trust() {
           </div>
           <div className="trust-list">
             <ul>
-              {trust.items.map((item) => (
-                <li key={item.title}>
-                  <h3>{item.title}</h3>
-                  <p>{item.text}</p>
-                </li>
-              ))}
+              {trust.items.map((item) => {
+                const Mark = marks[item.title];
+                return (
+                  <li key={item.title}>
+                    <h3 className="card-title">
+                      <Mark className="card-icon" />
+                      {item.title}
+                    </h3>
+                    <p>{item.text}</p>
+                  </li>
+                );
+              })}
             </ul>
             <p className="trust-flow">{trust.flow}</p>
             <div className="trust-actions">

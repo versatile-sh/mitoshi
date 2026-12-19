@@ -8,12 +8,14 @@ import bodyBoldLatin from '@fontsource/noto-sans/files/noto-sans-latin-600-norma
 import { PrefetchLink } from '@/components/prefetch-link';
 import { SkipLink } from '@/components/skip-link';
 import { InputModality } from '@/components/input-modality';
-import SearchDialog from '@/components/search';
+import SearchDialog from '@/components/search-lazy';
 import NotFound, { NotFoundMeta } from './routes/not-found';
 
 export const links: Route.LinksFunction = () => [
   { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
   { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: '/llms.txt' },
+  { rel: 'alternate', type: 'application/rss+xml', title: 'Mitoshi blog (RSS)', href: '/blog/rss.xml' },
+  { rel: 'alternate', type: 'application/atom+xml', title: 'Mitoshi blog', href: '/blog/feed.xml' },
   ...[displayLatin, bodyLatin, bodyBoldLatin].map((href) => ({ rel: 'preload', href, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const })),
 ];
 
@@ -30,7 +32,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </head>
       <body className="flex flex-col min-h-screen">
         <SkipLink />
-        <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }}>
+        <RootProvider components={{ Link: PrefetchLink }} search={{ SearchDialog }} theme={{ disableTransitionOnChange: false }}>
           {children}
         </RootProvider>
         <ScrollRestoration />

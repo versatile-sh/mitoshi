@@ -1,3 +1,4 @@
+import { Laptop, UsersThree } from '@/components/marks';
 import { Inline, SectionHead } from '@/components/ui';
 import { compare } from '@/lib/copy';
 
@@ -14,8 +15,18 @@ export function Compare() {
                 <th scope="col">
                   <span className="sr-only">Question</span>
                 </th>
-                <th scope="col">Local</th>
-                <th scope="col">Team server</th>
+                <th scope="col">
+                  <span className="card-title">
+                    <Laptop className="card-icon" />
+                    Local
+                  </span>
+                </th>
+                <th scope="col">
+                  <span className="card-title">
+                    <UsersThree className="card-icon" />
+                    Team server
+                  </span>
+                </th>
               </tr>
             </thead>
             <tbody>

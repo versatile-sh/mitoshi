@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, Check } from 'lucide-react';
+import { Copy, Check } from '@/components/icons';
 import { Screen, Segmented, StateIcon } from '@/components/ui';
 import { button } from '@/lib/skin';
 import { useCopy } from '@/lib/use-copy';

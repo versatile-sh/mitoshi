@@ -22,10 +22,10 @@ export function CanvasScreen() {
         </button>
         <ul className="legend" aria-label="Legend">
           <li>
-            <span className="key key-hatch" /> Passed
+            <span className="key key-passed" /> Passed
           </li>
           <li>
-            <span className="key key-solid" /> Failed
+            <span className="key key-failed" /> Failed
           </li>
           <li>
             <span className="key key-path" /> Critical path
@@ -35,9 +35,6 @@ export function CanvasScreen() {
       <div className="canvas-scroll" role="group" aria-label="Pipeline canvas, scrolls sideways on narrow screens" tabIndex={0}>
         <svg className="canvas" viewBox="0 0 680 300" role="img" aria-label="Job graph. Build feeds the tests job, which has four shards of 4, 4, 8 and 4 minutes. Lint and typecheck also feed the ci-ok gate. The critical path runs through shard 3.">
           <defs>
-            <pattern id="canvas-hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)">
-              <line x1="0" y1="0" x2="0" y2="5" className="cv-hatch" />
-            </pattern>
             <marker id="canvas-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
               <path d="M0 0 8 4 0 8Z" className="cv-arrow" />
             </marker>
@@ -71,7 +68,7 @@ export function CanvasScreen() {
                   {clock(s.minutes * 60)}
                   {failed ? ' ✕' : ''}
                 </text>
-                <rect x={barX} y={laneY(i)} width={s.minutes * perMinute} height="28" className={failed ? 'cv-bar cv-bar-solid' : 'cv-bar cv-bar-hatch'} />
+                <rect x={barX} y={laneY(i)} width={s.minutes * perMinute} height="28" className={failed ? 'cv-bar cv-bar-failed' : 'cv-bar cv-bar-passed'} />
               </g>
             );
           })}

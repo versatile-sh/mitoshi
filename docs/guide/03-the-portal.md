@@ -22,7 +22,7 @@ Branch type follows the `ref_class` the server puts on each run. A run cached be
 
 ## Help and setup
 
-The **?** button in the top bar opens Help on the right. It explains the page you are on and how to read it, defines the terms (shard imbalance, critical path, saturation, queue time, gate failure, flaky) and shows these guides, which are bundled into the binary and work offline.
+The **?** button in the top bar opens Help on the right. It explains the page you are on and how to read it, defines the terms (shard imbalance, critical path, saturation, queue time, gate failure, flaky) and shows these guides, which are bundled into the binary and work offline. A picker in the drawer switches between every guide page.
 
 From Help you can:
 
@@ -92,11 +92,10 @@ Every panel states how many runs it counted. The poller keeps only the newest ru
 
 | Page | What it shows |
 |---|---|
-| **Rules** | The detector rules and thresholds in effect (read only; edit `mitoshi.yaml`) |
-| **Notification sinks** | Configured sinks with the host of each URL only (read only) |
-| **Settings** | One tab per concern: General, Detectors, Display, Data, Tokens and connection, and Integrations (the MCP server and its clients, the GitHub App and webhook, notification sinks). Administrators of a team server also get Access, Audit log, Policy and Compliance as tabs |
+| **Alerting** | Three read-only tabs: **Rules** (every detector by group, your own rules and external detectors, with the YAML to tune each), **Sinks** (notification sinks by kind, with the host of each URL only) and **Thresholds** (every parameter against its default). See [alerting](21-alerting.md); edit `mitoshi.yaml` to change it |
+| **Settings** | One tab per concern: General, Detectors, Display, Data, Tokens and connection, and Integrations. Administrators of a team server also get Access, Audit log, Policy and Compliance, and, when the operator turned the assistant on, Assistant. See [settings](23-settings.md) |
 
-Settings tabs have their own addresses, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right tab and keep their query. The Access, Audit log, Policy and Compliance tabs appear only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
+Settings tabs have their own addresses, such as `#/settings/integrations` and `#/settings/audit`. The old `#/integrations` and `#/admin/...` addresses still open the right tab and keep their query. **Integrations** shows, per repository, whether runs arrive by webhook or by polling and what that costs ([data sources](22-data-sources.md)). The Access, Audit log, Policy and Compliance tabs appear only to people the policy lets administer. See [auth and access](07-auth-and-access.md).
 
 ## Live behaviour
 

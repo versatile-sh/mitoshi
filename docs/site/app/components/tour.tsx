@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight } from '@/components/icons';
+import { FlowArrow, Gauge, Lightbulb, Pulse, Stethoscope, type Icon } from '@/components/marks';
 import { SectionHead } from '@/components/ui';
 import { LiveScreen } from '@/components/screens/live';
 import { CanvasScreen } from '@/components/screens/canvas';
@@ -8,6 +9,9 @@ import { DiagnosisScreen } from '@/components/screens/diagnosis';
 import { FindingsScreen } from '@/components/screens/findings';
 import { button } from '@/lib/skin';
 import { tour } from '@/lib/copy';
+import { useStageHeight } from '@/lib/use-stage-height';
+
+const marks: Record<(typeof tour.blocks)[number]['id'], Icon> = { live: Pulse, canvas: FlowArrow, runner: Gauge, evidence: Stethoscope, ideal: Lightbulb };
 
 const screens: Record<(typeof tour.blocks)[number]['id'], ReactNode> = {
   live: <LiveScreen />,
@@ -22,6 +26,7 @@ export function Tour() {
   const [index, setIndex] = useState(0);
   const [all, setAll] = useState(false);
   const blocks = tour.blocks;
+  const stage = useStageHeight<HTMLDivElement>(blocks[index]!.id, !all);
   const last = blocks.length - 1;
   const select = (next: number) => {
     setIndex(next);
@@ -44,26 +49,30 @@ export function Tour() {
         <div className="tour">
           <div className="tour-side">
             <div className="tour-list" role="tablist" aria-label="Product tour stops">
-              {blocks.map((b, i) => (
-                <button
-                  key={b.id}
-                  type="button"
-                  role="tab"
-                  id={`tour-tab-${b.id}`}
-                  aria-controls={`tour-panel-${b.id}`}
-                  aria-selected={i === index}
-                  tabIndex={i === index ? 0 : -1}
-                  className="tour-item"
-                  onClick={() => select(i)}
-                  onKeyDown={(event) => keys(event, i)}
-                >
-                  <span className="tour-item-short" aria-hidden="true">
-                    {b.short}
-                  </span>
-                  <span className="tour-item-title">{b.title}</span>
-                  <span className="tour-item-text">{b.text}</span>
-                </button>
-              ))}
+              {blocks.map((b, i) => {
+                const Mark = marks[b.id];
+                return (
+                  <button
+                    key={b.id}
+                    type="button"
+                    role="tab"
+                    id={`tour-tab-${b.id}`}
+                    aria-controls={`tour-panel-${b.id}`}
+                    aria-selected={i === index}
+                    tabIndex={i === index ? 0 : -1}
+                    className="tour-item"
+                    onClick={() => select(i)}
+                    onKeyDown={(event) => keys(event, i)}
+                  >
+                    <Mark className="card-icon" />
+                    <span className="tour-item-short" aria-hidden="true">
+                      {b.short}
+                    </span>
+                    <span className="tour-item-title">{b.title}</span>
+                    <span className="tour-item-text">{b.text}</span>
+                  </button>
+                );
+              })}
             </div>
             <div className="tour-captions" aria-hidden="true">
               {blocks.map((b, i) => (
@@ -81,7 +90,7 @@ export function Tour() {
             </a>
           </div>
           <div className="tour-main">
-            <div className="tour-stage" data-all={all || undefined}>
+            <div ref={stage} className="tour-stage" data-all={all || undefined}>
               {blocks.map((b, i) => {
                 const on = all || i === index;
                 return (

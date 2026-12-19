@@ -1,15 +1,19 @@
-import { HomeLayout } from 'fumadocs-ui/layouts/home';
-import { baseOptions } from '@/lib/layout.shared';
+import '../landing.css';
+import '../screens.css';
+import '../gallery.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
 import { Hero } from '@/components/hero';
 import { Problem } from '@/components/problem';
 import { Tour } from '@/components/tour';
+import { Gallery } from '@/components/gallery';
 import { How } from '@/components/how';
 import { Hotplug } from '@/components/hotplug';
 import { Setup } from '@/components/setup';
 import { Trust } from '@/components/trust';
+import { Enterprise } from '@/components/enterprise';
+import { Stack } from '@/components/stack';
 import { Agent } from '@/components/agent';
 import { Compare } from '@/components/compare';
 import { Faq } from '@/components/faq';
@@ -24,21 +28,25 @@ export function meta() {
 
 export default function Home() {
   return (
-    <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
+    <PageShell>
+      <SiteHeader />
       <main id="main">
         <Hero />
         <Problem />
         <Tour />
+        <Gallery />
         <How />
         <Hotplug />
         <Setup />
         <Trust />
+        <Enterprise />
+        <Stack />
         <Agent />
         <Compare />
         <Faq />
         <Closing />
       </main>
       <SiteFooter />
-    </HomeLayout>
+    </PageShell>
   );
 }

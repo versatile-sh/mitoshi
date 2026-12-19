@@ -1,11 +1,13 @@
 @import 'tailwindcss';
 @import 'fumadocs-ui/css/lib/default-colors.css';
-@import 'fumadocs-ui/css/preset.css';
+@import 'fumadocs-ui/css/lib/base.css';
+@import 'fumadocs-ui/css/lib/shiki.css';
+@plugin '../node_modules/fumadocs-ui/dist/tailwind/typography.js';
+@import 'fumadocs-ui/css/generated/home.css';
+@import 'fumadocs-ui/css/generated/notebook.css';
+@import 'fumadocs-ui/css/generated/shared.css';
 @import './fonts.css';
 @import './frame.css';
-@import './docs.css';
-@import './landing.css';
-@import './screens.css';
 
 @theme {
   --font-sans: 'Noto Sans', 'Noto Sans Fallback', ui-sans-serif, system-ui, sans-serif;
@@ -16,23 +18,53 @@
 }
 
 :root {
-  --paper: #ffffff;
+  --paper: #f5f5f2;
+  --raised: #fbfbf9;
+  --sunken: #ebebe6;
   --ink: #0e1116;
   --ink-soft: #262b33;
-  --muted: #565d6a;
-  --faint: #8a919c;
+  --muted: #5a6270;
+  --faint: #606775;
   --wash: rgb(14 17 22 / 0.04);
   --wash-strong: rgb(14 17 22 / 0.09);
   --line: rgb(14 17 22 / 0.12);
   --line-strong: rgb(14 17 22 / 0.3);
+  --dot: rgb(14 17 22 / 0.09);
+
+  --accent: #0b62b8;
+  --accent-fill: #0b62b8;
+  --accent-on-fill: var(--paper);
+  --accent-soft: rgb(11 98 184 / 0.1);
+  --ok: #2f6b0a;
+  --ok-soft: #e4f2b8;
+  --warn: #8a5300;
+  --warn-soft: #f6e8c4;
+  --danger: #b3261e;
+  --danger-soft: #f8dcd8;
+  --info: #0b4a6b;
+  --info-soft: #d8ecf7;
+  --neutral-soft: #e6e6e1;
+  --chart-cpu: #0e1116;
+  --chart-mem: #0b62b8;
+  --chart-io: #a15c07;
+  --shadow-raise: 0 1px 2px rgb(14 17 22 / 0.06), 0 18px 36px -18px rgb(14 17 22 / 0.22);
+  --shadow-key: 0 1px 2px rgb(14 17 22 / 0.14);
+
   --hatch: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 5px);
   --hatch-dense: repeating-linear-gradient(135deg, var(--ink) 0 1px, transparent 1px 3px);
-  --dots: radial-gradient(var(--line-strong) 1px, transparent 1px);
+  --stripe: 0.5rem;
+  --hatch-run: linear-gradient(135deg, var(--accent) 0 20%, transparent 20% 50%, var(--accent) 50% 70%, transparent 70%);
+  --accent-glow: color-mix(in srgb, var(--accent) 24%, transparent);
+  --dots: radial-gradient(var(--dot) 1px, transparent 1px);
+  --dot-pitch: 1.5rem;
+  --selection: color-mix(in srgb, var(--accent) 26%, transparent);
 
-  --radius-panel: 0.625rem;
+  --radius-panel: 0.75rem;
   --radius-chip: 0.375rem;
   --radius-pill: 9999px;
   --radius-bar: 2px;
+  --radius-inner: calc(var(--radius-chip) - var(--inset));
+  --radius-nest: calc(var(--radius-panel) - var(--space-2));
 
   --text-micro: 0.6875rem;
   --text-meta: 0.75rem;
@@ -54,6 +86,7 @@
   --space-9: clamp(4rem, 3rem + 5vw, 7.5rem);
 
   --frame: 76rem;
+  --layout: calc(var(--frame) + 2 * var(--gutter));
   --gutter: clamp(1rem, 0.4rem + 3vw, 2.5rem);
   --header-h: 3.5rem;
   --control: 2.75rem;
@@ -79,9 +112,13 @@
   --rule: 2px;
   --rule-bold: 3px;
   --ring: inset 0 0 0 var(--hairline) var(--ink);
+  --ring-accent: inset 0 0 0 var(--hairline) var(--accent);
+  --ring-ok: inset 0 0 0 var(--hairline) var(--ok);
+  --ring-danger: inset 0 0 0 var(--hairline) var(--danger);
   --inset: 0.1875rem;
   --inset-xs: 0.125rem;
   --icon-inline: 1.125em;
+  --icon-card: 1.25em;
   --text-code: 0.9em;
   --tracking-caps: 0.04em;
   --tracking-tight: -0.025em;
@@ -91,6 +128,8 @@
   --text-svg-lg: 13px;
   --duration-spin: 2.4s;
   --duration-travel: 2.2s;
+  --duration-stripes: 0.9s;
+  --duration-pulse: 1.6s;
   --travel: 132px;
   --measure-s: 28rem;
   --measure-m: 36rem;
@@ -105,6 +144,7 @@
   --col-mark: 2.75rem;
   --col-action: 6.5rem;
   --col-count: 14rem;
+  --col-chips: 14rem;
   --gutter-log: 5ch;
   --gutter-sign: 2ch;
   --review-h: 7.5rem;
@@ -128,34 +168,53 @@
 
   --color-fd-background: var(--paper);
   --color-fd-foreground: var(--ink);
-  --color-fd-muted: #f4f5f6;
+  --color-fd-muted: var(--sunken);
   --color-fd-muted-foreground: var(--muted);
-  --color-fd-popover: var(--paper);
+  --color-fd-popover: var(--raised);
   --color-fd-popover-foreground: var(--ink);
-  --color-fd-card: var(--paper);
+  --color-fd-card: var(--raised);
   --color-fd-card-foreground: var(--ink);
   --color-fd-border: var(--line);
-  --color-fd-primary: var(--ink);
-  --color-fd-primary-foreground: var(--paper);
-  --color-fd-secondary: #f4f5f6;
+  --color-fd-primary: var(--accent);
+  --color-fd-primary-foreground: var(--accent-on-fill);
+  --color-fd-secondary: var(--sunken);
   --color-fd-secondary-foreground: var(--ink);
-  --color-fd-accent: var(--wash);
+  --color-fd-accent: var(--accent-soft);
   --color-fd-accent-foreground: var(--ink);
-  --color-fd-ring: var(--ink);
+  --color-fd-ring: var(--accent);
 }
 
 .dark {
   --paper: #0e1116;
-  --ink: #f4f5f6;
-  --ink-soft: #dcdee1;
-  --muted: #9aa1ad;
-  --faint: #6b7280;
-  --wash: rgb(244 245 246 / 0.05);
-  --wash-strong: rgb(244 245 246 / 0.1);
-  --line: rgb(244 245 246 / 0.12);
-  --line-strong: rgb(244 245 246 / 0.3);
-  --color-fd-muted: #151a22;
-  --color-fd-secondary: #151a22;
+  --raised: #151a22;
+  --sunken: #0a0d11;
+  --ink: #f5f5f2;
+  --ink-soft: #dcdcd6;
+  --muted: #8a919c;
+  --faint: #7b8290;
+  --wash: rgb(245 245 242 / 0.05);
+  --wash-strong: rgb(245 245 242 / 0.1);
+  --line: rgb(245 245 242 / 0.12);
+  --line-strong: rgb(245 245 242 / 0.3);
+  --dot: rgb(245 245 242 / 0.07);
+
+  --accent: #7cc8ff;
+  --accent-fill: #7cc8ff;
+  --accent-soft: rgb(124 200 255 / 0.09);
+  --ok: #a9dc6f;
+  --ok-soft: rgb(169 220 111 / 0.14);
+  --warn: #f0b44c;
+  --warn-soft: rgb(240 180 76 / 0.14);
+  --danger: #ff7b72;
+  --danger-soft: rgb(255 123 114 / 0.14);
+  --info: #7cc8ff;
+  --info-soft: rgb(124 200 255 / 0.14);
+  --neutral-soft: rgb(245 245 242 / 0.08);
+  --chart-cpu: #f5f5f2;
+  --chart-mem: #7cc8ff;
+  --chart-io: #f0b44c;
+  --shadow-raise: 0 1px 2px rgb(0 0 0 / 0.4), 0 18px 36px -18px rgb(0 0 0 / 0.7);
+  --shadow-key: 0 1px 2px rgb(0 0 0 / 0.5);
 }
 
 html {
@@ -176,15 +235,16 @@ body {
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-wrap: break-word;
 }
 
 ::selection {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--selection);
+  color: var(--ink);
 }
 
 :focus-visible {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: var(--radius-chip);
 }

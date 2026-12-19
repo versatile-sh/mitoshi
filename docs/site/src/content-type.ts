@@ -11,8 +11,16 @@ const types: Record<string, string> = {
   '.sh': 'text/plain; charset=utf-8',
 };
 
+const exact: Record<string, string> = {
+  '/blog/rss.xml': 'application/rss+xml; charset=utf-8',
+  '/blog/feed.xml': 'application/atom+xml; charset=utf-8',
+  '/sitemap.xml': 'application/xml; charset=utf-8',
+};
+
 /** The content type of a file by extension, or undefined to let the runtime decide. */
 export function contentType(path: string): string | undefined {
+  const known = Object.entries(exact).find(([suffix]) => path.endsWith(suffix));
+  if (known) return known[1];
   const dot = path.lastIndexOf('.');
   return dot < 0 ? undefined : types[path.slice(dot)];
 }

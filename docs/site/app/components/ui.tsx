@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy } from '@/components/icons';
 import { button } from '@/lib/skin';
 import { useCopy } from '@/lib/use-copy';
 import { sampleTagText } from '@/lib/sample';
@@ -51,7 +51,7 @@ export function CopyCommand({ command, label = 'Copy', prompt = true }: { comman
     <div className="command">
       <code>
         {prompt ? (
-          <span className="prompt" aria-hidden="true">
+          <span className="command-prompt" aria-hidden="true">
             ${' '}
           </span>
         ) : null}
@@ -124,10 +124,10 @@ type StateKind = 'passed' | 'running' | 'failed' | 'queued';
 
 const stateLabel: Record<StateKind, string> = { passed: 'Passed', running: 'Running', failed: 'Failed', queued: 'Queued' };
 
-/** A check state told by shape and text, never by colour: a filled disc, a half-hatched ring, a square with a cross, a hollow ring. */
-export function StateIcon({ state }: { state: StateKind }) {
+/** A check state told by shape and text, never by colour: a filled disc, a half-hatched ring, a square with a cross, a hollow ring. An empty label makes it decorative, for a place that already prints the state. */
+export function StateIcon({ state, label = stateLabel[state] }: { state: StateKind; label?: string }) {
   return (
-    <span className={`state state-${state}`} role="img" aria-label={stateLabel[state]}>
+    <span className={`state state-${state}`} role={label ? 'img' : undefined} aria-label={label || undefined} aria-hidden={label ? undefined : true}>
       <svg viewBox="0 0 16 16" aria-hidden="true">
         {state === 'passed' ? (
           <>
@@ -137,7 +137,7 @@ export function StateIcon({ state }: { state: StateKind }) {
         ) : null}
         {state === 'running' ? (
           <>
-            <circle cx="8" cy="8" r="6.5" className="ring" />
+            <circle cx="8" cy="8" r="6.5" className="state-ring" />
             <path d="M8 1.5a6.5 6.5 0 0 1 0 13Z" className="fill" />
           </>
         ) : null}
@@ -147,7 +147,7 @@ export function StateIcon({ state }: { state: StateKind }) {
             <path d="m5.2 5.2 5.6 5.6m0-5.6-5.6 5.6" className="cut" />
           </>
         ) : null}
-        {state === 'queued' ? <circle cx="8" cy="8" r="6.5" className="ring dashed" /> : null}
+        {state === 'queued' ? <circle cx="8" cy="8" r="6.5" className="state-ring dashed" /> : null}
       </svg>
     </span>
   );

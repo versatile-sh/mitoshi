@@ -1,7 +1,7 @@
 import { Inline, SectionHead } from '@/components/ui';
 import { faq } from '@/lib/copy';
 
-/** Eight questions as independent disclosures: native details elements, each linkable by its id, none closing another. */
+/** The questions as independent disclosures: native details elements, each linkable by its id, none closing another. */
 export function Faq() {
   return (
     <section id="faq" className="section section-wash" aria-labelledby="faq-title">

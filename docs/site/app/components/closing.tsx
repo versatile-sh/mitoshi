@@ -1,4 +1,4 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/components/icons';
 import { Link } from '@/components/site-link';
 import { CopyCommand } from '@/components/ui';
 import { button } from '@/lib/skin';

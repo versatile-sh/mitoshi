@@ -10,7 +10,7 @@ Three ways to run it, from one person to a team. Every example uses placeholder 
 
 ## Local
 
-```
+```sh
 export GH_TOKEN=...            # or rely on `gh auth token`
 mitoshi serve --repo example-org/example-repo --open
 mitoshi watch https://github.com/example-org/example-repo/actions/runs/123
@@ -136,7 +136,7 @@ The unit runs with `DynamicUser`, `ProtectSystem=strict`, `NoNewPrivileges`, a s
 
 ### Docker Compose
 
-```
+```sh
 cd deploy/compose
 cp .env.example .env                   # fill in the secrets: POSTGRES_PASSWORD and the three MITOSHI_ values
 $EDITOR server.json                    # public_url, client_id, repos
@@ -145,7 +145,7 @@ docker compose up -d
 
 The shipped `server.json` passes validation with placeholders and has no GitHub App key. To use an App installation, add `app_id`, `installation_id` and `"private_key_file": "/run/secrets/github-app.pem"` under `github`, then give the container the key. The image runs as uid 65532, so the key must be readable by it:
 
-```
+```sh
 cp /path/to/app-key.pem github-app.pem
 sudo chown 65532:65532 github-app.pem && chmod 400 github-app.pem
 docker compose -f docker-compose.yml -f docker-compose.app-key.yml up -d
@@ -159,7 +159,7 @@ The image is built by `deploy/Dockerfile` (distroless, non-root). Both base imag
 
 `deploy/compose/docker-compose.ha.yml` runs two `server` replicas against shared state: Postgres, MinIO as the S3-compatible blob store (bucket created by a one-shot `minio-init`) and an nginx `edge` that balances the replicas and keeps SSE unbuffered. `server-ha.json` turns on the queue, leader election, the bus and the S3 blob store, and sets `platform.postgres.migrate: verify`; a one-shot `migrate` service runs `mitoshi migrate` with the schema-owner login first, so the replicas never run DDL.
 
-```
+```sh
 cd deploy/compose
 cp .env.example .env                   # also fill MITOSHI_S3_ACCESS_KEY and MITOSHI_S3_SECRET_KEY
 docker compose -f docker-compose.ha.yml up -d
@@ -169,7 +169,7 @@ Start order is `depends_on` on readiness: Postgres and MinIO must be healthy (`p
 
 ## Kubernetes
 
-```
+```sh
 kubectl create secret generic mitoshi-env \
   --from-literal=MITOSHI_WEBHOOK_SECRET="$(...)" --from-literal=MITOSHI_CLIENT_SECRET="$(...)" \
   --from-literal=MITOSHI_SESSION_KEY="$(openssl rand -hex 32)" --from-literal=PGPASSWORD="$(...)"
@@ -239,7 +239,7 @@ The team server keeps using `github.app_id`, `private_key_file` and `installatio
 
 A local `serve` has no public URL, so GitHub cannot call it. Without a webhook it polls (fast only while a run is in progress, backing off while idle, paused near the rate limit). To get push-first behaviour, forward deliveries from GitHub with the GitHub CLI extension:
 
-```
+```sh
 gh extension install cli/gh-webhook
 export MITOSHI_WEBHOOK_SECRET="$(openssl rand -hex 24)"
 mitoshi serve --repo owner/name

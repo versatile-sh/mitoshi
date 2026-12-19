@@ -1,0 +1,70 @@
+.blog {
+  padding-block: var(--space-8);
+}
+.blog-head {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 44rem;
+  margin-bottom: var(--space-7);
+}
+.blog-head h1 {
+  font: 700 var(--text-h2) / 1.05 var(--font-serif);
+  letter-spacing: var(--tracking-tight);
+  overflow-wrap: anywhere;
+}
+.blog-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--card-min), 100%), 1fr));
+  gap: var(--space-4);
+  list-style: none;
+  padding: 0;
+}
+.blog-list article {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  height: 100%;
+  padding: var(--space-5);
+  min-width: 0;
+  background: var(--raised);
+  border: var(--hairline) solid var(--line-strong);
+  border-radius: var(--radius-panel);
+}
+.blog-list h2 {
+  font: 700 var(--text-h3) / 1.2 var(--font-serif);
+}
+.blog-list h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.blog-list article:hover,
+.blog-list article:has(a:focus-visible) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.blog-list h2 a:hover,
+.blog-list h2 a:focus-visible {
+  text-decoration: underline;
+}
+.blog-meta {
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+.blog-back {
+  margin-bottom: var(--space-4);
+  font-size: var(--text-label);
+}
+.blog-back a {
+  color: var(--muted);
+}
+.blog-back a:hover,
+.blog-back a:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+}
+.blog-post {
+  max-width: 44rem;
+  margin-inline: auto;
+}

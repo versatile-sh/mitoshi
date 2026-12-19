@@ -16,6 +16,17 @@ export const GUIDES: GuideEntry[] = [
   { slug: '11-api', title: 'HTTP API' },
   { slug: '12-security-and-verification', title: 'Security and verification' },
   { slug: '13-troubleshooting', title: 'Troubleshooting' },
+  { slug: '14-concepts', title: 'Concepts' },
+  { slug: '15-agents', title: 'Agents and MCP' },
+  { slug: '16-releases', title: 'Releases' },
+  { slug: '17-agent-task-guides', title: 'Agent task guides' },
+  { slug: '18-ai-assistant', title: 'AI assistant' },
+  { slug: '19-enterprise', title: 'Mitoshi for enterprise' },
+  { slug: '20-quick-start-team', title: 'Quick start (team)' },
+  { slug: '21-alerting', title: 'Alerting' },
+  { slug: '22-data-sources', title: 'Data sources and integrations' },
+  { slug: '23-settings', title: 'Settings' },
+  { slug: '24-faq', title: 'FAQ' },
 ]
 
 export const guideTitle = (slug: string): string => GUIDES.find((g) => g.slug === slug)?.title ?? slug
@@ -34,13 +45,13 @@ const forRoute: Record<HelpKey, string> = {
   'repo-logs': '03-the-portal',
   'repo-trends': '03-the-portal',
   local: '05-local-runs',
-  alerting: '08-configuration',
+  alerting: '21-alerting',
   access: '07-auth-and-access',
   audit: '07-auth-and-access',
-  settings: '08-configuration',
+  settings: '23-settings',
   policy: '07-auth-and-access',
   compliance: '12-security-and-verification',
-  integrations: '08-configuration',
+  integrations: '22-data-sources',
   login: '07-auth-and-access',
 }
 

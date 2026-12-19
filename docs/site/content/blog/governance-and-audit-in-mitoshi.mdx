@@ -1,0 +1,39 @@
+---
+title: "Governance and audit in Mitoshi"
+description: "How the team server keeps a tamper-evident audit log, applies retention, versions its settings and ties each control to a test."
+date: "2026-12-18"
+author: "Versatile"
+---
+
+When Mitoshi runs as a shared team server, the questions change. Who looked at which repository, who changed a setting, how long is data kept, and how would you know if the log had been edited? These controls apply to the team server only.
+
+## An audit log you can verify
+
+Every row of the audit log has an actor, an action, a target and a detail, and each detail ends with the request id and the client address, so a row can be matched to a client report. Admin changes carry before and after digests, never the values.
+
+Each tenant has its own hash chain: a row's hash covers the previous row's hash and the row's own content. The `GET /api/admin/audit/verify` endpoint walks the chain and reports the first row that was edited, deleted or reordered.
+
+The docs are explicit about what this does not prove. A writer that can rewrite the whole store can recompute every hash, so you should store the chain head outside the server at known times. On Postgres, audit rows are append-only by trigger and the application role holds no delete privilege.
+
+Failed attempts are recorded too, and rate limited so that a flood of denials cannot fill the log. The count of what was dropped is exported as a metric.
+
+## Filters and export
+
+Admins with the audit permission can filter by actor, action, decision, resource and time range, and page through the result. Export to CSV or NDJSON needs a second permission and writes an `audit.export` row before the first byte. Cells that could be read as spreadsheet formulas are prefixed so they stay text.
+
+## Retention and versioned settings
+
+Retention is set per kind of data, for runs, samples, logs and the audit log itself, and a value of `-1` keeps that kind forever. In Postgres, samples are partitioned by day, so expiry drops whole partitions instead of deleting rows. Every sweep is audited by the system actor.
+
+With database-backed settings, access bindings and the detector, polling and dashboard sections are append-only and versioned. A change is accepted only when the editor saw the latest version, so two concurrent edits cannot both win, and every change writes its audit entry in the same step.
+
+## Controls tied to tests
+
+The security homologation checklist lists each runtime control, where it is enforced, the test that proves it, its status and the residual risk. Sessions, CSRF, sign-in callbacks, authorization, audit and tenant isolation each have rows. The checklist marks the status of every control as implemented, configured, operator or planned, and it states that approval is still pending.
+
+Read the details in the docs:
+
+- [Governance](/docs/security/governance)
+- [Security model](/docs/security/security-model)
+- [Authorization model](/docs/security/authorization-model)
+- [Mitoshi for enterprise](/docs/security/enterprise)

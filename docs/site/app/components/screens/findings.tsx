@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { CaretDown } from '@/components/icons';
 import { Screen, Segmented } from '@/components/ui';
 import { divisibleMinutes, idealMinutes, jobMinutes, shards } from '@/lib/sample';
 
@@ -61,7 +61,7 @@ export function FindingsScreen() {
         </ol>
         <button type="button" className="disclosure" aria-expanded={why} aria-controls="finding-why" onClick={() => setWhy((v) => !v)}>
           How this estimate is made
-          <ChevronDown aria-hidden="true" className="chevron" data-open={why || undefined} />
+          <CaretDown aria-hidden="true" className="chevron" data-open={why || undefined} />
         </button>
         <div id="finding-why" className="finding-why" hidden={!why}>
           <p>
