@@ -41,6 +41,25 @@ describe('scan', () => {
     expect(rulesOf('.a { grid-template-rows: auto minmax(min-content, 1fr); }')).toEqual([])
   })
 
+  it('flags a card grid whose last row keeps empty tracks', () => {
+    expect(rulesOf('.a { grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }')).toEqual([
+      'ragged-grid',
+    ])
+    expect(rulesOf('.a { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }')).toEqual([
+      'ragged-grid',
+    ])
+    expect(rulesOf('.a { grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); }')).toEqual([
+      'ragged-grid',
+    ])
+  })
+
+  it('lets a row of small facts pack into a grid and a fixed column count stand', () => {
+    expect(rulesOf('.a { grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); }')).toEqual([])
+    expect(rulesOf('.a { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }')).toEqual([])
+    expect(rulesOf('.a { grid-template-columns: repeat(3, minmax(0, 1fr)); }')).toEqual([])
+    expect(rulesOf('.a { grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem); }')).toEqual([])
+  })
+
   it('flags a panel that can grow without limit', () => {
     expect(rulesOf('.cell { max-block-size: none; }')).toEqual(['unbounded-panel'])
     expect(rulesOf('.x > .cell-body { max-height: unset; }')).toEqual(['unbounded-panel'])

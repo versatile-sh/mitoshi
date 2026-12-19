@@ -101,7 +101,7 @@ export const FailuresTab = () => {
         ) : (
           <>
           <Donut data={shares} label="Failure causes by kind" unit="failures" />
-          <ul className="failures-list" aria-label="Failure causes">
+          <ul className="failures-list fill-grid" aria-label="Failure causes">
             {causes.map((c) => (
               <li key={`${c.kind}#${c.title}`} className="failures-cause">
                 <span className="failures-cause-head">

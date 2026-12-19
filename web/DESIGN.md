@@ -48,7 +48,7 @@ Neutral grey is kept for the queue and for the queue series of a trend (`--chart
 
 ## Lists of failures
 
-A list of failures is a bounded panel of one-line rows (`RunLines`, `src/features/runs/RunLines.tsx`), not a grid of cards. The Failures tab shows the newest 20 in a panel of the default size (`l`) with a sticky head, beside the 22rem Diagnosis column; the two panels of the row share one height. A diagnosis cause is three lines (kind, title and run count; hint; run links), each clipped to one line, and the causes scroll inside their panel. The sidebar stays one column and goes under the list when the page stacks. On a run, failures of one job form a grid of `repeat(auto-fit, minmax(min(100%, 26rem), 1fr))`, so a lone failure takes the full width.
+A list of failures is a bounded panel of one-line rows (`RunLines`, `src/features/runs/RunLines.tsx`), not a grid of cards. The Failures tab shows the newest 20 in a panel of the default size (`l`) with a sticky head, beside the 22rem Diagnosis column; the two panels of the row share one height. A diagnosis cause is three lines (kind, title and run count; hint; run links), each clipped to one line, and the causes scroll inside their panel. The sidebar stays one column and goes under the list when the page stacks. On a run, failures of one job form a fill grid with a 26rem minimum, so a lone failure takes the full width.
 
 ## Stacked tables
 
@@ -84,6 +84,15 @@ Two checks keep a panel bounded; both use the layout allowlist and carry the rul
 - `pnpm check:layout` (`scripts/layoutRules.ts`) reads every stylesheet. It flags, in a rule whose subject is `.cell`, `.cell-body`, `.cell-scroll` or `.cell-body-*`: `max-block-size` or `max-height` of `none`, `unset`, `initial` or `revert`; `overflow` visible on a body; a literal `height`, `block-size`, `min-*` or `max-*` over 32rem. A selector that has `:fullscreen` in it is exempt. A deliberate case goes in `scripts/layoutAllowlist.ts` with a reason, which is how the `flow` rule in `kit.css` is kept.
 - `e2e/layoutChecks.ts` (run on every page, theme and width of the layout audit) measures each visible `.cell`: it is reported when neither the section nor its body has a computed `max-block-size`, when it is taller than `max(60vh, its declared maximum)` (the declared maximum is the body cap plus the head and the border, and counts only up to the size of `l`, so a section a grid row stretches past its body is reported), or when a `flow` panel has no reason. A panel inside `[data-layout-ignore]` is skipped, as for every other check.
 
+## Panel grids
+
+Every grid of panels, cards or stat cells fills its rows at every width: no region of a grid stays blank beside a card, and the cards of a row share one height.
+
+- The primitive is `.fill-grid` (`src/ui/base.css`): a wrapping flex row whose children grow from a basis of `--fill-min` (14rem by default; the feature sets it on its own selector). Each row is as full as the width allows, a short or lone last row grows to take the remaining width, and the children of a row stretch to the tallest. A child with `cell-full` takes a whole row of its own (`flex-basis: 100%`). The hosts are `.repo-grid` (22rem), `.failures-list` (20rem), `.fail-list` (26rem), `.ig-grid` (20rem), `.st-cols` (26rem) and `.masonry` of the shards (26rem). A borderless strip of figures (the stat strip of a pull request) keeps fixed column counts by container width, so its columns line up from row to row; it is not a grid of panels.
+- `repeat(auto-fill | auto-fit, minmax(...))` is not used for panels: an `auto-fill` grid keeps empty tracks and either one leaves a short last row beside a full one. `pnpm check:layout` reports it as `ragged-grid` when the track minimum is 12rem or more; the form grids of Policy and the Settings thresholds are allowlisted with a reason.
+- A page that lays its panels in a grid with fixed columns (`.pane-pipeline.has-detail`, `.pane-failures`) must place a `span="full"` panel itself: `.cell-full` spans every column, so a panel that is meant to sit in the first column says `grid-column: 1` (or `auto`), and the panel after it then lands in the next column instead of under it with an empty band beside it.
+- Two layout checks of `e2e/layoutChecks.ts` run on every page, theme and width: `empty-band` reports a row of panels that ends more than 48 px before the content edge while another row reaches it (or a packed row that leaves empty tracks), and `row-height-mismatch` reports panels of one row whose heights differ by more than 8 px, except a row with a sticky panel.
+
 ## Home panels
 
 The home is a dashboard: the main facts are read at a glance, so every panel is bounded and every row is one line.
@@ -112,7 +121,7 @@ Every panel of a repository page and of a fleet page follows the panel contract 
 - A list inside a card that has other content (the followed repositories of Settings, the sources of an integration) takes the class `bound-list`: `--panel-max-s` tall, scrolling inside.
 - An insight is a one-line row (severity, detector, title, yield) that opens in place to what happened, the evidence, why it matters and the fix. The first one is open; the rest are closed. The list keeps `scroll` (a stable scrollbar gutter) because opening a row can push its body past the cap, and the rows must not move sideways when the scrollbar appears.
 - Two panels in one row share the row height (grid stretch, no `align-items: start`); the shorter one keeps its rows at the top and does not stretch its content.
-- Settings cards sit in a grid of `repeat(auto-fill, minmax(min(26rem, 100%), 1fr))`, so one card is one track, never the full width; a card that sits alone in the panel is at most `--st-card-max` (48rem) wide.
+- Settings cards sit in a fill grid with a 26rem minimum (`.st-cols`) and share the height of their row, so the cards of a row end together; a short last row grows to the full width. A card that sits alone in the panel, outside a grid, is at most `--st-card-max` (48rem) wide.
 
 ## Run panels
 
@@ -123,7 +132,7 @@ The run page and the Logs page follow the panel contract above: every `Cell` has
 | Summary: Jobs, Top insights | `s`, list body | 16rem exactly; the two panels of a row end together. Jobs scrolls under its sticky header; Top insights shows six rows (`LIST_ROWS`) and `seeAll` opens the Insights tab |
 | Jobs tab: the list | `l` | the kit body scrolls; the header stays |
 | Pipeline: Timeline | `l` | `.tl-scroll` holds 11 job rows and a sticky axis (`--run-tl-rows`); the legend and the keys stay under it, and the three together fit the 32rem body, so the body never scrolls a second time |
-| Pipeline: job detail | `l` | the kit body scrolls the facts, links and steps |
+| Pipeline: job detail | `l` | the kit body scrolls the facts, links and steps; from 54rem of the run container it sits beside the Timeline (a column of 18 to 24rem, sticky), below that it takes the full width under it |
 | Jobs tab: steps and footprint | `flow`, with a reason | the steps table scrolls in `.steps-box` (11 control heights) with a sticky header; the footprint chart is 200 px at any width. Both are capped inside the panel, which is the content of the tab |
 | Failures: why it failed | `l` | the kit body scrolls the failure cards; an excerpt is cut at 12rem |
 | Failures and Jobs: log | `flow`, with a reason | the viewer scrolls in its own box, tied to the screen height (`clamp(14rem, 100dvh - 22rem, 60rem)`), so the toolbar and the first lines stay in view |
@@ -132,6 +141,7 @@ The run page and the Logs page follow the panel contract above: every `Cell` has
 
 - **One scroller per panel.** The kit body is the scroller. A feature adds an inner scroller only when part of the body must stay in view (the Timeline legend, the log toolbar), and then the inner scroller plus what stays outside it must fit the body cap. A feature never lifts the cap: a panel that needs more is `flow` with a reason, or a design to change.
 - **A summary row is a brief row, not a card.** Top insights is `InsightBrief`: severity, the title cut to one line, and the saving (`saves ~12 min`), in rows of `--control-height` under a header row. The sentence of the finding is the row's kit tooltip; the full card (comparison bars, the fix, the details) lives on the Insights tab, where each group shows three cards and a `Show N more` button.
+- **Job detail facts and controls.** Wall and queue time always show. CPU and memory show when the sampler measured the job; otherwise one quiet kit `Note` (`CPU and memory are not measured for this job: the sampler step is not on it.`, with a link to the sampler docs) takes the place of the two empty cells. The controls are one row: the Steps and Findings switch at the start, the Logs and Diagnosis links at the end; the row wraps only when the column is too narrow for both, and a lone link that wraps sits at the start.
 - **No native title.** A cut job name, step, finding, link or log line shows its full text in the kit `Tooltip` (focus and hover, 600 ms, one at a time), and the dot, the ratio flag and the saturation badge use the kit `Tip` or an accessible name. The `title` of `PanelHead`, `StatusIcon` and `Badge` is the kit's own and is not touched here.
 - **A chart has a fixed height.** The footprint chart is measured for its width (`useElementSize`) and drawn 200 px tall, so it does not grow with its column. The job grid takes two columns (steps and a 26rem chart) from 84rem of the run container, one column below.
 - **Run title.** The run title is cut at two lines; the kit tooltip carries the whole title when it is long.

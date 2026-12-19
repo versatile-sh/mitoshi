@@ -11,6 +11,10 @@ export const jobFacts = (job: JobView, drift: number): JobFacts => ({
   queue_s: queueOf(job, drift),
 })
 
+/** Whether the sampler measured CPU or memory for the job; a job without either has nothing to chart. */
+export const hasSamples = (facts: Pick<JobFacts, 'cpu' | 'mem'>): boolean =>
+  facts.cpu !== null || facts.mem !== null
+
 export const satLabel: Record<Exclude<Saturation, ''>, string> = {
   cpu: 'cpu sat',
   memory: 'mem sat',

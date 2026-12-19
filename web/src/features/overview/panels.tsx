@@ -99,7 +99,7 @@ const ReposPanel = () => {
           <NoFollowedRepos />
         )
       ) : (
-        <div className="repo-grid">
+        <div className="repo-grid fill-grid">
           {repos.map((r) => (
             <RepoSummary key={r.repo} card={r} layout="card" />
           ))}
