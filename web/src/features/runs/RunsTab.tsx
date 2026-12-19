@@ -5,7 +5,7 @@ import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useTimeRange } from '../../app/range'
 import { selectRunFilter, setRunFilter, type StatusFilter } from '../../app/uiSlice'
 import { clearVariables, useVariables } from '../../app/variables'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { Cell, ErrorState, SearchField, Segmented, Skeleton, Toolbar, useFirstLoad } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
 import { GuidedEmpty, NoRuns } from '../onboarding/empty'
@@ -27,7 +27,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
   const { status: filter, search } = useAppSelector((s) => selectRunFilter(s, repo))
   const vars = useVariables()
   const time = useTimeRange()
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   const { data, isLoading, isError, error, refetch } = useRunsQuery({ repo }, { skip: !repo })
   const first = useFirstLoad(isLoading, data !== undefined)
   useLiveRuns(repo)

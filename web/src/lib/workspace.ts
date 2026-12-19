@@ -82,9 +82,12 @@ export const orgsOf = (repos: string[]): string[] => {
   )
 }
 
-/** The organization the screen is in: the open repository's, else the one the person chose, else the first. */
+/** The organization the screen is in: the open repository's, else the one the person chose, else the first, always spelled as the list spells it. */
 export const resolveOrg = (orgs: string[], routeRepo: string, saved: string): string => {
-  if (routeRepo !== '') return ownerOf(routeRepo)
+  if (routeRepo !== '') {
+    const owner = ownerOf(routeRepo)
+    return orgs.find((o) => sameOrg(o, owner)) ?? owner
+  }
   return orgs.find((o) => sameOrg(o, saved)) ?? orgs[0] ?? ''
 }
 

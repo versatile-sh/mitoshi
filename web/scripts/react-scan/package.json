@@ -1,0 +1,8 @@
+{
+  "name": "mitoshi-react-scan",
+  "private": true,
+  "devDependencies": {
+    "react-scan": "0.5.3"
+  },
+  "packageManager": "pnpm@9.12.0"
+}

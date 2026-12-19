@@ -36,7 +36,8 @@ const Body = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
 
 const BASE = 'scope'
 
-/** One repository opened as a scope: its header, its sub-tabs and the active tab. */
+/** One repository opened as a scope: its header, its sub-tabs and the active tab.
+ * Only the tab body is keyed by repository and tab, so the header and tabs stay mounted. */
 export const RepoScope = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   const tabs = tabsOf(repo)
   const active = tabs.includes(tab) ? tab : 'overview'
@@ -56,7 +57,7 @@ export const RepoScope = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
         />
       </div>
       <div
-        key={active}
+        key={`${repo}/${active}`}
         className="fit-body scope-body"
         role="tabpanel"
         id={ids.panel}

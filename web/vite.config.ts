@@ -1,8 +1,33 @@
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite-plus'
+import { defineConfig, type Plugin } from 'vite-plus'
+
+const SCAN_PARAM = 'scan'
+const SCAN_URL = '/scripts/react-scan/node_modules/react-scan/dist/auto.global.js'
+const SCAN_INSTALL = 'pnpm --dir scripts/react-scan install --frozen-lockfile --ignore-scripts'
+
+const reactScan = (): Plugin => ({
+  name: 'mitoshi-react-scan',
+  apply: 'serve',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: async (_html, ctx) => {
+      if (!new URL(ctx.originalUrl ?? ctx.path, 'http://localhost').searchParams.has(SCAN_PARAM)) return []
+      const installed = (await ctx.server?.pluginContainer.resolveId(SCAN_URL)) != null
+      return [
+        installed
+          ? { tag: 'script', attrs: { src: SCAN_URL }, injectTo: 'head-prepend' }
+          : {
+              tag: 'script',
+              children: `console.warn(${JSON.stringify(`React Scan is not installed. Run: ${SCAN_INSTALL}`)})`,
+              injectTo: 'head-prepend',
+            },
+      ]
+    },
+  },
+})
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), reactScan()],
   base: './',
   build: {
     outDir: 'static',
@@ -35,10 +60,17 @@ export default defineConfig({
       'playwright.config.ts',
       'layout-report/**',
     ],
+    plugins: ['react', 'typescript', 'unicorn', 'oxc'],
     categories: { correctness: 'error', suspicious: 'error', perf: 'error' },
     rules: {
       'no-console': 'error',
       'react/jsx-key': 'error',
+      'react/no-unstable-nested-components': ['error', { allowAsProps: true }],
+      'react/react-in-jsx-scope': 'off',
+      'react/no-array-index-key': 'off',
+      'react/purity': 'off',
+      'react/refs': 'off',
+      'react/exhaustive-effect-dependencies': 'off',
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'error',
       'typescript/no-explicit-any': 'error',

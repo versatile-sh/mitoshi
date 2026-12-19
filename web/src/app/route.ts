@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
 import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 
@@ -262,6 +262,19 @@ export const href = (r: Route): string => {
 
 export const repoOf = (r: Route): string | null => ('repo' in r ? r.repo : null)
 
+/** The React key of the page a route opens: one per entity page (run, pull request), none otherwise.
+ * A switch of repository then reuses the scope in place. */
+export const pageKey = (r: Route): string | undefined => {
+  switch (r.name) {
+    case 'run':
+      return `${r.repo}/${r.id}/${r.attempt}`
+    case 'pr':
+      return `${r.repo}/${r.number}`
+    default:
+      return undefined
+  }
+}
+
 export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
 
 const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations'])
@@ -294,7 +307,11 @@ const subscribe = (cb: () => void) => {
 
 export const useHash = (): string => useSyncExternalStore(subscribe, () => location.hash)
 
-export const useRoute = (fallbackRepo: string): Route => parseRoute(useHash(), fallbackRepo)
+/** The route of the location hash, parsed again only when the hash or the fallback repository changes. */
+export const useRoute = (fallbackRepo: string): Route => {
+  const hash = useHash()
+  return useMemo(() => parseRoute(hash, fallbackRepo), [hash, fallbackRepo])
+}
 
 export const useScopeRepo = (): string | null => scopeRepoOf(parseRoute(useHash(), ''))
 
