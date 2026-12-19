@@ -1,6 +1,4 @@
-import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { Link } from '@/components/site-link';
-import { baseOptions } from '@/lib/layout.shared';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
@@ -19,7 +17,8 @@ export function NotFoundMeta() {
 
 export default function NotFound() {
   return (
-    <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
+    <PageShell>
+      <SiteHeader />
       <NotFoundMeta />
       <main id="main" className="frame page-main">
         <div className="not-found">
@@ -31,6 +30,6 @@ export default function NotFound() {
         </div>
       </main>
       <SiteFooter />
-    </HomeLayout>
+    </PageShell>
   );
 }
