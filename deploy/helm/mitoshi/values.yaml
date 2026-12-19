@@ -14,7 +14,7 @@ replicaCount: 1
 ha:
   # -- Allow replicaCount above 1. The template fails otherwise.
   enabled: false
-  # -- Set to true only when the server build you run has leader election and a shared queue (issues 149 and 155). Until then replicaCount above 1 stays refused even with ha.enabled.
+  # -- Your statement that config.extra.platform.mode is "ha", so the poller role is elected over Postgres. Leader election covers the poller only and a two-replica run is not yet proven by a test; replicaCount above 1 stays refused without it.
   leaderElection: false
 
 # -- Deployment strategy. maxSurge 0 keeps a single poller during a rollout.
@@ -149,6 +149,24 @@ secrets:
   privateKeySecretName: mitoshi-github-app
   # -- Key inside that Secret.
   privateKeySecretKey: private-key.pem
+
+metrics:
+  serviceMonitor:
+    # -- Render a Prometheus Operator ServiceMonitor that scrapes /metrics with the ingest token as a bearer token.
+    enabled: false
+    # -- Namespace of the ServiceMonitor. Empty uses the release namespace.
+    namespace: ""
+    # -- Extra labels, for a Prometheus that selects ServiceMonitors by label.
+    labels: {}
+    # -- Scrape interval.
+    interval: 30s
+    # -- Scrape timeout. Must not exceed the interval.
+    scrapeTimeout: 10s
+    tokenSecret:
+      # -- Secret holding the ingest token. The chart never creates it.
+      name: mitoshi-metrics
+      # -- Key inside that Secret.
+      key: token
 
 service:
   # -- Service type.

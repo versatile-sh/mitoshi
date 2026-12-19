@@ -59,5 +59,5 @@ See [The assistant](../guide/18-ai-assistant.md) and [Agents](../guide/15-agents
 
 - No certification, attestation of compliance or achieved SLSA level.
 - The checklist lists open gaps, for example independent reproducible builds and a requirement-by-requirement ASVS assessment.
-- Several replicas on shared state are guarded in the Helm chart until leader election ships.
+- Leader election exists (`internal/platform/leader`, Postgres advisory locks), but only the poller role is elected: one pod polls GitHub, the others read from Postgres. Several replicas are opt-in in the Helm chart behind `ha.enabled` and `ha.leaderElection` (both off by default), and a two-replica run is not yet proven by a test. Run one replica unless you accept that.
 - Group changes at the identity provider apply at the next sign-in; there is no back-channel logout.

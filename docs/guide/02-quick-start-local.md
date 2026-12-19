@@ -63,13 +63,14 @@ Open `http://127.0.0.1:7788`. Home lists the followed repositories; open **Pipel
 
 ## Keep history
 
-History is in memory and gone on exit. To keep it:
+History is kept by default in the file store `file:$XDG_STATE_HOME/mitoshi/store` (`~/.local/state/mitoshi/store` when `XDG_STATE_HOME` is unset). To use another place, or to keep nothing, pass `--store`:
 
 ```sh
 ./mitoshi serve --repo owner/name --store file:$HOME/.local/share/mitoshi
+./mitoshi serve --repo owner/name --store memory
 ```
 
-One process at a time may use a store directory.
+`memory` is gone on exit. One process at a time may use a store directory.
 
 ## GitHub Enterprise Server
 

@@ -69,6 +69,11 @@ func TestServerSetupModeServesOnlySetup(t *testing.T) {
 		_, _ = buf.ReadFrom(resp.Body)
 		return resp.StatusCode, buf.String()
 	}
+	for _, want := range []string{"http://" + addr + "/setup?token=" + token, "works only once a proxy forwards"} {
+		if !strings.Contains(errOut.String(), want) {
+			t.Fatalf("setup output misses %q: %s", want, errOut.String())
+		}
+	}
 	code, body := get("/setup?token=" + token)
 	var status map[string]any
 	if err := json.Unmarshal([]byte(body), &status); err != nil || code != http.StatusOK || status["state"] != "needs_app" {
@@ -93,5 +98,26 @@ func TestServerSetupRefusedWhenConfigured(t *testing.T) {
 	var out, errOut syncBuffer
 	if got := MainServer(context.Background(), []string{"--config", cfg, "--setup"}, &out, &errOut); got != 2 || !strings.Contains(errOut.String(), "already configured") {
 		t.Fatalf("exit %d: %s", got, errOut.String())
+	}
+}
+
+func TestServerConfigWithoutAppAnnouncesSetupMode(t *testing.T) {
+	t.Parallel()
+	cfg := filepath.Join(t.TempDir(), "server.yaml")
+	if err := os.WriteFile(cfg, []byte("listen: 127.0.0.1:0\npublic_url: https://m.example.org\norg: acme\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	var out, errOut syncBuffer
+	done := make(chan int, 1)
+	go func() { done <- MainServer(ctx, []string{"--config", cfg}, &out, &errOut) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) && !strings.Contains(errOut.String(), "/setup?token=") {
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	<-done
+	if !strings.Contains(errOut.String(), "running in setup mode") {
+		t.Fatalf("no setup mode line: %s", errOut.String())
 	}
 }

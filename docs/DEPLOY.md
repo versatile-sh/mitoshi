@@ -29,7 +29,7 @@ The server listens on `127.0.0.1:7788` only. History is in memory by default and
 | `trusted_proxies` | CIDRs whose `X-Forwarded-*` headers are believed |
 | `store` | `memory`, `file:<dir>` or a `postgres://` URL |
 | `repos` | Repositories (or owners) the server accepts events for |
-| `retention_days` | `samples` (default 30) and `analyses` (default 365); zero selects the default. See [retention limitations](SECURITY-MODEL.md#retention) |
+| `retention_days` | `samples` (default 30) and `analyses` (default 365); zero selects the default. See [Retention](SECURITY-MODEL.md#retention) |
 | `github` | API URL, App id, private key file, installation id, webhook secret and OAuth client |
 | `session_key_env` | Name of the variable holding at least 32 random bytes that sign session cookies |
 | `oidc` | Issuer and audience that sampler tokens must carry. The audience defaults to `mitoshi`; the sampler action input `audience` (flag `--audience`, variable `MITOSHI_AUDIENCE`) must equal it, or the otlp relay gets 401 and the dashboard stays empty |
@@ -66,7 +66,7 @@ Only when `ai.retrieval.embeddings.enabled` is true ([CONFIG](CONFIG.md#retrieva
 
 ### Queue, leader election and bus
 
-`platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. None is wired to a duty yet.
+`platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. Only one duty is wired: the `poller` leader role gates GitHub polling to one pod. Nothing enqueues queue jobs yet.
 
 - **Session connections.** `LISTEN` and session advisory locks live on one connection. Behind PgBouncer in transaction mode they fail silently, so set `platform.postgres.direct_dsn` to a session-mode or direct endpoint. The bus holds one such connection per pod and the elector one per role it contends for. The queue itself uses the normal pool and works behind a pooler.
 - **Queue.** Table `jobs`, migration `0011_jobs.sql`. It is a *system* table: forced row-level security with a policy that admits only the `_system` and `*` scopes, because its rows hold ids and opaque payloads (at most 64 KiB), never run content. A worker re-enters the job's tenant through the context before it touches tenant data. Delivery is at least once: a worker that dies, or stops heartbeating for `lease_s`, has its job rerun by another worker, so every handler must be idempotent. A failing job retries with exponential backoff (5 s doubling to 1 h) and becomes `dead` after `max_attempts`; dead jobs are kept 14 days. A job that succeeds is deleted. Metrics: `mitoshi_queue_depth{queue,state}`, `mitoshi_queue_job_seconds{kind}`, `mitoshi_queue_dead_total{kind}`.
@@ -174,14 +174,14 @@ kubectl create secret generic mitoshi-env \
   --from-literal=MITOSHI_WEBHOOK_SECRET="$(...)" --from-literal=MITOSHI_CLIENT_SECRET="$(...)" \
   --from-literal=MITOSHI_SESSION_KEY="$(openssl rand -hex 32)" --from-literal=PGPASSWORD="$(...)"
 kubectl create secret generic mitoshi-github-app --from-file=private-key.pem=./app-key.pem
-helm install va deploy/helm/mitoshi -f my-values.yaml
+helm install mitoshi deploy/helm/mitoshi -f my-values.yaml
 ```
 
 ### Migrations job and high availability
 
 Set `migrations.mode: verify` and `migrations.job.enabled: true` to run `mitoshi migrate` as a `pre-install,pre-upgrade` Helm hook Job before each rollout. Create the Secret named by `migrations.job.secretName` first, with the schema-owner DSN under `migrations.job.secretKey` (passed as `MITOSHI_STORE`); the pods keep the runtime login role and never run DDL. The chart refuses `migrations.job.enabled` with any mode but `verify`. The Job pod carries its own labels, so the server `NetworkPolicy` does not apply to it: allow its egress to Postgres in your cluster policy if you run a default-deny.
 
-`replicaCount` above 1 is refused by the template unless all of these hold: `ha.enabled: true`, `config.store` is a `postgres://` DSN and `ha.leaderElection: true`. The last value is your statement that the server build has leader election and a shared queue; it lands with issues #149 and #155, so today a multi-replica install fails on purpose. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
+`replicaCount` above 1 is refused by the template unless all of these hold: `ha.enabled: true`, `config.store` is a `postgres://` DSN and `ha.leaderElection: true`. Leader election exists in the server (`internal/platform/leader`) and elects the poller role only: one pod polls GitHub and the others read runs from Postgres (set `config.extra.platform.mode: ha` for that). The chart does not render that key for you, and `ha.leaderElection` is only your statement that you did so. A multi-replica install is therefore opt-in and not yet proven by a two-replica test; keep `replicaCount: 1` unless you accept that. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
 
 ### Shutdown, autoscaling and egress
 
@@ -190,6 +190,32 @@ On SIGTERM the server stops accepting, cancels the context every request inherit
 `autoscaling.enabled: true` renders an `autoscaling/v2` HorizontalPodAutoscaler on CPU and memory utilization (`targetCPUUtilizationPercentage`, `targetMemoryUtilizationPercentage`; 0 drops a metric; `behavior` is passed through) and removes `spec.replicas` from the Deployment so Helm does not fight the autoscaler. It is off by default and follows the same guard as `replicaCount`: a `minReplicas` or `maxReplicas` above 1 needs `ha.enabled`, a Postgres store and `ha.leaderElection`. Spread, anti-affinity and the PodDisruptionBudget use the larger of the two bounds. Both metrics are utilization of the pod `resources.requests`, so keep the requests set.
 
 With `networkPolicy.enabled`, two optional egress rules open only what a feature needs, each off by default and each refused when enabled without peers: `networkPolicy.s3` for the `platform.blobs` endpoint and `networkPolicy.ai` for the `ai.providers` hosts. Both take `peers` (NetworkPolicyPeer objects: an `ipBlock` for a cloud endpoint, a `podSelector` or `namespaceSelector` for MinIO or a model server in the cluster) and `ports` (default 443). A NetworkPolicy matches addresses, not host names, so keep `ai.egress.allowed_hosts` as the server-side allow-list and list the provider address ranges here. Postgres has its own rule (`networkPolicy.postgres`). Every key is checked by `values.schema.json`, so a misspelled key fails `helm lint` and `helm template`.
+
+### Scraping /metrics
+
+In team mode `GET /metrics` answers only to the ingest token as a bearer token or to an admin session (`internal/server/ops.go`); anything else gets `401` and an `authz.metrics` audit entry. Prometheus has no session, so it sends the ingest token. Create or rotate the token in Settings (`POST /api/settings/ingest-token/rotate`, an admin action), keep it in a Secret and reference it from the scrape config:
+
+```yaml
+scrape_configs:
+  - job_name: mitoshi
+    scheme: https
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/mitoshi-ingest-token
+    static_configs:
+      - targets: ["mitoshi.example.org"]
+```
+
+With the Prometheus Operator the chart can render a `ServiceMonitor`, off by default. Create the Secret first, then enable it:
+
+```sh
+kubectl create secret generic mitoshi-metrics --from-literal=token="$INGEST_TOKEN"
+helm upgrade mitoshi deploy/helm/mitoshi -f my-values.yaml \
+  --set metrics.serviceMonitor.enabled=true
+```
+
+`metrics.serviceMonitor.tokenSecret.name` and `.key` name the Secret (default `mitoshi-metrics`, key `token`); `interval`, `scrapeTimeout`, `labels` (for a Prometheus that selects monitors by label) and `namespace` are values too. The token is shared with samplers: rotating it means updating this Secret as well. Local mode serves `/metrics` open on loopback only.
 
 ### Chart and blueprint checks
 
@@ -263,8 +289,8 @@ Either terminate TLS in front (Ingress, Caddy, nginx) and list the proxy in `tru
 ## Backups
 
 - Postgres is the only state. Use `pg_dump -Fc mitoshi` on a schedule, or your provider's point-in-time recovery; restore into a fresh database and start the server, which runs any missing migration.
-- The data is derived from GitHub: losing it loses history and trends, not source or logs. Monitor growth and verify deletion independently. The server applies retention once a day (`retention`, `retention_days`); see [retention limitations](SECURITY-MODEL.md#retention).
-- Back up the `audit` table with the same schedule and keep the dump at least as long as your audit policy.
+- Runs, samples and analyses can be re-read from GitHub, but not completely: history older than GitHub keeps, and the trends built on it, is lost with the database. The audit log, settings, access bindings and quarantine state are not derived from anything. They live only in Postgres and must be backed up. The `pg_dump` above covers them; a partial backup that skips the `audit`, settings, bindings or quarantine tables loses them for good.
+- Keep the dump at least as long as your audit policy. Monitor growth: the server applies retention once a day (`retention`, `retention_days`, including the audit window); see [Retention](SECURITY-MODEL.md#retention).
 - A `file:` store is a directory: copy it while the process is stopped, or use a filesystem snapshot.
 
 ## Upgrades

@@ -79,7 +79,7 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- fail "ha.enabled needs a Postgres config.store (postgres:// DSN): replicas must share one store" -}}
 {{- end -}}
 {{- if not .Values.ha.leaderElection -}}
-{{- fail "replicaCount above 1 needs ha.leaderElection=true, which is safe only on a server build with leader election and a shared queue (issues 149 and 155)" -}}
+{{- fail "replicaCount above 1 needs ha.leaderElection=true, which states that config.extra.platform.mode is ha so only the elected poller polls GitHub" -}}
 {{- end -}}
 {{- end -}}
 {{- if and .Values.migrations.job.enabled (ne .Values.migrations.mode "verify") -}}
