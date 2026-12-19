@@ -27,10 +27,11 @@ const (
 	// MaxUnits is the most packages and tests kept from one record.
 	MaxUnits = 20000
 
-	maxEntries = 64
-	maxTotal   = 32 << 20
-	maxHints   = 50
-	maxText    = 512
+	maxEntries        = 16
+	maxTotal          = 32 << 20
+	maxEntriesScanned = 1000
+	maxHints          = 50
+	maxText           = 512
 
 	schemaCurrent = "vtc.run/1"
 	schemaLegacy  = "shinsoku.run/1"
@@ -219,7 +220,7 @@ func ParseZip(raw []byte) ([]Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(zr.File) > 4*maxEntries*maxEntries {
+	if len(zr.File) > maxEntriesScanned {
 		return nil, ErrTooLarge
 	}
 	var out []Record
