@@ -136,65 +136,14 @@
   padding-inline-start: max(0px, calc(var(--rail-col) - var(--control-height) / 2));
   border-block-end: 1px solid var(--rail);
 }
-.popover-trigger.switcher-btn {
-  inline-size: 100%;
-  overflow: hidden;
-  padding-inline-start: calc(var(--rail-col) - var(--space-2) - 1px - var(--avatar-md) / 2);
-  border-color: transparent;
-  background: transparent;
-  color: var(--fg);
-}
-.switcher-btn:hover {
-  border-color: transparent;
-  background: var(--sunken);
-  color: var(--fg);
-}
-.repo-pin-box {
-  display: grid;
-  gap: var(--space-1);
-  min-inline-size: 0;
-}
-.repo-pin-label {
-  padding-inline: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-micro);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.sidebar[data-nav='rail'] .repo-pin-label {
-  display: none;
-}
-.popover-trigger.switcher-btn.repo-pin {
-  border-color: var(--line);
-  background: var(--canvas);
-}
-.popover-trigger.switcher-btn.repo-pin:hover {
-  border-color: var(--accent-line);
-  background: var(--canvas);
-}
-.sidebar[data-nav='rail'] .popover-trigger.switcher-btn.repo-pin {
-  border-color: transparent;
-  background: transparent;
-}
 .popover-trigger.org-btn > .popover-caret {
   transform: rotate(180deg);
 }
 .popover-trigger.org-btn[aria-expanded='true'] > .popover-caret {
   transform: rotate(0deg);
 }
-.switcher-name {
-  flex: 1;
-  min-inline-size: 0;
-  overflow: hidden;
-  text-align: start;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.switcher-name,
 .search-trigger-text,
 .search-trigger > .kbd,
-.switcher-btn > .icon:last-child,
 .nav-label,
 .nav-count,
 .nav-dot,
@@ -202,14 +151,7 @@
 .pin-btn {
   transition: opacity var(--duration-fast) var(--ease-settle);
 }
-.sidebar[data-nav='rail']
-  :is(
-    .switcher-name,
-    .search-trigger-text,
-    .search-trigger > .kbd,
-    .switcher-btn > .icon:last-child,
-    .nav-label
-  ) {
+.sidebar[data-nav='rail'] :is(.search-trigger-text, .search-trigger > .kbd, .nav-label) {
   opacity: 0;
 }
 .side-scroll {
