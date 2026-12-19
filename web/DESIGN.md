@@ -56,6 +56,32 @@ A stacked table (`Table stack`, container `dt`) shows its header row only while 
 
 On the Repositories table the name keeps priority over the health label. Between 52rem and 80rem the health of a row is the health dot before the name (the meaning is in its tooltip and its accessible name); from 80rem, and in the folded card, it is the label badge after the name. The dot and the badge are never both shown, and the name is a `ClipLink` that ends in an ellipsis instead of collapsing to nothing.
 
+## Panels
+
+A panel (`Cell`) is bounded. Its head stays in view and its body scrolls inside a maximum height, so a long list or a large component can never stretch a card, a row of cards or the page.
+
+| Size          | Body maximum | Token           | Use                                                                         |
+| ------------- | ------------ | --------------- | --------------------------------------------------------------------------- |
+| `s`           | 16rem        | `--panel-max-s` | one list of six rows, a small chart                                         |
+| `m`           | 24rem        | `--panel-max-m` | a list with a filter, a chart with its legend                               |
+| `l` (default) | 32rem        | `--panel-max-l` | a long list, a table, a form                                                |
+| `flow`        | none         | none            | the content of its page; needs `reason`, a sentence of 8 characters or more |
+
+- The cap is on the **body**, never on the section. The head and the border are extra, and the body minimums (`--panel-tile` 4.5rem, `--panel-list` 16rem, `--panel-chart` 12rem) are never taller than `--panel-max-s`, so a minimum can not push a panel past its own cap (`src/ui/Cell.test.tsx` holds it). A `size="s"` list panel is exactly 16rem of body in every state: loading, empty, error and full.
+- An unspecified panel is `l`. Pass `size` only to go smaller. A page that wants more than 32rem splits the panel or pages the list; it does not lift the cap.
+- `flow` is for the one panel that is the content of its page (a long table the page itself scrolls). It writes `data-panel-size="flow"` and `data-panel-reason`, lifts the cap and keeps `overflow-y: visible` so a sticky header still sticks to the page. Anything else that needs it is a design to change, not a size to lift.
+- The body scrolls with `overflow-y: auto` and no reserved gutter: a panel that fits looks as before. `scroll` keeps the old `scrollbar-gutter: stable both-edges` with the head padded by `--scrollbar`, for a panel whose content flips between short and long. Sticky table headers stick to the body scroller of a panel, and to the page in a `flow` panel.
+- A panel in fullscreen has no cap. A feature may cap a panel more tightly with its own `max-block-size` on `.cell` (logs does, through `--logs-card-max`); a cap on the section is read by the guard like the body cap.
+- A list shows `LIST_ROWS` (6) rows by default: `capped(items, limit)` returns `{ rows, hidden }`. The way to the rest is the one `seeAll={{ to, label }}` link in the head actions, after `actions` and before the menu, outside the scroller. It is set only when `hidden > 0`. There is no footer link.
+- A chart keeps its height from `--chart-plot` (11rem by default, set on `:root`), never from the panel. A feature that needs another plot height sets `--chart-plot` on its own element, which wins over the root value. The plot rows are fixed, so a stretched panel leaves room under the chart instead of stretching it.
+
+### The guard
+
+Two checks keep a panel bounded; both use the layout allowlist and carry the rule name `unbounded-panel`.
+
+- `pnpm check:layout` (`scripts/layoutRules.ts`) reads every stylesheet. It flags, in a rule whose subject is `.cell`, `.cell-body`, `.cell-scroll` or `.cell-body-*`: `max-block-size` or `max-height` of `none`, `unset`, `initial` or `revert`; `overflow` visible on a body; a literal `height`, `block-size`, `min-*` or `max-*` over 32rem. A selector that has `:fullscreen` in it is exempt. A deliberate case goes in `scripts/layoutAllowlist.ts` with a reason, which is how the `flow` rule in `kit.css` is kept.
+- `e2e/layoutChecks.ts` (run on every page, theme and width of the layout audit) measures each visible `.cell`: it is reported when neither the section nor its body has a computed `max-block-size`, when it is taller than `max(60vh, its declared maximum)` (the declared maximum counts only up to the size of `l`), or when a `flow` panel has no reason. A panel inside `[data-layout-ignore]` is skipped, as for every other check.
+
 ## Home panels
 
 The home is a dashboard: the main facts are read at a glance, so every panel is bounded and every row is one line.
