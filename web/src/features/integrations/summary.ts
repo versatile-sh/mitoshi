@@ -1,6 +1,6 @@
 import type { IntegrationKey } from '../../app/route'
 import type { IconName, Tone } from '../../ui'
-import type { IntegrationsDoc } from './read'
+import type { IntegrationsDoc, SourceState } from './read'
 
 export type IntegrationCard = {
   key: IntegrationKey
@@ -62,9 +62,23 @@ const github = (d: IntegrationsDoc): IntegrationCard => {
   }
 }
 
+const activityLine = (d: IntegrationsDoc): string => {
+  const n = (state: SourceState) => d.sources.filter((s) => s.state === state).length
+  return [
+    [n('active'), 'active'],
+    [n('idle'), 'idle'],
+    [n('no-actions'), 'without Actions'],
+    [n('webhook'), 'on webhook'],
+  ]
+    .filter(([c]) => c !== 0)
+    .map(([c, label]) => `${c} ${label}`)
+    .join(' · ')
+}
+
 const sources = (d: IntegrationsDoc): IntegrationCard => {
   const total = d.sources.length
-  const hooked = d.sources.filter((s) => s.source === 'webhook').length
+  const hooked = d.sources.filter((s) => s.state === 'webhook').length
+  const active = d.sources.some((s) => s.state === 'active')
   const billed = d.sources.reduce((sum, s) => sum + s.billedPerHour, 0)
   const low = d.sources.some((s) => s.rateLimitLow)
   const base = { key: 'sources', title: 'Run data source', icon: 'refresh' } as const
@@ -79,9 +93,7 @@ const sources = (d: IntegrationsDoc): IntegrationCard => {
     ? (['warn', 'Rate limit low'] as const)
     : hooked === total
       ? (['ok', 'Webhook'] as const)
-      : hooked === 0
-        ? (['neutral', 'Polling'] as const)
-        : (['info', 'Mixed'] as const)
+      : ([active ? 'info' : 'neutral', activityLine(d)] as const)
   return {
     ...base,
     tone,
@@ -120,6 +132,6 @@ export const integrationLede: Record<IntegrationKey, string> = {
   tools: 'What a connected client may call. All of them read only.',
   github: 'How a team server learns about runs.',
   sources:
-    'A repository with a healthy webhook is not polled except for a slow safety check; without one it is polled and backs off while idle.',
+    'A repository with a healthy webhook is not polled except for a slow safety check; an active one is polled often, an idle one backs off, and one without Actions is only rechecked.',
   sinks: 'Where findings are delivered. URLs and secrets stay in environment variables.',
 }

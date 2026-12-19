@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from 'react'
-import { Button } from '../../ui'
+import { Button, Textarea } from '../../ui'
 import type { Chat } from './chat'
 import { sendQuestion, stopTurn } from './chatStore'
 import type { ChatContext } from './protocol'
@@ -50,18 +50,19 @@ export const Composer = ({ chat, context, draft, onDraft }: ComposerProps) => {
       }}
     >
       <div className="as-compose-row">
-        <textarea
-          className="as-input"
-          aria-label="Ask a question"
-          aria-invalid={tooLong}
-          placeholder={blocked ? 'Choose a repository first' : 'Ask about a run, a failure, a trend…'}
-          rows={1}
-          value={draft}
-          autoFocus
-          spellCheck
-          onChange={(e) => onDraft(e.target.value)}
-          onKeyDown={onKeyDown}
-        />
+        <div className="as-input">
+          <Textarea
+            aria-label="Ask a question"
+            aria-invalid={tooLong}
+            placeholder={blocked ? 'Choose a repository first' : 'Ask about a run, a failure, a trend…'}
+            rows={1}
+            value={draft}
+            autoFocus
+            spellCheck
+            onChange={(e) => onDraft(e.target.value)}
+            onKeyDown={onKeyDown}
+          />
+        </div>
         {chat.busy ? (
           <Button className="as-send" icon="stop" onClick={stopTurn}>
             Stop

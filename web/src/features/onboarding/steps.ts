@@ -21,6 +21,7 @@ export type SetupFacts = {
   github: GithubFacts
   signedIn: boolean
   followed: string[]
+  discovery?: string
   sampled: SampledFacts
   localRepos: string[]
   confirmed: string[]

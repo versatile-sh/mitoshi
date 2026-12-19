@@ -112,10 +112,20 @@ describe('integrationCards', () => {
       status: 'Webhook',
       line: '1 repository, 6 billed calls/h',
     })
-    const polled = { ...doc, sources: [{ ...source, source: 'polling' as const }] }
-    expect(card(polled, 'sources')).toMatchObject({ tone: 'neutral', status: 'Polling' })
-    const mixed = { ...doc, sources: [source, { ...source, repo: 'o/q', source: 'polling' as const }] }
-    expect(card(mixed, 'sources')).toMatchObject({ tone: 'info', status: 'Mixed' })
+    const idle = { ...doc, sources: [{ ...source, source: 'polling' as const, state: 'idle' as const }] }
+    expect(card(idle, 'sources')).toMatchObject({ tone: 'neutral', status: '1 idle' })
+    const mixed = {
+      ...doc,
+      sources: [
+        { ...source, source: 'polling' as const, state: 'active' as const },
+        { ...source, repo: 'o/q', source: 'polling' as const, state: 'idle' as const },
+        { ...source, repo: 'o/p', source: 'polling' as const, state: 'no-actions' as const },
+      ],
+    }
+    expect(card(mixed, 'sources')).toMatchObject({
+      tone: 'info',
+      status: '1 active · 1 idle · 1 without Actions',
+    })
     const low = { ...doc, sources: [{ ...source, rateLimitLow: true }] }
     expect(card(low, 'sources')).toMatchObject({ tone: 'warn', status: 'Rate limit low' })
     expect(card({ ...doc, sources: [] }, 'sources')).toMatchObject({ status: 'No repositories' })
