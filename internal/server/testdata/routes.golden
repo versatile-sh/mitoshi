@@ -14,6 +14,7 @@ GET /api/logs
 GET /api/findings
 GET /api/stats
 GET /api/queue
+GET /api/cost
 GET /api/tests
 GET /api/flaky
 GET /api/flaky/history
@@ -33,6 +34,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -67,6 +70,7 @@ GET /api/logs
 GET /api/findings
 GET /api/stats
 GET /api/queue
+GET /api/cost
 GET /api/tests
 GET /api/flaky
 GET /api/flaky/history
@@ -86,6 +90,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -138,6 +144,7 @@ GET /api/logs
 GET /api/findings
 GET /api/stats
 GET /api/queue
+GET /api/cost
 GET /api/tests
 GET /api/flaky
 GET /api/flaky/history
@@ -157,6 +164,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -210,6 +219,7 @@ GET /api/logs
 GET /api/findings
 GET /api/stats
 GET /api/queue
+GET /api/cost
 GET /api/tests
 GET /api/flaky
 GET /api/flaky/history
@@ -229,6 +239,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -283,6 +295,7 @@ GET /api/logs
 GET /api/findings
 GET /api/stats
 GET /api/queue
+GET /api/cost
 GET /api/tests
 GET /api/flaky
 GET /api/flaky/history
@@ -302,6 +315,8 @@ GET /api/settings/versions
 POST /api/settings/rollback
 POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
+GET /api/settings/cost
+PUT /api/settings/cost
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup

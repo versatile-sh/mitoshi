@@ -33,23 +33,6 @@ type runTests struct {
 	Tests model.RunTests
 }
 
-func (s *Handlers) readableRepos(w http.ResponseWriter, r *http.Request, org string) ([]string, bool) {
-	if one := r.URL.Query().Get("repo"); one != "" {
-		if !s.CanDo(r, one, rbac.ActionReadRuns) {
-			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-			return nil, false
-		}
-		return []string{one}, true
-	}
-	var repos []string
-	for _, repo := range s.ConfigReposIn(org) {
-		if s.CanDo(r, repo, rbac.ActionReadRuns) {
-			repos = append(repos, repo)
-		}
-	}
-	return repos, true
-}
-
 type testScan struct {
 	runs       []runTests
 	considered int
@@ -85,7 +68,7 @@ func (s *Handlers) scanRequest(w http.ResponseWriter, r *http.Request) (testScan
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return testScan{}, false
 	}
-	repos, ok := s.readableRepos(w, r, org)
+	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
 	if !ok {
 		return testScan{}, false
 	}

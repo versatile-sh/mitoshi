@@ -336,6 +336,7 @@ func (s *Server) newAPI() *api.Handlers {
 		OIDCEnabled:   s.opt.OIDC != nil,
 		IngestToken:   s.opt.IngestToken,
 		AI:            s.opt.AI,
+		Prices:        s.settingsH.CostPrices,
 	}
 	if id := s.deps.Identity; id != nil {
 		cfg.Identity = func(ctx context.Context, repo string) (string, *int) {

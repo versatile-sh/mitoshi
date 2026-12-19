@@ -98,7 +98,7 @@ func (s *Handlers) QuarantineList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	repos, ok := s.readableRepos(w, r, org)
+	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}

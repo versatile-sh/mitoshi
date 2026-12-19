@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -50,6 +51,7 @@ type deps struct {
 	Identity      func(ctx context.Context, repo string) (name string, remaining *int)
 	Logs          *logs.Service
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
+	Prices        func(ctx context.Context) (cost.Prices, int, error)
 }
 
 type opt struct {
@@ -89,6 +91,7 @@ type Config struct {
 	Identity      func(ctx context.Context, repo string) (name string, remaining *int)
 	Logs          *logs.Service
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
+	Prices        func(ctx context.Context) (cost.Prices, int, error)
 	Mode          string
 	OptRepos      []string
 	Actions       *config.Config
@@ -123,6 +126,7 @@ func New(cfg Config) *Handlers {
 			Hub: cfg.Hub, Store: cfg.Store, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
 			ExtraRepos: cfg.ExtraRepos, PRs: cfg.PRs, Workflows: cfg.Workflows, RateRemaining: cfg.RateRemaining,
 			Export: cfg.Export, GitHub: cfg.GitHub, Identity: cfg.Identity, Logs: cfg.Logs, StoreLater: cfg.StoreLater,
+			Prices: cfg.Prices,
 		},
 		opt: opt{
 			Mode: cfg.Mode, Repos: cfg.OptRepos, Actions: cfg.Actions, Auth: cfg.Auth, Retention: cfg.Retention,
@@ -155,6 +159,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/findings", s.Findings)
 	mux.HandleFunc("GET /api/stats", s.Stats)
 	mux.HandleFunc("GET /api/queue", s.Queue)
+	mux.HandleFunc("GET /api/cost", s.Cost)
 	mux.HandleFunc("GET /api/tests", s.Tests)
 	mux.HandleFunc("GET /api/flaky", s.Flaky)
 	mux.HandleFunc("GET /api/flaky/history", s.FlakyHistory)

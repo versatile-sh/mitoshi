@@ -13,6 +13,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/queue"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 // Queue serves queue wait per runner label and repository, and saturation over the selected time range.
@@ -28,7 +29,7 @@ func (s *Handlers) Queue(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	repos, ok := s.readableRepos(w, r, org)
+	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
 	if !ok {
 		return
 	}
