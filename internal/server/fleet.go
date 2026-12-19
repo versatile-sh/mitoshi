@@ -30,6 +30,9 @@ type fleet struct {
 	started map[string]context.CancelFunc
 	ctx     context.Context
 	wg      sync.WaitGroup
+
+	perHour    int
+	fast, slow time.Duration
 }
 
 func newFleet(base Hub, baseRepos []string, mk func(repo string) pollerHub) *fleet {
@@ -55,6 +58,7 @@ func (f *fleet) Add(repo string) bool {
 	f.known[repo] = struct{}{}
 	f.extra[repo] = f.mk(repo)
 	f.startLocked(repo)
+	f.applyLocked()
 	return true
 }
 
@@ -72,6 +76,7 @@ func (f *fleet) Remove(repo string) bool {
 	}
 	delete(f.extra, repo)
 	delete(f.known, repo)
+	f.applyLocked()
 	return true
 }
 
@@ -107,14 +112,48 @@ func (f *fleet) Run(ctx context.Context) {
 	f.mu.Unlock()
 }
 
+// SetIntervals changes the base poll intervals of every followed repository; zero keeps the current value.
 func (f *fleet) SetIntervals(fast, slow time.Duration) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	for _, h := range f.extra {
-		if si, ok := h.(interface {
+	if fast > 0 {
+		f.fast = fast
+	}
+	if slow > 0 {
+		f.slow = slow
+	}
+	f.applyLocked()
+}
+
+func (f *fleet) setBudget(perHour int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.perHour = perHour
+	f.applyLocked()
+}
+
+func (f *fleet) applyLocked() {
+	if f.fast <= 0 && f.slow <= 0 {
+		return
+	}
+	remote := 0
+	for repo := range f.extra {
+		if !isLocalRepo(repo) {
+			remote++
+		}
+	}
+	rfast, rslow := budgetIntervals(remote, f.perHour, f.fast, f.slow)
+	for repo, h := range f.extra {
+		si, ok := h.(interface {
 			SetIntervals(fast, slow time.Duration)
-		}); ok {
-			si.SetIntervals(fast, slow)
+		})
+		if !ok {
+			continue
+		}
+		if isLocalRepo(repo) {
+			si.SetIntervals(f.fast, f.slow)
+		} else {
+			si.SetIntervals(rfast, rslow)
 		}
 	}
 }

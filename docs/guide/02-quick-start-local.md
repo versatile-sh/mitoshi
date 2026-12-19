@@ -36,6 +36,21 @@ To stop sharing the quota of your personal token, run `mitoshi app create` once:
 
 `--repo` repeats and follows several repositories. `--open` opens the browser. The server listens on `127.0.0.1:7788` only.
 
+### Which repositories show up
+
+With a GitHub token, `serve` follows every repository the token can see (owned, collaborator or organization member), besides the ones you pin with `--repo`. Archived and disabled repositories are skipped. A repository you lose access to leaves the list within about five minutes.
+
+| Flag | Effect |
+|---|---|
+| `--discover=false` | Follow only `--repo` (and local runs) |
+| `--org acme` | Discover only repositories owned by `acme`; repeatable |
+| `--max-repos 100` | Cap on discovered repositories, most recently pushed first. `--repo` pins are never counted or dropped. A warning in the log says when the cap cuts the list |
+| `--api-budget 3000` | REST requests per hour the discovered repositories may use |
+
+Discovery lists `GET /user/repos?affiliation=owner,collaborator,organization_member&sort=pushed&per_page=100` (paged; the answer is cached for 5 minutes and re-checked every minute). GitHub does not say in that list whether Actions is enabled, so a repository without Actions simply shows no runs.
+
+Polling cost stays bounded. Each discovered repository has its own poller with the usual fast (runs in progress) and slow (idle) intervals, ETag requests and webhook promotion to active. The budget stretches the intervals so that `n` discovered repositories poll at most `--api-budget` requests an hour: idle repositories wait `n x 3600 / budget` seconds (about 2 minutes for 100 repositories at 3000 an hour), running ones a tenth of that (about 12 seconds), never faster than `--fast` and `--slow`. Pinned repositories keep your own intervals and are not part of the budget. The team server is unchanged: it follows the `repos` allowlist and checks each user's own GitHub permission on every read.
+
 To open one run directly:
 
 ```sh
