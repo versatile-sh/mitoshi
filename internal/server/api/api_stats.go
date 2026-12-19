@@ -29,11 +29,11 @@ func (s *Handlers) RefOf(repo string, rs model.RunSummary) string {
 	return model.RefClass(rs.Event, rs.Branch, s.deps.Branches.Get(repo))
 }
 
-func (s *Handlers) statsTargets(repos []string, since, until time.Time, ref, workflow string) (refs []scanRef, truncated bool) {
+func (s *Handlers) statsTargets(repos []string, since, until time.Time, ref, workflow string, openToo bool) (refs []scanRef, truncated bool) {
 	for _, repo := range repos {
 		var picked []model.RunSummary
 		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
-			if rs.Status != model.StatusCompleted || (workflow != "" && !strings.EqualFold(rs.Workflow, workflow)) {
+			if (!openToo && rs.Status != model.StatusCompleted) || (workflow != "" && !strings.EqualFold(rs.Workflow, workflow)) {
 				continue
 			}
 			if ref != "" && s.RefOf(repo, rs) != ref {
@@ -73,21 +73,11 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
 		return
 	}
-	var repos []string
-	if one := q.Get("repo"); one != "" {
-		if !s.CanDo(r, one, rbac.ActionReadRuns) {
-			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-			return
-		}
-		repos = []string{one}
-	} else {
-		for _, repo := range s.ConfigReposIn(org) {
-			if s.CanDo(r, repo, rbac.ActionReadRuns) {
-				repos = append(repos, repo)
-			}
-		}
+	repos, ok := s.readableRepos(w, r, org)
+	if !ok {
+		return
 	}
-	refs, truncated := s.statsTargets(repos, since, until, ref, workflow)
+	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	views, failed := s.analysedRuns(actx, refs)
@@ -98,6 +88,23 @@ func (s *Handlers) Stats(w http.ResponseWriter, r *http.Request) {
 	rep := BuildStats(views, prices)
 	rep.Coverage = model.StatsCoverage{RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated}
 	httpx.WriteJSON(w, http.StatusOK, rep)
+}
+
+func (s *Handlers) readableRepos(w http.ResponseWriter, r *http.Request, org string) ([]string, bool) {
+	if one := r.URL.Query().Get("repo"); one != "" {
+		if !s.CanDo(r, one, rbac.ActionReadRuns) {
+			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+			return nil, false
+		}
+		return []string{one}, true
+	}
+	var repos []string
+	for _, repo := range s.ConfigReposIn(org) {
+		if s.CanDo(r, repo, rbac.ActionReadRuns) {
+			repos = append(repos, repo)
+		}
+	}
+	return repos, true
 }
 
 type jobAcc struct {

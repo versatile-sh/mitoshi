@@ -89,7 +89,7 @@ func (s *Handlers) scanRequest(w http.ResponseWriter, r *http.Request) (testScan
 	if !ok {
 		return testScan{}, false
 	}
-	refs, truncated := s.statsTargets(repos, since, until, ref, workflow)
+	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
 	if len(refs) > testsRunsTotal {
 		refs, truncated = refs[:testsRunsTotal], true
 	}
