@@ -23,16 +23,16 @@ const lastAt = (r: RepoCardData): number => (r.last_run ? Date.parse(r.last_run.
 const busy = (r: RepoCardData): number => r.running + r.queued
 const neverRan = (r: RepoCardData): boolean => !r.last_run && r.sparkline.length === 0
 
-/** Repositories worth a card on the home: worst health first, then the busiest and most recent; repositories that never ran come last. */
+/** Repositories worth a card on the home: worst health first, then the most recent run; repositories that never ran come last. */
 export const homeHealth = (repos: readonly RepoCardData[], limit = HOME_HEALTH_LIMIT): RepoCardData[] =>
   repos
     .toSorted(
       (a, b) =>
         Number(neverRan(a)) - Number(neverRan(b)) ||
         rank[a.health] - rank[b.health] ||
+        lastAt(b) - lastAt(a) ||
         busy(b) - busy(a) ||
         b.failed_24h - a.failed_24h ||
-        lastAt(b) - lastAt(a) ||
         a.repo.localeCompare(b.repo),
     )
     .slice(0, limit)
