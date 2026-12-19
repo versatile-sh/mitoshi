@@ -165,32 +165,11 @@
   gap: var(--space-2);
   margin: var(--space-2) 0 0;
 }
-.fix-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
 .fix-note {
   min-inline-size: 0;
   color: var(--muted);
   font-size: var(--text-meta);
   text-wrap: pretty;
-}
-.fix-code {
-  max-block-size: 18rem;
-  margin: 0;
-  overflow: auto;
-  padding: var(--space-3);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--sunken);
-  font-family: var(--font-mono);
-  font-size: var(--text-meta);
-  line-height: 1.5;
-  tab-size: 2;
-  white-space: pre;
 }
 .insights-bars {
   display: grid;
@@ -256,7 +235,4 @@
 .insight-where {
   margin: 0;
   font-size: var(--text-meta);
-}
-.insight-todo .fix-code {
-  background: var(--raised);
 }

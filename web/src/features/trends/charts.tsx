@@ -263,6 +263,7 @@ const LineMarks = ({ s, points }: { s: Series; points: (Point | null)[] }) => {
   const marks = s.previous ? [] : filled.length <= SPARSE_POINTS ? filled : lone
   return (
     <g className={`tc-line-group tone-${s.tone}${s.previous ? ' is-previous' : ''}`}>
+      {path && s.previous ? <path className="tc-line tc-outline" d={path} /> : null}
       {path ? <path className={`tc-line${s.dashed ? ' is-dashed' : ''}`} d={path} /> : null}
       {marks.map((p) => (
         <circle key={`${p.x}`} className="tc-dot" cx={p.x} cy={p.y} r={4} />

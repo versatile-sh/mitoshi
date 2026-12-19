@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useElementSize } from '../../lib/chart/useElementSize'
 import { bytes, clock, pct } from '../../lib/format'
 import type { Sample, StepView } from '../../model/types'
@@ -22,6 +22,7 @@ export const Footprint = ({
   steps: StepView[]
   hasSampler: boolean
 }) => {
+  const id = useId()
   const [hover, setHover] = useState<number | null>(null)
   const [box, figureRef] = useElementSize()
   const W = box.w > 0 ? Math.max(MIN_W, box.w) : FALLBACK_W
@@ -79,6 +80,14 @@ export const Footprint = ({
         onPointerMove={onMove}
         onPointerLeave={() => setHover(null)}
       >
+        <defs>
+          {(['mem', 'cpu'] as const).map((key) => (
+            <linearGradient key={key} id={`${id}-${key}-fill`} className={`fp-${key}`} x2="0" y2="1">
+              <stop stopColor="currentColor" stopOpacity=".42" />
+              <stop offset="1" stopColor="currentColor" stopOpacity=".02" />
+            </linearGradient>
+          ))}
+        </defs>
         {bands.map((b, i) => (
           <rect
             key={b.s.number}
@@ -97,12 +106,18 @@ export const Footprint = ({
             </text>
           </g>
         ))}
-        <line x1={PAD.l} x2={W - PAD.r} y1={Y(90)} y2={Y(90)} className="fp-limit" />
-        <path d={area('mem')} className="fp-mem-area" />
-        <path d={area('cpu')} className="fp-cpu-area" />
-        <path d={line('mem')} className="fp-mem" />
-        <path d={line('cpu')} className="fp-cpu" />
-        <path d={line('io')} className="fp-io" />
+        <path d={area('mem')} fill={`url(#${id}-mem-fill)`} />
+        <path d={area('cpu')} fill={`url(#${id}-cpu-fill)`} />
+        <g className="fp-line fp-limit">
+          <line id={`${id}-limit`} x1={PAD.l} x2={W - PAD.r} y1={Y(90)} y2={Y(90)} />
+          <use href={`#${id}-limit`} />
+        </g>
+        {(['mem', 'cpu', 'io'] as const).map((key) => (
+          <g key={key} className={`fp-line fp-${key}`}>
+            <path id={`${id}-${key}`} d={line(key)} />
+            <use href={`#${id}-${key}`} />
+          </g>
+        ))}
         <text x={PAD.l} y={H - 4} className="fp-tick">
           {clock(samples[0]?.t ?? '')}
         </text>

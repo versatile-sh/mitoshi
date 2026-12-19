@@ -2,6 +2,7 @@ import { href, runHref } from '../app/route'
 import { clock, duration, signedDuration, usd } from '../lib/format'
 import {
   Badge,
+  CodeBlock,
   Delta,
   Empty,
   Icon,
@@ -14,7 +15,6 @@ import {
   Trendline,
   type Tone,
 } from '../ui'
-import { CodeBlock } from '../features/local/CodeBlock'
 import { FailureCard } from '../features/diagnosis/FailureCard'
 import '../features/diagnosis/diagnosis.css'
 import { groupByDetector } from '../features/insights/derive'

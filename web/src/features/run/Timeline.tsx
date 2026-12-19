@@ -82,6 +82,7 @@ const JobTrack = ({
   const cls = [
     'bar',
     running ? 'is-running' : '',
+    job.conclusion === 'success' ? 'is-success' : '',
     isFailedConclusion(job.conclusion) ? 'is-failed' : '',
     job.conclusion === 'cancelled' ? 'is-cancelled' : '',
     row.critical ? 'is-critical' : '',
@@ -214,6 +215,7 @@ const JobRowView = ({ entry, p }: { entry: JobEntry; p: RowsProps }) => {
     'tl-row',
     picked ? 'is-selected' : '',
     row.kind === 'ran' ? '' : 'is-idle',
+    row.kind === 'waiting' ? 'is-waiting' : '',
     entry.nested ? 'is-nested' : '',
     row.critical ? 'is-critical' : '',
     isFailedConclusion(job.conclusion) ? 'is-failed' : '',

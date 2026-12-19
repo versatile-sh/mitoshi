@@ -23,12 +23,12 @@ export const SeverityBadge = ({ severity }: { severity: Severity }) => (
   <Badge tone={severityTone[severity]}>{severity}</Badge>
 )
 
-type StatusLook = { icon: IconName | 'spin'; tone: Tone; label: string }
+type StatusLook = { icon: IconName | 'spin'; tone: Tone | 'queued'; label: string }
 
 export const statusLook = (status: Status, conclusion?: Conclusion): StatusLook => {
   if (status === 'in_progress') return { icon: 'spin', tone: 'accent', label: 'Running' }
   if (status !== 'completed')
-    return { icon: 'clock', tone: 'neutral', label: status === 'pending' ? 'Pending' : 'Queued' }
+    return { icon: 'clock', tone: 'queued', label: status === 'pending' ? 'Pending' : 'Queued' }
   switch (conclusion) {
     case 'success':
       return { icon: 'check', tone: 'ok', label: 'Succeeded' }

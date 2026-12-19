@@ -220,9 +220,6 @@
   font-size: var(--text-label);
   text-align: start;
   cursor: pointer;
-  transition:
-    background-color var(--duration-fast) var(--ease-settle),
-    border-color var(--duration-fast) var(--ease-settle);
 }
 .as-starter:hover {
   border-color: var(--accent-line);

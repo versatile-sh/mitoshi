@@ -1,5 +1,5 @@
 import type { Finding } from '../../model/types'
-import { Badge, CopyButton, Tip } from '../../ui'
+import { Badge, CodeBlock, Tip } from '../../ui'
 import { detailsOf } from '../run/insight'
 import { CONFIDENCE_MEANING, type Fix } from './explain'
 import './insights.css'
@@ -8,13 +8,8 @@ import './insights.css'
 export const FixBlock = ({ fix }: { fix: Fix }) => {
   return (
     <figure className="fix">
-      <figcaption className="fix-head">
-        <span className="fix-note">{fix.note}</span>
-        <CopyButton text={fix.code} subject="the snippet" />
-      </figcaption>
-      <pre className="fix-code" tabIndex={0} aria-label={`${fix.lang} snippet`}>
-        <code>{fix.code}</code>
-      </pre>
+      <figcaption className="fix-note">{fix.note}</figcaption>
+      <CodeBlock code={fix.code} label={`${fix.lang} snippet`} />
     </figure>
   )
 }

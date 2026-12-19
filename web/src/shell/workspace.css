@@ -11,8 +11,8 @@
   cursor: pointer;
 }
 .nav-more:hover {
-  background: var(--sunken);
-  color: var(--fg);
+  background: var(--wash);
+  color: var(--brand);
 }
 
 .fav-mark {

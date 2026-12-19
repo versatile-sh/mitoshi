@@ -30,15 +30,16 @@
   max-inline-size: 100%;
   block-size: var(--control-height);
   padding-inline: var(--space-2);
-  border: 1px solid var(--line-strong);
+  border: 1px solid currentColor;
   border-radius: var(--radius-key);
   background: var(--accent-soft);
-  color: var(--fg);
+  color: var(--accent);
   font-size: var(--text-meta);
   cursor: pointer;
 }
 .logs-term.is-neg {
   background: var(--danger-soft);
+  color: var(--failure);
 }
 .logs-term .mono {
   overflow: hidden;
@@ -62,15 +63,14 @@
   fill: var(--accent-line);
 }
 .lh-err {
-  fill: var(--danger);
+  fill: var(--failure);
 }
 .lh-zero {
   fill: var(--muted);
-  opacity: 0.6;
 }
 .lh-col.is-hover .lh-ok,
 .lh-col.is-hover .lh-err {
-  fill-opacity: 0.75;
+  stroke: var(--fg);
 }
 .lh-bars {
   animation: chart-rise var(--duration-settle) var(--ease-settle) both;
@@ -99,7 +99,7 @@
   background: var(--accent-line);
 }
 .lh-swatch.is-err {
-  background: var(--danger);
+  background: var(--failure);
 }
 
 .logs-root {
@@ -225,7 +225,7 @@
 }
 .logs-facet-item.is-on {
   background: var(--accent-soft);
-  color: var(--fg);
+  color: var(--accent);
   font-weight: 600;
 }
 .logs-facet-more {
@@ -264,7 +264,7 @@
   border-block-end: 0;
 }
 .lg-row[data-level='error'] .lg-text {
-  color: var(--danger);
+  color: var(--failure);
 }
 .lg-head {
   display: grid;
@@ -281,9 +281,11 @@
   text-align: start;
   cursor: pointer;
 }
-.lg-head:hover,
+.lg-head:hover {
+  background: var(--wash);
+}
 .lg-row.is-open .lg-head {
-  background: var(--sunken);
+  background: var(--mist);
 }
 .lg-head:focus-visible {
   outline-offset: -2px;
@@ -369,7 +371,7 @@
 .logs-example {
   min-block-size: var(--control-height);
   padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius-key);
   background: var(--canvas);
   color: var(--fg);
@@ -378,6 +380,7 @@
 }
 .logs-example:hover {
   border-color: var(--accent-line);
+  color: var(--accent);
 }
 .logs-coverage {
   font-size: var(--text-meta);

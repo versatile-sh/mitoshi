@@ -29,6 +29,7 @@
   cursor: pointer;
 }
 .su-head:hover .su-title {
+  color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
@@ -57,8 +58,8 @@
   font-weight: 700;
 }
 .su-step.is-open .su-mark {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--accent-fill);
+  color: var(--accent-on-fill);
 }
 .su-step.is-done .su-mark {
   background: var(--ok-soft);
@@ -168,4 +169,24 @@
     grid-template-columns: 1fr;
     gap: 0;
   }
+}
+.su-ai {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--line);
+}
+.su-ai-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--accent);
+}
+.su-ai-title {
+  margin: 0;
+  color: var(--fg);
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 600;
 }

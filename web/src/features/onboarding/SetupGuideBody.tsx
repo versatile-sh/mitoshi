@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { go } from '../../app/navigate'
 import { Button, Cell, Icon, Meter } from '../../ui'
+import { AiSetup } from './AiSetup'
 import { StepBody } from './StepBodies'
 import { dismissSetup } from './setupState'
 import { firstOpen, progressOf, type StepId } from './steps'
@@ -82,6 +83,7 @@ export const SetupGuideBody = () => {
       }
     >
       <div className="su">
+        <AiSetup />
         <Meter value={(100 * done) / total} label={`Setup progress, ${done} of ${total} steps`} tone="ok" />
         <ol className="su-steps">
           {steps.map((s, i) => (

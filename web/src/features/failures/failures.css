@@ -23,7 +23,6 @@
   border: 1px solid var(--line);
   border-radius: var(--radius-key);
   font-size: var(--text-label);
-  transition: background-color var(--duration-fast) var(--ease-settle);
 }
 .failures-cause:hover {
   background: var(--sunken);

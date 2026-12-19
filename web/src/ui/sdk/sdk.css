@@ -31,20 +31,17 @@
   overflow: hidden;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-bubble);
-  border-end-start-radius: var(--radius-tail);
   background: var(--raised);
   color: var(--fg);
   box-shadow: var(--shadow-pop);
   outline: 0;
   transition:
     opacity var(--duration-fast) var(--ease-settle),
-    translate var(--duration-settle) var(--ease-settle),
-    scale var(--duration-settle) var(--ease-settle);
+    transform var(--duration-settle) var(--ease-settle);
 }
 [data-slot='dialog-content']:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
-  translate: 0 var(--space-2);
-  scale: 0.98;
+  transform: translateY(var(--space-2)) scale(0.98);
 }
 [data-slot='dialog-content'][data-size='lg'] {
   inline-size: min(72rem, calc(100% - var(--space-6)));
@@ -104,8 +101,7 @@
       [data-ending-style]
     ) {
     opacity: 1;
-    translate: 0 100%;
-    scale: 1;
+    transform: translateY(100%);
   }
   [data-slot='dialog-content'][data-size]:not([data-variant='palette']) [data-slot='sheet-body'] {
     padding-block-end: max(var(--space-4), env(safe-area-inset-bottom));
@@ -150,32 +146,32 @@
 }
 [data-slot='drawer-content'] {
   transition:
-    translate var(--duration-settle) var(--ease-settle),
+    transform var(--duration-settle) var(--ease-settle),
     opacity var(--duration-settle) var(--ease-settle);
 }
 [data-slot='drawer-content'][data-ending-style] {
-  translate: -100% 0;
+  transform: translateX(-100%);
   opacity: 0;
 }
 [data-slot='drawer-content'][data-edge='end'][data-ending-style] {
-  translate: 100% 0;
+  transform: translateX(100%);
 }
 @starting-style {
   [data-slot='drawer-content'] {
-    translate: -100% 0;
+    transform: translateX(-100%);
     opacity: 0;
   }
   [data-slot='drawer-content'][data-edge='end'] {
-    translate: 100% 0;
+    transform: translateX(100%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-slot='drawer-content'][data-ending-style] {
-    translate: none;
+    transform: none;
   }
   @starting-style {
     [data-slot='drawer-content'] {
-      translate: none;
+      transform: none;
     }
   }
 }
@@ -191,7 +187,6 @@
   overflow: auto;
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-bubble);
-  border-start-start-radius: var(--radius-tail);
   background: var(--raised);
   color: var(--fg);
   box-shadow: var(--shadow-pop);
@@ -199,15 +194,13 @@
   transform-origin: var(--transform-origin, top left);
   transition:
     opacity var(--duration-out) var(--ease-settle),
-    translate var(--duration-out) var(--ease-settle),
-    scale var(--duration-out) var(--ease-settle);
+    transform var(--duration-out) var(--ease-settle);
 }
 [data-slot='popover-content']:is([data-starting-style], [data-ending-style]),
 [data-slot='combobox-content']:is([data-starting-style], [data-ending-style]),
 [data-slot='menu-content']:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
-  translate: 0 calc(var(--space-1) * -1);
-  scale: 0.98;
+  transform: translateY(calc(var(--space-1) * -1)) scale(0.98);
 }
 [data-slot='popover-content'] {
   inline-size: max(var(--anchor-width, 0px), 16rem);
@@ -299,7 +292,6 @@
   white-space: nowrap;
   cursor: pointer;
   outline: 0;
-  transition: background-color var(--duration-fast) var(--ease-settle);
 }
 [data-slot='combobox-item'] {
   font-family: var(--font-mono);
@@ -307,10 +299,7 @@
 [data-slot='combobox-item'][data-highlighted],
 [data-slot='listbox-item'][data-highlighted],
 [data-slot='command-item'][data-highlighted] {
-  background: var(--sunken);
-  color: var(--fg);
-}
-[data-slot='combobox-item'][data-highlighted] {
+  background: var(--accent-soft);
   color: var(--accent);
 }
 [data-slot='listbox-item'][data-keyboard-focus]:focus-visible {
@@ -468,7 +457,7 @@
     [data-starting-style],
     [data-ending-style]
   ) {
-  translate: 0 var(--space-1);
+  transform: translateY(var(--space-1)) scale(0.98);
 }
 [data-slot='popover-content'][data-variant='palette'] [data-slot='command'] {
   display: flex;
@@ -494,8 +483,7 @@
   --sheet-backdrop: var(--scrim);
 }
 [data-slot='popover-content'][data-presentation='sheet']:is([data-starting-style], [data-ending-style]) {
-  translate: none;
-  scale: none;
+  transform: none;
 }
 [data-variant='palette'] .search-field:has(input[data-keyboard-focus]:focus-visible) {
   outline: 0;
