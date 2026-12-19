@@ -3,7 +3,7 @@ import app from '../app/App.tsx?raw'
 import repoHeader from '../features/scope/RepoHeader.tsx?raw'
 import shell from './Shell.tsx?raw'
 import refreshControl from './RefreshControl.tsx?raw'
-import refresh from './refresh.ts?raw'
+import refresh from '../app/refresh.ts?raw'
 import shellTop from './ShellTop.tsx?raw'
 
 describe('what the frame subscribes to', () => {

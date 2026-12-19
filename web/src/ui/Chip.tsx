@@ -2,15 +2,27 @@ import type { ReactNode } from 'react'
 import { Badge } from './Badge'
 import { Icon, type IconName } from './Icon'
 
-export type ChipProps = { icon?: IconName; children: ReactNode }
+type ChipBase = { icon?: IconName; children: ReactNode }
 
-/** A short monospace reference such as a branch or a commit; it truncates instead of growing. */
-export const Chip = ({ icon, children }: ChipProps) => (
-  <span className="chip">
-    {icon ? <Icon name={icon} size={12} /> : null}
-    {children}
-  </span>
-)
+export type ChipProps = ChipBase &
+  ({ onRemove?: undefined; removeLabel?: undefined } | { onRemove: () => void; removeLabel: string })
+
+/** A short monospace reference such as a branch or a commit; it truncates instead of growing. With `onRemove` it becomes a pill with a remove button named by `removeLabel`. */
+export const Chip = ({ icon, children, onRemove, removeLabel }: ChipProps) =>
+  onRemove ? (
+    <span className="chip is-removable">
+      {icon ? <Icon name={icon} size={12} /> : null}
+      <span className="chip-text truncate">{children}</span>
+      <button type="button" className="chip-x" aria-label={removeLabel} onClick={onRemove}>
+        <Icon name="x" size={12} />
+      </button>
+    </span>
+  ) : (
+    <span className="chip">
+      {icon ? <Icon name={icon} size={12} /> : null}
+      {children}
+    </span>
+  )
 
 export type ChipListProps = { values: string[]; empty?: ReactNode }
 

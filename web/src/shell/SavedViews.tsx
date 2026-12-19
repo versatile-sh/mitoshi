@@ -14,7 +14,7 @@ import {
   type SavedView,
 } from '../features/views/savedViews'
 import { useClipboard } from '../lib/clipboard'
-import { Button, Icon, Popover } from '../ui'
+import { Button, Empty, Icon, ListOption, Popover, TextField } from '../ui'
 
 const linkOf = (view: SavedView, keys: readonly VarKey[]): string => {
   const url = new URL(location.href)
@@ -45,24 +45,21 @@ const Panel = ({ keys, close }: { keys: readonly VarKey[]; close: () => void }) 
   return (
     <div className="range-panel">
       {views.length === 0 ? (
-        <p className="views-empty">No saved view yet. Save the filters and range you have set.</p>
+        <Empty size="inline" title="No saved view yet. Save the filters and range you have set." />
       ) : (
         <ul className="views-list" aria-label="Saved views">
           {views.map((v) => (
             <li key={v.name} className="views-row">
-              <button
-                type="button"
-                className="views-apply"
+              <ListOption
+                title={v.name}
+                detail={viewDetail(v)}
                 onClick={() => {
                   replaceSearch((q) => applyView(q, v, keys))
                   close()
                 }}
               >
-                <span className="views-name" title={v.name}>
-                  {v.name}
-                </span>
-                <span className="views-detail">{viewDetail(v)}</span>
-              </button>
+                {v.name}
+              </ListOption>
               <Button
                 variant="ghost"
                 icon="link"
@@ -81,26 +78,16 @@ const Panel = ({ keys, close }: { keys: readonly VarKey[]; close: () => void }) 
       )}
       <form className="range-custom" onSubmit={save}>
         <p className="range-title">Save current view</p>
-        <label className="range-field">
-          <span>Name</span>
-          <input
-            type="text"
-            value={name}
-            maxLength={MAX_NAME}
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={problem !== null}
-            onChange={(e) => {
-              setName(e.target.value)
-              setProblem(null)
-            }}
-          />
-        </label>
-        {problem ? (
-          <p className="range-error" role="alert">
-            {problem}
-          </p>
-        ) : null}
+        <TextField
+          label="Name"
+          value={name}
+          maxLength={MAX_NAME}
+          error={problem ?? undefined}
+          onChange={(v) => {
+            setName(v)
+            setProblem(null)
+          }}
+        />
         <p className="views-note" role="status">
           {copied ? 'Link copied.' : 'A view keeps the filters and the time range.'}
         </p>

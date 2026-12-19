@@ -1,7 +1,7 @@
 import type { Ref } from 'react'
-import { Icon } from './Icon'
 import { Kbd } from './Kbd'
 import { lazyTrigger, type Gate } from './lazy'
+import { SearchFrame } from './SearchField'
 
 export type ComboOption = { value: string; label: string }
 
@@ -17,8 +17,12 @@ export type ComboboxProps = {
 
 const ComboboxStatic = ({ label, placeholder, inputRef, hint, gate }: ComboboxProps & { gate: Gate }) => (
   <div className="combo" data-slot="combo" {...gate.root}>
-    <div className="search-field combo-field" data-slot="combo-field">
-      <Icon name="search" />
+    <SearchFrame
+      as="div"
+      className="combo-field"
+      slot="combo-field"
+      trailing={hint ? <Kbd>{hint}</Kbd> : null}
+    >
       <input
         ref={inputRef}
         type="text"
@@ -30,8 +34,7 @@ const ComboboxStatic = ({ label, placeholder, inputRef, hint, gate }: ComboboxPr
         placeholder={placeholder}
         onFocus={gate.open}
       />
-      {hint ? <Kbd>{hint}</Kbd> : null}
-    </div>
+    </SearchFrame>
   </div>
 )
 

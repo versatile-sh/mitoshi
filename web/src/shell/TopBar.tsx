@@ -5,8 +5,8 @@ import { useConfig } from '../app/config'
 import { AssistantButton } from '../features/assistant/AssistantButton'
 import { HelpButton } from '../features/help/HelpButton'
 import { Breadcrumbs } from './Breadcrumbs'
+import { PaletteTrigger } from './PaletteTrigger'
 import { RefreshControl } from './RefreshControl'
-import { SearchTrigger } from './SearchTrigger'
 import { sessionOf } from './session'
 import { TimeRangePicker } from './TimeRangePicker'
 
@@ -25,7 +25,7 @@ export const TopBar = ({ menu }: { menu: boolean }) => {
       ) : null}
       <Breadcrumbs />
       <div className="topbar-tools">
-        <SearchTrigger />
+        <PaletteTrigger />
         <TimeRangePicker />
         <RefreshControl />
         {ai ? <AssistantButton /> : null}

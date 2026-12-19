@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useRunQuery } from '../api/api'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
+import { useRefreshNow } from '../app/refresh'
 import { setTimeRange } from '../app/range'
 import { go } from '../app/navigate'
 import { parseRoute, repoOf, useHash } from '../app/route'
@@ -11,11 +12,11 @@ import { openAssistant } from '../features/assistant/panel'
 import { useRepoList } from '../features/fleet/api'
 import { useOverview } from '../features/overview/api'
 import { useActiveOrg, useFavouriteRepos, useOrgs, useSwitchOrg } from '../features/workspace/org'
+import { copyText } from '../lib/clipboard'
 import { MOTION } from '../lib/motion'
 import { Palette, useLinger, Kbd } from '../ui'
 import type { KeyboardEvent } from 'react'
 import { buildItems, searchItems, type PaletteHandlers } from './palette'
-import { useRefreshNow } from './refresh'
 import { sessionOf } from './session'
 import { useViewport } from './useViewport'
 
@@ -57,7 +58,7 @@ export const CommandPalette = () => {
     switchOrg,
     toggleSidebar: () => dispatch(toggleSidebar()),
     copyAnalysis: () => {
-      if (run) void navigator.clipboard.writeText(JSON.stringify(run.analysis, null, 2))
+      if (run) void copyText(JSON.stringify(run.analysis, null, 2))
     },
     showHelp: () => dispatch(setHelp(true)),
     askAssistant: openAssistant,

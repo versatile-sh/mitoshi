@@ -1,9 +1,16 @@
 import { useState } from 'react'
+import { Icon, type IconName } from './Icon'
 
-export type AvatarProps = { name: string; github?: boolean; size?: 'sm' | 'md' }
+export type AvatarSize = 'sm' | 'md'
+
+export type AvatarProps = { size?: AvatarSize } & (
+  | { name: string; github?: boolean; icon?: undefined }
+  | { icon: IconName; name?: undefined; github?: undefined }
+)
 
 const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/
 const IMAGE_PX = 40
+const GLYPH_PX: Record<AvatarSize, number> = { sm: 12, md: 14 }
 
 const broken = new Set<string>()
 
@@ -15,9 +22,15 @@ const initials = (name: string): string => {
   return parts.map((p) => p.charAt(0).toUpperCase()).join('') || '?'
 }
 
-/** The one mark of an owner or a person: the GitHub picture when `github` is set, the initials otherwise or when it cannot load. */
-export const Avatar = ({ name, github = false, size = 'md' }: AvatarProps) => {
+/** The one mark of an owner or a person: the GitHub picture when `github` is set, the initials otherwise or when it cannot load; `icon` draws a glyph in the same tile for something that has no name. */
+export const Avatar = ({ name = '', github = false, icon, size = 'md' }: AvatarProps) => {
   const [, retry] = useState(0)
+  if (icon)
+    return (
+      <span className={`avatar avatar-${size}`} aria-hidden>
+        <Icon name={icon} size={GLYPH_PX[size]} />
+      </span>
+    )
   const image = github && LOGIN.test(name) && !broken.has(name)
   return (
     <span className={`avatar avatar-${size}`} aria-hidden>

@@ -5,7 +5,7 @@ import { setHelp, toggleTheme } from '../app/uiSlice'
 import { useLogoutMutation } from '../features/login/api'
 import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
-import { Avatar, Button, Collapse, Icon, Kbd, LinkButton, Popover, RouteLink } from '../ui'
+import { Avatar, Button, Collapse, Icon, Kbd, LinkButton, Menu, MenuItem, Popover } from '../ui'
 import { OrgSwitcher } from './OrgSwitcher'
 import { RepoSwitcher } from './RepoSwitcher'
 import { sessionOf } from './session'
@@ -62,68 +62,44 @@ const RailMenu = ({ a }: { a: Actions }) => (
     trigger={<Icon name="more" />}
   >
     {(close) => (
-      <div className="flyout" role="menu" aria-label="Menu">
-        <button
-          type="button"
-          role="menuitem"
-          className="menu-item"
-          onClick={() => {
+      <Menu label="Menu">
+        <MenuItem
+          icon={a.dark ? 'sun' : 'moon'}
+          onSelect={() => {
             close()
             a.toggleTheme()
           }}
         >
-          <Icon name={a.dark ? 'sun' : 'moon'} />
-          <span>{a.dark ? 'Light theme' : 'Dark theme'}</span>
-        </button>
-        <button
-          type="button"
-          role="menuitem"
-          className="menu-item"
-          onClick={() => {
+          {a.dark ? 'Light theme' : 'Dark theme'}
+        </MenuItem>
+        <MenuItem
+          icon="keyboard"
+          trailing={<Kbd>?</Kbd>}
+          onSelect={() => {
             close()
             a.showHelp()
           }}
         >
-          <Icon name="keyboard" />
-          <span>Keyboard shortcuts</span>
-          <Kbd>?</Kbd>
-        </button>
-        <a
-          role="menuitem"
-          className="menu-item"
-          href={DOCS}
-          target="_blank"
-          rel="noreferrer noopener"
-          onClick={close}
-        >
-          <Icon name="book" />
-          <span>Documentation</span>
-          <Icon name="external" size={12} />
-        </a>
-        <RouteLink
-          role="menuitem"
-          className={a.onSettings ? 'menu-item is-active' : 'menu-item'}
-          to={SETTINGS}
-          onNavigate={close}
-        >
-          <Icon name="sliders" />
-          <span>Settings</span>
-        </RouteLink>
+          Keyboard shortcuts
+        </MenuItem>
+        <MenuItem icon="book" href={DOCS} onSelect={close}>
+          Documentation
+        </MenuItem>
+        <MenuItem icon="sliders" to={SETTINGS} active={a.onSettings} onSelect={close}>
+          Settings
+        </MenuItem>
         {a.signOut ? (
-          <button
-            type="button"
-            role="menuitem"
-            className="menu-item"
-            onClick={() => {
+          <MenuItem
+            icon="logout"
+            onSelect={() => {
               close()
               a.signOut?.()
             }}
           >
-            <Icon name="logout" />
-            <span>Sign out</span>
-          </button>
+            Sign out
+          </MenuItem>
         ) : null}
-      </div>
+      </Menu>
     )}
   </Popover>
 )

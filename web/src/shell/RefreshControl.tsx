@@ -1,7 +1,15 @@
 import { useConfig } from '../app/config'
-import { refreshIntervals, refreshLabel, setRefresh, useRefresh, isRefresh } from '../app/refresh'
+import {
+  defaultRefresh,
+  isRefresh,
+  refreshIntervals,
+  refreshLabel,
+  setRefresh,
+  useRefresh,
+  useRefreshBusy,
+  useRefreshNow,
+} from '../app/refresh'
 import { Button, Picker, Tooltip } from '../ui'
-import { defaultRefresh, useRefreshBusy, useRefreshNow } from './refresh'
 
 export const RefreshControl = () => {
   const { mode } = useConfig()
@@ -38,7 +46,11 @@ export const RefreshControl = () => {
         onSelect={(v) => {
           if (isRefresh(v)) setRefresh(v)
         }}
-        trigger={<span className="topbar-btn-text">{refreshLabel[interval]}</span>}
+        trigger={
+          <span className="topbar-btn-text">
+            {interval === 'off' ? 'Auto off' : `Auto ${refreshLabel[interval]}`}
+          </span>
+        }
       />
     </div>
   )

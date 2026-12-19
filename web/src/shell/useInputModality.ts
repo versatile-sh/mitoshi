@@ -22,9 +22,14 @@ export const createModality = () => {
 export const useInputModality = (): void => {
   useEffect(() => {
     const modality = createModality()
-    const onKey = (e: KeyboardEvent) => modality.key(e)
+    const root = document.documentElement
+    const onKey = (e: KeyboardEvent) => {
+      modality.key(e)
+      if (modality.rings()) root.dataset['input'] = 'keyboard'
+    }
     const onPointer = () => {
       modality.pointer()
+      root.dataset['input'] = 'pointer'
       document.activeElement?.removeAttribute(MARK)
     }
     const onFocusIn = (e: FocusEvent) => {
@@ -43,6 +48,7 @@ export const useInputModality = (): void => {
       removeEventListener('focusin', onFocusIn, true)
       removeEventListener('focusout', onFocusOut, true)
       document.activeElement?.removeAttribute(MARK)
+      delete root.dataset['input']
     }
   }, [])
 }

@@ -1,6 +1,7 @@
 :root[data-density='compact'] {
   --row-height: 1.875rem;
   --control-height: 1.75rem;
+  --control-height-lg: 2.5rem;
   --pad-card: var(--space-3);
   --gutter-card: var(--space-3);
   --gutter-page: var(--space-4);

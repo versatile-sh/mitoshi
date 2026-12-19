@@ -8,9 +8,9 @@ import {
   ComboboxList,
 } from '@ui-sdk/react/combobox'
 import type { ComboboxProps, ComboOption } from '../Combobox'
-import { Icon } from '../Icon'
 import { Kbd } from '../Kbd'
 import type { OpenOnMount } from '../lazy'
+import { SearchFrame } from '../SearchField'
 import './sdk.css'
 
 export type { ComboboxProps, ComboOption }
@@ -46,8 +46,12 @@ export const Combobox = ({
           setQuery('')
         }}
       >
-        <div className="search-field combo-field" data-slot="combo-field">
-          <Icon name="search" />
+        <SearchFrame
+          as="div"
+          className="combo-field"
+          slot="combo-field"
+          trailing={hint ? <Kbd>{hint}</Kbd> : null}
+        >
           <ComboboxInput
             ref={inputRef}
             autoFocus={openOnMount}
@@ -57,8 +61,7 @@ export const Combobox = ({
             spellCheck={false}
             onFocus={() => setOpen(true)}
           />
-          {hint ? <Kbd>{hint}</Kbd> : null}
-        </div>
+        </SearchFrame>
         <ComboboxContent>
           <ComboboxEmpty>{emptyText}</ComboboxEmpty>
           <ComboboxList>

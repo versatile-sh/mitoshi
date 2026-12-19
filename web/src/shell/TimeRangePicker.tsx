@@ -8,7 +8,7 @@ import {
   useTimeRange,
   type TimeRange,
 } from '../app/range'
-import { Button, Icon, Popover } from '../ui'
+import { Button, Icon, ListOption, Popover, TextField } from '../ui'
 
 const p = (n: number): string => String(n).padStart(2, '0')
 
@@ -32,18 +32,15 @@ const Panel = ({ time, close }: { time: TimeRange; close: () => void }) => {
           const on = time.kind === 'preset' && time.preset === r
           return (
             <li key={r}>
-              <button
-                type="button"
-                className={on ? 'range-option is-active' : 'range-option'}
-                aria-pressed={on}
+              <ListOption
+                selected={on}
                 onClick={() => {
                   setTimeRange({ kind: 'preset', preset: r })
                   close()
                 }}
               >
-                <span>{rangeLabel[r]}</span>
-                {on ? <Icon name="check" size={14} /> : null}
-              </button>
+                {rangeLabel[r]}
+              </ListOption>
             </li>
           )
         })}
@@ -58,15 +55,14 @@ const Panel = ({ time, close }: { time: TimeRange; close: () => void }) => {
         }}
       >
         <p className="range-title">Custom range</p>
-        <label className="range-field">
-          <span>From</span>
-          <input type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="range-field">
-          <span>To</span>
-          <input type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
-        </label>
-        {valid ? null : <p className="range-error">The start must be before the end.</p>}
+        <TextField label="From" type="datetime-local" value={from} onChange={setFrom} />
+        <TextField
+          label="To"
+          type="datetime-local"
+          value={to}
+          onChange={setTo}
+          error={valid ? undefined : 'The start must be before the end.'}
+        />
         <Button type="submit" variant="primary" disabled={!valid}>
           Apply range
         </Button>
