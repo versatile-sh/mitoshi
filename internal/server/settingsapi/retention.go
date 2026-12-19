@@ -1,4 +1,4 @@
-package server
+package settingsapi
 
 import (
 	"net/http"
@@ -6,9 +6,10 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
-func (s *Server) handleRetention(w http.ResponseWriter, r *http.Request) {
+// Retention serves the retention policy view of the sweeper.
+func (s *Handlers) Retention(w http.ResponseWriter, r *http.Request) {
 	if s.opt.Auth != nil {
-		if _, ok := s.liveSession(r); !ok {
+		if _, ok := s.sessions.LiveSession(r); !ok {
 			httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 			return
 		}

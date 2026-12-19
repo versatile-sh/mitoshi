@@ -1,4 +1,4 @@
-package server
+package settingsapi
 
 import (
 	"context"
@@ -12,16 +12,16 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
-const ()
-
-// SettingsValidators returns the validator of every settings key, so the database accepts exactly what the file path accepts.
-func SettingsValidators(env config.Env) map[string]func(scope string, body []byte) error {
+// Validators returns the validator of every settings key, so the database accepts exactly what the file path accepts.
+func Validators(env config.Env) map[string]func(scope string, body []byte) error {
 	check := map[string]func(string, []byte) error{
-		settings.KeyBindings: ValidateBindingsDocument,
+		settings.KeyBindings: rbac.ValidateBindingsDocument,
 	}
 	for _, key := range config.SettingKeys() {
 		check[key] = func(_ string, body []byte) error { return config.ValidateSetting(key, body, env) }
@@ -38,7 +38,7 @@ type settingsDB struct {
 	versions map[string]int
 }
 
-func newSettingsDB(h SettingsHooks) *settingsDB {
+func newSettingsDB(h Hooks) *settingsDB {
 	base := h.Base
 	if base == nil {
 		base = config.Default()
@@ -84,7 +84,7 @@ func LoadSettings(ctx context.Context, st settings.Store, base *config.Config, e
 	return eff, versions, nil
 }
 
-func (c *settingsCtl) dbManaged(keys ...string) string {
+func (c *Ctl) dbManaged(keys ...string) string {
 	for _, k := range keys {
 		if c.db.managed[k] {
 			return k
@@ -130,7 +130,7 @@ func changedWith(changed []string, prefixes ...string) bool {
 	})
 }
 
-func (c *settingsCtl) commitDB(ctx context.Context, next *config.Config, res *applyResult, repos []string, actor string, audit func(res applyResult) error) {
+func (c *Ctl) commitDB(ctx context.Context, next *config.Config, res *applyResult, repos []string, actor string, audit func(res applyResult) error) {
 	db := c.db
 	var writes []settings.Write
 	if changedWith(res.changed, "detectors.", "general.history_runs") {
@@ -170,7 +170,7 @@ func (c *settingsCtl) commitDB(ctx context.Context, next *config.Config, res *ap
 	if audit != nil {
 		writes[0].Record = func(_, _ settings.Record) error {
 			if err := audit(*res); err != nil {
-				return errAuditFailed
+				return guard.ErrAuditFailed
 			}
 			res.audited = true
 			return nil
@@ -178,7 +178,7 @@ func (c *settingsCtl) commitDB(ctx context.Context, next *config.Config, res *ap
 	}
 	recs, err := db.store.PutAll(ctx, writes)
 	switch {
-	case errors.Is(err, errAuditFailed):
+	case errors.Is(err, guard.ErrAuditFailed):
 		res.status, res.detail, res.auditFailed = http.StatusInternalServerError, "the change could not be recorded in the audit log", true
 		return
 	case errors.Is(err, settings.ErrConflict):
@@ -199,7 +199,7 @@ func (c *settingsCtl) commitDB(ctx context.Context, next *config.Config, res *ap
 	c.cfg = next
 }
 
-func (c *settingsCtl) reloadLocked(ctx context.Context) error {
+func (c *Ctl) reloadLocked(ctx context.Context) error {
 	db := c.db
 	eff, versions, err := LoadSettings(ctx, db.store, db.base, db.env)
 	if err != nil {
@@ -229,7 +229,7 @@ func sameVersions(a, b map[string]int) bool {
 }
 
 // Reload re-reads the stored settings and applies them when another replica saved a newer version.
-func (c *settingsCtl) Reload(ctx context.Context) error {
+func (c *Ctl) Reload(ctx context.Context) error {
 	if c.db == nil {
 		return nil
 	}
@@ -239,7 +239,7 @@ func (c *settingsCtl) Reload(ctx context.Context) error {
 }
 
 // Watch reloads on a notification and every 30 seconds until ctx ends, so a missed notification costs at most one check.
-func (c *settingsCtl) Watch(ctx context.Context, log func(error)) {
+func (c *Ctl) Watch(ctx context.Context, log func(error)) {
 	if c.db == nil {
 		return
 	}
@@ -253,7 +253,7 @@ func (c *settingsCtl) Watch(ctx context.Context, log func(error)) {
 		})
 		defer stop()
 	}
-	t := time.NewTicker(settingsCheckEvery)
+	t := time.NewTicker(rbac.SettingsCheckEvery)
 	defer t.Stop()
 	for {
 		select {
@@ -262,7 +262,7 @@ func (c *settingsCtl) Watch(ctx context.Context, log func(error)) {
 		case <-wake:
 		case <-t.C:
 		}
-		rctx, cancel := context.WithTimeout(ctx, settingsKeyTimeout)
+		rctx, cancel := context.WithTimeout(ctx, rbac.SettingsKeyTimeout)
 		if err := c.Reload(rctx); err != nil && log != nil {
 			log(err)
 		}
@@ -270,7 +270,7 @@ func (c *settingsCtl) Watch(ctx context.Context, log func(error)) {
 	}
 }
 
-func (c *settingsCtl) dbView() (versions map[string]int, managed []string) {
+func (c *Ctl) dbView() (versions map[string]int, managed []string) {
 	versions = map[string]int{}
 	for k, v := range c.db.versions {
 		versions[k] = v
@@ -279,7 +279,8 @@ func (c *settingsCtl) dbView() (versions map[string]int, managed []string) {
 	return versions, managed
 }
 
-func (c *settingsCtl) liveDashboard() (config.Dashboard, bool) {
+// LiveDashboard returns the stored dashboard configuration when settings live in a database.
+func (c *Ctl) LiveDashboard() (config.Dashboard, bool) {
 	if c == nil || c.db == nil {
 		return config.Dashboard{}, false
 	}
@@ -300,11 +301,11 @@ type versionRow struct {
 	CreatedAt time.Time `json:"created_at"`
 }
 
-func (s *Server) handleSettingsVersions(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.settingsActor(w, r); !ok {
+func (s *Handlers) handleSettingsVersions(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.G.SettingsActor(w, r); !ok {
 		return
 	}
-	db := s.settings.db
+	db := s.Ctl.db
 	key := r.URL.Query().Get("key")
 	if db == nil || !slices.Contains(config.SettingKeys(), key) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "no versioned settings for this key")
@@ -322,9 +323,9 @@ func (s *Server) handleSettingsVersions(w http.ResponseWriter, r *http.Request) 
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) handleSettingsRollback(w http.ResponseWriter, r *http.Request) {
-	actor, ok := s.settingsActor(w, r)
-	if !ok || !s.mutationAllowed(w, r) {
+func (s *Handlers) handleSettingsRollback(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.G.SettingsActor(w, r)
+	if !ok || !s.G.MutationAllowed(w, r) {
 		return
 	}
 	var body struct {
@@ -332,10 +333,10 @@ func (s *Server) handleSettingsRollback(w http.ResponseWriter, r *http.Request) 
 		Version         int    `json:"version"`
 		ExpectedVersion int    `json:"expected_version"`
 	}
-	if !httpx.DecodeJSON(w, r, maxSettingsBody, true, &body, "the body is not a valid rollback") {
+	if !httpx.DecodeJSON(w, r, MaxSettingsBody, true, &body, "the body is not a valid rollback") {
 		return
 	}
-	c := s.settings
+	c := s.Ctl
 	if c.db == nil || !slices.Contains(config.SettingKeys(), body.Key) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "no versioned settings for this key")
 		return
@@ -351,8 +352,8 @@ func (s *Server) handleSettingsRollback(w http.ResponseWriter, r *http.Request) 
 		Record: func(prev, next settings.Record) error {
 			detail := "key=" + body.Key + " from=" + strconv.Itoa(body.Version) + " version=" + strconv.Itoa(next.Version) +
 				" before_digest=" + prev.Digest + " after_digest=" + next.Digest
-			if s.auditErr(ctx, actor, "settings.rollback", "settings", detail) != nil {
-				return errAuditFailed
+			if s.G.Err(ctx, actor, "settings.rollback", "settings", detail) != nil {
+				return guard.ErrAuditFailed
 			}
 			return nil
 		},
@@ -362,7 +363,7 @@ func (s *Server) handleSettingsRollback(w http.ResponseWriter, r *http.Request) 
 	}
 	c.mu.Unlock()
 	switch {
-	case errors.Is(err, errAuditFailed):
+	case errors.Is(err, guard.ErrAuditFailed):
 		s.metrics.AuditFailed.Add(1)
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the change could not be recorded in the audit log")
 	case errors.Is(err, settings.ErrConflict):
@@ -375,6 +376,6 @@ func (s *Server) handleSettingsRollback(w http.ResponseWriter, r *http.Request) 
 		if c.db.notify != nil {
 			c.db.notify.Publish(state.TopicSettings, settings.GlobalScope+"/"+rec.Key)
 		}
-		httpx.WriteJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
+		httpx.WriteJSON(w, http.StatusOK, s.Ctl.view(r.Context(), s.opt.Mode, s.caches()))
 	}
 }

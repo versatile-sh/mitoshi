@@ -1,4 +1,4 @@
-package server
+package settingsapi
 
 import (
 	"context"
@@ -10,6 +10,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
@@ -17,15 +18,17 @@ import (
 const (
 	preferencesRate  = 2
 	preferencesBurst = 20
-	localUserKey     = "local"
+	// LocalUserKey is the preferences owner of a local, single-user serve.
+	LocalUserKey = "local"
 )
 
-func (s *Server) registerPreferences(mux httpx.Router) {
+// MountPreferences registers the per-user preferences routes.
+func (s *Handlers) MountPreferences(mux httpx.Router) {
 	mux.HandleFunc("GET /api/me/preferences", s.handlePreferencesGet)
 	mux.HandleFunc("PUT /api/me/preferences", s.handlePreferencesPut)
 }
 
-func (s *Server) preferenceStore() store.Preferences {
+func (s *Handlers) preferenceStore() store.Preferences {
 	if s.opt.Auth == nil && s.opt.Mode != core.ModeLocal {
 		return nil
 	}
@@ -38,7 +41,8 @@ func (s *Server) preferenceStore() store.Preferences {
 	return p
 }
 
-func (s *Server) preferencesAvailable() bool { return s.preferenceStore() != nil }
+// PreferencesAvailable reports whether this server stores per-user preferences.
+func (s *Handlers) PreferencesAvailable() bool { return s.preferenceStore() != nil }
 
 type preferenceOwner struct {
 	store store.Preferences
@@ -46,22 +50,22 @@ type preferenceOwner struct {
 	actor string
 }
 
-func (s *Server) preferenceOwner(w http.ResponseWriter, r *http.Request) (preferenceOwner, bool) {
+func (s *Handlers) preferenceOwner(w http.ResponseWriter, r *http.Request) (preferenceOwner, bool) {
 	st := s.preferenceStore()
 	if st == nil {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "preferences are not stored by this server")
 		return preferenceOwner{}, false
 	}
 	if s.opt.Auth == nil {
-		return preferenceOwner{store: st, key: localUserKey, actor: localUserKey}, true
+		return preferenceOwner{store: st, key: LocalUserKey, actor: LocalUserKey}, true
 	}
-	sess, ok := s.liveSession(r)
+	sess, ok := s.sessions.LiveSession(r)
 	switch {
 	case !ok:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return preferenceOwner{}, false
 	case !sess.Linked():
-		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
+		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, guard.MsgLinkRequired)
 		return preferenceOwner{}, false
 	}
 	subject := sess.Sub()
@@ -71,7 +75,7 @@ func (s *Server) preferenceOwner(w http.ResponseWriter, r *http.Request) (prefer
 	return preferenceOwner{
 		store: st,
 		key:   sess.Provider() + "\x00" + subject,
-		actor: auth.ActorOf(s.userOf(sess)),
+		actor: auth.ActorOf(s.G.UserOf(sess)),
 	}, true
 }
 
@@ -92,7 +96,7 @@ func preferencesDigest(p model.Preferences) string {
 	return httpx.Fingerprint(string(raw))
 }
 
-func (s *Server) loadPreferences(ctx context.Context, o preferenceOwner) (model.Preferences, bool, error) {
+func (s *Handlers) loadPreferences(ctx context.Context, o preferenceOwner) (model.Preferences, bool, error) {
 	raw, found, err := o.store.GetPreferences(ctx, o.key)
 	if err != nil || !found {
 		return model.EmptyPreferences(), false, err
@@ -100,7 +104,7 @@ func (s *Server) loadPreferences(ctx context.Context, o preferenceOwner) (model.
 	return decodePreferences(raw), true, nil
 }
 
-func (s *Server) handlePreferencesGet(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handlePreferencesGet(w http.ResponseWriter, r *http.Request) {
 	o, ok := s.preferenceOwner(w, r)
 	if !ok {
 		return
@@ -115,9 +119,9 @@ func (s *Server) handlePreferencesGet(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, p)
 }
 
-func (s *Server) handlePreferencesPut(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handlePreferencesPut(w http.ResponseWriter, r *http.Request) {
 	o, ok := s.preferenceOwner(w, r)
-	if !ok || !s.mutationAllowed(w, r) {
+	if !ok || !s.G.MutationAllowed(w, r) {
 		return
 	}
 	if !s.prefLimit.Allow(o.key) {
@@ -163,7 +167,7 @@ func (s *Server) handlePreferencesPut(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	detail := "favourites=" + strconv.Itoa(len(next.Favourites)) + " before_digest=" + before + " after_digest=" + after
-	if !s.auditRequired(w, r, ctx, o.actor, "preferences.update", "preferences", detail) {
+	if !s.G.Required(w, r, ctx, o.actor, "preferences.update", "preferences", detail) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")

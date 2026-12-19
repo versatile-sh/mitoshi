@@ -1,4 +1,4 @@
-package server
+package settingsapi
 
 import (
 	"context"
@@ -13,7 +13,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 )
 
-const maxSettingsBody = 64 << 10
+// MaxSettingsBody caps a settings request body in bytes.
+const MaxSettingsBody = 64 << 10
 
 type settingsView struct {
 	Mode           string         `json:"mode"`
@@ -102,7 +103,8 @@ type tokensView struct {
 	Ingest ingestView      `json:"ingest"`
 }
 
-func (s *Server) registerSettings(mux httpx.Router) {
+// Mount registers the settings routes.
+func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/settings", s.handleSettings)
 	mux.HandleFunc("PATCH /api/settings", s.handleSettingsPatch)
 	mux.HandleFunc("GET /api/settings/versions", s.handleSettingsVersions)
@@ -111,7 +113,7 @@ func (s *Server) registerSettings(mux httpx.Router) {
 	mux.HandleFunc("POST /api/settings/cache/clear", s.handleClearCache)
 }
 
-func (s *Server) caches() []cacheView {
+func (s *Handlers) caches() []cacheView {
 	return []cacheView{
 		{Name: "Pull requests", Entries: s.cache.PRList.Size(), TTLS: int(memo.APICacheTTL / time.Second)},
 		{Name: "Repository metadata", Entries: s.cache.Meta.Size(), TTLS: int(memo.APICacheTTL / time.Second)},
@@ -119,30 +121,30 @@ func (s *Server) caches() []cacheView {
 	}
 }
 
-func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.settingsActor(w, r); !ok {
+func (s *Handlers) handleSettings(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.G.SettingsActor(w, r); !ok {
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
+	httpx.WriteJSON(w, http.StatusOK, s.Ctl.view(r.Context(), s.opt.Mode, s.caches()))
 }
 
-func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
-	actor, ok := s.settingsActor(w, r)
-	if !ok || !s.mutationAllowed(w, r) {
+func (s *Handlers) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.G.SettingsActor(w, r)
+	if !ok || !s.G.MutationAllowed(w, r) {
 		return
 	}
 	var p settingsPatch
-	if !httpx.DecodeJSON(w, r, maxSettingsBody, true, &p, "the body is not a valid settings patch") {
+	if !httpx.DecodeJSON(w, r, MaxSettingsBody, true, &p, "the body is not a valid settings patch") {
 		return
 	}
 	var audit func(applyResult) error
-	if s.settings.db != nil {
+	if s.Ctl.db != nil {
 		audit = func(res applyResult) error {
-			return s.auditErr(context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
+			return s.G.Err(context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
 				strings.Join(res.changed, ",")+" before_digest="+res.before+" after_digest="+res.after)
 		}
 	}
-	res := s.settings.apply(r.Context(), p, actor, audit)
+	res := s.Ctl.apply(r.Context(), p, actor, audit)
 	switch {
 	case res.auditFailed:
 		s.metrics.AuditFailed.Add(1)
@@ -157,20 +159,20 @@ func (s *Server) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	s.syncAllowlist(p)
 	if len(res.changed) > 0 && !res.audited {
-		if !s.auditRequired(w, r, context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
+		if !s.G.Required(w, r, context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
 			strings.Join(res.changed, ",")+" before_digest="+res.before+" after_digest="+res.after) {
 			return
 		}
 	}
-	httpx.WriteJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
+	httpx.WriteJSON(w, http.StatusOK, s.Ctl.view(r.Context(), s.opt.Mode, s.caches()))
 }
 
-func (s *Server) syncAllowlist(p settingsPatch) {
+func (s *Handlers) syncAllowlist(p settingsPatch) {
 	if p.General == nil || p.General.Repos == nil {
 		return
 	}
 	followed := map[string]bool{}
-	for _, r := range s.settings.followed() {
+	for _, r := range s.Ctl.Followed() {
 		followed[strings.ToLower(r)] = true
 	}
 	for _, r := range p.General.Repos.Add {
@@ -185,37 +187,37 @@ func (s *Server) syncAllowlist(p settingsPatch) {
 	}
 }
 
-func (s *Server) handleRotateToken(w http.ResponseWriter, r *http.Request) {
-	actor, ok := s.settingsActor(w, r)
-	if !ok || !s.mutationAllowed(w, r) {
+func (s *Handlers) handleRotateToken(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.G.SettingsActor(w, r)
+	if !ok || !s.G.MutationAllowed(w, r) {
 		return
 	}
-	h := s.settings.h
+	h := s.Ctl.h
 	if h.PublishToken == nil {
 		httpx.WriteProblem(w, r, http.StatusConflict, "the sampler ingest token is managed outside this process")
 		return
 	}
-	before := httpx.Fingerprint(s.ingestToken())
-	if !s.rotateIngestToken(h.PublishToken) {
-		s.audit(context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings", "outcome=failed before_digest="+before)
+	before := httpx.Fingerprint(s.G.IngestToken())
+	if !s.G.RotateIngestToken(h.PublishToken) {
+		s.G.Audit(context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings", "outcome=failed before_digest="+before)
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the new token could not be written")
 		return
 	}
-	if !s.auditRequired(w, r, context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings",
-		"outcome=ok before_digest="+before+" after_digest="+httpx.Fingerprint(s.ingestToken())) {
+	if !s.G.Required(w, r, context.WithoutCancel(r.Context()), actor, "settings.ingest_token.rotate", "settings",
+		"outcome=ok before_digest="+before+" after_digest="+httpx.Fingerprint(s.G.IngestToken())) {
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, s.settings.view(r.Context(), s.opt.Mode, s.caches()))
+	httpx.WriteJSON(w, http.StatusOK, s.Ctl.view(r.Context(), s.opt.Mode, s.caches()))
 }
 
-func (s *Server) handleClearCache(w http.ResponseWriter, r *http.Request) {
-	actor, ok := s.settingsActor(w, r)
-	if !ok || !s.mutationAllowed(w, r) {
+func (s *Handlers) handleClearCache(w http.ResponseWriter, r *http.Request) {
+	actor, ok := s.G.SettingsActor(w, r)
+	if !ok || !s.G.MutationAllowed(w, r) {
 		return
 	}
 	entries := s.cache.Size()
 	s.cache.Clear()
-	if !s.auditRequired(w, r, context.WithoutCancel(r.Context()), actor, "settings.cache.clear", "settings", "entries_before="+strconv.Itoa(entries)+" entries_after=0") {
+	if !s.G.Required(w, r, context.WithoutCancel(r.Context()), actor, "settings.cache.clear", "settings", "entries_before="+strconv.Itoa(entries)+" entries_after=0") {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string][]cacheView{"caches": s.caches()})

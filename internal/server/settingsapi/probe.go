@@ -1,4 +1,4 @@
-package server
+package settingsapi
 
 import (
 	"context"
@@ -13,7 +13,8 @@ import (
 
 const maxProbeBody = 1 << 16
 
-func githubProbe(c *github.Client) func(ctx context.Context) (TokenProbe, error) {
+// GitHubProbe builds a token probe from the GitHub rate limit endpoint.
+func GitHubProbe(c *github.Client) func(ctx context.Context) (TokenProbe, error) {
 	return func(ctx context.Context) (TokenProbe, error) {
 		resp, err := c.Get(ctx, "/rate_limit")
 		if err != nil {
@@ -50,7 +51,8 @@ func githubProbe(c *github.Client) func(ctx context.Context) (TokenProbe, error)
 	}
 }
 
-func probeFromStatus(status func(context.Context) github.Status) func(context.Context) (TokenProbe, error) {
+// ProbeFromStatus builds a token probe from a GitHub connection status.
+func ProbeFromStatus(status func(context.Context) github.Status) func(context.Context) (TokenProbe, error) {
 	return func(ctx context.Context) (TokenProbe, error) {
 		st := status(ctx)
 		if !st.Connected {

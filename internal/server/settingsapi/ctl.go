@@ -1,4 +1,4 @@
-package server
+package settingsapi
 
 import (
 	"context"
@@ -16,18 +16,21 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/detect"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/retention"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
 const (
-	probeTTL         = 30 * time.Second
-	checkRepoLimit   = 8 * time.Second
-	maxReposPerPatch = 20
+	probeTTL       = 30 * time.Second
+	checkRepoLimit = 8 * time.Second
+	// MaxReposPerPatch caps the repositories added or removed in one settings change.
+	MaxReposPerPatch = 20
 	historyKey       = "history_runs"
 )
 
-// SettingsHooks connects the settings API to the running process; a nil hook disables the matching change.
-type SettingsHooks struct {
+// Hooks connects the settings API to the running process; a nil hook disables the matching change.
+type Hooks struct {
 	Path            string
 	ManagedReason   string
 	Env             config.Env
@@ -42,7 +45,7 @@ type SettingsHooks struct {
 	TokenSource     string
 	Probe           func(ctx context.Context) (TokenProbe, error)
 	StoreDSN        string
-	Retention       *Sweeper
+	Retention       *retention.Sweeper
 	PublishToken    func(token string) (path string, err error)
 	IngestTokenPath string
 	App             *AppInfo
@@ -93,8 +96,9 @@ type detectorPatch struct {
 	Thresholds map[string]*float64 `json:"thresholds"`
 }
 
-type settingsCtl struct {
-	h   SettingsHooks
+// Ctl is the live settings controller: it reads, validates and applies configuration changes.
+type Ctl struct {
+	h   Hooks
 	now func() time.Time
 	db  *settingsDB
 
@@ -107,8 +111,9 @@ type settingsCtl struct {
 	probeErr error
 }
 
-func newSettingsCtl(h *SettingsHooks, now func() time.Time) *settingsCtl {
-	c := &settingsCtl{now: now}
+// NewCtl builds the controller from the process hooks; nil hooks give a read-only one.
+func NewCtl(h *Hooks, now func() time.Time) *Ctl {
+	c := &Ctl{now: now}
 	if h != nil {
 		c.h = *h
 	}
@@ -122,18 +127,20 @@ func newSettingsCtl(h *SettingsHooks, now func() time.Time) *settingsCtl {
 	return c
 }
 
-func (c *settingsCtl) canFollow() bool {
+// CanFollow reports whether the process can follow and unfollow repositories.
+func (c *Ctl) CanFollow() bool {
 	return c != nil && c.h.Follow != nil && c.h.Followed != nil
 }
 
-func (c *settingsCtl) followed() []string {
-	if !c.canFollow() {
+// Followed lists the repositories currently followed, or nil when the process cannot follow.
+func (c *Ctl) Followed() []string {
+	if !c.CanFollow() {
 		return nil
 	}
 	return c.h.Followed()
 }
 
-func (c *settingsCtl) filePath() string {
+func (c *Ctl) filePath() string {
 	switch {
 	case c.h.Path != "":
 		return c.h.Path
@@ -143,7 +150,7 @@ func (c *settingsCtl) filePath() string {
 	return config.UserPath(c.h.Env)
 }
 
-func (c *settingsCtl) readOnlyReason() string {
+func (c *Ctl) readOnlyReason() string {
 	if c.db != nil {
 		return ""
 	}
@@ -167,7 +174,7 @@ func (c *settingsCtl) readOnlyReason() string {
 	return ""
 }
 
-func (c *settingsCtl) probe(ctx context.Context) (TokenProbe, error) {
+func (c *Ctl) probe(ctx context.Context) (TokenProbe, error) {
 	if c.h.Probe == nil {
 		return TokenProbe{}, errors.New("no token")
 	}
@@ -196,7 +203,7 @@ func historyInfo() detect.ThresholdInfo {
 	return detect.ThresholdInfo{Key: historyKey, Default: 10, Min: 1, Max: 100, Integer: true}
 }
 
-func (c *settingsCtl) polling() (fast, slow int) {
+func (c *Ctl) polling() (fast, slow int) {
 	if c.h.Intervals != nil {
 		f, s := c.h.Intervals()
 		return int(f / time.Second), int(s / time.Second)
@@ -204,14 +211,14 @@ func (c *settingsCtl) polling() (fast, slow int) {
 	return c.cfg.Polling.FastS, c.cfg.Polling.SlowS
 }
 
-func (c *settingsCtl) effective(cfg *config.Config, id, key string, def float64) (float64, bool) {
+func (c *Ctl) effective(cfg *config.Config, id, key string, def float64) (float64, bool) {
 	if v, ok := cfg.Thresholds[id][key]; ok {
 		return v, true
 	}
 	return def, false
 }
 
-func (c *settingsCtl) detectors(cfg *config.Config) []detectorView {
+func (c *Ctl) detectors(cfg *config.Config) []detectorView {
 	off := map[string]bool{}
 	for _, id := range cfg.Disable {
 		off[id] = true
@@ -244,7 +251,7 @@ func validateRepoName(repo string) string {
 	switch {
 	case !httpx.ValidRepo(repo):
 		return "must look like owner/name"
-	case isLocalRepo(repo):
+	case sources.IsLocalRepo(repo):
 		return "local runs are discovered, not followed"
 	}
 	return ""
@@ -265,7 +272,7 @@ func (r *applyResult) bad(field, msg string) {
 	r.errs = append(r.errs, httpx.FieldError{Field: field, Message: msg})
 }
 
-func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, audit func(applyResult) error) applyResult {
+func (c *Ctl) apply(ctx context.Context, p settingsPatch, actor string, audit func(applyResult) error) applyResult {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	var res applyResult
@@ -276,7 +283,7 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, 
 	next := *c.cfg
 	next.Thresholds = cloneThresholds(c.cfg.Thresholds)
 	next.Disable = slices.Clone(c.cfg.Disable)
-	followed := c.followed()
+	followed := c.Followed()
 	res.before = settingsDigest(c.cfg, followed)
 	var follow, unfollow []string
 	if g := p.General; g != nil {
@@ -323,7 +330,7 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, 
 		return res
 	}
 	repos := mergeFollowed(followed, follow, unfollow)
-	if c.canFollow() {
+	if c.CanFollow() {
 		next.Repos = repos
 	}
 	if _, err := next.DetectorSet(); err != nil {
@@ -335,7 +342,7 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, 
 		return res
 	}
 	patch := config.Patch{Disable: &next.Disable, Thresholds: &next.Thresholds}
-	if c.canFollow() {
+	if c.CanFollow() {
 		patch.Repos = &next.Repos
 	}
 	if next.Polling != c.cfg.Polling {
@@ -373,7 +380,7 @@ func saveReason(err error) string {
 	return "check the directory and the file mode"
 }
 
-func (c *settingsCtl) applyLive(next *config.Config, follow, unfollow []string) {
+func (c *Ctl) applyLive(next *config.Config, follow, unfollow []string) {
 	for _, r := range follow {
 		c.h.Follow(r)
 	}
@@ -411,16 +418,16 @@ func mergeFollowed(current, add, remove []string) []string {
 	return out
 }
 
-func (c *settingsCtl) planRepos(ctx context.Context, rp *reposPatch, followed []string, res *applyResult) (add, remove []string) {
+func (c *Ctl) planRepos(ctx context.Context, rp *reposPatch, followed []string, res *applyResult) (add, remove []string) {
 	if rp == nil || (len(rp.Add) == 0 && len(rp.Remove) == 0) {
 		return nil, nil
 	}
-	if !c.canFollow() {
+	if !c.CanFollow() {
 		res.bad("general.repos", "the repository list is managed by the server configuration file")
 		return nil, nil
 	}
-	if len(rp.Add) > maxReposPerPatch || len(rp.Remove) > maxReposPerPatch {
-		res.bad("general.repos", fmt.Sprintf("at most %d repositories per change", maxReposPerPatch))
+	if len(rp.Add) > MaxReposPerPatch || len(rp.Remove) > MaxReposPerPatch {
+		res.bad("general.repos", fmt.Sprintf("at most %d repositories per change", MaxReposPerPatch))
 		return nil, nil
 	}
 	has := func(r string) bool {
@@ -462,7 +469,7 @@ func (c *settingsCtl) planRepos(ctx context.Context, rp *reposPatch, followed []
 	return add, remove
 }
 
-func (c *settingsCtl) planPolling(pp *pollingPatch, next *config.Config, res *applyResult) {
+func (c *Ctl) planPolling(pp *pollingPatch, next *config.Config, res *applyResult) {
 	if pp == nil || (pp.FastS == nil && pp.SlowS == nil) {
 		return
 	}
@@ -490,7 +497,7 @@ func (c *settingsCtl) planPolling(pp *pollingPatch, next *config.Config, res *ap
 	}
 }
 
-func (c *settingsCtl) setThreshold(next *config.Config, id, key string, v *float64, field string, res *applyResult) {
+func (c *Ctl) setThreshold(next *config.Config, id, key string, v *float64, field string, res *applyResult) {
 	if v == nil {
 		if m := next.Thresholds[id]; m != nil {
 			delete(m, key)
@@ -512,7 +519,7 @@ func (c *settingsCtl) setThreshold(next *config.Config, id, key string, v *float
 	res.changed = append(res.changed, field)
 }
 
-func (c *settingsCtl) view(ctx context.Context, mode string, caches []cacheView) settingsView {
+func (c *Ctl) view(ctx context.Context, mode string, caches []cacheView) settingsView {
 	c.mu.Lock()
 	cfg := c.cfg
 	reason := c.readOnlyReason()
@@ -531,12 +538,12 @@ func (c *settingsCtl) view(ctx context.Context, mode string, caches []cacheView)
 		v.FileExists = true
 	}
 	v.General = generalView{
-		Repos:       append([]string{}, c.followed()...),
-		CanFollow:   c.canFollow() && reason == "",
+		Repos:       append([]string{}, c.Followed()...),
+		CanFollow:   c.CanFollow() && reason == "",
 		Polling:     pollingView{FastS: fast, SlowS: slow, MaxS: config.MaxPollS},
 		HistoryRuns: numView{Value: hv, Default: hist.Default, Min: hist.Min, Max: hist.Max},
 	}
-	if len(v.General.Repos) == 0 && !c.canFollow() {
+	if len(v.General.Repos) == 0 && !c.CanFollow() {
 		v.General.Repos = append([]string{}, cfg.Repos...)
 	}
 	v.Data = dataView{Store: storeOf(c.h.StoreDSN), Caches: caches}
@@ -548,7 +555,7 @@ func (c *settingsCtl) view(ctx context.Context, mode string, caches []cacheView)
 	return v
 }
 
-func (c *settingsCtl) tokens(ctx context.Context) tokensView {
+func (c *Ctl) tokens(ctx context.Context) tokensView {
 	gh := githubTokenView{Source: c.h.TokenSource, Configured: c.h.TokenSource != "" && c.h.TokenSource != "none"}
 	if gh.Source == "" {
 		gh.Source = "none"
@@ -588,7 +595,8 @@ func storeOf(dsn string) storeView {
 	return storeView{Kind: kind}
 }
 
-func mergeRepos(lists ...[]string) []string {
+// MergeRepos unions repository lists, dropping case-insensitive duplicates.
+func MergeRepos(lists ...[]string) []string {
 	var out []string
 	for _, l := range lists {
 		for _, r := range l {
@@ -599,3 +607,6 @@ func mergeRepos(lists ...[]string) []string {
 	}
 	return out
 }
+
+// App returns the GitHub App identity of a team server, or nil.
+func (c *Ctl) App() *AppInfo { return c.h.App }

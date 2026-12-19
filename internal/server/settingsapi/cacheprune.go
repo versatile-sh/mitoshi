@@ -1,4 +1,4 @@
-package server
+package settingsapi
 
 import (
 	"context"
@@ -9,12 +9,15 @@ import (
 )
 
 const (
-	cacheBudget     int64 = 256 << 20
-	cachePruneEvery       = time.Hour
-	cachePruneLimit       = time.Minute
+	// CacheBudget is the blob cache size the pruner keeps.
+	CacheBudget int64 = 256 << 20
+	// CachePruneEvery is the pruner interval.
+	CachePruneEvery = time.Hour
+	cachePruneLimit = time.Minute
 )
 
-func pruneCache(ctx context.Context, p model.CachePruner, log *slog.Logger, every time.Duration, budget int64) {
+// PruneCache trims the blob cache to budget every interval until ctx ends.
+func PruneCache(ctx context.Context, p model.CachePruner, log *slog.Logger, every time.Duration, budget int64) {
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {

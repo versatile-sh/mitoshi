@@ -1,4 +1,4 @@
-package server
+package intake
 
 import (
 	"bufio"
@@ -16,8 +16,10 @@ import (
 )
 
 const (
-	maxIngestBody    = 1 << 20
-	maxIngestSamples = 5000
+	// MaxIngestBody caps one ingest request body in bytes.
+	MaxIngestBody = 1 << 20
+	// MaxIngestSamples caps the samples accepted in one ingest request.
+	MaxIngestSamples = 5000
 )
 
 type ingestLine struct {
@@ -27,30 +29,30 @@ type ingestLine struct {
 	RunAttempt int    `json:"run_attempt"`
 }
 
-func (s *Server) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef, bool) {
+func (s *Handlers) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef, bool) {
 	tok := httpx.Bearer(r)
 	q := r.URL.Query()
 	if s.opt.OIDC != nil {
-		c, err := s.opt.OIDC.Verify(r.Context(), tok)
+		c, err := s.opt.OIDC.VerifyRun(r.Context(), tok)
 		if err != nil {
-			s.auditDenied(r, "anonymous", "ingest.denied", "", "reason=invalid_oidc_token")
+			s.G.Denied(r, "anonymous", "ingest.denied", "", "reason=invalid_oidc_token")
 			httpx.WriteProblem(w, r, http.StatusUnauthorized, "invalid token")
 			return model.RunRef{}, false
 		}
 		if !s.repos.Allows(c.Repository) {
-			s.auditDenied(r, "anonymous", "ingest.denied", "", "reason=repository_not_allowed")
+			s.G.Denied(r, "anonymous", "ingest.denied", "", "reason=repository_not_allowed")
 			httpx.WriteProblem(w, r, http.StatusForbidden, "repository not allowed")
 			return model.RunRef{}, false
 		}
-		ref := model.RunRef{Provider: "github", Repo: c.Repository, ID: c.runID, Attempt: c.runAttempt}
+		ref := model.RunRef{Provider: "github", Repo: c.Repository, ID: c.ID, Attempt: c.Attempt}
 		if qr := q.Get("repo"); qr != "" && !strings.EqualFold(qr, ref.Repo) {
 			httpx.WriteProblem(w, r, http.StatusForbidden, "run mismatch")
 			return model.RunRef{}, false
 		}
 		return ref, true
 	}
-	if !s.ingestTokenOK(r) {
-		s.auditDenied(r, "anonymous", "ingest.denied", "", "reason=invalid_token")
+	if !s.G.IngestTokenOK(r) {
+		s.G.Denied(r, "anonymous", "ingest.denied", "", "reason=invalid_token")
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "invalid token")
 		return model.RunRef{}, false
 	}
@@ -68,7 +70,7 @@ func (s *Server) ingestRef(w http.ResponseWriter, r *http.Request) (model.RunRef
 	return model.RunRef{Provider: sources.ProviderOf(repo, s.opt.LocalRuns), Repo: repo, ID: id, Attempt: attempt}, true
 }
 
-func (s *Server) ingestRejected(w http.ResponseWriter, r *http.Request, err error) {
+func (s *Handlers) ingestRejected(w http.ResponseWriter, r *http.Request, err error) {
 	switch {
 	case errors.Is(err, live.ErrNotFollowed):
 		httpx.WriteProblem(w, r, http.StatusNotFound, "repository not followed")
@@ -85,7 +87,8 @@ func (s *Server) ingestRejected(w http.ResponseWriter, r *http.Request, err erro
 	}
 }
 
-func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
+// Ingest accepts a sampler batch for one run: OIDC or ingest-token authenticated, rate limited, one JSON sample per line.
+func (s *Handlers) Ingest(w http.ResponseWriter, r *http.Request) {
 	if !s.limiter.Allow(httpx.ClientIP(r, s.opt.TrustedProxies)) {
 		w.Header().Set("Retry-After", "1")
 		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
@@ -95,15 +98,15 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	sc := bufio.NewScanner(http.MaxBytesReader(w, r.Body, maxIngestBody))
-	sc.Buffer(make([]byte, 0, 64<<10), maxIngestBody)
+	sc := bufio.NewScanner(http.MaxBytesReader(w, r.Body, MaxIngestBody))
+	sc.Buffer(make([]byte, 0, 64<<10), MaxIngestBody)
 	var samples []model.Sample
 	for sc.Scan() {
 		line := bytes.TrimSpace(sc.Bytes())
 		if len(line) == 0 {
 			continue
 		}
-		if len(samples) == maxIngestSamples {
+		if len(samples) == MaxIngestSamples {
 			httpx.WriteProblem(w, r, http.StatusRequestEntityTooLarge, "too many samples")
 			return
 		}

@@ -1,4 +1,4 @@
-package server
+package intake
 
 import (
 	"context"
@@ -17,7 +17,8 @@ import (
 )
 
 const (
-	maxWebhookBody = 25 << 20
+	// MaxWebhookBody caps one webhook delivery body in bytes.
+	MaxWebhookBody = 25 << 20
 
 	// LocalWebhookSecretEnv names the variable that enables the webhook endpoint of a local serve, for `gh webhook forward --secret`.
 	LocalWebhookSecretEnv = "MITOSHI_WEBHOOK_SECRET"
@@ -26,14 +27,16 @@ const (
 	defaultIdleMax        = 5 * time.Minute
 )
 
-func localWebhookSecret(getenv func(string) string) []byte {
+// LocalWebhookSecret returns the webhook secret of a local serve, or nil when the variable is unset or too short.
+func LocalWebhookSecret(getenv func(string) string) []byte {
 	if v := getenv(LocalWebhookSecretEnv); len(v) >= minLocalWebhookSecret {
 		return []byte(v)
 	}
 	return nil
 }
 
-func withTuning(o live.Options, p config.Polling) live.Options {
+// WithTuning applies the polling reconcile and idle settings on top of the default live options.
+func WithTuning(o live.Options, p config.Polling) live.Options {
 	o.Reconcile, o.IdleMax = defaultReconcile, defaultIdleMax
 	if p.ReconcileS > 0 {
 		o.Reconcile = time.Duration(p.ReconcileS) * time.Second
@@ -49,7 +52,8 @@ func signatureShaped(v string) bool {
 	return ok && len(hexSig) == 64
 }
 
-func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
+// Webhook verifies and applies a GitHub webhook delivery.
+func (s *Handlers) Webhook(w http.ResponseWriter, r *http.Request) {
 	if len(s.opt.WebhookSecret) == 0 {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
@@ -62,11 +66,11 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	if !signatureShaped(r.Header.Get("X-Hub-Signature-256")) {
 		s.metrics.Webhook("bad_signature")
-		s.auditDenied(r, "anonymous", "webhook.denied", "", "reason=bad_signature")
+		s.G.Denied(r, "anonymous", "webhook.denied", "", "reason=bad_signature")
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "bad signature")
 		return
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxWebhookBody))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxWebhookBody))
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		if errors.As(err, &tooBig) {
@@ -80,7 +84,7 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	if !github.VerifyWebhook(s.opt.WebhookSecret, body, r.Header.Get("X-Hub-Signature-256")) {
 		s.metrics.Webhook("bad_signature")
-		s.auditDenied(r, "anonymous", "webhook.denied", "", "reason=bad_signature")
+		s.G.Denied(r, "anonymous", "webhook.denied", "", "reason=bad_signature")
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "bad signature")
 		return
 	}
@@ -98,7 +102,7 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		if s.opt.Auth != nil {
 			s.opt.Auth.PurgeAll()
 		}
-		s.audit(context.WithoutCancel(r.Context()), "github", "webhook."+event, "", "permissions purged")
+		s.G.Audit(context.WithoutCancel(r.Context()), "github", "webhook."+event, "", "permissions purged")
 	case "pull_request":
 		s.pullRequestHook(body)
 	case "workflow_run", "workflow_job", "check_run", "push":
@@ -106,7 +110,7 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) claimDelivery(ctx context.Context, id string) bool {
+func (s *Handlers) claimDelivery(ctx context.Context, id string) bool {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), core.StateTimeout)
 	defer cancel()
 	fresh, err := s.deliveries.Claim(ctx, id, s.now())
@@ -117,7 +121,7 @@ func (s *Server) claimDelivery(ctx context.Context, id string) bool {
 	return fresh
 }
 
-func (s *Server) pullRequestHook(body []byte) {
+func (s *Handlers) pullRequestHook(body []byte) {
 	h, ok := github.ParseHook("pull_request", body, s.now())
 	if !ok || !s.repos.Allows(h.Repo) {
 		return
@@ -126,19 +130,20 @@ func (s *Server) pullRequestHook(body []byte) {
 	s.deps.Hub.Touch(h.Repo, 0)
 }
 
-type hookApplier interface {
+// HookApplier is a hub that applies a parsed webhook directly instead of polling.
+type HookApplier interface {
 	ApplyHook(h github.Hook)
 }
 
-func (s *Server) applyHook(ctx context.Context, event string, body []byte) {
+func (s *Handlers) applyHook(ctx context.Context, event string, body []byte) {
 	h, ok := github.ParseHook(event, body, s.now())
 	if !ok || !s.repos.Allows(h.Repo) {
 		return
 	}
-	if ap, ok := s.deps.Hub.(hookApplier); ok {
+	if ap, ok := s.deps.Hub.(HookApplier); ok {
 		ap.ApplyHook(h)
 		if event == "workflow_run" || event == "workflow_job" || event == "check_run" {
-			s.audit(ctx, "github", "webhook."+event, h.Repo+"#"+strconv.FormatInt(h.Ref.ID, 10), "")
+			s.G.Audit(ctx, "github", "webhook."+event, h.Repo+"#"+strconv.FormatInt(h.Ref.ID, 10), "")
 		}
 		return
 	}
@@ -147,5 +152,5 @@ func (s *Server) applyHook(ctx context.Context, event string, body []byte) {
 		return
 	}
 	s.deps.Hub.Touch(ref.Repo, ref.ID)
-	s.audit(ctx, "github", "webhook."+event, ref.Repo+"#"+strconv.FormatInt(ref.ID, 10), "")
+	s.G.Audit(ctx, "github", "webhook."+event, ref.Repo+"#"+strconv.FormatInt(ref.ID, 10), "")
 }

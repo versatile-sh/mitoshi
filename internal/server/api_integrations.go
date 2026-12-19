@@ -132,7 +132,7 @@ func (s *Server) handleIntegrations(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	app := appView{OAuth: s.opt.Auth != nil, Webhook: webhookView{Configured: len(s.opt.WebhookSecret) > 0, Deliveries: s.metrics.WebhookCounts()}}
-	if a := s.settings.h.App; a != nil {
+	if a := s.settings.App(); a != nil {
 		app.Configured, app.AppID, app.InstallationID = true, a.AppID, a.InstallationID
 	}
 	httpView := s.mcpHTTPView(r)
