@@ -58,7 +58,8 @@ const Gather = ({ repos, slices, children }: GatherProps) => {
 
 type RowsProps = { slices: RepoRuns[]; status: StatusFilter; search: string }
 
-const Rows = ({ slices, status, search }: RowsProps) => {
+/** The merged runs of the repositories, held behind a skeleton until every repository has answered. */
+export const Rows = ({ slices, status, search }: RowsProps) => {
   const dispatch = useAppDispatch()
   const { mode } = useConfig()
   const vars = useVariables()
@@ -72,7 +73,7 @@ const Rows = ({ slices, status, search }: RowsProps) => {
 
   return (
     <>
-      {failed.length > 0 && failed.length < slices.length ? (
+      {!waiting && failed.length > 0 && failed.length < slices.length ? (
         <Note
           icon="alert"
           tone="danger"
@@ -87,10 +88,10 @@ const Rows = ({ slices, status, search }: RowsProps) => {
           {failed.length === 1 ? ' could not be loaded.' : '.'}
         </Note>
       ) : null}
-      {rows.length > 0 ? (
-        <RunsTable runs={rows} showRepo />
-      ) : waiting ? (
+      {waiting ? (
         <Skeleton lines={8} />
+      ) : rows.length > 0 ? (
+        <RunsTable runs={rows} showRepo />
       ) : failed.length === slices.length && slices.length > 0 ? (
         <ErrorState error={failed[0]?.failed} onRetry={() => failed.forEach((s) => s.retry())} />
       ) : merged.length > 0 ? (
@@ -159,6 +160,7 @@ export const FleetRunsPage = () => {
           title="Workflow runs"
           info="Recent runs of every followed repository in the selected time range. A repository that fails to load is named above the list and does not hide the others."
           meta={data ? `${names.length} ${names.length === 1 ? 'repository' : 'repositories'}` : undefined}
+          metaReserve="00 repositories"
           actions={
             <Toolbar>
               <SearchField

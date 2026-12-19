@@ -176,6 +176,7 @@ const LogsResults = ({ query }: { query: string }) => {
               title="Lines"
               info="Newest first. Select a line to see its full text and the run it came from."
               meta={first ? undefined : `${linesLabel(lines.length)}${isFetching ? ' · updating' : ''}`}
+              metaReserve="000 lines"
               actions={
                 first || lines.length === 0 ? undefined : (
                   <ExportMenu lines={lines} visible={visible} total={total} query={query} />

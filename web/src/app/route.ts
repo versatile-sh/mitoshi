@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { createContext, useContext, useMemo, useSyncExternalStore } from 'react'
 import { own } from '../lib/own'
 import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 
@@ -342,7 +342,17 @@ const subscribe = (cb: () => void) => {
   return () => removeEventListener('hashchange', cb)
 }
 
-export const useHash = (): string => useSyncExternalStore(subscribe, () => location.hash)
+const ShownHash = createContext<string | null>(null)
+
+/** Holds the hash the page tree renders, so a page keeps one route while the next page loads. */
+export const ShownHashProvider = ShownHash.Provider
+
+/** The location hash; inside a page, the one that page renders. */
+export const useHash = (): string => {
+  const shown = useContext(ShownHash)
+  const live = useSyncExternalStore(subscribe, () => location.hash, () => '')
+  return shown ?? live
+}
 
 /** The route of the location hash, parsed again only when the hash changes. */
 export const useRoute = (): Route => {
