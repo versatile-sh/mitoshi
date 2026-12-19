@@ -135,4 +135,3 @@ func BuildReport(lines []Line) Report {
 	}
 	return rep
 }
-
