@@ -42,16 +42,17 @@ type auditHead struct {
 }
 
 type memory struct {
-	mu       sync.RWMutex
-	seq      uint64
-	runs     map[model.RunRef]memRun
-	samples  map[model.RunRef]map[sampleKey][]byte
-	analyses map[model.RunRef][]memAnalysis
-	audit    []memAudit
-	heads    map[string]auditHead
-	cache    map[string]model.CacheEntry
-	prefs    map[string][]byte
-	logs     map[logKey]string
+	mu         sync.RWMutex
+	seq        uint64
+	runs       map[model.RunRef]memRun
+	samples    map[model.RunRef]map[sampleKey][]byte
+	analyses   map[model.RunRef][]memAnalysis
+	audit      []memAudit
+	heads      map[string]auditHead
+	cache      map[string]model.CacheEntry
+	prefs      map[string][]byte
+	quarantine map[string][]model.QuarantineEntry
+	logs       map[logKey]string
 }
 
 type logKey struct {
