@@ -65,7 +65,10 @@ const Features = ({ config }: { config: Json }) => {
 export const ConfigPanels = () => (
   <ConfigGate title="Dashboard">
     {(raw) => (
-      <Cell title="Dashboard and features" info="Set in the configuration file; shown here read only." scroll>
+      <Cell title="Dashboard and features" info="Set in the configuration file; shown here read only."
+        size="flow"
+        reason="A settings card shows all of its rows; the page scrolls, never the card."
+      >
         <div className="st-stack">
           <Features config={raw} />
           <Panels config={raw} />

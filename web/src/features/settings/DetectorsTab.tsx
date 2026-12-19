@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Badge, Button, Cell, Field, Input, Switch } from '../../ui'
-import { ClipText } from '../fleet/ClipText'
 import { Feedback } from './Feedback'
 import {
   detectorPatch,
@@ -72,12 +71,10 @@ const ThresholdInput = ({
 
 export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
   const saver = useSave()
-  const [selected, setSelected] = useState(doc.detectors[0]?.id ?? '')
   const [drafts, setDrafts] = useState<Drafts>({})
   const [confirming, setConfirming] = useState(false)
   const patch = detectorPatch(doc, drafts)
   const dirty = Object.keys(patch).length
-  const current = doc.detectors.find((d) => d.id === selected) ?? doc.detectors[0]
   const disabled = !doc.writable || saver.saving
 
   const edit = (id: string, change: (d: DetectorDraft) => DetectorDraft) =>
@@ -107,76 +104,55 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
 
   return (
     <div className="st-detectors">
-      <Cell
-        title="Detectors"
-        span="full"
-        scroll
-        meta={
-          <span className="mono muted">
-            {doc.detectors.filter((d) => isEnabled(d, drafts)).length}/{doc.detectors.length} on
-          </span>
-        }
-        info="Turn a detector off to stop its findings. Select one to tune its thresholds."
-      >
-        <ul className="st-dlist" aria-label="Detectors">
-          {doc.detectors.map((d) => (
-            <li key={d.id} className={d.id === current?.id ? 'is-selected' : undefined}>
-              <button
-                type="button"
-                className="st-dpick"
-                onClick={() => setSelected(d.id)}
-                aria-pressed={d.id === current?.id}
-              >
-                <span className="mono st-did">{d.id}</span>
-                <ClipText className="st-dname" tabbable={false}>
-                  {d.name}
-                </ClipText>
-                {customCount(d) > 0 || drafts[d.id] ? <Badge tone="accent">edited</Badge> : null}
-              </button>
-              <Switch
-                label={`${d.name} enabled`}
-                checked={isEnabled(d, drafts)}
-                onChange={(on) => !disabled && edit(d.id, (x) => ({ ...x, enabled: on }))}
-              />
-            </li>
-          ))}
-        </ul>
-      </Cell>
-      <Cell
-        title={current ? current.name : 'Thresholds'}
-        span="full"
-        scroll
-        meta={current ? <span className="mono muted">{current.id}</span> : undefined}
-        info="Values here are compared with each run. An empty box goes back to the default."
-        actions={
-          current ? (
-            <Button variant="ghost" icon="refresh" disabled={disabled} onClick={() => resetOne(current)}>
-              Reset detector
-            </Button>
-          ) : undefined
-        }
-      >
-        <div className="st-stack">
-          <Feedback doc={doc} saver={saver} />
-          {current ? (
-            <div className="st-ths">
-              {current.thresholds.map((t) => (
-                <ThresholdInput
-                  key={t.key}
-                  detector={current}
-                  t={t}
-                  draft={drafts[current.id]?.thresholds[t.key]}
-                  error={saver.errors[`detectors.${current.id}.thresholds.${t.key}`]}
-                  disabled={disabled}
-                  onChange={(text) =>
-                    edit(current.id, (x) => ({ ...x, thresholds: { ...x.thresholds, [t.key]: text } }))
-                  }
+      <Feedback doc={doc} saver={saver} />
+      <div className="st-dgrid fill-grid" role="list" aria-label="Detectors">
+        {doc.detectors.map((d) => (
+          <div key={d.id} role="listitem" className="st-dcard">
+            <Cell
+              title={d.name}
+              size="flow"
+              reason="A detector card shows every threshold it has; the grid, not the card, scrolls."
+              meta={
+                <>
+                  <span className="mono muted">{d.id}</span>
+                  {customCount(d) > 0 || drafts[d.id] ? <Badge tone="accent">edited</Badge> : null}
+                </>
+              }
+              actions={
+                <Switch
+                  label={`${d.name} enabled`}
+                  hideLabel
+                  checked={isEnabled(d, drafts)}
+                  onChange={(on) => !disabled && edit(d.id, (x) => ({ ...x, enabled: on }))}
                 />
-              ))}
-            </div>
-          ) : null}
-        </div>
-      </Cell>
+              }
+            >
+              <div className="st-stack">
+                <div className="st-ths">
+                  {d.thresholds.map((t) => (
+                    <ThresholdInput
+                      key={t.key}
+                      detector={d}
+                      t={t}
+                      draft={drafts[d.id]?.thresholds[t.key]}
+                      error={saver.errors[`detectors.${d.id}.thresholds.${t.key}`]}
+                      disabled={disabled}
+                      onChange={(text) =>
+                        edit(d.id, (x) => ({ ...x, thresholds: { ...x.thresholds, [t.key]: text } }))
+                      }
+                    />
+                  ))}
+                </div>
+                <div className="st-actions">
+                  <Button variant="ghost" icon="refresh" disabled={disabled} onClick={() => resetOne(d)}>
+                    Reset detector
+                  </Button>
+                </div>
+              </div>
+            </Cell>
+          </div>
+        ))}
+      </div>
       <div className="st-bar" role="group" aria-label="Detector changes">
         <Button variant="primary" disabled={disabled || dirty === 0} onClick={() => void save()}>
           {saver.saving ? 'Saving' : dirty > 0 ? `Save ${dirty} detector${dirty === 1 ? '' : 's'}` : 'Save'}

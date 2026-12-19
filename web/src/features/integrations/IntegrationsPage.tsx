@@ -18,8 +18,8 @@ import {
   Tip,
   type TabItem,
 } from '../../ui'
-import { ClipText } from '../fleet/ClipText'
 import { useIntegrationsQuery } from './api'
+import { BrandMark, SinkMark } from './Brand'
 import { RunSources } from './Sources'
 import { WebhookHealth } from './Webhooks'
 import { deliverySummary, type IntegrationsDoc, type McpClient, type Snippet } from './read'
@@ -153,6 +153,9 @@ const Sinks = ({ doc }: { doc: IntegrationsDoc }) =>
     <ul className="ig-sinks">
       {doc.sinks.map((s) => (
         <li key={s.id}>
+          <span className="ig-sink-mark">
+            <SinkMark kind={s.kind} />
+          </span>
           <span className="mono ig-tool">{s.id}</span>
           <Badge tone="neutral">{s.kind}</Badge>
           <Badge tone={s.urlConfigured ? 'ok' : 'warn'}>
@@ -212,14 +215,12 @@ const details: Record<IntegrationKey, (doc: IntegrationsDoc) => ReactNode> = {
 const Card = ({ card, onOpen }: { card: IntegrationCard; onOpen: (key: IntegrationKey) => void }) => (
   <button type="button" className="ig-card" aria-haspopup="dialog" onClick={() => onOpen(card.key)}>
     <span className="ig-card-icon">
-      <Icon name={card.icon} />
+      {card.brand ? <BrandMark brand={card.brand} /> : <Icon name={card.icon} />}
     </span>
     <span className="cell-title ig-card-title">{card.title}</span>
     <span className="ig-card-meta">
       <Badge tone={card.tone}>{card.status}</Badge>
-      <ClipText className="ig-card-line" tabbable={false}>
-        {card.line}
-      </ClipText>
+      <span className="ig-card-line">{card.line}</span>
     </span>
     <Icon name="chevron-right" className="ig-card-go" />
   </button>

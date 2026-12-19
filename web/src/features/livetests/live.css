@@ -107,10 +107,8 @@
   justify-content: center;
 }
 .profile-grid {
-  display: grid;
+  --fill-min: 24rem;
   gap: var(--space-4);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  align-items: stretch;
 }
 .profile-grid > * {
   min-inline-size: 0;

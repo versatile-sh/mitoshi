@@ -181,7 +181,7 @@ export const Jobs = ({ repo }: { repo: string }) => {
         <div className="tr-slot">
           {first ? (
             <>
-              <div className="donut-pair">
+              <div className="donut-pair fill-grid">
                 <DonutSkeleton />
                 <DonutSkeleton />
               </div>
@@ -194,7 +194,7 @@ export const Jobs = ({ repo }: { repo: string }) => {
             />
           ) : (
             <>
-              <div className="donut-pair">
+              <div className="donut-pair fill-grid">
                 <Donut data={jobsByOs(runners)} label="Jobs by runner OS" unit="jobs" />
                 <Donut data={runnerTime(runners)} label="Runner time by runner" format={duration} />
               </div>

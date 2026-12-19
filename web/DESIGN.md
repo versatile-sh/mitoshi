@@ -95,6 +95,14 @@ Every grid of panels, cards or stat cells fills its rows at every width: no regi
 - A page that lays its panels in a grid with fixed columns (`.pane-pipeline.has-detail`, `.pane-failures`) must place a `span="full"` panel itself: `.cell-full` spans every column, so a panel that is meant to sit in the first column says `grid-column: 1` (or `auto`), and the panel after it then lands in the next column instead of under it with an empty band beside it.
 - Two layout checks of `e2e/layoutChecks.ts` run on every page, theme and width: `empty-band` reports a row of panels that ends more than 48 px before the content edge while another row reaches it (or a packed row that leaves empty tracks), and `row-height-mismatch` reports panels of one row whose heights differ by more than 8 px, except a row with a sticky panel.
 
+## Settings tabs
+
+- Cards in a Settings tab never scroll inside: each is `size="flow"` with a reason, so the page scrolls and no content is clipped.
+- Detectors is a `.fill-grid` of one card per detector (`--fill-min` 21rem, three across on a wide screen, one on a phone). A card carries the name, the id, an icon-less switch (`hideLabel` keeps its name for assistive tech), its thresholds in one column and `Reset detector`. Cards of a row share a height; the save bar stays sticky under the grid.
+- Display is three cards side by side (`.st-cols`, `--fill-min` 21rem: three columns from about 72rem, two, then one). A stepped card was rejected: Appearance, Time and numbers and Dashboard are independent groups read at a glance, a step hides two of them, and the three together fit one screen at 1440. The shortest card keeps blank space under its rows rather than breaking the equal row height.
+- Integrations cards carry the brand mark of the tool (`features/integrations/Brand.tsx`): inline monochrome SVG on `currentColor`, `role="img"` with the brand as its name. Marks come from Simple Icons (CC0: GitHub, Model Context Protocol, PagerDuty, Opsgenie) and Phosphor (MIT: Slack); a sink kind with no brand (webhook, generic, incident.io) and the concepts with no brand (clients, tools, run data source, the sinks summary) use the kit icons. The marks identify the integration and imply no endorsement.
+- A card subtitle sits under its badge and wraps to two lines (`line-clamp`) instead of ending in an ellipsis on one.
+
 ## Home panels
 
 The home is a dashboard: the main facts are read at a glance, so every panel is bounded and every row is one line.

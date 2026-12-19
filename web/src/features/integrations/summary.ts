@@ -1,11 +1,13 @@
 import type { IntegrationKey } from '../../app/route'
 import type { IconName, Tone } from '../../ui'
+import type { BrandName } from './Brand'
 import type { IntegrationsDoc } from './read'
 
 export type IntegrationCard = {
   key: IntegrationKey
   title: string
   icon: IconName
+  brand?: BrandName
   tone: Tone
   status: string
   line: string
@@ -17,6 +19,7 @@ const mcp = (d: IntegrationsDoc): IntegrationCard => ({
   key: 'mcp',
   title: 'MCP server',
   icon: 'terminal',
+  brand: 'mcp',
   tone: d.mcp.reporting ? 'ok' : 'warn',
   status: d.mcp.reporting ? 'stdio ready' : 'Needs ingest token',
   line: d.mcp.command,
@@ -56,6 +59,7 @@ const github = (d: IntegrationsDoc): IntegrationCard => {
     key: 'github',
     title: 'GitHub App and webhook',
     icon: 'branch',
+    brand: 'github',
     tone: g.configured ? 'ok' : 'neutral',
     status: g.configured ? 'Configured' : 'Not configured',
     line: hook,
