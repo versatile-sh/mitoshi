@@ -130,7 +130,7 @@ Admins edit bindings at **Settings, Access** (`#/settings/access`) or through `P
 
 ## Terminal sign-in
 
-```
+```text
 $ mitoshi login --server https://mitoshi.acme.com
 Open https://github.com/login/device and enter the code: WDJB-MJHT
 signed in to https://mitoshi.acme.com as alice

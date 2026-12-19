@@ -193,7 +193,7 @@ Add `-base`, `-bearer-env` (a variable holding a bearer token) when Mitoshi is n
 
 ## Reading the result
 
-```
+```text
 ID   STATUS  CHECK                                   DETAIL
 R01  PASS    run completed with every expected job   18 jobs, conclusion failure
 ...

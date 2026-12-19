@@ -69,7 +69,7 @@ go run ./e2e/webhook-replay --url http://127.0.0.1:8080/api/webhook
 
 Expected output, one line per delivery, exit 0:
 
-```
+```text
 workflow_run valid           HTTP 202 accepted  ok
 workflow_job valid           HTTP 202 accepted  ok
 workflow_run bad signature   HTTP 401           ok
