@@ -95,13 +95,18 @@ func TestHookJobUpdatesJobCountsAndWatchedView(t *testing.T) {
 func TestHookCompletedRunMarksWatchDoneWithoutFetch(t *testing.T) {
 	t.Parallel()
 	src := newFakeSource()
+	src.setList(mkRun(8, model.StatusInProgress, 0))
 	src.setRun(mkRun(8, model.StatusInProgress, 1))
-	p := start(t, src, time.Hour, time.Hour)
+	p := New(Options{Repos: []string{repo}, Source: src, Fast: time.Hour, Slow: time.Hour})
+	p.v = fakeViewer{}
+	r := p.repo(repo)
 	ch, cancel := p.Subscribe(repo, 8)
 	defer cancel()
+	p.cycle(context.Background(), r, modeFull)
 	next(t, ch)
 	gets := src.getN.Load()
 	p.ApplyHook(hookRun(mkRun(8, model.StatusCompleted, 1)))
+	p.cycle(context.Background(), r, p.touchMode(r))
 	var types []string
 	for len(types) < 2 {
 		types = append(types, next(t, ch).Type)
