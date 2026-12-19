@@ -24,6 +24,7 @@ export const Popover = ({
   label,
   trigger,
   triggerClassName,
+  triggerName,
   title,
   tip,
   tipPlacement = 'right',
@@ -42,7 +43,7 @@ export const Popover = ({
             <PopoverTrigger
               {...bind}
               className={['popover-trigger', triggerClassName ?? ''].filter(Boolean).join(' ')}
-              aria-label={label}
+              aria-label={triggerName === undefined ? label : (triggerName ?? undefined)}
               title={title}
             >
               {trigger}
