@@ -1,6 +1,6 @@
 # Generative UI: tool results as components
 
-A registry that turns the typed result of a tool (a tool of the MCP registry) into one of our own feature components. No model is involved, and nothing the model sends is ever executed or rendered as markup.
+A registry that turns the typed result of a tool (a tool of the MCP registry) into one of our own feature components. The assistant panel (`features/assistant`) renders every tool result of a chat through it. A component is bound to a tool result by its `call_id`: the model never supplies a payload or a kind, and nothing it sends is ever executed or rendered as markup.
 
 ## Use
 
@@ -20,15 +20,24 @@ A registry that turns the typed result of a tool (a tool of the MCP registry) in
 
 ## Kinds
 
-| Kind           | Payload                                               | Renders                                              | Tool                |
-| -------------- | ----------------------------------------------------- | ---------------------------------------------------- | ------------------- |
-| `insight`      | `{ groups: FindingGroup[]; analysed?: number }`       | `FindingsTable` and `SavingsPanel`                   | MCP `get_insights`  |
-| `finding`      | `{ findings: Finding[] }`                             | a list of findings with severity, action and savings | MCP `get_findings`  |
-| `diagnosis`    | `{ run: { repo; id; attempt }; failures: Failure[] }` | `FailureCard` per failure                            | MCP `get_diagnosis` |
-| `run_summary`  | `{ runs: RunSummary[] }`                              | `RunsTable`                                          | MCP `list_runs`     |
-| `trend_series` | `{ label; values: number[]; mark?; tone? }`           | `Trendline` with a caption                           | MCP `get_trend`     |
+| Kind           | Payload                                                   | Renders                                              | Tool                 |
+| -------------- | --------------------------------------------------------- | ---------------------------------------------------- | -------------------- |
+| `insight`      | `{ groups: FindingGroup[]; analysed?: number }`           | `FindingsTable` and `SavingsPanel`                   | MCP `get_insights`   |
+| `finding`      | `{ findings: Finding[] }`                                 | a list of findings with severity, action and savings | MCP `get_findings`   |
+| `diagnosis`    | `{ run: { repo; id; attempt }; failures: Failure[] }`     | `FailureCard` per failure                            | MCP `get_diagnosis`  |
+| `run_summary`  | `{ runs: RunSummary[] }`                                  | `RunsTable`                                          | MCP `list_runs`      |
+| `trend_series` | `{ label; values: number[]; mark?; tone? }`               | `Trendline` with a caption                           | MCP `get_trend`      |
+| `analysis`     | `{ run; wall_s; findings; critical_path?; ... }`          | key facts of a run and its findings                  | MCP `analyze_run`    |
+| `compare`      | `{ a: { run; wall_s }; b: { run; wall_s }; jobs; steps }` | the two runs and the biggest movers per job and step | MCP `compare_runs`   |
+| `fix_prompt`   | `{ run; prompt; notice? }`                                | the prompt in a copyable code block                  | MCP `get_fix_prompt` |
+| `log_hits`     | `{ lines; total; returned? }`                             | up to 20 matching log lines with their job and step  | MCP `search_logs`    |
+| `pr_checks`    | `{ pr; checks; checks_total; truncated? }`                | the pull request head and its check rollup           | MCP `get_pr`         |
 
 Payload types are our model types (`model/types`, `features/*/types`). Guards in `guards.ts` check the fields the views read, with no schema library: a payload that fails its guard becomes the fallback, never a half-rendered card.
+
+## Tool payloads and `normalizeResult`
+
+MCP tool payloads put text that comes from CI under an `untrusted` key, next to the fields the server computed. `normalizeResult(kind, data)` moves each `untrusted` entry up one level, never over a field the tool already set, and for `insight` rebuilds the groups through `readFindings`. Call it between a tool result and `ToolResult`; the guards then see the flat shape the views read. A tool whose result arrives as a `ref` is fetched as a REST body and adapted per tool in `features/assistant/ref.ts` before it is rendered.
 
 ## Add a kind
 
@@ -45,4 +54,4 @@ Payload types are our model types (`model/types`, `features/*/types`). Guards in
 
 ## Not here
 
-No model call, no stream transport and no json-render catalog. A chat panel needs a Go endpoint that streams tool parts, a provider choice and a per-workspace opt-in with redaction first. See the research note for the phases.
+No model call and no stream transport: the chat endpoint, the provider choice, the per-organization opt-in and the redaction live on the server, and the panel that reads the stream lives in `features/assistant`. There is no json-render catalog.

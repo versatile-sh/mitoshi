@@ -14,7 +14,7 @@
 }
 .al-note .icon {
   flex: none;
-  margin-block-start: 2px;
+  margin-block-start: var(--space-0);
 }
 .al-sections {
   display: grid;

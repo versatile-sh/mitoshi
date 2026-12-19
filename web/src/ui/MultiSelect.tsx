@@ -7,13 +7,18 @@ export type MultiSelectProps = {
   value: string[]
   onChange: (value: string[]) => void
   allLabel?: string
+  labels?: Readonly<Record<string, string>>
 }
 
+/** The text an option shows: its entry in `labels` when there is one, else the option itself. */
+export const optionText = (option: string, labels?: Readonly<Record<string, string>>): string =>
+  labels?.[option] ?? option
+
 /** The trigger label and class of a filter chip: its name, and what is selected. */
-export const multiSelectTrigger = ({ label, value, allLabel = 'All' }: MultiSelectProps) => {
+export const multiSelectTrigger = ({ label, value, allLabel = 'All', labels }: MultiSelectProps) => {
   const first = value[0]
-  const summary =
-    first === undefined ? allLabel : value.length === 1 ? first : `${first} +${value.length - 1}`
+  const name = first === undefined ? allLabel : optionText(first, labels)
+  const summary = first === undefined || value.length === 1 ? name : `${name} +${value.length - 1}`
   return {
     triggerClassName: value.length > 0 ? 'chip-btn is-set' : 'chip-btn',
     trigger: (

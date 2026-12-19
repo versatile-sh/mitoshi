@@ -1,0 +1,87 @@
+{
+  "jobs": [
+    {
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "job": "race shards",
+      "runs": 12,
+      "failed": 2,
+      "cancelled": 1,
+      "p50_s": 1180,
+      "p95_s": 1760,
+      "queue_p50_s": 14,
+      "billed_min": 312
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "job": "playwright",
+      "runs": 12,
+      "failed": 3,
+      "cancelled": 0,
+      "p50_s": 940,
+      "p95_s": 1310,
+      "queue_p50_s": 9,
+      "billed_min": 228
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "job": "jest",
+      "runs": 12,
+      "failed": 1,
+      "cancelled": 0,
+      "p50_s": 410,
+      "p95_s": 590,
+      "queue_p50_s": 7,
+      "billed_min": 96
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "workflow": "ci",
+      "job": "lint",
+      "runs": 12,
+      "failed": 0,
+      "cancelled": 1,
+      "p50_s": 62,
+      "p95_s": 88,
+      "queue_p50_s": 4,
+      "billed_min": 14
+    }
+  ],
+  "runners": [
+    {
+      "runner": "linux-8-cores",
+      "os": "linux",
+      "jobs": 24,
+      "runner_s": 41200,
+      "billed_min": 690,
+      "cost_usd": 5.52,
+      "queue_p50_s": 11
+    },
+    {
+      "runner": "linux",
+      "os": "linux",
+      "jobs": 24,
+      "runner_s": 5900,
+      "billed_min": 110,
+      "cost_usd": 0.88,
+      "queue_p50_s": 5
+    },
+    {
+      "runner": "self-hosted",
+      "os": "linux",
+      "jobs": 2,
+      "runner_s": 340,
+      "billed_min": 0,
+      "cost_usd": null,
+      "queue_p50_s": 2
+    }
+  ],
+  "coverage": {
+    "runs_considered": 12,
+    "runs_analysed": 12,
+    "runs_failed": 0,
+    "truncated": false
+  }
+}

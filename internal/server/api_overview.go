@@ -74,6 +74,7 @@ func (s *Server) repoMeta(ctx context.Context, repo string) repoMeta {
 	n, errPRs := src.OpenPRCount(ctx, repo)
 	if errBranch == nil {
 		m.defaultBranch = b
+		s.deps.Branches.Set(repo, b)
 	}
 	if errPRs == nil {
 		m.openPRs = n

@@ -27,6 +27,11 @@ describe('resolveKey', () => {
     expect(resolveKey(false, 'b').action).toBe('browse')
     expect(resolveKey(false, 'p').action).toBeNull()
   })
+  it('opens the assistant on a only while it is on', () => {
+    expect(resolveKey(false, 'a', true)).toEqual({ action: 'assistant', armed: false })
+    expect(resolveKey(false, 'a').action).toBeNull()
+    expect(resolveKey(true, 'a', true).action).toBeNull()
+  })
 })
 
 describe('isPaletteCombo', () => {

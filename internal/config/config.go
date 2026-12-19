@@ -628,7 +628,16 @@ func (d *decoder) sinks(p pair, c *Config) {
 }
 
 func (d *decoder) exports(p pair, c *Config) {
-	f := d.fields(p.val, "exports", "prometheus", "otlp")
+	f := d.fields(p.val, "exports", "prometheus", "otlp", "grafana_url")
+	if gp, ok := f["grafana_url"]; ok {
+		if v, ok := d.text(gp, "exports.grafana_url"); ok {
+			if err := export.CheckGrafanaURL(v); err != nil {
+				d.fail(gp.line, "exports: %v", err)
+			} else {
+				c.Exports.GrafanaURL = v
+			}
+		}
+	}
 	if pp, ok := f["prometheus"]; ok {
 		pf := d.fields(pp.val, "exports.prometheus", "enabled")
 		if ep, ok := pf["enabled"]; ok {
@@ -785,6 +794,7 @@ func (c *Config) sendsData() bool {
 
 // Exporter starts the exports of the file; it returns nil when the file declares none.
 func (c *Config) Exporter(ctx context.Context, o export.Options) (*export.Exporter, error) {
+	o.Prices = cost.New(c.CostPrices)
 	return export.New(ctx, c.Exports, o)
 }
 

@@ -1,20 +1,18 @@
+.runs-table {
+  --dt-cols: minmax(12rem, 3fr) minmax(4.5rem, 1fr) minmax(6.5rem, 1fr) minmax(7rem, 1.3fr)
+    minmax(6.5rem, 1fr) var(--touch);
+}
 .col-run {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  min-inline-size: 14rem;
-}
-@container page (max-width: 70rem) {
-  .col-started {
-    display: none;
-  }
 }
 .col-run .status-icon {
-  margin-block-start: 0.15rem;
+  margin-block-start: var(--space-0);
 }
 .run-text {
   display: grid;
-  gap: 0.125rem;
+  gap: var(--space-0);
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -36,14 +34,6 @@
   color: var(--muted);
   font-size: var(--text-meta);
 }
-.dur {
-  display: inline-block;
-  min-inline-size: 4.5rem;
-  text-align: end;
-}
-.col-jobs {
-  inline-size: 8rem;
-}
 .run-jobs {
   display: grid;
   grid-template-columns: minmax(2rem, 1fr) 3rem;
@@ -54,17 +44,33 @@
 .run-jobs .mono {
   text-align: end;
 }
-.run-jobs-none {
-  display: block;
-  text-align: end;
-}
-.col-findings {
-  inline-size: 7rem;
-}
 .findings {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+.runs-table .col-act {
+  display: flex;
+  justify-content: flex-end;
+}
+@container dt (max-width: 52rem) {
+  .runs-table .col-main {
+    flex-basis: calc(100% - var(--touch) - var(--col-gap) - var(--space-1));
+    order: 0;
+  }
+  .runs-table .col-act {
+    order: 1;
+    margin-inline-start: 0;
+  }
+  .runs-table td:not(.col-main, .col-act) {
+    order: 2;
+  }
+  .runs-table .run-jobs {
+    grid-template-columns: auto;
+  }
+  .runs-table .run-jobs .meter {
+    display: none;
+  }
 }
 .trend {
   display: grid;
@@ -161,39 +167,4 @@
   margin: 0;
   font-size: var(--text-heading);
   font-weight: 600;
-}
-@media (max-width: 48rem) {
-  .runs-table thead {
-    display: none;
-  }
-  .runs-table,
-  .runs-table tbody,
-  .runs-table tr,
-  .runs-table td {
-    display: block;
-  }
-  .runs-table tr {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    padding: var(--space-3);
-    border-block-end: 1px solid var(--line);
-  }
-  .runs-table td {
-    padding: 0;
-    border: 0;
-  }
-  .runs-table .col-run {
-    grid-column: 1 / -1;
-    min-inline-size: 0;
-  }
-  .runs-table .col-num {
-    text-align: start;
-  }
-  .runs-table td.col-num:first-of-type {
-    display: none;
-  }
-  .col-jobs,
-  .col-findings {
-    inline-size: auto;
-  }
 }

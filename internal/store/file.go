@@ -83,6 +83,71 @@ func (f *fileStore) samplesPath(ref model.RunRef) (string, error) {
 	return f.contained(filepath.Join(d, "samples", fmt.Sprintf("%s-%d-%d.ndjson", ref.Provider, ref.ID, ref.Attempt)))
 }
 
+func (f *fileStore) logPath(ref model.RunRef, jobID int64) (string, error) {
+	d, err := f.repoDir(ref.Repo)
+	if err != nil {
+		return "", err
+	}
+	if !validName(ref.Provider) || jobID <= 0 {
+		return "", ErrInvalidRef
+	}
+	return f.contained(filepath.Join(d, "logs", fmt.Sprintf("%s-%d-%d-%d.log", ref.Provider, ref.ID, ref.Attempt, jobID)))
+}
+
+func (f *fileStore) PutJobLog(ctx context.Context, ref model.RunRef, jobID int64, text string) error {
+	if err := validRef(ref); err != nil {
+		return err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return err
+	}
+	path, err := f.logPath(ref, jobID)
+	if err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".log-*")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.WriteString(text)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+	}
+	return err
+}
+
+func (f *fileStore) JobLog(ctx context.Context, ref model.RunRef, jobID int64) (string, bool, error) {
+	if err := validRef(ref); err != nil {
+		return "", false, err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return "", false, err
+	}
+	path, err := f.logPath(ref, jobID)
+	if err != nil {
+		return "", false, err
+	}
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return string(raw), true, nil
+}
+
 func appendLine(path string, v any) error {
 	raw, err := json.Marshal(v)
 	if err != nil {
@@ -600,6 +665,7 @@ func (f *fileStore) Prune(ctx context.Context, before time.Time) (int, error) {
 	cutoff := before.UnixNano()
 	total := 0
 	err := f.eachRepo(func(_, dir string) error {
+		pruneLogs(filepath.Join(dir, "logs"), before)
 		files, err := os.ReadDir(filepath.Join(dir, "samples"))
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -623,6 +689,21 @@ func (f *fileStore) Prune(ctx context.Context, before time.Time) (int, error) {
 		return nil
 	})
 	return total, err
+}
+
+func pruneLogs(dir string, before time.Time) {
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, fe := range files {
+		if fe.IsDir() || !strings.HasSuffix(fe.Name(), ".log") {
+			continue
+		}
+		if info, err := fe.Info(); err == nil && info.ModTime().Before(before) {
+			_ = os.Remove(filepath.Join(dir, fe.Name()))
+		}
+	}
 }
 
 func (f *fileStore) PruneAnalyses(ctx context.Context, before time.Time) (int, error) {

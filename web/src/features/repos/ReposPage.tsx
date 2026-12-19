@@ -48,14 +48,10 @@ export const ReposPage = () => {
         />
       )
     return (
-      <Table className="rp-table">
+      <Table className="rp-table" stack>
         <thead>
           <tr>
-            <th scope="col" className="rp-pin-cell">
-              <span className="visually-hidden">Favourite</span>
-            </th>
-            <Th>Repository</Th>
-            <Th>Health</Th>
+            <Th className="col-main">Repository</Th>
             <Th>Runs</Th>
             <Th num>Success 7 d</Th>
             <Th num>p50</Th>

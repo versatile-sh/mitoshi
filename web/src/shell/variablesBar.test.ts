@@ -8,7 +8,14 @@ describe('variablesFor', () => {
   })
 
   it('offers every variable on the fleet overview', () => {
-    expect(variablesFor({ name: 'overview' })).toEqual(['repo', 'workflow', 'branch', 'event', 'actor'])
+    expect(variablesFor({ name: 'overview' })).toEqual([
+      'repo',
+      'workflow',
+      'branch',
+      'event',
+      'actor',
+      'ref',
+    ])
   })
 
   it('leaves the open repository to its own header', () => {
@@ -18,7 +25,7 @@ describe('variablesFor', () => {
 
 describe('repo header variables', () => {
   it('offers every variable but the repository', () => {
-    expect(repoVariableKeys).toEqual(['workflow', 'branch', 'event', 'actor'])
+    expect(repoVariableKeys).toEqual(['workflow', 'branch', 'event', 'actor', 'ref'])
   })
 
   it('shows the chips only on the tabs that read them', () => {

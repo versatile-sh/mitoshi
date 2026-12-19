@@ -1,16 +1,19 @@
 import { useMemo } from 'react'
-import { api } from '../../api/api'
+import { api, narrow, useRunsQuery } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables, type Variables } from '../../app/variables'
-import type { RunSummary } from '../../model/types'
+import { isStatsReport } from '../../model/guards'
+import type { RunSummary, StatsReport } from '../../model/types'
 import { scopeRuns } from '../fleet/derive'
 
 export const RUN_LIMIT = 200
 
-const none: Variables = { repo: [], workflow: [], branch: [], event: [], actor: [] }
+const none: Variables = { repo: [], workflow: [], branch: [], event: [], actor: [], ref: [] }
 
 type RepoRunsArg = TimeQuery & { repo: string }
+
+type StatsArg = TimeQuery & { repo: string; workflow?: string | undefined; ref?: string | undefined }
 
 const repoRunsApi = api.injectEndpoints({
   endpoints: (b) => ({
@@ -18,10 +21,17 @@ const repoRunsApi = api.injectEndpoints({
       query: ({ repo, since, until }) => ({ path: 'runs', params: { repo, since, until, limit: RUN_LIMIT } }),
       providesTags: ['Live'],
     }),
+    stats: b.query<StatsReport, StatsArg>({
+      query: ({ repo, since, until, workflow, ref }) => ({
+        path: 'stats',
+        params: { repo, since, until, workflow, ref },
+      }),
+      transformResponse: narrow(isStatsReport, 'stats'),
+    }),
   }),
 })
 
-export const { useRepoRunsQuery } = repoRunsApi
+export const { useRepoRunsQuery, useStatsQuery } = repoRunsApi
 
 /** Every run the server holds for the repository in the selected time range, narrowed by the URL variables unless `filtered` is off. */
 export const useRepoRuns = (repo: string, filtered = true) => {
@@ -42,3 +52,33 @@ export const useRepoRuns = (repo: string, filtered = true) => {
   )
   return { ...result, runs, held: data?.length ?? 0 }
 }
+
+const only = (values: string[]): string | undefined => (values.length === 1 ? values[0] : undefined)
+
+/** Jobs and runners of the repository for the selected range, plus what the server could not narrow by the variables set. */
+export const useStats = (repo: string) => {
+  const time = useTimeRange()
+  const vars = useVariables()
+  const result = useStatsQuery(
+    { repo, ...timeQuery(time), workflow: only(vars.workflow), ref: only(vars.ref) },
+    { skip: !repo, refetchOnMountOrArgChange: 60 },
+  )
+  const report = useMemo(() => {
+    const data = result.data
+    if (!data) return undefined
+    const wanted = vars.workflow
+    return wanted.length > 1 ? { ...data, jobs: data.jobs.filter((j) => wanted.includes(j.workflow)) } : data
+  }, [result.data, vars.workflow])
+  const unnarrowed = useMemo(() => {
+    const out: string[] = []
+    if (vars.ref.length > 1) out.push('branch type')
+    if (vars.branch.length > 0) out.push('branch')
+    if (vars.event.length > 0) out.push('event')
+    if (vars.actor.length > 0) out.push('actor')
+    return out
+  }, [vars.ref, vars.branch, vars.event, vars.actor])
+  return { ...result, report, unnarrowed, runnersByWorkflow: vars.workflow.length > 0 }
+}
+
+/** Every run the server holds for the repository, whatever the time range: its oldest tells how far back the history reaches. */
+export const useHeldRuns = (repo: string, skip: boolean) => useRunsQuery({ repo }, { skip: skip || !repo })

@@ -273,12 +273,32 @@ type metricsRequest struct {
 
 const temporalityCumulative = 2
 
-func wfAttrs(org, repo, wf string) []keyValue {
-	return []keyValue{str("org", org), str("repo", repo), str("workflow", wf)}
+func attrsOf(ls []Label) []keyValue {
+	out := make([]keyValue, 0, len(ls))
+	for _, l := range ls {
+		out = append(out, str(l.Name, l.Value))
+	}
+	return out
 }
 
 func counterMetric(name string, pts []numberPoint) metric {
 	return metric{Name: name, Sum: &sumData{Points: pts, Temporality: temporalityCumulative, Monotonic: true}}
+}
+
+func counterPoints(pts []CountPoint, start, at string) []numberPoint {
+	out := make([]numberPoint, 0, len(pts))
+	for _, p := range pts {
+		out = append(out, numberPoint{attrsOf(p.Labels), start, at, strconv.FormatUint(p.Value, 10)})
+	}
+	return out
+}
+
+func gaugePoints(pts []CountPoint, at string) []numberPoint {
+	out := make([]numberPoint, 0, len(pts))
+	for _, p := range pts {
+		out = append(out, numberPoint{Attributes: attrsOf(p.Labels), Time: at, AsInt: strconv.FormatUint(p.Value, 10)})
+	}
+	return out
 }
 
 func histMetric(name string, pts []HistPoint, start, at string) metric {
@@ -289,34 +309,39 @@ func histMetric(name string, pts []HistPoint, start, at string) metric {
 			buckets[i] = strconv.FormatUint(c, 10)
 		}
 		m.Histogram.Points = append(m.Histogram.Points, histPoint{
-			Attributes: wfAttrs(p.Org, p.Repo, p.Workflow), Start: start, Time: at,
+			Attributes: attrsOf(p.Labels), Start: start, Time: at,
 			Count: strconv.FormatUint(p.Hist.Count, 10), Sum: p.Hist.Sum, Buckets: buckets, Bounds: p.Hist.Bounds,
 		})
 	}
 	return m
 }
 
+func findingPoints(pts []FindingPoint, start, at string) []numberPoint {
+	out := make([]numberPoint, 0, len(pts))
+	for _, p := range pts {
+		out = append(out, numberPoint{[]keyValue{str("org", p.Org), str("repo", p.Repo), str("rule", p.Rule), str("severity", p.Severity)}, start, at, strconv.FormatUint(p.Value, 10)})
+	}
+	return out
+}
+
+func timestampGauge(name string, t time.Time, at string) metric {
+	pt := numberPoint{Attributes: []keyValue{}, Time: at, AsInt: strconv.FormatInt(t.Unix(), 10)}
+	return metric{Name: name, Unit: "s", Gauge: &gaugeData{Points: []numberPoint{pt}}}
+}
+
 // MetricsBody is the OTLP/HTTP JSON body of POST /v1/metrics for a snapshot taken at now; names and labels match the Prometheus output.
 func MetricsBody(s Snapshot, rates map[string]int, now time.Time) []byte {
 	start, at := nano(s.Since), nano(now)
-	var runs, flaky, cost, finds []numberPoint
-	for _, p := range s.Runs {
-		runs = append(runs, numberPoint{append(wfAttrs(p.Org, p.Repo, p.Workflow), str("conclusion", p.Conclusion)), start, at, strconv.FormatUint(p.Value, 10)})
-	}
-	for _, p := range s.Flaky {
-		flaky = append(flaky, numberPoint{wfAttrs(p.Org, p.Repo, p.Workflow), start, at, strconv.FormatUint(p.Value, 10)})
-	}
-	for _, p := range s.Cost {
-		cost = append(cost, numberPoint{append(wfAttrs(p.Org, p.Repo, p.Workflow), str("currency", CostCurrency)), start, at, strconv.FormatUint(p.Value, 10)})
-	}
-	for _, p := range s.Findings {
-		finds = append(finds, numberPoint{[]keyValue{str("org", p.Org), str("repo", p.Repo), str("rule", p.Rule), str("severity", p.Severity)}, start, at, strconv.FormatUint(p.Value, 10)})
-	}
 	ms := []metric{}
 	for _, c := range []struct {
 		name string
 		pts  []numberPoint
-	}{{MetricRuns, runs}, {MetricFlaky, flaky}, {MetricCost, cost}, {MetricFindings, finds}} {
+	}{
+		{MetricRuns, counterPoints(s.Runs, start, at)},
+		{MetricFlaky, counterPoints(s.Flaky, start, at)},
+		{MetricCost, counterPoints(s.Cost, start, at)},
+		{MetricFindings, findingPoints(s.Findings, start, at)},
+	} {
 		if len(c.pts) > 0 {
 			ms = append(ms, counterMetric(c.name, c.pts))
 		}
@@ -332,6 +357,43 @@ func MetricsBody(s Snapshot, rates map[string]int, now time.Time) []byte {
 			pts = append(pts, numberPoint{Attributes: []keyValue{str("identity", n)}, Time: at, AsInt: strconv.Itoa(rates[n])})
 		}
 		ms = append(ms, metric{Name: MetricRate, Gauge: &gaugeData{Points: pts}})
+	}
+	for _, c := range []struct {
+		name string
+		pts  []CountPoint
+	}{
+		{MetricJobRuns, s.JobRuns},
+		{MetricFlakyPRs, s.FlakyPRs},
+		{MetricWasted, s.Wasted},
+		{MetricRunnerSeconds, s.RunnerSeconds},
+		{MetricRunnerBilled, s.RunnerBilled},
+		{MetricRunnerCost, s.RunnerCost},
+	} {
+		if len(c.pts) > 0 {
+			ms = append(ms, counterMetric(c.name, counterPoints(c.pts, start, at)))
+		}
+	}
+	for _, h := range []metric{histMetric(MetricJobDuration, s.JobDuration, start, at), histMetric(MetricTimeToGreen, s.TimeToGreen, start, at)} {
+		if len(h.Histogram.Points) > 0 {
+			ms = append(ms, h)
+		}
+	}
+	for _, g := range []struct {
+		name string
+		pts  []CountPoint
+	}{
+		{MetricDefaultRed, s.Red},
+		{MetricInFlight, s.InFlight},
+	} {
+		if len(g.pts) > 0 {
+			ms = append(ms, metric{Name: g.name, Gauge: &gaugeData{Points: gaugePoints(g.pts, at)}})
+		}
+	}
+	if !s.LastRun.IsZero() {
+		ms = append(ms,
+			timestampGauge(MetricExportStart, s.Since, at),
+			timestampGauge(MetricLastRun, s.LastRun, at),
+		)
 	}
 	b, _ := json.Marshal(metricsRequest{ResourceMetrics: []resourceMetrics{{
 		Resource: serviceResource(), ScopeMetrics: []scopeMetrics{{Scope: scope{Scope}, Metrics: ms}},

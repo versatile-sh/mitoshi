@@ -14,6 +14,7 @@ export type PaletteContext = {
   favourite: boolean
   hasAnalysis: boolean
   collapsible: boolean
+  ai: boolean
 }
 
 export type PaletteHandlers = {
@@ -25,6 +26,7 @@ export type PaletteHandlers = {
   toggleSidebar: () => void
   copyAnalysis: () => void
   showHelp: () => void
+  askAssistant: () => void
   refresh: () => void
   setRange: (r: Range) => void
 }
@@ -121,6 +123,15 @@ export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem
       onSelect: () => h.setRange(r),
     })),
   ]
+  if (ctx.ai)
+    actions.unshift({
+      id: 'act:ask',
+      group: 'Actions',
+      label: 'Ask Mitoshi',
+      detail: 'a',
+      icon: 'spark',
+      onSelect: h.askAssistant,
+    })
   if (ctx.collapsible)
     actions.push({
       id: 'act:sidebar',

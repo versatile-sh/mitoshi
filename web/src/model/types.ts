@@ -198,10 +198,13 @@ export type RunView = {
   at: string
 }
 
+export type RefClass = 'default' | 'pr' | 'other'
+
 export type RunSummary = RunRef & {
   workflow: string
   branch?: string
   event?: string
+  ref_class?: RefClass
   title?: string
   actor?: string
   url?: string
@@ -222,15 +225,57 @@ export type TrendPoint = { run_id: number; created_at: string; duration_s: numbe
 
 export type Mode = 'local' | 'server' | 'demo'
 
+export type ExportsConfig = {
+  prometheus?: boolean
+  otlp?: boolean
+  since?: string
+  observed?: number
+  grafana_url?: string
+}
+
+export type JobStat = {
+  repo: string
+  workflow: string
+  job: string
+  runs: number
+  failed: number
+  cancelled: number
+  p50_s: number
+  p95_s: number
+  queue_p50_s: number
+  billed_min: number
+}
+
+export type RunnerStat = {
+  runner: string
+  os: string
+  jobs: number
+  runner_s: number
+  billed_min: number
+  cost_usd: number | null
+  queue_p50_s: number
+}
+
+export type StatsCoverage = {
+  runs_considered: number
+  runs_analysed: number
+  runs_failed: number
+  truncated: boolean
+}
+
+export type StatsReport = { jobs: JobStat[]; runners: RunnerStat[]; coverage: StatsCoverage }
+
 export type AppConfig = {
   mode: Mode
   repos: string[]
+  exports?: ExportsConfig
   sampler?: boolean
   preferences?: boolean
   user?: string | null
   linked?: boolean
   roles?: string[]
   providers?: { id: string; kind: string; display_name: string; login_url: string }[]
+  features?: Partial<Record<'prs' | 'logs' | 'diagnosis' | 'graph' | 'ai', boolean>>
   version?: string
 }
 
