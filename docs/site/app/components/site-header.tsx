@@ -7,10 +7,12 @@ import { Link } from '@/components/site-link';
 import { GitHubMark, Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { docRoutes } from '../../src/nav';
+import { button } from '@/lib/skin';
 import { repoUrl } from '@/lib/shared';
 
 const links = [
   { to: docRoutes.home, label: 'Docs', prefix: '/docs', not: ['/docs/deploy', '/docs/security'] },
+  { to: '/blog', label: 'Blog', prefix: '/blog', not: [] },
   { to: docRoutes.deploy, label: 'Deploy', prefix: '/docs/deploy', not: [] },
   { to: docRoutes.security, label: 'Security', prefix: '/docs/security', not: [] },
 ] as const;
@@ -49,6 +51,9 @@ export function SiteHeader({ docs = false, ...props }: ComponentProps<'header'> 
           <NavLinks />
         </nav>
         <div className="site-tools">
+          <Link className={`${button({ size: 'sm' })} site-cta`} to={docRoutes.home}>
+            Read the docs
+          </Link>
           <button type="button" className="icon-button" aria-label="Search" onClick={() => setOpenSearch(true)}>
             <Search aria-hidden="true" />
           </button>

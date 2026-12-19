@@ -2,17 +2,33 @@ import type { MetaDescriptor } from 'react-router';
 import { meta as siteMeta, org, siteUrl } from './shared';
 
 type Crumb = { name: string; path: string };
-type PageSeo = { path: string; title: string; description: string; ogTitle?: string; ogDescription?: string; crumbs?: Crumb[]; extra?: Record<string, unknown>[] };
+type Post = { published: string; author: string };
+type PageSeo = { path: string; title: string; description: string; ogTitle?: string; ogDescription?: string; crumbs?: Crumb[]; post?: Post; extra?: Record<string, unknown>[] };
 
 const ogImage = `${siteUrl}/og.png`;
 
 const organization = { '@type': 'Organization', '@id': `${org.url}/#organization`, name: org.name, url: org.url, sameAs: [org.github] };
 
 /** Search and social metadata of one page: title, description, canonical, Open Graph, Twitter and JSON-LD. */
-export function seo({ path, title, description, ogTitle, ogDescription, crumbs, extra = [] }: PageSeo): MetaDescriptor[] {
+export function seo({ path, title, description, ogTitle, ogDescription, crumbs, post, extra = [] }: PageSeo): MetaDescriptor[] {
   const url = `${siteUrl}${path}`;
   const graph: Record<string, unknown>[] = [organization, ...extra];
   if (path.startsWith('/docs/')) graph.push({ '@type': 'TechArticle', headline: title, description, url, inLanguage: 'en', publisher: { '@id': organization['@id'] } });
+  if (post) {
+    graph.push({
+      '@type': 'BlogPosting',
+      headline: title,
+      description,
+      url,
+      mainEntityOfPage: url,
+      datePublished: post.published,
+      dateModified: post.published,
+      inLanguage: 'en',
+      image: ogImage,
+      author: { '@type': 'Organization', name: post.author, url: org.url },
+      publisher: { '@id': organization['@id'] },
+    });
+  }
   if (crumbs?.length) {
     graph.push({ '@type': 'BreadcrumbList', itemListElement: crumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: `${siteUrl}${c.path}` })) });
   }
@@ -26,6 +42,7 @@ export function seo({ path, title, description, ogTitle, ogDescription, crumbs, 
     { property: 'og:description', content: ogDescription ?? description },
     { property: 'og:url', content: url },
     { property: 'og:locale', content: 'en_US' },
+    ...(post ? [{ property: 'article:published_time', content: post.published }, { property: 'article:author', content: post.author }] : []),
     { property: 'og:image', content: ogImage },
     { property: 'og:image:width', content: '1200' },
     { property: 'og:image:height', content: '630' },

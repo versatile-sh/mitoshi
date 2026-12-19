@@ -1,0 +1,34 @@
+---
+title: "Why we built Mitoshi"
+description: "A pull request waits on a GitHub Actions check. Mitoshi shows which job, step and process is holding it up, while the run is still going."
+date: "2026-12-19"
+author: "Versatile"
+---
+
+A pull request is open and a check is still yellow. GitHub Actions tells you that it is running. It does not tell you which step is holding it up, whether the runner is out of memory or CPU, or whether the slowest of your matrix shards is doing twice the work of the others.
+
+Mitoshi (見通し, Japanese for visibility and foresight) is built to answer that. It is a live x-ray of GitHub Actions runs for developers and for the agents that work with them.
+
+## What you see
+
+For every run, Mitoshi shows each job and step with its share of the job. When the sampler action runs inside the job, it adds the CPU, memory and disk each step used and where the runner saturated. It shows how well matrix shards are balanced and whether a step got better or worse against its earlier runs.
+
+Detectors turn that into findings. Each finding compares **now** with **ideal**, for example the slowest shard against an even split, and carries its evidence, its baseline and a suggested fix. Failures are cut out of the job log with a hint for each.
+
+## Two ways to run it
+
+Low-profile polling needs only a GitHub token and nothing in your workflows. It gives runs, jobs, steps, shares, trends and shard balance. The in-job sampler adds resource use per step, and it is one step in your workflow.
+
+You can run Mitoshi locally, on `127.0.0.1:7788`, and follow the repositories you name. Or you can run one shared team server with webhooks, a read-only GitHub App, storage, sign-in and an audit log.
+
+## What it does not do
+
+Mitoshi does not run anything for you, change your workflows or write to GitHub unless you opt in to a feature that does. It is one static binary under the MIT license.
+
+There is no published release yet. Every path in the [quick start](/docs/start/quick-start-local) works from source today, and the installer and the action switch to release archives with checksums and provenance the day a tag exists.
+
+## Start here
+
+- [What is Mitoshi](/docs/start/what-is-mitoshi) explains what each view shows and where it comes from.
+- [Quick start](/docs/start/quick-start-local) gets the portal running on your own runs.
+- [Add the sampler](/docs/start/sampler) records CPU, memory and disk by step.
