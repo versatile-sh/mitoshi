@@ -9,6 +9,20 @@
     grid-template-columns: minmax(0, 1fr) 22rem;
   }
 }
+@container dt (max-width: 52rem) {
+  .dt-wrap.is-stack .dt.failures-table tbody {
+    display: grid;
+    gap: var(--gutter-card);
+    padding: var(--pad-card);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  }
+  .dt-wrap.is-stack .dt.failures-table tbody tr {
+    align-content: flex-start;
+    padding-inline: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-key);
+  }
+}
 .failures-diagnosis {
   display: grid;
   gap: var(--space-3);
@@ -16,15 +30,20 @@
 }
 .failures-list {
   display: grid;
-  border-block-start: 1px solid var(--line);
+  gap: var(--gutter-card);
+  margin: 0;
+  padding: 0;
   list-style: none;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
 }
 .failures-cause {
   display: grid;
+  align-content: start;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border-block-end: 1px solid var(--line);
+  min-inline-size: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
   font-size: var(--text-label);
   transition: background-color var(--duration-fast) var(--ease-settle);
 }

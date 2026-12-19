@@ -58,10 +58,11 @@
 }
 .fail-list {
   display: grid;
+  gap: 0 var(--gutter-card);
   margin: 0;
   padding: 0;
   list-style: none;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
 }
 .fail-card {
   display: grid;

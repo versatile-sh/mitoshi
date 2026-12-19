@@ -72,7 +72,7 @@
   --tc: var(--chart-mem);
 }
 .tone-queue {
-  --tc: var(--chart-io);
+  --tc: var(--chart-queue);
 }
 .tone-failed {
   --tc: var(--danger);

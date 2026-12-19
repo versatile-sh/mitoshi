@@ -105,13 +105,23 @@ const JobTrack = ({
   )
 }
 
-const GroupTrack = ({ span, chart, text }: { span: Span | null; chart: Chart; text: string }) => {
+const GroupTrack = ({
+  span,
+  chart,
+  text,
+  failed,
+}: {
+  span: Span | null
+  chart: Chart
+  text: string
+  failed: boolean
+}) => {
   if (!span) return <span className="bar-note">no shard started</span>
   const end = Math.max(span.to, span.etaTo)
   return (
     <>
       <span
-        className={`bar is-group${span.critical ? ' is-critical' : ''}`}
+        className={`bar is-group${span.critical ? ' is-critical' : ''}${failed ? ' is-failed' : ''}`}
         style={place(chart, span.from, span.to)}
       />
       <span className="bar-label mono" style={place(chart, span.from, end)} aria-hidden>
@@ -182,7 +192,7 @@ const GroupRow = ({
       </span>
       {p.withQueue ? null : <Queue s={entry.queue_s} />}
       <span className="bar-track">
-        <GroupTrack span={span} chart={p.chart} text={text} />
+        <GroupTrack span={span} chart={p.chart} text={text} failed={isFailedConclusion(look.conclusion)} />
       </span>
     </div>
   )
@@ -201,6 +211,7 @@ const JobRowView = ({ entry, p }: { entry: JobEntry; p: RowsProps }) => {
     row.kind === 'ran' ? '' : 'is-idle',
     entry.nested ? 'is-nested' : '',
     row.critical ? 'is-critical' : '',
+    isFailedConclusion(job.conclusion) ? 'is-failed' : '',
     entry.laneStart ? 'is-lane-start' : '',
   ]
     .filter(Boolean)
@@ -271,8 +282,8 @@ const StepRow = ({ entry, p }: { entry: StepEntry; p: RowsProps }) => {
       {p.withQueue ? null : <span className="tl-queue" />}
       <span className="bar-track">
         <span
-          className={`bar is-step${bar.conclusion === 'failure' ? ' is-failed' : ''}`}
-          style={{ ...place(p.chart, bar.from, bar.to), ['--k' as string]: `var(--kind-${bar.kind})` }}
+          className={`bar is-step kind-${bar.kind}${bar.conclusion === 'failure' ? ' is-failed' : ''}`}
+          style={place(p.chart, bar.from, bar.to)}
         />
         <span className="bar-label mono" style={place(p.chart, bar.from, bar.to)} aria-hidden>
           {duration(dur)}
@@ -290,16 +301,30 @@ const Row = ({ entry, p }: { entry: Entry; p: RowsProps }) => {
 
 const Legend = ({ critical }: { critical: boolean }) => (
   <>
-    <ul className="legend" aria-label="Bar colours">
+    <ul className="legend" aria-label="Step colours">
       {KINDS.map((k) => (
         <li key={k}>
           <i className={`swatch kind-${k}`} />
           {k}
         </li>
       ))}
+    </ul>
+    <ul className="legend" aria-label="Bar states">
       <li>
         <i className="swatch swatch-queue" />
         queued
+      </li>
+      <li>
+        <i className="swatch swatch-fail" />
+        failed
+      </li>
+      <li>
+        <i className="swatch swatch-cancel" />
+        cancelled
+      </li>
+      <li>
+        <i className="swatch swatch-run" />
+        running
       </li>
       <li>
         <i className="swatch swatch-eta" />
@@ -384,7 +409,7 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
       span="full"
       actions={<Switch label="Include queue" checked={withQueue} onChange={onQueue} />}
       meta={`${plural(count, 'job')} · ${duration(chart.span)} ${withQueue ? 'from the first queued job' : 'from the first start'}`}
-      info="When each job ran, on one time axis. The bar is the job, coloured by what its steps did, and the ringed bars are the critical path: they set when the run ends. Queue time is the number left of the bar, or a lighter lead segment when Include queue is on. Open a job's steps with its arrow, a matrix group with its row, and click a bar for the job detail."
+      info="When each job ran, on one time axis. The bar is the job, coloured by what its steps did, a red ring marks a failure, a hatched bar was cancelled, and the black-outlined bars are the critical path: they set when the run ends. Queue time is the number left of the bar, or a grey lead segment when Include queue is on. Open a job's steps with its arrow, a matrix group with its row, and click a bar for the job detail."
       menu={{
         data: [...chart.rows.values()].map((r) => ({
           job: r.job.name,

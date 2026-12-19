@@ -55,7 +55,7 @@ export const FailuresTab = () => {
             action={routeAction({ name: 'overview' }, 'Open the overview')}
           />
         ) : (
-          <RunsTable runs={failures} />
+          <RunsTable runs={failures} className="failures-table" />
         )}
       </Cell>
       <Cell

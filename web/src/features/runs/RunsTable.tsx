@@ -9,10 +9,19 @@ import { RepoMark } from '../fleet/RepoMark'
 import './runs.css'
 
 /** Workflow runs; `showRepo` adds the repository column for a list that spans repositories. */
-export const RunsTable = ({ runs, showRepo = false }: { runs: RunSummary[]; showRepo?: boolean }) => {
+export const RunsTable = ({
+  runs,
+  showRepo = false,
+  className,
+}: {
+  runs: RunSummary[]
+  showRepo?: boolean
+  className?: string
+}) => {
   const now = useNow(runs.some((r) => r.status !== 'completed') ? 1000 : RELATIVE_TICK_MS)
+  const classes = ['runs-table', showRepo ? 'has-repo' : null, className ?? null].filter(Boolean).join(' ')
   return (
-    <Table className={showRepo ? 'runs-table has-repo' : 'runs-table'} density="roomy" sticky stack>
+    <Table className={classes} density="roomy" sticky stack>
       <thead>
         <tr>
           <Th tip="Title, workflow, branch and event of the run" className="col-main">
