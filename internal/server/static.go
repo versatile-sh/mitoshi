@@ -20,17 +20,23 @@ type staticHandler struct {
 }
 
 var contentTypes = map[string]string{
-	".html":  "text/html; charset=utf-8",
-	".js":    "text/javascript; charset=utf-8",
-	".mjs":   "text/javascript; charset=utf-8",
-	".css":   "text/css; charset=utf-8",
-	".json":  "application/json; charset=utf-8",
-	".svg":   "image/svg+xml",
-	".png":   "image/png",
-	".ico":   "image/x-icon",
-	".woff2": "font/woff2",
-	".txt":   "text/plain; charset=utf-8",
-	".map":   "application/json; charset=utf-8",
+	".html":        "text/html; charset=utf-8",
+	".js":          "text/javascript; charset=utf-8",
+	".mjs":         "text/javascript; charset=utf-8",
+	".css":         "text/css; charset=utf-8",
+	".json":        "application/json; charset=utf-8",
+	".svg":         "image/svg+xml",
+	".png":         "image/png",
+	".jpg":         "image/jpeg",
+	".jpeg":        "image/jpeg",
+	".gif":         "image/gif",
+	".webp":        "image/webp",
+	".avif":        "image/avif",
+	".webmanifest": "application/manifest+json; charset=utf-8",
+	".ico":         "image/x-icon",
+	".woff2":       "font/woff2",
+	".txt":         "text/plain; charset=utf-8",
+	".map":         "application/json; charset=utf-8",
 }
 
 func contentType(name string) string {
@@ -50,7 +56,7 @@ var hashedAsset = regexp.MustCompile(`-[A-Za-z0-9_-]{8,}\.[a-z0-9]+$`)
 
 func compressible(name string) bool {
 	switch strings.ToLower(path.Ext(name)) {
-	case ".html", ".js", ".mjs", ".css", ".json", ".svg", ".txt":
+	case ".html", ".js", ".mjs", ".css", ".json", ".svg", ".txt", ".webmanifest":
 		return true
 	}
 	return false
