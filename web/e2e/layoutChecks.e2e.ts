@@ -41,6 +41,14 @@ test.describe('layoutChecks', () => {
     expect(unbounded(result.violations)).toHaveLength(1)
   })
 
+  test('a panel stretched far past its capped body is reported', async ({ page }) => {
+    const result = await run(
+      page,
+      panel('data-panel-size="l" style="block-size:1500px"', 'max-block-size:var(--panel-max)'),
+    )
+    expect(unbounded(result.violations)).toHaveLength(1)
+  })
+
   test('a flow panel needs a reason', async ({ page }) => {
     const bare = await run(page, panel('data-panel-size="flow"', 'max-block-size:none'))
     expect(unbounded(bare.violations)).toHaveLength(1)

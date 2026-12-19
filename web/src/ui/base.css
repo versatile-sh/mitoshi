@@ -100,16 +100,7 @@ textarea {
 *:focus-within {
   scrollbar-color: var(--scroll-thumb) transparent;
 }
-:is(
-  .cell-scroll > .cell-body,
-  .dt-wrap,
-  .fix-code,
-  .excerpt,
-  .inspect-json,
-  .codeblock-pre,
-  .genui-raw,
-  .genui-log-text
-) {
+:is(.cell-body, .dt-wrap, .fix-code, .excerpt, .inspect-json, .codeblock-pre, .genui-raw, .genui-log-text) {
   scrollbar-color: var(--scroll-thumb) transparent;
 }
 .fade-end::after {

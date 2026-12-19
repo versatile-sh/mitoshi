@@ -335,7 +335,12 @@ export const layoutChecks = (): LayoutResult => {
         )
       continue
     }
-    const chrome = rect.height - body.getBoundingClientRect().height
+    const head = [...el.children].find((c) => c.classList.contains('cell-head'))
+    const frame = getComputedStyle(el)
+    const chrome =
+      (head ? head.getBoundingClientRect().height : 0) +
+      (parseFloat(frame.borderTopWidth) || 0) +
+      (parseFloat(frame.borderBottomWidth) || 0)
     const caps = [
       pixels(getComputedStyle(el).maxBlockSize),
       pixels(getComputedStyle(body).maxBlockSize) + chrome,
