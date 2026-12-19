@@ -7,7 +7,7 @@ import { selectRunFilter, setRunFilter, type StatusFilter } from '../../app/uiSl
 import { clearVariables, matchesRepo, useVariables } from '../../app/variables'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Banner, Button, Cell, ErrorState, Page, SearchField, Segmented, Skeleton, Toolbar } from '../../ui'
+import { Button, Cell, ErrorState, Note, Page, SearchField, Segmented, Skeleton, Toolbar } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
 import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
@@ -73,14 +73,21 @@ const Rows = ({ slices, status, search }: RowsProps) => {
 
   return (
     <>
-      {failed.map((s) => (
-        <Banner key={s.repo} tone="danger">
-          Runs of {s.repo} could not be loaded.{' '}
-          <Button variant="ghost" onClick={s.retry}>
-            Retry
-          </Button>
-        </Banner>
-      ))}
+      {failed.length > 0 && failed.length < slices.length ? (
+        <Note
+          icon="alert"
+          tone="danger"
+          action={
+            <Button variant="ghost" onClick={() => failed.forEach((s) => s.retry())}>
+              Retry
+            </Button>
+          }
+        >
+          {failed.length === 1 ? 'Runs of ' : `Runs of ${failed.length} repositories could not be loaded: `}
+          {failed.map((s) => s.repo).join(', ')}
+          {failed.length === 1 ? ' could not be loaded.' : '.'}
+        </Note>
+      ) : null}
       {rows.length > 0 ? (
         <RunsTable runs={rows} showRepo />
       ) : waiting ? (
