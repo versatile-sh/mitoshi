@@ -6,6 +6,7 @@
 @import './docs.css';
 @import './landing.css';
 @import './screens.css';
+@import './gallery.css';
 
 @theme {
   --font-sans: 'Noto Sans', 'Noto Sans Fallback', ui-sans-serif, system-ui, sans-serif;

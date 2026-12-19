@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from '@/components/site-link';
+import { ProductShot } from '@/components/product-shot';
 import { CopyCommand, Screen, Segmented, StateIcon } from '@/components/ui';
 import { button } from '@/lib/skin';
 import { hero } from '@/lib/copy';
@@ -43,6 +44,9 @@ export function Hero() {
           </div>
         </div>
         <HeroScreen />
+      </div>
+      <div className="frame">
+        <ProductShot id="overview" priority sizes="(min-width: 76rem) 1216px, 100vw" className="shot-after" />
       </div>
     </section>
   );
