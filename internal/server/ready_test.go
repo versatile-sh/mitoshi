@@ -38,3 +38,13 @@ func TestHandleReady(t *testing.T) {
 		})
 	}
 }
+
+func TestHandleReadyAnswers503WhileDraining(t *testing.T) {
+	s := &Server{deps: Deps{Store: pingStore{}}}
+	s.Drain()
+	rec := httptest.NewRecorder()
+	s.handleReady(rec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", rec.Code)
+	}
+}

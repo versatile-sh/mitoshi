@@ -549,7 +549,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	go sweeper.Run(ctx)
 	go platform.Run(ctx)
 	srv.StartAssistantSweeper(ctx)
-	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey); err != nil {
+	if err := serveHTTP(ctx, srv.Handler(), ln, cfg.TLSCert, cfg.TLSKey, srv.Drain); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
 	}
