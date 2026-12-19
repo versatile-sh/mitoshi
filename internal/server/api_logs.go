@@ -162,7 +162,7 @@ func (s *Server) requireLinked(w http.ResponseWriter, r *http.Request) bool {
 	case !ok:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return false
-	case !sess.linked:
+	case !sess.Linked():
 		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
 		return false
 	}

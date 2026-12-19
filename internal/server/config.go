@@ -421,7 +421,7 @@ func (c Config) Resolve(getenv func(string) string) (Secrets, error) {
 		}
 	}
 	for _, p := range c.Auth.Providers {
-		if !p.isOIDC() {
+		if !p.IsOIDC() {
 			continue
 		}
 		v, err := read(p.ClientSecretEnv)

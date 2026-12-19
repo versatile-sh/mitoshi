@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
@@ -29,7 +30,7 @@ func govAdmin(t *testing.T) (*bindingFixture, *http.Cookie) {
 		{Provider: "github", GitHubTeam: "acme/platform", Role: "admin"},
 		{Provider: "github", GitHubOrg: "acme", Role: "viewer"},
 	}, "o/web")
-	f.setMember(Membership{Orgs: []string{"acme"}, Teams: []string{"acme/platform"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}, Teams: []string{"acme/platform"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	return f, login(t, f.authFixture, f.h)
 }
@@ -37,7 +38,7 @@ func govAdmin(t *testing.T) (*bindingFixture, *http.Cookie) {
 func govViewer(t *testing.T) (*bindingFixture, *http.Cookie) {
 	t.Helper()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
-	f.setMember(Membership{Orgs: []string{"acme"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	return f, login(t, f.authFixture, f.h)
 }
@@ -299,7 +300,7 @@ func TestSessionRotatesWhenTheRoleChanges(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := do(f.h, http.MethodGet, path, func(r *http.Request) { r.AddCookie(old) })
-	fresh := cookieNamed(rec, sessionCookie)
+	fresh := cookieNamed(rec, auth.SessionCookie)
 	if rec.Code != http.StatusOK || fresh == nil || fresh.Value == old.Value || !fresh.HttpOnly || !fresh.Secure {
 		t.Fatalf("role change: %d, cookie %+v", rec.Code, fresh)
 	}
@@ -312,7 +313,7 @@ func TestSessionRotatesWhenTheRoleChanges(t *testing.T) {
 	if len(govEntries(f.st, "session.rotated")) != 1 {
 		t.Fatalf("rotation not audited once: %v", f.st.auditActions())
 	}
-	f.now = f.now.Add(rotateGrace + time.Second)
+	f.now = f.now.Add(auth.RotateGrace + time.Second)
 	if got := f.get(path, old); got != http.StatusUnauthorized {
 		t.Fatalf("the old cookie must die after the grace window: %d", got)
 	}
@@ -331,8 +332,8 @@ func TestBearerSessionsAreNotRotatedByARoleChange(t *testing.T) {
 	f.now = f.now.Add(10 * time.Minute)
 	f.readable["tok-alice|o/web"] = true
 	rec := do(f.h, http.MethodGet, "/api/runs?repo=o/web", func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) })
-	if rec.Code != http.StatusOK || cookieNamed(rec, sessionCookie) != nil {
-		t.Fatalf("bearer client: %d, cookie %v", rec.Code, cookieNamed(rec, sessionCookie))
+	if rec.Code != http.StatusOK || cookieNamed(rec, auth.SessionCookie) != nil {
+		t.Fatalf("bearer client: %d, cookie %v", rec.Code, cookieNamed(rec, auth.SessionCookie))
 	}
 	f.now = f.now.Add(10 * time.Minute)
 	if got := do(f.h, http.MethodGet, "/api/runs?repo=o/web", func(r *http.Request) { r.Header.Set("Authorization", "Bearer "+token) }).Code; got != http.StatusOK {
@@ -571,7 +572,7 @@ func TestDetailHelpersAreDeterministic(t *testing.T) {
 	}
 	a := []Grant{{Role: "viewer", Source: "s1", Repos: []string{"x", "y"}}, {Role: "admin", Source: "s2"}}
 	b := []Grant{{Role: "admin", Source: "s2"}, {Role: "viewer", Source: "s1", Repos: []string{"y", "x"}}}
-	if !sameGrants(a, b) || sameGrants(a, a[:1]) {
+	if !auth.SameGrants(a, b) || auth.SameGrants(a, a[:1]) {
 		t.Fatal("sameGrants must ignore order and notice removals")
 	}
 }
@@ -614,7 +615,7 @@ func TestLoginIgnoresCallerSuppliedReturnTargets(t *testing.T) {
 	if got := loc.Query().Get("redirect_uri"); got != "https://va.example.com/auth/callback" {
 		t.Fatalf("redirect_uri = %q", got)
 	}
-	cookie := cookieNamed(rec, oauthCookie)
+	cookie := cookieNamed(rec, auth.OAuthCookie)
 	cb := do(h, http.MethodGet, "/auth/callback?code=good-code&next=https://evil.example&return_to=//evil.example&state="+url.QueryEscape(loc.Query().Get("state")), func(r *http.Request) { r.AddCookie(cookie) })
 	if cb.Code != http.StatusSeeOther || cb.Header().Get("Location") != "/" {
 		t.Fatalf("callback = %d, Location %q", cb.Code, cb.Header().Get("Location"))
@@ -627,7 +628,7 @@ func TestCallbackStateIsSingleUse(t *testing.T) {
 	h := f.server(t, newFakeHub(), "o/r").Handler()
 	rec := do(h, http.MethodGet, "/auth/login", nil)
 	loc, _ := url.Parse(rec.Header().Get("Location"))
-	cookie := cookieNamed(rec, oauthCookie)
+	cookie := cookieNamed(rec, auth.OAuthCookie)
 	target := "/auth/callback?code=good-code&state=" + url.QueryEscape(loc.Query().Get("state"))
 	add := func(r *http.Request) { r.AddCookie(cookie) }
 	if got := do(h, http.MethodGet, target, add).Code; got != http.StatusSeeOther {
@@ -644,7 +645,7 @@ func TestStreamEndsWhenTheSessionIsRevoked(t *testing.T) {
 	f.srv.opt.PingEvery = 10 * time.Millisecond
 	ts := httptest.NewServer(f.h)
 	t.Cleanup(ts.Close)
-	rd, _, resp := openStream(t, ts, "/api/stream?repo=o/web", map[string]string{"Cookie": sessionCookie + "=" + c.Value})
+	rd, _, resp := openStream(t, ts, "/api/stream?repo=o/web", map[string]string{"Cookie": auth.SessionCookie + "=" + c.Value})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stream: %d", resp.StatusCode)
 	}
@@ -690,7 +691,7 @@ func TestAdminOfOneOrganizationCannotReachGlobalAdminRoutes(t *testing.T) {
 		{Provider: "github", GitHubTeam: "acme/platform", Role: "admin", Repos: GlobList{"acme/*"}},
 		{Provider: "github", GitHubOrg: "acme", Role: "viewer"},
 	}, "acme/web", "other/api")
-	f.setMember(Membership{Orgs: []string{"acme"}, Teams: []string{"acme/platform"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}, Teams: []string{"acme/platform"}}, nil)
 	f.readable["tok-alice|acme/web"] = true
 	c := login(t, f.authFixture, f.h)
 	for _, w := range govWrites {

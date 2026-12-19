@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
@@ -45,7 +46,7 @@ func newFakeDeviceGitHub(t *testing.T, replies ...string) *fakeDeviceGitHub {
 			w.WriteHeader(f.codeStatus)
 			_, _ = w.Write([]byte(f.codeBody))
 		case "/login/oauth/access_token":
-			if r.PostForm.Get("device_code") != "dev-123" || r.PostForm.Get("grant_type") != deviceGrant {
+			if r.PostForm.Get("device_code") != "dev-123" || r.PostForm.Get("grant_type") != auth.DeviceGrant {
 				http.Error(w, "bad grant", http.StatusBadRequest)
 				return
 			}
@@ -86,8 +87,8 @@ func (c *clock) advance(d time.Duration) {
 	c.t = c.t.Add(d)
 }
 
-func newDeviceFlow(gh *fakeDeviceGitHub, c *clock) *DeviceFlow {
-	return &DeviceFlow{ClientID: "cid", WebBase: gh.srv.URL, Now: c.now}
+func newDeviceFlow(gh *fakeDeviceGitHub, c *clock) *auth.DeviceFlow {
+	return &auth.DeviceFlow{ClientID: "cid", WebBase: gh.srv.URL, Now: c.now}
 }
 
 func TestDeviceFlowStateMachine(t *testing.T) {
@@ -105,7 +106,7 @@ func TestDeviceFlowStateMachine(t *testing.T) {
 		t.Fatalf("start = %+v %v", start, err)
 	}
 
-	step := func(wait time.Duration, want deviceStatus, interval int) DevicePoll {
+	step := func(wait time.Duration, want auth.DeviceStatus, interval int) auth.DevicePoll {
 		t.Helper()
 		c.advance(wait)
 		p, err := d.Poll(ctx, start.Handle)
@@ -115,31 +116,31 @@ func TestDeviceFlowStateMachine(t *testing.T) {
 		return p
 	}
 
-	step(0, DeviceSlowDown, 10)
+	step(0, auth.DeviceSlowDown, 10)
 	if gh.calls() != 0 {
 		t.Fatalf("an early poll must not reach GitHub, calls = %d", gh.calls())
 	}
-	step(10*time.Second, DevicePending, 10)
-	step(10*time.Second, DeviceSlowDown, 15)
-	done := step(15*time.Second, DeviceAuthorized, 0)
+	step(10*time.Second, auth.DevicePending, 10)
+	step(10*time.Second, auth.DeviceSlowDown, 15)
+	done := step(15*time.Second, auth.DeviceAuthorized, 0)
 	if done.Token != "gho_device" {
 		t.Fatalf("token = %q", done.Token)
 	}
 	if b, _ := json.Marshal(done); strings.Contains(string(b), "gho_device") {
 		t.Fatalf("the token must never be serialized: %s", b)
 	}
-	step(15*time.Second, DeviceExpired, 0)
+	step(15*time.Second, auth.DeviceExpired, 0)
 }
 
 func TestDeviceFlowTerminalStates(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
 		reply string
-		want  deviceStatus
+		want  auth.DeviceStatus
 	}{
-		{`{"error":"access_denied"}`, DeviceDenied},
-		{`{"error":"expired_token"}`, DeviceExpired},
-		{`{"error":"incorrect_device_code"}`, DeviceDenied},
+		{`{"error":"access_denied"}`, auth.DeviceDenied},
+		{`{"error":"expired_token"}`, auth.DeviceExpired},
+		{`{"error":"incorrect_device_code"}`, auth.DeviceDenied},
 	}
 	for _, tc := range tests {
 		gh := newFakeDeviceGitHub(t, tc.reply)
@@ -155,7 +156,7 @@ func TestDeviceFlowTerminalStates(t *testing.T) {
 			t.Fatalf("%s: poll = %+v %v", tc.reply, p, err)
 		}
 		again, _ := d.Poll(context.Background(), start.Handle)
-		if again.Status != DeviceExpired {
+		if again.Status != auth.DeviceExpired {
 			t.Fatalf("a finished flow must be gone, got %s", again.Status)
 		}
 	}
@@ -172,10 +173,10 @@ func TestDeviceFlowExpiresByClock(t *testing.T) {
 	}
 	c.advance(16 * time.Minute)
 	p, err := d.Poll(context.Background(), start.Handle)
-	if err != nil || p.Status != DeviceExpired || gh.calls() != 0 {
+	if err != nil || p.Status != auth.DeviceExpired || gh.calls() != 0 {
 		t.Fatalf("poll = %+v %v calls=%d", p, err, gh.calls())
 	}
-	if p, _ := d.Poll(context.Background(), "unknown"); p.Status != DeviceExpired {
+	if p, _ := d.Poll(context.Background(), "unknown"); p.Status != auth.DeviceExpired {
 		t.Fatalf("unknown handle = %s", p.Status)
 	}
 }
@@ -216,7 +217,7 @@ func TestDeviceEndpointsIssueABearerSession(t *testing.T) {
 	h := s.Handler()
 
 	rec := postJSON(h, "/auth/device/start", "", nil)
-	var start DeviceStart
+	var start auth.DeviceStart
 	if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &start) != nil || start.UserCode == "" {
 		t.Fatalf("start = %d %s", rec.Code, rec.Body.String())
 	}
@@ -373,7 +374,7 @@ func TestDeviceFlowIsOffWhenGitHubIsNotASignInMethod(t *testing.T) {
 	t.Parallel()
 	gh := newFakeDeviceGitHub(t, `{"access_token":"tok-alice"}`)
 	f := newAuthFixture(t)
-	f.auth.IDP = &IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}
+	f.auth.IDP = idpAdapter{&IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}}
 	f.auth.Device = newDeviceFlow(gh, &clock{t: time.Unix(1700000000, 0)})
 	s := newTestServer(t, newFakeHub(), &fakeStore{}, Options{Mode: core.ModeServer, Auth: f.auth, Repos: []string{"o/r"}})
 	for _, path := range []string{"/auth/device/start", "/auth/device/poll"} {

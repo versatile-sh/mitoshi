@@ -6,27 +6,28 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 // ActionAuthorizer decides one action on one repository and explains the decision.
 type ActionAuthorizer interface {
-	Authorize(ctx context.Context, user User, repo string, action Action) (Decision, error)
+	Authorize(ctx context.Context, user auth.User, repo string, action Action) (Decision, error)
 }
 
 // PolicyAuthorizer allows an action only when GitHub lets the user's own token read the repository and the policy allows it.
 type PolicyAuthorizer struct {
-	Auth   *Auth
+	Auth   *auth.Auth
 	Policy *Policy
 }
 
-func subjectOf(u User) Subject {
+func subjectOf(u auth.User) Subject {
 	return Subject{Login: u.Login, Email: u.Email, Groups: u.Groups, Claims: u.Claims, Grants: u.Grants}
 }
 
 // Authorize applies the live GitHub permission first, then the policy; both must allow.
-func (p *PolicyAuthorizer) Authorize(ctx context.Context, u User, repo string, action Action) (Decision, error) {
+func (p *PolicyAuthorizer) Authorize(ctx context.Context, u auth.User, repo string, action Action) (Decision, error) {
 	meta, ok := p.Auth.RepoInfo(ctx, u, repo)
 	if !ok {
 		return Decision{Rule: "github-permission", Reason: "repository not readable with the user token"}, nil
@@ -35,20 +36,20 @@ func (p *PolicyAuthorizer) Authorize(ctx context.Context, u User, repo string, a
 }
 
 // CanRead reports whether the user may read the runs of repo.
-func (p *PolicyAuthorizer) CanRead(ctx context.Context, u User, repo string) (bool, error) {
+func (p *PolicyAuthorizer) CanRead(ctx context.Context, u auth.User, repo string) (bool, error) {
 	d, err := p.Authorize(ctx, u, repo, ActionReadRuns)
 	return d.Allow, err
 }
 
-func (s *Server) auditDecision(ctx context.Context, u User, action Action, target string, d Decision) {
+func (s *Server) auditDecision(ctx context.Context, u auth.User, action Action, target string, d Decision) {
 	verdict := "deny"
 	if d.Allow {
 		verdict = "allow"
-	} else if !s.denyLimiter.Allow(actorOf(u) + "\x00" + string(action)) {
+	} else if !s.denyLimiter.Allow(auth.ActorOf(u) + "\x00" + string(action)) {
 		s.metrics.AuditDropped.Add(1)
 		return
 	}
-	s.audit(ctx, actorOf(u), string(action), target, verdict+" rule="+d.Rule+" reason="+d.Reason)
+	s.audit(ctx, auth.ActorOf(u), string(action), target, verdict+" rule="+d.Rule+" reason="+d.Reason)
 }
 
 func (s *Server) check(r *http.Request, repo string, actions ...Action) (int, string) {
@@ -63,12 +64,12 @@ func (s *Server) checkWith(r *http.Request, repo string, audit bool, actions ...
 		}
 		return http.StatusUnauthorized, "login required"
 	}
-	if !sess.linked {
+	if !sess.Linked() {
 		return http.StatusForbidden, msgLinkRequired
 	}
 	if !s.repos.Allows(repo) {
 		if audit {
-			s.auditDenied(r, actorOf(s.userOf(sess)), "authz.repo-not-allowed", repo, "")
+			s.auditDenied(r, auth.ActorOf(s.userOf(sess)), "authz.repo-not-allowed", repo, "")
 		}
 		return http.StatusNotFound, "not found"
 	}
@@ -137,7 +138,7 @@ func (s *Server) adminDecision(r *http.Request, action Action, target string) (a
 	switch {
 	case !ok:
 		return "", http.StatusUnauthorized
-	case s.opt.Policy == nil || !sess.linked:
+	case s.opt.Policy == nil || !sess.Linked():
 		return "", http.StatusNotFound
 	}
 	user := s.userOf(sess)
@@ -146,11 +147,11 @@ func (s *Server) adminDecision(r *http.Request, action Action, target string) (a
 	if !d.Allow {
 		return "", http.StatusNotFound
 	}
-	return actorOf(user), 0
+	return auth.ActorOf(user), 0
 }
 
 // systemDecision decides a global action (bindings, revoke, settings, metrics): only an allow on the system scope counts, never an allow on one organization.
-func (s *Server) systemDecision(u User, action Action) Decision {
+func (s *Server) systemDecision(u auth.User, action Action) Decision {
 	return s.opt.Policy.Decide(subjectOf(u), Resource{Owner: systemTenant, Complete: true}, action)
 }
 

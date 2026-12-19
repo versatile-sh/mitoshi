@@ -1,4 +1,4 @@
-package server
+package auth
 
 import (
 	"context"
@@ -15,23 +15,25 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
+// DeviceGrant and DefaultDeviceStep are the grant type and the poll interval of the GitHub device flow.
 const (
-	deviceGrant       = "urn:ietf:params:oauth:grant-type:device_code"
+	DeviceGrant       = "urn:ietf:params:oauth:grant-type:device_code"
 	maxDeviceLifetime = 15 * time.Minute
-	defaultDeviceStep = 5 * time.Second
+	DefaultDeviceStep = 5 * time.Second
 	slowDownStep      = 5 * time.Second
 	maxDevicePoll     = 1 << 10
 )
 
-type deviceStatus string
+// DeviceStatus is the state of one device flow poll.
+type DeviceStatus string
 
 // Statuses a device poll can report.
 const (
-	DevicePending    deviceStatus = "pending"
-	DeviceSlowDown   deviceStatus = "slow_down"
-	DeviceAuthorized deviceStatus = "authorized"
-	DeviceDenied     deviceStatus = "denied"
-	DeviceExpired    deviceStatus = "expired"
+	DevicePending    DeviceStatus = "pending"
+	DeviceSlowDown   DeviceStatus = "slow_down"
+	DeviceAuthorized DeviceStatus = "authorized"
+	DeviceDenied     DeviceStatus = "denied"
+	DeviceExpired    DeviceStatus = "expired"
 )
 
 var errDeviceUpstream = errors.New("github device flow unavailable")
@@ -68,7 +70,7 @@ type DeviceStart struct {
 
 // DevicePoll is the answer to one poll; Token is set once, when the status is authorized.
 type DevicePoll struct {
-	Status   deviceStatus `json:"status"`
+	Status   DeviceStatus `json:"status"`
 	Interval int          `json:"interval,omitempty"`
 	Token    string       `json:"-"`
 }
@@ -139,7 +141,7 @@ func (d *DeviceFlow) Start(ctx context.Context) (DeviceStart, error) {
 	}
 	step := time.Duration(out.Interval) * time.Second
 	if step <= 0 {
-		step = defaultDeviceStep
+		step = DefaultDeviceStep
 	}
 	now := d.now()
 	handle := httpx.RandomToken(24)
@@ -153,7 +155,7 @@ func (d *DeviceFlow) Start(ctx context.Context) (DeviceStart, error) {
 	}, nil
 }
 
-func transition(interval time.Duration, r deviceTokenResponse) (status deviceStatus, token string, done bool, next time.Duration) {
+func transition(interval time.Duration, r deviceTokenResponse) (status DeviceStatus, token string, done bool, next time.Duration) {
 	switch {
 	case r.AccessToken != "":
 		return DeviceAuthorized, r.AccessToken, true, interval
@@ -185,7 +187,7 @@ func (d *DeviceFlow) Poll(ctx context.Context, handle string) (DevicePoll, error
 		return DevicePoll{Status: DeviceSlowDown, Interval: int(f.Interval.Seconds())}, nil
 	}
 	var resp deviceTokenResponse
-	form := url.Values{"client_id": {d.ClientID}, "device_code": {f.Code}, "grant_type": {deviceGrant}}
+	form := url.Values{"client_id": {d.ClientID}, "device_code": {f.Code}, "grant_type": {DeviceGrant}}
 	if err := d.post(ctx, "/login/oauth/access_token", form, &resp); err != nil {
 		return DevicePoll{}, err
 	}
@@ -196,12 +198,12 @@ func (d *DeviceFlow) Poll(ctx context.Context, handle string) (DevicePoll, error
 	return DevicePoll{Status: status, Interval: int(interval.Seconds()), Token: token}, nil
 }
 
-func (s *Server) deviceLimited(w http.ResponseWriter, r *http.Request) bool {
-	if !s.opt.Auth.githubLoginAllowed() {
+func (h *Handlers) deviceLimited(w http.ResponseWriter, r *http.Request) bool {
+	if !h.Auth.GitHubLoginAllowed() {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return true
 	}
-	if s.limiter.Allow(httpx.ClientIP(r, s.opt.TrustedProxies)) {
+	if h.Limiter.Allow(httpx.ClientIP(r, h.TrustedProxies)) {
 		return false
 	}
 	w.Header().Set("Retry-After", "1")
@@ -209,21 +211,23 @@ func (s *Server) deviceLimited(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (s *Server) handleDeviceStart(w http.ResponseWriter, r *http.Request) {
-	if s.deviceLimited(w, r) {
+// DeviceStart begins a GitHub device flow for the CLI.
+func (h *Handlers) DeviceStart(w http.ResponseWriter, r *http.Request) {
+	if h.deviceLimited(w, r) {
 		return
 	}
-	out, err := s.opt.Auth.Device.Start(r.Context())
+	out, err := h.Auth.Device.Start(r.Context())
 	if err != nil {
-		s.log.Warn("device flow start failed", "err", err.Error())
+		h.Log.Warn("device flow start failed", "err", err.Error())
 		httpx.WriteProblem(w, r, http.StatusBadGateway, "github device flow unavailable")
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-func (s *Server) handleDevicePoll(w http.ResponseWriter, r *http.Request) {
-	if s.deviceLimited(w, r) {
+// DevicePoll advances a device flow and signs the CLI in once GitHub authorizes it.
+func (h *Handlers) DevicePoll(w http.ResponseWriter, r *http.Request) {
+	if h.deviceLimited(w, r) {
 		return
 	}
 	var body struct {
@@ -233,7 +237,7 @@ func (s *Server) handleDevicePoll(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "send the handle of the device flow")
 		return
 	}
-	a := s.opt.Auth
+	a := h.Auth
 	res, err := a.Device.Poll(r.Context(), body.Handle)
 	if err != nil {
 		httpx.WriteProblem(w, r, http.StatusBadGateway, "github device flow unavailable")
@@ -245,23 +249,23 @@ func (s *Server) handleDevicePoll(w http.ResponseWriter, r *http.Request) {
 	}
 	login, token, err := a.deviceLogin(r.Context(), res.Token)
 	if err != nil {
-		s.audit(r.Context(), "anonymous", "login.failed", "", "device")
+		h.Audit.Audit(r.Context(), "anonymous", "login.failed", "", "device")
 		httpx.WriteJSON(w, http.StatusOK, DevicePoll{Status: DeviceDenied})
 		return
 	}
-	sess := &session{login: login, token: token, linked: true, provider: githubProvider}
+	sess := &Session{login: login, token: token, linked: true, provider: GitHubProvider}
 	if err := a.admit(r.Context(), sess); err != nil {
-		s.audit(r.Context(), login, "login.denied", "", "device")
+		h.Audit.Audit(r.Context(), login, "login.denied", "", "device")
 		httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": string(DeviceDenied), "reason": "no_access"})
 		return
 	}
 	value, exp, err := a.putSession(r.Context(), sess)
 	if err != nil {
-		s.log.Warn("session not stored", "err", err.Error())
+		h.Log.Warn("session not stored", "err", err.Error())
 		httpx.WriteProblem(w, r, http.StatusServiceUnavailable, "sign-in unavailable")
 		return
 	}
-	s.audit(r.Context(), login, "login", "", "device")
+	h.Audit.Audit(r.Context(), login, "login", "", "device")
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"status": DeviceAuthorized, "login": login, "session": a.sign(value), "expires_at": exp.UTC().Format(time.RFC3339),
 	})

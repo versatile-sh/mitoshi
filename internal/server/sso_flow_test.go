@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
@@ -51,7 +52,7 @@ func TestOIDCCallbackRejectsReplayAndBadState(t *testing.T) {
 	rec := do(f.h, http.MethodGet, "/auth/login", nil)
 	loc, _ := url.Parse(rec.Header().Get("Location"))
 	q := loc.Query()
-	oauth := cookieNamed(rec, oauthCookie)
+	oauth := cookieNamed(rec, auth.OAuthCookie)
 	code := f.idp.register(q.Get("nonce"), q.Get("code_challenge"), f.idToken("alice", nil, nil)(q.Get("nonce")))
 	call := func(state string, withCookie bool) int {
 		return do(f.h, http.MethodGet, "/auth/callback?code="+code+"&state="+url.QueryEscape(state), func(r *http.Request) {
@@ -171,7 +172,7 @@ func TestStaleCacheClosesAfterTTL(t *testing.T) {
 	if got := f.get("/api/runs?repo=o/web", carol).Code; got != 200 || f.repoCalls("carol", "o/web") != 1 {
 		t.Fatalf("within ttl the cached answer is used: %d calls=%d", got, f.repoCalls("carol", "o/web"))
 	}
-	f.now = f.now.Add(readCacheTTL + time.Second)
+	f.now = f.now.Add(auth.ReadCacheTTL + time.Second)
 	if got := f.get("/api/runs?repo=o/web", carol).Code; got != 404 {
 		t.Fatalf("after ttl revoked access still served: %d", got)
 	}
@@ -187,7 +188,7 @@ func TestAppTokenAndForeignCredentialsNeverServeData(t *testing.T) {
 			t.Errorf("%q: %d %s", hdr, rec.Code, rec.Body.String())
 		}
 	}
-	forged := &http.Cookie{Name: sessionCookie, Value: "AAAA.BBBB"}
+	forged := &http.Cookie{Name: auth.SessionCookie, Value: "AAAA.BBBB"}
 	if got := f.get("/api/runs?repo=o/web", forged).Code; got != http.StatusUnauthorized {
 		t.Fatalf("forged cookie: %d", got)
 	}
@@ -300,7 +301,7 @@ func TestSessionFixationAndLinkBinding(t *testing.T) {
 	}
 	rec := do(f.h, http.MethodGet, "/auth/link", func(r *http.Request) { r.AddCookie(victim.session) })
 	loc, _ := url.Parse(rec.Header().Get("Location"))
-	oauth := cookieNamed(rec, oauthCookie)
+	oauth := cookieNamed(rec, auth.OAuthCookie)
 	cb := do(f.h, http.MethodGet, "/auth/link/callback?code=gh-alice&state="+url.QueryEscape(loc.Query().Get("state")), func(r *http.Request) {
 		r.AddCookie(oauth)
 		r.AddCookie(attacker.session)
@@ -315,7 +316,7 @@ func TestSessionLifetimeBoundToIdP(t *testing.T) {
 	f := newSSOFixture(t)
 	f.allow("alice", "o/web")
 	fresh := f.signIn(t, "alice", []string{"platform"}, "alice")
-	f.now = f.now.Add(sessionTTL - 2*time.Minute)
+	f.now = f.now.Add(auth.SessionTTL - 2*time.Minute)
 	if got := f.get("/api/runs?repo=o/web", fresh).Code; got != 200 {
 		t.Fatalf("inside 12 h: %d", got)
 	}
@@ -359,9 +360,7 @@ func TestLogoutPurgesSessionAndCaches(t *testing.T) {
 	if got := f.get("/api/runs?repo=o/web", c).Code; got != 401 {
 		t.Fatalf("session survived logout: %d", got)
 	}
-	f.auth.mu.Lock()
-	left := len(f.auth.reads)
-	f.auth.mu.Unlock()
+	left := f.auth.CachedReads("")
 	if left != 0 {
 		t.Fatalf("read cache kept %d entries after logout", left)
 	}
@@ -402,13 +401,9 @@ func TestSCIMDeprovisionPurgesSessionsAndCaches(t *testing.T) {
 	if got := f.get("/api/runs?repo=o/web", other).Code; got != 200 {
 		t.Fatalf("another user was purged: %d", got)
 	}
-	f.auth.mu.Lock()
-	for k := range f.auth.reads {
-		if strings.HasPrefix(k, "alice\x00") {
-			t.Errorf("cache entry kept: %q", k)
-		}
+	if n := f.auth.CachedReads("alice\x00"); n != 0 {
+		t.Errorf("cache entries kept: %d", n)
 	}
-	f.auth.mu.Unlock()
 	res := f.idpLogin(t, nil, f.idToken("alice", []string{"platform"}, nil))
 	if res.code != http.StatusBadRequest || res.session != nil {
 		t.Fatalf("deprovisioned subject signed in inside the tombstone window: %d", res.code)
@@ -445,7 +440,7 @@ func TestOIDCSessionCookieHoldsNoIdentityData(t *testing.T) {
 	t.Parallel()
 	f := newSSOFixture(t)
 	c := f.signIn(t, "alice", []string{"platform"}, "alice")
-	raw, _ := f.auth.unsign(c.Value)
+	raw, _ := f.auth.Unsign(c.Value)
 	for _, secret := range []string{"tok-alice", "platform", "corp.example"} {
 		if strings.Contains(raw, secret) {
 			t.Fatalf("cookie payload leaks %q", secret)

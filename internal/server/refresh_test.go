@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
@@ -21,7 +22,7 @@ type bindingFixture struct {
 	srv    *Server
 	h      http.Handler
 	memMu  sync.Mutex
-	member Membership
+	member auth.Membership
 	memErr error
 }
 
@@ -34,7 +35,7 @@ func newBindingFixture(t *testing.T, bindings []Binding, repos ...string) *bindi
 	}
 	f.auth.Bindings = store
 	f.auth.RefreshEvery = 5 * time.Minute
-	f.auth.Membership = func(context.Context, string) (Membership, error) {
+	f.auth.Membership = func(context.Context, string) (auth.Membership, error) {
 		f.memMu.Lock()
 		defer f.memMu.Unlock()
 		return f.member, f.memErr
@@ -48,7 +49,7 @@ func newBindingFixture(t *testing.T, bindings []Binding, repos ...string) *bindi
 	return f
 }
 
-func (f *bindingFixture) setMember(m Membership, err error) {
+func (f *bindingFixture) setMember(m auth.Membership, err error) {
 	f.memMu.Lock()
 	defer f.memMu.Unlock()
 	f.member, f.memErr = m, err
@@ -66,7 +67,7 @@ func (f *bindingFixture) beginLogin(t *testing.T, accept string) (state string, 
 		t.Fatal(err)
 	}
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == oauthCookie {
+		if c.Name == auth.OAuthCookie {
 			oauth = c
 		}
 	}
@@ -76,13 +77,13 @@ func (f *bindingFixture) beginLogin(t *testing.T, accept string) (state string, 
 func TestSessionRefreshRevokesOnLostMembership(t *testing.T) {
 	t.Parallel()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubTeam: "acme/platform", Role: "viewer"}}, "o/web")
-	f.setMember(Membership{Teams: []string{"acme/platform"}}, nil)
+	f.setMember(auth.Membership{Teams: []string{"acme/platform"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
 	if got := f.get("/api/runs?repo=o/web", c); got != http.StatusOK {
 		t.Fatalf("member: %d", got)
 	}
-	f.setMember(Membership{}, nil)
+	f.setMember(auth.Membership{}, nil)
 	if got := f.get("/api/runs?repo=o/web", c); got != http.StatusOK {
 		t.Fatalf("before the refresh interval the session stands: %d", got)
 	}
@@ -101,10 +102,10 @@ func TestSessionRefreshRevokesOnLostMembership(t *testing.T) {
 func TestSessionRefreshRevokesWhenTheTokenIsRevoked(t *testing.T) {
 	t.Parallel()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
-	f.setMember(Membership{Orgs: []string{"acme"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
-	f.setMember(Membership{}, errTokenRevoked)
+	f.setMember(auth.Membership{}, auth.ErrTokenRevoked)
 	f.now = f.now.Add(6 * time.Minute)
 	if got := f.get("/api/runs?repo=o/web", c); got != http.StatusUnauthorized {
 		t.Fatalf("revoked token: %d", got)
@@ -114,10 +115,10 @@ func TestSessionRefreshRevokesWhenTheTokenIsRevoked(t *testing.T) {
 func TestSessionRefreshSurvivesATransientGitHubError(t *testing.T) {
 	t.Parallel()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
-	f.setMember(Membership{Orgs: []string{"acme"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
-	f.setMember(Membership{}, errors.New("github is down"))
+	f.setMember(auth.Membership{}, errors.New("github is down"))
 	f.now = f.now.Add(6 * time.Minute)
 	if got := f.get("/api/runs?repo=o/web", c); got != http.StatusOK {
 		t.Fatalf("a GitHub outage must not sign everyone out: %d", got)
@@ -127,7 +128,7 @@ func TestSessionRefreshSurvivesATransientGitHubError(t *testing.T) {
 func TestBindingEditAppliesToLiveSessionsAtOnce(t *testing.T) {
 	t.Parallel()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
-	f.setMember(Membership{Orgs: []string{"acme"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
 	if err := f.auth.Bindings.Replace([]Binding{{Provider: "github", GitHubOrg: "other", Role: "viewer"}}); err != nil {
@@ -141,7 +142,7 @@ func TestBindingEditAppliesToLiveSessionsAtOnce(t *testing.T) {
 func TestLoginWithoutAMatchingBindingIsDenied(t *testing.T) {
 	t.Parallel()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
-	f.setMember(Membership{Orgs: []string{"other"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"other"}}, nil)
 	callback := func(accept string) *http.Cookie {
 		state, oauth := f.beginLogin(t, accept)
 		rec := do(f.h, http.MethodGet, "/auth/callback?code=good-code&state="+url.QueryEscape(state), func(r *http.Request) {
@@ -157,7 +158,7 @@ func TestLoginWithoutAMatchingBindingIsDenied(t *testing.T) {
 			t.Fatalf("browser: %d %s", rec.Code, rec.Header().Get("Location"))
 		}
 		for _, ck := range rec.Result().Cookies() {
-			if ck.Name == sessionCookie && ck.MaxAge > 0 {
+			if ck.Name == auth.SessionCookie && ck.MaxAge > 0 {
 				return ck
 			}
 		}
@@ -174,7 +175,7 @@ func TestLoginWithoutAMatchingBindingIsDenied(t *testing.T) {
 func TestRepoScopedBindingHidesOtherRepos(t *testing.T) {
 	t.Parallel()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer", Repos: GlobList{"o/web"}}}, "o/web", "o/api")
-	f.setMember(Membership{Orgs: []string{"acme"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	f.readable["tok-alice|o/api"] = true
 	c := login(t, f.authFixture, f.h)
@@ -198,7 +199,7 @@ func TestRepoScopedBindingHidesOtherRepos(t *testing.T) {
 func TestEveryListEndpointMirrorsGitHubPermissions(t *testing.T) {
 	t.Parallel()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "admin"}}, "o/web", "o/secret")
-	f.setMember(Membership{Orgs: []string{"acme"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
 	anon := do(f.h, http.MethodGet, "/api/config", nil)
@@ -250,7 +251,7 @@ func TestAccessAdminEndpoints(t *testing.T) {
 		{Provider: "github", GitHubTeam: "acme/platform", Role: "admin"},
 		{Provider: "github", GitHubOrg: "acme", Role: "viewer"},
 	}, "o/web")
-	f.setMember(Membership{Orgs: []string{"acme"}, Teams: []string{"acme/platform"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}, Teams: []string{"acme/platform"}}, nil)
 	f.readable["tok-alice|o/web"] = true
 	c := login(t, f.authFixture, f.h)
 	withCookie := func(r *http.Request) {
@@ -313,7 +314,7 @@ func TestAccessAdminEndpoints(t *testing.T) {
 func TestAccessAdminHiddenFromNonAdmins(t *testing.T) {
 	t.Parallel()
 	f := newBindingFixture(t, []Binding{{Provider: "github", GitHubOrg: "acme", Role: "viewer"}}, "o/web")
-	f.setMember(Membership{Orgs: []string{"acme"}}, nil)
+	f.setMember(auth.Membership{Orgs: []string{"acme"}}, nil)
 	c := login(t, f.authFixture, f.h)
 	hdr := func(r *http.Request) {
 		r.AddCookie(c)
@@ -337,16 +338,16 @@ func TestAccessAdminHiddenFromNonAdmins(t *testing.T) {
 func TestProvidersEndpointListsButleaksNoSecret(t *testing.T) {
 	t.Parallel()
 	f := newBindingFixture(t, nil, "o/web")
-	f.auth.Providers = []ProviderInfo{
+	f.auth.Providers = []auth.ProviderInfo{
 		{ID: "github", Kind: "github", DisplayName: "GitHub", LoginURL: "/auth/login/github"},
 		{ID: "okta", Kind: "okta", DisplayName: "Okta", LoginURL: "/auth/login/okta"},
 	}
-	f.auth.IDPs = map[string]*IDP{"okta": {Issuer: "https://acme.okta.com", ClientID: "c", ClientSecret: "top-secret"}}
+	f.auth.IDPs = map[string]auth.IdentityProvider{"okta": idpAdapter{&IDP{Issuer: "https://acme.okta.com", ClientID: "c", ClientSecret: "top-secret"}}}
 	rec := do(f.h, http.MethodGet, "/api/auth/providers", nil)
 	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "top-secret") || strings.Contains(rec.Body.String(), "acme.okta.com") {
 		t.Fatalf("providers = %d %s", rec.Code, rec.Body.String())
 	}
-	var list []ProviderInfo
+	var list []auth.ProviderInfo
 	_ = json.Unmarshal(rec.Body.Bytes(), &list)
 	if len(list) != 2 || list[1].LoginURL != "/auth/login/okta" {
 		t.Fatalf("list = %+v", list)

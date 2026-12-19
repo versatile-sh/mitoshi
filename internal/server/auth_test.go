@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
@@ -39,7 +40,7 @@ func (f fakeReader) GetJSON(ctx context.Context, path string, v any) error {
 }
 
 type authFixture struct {
-	auth     *Auth
+	auth     *auth.Auth
 	calls    map[string]int
 	mu       sync.Mutex
 	readable map[string]bool
@@ -63,7 +64,7 @@ func newAuthFixture(t *testing.T) *authFixture {
 		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": "tok-alice"})
 	}))
 	t.Cleanup(f.idp.Close)
-	f.auth = &Auth{
+	f.auth = &auth.Auth{
 		Key: testKey, ClientID: "cid", ClientSecret: "csecret", PublicURL: "https://va.example.com",
 		WebBase: f.idp.URL, Secure: true, Now: func() time.Time { return f.now },
 		NewClient: func(token string) core.RepoReader {
@@ -96,7 +97,7 @@ func login(t *testing.T, f *authFixture, h http.Handler) *http.Cookie {
 	}
 	var stateCookie *http.Cookie
 	for _, c := range rec.Result().Cookies() {
-		if c.Name == oauthCookie {
+		if c.Name == auth.OAuthCookie {
 			stateCookie = c
 		}
 	}
@@ -108,7 +109,7 @@ func login(t *testing.T, f *authFixture, h http.Handler) *http.Cookie {
 		t.Fatalf("callback: %d %s", cb.Code, cb.Body.String())
 	}
 	for _, c := range cb.Result().Cookies() {
-		if c.Name == sessionCookie && c.MaxAge > 0 {
+		if c.Name == auth.SessionCookie && c.MaxAge > 0 {
 			if !c.HttpOnly || !c.Secure || c.SameSite != http.SameSiteLaxMode {
 				t.Fatalf("session cookie flags = %+v", c)
 			}
@@ -213,7 +214,7 @@ func TestSessionCookieTamperAndExpiry(t *testing.T) {
 	if got := probe(nil); got != 401 {
 		t.Fatalf("no cookie: %d", got)
 	}
-	f.now = f.now.Add(sessionTTL + time.Second)
+	f.now = f.now.Add(auth.SessionTTL + time.Second)
 	if got := probe(c); got != 401 {
 		t.Fatalf("expired session: %d", got)
 	}
@@ -264,7 +265,7 @@ func TestPermissionCacheExpiresAndPurges(t *testing.T) {
 	if count() != 1 {
 		t.Fatalf("GitHub checks = %d, want 1 within 60 s", count())
 	}
-	f.now = f.now.Add(readCacheTTL + time.Second)
+	f.now = f.now.Add(auth.ReadCacheTTL + time.Second)
 	f.readable["tok-alice|o/r"] = false
 	if got := get(); got != 404 || count() != 2 {
 		t.Fatalf("after ttl: %d checks=%d", got, count())
@@ -346,7 +347,9 @@ func TestLogoutNeedsPostOriginAndPurges(t *testing.T) {
 
 type denyAll struct{}
 
-func (denyAll) CanRead(ctx context.Context, u User, repo string) (bool, error) { return false, nil }
+func (denyAll) CanRead(ctx context.Context, u auth.User, repo string) (bool, error) {
+	return false, nil
+}
 
 func TestAuthorizerIsPluggable(t *testing.T) {
 	t.Parallel()

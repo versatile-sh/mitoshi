@@ -17,6 +17,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -94,24 +95,24 @@ func (s *Server) chatAllow(actor string) bool {
 	return s.chatLimit.Allow(actor)
 }
 
-func (s *Server) assistantSession(w http.ResponseWriter, r *http.Request) (User, bool) {
+func (s *Server) assistantSession(w http.ResponseWriter, r *http.Request) (auth.User, bool) {
 	if !s.assistantOn() {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-		return User{}, false
+		return auth.User{}, false
 	}
 	sess, ok := s.liveSession(r)
 	switch {
 	case !ok:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
-		return User{}, false
-	case !sess.linked:
+		return auth.User{}, false
+	case !sess.Linked():
 		httpx.WriteProblem(w, r, http.StatusForbidden, msgLinkRequired)
-		return User{}, false
+		return auth.User{}, false
 	}
 	return s.userOf(sess), true
 }
 
-func (s *Server) assistantTenants(u User) []string {
+func (s *Server) assistantTenants(u auth.User) []string {
 	var out []string
 	for _, t := range s.auditTenants() {
 		if t != systemTenant && s.opt.Policy.Decide(subjectOf(u), Resource{Owner: t, Complete: true}, ActionUseAI).Allow {
@@ -166,7 +167,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	if !ok || !s.mutationAllowed(w, r) {
 		return
 	}
-	actor := actorOf(user)
+	actor := auth.ActorOf(user)
 	if !s.chatAllow(actor) {
 		w.Header().Set("Retry-After", "3")
 		httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")
@@ -425,7 +426,7 @@ func (s *Server) handleChatList(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	actor := actorOf(user)
+	actor := auth.ActorOf(user)
 	out := []conv.Conversation{}
 	for _, t := range s.assistantTenants(user) {
 		list, err := s.opt.AI.Chats.List(r.Context(), t, actor, chatListMax)
@@ -447,7 +448,7 @@ func (s *Server) handleChatGet(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	actor := actorOf(user)
+	actor := auth.ActorOf(user)
 	c, found := s.findChat(r.Context(), s.assistantTenants(user), actor, r.PathValue("id"))
 	if !found {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
@@ -474,7 +475,7 @@ func (s *Server) handleChatDelete(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
-	actor := actorOf(user)
+	actor := auth.ActorOf(user)
 	ctx := context.WithoutCancel(r.Context())
 	c, found := s.findChat(ctx, s.assistantTenants(user), actor, r.PathValue("id"))
 	if !found {

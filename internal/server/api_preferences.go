@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/store"
@@ -59,18 +60,18 @@ func (s *Server) preferenceOwner(w http.ResponseWriter, r *http.Request) (prefer
 	case !ok:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return preferenceOwner{}, false
-	case !sess.linked:
+	case !sess.Linked():
 		httpx.WriteProblemCode(w, r, http.StatusForbidden, model.CodeNotLinked, msgLinkRequired)
 		return preferenceOwner{}, false
 	}
-	subject := sess.sub
+	subject := sess.Sub()
 	if subject == "" {
-		subject = strings.ToLower(sess.login)
+		subject = strings.ToLower(sess.Login())
 	}
 	return preferenceOwner{
 		store: st,
-		key:   sess.provider + "\x00" + subject,
-		actor: actorOf(s.userOf(sess)),
+		key:   sess.Provider() + "\x00" + subject,
+		actor: auth.ActorOf(s.userOf(sess)),
 	}, true
 }
 

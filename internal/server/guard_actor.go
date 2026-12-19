@@ -9,9 +9,9 @@ import (
 )
 
 func (s *Server) rolesOf(sess *session) []string {
-	roles := RoleSummary(sess.grants)
+	roles := RoleSummary(sess.Grants())
 	if s.opt.Policy != nil {
-		for _, r := range s.opt.Policy.RolesOf(sess.groups) {
+		for _, r := range s.opt.Policy.RolesOf(sess.Groups()) {
 			if !slices.Contains(roles, r) {
 				roles = append(roles, r)
 			}

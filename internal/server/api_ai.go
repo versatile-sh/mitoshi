@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
@@ -57,7 +58,7 @@ func (s *Server) aiTenant(w http.ResponseWriter, r *http.Request) (actor, tenant
 	case !live:
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return "", "", false
-	case s.opt.Policy == nil || !sess.linked:
+	case s.opt.Policy == nil || !sess.Linked():
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return "", "", false
 	}
@@ -85,7 +86,7 @@ func (s *Server) aiTenant(w http.ResponseWriter, r *http.Request) (actor, tenant
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return "", "", false
 	case 1:
-		return actorOf(user), allowed[0], true
+		return auth.ActorOf(user), allowed[0], true
 	}
 	httpx.WriteProblem(w, r, http.StatusBadRequest, "tenant is required")
 	return "", "", false

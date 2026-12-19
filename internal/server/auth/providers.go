@@ -1,4 +1,4 @@
-package server
+package auth
 
 import (
 	"errors"
@@ -8,16 +8,18 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
+// Provider kinds and ids the sign-in configuration accepts.
 const (
 	kindOIDCGeneric = "oidc"
 	kindOkta        = "okta"
 	kindKeycloak    = "keycloak"
 	kindEntra       = "entra"
 	kindGoogle      = "google"
-	githubProvider  = "github"
-	legacyIDPID     = "idp"
+	GitHubProvider  = "github"
+	LegacyIDPID     = "idp"
 	maxProviders    = 16
 )
 
@@ -42,9 +44,11 @@ type ProviderInfo struct {
 	LoginURL    string `json:"login_url"`
 }
 
-func (p ProviderConfig) isOIDC() bool { return p.Kind != githubProvider }
+// IsOIDC reports whether the provider signs in through OpenID Connect rather than GitHub.
+func (p ProviderConfig) IsOIDC() bool { return p.Kind != GitHubProvider }
 
-func (p ProviderConfig) info() ProviderInfo {
+// Info is the public description of the provider.
+func (p ProviderConfig) Info() ProviderInfo {
 	return ProviderInfo{ID: p.ID, Kind: p.Kind, DisplayName: p.DisplayName, LoginURL: "/auth/login/" + p.ID}
 }
 
@@ -78,15 +82,15 @@ func presetIssuer(p ProviderConfig) (string, error) {
 func presetDefaults(p *ProviderConfig) {
 	names := map[string]string{
 		kindOkta: "Okta", kindKeycloak: "Keycloak", kindEntra: "Microsoft Entra ID",
-		kindGoogle: "Google", kindOIDCGeneric: "Single sign-on", githubProvider: "GitHub",
+		kindGoogle: "Google", kindOIDCGeneric: "Single sign-on", GitHubProvider: "GitHub",
 	}
 	if p.DisplayName == "" {
 		p.DisplayName = names[p.Kind]
 	}
-	if p.GroupsClaim == "" && p.isOIDC() {
+	if p.GroupsClaim == "" && p.IsOIDC() {
 		p.GroupsClaim = "groups"
 	}
-	if len(p.Scopes) == 0 && p.isOIDC() {
+	if len(p.Scopes) == 0 && p.IsOIDC() {
 		p.Scopes = []string{"openid", "email", "profile"}
 		if p.Kind == kindOkta {
 			p.Scopes = append(p.Scopes, "groups")
@@ -95,22 +99,22 @@ func presetDefaults(p *ProviderConfig) {
 }
 
 func (p ProviderConfig) validate() error {
-	if !providerID.MatchString(p.ID) {
+	if !rbac.ProviderID.MatchString(p.ID) {
 		return fmt.Errorf("config: auth.providers id %q must be 1-32 lowercase letters, digits or dashes", p.ID)
 	}
 	if len(p.DisplayName) > 64 {
 		return fmt.Errorf("config: auth.providers %q: display_name is too long", p.ID)
 	}
-	if !p.isOIDC() {
-		if p.ID != githubProvider {
-			return fmt.Errorf("config: auth.providers %q: the github provider id must be %q", p.ID, githubProvider)
+	if !p.IsOIDC() {
+		if p.ID != GitHubProvider {
+			return fmt.Errorf("config: auth.providers %q: the github provider id must be %q", p.ID, GitHubProvider)
 		}
 		if p.Issuer != "" || p.Tenant != "" || p.GroupsClaim != "" || p.ClientID != "" || p.ClientSecretEnv != "" {
 			return errors.New("config: auth.providers github takes its client from the github section; set only id, kind, display_name and scopes")
 		}
 		return nil
 	}
-	if p.ID == githubProvider || p.ID == legacyIDPID {
+	if p.ID == GitHubProvider || p.ID == LegacyIDPID {
 		return fmt.Errorf("config: auth.providers id %q is reserved", p.ID)
 	}
 	if iu, err := url.Parse(p.Issuer); err != nil || iu.Scheme != "https" || iu.Host == "" {
@@ -141,9 +145,9 @@ func ExpandProviders(in []ProviderConfig) ([]ProviderConfig, error) {
 	for _, p := range in {
 		p.Kind = strings.ToLower(strings.TrimSpace(p.Kind))
 		switch p.Kind {
-		case githubProvider:
+		case GitHubProvider:
 			if p.ID == "" {
-				p.ID = githubProvider
+				p.ID = GitHubProvider
 			}
 		case kindOIDCGeneric, kindOkta, kindKeycloak, kindEntra, kindGoogle:
 			if p.ID == "" {

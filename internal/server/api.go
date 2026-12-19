@@ -11,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/report"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/dto"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
@@ -23,7 +24,7 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 	linked := true
 	repos := s.configRepos()
 	roles := []string{}
-	var providers []ProviderInfo
+	var providers []auth.ProviderInfo
 	discovery := ""
 	signedIn := s.opt.Auth == nil
 	if a := s.opt.Auth; a != nil {
@@ -32,8 +33,8 @@ func (s *Server) handleConfig(w http.ResponseWriter, r *http.Request) {
 		discovery = s.discoveryMode(nil)
 		if sess, ok := s.liveSession(r); ok {
 			signedIn = true
-			user, linked = sess.login, sess.linked
-			if !sess.linked {
+			user, linked = sess.Login(), sess.Linked()
+			if !sess.Linked() {
 				user = "sso"
 			}
 			roles = s.rolesOf(sess)
