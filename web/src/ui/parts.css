@@ -506,6 +506,9 @@
 .dt-wrap.is-flush {
   margin: 0;
 }
+:is(.st-stack, .al-sections, .al-section) > .dt-wrap {
+  margin-block: 0;
+}
 .dt-wrap.is-sticky {
   margin-block-start: 0;
   overflow: visible;
@@ -661,6 +664,7 @@
 .dt.is-stack td.col-figure {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
 }
