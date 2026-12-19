@@ -18,8 +18,29 @@ const LABELS: Record<StepId, string> = {
 
 const ORDER: StepId[] = ['owner', 'create', 'finish']
 
-/** What the app asks GitHub for, as the manifest the server sends declares it. */
-export const APP_ACCESS = 'Read-only: Actions, Checks, Pull requests, Metadata'
+/** What the app asks GitHub for when the server did not list its permissions; it matches the manifest the server builds. */
+export const APP_ACCESS = 'Read-only: Actions, Checks, Contents, Metadata, Pull requests, Members'
+
+const LEVEL_LABEL: Record<string, string> = { read: 'Read', write: 'Write', admin: 'Admin' }
+
+const permissionLabel = (name: string): string => {
+  const words = name.replaceAll('_', ' ')
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+/** The access line for the permissions the server declared: "Read-only: A, B" when every one is read, otherwise one group per level; the static text when the server sent none. */
+export const appAccess = (permissions: Record<string, string>): string => {
+  const names = Object.keys(permissions).toSorted()
+  if (names.length === 0) return APP_ACCESS
+  const levels = ['read', 'write', 'admin'].filter((l) => names.some((n) => permissions[n] === l))
+  const group = (level: string) =>
+    names
+      .filter((n) => permissions[n] === level)
+      .map(permissionLabel)
+      .join(', ')
+  if (levels.length === 1 && levels[0] === 'read') return `Read-only: ${group('read')}`
+  return levels.map((l) => `${LEVEL_LABEL[l]}: ${group(l)}`).join('; ')
+}
 
 /** The owner the form starts with: the organization the server is set up for, or a personal account when there is none. */
 export const initialDraft = (org: string): OwnerDraft =>

@@ -17,6 +17,7 @@ export type SetupInfo = {
   publicUrl: string
   org: string
   orgs: string[]
+  permissions: Record<string, string>
   installUrl: string
   restartRequired: boolean
   expiresAt: string
@@ -34,6 +35,19 @@ const instantOf = (v: unknown): string => {
   return text && !Number.isNaN(Date.parse(text)) ? text : ''
 }
 
+const PERMISSION_LEVELS = new Set(['read', 'write', 'admin'])
+
+const readPermissions = (v: unknown): Record<string, string> => {
+  if (!isPlainRecord(v)) return {}
+  const out: Record<string, string> = {}
+  for (const [name, level] of Object.entries(v)) {
+    if (/^[a-z][a-z_]{0,40}$/.test(name) && typeof level === 'string' && PERMISSION_LEVELS.has(level)) {
+      out[name] = level
+    }
+  }
+  return out
+}
+
 /** Narrows the body of `GET /setup`; null when the state is unknown, so an unexpected answer is an error and not a blank page. The server lists several organizations as one comma separated text. */
 export const readSetupInfo = (body: unknown): SetupInfo | null => {
   if (!isPlainRecord(body)) return null
@@ -45,6 +59,7 @@ export const readSetupInfo = (body: unknown): SetupInfo | null => {
     publicUrl: safeHref(str(body['public_url'])) ?? '',
     org: orgs[0] ?? '',
     orgs,
+    permissions: readPermissions(body['permissions']),
     installUrl: safeHref(str(body['install_url'])) ?? '',
     restartRequired: body['restart_required'] === true,
     expiresAt: instantOf(body['expires_at']),

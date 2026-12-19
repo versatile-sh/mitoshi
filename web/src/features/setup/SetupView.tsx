@@ -13,7 +13,7 @@ import type { KeyValueItem } from '../../ui'
 import { Logo, Wordmark } from '../../shell/Logo'
 import { GuidedEmpty } from '../onboarding/empty'
 import {
-  APP_ACCESS,
+  appAccess,
   expiryNote,
   isFinished,
   ownerProblem,
@@ -187,7 +187,7 @@ const facts = (info: SetupInfo, extra: KeyValueItem[] = []): KeyValueItem[] => [
     ? [{ key: info.orgs.length > 1 ? 'Organizations' : 'Organization', value: info.orgs.join(', ') }]
     : []),
   ...(info.publicUrl ? [{ key: 'Server address', value: info.publicUrl }] : []),
-  { key: 'App access', value: APP_ACCESS },
+  { key: 'App access', value: appAccess(info.permissions) },
 ]
 
 const CreateStep = ({ p }: { p: ReadyProps }) => {

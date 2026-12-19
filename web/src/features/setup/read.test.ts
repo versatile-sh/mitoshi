@@ -14,6 +14,7 @@ const body = {
   public_url: 'https://mitoshi.example.com',
   org: ' acme ',
   manifest_post_url: 'https://mitoshi.example.com/api/setup/manifest',
+  permissions: { actions: 'read', pull_requests: 'read', bogus: 'owner', 'Bad Name': 'read' },
   expires_at: '2099-01-01T12:00:00Z',
 }
 
@@ -24,6 +25,7 @@ describe('readSetupInfo', () => {
       publicUrl: 'https://mitoshi.example.com',
       org: 'acme',
       orgs: ['acme'],
+      permissions: { actions: 'read', pull_requests: 'read' },
       installUrl: '',
       restartRequired: false,
       expiresAt: '2099-01-01T12:00:00Z',

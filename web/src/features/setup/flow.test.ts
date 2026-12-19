@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   APP_ACCESS,
+  appAccess,
   currentStep,
   expiryNote,
   initialDraft,
@@ -165,8 +166,19 @@ describe('stepCaption', () => {
   })
 })
 
-describe('APP_ACCESS', () => {
-  it('says the app is read only', () => {
-    expect(APP_ACCESS).toMatch(/^Read-only/)
+describe('appAccess', () => {
+  it('lists the permissions the server declared, read-only when all are read', () => {
+    expect(appAccess({ pull_requests: 'read', actions: 'read', members: 'read' })).toBe(
+      'Read-only: Actions, Members, Pull requests',
+    )
+  })
+
+  it('groups by level when one is not read', () => {
+    expect(appAccess({ actions: 'read', checks: 'write' })).toBe('Read: Actions; Write: Checks')
+  })
+
+  it('falls back to the static text, which names every manifest permission, when the server sent none', () => {
+    expect(appAccess({})).toBe(APP_ACCESS)
+    expect(APP_ACCESS).toMatch(/^Read-only.*Contents.*Members/)
   })
 })

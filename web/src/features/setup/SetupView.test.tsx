@@ -148,12 +148,21 @@ describe('SetupView', () => {
   describe('on the create step', () => {
     const base = ready({ step: 'create' })
 
+    it('shows the permissions the server declared in place of the static text', () => {
+      const out = html({
+        kind: 'ready',
+        ...ready({ step: 'create', info: info({ permissions: { actions: 'read', members: 'read' } }) }),
+      })
+      expect(out).toContain('Read-only: Actions, Members')
+      expect(out).not.toContain('Contents')
+    })
+
     it('shows what will be created: the owner, the server address and a read only access', () => {
       const out = html({ kind: 'ready', ...base })
       expect(out).toContain('Step 2 of 3: Create the GitHub App')
       expect(out).toContain('acme')
       expect(out).toContain('https://mitoshi.example.com')
-      expect(out).toContain('Read-only: Actions, Checks, Pull requests, Metadata')
+      expect(out).toContain('Read-only: Actions, Checks, Contents, Metadata, Pull requests, Members')
       expect(out).toContain('Create GitHub App')
       expect(out).toContain('Back')
     })
