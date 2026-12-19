@@ -67,6 +67,13 @@
 }
 #nd-sidebar-mobile {
   inset-block-start: var(--header-h);
+  inset-inline: 0 auto;
+  border-inline-start: 0;
+  border-inline-end: 1px solid var(--line);
+  --fd-sidebar-drawer-offset: -100%;
+}
+[dir='rtl'] #nd-sidebar-mobile {
+  --fd-sidebar-drawer-offset: 100%;
 }
 .prose h1,
 .prose h2,
