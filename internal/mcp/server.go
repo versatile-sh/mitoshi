@@ -20,6 +20,7 @@ const (
 	codeInvalidRequest = -32600
 	codeMethodNotFound = -32601
 	codeInvalidParams  = -32602
+	codeInternal       = -32603
 )
 
 type request struct {
@@ -62,36 +63,80 @@ func serve(ctx context.Context, in io.Reader, out io.Writer, b Backend, version 
 func serveWith(ctx context.Context, in io.Reader, out io.Writer, b Backend, version string, rep Reporter) error {
 	s := &server{core: NewCore(b, version), out: json.NewEncoder(out), track: newTracker(time.Now, rep)}
 	defer s.track.close()
-	r := bufio.NewReaderSize(in, 64<<10)
+	lines := make(chan lineResult)
+	stop := make(chan struct{})
+	defer close(stop)
+	go readLines(bufio.NewReaderSize(in, 64<<10), lines, stop)
 	for {
-		line, err := readLine(r)
-		if len(line) > 0 {
-			if werr := s.handle(ctx, line); werr != nil {
-				return werr
-			}
-		}
-		if err != nil {
-			if errors.Is(err, io.EOF) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case lr, ok := <-lines:
+			if !ok {
 				return nil
 			}
-			return err
+			if errors.Is(lr.err, errLineTooLong) {
+				if werr := s.writeRaw(fail(json.RawMessage("null"), codeInvalidRequest, "message too large")); werr != nil {
+					return werr
+				}
+				continue
+			}
+			if len(lr.line) > 0 {
+				if werr := s.handle(ctx, lr.line); werr != nil {
+					return werr
+				}
+			}
+			if lr.err != nil {
+				if errors.Is(lr.err, io.EOF) {
+					return nil
+				}
+				return lr.err
+			}
 		}
-		if ctx.Err() != nil {
-			return ctx.Err()
+	}
+}
+
+var errLineTooLong = errors.New("mcp: message too large")
+
+type lineResult struct {
+	line []byte
+	err  error
+}
+
+func readLines(r *bufio.Reader, out chan<- lineResult, stop <-chan struct{}) {
+	defer close(out)
+	for {
+		line, err := readLine(r)
+		select {
+		case out <- lineResult{line: line, err: err}:
+		case <-stop:
+			return
+		}
+		if err != nil && !errors.Is(err, errLineTooLong) {
+			return
 		}
 	}
 }
 
 func readLine(r *bufio.Reader) ([]byte, error) {
 	var buf []byte
+	tooLong := false
 	for {
 		chunk, err := r.ReadSlice('\n')
-		if len(buf)+len(chunk) > maxLineBytes {
-			return nil, errors.New("mcp: message too large")
+		if !tooLong && len(buf)+len(chunk) > maxLineBytes {
+			tooLong, buf = true, nil
 		}
-		buf = append(buf, chunk...)
+		if !tooLong {
+			buf = append(buf, chunk...)
+		}
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
+		}
+		if tooLong {
+			if err != nil {
+				return nil, err
+			}
+			return nil, errLineTooLong
 		}
 		return trimLine(buf), err
 	}
@@ -109,5 +154,9 @@ func (s *server) handle(ctx context.Context, line []byte) error {
 	if resp == nil {
 		return nil
 	}
+	return s.writeRaw(resp)
+}
+
+func (s *server) writeRaw(resp []byte) error {
 	return s.out.Encode(json.RawMessage(resp))
 }

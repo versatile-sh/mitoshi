@@ -103,6 +103,9 @@ func (g *githubBackend) RunView(ctx context.Context, url string) (model.RunView,
 	if err != nil {
 		return model.RunView{}, err
 	}
+	if !validRepo(repo) {
+		return model.RunView{}, badArgs("repo must look like owner/name")
+	}
 	run, err := g.src.GetRun(ctx, repo, id, attempt)
 	if err != nil {
 		return model.RunView{}, err

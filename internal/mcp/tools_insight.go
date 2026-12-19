@@ -3,8 +3,6 @@ package mcp
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -22,6 +20,8 @@ const (
 	defaultLogLines = 50
 	maxLogLines     = 200
 	maxChecks       = 100
+	maxRuns         = 100
+	maxQueryChars   = 512
 	clipLine        = 400
 	clipMessage     = 600
 	defaultWindow   = "7d"
@@ -95,7 +95,7 @@ func init() {
 		Name:        "search_logs",
 		Description: "Search the job logs the server holds. Query terms are words, quoted phrases, -negation and field:value for repo, workflow, job, step, level and run. Lines are capped and come under the untrusted key.",
 		Schema: objectSchema(nil, withWindow(map[string]any{
-			"query": prop("string", "Search query, up to 512 characters."),
+			"query": map[string]any{"type": "string", "description": "Search query, up to 512 characters.", "maxLength": maxQueryChars},
 			"repo":  prop("string", "Only this repository, as owner/name."),
 			"limit": prop("integer", "Maximum lines, 1 to 200. Default 50."),
 		})),
@@ -138,7 +138,7 @@ func checkRepo(repo string, required bool) error {
 		return nil
 	}
 	if !validRepo(repo) {
-		return errors.New("repo must look like owner/name")
+		return badArgs("repo must look like owner/name")
 	}
 	return nil
 }
@@ -148,7 +148,7 @@ func checkLimit(n, def, max int) (int, error) {
 	case n == 0:
 		return def, nil
 	case n < 0 || n > max:
-		return 0, fmt.Errorf("limit must be between 1 and %d", max)
+		return 0, badArgs("limit must be between 1 and %d", max)
 	}
 	return n, nil
 }
@@ -324,6 +324,8 @@ func getTrend(ctx context.Context, b TrendReader, args json.RawMessage) (any, er
 		"label":     label,
 		"values":    values,
 		"points":    rows,
+		"fetched":   len(points),
+		"returned":  len(rows),
 		"untrusted": map[string]string{"workflow": clipText(a.Workflow, clipLine), "job": clipText(a.Job, clipLine)},
 		"notice":    UntrustedNotice,
 	}, nil
@@ -353,8 +355,8 @@ func searchLogs(ctx context.Context, b LogSearcher, args json.RawMessage) (any, 
 	if err := checkRepo(a.Repo, false); err != nil {
 		return nil, err
 	}
-	if len(a.Query) > 512 {
-		return nil, errors.New("query is too long")
+	if utf8.RuneCountInString(a.Query) > maxQueryChars {
+		return nil, badArgs("query is too long")
 	}
 	limit, err := checkLimit(a.Limit, defaultLogLines, maxLogLines)
 	if err != nil {
@@ -409,7 +411,7 @@ func getPR(ctx context.Context, b PRReader, args json.RawMessage) (any, error) {
 		return nil, err
 	}
 	if a.Number <= 0 {
-		return nil, errors.New("number must be a positive integer")
+		return nil, badArgs("number must be a positive integer")
 	}
 	d, err := b.PullRequest(ctx, a.Repo, a.Number)
 	if err != nil {
@@ -426,8 +428,11 @@ func getPR(ctx context.Context, b PRReader, args json.RawMessage) (any, error) {
 			Untrusted: map[string]string{"name": clipText(c.Name, clipLine), "app": clipText(c.App, clipLine)},
 		})
 	}
-	runs := make([]map[string]any, 0, len(d.Runs))
+	runs := make([]map[string]any, 0, min(len(d.Runs), maxRuns))
 	for _, r := range d.Runs {
+		if len(runs) == maxRuns {
+			break
+		}
 		runs = append(runs, map[string]any{"run_id": r.ID, "attempt": r.Attempt, "status": r.Status, "conclusion": r.Conclusion})
 	}
 	pr := d.PR
@@ -436,10 +441,12 @@ func getPR(ctx context.Context, b PRReader, args json.RawMessage) (any, error) {
 			"repo": pr.Repo, "number": pr.Number, "state": pr.State, "draft": pr.Draft, "url": pr.URL,
 			"updated_at": pr.UpdatedAt, "head_sha": pr.HeadSHA, "checks": pr.Checks,
 		},
-		"checks":       checks,
-		"checks_total": len(d.Checks),
-		"truncated":    len(d.Checks) > len(checks),
-		"runs":         runs,
+		"checks":         checks,
+		"checks_total":   len(d.Checks),
+		"truncated":      len(d.Checks) > len(checks),
+		"runs":           runs,
+		"runs_total":     len(d.Runs),
+		"runs_truncated": len(d.Runs) > len(runs),
 		"untrusted": map[string]string{
 			"title": clipText(pr.Title, clipLine), "author": clipText(pr.Author, clipLine), "branch": clipText(pr.Branch, clipLine), "base": clipText(pr.Base, clipLine),
 		},
