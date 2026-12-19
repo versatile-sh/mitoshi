@@ -1,12 +1,10 @@
 import { useHash } from '../../app/route'
-import { groupsOf, writeGroups } from '../canvas/focus'
 import { duration } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
 import { Cell, ShareBar, StatusIcon, Tip, Icon } from '../../ui'
 import {
   didRun,
   groupLook,
-  isFailed,
   isWaiting,
   jobDuration,
   lanes,
@@ -15,6 +13,7 @@ import {
   wallOf,
   type Lane,
 } from './derive'
+import { flipGroup, groupOpen, groupsOf, writeGroups } from './groups'
 
 export type JobsListProps = {
   id: string
@@ -22,7 +21,6 @@ export type JobsListProps = {
   drift: number
   selected: number | null
   onSelect: (id: number) => void
-  fill?: boolean
 }
 
 type Cols = { queue: number; time: string; timeTip?: string; share: number; skipped: boolean }
@@ -144,31 +142,19 @@ const Group = ({
   )
 }
 
-export const JobsList = ({ id, view, drift, selected, onSelect, fill }: JobsListProps) => {
+export const JobsList = ({ id, view, drift, selected, onSelect }: JobsListProps) => {
   const groups = groupsOf(useHash())
   const wall = wallOf(view, drift)
   const entries = lanes(view)
   const all = view.jobs ?? []
-  const open = (lane: Lane): boolean =>
-    groups.shut.includes(lane.key)
-      ? false
-      : groups.open.includes(lane.key) || lane.jobs.some((j) => j.id === selected) || lane.jobs.some(isFailed)
-  const toggle = (lane: Lane): void => {
-    const rest = {
-      open: groups.open.filter((k) => k !== lane.key),
-      shut: groups.shut.filter((k) => k !== lane.key),
-    }
-    writeGroups(
-      open(lane) ? { ...rest, shut: [...rest.shut, lane.key] } : { ...rest, open: [...rest.open, lane.key] },
-    )
-  }
+  const open = (lane: Lane): boolean => groupOpen(groups, lane, selected)
+  const toggle = (lane: Lane): void => writeGroups(flipGroup(groups, lane.key, open(lane)))
   const critical = all.some((j) => j.critical)
   return (
     <Cell
       id={id}
       title="Jobs"
       span="full"
-      scroll={fill ?? false}
       meta={`${view.run.workflow} · ${all.length} ${all.length === 1 ? 'job' : 'jobs'}`}
       info="Every job of this workflow, with how long it waited for a runner, how long it ran and what share of the run's wall time that is. Pick a job to see its steps. Shards of one matrix are grouped; open a group to see each shard."
       menu={{

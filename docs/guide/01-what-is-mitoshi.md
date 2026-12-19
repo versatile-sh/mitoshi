@@ -14,7 +14,7 @@ It does not run anything for you, change your workflows or write to GitHub unles
 
 ![Run page with the Summary tab](../assets/screenshots/run-summary.png)
 
-![Pipeline canvas](../assets/screenshots/pipeline-canvas.png)
+![Pipeline timeline](../assets/screenshots/pipeline-timeline.png)
 
 Screenshots are placeholders until they are captured into `docs/assets/screenshots/`.
 

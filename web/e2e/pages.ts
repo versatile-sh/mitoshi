@@ -7,7 +7,6 @@ export type PageCase = {
   id: string
   hash: string
   query?: string
-  canvas?: boolean
   prepare?: (page: Page) => Promise<void>
 }
 
@@ -32,13 +31,7 @@ export const pages: PageCase[] = [
     id: `run-${t}`,
     hash: t === 'summary' ? `#/run/${RUN}` : `#/run/${RUN}?tab=${t}`,
   })),
-  ...['summary', 'pipeline', 'jobs'].map((t) => ({
-    id: `run-${t}-canvas`,
-    hash: t === 'summary' ? `#/run/${RUN}` : `#/run/${RUN}?tab=${t}`,
-    canvas: true,
-  })),
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
-  { id: 'run-small-canvas', hash: `#/run/${RUN}`, query: 'run=small', canvas: true },
   ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
   { id: 'alerting-rules', hash: '#/alerting/rules' },
   { id: 'alerting-sinks', hash: '#/alerting/sinks' },

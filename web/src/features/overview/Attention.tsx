@@ -1,4 +1,4 @@
-import { href, type RepoTab } from '../../app/route'
+import { href, runHref, type RepoTab } from '../../app/route'
 import { duration, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
@@ -15,7 +15,6 @@ import {
 } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures, slowestPipelines } from '../fleet/derive'
-import { CanvasLink } from '../canvas/CanvasLink'
 import { NothingInRange } from '../onboarding/empty'
 
 const LIMIT = 6
@@ -96,7 +95,14 @@ export const RecentFailures = () => {
                 </td>
                 <td className="col-num mono">{relative(r.created_at, now)}</td>
                 <td className="col-act">
-                  <CanvasLink run={r} name={r.title || r.workflow} />
+                  <RouteLink
+                    className="btn btn-ghost btn-icon"
+                    to={runHref(r, { tab: 'pipeline' })}
+                    aria-label={`Open the pipeline of ${r.title || r.workflow}`}
+                    title="Open pipeline"
+                  >
+                    <Icon name="workflow" size={16} />
+                  </RouteLink>
                 </td>
               </tr>
             ))}

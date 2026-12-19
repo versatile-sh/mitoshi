@@ -25,7 +25,7 @@ const track = (page: Page): string[] => {
   return errors
 }
 
-const seed = async (page: Page, theme: Theme, extra: Record<string, string>) => {
+const seed = async (page: Page, theme: Theme, extra: Record<string, string> = {}) => {
   await page.addInitScript(
     ({ t, kv }) => {
       localStorage.setItem('mitoshi-theme', t)
@@ -66,7 +66,7 @@ for (const theme of themes) {
     for (const c of pages) {
       test(c.id, async ({ page }: { page: Page }) => {
         const errors = track(page)
-        await seed(page, theme, { 'mitoshi-run-view': c.canvas ? 'canvas' : 'timeline' })
+        await seed(page, theme)
         await open(page, c.hash, c.query)
         if (c.prepare) {
           await c.prepare(page)

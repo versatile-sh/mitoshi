@@ -85,7 +85,6 @@ export const JobPanel = ({
     <Cell
       id="job"
       span="full"
-      scroll
       title={job.name}
       meta={[`in ${view.run.workflow}`, ...where].join(' · ')}
       info="The steps of this job in order. Time is how long a step took, Share is its part of the job, and vs history compares it with the same step in earlier runs. Hover a step name to read the full command."
@@ -103,12 +102,21 @@ export const JobPanel = ({
         <Note icon="clock">{emptyNote(job)}</Note>
       ) : (
         <div className={`job-grid${showChart ? ' has-chart' : ''}`}>
-          <div className="steps-box">
-            <Table label="Steps" bleed={false} className="job-steps">
+          <div
+            className={[
+              'steps-box',
+              running ? 'has-prog' : '',
+              history ? 'has-hist' : '',
+              pressure ? 'has-press' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          >
+            <Table label="Steps" bleed={false} stack className="job-steps">
               <thead>
                 <tr>
-                  <Th>Step</Th>
-                  <Th num tip="Time the step took, or has taken so far">
+                  <Th className="col-main">Step</Th>
+                  <Th num className="col-figure" tip="Time the step took, or has taken so far">
                     Time
                   </Th>
                   <Th className="col-share" tip="Share of the job's time spent in this step">
@@ -145,14 +153,14 @@ export const JobPanel = ({
                         s.status === 'in_progress' ? 'is-running' : skipped ? 'is-skipped' : undefined
                       }
                     >
-                      <td>
+                      <td className="col-main">
                         <span className="step-name" title={label.full}>
                           <StatusIcon status={s.status} conclusion={s.conclusion} size={14} />
                           <i className={`kind-dot kind-${s.kind}`} title={s.kind} />
                           <span className="step-text">{label.text}</span>
                         </span>
                       </td>
-                      <td className="col-num mono">
+                      <td className="col-num col-figure mono">
                         {s.status === 'pending' || skipped ? '–' : duration(stepDuration(s, drift))}
                       </td>
                       <td className="col-share">{skipped ? null : <ShareBar value={s.pct_of_job} />}</td>

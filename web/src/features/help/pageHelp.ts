@@ -106,7 +106,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Pipeline',
-        text: 'The jobs scaled to time, or as a canvas joined by needs, with the critical path marked.',
+        text: 'The jobs on one time axis, with the critical path marked, queue time optional and a detail panel for the job you pick.',
       },
       {
         name: 'Jobs',

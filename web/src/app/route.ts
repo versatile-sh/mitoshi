@@ -10,11 +10,10 @@ export type RunTab = (typeof runTabs)[number]
 export const jobPanes = ['steps', 'logs'] as const
 export type JobPane = (typeof jobPanes)[number]
 
-/** Pipeline selection and shard groups in the hash query: `node` a canvas node without a job, `open` and `shut` the groups forced open or closed. */
+/** Pipeline selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
   tab?: RunTab
   pane?: JobPane
-  node?: string
   open?: string[]
   shut?: string[]
 }
@@ -125,7 +124,6 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
     const line = positive(query.get('line'))
     const tab = oneOf(runTabs, query.get('tab'))
     const pane = oneOf(jobPanes, query.get('pane'))
-    const node = query.get('node')
     const open = names(query.getAll('open'))
     const shut = names(query.getAll('shut'))
     if (Number.isSafeInteger(id)) {
@@ -142,7 +140,6 @@ export const parseRoute = (hash: string, fallbackRepo: string): Route => {
         ...(step === null ? {} : { step }),
         ...(line === null ? {} : { line }),
         ...(pane === null ? {} : { pane }),
-        ...(node ? { node } : {}),
         ...(open.length ? { open } : {}),
         ...(shut.length ? { shut } : {}),
       }
@@ -182,7 +179,6 @@ const focusQuery = (f: RunFocus): string => {
   if (f.step) q.set('step', String(f.step))
   if (f.line) q.set('line', String(f.line))
   if (f.pane) q.set('pane', f.pane)
-  if (f.node) q.set('node', f.node)
   for (const g of f.open ?? []) q.append('open', g)
   for (const g of f.shut ?? []) q.append('shut', g)
   const out = q.toString()

@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { href, parseRoute, type Route } from '../../app/route'
 import { job } from './testViews'
-import { failureLogJob, paneOf, resolveTab, withJob, withPane, withTab, type RunRoute } from './tabs'
+import {
+  failureLogJob,
+  paneOf,
+  resolveTab,
+  withJob,
+  withPane,
+  withPipelineJob,
+  withTab,
+  type RunRoute,
+} from './tabs'
 
 const run = (over: Partial<RunRoute> = {}): RunRoute => ({
   name: 'run',
@@ -137,5 +146,24 @@ describe('run routes in the url', () => {
   })
   it('ignores a tab or a pane it does not know', () => {
     expect(parseRoute('#/run/o/r/1/1?tab=nope&pane=nope', '')).toEqual(run())
+  })
+})
+
+describe('withPipelineJob', () => {
+  it('picks a job and stays on the pipeline tab', () => {
+    expect(withPipelineJob(run({ tab: 'pipeline' }), 7)).toEqual(run({ tab: 'pipeline', job: 7 }))
+    expect(resolveTab(withPipelineJob(run(), 7), false)).toBe('pipeline')
+  })
+  it('clears the pick with no job', () => {
+    expect(withPipelineJob(run({ tab: 'pipeline', job: 7 }), undefined)).toEqual(run({ tab: 'pipeline' }))
+  })
+  it('keeps the matrix groups the reader opened or shut, and drops the log position', () => {
+    const next = withPipelineJob(run({ tab: 'pipeline', open: ['a'], shut: ['b'], step: 2, line: 4 }), 7)
+    expect(next).toEqual(run({ tab: 'pipeline', job: 7, open: ['a'], shut: ['b'] }))
+  })
+  it('survives the address round trip', () => {
+    expect(roundTrip(withPipelineJob(run({ open: ['a'] }), 7))).toEqual(
+      run({ tab: 'pipeline', job: 7, open: ['a'] }),
+    )
   })
 })
