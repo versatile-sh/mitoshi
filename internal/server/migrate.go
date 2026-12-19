@@ -22,6 +22,7 @@ func MainMigrate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 		return 2
 	}
 	var direct string
+	var vector bool
 	switch {
 	case *path != "":
 		cfg, err := LoadConfig(*path)
@@ -30,6 +31,7 @@ func MainMigrate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 			return 2
 		}
 		*dsn, direct = cfg.Store, cfg.Platform.Postgres.DirectDSN
+		vector = cfg.AI.Enabled && cfg.AI.Retrieval.Embeddings.Enabled
 	case *dsn == "":
 		*dsn = os.Getenv(migrateDSNEnv)
 	}
@@ -41,6 +43,14 @@ func MainMigrate(ctx context.Context, args []string, stdout, stderr io.Writer) i
 	if err != nil {
 		say(stderr, "mitoshi: migrate:", err)
 		return 1
+	}
+	if vector {
+		more, err := store.MigrateVector(ctx, *dsn, direct)
+		if err != nil {
+			say(stderr, "mitoshi: migrate:", err)
+			return 1
+		}
+		applied = append(applied, more...)
 	}
 	if len(applied) == 0 {
 		say(stdout, "mitoshi: schema is up to date")

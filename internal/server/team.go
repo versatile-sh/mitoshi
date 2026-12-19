@@ -379,7 +379,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		}
 		aiProviders = set
 	}
-	st, err := store.OpenWith(cfg.Store, cfg.Platform.Postgres.storeOptions())
+	storeOpts := cfg.Platform.Postgres.storeOptions()
+	storeOpts.Vector = cfg.AI.Enabled && cfg.AI.Retrieval.Embeddings.Enabled
+	st, err := store.OpenWith(cfg.Store, storeOpts)
 	if err != nil {
 		say(stderr, "mitoshi: store:", err)
 		return 1
@@ -424,7 +426,20 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 1
 	}
+	var retr *retrievalRuntime
+	if aiProviders != nil {
+		if rs, ok := store.Retrieval(st); ok {
+			if retr, err = newRetrievalRuntime(cfg.AI, aiProviders, rs, jobs, log); err != nil {
+				say(stderr, "mitoshi:", err)
+				return 2
+			}
+			if platform != nil {
+				platform.AfterIngest = retr.afterIngest
+			}
+		}
+	}
 	rt.Start(ctx)
+	retr.enqueueFanout(ctx)
 	act, err := loadActions(ctx, cfg.ActionsConfig, ".", stderr)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
@@ -496,6 +511,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if ps.settings != nil {
 		opt.AI.Store = settings.AIPolicy(ps.settings, actorFrom)
 	}
+	if retr != nil {
+		opt.AI.Retrieval = retr.Searcher
+	}
 	if policy != nil {
 		opt.Authz = &PolicyAuthorizer{Auth: auth, Policy: policy}
 	}
@@ -530,6 +548,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos,
 		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics,
 	}, opt)
+	if retr != nil {
+		retr.setPolicy(srv.aiStore())
+	}
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.Listen)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
