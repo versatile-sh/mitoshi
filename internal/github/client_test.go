@@ -218,3 +218,18 @@ func TestGetBodyRefusesOversizeAndDoesNotCacheIt(t *testing.T) {
 		t.Errorf("oversize body cached: %d entries", len(c.cache))
 	}
 }
+
+func TestNextLinkHandlesCommasAndOrder(t *testing.T) {
+	t.Parallel()
+	tests := map[string]string{
+		`<https://api.github.com/x?a=1,2&page=2>; rel="next", <https://api.github.com/x?page=9>; rel="last"`: "https://api.github.com/x?a=1,2&page=2",
+		`<https://api.github.com/x?page=1>; rel="prev", <https://api.github.com/x?page=3>; rel="next"`:       "https://api.github.com/x?page=3",
+		`<https://api.github.com/x?page=1>; rel="prev"`:                                                      "",
+		``: "",
+	}
+	for h, want := range tests {
+		if got := nextLink(h); got != want {
+			t.Errorf("nextLink(%q) = %q, want %q", h, got, want)
+		}
+	}
+}

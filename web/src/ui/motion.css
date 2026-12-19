@@ -57,7 +57,7 @@
 .cell-body > * {
   animation: fade-up var(--duration-in) var(--ease-settle) both;
 }
-tbody > tr {
+tbody > tr:nth-child(-n + 12) {
   animation: row-in var(--duration-in) var(--ease-settle) both;
 }
 html[data-vt] {
@@ -136,9 +136,14 @@ html[data-vt] [role='tabpanel'] {
   tbody > tr {
     animation: none;
   }
+  .shell-top[data-fetching]::after {
+    animation: none;
+    transform: scaleX(1);
+    opacity: 0.4;
+  }
 }
 .btn.is-spinning .icon {
-  animation: spin 900ms linear infinite;
+  animation: spin var(--duration-spin) linear infinite;
 }
 .shell-top {
   position: relative;
@@ -158,7 +163,7 @@ html[data-vt] [role='tabpanel'] {
 }
 .shell-top[data-fetching]::after {
   opacity: 1;
-  animation: fetch-line 1.2s var(--ease-settle) infinite;
+  animation: fetch-line var(--duration-fetch) var(--ease-settle) infinite;
 }
 @keyframes fetch-line {
   from {

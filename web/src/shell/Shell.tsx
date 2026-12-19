@@ -4,18 +4,18 @@ import { useAppDispatch, useAppSelector, useAppStore, useCurrentRoute } from '..
 import { go } from '../app/navigate'
 import { href, repoOf, scopeRepoOf } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
-import { openBrowser } from '../app/workspaceSlice'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
-import { MOTION } from '../lib/motion'
-import { Drawer, OrgScope, useLinger } from '../ui'
+import { Drawer, OrgScope } from '../ui'
+import { AssistantLayer } from '../features/assistant/AssistantLayer'
+import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
-import { CategoryEditor } from './CategoryEditor'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
+import { navModeOf } from './layout'
 import { navRoute } from './nav'
-import { RepoBrowser } from './RepoBrowser'
 import { useRefreshTimer } from './refresh'
+import { sessionOf } from './session'
 import { ShellTop } from './ShellTop'
 import { ShortcutsSheet } from './ShortcutsSheet'
 import { Sidebar } from './Sidebar'
@@ -24,7 +24,6 @@ import { useInputModality } from './useInputModality'
 import { useOverflowGuard } from './useOverflowGuard'
 import { useScrollbarSize } from './useScrollbarSize'
 import { TopBar } from './TopBar'
-import { WorkspaceRail } from './WorkspaceRail'
 import { useViewport } from './useViewport'
 import { VariablesBar, variablesFor } from './VariablesBar'
 import './shell.css'
@@ -32,7 +31,9 @@ import './workspace.css'
 
 export const Shell = ({ children }: { children: ReactNode }) => {
   const dispatch = useAppDispatch()
-  const { mode } = useConfig()
+  const config = useConfig()
+  const { mode } = config
+  const { ai } = sessionOf(config)
   const viewport = useViewport()
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed)
   const drawerOpen = useAppSelector((s) => s.ui.drawerOpen)
@@ -42,9 +43,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const routeRepo = repoOf(route)
   const scopedRepo = scopeRepoOf(route) ?? ''
   const variables = variablesFor(route)
-  const expanded = viewport === 'wide' ? !collapsed : viewport === 'narrow'
-  const nav = viewport === 'narrow' ? 'drawer' : expanded ? 'expanded' : 'rail'
-  const shown = useLinger(expanded, MOTION.settle)
+  const nav = navModeOf(viewport, collapsed)
   const org = useActiveOrg()
 
   useRefreshTimer(mode)
@@ -57,14 +56,14 @@ export const Shell = ({ children }: { children: ReactNode }) => {
     (a: ShortcutAction) => {
       if (a === 'search' || a === 'palette') dispatch(setPalette(true))
       else if (a === 'help') dispatch(setHelp(true))
-      else if (a === 'browse') dispatch(openBrowser())
+      else if (a === 'assistant') openAssistant()
       else if (a === 'sidebar') {
         if (viewport === 'wide') dispatch(toggleSidebar())
       } else go(href(navRoute(a, routeRepo || store.getState().ui.repo)))
     },
     [dispatch, viewport, routeRepo, store],
   )
-  useShortcuts(onAction)
+  useShortcuts(onAction, ai)
 
   const closeDrawer = () => dispatch(setDrawer(false))
 
@@ -79,16 +78,12 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           Skip to content
         </button>
         {viewport === 'narrow' ? (
-          <Drawer open={drawerOpen} onClose={closeDrawer} label="Menu" className="nav-drawer">
-            <div className="side-pair">
-              <WorkspaceRail />
-              <Sidebar expanded collapsible={false} onNavigate={closeDrawer} onClose={closeDrawer} />
-            </div>
+          <Drawer open={drawerOpen} onClose={closeDrawer} label="Menu">
+            <Sidebar expanded collapsible={false} onNavigate={closeDrawer} onClose={closeDrawer} />
           </Drawer>
         ) : (
           <aside className="shell-side">
-            <WorkspaceRail />
-            <Sidebar expanded={shown} collapsible={viewport === 'wide'} onNavigate={() => {}} />
+            <Sidebar expanded={nav === 'expanded'} collapsible={viewport === 'wide'} onNavigate={() => {}} />
           </aside>
         )}
         <div className="shell-main">
@@ -104,10 +99,9 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           </div>
         </div>
         <CommandPalette />
-        <RepoBrowser />
-        <CategoryEditor />
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
+        {ai ? <AssistantLayer /> : null}
       </div>
     </OrgScope.Provider>
   )

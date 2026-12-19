@@ -80,9 +80,6 @@ func decodePreferences(raw []byte) model.Preferences {
 	if p.Favourites == nil {
 		p.Favourites = []string{}
 	}
-	if p.Categories == nil {
-		p.Categories = []model.Category{}
-	}
 	return p
 }
 
@@ -162,8 +159,7 @@ func (s *Server) handlePreferencesPut(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusInternalServerError, "preferences could not be saved")
 		return
 	}
-	detail := "favourites=" + strconv.Itoa(len(next.Favourites)) + " categories=" + strconv.Itoa(len(next.Categories)) +
-		" before_digest=" + before + " after_digest=" + after
+	detail := "favourites=" + strconv.Itoa(len(next.Favourites)) + " before_digest=" + before + " after_digest=" + after
 	if !s.auditRequired(w, r, ctx, o.actor, "preferences.update", "preferences", detail) {
 		return
 	}

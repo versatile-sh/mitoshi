@@ -10,10 +10,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/atomicfile"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -81,6 +83,71 @@ func (f *fileStore) samplesPath(ref model.RunRef) (string, error) {
 		return "", ErrInvalidRef
 	}
 	return f.contained(filepath.Join(d, "samples", fmt.Sprintf("%s-%d-%d.ndjson", ref.Provider, ref.ID, ref.Attempt)))
+}
+
+func (f *fileStore) logPath(ref model.RunRef, jobID int64) (string, error) {
+	d, err := f.repoDir(ref.Repo)
+	if err != nil {
+		return "", err
+	}
+	if !validName(ref.Provider) || jobID <= 0 {
+		return "", ErrInvalidRef
+	}
+	return f.contained(filepath.Join(d, "logs", fmt.Sprintf("%s-%d-%d-%d.log", ref.Provider, ref.ID, ref.Attempt, jobID)))
+}
+
+func (f *fileStore) PutJobLog(ctx context.Context, ref model.RunRef, jobID int64, text string) error {
+	if err := validRef(ref); err != nil {
+		return err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return err
+	}
+	path, err := f.logPath(ref, jobID)
+	if err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".log-*")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.WriteString(text)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), path)
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name())
+	}
+	return err
+}
+
+func (f *fileStore) JobLog(ctx context.Context, ref model.RunRef, jobID int64) (string, bool, error) {
+	if err := validRef(ref); err != nil {
+		return "", false, err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return "", false, err
+	}
+	path, err := f.logPath(ref, jobID)
+	if err != nil {
+		return "", false, err
+	}
+	raw, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return string(raw), true, nil
 }
 
 func appendLine(path string, v any) error {
@@ -197,7 +264,7 @@ func writeAtomic(path string, lines [][]byte) error {
 		_ = os.Remove(name)
 		return err
 	}
-	return nil
+	return atomicfile.SyncDir(filepath.Dir(path))
 }
 
 func fillTemp(tmp *os.File, lines [][]byte) (err error) {
@@ -278,9 +345,8 @@ func (f *fileStore) PutRun(ctx context.Context, r model.Run) error {
 	if err := appendLine(filepath.Join(dir, "runs.jsonl"), r); err != nil {
 		return err
 	}
-	var cp model.Run
-	raw, _ := json.Marshal(r)
-	if err := json.Unmarshal(raw, &cp); err != nil {
+	cp, err := cloneRun(r)
+	if err != nil {
 		return err
 	}
 	idx.runs[r.RunRef] = cp
@@ -455,6 +521,7 @@ func (f *fileStore) Analyses(ctx context.Context, ref model.RunRef) ([]model.Ana
 			out = append(out, a)
 		}
 	})
+	sort.SliceStable(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
 	return out, err
 }
 
@@ -600,6 +667,7 @@ func (f *fileStore) Prune(ctx context.Context, before time.Time) (int, error) {
 	cutoff := before.UnixNano()
 	total := 0
 	err := f.eachRepo(func(_, dir string) error {
+		pruneLogs(filepath.Join(dir, "logs"), before)
 		files, err := os.ReadDir(filepath.Join(dir, "samples"))
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -623,6 +691,21 @@ func (f *fileStore) Prune(ctx context.Context, before time.Time) (int, error) {
 		return nil
 	})
 	return total, err
+}
+
+func pruneLogs(dir string, before time.Time) {
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, fe := range files {
+		if fe.IsDir() || !strings.HasSuffix(fe.Name(), ".log") {
+			continue
+		}
+		if info, err := fe.Info(); err == nil && info.ModTime().Before(before) {
+			_ = os.Remove(filepath.Join(dir, fe.Name()))
+		}
+	}
 }
 
 func (f *fileStore) PruneAnalyses(ctx context.Context, before time.Time) (int, error) {

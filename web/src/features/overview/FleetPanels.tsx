@@ -4,6 +4,7 @@ import { timeLabel, useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
 import { useVariables, matchesRepo } from '../../app/variables'
 import { duration, pct } from '../../lib/format'
+import { useNow } from '../../lib/now'
 import { Cell, Delta, ErrorState, RepoName, RouteLink, Skeleton, Sparkline, useFirstLoad } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { bucketsFor, summarize } from '../trends/derive'
@@ -110,10 +111,11 @@ export const RepoHealth = () => {
 export const FleetFailureRate = () => {
   const { mode } = useConfig()
   const time = useTimeRange()
+  const now = useNow(60_000)
   const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
   const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
-  const frame = useMemo(() => bucketsFor(runs, time, mode !== 'demo', Date.now()), [runs, time, mode])
+  const frame = useMemo(() => bucketsFor(runs, time, mode !== 'demo', now), [runs, time, mode, now])
   return (
     <Cell
       id="home-failure-rate"

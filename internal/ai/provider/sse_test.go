@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bufio"
 	"errors"
 	"io"
 	"strings"
@@ -19,5 +20,18 @@ func TestSSEReader(t *testing.T) {
 	}
 	if _, err := r.Next(); !errors.Is(err, io.EOF) {
 		t.Fatalf("end err = %v, want EOF", err)
+	}
+}
+
+func TestSSEReaderCapsTotalEventBytes(t *testing.T) {
+	t.Parallel()
+	line := "data: " + strings.Repeat("x", 1<<20) + "\n"
+	r := NewSSEReader(strings.NewReader(strings.Repeat(line, 6)))
+	_, err := r.Next()
+	if !errors.Is(err, bufio.ErrTooLong) {
+		t.Fatalf("err = %v, want bufio.ErrTooLong", err)
+	}
+	if e := StreamReadError("p", err, func(s string) string { return s }); e.Kind != ErrProtocol {
+		t.Errorf("oversized event kind = %v, want %v", e.Kind, ErrProtocol)
 	}
 }

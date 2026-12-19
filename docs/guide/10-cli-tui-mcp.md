@@ -129,7 +129,7 @@ Text from CI inside any result is data. Findings carry it under `untrusted`.
 
 ### MCP over HTTP
 
-The team server and `mitoshi serve` also expose the same tools at `/mcp` (Streamable HTTP, protocol versions 2025-11-25, 2025-06-18 and 2025-03-26), for agents that connect by URL. The Integrations page shows the exact URL and a ready snippet per client: Claude Code, Cursor and VS Code.
+The team server and `mitoshi serve` also expose the same tools at `/mcp` (Streamable HTTP, protocol versions 2025-11-25, 2025-06-18 and 2025-03-26), for agents that connect by URL. The Integrations tab of Settings shows the exact URL and a ready snippet per client: Claude Code, Cursor and VS Code.
 
 ```bash
 claude mcp add --transport http mitoshi https://mitoshi.example.com/mcp \

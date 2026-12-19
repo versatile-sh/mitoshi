@@ -40,7 +40,11 @@ func tempDir(getenv func(string) string) string {
 	if d := getenv("RUNNER_TEMP"); d != "" {
 		return d
 	}
-	return os.TempDir()
+	dir := filepath.Join(os.TempDir(), fmt.Sprintf("mitoshi-%d", os.Getuid()))
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return os.TempDir()
+	}
+	return dir
 }
 
 func (c config) pidFile(getenv func(string) string) string {
@@ -107,7 +111,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	cfg, err := parseFlags(args, os.Getenv, stderr)
 	if err != nil {
 		if !errors.Is(err, flag.ErrHelp) {
-			warnf(stderr, "%v", err)
+			errorf(stderr, "invalid options, the sampler did not start: %v", err)
 		}
 		return 0
 	}

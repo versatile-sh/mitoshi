@@ -54,6 +54,29 @@ describe('matchesRun', () => {
   })
 })
 
+describe('ref variable', () => {
+  it('reads var-ref as a multi-select', () => {
+    expect(readVariables('?var-ref=default&var-ref=pr').ref).toEqual(['default', 'pr'])
+    expect(readVariables('').ref).toEqual([])
+  })
+  it('keeps the runs of the chosen branch types', () => {
+    const v = readVariables('?var-ref=default')
+    expect(matchesRun(run({ branch: 'main', event: 'push' }), v)).toBe(true)
+    expect(matchesRun(run({ branch: 'main', event: 'pull_request' }), v)).toBe(false)
+    expect(matchesRun(run({ branch: 'x', event: 'push' }), v)).toBe(false)
+  })
+  it('trusts the class the server stamped over the local rule', () => {
+    const v = readVariables('?var-ref=other')
+    expect(matchesRun(run({ branch: 'main', event: 'push', ref_class: 'other' }), v)).toBe(true)
+  })
+  it('keeps pull requests and others together when both are picked', () => {
+    const v = readVariables('?var-ref=pr&var-ref=other')
+    expect(matchesRun(run({ event: 'pull_request' }), v)).toBe(true)
+    expect(matchesRun(run({ branch: 'dev', event: 'push' }), v)).toBe(true)
+    expect(matchesRun(run({ branch: 'main', event: 'push' }), v)).toBe(false)
+  })
+})
+
 describe('activeCount', () => {
   it('counts the variables that have a value', () => {
     expect(activeCount(readVariables('?var-repo=a&var-repo=b&var-actor=x'))).toBe(2)

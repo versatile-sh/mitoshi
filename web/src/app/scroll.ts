@@ -1,6 +1,7 @@
 type Entry = { id: string; y: number }
 
 const CAP_MS = 5000
+const MAX_ENTRIES = 200
 const CONTENT = 'content'
 
 /** What identifies the page a hash shows: its path and its tab, never a selection inside the tab. */
@@ -30,6 +31,10 @@ export const createScrollBook = () => {
       const left = entries.get(current)
       const same = left?.id === id
       entries.set(key, { id, y: same ? y : 0 })
+      if (entries.size > MAX_ENTRIES) {
+        const oldest = entries.keys().next()
+        if (!oldest.done) entries.delete(oldest.value)
+      }
       current = key
       return same ? null : 0
     },

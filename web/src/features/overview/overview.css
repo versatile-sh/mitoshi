@@ -15,9 +15,6 @@
   .panel {
     grid-column: span 12;
   }
-  .panel-stat {
-    grid-column: span 6;
-  }
 }
 .ov-stat {
   display: grid;
@@ -98,8 +95,8 @@
 }
 .health-dot {
   display: block;
-  inline-size: 0.625rem;
-  block-size: 0.625rem;
+  inline-size: var(--health-dot);
+  block-size: var(--health-dot);
   border-radius: var(--radius-round);
   background: var(--line-strong);
 }
@@ -120,7 +117,7 @@
 }
 .repo-stat {
   display: grid;
-  gap: 2px;
+  gap: var(--space-0);
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
 }
@@ -230,29 +227,10 @@
 
 .ov-tiles {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--gutter-card);
-}
-.pair {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--gutter-card);
-  align-items: stretch;
-}
-.pair > .cell {
-  min-inline-size: 0;
-}
-@container page (max-width: 70rem) {
-  .ov-tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 @container page (max-width: 56rem) {
-  .pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@container page (max-width: 40rem) {
   .ov-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -328,13 +306,6 @@
 .home-repo-spark .sparkline {
   inline-size: 100%;
   block-size: 1.75rem;
-}
-.home-chart {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: var(--space-2);
-  block-size: 100%;
-  min-block-size: 9rem;
 }
 .home-dashboard {
   min-block-size: 0;

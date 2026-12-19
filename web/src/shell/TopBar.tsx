@@ -1,14 +1,18 @@
 import { useAppDispatch } from '../app/hooks'
 import { setDrawer } from '../app/uiSlice'
 import { Button } from '../ui'
+import { useConfig } from '../app/config'
+import { AssistantButton } from '../features/assistant/AssistantButton'
 import { HelpButton } from '../features/help/HelpButton'
 import { Breadcrumbs } from './Breadcrumbs'
 import { RefreshControl } from './RefreshControl'
 import { SearchTrigger } from './SearchTrigger'
+import { sessionOf } from './session'
 import { TimeRangePicker } from './TimeRangePicker'
 
 export const TopBar = ({ menu }: { menu: boolean }) => {
   const dispatch = useAppDispatch()
+  const { ai } = sessionOf(useConfig())
   return (
     <header className="topbar">
       {menu ? (
@@ -24,6 +28,7 @@ export const TopBar = ({ menu }: { menu: boolean }) => {
         <SearchTrigger />
         <TimeRangePicker />
         <RefreshControl />
+        {ai ? <AssistantButton /> : null}
         <HelpButton />
       </div>
     </header>

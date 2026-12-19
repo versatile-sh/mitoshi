@@ -84,6 +84,12 @@ type Store interface {
 	Close() error
 }
 
+// LogStore persists the text of one job log per run; a Store may implement it, and only local runs write to it.
+type LogStore interface {
+	PutJobLog(ctx context.Context, ref RunRef, jobID int64, text string) error
+	JobLog(ctx context.Context, ref RunRef, jobID int64) (string, bool, error)
+}
+
 // CacheEntry is one persisted GitHub response or hub snapshot; an Immutable entry is never revalidated.
 type CacheEntry struct {
 	ETag      string    `json:"etag,omitempty"`
@@ -111,4 +117,23 @@ type AuditEntry struct {
 	Action string    `json:"action"`
 	Target string    `json:"target"`
 	Detail string    `json:"detail,omitempty"`
+}
+
+// RunWrite is the outcome of a guarded run upsert: Rev is the persisted revision and Applied is false when the run on file was newer.
+type RunWrite struct {
+	Rev     int64
+	Applied bool
+}
+
+// RevisionedRuns keeps a persisted revision per run so several processes agree on what changed.
+// UpsertRun never moves a run backwards: an older GitHub update than the one on file is refused. GetRunRev reads the latest attempt when ref.Attempt is zero.
+type RevisionedRuns interface {
+	UpsertRun(ctx context.Context, r Run) (RunWrite, error)
+	GetRunRev(ctx context.Context, ref RunRef) (Run, int64, bool, error)
+	ListRuns(ctx context.Context, repo string, opt ListOptions) ([]Run, error)
+}
+
+// CompletionClaims decides which process announces the completion of a run: Claim is true for the first caller per run attempt and false for every later one.
+type CompletionClaims interface {
+	Claim(ctx context.Context, ref RunRef) (bool, error)
 }

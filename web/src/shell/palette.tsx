@@ -1,11 +1,16 @@
+import type { ReactNode } from 'react'
 import { href } from '../app/route'
 import { ranges, rangeLabel, type Range } from '../app/range'
 import { orgLabel, sameOrg } from '../lib/workspace'
-import type { PaletteItem } from '../ui'
-import { navRoute, settingsItem, visibleSections } from './nav'
+import { settingsSectionInfos } from '../features/settings/tabs'
+import { Icon, type PaletteItem } from '../ui'
+import { allNavItems, navRoute } from './nav'
 
 export type PaletteContext = {
   repos: string[]
+  favourites: string[]
+  reposOnly: boolean
+  repoMark?: (repo: string) => ReactNode
   repo: string
   orgs: string[]
   org: string
@@ -14,22 +19,26 @@ export type PaletteContext = {
   favourite: boolean
   hasAnalysis: boolean
   collapsible: boolean
+  ai: boolean
 }
 
 export type PaletteHandlers = {
   go: (hash: string) => void
   toggleTheme: () => void
   toggleFavourite: (repo: string) => void
-  browse: () => void
   switchOrg: (org: string) => void
   toggleSidebar: () => void
   copyAnalysis: () => void
   showHelp: () => void
+  askAssistant: () => void
   refresh: () => void
   setRange: (r: Range) => void
 }
 
 export const LIMIT = 40
+
+const FAVOURITES = 'Favourites'
+const REPOSITORIES = 'Repositories'
 
 export const rank = (query: string, label: string, detail = ''): number | null => {
   const tokens = query.toLowerCase().split(/\s+/).filter(Boolean)
@@ -57,34 +66,52 @@ export const numericTarget = (query: string): number | null => {
 }
 
 export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem[] => {
-  const pages: PaletteItem[] = [...visibleSections(ctx.isAdmin).flatMap((s) => s.items), settingsItem].map(
-    (i) => ({
+  const pages: PaletteItem[] = [
+    ...allNavItems.map((i) => ({
       id: `page:${i.id}`,
       group: 'Pages',
       label: i.label,
       detail: i.description,
       icon: i.icon,
       onSelect: () => h.go(href(navRoute(i.id, ctx.repo))),
-    }),
-  )
-  const repos: PaletteItem[] = ctx.repos.flatMap((r) => [
-    {
+    })),
+    ...settingsSectionInfos
+      .filter((p) => !p.admin || ctx.isAdmin)
+      .map((p) => ({
+        id: `page:${p.value}`,
+        group: 'Pages',
+        label: p.label,
+        detail: p.description,
+        icon: p.icon,
+        onSelect: () => h.go(href({ name: 'settings', tab: p.value })),
+      })),
+  ]
+  const starred = new Set(ctx.favourites.map((r) => r.toLowerCase()))
+  const repos: PaletteItem[] = ctx.repos.flatMap((r) => {
+    const favourite = starred.has(r.toLowerCase())
+    const open: PaletteItem = {
       id: `repo:${r}`,
-      group: 'Repositories',
+      group: favourite ? FAVOURITES : REPOSITORIES,
       label: r,
       detail: 'Pipelines',
-      icon: 'repo' as const,
+      icon: 'repo',
+      ...(ctx.repoMark ? { mark: ctx.repoMark(r) } : {}),
+      ...(favourite ? { trailing: <Icon name="star" className="fav-mark" label="Favourite" /> } : {}),
       onSelect: () => h.go(href({ name: 'runs', repo: r })),
-    },
-    {
-      id: `prs:${r}`,
-      group: 'Repositories',
-      label: `${r} pull requests`,
-      detail: 'Pull requests',
-      icon: 'pr' as const,
-      onSelect: () => h.go(href({ name: 'prs', repo: r })),
-    },
-  ])
+    }
+    if (ctx.reposOnly) return [open]
+    return [
+      open,
+      {
+        id: `prs:${r}`,
+        group: 'Pull requests',
+        label: `${r} pull requests`,
+        detail: 'Pull requests',
+        icon: 'pr' as const,
+        onSelect: () => h.go(href({ name: 'prs', repo: r })),
+      },
+    ]
+  })
   const actions: PaletteItem[] = [
     {
       id: 'act:theme',
@@ -92,14 +119,6 @@ export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem
       label: ctx.dark ? 'Switch to light theme' : 'Switch to dark theme',
       icon: ctx.dark ? 'sun' : 'moon',
       onSelect: h.toggleTheme,
-    },
-    {
-      id: 'act:browse',
-      group: 'Actions',
-      label: 'Browse repositories',
-      detail: 'b',
-      icon: 'repo',
-      onSelect: h.browse,
     },
     ...ctx.orgs
       .filter((o) => !sameOrg(o, ctx.org))
@@ -121,6 +140,15 @@ export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem
       onSelect: () => h.setRange(r),
     })),
   ]
+  if (ctx.ai)
+    actions.unshift({
+      id: 'act:ask',
+      group: 'Actions',
+      label: 'Ask Mitoshi',
+      detail: 'a',
+      icon: 'spark',
+      onSelect: h.askAssistant,
+    })
   if (ctx.collapsible)
     actions.push({
       id: 'act:sidebar',
@@ -146,7 +174,20 @@ export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem
       icon: 'copy',
       onSelect: h.copyAnalysis,
     })
-  return [...pages, ...repos, ...actions]
+  return ctx.reposOnly ? repos : [...pages, ...repos, ...actions]
+}
+
+const isRepo = (i: PaletteItem): boolean => i.id.startsWith('repo:')
+
+/** Keeps every slot a repository held, but puts the favourites in the first ones. */
+const favouritesFirst = (ranked: PaletteItem[]): PaletteItem[] => {
+  const repos = ranked.filter(isRepo)
+  const sorted = [
+    ...repos.filter((i) => i.group === FAVOURITES),
+    ...repos.filter((i) => i.group !== FAVOURITES),
+  ]
+  let at = 0
+  return ranked.map((i) => (isRepo(i) ? (sorted[at++] ?? i) : i))
 }
 
 export const searchItems = (
@@ -163,8 +204,9 @@ export const searchItems = (
     })
     .toSorted((a, b) => a.score - b.score)
     .map((r) => r.item)
+  const ordered = favouritesFirst(ranked)
   const n = numericTarget(q)
-  if (n === null || !ctx.repo) return ranked.slice(0, LIMIT)
+  if (n === null || !ctx.repo) return ordered.slice(0, LIMIT)
   const jump: PaletteItem[] = [
     {
       id: `jump:run:${n}`,
@@ -183,5 +225,5 @@ export const searchItems = (
       onSelect: () => h.go(href({ name: 'pr', repo: ctx.repo, number: n })),
     },
   ]
-  return [...jump, ...ranked].slice(0, LIMIT)
+  return [...jump, ...ordered].slice(0, LIMIT)
 }

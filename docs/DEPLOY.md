@@ -55,6 +55,15 @@ CREATE DATABASE mitoshi OWNER mitoshi_owner;
 
 A migration file named `NNNN_name.notx.sql` runs statement by statement outside a transaction, so it can hold `CREATE INDEX CONCURRENTLY` or a table copy-and-swap. It must be safe to run again (`IF NOT EXISTS`, or its own `BEGIN` … `COMMIT` that also inserts its row into `schema_migrations`). Do not run `.notx.sql` migrations from `auto` on a large table: the pod waits for them.
 
+### pgvector for embeddings
+
+Only when `ai.retrieval.embeddings.enabled` is true ([CONFIG](CONFIG.md#retrieval)); lexical search needs nothing here.
+
+- Install the `pgvector` extension, version 0.8 or newer (the HNSW iterative scan setting `hnsw.iterative_scan` needs it), in a schema on the app role's `search_path` (`public` by default). It is under the PostgreSQL licence.
+- The vector migration `0019_chunk_embeddings.notx.sql` is separate from the main set and is applied only when embeddings are enabled: by the server in `auto` mode, or by `mitoshi migrate --config server.json` (the config must enable embeddings) in `verify` mode. It runs `CREATE EXTENSION IF NOT EXISTS vector`, so either pre-create the extension as a superuser or let the owner role create it (a trusted extension on managed Postgres). The numbering of the main set may have gaps (this file is 0019): the runner applies every file it carries that `schema_migrations` lacks, in version order, and never requires contiguous numbers.
+- The HNSW index is created per model and dimension (a partial index on `model` and `dim`) by the `SECURITY DEFINER` function `chunk_embeddings_ensure_index`, the first time a model embeds, and takes a short write lock on an empty slice of the table. Changing `model` or `dimensions` needs no migration: the queue re-embeds and the old rows are deleted once the new ones are complete. Old partial indexes stay and cost nothing.
+- Memory: an HNSW index wants to fit in `shared_buffers`; plan about `dimensions * 4` bytes per indexed log line plus graph overhead.
+
 ### Queue, leader election and bus
 
 `platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. None is wired to a duty yet.
@@ -123,7 +132,7 @@ Sealing, log storage and the sweep run as jobs (`samples.seal_run`, `samples.sea
 3. In `config.json` set `private_key_file` to `/run/credentials/mitoshi.service/github-app.pem`: the unit passes the key through `LoadCredential`, so the service user never needs read access to `/etc`.
 4. Install `deploy/systemd/mitoshi.service`, then `systemctl enable --now mitoshi`.
 
-The unit runs with `DynamicUser`, `ProtectSystem=strict`, `NoNewPrivileges`, a system-call filter and no capabilities.
+The unit runs with `DynamicUser`, `ProtectSystem=strict`, `NoNewPrivileges`, a system-call filter that answers `EPERM` (so a blocked call such as `setrlimit` never kills the process) and no capabilities. `TimeoutStopSec=20s` covers the 3 s drain (`/readyz` answers 503) and the 10 s shutdown. After editing the unit, run `systemd-analyze security mitoshi` and start it once on a scratch host before you roll it out. The unit is `Type=simple`: put dependants behind a `/readyz` check, not `After=mitoshi.service`.
 
 ### Docker Compose
 
@@ -146,6 +155,18 @@ The compose file binds the port to `127.0.0.1`: put a TLS proxy in front. Both c
 
 The image is built by `deploy/Dockerfile` (distroless, non-root). Both base images are pinned by digest (Dependabot's docker ecosystem proposes the bumps). `--build-arg VERSION=X.Y.Z` stamps the binary. To reuse a prebuilt linux binary instead of compiling, build `--target prebuilt --build-arg BINARY=<path inside the build context>`.
 
+### Docker Compose, high availability example
+
+`deploy/compose/docker-compose.ha.yml` runs two `server` replicas against shared state: Postgres, MinIO as the S3-compatible blob store (bucket created by a one-shot `minio-init`) and an nginx `edge` that balances the replicas and keeps SSE unbuffered. `server-ha.json` turns on the queue, leader election, the bus and the S3 blob store, and sets `platform.postgres.migrate: verify`; a one-shot `migrate` service runs `mitoshi migrate` with the schema-owner login first, so the replicas never run DDL.
+
+```
+cd deploy/compose
+cp .env.example .env                   # also fill MITOSHI_S3_ACCESS_KEY and MITOSHI_S3_SECRET_KEY
+docker compose -f docker-compose.ha.yml up -d
+```
+
+Start order is `depends_on` on readiness: Postgres and MinIO must be healthy (`pg_isready`, `mc ready local`), and `minio-init` and `migrate` must complete before any replica starts. The `edge` healthcheck polls `/readyz` through the balancer. The runtime image is distroless and has no shell or HTTP client, so the `server` containers have no healthcheck of their own; readiness is the Kubernetes probe's job there. The single-host `docker-compose.yml` is unchanged. The MinIO root login doubles as the S3 key here; use a dedicated key outside a trial.
+
 ## Kubernetes
 
 ```
@@ -162,9 +183,17 @@ Set `migrations.mode: verify` and `migrations.job.enabled: true` to run `mitoshi
 
 `replicaCount` above 1 is refused by the template unless all of these hold: `ha.enabled: true`, `config.store` is a `postgres://` DSN and `ha.leaderElection: true`. The last value is your statement that the server build has leader election and a shared queue; it lands with issues #149 and #155, so today a multi-replica install fails on purpose. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
 
+### Shutdown, autoscaling and egress
+
+On SIGTERM the server stops accepting, cancels the context every request inherits (so each SSE stream closes cleanly) and gives in-flight requests 5 seconds to finish. The chart matches that: a `preStop` sleep of `preStop.sleepSeconds` (default 10, the native `sleep` action, Kubernetes 1.30 or newer; the image has no shell) lets the endpoint leave the Service before SIGTERM, and `terminationGracePeriodSeconds` (default 30) must cover that sleep plus the 5 second drain plus margin; the template fails below `preStop.sleepSeconds + 10`. Set `preStop.sleepSeconds: 0` to render no hook.
+
+`autoscaling.enabled: true` renders an `autoscaling/v2` HorizontalPodAutoscaler on CPU and memory utilization (`targetCPUUtilizationPercentage`, `targetMemoryUtilizationPercentage`; 0 drops a metric; `behavior` is passed through) and removes `spec.replicas` from the Deployment so Helm does not fight the autoscaler. It is off by default and follows the same guard as `replicaCount`: a `minReplicas` or `maxReplicas` above 1 needs `ha.enabled`, a Postgres store and `ha.leaderElection`. Spread, anti-affinity and the PodDisruptionBudget use the larger of the two bounds. Both metrics are utilization of the pod `resources.requests`, so keep the requests set.
+
+With `networkPolicy.enabled`, two optional egress rules open only what a feature needs, each off by default and each refused when enabled without peers: `networkPolicy.s3` for the `platform.blobs` endpoint and `networkPolicy.ai` for the `ai.providers` hosts. Both take `peers` (NetworkPolicyPeer objects: an `ipBlock` for a cloud endpoint, a `podSelector` or `namespaceSelector` for MinIO or a model server in the cluster) and `ports` (default 443). A NetworkPolicy matches addresses, not host names, so keep `ai.egress.allowed_hosts` as the server-side allow-list and list the provider address ranges here. Postgres has its own rule (`networkPolicy.postgres`). Every key is checked by `values.schema.json`, so a misspelled key fails `helm lint` and `helm template`.
+
 ### Chart and blueprint checks
 
-Last run on the branch that added the migrations job, with `docker run --rm alpine/helm` (no Helm install needed): `helm lint` passes for the default values and for an HA values file (replicas 3, `ha.*`, verify mode with the Job); `helm template` of both renders valid objects (`kubeconform -strict`: 10 resources, 0 invalid); the guards fail with their messages for `replicaCount=2` in single mode, for HA without `leaderElection`, for HA on a non-Postgres store and for the Job outside `verify`. `render.yaml` validates against Render's published JSON schema (`https://render.com/schema/render.yaml.json`, `check-jsonschema`); it has still not been deployed. Repeat these locally before changing the chart; CI workflows stay manual.
+Last run on the branch that added the migrations job, with `docker run --rm alpine/helm` (no Helm install needed): `helm lint` passes for the default values and for an HA values file (replicas 3, `ha.*`, verify mode with the Job); `helm template` of both renders valid objects (`kubeconform -strict`: 10 resources, 0 invalid); the guards fail with their messages for `replicaCount=2` in single mode, for HA without `leaderElection`, for HA on a non-Postgres store and for the Job outside `verify`. `render.yaml` validates against Render's published JSON schema (`https://render.com/schema/render.yaml.json`, `check-jsonschema`); it has still not been deployed. The shutdown, autoscaling and egress change was checked the same way for the default, HA and HPA values (`helm lint`, `helm template`, the guard failures for autoscaling above 1 without `ha.enabled`, an enabled egress rule without peers, a short grace period and a misspelled key) and with `docker compose config` for both compose files; nothing was installed or started. Repeat these locally before changing the chart; CI workflows stay manual.
 
 The chart references secrets by name only; it never renders a value. The pod runs as non-root with a read-only root filesystem, all capabilities dropped and the `RuntimeDefault` seccomp profile. The `NetworkPolicy` (on by default) allows ingress on 7788, DNS, Postgres and HTTPS to GitHub; set `networkPolicy.githubCIDRs` to the ranges from `https://api.github.com/meta` for a tight allow-list, otherwise it allows 443 to any public address. The Ingress is off by default; enable it and set `ingress.host`, `ingress.className` and a TLS secret.
 
@@ -193,8 +222,10 @@ The blueprint is written to Render's documented format and has not been deployed
 `serve` can use a dedicated GitHub App instead of your personal `gh` token, so its quota is its own and is not shared with every other `gh` or agent call you make.
 
 ```sh
-mitoshi app create [--org my-org]
+mitoshi app create [--org my-org] [--web-url https://github.example.com] [--no-open]
 ```
+
+`--org` creates the App under an organization, `--web-url` points at a GitHub Enterprise Server, and `--no-open` prints the URL instead of opening the browser.
 
 1. The command listens on `127.0.0.1` on a random port and opens your browser on a page that posts the App manifest to GitHub (read-only Actions, Checks, Pull requests and Metadata; no webhook). Use `--no-open` to print the URL instead.
 2. You approve the App on GitHub. GitHub redirects to the local callback with a one-time code; the command checks the state value, exchanges the code and stores the App id and private key under `$XDG_STATE_HOME/mitoshi` (default `~/.local/state/mitoshi`) as `app.json` and `app.pem`, both mode 0600. The key is never printed or logged, and `serve` refuses a key file readable by group or others.

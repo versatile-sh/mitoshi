@@ -1,5 +1,6 @@
 export const Skeleton = ({ lines = 3 }: { lines?: number }) => (
-  <span className="skeleton" aria-busy="true" aria-label="Loading">
+  <span className="skeleton" role="status" aria-busy="true">
+    <span className="visually-hidden">Loading</span>
     {Array.from({ length: lines }, (_, i) => (
       <span key={i} className="skeleton-line" />
     ))}

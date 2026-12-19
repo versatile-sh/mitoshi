@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
 
 export type TabItem<T extends string> = { value: T; label: string; count?: number | undefined }
 
@@ -17,6 +17,13 @@ export const tabIds = (base: string, value: string) => ({
 
 export const Tabs = <T extends string>({ label, base, value, tabs, onChange }: TabsProps<T>) => {
   const list = useRef<HTMLDivElement>(null)
+  useEffect(
+    function revealActiveTab() {
+      const active = list.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+      active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    },
+    [value],
+  )
   const move = (e: KeyboardEvent<HTMLDivElement>) => {
     const at = tabs.findIndex((t) => t.value === value)
     const next =

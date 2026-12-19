@@ -5,18 +5,7 @@ import { go } from '../../app/navigate'
 import { href, repoOf } from '../../app/route'
 import { setRepo } from '../../app/uiSlice'
 import { setOrg } from '../../app/workspaceSlice'
-import {
-  LOCAL_ORG,
-  categoriesOf,
-  firstRepoOf,
-  lensRepos,
-  orgsOf,
-  resolveOrg,
-  sameOrg,
-  settleLens,
-  type Category,
-  type Lens,
-} from '../../lib/workspace'
+import { LOCAL_ORG, favouritesOf, firstRepoOf, orgsOf, resolveOrg, sameOrg } from '../../lib/workspace'
 import { useFleetReposQuery } from './api'
 
 /** Every repository the signed-in person can see, across organizations. */
@@ -40,26 +29,12 @@ export const useActiveOrg = (): string => {
   return resolveOrg(orgs, repoOf(route) ?? '', saved)
 }
 
-export const useLens = (): Lens => {
-  const lens = useAppSelector((s) => s.workspace.lens)
-  const prefs = useAppSelector((s) => s.workspace.prefs)
-  const org = useActiveOrg()
-  return useMemo(() => settleLens(lens, prefs, org), [lens, prefs, org])
-}
-
-export const useCategories = (): Category[] => {
-  const prefs = useAppSelector((s) => s.workspace.prefs)
-  const org = useActiveOrg()
-  return useMemo(() => categoriesOf(prefs, org), [prefs, org])
-}
-
-/** The repositories of the active organization the active lens lets through, favourites first. */
-export const useLensRepos = (): string[] => {
+/** The favourites of the active organization, in the order the server lists its repositories. */
+export const useFavouriteRepos = (): string[] => {
   const all = useAllRepos()
   const prefs = useAppSelector((s) => s.workspace.prefs)
   const org = useActiveOrg()
-  const lens = useLens()
-  return useMemo(() => lensRepos(all, lens, prefs, org), [all, lens, prefs, org])
+  return useMemo(() => favouritesOf(all, prefs, org), [all, prefs, org])
 }
 
 /** Switches organization, and leaves a page that belongs to the one being left. */

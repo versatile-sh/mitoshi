@@ -20,7 +20,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - run: pipx install semgrep
+      - run: pipx install semgrep==1.183.0
       - name: Semgrep on the new findings
         env:
           EVENT: ${{ github.event_name }}

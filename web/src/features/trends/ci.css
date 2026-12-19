@@ -1,0 +1,6 @@
+.ci-sub {
+  display: block;
+  white-space: normal;
+  line-height: var(--leading-body);
+  text-wrap: pretty;
+}

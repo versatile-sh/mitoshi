@@ -33,6 +33,38 @@ A finding compares **now** with **ideal**: the slowest shard against an even spl
 
 A **failure** is not a finding. It is a piece cut from the log of a failed job: a kind (test, lint, build, timeout, infra, dependency, permission, gate or unknown), a title, the file and line when known, an excerpt and a hint. Failures are read on the Failures tab and feed the `FAIL` findings. See [diagnosis](09-detectors-and-diagnosis.md#diagnosis).
 
+## Default branch, pull requests and branch type
+
+Every run has a **branch type** (`ref_class`):
+
+| Type | Which runs |
+|---|---|
+| **Default branch** | Runs of the repository's default branch, and scheduled runs |
+| **Pull request** | Runs started by `pull_request`, `pull_request_target`, `pull_request_review`, `pull_request_review_comment` or `merge_group` events, whatever their branch |
+| **Other** | Everything else: feature branches pushed without a pull request, release branches, tags |
+
+Pull request events are classified first, so a pull request into the default branch counts as a pull request, while the push that merges it counts as the default branch. The default branch is the one GitHub reports for the repository; when it is not known, `main`, `master` and `trunk` stand in. The type is a filter in the portal (**Branch type**) and a label on the exported metrics (`ref_class`).
+
+The two matter for different questions. The **default branch** answers whether the code everyone builds on is healthy: a red default branch blocks the team. **Pull requests** answer how the review loop behaves, where a failure is often the change under review. Mixing them hides both, which is why default-branch health and time to green count default-branch runs only, and why the **Branch type** filter lets you do the same for the other pages.
+
+## Time to green
+
+**Time to green** is how long the default branch stays red. A red spell starts at the first failed (or timed out) default-branch run of a workflow and ends at that workflow's next successful run; the time between them, measured from the end of the failed run to the end of the successful one, is the time to green. Spells are counted per workflow, so one broken workflow does not hide in the green of another. A spell with no success after it yet is **open**: the workflow is red now and the spell is not part of the median.
+
+The portal shows the **median** of the spells that closed in the range and how many closed. It needs at least two closed spells before it states a median and says "not enough episodes" below that, because one repair is an anecdote, not a typical time. Cancelled and skipped runs neither start nor end a spell.
+
+## Flake rate and rerun minutes
+
+A run is **flaky** here when it is a rerun (attempt above 1) that ended in success: it passed only after trying again. The **flake rate** is flaky runs over finished runs (cancelled and skipped runs are not finished). **Pull requests hit** counts the distinct head branches of the pull-request runs that were flaky. **Rerun minutes** is the run time of every attempt above 1, passed or not: time spent repeating work. **Cancelled minutes** is the run time of runs that ended cancelled; **skipped** runs are counted but bill nothing. These are run durations taken from the runs list. The exported counter `mitoshi_ci_wasted_runner_seconds_total` sums the runner seconds of jobs instead, so for a workflow with parallel jobs it is larger than the portal figure.
+
+These figures read the runs the server holds, which are the newest runs of each repository, so each panel states how many runs it counted. A low count is a reason to read the rate cautiously, not evidence that nothing is flaky.
+
+## Test ranking from JUnit reports
+
+The Tests section of Insights ranks single tests. Mitoshi reads them from the JUnit XML your tests already write: upload the report with `actions/upload-artifact` under a name that contains `junit` or `test-results` (for example `name: junit-results`), or set your own patterns with `tests.artifact_globs` ([CONFIG.md](../CONFIG.md#tests)). For each scanned run it lists the run's artifacts, downloads only the matching ones (at most 20 MiB each, never extracted to disk) and keeps the parsed cases in the cache by artifact ID, so a report is downloaded once.
+
+The tables show the slowest tests by the 95th percentile of their duration, the tests that failed in most runs, and the flaky ones. A test is **flaky** when its report records a retry that passed (`flakyFailure`, `flakyError`), when the same case appears failed and then passed in one report, or when it failed in one run and passed in another run of the same commit and workflow. Each table says how many runs had a report; runs without one are counted, not guessed. Reports uploaded by `mitoshi run` are not read yet.
+
 ## Repository scope and fleet scope
 
 Every page follows the repositories chosen in the top bar of the [portal](03-the-portal.md). Choosing one repository is **repository scope**: pipelines, pull requests and findings of that repository. Choosing several, or all, is **fleet scope**: the same pages across every followed repository, with the Repositories page ranking them by health.

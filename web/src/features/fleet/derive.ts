@@ -8,8 +8,13 @@ export const isLocalRepo = (repo: string): boolean => repo.startsWith('local/')
 export const isFailed = (r: RunSummary): boolean =>
   r.status === 'completed' && (r.conclusion === 'failure' || r.conclusion === 'timed_out')
 
+const stamp = (iso: string): number => {
+  const t = Date.parse(iso)
+  return Number.isFinite(t) ? t : 0
+}
+
 export const newestFirst = (runs: RunSummary[]): RunSummary[] =>
-  runs.toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+  runs.toSorted((a, b) => stamp(b.created_at) - stamp(a.created_at))
 
 export const scopeRuns = (
   runs: RunSummary[],
@@ -32,7 +37,9 @@ export const slowestPipelines = (runs: RunSummary[], limit: number): PipelineSta
   for (const r of runs) {
     if (r.status !== 'completed') continue
     const key = `${r.repo}\u0000${r.workflow}`
-    groups.set(key, [...(groups.get(key) ?? []), r])
+    const group = groups.get(key)
+    if (group) group.push(r)
+    else groups.set(key, [r])
   }
   const stats: PipelineStat[] = []
   for (const group of groups.values()) {

@@ -1,13 +1,20 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { useConfig } from '../../app/config'
 import { timeLabel, useTimeRange } from '../../app/range'
-import { duration, pct, usd } from '../../lib/format'
+import { dateTime, duration, pct, usd } from '../../lib/format'
+import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Cell, Delta, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
+import { ExportsBanner } from '../exports/ExportsBanner'
 import { RUN_LIMIT, useRepoRuns } from './api'
 import { FEW_RUNS } from './chartKit'
-import { Chart, ChartKey, type Series } from './charts'
-import { FailureRateChart, Note } from './parts'
+import { Chart, ChartKey, type Key, type Series } from './charts'
+import { overlayValues } from './compare'
+import { Jobs } from './Jobs'
+import { FailureRateChart, Note, previousSeries } from './parts'
+import { Reliability } from './Reliability'
+import { TrendTiles } from './TrendTiles'
+import { useComparison, type Comparison } from './useComparison'
 import {
   bucketsFor,
   summarize,
@@ -20,7 +27,7 @@ import {
 import './trends.css'
 import { GuidedEmpty, NothingInRange, docsAction, routeAction } from '../onboarding/empty'
 
-type View = 'charts' | 'workflows'
+type View = 'charts' | 'workflows' | 'health' | 'jobs'
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
@@ -61,13 +68,53 @@ const bars = (
   format: (v: number) => string,
 ): Series => ({ id, kind: 'bar', tone, label, values, format })
 
-const metricsOf = (frame: Frame, summary: Summary): Metric[] => {
+type Overlay = {
+  summary: Summary
+  runs: (number | null)[]
+  p50: (number | null)[]
+  p95: (number | null)[]
+  failure: (number | null)[]
+}
+
+const failureOf = (b: Bucket): number | null => (b.finished === 0 ? null : (100 * b.failed) / b.finished)
+
+const overlayOf = (frame: Frame, comparison: Comparison): Overlay | null => {
+  if (comparison.state !== 'ready') return null
+  const over = (pick: (b: Bucket) => number | null) =>
+    overlayValues(frame.buckets, comparison.buckets, comparison.shiftMs, pick)
+  return {
+    summary: comparison.summary,
+    runs: over((b) => b.runs),
+    p50: over((b) => b.p50),
+    p95: over((b) => b.p95),
+    failure: over(failureOf),
+  }
+}
+
+const previousKey = (tone: Series['tone'], value: string): Key => ({
+  tone,
+  label: 'previous period',
+  dashed: true,
+  previous: true,
+  value,
+})
+
+const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric[] => {
   const { buckets } = frame
   return [
     {
       id: 'trends-runs',
       title: 'Runs',
-      meta: `${summary.runs} in range`,
+      meta: over ? (
+        <ChartKey
+          items={[
+            { tone: 'count', label: 'runs', kind: 'bar', value: String(summary.runs) },
+            previousKey('count', String(over.summary.runs)),
+          ]}
+        />
+      ) : (
+        `${summary.runs} in range`
+      ),
       info: 'How many runs were created in each interval, including runs still going and cancelled ones.',
       means: 'The activity behind the other charts: how many runs each interval holds.',
       good: 'Enough runs per interval to trust the charts below. A few runs make a percentile jump.',
@@ -86,6 +133,7 @@ const metricsOf = (frame: Frame, summary: Summary): Metric[] => {
               buckets.map((b) => b.runs),
               (v) => String(v),
             ),
+            ...(over ? [previousSeries('runs-previous', 'count', 'previous period', over.runs, String)] : []),
           ]}
           detail={(b) => (b.runs === 0 ? null : `${b.finished} finished, ${b.failed} failed`)}
           vacant={() => 'No run started in this interval'}
@@ -100,6 +148,7 @@ const metricsOf = (frame: Frame, summary: Summary): Metric[] => {
           items={[
             { tone: 'p50', label: 'p50', value: duration(summary.p50) },
             { tone: 'p95', label: 'p95', value: duration(summary.p95), dashed: true },
+            ...(over ? [previousKey('p50', duration(over.summary.p50))] : []),
           ]}
         />
       ),
@@ -126,6 +175,12 @@ const metricsOf = (frame: Frame, summary: Summary): Metric[] => {
               'p50',
               buckets.map((b) => b.p50),
             ),
+            ...(over
+              ? [
+                  previousSeries('p95-previous', 'p95', 'p95 previous', over.p95, (v) => duration(v)),
+                  previousSeries('p50-previous', 'p50', 'p50 previous', over.p50, (v) => duration(v)),
+                ]
+              : []),
           ]}
           detail={(b) =>
             b.finished === 0
@@ -141,12 +196,21 @@ const metricsOf = (frame: Frame, summary: Summary): Metric[] => {
     {
       id: 'trends-failures',
       title: 'Failure rate',
-      meta: `${pct(summary.failureRate, 0)} overall`,
+      meta: over ? (
+        <ChartKey
+          items={[
+            { tone: 'failed', label: 'failure rate', kind: 'bar', value: pct(summary.failureRate, 0) },
+            previousKey('failed', pct(over.summary.failureRate, 0)),
+          ]}
+        />
+      ) : (
+        `${pct(summary.failureRate, 0)} overall`
+      ),
       info: 'Failed and timed-out runs over finished runs in each interval. Cancelled runs are left out.',
       means: 'The share of finished runs that failed in each interval.',
       good: 'At or near 0%. A single spike is a bad commit; a steady climb is a flaky pipeline.',
       needsFinished: true,
-      chart: <FailureRateChart frame={frame} />,
+      chart: <FailureRateChart frame={frame} {...(over ? { previous: over.failure } : {})} />,
     },
     {
       id: 'trends-queue',
@@ -204,9 +268,19 @@ const metricsOf = (frame: Frame, summary: Summary): Metric[] => {
   ]
 }
 
-const Charts = ({ frame, summary, repo }: { frame: Frame; summary: Summary; repo: string }) => {
+const Charts = ({
+  frame,
+  summary,
+  repo,
+  comparison,
+}: {
+  frame: Frame
+  summary: Summary
+  repo: string
+  comparison: Comparison
+}) => {
   const priced = frame.buckets.some((b) => b.costUsd !== null)
-  const metrics = metricsOf(frame, summary)
+  const metrics = metricsOf(frame, summary, overlayOf(frame, comparison))
   return (
     <div className="tr-grid">
       {metrics.map((m) => (
@@ -322,19 +396,36 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
   )
 }
 
-/** How a repository's duration, reliability, queue time and cost moved over the selected range. */
+const CompareNote = ({ comparison }: { comparison: Comparison }) => {
+  if (comparison.state === 'off') return null
+  const text =
+    comparison.state === 'loading'
+      ? 'Loading the previous period.'
+      : comparison.state === 'blocked'
+        ? `Comparison is off. ${comparison.reason}`
+        : `Dotted lines and arrows compare with the previous period: ${dateTime(comparison.span.from)} to ${dateTime(comparison.span.to)}, ${comparison.summary.finished} finished runs.`
+  return (
+    <p className="tr-compare muted" role="status">
+      {text}
+    </p>
+  )
+}
+
+/** How a repository's duration, reliability, queue time and cost moved over the selected range, with its jobs, runners and default-branch health. */
 export const TrendsTab = ({ repo }: { repo: string }) => {
   const { mode } = useConfig()
   const time = useTimeRange()
+  const now = useNow(60_000)
   const [view, setView] = useState<View>('charts')
   const { data, runs, held, isLoading, isError, error, refetch } = useRepoRuns(repo)
   const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
   const cutOff = held >= RUN_LIMIT
   const frame = useMemo(
-    () => bucketsFor(runs, time, mode !== 'demo', Date.now(), cutOff),
-    [runs, time, mode, cutOff],
+    () => bucketsFor(runs, time, mode !== 'demo', now, cutOff),
+    [runs, time, mode, cutOff, now],
   )
+  const comparison = useComparison(repo, runs, frame.sizeMs)
 
   if (isError && data === undefined)
     return (
@@ -350,6 +441,13 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
     )
   return (
     <div className="tr-root">
+      <ExportsBanner runs={runs} repo={repo} />
+      <TrendTiles
+        runs={runs}
+        summary={summary}
+        previous={comparison.state === 'ready' ? comparison.summary : null}
+      />
+      <CompareNote comparison={comparison} />
       <div className="tr-bar">
         <p className="tr-count">
           <strong className="mono">{summary.runs}</strong> {summary.runs === 1 ? 'run' : 'runs'} in range
@@ -366,11 +464,15 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
           options={[
             { value: 'charts', label: 'Charts' },
             { value: 'workflows', label: 'Workflows' },
+            { value: 'health', label: 'Health' },
+            { value: 'jobs', label: 'Jobs' },
           ]}
           onChange={setView}
         />
       </div>
-      {runs.length === 0 ? (
+      {view === 'jobs' ? (
+        <Jobs repo={repo} />
+      ) : runs.length === 0 ? (
         <Cell id="trends-empty" title="Trends" data={[]}>
           <NothingInRange
             title="No runs in this range"
@@ -378,7 +480,9 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
           />
         </Cell>
       ) : view === 'charts' ? (
-        <Charts frame={frame} summary={summary} repo={repo} />
+        <Charts frame={frame} summary={summary} repo={repo} comparison={comparison} />
+      ) : view === 'health' ? (
+        <Reliability runs={runs} />
       ) : (
         <Workflows runs={runs} />
       )}

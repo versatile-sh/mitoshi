@@ -306,7 +306,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		}
 	}
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate, Export: act.x,
+		Hub: hub, Store: st, Source: src, Samples: samples, RateRemaining: rate, Export: act.x, Branches: act.branches,
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 	}, opt)
@@ -328,7 +328,8 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}
 	go func() { _ = poller.Run(ctx) }()
 	go hub.Run(ctx)
-	if err := serveHTTP(ctx, srv.Handler(), ln, "", ""); err != nil {
+	go srv.LearnDefaultBranches(ctx)
+	if err := serveHTTP(ctx, srv.Handler(), ln, "", "", nil); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
 	}
@@ -379,7 +380,18 @@ func openBrowser(url string) error {
 	return nil
 }
 
-func serveHTTP(ctx context.Context, h http.Handler, ln net.Listener, certFile, keyFile string) error {
+const (
+	drainDelay      = 3 * time.Second
+	shutdownTimeout = 10 * time.Second
+)
+
+func serveHTTP(ctx context.Context, h http.Handler, ln net.Listener, certFile, keyFile string, drain func()) error {
+	return serveHTTPWith(ctx, h, ln, certFile, keyFile, drain, drainDelay)
+}
+
+func serveHTTPWith(ctx context.Context, h http.Handler, ln net.Listener, certFile, keyFile string, drain func(), delay time.Duration) error {
+	base, endStreams := context.WithCancel(context.WithoutCancel(ctx))
+	defer endStreams()
 	hs := &http.Server{
 		Handler:           h,
 		ReadHeaderTimeout: 10 * time.Second,
@@ -387,7 +399,7 @@ func serveHTTP(ctx context.Context, h http.Handler, ln net.Listener, certFile, k
 		WriteTimeout:      30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    64 << 10,
-		BaseContext:       func(net.Listener) context.Context { return ctx },
+		BaseContext:       func(net.Listener) context.Context { return base },
 	}
 	errc := make(chan error, 1)
 	go func() {
@@ -402,7 +414,12 @@ func serveHTTP(ctx context.Context, h http.Handler, ln net.Listener, certFile, k
 		return err
 	case <-ctx.Done():
 	}
-	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if drain != nil {
+		drain()
+		time.Sleep(delay)
+	}
+	endStreams()
+	sctx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 	defer cancel()
 	if err := hs.Shutdown(sctx); err != nil {
 		_ = hs.Close()

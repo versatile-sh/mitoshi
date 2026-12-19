@@ -127,3 +127,50 @@ func TestAFileFoundByNameMayKeepPlainSinks(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestExportsDecodeTheGrafanaURL(t *testing.T) {
+	t.Parallel()
+	src := `{"exports":{"grafana_url":"https://grafana.example.com/d/mitoshi-ci-fleet"}}`
+	c, err := config.Parse("x.json", []byte(src), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Exports.GrafanaURL != "https://grafana.example.com/d/mitoshi-ci-fleet" || c.Exports.Prometheus || c.Exports.OTLP != nil {
+		t.Fatalf("exports = %+v", c.Exports)
+	}
+}
+
+func TestExportsRejectABadGrafanaURL(t *testing.T) {
+	t.Parallel()
+	for _, bad := range []string{"ftp://grafana.example.com", "https://user:secret@grafana.example.com", "grafana.example.com", "https://"} {
+		src := `{"exports":{"grafana_url":"` + bad + `"}}`
+		_, err := config.Parse("x.json", []byte(src), nil)
+		if err == nil || !strings.Contains(err.Error(), "grafana_url") {
+			t.Errorf("grafana_url %q: err = %v", bad, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "secret") {
+			t.Errorf("the error must not repeat the credentials: %v", err)
+		}
+	}
+}
+
+func TestTestsArtifactGlobsDefaultAndOverride(t *testing.T) {
+	t.Parallel()
+	d, err := config.Parse("x.yaml", []byte("disable: [PAR004]\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := d.TestArtifactGlobs(); len(got) != 2 || got[0] != "*junit*" {
+		t.Fatalf("default globs = %v", got)
+	}
+	c, err := config.Parse("x.yaml", []byte("tests:\n  artifact_globs: [\"reports-*\"]\n"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := c.TestArtifactGlobs(); len(got) != 1 || got[0] != "reports-*" {
+		t.Fatalf("globs = %v", got)
+	}
+	if _, err := config.Parse("x.yaml", []byte("tests:\n  artifact_globs: [\"[\"]\n"), nil); err == nil {
+		t.Fatal("a malformed pattern must be refused")
+	}
+}

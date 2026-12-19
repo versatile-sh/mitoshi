@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/versatile-sh/mitoshi/internal/atomicfile"
 )
 
 // ErrFlowRoot is returned when a YAML file is written as one flow mapping, which Save cannot edit in place.
@@ -22,6 +24,32 @@ type Patch struct {
 	Polling    *Polling
 	Disable    *[]string
 	Thresholds *map[string]map[string]float64
+}
+
+var errPatchText = errors.New("config: a repo, detector id or threshold key holds characters that cannot be written as a plain value")
+
+func (p Patch) validate() error {
+	var all []string
+	if p.Repos != nil {
+		all = append(all, *p.Repos...)
+	}
+	if p.Disable != nil {
+		all = append(all, *p.Disable...)
+	}
+	if p.Thresholds != nil {
+		for id, m := range *p.Thresholds {
+			all = append(all, id)
+			for k := range m {
+				all = append(all, k)
+			}
+		}
+	}
+	for _, v := range all {
+		if v == "" || strings.TrimSpace(v) != v || strings.ContainsFunc(v, func(r rune) bool { return r < 0x20 || r == 0x7f || r == ':' || r == '#' }) {
+			return errPatchText
+		}
+	}
+	return nil
 }
 
 // UserPath returns where mitoshi creates its configuration when none exists: $XDG_CONFIG_HOME/mitoshi/mitoshi.yaml or ~/.config/mitoshi/mitoshi.yaml.
@@ -42,6 +70,9 @@ func UserPath(env Env) string {
 // Save applies p to the file at path, creating it when missing, and keeps every key it does not manage.
 // The result is validated with Parse and written atomically; a file that fails validation is never replaced.
 func Save(path string, p Patch, env Env) error {
+	if err := p.validate(); err != nil {
+		return err
+	}
 	target := path
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		target = resolved
@@ -99,6 +130,9 @@ func writeAtomic(path string, data []byte) error {
 	}
 	if err := os.Rename(name, path); err != nil {
 		_ = os.Remove(name)
+		return fmt.Errorf("config: %w", err)
+	}
+	if err := atomicfile.SyncDir(dir); err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
 	return nil

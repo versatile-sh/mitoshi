@@ -12,7 +12,9 @@ import {
 import { useFleetRuns } from '../features/fleet/api'
 import { facets } from '../features/fleet/derive'
 import type { Facets } from '../features/fleet/types'
+import { refClasses, refLabel } from '../lib/refClass'
 import { Button, MultiSelect } from '../ui'
+import { SavedViews } from './SavedViews'
 
 /** The variable keys of one open repository: every key but the repository itself. */
 export const repoVariableKeys: VarKey[] = variableKeys.filter((k) => k !== 'repo')
@@ -44,8 +46,10 @@ const Chips = ({ keys, options, disabled }: BarProps & { options: Options }) => 
           options={options[k]}
           value={vars[k]}
           onChange={(v) => setVariable(k, v)}
+          {...(k === 'ref' ? { labels: refLabel } : {})}
         />
       ))}
+      <SavedViews keys={keys} />
       {activeCount(vars) > 0 ? (
         <Button variant="ghost" icon="x" onClick={clearVariables}>
           Clear variables
@@ -55,7 +59,11 @@ const Chips = ({ keys, options, disabled }: BarProps & { options: Options }) => 
   )
 }
 
-const optionsOf = (repos: string[], f: Facets): Options => ({ repo: repos.toSorted(), ...f })
+const optionsOf = (repos: string[], f: Facets): Options => ({
+  repo: repos.toSorted(),
+  ...f,
+  ref: [...refClasses],
+})
 
 const FleetBar = ({ keys }: BarProps) => {
   const { all, repos } = useFleetRuns()

@@ -73,7 +73,7 @@ VS Code (`.vscode/mcp.json` in the workspace, or the `mcp.json` of your profile;
 
 VS Code's newer Copilot files (`.mcp.json` in the workspace, `~/.copilot/mcp-config.json`) use `mcpServers` and `${NAME}` variables, and VS Code lists `.vscode/mcp.json` as deprecated for new Copilot setups ([reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration)).
 
-For HTTP (`/mcp`), the Integrations page shows the exact snippets: `claude mcp add --transport http`, a Cursor entry with `url` and `headers`, and a VS Code entry with `"type": "http"`, `url` and `headers`. Cursor and VS Code read the token from the environment as `${env:MITOSHI_TOKEN}`. Claude Desktop's config file holds local stdio servers only in this guide; add a remote server there through its Connectors settings.
+For HTTP (`/mcp`), the Integrations tab of Settings shows the exact snippets: `claude mcp add --transport http`, a Cursor entry with `url` and `headers`, and a VS Code entry with `"type": "http"`, `url` and `headers`. Cursor and VS Code read the token from the environment as `${env:MITOSHI_TOKEN}`. Claude Desktop's config file holds local stdio servers only in this guide; add a remote server there through its Connectors settings.
 
 Prefer a project file over a user file, so the server is registered only where you want it. Never put a token in a tracked file: the token comes from the environment or from `gh`.
 

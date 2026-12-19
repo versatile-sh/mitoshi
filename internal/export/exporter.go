@@ -16,6 +16,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/notify"
 )
@@ -44,9 +45,22 @@ type OTLPSpec struct {
 }
 
 // Spec declares every opt-in export; the zero value exports nothing.
+// GrafanaURL is the address of the Grafana dashboard that the portal links to; it is not a secret and sends nothing.
 type Spec struct {
 	Prometheus bool
 	OTLP       *OTLPSpec
+	GrafanaURL string
+}
+
+const maxGrafanaURL = 512
+
+// CheckGrafanaURL accepts an absolute http or https URL without credentials.
+func CheckGrafanaURL(raw string) error {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || len(raw) > maxGrafanaURL {
+		return errors.New("grafana_url must be an http or https URL of at most 512 characters, without credentials")
+	}
+	return nil
 }
 
 // Validate checks the shape of s without reading the environment.
@@ -91,15 +105,32 @@ func ParseHeaders(raw string) (http.Header, error) {
 }
 
 // Options tune an Exporter; the zero value is production behaviour apart from Now, which is required.
+// DefaultBranch names the default branch of a repository for the ref class and must never block; Prices prices the runner series.
 type Options struct {
-	Getenv   func(string) string
-	Client   *http.Client
-	Now      func() time.Time
-	Sleep    func(ctx context.Context, d time.Duration) error
-	Logger   *slog.Logger
-	Backoff  time.Duration
-	Attempts int
-	Queue    int
+	Getenv        func(string) string
+	Client        *http.Client
+	Now           func() time.Time
+	Sleep         func(ctx context.Context, d time.Duration) error
+	Logger        *slog.Logger
+	Backoff       time.Duration
+	Attempts      int
+	Queue         int
+	DefaultBranch func(repo string) string
+	Prices        cost.Table
+}
+
+// InFlight is how many runs of one repository are queued and running now.
+type InFlight struct {
+	Repo            string
+	Queued, Running int
+}
+
+// Status says what the exporter is doing, for the portal banner.
+type Status struct {
+	Prometheus bool
+	OTLP       bool
+	Since      time.Time
+	Observed   uint64
 }
 
 // Exporter turns completed runs into Prometheus series and OTLP traces and metrics; Observe never blocks and never fails.
@@ -115,10 +146,11 @@ type Exporter struct {
 	observed atomic.Uint64
 	dropped  atomic.Uint64
 
-	mu    sync.Mutex
-	seen  map[string]struct{}
-	order []string
-	rates func() map[string]int
+	mu     sync.Mutex
+	seen   map[string]struct{}
+	order  []string
+	rates  func() map[string]int
+	flight func() []InFlight
 
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -161,6 +193,8 @@ func New(ctx context.Context, spec Spec, o Options) (*Exporter, error) {
 	}
 	x := &Exporter{spec: spec, opt: o, started: o.Now(), seen: map[string]struct{}{}}
 	x.ci = NewCI(x.started)
+	x.ci.SetDefaultBranch(o.DefaultBranch)
+	x.ci.SetPrices(o.Prices)
 	if spec.OTLP == nil {
 		return x, nil
 	}
@@ -223,6 +257,54 @@ func (x *Exporter) currentRates() map[string]int {
 	return f()
 }
 
+// SetInFlight installs the source of the queued and running run counts that the in-flight series report.
+func (x *Exporter) SetInFlight(f func() []InFlight) {
+	if x == nil {
+		return
+	}
+	x.mu.Lock()
+	x.flight = f
+	x.mu.Unlock()
+}
+
+func (x *Exporter) hasInFlight() bool {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.flight != nil
+}
+
+func (x *Exporter) snapshot() Snapshot {
+	s := x.ci.Snapshot()
+	x.mu.Lock()
+	f := x.flight
+	x.mu.Unlock()
+	if f == nil {
+		return s
+	}
+	for _, r := range f() {
+		org, repo := splitRepo(r.Repo)
+		s.InFlight = append(s.InFlight,
+			CountPoint{lab("org", org, "repo", repo, "state", stateQueued), uint64(max(0, r.Queued))},
+			CountPoint{lab("org", org, "repo", repo, "state", stateRunning), uint64(max(0, r.Running))},
+		)
+	}
+	sortCounts(s.InFlight)
+	return s
+}
+
+// Status reports which exports are on, when the counters started and how many runs they hold.
+func (x *Exporter) Status() Status {
+	if x == nil {
+		return Status{}
+	}
+	return Status{
+		Prometheus: x.spec.Prometheus,
+		OTLP:       x.spec.OTLP != nil,
+		Since:      x.started,
+		Observed:   x.observed.Load(),
+	}
+}
+
 // PrometheusEnabled reports whether the CI series are part of /metrics.
 func (x *Exporter) PrometheusEnabled() bool { return x != nil && x.spec.Prometheus }
 
@@ -231,7 +313,7 @@ func (x *Exporter) WritePrometheus(w io.Writer) {
 	if !x.PrometheusEnabled() {
 		return
 	}
-	WritePrometheus(w, x.ci.Snapshot(), x.currentRates())
+	WritePrometheus(w, x.snapshot(), x.currentRates())
 }
 
 func (x *Exporter) markSeen(key string) bool {
@@ -296,8 +378,8 @@ func (x *Exporter) run(ctx context.Context) {
 			batch = batch[:0]
 		}
 		if spec.Metrics {
-			if n := x.observed.Load(); n != pushed {
-				body := MetricsBody(x.ci.Snapshot(), x.currentRates(), x.opt.Now())
+			if n := x.observed.Load(); n != pushed || x.hasInFlight() {
+				body := MetricsBody(x.snapshot(), x.currentRates(), x.opt.Now())
 				if err := x.post(ctx, "/v1/metrics", body, attempts); err != nil {
 					if ctx.Err() == nil {
 						x.opt.Logger.Warn("metric export failed", "error", err.Error())

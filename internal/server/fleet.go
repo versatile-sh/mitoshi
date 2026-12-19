@@ -27,7 +27,7 @@ type fleet struct {
 	mu      sync.Mutex
 	known   map[string]struct{}
 	extra   map[string]pollerHub
-	started map[string]struct{}
+	started map[string]context.CancelFunc
 	ctx     context.Context
 	wg      sync.WaitGroup
 }
@@ -37,7 +37,7 @@ func newFleet(base Hub, baseRepos []string, mk func(repo string) pollerHub) *fle
 		base: base, mk: mk,
 		known:   map[string]struct{}{},
 		extra:   map[string]pollerHub{},
-		started: map[string]struct{}{},
+		started: map[string]context.CancelFunc{},
 	}
 	for _, r := range baseRepos {
 		f.known[r] = struct{}{}
@@ -58,6 +58,23 @@ func (f *fleet) Add(repo string) bool {
 	return true
 }
 
+// Remove stops and forgets a followed local repo, freeing its slot; it reports whether the repo was followed here.
+func (f *fleet) Remove(repo string) bool {
+	repo = local.NormalizeRepo(repo)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.extra[repo]; !ok {
+		return false
+	}
+	if cancel, ok := f.started[repo]; ok {
+		cancel()
+		delete(f.started, repo)
+	}
+	delete(f.extra, repo)
+	delete(f.known, repo)
+	return true
+}
+
 func (f *fleet) startLocked(repo string) {
 	if f.ctx == nil {
 		return
@@ -65,9 +82,9 @@ func (f *fleet) startLocked(repo string) {
 	if _, ok := f.started[repo]; ok {
 		return
 	}
-	f.started[repo] = struct{}{}
 	h := f.extra[repo]
-	ctx := f.ctx
+	ctx, cancel := context.WithCancel(f.ctx)
+	f.started[repo] = cancel
 	f.wg.Add(1)
 	go func() {
 		defer f.wg.Done()
@@ -84,6 +101,10 @@ func (f *fleet) Run(ctx context.Context) {
 	f.mu.Unlock()
 	<-ctx.Done()
 	f.wg.Wait()
+	f.mu.Lock()
+	f.ctx = nil
+	clear(f.started)
+	f.mu.Unlock()
 }
 
 func (f *fleet) SetIntervals(fast, slow time.Duration) {

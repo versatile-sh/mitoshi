@@ -156,11 +156,26 @@
         }
       }
     },
+    "tests": {
+      "description": "Per-test reports read from run artifacts.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "artifact_globs": {
+          "type": "array",
+          "maxItems": 16,
+          "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "default": ["*junit*", "*test-results*"],
+          "description": "Artifact name patterns (case-insensitive) read as JUnit XML reports."
+        }
+      }
+    },
     "exports": {
       "description": "Opt-in export of CI data. Values come from environment variables.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "grafana_url": { "type": "string", "maxLength": 512, "pattern": "^https?://[^@]+$", "description": "Address of the Grafana dashboard the portal links to with the same filters. Not a secret." },
         "prometheus": {
           "type": "object",
           "additionalProperties": false,

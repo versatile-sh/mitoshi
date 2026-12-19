@@ -13,6 +13,7 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -32,6 +33,7 @@ const (
 	jitterFraction = 10
 	maxPause       = time.Hour
 	maxBlocked     = 64
+	maxPages       = 100
 )
 
 // RateLimitError reports that GitHub refused a call until Reset.
@@ -320,18 +322,11 @@ func (c *Client) limitReset(resp *http.Response, message string) (time.Time, boo
 	return time.Time{}, false
 }
 
+var nextLinkPattern = regexp.MustCompile(`<([^>]*)>\s*;[^,<]*\brel="?next"?`)
+
 func nextLink(h string) string {
-	for _, part := range strings.Split(h, ",") {
-		segs := strings.Split(part, ";")
-		if len(segs) < 2 {
-			continue
-		}
-		for _, s := range segs[1:] {
-			if strings.TrimSpace(s) == `rel="next"` {
-				u := strings.TrimSpace(segs[0])
-				return strings.TrimSuffix(strings.TrimPrefix(u, "<"), ">")
-			}
-		}
+	if m := nextLinkPattern.FindStringSubmatch(h); m != nil {
+		return strings.TrimSpace(m[1])
 	}
 	return ""
 }
@@ -432,7 +427,7 @@ func (c *Client) GetJSON(ctx context.Context, path string, v any) error {
 // GetPages calls fn with the body of path and of every following page announced by the Link header.
 func (c *Client) GetPages(ctx context.Context, path string, fn func(body []byte) error) error {
 	next := path
-	for pages := 0; next != "" && pages < 1000; pages++ {
+	for pages := 0; next != "" && pages < maxPages; pages++ {
 		body, link, err := c.getBody(ctx, next)
 		if err != nil {
 			return err

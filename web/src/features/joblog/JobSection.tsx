@@ -9,6 +9,10 @@ import './logs.css'
 
 const LINK = { tab: 'jobs', pane: 'logs' } as const
 
+const LOG_PROVIDERS = new Set(['github', 'local'])
+
+const logsServed = (provider: string): boolean => LOG_PROVIDERS.has(provider)
+
 export const JobSection = ({
   view,
   job,
@@ -34,34 +38,43 @@ export const JobSection = ({
     },
     [deep],
   )
+  const logs = logsServed(view.run.provider)
+  const shown = logs ? pane : 'steps'
+  const toggle = logs ? (
+    <Segmented
+      label="Job view"
+      value={shown}
+      options={[
+        { value: 'steps', label: 'Steps' },
+        { value: 'logs', label: 'Logs' },
+      ]}
+      onChange={onPane}
+    />
+  ) : undefined
   return (
     <div className="job-section" ref={root}>
-      <Segmented
-        label="Job view"
-        value={pane}
-        options={[
-          { value: 'steps', label: 'Steps' },
-          { value: 'logs', label: 'Logs' },
-        ]}
-        onChange={onPane}
-      />
-      {pane === 'steps' ? (
-        <JobPanel view={view} job={job} drift={drift} mode={mode} />
-      ) : (
-        <Cell
-          id="job-logs"
-          span="full"
-          title={`${job.name} log`}
-          meta={job.duration_s ? duration(job.duration_s) : undefined}
-          actions={
-            job.url ? (
-              <LinkButton href={job.url} icon="external" external label="Open job on GitHub" />
-            ) : undefined
-          }
-        >
-          <JobLogs view={view} job={job} drift={drift} mode={mode} focus={deep ? focus : {}} link={LINK} />
-        </Cell>
-      )}
+      <div className="job-pane" key={shown}>
+        {shown === 'steps' ? (
+          <JobPanel view={view} job={job} drift={drift} mode={mode} toggle={toggle} />
+        ) : (
+          <Cell
+            id="job-logs"
+            span="full"
+            title={`${job.name} log`}
+            meta={job.duration_s ? duration(job.duration_s) : undefined}
+            actions={
+              <>
+                {toggle}
+                {job.url ? (
+                  <LinkButton href={job.url} icon="external" external label="Open job on GitHub" />
+                ) : null}
+              </>
+            }
+          >
+            <JobLogs view={view} job={job} drift={drift} mode={mode} focus={deep ? focus : {}} link={LINK} />
+          </Cell>
+        )}
+      </div>
     </div>
   )
 }

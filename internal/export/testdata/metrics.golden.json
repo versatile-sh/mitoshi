@@ -41,6 +41,12 @@
                         }
                       },
                       {
+                        "key": "ref_class",
+                        "value": {
+                          "stringValue": "default"
+                        }
+                      },
+                      {
                         "key": "conclusion",
                         "value": {
                           "stringValue": "failure"
@@ -69,6 +75,12 @@
                         "key": "workflow",
                         "value": {
                           "stringValue": "ci"
+                        }
+                      },
+                      {
+                        "key": "ref_class",
+                        "value": {
+                          "stringValue": "default"
                         }
                       },
                       {
@@ -110,6 +122,12 @@
                         "value": {
                           "stringValue": "ci"
                         }
+                      },
+                      {
+                        "key": "ref_class",
+                        "value": {
+                          "stringValue": "default"
+                        }
                       }
                     ],
                     "startTimeUnixNano": "1797595200000000000",
@@ -143,6 +161,12 @@
                         "key": "workflow",
                         "value": {
                           "stringValue": "ci"
+                        }
+                      },
+                      {
+                        "key": "ref_class",
+                        "value": {
+                          "stringValue": "default"
                         }
                       },
                       {
@@ -222,6 +246,12 @@
                         "value": {
                           "stringValue": "ci"
                         }
+                      },
+                      {
+                        "key": "ref_class",
+                        "value": {
+                          "stringValue": "default"
+                        }
                       }
                     ],
                     "bucketCounts": [
@@ -229,7 +259,16 @@
                       "0",
                       "0",
                       "0",
+                      "0",
+                      "0",
                       "2",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
                       "0",
                       "0",
                       "0",
@@ -241,14 +280,23 @@
                     "explicitBounds": [
                       15,
                       30,
+                      45,
                       60,
+                      90,
                       120,
+                      180,
+                      240,
                       300,
+                      420,
                       600,
                       900,
+                      1200,
                       1800,
+                      2700,
                       3600,
-                      7200
+                      5400,
+                      7200,
+                      14400
                     ],
                     "startTimeUnixNano": "1797595200000000000",
                     "sum": 260,
@@ -282,11 +330,23 @@
                         "value": {
                           "stringValue": "ci"
                         }
+                      },
+                      {
+                        "key": "ref_class",
+                        "value": {
+                          "stringValue": "default"
+                        }
                       }
                     ],
                     "bucketCounts": [
                       "0",
+                      "0",
                       "2",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
+                      "0",
                       "0",
                       "0",
                       "0",
@@ -299,13 +359,19 @@
                     "count": "2",
                     "explicitBounds": [
                       1,
+                      2,
                       5,
                       10,
+                      20,
                       30,
+                      45,
                       60,
+                      90,
                       120,
+                      180,
                       300,
                       600,
+                      900,
                       1800
                     ],
                     "startTimeUnixNano": "1797595200000000000",

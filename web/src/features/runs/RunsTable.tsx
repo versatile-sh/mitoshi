@@ -8,11 +8,13 @@ import { CanvasLink } from '../canvas/CanvasLink'
 export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
   const now = useNow(runs.some((r) => r.status !== 'completed') ? 1000 : RELATIVE_TICK_MS)
   return (
-    <Table className="runs-table" density="roomy" sticky>
+    <Table className="runs-table" density="roomy" sticky stack>
       <thead>
         <tr>
-          <Th tip="Title, workflow, branch and event of the run">Run</Th>
-          <Th tip="When the run was created" num className="col-started">
+          <Th tip="Title, workflow, branch and event of the run" className="col-main">
+            Run
+          </Th>
+          <Th tip="When the run was created" num>
             Started
           </Th>
           <Th
@@ -21,16 +23,11 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
           >
             Duration
           </Th>
-          <Th tip="Jobs finished out of all jobs of this attempt" className="col-jobs">
-            Jobs
-          </Th>
-          <Th
-            tip="Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet."
-            className="col-findings"
-          >
+          <Th tip="Jobs finished out of all jobs of this attempt">Jobs</Th>
+          <Th tip="Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet.">
             Findings
           </Th>
-          <th scope="col" className="col-act">
+          <th scope="col" className="col-act col-end">
             <span className="visually-hidden">Actions</span>
           </th>
         </tr>
@@ -43,7 +40,7 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
             : r.duration_s
           return (
             <tr key={`${r.id}-${r.attempt}`} className={running ? 'is-running' : undefined}>
-              <td className="col-run">
+              <td className="col-run col-main">
                 <StatusIcon status={r.status} conclusion={r.conclusion} />
                 <div className="run-text">
                   <RouteLink
@@ -60,14 +57,14 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                   </span>
                 </div>
               </td>
-              <td className="col-num col-started mono muted">{relative(r.created_at, now)}</td>
-              <td className="col-num mono">
-                <span className="dur">{duration(elapsed)}</span>
+              <td className="col-num mono muted">{relative(r.created_at, now)}</td>
+              <td className="col-num col-figure mono">
                 {r.trend && (r.trend.verdict === 'worse' || r.trend.verdict === 'better') ? (
                   <Delta pct={r.trend.delta_pct} verdict={r.trend.verdict} />
                 ) : null}
+                <span>{duration(elapsed)}</span>
               </td>
-              <td className="col-jobs">
+              <td className={r.jobs_total > 0 ? 'col-jobs' : 'col-jobs is-none'}>
                 {r.jobs_total > 0 ? (
                   <span className="run-jobs">
                     <Meter
@@ -88,10 +85,10 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                     </span>
                   </span>
                 ) : (
-                  <span className="muted run-jobs-none">–</span>
+                  <span className="muted">–</span>
                 )}
               </td>
-              <td className="col-findings">
+              <td className={r.findings > 0 && r.top_severity ? 'col-findings' : 'col-findings is-none'}>
                 {r.findings > 0 && r.top_severity ? (
                   <span className="findings">
                     <span className="mono">{r.findings}</span>
@@ -101,7 +98,7 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                   <span className="muted">–</span>
                 )}
               </td>
-              <td className="col-act">
+              <td className="col-act col-end">
                 <CanvasLink run={r} name={r.title || r.workflow} />
               </td>
             </tr>

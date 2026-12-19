@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@ui-sdk/react/menu'
 import { replaceSearch, useSearch } from '../../app/urlState'
+import { copyText } from '../../lib/clipboard'
 import { isRecord } from '../../lib/record'
 import { Icon, type IconName } from '../Icon'
 import { Table } from '../Table'
@@ -90,10 +91,7 @@ export const PanelMenu = ({
     setTimeout(() => setNote(''), 1600)
   }
   const copy = (text: string, done: string) => {
-    void navigator.clipboard.writeText(text).then(
-      () => flash(done),
-      () => flash('Copy failed'),
-    )
+    void copyText(text).then((ok) => flash(ok ? done : 'Copy failed'))
   }
   const act = (value: string) => {
     if (value === 'view') replaceSearch((q) => q.set('viewPanel', id))

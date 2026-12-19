@@ -55,8 +55,7 @@ export const writeTimeRange = (q: URLSearchParams, t: TimeRange): void => {
     q.set(PARAM, 'custom')
     q.set('from', t.from)
     q.set('to', t.to)
-  } else if (t.preset === defaultRange()) q.delete(PARAM)
-  else q.set(PARAM, t.preset)
+  } else q.set(PARAM, t.preset)
 }
 
 const edgeLabel = (iso: string): string =>

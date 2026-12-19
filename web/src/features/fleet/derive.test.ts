@@ -129,3 +129,14 @@ describe('rateTone', () => {
     expect(rateTone(rate)).toBe(want)
   })
 })
+
+describe('unreadable dates', () => {
+  it('sort last instead of breaking the comparator', () => {
+    const failing = { conclusion: 'failure' as const }
+    const list = [
+      run({ id: 1, created_at: 'bad', ...failing }),
+      run({ id: 2, created_at: '2026-12-18T10:00:00Z', ...failing }),
+    ]
+    expect(recentFailures(list, 5).map((r) => r.id)).toEqual([2, 1])
+  })
+})

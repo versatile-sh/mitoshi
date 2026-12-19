@@ -101,6 +101,7 @@ func TestEsc(t *testing.T) {
 		{"html", "<script>", 50, "&lt;script&gt;"},
 		{"emphasis", "a_b*c", 50, `a\_b\*c`},
 		{"link", "[x](y)", 50, `\[x\](y)`},
+		{"autolink", "see https://evil.example/x", 50, "see https:\u200b//evil.example/x"},
 		{"bidi", "\u202eevil", 50, "evil"},
 		{"control", "a\x00b", 50, "ab"},
 		{"cap", "aaaaaaaaaa", 5, "aaaaa…"},

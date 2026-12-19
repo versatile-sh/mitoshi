@@ -1,0 +1,175 @@
+import { refClassOf } from '../../lib/refClass'
+import type { RunSummary } from '../../model/types'
+import { isFailed } from '../fleet/derive'
+import { percentile } from './derive'
+
+export const MIN_EPISODES = 2
+export const TOP_FLAKY = 5
+
+const isSuccess = (r: RunSummary): boolean => r.status === 'completed' && r.conclusion === 'success'
+
+const isSettled = (r: RunSummary): boolean => isSuccess(r) || isFailed(r)
+
+const isFinishedRun = (r: RunSummary): boolean =>
+  r.status === 'completed' && r.conclusion !== 'cancelled' && r.conclusion !== 'skipped'
+
+const endedAt = (r: RunSummary): number => Date.parse(r.created_at) + Math.max(0, r.duration_s) * 1000
+
+export type Episode = {
+  repo: string
+  workflow: string
+  startedAt: number
+  endedAt: number | null
+  seconds: number | null
+}
+
+/** Red spells of the default branch per workflow: from the first failed run to the next success; a spell with no success yet is open. */
+export const redEpisodes = (runs: RunSummary[]): Episode[] => {
+  const groups = new Map<string, RunSummary[]>()
+  for (const r of runs) {
+    if (refClassOf(r) !== 'default' || !isSettled(r)) continue
+    const key = `${r.repo}\u0000${r.workflow}`
+    groups.set(key, [...(groups.get(key) ?? []), r])
+  }
+  const out: Episode[] = []
+  for (const group of groups.values()) {
+    let open: { repo: string; workflow: string; startedAt: number } | null = null
+    for (const r of group.toSorted((a, b) => endedAt(a) - endedAt(b))) {
+      if (isFailed(r)) {
+        open ??= { repo: r.repo, workflow: r.workflow, startedAt: endedAt(r) }
+      } else if (open) {
+        const end = endedAt(r)
+        out.push({ ...open, endedAt: end, seconds: Math.max(0, (end - open.startedAt) / 1000) })
+        open = null
+      }
+    }
+    if (open) out.push({ ...open, endedAt: null, seconds: null })
+  }
+  return out.toSorted((a, b) => a.startedAt - b.startedAt)
+}
+
+export type DefaultHealth = {
+  finished: number
+  green: number
+  ratePct: number | null
+  red: boolean | null
+  redSince: number | null
+  redWorkflows: string[]
+}
+
+/** Success rate over the settled default-branch runs and whether the branch is red now, from each workflow's latest settled run. */
+export const defaultHealth = (runs: RunSummary[]): DefaultHealth => {
+  const settled = runs.filter((r) => refClassOf(r) === 'default' && isSettled(r))
+  const green = settled.filter(isSuccess).length
+  const latest = new Map<string, RunSummary>()
+  for (const r of settled) {
+    const key = `${r.repo}\u0000${r.workflow}`
+    const seen = latest.get(key)
+    if (!seen || endedAt(r) > endedAt(seen)) latest.set(key, r)
+  }
+  const open = redEpisodes(runs).filter((e) => e.endedAt === null)
+  return {
+    finished: settled.length,
+    green,
+    ratePct: settled.length === 0 ? null : (100 * green) / settled.length,
+    red: settled.length === 0 ? null : [...latest.values()].some(isFailed),
+    redSince: open.length === 0 ? null : Math.min(...open.map((e) => e.startedAt)),
+    redWorkflows: open.map((e) => e.workflow).toSorted((a, b) => a.localeCompare(b)),
+  }
+}
+
+export type TimeToGreen = {
+  closed: number
+  open: number
+  medianS: number | null
+  enough: boolean
+  longestS: number | null
+}
+
+/** The median time to green over closed red spells; `enough` is false below `MIN_EPISODES` closed spells. */
+export const timeToGreen = (runs: RunSummary[]): TimeToGreen => {
+  const episodes = redEpisodes(runs)
+  const closed = episodes.flatMap((e) => (e.seconds === null ? [] : [e.seconds]))
+  const enough = closed.length >= MIN_EPISODES
+  return {
+    closed: closed.length,
+    open: episodes.length - closed.length,
+    medianS: enough
+      ? percentile(
+          closed.toSorted((a, b) => a - b),
+          50,
+        )
+      : null,
+    enough,
+    longestS: closed.length === 0 ? null : Math.max(...closed),
+  }
+}
+
+export type FlakyWorkflow = { workflow: string; flaky: number; finished: number; ratePct: number }
+
+export type Flaky = {
+  finished: number
+  flaky: number
+  ratePct: number | null
+  prsHit: number
+  rerunMinutes: number
+  top: FlakyWorkflow[]
+}
+
+/** Flake rate (finished runs that passed only on a rerun), the pull requests those hit, rerun minutes and the workflows that flake most. */
+export const flakyOf = (runs: RunSummary[]): Flaky => {
+  const finished = runs.filter(isFinishedRun)
+  const flaky = finished.filter((r) => r.attempt > 1 && r.conclusion === 'success')
+  const branches = new Set(
+    flaky.filter((r) => refClassOf(r) === 'pr' && r.branch).map((r) => `${r.repo}\u0000${r.branch ?? ''}`),
+  )
+  const rerunSeconds = runs
+    .filter((r) => r.status === 'completed' && r.attempt > 1)
+    .reduce((sum, r) => sum + Math.max(0, r.duration_s), 0)
+  const total = new Map<string, number>()
+  for (const r of finished) total.set(r.workflow, (total.get(r.workflow) ?? 0) + 1)
+  const hits = new Map<string, number>()
+  for (const r of flaky) hits.set(r.workflow, (hits.get(r.workflow) ?? 0) + 1)
+  const top = [...hits]
+    .map(([workflow, n]): FlakyWorkflow => {
+      const all = total.get(workflow) ?? n
+      return { workflow, flaky: n, finished: all, ratePct: (100 * n) / all }
+    })
+    .toSorted((a, b) => b.flaky - a.flaky || b.ratePct - a.ratePct || a.workflow.localeCompare(b.workflow))
+    .slice(0, TOP_FLAKY)
+  return {
+    finished: finished.length,
+    flaky: flaky.length,
+    ratePct: finished.length === 0 ? null : (100 * flaky.length) / finished.length,
+    prsHit: branches.size,
+    rerunMinutes: rerunSeconds / 60,
+    top,
+  }
+}
+
+export type Waste = {
+  cancelled: number
+  cancelledMinutes: number
+  skipped: number
+  rerunMinutes: number
+}
+
+/** What the range spent without a result: cancelled runs (count and minutes), skipped runs (counted, they bill nothing) and rerun minutes. */
+export const wasteOf = (runs: RunSummary[]): Waste => {
+  const cancelled = runs.filter((r) => r.status === 'completed' && r.conclusion === 'cancelled')
+  return {
+    cancelled: cancelled.length,
+    cancelledMinutes: cancelled.reduce((sum, r) => sum + Math.max(0, r.duration_s), 0) / 60,
+    skipped: runs.filter((r) => r.status === 'completed' && r.conclusion === 'skipped').length,
+    rerunMinutes: flakyOf(runs).rerunMinutes,
+  }
+}
+
+export type InFlight = { queued: number; running: number }
+
+/** Runs waiting for a runner and runs executing, from their status. */
+export const inFlightOf = (runs: RunSummary[]): InFlight => ({
+  queued: runs.filter((r) => r.status === 'queued' || r.status === 'waiting' || r.status === 'pending')
+    .length,
+  running: runs.filter((r) => r.status === 'in_progress').length,
+})

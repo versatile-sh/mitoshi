@@ -1,5 +1,4 @@
 import type { RepoCardData } from '../features/overview/types'
-import type { RunSummary } from '../model/types'
 import type { Tone } from '../ui'
 import type { NavId } from './nav'
 
@@ -23,9 +22,3 @@ export const navCounts = (repos: RepoCardData[]): NavCounts => {
   if (findings > 0) out.insights = { value: findings, tone: 'warn', label: 'findings in the latest runs' }
   return out
 }
-
-export const recentRuns = (repos: RepoCardData[], limit: number): RunSummary[] =>
-  repos
-    .flatMap((r) => (r.last_run ? [r.last_run] : []))
-    .toSorted((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-    .slice(0, limit)

@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { useAppDispatch } from '../../app/hooks'
 import { api } from '../../api/api'
 import { toProblem } from '../../lib/problem'
-import { Banner, Button, Cell, Note, Table } from '../../ui'
+import { Banner, Button, Cell, KeyValueList, Note, Table } from '../../ui'
 import { useClearServerCacheMutation } from './api'
-import { KeyValueList } from './KeyValue'
 import type { SettingsDoc } from './model'
 
 const keep = (days: number): string => (days === -1 ? 'Forever' : `${days} days`)

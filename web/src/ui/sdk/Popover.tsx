@@ -9,13 +9,15 @@ import './sdk.css'
 
 export type { PopoverPlacement, PopoverProps }
 
-type Spot = { side: 'bottom' | 'right'; align: 'start' | 'end' }
+type Spot = { side: 'bottom' | 'right' | 'top'; align: 'start' | 'end' }
 
 const spots: Record<PopoverPlacement, Spot> = {
   start: { side: 'bottom', align: 'start' },
   end: { side: 'bottom', align: 'end' },
   right: { side: 'right', align: 'start' },
   'right-end': { side: 'right', align: 'end' },
+  'top-start': { side: 'top', align: 'start' },
+  'top-end': { side: 'top', align: 'end' },
 }
 
 export const Popover = ({

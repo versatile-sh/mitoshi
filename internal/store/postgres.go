@@ -79,6 +79,11 @@ func openPostgres(dsn string, opt Options) (*postgres, error) {
 		if _, err := pg.Migrate(ctx, migrationDSN(dsn, opt), src); err != nil {
 			return nil, fmt.Errorf("store: %w", err)
 		}
+		if opt.Vector {
+			if _, err := MigrateVector(ctx, dsn, opt.DirectDSN); err != nil {
+				return nil, fmt.Errorf("store: %w", err)
+			}
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), openTimeout)
 	defer cancel()
@@ -91,6 +96,16 @@ func openPostgres(dsn string, opt Options) (*postgres, error) {
 		if err := db.Verify(ctx, src); err != nil {
 			db.Close()
 			return nil, fmt.Errorf("store: %w", err)
+		}
+		if opt.Vector {
+			vsrc, err := vectorSource()
+			if err == nil {
+				err = db.Verify(ctx, vsrc)
+			}
+			if err != nil {
+				db.Close()
+				return nil, fmt.Errorf("store: %w", err)
+			}
 		}
 	}
 	if mode != pg.Off {
@@ -124,12 +139,13 @@ func (p *postgres) PutRun(ctx context.Context, r model.Run) error {
 	}
 	return p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO runs
-			(tenant, provider, repo, run_id, attempt, workflow, workflow_path, branch, status, created_at, data)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+			(tenant, provider, repo, run_id, attempt, workflow, workflow_path, branch, status, created_at, data, github_updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
 			ON CONFLICT (provider, repo, run_id, attempt) DO UPDATE SET
 			workflow = EXCLUDED.workflow, workflow_path = EXCLUDED.workflow_path, branch = EXCLUDED.branch,
-			status = EXCLUDED.status, created_at = EXCLUDED.created_at, data = EXCLUDED.data`,
-			tenant, r.Provider, r.Repo, r.ID, r.Attempt, r.Workflow, r.WorkflowPath, r.Branch, string(r.Status), r.CreatedAt, raw)
+			status = EXCLUDED.status, created_at = EXCLUDED.created_at, data = EXCLUDED.data,
+			github_updated_at = $12, rev = runs.rev + 1`,
+			tenant, r.Provider, r.Repo, r.ID, r.Attempt, r.Workflow, r.WorkflowPath, r.Branch, string(r.Status), r.CreatedAt, raw, r.UpdatedAt)
 		return err
 	})
 }

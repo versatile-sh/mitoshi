@@ -1,11 +1,5 @@
 .col-act {
-  inline-size: 2.75rem;
+  inline-size: var(--touch);
   text-align: end;
   white-space: nowrap;
-}
-@media (max-width: 48rem) {
-  .runs-table .col-act {
-    grid-column: -2 / -1;
-    justify-self: end;
-  }
 }

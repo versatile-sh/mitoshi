@@ -51,6 +51,12 @@ type memory struct {
 	heads    map[string]auditHead
 	cache    map[string]model.CacheEntry
 	prefs    map[string][]byte
+	logs     map[logKey]string
+}
+
+type logKey struct {
+	ref model.RunRef
+	job int64
 }
 
 func newMemory() *memory {
@@ -158,6 +164,43 @@ func (m *memory) CountRuns(ctx context.Context, repo string, since time.Time) (m
 		c = countRun(c, r, since)
 	}
 	return c, nil
+}
+
+func (m *memory) PutJobLog(ctx context.Context, ref model.RunRef, jobID int64, text string) error {
+	if err := validRef(ref); err != nil {
+		return err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.logs == nil {
+		m.logs = map[logKey]string{}
+	}
+	m.logs[logKey{ref, jobID}] = text
+	if len(m.logs) > maxMemoryRuns {
+		for k := range m.logs {
+			if k.ref != ref {
+				delete(m.logs, k)
+				break
+			}
+		}
+	}
+	return nil
+}
+
+func (m *memory) JobLog(ctx context.Context, ref model.RunRef, jobID int64) (string, bool, error) {
+	if err := validRef(ref); err != nil {
+		return "", false, err
+	}
+	if _, err := tenantForRepo(ctx, ref.Repo); err != nil {
+		return "", false, err
+	}
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	text, ok := m.logs[logKey{ref, jobID}]
+	return text, ok, nil
 }
 
 func (m *memory) PutSamples(ctx context.Context, ref model.RunRef, s []model.Sample) error {
