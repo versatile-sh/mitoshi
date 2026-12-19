@@ -7,7 +7,7 @@ import { href, repoOf, scopeRepoOf } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
-import { Drawer, OrgScope } from '../ui'
+import { Drawer, OrgScope, PageTools } from '../ui'
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
 import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
@@ -92,10 +92,15 @@ export const Shell = ({ children }: { children: ReactNode }) => {
             <ConnectionBanner />
           </ShellTop>
           <div id="content" tabIndex={-1} className="shell-content fade-end">
-            {variables.length > 0 ? (
-              <VariablesBar keys={variables} {...(scopedRepo ? { repo: scopedRepo } : {})} />
-            ) : null}
-            {children}
+            <PageTools
+              value={
+                variables.length > 0 ? (
+                  <VariablesBar keys={variables} {...(scopedRepo ? { repo: scopedRepo } : {})} />
+                ) : null
+              }
+            >
+              {children}
+            </PageTools>
           </div>
         </div>
         <CommandPalette />

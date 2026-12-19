@@ -104,12 +104,10 @@ const RailMenu = ({ a }: { a: Actions }) => (
   </Popover>
 )
 
-export type SidebarToggle = { expanded: boolean; label: string; onToggle: () => void }
-
 /** The account and the tools at the foot of the sidebar; the full row and the rail menu are both mounted, one open at a time. */
-type FooterProps = { expanded: boolean; toggle: SidebarToggle | null; onNavigate: () => void }
+type FooterProps = { expanded: boolean; onNavigate: () => void }
 
-export const SidebarFooter = ({ expanded, toggle, onNavigate }: FooterProps) => {
+export const SidebarFooter = ({ expanded, onNavigate }: FooterProps) => {
   const dispatch = useAppDispatch()
   const config = useConfig()
   const theme = useAppSelector((s) => s.ui.theme)
@@ -135,19 +133,6 @@ export const SidebarFooter = ({ expanded, toggle, onNavigate }: FooterProps) => 
 
   return (
     <footer className="side-foot">
-      {toggle ? (
-        <Collapse open={!expanded}>
-          <div className="side-rail-row">
-            <Button
-              variant="ghost"
-              icon="sidebar"
-              aria-label={toggle.label}
-              aria-expanded={toggle.expanded}
-              onClick={toggle.onToggle}
-            />
-          </div>
-        </Collapse>
-      ) : null}
       <RepoSwitcher expanded={expanded} onNavigate={onNavigate} />
       <div className="side-user">
         <Avatar name={session.name} github={session.signedIn} />

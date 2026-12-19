@@ -239,6 +239,27 @@
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+.page-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-inline-size: 0;
+}
+.page-title-row > .page-title {
+  flex: 0 1 auto;
+}
+.page-tools {
+  display: flex;
+  min-inline-size: 0;
+}
+.page-tools > .vars {
+  inline-size: auto;
+  max-inline-size: none;
+  margin: 0;
+  min-block-size: auto;
+  padding: 0;
+}
 .page-title {
   overflow: hidden;
   text-overflow: ellipsis;

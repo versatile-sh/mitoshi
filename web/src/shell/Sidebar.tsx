@@ -1,11 +1,12 @@
 import { useAppDispatch } from '../app/hooks'
 import { toggleSidebar } from '../app/uiSlice'
 import { useOverview } from '../features/overview/api'
-import { Button, RouteLink } from '../ui'
+import { Button, Collapse, RouteLink } from '../ui'
 import { Logo, Wordmark } from './Logo'
-import { PaletteTrigger } from './PaletteTrigger'
-import { SidebarFooter, type SidebarToggle } from './SidebarFooter'
+import { SidebarFooter } from './SidebarFooter'
 import { SidebarNav } from './SidebarNav'
+
+type SidebarToggle = { expanded: boolean; label: string; onToggle: () => void }
 
 export type SidebarProps = {
   expanded: boolean
@@ -47,11 +48,21 @@ export const Sidebar = ({ expanded, collapsible, onNavigate, onClose }: SidebarP
           ) : null}
         </div>
       </div>
-      <div className="side-switch">
-        <PaletteTrigger onNavigate={onNavigate} />
-      </div>
+      {toggle ? (
+        <Collapse open={!expanded}>
+          <div className="side-rail-toggle">
+            <Button
+              variant="ghost"
+              icon="sidebar"
+              aria-label={toggle.label}
+              aria-expanded={toggle.expanded}
+              onClick={toggle.onToggle}
+            />
+          </div>
+        </Collapse>
+      ) : null}
       <SidebarNav expanded={expanded} repos={data?.repos ?? []} onNavigate={onNavigate} />
-      <SidebarFooter expanded={expanded} toggle={toggle} onNavigate={onNavigate} />
+      <SidebarFooter expanded={expanded} onNavigate={onNavigate} />
     </div>
   )
 }
