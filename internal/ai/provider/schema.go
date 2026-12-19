@@ -10,14 +10,64 @@ import (
 	"unicode/utf8"
 )
 
-// ValidateJSON checks doc against the JSON Schema subset tools use: type, enum, properties, required, additionalProperties, items, bounds and lengths.
-func ValidateJSON(schema, doc json.RawMessage) error {
-	var s any
-	if len(bytes.TrimSpace(schema)) == 0 {
-		s = map[string]any{}
-	} else if err := json.Unmarshal(schema, &s); err != nil {
-		return fmt.Errorf("tool schema is not valid JSON: %w", err)
+var unsupportedKeywords = []string{
+	"$ref", "$defs", "definitions", "oneOf", "anyOf", "allOf", "not", "if", "then", "else", "const", "pattern",
+	"patternProperties", "propertyNames", "uniqueItems", "multipleOf", "exclusiveMinimum", "exclusiveMaximum",
+	"minProperties", "maxProperties", "dependentRequired", "dependentSchemas", "contains", "prefixItems",
+}
+
+// Schema is a parsed JSON Schema of the supported subset: type, enum, properties, required, additionalProperties, items, bounds and lengths.
+type Schema struct{ root any }
+
+// CompileSchema parses raw once and rejects any keyword outside the supported subset; an empty schema accepts everything.
+func CompileSchema(raw json.RawMessage) (*Schema, error) {
+	var s any = map[string]any{}
+	if len(bytes.TrimSpace(raw)) != 0 {
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return nil, fmt.Errorf("tool schema is not valid JSON: %w", err)
+		}
 	}
+	if err := rejectUnsupported("schema", s); err != nil {
+		return nil, err
+	}
+	return &Schema{root: s}, nil
+}
+
+func rejectUnsupported(path string, s any) error {
+	x, ok := s.(map[string]any)
+	if !ok {
+		return nil
+	}
+	for _, k := range unsupportedKeywords {
+		if _, ok := x[k]; ok {
+			return fmt.Errorf("tool schema uses unsupported keyword %s at %s", k, path)
+		}
+	}
+	props, _ := x["properties"].(map[string]any)
+	for name, sub := range props {
+		if err := rejectUnsupported(path+".properties."+name, sub); err != nil {
+			return err
+		}
+	}
+	for _, k := range []string{"items", "additionalProperties"} {
+		if err := rejectUnsupported(path+"."+k, x[k]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ValidateJSON compiles schema and validates doc against it; see Schema.Validate.
+func ValidateJSON(schema, doc json.RawMessage) error {
+	s, err := CompileSchema(schema)
+	if err != nil {
+		return err
+	}
+	return s.Validate(doc)
+}
+
+// Validate checks doc against the schema.
+func (s *Schema) Validate(doc json.RawMessage) error {
 	var v any
 	dec := json.NewDecoder(bytes.NewReader(doc))
 	if err := dec.Decode(&v); err != nil {
@@ -26,7 +76,7 @@ func ValidateJSON(schema, doc json.RawMessage) error {
 	if dec.More() {
 		return errors.New("input has trailing data")
 	}
-	return check("input", s, v)
+	return check("input", s.root, v)
 }
 
 func check(path string, schema, v any) error {

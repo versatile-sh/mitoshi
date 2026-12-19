@@ -9,6 +9,9 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
+// RegressionID is the id of the duration regression detector.
+const RegressionID = "REG001"
+
 const (
 	regMinHistory  = 5
 	regTestHistory = 15
@@ -35,7 +38,7 @@ type regTarget struct {
 
 type regression struct{}
 
-func (regression) ID() string { return "REG001" }
+func (regression) ID() string { return RegressionID }
 
 func (regression) Needs() []string { return []string{"jobs", "history"} }
 
@@ -191,7 +194,7 @@ func regFinding(in model.Input, t *regTarget) model.Finding {
 	if t.step != nil {
 		kind, target = "step", stepTarget(t.job, *t.step)
 	}
-	f := newFinding(in, "REG001", target, f0(pct)+"% slower than the history median", sev, conf)
+	f := newFinding(in, RegressionID, target, f0(pct)+"% slower than the history median", sev, conf)
 	f.JobID = t.job.ID
 	f.Vs = "history median of " + itoa(len(t.hist)) + " runs (" + f0(t.med) + " s)"
 	f.Evidence["current_s"] = metric(t.cur, "s")

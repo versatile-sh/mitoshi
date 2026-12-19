@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"sync"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 const (
@@ -37,10 +39,11 @@ type tracker struct {
 	now func() time.Time
 	rep Reporter
 
-	mu   sync.Mutex
-	s    Session
-	ch   chan Session
-	done chan struct{}
+	mu        sync.Mutex
+	s         Session
+	ch        chan Session
+	done      chan struct{}
+	closeOnce sync.Once
 }
 
 func newTracker(now func() time.Time, rep Reporter) *tracker {
@@ -83,10 +86,7 @@ func (t *tracker) pump() {
 }
 
 func clip(s string) string {
-	if len(s) > maxFieldLen {
-		return s[:maxFieldLen]
-	}
-	return s
+	return textx.Clip(s, maxFieldLen)
 }
 
 func (t *tracker) push(s Session) {
@@ -127,11 +127,19 @@ func (t *tracker) close() {
 	if t.ch == nil {
 		return
 	}
-	t.mu.Lock()
-	t.s.Closed = true
-	snap := t.s
-	t.mu.Unlock()
-	t.ch <- snap
-	close(t.ch)
-	<-t.done
+	t.closeOnce.Do(func() {
+		t.mu.Lock()
+		t.s.Closed = true
+		snap := t.s
+		t.mu.Unlock()
+		select {
+		case t.ch <- snap:
+		case <-time.After(reportTimeout):
+		}
+		close(t.ch)
+		select {
+		case <-t.done:
+		case <-time.After(2 * reportTimeout):
+		}
+	})
 }

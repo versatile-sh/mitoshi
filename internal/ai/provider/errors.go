@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/httpretry"
 )
 
 // ErrorKind classifies a provider failure so callers never parse messages.
@@ -113,11 +115,5 @@ func ReadErrorBody(resp *http.Response) string {
 // ErrorMessageCap is the longest message an Error carries.
 const ErrorMessageCap = 240
 
-// ParseRetryAfter reads a Retry-After header given in seconds.
-func ParseRetryAfter(h http.Header) time.Duration {
-	n, err := strconv.Atoi(strings.TrimSpace(h.Get("Retry-After")))
-	if err != nil || n < 0 {
-		return 0
-	}
-	return time.Duration(n) * time.Second
-}
+// ParseRetryAfter reads a Retry-After header given in seconds or as an HTTP-date, capped at one hour.
+func ParseRetryAfter(h http.Header) time.Duration { return httpretry.After(h, time.Now()) }
