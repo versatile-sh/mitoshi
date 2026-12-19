@@ -1,9 +1,9 @@
 import { useCallback, type ReactNode } from 'react'
 import { useConfig } from '../app/config'
-import { useAppDispatch, useAppSelector, useAppStore, useCurrentRoute } from '../app/hooks'
+import { useAppDispatch, useAppSelector, useCurrentRoute } from '../app/hooks'
 import { go } from '../app/navigate'
 import { useRefreshTimer } from '../app/refresh'
-import { href, repoOf, scopeRepoOf } from '../app/route'
+import { href, scopeRepoOf } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
@@ -38,9 +38,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed)
   const drawerOpen = useAppSelector((s) => s.ui.drawerOpen)
   const help = useAppSelector((s) => s.ui.helpOpen)
-  const store = useAppStore()
   const route = useCurrentRoute()
-  const routeRepo = repoOf(route)
   const scopedRepo = scopeRepoOf(route) ?? ''
   const variables = variablesFor(route)
   const nav = navModeOf(viewport, collapsed)
@@ -59,9 +57,9 @@ export const Shell = ({ children }: { children: ReactNode }) => {
       else if (a === 'assistant') openAssistant()
       else if (a === 'sidebar') {
         if (viewport === 'wide') dispatch(toggleSidebar())
-      } else go(href(navRoute(a, routeRepo || store.getState().ui.repo)))
+      } else go(href(navRoute(a)))
     },
-    [dispatch, viewport, routeRepo, store],
+    [dispatch, viewport],
   )
   useShortcuts(onAction, ai)
 

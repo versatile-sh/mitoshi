@@ -52,8 +52,8 @@ export const go = (to: string): void => {
   const turn = latest
   const current = (): boolean => turn === latest
   const doc: TransitionDocument = document
-  const next = parseRoute(to, '')
-  if (pageOf(parseRoute(location.hash, '')) === pageOf(next)) {
+  const next = parseRoute(to)
+  if (pageOf(parseRoute(location.hash)) === pageOf(next)) {
     location.hash = to
     return
   }

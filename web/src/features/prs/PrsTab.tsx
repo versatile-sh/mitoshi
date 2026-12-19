@@ -14,7 +14,7 @@ const viewTitle: Record<PrView, string> = {
 
 /** Pull requests of the open repository with the state of their checks. */
 export const PrsTab = ({ repo }: { repo: string }) => {
-  const route = parseRoute(useHash(), repo)
+  const route = parseRoute(useHash())
   const view: PrView = route.name === 'repo' && route.tab === 'prs' ? (route.state ?? 'open') : 'open'
   const setView = (next: PrView): void =>
     replaceHash(href({ name: 'repo', repo, tab: 'prs', ...(next === 'open' ? {} : { state: next }) }))

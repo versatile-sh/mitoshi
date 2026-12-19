@@ -20,7 +20,7 @@ const run = (over: Partial<RunRoute> = {}): RunRoute => ({
   ...over,
 })
 
-const roundTrip = (r: Route): Route => parseRoute(href(r), '')
+const roundTrip = (r: Route): Route => parseRoute(href(r))
 
 describe('resolveTab', () => {
   it('defaults to the summary', () => {
@@ -145,7 +145,7 @@ describe('run routes in the url', () => {
     for (const r of routes) expect(roundTrip(r)).toEqual(r)
   })
   it('ignores a tab or a pane it does not know', () => {
-    expect(parseRoute('#/run/o/r/1/1?tab=nope&pane=nope', '')).toEqual(run())
+    expect(parseRoute('#/run/o/r/1/1?tab=nope&pane=nope')).toEqual(run())
   })
 })
 
