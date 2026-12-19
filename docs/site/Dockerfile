@@ -1,6 +1,6 @@
 FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS build
 WORKDIR /app/docs/site
-RUN apt-get update && apt-get install -y --no-install-recommends imagemagick && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends imagemagick libmagickcore-7.q16-10-extra librsvg2-common && rm -rf /var/lib/apt/lists/*
 COPY docs/site/package.json docs/site/bun.lock docs/site/bunfig.toml ./
 COPY docs/site/patches patches
 RUN bun install --frozen-lockfile
