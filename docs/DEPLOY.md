@@ -132,7 +132,7 @@ Sealing, log storage and the sweep run as jobs (`samples.seal_run`, `samples.sea
 3. In `config.json` set `private_key_file` to `/run/credentials/mitoshi.service/github-app.pem`: the unit passes the key through `LoadCredential`, so the service user never needs read access to `/etc`.
 4. Install `deploy/systemd/mitoshi.service`, then `systemctl enable --now mitoshi`.
 
-The unit runs with `DynamicUser`, `ProtectSystem=strict`, `NoNewPrivileges`, a system-call filter and no capabilities.
+The unit runs with `DynamicUser`, `ProtectSystem=strict`, `NoNewPrivileges`, a system-call filter that answers `EPERM` (so a blocked call such as `setrlimit` never kills the process) and no capabilities. `TimeoutStopSec=20s` covers the 3 s drain (`/readyz` answers 503) and the 10 s shutdown. After editing the unit, run `systemd-analyze security mitoshi` and start it once on a scratch host before you roll it out. The unit is `Type=simple`: put dependants behind a `/readyz` check, not `After=mitoshi.service`.
 
 ### Docker Compose
 
@@ -222,8 +222,10 @@ The blueprint is written to Render's documented format and has not been deployed
 `serve` can use a dedicated GitHub App instead of your personal `gh` token, so its quota is its own and is not shared with every other `gh` or agent call you make.
 
 ```sh
-mitoshi app create [--org my-org]
+mitoshi app create [--org my-org] [--web-url https://github.example.com] [--no-open]
 ```
+
+`--org` creates the App under an organization, `--web-url` points at a GitHub Enterprise Server, and `--no-open` prints the URL instead of opening the browser.
 
 1. The command listens on `127.0.0.1` on a random port and opens your browser on a page that posts the App manifest to GitHub (read-only Actions, Checks, Pull requests and Metadata; no webhook). Use `--no-open` to print the URL instead.
 2. You approve the App on GitHub. GitHub redirects to the local callback with a one-time code; the command checks the state value, exchanges the code and stores the App id and private key under `$XDG_STATE_HOME/mitoshi` (default `~/.local/state/mitoshi`) as `app.json` and `app.pem`, both mode 0600. The key is never printed or logged, and `serve` refuses a key file readable by group or others.

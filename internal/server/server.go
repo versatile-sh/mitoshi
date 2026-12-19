@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
@@ -115,6 +116,7 @@ type Server struct {
 	rotateMu    sync.Mutex
 	tokenMu     sync.RWMutex
 	ingestTok   string
+	draining    atomic.Bool
 }
 
 // New builds a Server; it panics only when Hub is nil.

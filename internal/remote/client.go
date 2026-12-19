@@ -61,7 +61,17 @@ func Open(server string, getenv func(string) string, home func() (string, error)
 
 // New builds a client from a credential.
 func New(base string, cred Credential) *Client {
-	return &Client{Server: base, Login: cred.Login, token: cred.Session, HTTP: &http.Client{Timeout: 30 * time.Second}}
+	return &Client{Server: base, Login: cred.Login, token: cred.Session, HTTP: &http.Client{Timeout: 30 * time.Second, CheckRedirect: noRedirect}}
+}
+
+func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+func unreachable(server string, err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		err = ue.Err
+	}
+	return fmt.Errorf("server %s not reachable: %w", server, err)
 }
 
 // Token returns the bearer secret; callers print it only on explicit request.
@@ -84,7 +94,7 @@ func (c *Client) do(ctx context.Context, method, path string, q url.Values, out 
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("server %s not reachable", c.Server)
+		return unreachable(c.Server, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	switch {

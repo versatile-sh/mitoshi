@@ -60,7 +60,13 @@ func waitRemoved(path string, timeout, poll time.Duration, sleep func(time.Durat
 
 func stopSampler(_ context.Context, cfg config, getenv func(string) string, stderr io.Writer) error {
 	pidPath := cfg.pidFile(getenv)
-	if pid := readPID(pidPath); pid > 0 {
+	pid := readPID(pidPath)
+	if pid > 0 && !isSamplerProcess(pid) {
+		warnf(stderr, "ignoring a stale sampler pid file")
+		_ = os.Remove(pidPath)
+		pid = 0
+	}
+	if pid > 0 {
 		if err := os.WriteFile(cfg.stopFile(getenv), nil, 0o600); err != nil {
 			warnf(stderr, "cannot request stop: %v", err)
 		}

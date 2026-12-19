@@ -122,7 +122,11 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return 2
 	}
-	dir, _ := os.Getwd()
+	dir, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintf(stderr, "mitoshi: cannot read the working directory: %v\n", err)
+		return 1
+	}
 	dsn := o.store
 	if dsn == "" {
 		dsn = "file:" + StateDir(os.Getenv, os.UserHomeDir)
