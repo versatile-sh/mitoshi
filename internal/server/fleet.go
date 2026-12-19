@@ -101,6 +101,10 @@ func (f *fleet) Run(ctx context.Context) {
 	f.mu.Unlock()
 	<-ctx.Done()
 	f.wg.Wait()
+	f.mu.Lock()
+	f.ctx = nil
+	clear(f.started)
+	f.mu.Unlock()
 }
 
 func (f *fleet) SetIntervals(fast, slow time.Duration) {
