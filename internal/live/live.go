@@ -146,6 +146,7 @@ type Poller struct {
 	opt     Options
 	v       viewer
 	shared  *Shared
+	claims  memClaims
 	samples *sampleStore
 	seq     atomic.Int64
 	fast    atomic.Int64
@@ -728,7 +729,7 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		if restale {
 			p.signal(r)
 		}
-		if settled != nil && p.opt.OnCompleted != nil && (p.shared == nil || p.shared.Leading()) {
+		if settled != nil && p.opt.OnCompleted != nil && p.claim(settled.Run.RunRef) {
 			p.opt.OnCompleted(*settled)
 		}
 	}()

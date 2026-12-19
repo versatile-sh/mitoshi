@@ -132,3 +132,8 @@ type RevisionedRuns interface {
 	GetRunRev(ctx context.Context, ref RunRef) (Run, int64, bool, error)
 	ListRuns(ctx context.Context, repo string, opt ListOptions) ([]Run, error)
 }
+
+// CompletionClaims decides which process announces the completion of a run: Claim is true for the first caller per run attempt and false for every later one.
+type CompletionClaims interface {
+	Claim(ctx context.Context, ref RunRef) (bool, error)
+}

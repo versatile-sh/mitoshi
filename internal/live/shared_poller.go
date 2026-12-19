@@ -3,6 +3,8 @@ package live
 import (
 	"context"
 	"strconv"
+	"sync"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/bus"
@@ -212,6 +214,72 @@ func (p *Poller) refreshDirty(r *repoState) {
 	for _, w := range ws {
 		if err := p.refreshWatch(ctx, r, w, modeLight); err != nil {
 			p.report(err)
+		}
+	}
+}
+
+type memClaims struct {
+	mu   sync.Mutex
+	seen map[model.RunRef]struct{}
+}
+
+func (m *memClaims) claim(ref model.RunRef) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.seen[ref]; ok {
+		return false
+	}
+	if m.seen == nil || len(m.seen) >= maxClaims {
+		m.seen = map[model.RunRef]struct{}{}
+	}
+	m.seen[ref] = struct{}{}
+	return true
+}
+
+func (p *Poller) claim(ref model.RunRef) bool {
+	if p.shared == nil || p.shared.claims == nil {
+		return p.claims.claim(ref)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), sharedTimeout)
+	defer cancel()
+	won, err := p.shared.claims.Claim(ctx, ref)
+	if err != nil {
+		p.report(err)
+		return true
+	}
+	return won
+}
+
+func (p *Poller) sweepCompleted(ctx context.Context, window time.Duration) {
+	if p.opt.OnCompleted == nil || p.v == nil {
+		return
+	}
+	p.mu.RLock()
+	repos := make([]*repoState, 0, len(p.repos))
+	for _, r := range p.repos {
+		repos = append(repos, r)
+	}
+	p.mu.RUnlock()
+	cutoff := p.now().Add(-window)
+	for _, r := range repos {
+		runs, err := p.shared.runs.ListRuns(ctx, r.name, model.ListOptions{Status: string(model.StatusCompleted), Limit: storedRunsLimit})
+		if err != nil {
+			p.report(err)
+			continue
+		}
+		for _, run := range runs {
+			if ctx.Err() != nil {
+				return
+			}
+			if run.UpdatedAt.Before(cutoff) || !p.claim(run.RunRef) {
+				continue
+			}
+			view, err := p.v.View(ctx, run)
+			if err != nil {
+				p.report(err)
+				continue
+			}
+			p.opt.OnCompleted(view)
 		}
 	}
 }

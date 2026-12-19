@@ -25,6 +25,9 @@ const (
 	maxRevs         = 8192
 	sharedTimeout   = 10 * time.Second
 	sweepEvery      = time.Minute
+
+	completionWindow = 15 * time.Minute
+	maxClaims        = 8192
 )
 
 type runSig struct {
@@ -38,6 +41,7 @@ type Shared struct {
 	runs    model.RevisionedRuns
 	bus     bus.Bus
 	leading func() bool
+	claims  model.CompletionClaims
 	pod     string
 
 	mu      sync.Mutex
@@ -50,8 +54,9 @@ type Shared struct {
 func NewShared(runs model.RevisionedRuns, b bus.Bus, leading func() bool) *Shared {
 	var raw [8]byte
 	_, _ = rand.Read(raw[:])
+	claims, _ := runs.(model.CompletionClaims)
 	return &Shared{
-		runs: runs, bus: b, leading: leading, pod: hex.EncodeToString(raw[:]),
+		claims: claims, runs: runs, bus: b, leading: leading, pod: hex.EncodeToString(raw[:]),
 		revs: map[model.RunRef]int64{}, sigs: map[model.RunRef]runSig{},
 	}
 }
@@ -200,6 +205,13 @@ func (c sharedSource) History(ctx context.Context, run model.Run, n int) ([]mode
 func (s *Shared) Elected(ctx context.Context) {
 	s.publish(ctx, bus.Event{Kind: kindLeader, ID: s.pod})
 	s.resync(ctx)
+	go s.sweepCompleted(ctx)
+}
+
+func (s *Shared) sweepCompleted(ctx context.Context) {
+	for _, p := range s.attached() {
+		p.sweepCompleted(ctx, completionWindow)
+	}
 }
 
 func (s *Shared) resync(ctx context.Context) {

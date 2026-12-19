@@ -112,3 +112,20 @@ func TestUpsertRunStaysInsideItsTenant(t *testing.T) {
 		t.Fatal("a run of another tenant was written")
 	}
 }
+
+func TestClaimIsWonOncePerRunAttempt(t *testing.T) {
+	p := openRevisioned(t)
+	ctx := context.Background()
+	ref := mkRun(freshOwner()+"/app", 1, 1, base).RunRef
+	first, err := p.Claim(ctx, ref)
+	must(t, err)
+	second, err := p.Claim(ctx, ref)
+	must(t, err)
+	if !first || second {
+		t.Fatalf("claims = %v then %v", first, second)
+	}
+	ref.Attempt = 2
+	if again, err := p.Claim(ctx, ref); err != nil || !again {
+		t.Fatalf("a new attempt must be claimable: %v %v", again, err)
+	}
+}

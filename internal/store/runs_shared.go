@@ -80,3 +80,26 @@ func (p *postgres) GetRunRev(ctx context.Context, ref model.RunRef) (model.Run, 
 	}
 	return r, rev, true, nil
 }
+
+var _ model.CompletionClaims = (*postgres)(nil)
+
+// Claim records the completion of ref once; it is true only for the caller that inserted the row.
+func (p *postgres) Claim(ctx context.Context, ref model.RunRef) (bool, error) {
+	if err := validRef(ref); err != nil {
+		return false, err
+	}
+	tenant, err := tenantForRepo(ctx, ref.Repo)
+	if err != nil {
+		return false, err
+	}
+	var one int
+	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `INSERT INTO run_completions (tenant, provider, repo, run_id, attempt)
+			VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING 1`,
+			tenant, ref.Provider, ref.Repo, ref.ID, ref.Attempt).Scan(&one)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}

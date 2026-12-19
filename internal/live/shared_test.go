@@ -20,11 +20,24 @@ type memRow struct {
 }
 
 type memRuns struct {
-	mu   sync.Mutex
-	rows map[model.RunRef]memRow
+	mu     sync.Mutex
+	rows   map[model.RunRef]memRow
+	claims map[model.RunRef]bool
 }
 
-func newMemRuns() *memRuns { return &memRuns{rows: map[model.RunRef]memRow{}} }
+func (m *memRuns) Claim(_ context.Context, ref model.RunRef) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.claims[ref] {
+		return false, nil
+	}
+	m.claims[ref] = true
+	return true, nil
+}
+
+func newMemRuns() *memRuns {
+	return &memRuns{rows: map[model.RunRef]memRow{}, claims: map[model.RunRef]bool{}}
+}
 
 func comparable(r model.Run) model.Run {
 	r.ObservedAt = time.Time{}
@@ -259,5 +272,23 @@ func TestCompletionNotifiesOnceAcrossPods(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 	if n := notified.Load(); n != 1 {
 		t.Fatalf("completion notified %d times", n)
+	}
+}
+
+func TestTakeoverSweepNotifiesACompletionNobodyClaimed(t *testing.T) {
+	t.Parallel()
+	runs, local := newMemRuns(), bus.NewLocal()
+	var notified atomic.Int32
+	a := newPod(t, runs, local, true)
+	a.p.opt.OnCompleted = func(model.RunView) { notified.Add(1) }
+	done := mkRun(8, model.StatusCompleted, 1)
+	done.Conclusion, done.CreatedAt, done.UpdatedAt = model.ConclusionSuccess, time.Now(), time.Now()
+	if _, err := a.sh.Put(context.Background(), done); err != nil {
+		t.Fatal(err)
+	}
+	a.p.sweepCompleted(context.Background(), time.Hour)
+	a.p.sweepCompleted(context.Background(), time.Hour)
+	if n := notified.Load(); n != 1 {
+		t.Fatalf("sweep notified %d times", n)
 	}
 }
