@@ -58,7 +58,7 @@ export type Route =
   | { name: 'settings'; tab?: SettingsTab; query?: string }
   | { name: 'login'; error?: string }
   | { name: 'runs'; repo: string }
-  | { name: 'prs'; repo: string }
+  | { name: 'prs'; repo?: string }
   | { name: 'rules' }
   | { name: 'sinks' }
 
@@ -166,6 +166,7 @@ const parseHash = (hash: string, fallbackRepo: string): Route => {
     )
   }
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
+  if (head === 'prs' && parts.length < 3) return { name: 'prs' }
   if (alias) return scoped(parts.length >= 3 ? `${parts[1]}/${parts[2]}` : fallbackRepo, alias)
   if (head === 'pr' && parts.length >= 4) {
     const number = positive(parts[3] ?? null)
@@ -232,7 +233,7 @@ export const href = (r: Route): string => {
     case 'runs':
       return repoHref(r.repo, 'pipelines')
     case 'prs':
-      return repoHref(r.repo, 'prs')
+      return r.repo ? repoHref(r.repo, 'prs') : '#/prs'
     case 'run':
       return `#/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
     case 'pr':
@@ -254,7 +255,7 @@ export const href = (r: Route): string => {
   }
 }
 
-export const repoOf = (r: Route): string | null => ('repo' in r ? r.repo : null)
+export const repoOf = (r: Route): string | null => ('repo' in r ? (r.repo ?? null) : null)
 
 /** The React key of the page a route opens: one per entity page (run, pull request), none otherwise.
  * A switch of repository then reuses the scope in place. */

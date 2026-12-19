@@ -11,7 +11,7 @@ export type PageHelp = {
 }
 
 export type HelpKey =
-  | Exclude<Route['name'], 'repo' | 'runs' | 'prs' | 'rules' | 'sinks'>
+  | Exclude<Route['name'], 'repo' | 'runs' | 'rules' | 'sinks'>
   | SettingsSection
   | `repo-${RepoTab}`
 
@@ -23,7 +23,7 @@ export const helpKeyOf = (route: Route): HelpKey => {
     case 'runs':
       return 'repo-pipelines'
     case 'prs':
-      return 'repo-prs'
+      return route.repo ? 'repo-prs' : 'prs'
     case 'rules':
     case 'sinks':
       return 'alerting'
@@ -127,6 +127,17 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     reading:
       'Wall time runs from the first start to the last end. Runner time adds every job, so it is larger when jobs run in parallel. Each insight states where the run is now, where it could be (ideal) and the action to take.',
     tour: 'run',
+  },
+  prs: {
+    title: 'Pull requests',
+    summary: 'Every open pull request of the followed repositories, most recently updated first.',
+    panels: [
+      {
+        name: 'Pull requests',
+        text: 'Each with its repository, author, branch and the state of its checks. Search by title, repository or author; select one to open it.',
+      },
+    ],
+    reading: 'A repository that fails to load is named above the list; the others still show.',
   },
   'repo-prs': {
     title: 'Pull requests',

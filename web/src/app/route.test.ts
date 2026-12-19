@@ -91,9 +91,12 @@ describe('repository scope', () => {
     expect(parseRoute('#/prs/o/r', '')).toEqual({ name: 'repo', repo: 'o/r', tab: 'prs' })
     expect(parseRoute('#/insights/o/r', '')).toEqual({ name: 'repo', repo: 'o/r', tab: 'insights' })
   })
+  it('opens the pull requests of every repository for #/prs with no repository', () => {
+    expect(parseRoute('#/prs', 'a/b')).toEqual({ name: 'prs' })
+    expect(parseRoute('#/prs', '')).toEqual({ name: 'prs' })
+  })
   it('sends an old page with no repository to the remembered one', () => {
     expect(parseRoute('#/runs', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'pipelines' })
-    expect(parseRoute('#/prs', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'prs' })
     expect(parseRoute('#/insights', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'insights' })
     expect(parseRoute('#/failures', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'failures' })
     expect(parseRoute('#/logs', 'a/b')).toEqual({ name: 'repo', repo: 'a/b', tab: 'logs' })
@@ -226,6 +229,7 @@ describe('href', () => {
       { name: 'settings', tab: 'detectors' },
       { name: 'settings', tab: 'integrations', query: 'open=github' },
       ...settingsTabs.map((tab): Route => ({ name: 'settings', tab })),
+      { name: 'prs' },
       { name: 'login' },
       { name: 'login', error: 'denied' },
       { name: 'alerting', tab: 'rules' },
@@ -238,6 +242,7 @@ describe('href', () => {
   it('writes the canonical form of an old route', () => {
     expect(href({ name: 'runs', repo: 'o/r' })).toBe('#/r/o/r/pipelines')
     expect(href({ name: 'prs', repo: 'o/r' })).toBe('#/r/o/r/prs')
+    expect(href({ name: 'prs' })).toBe('#/prs')
     expect(href({ name: 'rules' })).toBe('#/alerting/rules')
     expect(href({ name: 'sinks' })).toBe('#/alerting/sinks')
     expect(href({ name: 'alerting' })).toBe('#/alerting/rules')

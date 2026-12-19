@@ -1,0 +1,147 @@
+import { useMemo, useState, type ReactNode } from 'react'
+import { matchesRepo, useVariables } from '../../app/variables'
+import { Banner, Button, Cell, ErrorState, Page, SearchField, Skeleton, Toolbar } from '../../ui'
+import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
+import { useOverview } from '../overview/api'
+import { usePrsQuery } from './api'
+import { mergeOpenPrs, searchPrs } from './derive'
+import { PrsTable } from './PrsTable'
+import type { PrSummary } from './types'
+import './prs.css'
+
+const MAX_IN_FLIGHT = 6
+
+export type RepoPrs = {
+  repo: string
+  prs: PrSummary[]
+  fetching: boolean
+  pending: boolean
+  failed: unknown
+  retry: () => void
+}
+
+type GatherProps = { repos: string[]; slices: RepoPrs[]; children: (slices: RepoPrs[]) => ReactNode }
+
+const Gather = ({ repos, slices, children }: GatherProps) => {
+  const [repo, ...rest] = repos
+  const busy = slices.filter((s) => s.fetching).length
+  const query = usePrsQuery({ repo: repo ?? '' }, { skip: repo === undefined || busy >= MAX_IN_FLIGHT })
+  if (repo === undefined) return children(slices)
+  const failed = query.isError && query.data === undefined ? query.error : null
+  const slice: RepoPrs = {
+    repo,
+    prs: query.data ?? [],
+    fetching: query.isLoading,
+    pending: query.data === undefined && failed === null,
+    failed,
+    retry: () => void query.refetch(),
+  }
+  return (
+    <Gather repos={rest} slices={[...slices, slice]}>
+      {children}
+    </Gather>
+  )
+}
+
+type RowsProps = { slices: RepoPrs[]; search: string; onClear: () => void }
+
+const Rows = ({ slices, search, onClear }: RowsProps) => {
+  const merged = mergeOpenPrs(slices.map((s) => s.prs))
+  const rows = searchPrs(merged, search)
+  const failed = slices.filter((s) => s.failed !== null)
+  const waiting = slices.some((s) => s.pending)
+  return (
+    <>
+      {failed.map((s) => (
+        <Banner key={s.repo} tone="danger">
+          Pull requests of {s.repo} could not be loaded.{' '}
+          <Button variant="ghost" onClick={s.retry}>
+            Retry
+          </Button>
+        </Banner>
+      ))}
+      {rows.length > 0 ? (
+        <PrsTable prs={rows} showRepo />
+      ) : waiting ? (
+        <Skeleton lines={8} />
+      ) : failed.length === slices.length && slices.length > 0 ? (
+        <ErrorState error={failed[0]?.failed} onRetry={() => failed.forEach((s) => s.retry())} />
+      ) : merged.length > 0 ? (
+        <GuidedEmpty
+          title="No pull request matches"
+          why="No open pull request fits this search."
+          action={{ kind: 'button', label: 'Clear the search', onClick: onClear }}
+        />
+      ) : (
+        <GuidedEmpty
+          title="No open pull requests"
+          why="Nothing is waiting on checks or review in the followed repositories."
+          action={routeAction({ name: 'repos' }, 'Open the repositories')}
+        />
+      )}
+    </>
+  )
+}
+
+/** Every open pull request of the followed repositories in one list, most recently updated first. */
+export const FleetPrsPage = () => {
+  const { data, isLoading, isError, error, refetch } = useOverview()
+  const vars = useVariables()
+  const [search, setSearch] = useState('')
+  const followed = useMemo(() => (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars)), [data, vars])
+  const withPrs = useMemo(() => followed.filter((r) => r.open_prs > 0).map((r) => r.repo), [followed])
+  const open = followed.reduce((n, r) => n + r.open_prs, 0)
+
+  const body = (): ReactNode => {
+    if (isLoading) return <Skeleton lines={8} />
+    if (isError && data === undefined) return <ErrorState error={error} onRetry={() => void refetch()} />
+    if ((data?.repos.length ?? 0) === 0) return <NoFollowedRepos />
+    if (withPrs.length === 0)
+      return (
+        <GuidedEmpty
+          title="No open pull requests"
+          why="Nothing is waiting on checks or review in the followed repositories."
+          action={routeAction({ name: 'repos' }, 'Open the repositories')}
+        />
+      )
+    return (
+      <Gather repos={withPrs} slices={[]}>
+        {(slices) => <Rows slices={slices} search={search} onClear={() => setSearch('')} />}
+      </Gather>
+    )
+  }
+
+  return (
+    <Page
+      title="Pull requests"
+      subtitle="Every open pull request across the repositories this server follows, most recently updated first."
+      width="wide"
+    >
+      <div className="page-body">
+        <Cell
+          id="fleet-prs"
+          scroll
+          title="Open pull requests"
+          info="Open pull requests of every followed repository with the state of their checks. A repository that fails to load is named above the list and does not hide the others."
+          meta={
+            data
+              ? `${open} in ${withPrs.length} ${withPrs.length === 1 ? 'repository' : 'repositories'}`
+              : undefined
+          }
+          actions={
+            <Toolbar>
+              <SearchField
+                label="Search pull requests"
+                placeholder="Search title, repository or author"
+                value={search}
+                onChange={setSearch}
+              />
+            </Toolbar>
+          }
+        >
+          {body()}
+        </Cell>
+      </div>
+    </Page>
+  )
+}

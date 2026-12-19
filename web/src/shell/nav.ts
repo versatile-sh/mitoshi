@@ -51,7 +51,7 @@ export const navSections: NavSection[] = [
       {
         id: 'prs',
         label: 'Pull requests',
-        description: 'Pull requests with the state of their checks, wall time and resources.',
+        description: 'Every open pull request of the followed repositories with the state of their checks.',
         icon: 'pr',
       },
       {
@@ -152,7 +152,7 @@ export const navRoute = (id: NavId, repo: string): Route => {
     case 'runs':
       return { name: 'repo', repo, tab: 'pipelines' }
     case 'prs':
-      return { name: 'repo', repo, tab: 'prs' }
+      return { name: 'prs' }
     case 'insights':
     case 'failures':
     case 'logs':

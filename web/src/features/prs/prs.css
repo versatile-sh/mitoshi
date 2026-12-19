@@ -1,6 +1,12 @@
 .prs-table {
   --dt-cols: minmax(14rem, 4fr) minmax(5rem, 1fr) minmax(12rem, 2.4fr);
 }
+.prs-table.has-repo {
+  --dt-cols: minmax(14rem, 4fr) minmax(9rem, 1.6fr) minmax(5rem, 1fr) minmax(12rem, 2.4fr);
+}
+.pr-repo {
+  gap: var(--space-2);
+}
 .pr-rollup {
   display: grid;
   gap: var(--space-1);
