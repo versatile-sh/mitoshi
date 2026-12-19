@@ -42,7 +42,7 @@ export function Hero() {
             <GitHubMark /> Open source on GitHub
           </a>
           <h1 id="hero-title">
-            See inside <span>GitHub Actions.</span>
+            See inside <span>GitHub <em>Actions.</em></span>
           </h1>
           <p className="lead">What’s holding up your pull request? Mitoshi shows live runs, slow steps, and the log lines behind failed checks.</p>
           <StartLinks />
