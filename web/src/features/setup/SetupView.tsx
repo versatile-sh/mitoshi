@@ -16,11 +16,11 @@ import {
   APP_ACCESS,
   expiryNote,
   isFinished,
-  ownerLabel,
   ownerProblem,
   stepCaption,
   stepMarks,
   type ActiveStep,
+  type CheckNote,
   type OwnerDraft,
   type StepMark,
 } from './flow'
@@ -30,9 +30,6 @@ import './setup.css'
 
 /** What the Create button is doing: nothing, asking the server for the manifest, or handing it to GitHub. */
 export type Handoff = 'idle' | 'preparing' | 'opening'
-
-/** What the last press of Check again found: the same state, no answer, or a server that is no longer in setup mode. */
-export type CheckNote = 'unchanged' | 'unreachable' | 'restarted' | null
 
 export type ReadyProps = {
   info: SetupInfo
@@ -157,20 +154,23 @@ const OwnerStep = ({ p }: { p: ReadyProps }) => {
           ]}
           onChange={p.onType}
         />
-        <TextField
-          label={ownerLabel(p.draft.ownerType)}
-          value={p.draft.owner}
-          onChange={p.onOwner}
-          name="owner"
-          mono
-          autoCapitalize="none"
-          hint={
-            p.draft.ownerType === 'org'
-              ? 'You must be an owner of the organization, or one of its app managers.'
-              : 'The app is created under your own GitHub account.'
-          }
-          error={problem}
-        />
+        {p.draft.ownerType === 'org' ? (
+          <TextField
+            label="Organization"
+            value={p.draft.owner}
+            onChange={p.onOwner}
+            name="owner"
+            mono
+            autoCapitalize="none"
+            hint="You must be an owner of the organization, or one of its app managers."
+            error={problem}
+          />
+        ) : (
+          <p className="ghs-lead">
+            The app is created under the GitHub account you are signed in with in this browser. Sign in to the
+            right account on GitHub first.
+          </p>
+        )}
       </div>
       <div className="ghs-actions">
         <Button type="submit" variant="primary" icon="arrow-right">
@@ -212,11 +212,13 @@ const CreateStep = ({ p }: { p: ReadyProps }) => {
             </p>
             <KeyValueList
               items={facts(p.info, [
-                {
-                  key: 'Owner',
-                  value: p.draft.owner.trim(),
-                  hint: p.draft.ownerType === 'org' ? 'Organization' : 'Personal account',
-                },
+                p.draft.ownerType === 'org'
+                  ? { key: 'Owner', value: p.draft.owner.trim(), hint: 'Organization' }
+                  : {
+                      key: 'Owner',
+                      value: 'Your GitHub account',
+                      hint: 'The account you are signed in with on GitHub',
+                    },
               ])}
             />
           </>

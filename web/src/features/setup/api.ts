@@ -1,5 +1,6 @@
 import type { FetchBaseQueryError } from '@reduxjs/toolkit/query'
 import { api, currentTransport } from '../../api/api'
+import { detectMode } from '../../api/transport'
 import {
   readManifestHandoff,
   readSetupInfo,
@@ -75,3 +76,10 @@ const setupApi = api.injectEndpoints({
 })
 
 export const { useSetupInfoQuery, useCreateManifestMutation } = setupApi
+
+/** True when the server answers its config the way a normal server does, which is how a setup server that restarted shows itself. */
+export const serverRunning = (): Promise<boolean> =>
+  detectMode().then(
+    () => true,
+    () => false,
+  )

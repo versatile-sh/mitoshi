@@ -1,9 +1,19 @@
 import { useEffect, useState } from 'react'
-import { useCreateManifestMutation, useSetupInfoQuery } from './api'
-import { initialDraft, ownerProblem, retype, type ActiveStep, type OwnerDraft } from './flow'
+import { serverRunning, useCreateManifestMutation, useSetupInfoQuery } from './api'
+import {
+  checkNoteOf,
+  initialDraft,
+  ownerProblem,
+  ownerToSend,
+  retype,
+  type ActiveStep,
+  type CheckNote,
+  type CheckResult,
+  type OwnerDraft,
+} from './flow'
 import { openGithubWithManifest } from './handoff'
 import { failureOf, setupErrorText, setupGone } from './read'
-import { SetupView, type CheckNote, type Handoff } from './SetupView'
+import { SetupView, type Handoff } from './SetupView'
 
 type Props = { token?: string; error?: string }
 
@@ -39,6 +49,7 @@ export const SetupPage = ({ token = '', error }: Props) => {
   if (creation.isError && failureOf(creation.error) === 'expired')
     return <SetupView kind="link" problem="expired" />
 
+  if (checkNote === 'expired') return <SetupView kind="link" problem="expired" />
   const restarted = checkNote === 'restarted'
   const shown = restarted ? { ...data, state: 'done' as const, restartRequired: false } : data
   const draft = edit ?? initialDraft(data.org)
@@ -49,14 +60,18 @@ export const SetupPage = ({ token = '', error }: Props) => {
     setMoved(true)
   }
   const onCreate = async () => {
-    const res = await create({ token, ownerType: draft.ownerType, owner: draft.owner.trim() })
+    const res = await create({ token, ownerType: draft.ownerType, owner: ownerToSend(draft) })
     if (res.data) openGithubWithManifest(res.data)
   }
   const onCheck = async () => {
     setMoved(true)
     const res = await info.refetch()
-    if (!res.isError) setCheckNote(res.data?.state === data.state ? 'unchanged' : null)
-    else setCheckNote(setupGone(res.error) ? 'restarted' : 'unreachable')
+    const result: CheckResult = !res.isError
+      ? { kind: 'answered', state: res.data?.state ?? data.state }
+      : setupGone(res.error)
+        ? { kind: 'gone', serverRunning: await serverRunning() }
+        : { kind: 'failed' }
+    setCheckNote(checkNoteOf(data.state, result))
   }
 
   return (

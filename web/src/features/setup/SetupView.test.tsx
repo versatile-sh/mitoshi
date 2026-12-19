@@ -118,10 +118,12 @@ describe('SetupView', () => {
       expect(out).toContain('Continue')
     })
 
-    it('names the field for a username when the account is personal', () => {
+    it('asks for no owner on a personal account and says whose account it is', () => {
       const user = html({ kind: 'ready', ...ready({ draft: { ownerType: 'user', owner: '' } }) })
-      expect(user).toContain('GitHub username')
-      expect(user).toContain('The app is created under your own GitHub account.')
+      expect(user).not.toContain('name="owner"')
+      expect(user).toContain(
+        'The app is created under the GitHub account you are signed in with in this browser.',
+      )
     })
 
     it('shows the problem of the owner only after the person tried to continue', () => {
@@ -158,6 +160,15 @@ describe('SetupView', () => {
 
     it('says GitHub is where the person goes to approve', () => {
       expect(html({ kind: 'ready', ...base })).toContain('Mitoshi sends GitHub a ready-made app request.')
+    })
+
+    it('names the account signed in on GitHub as the owner of a personal app', () => {
+      const out = html({
+        kind: 'ready',
+        ...ready({ step: 'create', draft: { ownerType: 'user', owner: '' } }),
+      })
+      expect(out).toContain('Your GitHub account')
+      expect(out).toContain('The account you are signed in with on GitHub')
     })
 
     it('promises the app key is never shown', () => {
