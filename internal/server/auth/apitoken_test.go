@@ -67,6 +67,13 @@ func TestTokenIdentityRequestGate(t *testing.T) {
 		{admin, http.MethodPost, "/api/tokens", false},
 		{admin, http.MethodDelete, "/api/tokens/abc", false},
 		{ingest, http.MethodGet, "/api/runs", false},
+		{admin, http.MethodGet, "/api/admin/tokens", false},
+		{admin, http.MethodDelete, "/api/admin/tokens/x", false},
+		{admin, http.MethodGet, "/api/admin/service-accounts", false},
+		{admin, http.MethodPut, "/api/admin/service-accounts/ci", false},
+		{admin, http.MethodDelete, "/api/admin/service-accounts/ci", false},
+		{admin, http.MethodPost, "/api/admin/service-accounts/ci/tokens", false},
+		{admin, http.MethodGet, "/api/admin/access", true},
 	} {
 		if got := tc.id.AllowsRequest(tc.method, tc.path); got != tc.want {
 			t.Errorf("%v %s %s = %v, want %v", tc.id.Scopes, tc.method, tc.path, got, tc.want)

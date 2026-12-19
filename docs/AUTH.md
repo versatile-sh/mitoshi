@@ -159,11 +159,11 @@ A person or an automation can call the API without a browser with a token that s
 | Repositories | An optional list of `owner/name` or `owner/*` limits, applied to every call and to ingest |
 | Expiry | Required. The default is 90 days (`tokens.default_days`), the ceiling 365 days (`tokens.max_days`, at most 3650). A token can never be extended |
 | Owner | A signed-in person, or a service account. One owner holds at most 50 active tokens |
-| Audit | `token.create`, `token.revoke` and `token.denied` (unknown, malformed, revoked, expired, out of scope, out of repository), plus `serviceaccount.create`, `.update`, `.delete`. Every other entry made with a token carries `via=token token=<id>`. A successful use is not an event; `last_used_at` is written at most once a minute |
+| Audit | `token.create`, `token.revoke` and `token.denied` (unknown, malformed, revoked, expired, owner gone, out of scope, out of repository; a denial of a known token names its id and owner, never the secret), plus `serviceaccount.create`, `.update`, `.delete`. Every other entry made with a token carries `via=token token=<id>`. A successful use is not an event; `last_used_at` is written at most once a minute |
 
-What a token can do is the minimum of three things: its scopes, its owner's role, and what GitHub lets the owner read. A `read` token of an admin cannot change settings; an `admin` token of a viewer cannot read the audit log. A token cannot manage tokens, so a leaked token cannot mint another one.
+What a token can do is the minimum of three things: its scopes, its owner's role, and what GitHub lets the owner read. A `read` token of an admin cannot change settings; an `admin` token of a viewer cannot read the audit log. A token cannot manage tokens or service accounts, on any endpoint below, so a leaked token, an `admin` one included, cannot mint or revoke another one.
 
-A personal token is a long-lived copy of the creating session: it carries the owner's GitHub token and is refreshed like a session (membership every few minutes, bindings on every change). It dies when the owner loses every binding, when GitHub revokes their token, on SCIM deprovisioning or an admin session revoke, and at its expiry. With `platform.mode: single` the sessions live in memory, so a restart ends every personal token; use `platform.mode: ha` for tokens that must survive restarts, or a service account.
+A personal token is a long-lived copy of the creating session: it carries the owner's GitHub token and is refreshed like a session (membership every few minutes, bindings on every change). It dies when the owner loses every binding, when GitHub revokes their token, on SCIM deprovisioning (deactivate or delete) or an admin session revoke, and at its expiry. Those two also mark every token of the owner revoked at once, audited as `token.revoke` with `reason=owner_deprovisioned`, and ingest with a personal token needs the live session of the owner, so lost access ends ingest too. With `platform.mode: single` the sessions live in memory, so a restart ends every personal token; use `platform.mode: ha` for tokens that must survive restarts, or a service account.
 
 ```text
 $ curl -H "Authorization: Bearer mts_..." https://mitoshi.acme.com/api/runs?repo=acme/web
@@ -176,7 +176,7 @@ $ curl -H "Authorization: Bearer mts_..." https://mitoshi.acme.com/api/runs?repo
 | `DELETE /api/tokens/{id}` | Revoke one of your tokens |
 | `GET /api/admin/tokens`, `DELETE /api/admin/tokens/{id}` | Admin (`admin_access`): list or revoke any token |
 
-These need a session (cookie or terminal sign-in), never a token.
+These, and the service account endpoints below, need a session (cookie or terminal sign-in), never a token.
 
 ### Service accounts
 

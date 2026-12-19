@@ -69,6 +69,7 @@ type Auth struct {
 	IdleTimeout  time.Duration
 	State        *state.Stores
 	Log          *slog.Logger
+	OnLoginEnded func(login string)
 
 	refreshMu sync.Mutex
 	mu        sync.Mutex
@@ -809,6 +810,7 @@ func (a *Auth) revokeSubject(id string, block time.Duration) (int, []string) {
 	}
 	var subs []string
 	for _, s := range gone {
+		a.loginEnded(s.Login)
 		if s.Sub != "" {
 			_ = a.State.Revocations.Revoke(ctx, s.Sub, until)
 			subs = append(subs, strings.ToLower(s.Sub))

@@ -177,3 +177,38 @@ func TestFileStoreKeepsTokensAcrossReopen(t *testing.T) {
 		t.Fatalf("reopened = %+v %v %v", got, ok, err)
 	}
 }
+
+func TestRevokeTokensOfEndsOnlyTheOwnersActiveTokens(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for _, b := range backends() {
+		t.Run(b.name, func(t *testing.T) {
+			ts := tokensOf(t, b.open(t))
+			owner, other := freshOwner(), freshOwner()
+			a, c, kept := tokenFor(owner, "a"+freshOwner()), tokenFor(owner, "c"+freshOwner()), tokenFor(other, "k"+freshOwner())
+			for _, tok := range []model.APIToken{a, c, kept} {
+				if err := ts.PutToken(ctx, tok); err != nil {
+					t.Fatalf("put: %v", err)
+				}
+			}
+			first := base.Add(time.Hour)
+			if _, _, err := ts.RevokeToken(ctx, a.ID, first); err != nil {
+				t.Fatal(err)
+			}
+			at := base.Add(2 * time.Hour)
+			ended, err := ts.RevokeTokensOf(ctx, model.TokenOwner{Kind: model.OwnerUser, Name: owner}, at)
+			if err != nil || len(ended) != 1 || ended[0].ID != c.ID || ended[0].RevokedAt == nil || !ended[0].RevokedAt.Equal(at) {
+				t.Fatalf("ended = %+v %v", ended, err)
+			}
+			if got, _, _ := ts.GetToken(ctx, a.ID); got.RevokedAt == nil || !got.RevokedAt.Equal(first) {
+				t.Fatalf("earlier revocation time moved: %+v", got.RevokedAt)
+			}
+			if got, _, _ := ts.GetToken(ctx, kept.ID); got.RevokedAt != nil {
+				t.Fatalf("another owner's token was revoked: %+v", got)
+			}
+			if again, err := ts.RevokeTokensOf(ctx, model.TokenOwner{Kind: model.OwnerUser, Name: owner}, at.Add(time.Hour)); err != nil || len(again) != 0 {
+				t.Fatalf("second call = %+v %v", again, err)
+			}
+		})
+	}
+}

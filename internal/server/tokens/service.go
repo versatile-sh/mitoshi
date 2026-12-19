@@ -212,6 +212,10 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (Issued, error) {
 	return Issued{Token: tok, Secret: secret}, nil
 }
 
+func deniedFor(tok model.APIToken, reason string) *auth.TokenDenied {
+	return &auth.TokenDenied{Reason: reason, TokenID: tok.ID, OwnerKind: tok.OwnerKind, Owner: tok.Owner}
+}
+
 // Authenticate verifies a secret and returns the identity it acts as; a denial is an *auth.TokenDenied with a stable reason.
 // The last-used time is written at most once a minute per token.
 func (s *Service) Authenticate(ctx context.Context, secret string) (auth.TokenIdentity, error) {
@@ -225,11 +229,11 @@ func (s *Service) Authenticate(ctx context.Context, secret string) (auth.TokenId
 	case !ok:
 		return auth.TokenIdentity{}, &auth.TokenDenied{Reason: ReasonUnknown}
 	case tok.RevokedAt != nil:
-		return auth.TokenIdentity{}, &auth.TokenDenied{Reason: ReasonRevoked}
+		return auth.TokenIdentity{}, deniedFor(tok, ReasonRevoked)
 	}
 	now := s.now()
 	if !now.Before(tok.ExpiresAt) {
-		return auth.TokenIdentity{}, &auth.TokenDenied{Reason: ReasonExpired}
+		return auth.TokenIdentity{}, deniedFor(tok, ReasonExpired)
 	}
 	id := auth.TokenIdentity{ID: tok.ID, Name: tok.Name, OwnerKind: tok.OwnerKind, Owner: tok.Owner, Scopes: tok.Scopes, Repos: tok.Repos, Secret: secret}
 	if tok.OwnerKind == model.OwnerService {
@@ -238,7 +242,7 @@ func (s *Service) Authenticate(ctx context.Context, secret string) (auth.TokenId
 			return auth.TokenIdentity{}, &auth.TokenDenied{Reason: ReasonStoreFailed}
 		}
 		if !found {
-			return auth.TokenIdentity{}, &auth.TokenDenied{Reason: ReasonOwnerGone}
+			return auth.TokenIdentity{}, deniedFor(tok, ReasonOwnerGone)
 		}
 		id.Grants = []rbac.Grant{{Role: sa.Role, Repos: sa.Repos, Source: "service-account:" + sa.Name}}
 	}
@@ -275,6 +279,15 @@ func (s *Service) Revoke(ctx context.Context, id string, owner model.TokenOwner)
 		return model.APIToken{}, ErrNotFound
 	}
 	return tok, nil
+}
+
+// RevokeOwnerTokens revokes every active token of a person in one step and returns the tokens it ended.
+func (s *Service) RevokeOwnerTokens(ctx context.Context, login string) ([]model.APIToken, error) {
+	login = strings.ToLower(strings.TrimSpace(login))
+	if login == "" {
+		return nil, nil
+	}
+	return s.store.RevokeTokensOf(ctx, model.TokenOwner{Kind: model.OwnerUser, Name: login}, s.now().UTC())
 }
 
 // AccountInput is one service account request.

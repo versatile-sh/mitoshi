@@ -263,6 +263,10 @@ func (s *Handlers) revoke(w http.ResponseWriter, r *http.Request, actor, id stri
 }
 
 func (s *Handlers) admin(w http.ResponseWriter, r *http.Request, mutates bool) (string, bool) {
+	if _, viaToken := auth.TokenIdentityFrom(r.Context()); viaToken {
+		httpx.WriteProblem(w, r, http.StatusForbidden, "manage tokens from a signed-in session, not with a token")
+		return "", false
+	}
 	actor, status := s.G.AdminDecision(r, rbac.ActionAdminAccess, r.URL.Path)
 	switch status {
 	case 0:

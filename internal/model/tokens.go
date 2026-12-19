@@ -79,12 +79,14 @@ type TokenOwner struct {
 
 // TokenStore keeps API tokens and service accounts; a Store may implement it and every adapter of the store does.
 // PutToken refuses with ErrTokenLimit past MaxTokensPerOwner active tokens; RevokeToken keeps the first revocation time and reports false for an unknown id.
+// RevokeTokensOf revokes every active token of one owner in one step, keeps earlier revocation times and returns the tokens it changed.
 type TokenStore interface {
 	PutToken(ctx context.Context, t APIToken) error
 	GetToken(ctx context.Context, id string) (APIToken, bool, error)
 	TokenByHash(ctx context.Context, hash string) (APIToken, bool, error)
 	ListTokens(ctx context.Context, owner TokenOwner) ([]APIToken, error)
 	RevokeToken(ctx context.Context, id string, at time.Time) (APIToken, bool, error)
+	RevokeTokensOf(ctx context.Context, owner TokenOwner, at time.Time) ([]APIToken, error)
 	TouchToken(ctx context.Context, id string, at time.Time, every time.Duration) (bool, error)
 	PutServiceAccount(ctx context.Context, sa ServiceAccount) (created bool, err error)
 	GetServiceAccount(ctx context.Context, name string) (ServiceAccount, bool, error)

@@ -51,6 +51,10 @@ func (s *fakeStore) RevokeToken(ctx context.Context, id string, at time.Time) (m
 	return s.tokenStore().RevokeToken(ctx, id, at)
 }
 
+func (s *fakeStore) RevokeTokensOf(ctx context.Context, o model.TokenOwner, at time.Time) ([]model.APIToken, error) {
+	return s.tokenStore().RevokeTokensOf(ctx, o, at)
+}
+
 func (s *fakeStore) TouchToken(ctx context.Context, id string, at time.Time, every time.Duration) (bool, error) {
 	return s.tokenStore().TouchToken(ctx, id, at, every)
 }
@@ -108,6 +112,11 @@ func createToken(t *testing.T, f *bindingFixture, c *http.Cookie, body string) i
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create token: %d %s", rec.Code, rec.Body)
 	}
+	return decodeIssued(t, rec)
+}
+
+func decodeIssued(t *testing.T, rec *httptest.ResponseRecorder) issuedToken {
+	t.Helper()
 	var out issuedToken
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatal(err)
@@ -399,5 +408,79 @@ func TestIngestScopedTokenWorksWhereTheSharedTokenDoes(t *testing.T) {
 	}
 	if rec := postIngest(h, "/api/ingest?repo=o/r&run_id=5&run_attempt=1", "mts_"+strings.Repeat("Z", 43), body()); rec.Code != http.StatusUnauthorized {
 		t.Errorf("unknown token on ingest: %d", rec.Code)
+	}
+}
+
+func TestAdminScopedTokenCannotManageTokensOrServiceAccounts(t *testing.T) {
+	t.Parallel()
+	f, c := govAdmin(t)
+	f.readable["tok-alice|o/web"] = true
+	admin := createToken(t, f, c, `{"name":"a","scopes":["admin"]}`)
+	other := createToken(t, f, c, `{"name":"victim","scopes":["read"]}`)
+	if rec := tokenCall(f, c, http.MethodPut, "/api/admin/service-accounts/ci-bot", `{"role":"viewer"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("create account with the session: %d %s", rec.Code, rec.Body)
+	}
+	for _, tc := range []struct{ method, path, body string }{
+		{http.MethodPost, "/api/admin/service-accounts/ci-bot/tokens", `{"name":"mint","scopes":["admin"]}`},
+		{http.MethodPut, "/api/admin/service-accounts/ci-bot", `{"role":"admin"}`},
+		{http.MethodDelete, "/api/admin/service-accounts/ci-bot", ""},
+		{http.MethodGet, "/api/admin/service-accounts", ""},
+		{http.MethodGet, "/api/admin/tokens", ""},
+		{http.MethodDelete, "/api/admin/tokens/" + other.ID, ""},
+	} {
+		if got := bearerCall(f, admin.Secret, tc.method, tc.path, tc.body).Code; got != http.StatusForbidden {
+			t.Errorf("%s %s with an admin token = %d, want 403", tc.method, tc.path, got)
+		}
+	}
+	if got := bearerCall(f, other.Secret, http.MethodGet, "/api/runs?repo=o/web", "").Code; got != http.StatusOK {
+		t.Errorf("the other token was revoked by an admin token: %d", got)
+	}
+	list := tokenCall(f, c, http.MethodGet, "/api/admin/tokens", "")
+	if strings.Contains(list.Body.String(), `"name":"mint"`) {
+		t.Errorf("an admin token minted a service account token: %s", list.Body)
+	}
+}
+
+func TestDeniedTokenUseNamesTheTokenAndNeverLeaksASecret(t *testing.T) {
+	t.Parallel()
+	f, c := tokenViewer(t)
+	tok := createToken(t, f, c, `{"name":"laptop","scopes":["read"]}`)
+	if rec := tokenCall(f, c, http.MethodDelete, "/api/tokens/"+tok.ID, ""); rec.Code != http.StatusOK {
+		t.Fatalf("revoke: %d", rec.Code)
+	}
+	if got := bearerCall(f, tok.Secret, http.MethodGet, "/api/runs?repo=o/web", "").Code; got != http.StatusUnauthorized {
+		t.Fatalf("revoked token: %d", got)
+	}
+	denied := govEntries(f.st, "token.denied")
+	if len(denied) != 1 || denied[0].Target != tok.ID || denied[0].Actor == "anonymous" || !strings.Contains(denied[0].Detail, "reason=revoked") {
+		t.Fatalf("denial does not name the token and its owner: %+v", denied)
+	}
+	stored, _, err := f.srv.tokenSvc.Get(context.Background(), tok.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range f.st.audits {
+		for _, v := range []string{e.Actor, e.Target, e.Detail} {
+			if strings.Contains(v, tok.Secret) || strings.Contains(v, model.TokenPrefix) || strings.Contains(v, stored.Hash) {
+				t.Fatalf("audit entry holds a secret or a hash: %+v", e)
+			}
+		}
+	}
+}
+
+func TestUserIngestTokenDiesWhenTheOwnerLosesAccess(t *testing.T) {
+	t.Parallel()
+	f, c := tokenViewer(t)
+	tok := createToken(t, f, c, `{"name":"ci","scopes":["ingest"]}`)
+	ingest := func() int {
+		return postIngest(f.h, "/api/ingest?repo=o/web&run_id=5&run_attempt=1", tok.Secret, ndjson(`{"job_id":1}`)).Code
+	}
+	if got := ingest(); got >= 400 {
+		t.Fatalf("before the owner lost access: %d", got)
+	}
+	f.setMember(auth.Membership{}, nil)
+	f.now = f.now.Add(10 * time.Minute)
+	if got := ingest(); got != http.StatusUnauthorized {
+		t.Fatalf("after the owner lost every binding: %d", got)
 	}
 }

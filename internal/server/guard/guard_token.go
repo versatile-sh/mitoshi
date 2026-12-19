@@ -2,6 +2,7 @@ package guard
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -20,11 +21,15 @@ func (g *Guard) tokenDenied(r *http.Request, actor, target, detail string) {
 func (g *Guard) authenticateToken(r *http.Request, secret string) (auth.TokenIdentity, bool) {
 	id, err := g.cfg.Tokens.Authenticate(r.Context(), secret)
 	if err != nil {
-		reason := "invalid"
-		if d, ok := err.(*auth.TokenDenied); ok {
+		reason, actor, target := "invalid", "anonymous", ""
+		var d *auth.TokenDenied
+		if errors.As(err, &d) {
 			reason = d.Reason
+			if d.TokenID != "" {
+				actor, target = tokenActor(auth.TokenIdentity{OwnerKind: d.OwnerKind, Owner: d.Owner}), d.TokenID
+			}
 		}
-		g.tokenDenied(r, "anonymous", "", "reason="+reason)
+		g.tokenDenied(r, actor, target, "reason="+reason)
 		return auth.TokenIdentity{}, false
 	}
 	return id, true
@@ -72,6 +77,7 @@ func tokenActor(id auth.TokenIdentity) string {
 }
 
 // IngestAuthorize accepts the shared ingest token, which has no limits, or an API token with the ingest scope, whose identity it returns.
+// A token owned by a person also needs that person's live session, so lost access ends ingest.
 func (g *Guard) IngestAuthorize(r *http.Request) (auth.TokenIdentity, bool) {
 	if g.sharedIngestOK(r) {
 		return auth.TokenIdentity{}, true
@@ -86,6 +92,10 @@ func (g *Guard) IngestAuthorize(r *http.Request) (auth.TokenIdentity, bool) {
 	}
 	if !id.HasScope(model.ScopeIngest) {
 		g.tokenDenied(r, tokenActor(id), "", "reason=scope")
+		return auth.TokenIdentity{}, false
+	}
+	if id.OwnerKind != model.OwnerService && (g.cfg.Sessions == nil || !g.cfg.Sessions.TokenOwnerLive(r.Context(), id)) {
+		g.tokenDenied(r, tokenActor(id), id.ID, "reason=owner_gone")
 		return auth.TokenIdentity{}, false
 	}
 	return id, true

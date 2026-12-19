@@ -76,7 +76,14 @@ func (a *Auth) RevokeLogin(login string) int {
 		a.logger().Warn("sessions not revoked", "err", err.Error())
 	}
 	a.PurgeUser(login)
+	a.loginEnded(login)
 	return len(gone)
+}
+
+func (a *Auth) loginEnded(login string) {
+	if login = strings.ToLower(strings.TrimSpace(login)); login != "" && a.OnLoginEnded != nil {
+		a.OnLoginEnded(login)
+	}
 }
 
 // ActorOf is the audit actor name of a user: sub/login, or whichever of the two is set.

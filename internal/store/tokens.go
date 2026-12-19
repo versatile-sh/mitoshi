@@ -183,6 +183,18 @@ func (b *tokenBook) revoke(id string, at time.Time) (model.APIToken, bool, bool)
 	return cloneToken(t), true, changed
 }
 
+func (b *tokenBook) revokeOf(owner model.TokenOwner, at time.Time) []model.APIToken {
+	var out []model.APIToken
+	for id, t := range b.tokens {
+		if t.OwnerKind == owner.Kind && t.Owner == owner.Name && t.RevokedAt == nil {
+			t.RevokedAt = &at
+			b.tokens[id] = t
+			out = append(out, cloneToken(t))
+		}
+	}
+	return out
+}
+
 func (b *tokenBook) touch(id string, at time.Time, every time.Duration) bool {
 	t, ok := b.tokens[id]
 	if !ok || (t.LastUsedAt != nil && at.Sub(*t.LastUsedAt) < every) {
@@ -273,6 +285,12 @@ func (m *memory) RevokeToken(_ context.Context, id string, at time.Time) (model.
 	defer m.mu.Unlock()
 	t, ok, _ := m.tokenBook().revoke(id, at)
 	return t, ok, nil
+}
+
+func (m *memory) RevokeTokensOf(_ context.Context, owner model.TokenOwner, at time.Time) ([]model.APIToken, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.tokenBook().revokeOf(owner, at), nil
 }
 
 func (m *memory) TouchToken(_ context.Context, id string, at time.Time, every time.Duration) (bool, error) {
@@ -417,6 +435,14 @@ func (f *fileStore) RevokeToken(_ context.Context, id string, at time.Time) (t m
 	return
 }
 
+func (f *fileStore) RevokeTokensOf(_ context.Context, owner model.TokenOwner, at time.Time) (out []model.APIToken, err error) {
+	err = f.mutateTokens(func(b *tokenBook) (bool, error) {
+		out = b.revokeOf(owner, at)
+		return len(out) > 0, nil
+	})
+	return
+}
+
 func (f *fileStore) TouchToken(_ context.Context, id string, at time.Time, every time.Duration) (touched bool, err error) {
 	err = f.mutateTokens(func(b *tokenBook) (bool, error) {
 		touched = b.touch(id, at, every)
@@ -543,6 +569,26 @@ func (p *postgres) RevokeToken(ctx context.Context, id string, at time.Time) (mo
 		return model.APIToken{}, false, nil
 	}
 	return t, err == nil, err
+}
+
+func (p *postgres) RevokeTokensOf(ctx context.Context, owner model.TokenOwner, at time.Time) ([]model.APIToken, error) {
+	var out []model.APIToken
+	err := p.tokenTx(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `UPDATE api_tokens SET revoked_at = $3 WHERE owner_kind = $1 AND owner = $2 AND revoked_at IS NULL RETURNING `+tokenColumns, owner.Kind, owner.Name, at)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			t, err := scanToken(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, t)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 func (p *postgres) TouchToken(ctx context.Context, id string, at time.Time, every time.Duration) (bool, error) {

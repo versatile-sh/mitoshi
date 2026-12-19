@@ -60,10 +60,10 @@ func (t TokenIdentity) AllowsRepo(repo string) bool {
 }
 
 // AllowsRequest reports whether the scopes reach the method and path before any handler runs.
-// Token management is never reachable with a token, so a leaked token cannot mint another; read never writes and never enters /api/admin/.
+// Token and service account management is never reachable with a token, so a leaked token cannot mint another; read never writes and never enters /api/admin/.
 func (t TokenIdentity) AllowsRequest(method, p string) bool {
 	switch {
-	case p == "/api/tokens" || strings.HasPrefix(p, "/api/tokens/"):
+	case tokenManagement(p):
 		return false
 	case t.HasScope(model.ScopeAdmin):
 		return true
@@ -73,8 +73,20 @@ func (t TokenIdentity) AllowsRequest(method, p string) bool {
 	return false
 }
 
+func tokenManagement(p string) bool {
+	return p == "/api/tokens" || strings.HasPrefix(p, "/api/tokens/") ||
+		p == "/api/admin/tokens" || strings.HasPrefix(p, "/api/admin/tokens/") ||
+		p == "/api/admin/service-accounts" || strings.HasPrefix(p, "/api/admin/service-accounts/")
+}
+
 // TokenDenied is the error of a token that could not be verified; Reason is a short stable word for the audit trail.
-type TokenDenied struct{ Reason string }
+// TokenID, OwnerKind and Owner are set when the token row was found, so the audit trail can name it.
+type TokenDenied struct {
+	Reason    string
+	TokenID   string
+	OwnerKind string
+	Owner     string
+}
 
 // Error reports the denial reason.
 func (e *TokenDenied) Error() string { return "api token denied: " + e.Reason }
@@ -129,6 +141,12 @@ func (h *Handlers) tokenSession(ctx context.Context, id TokenIdentity) (*Session
 	}
 	sess.api = &id
 	return sess, true
+}
+
+// TokenOwnerLive reports whether the signed-in person who owns a user token still holds a live session.
+func (h *Handlers) TokenOwnerLive(ctx context.Context, id TokenIdentity) bool {
+	_, ok := h.tokenSession(ctx, id)
+	return ok
 }
 
 func (h *Handlers) liveBySID(ctx context.Context, sid string) (*Session, bool) {

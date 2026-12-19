@@ -187,6 +187,7 @@ func New(deps Deps, opt Options) *Server {
 	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, DenyLimit: denyLimiter, Log: s.log})
 	if s.tokenSvc != nil && opt.Auth != nil {
 		s.tokenH = tokenapi.New(tokenapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Tokens: s.tokenSvc, Log: s.log, Now: s.now})
+		opt.Auth.OnLoginEnded = s.revokeTokensOf
 	}
 	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Metrics: s.metrics, Log: s.log})
 	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store})
@@ -225,6 +226,18 @@ func (s *Server) newTokens() *tokens.Service {
 		return nil
 	}
 	return tokens.New(tokens.Config{Store: store, Now: s.now, DefaultTTL: s.opt.TokenDefaultTTL, MaxTTL: s.opt.TokenMaxTTL})
+}
+
+func (s *Server) revokeTokensOf(login string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	ended, err := s.tokenSvc.RevokeOwnerTokens(ctx, login)
+	if err != nil {
+		s.log.Warn("owner tokens not revoked", "err", err.Error())
+	}
+	for _, t := range ended {
+		s.auditW.Audit(ctx, "system", "token.revoke", t.ID, "name="+t.Name+" owner="+t.OwnerKind+":"+t.Owner+" reason=owner_deprovisioned")
+	}
 }
 
 func (s *Server) newMCP() *mcpapi.Handlers {
