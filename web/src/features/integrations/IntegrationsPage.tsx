@@ -20,6 +20,7 @@ import {
 } from '../../ui'
 import { useIntegrationsQuery } from './api'
 import { RunSources } from './Sources'
+import { WebhookHealth } from './Webhooks'
 import { deliverySummary, type IntegrationsDoc, type McpClient, type Snippet } from './read'
 import { integrationCards, integrationLede, type IntegrationCard } from './summary'
 import './integrations.css'
@@ -204,7 +205,12 @@ const details: Record<IntegrationKey, (doc: IntegrationsDoc) => ReactNode> = {
   clients: (doc) => <Clients clients={doc.mcp.clients} />,
   tools: (doc) => <Tools doc={doc} />,
   github: (doc) => <Github doc={doc} />,
-  sources: (doc) => <RunSources sources={doc.sources} />,
+  sources: (doc) => (
+    <div className="ig-stack">
+      <WebhookHealth />
+      <RunSources sources={doc.sources} />
+    </div>
+  ),
   sinks: (doc) => <Sinks doc={doc} />,
 }
 
