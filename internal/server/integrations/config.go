@@ -3,12 +3,12 @@ package integrations
 
 import (
 	"context"
-	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
@@ -20,13 +20,7 @@ type sourcer interface {
 }
 
 // IdentityView is the credential a source polls with.
-type IdentityView struct {
-	Kind      string     `json:"kind"`
-	Name      string     `json:"name"`
-	Remaining *int       `json:"remaining"`
-	Limit     *int       `json:"limit"`
-	ResetAt   *time.Time `json:"reset_at"`
-}
+type IdentityView = fleet.IdentityView
 
 // Config carries what the integrations handler reads from the server.
 type Config struct {

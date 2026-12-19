@@ -1,4 +1,4 @@
-package server
+package platformrt
 
 import (
 	"context"
@@ -16,8 +16,10 @@ import (
 
 type embedProbe struct{ calls int }
 
-func (e *embedProbe) ID() string            { return "probe" }
+func (e *embedProbe) ID() string { return "probe" }
+
 func (e *embedProbe) Dimensions(string) int { return 2 }
+
 func (e *embedProbe) Embed(_ context.Context, _ string, in []string) ([][]float32, error) {
 	e.calls++
 	out := make([][]float32, len(in))
@@ -30,21 +32,25 @@ func (e *embedProbe) Embed(_ context.Context, _ string, in []string) ([][]float3
 type emptyIndex struct{ ensured int }
 
 func (e *emptyIndex) EnsureIndex(context.Context, retrieval.ModelRef) error { e.ensured++; return nil }
+
 func (e *emptyIndex) PendingChunks(context.Context, string, retrieval.ModelRef, int) ([]retrieval.Chunk, error) {
 	return nil, nil
 }
+
 func (e *emptyIndex) PutEmbeddings(context.Context, string, retrieval.ModelRef, []retrieval.Embedding) error {
 	return nil
 }
+
 func (e *emptyIndex) PurgeStale(context.Context, string, retrieval.ModelRef) (int, error) {
 	return 0, nil
 }
+
 func (e *emptyIndex) Tenants(context.Context, int) ([]string, error) { return []string{"acme"}, nil }
 
-func testRetrievalRuntime(locality provider.Locality) (*retrievalRuntime, *emptyIndex) {
+func testRetrievalRuntime(locality provider.Locality) (*RetrievalRuntime, *emptyIndex) {
 	idx := &emptyIndex{}
 	ref := retrieval.ModelRef{Model: "m1", Dim: 2}
-	rt := &retrievalRuntime{
+	rt := &RetrievalRuntime{
 		queue: queue.NewLocal(queue.Config{}),
 		entry: provider.Entry{ID: "emb", Locality: locality},
 		log:   slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -67,7 +73,7 @@ func TestEmbeddingNeedsTheTenantToOptInAndAnExternalProviderNeedsTheLogExcerptsC
 		t.Fatal("embedding ran before the tenant policy store was ready")
 	}
 	st := policy.NewMemoryStore()
-	external.setPolicy(st)
+	external.SetPolicy(st)
 	if external.allowTenant(ctx, "acme") {
 		t.Fatal("a tenant that never opted in was embedded")
 	}
@@ -76,14 +82,14 @@ func TestEmbeddingNeedsTheTenantToOptInAndAnExternalProviderNeedsTheLogExcerptsC
 		t.Fatal("log text left the network without the log_excerpts class")
 	}
 	st2 := policy.NewMemoryStore()
-	external.setPolicy(st2)
+	external.SetPolicy(st2)
 	put(st2, policy.Setting{Enabled: true, Provider: "emb", Model: "m1", Classes: []policy.Class{policy.ClassLogExcerpts}})
 	if !external.allowTenant(ctx, "acme") {
 		t.Fatal("a tenant that ticked log_excerpts was refused")
 	}
 	private, _ := testRetrievalRuntime(provider.Private)
 	st3 := policy.NewMemoryStore()
-	private.setPolicy(st3)
+	private.SetPolicy(st3)
 	put(st3, policy.Setting{Enabled: true, Provider: "emb", Model: "m1"})
 	if !private.allowTenant(ctx, "acme") {
 		t.Fatal("a private provider needs no class")
@@ -103,7 +109,7 @@ func TestEmbedJobsWaitForThePolicyStoreAndIgnoreAStaleModel(t *testing.T) {
 	if err := rt.handleFanout(context.Background(), raw("m1", 2)); !errors.Is(err, errPolicyNotReady) {
 		t.Fatalf("fan-out err = %v", err)
 	}
-	rt.setPolicy(policy.NewMemoryStore())
+	rt.SetPolicy(policy.NewMemoryStore())
 	if err := rt.handleEmbed(context.Background(), raw("old-model", 9)); err != nil || idx.ensured != 0 {
 		t.Fatalf("a job of a replaced model ran: err=%v ensured=%d", err, idx.ensured)
 	}

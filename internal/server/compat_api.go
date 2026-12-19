@@ -2,19 +2,11 @@ package server
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 )
-
-type apiDiscovery struct{ s *Server }
-
-func (d apiDiscovery) Mode(sess *session) string { return d.s.discoveryMode(sess) }
-
-func (d apiDiscovery) WithDiscovered(r *http.Request, all []string, org string) []string {
-	return d.s.withDiscovered(r, all, org)
-}
 
 type apiSettings struct{ s *Server }
 
@@ -30,7 +22,7 @@ func (s *Server) newAPI() *api.Handlers {
 	cfg := api.Config{
 		G:             s.guard,
 		Live:          s.authH.LiveSession,
-		Discovery:     apiDiscovery{s},
+		Discovery:     &fleet.Resolver{Discover: s.deps.Discover, Live: s.authH.LiveSession, Scope: s.discoverScope.Allowlist, Log: s.log},
 		Settings:      apiSettings{s},
 		Repos:         s.repos,
 		Cache:         s.cache,

@@ -10,7 +10,6 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/server/aiapi"
-	"github.com/versatile-sh/mitoshi/internal/server/integrations"
 	"github.com/versatile-sh/mitoshi/internal/server/mcpapi"
 )
 
@@ -50,15 +49,6 @@ func newMCPRegistry(now func() time.Time) *mcpRegistry {
 func (g *mcpRegistry) put(s mcp.Session) bool { return g.Registry.Put(s) }
 
 func (g *mcpRegistry) list() []mcpapi.ClientView { return g.Registry.List() }
-
-func integrationIdentity(f func(context.Context, string) identityView) func(context.Context, string) integrations.IdentityView {
-	if f == nil {
-		return nil
-	}
-	return func(ctx context.Context, repo string) integrations.IdentityView {
-		return integrations.IdentityView(f(ctx, repo))
-	}
-}
 
 func (s *Server) aiStore() policy.Store { return s.aiH.AIStore() }
 

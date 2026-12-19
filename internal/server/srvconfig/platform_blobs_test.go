@@ -1,4 +1,4 @@
-package server
+package srvconfig
 
 import (
 	"strings"
@@ -20,18 +20,18 @@ func TestPlatformBlobKeysDecodeAndDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 	b := c.Platform.Blobs
-	if !b.enabled() || b.presignTTL() != 90*time.Second || b.proxyMax() != 1<<20 {
-		t.Fatalf("blobs = %+v ttl %v max %d", b, b.presignTTL(), b.proxyMax())
+	if !b.Enabled() || b.PresignTTL() != 90*time.Second || b.ProxyMax() != 1<<20 {
+		t.Fatalf("blobs = %+v ttl %v max %d", b, b.PresignTTL(), b.ProxyMax())
 	}
-	if c.Platform.logMode() != logs.ModeAll {
-		t.Fatalf("log mode = %q", c.Platform.logMode())
+	if c.Platform.LogMode() != logs.ModeAll {
+		t.Fatalf("log mode = %q", c.Platform.LogMode())
 	}
 	def, err := withPlatform(t, pgStore, `{"blobs": {"kind": "file", "file": {"dir": "/var/lib/mitoshi/blobs"}}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if def.Platform.Blobs.presignTTL() != 120*time.Second || def.Platform.Blobs.proxyMax() != defaultProxyMaxBytes || def.Platform.logMode() != logs.ModeFailed {
-		t.Fatalf("defaults: ttl %v max %d mode %q", def.Platform.Blobs.presignTTL(), def.Platform.Blobs.proxyMax(), def.Platform.logMode())
+	if def.Platform.Blobs.PresignTTL() != 120*time.Second || def.Platform.Blobs.ProxyMax() != defaultProxyMaxBytes || def.Platform.LogMode() != logs.ModeFailed {
+		t.Fatalf("defaults: ttl %v max %d mode %q", def.Platform.Blobs.PresignTTL(), def.Platform.Blobs.ProxyMax(), def.Platform.LogMode())
 	}
 }
 
@@ -41,7 +41,7 @@ func TestLogsAreOffWithoutABlobStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Platform.logMode() != logs.ModeOff || c.Platform.Blobs.enabled() {
+	if c.Platform.LogMode() != logs.ModeOff || c.Platform.Blobs.Enabled() {
 		t.Fatalf("an empty platform section enabled something: %+v", c.Platform)
 	}
 }

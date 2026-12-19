@@ -1,27 +1,24 @@
-package server
+package srvconfig
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/platform/blob"
 	"github.com/versatile-sh/mitoshi/internal/platform/blob/file"
 	"github.com/versatile-sh/mitoshi/internal/platform/blob/s3"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 )
 
 const (
-	blobsNone = "none"
-	blobsFile = "file"
-	blobsS3   = "s3"
-
+	blobsNone            = "none"
+	blobsFile            = "file"
+	blobsS3              = "s3"
 	defaultProxyMaxBytes = 8 << 20
 )
-
-var envNamePattern = regexp.MustCompile(`^[A-Z_][A-Z0-9_]*$`)
 
 // BlobsConfig selects where large objects such as raw job logs live: nowhere (none, the default), a directory (file) or an S3-compatible bucket (s3).
 type BlobsConfig struct {
@@ -56,7 +53,8 @@ type LogsConfig struct {
 	Index string `json:"index"`
 }
 
-func (b BlobsConfig) enabled() bool { return b.Kind == blobsFile || b.Kind == blobsS3 }
+// Enabled reports whether a blob store is configured.
+func (b BlobsConfig) Enabled() bool { return b.Kind == blobsFile || b.Kind == blobsS3 }
 
 func (b BlobsConfig) s3Config(getenv func(string) string) s3.Config {
 	c := b.S3
@@ -103,7 +101,7 @@ func (b BlobsConfig) validateS3() error {
 		return fmt.Errorf("config: platform.blobs.%w", err)
 	}
 	for name, v := range map[string]string{"access_key_id_env": c.AccessKeyIDEnv, "secret_access_key_env": c.SecretAccessKeyEnv} {
-		if v != "" && !envNamePattern.MatchString(v) {
+		if v != "" && !core.EnvName.MatchString(v) {
 			return fmt.Errorf("config: platform.blobs.s3.%s must be an environment variable name", name)
 		}
 	}
@@ -132,15 +130,17 @@ func (l LogsConfig) validate(postgres, blobs bool) error {
 	return nil
 }
 
-func (p PlatformConfig) logMode() logs.Mode {
-	if !p.Blobs.enabled() {
+// LogMode resolves the job-log storage mode from the logs and blobs settings.
+func (p PlatformConfig) LogMode() logs.Mode {
+	if !p.Blobs.Enabled() {
 		return logs.ModeOff
 	}
 	mode, _ := logs.ParseMode(p.Logs.Index)
 	return mode
 }
 
-func (b BlobsConfig) open(ctx context.Context, getenv func(string) string) (blob.Store, error) {
+// Open builds the configured blob store, reading secrets through getenv.
+func (b BlobsConfig) Open(ctx context.Context, getenv func(string) string) (blob.Store, error) {
 	switch b.Kind {
 	case blobsFile:
 		return file.New(b.File.Dir)
@@ -150,14 +150,16 @@ func (b BlobsConfig) open(ctx context.Context, getenv func(string) string) (blob
 	return nil, nil
 }
 
-func (b BlobsConfig) presignTTL() time.Duration {
+// PresignTTL is the lifetime of a signed download URL.
+func (b BlobsConfig) PresignTTL() time.Duration {
 	if b.S3.PresignTTLS <= 0 {
 		return s3.DefaultPresignTTL * time.Second
 	}
 	return time.Duration(b.S3.PresignTTLS) * time.Second
 }
 
-func (b BlobsConfig) proxyMax() int64 {
+// ProxyMax is the size above which a download may be redirected to the store.
+func (b BlobsConfig) ProxyMax() int64 {
 	if b.S3.ProxyMaxBytes <= 0 {
 		return defaultProxyMaxBytes
 	}

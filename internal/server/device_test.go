@@ -15,6 +15,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 )
 
 type fakeDeviceGitHub struct {
@@ -374,7 +375,7 @@ func TestDeviceFlowIsOffWhenGitHubIsNotASignInMethod(t *testing.T) {
 	t.Parallel()
 	gh := newFakeDeviceGitHub(t, `{"access_token":"tok-alice"}`)
 	f := newAuthFixture(t)
-	f.auth.IDP = idpAdapter{&IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}}
+	f.auth.IDP = &oidc.IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}
 	f.auth.Device = newDeviceFlow(gh, &clock{t: time.Unix(1700000000, 0)})
 	s := newTestServer(t, newFakeHub(), &fakeStore{}, Options{Mode: core.ModeServer, Auth: f.auth, Repos: []string{"o/r"}})
 	for _, path := range []string{"/auth/device/start", "/auth/device/poll"} {

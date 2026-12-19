@@ -22,6 +22,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -238,10 +239,10 @@ func newSSOFixtureWith(t *testing.T, policyJSON string) *ssoFixture {
 		Key: testKey, ClientID: "cid", ClientSecret: "csecret", PublicURL: ssoPublicURL, WebBase: f.gh.URL,
 		Secure: true, Now: now, StaticLinks: f.policy.Links,
 		NewClient: func(token string) core.RepoReader { return ghClient{f: f, token: token} },
-		IDP: idpAdapter{&IDP{
+		IDP: &oidc.IDP{
 			Issuer: f.idp.URL, ClientID: ssoClientID, ClientSecret: ssoClientSecret, PublicURL: ssoPublicURL,
 			GroupsClaim: "groups", Scopes: []string{"openid", "email", "profile"}, Now: now,
-		}},
+		},
 	}
 	f.store, err = store.Open("memory")
 	if err != nil {

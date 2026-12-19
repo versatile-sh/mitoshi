@@ -19,6 +19,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
+	"github.com/versatile-sh/mitoshi/internal/server/srvconfig"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -582,25 +583,25 @@ func TestDetailHelpersAreDeterministic(t *testing.T) {
 func TestSessionConfigValidation(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
-		cfg SessionConfig
+		cfg srvconfig.SessionConfig
 		ok  bool
 	}{
-		"defaults":         {SessionConfig{}, true},
-		"set":              {SessionConfig{TTLMinutes: 480, IdleMinutes: 30}, true},
-		"idle only":        {SessionConfig{IdleMinutes: 15}, true},
-		"ttl too short":    {SessionConfig{TTLMinutes: 1}, false},
-		"ttl too long":     {SessionConfig{TTLMinutes: maxSessionMinutes + 1}, false},
-		"negative idle":    {SessionConfig{IdleMinutes: -1}, false},
-		"idle beyond ttl":  {SessionConfig{TTLMinutes: 60, IdleMinutes: 61}, false},
-		"idle at the ttl":  {SessionConfig{TTLMinutes: 60, IdleMinutes: 60}, true},
-		"idle beyond cap":  {SessionConfig{IdleMinutes: maxSessionMinutes + 1}, false},
-		"ttl at the floor": {SessionConfig{TTLMinutes: minSessionMinutes}, true},
+		"defaults":         {srvconfig.SessionConfig{}, true},
+		"set":              {srvconfig.SessionConfig{TTLMinutes: 480, IdleMinutes: 30}, true},
+		"idle only":        {srvconfig.SessionConfig{IdleMinutes: 15}, true},
+		"ttl too short":    {srvconfig.SessionConfig{TTLMinutes: 1}, false},
+		"ttl too long":     {srvconfig.SessionConfig{TTLMinutes: srvconfig.MaxSessionMinutes + 1}, false},
+		"negative idle":    {srvconfig.SessionConfig{IdleMinutes: -1}, false},
+		"idle beyond ttl":  {srvconfig.SessionConfig{TTLMinutes: 60, IdleMinutes: 61}, false},
+		"idle at the ttl":  {srvconfig.SessionConfig{TTLMinutes: 60, IdleMinutes: 60}, true},
+		"idle beyond cap":  {srvconfig.SessionConfig{IdleMinutes: srvconfig.MaxSessionMinutes + 1}, false},
+		"ttl at the floor": {srvconfig.SessionConfig{TTLMinutes: srvconfig.MinSessionMinutes}, true},
 	} {
-		if err := tc.cfg.validate(); (err == nil) != tc.ok {
+		if err := tc.cfg.Validate(); (err == nil) != tc.ok {
 			t.Errorf("%s: err = %v", name, err)
 		}
 	}
-	if (SessionConfig{TTLMinutes: 90}).TTL() != 90*time.Minute || (SessionConfig{}).Idle() != 0 {
+	if (srvconfig.SessionConfig{TTLMinutes: 90}).TTL() != 90*time.Minute || (srvconfig.SessionConfig{}).Idle() != 0 {
 		t.Fatal("session durations")
 	}
 }

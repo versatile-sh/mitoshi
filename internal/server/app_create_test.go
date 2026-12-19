@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 )
 
 func testAppPEM(t *testing.T) string {
@@ -147,11 +148,11 @@ func TestAppActionURLForOrganization(t *testing.T) {
 
 func TestIdentityOfFallsBackToToken(t *testing.T) {
 	t.Parallel()
-	id := identityOf(nil, "gh", true, func() int { return 4000 })(context.Background(), "acme/web")
+	id := fleet.IdentityOf(nil, "gh", true, func() int { return 4000 })(context.Background(), "acme/web")
 	if id.Kind != "token" || id.Name != "gh" || id.Remaining == nil || *id.Remaining != 4000 {
 		t.Fatalf("%+v", id)
 	}
-	none := identityOf(nil, "", false, func() int { return -1 })(context.Background(), "acme/web")
+	none := fleet.IdentityOf(nil, "", false, func() int { return -1 })(context.Background(), "acme/web")
 	if none.Kind != "none" {
 		t.Fatalf("%+v", none)
 	}

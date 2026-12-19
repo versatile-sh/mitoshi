@@ -1,4 +1,4 @@
-package server
+package platformrt
 
 import (
 	"context"
@@ -20,8 +20,7 @@ import (
 const (
 	kindEmbedTenant = "retrieval.embed"
 	kindEmbedFanout = "retrieval.fanout"
-
-	maxEmbedRounds = 100000
+	maxEmbedRounds  = 100000
 )
 
 var errPolicyNotReady = errors.New("retrieval: tenant policy is not ready")
@@ -32,7 +31,8 @@ type embedPayload struct {
 	Round int    `json:"round"`
 }
 
-type retrievalRuntime struct {
+// RetrievalRuntime enqueues and runs the embedding jobs of the AI retrieval index.
+type RetrievalRuntime struct {
 	Searcher *retrieval.Searcher
 	indexer  *retrieval.Indexer
 	store    store.RetrievalStore
@@ -42,8 +42,9 @@ type retrievalRuntime struct {
 	log      *slog.Logger
 }
 
-func newRetrievalRuntime(cfg policy.Operator, set *provider.Set, st store.RetrievalStore, q queue.Queue, log *slog.Logger) (*retrievalRuntime, error) {
-	rt := &retrievalRuntime{store: st, queue: q, log: log}
+// NewRetrieval builds the retrieval runtime and registers its queue handlers.
+func NewRetrieval(cfg policy.Operator, set *provider.Set, st store.RetrievalStore, q queue.Queue, log *slog.Logger) (*RetrievalRuntime, error) {
+	rt := &RetrievalRuntime{store: st, queue: q, log: log}
 	rt.Searcher = &retrieval.Searcher{Store: st}
 	emb := cfg.Retrieval.Embeddings
 	if !emb.Enabled {
@@ -69,9 +70,10 @@ func newRetrievalRuntime(cfg policy.Operator, set *provider.Set, st store.Retrie
 	return rt, nil
 }
 
-func (rt *retrievalRuntime) setPolicy(s policy.Store) { rt.policy.Store(&s) }
+// SetPolicy swaps the tenant policy store the jobs consult.
+func (rt *RetrievalRuntime) SetPolicy(s policy.Store) { rt.policy.Store(&s) }
 
-func (rt *retrievalRuntime) allowTenant(ctx context.Context, tenant string) bool {
+func (rt *RetrievalRuntime) allowTenant(ctx context.Context, tenant string) bool {
 	p := rt.policy.Load()
 	if p == nil {
 		return false
@@ -87,12 +89,12 @@ func (rt *retrievalRuntime) allowTenant(ctx context.Context, tenant string) bool
 	return rt.entry.Locality == provider.Private || slices.Contains(set.Classes, policy.ClassLogExcerpts)
 }
 
-func (rt *retrievalRuntime) current(in embedPayload) bool {
+func (rt *RetrievalRuntime) current(in embedPayload) bool {
 	ref := rt.indexer.Ref
 	return in.Model == ref.Model && in.Dim == ref.Dim
 }
 
-func (rt *retrievalRuntime) enqueueTenant(ctx context.Context, tenant string, round int) {
+func (rt *RetrievalRuntime) enqueueTenant(ctx context.Context, tenant string, round int) {
 	if rt == nil || rt.indexer == nil {
 		return
 	}
@@ -110,7 +112,8 @@ func (rt *retrievalRuntime) enqueueTenant(ctx context.Context, tenant string, ro
 	}
 }
 
-func (rt *retrievalRuntime) enqueueFanout(ctx context.Context) {
+// EnqueueFanout schedules one embedding fan-out over every tenant.
+func (rt *RetrievalRuntime) EnqueueFanout(ctx context.Context) {
 	if rt == nil || rt.indexer == nil {
 		return
 	}
@@ -125,7 +128,8 @@ func (rt *retrievalRuntime) enqueueFanout(ctx context.Context) {
 	}
 }
 
-func (rt *retrievalRuntime) afterIngest(repo string) {
+// AfterIngest schedules embedding for the tenant of repo after an ingest.
+func (rt *RetrievalRuntime) AfterIngest(repo string) {
 	if rt == nil || rt.indexer == nil {
 		return
 	}
@@ -138,7 +142,7 @@ func (rt *retrievalRuntime) afterIngest(repo string) {
 	rt.enqueueTenant(ctx, tenant, 0)
 }
 
-func (rt *retrievalRuntime) handleFanout(ctx context.Context, j queue.Job) error {
+func (rt *RetrievalRuntime) handleFanout(ctx context.Context, j queue.Job) error {
 	var in embedPayload
 	if err := json.Unmarshal(j.Payload, &in); err != nil {
 		return queue.Permanent(err)
@@ -159,7 +163,7 @@ func (rt *retrievalRuntime) handleFanout(ctx context.Context, j queue.Job) error
 	return nil
 }
 
-func (rt *retrievalRuntime) handleEmbed(ctx context.Context, j queue.Job) error {
+func (rt *RetrievalRuntime) handleEmbed(ctx context.Context, j queue.Job) error {
 	var in embedPayload
 	if err := json.Unmarshal(j.Payload, &in); err != nil {
 		return queue.Permanent(err)

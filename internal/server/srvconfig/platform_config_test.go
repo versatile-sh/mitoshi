@@ -1,4 +1,4 @@
-package server
+package srvconfig
 
 import (
 	"os"
@@ -25,7 +25,7 @@ func TestPlatformPostgresKeysDecode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	o := c.Platform.Postgres.storeOptions()
+	o := c.Platform.Postgres.StoreOptions()
 	if o.Migrate != pg.Verify || o.DirectDSN != "postgres://owner@db-direct/mitoshi" || o.Pool.MaxConns != 20 ||
 		o.Pool.MinConns != 2 || o.Pool.MaxConnLifetime != 30*time.Minute || o.PartitionsAhead != 9 {
 		t.Fatalf("options = %+v", o)
@@ -107,7 +107,7 @@ func TestPlatformRuntimeKeysDecodeAndDefaultOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rc := off.Platform.runtimeConfig(nil); rc.Queue || rc.Leader || rc.Bus {
+	if rc := off.Platform.RuntimeConfig(nil); rc.Queue || rc.Leader || rc.Bus {
 		t.Fatalf("ports enabled by default: %+v", rc)
 	}
 	on, err := withPlatform(t, "memory", `{"queue": {"enabled": true, "workers": 8, "lease_s": 90, "poll_s": 2, "max_attempts": 7},
@@ -115,7 +115,7 @@ func TestPlatformRuntimeKeysDecodeAndDefaultOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rc := on.Platform.runtimeConfig(nil)
+	rc := on.Platform.RuntimeConfig(nil)
 	if !rc.Queue || !rc.Leader || !rc.Bus || rc.QueueConfig.Workers != 8 || rc.QueueConfig.Lease != 90*time.Second ||
 		rc.QueueConfig.Poll != 2*time.Second || rc.QueueConfig.MaxAttempts != 7 || rc.LeaderRetry != 3*time.Second {
 		t.Fatalf("runtime config = %+v", rc)

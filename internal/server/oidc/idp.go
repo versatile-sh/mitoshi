@@ -1,4 +1,4 @@
-package server
+package oidc
 
 import (
 	"context"
@@ -22,12 +22,15 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 )
 
 const (
 	idpMaxAge       = 12 * time.Hour
 	idpDiscoveryTTL = time.Hour
-	maxGroups       = 500
+	// MaxGroups caps the groups kept from an ID token.
+	MaxGroups       = 500
 	maxClaimLen     = 256
 	maxStringClaims = 64
 )
@@ -62,13 +65,7 @@ type idpDiscovery struct {
 }
 
 // Identity is the verified result of an IDP sign-in.
-type Identity struct {
-	Subject  string
-	Email    string
-	Groups   []string
-	Claims   map[string]string
-	AuthTime time.Time
-}
+type Identity = auth.Identity
 
 func (p *IDP) now() time.Time {
 	if p.Now != nil {
@@ -145,7 +142,7 @@ func (p *IDP) AuthorizeURL(ctx context.Context, state, nonce, verifier string) (
 	q.Set("scope", strings.Join(p.Scopes, " "))
 	q.Set("state", state)
 	q.Set("nonce", nonce)
-	q.Set("code_challenge", pkceChallenge(verifier))
+	q.Set("code_challenge", auth.PKCEChallenge(verifier))
 	q.Set("code_challenge_method", "S256")
 	q.Set("max_age", fmt.Sprint(int(idpMaxAge.Seconds())))
 	sep := "?"
@@ -317,7 +314,7 @@ func (p *IDP) groups(raw map[string]json.RawMessage) []string {
 	}
 	out := make([]string, 0, len(list))
 	for _, g := range list {
-		if g != "" && len(g) <= maxClaimLen && len(out) < maxGroups {
+		if g != "" && len(g) <= maxClaimLen && len(out) < MaxGroups {
 			out = append(out, g)
 		}
 	}
@@ -336,7 +333,7 @@ func (p *IDP) key(ctx context.Context, kid string) (crypto.PublicKey, error) {
 	if k, ok := p.keys[kid]; ok && fresh {
 		return k, nil
 	}
-	if fresh && now.Sub(p.tried) < jwksMinRefetch {
+	if fresh && now.Sub(p.tried) < JWKSMinRefetch {
 		return nil, errIDToken
 	}
 	p.tried = now

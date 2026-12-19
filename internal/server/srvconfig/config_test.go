@@ -1,8 +1,10 @@
-package server
+package srvconfig
 
 import (
 	"strings"
 	"testing"
+
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
 
 const validConfig = `{
@@ -117,7 +119,7 @@ func TestWebBase(t *testing.T) {
 		"https://ghe.example.com/api/v3/": "https://ghe.example.com",
 	}
 	for in, want := range tests {
-		if got := webBase(in); got != want {
+		if got := WebBase(in); got != want {
 			t.Errorf("webBase(%q) = %q, want %q", in, got, want)
 		}
 	}
@@ -125,7 +127,30 @@ func TestWebBase(t *testing.T) {
 
 func TestHostAllowed(t *testing.T) {
 	t.Parallel()
-	if !hostAllowed("localhost:1", "1") || hostAllowed("0.0.0.0:1", "1") || hostAllowed("[fe80::1]:1", "1") {
+	if !httpx.HostAllowed("localhost:1", "1") || httpx.HostAllowed("0.0.0.0:1", "1") || httpx.HostAllowed("[fe80::1]:1", "1") {
 		t.Fatal("host allowlist wrong")
+	}
+}
+
+func TestParseConfigDiscover(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig(strings.NewReader(validConfig))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.Discover.On() || c.Discover.Budget() != defaultAPIBudget {
+		t.Fatalf("defaults = %+v", c.Discover)
+	}
+	off := strings.Replace(validConfig, `"session_key_env"`, `"discover": {"enabled": false, "orgs": ["acme"], "max_repos": 50, "api_budget": 0}, "session_key_env"`, 1)
+	c, err = ParseConfig(strings.NewReader(off))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Discover.On() || c.Discover.MaxRepos != 50 || c.Discover.Budget() != 0 {
+		t.Fatalf("explicit = %+v", c.Discover)
+	}
+	bad := strings.Replace(validConfig, `"session_key_env"`, `"discover": {"max_repos": 9999}, "session_key_env"`, 1)
+	if _, err := ParseConfig(strings.NewReader(bad)); err == nil {
+		t.Fatal("max_repos above the follow cap accepted")
 	}
 }

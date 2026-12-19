@@ -1,4 +1,4 @@
-package server
+package oidc
 
 import (
 	"context"
@@ -16,14 +16,18 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
 )
 
 const (
-	oidcSkew         = 60 * time.Second
-	jwksTTL          = time.Hour
-	jwksMinRefetch   = 10 * time.Second
-	defaultIssuer    = "https://token.actions.githubusercontent.com"
-	defaultAudience  = "mitoshi"
+	oidcSkew       = 60 * time.Second
+	jwksTTL        = time.Hour
+	JWKSMinRefetch = 10 * time.Second
+	// DefaultIssuer is the GitHub Actions OIDC issuer.
+	DefaultIssuer = "https://token.actions.githubusercontent.com"
+	// DefaultAudience is the audience the server expects in run tokens.
+	DefaultAudience  = "mitoshi"
 	maxJWKSBodyBytes = 1 << 20
 )
 
@@ -35,6 +39,12 @@ type Claims struct {
 	runID      int64
 	runAttempt int
 }
+
+// RunID is the workflow run the token was issued for.
+func (c Claims) RunID() int64 { return c.runID }
+
+// RunAttempt is the attempt of that run.
+func (c Claims) RunAttempt() int { return c.runAttempt }
 
 // OIDCVerifier validates GitHub Actions OIDC JWTs against the issuer JWKS.
 type OIDCVerifier struct {
@@ -141,6 +151,12 @@ func (v *OIDCVerifier) Verify(ctx context.Context, token string) (Claims, error)
 	return Claims{Repository: c.Repository, runID: id, runAttempt: attempt}, nil
 }
 
+// VerifyRun verifies token and returns the run it was issued for, satisfying the intake run verifier.
+func (v *OIDCVerifier) VerifyRun(ctx context.Context, token string) (intake.Run, error) {
+	c, err := v.Verify(ctx, token)
+	return intake.Run{Repository: c.Repository, ID: c.runID, Attempt: c.runAttempt}, err
+}
+
 func (v *OIDCVerifier) key(ctx context.Context, kid string) (*rsa.PublicKey, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
@@ -149,7 +165,7 @@ func (v *OIDCVerifier) key(ctx context.Context, kid string) (*rsa.PublicKey, err
 	if k, ok := v.keys[kid]; ok && fresh {
 		return k, nil
 	}
-	if fresh && now.Sub(v.tried) < jwksMinRefetch {
+	if fresh && now.Sub(v.tried) < JWKSMinRefetch {
 		return nil, errToken
 	}
 	v.tried = now

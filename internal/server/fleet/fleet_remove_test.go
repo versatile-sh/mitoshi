@@ -1,10 +1,10 @@
-package server
+package fleet
 
 import "testing"
 
 func TestFleetRemoveFreesSlot(t *testing.T) {
 	t.Parallel()
-	f := newFleet(newFakeHub(), nil, func(repo string) pollerHub {
+	f := New(newFakeHub(), nil, func(repo string) PollerHub {
 		return &fakePoller{fakeHub: newFakeHub(), repo: repo, ran: make(chan struct{})}
 	})
 	if !f.Add("local/a") || f.Add("local/a") {

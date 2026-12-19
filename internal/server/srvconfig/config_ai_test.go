@@ -1,4 +1,4 @@
-package server
+package srvconfig
 
 import (
 	"bytes"
@@ -86,5 +86,23 @@ func TestBuildProvidersNamesMissingKeyVariableOnly(t *testing.T) {
 	}
 	if _, ok := set.Embedder("local"); !ok {
 		t.Fatal("openai_compat provider must embed")
+	}
+}
+
+func TestServerConfigAIBlockIsStrict(t *testing.T) {
+	t.Parallel()
+	base := strings.Replace(validConfig, `"session_key_env"`, `"ai": %s, "session_key_env"`, 1)
+	for name, ai := range map[string]string{
+		"unknown field": `{"enabled":false,"mystery":1}`,
+		"disabled+set":  `{"enabled":false,"default":"x"}`,
+		"no providers":  `{"enabled":true}`,
+		"tenant fields": `{"enabled":true,"providers":[],"classes":["findings"]}`,
+	} {
+		if _, err := ParseConfig(strings.NewReader(strings.Replace(base, "%s", ai, 1))); err == nil {
+			t.Errorf("%s: want error", name)
+		}
+	}
+	if _, err := ParseConfig(strings.NewReader(strings.Replace(base, "%s", `{"enabled":false}`, 1))); err != nil {
+		t.Fatalf("disabled block: %v", err)
 	}
 }
