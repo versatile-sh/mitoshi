@@ -7,13 +7,13 @@ import { href, replaceHash } from '../../app/route'
 import { duration } from '../../lib/format'
 import { isFailedConclusion } from '../../model/conclusion'
 import { useNow } from '../../lib/now'
-import { Cell, isModalOpen, LinkButton, Note, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
+import { capped, Cell, isModalOpen, LinkButton, Note, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { JobLogs } from '../joblog/JobLogs'
 import { JobSection } from '../joblog/JobSection'
 import { drift, isFailed, jobs, pickJob } from './derive'
-import { InsightBrief, Insights, topInsights } from './Insights'
+import { InsightBrief, Insights, rankInsights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
 import { RunHead } from './RunHead'
@@ -38,8 +38,6 @@ import { GuidedEmpty, routeAction } from '../onboarding/empty'
 const go = (next: RunRoute): void => navigate(href(next))
 
 const BASE = 'run'
-const TOP = 8
-
 export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const key = { repo: route.repo, id: route.id, attempt: route.attempt }
   const { data: view, isLoading, isError } = useRunQuery(key)
@@ -84,7 +82,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const failedRun = isFailedConclusion(view.run.conclusion) || all.some(isFailed)
   const tab = resolveTab(route, sets.length > 0)
   const job = pickJob(view, route.job)
-  const top = topInsights(view, TOP)
+  const { rows: top, hidden } = capped(rankInsights(view))
 
   const onTab = (t: RunTab) => go(withTab(route, t, job?.id))
   const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
@@ -174,6 +172,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
               <Cell
                 id="failure-log"
                 span="full"
+                size="flow"
+                reason="The log viewer is the content of its tab and scrolls inside its own box, which is tied to the screen height."
                 title={`${logJob.name} log`}
                 meta={logJob.duration_s ? duration(logJob.duration_s) : undefined}
                 info="The raw log of the failed job. Pick a failure on the left to jump to its line."
@@ -215,21 +215,20 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                   drift={d}
                   selected={job?.id ?? null}
                   onSelect={openJob}
-                  body="list"
+                  compact
                 />
                 {top.length ? (
                   <Cell
                     id="top-insights"
                     span="full"
+                    size="s"
                     body="list"
                     title="Top insights"
                     meta={`${top.length} of ${findings.length}`}
                     info="The findings that matter most, worst first. Each row names what to fix and the time it could save; hover it for what happened, and open it for where the run is now, where it could be, and what to do."
-                    actions={
-                      findings.length > top.length ? (
-                        <LinkButton href={href(withTab(route, 'insights'))}>All {findings.length}</LinkButton>
-                      ) : undefined
-                    }
+                    {...(hidden > 0
+                      ? { seeAll: { to: href(withTab(route, 'insights')), label: `All ${findings.length}` } }
+                      : {})}
                     menu={{ data: top }}
                   >
                     <InsightBrief list={top} to={href(withTab(route, 'insights'))} />

@@ -76,9 +76,9 @@ export const allowlist: Allow[] = [
   {
     file: 'src/features/run/run.css',
     rule: 'viewport-unit',
-    selector: '.page.run-page',
+    selector: '.pane-jobs .log-scroll, .pane-failures .log-scroll',
     reason:
-      'The run page defines one log height from the screen height; the log viewer and the failure list of the Jobs and Failures tabs both end at it.',
+      'The log viewer is the content of its tab: its scroller is tied to the screen height so the toolbar and the first lines stay in view.',
   },
   {
     file: 'src/features/run/run.css',

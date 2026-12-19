@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { runHref } from '../../app/route'
 import { plural, usd } from '../../lib/format'
 import type { Finding, RunRef, RunView, Severity } from '../../model/types'
-import { Badge, Button, Note, RouteLink, Row, SeverityBadge, Tip, Tooltip } from '../../ui'
+import { Badge, Button, capped, Note, RouteLink, Row, SeverityBadge, Tip, Tooltip } from '../../ui'
 import { costOf, fixOf, happenedOf, matterOf } from '../insights/explain'
 import { ConfidenceBadge, FixBlock } from '../insights/parts'
 import {
@@ -154,8 +154,7 @@ export const InsightCard = ({
   )
 }
 
-export const topInsights = (view: RunView, n: number): Finding[] =>
-  (view.analysis.findings ?? []).toSorted(byImpact).slice(0, n)
+export const rankInsights = (view: RunView): Finding[] => (view.analysis.findings ?? []).toSorted(byImpact)
 
 export const InsightList = ({
   list,
@@ -211,12 +210,6 @@ const GROUPS: { title: string; hint: string; of: Severity[] }[] = [
 
 export const GROUP_CAP = 3
 
-/** The first `cap` findings of a group, or all of them once the reader asks; `rest` is how many stay behind the button. */
-export const capped = <T,>(list: T[], open: boolean, cap = GROUP_CAP): { shown: T[]; rest: number } => ({
-  shown: open ? list : list.slice(0, cap),
-  rest: Math.max(0, list.length - cap),
-})
-
 const InsightGroup = ({
   title,
   hint,
@@ -231,14 +224,15 @@ const InsightGroup = ({
   run: RunRef
 }) => {
   const [open, setOpen] = useState(false)
-  const { shown, rest } = capped(part, open)
+  const { rows, hidden } = capped(part, GROUP_CAP)
+  const shown = open ? part : rows
   return (
     <Row title={title} count={part.length} hint={hint}>
       <InsightList list={shown} onOpenJob={onOpenJob} run={run} />
-      {rest > 0 ? (
+      {hidden > 0 ? (
         <div className="insight-more">
           <Button aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {open ? 'Show fewer' : `Show ${rest} more`}
+            {open ? 'Show fewer' : `Show ${hidden} more`}
           </Button>
         </div>
       ) : null}

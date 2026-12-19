@@ -98,6 +98,8 @@ export const JobPanel = ({
     <Cell
       id="job"
       span="full"
+      size="flow"
+      reason="The steps and the footprint of one job are the content of its tab; the steps table and the chart are each capped inside the panel."
       title={job.name}
       meta={[`in ${view.run.workflow}`, ...where].join(' · ')}
       info="The steps of this job in order. Time is how long a step took, Share is its part of the job, and vs history compares it with the same step in earlier runs. Hover a step name to read the full command."

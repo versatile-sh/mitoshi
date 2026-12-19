@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { approx, byImpact, compareOf, detailsOf, labelOf, plainTitle, savingOf, savingShort } from './insight'
 import { finding } from './testViews'
-import { capped } from './Insights'
 
 describe('plainTitle', () => {
   it('names the platform of an unbalanced shard set', () => {
@@ -91,18 +90,5 @@ describe('byImpact', () => {
     const b = finding({ id: 'b', severity: 'high', savings: { seconds: 10, usd: null } })
     const c = finding({ id: 'c', severity: 'medium', savings: { seconds: 20, usd: null } })
     expect([a, c, b].toSorted(byImpact).map((f) => f.id)).toEqual(['b', 'a', 'c'])
-  })
-})
-
-describe('capped', () => {
-  const list = [1, 2, 3, 4, 5]
-  it('keeps the first three and counts the rest', () => {
-    expect(capped(list, false)).toEqual({ shown: [1, 2, 3], rest: 2 })
-  })
-  it('shows everything once opened and still counts the rest for the button', () => {
-    expect(capped(list, true)).toEqual({ shown: list, rest: 2 })
-  })
-  it('has no button for a short list', () => {
-    expect(capped([1, 2], false)).toEqual({ shown: [1, 2], rest: 0 })
   })
 })
