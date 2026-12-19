@@ -34,7 +34,7 @@ func TestMCPHTTPListsTheReadTools(t *testing.T) {
 	for _, raw := range rpcResult(t, rec)["result"].(map[string]any)["tools"].([]any) {
 		names[raw.(map[string]any)["name"].(string)] = true
 	}
-	if len(names) != 12 {
+	if len(names) != 15 {
 		t.Fatalf("tools = %v", names)
 	}
 	for name := range newToolCalls {
