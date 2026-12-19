@@ -120,15 +120,15 @@
   grid-template-columns: repeat(var(--seg-count), var(--seg-w));
   flex: none;
   block-size: var(--control-height);
-  padding: 2px;
+  padding: var(--space-0);
   border: 1px solid var(--line);
   border-radius: var(--radius-key);
   background: var(--sunken);
 }
 .segmented-thumb {
   position: absolute;
-  inset-block: 2px;
-  inset-inline-start: 2px;
+  inset-block: var(--space-0);
+  inset-inline-start: var(--space-0);
   inline-size: var(--seg-w);
   border-radius: calc(var(--radius-key) - 2px);
   background: var(--raised);
@@ -172,7 +172,7 @@
   position: fixed;
   z-index: var(--z-tooltip);
   display: grid;
-  gap: 2px;
+  gap: var(--space-0);
   inline-size: max-content;
   max-inline-size: 18rem;
   padding: var(--space-2) var(--space-3);
@@ -234,8 +234,9 @@
 }
 .cell-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
   min-block-size: 2.5rem;
   padding: var(--space-1) var(--pad-card);
   border-block-end: 1px solid var(--line);
@@ -260,10 +261,21 @@
 }
 .cell-actions {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
   align-items: center;
   gap: var(--space-2);
+  min-inline-size: 0;
+  max-inline-size: 100%;
   margin-inline-start: auto;
+}
+.cell-actions > .segmented {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cell-actions > .segmented::-webkit-scrollbar {
+  display: none;
 }
 .cell-body {
   flex: 1;
@@ -380,6 +392,10 @@
 }
 .cell-scroll > .cell-body {
   overflow: auto;
+  scrollbar-gutter: stable both-edges;
+}
+.cell-scroll > .cell-head {
+  padding-inline: calc(var(--pad-card) + var(--scrollbar, 0px));
 }
 .cell.is-linked {
   border-color: var(--accent-line);
@@ -430,17 +446,22 @@
 }
 .tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--space-1);
-  border-block-end: 1px solid var(--line);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 var(--line);
+}
+.tabs::-webkit-scrollbar {
+  display: none;
 }
 .tab {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: var(--space-2);
   block-size: var(--control-height);
-  margin-block-end: -1px;
-  padding-inline: var(--space-2);
+  padding-inline: var(--space-3);
   border: 0;
   border-block-end: 2px solid transparent;
   border-radius: var(--radius-key) var(--radius-key) 0 0;
@@ -501,8 +522,8 @@
 }
 .switch-thumb {
   position: absolute;
-  inset-block-start: 2px;
-  inset-inline-start: 2px;
+  inset-block-start: var(--space-0);
+  inset-inline-start: var(--space-0);
   inline-size: 0.75rem;
   block-size: 0.75rem;
   border-radius: var(--radius-round);
@@ -676,7 +697,7 @@
 .stat-delta {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0);
   font-size: var(--text-meta);
   font-weight: 600;
   letter-spacing: 0;
@@ -743,7 +764,7 @@
   color: var(--accent);
 }
 .pill-switch {
-  --pill-pad: 2px;
+  --pill-pad: var(--space-0);
   position: relative;
   display: inline-grid;
   grid-template-columns: repeat(var(--pill-count), 1fr);
