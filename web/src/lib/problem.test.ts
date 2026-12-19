@@ -21,7 +21,12 @@ describe('toProblem', () => {
       status: 429,
       requestId: 'req_1',
       retryAfterS: 30,
+      pausedUntil: null,
     })
+  })
+  it('reads the resume time of a rate limit', () => {
+    const p = toProblem({ status: 429, data: { code: 'rate_limited', title: 'Too Many Requests', paused_until: '2026-12-19T22:30:00Z' } })
+    expect(p.pausedUntil?.toISOString()).toBe('2026-12-19T22:30:00.000Z')
   })
   it('explains a network failure', () => {
     expect(toProblem({ status: 'FETCH_ERROR', error: 'x' }).code).toBe('upstream_unavailable')

@@ -228,8 +228,8 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 	}
 	defer func() { <-c.sem }()
 	if g := c.budget(); g != nil {
-		if p := g.Pace(); p.Paused {
-			return nil, &RateLimitError{Reset: p.Until}
+		if until, ok := g.Exhaustion(); ok {
+			return nil, &RateLimitError{Reset: until}
 		}
 	}
 	var rd io.Reader
@@ -272,13 +272,14 @@ func (c *Client) observe(resp *http.Response) {
 		limit, _ := strconv.Atoi(resp.Header.Get("X-RateLimit-Limit"))
 		remaining, err := strconv.Atoi(resp.Header.Get("X-RateLimit-Remaining"))
 		reset, _ := strconv.ParseInt(resp.Header.Get("X-RateLimit-Reset"), 10, 64)
-		if err == nil {
-			var at time.Time
-			if reset > 0 {
-				at = time.Unix(reset, 0)
-			}
-			c.governor.Observe(limit, remaining, at)
+		var at time.Time
+		if reset > 0 {
+			at = time.Unix(reset, 0)
 		}
+		if err != nil {
+			remaining = -1
+		}
+		c.governor.Observe(limit, remaining, at, resp.StatusCode != http.StatusNotModified)
 	}
 	if v := resp.Header.Get("X-RateLimit-Remaining"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {

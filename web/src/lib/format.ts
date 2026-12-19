@@ -128,3 +128,7 @@ export const dateTime = (ms: number): string => {
     ...(zone === 'local' ? {} : { timeZone: zone }),
   })
 }
+
+/** A time as HH:MM in the local time zone. */
+export const hhmm = (at: Date): string =>
+  at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })

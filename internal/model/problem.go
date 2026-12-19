@@ -28,6 +28,7 @@ type Problem struct {
 	Instance    string `json:"instance"`
 	RequestID   string `json:"request_id"`
 	RetryAfterS int    `json:"retry_after_s,omitempty"`
+	PausedUntil string `json:"paused_until,omitempty"`
 }
 
 // ProblemCodeFor maps an HTTP status to its problem code.
