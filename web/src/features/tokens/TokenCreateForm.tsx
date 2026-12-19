@@ -25,7 +25,7 @@ export const TokenCreateForm = ({
   }
   return (
     <form
-      className="tk-form"
+      className="tk-form fill-grid"
       onSubmit={(e) => {
         e.preventDefault()
         submit()
