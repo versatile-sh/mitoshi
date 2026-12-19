@@ -32,14 +32,6 @@
   align-items: center;
   gap: var(--space-2);
 }
-@container dt (max-width: 52rem) {
-  .runs-table .run-jobs {
-    grid-template-columns: auto;
-  }
-  .runs-table .run-jobs .meter {
-    display: none;
-  }
-}
 .trend {
   display: grid;
   gap: var(--space-4);
