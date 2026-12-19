@@ -31,6 +31,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/server/stream"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -116,6 +117,7 @@ type Server struct {
 	accessH     *accessapi.Handlers
 	govH        *governance.Handlers
 	api         *api.Handlers
+	streamH     *stream.Handlers
 	draining    atomic.Bool
 
 	discoverScope allowlist
@@ -176,6 +178,7 @@ func New(deps Deps, opt Options) *Server {
 	}
 	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: s.limiter, Metrics: s.metrics, Deliveries: s.deliveries, Cache: s.cache, Log: s.log, Now: s.now})
 	s.api = s.newAPI()
+	s.streamH = stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: deps.Hub, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: opt.Auth != nil, MaxStreams: opt.MaxStreams, PingEvery: opt.PingEvery})
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
 		deps.Export.SetInFlight(func() []export.InFlight { return s.api.InFlight() })
@@ -236,7 +239,7 @@ func (s *Server) Handler() http.Handler {
 func (s *Server) routes(mux httpx.Router) {
 	s.api.Mount(mux)
 	mux.HandleFunc("GET /api/retention", s.settingsH.Retention)
-	mux.HandleFunc("GET /api/stream", s.handleStream)
+	s.streamH.Mount(mux)
 	s.intakeH.Mount(mux)
 	s.settingsH.Mount(mux)
 	mux.HandleFunc("GET /api/integrations", s.handleIntegrations)

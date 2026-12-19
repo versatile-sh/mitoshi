@@ -1,19 +1,82 @@
-package server
+// Package stream serves the live server-sent events feed of runs and run views.
+package stream
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
-func (s *Server) snapshot(ctx context.Context, repo string, id int64, attempt int) (model.Event, error) {
+// Authorizer admits a caller to read a repository, writing the problem response when it refuses.
+type Authorizer interface {
+	Authorize(w http.ResponseWriter, r *http.Request, repo string, actions ...rbac.Action) bool
+}
+
+// Config carries what the stream handler reads from the server.
+type Config struct {
+	G          *guard.Guard
+	Authz      Authorizer
+	Hub        core.Hub
+	Metrics    *obs.Metrics
+	Log        *slog.Logger
+	Now        func() time.Time
+	AuthOn     bool
+	MaxStreams int
+	PingEvery  time.Duration
+}
+
+type deps struct {
+	Hub core.Hub
+}
+
+type opt struct {
+	AuthOn     bool
+	MaxStreams int
+	PingEvery  time.Duration
+}
+
+// Handlers serve GET /api/stream.
+type Handlers struct {
+	G       *guard.Guard
+	authz   Authorizer
+	deps    deps
+	opt     opt
+	metrics *obs.Metrics
+	log     *slog.Logger
+	now     func() time.Time
+}
+
+// New builds the stream handlers.
+func New(c Config) *Handlers {
+	return &Handlers{
+		G:       c.G,
+		authz:   c.Authz,
+		deps:    deps{Hub: c.Hub},
+		opt:     opt{AuthOn: c.AuthOn, MaxStreams: c.MaxStreams, PingEvery: c.PingEvery},
+		metrics: c.Metrics,
+		log:     c.Log,
+		now:     c.Now,
+	}
+}
+
+// Mount registers the stream route.
+func (s *Handlers) Mount(r httpx.Router) {
+	r.HandleFunc("GET /api/stream", s.Stream)
+}
+
+func (s *Handlers) snapshot(ctx context.Context, repo string, id int64, attempt int) (model.Event, error) {
 	now := s.now()
 	if id == 0 {
 		return model.Event{T: now, Type: model.EventRuns, Data: nonNilRuns(s.deps.Hub.Runs(repo))}, nil
@@ -47,10 +110,11 @@ func writeEvent(w http.ResponseWriter, ev model.Event) error {
 	return err
 }
 
-func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
+// Stream serves one SSE subscription to the run list or a single run view.
+func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	repo := q.Get("repo")
-	if !s.api.Authorize(w, r, repo, ActionReadRuns, ActionReadSamples, ActionReadAnalysis) {
+	if !s.authz.Authorize(w, r, repo, rbac.ActionReadRuns, rbac.ActionReadSamples, rbac.ActionReadAnalysis) {
 		return
 	}
 	var id int64
@@ -111,10 +175,10 @@ func (s *Server) handleStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (s *Server) streamRevoked(r *http.Request, repo string) bool {
-	if s.opt.Auth == nil {
+func (s *Handlers) streamRevoked(r *http.Request, repo string) bool {
+	if !s.opt.AuthOn {
 		return false
 	}
-	code, _ := s.checkWith(r, repo, false, ActionReadRuns, ActionReadSamples, ActionReadAnalysis)
+	code, _ := s.G.CheckWith(r, repo, false, rbac.ActionReadRuns, rbac.ActionReadSamples, rbac.ActionReadAnalysis)
 	return code != 0
 }
