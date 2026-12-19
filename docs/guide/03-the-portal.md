@@ -73,7 +73,7 @@ A finding states what happened and what it is compared with. Examples: the slowe
 
 ### Trends
 
-Trends is a tab of an open repository. The tiles above it show runs, failure rate, median duration, queue time and cost, then the default branch, time to green and runs in flight. A switch in the header compares them with the previous period. A bar below the tiles switches between four views:
+Trends is a tab of an open repository. The tiles above it show runs, failure rate, median duration, queue time and cost, then the default branch, time to green and runs in flight. A switch in the header compares them with the previous period. A bar below the tiles switches between five views:
 
 | View | What it shows |
 |---|---|
@@ -81,8 +81,9 @@ Trends is a tab of an open repository. The tiles above it show runs, failure rat
 | **Workflows** | The slowest workflows by median duration, with p95 and the move between the older and newer half of their runs |
 | **Health** | **Default-branch health**: the success rate of finished default-branch runs, whether the branch is green or red now and since when, the red spells and the time to green. **Flaky runs**: flake rate, pull requests hit, rerun minutes and the workflows that flake most. **Waste and queue**: cancelled runs and their minutes, skipped runs (they bill nothing), rerun minutes and what is queued or running now |
 | **Jobs** | The slowest jobs (p50, p95, queue p50, failure rate, billed minutes) and the runners (jobs, runner time, billed minutes, cost, queue p50), with a line saying how many of the newest completed runs were analysed |
+| **Queue** | **Queue wait**: per runner label (GitHub-hosted, larger, self-hosted, ARC scale set) the jobs, the p50 and p95 wait for a runner and the p50 and p95 run time, with the repository's own p50 and p95 in the header. **Runner saturation**: peak running jobs and peak jobs waiting per interval of the range, one line per label, busiest first (up to 8). Runners online are not shown: the server does not read the runner inventory |
 
-Every panel states how many runs it counted. The poller keeps only the newest runs of each repository, so a figure derived from the runs list covers at most that many; a panel with too few runs says so instead of showing a zero. The jobs and runners come from `GET /api/stats` ([API](11-api.md)), which scans a bounded number of the newest completed runs; it narrows by workflow and branch type but not by branch, event or actor, and the page says when a filter is left out.
+Every panel states how many runs it counted. The poller keeps only the newest runs of each repository, so a figure derived from the runs list covers at most that many; a panel with too few runs says so instead of showing a zero. The jobs and runners come from `GET /api/stats` and the queue view from `GET /api/queue` ([API](11-api.md)), which scans a bounded number of the newest completed runs; it narrows by workflow and branch type but not by branch, event or actor, and the page says when a filter is left out.
 
 **The comparison.** The previous period is the window of the same length that ends where the selected one starts. Tiles then carry an arrow and a signed percentage (a lower failure rate, duration, queue time or cost reads as better; the run count is neutral). The comparison is shown only when both periods hold at least 5 finished runs and the server's history reaches back past the start of the previous period; otherwise a line under the tiles says why it is off. It is not offered with the sample data of the demo.
 
