@@ -3,6 +3,7 @@ import { Badge } from './Badge'
 import { Icon } from './Icon'
 import { RouteLink } from './RouteLink'
 import { Tip } from './Tip'
+import { Tooltip } from './Tooltip'
 
 export type SeeAll = { to: string; label: string }
 
@@ -32,13 +33,20 @@ export const PanelHead = ({
   const Title = 'h2'
   return (
     <header className={variant === 'stat' ? 'stat-head' : 'cell-head'}>
-      <Title
-        className={variant === 'stat' ? 'stat-title' : 'cell-title'}
-        id={id ? `${id}-title` : undefined}
-        title={title}
-      >
-        {title}
-      </Title>
+      <Tooltip title={title}>
+        {({ onPointerEnter, onPointerLeave }) => (
+          <Title
+            className={variant === 'stat' ? 'stat-title' : 'cell-title'}
+            id={id ? `${id}-title` : undefined}
+            onPointerEnter={(e) => {
+              if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth) onPointerEnter(e)
+            }}
+            onPointerLeave={onPointerLeave}
+          >
+            {title}
+          </Title>
+        )}
+      </Tooltip>
       {info ? (
         <Tip tip={info} placement="below" align="start">
           <Icon name="info" size={14} label={`About ${title}`} />
