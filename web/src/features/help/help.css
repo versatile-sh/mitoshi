@@ -183,6 +183,10 @@ h6.md-h {
 
 .tour-ring {
   position: fixed;
+  top: var(--tour-top);
+  left: var(--tour-left);
+  inline-size: var(--tour-width);
+  block-size: var(--tour-height);
   z-index: var(--z-popover);
   border-radius: var(--radius-key);
   outline: 2px solid var(--accent-line);
@@ -190,6 +194,9 @@ h6.md-h {
 }
 .tour-pop {
   position: fixed;
+  top: var(--tour-top, auto);
+  bottom: var(--tour-bottom, auto);
+  left: var(--tour-left, auto);
   z-index: var(--z-tooltip);
   display: grid;
   gap: var(--space-2);

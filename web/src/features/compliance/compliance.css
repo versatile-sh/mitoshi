@@ -7,8 +7,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .cp-list li {
+  display: flex;
   min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.cp-list .btn {
+  max-inline-size: 100%;
 }

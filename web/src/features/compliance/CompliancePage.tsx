@@ -1,4 +1,4 @@
-import { Badge, Cell, ErrorState, KeyValueList, NoAccess, Page, Skeleton, Table } from '../../ui'
+import { Badge, Cell, ErrorState, KeyValueList, LinkButton, NoAccess, Page, Skeleton, Table } from '../../ui'
 import { isNotFound } from '../access/api'
 import { useComplianceQuery } from './api'
 import { licenseSummary, shortCommit, type Compliance } from './read'
@@ -81,9 +81,9 @@ const Links = ({ c }: { c: Compliance }) => (
   <ul className="cp-list">
     {c.links.map((l) => (
       <li key={l.url}>
-        <a href={l.url} target="_blank" rel="noreferrer noopener">
+        <LinkButton href={l.url} external icon="external">
           {l.label}
-        </a>
+        </LinkButton>
       </li>
     ))}
   </ul>

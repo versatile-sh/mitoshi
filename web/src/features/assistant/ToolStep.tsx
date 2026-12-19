@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { MOTION } from '../../lib/motion'
-import { Collapse, Icon, StatusIcon, useLinger, type IconName } from '../../ui'
+import { Button, Collapse, Icon, StatusIcon, useLinger, type IconName } from '../../ui'
 import type { ToolStep as Step } from './chat'
 import { ToolOutcomeView } from './ToolOutcomeView'
 import { stepLook, summarizeInput, toolLabel, type StepLook } from './steps'
@@ -35,7 +35,9 @@ const Mark = ({ look }: { look: StepLook }) =>
 export const ToolStep = ({ step, live }: { step: Step; live: boolean }) => {
   const [open, setOpen] = useState(false)
   const mounted = useLinger(open, MOTION.settle)
+  const [inputOpen, setInputOpen] = useState(false)
   const body = useId()
+  const inputId = useId()
   const look = stepLook(step.outcome, live)
   const summary = summarizeInput(step.input)
   const input = inputText(step.input)
@@ -58,10 +60,20 @@ export const ToolStep = ({ step, live }: { step: Step; live: boolean }) => {
           <div className="as-step-body">
             <ToolOutcomeView tool={step.tool} outcome={step.outcome} live={live} />
             {input === '' ? null : (
-              <details className="as-step-input">
-                <summary>Input</summary>
-                <pre className="mono">{input}</pre>
-              </details>
+              <div className="as-step-input">
+                <Button
+                  variant="ghost"
+                  icon={inputOpen ? 'chevron-down' : 'chevron-right'}
+                  aria-expanded={inputOpen}
+                  aria-controls={inputId}
+                  onClick={() => setInputOpen((v) => !v)}
+                >
+                  Input
+                </Button>
+                <Collapse open={inputOpen} id={inputId}>
+                  <pre className="mono">{input}</pre>
+                </Collapse>
+              </div>
             )}
           </div>
         ) : null}

@@ -1,4 +1,4 @@
-import { Button, Icon, SelectField, type IconName } from '../../ui'
+import { Button, Chip as ChipPart, Icon, SelectField, type IconName } from '../../ui'
 import type { Chip, ChipId } from './context'
 
 const chipIcon: Record<ChipId, IconName> = { repo: 'repo', run: 'workflow', job: 'logs', pr: 'pr' }
@@ -21,8 +21,7 @@ export const ContextBar = ({ chips, fixed, picker, canRestore, onRemove, onResto
       <ul className="as-chips">
         {chips.map((c) => (
           <li key={c.id} className="as-chip">
-            <Icon name={chipIcon[c.id]} size={12} />
-            <span className="as-chip-text">{c.label}</span>
+            <ChipPart icon={chipIcon[c.id]}>{c.label}</ChipPart>
             {fixed ? null : (
               <button
                 type="button"

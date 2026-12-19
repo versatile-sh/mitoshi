@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { MOTION, scrollBehavior } from '../../lib/motion'
 import { Button, useLinger } from '../../ui'
@@ -83,11 +83,11 @@ const Stop = ({ tour, closing }: { tour: NonNullable<TourState>; closing: boolea
         GAP,
       )
     : ({ kind: 'dock' } as const)
-  const style =
+  const style: CSSProperties | undefined =
     place.kind === 'below'
-      ? { left: place.left, top: place.top }
+      ? { ['--tour-left' as string]: `${place.left}px`, ['--tour-top' as string]: `${place.top}px` }
       : place.kind === 'above'
-        ? { left: place.left, bottom: place.bottom }
+        ? { ['--tour-left' as string]: `${place.left}px`, ['--tour-bottom' as string]: `${place.bottom}px` }
         : undefined
   const last = isLastStop(tour)
 
@@ -98,10 +98,10 @@ const Stop = ({ tour, closing }: { tour: NonNullable<TourState>; closing: boolea
           className="tour-ring"
           aria-hidden
           style={{
-            top: box.top - RING,
-            left: box.left - RING,
-            width: box.width + RING * 2,
-            height: box.height + RING * 2,
+            ['--tour-top' as string]: `${box.top - RING}px`,
+            ['--tour-left' as string]: `${box.left - RING}px`,
+            ['--tour-width' as string]: `${box.width + RING * 2}px`,
+            ['--tour-height' as string]: `${box.height + RING * 2}px`,
           }}
         />
       ) : null}
