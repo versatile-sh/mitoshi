@@ -25,6 +25,12 @@ describe('nav', () => {
     expect(navIdOf({ name: 'pick', tab: 'logs' })).toBe('logs')
   })
 
+  it('lists the flaky tests under Analyze and opens the organization-wide page', () => {
+    expect(sectionOf('flaky')).toBe('analyze')
+    expect(navRoute('flaky')).toEqual({ name: 'flaky' })
+    expect(navIdOf({ name: 'flaky', repo: 'o/r' })).toBe('flaky')
+  })
+
   it('finds the section of an item', () => {
     expect(sectionOf('runs')).toBe('observe')
     expect(sectionOf('alerting')).toBe('analyze')

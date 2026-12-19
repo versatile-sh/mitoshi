@@ -6,7 +6,7 @@ import { useNow } from '../../lib/now'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { JobView, RunView, Mode } from '../../model/types'
 import { Cell, ErrorState, Icon, Skeleton, RouteLink } from '../../ui'
-import { deliveryLabel, groupFailures } from './derive'
+import { deliveryLabel, groupFailures, splitQuarantined } from './derive'
 import { FailureCard } from './FailureCard'
 import './diagnosis.css'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
@@ -40,11 +40,13 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
     ) : null
   if (!failed && failures.length === 0 && delivery.length === 0 && !done) return null
 
-  const groups = groupFailures(failures, view.jobs ?? [])
+  const { active, quarantined } = splitQuarantined(failures)
+  const groups = groupFailures(active, view.jobs ?? [])
+  const quarantinedGroups = groupFailures(quarantined, view.jobs ?? [])
   const jobNames = new Map((view.jobs ?? []).map((j) => [j.id, j.name]))
   const titles = new Map(failures.map((f) => [f.id, f.title]))
-  const meta = failures.length
-    ? `${plural(failures.length, 'failure')} in ${plural(groups.length, 'job')}`
+  const meta = active.length
+    ? `${plural(active.length, 'failure')} in ${plural(groups.length, 'job')}`
     : undefined
 
   return (
@@ -78,7 +80,7 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
             </section>
           ))}
         </div>
-      ) : delivery.length === 0 ? (
+      ) : delivery.length === 0 && quarantined.length === 0 ? (
         <GuidedEmpty
           title={failed ? 'No cause found in the logs' : 'Nothing failed in this run'}
           why={
@@ -92,6 +94,24 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
               : docsAction('DIAGNOSIS.md', 'Read what is checked')
           }
         />
+      ) : null}
+      {quarantined.length ? (
+        <section className="fail-quarantined" aria-label="Quarantined test failures">
+          <h3 className="fail-group-head">
+            Quarantined tests
+            <span className="muted mono">{quarantined.length}</span>
+          </h3>
+          <p className="muted fail-quarantined-note">
+            An admin quarantined these tests. They failed in this run but are not counted as a regression.
+          </p>
+          {quarantinedGroups.map((g) => (
+            <ol key={g.jobId} className="fail-list">
+              {g.failures.map((f) => (
+                <FailureCard key={f.id} failure={f} run={key} jobNames={jobNames} titles={titles} />
+              ))}
+            </ol>
+          ))}
+        </section>
       ) : null}
     </Cell>
   )

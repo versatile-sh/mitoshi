@@ -95,6 +95,12 @@ describe('repository scope', () => {
     expect(parseRoute('#/prs')).toEqual({ name: 'prs' })
     expect(parseRoute('#/prs')).toEqual({ name: 'prs' })
   })
+  it('opens the flaky tests of every repository for #/flaky and of one for #/flaky/owner/name', () => {
+    expect(parseRoute('#/flaky')).toEqual({ name: 'flaky' })
+    expect(parseRoute('#/flaky/o/r')).toEqual({ name: 'flaky', repo: 'o/r' })
+    expect(href({ name: 'flaky' })).toBe('#/flaky')
+    expect(href({ name: 'flaky', repo: 'o/r' })).toBe('#/flaky/o/r')
+  })
   it('opens the pipelines of every repository for #/pipelines and #/runs with no repository', () => {
     expect(parseRoute('#/pipelines')).toEqual({ name: 'runs' })
     expect(parseRoute('#/runs')).toEqual({ name: 'runs' })

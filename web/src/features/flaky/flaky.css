@@ -1,0 +1,44 @@
+.fk-grid {
+  display: grid;
+  gap: var(--gutter-card);
+  align-items: start;
+  min-inline-size: 0;
+  margin-block-start: var(--gutter-card);
+}
+.fk-name {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.fk-suite,
+.fk-repo,
+.fk-reason {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: var(--text-meta);
+}
+.fk-of {
+  margin-inline-start: var(--space-2);
+}
+.fk-actions {
+  white-space: nowrap;
+  text-align: end;
+}
+.fk-history {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--gutter-card);
+  min-inline-size: 0;
+}
+.fk-history-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fk-form {
+  display: grid;
+  gap: var(--space-3);
+}
+.fk-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}

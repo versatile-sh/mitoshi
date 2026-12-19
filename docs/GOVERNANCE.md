@@ -26,6 +26,7 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 
 | Action | Detail |
 | --- | --- |
+| `flaky.quarantine`, `flaky.unquarantine` | `suite`, `test`; the target is the repository. No digest: the quarantine list itself is the record |
 | `settings.update` | changed fields, `before_digest`, `after_digest` |
 | `settings.ingest_token.rotate` | `outcome`, `before_digest`, `after_digest` (a truncated hash of each token, never the token) |
 | `settings.cache.clear` | `entries_before`, `entries_after` |

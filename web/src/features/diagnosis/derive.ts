@@ -38,6 +38,14 @@ export const deliveryLabel: Record<DeliveryKind, string> = {
 export const impact = (f: Failure, critical: ReadonlySet<number>): number =>
   (f.flaky ? 100 : 0) + (critical.has(f.job_id) ? 0 : 20) + kindRank[f.kind]
 
+/** Splits the failures into the ones that count and the ones of a quarantined test, which are shown apart. */
+export const splitQuarantined = (
+  failures: readonly Failure[],
+): { active: Failure[]; quarantined: Failure[] } => ({
+  active: failures.filter((f) => f.quarantined !== true),
+  quarantined: failures.filter((f) => f.quarantined === true),
+})
+
 export type FailureGroup = { jobId: number; jobName: string; failures: Failure[] }
 
 export const groupFailures = (failures: readonly Failure[], jobs: readonly JobView[]): FailureGroup[] => {

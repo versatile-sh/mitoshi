@@ -40,6 +40,7 @@ const forRoute: Record<HelpKey, string> = {
   prs: '03-the-portal',
   'repo-prs': '03-the-portal',
   pr: '03-the-portal',
+  flaky: '09-detectors-and-diagnosis',
   'repo-insights': '09-detectors-and-diagnosis',
   'repo-failures': '09-detectors-and-diagnosis',
   'repo-logs': '03-the-portal',

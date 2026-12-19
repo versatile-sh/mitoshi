@@ -62,6 +62,10 @@ const pages = {
     () => import('../features/prs/FleetPrsPage'),
     (m) => m.FleetPrsPage,
   ),
+  flaky: entry(
+    () => import('../features/flaky/FlakyPage'),
+    (m) => m.FlakyPage,
+  ),
   runs: entry(
     () => import('../features/runs/FleetRunsPage'),
     (m) => m.FleetRunsPage,
@@ -95,6 +99,7 @@ export const LocalPage = pages.local.Page
 export const PrPage = pages.pr.Page
 export const RepoPicker = pages.pick.Page
 export const FleetPrsPage = pages.prs.Page
+export const FlakyPage = pages.flaky.Page
 export const FleetRunsPage = pages.runs.Page
 export const ReposPage = pages.repos.Page
 export const RepoScope = pages.repo.Page

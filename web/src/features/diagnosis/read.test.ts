@@ -34,4 +34,14 @@ describe('readDiagnosis', () => {
   it('turns a body that is not a diagnosis into an empty one', () => {
     expect(readDiagnosis(null)).toEqual({ failures: null, annotations: null, delivery: null })
   })
+  it('keeps the quarantined mark only when it is true', () => {
+    const d = readDiagnosis({
+      failures: [
+        { ...base, quarantined: true },
+        { ...base, id: 'f2', quarantined: 'yes' },
+      ],
+    })
+    expect(d.failures?.[0]?.quarantined).toBe(true)
+    expect(d.failures?.[1]).not.toHaveProperty('quarantined')
+  })
 })

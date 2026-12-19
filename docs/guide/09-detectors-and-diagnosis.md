@@ -48,7 +48,7 @@ The Insights tab merges the same finding across workflows and ranks the results 
 
 Diagnosis turns a failed job into a list of failures. Mitoshi downloads the log of a completed job (the tail when over 5 MB), cuts it into steps and runs one parser per tool: `go test`, `go build`, jest and vitest, pytest, JUnit, golangci-lint, eslint, oxlint, tsc, npm, pnpm, yarn, docker and generic runner, GitHub, git and registry rules. If none matches, the exit code of the last `##[error]` line classifies the step.
 
-Failure kinds: `test`, `lint`, `build`, `timeout`, `cancelled`, `infra`, `dependency`, `permission`, `gate`, `unknown`. Each failure carries a stable id, tool, title, file and line when known, an excerpt of at most 30 lines, its line in the job log, a hint with the command to reproduce, and `flaky`.
+Failure kinds: `test`, `lint`, `build`, `timeout`, `cancelled`, `infra`, `dependency`, `permission`, `gate`, `unknown`. A failure of a test an admin quarantined carries `quarantined`, is shown apart and raises no finding. Each failure carries a stable id, tool, title, file and line when known, an excerpt of at most 30 lines, its line in the job log, a hint with the command to reproduce, and `flaky`.
 
 Refinements over a whole run: identical failures of sibling jobs collapse into one with a count; the generic failure of a gate job (such as `ci-ok`) becomes a `gate` failure that points to the jobs it needs; a cancelled job is explained when a newer run of the same workflow and branch started within 90 s (concurrency cancel) or a matrix sibling failed just before (fail-fast).
 
