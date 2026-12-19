@@ -16,6 +16,7 @@ export function SiteFooter() {
           <nav className="footer-col" aria-label="Docs">
             <h2>Docs</h2>
             <Link to={docRoutes.quickStart}>Quick start</Link>
+            <Link to="/blog">Blog</Link>
             <Link to={docRoutes.sampler}>Add the sampler</Link>
             <Link to={docRoutes.portal}>The portal</Link>
             <Link to={docRoutes.config}>Configuration</Link>
@@ -33,6 +34,7 @@ export function SiteFooter() {
             <Link to={docRoutes.securityModel}>Security model</Link>
             <Link to={docRoutes.verify}>Verify a release</Link>
             <a href={`${repoBlob}SECURITY.md`}>Report a vulnerability</a>
+            <a href="/.well-known/security.txt">security.txt</a>
           </nav>
           <nav className="footer-col" aria-label="Source">
             <h2>Source</h2>
@@ -41,6 +43,13 @@ export function SiteFooter() {
             <a href={`${repoBlob}LICENSE`}>MIT license</a>
           </nav>
         </div>
+        <nav className="footer-more" aria-label="More from Versatile">
+          <h2>More from Versatile</h2>
+          <a href="https://vxc.versatile.sh">vxc: Go lint, format and test</a>
+          <a href="https://github.com/versatile-sh/vxc">vxc on GitHub</a>
+          <a href={org.url}>versatile.sh</a>
+          <a href={org.github}>All repositories</a>
+        </nav>
         <div className="footer-legal">
           <span>
             Built by <a href={org.url}>versatile.sh</a>

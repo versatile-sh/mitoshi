@@ -1,17 +1,24 @@
 import { copyFileSync, existsSync, globSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { readPosts } from '../src/blog';
+import { headersFile } from '../src/headers';
 import { groups, routeOf } from '../src/nav';
 import { installScript } from '../src/install';
 import { markdown, readPages } from '../src/pages';
-import { installCommand, rawUrl, siteUrl, skillPath, skillUrl } from '../src/site';
+import { installCommand, rawUrl, repoBlob, repoUrl, siteUrl, skillPath, skillUrl } from '../src/site';
 
 const out = join(import.meta.dir, '../build/client');
 const pages = readPages(join(import.meta.dir, '../content/docs'));
+const posts = readPosts(join(import.meta.dir, '..'));
+if (posts.length === 0) throw new Error('content/blog has no posts');
 
 const prerendered = globSync('**/*.html', { cwd: out }).filter((file) => file !== '__spa-fallback.html');
 if (!prerendered.includes('index.html')) throw new Error('Missing prerendered home page');
 for (const page of pages) {
   const file = `${page.url.slice(1)}/index.html`;
+  if (!prerendered.includes(file)) throw new Error(`Missing prerendered page ${file}`);
+}
+for (const file of ['blog/index.html', ...posts.map((p) => `${p.url.slice(1)}/index.html`)]) {
   if (!prerendered.includes(file)) throw new Error(`Missing prerendered page ${file}`);
 }
 for (const file of prerendered) {
@@ -68,12 +75,61 @@ writeFileSync(
 );
 writeFileSync(join(out, 'llms-full.txt'), pages.map((p) => `${markdown(p)}\nSource: ${siteUrl}${p.url}\n`).join('\n---\n\n'));
 
-const urls = ['', ...pages.map((p) => p.url)];
+const urls = [
+  { path: '' },
+  ...pages.map((p) => ({ path: p.url })),
+  { path: '/blog', lastmod: posts[0]!.date },
+  ...posts.map((p) => ({ path: p.url, lastmod: p.date })),
+];
 writeFileSync(
   join(out, 'sitemap.xml'),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${siteUrl}${u}</loc></url>`).join('\n')}\n</urlset>\n`,
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `<url><loc>${siteUrl}${u.path}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>\n`,
 );
 writeFileSync(join(out, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`);
+
+const xml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const stamp = (date: string) => new Date(date).toISOString();
+writeFileSync(
+  join(out, 'blog/feed.xml'),
+  `<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="en">
+<id>${siteUrl}/blog</id>
+<title>Mitoshi blog</title>
+<subtitle>Notes from the Mitoshi team.</subtitle>
+<link rel="self" type="application/atom+xml" href="${siteUrl}/blog/feed.xml"/>
+<link rel="alternate" type="text/html" href="${siteUrl}/blog"/>
+<updated>${stamp(posts[0]!.date)}</updated>
+${posts
+  .map(
+    (p) => `<entry>
+<id>${siteUrl}${p.url}</id>
+<title>${xml(p.title)}</title>
+<link rel="alternate" type="text/html" href="${siteUrl}${p.url}"/>
+<published>${stamp(p.date)}</published>
+<updated>${stamp(p.date)}</updated>
+<author><name>${xml(p.author)}</name></author>
+<summary>${xml(p.description)}</summary>
+</entry>`,
+  )
+  .join('\n')}
+</feed>
+`,
+);
+
+const expires = new Date(Date.now() + 180 * 24 * 3600 * 1000).toISOString();
+mkdirSync(join(out, '.well-known'), { recursive: true });
+writeFileSync(
+  join(out, '.well-known/security.txt'),
+  `Contact: ${repoUrl}/security/advisories/new\nExpires: ${expires}\nPreferred-Languages: en\nPolicy: ${repoBlob}SECURITY.md\nCanonical: ${siteUrl}/.well-known/security.txt\n`,
+);
+
+copyFileSync(join(out, '__spa-fallback.html'), join(out, '404.html'));
+const htmlFiles = globSync('**/*.html', { cwd: out }).filter((f) => f !== '__spa-fallback.html');
+const routes = htmlFiles.map((f) => {
+  const route = f === 'index.html' ? '/' : f === '404.html' ? '/404.html' : `/${f.replace(/\/index\.html$/, '')}`;
+  return { route, html: readFileSync(join(out, f), 'utf8') };
+});
+writeFileSync(join(out, '_headers'), headersFile(routes, ['/*.md', '/*.data', '/*.txt', '/*.xml', '/*.png', '/*.svg', '/install', '/api/search']));
 
 let installed = false;
 if (existsSync(installScript)) {
@@ -83,4 +139,4 @@ if (existsSync(installScript)) {
   console.warn(`postbuild: ${installScript} does not exist; /install is not served`);
 }
 if (!existsSync(join(import.meta.dir, '../../../', skillPath))) console.warn(`postbuild: ${rawUrl}${skillPath} has no source in this checkout`);
-console.log(`postbuild: ${pages.length} Markdown pages, llms.txt, llms-full.txt, sitemap.xml (${urls.length} URLs), robots.txt${installed ? ', install' : ''}`);
+console.log(`postbuild: ${pages.length} Markdown pages, llms.txt, llms-full.txt, sitemap.xml (${urls.length} URLs), robots.txt, blog/feed.xml, security.txt, 404.html, _headers (${routes.length} pages)${installed ? ', install' : ''}`);

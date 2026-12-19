@@ -14,6 +14,7 @@ import NotFound, { NotFoundMeta } from './routes/not-found';
 export const links: Route.LinksFunction = () => [
   { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
   { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: '/llms.txt' },
+  { rel: 'alternate', type: 'application/atom+xml', title: 'Mitoshi blog', href: '/blog/feed.xml' },
   ...[displayLatin, bodyLatin, bodyBoldLatin].map((href) => ({ rel: 'preload', href, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' as const })),
 ];
 
