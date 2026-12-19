@@ -4,17 +4,24 @@ import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import '../run/parts.css'
-import { Chip, Delta, Meter, RouteLink, SeverityBadge, StatusIcon, Table, Th } from '../../ui'
+import { Chip, Delta, Meter, RepoName, RouteLink, SeverityBadge, StatusIcon, Table, Th } from '../../ui'
+import { RepoMark } from '../fleet/RepoMark'
 
-export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
+/** Workflow runs; `showRepo` adds the repository column for a list that spans repositories. */
+export const RunsTable = ({ runs, showRepo = false }: { runs: RunSummary[]; showRepo?: boolean }) => {
   const now = useNow(runs.some((r) => r.status !== 'completed') ? 1000 : RELATIVE_TICK_MS)
   return (
-    <Table className="runs-table" density="roomy" sticky stack>
+    <Table className={showRepo ? 'runs-table has-repo' : 'runs-table'} density="roomy" sticky stack>
       <thead>
         <tr>
           <Th tip="Title, workflow, branch and event of the run" className="col-main">
             Run
           </Th>
+          {showRepo ? (
+            <Th tip="The repository the run belongs to" className="col-repo">
+              Repository
+            </Th>
+          ) : null}
           <Th tip="When the run was created" num>
             Started
           </Th>
@@ -61,6 +68,16 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                   </span>
                 </div>
               </td>
+              {showRepo ? (
+                <td className="col-repo">
+                  <span className="dt-name run-repo">
+                    <RepoMark repo={r.repo} size="sm" />
+                    <RouteLink to={href({ name: 'repo', repo: r.repo, tab: 'pipelines' })} title={r.repo}>
+                      <RepoName repo={r.repo} />
+                    </RouteLink>
+                  </span>
+                </td>
+              ) : null}
               <td className="col-num mono muted">{relative(r.created_at, now)}</td>
               <td className="col-num col-figure mono">
                 {r.trend && (r.trend.verdict === 'worse' || r.trend.verdict === 'better') ? (

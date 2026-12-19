@@ -57,7 +57,7 @@ export type Route =
   | { name: 'alerting'; tab?: AlertingTab }
   | { name: 'settings'; tab?: SettingsTab; query?: string }
   | { name: 'login'; error?: string }
-  | { name: 'runs'; repo: string }
+  | { name: 'runs'; repo?: string }
   | { name: 'prs'; repo?: string }
   | { name: 'rules' }
   | { name: 'sinks' }
@@ -168,6 +168,7 @@ const parseHash = (hash: string, fallbackRepo: string): Route => {
   }
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
   if (head === 'prs' && parts.length < 3) return { name: 'prs' }
+  if (head === 'pipelines' || (head === 'runs' && parts.length < 3)) return { name: 'runs' }
   if (alias) return scoped(parts.length >= 3 ? `${parts[1]}/${parts[2]}` : fallbackRepo, alias)
   if (head === 'pr' && parts.length >= 4) {
     const number = positive(parts[3] ?? null)
@@ -232,7 +233,7 @@ export const href = (r: Route): string => {
     case 'repo':
       return repoHref(r.repo, r.tab, r.state)
     case 'runs':
-      return repoHref(r.repo, 'pipelines')
+      return r.repo ? repoHref(r.repo, 'pipelines') : '#/pipelines'
     case 'prs':
       return r.repo ? repoHref(r.repo, 'prs') : '#/prs'
     case 'run':
