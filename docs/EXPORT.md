@@ -215,3 +215,5 @@ Not verified against a live Grafana: importing the dashboard, rendering every pa
 ## Portal and API
 
 The portal reads the same facts from its own API, for the window the poller holds (the newest runs of each repository, about 30), so a figure there says how many runs it counted and shows "not enough runs" instead of a zero. `GET /api/runs` takes `ref=default|pr|other`, `GET /api/stats` returns the jobs and the runners of a window, and `GET /api/config` lists the exports with `since`, `observed` and `grafana_url`. Details are in [CONTRACT.md](CONTRACT.md).
+
+The per-test ranking (`GET /api/tests`) has no exported series. A test name is a label of unbounded cardinality (thousands of names per repository, renamed by every refactor), which is the explosion the job label cap above exists to avoid, and a per-test counter would also need the report of every run, not the window the portal reads. Use the portal ranking, or load the JUnit files into a store built for test data.

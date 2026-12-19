@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"sort"
@@ -273,7 +274,7 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, 
 	defer c.mu.Unlock()
 	var res applyResult
 	if reason := c.readOnlyReason(); reason != "" {
-		res.status, res.detail = 409, "settings are managed by the file: "+reason
+		res.status, res.detail = http.StatusConflict, "settings are managed by the file: "+reason
 		return res
 	}
 	next := *c.cfg
@@ -319,7 +320,7 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, 
 		}
 	}
 	if len(res.errs) > 0 {
-		res.status, res.detail = 422, "some settings are not valid"
+		res.status, res.detail = http.StatusUnprocessableEntity, "some settings are not valid"
 		return res
 	}
 	if len(res.changed) == 0 {
@@ -330,7 +331,7 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, 
 		next.Repos = repos
 	}
 	if _, err := next.DetectorSet(); err != nil {
-		res.status, res.detail = 422, err.Error()
+		res.status, res.detail = http.StatusUnprocessableEntity, err.Error()
 		return res
 	}
 	if c.db != nil {
@@ -345,7 +346,7 @@ func (c *settingsCtl) apply(ctx context.Context, p settingsPatch, actor string, 
 		patch.Polling = &next.Polling
 	}
 	if err := config.Save(c.filePath(), patch, c.h.Env); err != nil {
-		res.status = 409
+		res.status = http.StatusConflict
 		res.detail = "the configuration file could not be written: " + saveReason(err)
 		return res
 	}

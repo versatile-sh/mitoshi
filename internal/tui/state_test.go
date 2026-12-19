@@ -274,3 +274,15 @@ func TestHelpListsKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestRunsListSearchIsBounded(t *testing.T) {
+	t.Parallel()
+	s := listState()
+	keys(&s, "/")
+	for i := 0; i < maxQuery+20; i++ {
+		keys(&s, "x")
+	}
+	if got := len([]rune(s.query)); got != maxQuery {
+		t.Fatalf("query length = %d, want %d", got, maxQuery)
+	}
+}

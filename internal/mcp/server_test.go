@@ -318,7 +318,7 @@ func TestBackendErrorIsToolError(t *testing.T) {
 	t.Parallel()
 	c := start(t, newBackend())
 	out, isErr := c.call(1, "get_run", `{"url":"https://github.com/o/r/actions/runs/404"}`)
-	if !isErr || out["error"] != "run not found" {
+	if !isErr || out["error"] != "the backend could not complete the request" {
 		t.Errorf("out = %v, isErr = %v", out, isErr)
 	}
 	if out, isErr := c.call(2, "get_run", `{}`); !isErr {
@@ -362,7 +362,7 @@ func TestListRunsRejectsPathLikeRepos(t *testing.T) {
 			t.Errorf("repo %q accepted: %v", repo, out)
 		}
 	}
-	if out, isErr := c.call(2, "list_runs", `"str"`); !isErr || fmt.Sprint(out["error"]) != "invalid arguments" {
+	if out, isErr := c.call(2, "list_runs", `"str"`); !isErr || fmt.Sprint(out["error"]) != "input must be of type object" {
 		t.Errorf("malformed arguments leak detail: %v", out)
 	}
 }

@@ -10,10 +10,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/atomicfile"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -262,7 +264,7 @@ func writeAtomic(path string, lines [][]byte) error {
 		_ = os.Remove(name)
 		return err
 	}
-	return nil
+	return atomicfile.SyncDir(filepath.Dir(path))
 }
 
 func fillTemp(tmp *os.File, lines [][]byte) (err error) {
@@ -343,9 +345,8 @@ func (f *fileStore) PutRun(ctx context.Context, r model.Run) error {
 	if err := appendLine(filepath.Join(dir, "runs.jsonl"), r); err != nil {
 		return err
 	}
-	var cp model.Run
-	raw, _ := json.Marshal(r)
-	if err := json.Unmarshal(raw, &cp); err != nil {
+	cp, err := cloneRun(r)
+	if err != nil {
 		return err
 	}
 	idx.runs[r.RunRef] = cp
@@ -520,6 +521,7 @@ func (f *fileStore) Analyses(ctx context.Context, ref model.RunRef) ([]model.Ana
 			out = append(out, a)
 		}
 	})
+	sort.SliceStable(out, func(i, j int) bool { return out[i].At.Before(out[j].At) })
 	return out, err
 }
 

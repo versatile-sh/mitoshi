@@ -23,7 +23,19 @@ export const prFilters = ['closed', 'all'] as const
 /** The pull request list filter kept in the hash of the prs tab; the open list is the default and is not written. */
 export type PrFilter = (typeof prFilters)[number]
 
-export const settingsTabs = ['general', 'detectors', 'display', 'data', 'tokens', 'ai'] as const
+export const settingsSections = ['integrations', 'access', 'audit', 'policy', 'compliance'] as const
+/** The sections of Settings that are whole pages of their own, each mounted under a tab. */
+export type SettingsSection = (typeof settingsSections)[number]
+
+export const settingsTabs = [
+  'general',
+  'detectors',
+  'display',
+  'data',
+  'tokens',
+  'ai',
+  ...settingsSections,
+] as const
 export type SettingsTab = (typeof settingsTabs)[number]
 
 export const repoTabs = ['overview', 'pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const
@@ -40,12 +52,7 @@ export type Route =
   | { name: 'pr'; repo: string; number: number }
   | { name: 'local' }
   | { name: 'alerting'; tab?: AlertingTab }
-  | { name: 'access' }
-  | { name: 'audit' }
-  | { name: 'policy' }
-  | { name: 'compliance' }
-  | { name: 'integrations' }
-  | { name: 'settings'; tab?: SettingsTab }
+  | { name: 'settings'; tab?: SettingsTab; query?: string }
   | { name: 'login'; error?: string }
   | { name: 'runs'; repo: string }
   | { name: 'prs'; repo: string }
@@ -80,7 +87,6 @@ const positive = (v: string | null): number | null => {
 const pages: Record<string, Route> = {
   repos: { name: 'repos' },
   local: { name: 'local' },
-  integrations: { name: 'integrations' },
 }
 
 const isRepoTab = (v: string | undefined): v is RepoTab => repoTabs.some((t) => t === v)
@@ -88,6 +94,15 @@ const isRepoTab = (v: string | undefined): v is RepoTab => repoTabs.some((t) => 
 const isAlertingTab = (v: string | undefined): v is AlertingTab => alertingTabs.some((t) => t === v)
 
 const isSettingsTab = (v: string | undefined): v is SettingsTab => settingsTabs.some((t) => t === v)
+
+/** True for a Settings tab that is a whole page of its own. */
+export const isSettingsSection = (v: string | undefined): v is SettingsSection =>
+  settingsSections.some((t) => t === v)
+
+const settingsRoute = (tab: SettingsTab | undefined, query: URLSearchParams): Route => {
+  const rest = query.toString()
+  return { name: 'settings', ...(tab ? { tab } : {}), ...(rest ? { query: rest } : {}) }
+}
 
 const oneOf = <T extends string>(list: readonly T[], v: string | null): T | null =>
   list.find((x) => x === v) ?? null
@@ -104,13 +119,6 @@ const tabAliases: Record<string, RepoTab> = {
   failures: 'failures',
   logs: 'logs',
   trends: 'trends',
-}
-
-const adminPages: Record<string, Route> = {
-  access: { name: 'access' },
-  audit: { name: 'audit' },
-  policy: { name: 'policy' },
-  compliance: { name: 'compliance' },
 }
 
 const parseHash = (hash: string, fallbackRepo: string): Route => {
@@ -168,10 +176,15 @@ const parseHash = (hash: string, fallbackRepo: string): Route => {
     const error = query.get('error')
     return error ? { name: 'login', error } : { name: 'login' }
   }
-  if (head === 'admin') return own(adminPages, parts[1] ?? '') ?? { name: 'overview' }
+  if (head === 'admin') {
+    const page = parts[1]
+    return isSettingsSection(page) && page !== 'integrations'
+      ? settingsRoute(page, query)
+      : { name: 'overview' }
+  }
+  if (head === 'integrations') return settingsRoute('integrations', query)
   if (head === 'alerting') return { name: 'alerting', tab: isAlertingTab(parts[1]) ? parts[1] : 'rules' }
-  if (head === 'settings')
-    return isSettingsTab(parts[1]) ? { name: 'settings', tab: parts[1] } : { name: 'settings' }
+  if (head === 'settings') return settingsRoute(isSettingsTab(parts[1]) ? parts[1] : undefined, query)
   return own(pages, head) ?? { name: 'overview' }
 }
 
@@ -234,18 +247,8 @@ export const href = (r: Route): string => {
       return '#/alerting/rules'
     case 'sinks':
       return '#/alerting/sinks'
-    case 'access':
-      return '#/admin/access'
-    case 'audit':
-      return '#/admin/audit'
-    case 'policy':
-      return '#/admin/policy'
-    case 'compliance':
-      return '#/admin/compliance'
-    case 'integrations':
-      return '#/integrations'
     case 'settings':
-      return r.tab ? `#/settings/${r.tab}` : '#/settings'
+      return `${r.tab ? `#/settings/${r.tab}` : '#/settings'}${r.query ? `?${r.query}` : ''}`
     case 'login':
       return r.error ? `#/login?error=${encodeURIComponent(r.error)}` : '#/login'
     default:
@@ -259,7 +262,7 @@ export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.
 
 const LAST_REPO = 'mitoshi-repo'
 
-const legacyHeads = new Set(Object.keys(tabAliases))
+const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations'])
 
 let lastRepo = readStored(LAST_REPO) ?? ''
 

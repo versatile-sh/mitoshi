@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -66,7 +67,7 @@ func TestMainNeverFailsTheJob(t *testing.T) {
 	if code := Main(context.Background(), []string{"--relay", "bogus"}, &bytes.Buffer{}, &errBuf); code != 0 {
 		t.Fatalf("exit %d", code)
 	}
-	if !strings.Contains(errBuf.String(), "::warning::") {
+	if !strings.Contains(errBuf.String(), "::error::") {
 		t.Fatalf("stderr = %q", errBuf.String())
 	}
 	if code := Main(context.Background(), []string{"--nope"}, &bytes.Buffer{}, &bytes.Buffer{}); code != 0 {
@@ -154,5 +155,33 @@ func TestStopWithoutPIDStillWritesSummary(t *testing.T) {
 	got, _ := os.ReadFile(sum)
 	if !strings.Contains(string(got), "Runner footprint: j") {
 		t.Fatalf("summary = %q", got)
+	}
+}
+
+func TestCmdlineIsSampler(t *testing.T) {
+	t.Parallel()
+	if !cmdlineIsSampler([]byte("/usr/bin/mitoshi\x00sample\x00--out\x00x\x00")) {
+		t.Fatal("sampler command line not recognised")
+	}
+	if cmdlineIsSampler([]byte("/usr/sbin/sshd\x00-D\x00")) {
+		t.Fatal("an unrelated process matched")
+	}
+}
+
+func TestStopIgnoresStalePIDFile(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "linux" {
+		t.Skip("needs /proc")
+	}
+	dir := t.TempDir()
+	env := map[string]string{"RUNNER_TEMP": dir}
+	cfg := config{out: filepath.Join(dir, "none.ndjson")}
+	os.WriteFile(cfg.pidFile(func(k string) string { return env[k] }), []byte("1"), 0o600)
+	var warn bytes.Buffer
+	if err := stopSampler(context.Background(), cfg, func(k string) string { return env[k] }, &warn); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(cfg.pidFile(func(k string) string { return env[k] })); !os.IsNotExist(err) {
+		t.Fatalf("stale pid file kept: %v", err)
 	}
 }

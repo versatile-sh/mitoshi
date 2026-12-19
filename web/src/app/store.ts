@@ -8,8 +8,8 @@ import {
 import { api } from '../api/api'
 import { writeStored } from './persist'
 import { STORAGE, setThemePreference, toggleSidebar, toggleTheme, uiSlice } from './uiSlice'
-import { persistWorkspace, syncWorkspace, type SyncRoot } from './workspaceSync'
-import { savesPreferences, setLens, workspaceSlice } from './workspaceSlice'
+import { syncWorkspace, type SyncRoot } from './workspaceSync'
+import { savesPreferences, workspaceSlice } from './workspaceSlice'
 
 const listener = createListenerMiddleware()
 const listen = listener.startListening.withTypes<SyncRoot, ThunkDispatch<SyncRoot, unknown, UnknownAction>>()
@@ -31,8 +31,6 @@ listen({
 })
 
 listen({ matcher: isAnyOf(...savesPreferences), effect: syncWorkspace })
-
-listen({ actionCreator: setLens, effect: (_, l) => persistWorkspace(l.getState().workspace) })
 
 export const createStore = () =>
   configureStore({

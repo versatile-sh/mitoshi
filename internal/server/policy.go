@@ -199,6 +199,15 @@ func (m SubjectMatch) positive() bool {
 	return len(m.Roles) > 0 || len(m.Groups) > 0 || len(m.EmailDomains) > 0 || len(m.Claims) > 0 || len(m.Logins) > 0
 }
 
+func topicsOverlap(want, have []string) bool {
+	for _, h := range have {
+		if slices.Contains(want, strings.ToLower(strings.TrimSpace(h))) {
+			return true
+		}
+	}
+	return false
+}
+
 func lowerAll(in []string) []string {
 	out := make([]string, len(in))
 	for i, s := range in {
@@ -332,7 +341,7 @@ func (m ResourceMatch) matches(r Resource, unknownMatches bool) bool {
 	if !r.Complete {
 		return unknownMatches
 	}
-	if len(m.Topics) > 0 && !slices.ContainsFunc(m.Topics, func(t string) bool { return slices.Contains(lowerAll(r.Topics), t) }) {
+	if len(m.Topics) > 0 && !topicsOverlap(m.Topics, r.Topics) {
 		return false
 	}
 	return len(m.Visibility) == 0 || slices.Contains(m.Visibility, strings.ToLower(r.Visibility))

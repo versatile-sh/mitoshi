@@ -54,7 +54,7 @@ jobs:
       contents: read
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: mitoshi_test
@@ -189,4 +189,15 @@ jobs:
       - name: the base the merge commit was made on
         if: github.event_name == 'pull_request'
         run: echo "::notice title=base::$(git rev-parse --verify HEAD^1)"
-      - run: test "${{ needs.check.result }}" = success && test "${{ needs.cross.result }}" = success && test "${{ needs.postgres.result }}" = success && test "${{ needs.lighthouse-portal.result }}" = success && test "${{ needs.lighthouse-site.result }}" = success && test "${{ needs.layout-integrity.result }}" = success
+      - name: every job succeeded
+        env:
+          CHECK: ${{ needs.check.result }}
+          CROSS: ${{ needs.cross.result }}
+          POSTGRES: ${{ needs.postgres.result }}
+          LH_PORTAL: ${{ needs.lighthouse-portal.result }}
+          LH_SITE: ${{ needs.lighthouse-site.result }}
+          LAYOUT: ${{ needs.layout-integrity.result }}
+        run: |
+          for r in "$CHECK" "$CROSS" "$POSTGRES" "$LH_PORTAL" "$LH_SITE" "$LAYOUT"; do
+            test "$r" = success || { echo "::error::a job finished as $r"; exit 1; }
+          done

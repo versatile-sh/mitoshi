@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { createContext, useContext, type ReactNode } from 'react'
 
 export type PageWidth = 'narrow' | 'wide' | 'full'
 
@@ -11,15 +11,29 @@ export type PageProps = {
   children: ReactNode
 }
 
-export const Page = ({ title, subtitle, actions, width = 'wide', className, children }: PageProps) => (
-  <main className={['page', `page-${width}`, className ?? ''].filter(Boolean).join(' ')}>
-    <header className="page-head">
-      <div className="page-titles">
-        <h1 className="page-title">{title}</h1>
-        {subtitle ? <p className="page-sub">{subtitle}</p> : null}
-      </div>
-      {actions ? <div className="page-actions">{actions}</div> : null}
-    </header>
-    {children}
-  </main>
-)
+const Nested = createContext(false)
+
+/** Marks the pages mounted inside it as sections of a page that already has its own heading: each renders as a section with a second-level title. */
+export const NestedPages = Nested.Provider
+
+export const Page = ({ title, subtitle, actions, width = 'wide', className, children }: PageProps) => {
+  const nested = useContext(Nested)
+  const Root = nested ? 'section' : 'main'
+  const Title = nested ? 'h2' : 'h1'
+  return (
+    <Root
+      className={['page', nested ? 'page-nested' : `page-${width}`, className ?? '']
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <header className="page-head">
+        <div className="page-titles">
+          <Title className="page-title">{title}</Title>
+          {subtitle ? <p className="page-sub">{subtitle}</p> : null}
+        </div>
+        {actions ? <div className="page-actions">{actions}</div> : null}
+      </header>
+      {children}
+    </Root>
+  )
+}

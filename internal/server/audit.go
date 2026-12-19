@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -224,7 +225,12 @@ func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...
 			writeProblem(w, r, http.StatusBadRequest, "invalid tenant")
 			return User{}, nil, nil, false
 		}
-		tenants = []string{strings.ToLower(t)}
+		t = strings.ToLower(t)
+		if !slices.Contains(tenants, t) {
+			writeProblem(w, r, http.StatusNotFound, "not found")
+			return User{}, nil, nil, false
+		}
+		tenants = []string{t}
 	}
 	user := s.userOf(sess)
 	var allowed []string
@@ -323,7 +329,7 @@ func exportSummary(q url.Values, format string, tenants []string) string {
 	parts := []string{"format=" + format, "tenants=" + strings.Join(tenants, ",")}
 	for _, k := range []string{"actor", "action", "decision", "resource", "since", "until"} {
 		if v := q.Get(k); v != "" {
-			parts = append(parts, k+"="+v)
+			parts = append(parts, k+"="+strconv.Quote(v))
 		}
 	}
 	return strings.Join(parts, " ")

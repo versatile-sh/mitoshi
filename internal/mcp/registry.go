@@ -3,8 +3,13 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
+
+	"github.com/versatile-sh/mitoshi/internal/ai/provider"
+	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // Data classes a tool result belongs to; an organization decides per class which tools are offered.
@@ -45,9 +50,10 @@ type Spec struct {
 }
 
 type entry struct {
-	info ToolDef
-	fits func(Backend) bool
-	run  func(ctx context.Context, b Backend, args json.RawMessage) (any, error)
+	info   ToolDef
+	schema *provider.Schema
+	fits   func(Backend) bool
+	run    func(ctx context.Context, b Backend, args json.RawMessage) (any, error)
 }
 
 var registry struct {
@@ -63,6 +69,14 @@ func Register[B any](s Spec, run func(ctx context.Context, b B, args json.RawMes
 	if !dataClasses[s.Annotations.DataClass] {
 		panic(fmt.Sprintf("mcp: tool %s has unknown data class %q", s.Name, s.Annotations.DataClass))
 	}
+	raw, err := json.Marshal(s.Schema)
+	if err != nil {
+		panic(fmt.Sprintf("mcp: tool %s schema: %v", s.Name, err))
+	}
+	compiled, err := provider.CompileSchema(raw)
+	if err != nil {
+		panic(fmt.Sprintf("mcp: tool %s: %v", s.Name, err))
+	}
 	registry.mu.Lock()
 	defer registry.mu.Unlock()
 	for _, e := range registry.entries {
@@ -71,8 +85,9 @@ func Register[B any](s Spec, run func(ctx context.Context, b B, args json.RawMes
 		}
 	}
 	registry.entries = append(registry.entries, entry{
-		info: ToolDef{Name: s.Name, Description: s.Description, InputSchema: s.Schema, Annotations: s.Annotations},
-		fits: func(b Backend) bool { _, ok := b.(B); return ok },
+		info:   ToolDef{Name: s.Name, Description: s.Description, InputSchema: s.Schema, Annotations: s.Annotations},
+		schema: compiled,
+		fits:   func(b Backend) bool { _, ok := b.(B); return ok },
 		run: func(ctx context.Context, b Backend, args json.RawMessage) (any, error) {
 			return run(ctx, b.(B), args)
 		},
@@ -111,7 +126,7 @@ func (t *toolbox) list() []map[string]any {
 			"name":        e.info.Name,
 			"description": e.info.Description,
 			"inputSchema": e.info.InputSchema,
-			"annotations": map[string]any{"readOnlyHint": true, "openWorldHint": true},
+			"annotations": map[string]any{"readOnlyHint": e.info.Annotations.ReadOnly, "openWorldHint": true},
 		}
 	}
 	return out
@@ -125,9 +140,12 @@ func (t *toolbox) call(ctx context.Context, name string, args json.RawMessage) (
 		if len(args) == 0 {
 			args = json.RawMessage("{}")
 		}
+		if err := e.schema.Validate(args); err != nil {
+			return textResult(map[string]string{"error": err.Error()}, true), true
+		}
 		v, err := e.run(ctx, t.b, args)
 		if err != nil {
-			return textResult(map[string]string{"error": err.Error()}, true), true
+			return textResult(map[string]string{"error": publicMessage(name, err)}, true), true
 		}
 		return textResult(v, false), true
 	}
@@ -138,4 +156,26 @@ func registered() []entry {
 	registry.mu.RLock()
 	defer registry.mu.RUnlock()
 	return append([]entry(nil), registry.entries...)
+}
+
+type publicError struct{ msg string }
+
+func (e publicError) Error() string { return e.msg }
+
+func badArgs(format string, a ...any) error { return publicError{msg: fmt.Sprintf(format, a...)} }
+
+func publicMessage(tool string, err error) string {
+	var pe publicError
+	switch {
+	case errors.As(err, &pe):
+		return pe.msg
+	case errors.Is(err, context.DeadlineExceeded):
+		return "the request timed out"
+	case errors.Is(err, context.Canceled):
+		return "the request was canceled"
+	case errors.Is(err, model.ErrLogNotReady), errors.Is(err, model.ErrLogGone), errors.Is(err, model.ErrLogNotCached):
+		return err.Error()
+	}
+	slog.Warn("mcp tool failed", "tool", tool, "error", err)
+	return "the backend could not complete the request"
 }

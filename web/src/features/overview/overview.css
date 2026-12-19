@@ -95,8 +95,8 @@
 }
 .health-dot {
   display: block;
-  inline-size: 0.625rem;
-  block-size: 0.625rem;
+  inline-size: var(--health-dot);
+  block-size: var(--health-dot);
   border-radius: var(--radius-round);
   background: var(--line-strong);
 }

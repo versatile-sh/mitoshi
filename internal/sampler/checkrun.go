@@ -41,19 +41,20 @@ type checkRunBody struct {
 }
 
 type checkRun struct {
-	api    Sender
-	repo   string
-	id     int64
-	every  time.Duration
-	now    func() time.Time
-	warn   io.Writer
-	mu     sync.Mutex
-	series *Series
-	last   time.Time
-	off    bool
-	kick   chan struct{}
-	stop   chan struct{}
-	done   chan struct{}
+	api         Sender
+	repo        string
+	id          int64
+	every       time.Duration
+	now         func() time.Time
+	warn        io.Writer
+	mu          sync.Mutex
+	series      *Series
+	last        time.Time
+	off         bool
+	patchWarned bool
+	kick        chan struct{}
+	stop        chan struct{}
+	done        chan struct{}
 }
 
 // CheckRunParams identifies the check run to create.
@@ -161,6 +162,9 @@ func (r *checkRun) flush(ctx context.Context, final bool) {
 		r.mu.Unlock()
 		if first && r.off {
 			r.explain(err)
+		} else if !r.off && !r.patchWarned {
+			r.patchWarned = true
+			warnf(r.warn, "check-run update failed: %v", err)
 		}
 	}
 }

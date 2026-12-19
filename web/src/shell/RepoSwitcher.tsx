@@ -1,41 +1,64 @@
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { repoOf, useRoute } from '../app/route'
-import { openBrowser } from '../app/workspaceSlice'
+import { openRepoPalette, setPalette } from '../app/uiSlice'
 import { RepoMark } from '../features/fleet/RepoMark'
 import { Icon, Kbd, RepoName } from '../ui'
+import { paletteHint } from './shortcuts'
 
-const LABEL = 'Browse repositories'
+const SEARCH = 'Search or jump to'
 
-/** The sidebar's way into the repository browser; it shows the open repository and the shortcut. */
-export const RepoSwitcher = ({ expanded, onNavigate }: { expanded: boolean; onNavigate?: () => void }) => {
+type Props = { expanded: boolean; onNavigate?: () => void }
+
+/** The open repository; a click opens the command palette on the repositories. Nothing renders without an open repository. */
+export const RepoSwitcher = ({ expanded, onNavigate }: Props) => {
   const dispatch = useAppDispatch()
   const remembered = useAppSelector((s) => s.ui.repo)
   const route = useRoute(remembered)
   const current = repoOf(route) ?? ''
+  if (!current) return null
   return (
     <button
       type="button"
       className="popover-trigger switcher-btn"
-      aria-label={current ? `${LABEL}, open: ${current}` : LABEL}
+      aria-label={`Switch repository, open: ${current}`}
       aria-haspopup="dialog"
       onClick={() => {
         onNavigate?.()
-        dispatch(openBrowser())
+        dispatch(openRepoPalette())
       }}
     >
-      {current ? (
-        <RepoMark repo={current} />
-      ) : (
-        <span className="avatar avatar-md" aria-hidden>
-          <Icon name="search" size={14} />
-        </span>
-      )}
-      {expanded ? (
-        <>
-          <span className="switcher-name">{current ? <RepoName repo={current} /> : LABEL}</span>
-          <Kbd>b</Kbd>
-        </>
-      ) : null}
+      <RepoMark repo={current} />
+      <span className="switcher-name" aria-hidden={!expanded}>
+        <RepoName repo={current} />
+      </span>
+    </button>
+  )
+}
+
+/** A search field look-alike that opens the command palette. */
+export const SearchRow = ({ expanded, onNavigate }: Props) => {
+  const dispatch = useAppDispatch()
+  return (
+    <button
+      type="button"
+      className="popover-trigger switcher-btn search-row"
+      aria-label={SEARCH}
+      aria-haspopup="dialog"
+      aria-keyshortcuts="Control+K Meta+K"
+      onClick={() => {
+        onNavigate?.()
+        dispatch(setPalette(true))
+      }}
+    >
+      <span className="avatar avatar-md" aria-hidden>
+        <Icon name="search" size={14} />
+      </span>
+      <span className="switcher-name" aria-hidden={!expanded}>
+        {SEARCH}…
+      </span>
+      <span className="switcher-key" aria-hidden>
+        <Kbd>{paletteHint}</Kbd>
+      </span>
     </button>
   )
 }

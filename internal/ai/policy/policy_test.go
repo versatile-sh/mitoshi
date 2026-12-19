@@ -263,3 +263,38 @@ func jsonKeys(v any) string {
 	raw, _ := json.Marshal(v)
 	return string(raw)
 }
+
+func TestEmbeddingsConfigNeedsAnOpenAICompatibleProviderListedModelAndBoundedDimensions(t *testing.T) {
+	good := Embeddings{Enabled: true, Provider: "vllm", Model: "llama", Dimensions: 768}
+	cases := map[string]Embeddings{
+		"unknown provider": {Enabled: true, Provider: "nope", Model: "llama", Dimensions: 768},
+		"anthropic":        {Enabled: true, Provider: "anthropic", Model: "claude-opus-5-5", Dimensions: 768},
+		"unlisted model":   {Enabled: true, Provider: "vllm", Model: "other", Dimensions: 768},
+		"zero dimensions":  {Enabled: true, Provider: "vllm", Model: "llama"},
+		"too many":         {Enabled: true, Provider: "vllm", Model: "llama", Dimensions: 2001},
+	}
+	for name, e := range cases {
+		o := operator()
+		o.Retrieval.Embeddings = e
+		if err := o.Normalize(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	o := operator()
+	o.Retrieval.Embeddings = good
+	if err := o.Normalize(); err != nil {
+		t.Fatalf("a valid embeddings block was refused: %v", err)
+	}
+	off := operator()
+	off.Enabled = false
+	off.Retrieval.Embeddings = good
+	if err := off.Normalize(); err == nil {
+		t.Fatal("embeddings enabled while ai is disabled was accepted")
+	}
+	pinned := operator()
+	pinned.Providers[1].Dimensions = 1024
+	pinned.Retrieval.Embeddings = good
+	if err := pinned.Normalize(); err == nil {
+		t.Fatal("dimensions that differ from the provider's fixed size were accepted")
+	}
+}

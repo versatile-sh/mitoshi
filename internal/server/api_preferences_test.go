@@ -15,7 +15,7 @@ import (
 
 const preferencesURL = "/api/me/preferences"
 
-const sampleDoc = `{"org":"o","favourites":["o/web"],"categories":[{"id":"c1","org":"o","name":"Web","icon":"globe","repos":["o/web"]}]}`
+const sampleDoc = `{"org":"o","favourites":["o/web"]}`
 
 func (f *ssoFixture) putPreferences(c *http.Cookie, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPut, preferencesURL, strings.NewReader(body))
@@ -57,11 +57,11 @@ func TestPreferencesAreIsolatedPerUser(t *testing.T) {
 	f := newSSOFixture(t)
 	alice := f.signIn(t, "alice", []string{"platform"}, "alice")
 	carol := f.signIn(t, "carol", []string{"contractors"}, "carol")
-	if p := preferencesOf(t, f.get(preferencesURL, alice)); len(p.Favourites) != 0 || len(p.Categories) != 0 || p.UpdatedAt != nil {
+	if p := preferencesOf(t, f.get(preferencesURL, alice)); len(p.Favourites) != 0 || p.UpdatedAt != nil {
 		t.Fatalf("a new user starts empty: %+v", p)
 	}
 	saved := preferencesOf(t, f.putPreferences(alice, sampleDoc))
-	if saved.UpdatedAt == nil || len(saved.Categories) != 1 || saved.Categories[0].Name != "Web" {
+	if saved.UpdatedAt == nil || len(saved.Favourites) != 1 || saved.Favourites[0] != "o/web" {
 		t.Fatalf("saved = %+v", saved)
 	}
 	again := preferencesOf(t, f.get(preferencesURL, alice))
@@ -69,10 +69,10 @@ func TestPreferencesAreIsolatedPerUser(t *testing.T) {
 		t.Fatalf("alice reads back %+v", again)
 	}
 	other := preferencesOf(t, f.get(preferencesURL, carol))
-	if len(other.Favourites) != 0 || len(other.Categories) != 0 || other.Org != "" {
+	if len(other.Favourites) != 0 || other.Org != "" {
 		t.Fatalf("carol sees alice's preferences: %+v", other)
 	}
-	preferencesOf(t, f.putPreferences(carol, `{"org":"o","favourites":["o/secret"],"categories":[]}`))
+	preferencesOf(t, f.putPreferences(carol, `{"org":"o","favourites":["o/secret"]}`))
 	if p := preferencesOf(t, f.get(preferencesURL, alice)); len(p.Favourites) != 1 || p.Favourites[0] != "o/web" {
 		t.Fatalf("carol's write reached alice: %+v", p)
 	}
@@ -99,13 +99,13 @@ func TestPreferencesRejectBadRequests(t *testing.T) {
 		body string
 		want int
 	}{
-		"unknown field":           {`{"org":"o","favourites":[],"categories":[],"admin":true}`, http.StatusBadRequest},
-		"trailing data":           {`{"org":"o"} {}`, http.StatusBadRequest},
-		"not json":                {`nope`, http.StatusBadRequest},
-		"too large":               {`{"org":"` + strings.Repeat("x", model.MaxPreferencesBytes) + `"}`, http.StatusRequestEntityTooLarge},
-		"bad repository":          {`{"favourites":["../etc/passwd"]}`, http.StatusUnprocessableEntity},
-		"bad icon":                {`{"categories":[{"id":"c1","org":"o","name":"A","icon":"<b>","repos":[]}]}`, http.StatusUnprocessableEntity},
-		"repository of other org": {`{"categories":[{"id":"c1","org":"o","name":"A","icon":"cpu","repos":["p/x"]}]}`, http.StatusUnprocessableEntity},
+		"unknown field":      {`{"org":"o","favourites":[],"admin":true}`, http.StatusBadRequest},
+		"removed categories": {`{"org":"o","favourites":[],"categories":[]}`, http.StatusBadRequest},
+		"trailing data":      {`{"org":"o"} {}`, http.StatusBadRequest},
+		"not json":           {`nope`, http.StatusBadRequest},
+		"too large":          {`{"org":"` + strings.Repeat("x", model.MaxPreferencesBytes) + `"}`, http.StatusRequestEntityTooLarge},
+		"bad repository":     {`{"favourites":["../etc/passwd"]}`, http.StatusUnprocessableEntity},
+		"bad organization":   {`{"org":"a/b"}`, http.StatusUnprocessableEntity},
 	}
 	for name, tc := range cases {
 		if got := f.putPreferences(alice, tc.body).Code; got != tc.want {
@@ -156,7 +156,7 @@ func TestPreferencesChangesAreAuditedWithoutTheirContent(t *testing.T) {
 		for _, e := range f.auditRows(t, "_system") {
 			if e.Action == "preferences.update" {
 				n++
-				if strings.Contains(e.Detail, "Web") || strings.Contains(e.Detail, "o/web") {
+				if strings.Contains(e.Detail, "o/web") {
 					t.Fatalf("the audit entry carries the content: %q", e.Detail)
 				}
 				if !strings.Contains(e.Actor, "alice") || e.Target != "preferences" {
@@ -174,9 +174,24 @@ func TestPreferencesChangesAreAuditedWithoutTheirContent(t *testing.T) {
 	if got := count(); got != 1 {
 		t.Fatalf("an unchanged save must not be audited again: %d", got)
 	}
-	preferencesOf(t, f.putPreferences(alice, `{"org":"o","favourites":[],"categories":[]}`))
+	preferencesOf(t, f.putPreferences(alice, `{"org":"o","favourites":[]}`))
 	if got := count(); got != 2 {
 		t.Fatalf("audit rows after a second change: %d", got)
+	}
+}
+
+func TestPreferencesIgnoreCategoriesStoredByOlderVersions(t *testing.T) {
+	t.Parallel()
+	old := `{"org":"o","favourites":["o/web"],"categories":[{"id":"c1","org":"o","name":"Web","icon":"globe","repos":["o/web"]}],"updated_at":"2026-12-18T10:00:00Z"}`
+	st := &prefsStore{fakeStore: &fakeStore{}, docs: map[string][]byte{localUserKey: []byte(old)}}
+	s := New(Deps{Hub: newFakeHub(), UI: testUI, Store: st}, Options{Mode: ModeLocal, Repos: []string{"o/r"}})
+	rec := do(s.Handler(), http.MethodGet, preferencesURL, nil)
+	p := preferencesOf(t, rec)
+	if p.Org != "o" || len(p.Favourites) != 1 || p.Favourites[0] != "o/web" || p.UpdatedAt == nil {
+		t.Fatalf("read back = %+v", p)
+	}
+	if strings.Contains(rec.Body.String(), "categories") || strings.Contains(rec.Body.String(), "Web") {
+		t.Fatalf("the answer carries the removed field: %s", rec.Body.String())
 	}
 }
 

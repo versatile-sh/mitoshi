@@ -3,10 +3,7 @@ import { emptyPreferences, type Preferences } from '../lib/workspace'
 import {
   hydrate,
   initialWorkspace,
-  removeCategory,
-  saveCategory,
   selectFavourite,
-  setLens,
   setOrg,
   syncSaved,
   toggleFavourite,
@@ -36,11 +33,9 @@ describe('favourites', () => {
 })
 
 describe('organization', () => {
-  it('is remembered, and a new one starts from the whole organization', () => {
-    let s = reduce(start(), setLens({ kind: 'favourites' }))
-    s = reduce(s, setOrg('zed'))
+  it('is remembered and marks the document as changed', () => {
+    const s = reduce(start(), setOrg('zed'))
     expect(s.prefs.org).toBe('zed')
-    expect(s.lens).toEqual({ kind: 'all' })
     expect(s.dirty).toBe(true)
   })
 
@@ -49,28 +44,6 @@ describe('organization', () => {
     const again = reduce(s, setOrg('zed'))
     expect(again.rev).toBe(s.rev)
     expect(again.dirty).toBe(false)
-  })
-})
-
-describe('categories', () => {
-  const input = { org: 'acme', name: 'Web', icon: 'globe', repos: ['acme/web'] }
-
-  it('get an identifier when they are new, and keep it when they are edited', () => {
-    let s = reduce(start(), saveCategory(input))
-    const id = s.prefs.categories[0]?.id ?? ''
-    expect(id).not.toBe('')
-    s = reduce(s, saveCategory({ ...input, id, name: 'Frontend' }))
-    expect(s.prefs.categories).toHaveLength(1)
-    expect(s.prefs.categories[0]?.name).toBe('Frontend')
-  })
-
-  it('leave the lens when the category it shows is removed', () => {
-    let s = reduce(start(), saveCategory(input))
-    const id = s.prefs.categories[0]?.id ?? ''
-    s = reduce(s, setLens({ kind: 'category', id }))
-    s = reduce(s, removeCategory(id))
-    expect(s.prefs.categories).toEqual([])
-    expect(s.lens).toEqual({ kind: 'all' })
   })
 })
 

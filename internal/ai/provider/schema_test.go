@@ -46,3 +46,20 @@ func TestValidateCallRejectsUnknownTool(t *testing.T) {
 		t.Fatalf("kind = %v, want rejected", ev.Kind)
 	}
 }
+
+func TestCompileSchemaRejectsUnsupportedKeywords(t *testing.T) {
+	t.Parallel()
+	for name, raw := range map[string]string{
+		"ref":     `{"type":"object","properties":{"a":{"$ref":"#/x"}}}`,
+		"oneOf":   `{"oneOf":[{"type":"string"}]}`,
+		"pattern": `{"type":"object","properties":{"a":{"type":"string","pattern":"^a$"}}}`,
+		"const":   `{"type":"array","items":{"const":1}}`,
+	} {
+		if _, err := CompileSchema(json.RawMessage(raw)); err == nil {
+			t.Errorf("%s: unsupported keyword accepted", name)
+		}
+	}
+	if _, err := CompileSchema(json.RawMessage(`{"type":"object","properties":{"const":{"type":"string"}}}`)); err != nil {
+		t.Errorf("property named const rejected: %v", err)
+	}
+}

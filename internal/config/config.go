@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -64,6 +65,25 @@ const MaxPollS = 3600
 // MaxFollowed is the most repositories a file may list under repos.
 const MaxFollowed = 200
 
+// MaxArtifactGlobs is the most patterns a file may list under tests.artifact_globs.
+const MaxArtifactGlobs = 16
+
+// DefaultArtifactGlobs are the artifact name patterns read as JUnit test reports when a file sets none.
+var DefaultArtifactGlobs = []string{"*junit*", "*test-results*"}
+
+// Tests configures per-test reports read from run artifacts.
+type Tests struct {
+	ArtifactGlobs []string
+}
+
+// TestArtifactGlobs returns the artifact name patterns to read as JUnit reports; a nil receiver gives the defaults.
+func (c *Config) TestArtifactGlobs() []string {
+	if c == nil || len(c.Tests.ArtifactGlobs) == 0 {
+		return DefaultArtifactGlobs
+	}
+	return c.Tests.ArtifactGlobs
+}
+
 // External declares one external detector program.
 type External struct {
 	Exec string
@@ -85,6 +105,7 @@ type Config struct {
 	Dashboard  Dashboard
 	Features   Features
 	CostPrices map[string]float64
+	Tests      Tests
 
 	extra []model.Detector
 }
@@ -248,7 +269,7 @@ func (d *decoder) number(p pair, ctx string) (float64, bool) {
 	}
 	v, err := parseNumber(n.str)
 	if err != nil {
-		d.fail(n.line, "%s must be a number, got %q", ctx, n.str)
+		d.fail(p.line, "%s must be a number, got %q", ctx, n.str)
 		return 0, false
 	}
 	return v, true
@@ -303,7 +324,7 @@ func (d *decoder) texts(p pair, ctx string) []string {
 }
 
 func (d *decoder) top(root *node, c *Config) {
-	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling")
+	f := d.fields(root, "the file", "thresholds", "disable", "rules", "detectors", "sinks", "exports", "dashboard", "features", "cost", "repos", "polling", "tests")
 	if p, ok := f["cost"]; ok {
 		d.cost(p, c)
 	}
@@ -337,6 +358,33 @@ func (d *decoder) top(root *node, c *Config) {
 	if p, ok := f["features"]; ok {
 		d.features(p, c)
 	}
+	if p, ok := f["tests"]; ok {
+		d.tests(p, c)
+	}
+}
+
+func (d *decoder) tests(p pair, c *Config) {
+	f := d.fields(p.val, "tests", "artifact_globs")
+	gp, ok := f["artifact_globs"]
+	if !ok {
+		return
+	}
+	globs := d.texts(gp, "tests.artifact_globs")
+	if len(globs) > MaxArtifactGlobs {
+		d.fail(gp.line, "tests.artifact_globs lists at most %d patterns", MaxArtifactGlobs)
+		return
+	}
+	for _, g := range globs {
+		if g == "" || len(g) > 128 {
+			d.fail(gp.line, "tests.artifact_globs patterns must hold 1 to 128 characters")
+			return
+		}
+		if _, err := path.Match(g, ""); err != nil {
+			d.fail(gp.line, "tests.artifact_globs: %q is not a valid pattern", g)
+			return
+		}
+	}
+	c.Tests.ArtifactGlobs = globs
 }
 
 func (d *decoder) cost(p pair, c *Config) {
@@ -428,6 +476,11 @@ func (d *decoder) polling(p pair, c *Config) {
 	if c.Polling.FastS > 0 && c.Polling.SlowS > 0 && c.Polling.FastS > c.Polling.SlowS {
 		d.fail(p.line, "polling.fast_s must not exceed polling.slow_s")
 	}
+	for key, v := range map[string]int{"reconcile_s": c.Polling.ReconcileS, "idle_max_s": c.Polling.IdleMaxS} {
+		if v > 0 && c.Polling.FastS > 0 && v < c.Polling.FastS {
+			d.fail(p.line, "polling.%s must not be below polling.fast_s", key)
+		}
+	}
 }
 
 func parseNumber(s string) (float64, error) {
@@ -475,15 +528,26 @@ func (d *decoder) disable(p pair, c *Config) {
 
 var ruleWhen = []string{"step_name", "job_name", "conclusion", "duration_s", "pct_of_job", "cpu_p95", "mem_peak_pct", "queue_s"}
 
+func (d *decoder) takenIDs(c *Config) map[string]bool {
+	taken := map[string]bool{}
+	for _, det := range detect.Catalog() {
+		taken[det.ID()] = true
+	}
+	for _, r := range c.Rules {
+		taken[r.ID] = true
+	}
+	for _, e := range c.Detectors {
+		taken[e.ID] = true
+	}
+	return taken
+}
+
 func (d *decoder) rules(p pair, c *Config) {
 	items, ok := d.list(p, "rules")
 	if !ok {
 		return
 	}
-	taken := map[string]bool{}
-	for _, det := range detect.Catalog() {
-		taken[det.ID()] = true
-	}
+	taken := d.takenIDs(c)
 	for _, it := range items {
 		f := d.fields(it, "a rule", "id", "title", "when", "severity", "action")
 		spec := detect.RuleSpec{Numeric: map[string]string{}}
@@ -559,7 +623,7 @@ func (d *decoder) detectors(p pair, c *Config) {
 	if !ok {
 		return
 	}
-	ids := map[string]bool{}
+	ids := d.takenIDs(c)
 	for _, it := range items {
 		f := d.fields(it, "a detector", "exec", "args", "id")
 		var e External
@@ -581,7 +645,7 @@ func (d *decoder) detectors(p pair, c *Config) {
 			e.ID = detect.ExternalID(e.Exec)
 		}
 		if ids[e.ID] {
-			d.fail(it.line, "detector id %q is used twice; set id to tell them apart", e.ID)
+			d.fail(it.line, "detector id %q is already used by a built-in detector, a rule or another detector; set id to tell them apart", e.ID)
 			continue
 		}
 		path := e.Exec
@@ -707,13 +771,25 @@ func (d *decoder) dashboard(p pair, c *Config) {
 		panel := Panel{Span: 12}
 		bad := false
 		if fp, ok := pf["id"]; ok {
-			panel.ID, _ = d.text(fp, "panel id")
+			if v, ok := d.text(fp, "panel id"); ok {
+				panel.ID = v
+			} else {
+				bad = true
+			}
 		}
 		if fp, ok := pf["type"]; ok {
-			panel.Type, _ = d.text(fp, "panel type")
+			if v, ok := d.text(fp, "panel type"); ok {
+				panel.Type = v
+			} else {
+				bad = true
+			}
 		}
 		if fp, ok := pf["repo"]; ok {
-			panel.Repo, _ = d.text(fp, "panel repo")
+			if v, ok := d.text(fp, "panel repo"); ok {
+				panel.Repo = v
+			} else {
+				bad = true
+			}
 		}
 		if fp, ok := pf["span"]; ok {
 			if v, ok := d.integer(fp, "panel span"); ok {
@@ -804,8 +880,12 @@ func (c *Config) Configure(e *engine.Engine, n *notify.Notifier) error {
 	if err != nil {
 		return err
 	}
+	cfg, err := detect.ApplyThresholds(e.Config, c.Thresholds)
+	if err != nil {
+		return err
+	}
 	e.Detectors = ds
-	e.Config = c.Apply(e.Config)
+	e.Config = cfg
 	e.Prices = cost.New(c.CostPrices)
 	e.Config.PricePerMinute = c.CostPrices
 	if n != nil {

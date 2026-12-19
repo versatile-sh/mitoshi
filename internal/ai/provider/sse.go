@@ -31,6 +31,7 @@ func (r *SSEReader) Next() (SSEEvent, error) {
 	var ev SSEEvent
 	var data []string
 	have := false
+	total := 0
 	for r.sc.Scan() {
 		line := strings.TrimSuffix(r.sc.Text(), "\r")
 		if line == "" {
@@ -50,6 +51,10 @@ func (r *SSEReader) Next() (SSEEvent, error) {
 			ev.Name = value
 			have = true
 		case "data":
+			total += len(value) + 1
+			if total > sseLineCap {
+				return SSEEvent{}, bufio.ErrTooLong
+			}
 			data = append(data, value)
 			have = true
 		}

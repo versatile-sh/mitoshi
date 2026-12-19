@@ -10,6 +10,8 @@ export type LiveInfo = { state: LiveState; at: number | null }
 
 export const NO_FILTER: RunFilter = { status: 'all', search: '' }
 
+export type PaletteScope = 'all' | 'repos'
+
 export type UiState = {
   theme: Theme
   themePreference: ThemePreference
@@ -17,6 +19,7 @@ export type UiState = {
   repo: string
   sidebarCollapsed: boolean
   paletteOpen: boolean
+  paletteScope: PaletteScope
   helpOpen: boolean
   drawerOpen: boolean
   live: LiveInfo
@@ -45,6 +48,7 @@ const initialState = (): UiState => ({
   repo: '',
   sidebarCollapsed: readStored(STORAGE.sidebar) === 'collapsed',
   paletteOpen: false,
+  paletteScope: 'all',
   helpOpen: false,
   drawerOpen: false,
   live: { state: 'connecting', at: null },
@@ -79,6 +83,11 @@ export const uiSlice = createSlice({
     },
     setPalette: (s, a: PayloadAction<boolean>) => {
       s.paletteOpen = a.payload
+      if (a.payload) s.paletteScope = 'all'
+    },
+    openRepoPalette: (s) => {
+      s.paletteOpen = true
+      s.paletteScope = 'repos'
     },
     setHelp: (s, a: PayloadAction<boolean>) => {
       s.helpOpen = a.payload
@@ -99,6 +108,7 @@ export const {
   setRepo,
   toggleSidebar,
   setPalette,
+  openRepoPalette,
   setHelp,
   setDrawer,
   setLive,

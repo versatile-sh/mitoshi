@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { href, parseRoute, repoOf, repoTabs, scopeRepoOf, type Route } from './route'
+import { href, parseRoute, repoOf, repoTabs, scopeRepoOf, settingsTabs, type Route } from './route'
 
 describe('parseRoute', () => {
   it('reads a run route', () => {
@@ -47,12 +47,30 @@ describe('parseRoute', () => {
     expect(parseRoute('#/repos', '')).toEqual({ name: 'repos' })
     expect(parseRoute('#/local', '')).toEqual({ name: 'local' })
     expect(parseRoute('#/settings', '')).toEqual({ name: 'settings' })
-    expect(parseRoute('#/integrations', '')).toEqual({ name: 'integrations' })
-    expect(parseRoute('#/admin/audit', '')).toEqual({ name: 'audit' })
-    expect(parseRoute('#/admin/access', '')).toEqual({ name: 'access' })
-    expect(parseRoute('#/admin/policy', '')).toEqual({ name: 'policy' })
-    expect(parseRoute('#/admin/compliance', '')).toEqual({ name: 'compliance' })
+    expect(parseRoute('#/settings/integrations', '')).toEqual({ name: 'settings', tab: 'integrations' })
+    expect(parseRoute('#/settings/audit', '')).toEqual({ name: 'settings', tab: 'audit' })
+    expect(parseRoute('#/settings/access', '')).toEqual({ name: 'settings', tab: 'access' })
+    expect(parseRoute('#/settings/policy', '')).toEqual({ name: 'settings', tab: 'policy' })
+    expect(parseRoute('#/settings/compliance', '')).toEqual({ name: 'settings', tab: 'compliance' })
     expect(parseRoute('#/admin', '')).toEqual({ name: 'overview' })
+  })
+  it('sends the old integrations and administration routes to Settings and keeps the query', () => {
+    expect(parseRoute('#/integrations', '')).toEqual({ name: 'settings', tab: 'integrations' })
+    expect(parseRoute('#/integrations?open=github', '')).toEqual({
+      name: 'settings',
+      tab: 'integrations',
+      query: 'open=github',
+    })
+    expect(parseRoute('#/admin/audit?actor=ana&decision=deny', '')).toEqual({
+      name: 'settings',
+      tab: 'audit',
+      query: 'actor=ana&decision=deny',
+    })
+    expect(parseRoute('#/admin/access', '')).toEqual({ name: 'settings', tab: 'access' })
+    expect(parseRoute('#/admin/policy', '')).toEqual({ name: 'settings', tab: 'policy' })
+    expect(parseRoute('#/admin/compliance', '')).toEqual({ name: 'settings', tab: 'compliance' })
+    expect(parseRoute('#/admin/nowhere', '')).toEqual({ name: 'overview' })
+    expect(href(parseRoute('#/integrations?open=github', ''))).toBe('#/settings/integrations?open=github')
   })
 })
 
@@ -190,13 +208,10 @@ describe('href', () => {
       { name: 'overview' },
       { name: 'repos' },
       { name: 'local' },
-      { name: 'access' },
-      { name: 'audit' },
-      { name: 'policy' },
-      { name: 'compliance' },
-      { name: 'integrations' },
       { name: 'settings' },
       { name: 'settings', tab: 'detectors' },
+      { name: 'settings', tab: 'integrations', query: 'open=github' },
+      ...settingsTabs.map((tab): Route => ({ name: 'settings', tab })),
       { name: 'login' },
       { name: 'login', error: 'denied' },
       { name: 'alerting', tab: 'rules' },

@@ -268,7 +268,7 @@ func (s *Server) handleAccessResolve(w http.ResponseWriter, r *http.Request) {
 			doc.Decisions = append(doc.Decisions, resolveDecision{Action: act, Allow: d.Allow, Rule: d.Rule})
 		}
 	}
-	s.audit(r.Context(), actorOf(s.userOf(sess)), "access.resolve", p.Provider, "login="+p.Login)
+	s.audit(r.Context(), actorOf(s.userOf(sess)), "access.resolve", p.Provider, "login="+strconv.Quote(p.Login))
 	writeJSON(w, http.StatusOK, doc)
 }
 

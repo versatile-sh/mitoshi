@@ -187,6 +187,14 @@
 .page-full {
   max-inline-size: none;
 }
+.page-nested {
+  max-inline-size: none;
+  margin-inline: 0;
+  padding: 0;
+}
+.page-nested .page-title {
+  font-size: var(--text-title);
+}
 .page-head {
   display: flex;
   flex-wrap: wrap;
@@ -677,8 +685,8 @@
   object-fit: cover;
 }
 .avatar-md {
-  inline-size: 1.75rem;
-  block-size: 1.75rem;
+  inline-size: var(--avatar-md);
+  block-size: var(--avatar-md);
   font-size: var(--text-meta);
 }
 .avatar-sm {

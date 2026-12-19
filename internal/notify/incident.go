@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
 
 const (
@@ -199,10 +200,7 @@ func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time) []job {
 
 func clip(s string, max int) string {
 	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > max {
-		return s[:max]
-	}
-	return s
+	return textx.Clip(s, max)
 }
 
 func pagerDutySeverity(sev string) string {

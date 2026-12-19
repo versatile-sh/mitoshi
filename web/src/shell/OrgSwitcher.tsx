@@ -3,12 +3,21 @@ import { useAllRepos, useActiveOrg, useOrgs, useSwitchOrg } from '../features/wo
 import { LOCAL_ORG, inOrg, orgLabel, sameOrg } from '../lib/workspace'
 import { Avatar, Picker, type PickerOption } from '../ui'
 
-const markOf = (org: string, size: 'sm' | 'md') => (
+const markOf = (org: string, size: 'md') => (
   <Avatar name={org} github={!sameOrg(org, LOCAL_ORG)} size={size} />
 )
 
-/** The organization the portal is working in; with more than one to see, a list to change it. */
-export const OrgSwitcher = () => {
+const Row = ({ org, expanded }: { org: string; expanded: boolean }) => (
+  <>
+    {markOf(org, 'md')}
+    <span className="org-name" aria-hidden={!expanded}>
+      {orgLabel(org)}
+    </span>
+  </>
+)
+
+/** The organization the portal is working in, in the foot of the sidebar next to the account; with more than one to see, a list to change it. */
+export const OrgSwitcher = ({ expanded }: { expanded: boolean }) => {
   const orgs = useOrgs()
   const org = useActiveOrg()
   const all = useAllRepos()
@@ -18,7 +27,7 @@ export const OrgSwitcher = () => {
       orgs.map((o) => ({
         value: o,
         text: orgLabel(o),
-        mark: markOf(o, 'sm'),
+        mark: markOf(o, 'md'),
         hint: String(inOrg(all, o).length),
       })),
     [orgs, all],
@@ -26,21 +35,23 @@ export const OrgSwitcher = () => {
   if (org === '') return null
   if (orgs.length < 2)
     return (
-      <span className="rail-org" role="img" aria-label={`Organization ${orgLabel(org)}`}>
-        {markOf(org, 'md')}
-      </span>
+      <div
+        className="popover-trigger org-btn org-static"
+        role="img"
+        aria-label={`Organization ${orgLabel(org)}`}
+      >
+        <Row org={org} expanded={expanded} />
+      </div>
     )
   return (
     <Picker
       label="Switch organization"
-      tipPlacement="right"
-      triggerClassName="rail-org"
+      triggerClassName="org-btn"
       options={options}
       value={org}
       onSelect={switchOrg}
-      placement="right"
-      caret={false}
-      trigger={markOf(org, 'md')}
+      placement={expanded ? 'top-end' : 'right-end'}
+      trigger={<Row org={org} expanded={expanded} />}
     />
   )
 }

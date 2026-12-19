@@ -14,7 +14,6 @@ export type ShortcutAction =
   | 'search'
   | 'palette'
   | 'sidebar'
-  | 'browse'
   | 'help'
   | 'assistant'
 
@@ -38,11 +37,13 @@ export const resolveKey = (armed: boolean, key: string, ai = false): Resolved =>
   if (key === 'g') return { action: null, armed: true }
   if (key === '/') return { action: 'search', armed: false }
   if (key === '[') return { action: 'sidebar', armed: false }
-  if (key === 'b') return { action: 'browse', armed: false }
   if (key === '?') return { action: 'help', armed: false }
   if (key === 'a' && ai) return { action: 'assistant', armed: false }
   return { action: null, armed: false }
 }
+
+export const paletteHint: string =
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'
 
 export const isPaletteCombo = (e: { key: string; ctrlKey: boolean; metaKey: boolean }): boolean =>
   (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k'

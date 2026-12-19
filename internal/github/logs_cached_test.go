@@ -21,3 +21,16 @@ func TestJobLogCachedOnly(t *testing.T) {
 		t.Fatalf("miss err = %v, want ErrLogNotCached", err)
 	}
 }
+
+func TestLogCacheSkipsOversizedItem(t *testing.T) {
+	t.Parallel()
+	c := newLogCache()
+	c.put("small", model.JobLog{Text: "x"})
+	c.put("huge", model.JobLog{Text: string(make([]byte, logCacheBudget/2+1))})
+	if _, ok := c.get("small"); !ok {
+		t.Fatal("an oversized item evicted the cache")
+	}
+	if _, ok := c.get("huge"); ok {
+		t.Fatal("oversized item cached")
+	}
+}

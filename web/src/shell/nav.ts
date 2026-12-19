@@ -12,11 +12,6 @@ export type NavId =
   | 'logs'
   | 'trends'
   | 'alerting'
-  | 'access'
-  | 'audit'
-  | 'policy'
-  | 'compliance'
-  | 'integrations'
   | 'settings'
 
 export type NavItem = {
@@ -24,7 +19,6 @@ export type NavItem = {
   label: string
   description: string
   icon: IconName
-  admin?: boolean
 }
 
 export type NavSection = { id: string; title: string | null; icon: IconName; items: NavItem[] }
@@ -111,53 +105,12 @@ export const navSections: NavSection[] = [
       },
     ],
   },
-  {
-    id: 'admin',
-    title: 'Administration',
-    icon: 'sliders',
-    items: [
-      {
-        id: 'access',
-        label: 'Access',
-        description: 'Roles and policy: who may read which repository.',
-        icon: 'key',
-        admin: true,
-      },
-      {
-        id: 'audit',
-        label: 'Audit log',
-        description: 'Who read what and who signed in, in team mode.',
-        icon: 'shield',
-        admin: true,
-      },
-      {
-        id: 'policy',
-        label: 'Policy',
-        description: 'The access rules as code, with a dry run for any subject, action and repository.',
-        icon: 'code',
-        admin: true,
-      },
-      {
-        id: 'compliance',
-        label: 'Compliance',
-        description: 'Build version, provenance, SBOM and dependency policy of this server.',
-        icon: 'book',
-        admin: true,
-      },
-      {
-        id: 'integrations',
-        label: 'Integrations',
-        description: 'MCP server and its connected clients, GitHub App and webhook, notification sinks.',
-        icon: 'code',
-      },
-    ],
-  },
 ]
 
 export const settingsItem: NavItem = {
   id: 'settings',
   label: 'Settings',
-  description: 'Followed repositories, polling, detectors, display, data and tokens.',
+  description: 'Followed repositories, polling, detectors, display, data, tokens and integrations.',
   icon: 'sliders',
 }
 
@@ -209,12 +162,6 @@ export const navRoute = (id: NavId, repo: string): Route => {
       return { name: id }
   }
 }
-
-export const visibleSections = (isAdmin: boolean): NavSection[] =>
-  navSections.flatMap((s) => {
-    const items = s.items.filter((i) => !i.admin || isAdmin)
-    return items.length > 0 ? [{ ...s, items }] : []
-  })
 
 export const sectionOf = (id: NavId): string | undefined =>
   navSections.find((s) => s.items.some((i) => i.id === id))?.id

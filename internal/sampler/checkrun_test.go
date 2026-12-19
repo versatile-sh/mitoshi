@@ -151,3 +151,21 @@ func TestShortSummaryNoSamples(t *testing.T) {
 		t.Fatal(shortSummary(nil))
 	}
 }
+
+func TestCheckRunWarnsOnceOnTransientPatchFailure(t *testing.T) {
+	t.Parallel()
+	api := &fakeSender{id: 42, err: func(method, _ string) error {
+		if method == "PATCH" {
+			return &github.APIError{Status: 500, Message: "boom"}
+		}
+		return nil
+	}}
+	var warn bytes.Buffer
+	r := newCheckRun(context.Background(), api, params, newClock().now, &warn)
+	r.series.Add(mk(0, 1, 1))
+	r.flush(context.Background(), false)
+	r.flush(context.Background(), true)
+	if strings.Count(warn.String(), "check-run update failed") != 1 {
+		t.Fatalf("warnings: %q", warn.String())
+	}
+}
