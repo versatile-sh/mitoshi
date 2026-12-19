@@ -60,6 +60,7 @@ type Deps struct {
 	GitHub        func(ctx context.Context) github.Status
 	Identity      func(ctx context.Context, repo string) identityView
 	Platform      *PlatformRuntime
+	Discover      *TeamDiscovery
 
 	PlatformMetrics func(w io.Writer)
 }
@@ -117,6 +118,8 @@ type Server struct {
 	tokenMu     sync.RWMutex
 	ingestTok   string
 	draining    atomic.Bool
+
+	discoverScope allowlist
 }
 
 // New builds a Server; it panics only when Hub is nil.
@@ -164,6 +167,7 @@ func New(deps Deps, opt Options) *Server {
 		mcpClients:  newMCPRegistry(deps.Now),
 		ingestTok:   opt.IngestToken,
 	}
+	s.discoverScope = newAllowlist(opt.Repos)
 	s.deliveries, s.mcpSessions = s.stateStores()
 	s.settings = newSettingsCtl(deps.Settings, s.now)
 	if deps.Export != nil {

@@ -35,6 +35,7 @@ func (s *Server) visibleRepos(r *http.Request, audit bool, org string) []string 
 	if s.opt.Auth == nil {
 		return all
 	}
+	all = s.withDiscovered(r, all, org)
 	allowed := make([]bool, len(all))
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, overviewWorkers)

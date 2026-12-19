@@ -15,6 +15,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/ai/conv"
 	"github.com/versatile-sh/mitoshi/internal/ai/provider"
+	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
@@ -544,9 +545,23 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if cfg.GitHub.AppID != 0 {
 		identity = teamIdentity(cfg.GitHub.AppID, src.rate)
 	}
+	var teamFind *TeamDiscovery
+	if cfg.Discover.On() {
+		hub.SetIntervals(teamFast, teamSlow)
+		hub.setBudget(cfg.Discover.budget())
+		teamFind = &TeamDiscovery{
+			Finder: discover.New(discover.Options{Orgs: cfg.Discover.Orgs, Max: cfg.Discover.MaxRepos, Recheck: isAuthLost}),
+			List: func(token string) discover.ListFunc {
+				c := github.NewClient(token, cfg.GitHub.APIURL)
+				c.Strict()
+				return viewerList(c)
+			},
+			Follow: hub.Add,
+		}
+	}
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos,
-		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics,
+		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics, Discover: teamFind,
 	}, opt)
 	if retr != nil {
 		retr.setPolicy(srv.aiStore())
