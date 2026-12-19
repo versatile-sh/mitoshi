@@ -32,7 +32,7 @@ elapsed 31m27s  eta done  █████████████ 100%  jobs 28/
   no runner samples for this job: add the sampler to see cpu and memory
 ── shard sets ──────────────────────────────────────────────────────────────────
   portability (macos-15-int…  3 jobs  ratio 2.16x  max 30m29s  mean 14m05s  imb…
-── findings (13) ───────────────────────────────────────────────────────────────
+── findings (14) ───────────────────────────────────────────────────────────────
 > HIGH Shard imbalance: slowest job is 2.16x… siblings mean 845 s  save 16m2…
   HIGH Shard imbalance: slowest job is 2.70x… siblings mean 305 s  save 8m37s
 
