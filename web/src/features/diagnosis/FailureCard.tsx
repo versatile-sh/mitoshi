@@ -6,6 +6,7 @@ import {
   Icon,
   LinkButton,
   Tip,
+  Tooltip,
   RouteLink,
   type IconName,
   type Tone,
@@ -87,13 +88,17 @@ export const FailureCard = ({ failure: f, run, jobNames, titles }: Props) => {
           </Tip>
         ) : null}
         {f.first_seen_run ? (
-          <RouteLink
-            className="fail-seen mono"
-            to={runHref({ repo: run.repo, id: f.first_seen_run, attempt: 0 })}
-            title="Earliest run where the same failure appeared"
-          >
-            first seen in run #{f.first_seen_run}
-          </RouteLink>
+          <Tooltip title="Earliest run where the same failure appeared">
+            {(bind) => (
+              <RouteLink
+                {...bind}
+                className="fail-seen mono"
+                to={runHref({ repo: run.repo, id: f.first_seen_run ?? 0, attempt: 0 })}
+              >
+                first seen in run #{f.first_seen_run}
+              </RouteLink>
+            )}
+          </Tooltip>
         ) : null}
       </div>
       <p className="fail-title">{f.title}</p>

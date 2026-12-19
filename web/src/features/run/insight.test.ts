@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { approx, byImpact, compareOf, detailsOf, labelOf, plainTitle, savingOf } from './insight'
+import { approx, byImpact, compareOf, detailsOf, labelOf, plainTitle, savingOf, savingShort } from './insight'
 import { finding } from './testViews'
+import { capped } from './Insights'
 
 describe('plainTitle', () => {
   it('names the platform of an unbalanced shard set', () => {
@@ -56,6 +57,11 @@ describe('savingOf', () => {
     expect(savingOf(finding({ savings: { seconds: 984, usd: 0.79 } }))).toBe('saves ~16 min per run ($0.79)')
     expect(savingOf(finding({}))).toBeNull()
   })
+  it('keeps the short form to one phrase and prefers the time', () => {
+    expect(savingShort(finding({ savings: { seconds: 720, usd: 0.79 } }))).toBe('saves ~12 min')
+    expect(savingShort(finding({ savings: { seconds: null, usd: 0.79 } }))).toBe('saves ~$0.79')
+    expect(savingShort(finding({}))).toBeNull()
+  })
   it('rounds to a readable unit', () => {
     expect(approx(40)).toBe('40 s')
     expect(approx(517)).toBe('9 min')
@@ -85,5 +91,18 @@ describe('byImpact', () => {
     const b = finding({ id: 'b', severity: 'high', savings: { seconds: 10, usd: null } })
     const c = finding({ id: 'c', severity: 'medium', savings: { seconds: 20, usd: null } })
     expect([a, c, b].toSorted(byImpact).map((f) => f.id)).toEqual(['b', 'a', 'c'])
+  })
+})
+
+describe('capped', () => {
+  const list = [1, 2, 3, 4, 5]
+  it('keeps the first three and counts the rest', () => {
+    expect(capped(list, false)).toEqual({ shown: [1, 2, 3], rest: 2 })
+  })
+  it('shows everything once opened and still counts the rest for the button', () => {
+    expect(capped(list, true)).toEqual({ shown: list, rest: 2 })
+  })
+  it('has no button for a short list', () => {
+    expect(capped([1, 2], false)).toEqual({ shown: [1, 2], rest: 0 })
   })
 })

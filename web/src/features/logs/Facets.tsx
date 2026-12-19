@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge } from '../../ui'
+import { Badge, Tooltip } from '../../ui'
 import { facetFields, formatCount, splitFacet } from './derive'
 import { hasTerm, type Field } from './query'
 import type { FacetCount } from './types'
@@ -28,16 +28,20 @@ const FacetGroup = ({
           const on = hasTerm(query, field, v.value)
           return (
             <li key={v.value}>
-              <button
-                type="button"
-                className={on ? 'logs-facet-item is-on' : 'logs-facet-item'}
-                aria-pressed={on}
-                title={v.value}
-                onClick={() => onToggle(field, v.value)}
-              >
-                <span className="logs-facet-value">{v.value}</span>
-                <Badge tone={on ? 'accent' : 'neutral'}>{formatCount(v.count)}</Badge>
-              </button>
+              <Tooltip title={v.value}>
+                {(bind) => (
+                  <button
+                    type="button"
+                    {...bind}
+                    className={on ? 'logs-facet-item is-on' : 'logs-facet-item'}
+                    aria-pressed={on}
+                    onClick={() => onToggle(field, v.value)}
+                  >
+                    <span className="logs-facet-value">{v.value}</span>
+                    <Badge tone={on ? 'accent' : 'neutral'}>{formatCount(v.count)}</Badge>
+                  </button>
+                )}
+              </Tooltip>
             </li>
           )
         })}

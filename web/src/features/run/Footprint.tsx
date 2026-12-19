@@ -1,12 +1,14 @@
 import { useState } from 'react'
+import { useElementSize } from '../../lib/chart/useElementSize'
 import { bytes, clock, pct } from '../../lib/format'
 import type { Sample, StepView } from '../../model/types'
 import { GuidedEmpty, NoSamples } from '../onboarding/empty'
 import { SAMPLER_DOCS } from './RunStats'
 import './parts.css'
 
-const W = 600
-const H = 180
+const FALLBACK_W = 600
+const MIN_W = 240
+const H = 200
 const PAD = { t: 10, r: 8, b: 20, l: 30 }
 
 type Pt = { x: number; cpu: number; mem: number; io: number; s: Sample }
@@ -21,6 +23,8 @@ export const Footprint = ({
   hasSampler: boolean
 }) => {
   const [hover, setHover] = useState<number | null>(null)
+  const [box, figureRef] = useElementSize()
+  const W = box.w > 0 ? Math.max(MIN_W, box.w) : FALLBACK_W
   if (!hasSampler) return <NoSamples />
   if (samples.length < 2)
     return (
@@ -67,7 +71,7 @@ export const Footprint = ({
   }
   const hoverStep = h ? bands.find((b) => h.x >= b.a && h.x <= b.b)?.s : undefined
   return (
-    <figure className="fp-chart">
+    <figure ref={figureRef} className="fp-chart">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"

@@ -37,42 +37,7 @@ export const allowlist: Allow[] = [
     rule: 'negative-margin',
     selector: '.logs',
     reason:
-      'Owned by the run timeline work: the log viewer body is bounded by design and migrates with that area own pull request.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
-    rule: 'row-squeeze',
-    selector: '.logs-root',
-    reason:
-      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
-    rule: 'min-height-zero',
-    selector: '.logs-root',
-    reason:
-      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
-    rule: 'row-squeeze',
-    selector: '.logs-root:not(:has(.logs-coverage))',
-    reason:
-      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
-    rule: 'min-height-zero',
-    selector: '.logs-body',
-    reason:
-      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
-  },
-  {
-    file: 'src/features/logs/logs.css',
-    rule: 'row-squeeze',
-    selector: '.logs-body',
-    reason:
-      'Owned by the Logs explorer work: its viewer needs an explicit max-block-size and migrates with that area own pull request.',
+      'The log viewer runs edge to edge: it cancels the padding of the panel body it sits in and is bounded by its own scroller.',
   },
   {
     file: 'src/features/logs/logs.css',
@@ -109,46 +74,32 @@ export const allowlist: Allow[] = [
       'Optical alignment of the pin button inside the cell padding; the row gap keeps it off the next item.',
   },
   {
-    file: 'src/features/run/detail.css',
-    rule: 'viewport-unit',
-    selector: '.pane-pipeline.has-detail > .job-detail',
-    reason:
-      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
-  },
-  {
     file: 'src/features/run/run.css',
     rule: 'viewport-unit',
-    selector: '.pane-jobs .log-scroll, .pane-failures .log-scroll',
+    selector: '.page.run-page',
     reason:
-      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'negative-margin',
-    selector: '.cell-body > .insight-list',
-    reason:
-      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+      'The run page defines one log height from the screen height; the log viewer and the failure list of the Jobs and Failures tabs both end at it.',
   },
   {
     file: 'src/features/run/run.css',
     rule: 'min-height-zero',
     selector: '.job-steps th, .job-steps td',
     reason:
-      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+      'A folded step row is a card sized by its content; the control height holds only for the table form.',
   },
   {
     file: 'src/features/run/timeline.css',
     rule: 'clip-fixed-size',
     selector: '.bar-read',
     reason:
-      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+      'A one-line readout pill over a timeline bar; its text ends in an ellipsis instead of growing the row.',
   },
   {
     file: 'src/features/run/timeline.css',
     rule: 'min-height-zero',
     selector: '.tl-pick',
     reason:
-      'Owned by the run timeline work: its panes are bounded by the run page frame and migrate with that area own pull request.',
+      'In the stacked timeline row the label sits above its bar and takes the height of its text, not a control height.',
   },
   {
     file: 'src/shell/shell.css',

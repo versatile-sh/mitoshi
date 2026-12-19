@@ -1,4 +1,15 @@
 .page.run-page {
+  --run-rows: 8;
+  --run-list-max: calc(var(--control-height) * (var(--run-rows) + 1));
+  --run-tl-rows: 12;
+  --run-tl-max: calc(var(--control-height) * (var(--run-tl-rows) + 1));
+  --run-steps-max: calc(var(--control-height) * 11);
+  --run-detail-max: min(32rem, 70vh);
+  --run-log-height: clamp(14rem, calc(100dvh - 22rem), 60rem);
+  --run-log-bar: calc(var(--control-height) + var(--space-4) + 1px);
+  --run-shard-max: calc(var(--control-height) * 7);
+  --run-sev-col: 4.5rem;
+  --run-save-col: 7.5rem;
   container: page run / inline-size;
   flex: 1 0 auto;
   inline-size: 100%;
@@ -32,9 +43,17 @@
 .pane-failures.is-single {
   grid-template-columns: minmax(0, 1fr);
 }
+.pane-failures #why > .cell-body {
+  max-block-size: var(--run-log-height);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+.pane-failures:not(.is-single) #why > .cell-body {
+  max-block-size: calc(var(--run-log-height) + var(--run-log-bar));
+}
 .pane-jobs .log-scroll,
 .pane-failures .log-scroll {
-  block-size: clamp(14rem, calc(100dvh - 22rem), 60rem);
+  block-size: var(--run-log-height);
 }
 .run-page .log-toolbar {
   inset-block-start: 0;
@@ -161,6 +180,17 @@
   }
 }
 
+:is(
+  .jobs-scroll,
+  .tl-scroll,
+  .steps-box,
+  .shard-scroll,
+  .pane-failures #why > .cell-body,
+  .job-detail > .cell > .cell-body
+) {
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+
 .overview-row {
   display: grid;
   gap: var(--space-2);
@@ -169,7 +199,7 @@
 .overview {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
   gap: var(--gutter-card);
 }
 @container run (min-width: 64rem) {
@@ -183,6 +213,15 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
+.cell-body:has(> :is(.jobs, .brief)) {
+  padding-block: 0;
+}
+.jobs-scroll {
+  max-block-size: var(--run-list-max);
+  overflow-x: clip;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
 .jobs-head,
 .job-row {
   display: grid;
@@ -192,8 +231,12 @@
   padding-inline: var(--space-2);
 }
 .jobs-head {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-raise);
   block-size: var(--control-height);
   border-block-end: 1px solid var(--line);
+  background: var(--raised);
   color: var(--muted);
   font-size: var(--text-micro);
   font-weight: 600;
@@ -226,6 +269,9 @@
 }
 .job-row:hover {
   background: var(--sunken);
+}
+.job-row:focus-visible {
+  outline-offset: -2px;
 }
 .job-row.is-selected {
   background: var(--sunken);
@@ -310,11 +356,68 @@
   padding: 0;
   list-style: none;
 }
-.cell-body > .insight-list {
-  margin: calc(var(--pad-card) * -1);
+.insight-more {
+  display: flex;
+  justify-content: center;
 }
-.cell-body > .insight-list .insight + .insight {
-  border-block-start: 1px solid var(--line);
+
+.brief-head,
+.brief-row {
+  display: grid;
+  grid-template-columns: var(--run-sev-col) minmax(0, 1fr) var(--run-save-col);
+  align-items: center;
+  gap: var(--space-3);
+  padding-inline: var(--space-2);
+}
+.brief-head {
+  block-size: var(--control-height);
+  border-block-end: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
+  text-transform: uppercase;
+}
+.brief-head > :last-child {
+  text-align: end;
+}
+.brief-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.brief-row {
+  position: relative;
+  min-block-size: var(--control-height);
+  border-block-end: 1px solid var(--line);
+  font-size: var(--text-label);
+}
+.brief-row:last-child {
+  border-block-end: 0;
+}
+.brief-title {
+  font-weight: 600;
+  text-decoration: none;
+}
+.brief-title:hover {
+  color: var(--accent);
+}
+.brief-row > .badge {
+  justify-self: start;
+}
+.brief-title[data-keyboard-focus]:focus-visible {
+  outline: none;
+}
+.brief-title[data-keyboard-focus]:focus-visible::after {
+  border-radius: var(--radius-key);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.brief-save {
+  color: var(--accent);
+  font-size: var(--text-meta);
+  text-align: end;
+  white-space: nowrap;
 }
 .insight {
   display: grid;
@@ -450,6 +553,12 @@
 .shard-ideal {
   font-size: var(--text-meta);
 }
+.shard-scroll {
+  max-block-size: var(--run-shard-max);
+  overflow-x: clip;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
 .shard-bars {
   position: relative;
   display: grid;
@@ -487,7 +596,7 @@
 .shard-bars::after {
   content: '';
   position: absolute;
-  inset-block: -4px;
+  inset-block: 0;
   inset-inline-start: calc(
     var(--gut) + var(--space-2) + (100% - var(--gut) - var(--end) - var(--space-2) * 2) * var(--ideal-frac, 0)
   );
@@ -500,16 +609,18 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
-.job-grid.has-chart {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-}
-@container run (max-width: 88rem) {
+@container run (min-width: 84rem) {
   .job-grid.has-chart {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 26rem;
+    align-items: start;
   }
 }
 .steps-box {
   min-inline-size: 0;
+  max-block-size: var(--run-steps-max);
+  overflow-x: clip;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .steps-box.has-prog {
   --c-prog: minmax(8rem, 2fr);
