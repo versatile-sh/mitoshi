@@ -13,10 +13,11 @@ async function file(path: string, status = 200): Promise<Response | null> {
   const type = contentType(full) ?? (path === '/api/search' ? 'application/json; charset=utf-8' : path === '/install' ? 'text/plain; charset=utf-8' : f.type);
   const headers: Record<string, string> = { ...securityHeaders, 'cache-control': path.startsWith('/assets/') ? immutableCache : revalidateCache, 'content-type': type };
   if (!type.startsWith('text/html')) return new Response(f, { status, headers });
-  let policy = policies.get(full);
+  const key = `${full}:${f.lastModified}`;
+  let policy = policies.get(key);
   if (!policy) {
     policy = csp(await f.text());
-    policies.set(full, policy);
+    policies.set(key, policy);
   }
   return new Response(f, { status, headers: { ...headers, 'content-security-policy': policy } });
 }
