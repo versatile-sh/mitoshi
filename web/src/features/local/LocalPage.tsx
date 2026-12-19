@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useRunQuery, useRunsQuery } from '../../api/api'
 import { href } from '../../app/route'
-import { duration, relative } from '../../lib/format'
+import { duration, plural, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
 import type { RunSummary } from '../../model/types'
@@ -33,7 +33,7 @@ const Steps = ({ run }: { run: RunSummary }) => {
   if (list.length === 0)
     return (
       <span className="muted mono">
-        {run.jobs_done} of {run.jobs_total} {run.jobs_total === 1 ? 'job' : 'jobs'}
+        {run.jobs_done} of {plural(run.jobs_total, 'job')}
       </span>
     )
   return (

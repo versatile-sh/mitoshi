@@ -1,12 +1,13 @@
 import { inTimeRange, type TimeRange } from '../../app/range'
 import { matchesRun, type Variables } from '../../app/variables'
+import { median } from '../../lib/stats'
+import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import type { Facets, PipelineStat } from './types'
 
 export const isLocalRepo = (repo: string): boolean => repo.startsWith('local/')
 
-export const isFailed = (r: RunSummary): boolean =>
-  r.status === 'completed' && (r.conclusion === 'failure' || r.conclusion === 'timed_out')
+export const isFailed = (r: RunSummary): boolean => isFailedItem(r)
 
 const stamp = (iso: string): number => {
   const t = Date.parse(iso)
@@ -26,11 +27,6 @@ export const scopeRuns = (
 
 export const recentFailures = (runs: RunSummary[], limit: number): RunSummary[] =>
   newestFirst(runs.filter(isFailed)).slice(0, limit)
-
-const median = (xs: number[]): number => {
-  const s = xs.toSorted((a, b) => a - b)
-  return s[Math.floor((s.length - 1) / 2)] ?? 0
-}
 
 export const slowestPipelines = (runs: RunSummary[], limit: number): PipelineStat[] => {
   const groups = new Map<string, RunSummary[]>()

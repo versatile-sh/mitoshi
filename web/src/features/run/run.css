@@ -120,7 +120,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  block-size: 1.5rem;
+  block-size: 1.25rem;
   padding-inline: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-round);
@@ -261,26 +261,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.job-count {
-  flex: none;
-  padding-inline: var(--space-1);
-  border-radius: var(--radius-round);
-  background: var(--neutral-soft);
-  color: var(--muted);
-  font-size: var(--text-micro);
-}
 .job-flag {
   flex: none;
   color: var(--danger);
   font-size: var(--text-micro);
-}
-.job-chevron {
-  flex: none;
-  color: var(--muted);
-  transition: transform var(--duration-fast) var(--ease-settle);
-}
-.job-chevron.is-closed {
-  transform: rotate(-90deg);
 }
 .jc-q,
 .jc-t {
@@ -585,7 +569,7 @@
   flex: none;
   inline-size: 0.5rem;
   block-size: 0.5rem;
-  border-radius: 2px;
+  border-radius: var(--radius-bar);
 }
 .prog {
   display: grid;
@@ -695,7 +679,7 @@
 .fp-tick {
   fill: var(--muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--text-micro);
 }
 .fp-cpu {
   fill: none;
@@ -759,4 +743,14 @@
 }
 .run-stat-hint {
   font-size: var(--text-meta);
+}
+.job-name .row-caret {
+  flex: none;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-name .row-caret,
+  .tl-expand .row-caret {
+    transition: none;
+  }
 }

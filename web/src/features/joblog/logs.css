@@ -32,7 +32,7 @@
 }
 .log-toolbar {
   position: sticky;
-  inset-block-start: var(--header-height);
+  inset-block-start: 0;
   z-index: var(--z-sticky);
   display: flex;
   flex-wrap: wrap;
@@ -42,33 +42,11 @@
   border-block-end: 1px solid var(--line);
   background: var(--raised);
 }
-.log-search {
+.log-find {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  block-size: var(--control-height);
-  inline-size: 18rem;
   max-inline-size: 100%;
-  padding-inline: var(--space-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-key);
-  background: var(--canvas);
-  color: var(--muted);
-}
-.log-search:focus-within {
-  border-color: var(--accent-line);
-}
-.log-search input {
-  flex: 1;
-  min-inline-size: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--fg);
-  font-size: var(--text-label);
-}
-.log-search input::placeholder {
-  color: var(--muted);
 }
 .log-search-count {
   min-inline-size: 4.5ch;
@@ -151,7 +129,7 @@
 }
 .log-num {
   flex: none;
-  inline-size: var(--log-gutter);
+  inline-size: calc(var(--log-digits) * 1ch + var(--space-4));
   padding: 0 var(--space-2);
   border: 0;
   background: none;

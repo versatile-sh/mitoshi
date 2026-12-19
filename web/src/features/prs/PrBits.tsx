@@ -2,6 +2,7 @@ import { href } from '../../app/route'
 import { Badge, Icon, RollupBar, RouteLink } from '../../ui'
 import { rollupParts, rollupSummary, rollupText } from './derive'
 import type { CheckRollup, PrSummary } from './types'
+import '../run/parts.css'
 
 export const PrStateBadge = ({ pr }: { pr: PrSummary }) => {
   if (pr.state === 'open' && pr.draft)
@@ -57,11 +58,11 @@ export const PrCompactList = ({ prs }: { prs: PrSummary[] }) => (
   <ul className="pr-compact">
     {prs.map((p) => (
       <li key={`${p.repo}#${p.number}`} className="pr-compact-row">
-        <div className="pr-text">
-          <RouteLink className="pr-title row-link" to={href({ name: 'pr', repo: p.repo, number: p.number })}>
+        <div className="row-text">
+          <RouteLink className="row-title row-link" to={href({ name: 'pr', repo: p.repo, number: p.number })}>
             {p.title}
           </RouteLink>
-          <span className="pr-meta">
+          <span className="row-meta">
             <PrStateBadge pr={p} />
             <span className="mono">#{p.number}</span>
             <span>{p.author}</span>

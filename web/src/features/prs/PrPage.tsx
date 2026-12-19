@@ -9,12 +9,13 @@ import { PrStateBadge } from './PrBits'
 import { PrStats, PrStatsSkeleton } from './PrStats'
 import { PrWorkflows } from './PrWorkflows'
 import type { PrSummary } from './types'
+import '../run/parts.css'
 import './prs.css'
 
 type PrRoute = Extract<Route, { name: 'pr' }>
 
 const Subtitle = ({ pr, now }: { pr: PrSummary; now: number }) => (
-  <span className="pr-meta">
+  <span className="row-meta">
     <PrStateBadge pr={pr} />
     <span>{pr.author}</span>
     <Chip icon="branch">

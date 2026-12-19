@@ -1,4 +1,4 @@
-import { bytes, duration, metric, pct, usd } from '../../lib/format'
+import { approx, bytes, duration, metric, pct, ratio, usd } from '../../lib/format'
 import type { Finding, Metric, Severity } from '../../model/types'
 
 export const SEVERITY_RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 }
@@ -137,9 +137,9 @@ export const compareOf = (f: Finding): Compare | null => {
         (now && saved && now.u === 's' && saved < now.v ? { v: now.v - saved, u: 's' } : null) ??
         first(f, 'mean_s', 'mean')
       const c = pair('Slowest shard', now, 'Even split', ideal)
-      const ratio = first(f, 'ratio')
-      return c && ratio
-        ? { ...c, verdict: `${ratio.v.toFixed(2)}× the average, target ${SHARD_TARGET.toFixed(2)}× or less` }
+      const share = first(f, 'ratio')
+      return c && share
+        ? { ...c, verdict: `${ratio(share.v)} the average, target ${ratio(SHARD_TARGET)} or less` }
         : c
     }
     case 'REL003': {
@@ -173,11 +173,7 @@ export const compareOf = (f: Finding): Compare | null => {
   }
 }
 
-export const approx = (s: number): string => {
-  if (s < 90) return `${Math.round(s)} s`
-  if (s < 5400) return `${Math.round(s / 60)} min`
-  return `${(s / 3600).toFixed(1)} h`
-}
+export { approx }
 
 export const savingOf = (f: Finding): string | null => {
   const s = f.savings.seconds

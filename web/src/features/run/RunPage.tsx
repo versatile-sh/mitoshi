@@ -5,6 +5,7 @@ import { poll, useRunQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
 import { href, replaceHash } from '../../app/route'
 import { duration } from '../../lib/format'
+import { isFailedConclusion } from '../../model/conclusion'
 import { useNow } from '../../lib/now'
 import { Cell, isModalOpen, LinkButton, Note, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
 import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
@@ -80,8 +81,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const findings = view.analysis.findings ?? []
   const failures = diagnosis.data?.failures ?? []
   const delivery = diagnosis.data?.delivery ?? []
-  const failedRun =
-    view.run.conclusion === 'failure' || view.run.conclusion === 'timed_out' || all.some(isFailed)
+  const failedRun = isFailedConclusion(view.run.conclusion) || all.some(isFailed)
   const tab = resolveTab(route, sets.length > 0)
   const job = pickJob(view, route.job)
   const top = topInsights(view, TOP)

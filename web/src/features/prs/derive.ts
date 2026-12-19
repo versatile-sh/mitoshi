@@ -1,5 +1,6 @@
 import type { Tone } from '../../ui'
 import { bytes, duration, pct, usd } from '../../lib/format'
+import { isFailedItem } from '../../model/conclusion'
 import type { Conclusion, Severity, RunSummary, Status } from '../../model/types'
 import type { Check, CheckRollup, PrDetail, PrFinding, PrState, PrSummary } from './types'
 
@@ -58,7 +59,7 @@ export type CheckGroup = {
 
 /** True when a finished status and conclusion mean the job failed. */
 export const isFailingState = (status: Status, conclusion?: Conclusion): boolean =>
-  status === 'completed' && (conclusion === 'failure' || conclusion === 'timed_out')
+  isFailedItem({ status, conclusion })
 
 const isFailing = (c: Check): boolean => isFailingState(c.status, c.conclusion)
 

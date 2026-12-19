@@ -3,9 +3,12 @@ import { useConfig } from '../../app/config'
 import { inTimeRange, timeQuery, useTimeRange } from '../../app/range'
 import { duration } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { median } from '../../lib/stats'
+import { hasFailedConclusion, isFailedConclusion } from '../../model/conclusion'
 import type { RunSummary, TrendPoint } from '../../model/types'
 import { Cell, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { NoHistory } from '../onboarding/empty'
+import '../run/parts.css'
 
 const H = 120
 
@@ -30,12 +33,11 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
   const first = useFirstLoad(isLoading, data !== undefined)
   const points = (data && data.length > 0 ? data : held).slice(-24)
   const max = Math.max(1, ...points.map((p) => p.duration_s))
-  const sorted = points.map((p) => p.duration_s).toSorted((a, b) => a - b)
-  const p50 = sorted.length ? (sorted[Math.floor((sorted.length - 1) / 2)] ?? 0) : 0
+  const p50 = median(points.map((p) => p.duration_s))
   const done = runs.filter((r) => r.status === 'completed')
   const inRange =
     mode === 'demo' ? done.length : done.filter((r) => inTimeRange(r.created_at, time, now)).length
-  const failed = done.filter((r) => r.conclusion === 'failure' || r.conclusion === 'timed_out').length
+  const failed = done.filter(hasFailedConclusion).length
   const findings = runs.reduce((n, r) => n + r.findings, 0)
   const w = Math.max(1, points.length)
 
@@ -70,14 +72,13 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
             >
               {points.map((p, i) => {
                 const h = Math.max(2, (p.duration_s / max) * (H - 8))
-                const tone =
-                  p.conclusion === 'failure'
-                    ? 'bar-fail'
-                    : p.conclusion === 'in_progress'
-                      ? 'bar-live'
-                      : p.duration_s > p50 * 1.1
-                        ? 'bar-slow'
-                        : 'bar-ok'
+                const tone = isFailedConclusion(p.conclusion)
+                  ? 'bar-fail'
+                  : p.conclusion === 'in_progress'
+                    ? 'bar-live'
+                    : p.duration_s > p50 * 1.1
+                      ? 'bar-slow'
+                      : 'bar-ok'
                 return (
                   <rect
                     key={p.run_id}

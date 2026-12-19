@@ -14,7 +14,7 @@ export const RunHead = ({ view }: { view: RunView }) => {
   return (
     <section className="run-head" aria-label="Run summary">
       <div className="run-id">
-        <StatusIcon status={run.status} conclusion={run.conclusion} size={20} />
+        <StatusIcon status={run.status} conclusion={run.conclusion} />
         <div className="run-id-text">
           <h1 className="run-h1">{run.title || run.workflow}</h1>
           <p className="run-sub">

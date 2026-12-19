@@ -4,6 +4,7 @@ import { useNow } from '../../lib/now'
 import { Chip, Icon, RouteLink, Table, Th } from '../../ui'
 import { PrRollup, PrStateBadge } from './PrBits'
 import type { PrSummary } from './types'
+import '../run/parts.css'
 
 export const PrsTable = ({ prs }: { prs: PrSummary[] }) => {
   const now = useNow(60_000)
@@ -29,15 +30,15 @@ export const PrsTable = ({ prs }: { prs: PrSummary[] }) => {
         {prs.map((p) => (
           <tr key={p.number}>
             <td className="col-pr col-main">
-              <div className="pr-text">
+              <div className="row-text">
                 <RouteLink
-                  className="pr-title row-link"
+                  className="row-title row-link"
                   to={href({ name: 'pr', repo: p.repo, number: p.number })}
                   title={p.title}
                 >
                   {p.title}
                 </RouteLink>
-                <span className="pr-meta">
+                <span className="row-meta">
                   <PrStateBadge pr={p} />
                   <span className="mono">#{p.number}</span>
                   <span>{p.author}</span>

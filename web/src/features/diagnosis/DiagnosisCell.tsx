@@ -1,8 +1,9 @@
 import { poll } from '../../api/api'
 import { useDiagnosisQuery } from './api'
 import { runHref } from '../../app/route'
-import { relative } from '../../lib/format'
+import { plural, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { isFailedConclusion } from '../../model/conclusion'
 import type { JobView, RunView, Mode } from '../../model/types'
 import { Cell, ErrorState, Icon, Skeleton, RouteLink } from '../../ui'
 import { deliveryLabel, groupFailures } from './derive'
@@ -11,9 +12,8 @@ import './diagnosis.css'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
 const failedRun = (view: RunView): boolean =>
-  view.run.conclusion === 'failure' ||
-  view.run.conclusion === 'timed_out' ||
-  (view.jobs ?? []).some((j: JobView) => j.conclusion === 'failure' || j.conclusion === 'timed_out')
+  isFailedConclusion(view.run.conclusion) ||
+  (view.jobs ?? []).some((j: JobView) => isFailedConclusion(j.conclusion))
 
 export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => {
   const key = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
@@ -44,7 +44,7 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
   const jobNames = new Map((view.jobs ?? []).map((j) => [j.id, j.name]))
   const titles = new Map(failures.map((f) => [f.id, f.title]))
   const meta = failures.length
-    ? `${failures.length} ${failures.length === 1 ? 'failure' : 'failures'} in ${groups.length} ${groups.length === 1 ? 'job' : 'jobs'}`
+    ? `${plural(failures.length, 'failure')} in ${plural(groups.length, 'job')}`
     : undefined
 
   return (

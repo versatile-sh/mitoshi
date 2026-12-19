@@ -1,6 +1,5 @@
 .runs-table {
-  --dt-cols: minmax(12rem, 3fr) minmax(4.5rem, 1fr) minmax(6.5rem, 1fr) minmax(7rem, 1.3fr)
-    minmax(6.5rem, 1fr);
+  --dt-cols: minmax(14rem, 2fr) minmax(5rem, 7rem) minmax(5rem, 8rem) minmax(8rem, 12rem) minmax(5rem, 7rem);
 }
 .col-run {
   display: flex;
@@ -10,33 +9,10 @@
 .col-run .status-icon {
   margin-block-start: var(--space-0);
 }
-.run-text {
-  display: grid;
-  gap: var(--space-0);
-  min-inline-size: 0;
-  grid-template-columns: minmax(0, 1fr);
-}
-.run-title {
-  overflow: hidden;
-  font-weight: 600;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.run-title:hover {
-  color: var(--accent);
-}
-.run-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-3);
-  color: var(--muted);
-  font-size: var(--text-meta);
-}
 .run-jobs {
   display: grid;
-  grid-template-columns: minmax(2rem, 1fr) 3rem;
+  grid-template-columns: minmax(4rem, 8rem) auto;
+  justify-content: end;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-meta);
@@ -112,14 +88,6 @@
   margin-block-start: var(--space-2);
   color: var(--muted);
   font-size: var(--text-micro);
-}
-.swatch {
-  display: inline-block;
-  inline-size: 0.625rem;
-  block-size: 0.625rem;
-  margin-inline-end: var(--space-1);
-  vertical-align: -1px;
-  border-radius: 2px;
 }
 .swatch-median {
   block-size: 0;

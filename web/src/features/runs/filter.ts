@@ -1,4 +1,5 @@
 import type { StatusFilter } from '../../app/uiSlice'
+import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 
 export const matchesStatus = (r: RunSummary, f: StatusFilter): boolean => {
@@ -6,7 +7,7 @@ export const matchesStatus = (r: RunSummary, f: StatusFilter): boolean => {
     case 'running':
       return r.status !== 'completed'
     case 'failed':
-      return r.status === 'completed' && (r.conclusion === 'failure' || r.conclusion === 'timed_out')
+      return isFailedItem(r)
     case 'success':
       return r.status === 'completed' && r.conclusion === 'success'
     default:

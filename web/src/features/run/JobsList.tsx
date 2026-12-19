@@ -1,7 +1,9 @@
 import { useHash } from '../../app/route'
-import { duration } from '../../lib/format'
+import { duration, plural, ratio } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
-import { Cell, ShareBar, StatusIcon, Tip, Icon } from '../../ui'
+import { Cell, ShareBar, StatusIcon, Tip } from '../../ui'
+import { Caret } from './Caret'
+import './parts.css'
 import {
   didRun,
   groupLook,
@@ -110,13 +112,13 @@ const Group = ({
     <li className="job-group">
       <button type="button" className="job-row is-group" aria-expanded={open} onClick={onToggle}>
         <span className="job-name">
-          <Icon name="chevron" size={14} className={`job-chevron${open ? '' : ' is-closed'}`} />
+          <Caret open={open} />
           <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
           <span className="job-label">{lane.label}</span>
-          <span className="job-count mono">{lane.jobs.length}</span>
+          <span className="count-pill mono">{lane.jobs.length}</span>
           {lane.ratio !== undefined && !lane.balanced ? (
             <Tip tip="Unbalanced: the slowest shard takes more than 1.25 times the average. See the Shards tab.">
-              <span className="job-flag mono">{lane.ratio.toFixed(2)}×</span>
+              <span className="job-flag mono">{ratio(lane.ratio)}</span>
             </Tip>
           ) : null}
         </span>
@@ -155,7 +157,7 @@ export const JobsList = ({ id, view, drift, selected, onSelect }: JobsListProps)
       id={id}
       title="Jobs"
       span="full"
-      meta={`${view.run.workflow} · ${all.length} ${all.length === 1 ? 'job' : 'jobs'}`}
+      meta={`${view.run.workflow} · ${plural(all.length, 'job')}`}
       info="Every job of this workflow, with how long it waited for a runner, how long it ran and what share of the run's wall time that is. Pick a job to see its steps. Shards of one matrix are grouped; open a group to see each shard."
       menu={{
         data: all.map((j) => ({

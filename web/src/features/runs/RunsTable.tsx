@@ -1,7 +1,9 @@
 import { href } from '../../app/route'
 import { duration, relative } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { isFailedConclusion } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
+import '../run/parts.css'
 import { Chip, Delta, Meter, RouteLink, SeverityBadge, StatusIcon, Table, Th } from '../../ui'
 
 export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
@@ -22,8 +24,13 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
           >
             Duration
           </Th>
-          <Th tip="Jobs finished out of all jobs of this attempt">Jobs</Th>
-          <Th tip="Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet.">
+          <Th tip="Jobs finished out of all jobs of this attempt" num>
+            Jobs
+          </Th>
+          <Th
+            tip="Findings and the most severe one. A run is analysed when you open it, so a dash can also mean not analysed yet."
+            num
+          >
             Findings
           </Th>
         </tr>
@@ -38,15 +45,15 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
             <tr key={`${r.id}-${r.attempt}`} className={running ? 'is-running' : undefined}>
               <td className="col-run col-main">
                 <StatusIcon status={r.status} conclusion={r.conclusion} />
-                <div className="run-text">
+                <div className="row-text">
                   <RouteLink
-                    className="run-title row-link"
+                    className="row-title row-link"
                     to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
                     title={r.title || r.workflow}
                   >
                     {r.title || r.workflow}
                   </RouteLink>
-                  <span className="run-meta">
+                  <span className="row-meta">
                     <span>{r.workflow}</span>
                     {r.branch ? <Chip icon="branch">{r.branch}</Chip> : null}
                     {r.event ? <span>{r.event}</span> : null}
@@ -61,7 +68,7 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                 ) : null}
                 <span>{duration(elapsed)}</span>
               </td>
-              <td className={r.jobs_total > 0 ? 'col-jobs' : 'col-jobs is-none'}>
+              <td className={r.jobs_total > 0 ? 'col-num col-jobs' : 'col-num col-jobs is-none'}>
                 {r.jobs_total > 0 ? (
                   <span className="run-jobs">
                     <Meter
@@ -72,7 +79,7 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                           ? 'accent'
                           : r.conclusion === 'success'
                             ? 'ok'
-                            : r.conclusion === 'failure'
+                            : isFailedConclusion(r.conclusion)
                               ? 'danger'
                               : 'neutral'
                       }
@@ -85,7 +92,11 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                   <span className="muted">–</span>
                 )}
               </td>
-              <td className={r.findings > 0 && r.top_severity ? 'col-findings' : 'col-findings is-none'}>
+              <td
+                className={
+                  r.findings > 0 && r.top_severity ? 'col-num col-findings' : 'col-num col-findings is-none'
+                }
+              >
                 {r.findings > 0 && r.top_severity ? (
                   <span className="findings">
                     <span className="mono">{r.findings}</span>

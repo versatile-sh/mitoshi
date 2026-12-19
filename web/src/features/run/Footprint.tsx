@@ -3,6 +3,7 @@ import { bytes, clock, pct } from '../../lib/format'
 import type { Sample, StepView } from '../../model/types'
 import { GuidedEmpty, NoSamples } from '../onboarding/empty'
 import { SAMPLER_DOCS } from './RunStats'
+import './parts.css'
 
 const W = 600
 const H = 180

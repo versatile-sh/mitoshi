@@ -37,6 +37,29 @@ export const usd = (v: number | null | undefined): string => (v == null ? '–' 
 
 export const ratio = (v: number): string => `${fixed(v, 2)}×`
 
+/** Micro-dollars as dollars: four decimals under a cent, two above, so a cheap amount never reads as zero. */
+export const microUsd = (micro: number): string => {
+  const v = micro / 1_000_000
+  return v > 0 && v < 0.01 ? `$${fixed(v, 4)}` : `$${fixed(v, 2)}`
+}
+
+/** A count with its noun, `1 run` or `3 runs`; the plural defaults to the noun and an s. */
+export const plural = (n: number, one: string, many: string = `${one}s`): string =>
+  `${n} ${n === 1 ? one : many}`
+
+/** A rough span for prose: seconds under 90 s, minutes under 90 min, then hours with one decimal. */
+export const approx = (s: number): string => {
+  if (s < 90) return `${Math.round(s)} s`
+  if (s < 5400) return `${Math.round(s / 60)} min`
+  return `${fixed(s / 3600, 1)} h`
+}
+
+/** A span at one unit, `42s` under a minute and `5m` above; for a footer that only needs the order of magnitude. */
+export const compactDuration = (s: number): string => {
+  const v = Math.max(0, Math.round(s))
+  return v < 60 ? `${v}s` : `${Math.floor(v / 60)}m`
+}
+
 export const relative = (iso: string, now: number): string => {
   const s = Math.round((now - Date.parse(iso)) / 1000)
   if (s < 45) return 'just now'
@@ -44,6 +67,10 @@ export const relative = (iso: string, now: number): string => {
   if (s < 86400) return `${Math.round(s / 3600)} h ago`
   return `${Math.round(s / 86400)} d ago`
 }
+
+/** How long ago an instant was, or `never` when there is none. */
+export const ago = (at: string | null | undefined, now: number, never = 'never'): string =>
+  at ? relative(at, now) : never
 
 export const clock = (iso: string): string => {
   const d = new Date(iso)

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { href } from '../../app/route'
 import { duration, pct } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
-import { Badge, Button, Icon, Meter, RouteLink, StatusIcon } from '../../ui'
+import { Badge, Button, Meter, RouteLink, StatusIcon } from '../../ui'
+import { Caret } from '../run/Caret'
 import { capPassing, isFailingState, type JobNode, type WorkflowNode } from './derive'
 import { GuidedEmpty } from '../onboarding/empty'
 
@@ -95,7 +96,7 @@ const WorkflowSection = ({ node, repo }: { node: WorkflowNode; repo: string }) =
       </ul>
       {rest.length > 0 ? (
         <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
+          <Caret open={open} />
           {open ? 'Show fewer jobs' : `Show ${rest.length} more passing jobs`}
         </Button>
       ) : null}
