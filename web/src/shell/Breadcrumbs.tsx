@@ -43,7 +43,7 @@ export const Breadcrumbs = () => {
           <Fragment key={c.key}>
             {i > 0 ? (
               <li className="crumb-sep" aria-hidden>
-                <Icon name="chevron-right" size={12} />
+                <Icon name="chevron-right" size={14} />
               </li>
             ) : null}
             <li className="crumb-item">

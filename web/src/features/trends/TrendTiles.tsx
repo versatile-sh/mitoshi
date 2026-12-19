@@ -1,7 +1,6 @@
 import { duration, pct, usd } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
-import { Stat, type StatTone } from '../../ui'
-import { StatGrid } from '../overview/StatGrid'
+import { Stat, StatGrid, type StatTone } from '../../ui'
 import { CiStats } from './CiStats'
 import { moveOf, type Goodness, type Move } from './compare'
 import type { Summary } from './derive'

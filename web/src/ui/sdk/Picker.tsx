@@ -30,51 +30,54 @@ type ListProps = Pick<
   'label' | 'options' | 'value' | 'onSelect' | 'searchable' | 'placeholder' | 'emptyText'
 > & { close: () => void }
 
-const List = ({ label, options, value, onSelect, searchable, placeholder, emptyText, close }: ListProps) => (
-  <Command
-    filter="contains"
-    onAction={(picked) => {
-      onSelect(picked)
-      close()
-    }}
-  >
-    <div data-slot="pick-search" data-hidden={searchable ? undefined : ''}>
-      <Icon name="search" />
-      <CommandInput
-        aria-label={label}
-        placeholder={placeholder ?? 'Search'}
-        autoComplete="off"
-        spellCheck={false}
-      />
-    </div>
-    <CommandEmpty>{emptyText ?? 'Nothing matches'}</CommandEmpty>
-    <CommandList aria-label={label}>
-      {grouped(options).map((g) => {
-        const rows = g.options.map((o) => (
-          <CommandItem
-            key={o.value}
-            value={o.value}
-            label={o.text}
-            data-selected={o.value === value ? '' : undefined}
-          >
-            {o.mark ?? (o.icon ? <Icon name={o.icon} /> : null)}
-            <span data-slot="pick-text">{o.label ?? o.text}</span>
-            {o.hint ? <span data-slot="pick-hint">{o.hint}</span> : null}
-            {o.value === value ? <Icon name="check" size={14} /> : null}
-          </CommandItem>
-        ))
-        return g.name ? (
-          <CommandGroup key={g.name}>
-            <CommandGroupLabel>{g.name}</CommandGroupLabel>
-            {rows}
-          </CommandGroup>
-        ) : (
-          <CommandGroup key={`${g.options[0]?.value ?? ''}-flat`}>{rows}</CommandGroup>
-        )
-      })}
-    </CommandList>
-  </Command>
-)
+const List = ({ label, options, value, onSelect, searchable, placeholder, emptyText, close }: ListProps) => {
+  const reserve = options.some((o) => o.hint)
+  return (
+    <Command
+      filter="contains"
+      onAction={(picked) => {
+        onSelect(picked)
+        close()
+      }}
+    >
+      <div data-slot="pick-search" data-hidden={searchable ? undefined : ''}>
+        <Icon name="search" />
+        <CommandInput
+          aria-label={label}
+          placeholder={placeholder ?? 'Search'}
+          autoComplete="off"
+          spellCheck={false}
+        />
+      </div>
+      <CommandEmpty>{emptyText ?? 'Nothing matches'}</CommandEmpty>
+      <CommandList aria-label={label}>
+        {grouped(options).map((g) => {
+          const rows = g.options.map((o) => (
+            <CommandItem
+              key={o.value}
+              value={o.value}
+              label={o.text}
+              data-selected={o.value === value ? '' : undefined}
+            >
+              {o.mark ?? (o.icon ? <Icon name={o.icon} /> : null)}
+              <span data-slot="pick-text">{o.label ?? o.text}</span>
+              {o.hint ? <span data-slot="pick-hint">{o.hint}</span> : null}
+              {o.value === value || reserve ? <Icon name="check" className="pick-check" /> : null}
+            </CommandItem>
+          ))
+          return g.name ? (
+            <CommandGroup key={g.name}>
+              <CommandGroupLabel>{g.name}</CommandGroupLabel>
+              {rows}
+            </CommandGroup>
+          ) : (
+            <CommandGroup key={`${g.options[0]?.value ?? ''}-flat`}>{rows}</CommandGroup>
+          )
+        })}
+      </CommandList>
+    </Command>
+  )
+}
 
 export const Picker = ({
   trigger,

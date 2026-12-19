@@ -117,7 +117,9 @@ const FavouriteRepo = ({
         onNavigate={onNavigate}
         aria-label={repo}
       >
-        <span className={`health-dot is-${card?.health ?? 'unknown'}`} aria-hidden />
+        <span className="nav-glyph" aria-hidden>
+          <span className={`health-dot is-${card?.health ?? 'unknown'}`} />
+        </span>
         <span className="nav-label" aria-hidden={!expanded}>
           <RepoName repo={repo} />
         </span>

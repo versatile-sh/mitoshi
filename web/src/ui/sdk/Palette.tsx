@@ -13,6 +13,7 @@ import { Popover as FloatingRoot, PopoverContent } from '@ui-sdk/react/popover'
 import { Icon } from '../Icon'
 import { Kbd } from '../Kbd'
 import type { PaletteItem, PalettePlacement, PaletteProps } from '../Palette'
+import { SearchFrame } from '../SearchField'
 import './sdk.css'
 
 export type { PaletteItem, PalettePlacement, PaletteProps }
@@ -58,16 +59,14 @@ const Body = ({
         }}
       >
         <div data-slot="palette-top">
-          <div data-slot="palette-field">
-            <Icon name="search" />
+          <SearchFrame size="lg" trailing={<Kbd>Esc</Kbd>}>
             <CommandInput
               aria-label={label}
               placeholder={placeholder}
               autoComplete="off"
               spellCheck={false}
             />
-            <Kbd>Esc</Kbd>
-          </div>
+          </SearchFrame>
           {header ? <div data-slot="palette-header">{header}</div> : null}
         </div>
         <CommandEmpty>{emptyText}</CommandEmpty>

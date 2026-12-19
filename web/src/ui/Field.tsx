@@ -1,4 +1,4 @@
-import { cloneElement, useId, type ReactElement, type ReactNode } from 'react'
+import { cloneElement, useId, type ComponentProps, type ReactElement, type ReactNode } from 'react'
 
 type ControlProps = { id?: string; 'aria-describedby'?: string; 'aria-invalid'?: boolean }
 
@@ -38,25 +38,53 @@ export const Field = ({ label, hint, error, children }: FieldProps) => {
   )
 }
 
-export type TextFieldProps = {
+export type InputProps = Omit<ComponentProps<'input'>, 'className'> & { mono?: boolean }
+
+/** The bare text control of a form: monospace with `mono`; put it inside a `Field` for its label and note. */
+export const Input = ({ mono = false, ...rest }: InputProps) => (
+  <input
+    className={mono ? 'field-input mono' : 'field-input'}
+    autoComplete="off"
+    spellCheck={false}
+    {...rest}
+  />
+)
+
+export type TextareaProps = Omit<ComponentProps<'textarea'>, 'className'> & { mono?: boolean }
+
+/** The bare multi-line control: one row tall until `rows` says more, resizable by height only. */
+export const Textarea = ({ mono = false, ...rest }: TextareaProps) => (
+  <textarea className={mono ? 'field-input field-textarea mono' : 'field-input field-textarea'} {...rest} />
+)
+
+export type SelectProps = Omit<ComponentProps<'select'>, 'className'>
+
+/** The bare native select with the control chrome; put it inside a `Field` or give it an `aria-label`. */
+export const Select = (props: SelectProps) => <select className="field-input" {...props} />
+
+export type TextFieldType = 'text' | 'date' | 'datetime-local' | 'number' | 'password' | 'email' | 'url'
+
+export type TextFieldProps = Omit<InputProps, 'value' | 'onChange' | 'type'> & {
   label: string
   value: string
   onChange: (v: string) => void
-  placeholder?: string
-  type?: 'text' | 'date'
+  type?: TextFieldType
+  hint?: ReactNode
+  error?: string | undefined
 }
 
-export const TextField = ({ label, value, onChange, placeholder, type = 'text' }: TextFieldProps) => (
-  <Field label={label}>
-    <input
-      className="field-input"
-      type={type}
-      value={value}
-      placeholder={placeholder}
-      autoComplete="off"
-      spellCheck={false}
-      onChange={(e) => onChange(e.target.value)}
-    />
+/** A labelled text input; `type` also takes `datetime-local`, `mono` sets the code face, and `hint` or `error` become its linked note. */
+export const TextField = ({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  hint,
+  error,
+  ...rest
+}: TextFieldProps) => (
+  <Field label={label} hint={hint} error={error}>
+    <Input type={type} value={value} onChange={(e) => onChange(e.target.value)} {...rest} />
   </Field>
 )
 
@@ -65,16 +93,20 @@ export type SelectFieldProps = {
   value: string
   options: { value: string; label: string }[]
   onChange: (v: string) => void
+  hint?: ReactNode
+  error?: string | undefined
+  disabled?: boolean
 }
 
-export const SelectField = ({ label, value, options, onChange }: SelectFieldProps) => (
-  <Field label={label}>
-    <select className="field-input" value={value} onChange={(e) => onChange(e.target.value)}>
+/** A labelled select over a list of `{ value, label }` options. */
+export const SelectField = ({ label, value, options, onChange, hint, error, disabled }: SelectFieldProps) => (
+  <Field label={label} hint={hint} error={error}>
+    <Select value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}
         </option>
       ))}
-    </select>
+    </Select>
   </Field>
 )

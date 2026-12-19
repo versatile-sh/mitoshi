@@ -1,11 +1,10 @@
 import { timeLabel, useTimeRange } from '../../app/range'
 import { duration, pct, plural, usd } from '../../lib/format'
-import { Stat, useFirstLoad } from '../../ui'
+import { Stat, StatGrid, useFirstLoad } from '../../ui'
 import { totalsOf } from '../fleet/derive'
 import { useFleetRuns } from '../fleet/api'
 import { CiStats } from '../trends/CiStats'
 import { useOverview } from './api'
-import { StatGrid } from './StatGrid'
 
 type Tile = {
   id: string

@@ -77,6 +77,10 @@ const RepoBar = ({ keys, repo, disabled }: BarProps & { repo: string }) => {
   )
 }
 
-/** Variable chips; with a repository the options come from that repository only, and `disabled` makes the chips inert and stops their query. */
+/** Variable chips, or nothing when there are no keys; with a repository the options come from that repository only, and `disabled` makes the chips inert and stops their query. */
 export const VariablesBar = ({ keys, repo, disabled }: BarProps & { repo?: string }) =>
-  repo ? <RepoBar keys={keys} repo={repo} disabled={disabled === true} /> : <FleetBar keys={keys} />
+  keys.length === 0 ? null : repo ? (
+    <RepoBar keys={keys} repo={repo} disabled={disabled === true} />
+  ) : (
+    <FleetBar keys={keys} />
+  )

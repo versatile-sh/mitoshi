@@ -204,14 +204,7 @@ export const allowlist: Allow[] = [
     rule: 'clip-fixed-size',
     selector: '.nav-heading',
     reason:
-      'A fixed 1.75rem group heading that collapses to a divider in the rail; it holds one line of text.',
-  },
-  {
-    file: 'src/shell/shell.css',
-    rule: 'negative-margin',
-    selector: ".sidebar[data-nav='rail'] .org-btn",
-    reason:
-      'A 1px compensation of the trigger border so the rail icon stays centred; it never covers a sibling.',
+      'A group heading as tall as a control that collapses to a divider in the rail; it holds one line of text.',
   },
   {
     file: 'src/ui/base.css',

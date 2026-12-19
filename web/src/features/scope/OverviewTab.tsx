@@ -13,6 +13,7 @@ import {
   RouteLink,
   Skeleton,
   Stat,
+  StatGrid,
   StatusIcon,
   useFirstLoad,
   type StatTone,
@@ -25,7 +26,6 @@ import { CiStats } from '../trends/CiStats'
 import { summarize, TREND_MIN_PCT, workflowStats } from '../trends/derive'
 import '../runs/runs.css'
 import { NothingInRange } from '../onboarding/empty'
-import { StatGrid } from '../overview/StatGrid'
 
 const RECENT = 12
 const ATTENTION = 5

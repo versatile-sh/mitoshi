@@ -62,8 +62,6 @@ export type Route =
   | { name: 'rules' }
   | { name: 'sinks' }
 
-export type RouteName = Route['name']
-
 const splitHash = (hash: string): { path: string; query: URLSearchParams } => {
   const raw = hash.replace(/^#\/?/, '')
   const at = raw.indexOf('?')
