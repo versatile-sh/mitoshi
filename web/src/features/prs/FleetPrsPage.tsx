@@ -2,6 +2,8 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { matchesRepo, useVariables } from '../../app/variables'
 import { Button, Cell, ErrorState, Note, Page, SearchField, Skeleton, Toolbar } from '../../ui'
 import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
+import type { EmptyGap } from '../fleet/budget'
+import { useHalt } from '../fleet/useHalt'
 import { useOverview } from '../overview/api'
 import { useOpenPrsQuery } from './api'
 import { isTruncatedOpen, mergeOpenPrs, searchPrs } from './derive'
@@ -93,9 +95,18 @@ const Rows = ({ slices, search, onClear }: RowsProps) => {
   )
 }
 
+export const NoOpenPrs = ({ gap }: { gap: EmptyGap | null }) => (
+  <GuidedEmpty
+    title={gap?.title ?? 'No open pull requests'}
+    why={gap?.why ?? 'Nothing is waiting on checks or review in the followed repositories.'}
+    action={routeAction({ name: 'repos' }, 'Open the repositories')}
+  />
+)
+
 /** Every open pull request of the followed repositories in one list, most recently updated first. */
 export const FleetPrsPage = () => {
   const { data, isLoading, isError, error, refetch } = useOverview()
+  const { gap } = useHalt()
   const vars = useVariables()
   const [search, setSearch] = useState('')
   const followed = useMemo(() => (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars)), [data, vars])
@@ -106,14 +117,7 @@ export const FleetPrsPage = () => {
     if (isLoading) return <Skeleton lines={8} />
     if (isError && data === undefined) return <ErrorState error={error} onRetry={() => void refetch()} />
     if ((data?.repos.length ?? 0) === 0) return <NoFollowedRepos />
-    if (withPrs.length === 0)
-      return (
-        <GuidedEmpty
-          title="No open pull requests"
-          why="Nothing is waiting on checks or review in the followed repositories."
-          action={routeAction({ name: 'repos' }, 'Open the repositories')}
-        />
-      )
+    if (withPrs.length === 0) return <NoOpenPrs gap={gap} />
     return (
       <Gather repos={withPrs} slices={[]}>
         {(slices) => <Rows slices={slices} search={search} onClear={() => setSearch('')} />}
@@ -136,7 +140,7 @@ export const FleetPrsPage = () => {
           info="Open pull requests of every followed repository with the state of their checks. A repository that fails to load is named above the list and does not hide the others."
           meta={
             data
-              ? `${open} in ${withPrs.length} ${withPrs.length === 1 ? 'repository' : 'repositories'}`
+              ? `${open} in ${followed.length} ${followed.length === 1 ? 'repository' : 'repositories'}`
               : undefined
           }
           metaReserve="00 in 00 repositories"

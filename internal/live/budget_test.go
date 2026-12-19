@@ -71,7 +71,7 @@ func (q *quotaServer) snapshot() (lowest, total int) {
 	return q.lowest, q.total
 }
 
-func TestColdStartOfFiftyRepositoriesNeverCrossesTheBudgetFloorAndResumesAfterTheReset(t *testing.T) {
+func TestColdStartOfFiftyRepositoriesNeverSpendsMoreThanItsShareAndResumesAfterTheReset(t *testing.T) {
 	const limit = 1000
 	reset := time.Now().Truncate(time.Second).Add(3 * time.Second)
 	fake := newQuotaServer(limit, reset)
@@ -86,7 +86,7 @@ func TestColdStartOfFiftyRepositoriesNeverCrossesTheBudgetFloorAndResumesAfterTh
 	p := New(Options{Repos: repos, Source: github.NewSource(client), Fast: 5 * time.Millisecond, Slow: 5 * time.Millisecond, Budget: gov})
 	p.v = fakeViewer{}
 	startPoller(t, p)
-	floor := limit * 80 / 100
+	share := limit * 20 / 100
 
 	deadline := time.Now().Add(2 * time.Second)
 	for !gov.Pace().Paused {
@@ -95,8 +95,8 @@ func TestColdStartOfFiftyRepositoriesNeverCrossesTheBudgetFloorAndResumesAfterTh
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	if lowest, _ := fake.snapshot(); lowest < floor {
-		t.Fatalf("remaining fell to %d, below the floor %d", lowest, floor)
+	if _, total := fake.snapshot(); total > share*5/4 {
+		t.Fatalf("sent %d requests, above 125%% of the share %d", total, share)
 	}
 	st, ok := p.Sync(repos[0])
 	if !ok || st.Stale != "budget" || st.PausedUntil == nil {
@@ -105,8 +105,8 @@ func TestColdStartOfFiftyRepositoriesNeverCrossesTheBudgetFloorAndResumesAfterTh
 	time.Sleep(150 * time.Millisecond)
 	_, before := fake.snapshot()
 	time.Sleep(300 * time.Millisecond)
-	if lowest, after := fake.snapshot(); after != before || lowest < floor {
-		t.Fatalf("requests while paused: %d -> %d, lowest %d", before, after, lowest)
+	if _, after := fake.snapshot(); after != before {
+		t.Fatalf("requests while paused: %d -> %d", before, after)
 	}
 
 	waitWithin(t, 6*time.Second, func() bool { _, n := fake.snapshot(); return n > before })

@@ -8,9 +8,16 @@ export type Problem = {
   status: number
   requestId: string
   retryAfterS: number | null
+  pausedUntil: Date | null
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+
+const dateOf = (v: unknown): Date | null => {
+  if (typeof v !== 'string') return null
+  const at = new Date(v)
+  return Number.isNaN(at.getTime()) ? null : at
+}
 
 const fromBody = (body: Record<string, unknown>, status: number): Problem | null => {
   const code = text(body['code'])
@@ -24,6 +31,7 @@ const fromBody = (body: Record<string, unknown>, status: number): Problem | null
     status: typeof body['status'] === 'number' ? body['status'] : status,
     requestId: text(body['request_id']),
     retryAfterS: typeof retry === 'number' ? retry : null,
+    pausedUntil: dateOf(body['paused_until']),
   }
 }
 
@@ -34,6 +42,7 @@ const synthetic = (title: string, detail: string, code: string, status: number):
   status,
   requestId: '',
   retryAfterS: null,
+  pausedUntil: null,
 })
 
 const byStatus = (status: number): { code: string; title: string } => {

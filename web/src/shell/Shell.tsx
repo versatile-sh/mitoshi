@@ -13,6 +13,7 @@ import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
+import { HaltNotice } from './HaltNotice'
 import { frameOf, navModeOf } from './layout'
 import { navRoute } from './nav'
 import { sessionOf } from './session'
@@ -88,6 +89,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
           <ShellTop>
             <TopBar menu={viewport === 'narrow'} />
             <ConnectionBanner />
+            <HaltNotice />
           </ShellTop>
           <div id="content" tabIndex={-1} className="shell-content fade-end">
             <PageTools
