@@ -7,24 +7,36 @@ export type TableProps = {
   bleed?: boolean
   density?: 'default' | 'roomy' | 'tight'
   sticky?: boolean
+  stack?: boolean
   children: ReactNode
 }
 
-/** The one data table: scrolls sideways inside its own wrapper, so a wide table never widens the page; a `sticky` table leaves scrolling to its cell so the header sticks. */
+/**
+ * The one data table, scrolling sideways inside its own wrapper; `stack` lays rows on `--dt-cols` and folds each to two lines when narrow.
+ */
 export const Table = ({
   label,
   className,
   bleed = true,
   density = 'default',
   sticky = false,
+  stack = false,
   children,
 }: TableProps) => {
-  const cls = ['dt', density === 'default' ? '' : `is-${density}`, sticky ? 'is-sticky' : '', className ?? '']
+  const cls = [
+    'dt',
+    density === 'default' ? '' : `is-${density}`,
+    sticky ? 'is-sticky' : '',
+    stack ? 'is-stack' : '',
+    className ?? '',
+  ]
     .filter(Boolean)
     .join(' ')
   return (
     <div
-      className={['dt-wrap', bleed ? '' : 'is-flush', sticky ? 'is-sticky' : ''].filter(Boolean).join(' ')}
+      className={['dt-wrap', bleed ? '' : 'is-flush', sticky ? 'is-sticky' : '', stack ? 'is-stack' : '']
+        .filter(Boolean)
+        .join(' ')}
     >
       <table className={cls} {...(label ? { 'aria-label': label } : {})}>
         {children}

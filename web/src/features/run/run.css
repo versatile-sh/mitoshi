@@ -77,6 +77,10 @@
 }
 .pane-jobs .job-section > .cell > .cell-body {
   overflow: auto;
+  scrollbar-gutter: stable both-edges;
+}
+.pane-jobs .job-section > .cell > .cell-head {
+  padding-inline: calc(var(--pad-card) + var(--scrollbar, 0px));
 }
 .pane-jobs .log-scroll,
 .pane-failures .log-scroll {
@@ -211,7 +215,7 @@
 .data-src {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--space-0);
   color: var(--fg-soft);
 }
 .data-src .icon {

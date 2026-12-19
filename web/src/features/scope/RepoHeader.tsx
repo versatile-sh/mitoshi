@@ -70,17 +70,18 @@ export const RepoHeader = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
             </RouteLink>
           </li>
         ) : null}
-        <li>
-          <Badge tone={followed ? 'ok' : 'neutral'}>{followed ? 'Followed' : 'Not followed'}</Badge>
-        </li>
-        <li>
-          <Badge
-            tone={config.sampler ? 'accent' : 'neutral'}
-            title="The sampler step reports CPU, memory and disk of each job"
-          >
-            {config.sampler ? 'Sampler on' : 'Sampler off'}
-          </Badge>
-        </li>
+        {followed ? null : (
+          <li>
+            <Badge tone="neutral">Not followed</Badge>
+          </li>
+        )}
+        {config.sampler ? null : (
+          <li>
+            <Badge tone="neutral" title="The sampler step reports CPU, memory and disk of each job">
+              Sampler off
+            </Badge>
+          </li>
+        )}
       </ul>
     </header>
   )

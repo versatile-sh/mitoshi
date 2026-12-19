@@ -4,7 +4,7 @@ import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { duration, pct, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Badge, Delta, Icon, RepoName, RouteLink, Sparkline, StatusIcon } from '../../ui'
-import { HealthDot, healthText } from '../overview/RepoCard'
+import { healthText } from '../overview/RepoCard'
 import { sparkLabel, sparkTone } from '../overview/derive'
 import type { RepoCardData } from '../overview/types'
 import { rateTone } from '../fleet/derive'
@@ -29,6 +29,14 @@ const FavouriteToggle = ({ repo }: { repo: string }) => {
   )
 }
 
+const activity = (card: RepoCardData): string => {
+  const parts = [
+    card.running > 0 ? `${card.running} running` : '',
+    card.queued > 0 ? `${card.queued} queued` : '',
+  ].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : 'idle'
+}
+
 export const RepoRow = ({ card }: { card: RepoCardData }) => {
   const now = useNow(60_000)
   const last = card.last_run
@@ -37,13 +45,10 @@ export const RepoRow = ({ card }: { card: RepoCardData }) => {
   ).length
   return (
     <tr>
-      <td className="rp-pin-cell">
-        <FavouriteToggle repo={card.repo} />
-      </td>
-      <td>
-        <span className="dt-name">
+      <td className="col-main">
+        <span className="dt-name rp-name">
+          <FavouriteToggle repo={card.repo} />
           <RepoMark repo={card.repo} size="sm" />
-          <HealthDot health={card.health} />
           <RouteLink
             className="rp-repo"
             to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
@@ -51,19 +56,12 @@ export const RepoRow = ({ card }: { card: RepoCardData }) => {
           >
             <RepoName repo={card.repo} />
           </RouteLink>
-          <Badge tone="neutral" title="Default branch">
-            {card.default_branch}
-          </Badge>
+          <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
         </span>
       </td>
       <td>
-        <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
-      </td>
-      <td>
         <span className="rp-runs">
-          <span className="mono rp-active">
-            {card.running} running · {card.queued} queued
-          </span>
+          <span className="mono rp-active">{activity(card)}</span>
           {card.sparkline.length > 0 ? (
             <span className="rp-spark">
               <Sparkline
@@ -79,8 +77,9 @@ export const RepoRow = ({ card }: { card: RepoCardData }) => {
         </span>
       </td>
       <td className={`col-num mono ${rateTone(card.success_rate_7d)}`}>{pct(card.success_rate_7d)}</td>
-      <td className="col-num mono">
-        {duration(card.p50_duration_s)} <Delta pct={card.p50_trend_pct} />
+      <td className="col-num col-figure mono">
+        <Delta pct={card.p50_trend_pct} />
+        <span>{duration(card.p50_duration_s)}</span>
       </td>
       <td className="col-num mono">
         <RouteLink
@@ -90,7 +89,7 @@ export const RepoRow = ({ card }: { card: RepoCardData }) => {
           {card.open_prs}
         </RouteLink>
       </td>
-      <td>
+      <td className="col-last">
         {last ? (
           <span className="rp-last">
             <StatusIcon status={last.status} conclusion={last.conclusion} />
