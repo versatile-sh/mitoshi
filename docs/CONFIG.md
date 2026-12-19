@@ -356,6 +356,13 @@ platform:
 
 An unknown key, a `file` or `s3` block that does not match `kind`, an `s3.kms_key_id` without `sse: kms`, a static credential without both variable names, a variable name that is not a valid identifier, and a `presign_ttl_s` above 300 fail start-up.
 
+### Identity keys (server config only)
+
+| Key | Meaning |
+| --- | --- |
+| `identity.scim_token_env` | Name of the variable holding the SCIM bearer token (at least 32 bytes); turns on `/scim/v2` |
+| `identity.scim_group_roles` | List of `{"group", "role", "repos"}`: members of the SCIM group get the role, limited to the `repos` globs. Needs `scim_token_env` and `auth.bindings` or `auth.bindings_file`. See [AUTHZ.md](AUTHZ.md#scim-provisioning-optional) |
+
 ## Extending in Go
 
 `detect.Register(d)` adds a detector to the catalog next to the built-in ones (it returns an error on an empty or taken id; check it at startup). `detect.Build` returns the catalog plus extra detectors minus the disabled ones; `config.Config.Configure` applies a file to an `engine.Engine`.

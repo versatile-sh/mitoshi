@@ -44,7 +44,7 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/server/retention` | `Retention` periods, legacy fallback and validation, and the `Sweeper` that prunes the store |
 | `internal/server/auditlog` | The audit writer: `Audit`, `Err`, `Required` and `Denied`, with metrics and denial rate limiting |
 | `internal/server/auth` | Sessions, cookies, OAuth and OIDC login state, providers, membership, device flow, refresh, and the login, callback, logout and link handlers |
-| `internal/server/guard` | The authorization kernel: `Check`, `CheckWith`, policy authorizer, SCIM delete, security middleware (headers, CSRF, auth rate limit, request meta), the ingest token holder |
+| `internal/server/guard` | The authorization kernel: `Check`, `CheckWith`, policy authorizer, the SCIM token check, security middleware (headers, CSRF, auth rate limit, request meta), the ingest token holder |
 | `internal/server/accessapi` | The admin access API: users, bindings, resolve, revoke |
 | `internal/server/governance` | Admin audit view, verify and export, compliance (SBOM, provenance, build info), policy check and rules |
 | `internal/server/intake` | Sampler ingest and the GitHub webhook, with delivery de-duplication |
@@ -176,7 +176,7 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 | `GET /api/admin/access/resolve?provider=p[&login=&email=&email_verified=true&group=a,b&team=org/t&org=o&repo=o/r]` | Needs `admin_access`: the dry run, `{provider,grants[],roles[],access,repo?,decisions?[{action,allow,rule}],note}`. Bindings and policy only; GitHub still decides per request |
 | `PUT /api/admin/access/bindings` | Needs `admin_access` and a same-origin `Origin` or bearer session. Body `{"bindings":[Binding]}` replaces the list; `400` for an invalid binding or unknown provider, `409` when it would remove the caller's own admin binding or when bindings are not enabled. Audited as `access.bindings.replace` |
 | `POST /api/admin/access/revoke` | Needs `admin_access`. Body `{"login"}` or `{"sub"}` ends that person's sessions; answers `{"revoked":n}`. Audited as `access.revoke` |
-| `DELETE /scim/v2/Users/{id}` | Only with a SCIM token: deprovisions a user and ends their sessions; bearer SCIM token |
+| `/scim/v2/ServiceProviderConfig`, `/ResourceTypes`, `/Schemas`, `/Users[/{id}]`, `/Groups[/{id}]` | Only with a SCIM token: SCIM 2.0 provisioning of users and groups (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`); `DELETE /Users/{id}` and deactivation deprovision a user and end their sessions; bearer SCIM token; see [AUTHZ.md](AUTHZ.md#scim-provisioning-optional) |
 | `GET /healthz`, `GET /readyz`, `GET /metrics` | Liveness, readiness (database ping) and Prometheus text; with `exports.prometheus` also the `mitoshi_ci_*` series ([EXPORT.md](EXPORT.md)) |
 
 ### First-run setup (setup mode only)

@@ -3,6 +3,8 @@ package srvconfig
 import (
 	"strings"
 	"testing"
+
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 )
 
 func oidcConfigDoc(identity string) string {
@@ -77,5 +79,39 @@ func TestIdentityConfigRefusals(t *testing.T) {
 	scimOnGitHub := oidcConfigDoc(`{"provider": "github", "scim_token_env": "MITOSHI_SCIM_TOKEN"}`)
 	if _, err := ParseConfig(strings.NewReader(scimOnGitHub)); err == nil {
 		t.Error("scim token accepted with provider github")
+	}
+}
+
+func scimRolesDoc(identity, auth string) string {
+	return strings.Replace(validConfig, `"session_key_env": "MITOSHI_SESSION_KEY"`,
+		`"session_key_env": "MITOSHI_SESSION_KEY", "identity": `+identity+auth, 1)
+}
+
+func TestSCIMGroupRolesConfig(t *testing.T) {
+	t.Parallel()
+	withRoles := func(roles string) string {
+		return strings.Replace(goodIdentity, `"scim_token_env": "MITOSHI_SCIM_TOKEN"`, `"scim_token_env": "MITOSHI_SCIM_TOKEN", "scim_group_roles": `+roles, 1)
+	}
+	bindings := `, "auth": {"bindings": [{"provider": "` + auth.LegacyIDPID + `", "group": "root", "role": "admin"}]}`
+	good := `[{"group": "Platform Admins", "role": "admin"}, {"group": "Eng", "role": "viewer", "repos": ["acme/*"]}]`
+	c, err := ParseConfig(strings.NewReader(scimRolesDoc(withRoles(good), bindings)))
+	if err != nil || len(c.Identity.SCIMGroupRoles) != 2 || c.Identity.SCIMGroupRoles[1].Repos[0] != "acme/*" {
+		t.Fatalf("good config: %+v %v", c.Identity.SCIMGroupRoles, err)
+	}
+	tests := []struct {
+		name, doc, want string
+	}{
+		{"unknown role", scimRolesDoc(withRoles(`[{"group": "g", "role": "root"}]`), bindings), "role"},
+		{"no group", scimRolesDoc(withRoles(`[{"group": " ", "role": "admin"}]`), bindings), "group"},
+		{"bad glob", scimRolesDoc(withRoles(`[{"group": "g", "role": "admin", "repos": ["["]}]`), bindings), "glob"},
+		{"no bindings", scimRolesDoc(withRoles(good), `, "policy_file": "/etc/va/policy.json"`), "auth.bindings"},
+		{"no scim token", scimRolesDoc(strings.Replace(withRoles(good), `"scim_token_env": "MITOSHI_SCIM_TOKEN", `, "", 1), bindings), "scim_token_env"},
+		{"unknown field", scimRolesDoc(withRoles(`[{"group": "g", "role": "admin", "extra": 1}]`), bindings), "extra"},
+	}
+	for _, tc := range tests {
+		_, err := ParseConfig(strings.NewReader(tc.doc))
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want containing %q", tc.name, err, tc.want)
+		}
 	}
 }
