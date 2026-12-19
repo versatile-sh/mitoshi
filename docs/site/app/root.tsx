@@ -8,7 +8,7 @@ import bodyBoldLatin from '@fontsource/noto-sans/files/noto-sans-latin-600-norma
 import { PrefetchLink } from '@/components/prefetch-link';
 import { SkipLink } from '@/components/skip-link';
 import { InputModality } from '@/components/input-modality';
-import SearchDialog from '@/components/search';
+import SearchDialog from '@/components/search-lazy';
 import NotFound, { NotFoundMeta } from './routes/not-found';
 
 export const links: Route.LinksFunction = () => [

@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { List, MagnifyingGlass, X } from '@/components/icons';
 import { useSearchContext } from 'fumadocs-ui/contexts/search';
+import { preloadSearch } from '@/components/search-lazy';
 import { Link } from '@/components/site-link';
 import { GitHubMark, Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -53,7 +54,7 @@ export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'
           <Link className={`${button({ size: 'sm' })} site-cta`} to={docRoutes.home}>
             Read the docs
           </Link>
-          <button type="button" className="icon-button" aria-label="Search" onClick={() => setOpenSearch(true)}>
+          <button type="button" className="icon-button" aria-label="Search" onPointerEnter={preloadSearch} onFocus={preloadSearch} onClick={() => setOpenSearch(true)}>
             <MagnifyingGlass aria-hidden="true" />
           </button>
           <a className="icon-button" href={repoUrl} aria-label="GitHub" title="GitHub">
