@@ -24,6 +24,7 @@ import {
 } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
+import { FlakyShares } from './FlakyShares'
 import { useFlakyHistoryQuery, useFlaky, useQuarantineMutation, useUnquarantineMutation } from './api'
 import { flipPct, flipTone, historyPoints, testKey } from './derive'
 import type { PanelSizing } from '../../ui'
@@ -349,6 +350,7 @@ export const FlakySection = ({ repo = '' }: { repo?: string }) => {
   }
   return (
     <div className="fk-grid">
+      <FlakyShares report={data} />
       <Ranking
         id="flaky"
         title="Flaky tests"

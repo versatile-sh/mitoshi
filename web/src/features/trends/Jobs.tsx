@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import { duration, pct, plural, usd } from '../../lib/format'
 import type { JobStat, RunnerStat, StatsCoverage } from '../../model/types'
-import { Badge, Cell, ErrorState, Meter, Skeleton, Table, Th, Tip, useFirstLoad } from '../../ui'
+import { Badge, Cell, Donut, DonutSkeleton, ErrorState, Meter, Skeleton, Table, Th, Tip, useFirstLoad } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { NothingInRange } from '../onboarding/empty'
 import { useStats } from './api'
 import { Note } from './parts'
+import { jobsByOs, runnerTime } from './shares'
 
 const JOB_ROWS = 25
 const RUNNER_ROWS = 15
@@ -179,14 +180,26 @@ export const Jobs = ({ repo }: { repo: string }) => {
       >
         <div className="tr-slot">
           {first ? (
-            <Skeleton lines={4} />
+            <>
+              <div className="donut-pair">
+                <DonutSkeleton />
+                <DonutSkeleton />
+              </div>
+              <Skeleton lines={4} />
+            </>
           ) : runners.length === 0 ? (
             <NothingInRange
               title="No runner data in this range"
               why="Runners appear here once jobs that started inside the selected range have finished."
             />
           ) : (
-            <RunnerRows runners={runners} />
+            <>
+              <div className="donut-pair">
+                <Donut data={jobsByOs(runners)} label="Jobs by runner OS" unit="jobs" />
+                <Donut data={runnerTime(runners)} label="Runner time by runner" format={duration} />
+              </div>
+              <RunnerRows runners={runners} />
+            </>
           )}
           <Note
             means="Cost is estimated from list prices and shows a dash for a runner with no known price."

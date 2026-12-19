@@ -5,6 +5,8 @@ import { plural } from '../../lib/format'
 import { sessionOf } from '../../shell/session'
 import {
   Cell,
+  Donut,
+  DonutSkeleton,
   ErrorState,
   LinkButton,
   Meter,
@@ -19,11 +21,12 @@ import {
   Tip,
   capped,
   useFirstLoad,
+  type DonutDatum,
 } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, NothingInRange, docsAction } from '../onboarding/empty'
 import { csvUrl, useCost } from './api'
-import { allMinutes, bps, coverageLine, money, sharePct, sparkOf, totalMicros, workflowName } from './derive'
+import { allMinutes, bps, costShares, coverageLine, money, sharePct, sparkOf, totalMicros, workflowName } from './derive'
 import type { CostPoint, CostReport, CostRow } from './types'
 import '../bounded.css'
 import './cost.css'
@@ -113,6 +116,7 @@ type PanelProps = {
   heading: string
   name: (r: CostRow) => { text: string; sub?: string }
   span?: 'wide' | 'full' | 'narrow'
+  link?: (r: CostRow) => string | undefined
 }
 
 const Panel = ({
@@ -127,8 +131,18 @@ const Panel = ({
   heading,
   name,
   span = 'full',
+  link,
 }: PanelProps) => {
   const { rows: shown, hidden } = capped(rows, ROWS)
+  const slices = useMemo<DonutDatum[]>(
+    () =>
+      costShares(rows, name).map((s, i) => {
+        const row = rows[i]
+        const to = row ? link?.(row) : undefined
+        return to ? Object.assign({}, s, { to }) : s
+      }),
+    [rows, name, link],
+  )
   return (
     <Cell
       id={id}
@@ -143,7 +157,10 @@ const Panel = ({
     >
       <div className="cost-slot">
         {first ? (
-          <Skeleton lines={4} />
+          <>
+            <DonutSkeleton />
+            <Skeleton lines={4} />
+          </>
         ) : report === undefined || rows.length === 0 ? (
           <NothingInRange
             title="No cost in this range"
@@ -151,6 +168,7 @@ const Panel = ({
           />
         ) : (
           <>
+            <Donut data={slices} label={`Cost ${title.toLowerCase()}`} unit="total cost" format={money} />
             <Rows label={title} heading={heading} rows={shown} totals={report.totals} name={name} />
             {hidden > 0 ? (
               <p className="muted cost-foot">
@@ -338,6 +356,8 @@ const Tiles = ({ report }: { report: CostReport | undefined }) => {
 
 const repoName = (r: CostRow) => ({ text: r.repo })
 
+const repoRuns = (r: CostRow): string => href({ name: 'runs', repo: r.repo })
+
 const workflowOf = (r: CostRow) => ({ text: workflowName(r), sub: r.repo })
 
 const runnerName = (r: CostRow) => ({ text: r.runner })
@@ -368,6 +388,7 @@ const Body = ({ cost }: { cost: ReturnType<typeof useCost> }): ReactNode => {
           noun="repository"
           heading="Repository"
           name={repoName}
+          link={repoRuns}
           {...common}
         />
         <Panel

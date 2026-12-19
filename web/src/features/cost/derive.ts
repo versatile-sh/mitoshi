@@ -1,4 +1,4 @@
-import type { SparkPoint } from '../../ui'
+import type { ShareDatum, SparkPoint } from '../../ui'
 import { plural } from '../../lib/format'
 import type { CostCoverage, CostPoint, CostRow } from './types'
 
@@ -45,3 +45,13 @@ export const coverageLine = (c: CostCoverage): string => {
   const unread = c.runsFailed > 0 ? `, ${c.runsFailed} could not be read` : ''
   return `${base}${unread}${c.truncated ? '. The scan hit its limit, so older runs of the range are left out.' : '.'}`
 }
+
+/** One share segment per cost row, in row order, sized by hosted and self-hosted cost together. */
+export const costShares = (
+  rows: readonly CostRow[],
+  name: (r: CostRow) => { text: string; sub?: string },
+): ShareDatum[] =>
+  rows.map((r, i) => {
+    const n = name(r)
+    return { key: String(i), label: n.sub ? `${n.text} · ${n.sub}` : n.text, value: totalMicros(r) }
+  })
