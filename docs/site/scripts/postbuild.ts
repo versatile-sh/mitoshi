@@ -14,6 +14,12 @@ if (posts.length === 0) throw new Error('content/blog has no posts');
 
 const prerendered = globSync('**/*.html', { cwd: out }).filter((file) => file !== '__spa-fallback.html');
 if (!prerendered.includes('index.html')) throw new Error('Missing prerendered home page');
+const modulePreload = /<link rel="modulepreload"[^>]*\/>/g;
+for (const file of [...prerendered, '__spa-fallback.html']) {
+  const path = join(out, file);
+  const html = readFileSync(path, 'utf8');
+  writeFileSync(path, html.replace(modulePreload, ''));
+}
 for (const page of pages) {
   const file = `${page.url.slice(1)}/index.html`;
   if (!prerendered.includes(file)) throw new Error(`Missing prerendered page ${file}`);

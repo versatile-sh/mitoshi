@@ -44,7 +44,7 @@ function Content({ path }: { path: string }) {
   const Mdx = page.body;
   return (
     <DocsPage toc={toc} full={page.full}>
-      <DocsTitle>{page.title}</DocsTitle>
+      <DocsTitle id="main">{page.title}</DocsTitle>
       <DocsDescription>{page.description}</DocsDescription>
       <DocsBody>
         <Mdx components={useMDXComponents()} />

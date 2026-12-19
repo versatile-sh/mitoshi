@@ -12,15 +12,17 @@ export const securityHeaders: Record<string, string> = {
   'cross-origin-opener-policy': 'same-origin',
 };
 
+const inlineStyle = /<style[^>]*>([\s\S]*?)<\/style>/g;
 const inlineScript = /<script(?![^>]*\ssrc=)(?![^>]*type="application\/ld\+json")[^>]*>([\s\S]*?)<\/script>/g;
 
-/** The Content-Security-Policy of one prerendered page: the site's own files only, plus the hashes of the page's inline scripts. */
+/** The Content-Security-Policy of one prerendered page: the site's own files only, plus the hashes of the page's inline scripts and styles. */
 export function csp(html: string): string {
   const hashes = [...new Set([...html.matchAll(inlineScript)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`))];
+  const styleHashes = [...new Set([...html.matchAll(inlineStyle)].map((m) => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`))];
   return [
     "default-src 'self'",
     `script-src 'self' ${hashes.join(' ')}`.trim(),
-    "style-src 'self'",
+    `style-src 'self' ${styleHashes.join(' ')}`.trim(),
     "style-src-attr 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
