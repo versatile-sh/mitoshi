@@ -16,29 +16,34 @@ export const RepoSwitcher = ({ expanded, onNavigate }: Props) => {
   const route = useRoute(remembered)
   const current = repoOf(route) || remembered
   return (
-    <button
-      type="button"
-      className="popover-trigger switcher-btn repo-pin"
-      aria-label={current ? `Switch repository, open: ${current}` : 'Pick a repository'}
-      aria-haspopup="dialog"
-      title={current || undefined}
-      onClick={() => {
-        onNavigate?.()
-        dispatch(openRepoPalette())
-      }}
-    >
-      {current ? (
-        <RepoMark repo={current} />
-      ) : (
-        <span className="avatar avatar-md" aria-hidden>
-          <Icon name="repo" size={14} />
-        </span>
-      )}
-      <span className="switcher-name" aria-hidden={!expanded}>
-        {current ? <RepoName repo={current} /> : <span className="muted">Pick a repository</span>}
+    <div className="repo-pin-box" role="group" aria-label="Repository in work">
+      <span className="repo-pin-label" aria-hidden={!expanded}>
+        Repository
       </span>
-      <Icon name="chevron-down" size={12} />
-    </button>
+      <button
+        type="button"
+        className="popover-trigger switcher-btn repo-pin"
+        aria-label={current ? `Switch repository, open: ${current}` : 'Pick a repository'}
+        aria-haspopup="dialog"
+        title={current || undefined}
+        onClick={() => {
+          onNavigate?.()
+          dispatch(openRepoPalette())
+        }}
+      >
+        {current ? (
+          <RepoMark repo={current} />
+        ) : (
+          <span className="avatar avatar-md" aria-hidden>
+            <Icon name="repo" size={14} />
+          </span>
+        )}
+        <span className="switcher-name" aria-hidden={!expanded}>
+          {current ? <RepoName repo={current} /> : <span className="muted">Pick a repository</span>}
+        </span>
+        <Icon name="selector" size={12} />
+      </button>
+    </div>
   )
 }
 

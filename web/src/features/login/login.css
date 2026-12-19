@@ -1,12 +1,14 @@
 .lg-page {
   display: grid;
-  place-items: center;
-  min-block-size: 100dvh;
+  block-size: 100%;
+  overflow-y: auto;
   padding: var(--space-6);
   background: var(--canvas);
+  grid-template-columns: minmax(0, 1fr);
 }
 .lg-card {
   display: grid;
+  margin: auto;
   gap: var(--space-4);
   inline-size: min(100%, 26rem);
   padding: var(--space-6);

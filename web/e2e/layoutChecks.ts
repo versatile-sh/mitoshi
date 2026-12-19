@@ -8,6 +8,9 @@ export type LayoutCheck =
   | 'clipped-content'
   | 'unreachable-content'
   | 'content-not-scrollable'
+  | 'card-squeezed'
+  | 'row-overlap'
+  | 'ignore-without-reason'
 
 export type LayoutViolation = {
   check: LayoutCheck
@@ -34,6 +37,9 @@ export const layoutChecks = (): LayoutResult => {
     '.cell, .panel-row, .stat, .badge, .btn, .empty, .page-head, td, th, [role="tab"], [class*="-card"], [class*="-panel"], [class*="-cell"], [class*="-chip"]'
   const IGNORE = '[data-layout-ignore], .cv-stage, .cv-viewport, .cv-minimap, svg *, .skip-link'
   const INTERACTIVE = 'a, button, input, select, textarea, [role="button"], [role="tab"], [role="option"]'
+  const CARDS = '.cell, .stat, .empty, [class*="-card"], [class*="-panel"]'
+  const ROWS =
+    '.page-head, .cell-head, .stat-head, .topbar, .toolbar, .tabs, tr, li, [class*="-head"], [class*="-row"], [class*="-bar"]'
   const violations: LayoutViolation[] = []
   const seen = new Set<string>()
 
@@ -207,6 +213,62 @@ export const layoutChecks = (): LayoutResult => {
       clips(cs.overflowY)
     )
       add('clipped-text', el, el.scrollHeight - el.clientHeight, 'wrapped text is cut off vertically')
+  }
+
+  for (const el of document.querySelectorAll('[data-layout-ignore]'))
+    if ((el.getAttribute('data-layout-ignore') ?? '').trim().length < 8)
+      add(
+        'ignore-without-reason',
+        el,
+        0,
+        'data-layout-ignore must carry the reason, for example data-layout-ignore="canvas viewport pans its own content"',
+      )
+
+  for (const el of all) {
+    if (!el.matches(CARDS) || el.matches('input, textarea, select, html, body')) continue
+    const cs = getComputedStyle(el)
+    if (cs.position === 'fixed' || cs.display === 'inline' || cs.display === 'contents') continue
+    if (cs.overflowY !== 'visible') continue
+    if (el.scrollHeight > el.clientHeight + 1)
+      add(
+        'card-squeezed',
+        el,
+        el.scrollHeight - el.clientHeight,
+        'the card is shorter than its content, which spills over what follows',
+      )
+  }
+
+  const leafText = (el: Element): boolean =>
+    el.matches(INTERACTIVE) ||
+    [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '')
+  for (const row of document.body.querySelectorAll(ROWS)) {
+    if (!visibleSet.has(row)) continue
+    const parts = [...row.querySelectorAll('*')]
+      .filter((el) => {
+        if (!visibleSet.has(el) || !leafText(el)) return false
+        const cs = getComputedStyle(el)
+        return cs.position !== 'fixed' && cs.pointerEvents !== 'none' && cs.display !== 'contents'
+      })
+      .slice(0, 80)
+    for (let i = 0; i < parts.length; i += 1) {
+      const a = parts[i]
+      if (!a) continue
+      const ra = a.getBoundingClientRect()
+      for (let j = i + 1; j < parts.length; j += 1) {
+        const b = parts[j]
+        if (!b || a.contains(b) || b.contains(a)) continue
+        const rb = b.getBoundingClientRect()
+        const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
+        const hgt = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
+        if (w > 1 && hgt > 1)
+          add(
+            'row-overlap',
+            a,
+            Math.min(w, hgt),
+            `overlaps ${path(b)} by ${Math.round(w)}x${Math.round(hgt)}px inside ${path(row)}`,
+          )
+      }
+    }
   }
 
   const content = document.querySelector<HTMLElement>('#content, .shell-content')

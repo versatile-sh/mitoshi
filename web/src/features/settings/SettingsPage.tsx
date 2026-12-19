@@ -83,7 +83,7 @@ const Section = ({ page }: { page: SettingsSection }) => {
   )
 }
 
-/** Settings of this server and this browser, one tab per concern, with the integrations and the administration pages as tabs of their own; each tab scrolls inside the page. */
+/** Settings of this server and this browser, one tab per concern, with the integrations and the administration pages as tabs of their own; the page flows at its natural height. */
 export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
   const { isAdmin, adminAi } = sessionOf(useConfig())
   const shown: SettingsTab = tab === 'ai' && !adminAi ? 'general' : tab
@@ -93,7 +93,6 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
       title="Settings"
       subtitle="What this server follows, how it detects, who may use it, and how this browser shows it."
       width="wide"
-      className="settings-page"
     >
       <Tabs
         label="Settings sections"

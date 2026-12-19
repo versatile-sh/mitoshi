@@ -28,7 +28,9 @@ export const Page = ({ title, subtitle, actions, width = 'wide', className, chil
     >
       <header className="page-head">
         <div className="page-titles">
-          <Title className="page-title">{title}</Title>
+          <Title className="page-title" title={title}>
+            {title}
+          </Title>
           {subtitle ? <p className="page-sub">{subtitle}</p> : null}
         </div>
         {actions ? <div className="page-actions">{actions}</div> : null}

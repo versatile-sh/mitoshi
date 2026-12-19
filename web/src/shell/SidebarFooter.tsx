@@ -29,7 +29,7 @@ type Actions = {
 
 const SETTINGS = href({ name: 'settings' })
 
-const Tools = ({ a }: { a: Actions }) => {
+const Tools = ({ a, expanded }: { a: Actions; expanded: boolean }) => {
   const signOut = a.signOut
   return (
     <div className="side-tools">
@@ -47,6 +47,7 @@ const Tools = ({ a }: { a: Actions }) => {
         label="Settings"
         {...(a.onSettings ? { 'aria-current': 'page' as const } : {})}
       />
+      <OrgSwitcher expanded={expanded} />
       {signOut ? <Button variant="ghost" icon="logout" aria-label="Sign out" onClick={signOut} /> : null}
     </div>
   )
@@ -190,17 +191,17 @@ export const SidebarFooter = ({ expanded, toggle, onNavigate }: FooterProps) => 
             )}
           </span>
         </div>
-        <OrgSwitcher expanded={expanded} />
       </div>
       <Collapse open={expanded}>
         <div className="side-more-tools">
-          <Tools a={actions} />
+          <Tools a={actions} expanded={expanded} />
           {config.version ? <span className="side-version mono muted">v{config.version}</span> : null}
         </div>
       </Collapse>
       <Collapse open={!expanded}>
         <div className="side-rail-row">
           <RailMenu a={actions} />
+          <OrgSwitcher expanded={expanded} />
         </div>
       </Collapse>
     </footer>

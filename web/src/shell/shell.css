@@ -36,6 +36,9 @@
 .shell-content > * {
   min-inline-size: 0;
 }
+.shell-content > * {
+  flex-shrink: 0;
+}
 .shell-top {
   --shell-inset: max(
     calc(var(--gutter-page) + var(--scrollbar, 0px)),
@@ -154,6 +157,40 @@
   border-color: transparent;
   background: var(--sunken);
   color: var(--fg);
+}
+.repo-pin-box {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+.repo-pin-label {
+  padding-inline: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-micro);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.sidebar[data-nav='rail'] .repo-pin-label {
+  display: none;
+}
+.popover-trigger.switcher-btn.repo-pin {
+  border-color: var(--line);
+  background: var(--canvas);
+}
+.popover-trigger.switcher-btn.repo-pin:hover {
+  border-color: var(--accent-line);
+  background: var(--canvas);
+}
+.sidebar[data-nav='rail'] .popover-trigger.switcher-btn.repo-pin {
+  border-color: transparent;
+  background: transparent;
+}
+.popover-trigger.org-btn > .popover-caret {
+  transform: rotate(180deg);
+}
+.popover-trigger.org-btn[aria-expanded='true'] > .popover-caret {
+  transform: rotate(0deg);
 }
 .side-switch .popover {
   inline-size: 100%;
@@ -426,7 +463,7 @@
   min-inline-size: 0;
   min-block-size: var(--control-height);
   padding-inline-start: var(--foot-mark-x);
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
 }
 .sidebar[data-nav='rail'] .side-user {
   row-gap: var(--space-2);
@@ -516,13 +553,18 @@
 }
 .side-rail-row {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
   padding-block-start: var(--space-1);
   padding-inline-start: var(--foot-icon-x);
 }
 .side-tools {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-1);
-  padding-inline-start: var(--foot-icon-x);
+  padding-inline: var(--foot-icon-x);
 }
 .popover-trigger.side-menu-btn {
   justify-content: center;
@@ -808,6 +850,11 @@ button.crumb:hover {
 }
 @media (max-width: 48rem) {
   .crumb-list > li:not(:nth-last-child(-n + 3)) {
+    display: none;
+  }
+}
+@media (max-width: 30rem) {
+  .topbar-extra {
     display: none;
   }
 }

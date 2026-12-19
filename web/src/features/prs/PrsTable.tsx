@@ -33,6 +33,7 @@ export const PrsTable = ({ prs }: { prs: PrSummary[] }) => {
                 <RouteLink
                   className="pr-title row-link"
                   to={href({ name: 'pr', repo: p.repo, number: p.number })}
+                  title={p.title}
                 >
                   {p.title}
                 </RouteLink>

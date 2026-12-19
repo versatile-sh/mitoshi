@@ -2,7 +2,6 @@
   display: grid;
   gap: var(--gutter-card);
   align-items: start;
-  min-block-size: 0;
   min-inline-size: 0;
 }
 @container page (min-width: 56rem) {
