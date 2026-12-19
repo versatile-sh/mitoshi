@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/pg"
 )
 
@@ -31,7 +33,7 @@ func NewPostgres(db *pg.Pool, seal *Sealer, notify Notifier) *Stores {
 	p := &postgresState{db: db, seal: seal}
 	return &Stores{
 		Sessions: pgSessions{p}, Logins: pgLogins{p}, Links: pgLinks{p}, Revocations: pgRevocations{p},
-		MCP: pgMCP{p}, Deliveries: pgDeliveries{p}, Devices: pgDevices{p}, Notify: notify, Shared: true,
+		MCP: pgMCP{p}, Deliveries: pgDeliveries{p}, Devices: pgDevices{p}, Directory: pgDirectory{p}, Notify: notify, Shared: true,
 	}
 }
 
@@ -303,12 +305,33 @@ func (p pgLinks) Bind(ctx context.Context, sub, login string) error {
 	})
 }
 
+func (p pgLinks) Forget(ctx context.Context, sub, login string, dry bool) (int, error) {
+	n := 0
+	sub, login = strings.TrimSpace(sub), lower(strings.TrimSpace(login))
+	err := p.tx(ctx, func(tx pgx.Tx) error {
+		if dry {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM identity_links WHERE (sub = $1 AND $1 <> '') OR (login = $2 AND $2 <> '')`, sub, login).Scan(&n)
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM identity_links WHERE (sub = $1 AND $1 <> '') OR (login = $2 AND $2 <> '')`, sub, login)
+		n = int(tag.RowsAffected())
+		return err
+	})
+	return n, err
+}
+
 type pgRevocations struct{ *postgresState }
 
 func (p pgRevocations) Revoke(ctx context.Context, subject string, until time.Time) error {
 	return p.tx(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO identity_revocations (subject, until) VALUES ($1,$2)
 			ON CONFLICT (subject) DO UPDATE SET until = GREATEST(identity_revocations.until, EXCLUDED.until)`, lower(subject), until)
+		return err
+	})
+}
+
+func (p pgRevocations) Clear(ctx context.Context, subject string) error {
+	return p.tx(ctx, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `DELETE FROM identity_revocations WHERE subject = $1`, lower(subject))
 		return err
 	})
 }
@@ -389,6 +412,26 @@ func (p pgMCP) Touch(ctx context.Context, id, owner string, tools []string, now 
 		return err
 	})
 	return out, found, err
+}
+
+func (p pgMCP) CloseOwners(ctx context.Context, who model.ActorMatch, dry bool) (int, error) {
+	n := 0
+	exact, like := who.Exact, who.Like
+	if exact == nil {
+		exact = []string{}
+	}
+	if like == nil {
+		like = []string{}
+	}
+	err := p.tx(ctx, func(tx pgx.Tx) error {
+		if dry {
+			return tx.QueryRow(ctx, `SELECT count(*) FROM mcp_sessions WHERE lower(owner) = ANY($1) OR lower(owner) LIKE ANY($2)`, exact, like).Scan(&n)
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM mcp_sessions WHERE lower(owner) = ANY($1) OR lower(owner) LIKE ANY($2)`, exact, like)
+		n = int(tag.RowsAffected())
+		return err
+	})
+	return n, err
 }
 
 func (p pgMCP) Close(ctx context.Context, id, owner string) (MCPSession, bool, error) {

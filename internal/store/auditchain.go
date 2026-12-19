@@ -22,8 +22,33 @@ type ChainedEntry struct {
 	Seq    int64  `json:"seq"`
 	Tenant string `json:"tenant"`
 	model.AuditEntry
-	Prev string `json:"prev"`
-	Hash string `json:"hash"`
+	Prev      string `json:"prev"`
+	Hash      string `json:"hash"`
+	ActorRef  string `json:"actor_ref,omitempty"`
+	Redacted  bool   `json:"redacted,omitempty"`
+	ActorSalt []byte `json:"-"`
+}
+
+func (e ChainedEntry) hashed() model.AuditEntry {
+	a := e.AuditEntry
+	if e.ActorRef != "" && !e.Redacted {
+		a.Actor = "ref:" + e.ActorRef
+	}
+	return a
+}
+
+func (e ChainedEntry) actorBound() (string, bool) {
+	switch {
+	case e.Redacted && e.Actor != ErasedActor(e.ActorRef):
+		return "redacted row still carries an actor", false
+	case e.Redacted || e.ActorRef == "":
+		return "", true
+	case e.ActorSalt != nil && ActorRef(e.ActorSalt, e.Actor) != e.ActorRef:
+		return "actor does not match its reference", false
+	case e.ActorSalt == nil && e.Actor != ErasedActor(e.ActorRef):
+		return "actor reference has no salt and the actor is not erased", false
+	}
+	return "", true
 }
 
 // AuditScanner reads one tenant's chained rows in sequence order, from after (exclusive; 0 starts at the end of the walk).
@@ -145,6 +170,7 @@ type ChainStatus struct {
 	OK        bool   `json:"ok"`
 	Entries   int    `json:"entries"`
 	Legacy    int    `json:"legacy"`
+	Redacted  int    `json:"redacted,omitempty"`
 	Anchored  bool   `json:"anchored"`
 	BrokenSeq int64  `json:"broken_seq,omitempty"`
 	Reason    string `json:"reason,omitempty"`
@@ -153,6 +179,7 @@ type ChainStatus struct {
 
 // VerifyAudit walks the whole chain of tenant and reports the first row whose hash or link does not hold.
 // Rows before the first hashed row are legacy; Anchored means older rows were pruned before the first hashed row.
+// Rows erased from a legacy actor are redacted: their link is checked but their own hash can no longer be recomputed.
 func VerifyAudit(ctx context.Context, sc AuditScanner, tenant string) (ChainStatus, error) {
 	st := ChainStatus{Tenant: tenant, OK: true}
 	var after int64
@@ -183,7 +210,12 @@ func VerifyAudit(ctx context.Context, sc AuditScanner, tenant string) (ChainStat
 			} else if e.Prev != prev {
 				return fail(e.Seq, "link to the previous row is broken")
 			}
-			if ChainHash(e.Prev, tenant, e.AuditEntry) != e.Hash {
+			if reason, ok := e.actorBound(); !ok {
+				return fail(e.Seq, reason)
+			}
+			if e.Redacted {
+				st.Redacted++
+			} else if ChainHash(e.Prev, tenant, e.hashed()) != e.Hash {
 				return fail(e.Seq, "row does not match its hash")
 			}
 			prev, st.Head = e.Hash, e.Hash

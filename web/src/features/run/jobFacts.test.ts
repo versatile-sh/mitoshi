@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { findingsOfJob, jobFacts } from './jobFacts'
+import { findingsOfJob, hasSamples, jobFacts } from './jobFacts'
 import { finding, job } from './testViews'
 
 describe('jobFacts', () => {
@@ -35,5 +35,16 @@ describe('findingsOfJob', () => {
 
   it('does not match a longer job name that shares the prefix', () => {
     expect(findingsOfJob([finding({ target: 'portability (macos) extra' })], j)).toHaveLength(0)
+  })
+})
+
+describe('hasSamples', () => {
+  it('is false for a job the sampler did not measure', () => {
+    expect(hasSamples(jobFacts(job({}), 0))).toBe(false)
+  })
+
+  it('is true when either CPU or memory was measured', () => {
+    expect(hasSamples({ cpu: 12, mem: null })).toBe(true)
+    expect(hasSamples({ cpu: null, mem: 30 })).toBe(true)
   })
 })

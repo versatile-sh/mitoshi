@@ -22,13 +22,16 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/orgscope"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/intake"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -200,7 +203,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	}
 	if err != nil {
 		if len(f.repos) > 0 {
-			say(stderr, "mitoshi: no GitHub token found; set MITOSHI_TOKEN or run gh auth login")
+			say(stderr, "mitoshi: no GitHub token found; "+github.NoTokenHint)
 			return 1
 		}
 		token = ""
@@ -304,6 +307,22 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	} else {
 		defer removeToken()
 	}
+	var localFinder *discover.Finder
+	var localDisc *fleet.LocalDiscovery
+	maxRepos := min(f.maxRepos, fleet.MaxFollowed)
+	discovering := f.discover && token != "" && client != nil
+	var orgScope *orgscope.Scope
+	if discovering {
+		localFinder = discover.New(discover.Options{Orgs: f.orgs, Max: maxRepos, Recheck: fleet.IsAuthLost})
+		orgScope = orgscope.New(settings.NewFileDocument(filepath.Join(stateDir, "org-scope.json"), settings.KeyOrgScope, nil), localFinder, func() {
+			if localDisc != nil {
+				localDisc.Kick()
+			}
+		})
+		if err := orgScope.Load(ctx); err != nil {
+			log.Warn("organization scope not loaded", "err", err.Error())
+		}
+	}
 	hooks := &settingsapi.Hooks{
 		Path: f.configPath, Env: os.Getenv, Config: act.cfg,
 		Follow: poller.Follow, Unfollow: poller.Unfollow, Followed: poller.Followed,
@@ -321,6 +340,13 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		},
 		IngestTokenPath: tokenPath,
 	}
+	if orgScope != nil {
+		hooks.OrgScope, hooks.OrgPersisted = orgScope, true
+		hooks.OrgPinnedBy = "the --org flag of this server"
+		hooks.OrgOwners = func(r *http.Request, _ *auth.Session) (discover.Owners, error) {
+			return localFinder.Owners(r.Context(), "local:"+localLogin, fleet.ViewerList(client))
+		}
+	}
 	if prs != nil {
 		hooks.CheckRepo = func(ctx context.Context, repo string) error {
 			_, err := prs.DefaultBranch(ctx, repo)
@@ -334,16 +360,16 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		HookClient: localHookClient(client),
 	}, opt)
 	fleet.Follow(ctx, min(f.slow, localDiscoverEvery), sources.LocalRepoLister(stateDir), hub.Add, log)
-	if f.discover && token != "" && client != nil {
+	if discovering {
 		hub.SetIntervals(f.fast, f.slow)
 		hub.SetBudget(f.apiBudget)
-		maxRepos := min(f.maxRepos, fleet.MaxFollowed)
 		d := &fleet.LocalDiscovery{
-			Finder: discover.New(discover.Options{Orgs: f.orgs, Max: maxRepos, Recheck: fleet.IsAuthLost}),
+			Finder: localFinder,
 			List:   fleet.ViewerList(client), Key: "local:" + localLogin, Pins: poller.Followed,
 			Add: hub.Add, Push: hub.NotePush, Remove: hub.Remove, Admit: srv.admitRepo, Revoke: srv.revokeRepo,
 			Log: log, Max: maxRepos,
 		}
+		localDisc = d
 		go d.Run(ctx)
 	}
 	base := "http://" + localHost(ln.Addr().String())

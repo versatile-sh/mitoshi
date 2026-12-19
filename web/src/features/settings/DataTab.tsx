@@ -22,7 +22,7 @@ export const DataTab = ({ doc }: { doc: SettingsDoc }) => {
     if (!('error' in res)) setNotice('The server caches are cleared.')
   }
   return (
-    <div className="st-cols">
+    <div className="st-cols fill-grid">
       <Cell title="Store" info="Where runs, samples and analyses are kept.">
         <div className="st-stack">
           <KeyValueList

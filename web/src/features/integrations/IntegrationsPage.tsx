@@ -233,7 +233,7 @@ const Card = ({ card, onOpen }: { card: IntegrationCard; onOpen: (key: Integrati
 )
 
 const Ghosts = () => (
-  <ul className="ig-grid" aria-busy="true">
+  <ul className="ig-grid fill-grid" aria-busy="true">
     {integrationKeys.map((key) => (
       <li key={key}>
         <div className="ig-card is-ghost">
@@ -261,7 +261,7 @@ const Body = ({ doc, open }: { doc: IntegrationsDoc; open: IntegrationKey | unde
   const shown = cards.find((c) => c.key === (open ?? last))
   return (
     <>
-      <ul className="ig-grid">
+      <ul className="ig-grid fill-grid">
         {cards.map((c) => (
           <li key={c.key}>
             <Card card={c} onOpen={openIntegration} />

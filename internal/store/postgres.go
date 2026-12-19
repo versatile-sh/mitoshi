@@ -367,22 +367,46 @@ func (p *postgres) Audit(ctx context.Context, e model.AuditEntry) error {
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		_, err = tx.Exec(ctx, `INSERT INTO audit (tenant, t, actor, action, target, detail, prev_hash, hash)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-			tenant, e.T, e.Actor, e.Action, e.Target, e.Detail, prev, ChainHash(prev, tenant, e))
+		ref, err := ensureActorRef(ctx, tx, tenant, e.Actor)
+		if err != nil {
+			return err
+		}
+		hashed := e
+		hashed.Actor = "ref:" + ref
+		_, err = tx.Exec(ctx, `INSERT INTO audit (tenant, t, actor, action, target, detail, prev_hash, hash, actor_ref)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+			tenant, e.T, e.Actor, e.Action, e.Target, e.Detail, prev, ChainHash(prev, tenant, hashed), ref)
 		return err
 	})
+}
+
+func ensureActorRef(ctx context.Context, tx pgx.Tx, tenant, actor string) (string, error) {
+	var ref string
+	err := tx.QueryRow(ctx, "SELECT ref FROM audit_actors WHERE tenant = $1 AND actor = $2", tenant, actor).Scan(&ref)
+	if err == nil {
+		return ref, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return "", err
+	}
+	salt := newSalt()
+	ref = ActorRef(salt, actor)
+	if _, err := tx.Exec(ctx, "INSERT INTO audit_actors (tenant, actor, salt, ref) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant, actor) DO NOTHING", tenant, actor, salt, ref); err != nil {
+		return "", err
+	}
+	err = tx.QueryRow(ctx, "SELECT ref FROM audit_actors WHERE tenant = $1 AND actor = $2", tenant, actor).Scan(&ref)
+	return ref, err
 }
 
 func (p *postgres) ScanAudit(ctx context.Context, tenant string, after int64, desc bool, limit int) ([]ChainedEntry, error) {
 	if t, ok := scopedTenant(ctx); ok && t != tenant {
 		return nil, ErrTenantMismatch
 	}
-	query := `SELECT id, t, actor, action, target, detail, prev_hash, hash FROM audit
-		WHERE tenant = $1 AND id > $2 ORDER BY id LIMIT $3`
+	const cols = `a.id, a.t, a.actor, a.action, a.target, a.detail, a.prev_hash, a.hash, a.actor_ref, a.redacted, s.salt
+		FROM audit a LEFT JOIN audit_actors s ON s.tenant = a.tenant AND s.ref = a.actor_ref AND a.actor_ref <> ''`
+	query := `SELECT ` + cols + ` WHERE a.tenant = $1 AND a.id > $2 ORDER BY a.id LIMIT $3`
 	if desc {
-		query = `SELECT id, t, actor, action, target, detail, prev_hash, hash FROM audit
-			WHERE tenant = $1 AND ($2 = 0 OR id < $2) ORDER BY id DESC LIMIT $3`
+		query = `SELECT ` + cols + ` WHERE a.tenant = $1 AND ($2 = 0 OR a.id < $2) ORDER BY a.id DESC LIMIT $3`
 	}
 	var out []ChainedEntry
 	err := p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
@@ -393,7 +417,7 @@ func (p *postgres) ScanAudit(ctx context.Context, tenant string, after int64, de
 		defer rows.Close()
 		for rows.Next() {
 			c := ChainedEntry{Tenant: tenant}
-			if err := rows.Scan(&c.Seq, &c.T, &c.Actor, &c.Action, &c.Target, &c.Detail, &c.Prev, &c.Hash); err != nil {
+			if err := rows.Scan(&c.Seq, &c.T, &c.Actor, &c.Action, &c.Target, &c.Detail, &c.Prev, &c.Hash, &c.ActorRef, &c.Redacted, &c.ActorSalt); err != nil {
 				return err
 			}
 			c.T = c.T.UTC()
@@ -465,6 +489,7 @@ func (p *postgres) PruneAnalyses(ctx context.Context, before time.Time) (int, er
 	err := p.withTenant(ctx, adminTenant, func(tx pgx.Tx) error {
 		for _, q := range []string{
 			"DELETE FROM analyses WHERE at < $1",
+			"DELETE FROM test_results WHERE finished_at < $1",
 			"DELETE FROM runs WHERE created_at < $1",
 		} {
 			tag, err := tx.Exec(ctx, q, before)

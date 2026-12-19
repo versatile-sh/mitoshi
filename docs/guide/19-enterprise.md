@@ -19,7 +19,8 @@ Everything here applies to `mitoshi server`. Local mode has no sign-in: it liste
 - A repository is served only when GitHub says the person can read it and the policy allows the action. The default answer is no. Both checks run on every request, including live streams.
 - The tenant is the repository owner. Every table in Postgres forces row-level security, and the server refuses to start on a database role that is a superuser or can bypass it.
 - A person who lacks an action sees `404` on admin routes, so the route does not reveal itself.
-- Sessions have an absolute lifetime and an optional idle timeout, rotate on a role change, and end at once on logout, revocation or SCIM deprovisioning.
+- Sessions have an absolute lifetime and an optional idle timeout, rotate on a role change, and end at once on logout, revocation, SCIM deactivation or deletion.
+- SCIM 2.0 provisioning (`/scim/v2`: Users, Groups, filters, pagination, `PATCH` as Okta and Entra ID send it) keeps the directory in step with the identity provider, and `identity.scim_group_roles` turns group membership into roles. Every write is audited.
 - Access bindings are replaced through an admin endpoint and every change is audited. With database-backed settings they are also versioned, and a concurrent edit is refused instead of overwritten.
 
 See [Authentication and access](../guide/07-auth-and-access.md) and [AUTHZ.md](../AUTHZ.md).
@@ -30,6 +31,7 @@ See [Authentication and access](../guide/07-auth-and-access.md) and [AUTHZ.md](.
 - Each tenant has its own hash chain. In Postgres the rows are append-only by trigger and the application role cannot delete them. `GET /api/admin/audit/verify` walks the chain and names the first broken row. The chain makes edits evident but cannot stop a writer who rewrites the whole store: keep the reported head outside the server to detect that.
 - Audit export streams CSV or NDJSON, needs both the audit and export permissions, and writes its own audit row first.
 - The compliance page reports the build version and commit, the provenance status, an SBOM summary and the dependency policy. It is evidence to review, not a certification.
+- Data erasure answers LGPD art. 18 and GDPR art. 17: an admin can erase a person, a repository or an organisation from **Settings, Access, Erase data**, or through `POST /api/admin/erasure/{user,repo,org}`. Every request can be a dry run that returns row counts per table and the number of stored objects; a real run needs the typed name, is audited with who, scope and counts (never the erased content), and is safe to repeat. Erasing a person keeps the audit chain verifiable: their rows keep a pseudonym instead of their login. See [Governance](../GOVERNANCE.md#data-erasure).
 - Retention is a setting per kind of data. Defaults are 365 days for runs, 30 for samples, 7 for logs and 365 for audit; `-1` keeps a kind forever.
 
 See [Governance](../GOVERNANCE.md).
@@ -59,5 +61,5 @@ See [The assistant](../guide/18-ai-assistant.md) and [Agents](../guide/15-agents
 
 - No certification, attestation of compliance or achieved SLSA level.
 - The checklist lists open gaps, for example independent reproducible builds and a requirement-by-requirement ASVS assessment.
-- Several replicas on shared state are guarded in the Helm chart until leader election ships.
+- Leader election exists (`internal/platform/leader`, Postgres advisory locks), but only the poller role is elected: one pod polls GitHub, the others read from Postgres. Several replicas are opt-in in the Helm chart behind `ha.enabled` and `ha.leaderElection` (both off by default), and a two-replica run is not yet proven by a test. Run one replica unless you accept that.
 - Group changes at the identity provider apply at the next sign-in; there is no back-channel logout.

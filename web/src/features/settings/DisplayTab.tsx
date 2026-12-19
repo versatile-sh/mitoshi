@@ -160,11 +160,9 @@ const Formats = () => {
 }
 
 export const DisplayTab = () => (
-  <div className="st-cols">
-    <div className="st-stack">
-      <Appearance />
-      <Formats />
-    </div>
+  <div className="st-cols fill-grid">
+    <Appearance />
+    <Formats />
     <ConfigPanels />
   </div>
 )

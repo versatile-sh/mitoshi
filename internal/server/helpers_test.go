@@ -30,6 +30,9 @@ type fakeHub struct {
 	ingested  []ingestCall
 	ingestErr error
 	touched   []string
+	batches   []model.TestBatch
+	testsErr  error
+	liveTests []model.JobTests
 }
 
 func newFakeHub() *fakeHub {

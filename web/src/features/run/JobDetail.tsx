@@ -11,6 +11,7 @@ import {
   Empty,
   LinkButton,
   Meter,
+  Note,
   RouteLink,
   Segmented,
   SeverityBadge,
@@ -19,12 +20,14 @@ import {
   Tip,
   Tooltip,
 } from '../../ui'
+import { LiveTests, useRunningCount } from '../livetests/LiveTests'
 import { stepDuration } from './derive'
-import { findingsOfJob, jobFacts, satHint, satLabel, type JobFacts } from './jobFacts'
+import { findingsOfJob, hasSamples, jobFacts, satHint, satLabel, type JobFacts } from './jobFacts'
 import { stepMetrics } from './metrics'
+import { SAMPLER_DOCS } from './RunStats'
 import './detail.css'
 
-type DetailTab = 'steps' | 'findings'
+type DetailTab = 'steps' | 'findings' | 'tests'
 
 const reveal = (el: HTMLElement | null): void => {
   el?.scrollIntoView({ block: 'nearest', behavior: scrollBehavior() })
@@ -60,51 +63,68 @@ const FindingList = ({ findings }: { findings: Finding[] }) =>
     </ul>
   )
 
-const Facts = ({ facts, job }: { facts: JobFacts; job: JobView }) => (
-  <dl className="detail-facts">
-    <div>
-      <dt>Wall</dt>
-      <dd className="mono">{duration(facts.duration_s)}</dd>
-    </div>
-    <div>
-      <dt>Queued</dt>
-      <dd className="mono">{duration(facts.queue_s)}</dd>
-    </div>
-    <div>
-      <dt>CPU avg</dt>
-      <dd className="mono">{pct(facts.cpu)}</dd>
-    </div>
-    <div>
-      <dt>Memory {facts.memKind === 'avg' ? 'avg' : 'peak'}</dt>
-      <dd className="mono">
-        {pct(facts.mem)}
-        {job.footprint ? <span className="muted"> {bytes(job.footprint.mem_peak)} peak</span> : null}
-      </dd>
-    </div>
-    {facts.diskRead + facts.diskWrite > 0 ? (
-      <>
+const Facts = ({ facts, job }: { facts: JobFacts; job: JobView }) => {
+  const sampled = hasSamples(facts)
+  return (
+    <div className="detail-facts-block">
+      <dl className="detail-facts">
         <div>
-          <dt>Disk read</dt>
-          <dd className="mono">{bytes(facts.diskRead)}</dd>
+          <dt>Wall</dt>
+          <dd className="mono">{duration(facts.duration_s)}</dd>
         </div>
         <div>
-          <dt>Disk written</dt>
-          <dd className="mono">{bytes(facts.diskWrite)}</dd>
+          <dt>Queued</dt>
+          <dd className="mono">{duration(facts.queue_s)}</dd>
         </div>
-      </>
-    ) : null}
-    {facts.saturation ? (
-      <div>
-        <dt>Saturation</dt>
-        <dd>
-          <Tip tip={satHint[facts.saturation]}>
-            <Badge tone="warn">{satLabel[facts.saturation]}</Badge>
-          </Tip>
-        </dd>
-      </div>
-    ) : null}
-  </dl>
-)
+        {sampled ? (
+          <>
+            <div>
+              <dt>CPU avg</dt>
+              <dd className="mono">{pct(facts.cpu)}</dd>
+            </div>
+            <div>
+              <dt>Memory {facts.memKind === 'avg' ? 'avg' : 'peak'}</dt>
+              <dd className="mono">
+                {pct(facts.mem)}
+                {job.footprint ? <span className="muted"> {bytes(job.footprint.mem_peak)} peak</span> : null}
+              </dd>
+            </div>
+          </>
+        ) : null}
+        {facts.diskRead + facts.diskWrite > 0 ? (
+          <>
+            <div>
+              <dt>Disk read</dt>
+              <dd className="mono">{bytes(facts.diskRead)}</dd>
+            </div>
+            <div>
+              <dt>Disk written</dt>
+              <dd className="mono">{bytes(facts.diskWrite)}</dd>
+            </div>
+          </>
+        ) : null}
+        {facts.saturation ? (
+          <div>
+            <dt>Saturation</dt>
+            <dd>
+              <Tip tip={satHint[facts.saturation]}>
+                <Badge tone="warn">{satLabel[facts.saturation]}</Badge>
+              </Tip>
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+      {sampled ? null : (
+        <Note icon="cpu">
+          CPU and memory are not measured for this job: the sampler step is not on it.{' '}
+          <a href={SAMPLER_DOCS} target="_blank" rel="noreferrer noopener">
+            How to add it
+          </a>
+        </Note>
+      )}
+    </div>
+  )
+}
 
 const Progress = ({ s }: { s: StepView }) => {
   const p = s.progress
@@ -185,6 +205,7 @@ export const JobDetail = ({ view, job, drift, onClose }: JobDetailProps) => {
   const facts = jobFacts(job, drift)
   const findings = findingsOfJob(view.analysis.findings ?? [], job)
   const run = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
+  const running = useRunningCount(run, job.id)
   return (
     <aside className="job-detail" id="job-detail" aria-label={`Details of ${job.name}`} ref={reveal}>
       <Cell
@@ -201,20 +222,27 @@ export const JobDetail = ({ view, job, drift, onClose }: JobDetailProps) => {
       >
         <div className="detail-body">
           <Facts facts={facts} job={job} />
-          <div className="detail-links">
-            <LinkButton href={runHref(run, { tab: 'jobs', job: job.id, pane: 'logs' })}>Logs</LinkButton>
-            <LinkButton href={runHref(run, { tab: 'failures', job: job.id })}>Diagnosis</LinkButton>
+          <div className="detail-bar">
+            <Segmented<DetailTab>
+              label="Job detail view"
+              value={tab}
+              onChange={setTab}
+              options={[
+                { value: 'steps', label: 'Steps' },
+                { value: 'findings', label: findings.length > 0 ? `Findings ${findings.length}` : 'Findings' },
+                { value: 'tests', label: running > 0 ? `Tests ${running}` : 'Tests' },
+              ]}
+            />
+            <div className="detail-links">
+              <LinkButton href={runHref(run, { tab: 'jobs', job: job.id, pane: 'logs' })}>Logs</LinkButton>
+              <LinkButton href={runHref(run, { tab: 'failures', job: job.id })}>Diagnosis</LinkButton>
+            </div>
           </div>
-          <Segmented<DetailTab>
-            label="Job detail view"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: 'steps', label: 'Steps' },
-              { value: 'findings', label: findings.length > 0 ? `Findings ${findings.length}` : 'Findings' },
-            ]}
-          />
-          {tab === 'findings' ? (
+          {tab === 'tests' ? (
+            <section className="detail-section" aria-label="Tests">
+              <LiveTests run={run} job={job.id} />
+            </section>
+          ) : tab === 'findings' ? (
             <section className="detail-section" aria-label="Findings">
               <FindingList findings={findings} />
             </section>

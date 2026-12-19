@@ -133,6 +133,13 @@ describe('repository scope', () => {
     expect(parseRoute('#/prs')).toEqual({ name: 'prs' })
     expect(parseRoute('#/prs')).toEqual({ name: 'prs' })
   })
+  it('opens the test profile of every repository for #/profile and of one for #/profile/owner/name', () => {
+    expect(parseRoute('#/profile')).toEqual({ name: 'profile' })
+    expect(parseRoute('#/profile/o/r')).toEqual({ name: 'profile', repo: 'o/r' })
+    expect(href({ name: 'profile' })).toBe('#/profile')
+    expect(href({ name: 'profile', repo: 'o/r' })).toBe('#/profile/o/r')
+  })
+
   it('opens the flaky tests of every repository for #/flaky and of one for #/flaky/owner/name', () => {
     expect(parseRoute('#/flaky')).toEqual({ name: 'flaky' })
     expect(parseRoute('#/flaky/o/r')).toEqual({ name: 'flaky', repo: 'o/r' })

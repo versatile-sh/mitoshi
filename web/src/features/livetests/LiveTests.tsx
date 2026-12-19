@@ -1,0 +1,152 @@
+import { useState } from 'react'
+import { useRunTestsQuery, type RunKey } from '../../api/api'
+import { duration } from '../../lib/format'
+import { useNow } from '../../lib/now'
+import { Badge, Button, Empty, Meter, Segmented, Skeleton } from '../../ui'
+import { liveElapsed, PAGE, shortPkg, sortFinished, summarize, type FinishedSort } from './derive'
+import type { JobTests, TestResult } from './types'
+import './live.css'
+
+const secs = (s: number): string => (s >= 10 ? duration(s) : `${s.toFixed(s < 1 ? 2 : 1)}s`)
+
+const Running = ({ job, now }: { job: JobTests; now: number }) => (
+  <section className="lt-section" aria-label="Running now">
+    <h4 className="lt-head">
+      Running now <span className="mono muted">{job.running.length + job.running_more}</span>
+    </h4>
+    {job.running.length === 0 ? (
+      <p className="lt-none muted">No test is running right now.</p>
+    ) : (
+      <ul className="lt-list lt-running">
+        {job.running.map((t) => (
+          <li key={`${t.pkg}\u0000${t.name}`}>
+            <span className="lt-name">
+              <span className="mono lt-test">{t.name}</span>
+              <span className="muted lt-pkg">{shortPkg(t.pkg)}</span>
+            </span>
+            {t.paused ? <Badge tone="neutral">paused</Badge> : null}
+            <span className="mono lt-time">{secs(liveElapsed(t, job.received_at, now))}</span>
+          </li>
+        ))}
+        {job.running_more > 0 ? <li className="muted">+{job.running_more} more running</li> : null}
+      </ul>
+    )}
+  </section>
+)
+
+const Row = ({ r }: { r: TestResult }) => {
+  const head = (
+    <>
+      <Badge tone={r.outcome === 'fail' ? 'danger' : r.outcome === 'skip' ? 'neutral' : 'ok'}>{r.outcome}</Badge>
+      <span className="lt-name">
+        <span className="mono lt-test">{r.name}</span>
+        <span className="muted lt-pkg">{shortPkg(r.pkg)}</span>
+      </span>
+      <span className="mono lt-time">{secs(r.duration_s)}</span>
+    </>
+  )
+  if (r.outcome !== 'fail' || r.output.length === 0) return <li>{head}</li>
+  return (
+    <li className="lt-fail">
+      <details>
+        <summary>{head}</summary>
+        <pre className="lt-output mono">{r.output.join('\n')}</pre>
+      </details>
+    </li>
+  )
+}
+
+const Finished = ({ job }: { job: JobTests }) => {
+  const [by, setBy] = useState<FinishedSort>(job.failed > 0 ? 'failed' : 'slowest')
+  const [shown, setShown] = useState(PAGE)
+  const rows = sortFinished(job.finished, by)
+  return (
+    <section className="lt-section" aria-label="Finished tests">
+      <div className="lt-bar">
+        <h4 className="lt-head">
+          Finished <span className="mono muted">{job.finished.filter((r) => r.name !== '').length}</span>
+        </h4>
+        <Segmented<FinishedSort>
+          label="Order finished tests"
+          value={by}
+          onChange={(v) => {
+            setBy(v)
+            setShown(PAGE)
+          }}
+          options={[
+            { value: 'slowest', label: 'Slowest' },
+            { value: 'recent', label: 'Recent' },
+            { value: 'failed', label: 'Failed' },
+          ]}
+        />
+      </div>
+      {rows.length === 0 ? (
+        <p className="lt-none muted">{by === 'failed' ? 'No test has failed.' : 'Nothing has finished yet.'}</p>
+      ) : (
+        <ul className="lt-list lt-finished">
+          {rows.slice(0, shown).map((r) => (
+            <Row key={`${r.seq}`} r={r} />
+          ))}
+          {rows.length > shown ? (
+            <li className="lt-more">
+              <Button variant="ghost" onClick={() => setShown(shown + PAGE)}>
+                Show {Math.min(PAGE, rows.length - shown)} more of {rows.length - shown}
+              </Button>
+            </li>
+          ) : null}
+        </ul>
+      )}
+      {job.dropped > 0 ? (
+        <p className="lt-none muted">{job.dropped} results were left out to stay inside the size limits.</p>
+      ) : null}
+    </section>
+  )
+}
+
+const Panel = ({ job }: { job: JobTests }) => {
+  const now = useNow(job.running.length > 0 ? 1000 : null)
+  const s = summarize(job)
+  return (
+    <div className="lt">
+      <div className="lt-summary">
+        <Meter value={s.pct} label={`${s.done} of ${s.total} tests done`} tone={s.failed > 0 ? 'danger' : 'accent'} />
+        <span className="mono">
+          {s.done}
+          {s.total > 0 ? `/${s.total}` : ''} done
+        </span>
+        {s.failed > 0 ? <Badge tone="danger">{s.failed} failed</Badge> : null}
+        {s.skipped > 0 ? <span className="muted">{s.skipped} skipped</span> : null}
+      </div>
+      {s.slowest ? (
+        <p className="lt-slowest muted">
+          Slowest so far <span className="mono">{s.slowest.name}</span> {secs(s.slowest.duration_s)}
+        </p>
+      ) : null}
+      <Running job={job} now={now} />
+      <Finished job={job} />
+    </div>
+  )
+}
+
+/** Live per-test panel of one job: what runs now with its own timer, what finished and how long it took, failures with their output. */
+export const LiveTests = ({ run, job }: { run: RunKey; job: number }) => {
+  const { data, isLoading, isError } = useRunTestsQuery(run)
+  const jt = data?.jobs.find((j) => j.job_id === job)
+  if (isLoading) return <Skeleton lines={5} />
+  if (isError) return <Empty size="inline" title="Per-test data could not be loaded." />
+  if (!jt)
+    return (
+      <Empty size="inline" title="No per-test data for this job.">
+        Run the tests with <span className="mono">go test -json</span> into a file and give it to the sampler
+        with <span className="mono">progress-file</span>.
+      </Empty>
+    )
+  return <Panel job={jt} />
+}
+
+/** How many tests of the job are running, for the tab label; zero when nothing is known. */
+export const useRunningCount = (run: RunKey, job: number): number => {
+  const { data } = useRunTestsQuery(run)
+  const jt = data?.jobs.find((j) => j.job_id === job)
+  return jt ? jt.running.length + jt.running_more : 0
+}

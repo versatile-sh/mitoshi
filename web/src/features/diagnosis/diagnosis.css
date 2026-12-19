@@ -57,12 +57,11 @@
   text-decoration-color: var(--accent-line);
 }
 .fail-list {
-  display: grid;
+  --fill-min: 26rem;
   gap: 0 var(--gutter-card);
   margin: 0;
   padding: 0;
   list-style: none;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
 }
 .fail-card {
   display: grid;

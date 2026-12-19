@@ -113,11 +113,11 @@ const Content = () => {
   )
 }
 
-/** Right drawer with the current page explained, the glossary and the bundled guides. */
+/** Help drawer with the current page explained, the glossary and the bundled guides. */
 export const HelpDrawer = () => {
-  const { open } = useHelp()
+  const { open, side } = useHelp()
   return (
-    <Drawer open={open} onClose={closeHelp} label="Help" side="end" className="help-drawer">
+    <Drawer open={open} warm onClose={closeHelp} label="Help" side={side} className="help-drawer">
       <Content />
     </Drawer>
   )

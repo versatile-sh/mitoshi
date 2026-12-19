@@ -53,6 +53,7 @@ type memory struct {
 	prefs      map[string][]byte
 	quarantine map[string][]model.QuarantineEntry
 	logs       map[logKey]string
+	results    map[resultKey]model.TestResult
 }
 
 type logKey struct {
@@ -361,7 +362,7 @@ func (m *memory) Prune(ctx context.Context, before time.Time) (int, error) {
 func (m *memory) PruneAnalyses(ctx context.Context, before time.Time) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	n := 0
+	n := m.pruneTestResults(before)
 	for ref, list := range m.analyses {
 		kept := list[:0]
 		for _, ma := range list {

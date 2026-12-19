@@ -65,14 +65,19 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 
 ## Retention
 
-| Data | Configured default | Setting |
+| Data | Default | Setting |
 | --- | --- | --- |
-| Runner samples | 30 days | `retention_days.samples` |
-| Analyses and run records | 365 days | `retention_days.analyses` |
+| Runs and analyses | 365 days | `retention.runs_days` |
+| Runner samples | 30 days | `retention.samples_days` |
+| Job logs | 7 days | `retention.logs_days` |
+| Audit entries | 365 days, at least 30 | `retention.audit_days` |
 | Assistant conversations and messages | 30 days | the organization's `retention_days` setting (`PUT /api/admin/ai`); swept hourly |
-| Audit entries | Not pruned | Archive with your own policy |
 
-Zero selects the configured default. The team server currently prunes samples using the analysis interval and does not call PruneAnalyses. Neither configured deadline is guaranteed. Persistent audit has no automatic expiry. In-memory audit is capped at 10,000 entries.
+Zero or an omitted field selects the default and `-1` keeps that kind forever; the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`. Any other value must be at least 1 day, and `audit_days` at least 30 (`internal/server/retention/retention.go`).
+
+The team server starts a sweeper at start-up and runs it once a day. It prunes samples, logs, analyses and, through `store.PruneAudit`, audit entries older than their window, and writes a `retention.sweep` audit entry with the rows removed. In Postgres the audit prune runs through the `audit_prune(cutoff)` function (see [GOVERNANCE.md](GOVERNANCE.md#retention)). Stored blobs are swept hourly. In-memory audit is capped at 10,000 entries.
+
+Still owned by the operator: erasing the entries of one person on request (the audit log is append-only and is pruned only by age), backups and database snapshots, which keep data past these windows, and anything copied out through exports.
 
 ## Audit log
 
@@ -104,7 +109,7 @@ Authentication, policy decisions, admin changes, denied credentials, cross-site 
 | SOC 2 CC7 (operations and monitoring) | Detect and respond to anomalies | Append-only audit log, `/healthz` and `/metrics`, vulnerability reporting through SECURITY.md |
 | SOC 2 CC8 (change management) | Controlled, reviewed changes | Manual CI with race detector and Postgres suite, pinned actions, forward-only versioned migrations, tagged releases |
 | LGPD art. 6 (minimisation, purpose) | Collect only what is needed | No logs, arguments, secrets or source; process names only; logins, free text and identifiers may contain personal data |
-| LGPD art. 15-16 (end of processing) | Delete when the purpose ends | Retention enforcement remains incomplete |
-| LGPD art. 18 and 46 (rights, security) | Access, deletion, safeguards | Operators must assess access and deletion requests against the append-only audit and backup policies |
+| LGPD art. 15-16 (end of processing) | Delete when the purpose ends | Daily retention sweep with configurable windows for runs, samples, logs and audit, plus on-demand erasure; retention of the audit log is by age, not by person; backups stay with the operator |
+| LGPD art. 18 and 46 (rights, security) | Access, deletion, safeguards | Audited admin erasure of a person, a repository or an organisation with a dry run and a typed confirmation ([Governance](GOVERNANCE.md#data-erasure)); a person's audit rows are pseudonymised so the hash chain still verifies. Operators still assess requests against backups, exports and the identity provider, which the server does not reach |
 
 These mappings describe how the controls line up; they are not a certification.

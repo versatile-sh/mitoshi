@@ -201,6 +201,20 @@ func (f *Fleet) Ingest(ref model.RunRef, samples []model.Sample) error {
 	return f.hubFor(ref.Repo).Ingest(ref, samples)
 }
 
+func (f *Fleet) IngestTests(ref model.RunRef, b model.TestBatch) error {
+	if h, ok := f.hubFor(ref.Repo).(core.TestHub); ok {
+		return h.IngestTests(ref, b)
+	}
+	return live.ErrNotFollowed
+}
+
+func (f *Fleet) RunTests(ref model.RunRef) []model.JobTests {
+	if h, ok := f.hubFor(ref.Repo).(core.TestHub); ok {
+		return h.RunTests(ref)
+	}
+	return nil
+}
+
 func (f *Fleet) Touch(repo string, id int64) { f.hubFor(repo).Touch(repo, id) }
 
 func (f *Fleet) ApplyHook(h github.Hook) {

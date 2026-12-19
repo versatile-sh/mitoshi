@@ -13,7 +13,7 @@ export const Drawer = ({ open, onClose, label, side = 'start', className, childr
     <DrawerBackdrop />
     <DrawerContent
       aria-label={label}
-      data-side={side}
+      data-edge={side}
       className={['drawer', className ?? ''].filter(Boolean).join(' ')}
     >
       {children}

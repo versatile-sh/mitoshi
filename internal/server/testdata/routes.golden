@@ -4,6 +4,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -17,6 +18,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -29,6 +32,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions
@@ -37,6 +41,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -61,6 +67,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -74,6 +81,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -86,6 +95,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions
@@ -94,6 +104,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -129,6 +141,9 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+POST /api/admin/erasure/user
+POST /api/admin/erasure/repo
+POST /api/admin/erasure/org
 GET /
 # server-auth-scim
 GET /api/config
@@ -136,6 +151,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -149,6 +165,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -161,6 +179,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions
@@ -169,6 +188,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -204,7 +225,26 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+POST /api/admin/erasure/user
+POST /api/admin/erasure/repo
+POST /api/admin/erasure/org
+GET /scim/v2/ServiceProviderConfig
+GET /scim/v2/ResourceTypes
+GET /scim/v2/ResourceTypes/{id}
+GET /scim/v2/Schemas
+GET /scim/v2/Schemas/{id}
+POST /scim/v2/Users
+GET /scim/v2/Users
+GET /scim/v2/Users/{id}
+PUT /scim/v2/Users/{id}
+PATCH /scim/v2/Users/{id}
 DELETE /scim/v2/Users/{id}
+POST /scim/v2/Groups
+GET /scim/v2/Groups
+GET /scim/v2/Groups/{id}
+PUT /scim/v2/Groups/{id}
+PATCH /scim/v2/Groups/{id}
+DELETE /scim/v2/Groups/{id}
 GET /
 # server-auth-device
 GET /api/config
@@ -212,6 +252,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -225,6 +266,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -237,6 +280,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions
@@ -245,6 +289,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -282,6 +328,9 @@ PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
 POST /auth/device/start
 POST /auth/device/poll
+POST /api/admin/erasure/user
+POST /api/admin/erasure/repo
+POST /api/admin/erasure/org
 GET /
 # server-auth-idp
 GET /api/config
@@ -289,6 +338,7 @@ GET /api/alerting
 GET /api/runs
 GET /api/run
 GET /api/run/samples
+GET /api/run/tests
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -302,6 +352,8 @@ GET /api/queue
 GET /api/cost
 GET /api/tests
 GET /api/tests/timings
+GET /api/tests/profile
+GET /api/tests/history
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -314,6 +366,7 @@ GET /api/retention
 GET /api/stream
 POST /api/webhook
 POST /api/ingest
+POST /api/ingest/tests
 GET /api/settings
 PATCH /api/settings
 GET /api/settings/versions
@@ -322,6 +375,8 @@ POST /api/settings/ingest-token/rotate
 POST /api/settings/cache/clear
 GET /api/settings/cost
 PUT /api/settings/cost
+GET /api/settings/orgs
+PUT /api/settings/orgs
 GET /api/integrations
 GET /api/integrations/webhooks
 POST /api/integrations/webhooks/setup
@@ -357,6 +412,9 @@ GET /api/admin/access
 GET /api/admin/access/resolve
 PUT /api/admin/access/bindings
 POST /api/admin/access/revoke
+POST /api/admin/erasure/user
+POST /api/admin/erasure/repo
+POST /api/admin/erasure/org
 GET /auth/link
 GET /auth/link/callback
 GET /

@@ -226,6 +226,11 @@ func newSSOFixture(t *testing.T) *ssoFixture {
 
 func newSSOFixtureWith(t *testing.T, policyJSON string) *ssoFixture {
 	t.Helper()
+	return newSSOFixtureTweaked(t, policyJSON, nil)
+}
+
+func newSSOFixtureTweaked(t *testing.T, policyJSON string, tweak func(*auth.Auth, *Options)) *ssoFixture {
+	t.Helper()
 	f := &ssoFixture{
 		now: time.Unix(1700000000, 0), readable: map[string]bool{}, calls: map[string]int{},
 		repos: map[string]ghRepo{
@@ -264,10 +269,14 @@ func newSSOFixtureWith(t *testing.T, policyJSON string) *ssoFixture {
 		t.Fatal(err)
 	}
 	f.hub = newFakeHub()
-	f.srv = newTestServer(t, f.hub, f.store, Options{
+	opt := Options{
 		Mode: core.ModeServer, Auth: f.auth, Authz: &guard.PolicyAuthorizer{Auth: f.auth, Policy: f.policy}, Policy: f.policy,
 		Repos: []string{"o/*"}, SecureCookies: true, SCIMToken: ssoScimToken,
-	})
+	}
+	if tweak != nil {
+		tweak(f.auth, &opt)
+	}
+	f.srv = newTestServer(t, f.hub, f.store, opt)
 	f.h = f.srv.Handler()
 	return f
 }

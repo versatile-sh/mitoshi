@@ -29,7 +29,7 @@ The server listens on `127.0.0.1:7788` only. History is in memory by default and
 | `trusted_proxies` | CIDRs whose `X-Forwarded-*` headers are believed |
 | `store` | `memory`, `file:<dir>` or a `postgres://` URL |
 | `repos` | Repositories (or owners) the server accepts events for |
-| `retention_days` | `samples` (default 30) and `analyses` (default 365); zero selects the default. See [retention limitations](SECURITY-MODEL.md#retention) |
+| `retention_days` | `samples` (default 30) and `analyses` (default 365); zero selects the default. See [Retention](SECURITY-MODEL.md#retention) |
 | `github` | API URL, App id, private key file, installation id, webhook secret and OAuth client |
 | `session_key_env` | Name of the variable holding at least 32 random bytes that sign session cookies |
 | `oidc` | Issuer and audience that sampler tokens must carry. The audience defaults to `mitoshi`; the sampler action input `audience` (flag `--audience`, variable `MITOSHI_AUDIENCE`) must equal it, or the otlp relay gets 401 and the dashboard stays empty |
@@ -66,7 +66,7 @@ Only when `ai.retrieval.embeddings.enabled` is true ([CONFIG](CONFIG.md#retrieva
 
 ### Queue, leader election and bus
 
-`platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. None is wired to a duty yet.
+`platform.queue`, `platform.leader` and `platform.bus` (all off by default, see [CONFIG](CONFIG.md#server-platform-keys)) are the coordination primitives for more than one pod. Only one duty is wired: the `poller` leader role gates GitHub polling to one pod. Nothing enqueues queue jobs yet.
 
 - **Session connections.** `LISTEN` and session advisory locks live on one connection. Behind PgBouncer in transaction mode they fail silently, so set `platform.postgres.direct_dsn` to a session-mode or direct endpoint. The bus holds one such connection per pod and the elector one per role it contends for. The queue itself uses the normal pool and works behind a pooler.
 - **Queue.** Table `jobs`, migration `0011_jobs.sql`. It is a *system* table: forced row-level security with a policy that admits only the `_system` and `*` scopes, because its rows hold ids and opaque payloads (at most 64 KiB), never run content. A worker re-enters the job's tenant through the context before it touches tenant data. Delivery is at least once: a worker that dies, or stops heartbeating for `lease_s`, has its job rerun by another worker, so every handler must be idempotent. A failing job retries with exponential backoff (5 s doubling to 1 h) and becomes `dead` after `max_attempts`; dead jobs are kept 14 days. A job that succeeds is deleted. Metrics: `mitoshi_queue_depth{queue,state}`, `mitoshi_queue_job_seconds{kind}`, `mitoshi_queue_dead_total{kind}`.
@@ -174,14 +174,14 @@ kubectl create secret generic mitoshi-env \
   --from-literal=MITOSHI_WEBHOOK_SECRET="$(...)" --from-literal=MITOSHI_CLIENT_SECRET="$(...)" \
   --from-literal=MITOSHI_SESSION_KEY="$(openssl rand -hex 32)" --from-literal=PGPASSWORD="$(...)"
 kubectl create secret generic mitoshi-github-app --from-file=private-key.pem=./app-key.pem
-helm install va deploy/helm/mitoshi -f my-values.yaml
+helm install mitoshi deploy/helm/mitoshi -f my-values.yaml
 ```
 
 ### Migrations job and high availability
 
 Set `migrations.mode: verify` and `migrations.job.enabled: true` to run `mitoshi migrate` as a `pre-install,pre-upgrade` Helm hook Job before each rollout. Create the Secret named by `migrations.job.secretName` first, with the schema-owner DSN under `migrations.job.secretKey` (passed as `MITOSHI_STORE`); the pods keep the runtime login role and never run DDL. The chart refuses `migrations.job.enabled` with any mode but `verify`. The Job pod carries its own labels, so the server `NetworkPolicy` does not apply to it: allow its egress to Postgres in your cluster policy if you run a default-deny.
 
-`replicaCount` above 1 is refused by the template unless all of these hold: `ha.enabled: true`, `config.store` is a `postgres://` DSN and `ha.leaderElection: true`. The last value is your statement that the server build has leader election and a shared queue; it lands with issues #149 and #155, so today a multi-replica install fails on purpose. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
+`replicaCount` above 1 is refused by the template unless all of these hold: `ha.enabled: true`, `config.store` is a `postgres://` DSN and `ha.leaderElection: true`. Leader election exists in the server (`internal/platform/leader`) and elects the poller role only: one pod polls GitHub and the others read runs from Postgres (set `config.extra.platform.mode: ha` for that). The chart does not render that key for you, and `ha.leaderElection` is only your statement that you did so. A multi-replica install is therefore opt-in and not yet proven by a two-replica test; keep `replicaCount: 1` unless you accept that. With several replicas the chart adds topology spread constraints (`topologySpread`, per node and zone), preferred pod anti-affinity (`antiAffinity: soft|hard|none`, skipped when you set `affinity`) and, when `podDisruptionBudget.enabled`, a PodDisruptionBudget (`maxUnavailable: 1` is a valid setting).
 
 ### Shutdown, autoscaling and egress
 
@@ -190,6 +190,32 @@ On SIGTERM the server stops accepting, cancels the context every request inherit
 `autoscaling.enabled: true` renders an `autoscaling/v2` HorizontalPodAutoscaler on CPU and memory utilization (`targetCPUUtilizationPercentage`, `targetMemoryUtilizationPercentage`; 0 drops a metric; `behavior` is passed through) and removes `spec.replicas` from the Deployment so Helm does not fight the autoscaler. It is off by default and follows the same guard as `replicaCount`: a `minReplicas` or `maxReplicas` above 1 needs `ha.enabled`, a Postgres store and `ha.leaderElection`. Spread, anti-affinity and the PodDisruptionBudget use the larger of the two bounds. Both metrics are utilization of the pod `resources.requests`, so keep the requests set.
 
 With `networkPolicy.enabled`, two optional egress rules open only what a feature needs, each off by default and each refused when enabled without peers: `networkPolicy.s3` for the `platform.blobs` endpoint and `networkPolicy.ai` for the `ai.providers` hosts. Both take `peers` (NetworkPolicyPeer objects: an `ipBlock` for a cloud endpoint, a `podSelector` or `namespaceSelector` for MinIO or a model server in the cluster) and `ports` (default 443). A NetworkPolicy matches addresses, not host names, so keep `ai.egress.allowed_hosts` as the server-side allow-list and list the provider address ranges here. Postgres has its own rule (`networkPolicy.postgres`). Every key is checked by `values.schema.json`, so a misspelled key fails `helm lint` and `helm template`.
+
+### Scraping /metrics
+
+In team mode `GET /metrics` answers only to the ingest token as a bearer token or to an admin session (`internal/server/ops.go`); anything else gets `401` and an `authz.metrics` audit entry. Prometheus has no session, so it sends the ingest token. Create or rotate the token in Settings (`POST /api/settings/ingest-token/rotate`, an admin action), keep it in a Secret and reference it from the scrape config:
+
+```yaml
+scrape_configs:
+  - job_name: mitoshi
+    scheme: https
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/mitoshi-ingest-token
+    static_configs:
+      - targets: ["mitoshi.example.org"]
+```
+
+With the Prometheus Operator the chart can render a `ServiceMonitor`, off by default. Create the Secret first, then enable it:
+
+```sh
+kubectl create secret generic mitoshi-metrics --from-literal=token="$INGEST_TOKEN"
+helm upgrade mitoshi deploy/helm/mitoshi -f my-values.yaml \
+  --set metrics.serviceMonitor.enabled=true
+```
+
+`metrics.serviceMonitor.tokenSecret.name` and `.key` name the Secret (default `mitoshi-metrics`, key `token`); `interval`, `scrapeTimeout`, `labels` (for a Prometheus that selects monitors by label) and `namespace` are values too. The token is shared with samplers: rotating it means updating this Secret as well. Local mode serves `/metrics` open on loopback only.
 
 ### Chart and blueprint checks
 
@@ -260,17 +286,93 @@ Set the variable before `mitoshi serve` (at least 16 bytes) or the endpoint answ
 
 Either terminate TLS in front (Ingress, Caddy, nginx) and list the proxy in `trusted_proxies`, or set `tls_cert` and `tls_key`. Sessions and the sampler's bearer tokens must never cross plain HTTP. Webhooks require HTTPS on GitHub's side when the host is public.
 
-## Backups
+## Backup and restore
 
-- Postgres is the only state. Use `pg_dump -Fc mitoshi` on a schedule, or your provider's point-in-time recovery; restore into a fresh database and start the server, which runs any missing migration.
-- The data is derived from GitHub: losing it loses history and trends, not source or logs. Monitor growth and verify deletion independently. The server applies retention once a day (`retention`, `retention_days`); see [retention limitations](SECURITY-MODEL.md#retention).
-- Back up the `audit` table with the same schedule and keep the dump at least as long as your audit policy.
-- A `file:` store is a directory: copy it while the process is stopped, or use a filesystem snapshot.
+This is the runbook. The data is derived from GitHub, so a total loss costs history, trends, the audit trail, access bindings, settings and quarantine decisions, not source code or CI logs. The audit trail and the access state exist nowhere else, which is why they are backed up like a database of record.
+
+### What to back up
+
+| What | Where it lives | How |
+| --- | --- | --- |
+| Database, including `audit` and its anchor `audit_head`, runs, settings and bindings (`settings_versions`), quarantine, sessions, migrations list | Postgres | `mitoshi backup` (below), or your provider's point-in-time recovery |
+| Blobs: stored job logs | `platform.blobs.file.dir`, or the S3 bucket | `mitoshi backup` copies a `file` directory; protect an S3 bucket with versioning and cross-region replication, and restore it from there |
+| Server config (`config.json` or the Helm `values.yaml`) | Your repository, ConfigMap or secret store | Keep it in version control; it holds names of secrets, never values |
+| Secrets | Your secret store | Never in a backup directory: the session key, `platform.session_key_previous_env`, the GitHub App private key, the App webhook and client secrets, the S3 keys and the AI provider keys |
+
+The session key (`session_key_env`) seals the GitHub token of each session, the in-flight sign-in state and device-flow codes (AES-256-GCM, key derived with HKDF; see [AUTH.md](AUTH.md)), and it signs the session cookie. Losing it invalidates every session: people sign in again and the CLI needs `mitoshi login` again. Nothing else is encrypted with it, so runs, audit rows and settings stay readable. If you restore with a new session key, expect those sign-ins; keep the old key as `session_key_previous_env` only if you want sealed rows to stay readable. The GitHub App private key and the secrets can be regenerated in the App settings, at the cost of re-registering the key and webhook secret.
+
+### Roles
+
+`pg_dump` and `pg_restore` run as roles of their own, not as the application role. Every table forces row-level security, so a role without `BYPASSRLS` gets "query would be affected by row-level security policy" from `pg_dump`, and `mitoshi backup` says so.
+
+```sql
+CREATE ROLE mitoshi_backup LOGIN BYPASSRLS PASSWORD '<from your secret store>';
+GRANT pg_read_all_data TO mitoshi_backup;
+```
+
+Restore runs `pg_restore` as a superuser or the provider's admin role (it needs `BYPASSRLS`, `CREATEROLE` and the right to change object owners; the drill below proves your role has them), then applies migrations and verifies the audit chain as the schema owner. The client tools (`pg_dump`, `pg_restore`) must be in `PATH` and at least the server's major version. The runtime image is distroless and carries none, so run the commands from a job or host that has them; the Helm CronJob below uses the `postgres` image instead.
+
+### Take a backup
+
+```sh
+mitoshi backup --config server.json --out /backups/mitoshi-$(date -u +%Y%m%dT%H%M%SZ)
+```
+
+Or without a config: `MITOSHI_STORE=postgres://mitoshi_backup:...@db/mitoshi?sslmode=verify-full mitoshi backup --out DIR --blobs /var/lib/mitoshi/blobs`. With `--config` the store is the config's `store`, so point it at a dump role in a copy of the config or pass `--store` instead.
+
+The directory holds `db.dump` (custom format, one consistent snapshot of every table, so `audit` and `audit_head` always agree), `blobs/` (a copy of the file blob directory, taken after the dump so every object the dump references exists; objects written in between are orphans that the sweeper removes after 24 hours) and `manifest.json` (format, time, binary version, the schema versions in the dump, the SHA-256 of the dump). The command writes the manifest last and refuses a directory that already has one. Dumps are `0600`; encrypt the directory at rest and copy it off the host.
+
+### Schedule, RPO and RTO
+
+- **Schedule.** Daily at least; hourly if losing a day of audit rows is not acceptable. Keep the daily ones for the retention of your audit policy and at least one copy outside the failure domain (another account, region or provider).
+- **RPO** is the interval between backups. For minutes instead of hours use WAL archiving or your provider's point-in-time recovery for the database and keep `mitoshi backup` for the manifest-checked, restore-tested copy. A restore returns the audit chain to the state of the backup: rows written after it are gone, and the anchor in `audit_head` rolls back with them, so the database cannot tell. Record each tenant's chain head outside the database (the `head` field of `GET /api/admin/audit/verify`) on a schedule; after a restore, compare it with the head printed by the restore.
+- **RTO** is the time to provision a database, `pg_restore`, apply migrations, verify the chain and copy the blobs. It grows with the dump and the blob volume: measure it in the drill and write the number down. An empty database restores in a few seconds; do not extrapolate.
+- **Retention.** The server prunes samples and analyses by `retention_days`; a backup holds what existed at its time, so an old backup can still hold rows retention has since removed. Delete backups on a schedule that matches your policy.
+
+On Kubernetes the chart can render a CronJob that writes a dump to a volume. It is off by default (`backup.enabled: false`) and covers the database only:
+
+```sh
+kubectl create secret generic mitoshi-backup --from-literal=MITOSHI_BACKUP_STORE='postgres://mitoshi_backup:...@db/mitoshi?sslmode=verify-full'
+helm upgrade --install mitoshi ./deploy/helm/mitoshi -f my-values.yaml \
+  --set backup.enabled=true --set backup.persistence.existingClaim=mitoshi-backups
+```
+
+It runs `pg_dump` in the `postgres` image, checks the file with `pg_restore --list`, renames it into place and deletes dumps older than `backup.keepDays`. The dump lands on the claim: put the claim on storage that survives the cluster or copy it off, and add the blobs and the manifest through `mitoshi backup` from a job that has the client tools. Restore a CronJob dump with `pg_restore` as described below, or wrap it with `mitoshi backup` for the full set.
+
+### Restore
+
+1. **Stop the writers.** Scale the server to zero (`kubectl scale deployment/mitoshi --replicas=0`) or stop the service. A restore is into an empty database; to replace a live one, restore next to it and switch the DSN.
+2. **Create the database.** `CREATE DATABASE mitoshi_restored OWNER mitoshi_owner;` The owner role and `mitoshi_app` already exist when the cluster is the same; on a new cluster create `mitoshi_owner` as in [Postgres](#postgres) (`mitoshi_app` is created for you if it is missing).
+3. **Restore.**
+
+```sh
+MITOSHI_RESTORE_ADMIN_STORE='postgres://admin:...@db/mitoshi_restored?sslmode=verify-full' \
+MITOSHI_STORE='postgres://mitoshi_owner:...@db/mitoshi_restored?sslmode=verify-full' \
+  mitoshi restore --from /backups/mitoshi-20261219T021700Z --blobs /var/lib/mitoshi/blobs
+```
+
+`restore` checks the dump against the manifest checksum, reads the schema versions recorded in the dump and refuses a dump that holds a migration this binary does not know (a newer release wrote it: run the same or a newer release). It then restores in one transaction (any error leaves the target empty), applies the migrations this binary carries that the dump lacks, counts rows, walks every audit chain against its anchored head and copies the blobs. It exits non-zero on any failure, including a broken chain or a chain it cannot see in full, and prints the schema, the migrations it applied, the row counts, each tenant's chain length and head, and the blob count. `--clean` drops existing objects first instead of refusing a non-empty database.
+4. **Point the server at it.** Same secrets (the session key above all), same config, `store` pointing at the restored database. Start one replica and check `GET /readyz`, then `GET /api/admin/audit/verify` as an admin: `"ok": true` for every tenant.
+5. **Compare heads** with the ones you recorded outside the database and note the gap between the backup and the incident. Runs that finished in the gap return when GitHub resends or the poller catches up within GitHub's own retention; replay missed webhook deliveries from the App's "Recent deliveries" page.
+6. **Scale back up** and record the incident, the backup used and the measured time.
+
+### Restore drill, every quarter
+
+A backup that was never restored is a hope. Once a quarter, on a schedule someone owns:
+
+1. Pick the newest backup and a random older one; restore each into a scratch database with `mitoshi restore` (the same commands as above, never against production).
+2. Confirm the summary: the schema matches the release you run, the row counts are plausible against production, every chain `ok`, the head equals the one you recorded for that day.
+3. Start a server on the scratch database with a copy of the config and open the dashboard: a run page, the audit page, Settings, Access bindings.
+4. Time the whole drill and compare it with your RTO; record the date, the backup, the time and what broke in your runbook, then drop the scratch database and blob directory.
+
+The repository exercises the same path on every full CI run: `go test ./internal/backup/...` seeds a database (runs, audit entries for two tenants, global and tenant settings, a quarantine entry), dumps it as the backup role, restores it into a fresh database, asserts the rows and the audit chains, and checks that a newer schema, a damaged dump, a role without `BYPASSRLS` and a tampered chain are refused. Run it locally with `mise run ci-local -- --only postgres` (it starts the CI Postgres image with Docker; it needs `pg_dump` and `pg_restore` of version 17 or newer in `PATH`, and skips the round trip otherwise).
+
+A `file:` store is a directory: copy it while the process is stopped, or use a filesystem snapshot.
 
 ## Upgrades
 
 1. Read the release notes for schema changes.
-2. Take a database backup.
+2. Take a backup (`mitoshi backup`, [Backup and restore](#backup-and-restore)) and keep it until the new version has run clean.
 3. Roll out the new image or binary. Migrations are forward-only and run at startup; with several replicas the first one migrates under an advisory lock and the rest wait.
-4. Roll back by redeploying the previous version only if the release notes say the migration is backward compatible; otherwise restore the backup.
+4. Roll back by redeploying the previous version only if the release notes say the migration is backward compatible; otherwise restore the backup into a fresh database with the previous binary.
 5. Check `GET /healthz` (liveness, no database) and `GET /readyz` (readiness, pings Postgres within one second) and the audit log for the restart.

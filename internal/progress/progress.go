@@ -32,6 +32,7 @@ type Options struct {
 	Total    int
 	PlanPath string
 	Shard    int
+	Now      func() time.Time
 }
 
 type lineParser interface {
@@ -52,6 +53,7 @@ type Tailer struct {
 	have    bool
 	seen    map[string]bool
 	junit   taskBuffer
+	live    *tracker
 }
 
 // NewTailer returns a Tailer for o; the file may not exist yet.
@@ -60,7 +62,24 @@ func NewTailer(o Options) *Tailer {
 	if f == FormatAuto {
 		f = ""
 	}
-	return &Tailer{opts: o, format: f}
+	return &Tailer{opts: o, format: f, live: newTracker(o.Now)}
+}
+
+// Tests returns the per-test batch since the previous call, or nil when nothing changed or no test event was seen yet.
+// The caller sets JobID.
+func (t *Tailer) Tests() *model.TestBatch {
+	if t.live == nil {
+		return nil
+	}
+	p := t.last
+	if !t.have {
+		p = model.TestProgress{}
+	}
+	runner := p.Runner
+	if runner == "" {
+		runner = "go test"
+	}
+	return t.live.batch(runner, p.Done, p.Total, p.Failed)
 }
 
 // Poll reads what was appended since the last call and returns the latest progress, or nil before any test output was seen.
@@ -116,6 +135,7 @@ func (t *Tailer) reset() {
 	t.offset = 0
 	t.partial = t.partial[:0]
 	t.parser = nil
+	t.live = newTracker(t.opts.Now)
 	t.have = false
 	t.seen = nil
 	if t.opts.Format == "" || t.opts.Format == FormatAuto {
@@ -186,6 +206,7 @@ func (t *Tailer) consume(line []byte) {
 		t.parser = t.newParser()
 	}
 	t.parser.feed(line)
+	t.live.feed(line)
 }
 
 func (t *Tailer) newParser() lineParser {
@@ -216,15 +237,17 @@ func (t *Tailer) pollJUnit(st os.FileInfo) {
 	if err != nil {
 		return
 	}
-	t.last = parseJUnit(data, t.opts.Total)
+	var cases []junitCase
+	t.last, cases = parseJUnitCases(data, t.opts.Total)
 	if t.seen == nil {
 		t.seen = map[string]bool{}
 	}
-	for _, task := range t.last.Tasks {
+	for i, task := range t.last.Tasks {
 		key := task.Name + "\x00" + strconv.FormatFloat(task.DurationS, 'g', -1, 64)
 		if !t.seen[key] {
 			t.seen[key] = true
 			t.junit.add(task)
+			t.live.addExternal(cases[i].pkg, cases[i].name, task.Status, task.DurationS)
 		}
 	}
 	t.last.Tasks = nil

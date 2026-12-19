@@ -10,6 +10,7 @@ export type NavId =
   | 'insights'
   | 'failures'
   | 'flaky'
+  | 'profile'
   | 'logs'
   | 'trends'
   | 'queue'
@@ -94,6 +95,12 @@ export const navSections: NavSection[] = [
         description:
           'Tests that failed and passed on the same commit, ranked, with their history and quarantine.',
         icon: 'alert',
+      },
+      {
+        id: 'profile',
+        label: 'Test profile',
+        description: 'Slowest, most variable, regressed and failing tests, and the time each package takes.',
+        icon: 'chart',
       },
       {
         id: 'logs',

@@ -27,6 +27,7 @@ import { useRepoRuns } from '../trends/api'
 import { CiStats } from '../trends/CiStats'
 import { summarize, TREND_MIN_PCT, workflowStats } from '../trends/derive'
 import { NothingInRange } from '../onboarding/empty'
+import { OutcomesPanel } from '../shares/OutcomesPanel'
 import '../bounded.css'
 
 const RECENT = 7
@@ -226,6 +227,13 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
         >
           {first ? <Skeleton lines={6} /> : <Attention runs={runs} repo={repo} />}
         </Cell>
+        <OutcomesPanel
+          id="repo-outcomes"
+          runs={runs}
+          loading={first}
+          stale={isError && data !== undefined}
+          repo={repo}
+        />
       </div>
     </div>
   )

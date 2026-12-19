@@ -20,12 +20,24 @@ function front(title: string, description: string, icon: string, updated?: strin
   return `---\ntitle: ${JSON.stringify(title)}\ndescription: ${JSON.stringify(description)}\nicon: ${JSON.stringify(icon)}\n${date}---\n\n`;
 }
 
+function promoteHeadings(text: string): string {
+  let fenced = false;
+  return text
+    .split('\n')
+    .map((line) => {
+      if (/^(```|~~~)/.test(line)) fenced = !fenced;
+      return !fenced && /^#{3,6} /.test(line) ? line.slice(1) : line;
+    })
+    .join('\n');
+}
+
 function body(source: string, raw: string, section?: string): { title: string; text: string } {
   const title = titleOf(raw);
   let text = raw;
   if (section) text = sections(raw, 2).get(section) ?? '';
   if (section && !text) throw new Error(`${source}: no section "${section}"`);
   text = section ? text.replace(/^## .+\n+/, '') : stripTitle(text);
+  if (section) text = promoteHeadings(text);
   text = stripComments(text);
   text = text
     .split(/\n{2,}/)

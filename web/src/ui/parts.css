@@ -1052,3 +1052,222 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.seg-ok {
+  --seg: var(--ok);
+}
+.seg-danger {
+  --seg: var(--danger);
+}
+.seg-warn {
+  --seg: var(--warn);
+}
+.seg-info {
+  --seg: var(--info);
+}
+.seg-accent {
+  --seg: var(--accent-line);
+}
+.seg-neutral {
+  --seg: var(--line-strong);
+}
+.seg-viz-1 {
+  --seg: var(--viz-1);
+}
+.seg-viz-2 {
+  --seg: var(--viz-2);
+}
+.seg-viz-3 {
+  --seg: var(--viz-3);
+}
+.seg-viz-4 {
+  --seg: var(--viz-4);
+}
+.seg-viz-5 {
+  --seg: var(--viz-5);
+}
+.seg-viz-6 {
+  --seg: var(--viz-6);
+}
+.seg-viz-7 {
+  --seg: var(--viz-7);
+}
+.seg-viz-8 {
+  --seg: var(--viz-8);
+}
+.donut {
+  --donut-size: 9rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  min-block-size: var(--donut-size);
+  min-inline-size: 0;
+}
+.donut-plot {
+  position: relative;
+  flex: 0 0 var(--donut-size);
+  inline-size: var(--donut-size);
+  block-size: var(--donut-size);
+}
+.donut-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  transform-origin: center;
+  animation: donut-in var(--duration-page) var(--ease-settle) both;
+}
+@keyframes donut-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+.donut-track {
+  fill: none;
+  stroke: var(--sunken);
+  stroke-width: 12;
+}
+.donut-arc {
+  fill: none;
+  stroke: var(--seg);
+  stroke-width: 12;
+  transition: opacity var(--duration-fast) var(--ease-settle);
+}
+.donut-arc.is-dim {
+  opacity: 0.35;
+}
+.donut-hit {
+  cursor: pointer;
+}
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-0);
+  padding: var(--space-6);
+  text-align: center;
+  pointer-events: none;
+}
+.donut-big {
+  font-size: var(--text-title);
+  font-weight: 600;
+  line-height: 1;
+}
+.donut-cap {
+  max-inline-size: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-micro);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.donut-legend,
+.sharestack-legend {
+  display: grid;
+  flex: 1 1 11rem;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.donut-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-key);
+  color: inherit;
+  font-size: var(--text-label);
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-settle);
+}
+.donut-row.is-active .donut-line,
+.donut-line:hover {
+  background: var(--accent-soft);
+}
+.donut-row.is-dim .donut-line {
+  opacity: 0.6;
+}
+.donut-swatch {
+  inline-size: 0.625rem;
+  block-size: 0.625rem;
+  border-radius: var(--radius-bar);
+  background: var(--seg);
+}
+.donut-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.donut-value,
+.donut-pct {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-align: end;
+}
+.donut-pct {
+  min-inline-size: 3ch;
+  color: var(--fg-soft);
+}
+.donut-empty {
+  flex: 1 1 11rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+.donut-skeleton {
+  pointer-events: none;
+}
+.donut-ring {
+  flex: 0 0 var(--donut-size);
+  inline-size: var(--donut-size);
+  block-size: var(--donut-size);
+  border-radius: 50%;
+  background: linear-gradient(90deg, var(--sunken), var(--line), var(--sunken));
+  background-size: 200% 100%;
+  animation: shimmer var(--duration-loop) linear infinite;
+  mask: radial-gradient(circle, transparent 58%, #000 59%);
+}
+.donut-lines {
+  display: grid;
+  flex: 1 1 11rem;
+  gap: var(--space-2);
+}
+.sharestack {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.sharestack-bar {
+  display: flex;
+  gap: 1px;
+  block-size: 0.75rem;
+  border-radius: var(--radius-bar);
+  background: var(--sunken);
+}
+.sharestack-seg {
+  min-inline-size: 2px;
+  border-radius: var(--radius-bar);
+  background: var(--seg);
+}
+.sharestack-legend {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+}
+.sharestack-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  font-size: var(--text-meta);
+}
+.donut-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--gutter-card);
+  min-inline-size: 0;
+}

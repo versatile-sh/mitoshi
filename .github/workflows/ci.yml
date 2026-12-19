@@ -83,6 +83,17 @@ jobs:
           go-version-file: go.mod
       - name: Test store against Postgres
         run: go test -race -count=1 ./internal/store/...
+      - name: Install the PostgreSQL 17 client tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - name: Backup and restore round trip against Postgres
+        run: |
+          pg_dump --version
+          go test -race -count=1 -v ./internal/backup/...
 
   web:
     runs-on: ubuntu-latest

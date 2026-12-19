@@ -143,10 +143,41 @@
   outline: 0;
 }
 
-[data-slot='drawer-content'][data-side='end'] {
+[data-slot='drawer-content'][data-edge='end'] {
   margin-inline: auto 0;
   border-inline-end: 0;
   border-inline-start: 1px solid var(--line-strong);
+}
+[data-slot='drawer-content'] {
+  transition:
+    translate var(--duration-settle) var(--ease-settle),
+    opacity var(--duration-settle) var(--ease-settle);
+}
+[data-slot='drawer-content'][data-ending-style] {
+  translate: -100% 0;
+  opacity: 0;
+}
+[data-slot='drawer-content'][data-edge='end'][data-ending-style] {
+  translate: 100% 0;
+}
+@starting-style {
+  [data-slot='drawer-content'] {
+    translate: -100% 0;
+    opacity: 0;
+  }
+  [data-slot='drawer-content'][data-edge='end'] {
+    translate: 100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='drawer-content'][data-ending-style] {
+    translate: none;
+  }
+  @starting-style {
+    [data-slot='drawer-content'] {
+      translate: none;
+    }
+  }
 }
 
 [data-slot='popover-content'],
@@ -180,6 +211,20 @@
 }
 [data-slot='popover-content'] {
   inline-size: max(var(--anchor-width, 0px), 16rem);
+}
+[data-slot='popover-content']:has([data-slot='command-list']) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+[data-slot='popover-content'] :is([data-slot='command'], [data-slot='pick']):has([data-slot='command-list']) {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+[data-slot='popover-content'] [data-slot='command-list'] {
+  flex: 1 1 auto;
+  min-block-size: 0;
 }
 [data-slot='combobox-content'] {
   inline-size: max(var(--anchor-width, 0px), 18rem);

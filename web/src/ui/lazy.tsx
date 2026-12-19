@@ -18,12 +18,16 @@ export type Gate = {
   open: () => void
 }
 
-/** An overlay driven by an `open` prop: its chunk is fetched the first time it opens, then it stays mounted for the exit. */
+/** Mounts a `lazyOverlay` closed ahead of its first open, so that open animates like any later one. */
+export type Warm = { warm?: boolean }
+
+/** An overlay driven by an `open` prop: its chunk is fetched the first time it opens or warms, then it stays mounted for the exit. */
 export const lazyOverlay = <P extends { open: boolean }>(load: Loader<P>) => {
   const impl = retryable(load)
-  const Overlay = (props: P) => {
-    const [armed, setArmed] = useState(props.open)
-    if (props.open && !armed) setArmed(true)
+  const Overlay = (props: P & Warm) => {
+    const wanted = props.open || props.warm === true
+    const [armed, setArmed] = useState(wanted)
+    if (wanted && !armed) setArmed(true)
     const Impl = impl.get()
     return armed ? (
       <Boundary fallback={null} resetKey={props.open} onError={impl.renew}>
@@ -33,7 +37,7 @@ export const lazyOverlay = <P extends { open: boolean }>(load: Loader<P>) => {
       </Boundary>
     ) : null
   }
-  return Overlay
+  return Object.assign(Overlay, { preload: (): void => void load().catch(() => undefined) })
 }
 
 /** A control with its own trigger: a static trigger shows until intent, hover or focus fetches the chunk and a click mounts it open. */

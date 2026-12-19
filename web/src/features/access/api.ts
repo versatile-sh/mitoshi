@@ -1,5 +1,6 @@
 import { api } from '../../api/api'
 import { isPlainRecord } from '../../lib/record'
+import { erasureCall, readErasure, type ErasureReport, type ErasureRequest } from './erasure'
 import { bindingToWire, readAccess, readResolution } from './read'
 import type { Access, BindingRow, Resolution, ResolveArgs } from './types'
 
@@ -51,8 +52,21 @@ const accessApi = api.injectEndpoints({
       },
       invalidatesTags: ['Access'],
     }),
+    erase: b.mutation<ErasureReport | null, ErasureRequest>({
+      query: (r) => {
+        const { path, body } = erasureCall(r)
+        return { path, method: 'POST', body }
+      },
+      transformResponse: (body: unknown) => readErasure(body),
+      invalidatesTags: (_data, _err, r) => (r.dryRun || r.target.scope !== 'user' ? [] : ['Access']),
+    }),
   }),
 })
 
-export const { useAccessQuery, useResolveQuery, useSaveBindingsMutation, useRevokeSessionsMutation } =
-  accessApi
+export const {
+  useAccessQuery,
+  useResolveQuery,
+  useSaveBindingsMutation,
+  useRevokeSessionsMutation,
+  useEraseMutation,
+} = accessApi

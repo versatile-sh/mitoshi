@@ -1,14 +1,14 @@
 import { useMemo } from 'react'
 import { plural } from '../../lib/format'
 import { href } from '../../app/route'
-import { Badge, Cell, ErrorState, Skeleton, useFirstLoad, RouteLink } from '../../ui'
+import { Badge, Cell, Donut, DonutSkeleton, ErrorState, Skeleton, useFirstLoad, RouteLink } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { kindLabel } from '../diagnosis/derive'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures } from '../fleet/derive'
 import { RunLines } from '../runs/RunLines'
 import { useFailureDiagnosis } from './api'
-import { groupCauses } from './derive'
+import { causeShares, groupCauses } from './derive'
 import './failures.css'
 import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 
@@ -20,6 +20,7 @@ export const FailuresTab = () => {
   const first = useFirstLoad(isLoading, data !== undefined)
   const diagnosis = useFailureDiagnosis()
   const causes = useMemo(() => groupCauses(diagnosis.results), [diagnosis.results])
+  const shares = useMemo(() => causeShares(causes), [causes])
   const failures = useMemo(() => recentFailures(runs, LIMIT), [runs])
   const firstDiagnosis = useFirstLoad(diagnosis.isLoading, causes.length > 0 || diagnosis.runs > 0)
   const failedTotal = useMemo(() => recentFailures(runs, runs.length).length, [runs])
@@ -83,7 +84,10 @@ export const FailuresTab = () => {
             action={docsAction('DIAGNOSIS.md', 'Read how failures are diagnosed')}
           />
         ) : firstDiagnosis ? (
-          <Skeleton lines={4} />
+          <>
+            <DonutSkeleton />
+            <Skeleton lines={3} />
+          </>
         ) : causes.length === 0 ? (
           <GuidedEmpty
             title="No cause found"
@@ -95,7 +99,9 @@ export const FailuresTab = () => {
             action={docsAction('DIAGNOSIS.md', 'Read how failures are diagnosed')}
           />
         ) : (
-          <ul className="failures-list" aria-label="Failure causes">
+          <>
+          <Donut data={shares} label="Failure causes by kind" unit="failures" />
+          <ul className="failures-list fill-grid" aria-label="Failure causes">
             {causes.map((c) => (
               <li key={`${c.kind}#${c.title}`} className="failures-cause">
                 <span className="failures-cause-head">
@@ -118,6 +124,7 @@ export const FailuresTab = () => {
               </li>
             ))}
           </ul>
+          </>
         )}
       </Cell>
     </div>

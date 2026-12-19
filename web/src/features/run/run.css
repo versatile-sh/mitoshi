@@ -30,9 +30,12 @@
   grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr);
   align-items: start;
 }
-.pane-failures > .cell {
+.pane-failures > :first-child {
   position: sticky;
   inset-block-start: var(--space-4);
+}
+.pane-failures > .cell-full {
+  grid-column: auto;
 }
 .pane-failures.is-single {
   grid-template-columns: minmax(0, 1fr);
@@ -48,7 +51,7 @@
   .pane-failures {
     grid-template-columns: minmax(0, 1fr);
   }
-  .pane-failures > .cell {
+  .pane-failures > :first-child {
     position: static;
   }
 }
@@ -493,12 +496,7 @@
 }
 
 .masonry {
-  columns: 26rem;
-  column-gap: var(--gutter-card);
-}
-.masonry > .cell {
-  break-inside: avoid;
-  margin-block-end: var(--gutter-card);
+  --fill-min: 26rem;
 }
 .shard-set {
   display: grid;
