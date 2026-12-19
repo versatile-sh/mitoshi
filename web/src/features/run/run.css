@@ -84,9 +84,6 @@
   color: var(--muted);
   font-size: var(--text-label);
 }
-.run-sub > .tip-anchor {
-  margin-inline-start: auto;
-}
 .state {
   font-weight: 600;
 }
@@ -101,6 +98,9 @@
 }
 .run-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: var(--space-2);
 }
 .run-progress {
@@ -158,9 +158,6 @@
   }
   .run-actions {
     inline-size: 100%;
-  }
-  .run-sub > .tip-anchor {
-    margin-inline-start: 0;
   }
 }
 
