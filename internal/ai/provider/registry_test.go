@@ -86,3 +86,21 @@ func TestScrubber(t *testing.T) {
 		t.Fatalf("not truncated: %q", got)
 	}
 }
+
+func TestLooksPrivate(t *testing.T) {
+	t.Parallel()
+	for base, want := range map[string]bool{
+		"http://localhost:11434/v1": true,
+		"http://10.0.0.5/v1":        true,
+		"http://127.0.0.1:8080":     true,
+		"http://llm.internal/v1":    true,
+		"http://ollama:11434":       true,
+		"https://api.openai.com/v1": false,
+		"https://8.8.8.8/v1":        false,
+		"://bad":                    false,
+	} {
+		if got := looksPrivate(base); got != want {
+			t.Errorf("looksPrivate(%q) = %v, want %v", base, got, want)
+		}
+	}
+}

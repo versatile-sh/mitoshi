@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"io"
@@ -117,3 +118,12 @@ const ErrorMessageCap = 240
 
 // ParseRetryAfter reads a Retry-After header given in seconds or as an HTTP-date, capped at one hour.
 func ParseRetryAfter(h http.Header) time.Duration { return httpretry.After(h, time.Now()) }
+
+// StreamReadError classifies a failure while reading a response stream: an oversized event is a protocol failure that must not be retried, anything else is a network failure.
+func StreamReadError(providerID string, err error, scrub func(string) string) *Error {
+	kind := ErrNetwork
+	if errors.Is(err, bufio.ErrTooLong) {
+		kind = ErrProtocol
+	}
+	return &Error{Provider: providerID, Kind: kind, Message: scrub(err.Error())}
+}
