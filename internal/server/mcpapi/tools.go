@@ -190,3 +190,26 @@ func (b *mcpBackend) PullRequest(_ context.Context, repo string, number int) (mo
 	}
 	return d, nil
 }
+
+func (b *mcpBackend) FlakyTests(_ context.Context, repo, since, until string) (model.FlakyReport, error) {
+	q := url.Values{}
+	if repo != "" {
+		if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
+			return model.FlakyReport{}, err
+		}
+		q.Set("repo", repo)
+	}
+	windowQuery(q, since, until)
+	var rep model.FlakyReport
+	if err := b.dispatch(b.s.API.Flaky, "/api/flaky", q, &rep); err != nil {
+		return model.FlakyReport{}, err
+	}
+	if repo == "" {
+		repos := make([]string, 0, len(rep.Tests)+len(rep.Quarantined))
+		for _, t := range append(slices.Clone(rep.Tests), rep.Quarantined...) {
+			repos = append(repos, t.Repo)
+		}
+		b.noteReads(repos)
+	}
+	return rep, nil
+}
