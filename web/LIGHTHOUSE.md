@@ -4,9 +4,9 @@ The list below was built statically; the manual `ci` workflow is the measurement
 
 ## What is in place
 
-- `index.html`: `lang`, `viewport`, `description`, light and dark `theme-color`, `color-scheme`, `robots: noindex` (a local tool, never indexed), preload of the two fonts used above the fold (`font-display: swap` in `tokens.css`).
+- `index.html`: a static boot screen inside `#root` (painted with the stylesheet, before any script runs; React replaces it), `lang`, `viewport`, `description`, light and dark `theme-color`, `color-scheme`, `robots: noindex` (a local tool, never indexed), preload of the two fonts used above the fold (`font-display: swap` in `tokens.css`).
 - One render-blocking stylesheet (the entry bundle); route chunks load lazily.
-- Static serving (`internal/server/static.go`): hashed `assets/*` get `Cache-Control: public, max-age=31536000, immutable`; fonts 30 days; `index.html` and `theme.js` `no-cache`; every text asset is gzip-compressed once and cached in memory, with `ETag` and `Vary: Accept-Encoding`.
+- Static serving (`internal/server/static.go`): hashed `assets/*` get `Cache-Control: public, max-age=31536000, immutable`; fonts `max-age=31536000, immutable`; `index.html` and `theme.js` `no-cache`; every text asset is gzip-compressed once and cached in memory, with `ETag` and `Vary: Accept-Encoding`.
 - Polling pauses while the tab is hidden (`skipPollingIfUnfocused`, the 1 s clock, the refresh timer).
 - Muted text tokens measure 5.6:1 (light) and 5.9:1 (dark) on the canvas.
 - Icon-only buttons carry `aria-label`; motion respects `prefers-reduced-motion`.

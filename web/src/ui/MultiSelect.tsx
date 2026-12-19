@@ -21,6 +21,7 @@ export const multiSelectTrigger = ({ label, value, allLabel = 'All', labels }: M
   const summary = first === undefined || value.length === 1 ? name : `${name} +${value.length - 1}`
   return {
     triggerClassName: value.length > 0 ? 'chip-btn is-set' : 'chip-btn',
+    triggerName: null,
     trigger: (
       <>
         <span className="chip-key">{label}</span>
