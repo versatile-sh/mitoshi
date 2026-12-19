@@ -61,11 +61,11 @@ func TestWebhookAppliesParsedPayloadsToTheHub(t *testing.T) {
 		}
 	}
 	got := hub.applied()
-	if len(got) != 3 || got[0].Job == nil || got[0].Ref.ID != 42 || got[1].Event != "pull_request" || got[2].Run == nil || got[2].Run.Conclusion != "success" {
+	if len(got) != 2 || got[0].Job == nil || got[0].Ref.ID != 42 || got[1].Run == nil || got[1].Run.Conclusion != "success" {
 		t.Fatalf("applied = %+v", got)
 	}
-	if hub.touchedCount() != 0 {
-		t.Fatal("touched although the hub applies hooks")
+	if hub.touchedCount() != 1 {
+		t.Fatalf("touched = %d, want only the pull_request refresh", hub.touchedCount())
 	}
 }
 

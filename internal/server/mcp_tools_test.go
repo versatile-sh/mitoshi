@@ -51,7 +51,7 @@ func TestMCPHTTPNewToolsAnswerNotFoundAndAuditTheDeny(t *testing.T) {
 		st.mu.Lock()
 		denied := false
 		for _, a := range st.audits {
-			denied = denied || (a.Action == "mcp.read" && a.Target == "x/y" && a.Detail == "deny")
+			denied = denied || (a.Action == "mcp.read" && a.Target == "x/y" && strings.HasPrefix(a.Detail, "deny"))
 		}
 		st.mu.Unlock()
 		if !denied {

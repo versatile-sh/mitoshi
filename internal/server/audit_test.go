@@ -22,7 +22,7 @@ type govFixture struct {
 
 func newGovFixture(t *testing.T) *govFixture {
 	t.Helper()
-	f := newSSOFixture(t)
+	f := newSSOFixtureWith(t, ssoSystemPolicy)
 	g := &govFixture{ssoFixture: f}
 	g.admin = f.signIn(t, "alice", []string{"platform"}, "alice")
 	g.auditor = f.signIn(t, "dave", []string{"auditors"}, "dave")

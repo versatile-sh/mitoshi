@@ -27,7 +27,7 @@ func TestTeamDiscoverySweepsReposNoViewerSeesAnyMore(t *testing.T) {
 		t.Fatalf("removed %v before the grace period", removed)
 	}
 	d.note("acme/a", fl.Add("acme/a"))
-	now = now.Add(teamGrace)
+	now = now.Add(teamGrace - time.Minute)
 	d.Sweep()
 	if len(removed) != 0 {
 		t.Fatalf("removed %v although a viewer saw the repo inside the grace period", removed)

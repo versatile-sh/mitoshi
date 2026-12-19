@@ -2,11 +2,11 @@ package mcpapi
 
 import (
 	"context"
-	"errors"
 	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/ai/retrieval"
+	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -56,7 +56,7 @@ func (b *mcpBackend) window(since, until string) (time.Time, time.Time, error) {
 		}
 		t, err := time.Parse(time.RFC3339, v)
 		if err != nil {
-			return time.Time{}, errors.New("since and until must be an RFC3339 time or a span such as 24h or 7d")
+			return time.Time{}, mcp.Public("since and until must be an RFC3339 time or a span such as 24h or 7d")
 		}
 		return t, nil
 	}
@@ -79,7 +79,7 @@ func (b *mcpBackend) retrieveLogs(ctx context.Context, repo, query string, limit
 	}
 	res, err := b.s.opt.AI.Retrieval.Search(ctx, retrieval.Query{Tenant: b.tenant, Repos: repos, Text: query, K: limit, Since: from, Until: to})
 	if err != nil {
-		return model.LogSearch{}, errors.New("unavailable")
+		return model.LogSearch{}, mcp.Public("unavailable")
 	}
 	lines := make([]model.LogLine, 0, len(res.Hits))
 	hitRepos := make([]string, 0, len(res.Hits))
