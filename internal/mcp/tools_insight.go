@@ -299,6 +299,8 @@ type queueSeriesRow struct {
 	Kind        string            `json:"kind"`
 	PeakRunning int               `json:"peak_running"`
 	PeakWaiting int               `json:"peak_waiting"`
+	Online      *int              `json:"runners_online"`
+	Busy        *int              `json:"runners_busy"`
 	Untrusted   map[string]string `json:"untrusted"`
 }
 
@@ -334,7 +336,7 @@ func getQueue(ctx context.Context, b QueueReader, args json.RawMessage) (any, er
 	repos := rep.Repos[:min(len(rep.Repos), maxInsightRows)]
 	series := make([]queueSeriesRow, 0, len(rep.Saturation.Series))
 	for _, s := range rep.Saturation.Series {
-		series = append(series, queueSeriesRow{Kind: s.Kind, PeakRunning: s.PeakRunning, PeakWaiting: s.PeakWaiting, Untrusted: map[string]string{"label": clipText(s.Label, clipLine)}})
+		series = append(series, queueSeriesRow{Kind: s.Kind, PeakRunning: s.PeakRunning, PeakWaiting: s.PeakWaiting, Online: s.RunnersOnline, Busy: s.RunnersBusy, Untrusted: map[string]string{"label": clipText(s.Label, clipLine)}})
 	}
 	return map[string]any{
 		"labels":       labels,

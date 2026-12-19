@@ -94,7 +94,7 @@ func TestBuildGoldenAggregates(t *testing.T) {
 		{"a/y", model.Job{ID: 8, Labels: hosted, Status: model.StatusCompleted, Conclusion: model.ConclusionCancelled, CreatedAt: *at(0)}},
 		{"a/y", model.Job{ID: 9, Labels: hosted, Status: model.StatusQueued, CreatedAt: *at(0)}},
 	}
-	rep := Build(entries, t0, *at(480), *at(480))
+	rep := Build(entries, t0, *at(480), *at(480), Inventory{})
 	if rep.Skipped != (model.QueueSkips{Unstarted: 1, Invalid: 1}) {
 		t.Errorf("skipped = %+v", rep.Skipped)
 	}
@@ -130,7 +130,7 @@ func TestSaturationPeaks(t *testing.T) {
 		{"a/x", job(3, hosted, "", 0, at(120), at(180))},
 		{"a/x", model.Job{ID: 4, Labels: hosted, Status: model.StatusQueued, CreatedAt: *at(200)}},
 	}
-	rep := Build(entries, t0, *at(480), *at(480))
+	rep := Build(entries, t0, *at(480), *at(480), Inventory{})
 	if len(rep.Saturation.Series) != 1 {
 		t.Fatalf("series = %+v", rep.Saturation.Series)
 	}
@@ -151,8 +151,47 @@ func TestSaturationPeaks(t *testing.T) {
 
 func TestBuildWithoutJobsIsEmptyNotNil(t *testing.T) {
 	t.Parallel()
-	rep := Build(nil, time.Time{}, time.Time{}, time.Time{})
+	rep := Build(nil, time.Time{}, time.Time{}, time.Time{}, Inventory{})
 	if rep.Labels == nil || rep.Repos == nil || rep.Saturation.Series == nil || len(rep.Saturation.Series) != 0 {
 		t.Errorf("report = %+v", rep)
+	}
+}
+
+func TestSaturationCountsOnlineAndBusyRunnersPerSelfHostedLabel(t *testing.T) {
+	t.Parallel()
+	arc := []string{"self-hosted", "arc-build"}
+	entries := []Entry{
+		{"a/x", job(1, arc, "arc-build-x7k2p-runner-9fq2z", 0, at(10), at(70))},
+		{"a/x", job(2, []string{"ubuntu-latest"}, "", 0, at(10), at(70))},
+	}
+	inv := Inventory{Read: true, Runners: []model.RunnerInfo{
+		{ID: 1, Name: "arc-build-x7k2p-runner-9fq2z", Online: true, Busy: true, Labels: arc},
+		{ID: 2, Name: "arc-build-x7k2p-runner-bbbbb", Online: true, Labels: arc},
+		{ID: 3, Name: "arc-build-x7k2p-runner-ccccc", Online: false, Labels: arc},
+		{ID: 4, Name: "box", Online: true, Labels: []string{"self-hosted", "linux"}},
+	}}
+	rep := Build(entries, t0, *at(120), *at(120), inv)
+	if rep.Saturation.RunnersOnline == nil || *rep.Saturation.RunnersOnline != 3 {
+		t.Fatalf("total online = %v", rep.Saturation.RunnersOnline)
+	}
+	for _, s := range rep.Saturation.Series {
+		switch s.Label {
+		case "arc:arc-build":
+			if s.RunnersOnline == nil || *s.RunnersOnline != 2 || *s.RunnersBusy != 1 {
+				t.Errorf("arc = %v/%v", s.RunnersOnline, s.RunnersBusy)
+			}
+		case "linux":
+			if s.RunnersOnline != nil {
+				t.Errorf("hosted label must carry no headcount")
+			}
+		}
+	}
+}
+
+func TestSaturationOmitsRunnersWhenTheInventoryWasNotRead(t *testing.T) {
+	t.Parallel()
+	rep := Build([]Entry{{"a/x", job(1, []string{"self-hosted", "gpu"}, "", 0, at(1), at(2))}}, t0, *at(10), *at(10), Inventory{})
+	if rep.Saturation.RunnersOnline != nil || rep.Saturation.Series[0].RunnersOnline != nil {
+		t.Errorf("headcount must stay null: %+v", rep.Saturation)
 	}
 }

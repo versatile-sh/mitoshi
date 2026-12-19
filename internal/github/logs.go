@@ -152,6 +152,15 @@ func (d *DiagSource) CountRuns(ctx context.Context, repo string, since time.Time
 	return c.CountRuns(ctx, repo, since)
 }
 
+// Runners lists runners through the wrapped source; it reports errors.ErrUnsupported when that source cannot.
+func (d *DiagSource) Runners(ctx context.Context, repo string) ([]model.RunnerInfo, error) {
+	r, ok := d.Source.(model.RunnerSource)
+	if !ok {
+		return nil, errors.ErrUnsupported
+	}
+	return r.Runners(ctx, repo)
+}
+
 // JobLog returns a job log; it fails with model.ErrLogNotReady while the job runs and model.ErrLogGone when GitHub dropped it.
 // Under model.WithCachedLogsOnly it never fetches and returns model.ErrLogNotCached on a miss.
 func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
