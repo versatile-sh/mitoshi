@@ -225,6 +225,28 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     ],
     reading: 'Nothing leaves 127.0.0.1. Runs are kept in ~/.local/state/mitoshi unless you pass --store.',
   },
+  cost: {
+    title: 'CI cost',
+    summary:
+      'Billable minutes and cost of the completed runs in the time range, from the price table in Settings. It reports spend; it does not claim any saving.',
+    panels: [
+      {
+        name: 'Tiles',
+        text: 'Hosted cost, billable minutes (each job rounded up to a whole minute, times the multiplier of its runner class), self-hosted minutes and the total.',
+      },
+      {
+        name: 'By repository, workflow and runner class',
+        text: 'The same numbers rolled up three ways, costliest first. Self-hosted minutes have their own column and runner class.',
+      },
+      {
+        name: 'Top cost drivers',
+        text: 'The jobs that spend the most, with matrix expansions counted as one job.',
+      },
+      { name: 'Daily trend', text: 'Cost and billable minutes per UTC day of the runs counted.' },
+    ],
+    reading:
+      'Numbers come from the newest completed runs of the range, so a note under the panels says when the scan was cut. Money is exact to a millionth of a dollar and rounds only on screen.',
+  },
   alerting: {
     title: 'Alerting',
     summary: 'The detector rules, where findings are sent and the limits that raise them.',

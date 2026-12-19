@@ -11,6 +11,7 @@ export type NavId =
   | 'failures'
   | 'logs'
   | 'trends'
+  | 'cost'
   | 'alerting'
   | 'settings'
 
@@ -96,6 +97,13 @@ export const navSections: NavSection[] = [
         label: 'Trends',
         description: 'How duration and failure rate move over time, per repository and workflow.',
         icon: 'trend',
+      },
+      {
+        id: 'cost',
+        label: 'CI cost',
+        description:
+          'Billable minutes and cost per repository, workflow and runner class, with the costliest jobs.',
+        icon: 'chart',
       },
       {
         id: 'alerting',

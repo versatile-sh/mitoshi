@@ -32,6 +32,7 @@ export const settingsTabs = [
   'display',
   'data',
   'tokens',
+  'cost',
   'ai',
   ...settingsSections,
 ] as const
@@ -58,6 +59,7 @@ export type Route =
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
   | { name: 'pr'; repo: string; number: number }
   | { name: 'local' }
+  | { name: 'cost' }
   | { name: 'alerting'; tab?: AlertingTab }
   | { name: 'settings'; tab?: SettingsTab; query?: string }
   | { name: 'login'; error?: string }
@@ -94,6 +96,7 @@ const positive = (v: string | null): number | null => {
 const pages: Record<string, Route> = {
   repos: { name: 'repos' },
   local: { name: 'local' },
+  cost: { name: 'cost' },
 }
 
 const isRepoTab = (v: string | undefined): v is RepoTab => repoTabs.some((t) => t === v)
@@ -252,6 +255,8 @@ export const href = (r: Route): string => {
       return `#/pr/${r.repo}/${r.number}`
     case 'local':
       return '#/local'
+    case 'cost':
+      return '#/cost'
     case 'alerting':
       return `#/alerting/${r.tab ?? 'rules'}`
     case 'rules':
