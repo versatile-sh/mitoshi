@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { Failure } from '../diagnosis/types'
-import { groupCauses } from './derive'
+import { causeShares, groupCauses } from './derive'
 
 const failure = (over: Partial<Failure>): Failure => ({
   id: 'f',
@@ -44,5 +44,18 @@ describe('groupCauses', () => {
 
   it('is empty without failures', () => {
     expect(groupCauses([])).toEqual([])
+  })
+})
+
+describe('causeShares', () => {
+  it('adds the occurrences of each kind and keeps flaky causes apart', () => {
+    const causes = groupCauses([
+      { run: run(1), failures: [failure({}), failure({ kind: 'lint', title: 'a' }), failure({ kind: 'lint', title: 'b', count: 2 })] },
+      { run: run(2), failures: [failure({ title: 'other', flaky: true })] },
+    ])
+    const shares = causeShares(causes)
+    expect(shares.find((s) => s.key === 'lint')?.value).toBe(3)
+    expect(shares.find((s) => s.key === 'test')?.value).toBe(1)
+    expect(shares.find((s) => s.key === 'flaky')).toMatchObject({ label: 'Flaky', value: 1, tone: 'warn' })
   })
 })

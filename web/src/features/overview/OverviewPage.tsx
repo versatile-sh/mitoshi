@@ -6,7 +6,7 @@ import { useFleetRuns } from '../fleet/api'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestPipelines } from './Attention'
-import { FleetFailureRate, HealthByRepo } from './FleetPanels'
+import { FleetFailureRate, FleetFailureSources, FleetOutcomes, HealthByRepo } from './FleetPanels'
 import { defaultPanels } from './panelConfig'
 import { panelRegistry } from './panels'
 import { Tiles } from './Tiles'
@@ -81,6 +81,8 @@ export const OverviewPage = () => {
             <FleetFailureRate />
             <SlowestPipelines />
             <RecentFailures />
+            <FleetOutcomes />
+            <FleetFailureSources />
           </div>
         ) : (
           <Dashboard />

@@ -1,3 +1,5 @@
+import type { ShareDatum } from '../../ui'
+import { kindLabel } from '../diagnosis/derive'
 import type { Failure } from '../diagnosis/types'
 import type { FailureCause, FailureRun, RunFailures } from './types'
 
@@ -31,4 +33,20 @@ export const groupCauses = (results: RunFailures[]): FailureCause[] => {
     (a, b) =>
       b.runs.length - a.runs.length || b.occurrences - a.occurrences || a.title.localeCompare(b.title),
   )
+}
+
+/** Failure occurrences per cause kind, flaky causes counted apart, as the segments of a share chart. */
+export const causeShares = (causes: readonly FailureCause[]): ShareDatum[] => {
+  const totals = new Map<string, ShareDatum>()
+  for (const c of causes) {
+    const key = c.flaky ? 'flaky' : c.kind
+    const row =
+      totals.get(key) ??
+      (c.flaky
+        ? { key, label: 'Flaky', value: 0, tone: 'warn' as const }
+        : { key, label: kindLabel[c.kind], value: 0 })
+    row.value += c.occurrences
+    totals.set(key, row)
+  }
+  return [...totals.values()]
 }
