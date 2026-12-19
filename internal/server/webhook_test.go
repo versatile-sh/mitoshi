@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -61,7 +62,7 @@ func TestWebhook(t *testing.T) {
 	if rec.Code != http.StatusAccepted || !strings.Contains(rec.Body.String(), "duplicate") || hub.touchedCount() != 1 {
 		t.Fatalf("duplicate delivery: %d %s touched=%d", rec.Code, rec.Body.String(), hub.touchedCount())
 	}
-	if got := st.auditActions(); len(got) != 1 || got[0] != "webhook.workflow_run" {
+	if got := st.auditActions(); !slices.Equal(got, []string{"webhook.denied", "webhook.denied", "webhook.workflow_run"}) {
 		t.Fatalf("audit = %v", got)
 	}
 }

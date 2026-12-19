@@ -118,6 +118,8 @@ type Server struct {
 	integrationsH *integrations.Handlers
 	draining      atomic.Bool
 	streamH       *stream.Handlers
+	mcpLimiter    *httpx.Limiter
+	mcpStore      state.MCPSessions
 
 	discoverScope httpx.Allowlist
 }
@@ -176,10 +178,11 @@ func New(deps Deps, opt Options) *Server {
 	}
 	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Metrics: s.metrics, Deliveries: deliveries, Cache: s.cache, Log: s.log, Now: s.now})
 	s.api = s.newAPI()
-	s.mcpH = mcpapi.New(mcpapi.Config{G: s.guard, Sessions: s.authH, API: s.api, Hub: deps.Hub, Auth: opt.Auth, AI: opt.AI, LocalUser: opt.LocalUser, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Store: mcpStore, Log: s.log, Now: s.now})
-	s.aiH = aiapi.New(aiapi.Config{G: s.guard, Sessions: s.authH, MCP: s.mcpH, Auth: opt.Auth, Policy: opt.Policy, AI: opt.AI, PingEvery: opt.PingEvery, Metrics: s.metrics, Log: s.log, Now: s.now})
+	s.mcpLimiter, s.mcpStore = limiter, mcpStore
+	s.mcpH = s.newMCP()
+	s.aiH = s.newAI()
 	s.integrationsH = integrations.New(integrations.Config{G: s.guard, MCP: s.mcpH, Hub: deps.Hub, Identity: deps.Identity, Actions: opt.Actions, Auth: opt.Auth, WebhookSecret: opt.WebhookSecret, Mode: opt.Mode, App: s.settings.App, Metrics: s.metrics})
-	s.streamH = stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: deps.Hub, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: opt.Auth != nil, MaxStreams: opt.MaxStreams, PingEvery: opt.PingEvery})
+	s.streamH = s.newStream()
 	if deps.Export != nil {
 		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
 		deps.Export.SetInFlight(func() []export.InFlight { return s.api.InFlight() })
@@ -191,6 +194,18 @@ func New(deps Deps, opt Options) *Server {
 		s.gate = httpx.NewAccessGate(opt.AccessToken, opt.SecureCookies)
 	}
 	return s
+}
+
+func (s *Server) newMCP() *mcpapi.Handlers {
+	return mcpapi.New(mcpapi.Config{G: s.guard, Sessions: s.authH, API: s.api, Hub: s.deps.Hub, Auth: s.opt.Auth, AI: s.opt.AI, LocalUser: s.opt.LocalUser, TrustedProxies: s.opt.TrustedProxies, Repos: s.repos, Limiter: s.mcpLimiter, Store: s.mcpStore, Log: s.log, Now: s.now})
+}
+
+func (s *Server) newStream() *stream.Handlers {
+	return stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: s.deps.Hub, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: s.opt.Auth != nil, MaxStreams: s.opt.MaxStreams, PingEvery: s.opt.PingEvery})
+}
+
+func (s *Server) newAI() *aiapi.Handlers {
+	return aiapi.New(aiapi.Config{G: s.guard, Sessions: s.authH, MCP: s.mcpH, Auth: s.opt.Auth, Policy: s.opt.Policy, AI: s.opt.AI, PingEvery: s.opt.PingEvery, Metrics: s.metrics, Log: s.log, Now: s.now})
 }
 
 func (s *Server) stateStores() (state.Deliveries, state.MCPSessions) {

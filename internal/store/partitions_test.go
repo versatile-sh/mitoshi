@@ -124,7 +124,8 @@ func TestSwapKeepsEverySampleOfThePartitionedTable(t *testing.T) {
 	}
 	var forced bool
 	must(t, conn.QueryRow(ctx, `SELECT bool_and(relforcerowsecurity) FROM pg_class
-		WHERE relname = 'samples' OR relname LIKE 'samples\_p%' OR relname = 'samples_default'`).Scan(&forced))
+		WHERE relkind IN ('r', 'p') AND relnamespace = (SELECT oid FROM pg_namespace WHERE nspname = current_schema())
+		AND (relname = 'samples' OR relname LIKE 'samples\_p%' OR relname = 'samples_default')`).Scan(&forced))
 	if !forced {
 		t.Fatal("the parent and every partition must force row-level security")
 	}

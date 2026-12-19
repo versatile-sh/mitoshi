@@ -242,7 +242,7 @@ func TestMCPHTTPTeamModeAuthorizesPerRepository(t *testing.T) {
 		t.Fatalf("anonymous: %d", rec.Code)
 	}
 	c := login(t, f, h)
-	as := func(r *http.Request) { r.AddCookie(c) }
+	as := func(r *http.Request) { r.AddCookie(c); r.Header.Set("Origin", "https://va.example.com") }
 	allowed := `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_runs","arguments":{"repo":"o/r"}}}`
 	if text, isErr := toolText(t, mcpPostReq(h, allowed, as)); isErr || !strings.Contains(text, `"id":9`) {
 		t.Fatalf("allowed = %s", text)

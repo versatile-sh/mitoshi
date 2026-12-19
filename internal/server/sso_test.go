@@ -206,6 +206,19 @@ const ssoPolicy = `{
   "links": {"erin@corp.example": "erin-gh"}
 }`
 
+const ssoSystemPolicy = `{
+  "version": 1,
+  "roles": {"admin": ["platform"], "auditor": ["auditors"]},
+  "rules": [
+    {"id": "admins", "effect": "allow", "subject": {"roles": ["admin"]}, "resource": {"owners": ["o", "_system"]}},
+    {"id": "infra-lock", "effect": "deny", "subject": {"not_groups": ["platform"]}, "resource": {"repos": ["infra-*"]}},
+    {"id": "contractors-public-ci", "effect": "allow", "subject": {"groups": ["contractors"]},
+     "resource": {"topics": ["public-ci"]}, "actions": ["read_runs", "read_samples", "read_analysis"]},
+    {"id": "auditors", "effect": "allow", "subject": {"roles": ["auditor"]}}
+  ],
+  "links": {"erin@corp.example": "erin-gh"}
+}`
+
 func newSSOFixture(t *testing.T) *ssoFixture {
 	t.Helper()
 	return newSSOFixtureWith(t, ssoPolicy)

@@ -33,7 +33,7 @@ const (
 	mcpSessionIdle = time.Hour
 )
 
-var errMCPNotFound = errors.New("not found")
+var errMCPNotFound = mcp.Public("not found")
 
 // Mount registers the MCP HTTP endpoint on every method it serves.
 func (s *Handlers) Mount(mux httpx.Router) {
@@ -52,7 +52,7 @@ type mcpBackend struct {
 
 func (b *mcpBackend) allow(repo string, actions ...rbac.Action) error {
 	if !httpx.ValidRepo(repo) {
-		return errors.New("repo must look like owner/name")
+		return mcp.Public("repo must look like owner/name")
 	}
 	ok := b.s.repos.Allows(repo)
 	if b.s.opt.Auth != nil {
@@ -93,7 +93,7 @@ func (b *mcpBackend) ListRuns(_ context.Context, repo string, opt model.ListOpti
 func (b *mcpBackend) RunView(ctx context.Context, runURL string) (model.RunView, error) {
 	repo, id, attempt, err := github.ParseRunURL(runURL)
 	if err != nil {
-		return model.RunView{}, errors.New("not a GitHub Actions run URL")
+		return model.RunView{}, mcp.Public("not a GitHub Actions run URL")
 	}
 	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return model.RunView{}, err
@@ -101,7 +101,7 @@ func (b *mcpBackend) RunView(ctx context.Context, runURL string) (model.RunView,
 	v, err := b.s.deps.Hub.View(ctx, repo, id, attempt)
 	if err != nil {
 		b.s.log.Warn("mcp view failed", "repo", repo, "run", id, "err", err.Error())
-		return model.RunView{}, errors.New("run unavailable")
+		return model.RunView{}, mcp.Public("run unavailable")
 	}
 	if b.s.opt.Auth != nil {
 		if code, _ := b.s.G.Check(b.r, repo, rbac.ActionReadAnalysis); code != 0 {
