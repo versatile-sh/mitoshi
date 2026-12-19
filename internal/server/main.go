@@ -329,7 +329,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	go func() { _ = poller.Run(ctx) }()
 	go hub.Run(ctx)
 	go srv.LearnDefaultBranches(ctx)
-	if err := serveHTTP(ctx, srv.Handler(), ln, "", "", srv.Drain); err != nil {
+	if err := serveHTTP(ctx, srv.Handler(), ln, "", "", nil); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1
 	}
