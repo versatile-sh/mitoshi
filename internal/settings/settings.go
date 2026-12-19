@@ -1,4 +1,4 @@
-// Package settings keeps versioned settings documents: bindings, detector thresholds, polling, the dashboard and the per-organization assistant setting.
+// Package settings keeps versioned settings documents: bindings, detector thresholds, polling, the dashboard, the CI price table and the per-organization assistant setting.
 // An edit inserts the next version and names the version it was made against, so two concurrent edits cannot both win.
 package settings
 
@@ -23,6 +23,7 @@ const (
 	KeyDashboard = "dashboard"
 	KeyPolling   = "polling"
 	KeyAI        = "ai"
+	KeyCost      = "cost"
 )
 
 const maxBody = 1 << 20
