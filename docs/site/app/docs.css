@@ -57,6 +57,7 @@
   inset-block-start: var(--fd-docs-row-1, 0);
   z-index: 30;
   grid-area: header;
+  grid-column: 1 / -1;
 }
 #nd-sidebar [data-id$='viewport'] {
   padding-inline: var(--gutter) var(--space-3);
@@ -82,11 +83,10 @@ article h1 {
 article table {
   font-variant-numeric: tabular-nums;
 }
-article table :is(th, td):first-child:has(> code:only-child) {
+article table td:first-child:has(> code) {
   width: 1%;
-  white-space: nowrap;
 }
-article table td:has(> code ~ code) {
+article table td:not(:first-child):has(> code ~ code) {
   min-width: var(--col-chips);
 }
 article {

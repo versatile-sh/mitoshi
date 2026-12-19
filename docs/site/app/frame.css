@@ -109,7 +109,7 @@
   margin-inline-start: calc(var(--space-2) * -1);
 }
 @media (min-width: 48rem) {
-  .site-sidebar-trigger {
+  .site-brand > .site-sidebar-trigger {
     display: none;
   }
 }
@@ -126,7 +126,7 @@
   .site-cta {
     display: inline-flex;
   }
-  .site-menu-button,
+  .site-tools > .site-menu-button,
   .site-menu {
     display: none;
   }
