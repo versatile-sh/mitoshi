@@ -343,6 +343,7 @@ func getQueue(ctx context.Context, b QueueReader, args json.RawMessage) (any, er
 		"repos":        repos,
 		"saturation":   map[string]any{"bucket_s": rep.Saturation.BucketS, "series": series, "runners_online": rep.Saturation.RunnersOnline},
 		"skipped":      rep.Skipped,
+		"runners":      rep.Runners,
 		"coverage":     rep.Coverage,
 		"labels_total": len(rep.Labels),
 		"repos_total":  len(rep.Repos),
