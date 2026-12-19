@@ -215,10 +215,17 @@ export const PolicyPage = () => {
           >
             <DryRun />
           </Cell>
-          <Cell id="policy-rules" scroll title="Rules" meta={`${data.rules.length}`} data={data.rules}>
+          <Cell
+            id="policy-rules"
+            size="flow"
+            reason="The rules are the content of this page, which scrolls."
+            title="Rules"
+            meta={`${data.rules.length}`}
+            data={data.rules}
+          >
             <Rules rules={data.rules} />
           </Cell>
-          <Cell id="policy-roles" scroll title="Roles" data={data.roles}>
+          <Cell id="policy-roles" title="Roles" data={data.roles}>
             <Roles policy={data} />
           </Cell>
         </>

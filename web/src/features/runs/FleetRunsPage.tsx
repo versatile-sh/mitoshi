@@ -13,7 +13,6 @@ import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { filterRuns, FLEET_KEY, mergeRuns } from './filter'
 import { RunsTable } from './RunsTable'
-import '../bounded.css'
 import './runs.css'
 
 const MAX_IN_FLIGHT = 6
@@ -151,12 +150,12 @@ export const FleetRunsPage = () => {
       title="Pipelines"
       subtitle="Recent workflow runs across the repositories this server follows, running first, then newest."
       width="wide"
-      className="bounded"
     >
       <div className="page-body">
         <Cell
           id="fleet-runs"
-          scroll
+          size="flow"
+          reason="The list is the content of its page, which scrolls."
           title="Workflow runs"
           info="Recent runs of every followed repository in the selected time range. A repository that fails to load is named above the list and does not hide the others."
           meta={data ? `${names.length} ${names.length === 1 ? 'repository' : 'repositories'}` : undefined}

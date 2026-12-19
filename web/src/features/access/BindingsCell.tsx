@@ -148,7 +148,8 @@ export const BindingsCell = ({ access }: { access: Access }) => {
       meta={`${draft.length} bindings`}
       data={access.bindings}
       span="full"
-      scroll
+      size="flow"
+      reason="The editor keeps its add form below the rows, so the page scrolls."
       actions={
         access.editable ? (
           <>

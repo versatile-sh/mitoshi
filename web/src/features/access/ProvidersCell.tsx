@@ -10,7 +10,6 @@ export const ProvidersCell = ({ providers }: { providers: ProviderRow[] }) => (
     info="Set in the server config under auth.providers. Secrets are read from environment variables and never shown."
     meta={`${providers.length} providers`}
     data={providers}
-    scroll
   >
     {providers.length === 0 ? (
       <GuidedEmpty

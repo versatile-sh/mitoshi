@@ -6,7 +6,6 @@ import { useOverview } from '../overview/api'
 import { filterRepos, healthCounts, type HealthFilter } from '../overview/derive'
 import { RepoSummary } from './RepoSummary'
 import { DEFAULT_REPO_SORT, sortRepos, toggleRepoSort, type RepoSort, type RepoSortKey } from './sort'
-import '../bounded.css'
 import './repos.css'
 
 /** Followed repositories with health, activity and the last run of each. */
@@ -90,12 +89,12 @@ export const ReposPage = () => {
       title="Repositories"
       subtitle="Every repository this server follows, most recent activity first. Select one to open it."
       width="wide"
-      className="bounded"
     >
       <div className="page-body">
         <Cell
           id="repos-table"
-          scroll
+          size="flow"
+          reason="The list is the content of its page, which scrolls."
           title="Followed repositories"
           info="Health, activity and the last run of each repository. Success is the share of finished runs that passed in 7 days; p50 is the median duration and how it moved against the week before."
           meta={data ? `${rows.length} of ${scoped.length}` : undefined}

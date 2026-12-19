@@ -286,6 +286,7 @@ const Charts = ({
         <Cell
           key={m.id}
           id={m.id}
+          size="m"
           title={m.title}
           info={m.info}
           meta={m.meta}
@@ -332,7 +333,6 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
   return (
     <Cell
       id="trends-workflows"
-      scroll
       title="Slowest workflows"
       info="Workflows ranked by the median duration of their finished runs in the range. The move compares the older half of their runs with the newer half."
       meta={plural(stats.length, 'workflow', 'workflows')}
@@ -427,13 +427,13 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
 
   if (isError && data === undefined)
     return (
-      <Cell id="trends-error" title="Trends" body="chart">
+      <Cell id="trends-error" size="m" title="Trends" body="chart">
         <ErrorState error={error} onRetry={() => void refetch()} />
       </Cell>
     )
   if (first)
     return (
-      <Cell id="trends-loading" title="Trends" body="chart" data={[]}>
+      <Cell id="trends-loading" size="m" title="Trends" body="chart" data={[]}>
         <Skeleton lines={6} />
       </Cell>
     )

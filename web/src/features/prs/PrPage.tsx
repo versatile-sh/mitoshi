@@ -10,7 +10,6 @@ import { PrStats, PrStatsSkeleton } from './PrStats'
 import { PrWorkflows } from './PrWorkflows'
 import type { PrSummary } from './types'
 import '../run/parts.css'
-import '../bounded.css'
 import './prs.css'
 
 type PrRoute = Extract<Route, { name: 'pr' }>
@@ -42,21 +41,22 @@ const Subtitle = ({ pr, now }: { pr: PrSummary; now: number }) => (
 )
 
 const Pending = ({ route, error, onRetry }: { route: PrRoute; error: unknown; onRetry: () => void }) => (
-  <Page
-    title={`Pull request #${route.number}`}
-    subtitle={<span className="mono">{route.repo}</span>}
-    className="bounded"
-  >
+  <Page title={`Pull request #${route.number}`} subtitle={<span className="mono">{route.repo}</span>}>
     <PrStatsSkeleton />
     <div className="pr-board">
-      <Cell id="pr-workflows" scroll title="Workflows">
+      <Cell
+        id="pr-workflows"
+        size="flow"
+        reason="The workflows are the content of this page, which scrolls."
+        title="Workflows"
+      >
         {error ? <ErrorState error={error} onRetry={onRetry} /> : <Skeleton lines={8} />}
       </Cell>
       <div className="pr-aside">
-        <Cell id="pr-findings" scroll title="Top findings">
+        <Cell id="pr-findings" size="s" title="Top findings">
           <Skeleton lines={4} />
         </Cell>
-        <Cell id="pr-failing" scroll title="Failing checks">
+        <Cell id="pr-failing" size="s" title="Failing checks">
           <Skeleton lines={3} />
         </Cell>
       </div>
@@ -77,7 +77,6 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   return (
     <Page
       title={pr.title}
-      className="bounded"
       subtitle={<Subtitle pr={pr} now={now} />}
       actions={
         <LinkButton href={pr.url} icon="external" external label="Open the pull request on the provider">
@@ -89,17 +88,18 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
       <div className="pr-board">
         <Cell
           id="pr-workflows"
-          scroll
+          size="flow"
+          reason="The workflows are the content of this page, which scrolls."
           title="Workflows"
           meta={nodes.length > 0 ? `${nodes.length} runs · ${jobCount} jobs` : undefined}
         >
           <PrWorkflows nodes={nodes} repo={pr.repo} />
         </Cell>
         <div className="pr-aside">
-          <Cell id="pr-findings" scroll title="Top findings">
+          <Cell id="pr-findings" size="s" title="Top findings">
             <PrFindings detail={data} />
           </Cell>
-          <Cell id="pr-failing" scroll title="Failing checks">
+          <Cell id="pr-failing" size="s" title="Failing checks">
             <PrFailing detail={data} />
           </Cell>
         </div>

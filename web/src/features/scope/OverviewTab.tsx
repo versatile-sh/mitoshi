@@ -15,6 +15,7 @@ import {
   StatGrid,
   StatusIcon,
   Table,
+  capped,
   useFirstLoad,
   type StatTone,
 } from '../../ui'
@@ -129,7 +130,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
   const overview = useOverviewData()
   const card = overview?.repos.find((r) => r.repo === repo)
   const s = useMemo(() => summarize(runs), [runs])
-  const recent = useMemo(() => newestFirst(runs).slice(0, RECENT), [runs])
+  const { rows: recent, hidden } = useMemo(() => capped(newestFirst(runs), RECENT), [runs])
   const range = timeLabel(time).toLowerCase()
 
   if (isError && data === undefined)
@@ -196,9 +197,11 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           stale={isError && data !== undefined}
           title="Recent runs"
           info="The newest runs of this repository in the selected range."
+          size="m"
           meta={first ? undefined : `${recent.length} of ${runs.length}`}
-          actions={<RouteLink to={href({ name: 'repo', repo, tab: 'pipelines' })}>All pipelines</RouteLink>}
-          scroll
+          {...(hidden > 0
+            ? { seeAll: { to: href({ name: 'repo', repo, tab: 'pipelines' }), label: 'All pipelines' } }
+            : {})}
           data={recent}
         >
           {first ? (
@@ -218,7 +221,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
           stale={isError && data !== undefined}
           title="Needs attention"
           info="The newest failures and the slowest workflows of the range."
-          scroll
+          size="m"
           data={{ failures: runs.filter(isFailed).length, slowest: workflowStats(runs).slice(0, 3) }}
         >
           {first ? <Skeleton lines={6} /> : <Attention runs={runs} repo={repo} />}

@@ -13,7 +13,6 @@ import { GeneralTab } from './GeneralTab'
 import type { SettingsDoc } from './model'
 import { TokensTab } from './TokensTab'
 import { visibleSettingsTabs } from './tabs'
-import '../bounded.css'
 import './settings.css'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
@@ -94,7 +93,6 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
       title="Settings"
       subtitle="What this server follows, how it detects, who may use it, and how this browser shows it."
       width="wide"
-      className="bounded"
     >
       <Tabs
         label="Settings sections"

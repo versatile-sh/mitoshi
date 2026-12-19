@@ -29,7 +29,6 @@ import {
   type Decision,
 } from './filters'
 import { ClipText } from '../fleet/ClipText'
-import '../bounded.css'
 import './audit.css'
 import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 
@@ -224,7 +223,8 @@ const Events = ({ filters }: { filters: AuditFilters }) => {
   return (
     <Cell
       id="audit-events"
-      scroll
+      size="flow"
+      reason="The events are the content of this page, which scrolls."
       title="Events"
       info="Every repository read decision, sign-in, link, logout, webhook purge, export and audit read, newest first. Each row links to the one before it by hash."
       meta={data ? `${data.entries.length}${data.more ? '+' : ''}` : undefined}

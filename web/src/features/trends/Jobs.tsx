@@ -135,7 +135,6 @@ export const Jobs = ({ repo }: { repo: string }) => {
     <div className="tr-grid">
       <Cell
         id="trends-jobs"
-        scroll
         title="Slowest jobs"
         span="full"
         info="Jobs ranked by the p95 of their duration across the newest completed runs of the range. The failure rate is failed and timed-out runs over all runs of the job."
@@ -171,7 +170,6 @@ export const Jobs = ({ repo }: { repo: string }) => {
       </Cell>
       <Cell
         id="trends-runners"
-        scroll
         title="Runners"
         span="full"
         info="The runners the jobs ran on: how many jobs, how much runner time, billed minutes (rounded up per job), estimated cost and the median wait for a runner."

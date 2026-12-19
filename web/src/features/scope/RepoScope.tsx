@@ -5,7 +5,6 @@ import { Skeleton, Tabs, tabIds } from '../../ui'
 import { OverviewTab } from './OverviewTab'
 import { RepoHeader } from './RepoHeader'
 import { repoTabLabel, tabsOf } from './tabs'
-import '../bounded.css'
 import './fit.css'
 import './scope.css'
 
@@ -44,7 +43,7 @@ export const RepoScope = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   const active = tabs.includes(tab) ? tab : 'overview'
   const ids = tabIds(BASE, active)
   return (
-    <main className={`page page-wide scope bounded${active === 'overview' ? ' fit' : ''}`} data-repo={repo}>
+    <main className={`page page-wide scope${active === 'overview' ? ' fit' : ''}`} data-repo={repo}>
       <RepoHeader repo={repo} tab={active} />
       <div className="scope-tabs">
         <Tabs

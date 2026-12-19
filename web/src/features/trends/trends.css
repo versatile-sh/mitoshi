@@ -240,9 +240,6 @@
 .trends-label {
   font-weight: 600;
 }
-.bounded .tr-root .cell-scroll {
-  max-block-size: var(--bound-list);
-}
 .cell-body:has(> .tr-slot > .dt-wrap.is-sticky:first-child) {
   padding-block-start: 0;
 }

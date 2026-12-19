@@ -1,12 +1,5 @@
-:root {
-  --bound-page: min(48rem, 70dvh);
-  --bound-list: min(32rem, 60dvh);
-}
-.bounded .cell-scroll {
-  max-block-size: var(--bound-page);
-}
 .bound-list {
-  max-block-size: var(--bound-list);
+  max-block-size: var(--panel-max-s);
   overflow: auto;
   overscroll-behavior: contain;
 }

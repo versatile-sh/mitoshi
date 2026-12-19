@@ -18,7 +18,6 @@ export const UsersCell = ({ users }: { users: UserRow[] }) => {
       meta={`${users.length} people`}
       data={users}
       span="full"
-      scroll
     >
       {users.length === 0 ? (
         <GuidedEmpty

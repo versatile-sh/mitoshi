@@ -146,9 +146,6 @@
   gap: var(--gutter-card);
   grid-template-columns: minmax(0, 1fr);
 }
-.bounded .pr-aside .cell-scroll {
-  max-block-size: calc((var(--bound-page) - var(--gutter-card)) / 2);
-}
 .pr-wfs {
   display: grid;
   gap: var(--space-5);

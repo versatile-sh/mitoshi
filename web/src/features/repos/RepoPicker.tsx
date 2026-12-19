@@ -23,7 +23,6 @@ import { useOverview } from '../overview/api'
 import { filterRepos } from '../overview/derive'
 import { HealthDot } from './RepoHealth'
 import { DEFAULT_REPO_SORT, sortRepos } from './sort'
-import '../bounded.css'
 import './repos.css'
 
 /** The step before a repository page: lists the followed repositories, most recent first, and opens the chosen one on the tab. */
@@ -94,16 +93,12 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
   }
 
   return (
-    <Page
-      title={label}
-      subtitle={`${item?.description ?? ''} Choose a repository to open it.`}
-      width="wide"
-      className="bounded"
-    >
+    <Page title={label} subtitle={`${item?.description ?? ''} Choose a repository to open it.`} width="wide">
       <div className="page-body">
         <Cell
           id="repo-picker"
-          scroll
+          size="flow"
+          reason="The list is the content of its page, which scrolls."
           title="Choose a repository"
           info="Pick the repository to analyze. Nothing opens until you choose one; the list shows the most recent activity first."
           meta={data ? `${rows.length} of ${scoped.length}` : undefined}

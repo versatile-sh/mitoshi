@@ -134,7 +134,6 @@ export const CompliancePage = () => {
             title="SBOM"
             info="The component inventory embedded in the binary."
             data={data.sbom}
-            scroll
           >
             <Sbom c={data} />
           </Cell>
@@ -143,7 +142,6 @@ export const CompliancePage = () => {
             title="Dependency policy"
             info="Licence and sourcing rules for every dependency."
             data={data.dependencies}
-            scroll
           >
             <Dependencies c={data} />
           </Cell>

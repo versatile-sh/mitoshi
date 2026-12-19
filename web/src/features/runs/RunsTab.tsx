@@ -40,7 +40,8 @@ export const RunsTab = ({ repo }: { repo: string }) => {
       id="runs"
       body="list"
       stale={isError && data !== undefined}
-      scroll
+      size="flow"
+      reason="The list is the content of its page, which scrolls."
       title="Workflow runs"
       info="Every run of this repository in the selected time range, newest first."
       data={runs}

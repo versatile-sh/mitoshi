@@ -29,7 +29,6 @@ export const InsightsList = ({ list, coverage }: { list: Insight[]; coverage: Fi
     <Cell
       id="insights-findings"
       body="list"
-      scroll
       title="Insights by impact"
       info="Findings of the analysed runs in the selected range. The same finding in several workflows is one insight. They are ranked by the time they cost per week, or by the time seen in the range when less than a day was observed. Savings of different insights can overlap, so they are not added up."
       meta={plural(list.length, 'insight', 'insights')}
