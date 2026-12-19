@@ -1,5 +1,15 @@
 import { runHref } from '../../app/route'
-import { Badge, CopyButton, Icon, LinkButton, Tip, RouteLink, type IconName, type Tone } from '../../ui'
+import {
+  Badge,
+  Button,
+  CopyButton,
+  Icon,
+  LinkButton,
+  Tip,
+  RouteLink,
+  type IconName,
+  type Tone,
+} from '../../ui'
 import { failureMarkdown, focusIndex, kindLabel, locator } from './derive'
 import type { Failure, FailureKind } from './types'
 
@@ -38,10 +48,19 @@ type Props = {
   titles?: ReadonlyMap<string, string>
 }
 
+export const revealLog = (): void => {
+  requestAnimationFrame(() =>
+    document.getElementById('failure-log')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }),
+  )
+}
+
 export const FailureCard = ({ failure: f, run, jobNames, titles }: Props) => {
   const excerpt = f.excerpt ?? []
   const focus = focusIndex(f, excerpt)
   const where = locator(f)
+  const reachable = !jobNames || jobNames.has(f.job_id)
+  const reason = 'This job is not part of the run, so its log cannot be opened'
+  const actionLabel = f.log_line ? `Open in log, line ${f.log_line}` : 'Open job log'
   const logHref = runHref(run, {
     tab: 'failures',
     job: f.job_id,
@@ -127,9 +146,22 @@ export const FailureCard = ({ failure: f, run, jobNames, titles }: Props) => {
         </p>
       ) : null}
       <div className="fail-actions">
-        <LinkButton href={logHref} icon="search">
-          {f.log_line ? `Open in log, line ${f.log_line}` : 'Open job log'}
-        </LinkButton>
+        {reachable ? (
+          <LinkButton href={logHref} icon="search" onNavigate={revealLog}>
+            {actionLabel}
+          </LinkButton>
+        ) : (
+          <Tip tip={reason}>
+            <Button icon="search" disabled aria-describedby={`fail-${f.id}-why`}>
+              {actionLabel}
+            </Button>
+          </Tip>
+        )}
+        {reachable ? null : (
+          <span id={`fail-${f.id}-why`} className="visually-hidden">
+            {reason}
+          </span>
+        )}
         <CopyButton text={() => failureMarkdown(f)} subject="failure for AI" label="Copy for AI" />
       </div>
     </li>
