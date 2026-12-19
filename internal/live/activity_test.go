@@ -183,15 +183,16 @@ func TestIdleFleetCostsOneListNotOnePerRepo(t *testing.T) {
 		repos[i] = fmt.Sprintf("o/r%d", i)
 	}
 	p := probePoller(src, c, repos...)
+	pushed := c.now().Add(-time.Hour)
 	for _, r := range repos {
-		p.NotePush(r, c.now().Add(-time.Hour))
+		p.NotePush(r, pushed)
 		cycleOnce(p, r)
 	}
 	listed, checked := src.listN.Load(), src.workflows.Load()
 	for range 12 {
 		c.advance(5 * time.Minute)
 		for _, r := range repos {
-			p.NotePush(r, c.now().Add(-time.Hour))
+			p.NotePush(r, pushed)
 			cycleOnce(p, r)
 		}
 	}

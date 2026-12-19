@@ -144,13 +144,13 @@ func TestStaleReadServesPersistedBodyAndRevalidates(t *testing.T) {
 	first := NewClient("tok", srv.URL)
 	first.SetCache(cache)
 	var out map[string]any
-	if err := first.GetJSON(context.Background(), "/repos/o/r", &out); err != nil {
+	if err := first.GetJSON(context.Background(), "/repos/o/r/branches", &out); err != nil {
 		t.Fatal(err)
 	}
 	<-done
 	second := NewClient("tok", srv.URL)
 	second.SetCache(cache)
-	if err := second.GetJSON(WithStale(context.Background()), "/repos/o/r", &out); err != nil {
+	if err := second.GetJSON(WithStale(context.Background()), "/repos/o/r/branches", &out); err != nil {
 		t.Fatal(err)
 	}
 	if out["n"] != float64(1) {

@@ -62,6 +62,11 @@ func (f *fakeSource) setList(runs ...model.Run) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.list = runs
+	for _, r := range runs {
+		if _, ok := f.runs[r.ID]; !ok {
+			f.runs[r.ID] = r
+		}
+	}
 }
 
 func (f *fakeSource) setRun(r model.Run) {

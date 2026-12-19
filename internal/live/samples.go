@@ -3,6 +3,7 @@ package live
 import (
 	"context"
 	"errors"
+	"maps"
 	"sort"
 	"sync"
 
@@ -148,6 +149,7 @@ func (m *mergedSamples) Samples(ctx context.Context, run model.Run) (map[int64][
 	if m.inner != nil && !(run.Status == model.StatusInProgress && len(pushed) > 0) {
 		out, innerErr = m.inner.Samples(ctx, run)
 	}
+	out = maps.Clone(out)
 	if out == nil {
 		out = make(map[int64][]model.Sample)
 	}

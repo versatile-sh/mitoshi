@@ -10,7 +10,7 @@ import (
 
 func TestJobLogCachedOnly(t *testing.T) {
 	t.Parallel()
-	d := NewDiagSource(nil, nil, nil)
+	d := NewDiagSource(nil, NewClient("tok", "http://127.0.0.1:1"), nil)
 	d.logs.put("o/r#7", model.JobLog{Text: "hello"})
 	ctx := model.WithCachedLogsOnly(context.Background())
 	l, err := d.JobLog(ctx, "o/r", 7, true)

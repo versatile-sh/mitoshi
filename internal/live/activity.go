@@ -65,7 +65,7 @@ func (p *Poller) dormantLocked(r *repoState) bool {
 	if r.actions == actionsNone {
 		return true
 	}
-	if r.noProbe || p.hookedLocked(r) || len(r.subs) > 0 {
+	if r.noProbe || p.probe() == nil || p.hookedLocked(r) || len(r.subs) > 0 {
 		return false
 	}
 	now := p.now()
