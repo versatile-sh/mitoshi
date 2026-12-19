@@ -66,7 +66,7 @@ func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	refs, truncated := s.statsTargets(repos, since, until, ref, workflow)
+	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
 	if len(refs) > testsRunsTotal {
 		refs, truncated = refs[:testsRunsTotal], true
 	}
