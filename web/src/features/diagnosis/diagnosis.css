@@ -127,7 +127,7 @@
 .excerpt {
   display: grid;
   margin: 0;
-  max-block-size: 24rem;
+  max-block-size: 12rem;
   overflow: auto;
   padding-block: var(--space-2);
   border: 1px solid var(--line);

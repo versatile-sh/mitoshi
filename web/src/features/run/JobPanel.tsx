@@ -15,6 +15,7 @@ import {
   Td,
   Th,
   Tip,
+  Tooltip,
 } from '../../ui'
 import { stepDuration } from './derive'
 import { Footprint } from './Footprint'
@@ -46,15 +47,14 @@ const TrendCell = ({ s }: { s: StepView }) => {
   if (!t || t.verdict === 'unknown') return <span className="muted">–</span>
   const cls = t.verdict === 'worse' ? 'delta is-worse' : t.verdict === 'better' ? 'delta is-better' : 'delta'
   return (
-    <span
-      className={cls}
-      title={`Median of ${t.n} earlier runs: ${duration(t.p50_s)}; p90 ${duration(t.p90_s)}`}
-    >
-      {t.verdict !== 'same' ? (
-        <Icon name={t.verdict === 'worse' ? 'arrow-up' : 'arrow-down'} size={12} />
-      ) : null}
-      {signedDuration(t.delta_s)}
-    </span>
+    <Tip tip={`Median of ${t.n} earlier runs: ${duration(t.p50_s)}; p90 ${duration(t.p90_s)}`}>
+      <span className={cls}>
+        {t.verdict !== 'same' ? (
+          <Icon name={t.verdict === 'worse' ? 'arrow-up' : 'arrow-down'} size={12} />
+        ) : null}
+        {signedDuration(t.delta_s)}
+      </span>
+    </Tip>
   )
 }
 
@@ -125,7 +125,7 @@ export const JobPanel = ({
               .filter(Boolean)
               .join(' ')}
           >
-            <Table label="Steps" bleed={false} stack className="job-steps">
+            <Table label="Steps" bleed={false} stack sticky className="job-steps">
               <thead>
                 <tr>
                   <Th className="col-main">Step</Th>
@@ -167,11 +167,15 @@ export const JobPanel = ({
                       }
                     >
                       <Td className="col-main">
-                        <span className="step-name" title={label.full}>
-                          <StatusIcon status={s.status} conclusion={s.conclusion} size={14} />
-                          <i className={`kind-dot kind-${s.kind}`} title={s.kind} />
-                          <span className="step-text">{label.text}</span>
-                        </span>
+                        <Tooltip title={label.full} description={s.kind}>
+                          {(bind) => (
+                            <span {...bind} className="step-name">
+                              <StatusIcon status={s.status} conclusion={s.conclusion} size={14} />
+                              <i className={`kind-dot kind-${s.kind}`} />
+                              <span className="step-text">{label.text}</span>
+                            </span>
+                          )}
+                        </Tooltip>
                       </Td>
                       <Td label="Time" className="col-num col-figure mono">
                         {s.status === 'pending' || skipped ? '–' : duration(stepDuration(s, drift))}

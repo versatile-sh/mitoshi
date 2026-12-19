@@ -13,7 +13,7 @@ import { useDiagnosisQuery } from '../diagnosis/api'
 import { JobLogs } from '../joblog/JobLogs'
 import { JobSection } from '../joblog/JobSection'
 import { drift, isFailed, jobs, pickJob } from './derive'
-import { InsightList, Insights, topInsights } from './Insights'
+import { InsightBrief, Insights, topInsights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
 import { RunHead } from './RunHead'
@@ -38,7 +38,7 @@ import { GuidedEmpty, routeAction } from '../onboarding/empty'
 const go = (next: RunRoute): void => navigate(href(next))
 
 const BASE = 'run'
-const TOP = 3
+const TOP = 8
 
 export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const key = { repo: route.repo, id: route.id, attempt: route.attempt }
@@ -215,14 +215,16 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                   drift={d}
                   selected={job?.id ?? null}
                   onSelect={openJob}
+                  body="list"
                 />
                 {top.length ? (
                   <Cell
                     id="top-insights"
                     span="full"
+                    body="list"
                     title="Top insights"
                     meta={`${top.length} of ${findings.length}`}
-                    info="The findings that matter most, worst first. Each shows where the run is now, where it could be, and what to do."
+                    info="The findings that matter most, worst first. Each row names what to fix and the time it could save; hover it for what happened, and open it for where the run is now, where it could be, and what to do."
                     actions={
                       findings.length > top.length ? (
                         <LinkButton href={href(withTab(route, 'insights'))}>All {findings.length}</LinkButton>
@@ -230,7 +232,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                     }
                     menu={{ data: top }}
                   >
-                    <InsightList list={top} onOpenJob={openJob} />
+                    <InsightBrief list={top} to={href(withTab(route, 'insights'))} />
                   </Cell>
                 ) : null}
               </div>

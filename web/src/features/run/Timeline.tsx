@@ -4,7 +4,7 @@ import { duration, plural, ratio } from '../../lib/format'
 import { isFailedConclusion } from '../../model/conclusion'
 import { stepLabel } from '../../model/read'
 import type { RunView } from '../../model/types'
-import { Cell, Empty, Kbd, RouteLink, StatusIcon, statusLook, Switch } from '../../ui'
+import { Cell, Empty, Kbd, RouteLink, StatusIcon, statusLook, Switch, Tooltip } from '../../ui'
 import { Caret } from './Caret'
 import { tickLabel } from '../../lib/chart/tickLabel'
 import { buildChart, orderedLanes, readout, type Chart, type JobRow, type Span } from './chart'
@@ -147,9 +147,7 @@ type RowsProps = {
 }
 
 const Queue = ({ s, skipped }: { s: number; skipped?: boolean }) => (
-  <span className="tl-queue mono" title={s > 0 ? `Waited ${duration(s)} for a runner` : undefined}>
-    {s > 0 && !skipped ? duration(s) : '–'}
-  </span>
+  <span className="tl-queue mono">{s > 0 && !skipped ? duration(s) : '–'}</span>
 )
 
 const GroupRow = ({
@@ -178,18 +176,25 @@ const GroupRow = ({
       >
         <Caret open={open} />
       </button>
-      <span className="tl-pick is-static">
-        <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
-        <span className="tl-label" title={lane.label}>
-          {lane.label}
-        </span>
-        <span className="count-pill mono">{lane.jobs.length}</span>
-        {lane.ratio !== undefined && !lane.balanced ? (
-          <span className="ratio is-bad" title="The slowest shard takes more than 1.25 times the average">
-            {ratio(lane.ratio)}
+      <Tooltip
+        title={lane.label}
+        description={
+          lane.ratio !== undefined && !lane.balanced
+            ? 'The slowest shard takes more than 1.25 times the average.'
+            : undefined
+        }
+      >
+        {(bind) => (
+          <span {...bind} className="tl-pick is-static">
+            <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
+            <span className="tl-label">{lane.label}</span>
+            <span className="count-pill mono">{lane.jobs.length}</span>
+            {lane.ratio !== undefined && !lane.balanced ? (
+              <span className="ratio is-bad">{ratio(lane.ratio)}</span>
+            ) : null}
           </span>
-        ) : null}
-      </span>
+        )}
+      </Tooltip>
       {p.withQueue ? null : <Queue s={entry.queue_s} />}
       <span className="bar-track">
         <GroupTrack span={span} chart={p.chart} text={text} failed={isFailedConclusion(look.conclusion)} />
@@ -232,24 +237,32 @@ const JobRowView = ({ entry, p }: { entry: JobEntry; p: RowsProps }) => {
       ) : (
         <span className="tl-expand is-none" aria-hidden />
       )}
-      <button
-        type="button"
-        className="tl-pick row-link"
-        data-tl-focus
-        data-tl-key={key}
-        data-tl-open={entry.expandable ? entry.expanded : undefined}
-        tabIndex={p.tabStop === key ? 0 : -1}
-        aria-pressed={picked}
-        aria-controls={picked ? 'job-detail' : undefined}
-        aria-label={`${job.name}: ${look.label}. ${text}${row.critical ? '. On the critical path' : ''}`}
-        title={job.name}
-        onClick={() => p.onSelect(job.id)}
-        onFocus={() => p.onRow(key)}
-      >
-        <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
-        <span className="tl-label">{label}</span>
-        {row.critical ? <span className="crit" title="On the critical path" aria-hidden /> : null}
-      </button>
+      <Tooltip title={job.name} description={row.critical ? 'On the critical path' : undefined}>
+        {(bind) => (
+          <button
+            type="button"
+            {...bind}
+            className="tl-pick row-link"
+            data-tl-focus
+            data-tl-key={key}
+            data-tl-open={entry.expandable ? entry.expanded : undefined}
+            tabIndex={p.tabStop === key ? 0 : -1}
+            aria-pressed={picked}
+            aria-controls={picked ? 'job-detail' : undefined}
+            aria-label={`${job.name}: ${look.label}. ${text}${row.critical ? '. On the critical path' : ''}`}
+            aria-describedby={undefined}
+            onClick={() => p.onSelect(job.id)}
+            onFocus={(e) => {
+              bind.onFocus(e)
+              p.onRow(key)
+            }}
+          >
+            <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
+            <span className="tl-label">{label}</span>
+            {row.critical ? <span className="crit" aria-hidden /> : null}
+          </button>
+        )}
+      </Tooltip>
       {p.withQueue ? null : <Queue s={row.queue_s} skipped={row.kind === 'skipped'} />}
       <span className="bar-track">
         <JobTrack row={row} chart={p.chart} withQueue={p.withQueue} drift={p.drift} text={text} />
@@ -266,19 +279,27 @@ const StepRow = ({ entry, p }: { entry: StepEntry; p: RowsProps }) => {
   return (
     <div className="tl-row is-step">
       <span className="tl-expand is-none" aria-hidden />
-      <RouteLink
-        className="tl-pick row-link"
-        to={runHref(run, { tab: 'jobs', job: job.id, step: bar.number, pane: 'logs' })}
-        data-tl-focus
-        data-tl-key={entry.key}
-        tabIndex={p.tabStop === entry.key ? 0 : -1}
-        aria-label={`Step ${bar.number}, ${label.full}: ${duration(dur)}. Open its log`}
-        title={label.full}
-        onFocus={() => p.onRow(entry.key)}
-      >
-        <i className={`kind-dot kind-${bar.kind}`} aria-hidden />
-        <span className="tl-label">{label.text}</span>
-      </RouteLink>
+      <Tooltip title={label.full}>
+        {(bind) => (
+          <RouteLink
+            {...bind}
+            className="tl-pick row-link"
+            to={runHref(run, { tab: 'jobs', job: job.id, step: bar.number, pane: 'logs' })}
+            data-tl-focus
+            data-tl-key={entry.key}
+            tabIndex={p.tabStop === entry.key ? 0 : -1}
+            aria-label={`Step ${bar.number}, ${label.full}: ${duration(dur)}. Open its log`}
+            aria-describedby={undefined}
+            onFocus={(e) => {
+              bind.onFocus(e)
+              p.onRow(entry.key)
+            }}
+          >
+            <i className={`kind-dot kind-${bar.kind}`} aria-hidden />
+            <span className="tl-label">{label.text}</span>
+          </RouteLink>
+        )}
+      </Tooltip>
       {p.withQueue ? null : <span className="tl-queue" />}
       <span className="bar-track">
         <span
@@ -407,6 +428,7 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
       id="timeline"
       title="Timeline"
       span="full"
+      body="list"
       actions={<Switch label="Include queue" checked={withQueue} onChange={onQueue} />}
       meta={`${plural(count, 'job')} · ${duration(chart.span)} ${withQueue ? 'from the first queued job' : 'from the first start'}`}
       info="When each job ran, on one time axis. The bar is the job, coloured by what its steps did, a red ring marks a failure, a hatched bar was cancelled, and the black-outlined bars are the critical path: they set when the run ends. Queue time is the number left of the bar, or a grey lead segment when Include queue is on. Open a job's steps with its arrow, a matrix group with its row, and click a bar for the job detail."
@@ -426,48 +448,55 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
         </div>
       ) : (
         <div className="tl-frame">
-          <div
-            className={`timeline${withQueue ? '' : ' has-qcol'}${chart.critical ? ' has-critical' : ''}${live ? ' is-live' : ''}`}
-          >
-            <div className="tl-axis" aria-hidden>
-              {withQueue ? null : <span className="tl-queue-head">Queue</span>}
-              <div className="tl-ticks">
-                {chart.ticks.map((t, i) => (
-                  <span key={t} className={i % 2 === 1 ? 'is-minor' : undefined} style={at(frac(chart, t))}>
-                    {tickLabel(t)}
-                  </span>
+          <div className="tl-scroll">
+            <div
+              className={`timeline${withQueue ? '' : ' has-qcol'}${chart.critical ? ' has-critical' : ''}${live ? ' is-live' : ''}`}
+            >
+              <div className="tl-axis" aria-hidden>
+                {withQueue ? null : <span className="tl-queue-head">Queue</span>}
+                <div className="tl-ticks">
+                  {chart.ticks.map((t, i) => (
+                    <span key={t} className={i % 2 === 1 ? 'is-minor' : undefined} style={at(frac(chart, t))}>
+                      {tickLabel(t)}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              <div
+                className="tl-body"
+                role="group"
+                aria-label="Jobs on a shared time axis"
+                onKeyDown={onKeys}
+              >
+                <div className="tl-grid" aria-hidden>
+                  {chart.ticks.map((t) => (
+                    <span key={t} className="tl-line" style={at(frac(chart, t))} />
+                  ))}
+                  {chart.now !== null ? <span className="tl-now" style={at(frac(chart, chart.now))} /> : null}
+                </div>
+                {entries.map((entry) => (
+                  <Row
+                    key={entry.key}
+                    entry={entry}
+                    p={{
+                      view,
+                      chart,
+                      withQueue,
+                      drift,
+                      wall,
+                      selected,
+                      tabStop,
+                      onSelect,
+                      onSteps: flipSteps,
+                      onGroup: flip,
+                      onRow: setRemembered,
+                    }}
+                  />
                 ))}
               </div>
             </div>
-            <div className="tl-body" role="group" aria-label="Jobs on a shared time axis" onKeyDown={onKeys}>
-              <div className="tl-grid" aria-hidden>
-                {chart.ticks.map((t) => (
-                  <span key={t} className="tl-line" style={at(frac(chart, t))} />
-                ))}
-                {chart.now !== null ? <span className="tl-now" style={at(frac(chart, chart.now))} /> : null}
-              </div>
-              {entries.map((entry) => (
-                <Row
-                  key={entry.key}
-                  entry={entry}
-                  p={{
-                    view,
-                    chart,
-                    withQueue,
-                    drift,
-                    wall,
-                    selected,
-                    tabStop,
-                    onSelect,
-                    onSteps: flipSteps,
-                    onGroup: flip,
-                    onRow: setRemembered,
-                  }}
-                />
-              ))}
-            </div>
-            <Legend critical={chart.critical} />
           </div>
+          <Legend critical={chart.critical} />
         </div>
       )}
     </Cell>

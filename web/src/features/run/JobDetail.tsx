@@ -16,6 +16,8 @@ import {
   SeverityBadge,
   ShareBar,
   StatusIcon,
+  Tip,
+  Tooltip,
 } from '../../ui'
 import { stepDuration } from './derive'
 import { findingsOfJob, jobFacts, satHint, satLabel, type JobFacts } from './jobFacts'
@@ -95,9 +97,9 @@ const Facts = ({ facts, job }: { facts: JobFacts; job: JobView }) => (
       <div>
         <dt>Saturation</dt>
         <dd>
-          <Badge tone="warn" title={satHint[facts.saturation]}>
-            {satLabel[facts.saturation]}
-          </Badge>
+          <Tip tip={satHint[facts.saturation]}>
+            <Badge tone="warn">{satLabel[facts.saturation]}</Badge>
+          </Tip>
         </dd>
       </div>
     ) : null}
@@ -132,33 +134,37 @@ const Steps = ({ view, job, drift }: { view: RunView; job: JobView; drift: numbe
         const label = stepLabel(s.name)
         return (
           <li key={s.number} className={running ? 'is-running' : undefined}>
-            <RouteLink
-              className="detail-step"
-              to={runHref(run, { tab: 'jobs', job: job.id, step: s.number, pane: 'logs' })}
-              title={`${label.full}: open its log`}
-            >
-              <StatusIcon status={s.status} conclusion={s.conclusion} size={14} />
-              <span className="detail-step-name">{label.text}</span>
-              <span className="mono detail-step-dur">
-                {s.status === 'pending' ? '–' : duration(stepDuration(s, drift))}
-              </span>
-              {m.sampled ? (
-                <span className="detail-step-meta mono muted">
-                  {m.cpu !== null ? `cpu ${Math.round(m.cpu)}%` : ''}
-                  {m.mem !== null ? ` · mem ${Math.round(m.mem)}%` : ''}
-                  {m.diskRead + m.diskWrite > 0
-                    ? ` · ${bytes(m.diskRead)} read ${bytes(m.diskWrite)} written`
-                    : ''}
-                </span>
-              ) : null}
-              {running ? (
-                <Progress s={s} />
-              ) : s.pct_of_job > 0 ? (
-                <span className="detail-step-share">
-                  <ShareBar value={s.pct_of_job} />
-                </span>
-              ) : null}
-            </RouteLink>
+            <Tooltip title={label.full} description="Open its log">
+              {(bind) => (
+                <RouteLink
+                  {...bind}
+                  className="detail-step"
+                  to={runHref(run, { tab: 'jobs', job: job.id, step: s.number, pane: 'logs' })}
+                >
+                  <StatusIcon status={s.status} conclusion={s.conclusion} size={14} />
+                  <span className="detail-step-name">{label.text}</span>
+                  <span className="mono detail-step-dur">
+                    {s.status === 'pending' ? '–' : duration(stepDuration(s, drift))}
+                  </span>
+                  {m.sampled ? (
+                    <span className="detail-step-meta mono muted">
+                      {m.cpu !== null ? `cpu ${Math.round(m.cpu)}%` : ''}
+                      {m.mem !== null ? ` · mem ${Math.round(m.mem)}%` : ''}
+                      {m.diskRead + m.diskWrite > 0
+                        ? ` · ${bytes(m.diskRead)} read ${bytes(m.diskWrite)} written`
+                        : ''}
+                    </span>
+                  ) : null}
+                  {running ? (
+                    <Progress s={s} />
+                  ) : s.pct_of_job > 0 ? (
+                    <span className="detail-step-share">
+                      <ShareBar value={s.pct_of_job} />
+                    </span>
+                  ) : null}
+                </RouteLink>
+              )}
+            </Tooltip>
           </li>
         )
       })}

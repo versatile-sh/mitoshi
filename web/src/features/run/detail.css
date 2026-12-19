@@ -9,15 +9,12 @@
   .pane-pipeline.has-detail > .job-detail {
     position: sticky;
     inset-block-start: var(--space-4);
-    max-block-size: calc(100dvh - var(--header-height) - var(--space-8));
   }
-  .pane-pipeline.has-detail > .job-detail > .cell {
-    max-block-size: inherit;
-  }
-  .pane-pipeline.has-detail > .job-detail .cell-body {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
+}
+.job-detail > .cell > .cell-body {
+  max-block-size: var(--run-detail-max);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .detail-body {
   display: grid;

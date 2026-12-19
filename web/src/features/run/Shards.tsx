@@ -29,19 +29,21 @@ const SetPanel = ({ s, index }: { s: ShardSet; index: number }) => {
           </span>
           <b className="shard-save">saves ~{approx(saving(s))} per run if balanced</b>
         </p>
-        <div className="shard-bars" style={{ ['--ideal-frac' as string]: String(s.ideal_s / max) }}>
-          {s.duration_s.map((d, i) => (
-            <div key={s.job_ids[i] ?? i} className="shard-row">
-              <span className="mono muted">shard {i}</span>
-              <span className="shard-track">
-                <span
-                  className={`shard-fill${d > s.ideal_s * SHARD_TARGET ? ' is-hot' : ''}`}
-                  style={{ inlineSize: `${(100 * d) / max}%` }}
-                />
-              </span>
-              <span className="mono">{duration(d)}</span>
-            </div>
-          ))}
+        <div className="shard-scroll">
+          <div className="shard-bars" style={{ ['--ideal-frac' as string]: String(s.ideal_s / max) }}>
+            {s.duration_s.map((d, i) => (
+              <div key={s.job_ids[i] ?? i} className="shard-row">
+                <span className="mono muted">shard {i}</span>
+                <span className="shard-track">
+                  <span
+                    className={`shard-fill${d > s.ideal_s * SHARD_TARGET ? ' is-hot' : ''}`}
+                    style={{ inlineSize: `${(100 * d) / max}%` }}
+                  />
+                </span>
+                <span className="mono">{duration(d)}</span>
+              </div>
+            ))}
+          </div>
         </div>
         <p className="shard-ideal muted">
           Even split: <span className="mono">{duration(s.ideal_s)}</span> per shard

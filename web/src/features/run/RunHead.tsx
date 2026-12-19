@@ -1,22 +1,31 @@
 import { shortSha } from '../../lib/format'
 import type { RunView } from '../../model/types'
-import { Chip, LinkButton, Meter, StatusIcon, statusLook } from '../../ui'
+import { Chip, LinkButton, Meter, StatusIcon, statusLook, Tooltip } from '../../ui'
 import { CopyForAI } from './CopyForAI'
 import { DataSources } from './DataSources'
 import { overallPct } from './derive'
+
+const LONG_TITLE = 110
 
 export const RunHead = ({ view }: { view: RunView }) => {
   const { run, analysis } = view
   const running = run.status !== 'completed'
   const look = statusLook(run.status, run.conclusion)
   const pct = overallPct(view)
+  const title = run.title || run.workflow
 
   return (
     <section className="run-head" aria-label="Run summary">
       <div className="run-id">
         <StatusIcon status={run.status} conclusion={run.conclusion} />
         <div className="run-id-text">
-          <h1 className="run-h1">{run.title || run.workflow}</h1>
+          <Tooltip title={title} placement="below" align="start" disabled={title.length <= LONG_TITLE}>
+            {(bind) => (
+              <h1 {...bind} className="run-h1 clamp-2">
+                {title}
+              </h1>
+            )}
+          </Tooltip>
           <p className="run-sub">
             <span>{run.workflow}</span>
             {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
