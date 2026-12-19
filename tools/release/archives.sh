@@ -19,7 +19,7 @@ stamp=$(git log -1 --format=%ct "v$v")
 export SOURCE_DATE_EPOCH="$stamp"
 export GOENV=off GOWORK=off CGO_ENABLED=0 GOBIN='' GOTOOLCHAIN=local GOFLAGS=-mod=readonly GOPATH=$work/gopath GOMODCACHE=$work/modcache
 commit=$(git rev-parse "v$v^{commit}")
-ldflags="-w -X main.version=v$v -X github.com/versatile-sh/mitoshi/internal/mcp.version=v$v -X github.com/versatile-sh/mitoshi/internal/server.buildVersion=v$v -X github.com/versatile-sh/mitoshi/internal/server.buildCommit=$commit"
+ldflags="-w -X main.version=v$v -X github.com/versatile-sh/mitoshi/internal/mcp.version=v$v -X github.com/versatile-sh/mitoshi/internal/server/governance.buildVersion=v$v -X github.com/versatile-sh/mitoshi/internal/server/governance.buildCommit=$commit"
 host=$(go env GOHOSTOS)_$(go env GOHOSTARCH)
 mkdir -p "$work/src" "$work/stage"
 git archive "v$v" | tar -x -C "$work/src"

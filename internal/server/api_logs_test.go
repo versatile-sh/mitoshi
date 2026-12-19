@@ -9,18 +9,19 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 )
 
 func TestParseLogQuery(t *testing.T) {
 	t.Parallel()
-	got := parseLogQuery(`FAIL level:error -job:"test (2)" step:Install foo:bar "two words"`)
-	want := []logTerm{
-		{value: "fail"},
-		{field: "level", value: "error"},
-		{field: "job", value: "test (2)", negate: true},
-		{field: "step", value: "install"},
-		{value: "foo:bar"},
-		{value: "two words"},
+	got := api.ParseLogQuery(`FAIL level:error -job:"test (2)" step:Install foo:bar "two words"`)
+	want := []api.LogTerm{
+		{Value: "fail"},
+		{Field: "level", Value: "error"},
+		{Field: "job", Value: "test (2)", Negate: true},
+		{Field: "step", Value: "install"},
+		{Value: "foo:bar"},
+		{Value: "two words"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("terms = %+v", got)
@@ -54,7 +55,7 @@ func TestMatchesLog(t *testing.T) {
 		{`step:"run tests"`, true},
 	}
 	for _, c := range cases {
-		if got := matchesLog(l, parseLogQuery(c.q)); got != c.want {
+		if got := api.MatchesLog(l, api.ParseLogQuery(c.q)); got != c.want {
 			t.Errorf("%q = %v, want %v", c.q, got, c.want)
 		}
 	}
@@ -73,7 +74,7 @@ func TestLevelOf(t *testing.T) {
 		"0 errors found":                               model.LevelInfo,
 	}
 	for text, want := range cases {
-		if got := levelOf(text); got != want {
+		if got := api.LevelOf(text); got != want {
 			t.Errorf("%q = %q, want %q", text, got, want)
 		}
 	}
@@ -83,8 +84,8 @@ func TestHistogramBucketsEveryMatch(t *testing.T) {
 	t.Parallel()
 	base := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC).UnixMilli()
 	times := []int64{base, base + 1000, base + 60000}
-	h := histogramOf(times, []bool{false, true, true}, time.Time{}, time.Time{})
-	if len(h) != logHistBuckets {
+	h := api.HistogramOf(times, []bool{false, true, true}, time.Time{}, time.Time{})
+	if len(h) != api.LogHistBuckets {
 		t.Fatalf("buckets = %d", len(h))
 	}
 	var count, errs int
@@ -92,10 +93,10 @@ func TestHistogramBucketsEveryMatch(t *testing.T) {
 		count += b.Count
 		errs += b.Errors
 	}
-	if count != 3 || errs != 2 || h[logHistBuckets-1].Count != 1 {
-		t.Fatalf("count=%d errs=%d last=%d", count, errs, h[logHistBuckets-1].Count)
+	if count != 3 || errs != 2 || h[api.LogHistBuckets-1].Count != 1 {
+		t.Fatalf("count=%d errs=%d last=%d", count, errs, h[api.LogHistBuckets-1].Count)
 	}
-	if got := histogramOf(nil, nil, time.Time{}, time.Time{}); got == nil || len(got) != 0 {
+	if got := api.HistogramOf(nil, nil, time.Time{}, time.Time{}); got == nil || len(got) != 0 {
 		t.Fatalf("empty histogram = %v", got)
 	}
 }

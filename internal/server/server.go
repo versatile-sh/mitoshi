@@ -18,13 +18,18 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/accessapi"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/governance"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/intake"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/web"
 )
@@ -94,7 +99,6 @@ type Server struct {
 	limiter     *httpx.Limiter
 	authLimit   *httpx.Limiter
 	denyLimiter *httpx.Limiter
-	prefLimit   *httpx.Limiter
 	metrics     *obs.Metrics
 	log         *slog.Logger
 	auditW      *auditlog.Writer
@@ -102,11 +106,16 @@ type Server struct {
 	now         func() time.Time
 	cache       *memo.Set
 	settings    *settingsCtl
+	settingsH   *settingsapi.Handlers
+	intakeH     *intake.Handlers
 	mcpClients  *mcpRegistry
 	mcpSessions *mcpSessions
 	chatOnce    sync.Once
 	chatLimit   *httpx.Limiter
 	guard       *guard.Guard
+	accessH     *accessapi.Handlers
+	govH        *governance.Handlers
+	api         *api.Handlers
 	draining    atomic.Bool
 
 	discoverScope allowlist
@@ -146,7 +155,6 @@ func New(deps Deps, opt Options) *Server {
 		limiter:     httpx.NewLimiter(10, 20, deps.Now),
 		authLimit:   httpx.NewLimiter(authRate, authBurst, deps.Now),
 		denyLimiter: httpx.NewLimiter(denyAuditRate, denyAuditBurst, deps.Now),
-		prefLimit:   httpx.NewLimiter(preferencesRate, preferencesBurst, deps.Now),
 		metrics:     obs.NewMetrics(),
 		log:         deps.Logger,
 		now:         deps.Now,
@@ -156,12 +164,21 @@ func New(deps Deps, opt Options) *Server {
 	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: s.denyLimiter, TrustedProxies: opt.TrustedProxies}
 	s.authH = &auth.Handlers{Auth: opt.Auth, Audit: s.auditW, Log: s.log, Limiter: s.limiter, TrustedProxies: opt.TrustedProxies}
 	s.guard = guard.New(guard.Config{Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: s.limiter, AuthLimit: s.authLimit, DenyLimit: s.denyLimiter, Log: s.log})
+	s.accessH = accessapi.New(accessapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Policy: opt.Policy, Metrics: s.metrics, Log: s.log})
+	s.govH = governance.New(governance.Config{Guard: s.guard, Sessions: s.authH, Policy: opt.Policy, Store: deps.Store})
 	s.discoverScope = newAllowlist(opt.Repos)
 	s.deliveries, s.mcpSessions = s.stateStores()
-	s.settings = newSettingsCtl(deps.Settings, s.now)
+	s.settingsH = settingsapi.New(settingsapi.Config{G: s.guard, Sessions: s.authH, Auth: opt.Auth, Hooks: deps.Settings, Mode: opt.Mode, Store: deps.Store, LocalStore: deps.LocalStore, Retention: opt.Retention, Repos: s.repos, Cache: s.cache, Metrics: s.metrics, Log: s.log, Now: s.now})
+	s.settings = &settingsCtl{s.settingsH.Ctl}
+	var runs intake.RunVerifier
+	if opt.OIDC != nil {
+		runs = oidcRuns{opt.OIDC}
+	}
+	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: s.limiter, Metrics: s.metrics, Deliveries: s.deliveries, Cache: s.cache, Log: s.log, Now: s.now})
+	s.api = s.newAPI()
 	if deps.Export != nil {
-		deps.Export.SetRates(func() map[string]int { return s.ciRates(context.Background()) })
-		deps.Export.SetInFlight(s.inFlight)
+		deps.Export.SetRates(func() map[string]int { return s.api.CiRates(context.Background()) })
+		deps.Export.SetInFlight(func() []export.InFlight { return s.api.InFlight() })
 	}
 	if opt.Retention != nil {
 		opt.Retention.SetAudit(s.audit)
@@ -217,32 +234,14 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) routes(mux httpx.Router) {
-	mux.HandleFunc("GET /api/config", s.handleConfig)
-	mux.HandleFunc("GET /api/alerting", s.handleAlerting)
-	mux.HandleFunc("GET /api/runs", s.handleRuns)
-	mux.HandleFunc("GET /api/run", s.handleRun)
-	mux.HandleFunc("GET /api/run/samples", s.handleSamples)
-	mux.HandleFunc("GET /api/run/analysis", s.handleAnalysis)
-	mux.HandleFunc("GET /api/run/logs", s.handleLogs)
-	mux.HandleFunc("GET /api/run/diagnosis", s.handleDiagnosis)
-	mux.HandleFunc("GET /api/trends", s.handleTrends)
-	mux.HandleFunc("GET /api/overview", s.handleOverview)
-	mux.HandleFunc("GET /api/setup", s.handleSetup)
-	mux.HandleFunc("GET /api/logs", s.handleLogSearch)
-	mux.HandleFunc("GET /api/findings", s.handleFindings)
-	mux.HandleFunc("GET /api/stats", s.handleStats)
-	mux.HandleFunc("GET /api/tests", s.handleTests)
-	mux.HandleFunc("GET /api/prs", s.handlePRs)
-	mux.HandleFunc("GET /api/pr", s.handlePR)
-	mux.HandleFunc("GET /api/run/graph", s.handleGraph)
-	mux.HandleFunc("GET /api/retention", s.handleRetention)
+	s.api.Mount(mux)
+	mux.HandleFunc("GET /api/retention", s.settingsH.Retention)
 	mux.HandleFunc("GET /api/stream", s.handleStream)
-	mux.HandleFunc("POST /api/webhook", s.handleWebhook)
-	mux.HandleFunc("POST /api/ingest", s.handleIngest)
-	s.registerSettings(mux)
+	s.intakeH.Mount(mux)
+	s.settingsH.Mount(mux)
 	mux.HandleFunc("GET /api/integrations", s.handleIntegrations)
 	mux.HandleFunc("POST /api/mcp/report", s.handleMCPReport)
-	s.registerPreferences(mux)
+	s.settingsH.MountPreferences(mux)
 	s.mountMCP(mux)
 	s.mountAssistant(mux)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
@@ -254,9 +253,9 @@ func (s *Server) routes(mux httpx.Router) {
 		mux.HandleFunc("GET /auth/callback", s.authH.Callback)
 		mux.HandleFunc("GET /auth/callback/{provider}", s.authH.Callback)
 		mux.HandleFunc("POST /auth/logout", s.authH.Logout)
-		s.governanceRoutes(mux)
+		s.govH.Mount(mux)
 		s.mountAI(mux)
-		s.mountAccess(mux)
+		s.accessH.Mount(mux)
 		if s.opt.Auth.HasIDP() {
 			mux.HandleFunc("GET /auth/link", s.authH.Link)
 			mux.HandleFunc("GET /auth/link/callback", s.authH.LinkCallback)

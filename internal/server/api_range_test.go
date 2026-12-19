@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 )
 
 func TestRunsAndTrendsAcceptSpans(t *testing.T) {
@@ -35,7 +36,7 @@ func TestRunsAndTrendsAcceptSpans(t *testing.T) {
 	}
 
 	rec = do(s.Handler(), http.MethodGet, "/api/trends?repo=o/r&since=7d", nil)
-	var points []TrendPoint
+	var points []api.TrendPoint
 	if err := json.Unmarshal(rec.Body.Bytes(), &points); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("trends: %d %v", rec.Code, err)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/export"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 )
 
 var statsBase = time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
@@ -46,7 +47,7 @@ func TestBuildStatsRanksJobsByP95AndFoldsMatrixExpansions(t *testing.T) {
 			statsJob(5, "skipped", "ubuntu-latest", model.ConclusionSkipped, 0, 0, 0),
 		),
 	}
-	rep := buildStats(views, cost.New(nil))
+	rep := api.BuildStats(views, cost.New(nil))
 	if len(rep.Jobs) != 2 {
 		t.Fatalf("jobs = %+v", rep.Jobs)
 	}
@@ -66,7 +67,7 @@ func TestBuildStatsGroupsRunnersByClassAndOS(t *testing.T) {
 		statsJob(2, "b", "ubuntu-latest", model.ConclusionSuccess, 4, 60, 1),
 		statsJob(3, "c", "self-hosted", model.ConclusionSuccess, 1, 900, 15),
 	)}
-	rep := buildStats(views, cost.New(nil))
+	rep := api.BuildStats(views, cost.New(nil))
 	if len(rep.Runners) != 2 {
 		t.Fatalf("runners = %+v", rep.Runners)
 	}
@@ -84,7 +85,7 @@ func TestBuildStatsGroupsRunnersByClassAndOS(t *testing.T) {
 
 func TestBuildStatsOfNothingIsEmptyListsNotNull(t *testing.T) {
 	t.Parallel()
-	out, err := json.Marshal(buildStats(nil, cost.New(nil)))
+	out, err := json.Marshal(api.BuildStats(nil, cost.New(nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,13 +146,13 @@ func TestRefOfPrefersTheStampedClassThenLearnsTheDefaultBranch(t *testing.T) {
 	branches.Set("o/r", "develop")
 	srv := New(Deps{Hub: newFakeHub(), UI: testUI, Branches: branches, Now: time.Now}, Options{Repos: []string{"o/r"}})
 	stamped := model.RunSummary{RefClass: model.RefPR, Branch: "develop", Event: "push"}
-	if got := srv.refOf("o/r", stamped); got != model.RefPR {
+	if got := srv.api.RefOf("o/r", stamped); got != model.RefPR {
 		t.Fatalf("stamped = %q", got)
 	}
-	if got := srv.refOf("o/r", model.RunSummary{Branch: "develop", Event: "push"}); got != model.RefDefault {
+	if got := srv.api.RefOf("o/r", model.RunSummary{Branch: "develop", Event: "push"}); got != model.RefDefault {
 		t.Fatalf("develop = %q", got)
 	}
-	if got := srv.refOf("o/r", model.RunSummary{Branch: "main", Event: "push"}); got != model.RefOther {
+	if got := srv.api.RefOf("o/r", model.RunSummary{Branch: "main", Event: "push"}); got != model.RefOther {
 		t.Fatalf("main while develop is the default = %q", got)
 	}
 }
@@ -213,7 +214,7 @@ func TestInFlightCountsQueuedAndRunningRunsPerRepo(t *testing.T) {
 		{Status: model.StatusQueued}, {Status: model.StatusWaiting}, {Status: model.StatusInProgress}, {Status: model.StatusCompleted},
 	}
 	srv := New(Deps{Hub: hub, UI: testUI, Now: time.Now, Export: nil}, Options{Repos: []string{"o/r", "o/*"}})
-	got := srv.inFlight()
+	got := srv.api.InFlight()
 	if len(got) != 1 || got[0] != (export.InFlight{Repo: "o/r", Queued: 2, Running: 1}) {
 		t.Fatalf("in flight = %+v", got)
 	}
@@ -257,7 +258,7 @@ func TestLearnDefaultBranchesFillsTheBookFromTheSource(t *testing.T) {
 		Hub: newFakeHub(), UI: testUI, Now: time.Now, Branches: branches,
 		PRs: branchSource{branches: map[string]string{"o/r": "develop", "o/p": "trunk"}},
 	}, Options{Repos: []string{"o/r", "o/p", "o/*"}})
-	srv.learnDefaultBranches(context.Background())
+	srv.LearnDefaultBranches(context.Background())
 	if got := branches.Get("o/r"); got != "develop" {
 		t.Fatalf("o/r = %q", got)
 	}

@@ -137,14 +137,14 @@ func TestRepoMetaDoesNotCacheFailures(t *testing.T) {
 	prs := &flakyMeta{}
 	prs.branchErr.Store(true)
 	s := prServer(t, newFakeHub(), prs, Options{}, nil)
-	if got := s.repoMeta(context.Background(), "o/r"); got.DefaultBranch != "" {
+	if got := s.api.RepoMeta(context.Background(), "o/r"); got.DefaultBranch != "" {
 		t.Fatalf("branch = %q", got.DefaultBranch)
 	}
 	prs.branchErr.Store(false)
-	if got := s.repoMeta(context.Background(), "o/r"); got.DefaultBranch != "main" {
+	if got := s.api.RepoMeta(context.Background(), "o/r"); got.DefaultBranch != "main" {
 		t.Fatalf("branch after recovery = %q", got.DefaultBranch)
 	}
-	s.repoMeta(context.Background(), "o/r")
+	s.api.RepoMeta(context.Background(), "o/r")
 	if prs.calls.Load() != 2 {
 		t.Errorf("calls = %d, want 2 (failure retried, success cached)", prs.calls.Load())
 	}

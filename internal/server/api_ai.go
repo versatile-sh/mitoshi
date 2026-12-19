@@ -134,11 +134,11 @@ func (s *Server) handleAIPut(w http.ResponseWriter, r *http.Request) {
 	}
 	next := body.Setting.Normalized()
 	if errs := next.Validate(op); len(errs) > 0 {
-		res := applyResult{detail: "the AI setting is not valid"}
+		var fes []httpx.FieldError
 		for _, e := range errs {
-			res.errs = append(res.errs, httpx.FieldError{Field: e.Field, Message: e.Message})
+			fes = append(fes, httpx.FieldError{Field: e.Field, Message: e.Message})
 		}
-		httpx.WriteValidation(w, r, res.detail, res.errs)
+		httpx.WriteValidation(w, r, "the AI setting is not valid", fes)
 		return
 	}
 	ctx := withActor(context.WithoutCancel(r.Context()), actor)

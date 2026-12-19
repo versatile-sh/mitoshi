@@ -8,16 +8,17 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/ai/retrieval"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/api"
 )
 
 const retrievalSource = "retrieval"
 
 func (b *mcpBackend) retrievalReady(query string) bool {
-	if b.tenant == "" || b.s.opt.AI.Retrieval == nil || b.s.indexedLogs() == nil || strings.TrimSpace(query) == "" {
+	if b.tenant == "" || b.s.opt.AI.Retrieval == nil || b.s.api.IndexedLogs() == nil || strings.TrimSpace(query) == "" {
 		return false
 	}
-	for _, t := range parseLogQuery(query) {
-		if t.field != "" || t.negate {
+	for _, t := range api.ParseLogQuery(query) {
+		if t.Field != "" || t.Negate {
 			return false
 		}
 	}
@@ -35,8 +36,8 @@ func (b *mcpBackend) readableRepos(repo string) ([]string, error) {
 		return []string{repo}, nil
 	}
 	var repos []string
-	for _, r := range b.s.configReposIn(b.tenant) {
-		if b.s.canDo(b.r, r, ActionReadRuns, ActionExport) {
+	for _, r := range b.s.api.ConfigReposIn(b.tenant) {
+		if b.s.api.CanDo(b.r, r, ActionReadRuns, ActionExport) {
 			repos = append(repos, r)
 		}
 	}
@@ -49,7 +50,7 @@ func (b *mcpBackend) window(since, until string) (time.Time, time.Time, error) {
 		if v == "" {
 			return time.Time{}, nil
 		}
-		if d, rel := relativeSpan(v); rel {
+		if d, rel := api.RelativeSpan(v); rel {
 			return now.Add(-d), nil
 		}
 		t, err := time.Parse(time.RFC3339, v)

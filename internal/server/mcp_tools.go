@@ -104,7 +104,7 @@ func (b *mcpBackend) RunDiagnosis(_ context.Context, runURL string) (model.RunRe
 		q.Set("attempt", strconv.Itoa(attempt))
 	}
 	var d model.Diagnosis
-	if err := b.dispatch(b.s.handleDiagnosis, "/api/run/diagnosis", q, &d); err != nil {
+	if err := b.dispatch(b.s.api.Diagnosis, "/api/run/diagnosis", q, &d); err != nil {
 		return model.RunRef{}, model.Diagnosis{}, err
 	}
 	return model.RunRef{Provider: "github", Repo: repo, ID: id, Attempt: attempt}, d, nil
@@ -120,7 +120,7 @@ func (b *mcpBackend) Insights(_ context.Context, repo, since, until string) (mod
 	}
 	windowQuery(q, since, until)
 	var rep model.FindingsReport
-	if err := b.dispatch(b.s.handleFindings, "/api/findings", q, &rep); err != nil {
+	if err := b.dispatch(b.s.api.Findings, "/api/findings", q, &rep); err != nil {
 		return model.FindingsReport{}, err
 	}
 	if repo == "" {
@@ -143,7 +143,7 @@ func (b *mcpBackend) Trend(_ context.Context, repo, workflow string, limit int, 
 	}
 	windowQuery(q, since, until)
 	var points []model.TrendPoint
-	if err := b.dispatch(b.s.handleTrends, "/api/trends", q, &points); err != nil {
+	if err := b.dispatch(b.s.api.Trends, "/api/trends", q, &points); err != nil {
 		return nil, err
 	}
 	return points, nil
@@ -163,7 +163,7 @@ func (b *mcpBackend) SearchLogs(ctx context.Context, repo, query string, limit i
 	q.Set("query", query)
 	windowQuery(q, since, until)
 	var res model.LogSearch
-	if err := b.dispatch(b.s.handleLogSearch, "/api/logs", q, &res); err != nil {
+	if err := b.dispatch(b.s.api.LogSearch, "/api/logs", q, &res); err != nil {
 		return model.LogSearch{}, err
 	}
 	if repo != "" {
@@ -184,7 +184,7 @@ func (b *mcpBackend) PullRequest(_ context.Context, repo string, number int) (mo
 	}
 	q := url.Values{"repo": {repo}, "number": {strconv.Itoa(number)}}
 	var d model.PRDetail
-	if err := b.dispatch(b.s.handlePR, "/api/pr", q, &d); err != nil {
+	if err := b.dispatch(b.s.api.PR, "/api/pr", q, &d); err != nil {
 		return model.PRDetail{}, err
 	}
 	return d, nil
