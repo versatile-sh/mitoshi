@@ -176,7 +176,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/flaky`, `/api/flaky/history`, `/api/flaky/quarantine` | session, linked | `read_runs` | each repository is filtered by the same checks | decisions |
 | `PUT` and `DELETE /api/flaky/quarantine` | session, linked, same-origin, JSON | `read_runs` and `admin_settings` on the repository | one repository | yes, `flaky.quarantine` and `flaky.unquarantine` with the suite and test; fails when the audit row cannot be written |
 | `GET /api/alerting`, `/api/setup`, `/api/retention` | session | none | none | no |
-| `GET /api/settings`, `/api/integrations` | session, linked | `admin_settings` | none | decisions |
+| `GET /api/settings`, `/api/integrations`, `/api/integrations/webhooks` | session, linked | `admin_settings` | none | decisions |
 | `PATCH /api/settings`, `POST /api/settings/ingest-token/rotate`, `POST /api/settings/cache/clear` | session, linked, same-origin, JSON | `admin_settings` | none | yes, with digests |
 | `GET /api/admin/ai` | session, linked | `admin_ai` | one tenant (`?tenant=`, implied when only one is allowed) | decisions |
 | `PUT /api/admin/ai` | session, linked, same-origin, JSON | `admin_ai` | one tenant | yes, `ai.settings.update` with digests; fails when the audit row cannot be written |
@@ -190,6 +190,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/admin/access`, `/api/admin/access/resolve` | session | `admin_access` | none | decisions, resolve is audited |
 | `PUT /api/admin/access/bindings`, `POST /api/admin/access/revoke` | session, same-origin | `admin_access` | none | yes, with digests |
 | `POST /api/ingest` | ingest bearer token, or the job's Actions OIDC token | none | the repository must be allowlisted; with OIDC it must equal the token's repository, run and attempt | denials |
+| `POST /api/integrations/webhooks/setup`, `/verify` | session, linked, JSON, allowed origin | `admin_settings` | `repos` allowlist (`owner/name` or an allowed owner) | decisions, `webhook.setup`, `webhook.setup.done`, `webhook.setup.failed`, `webhook.verify` |
 | `POST /api/webhook` | HMAC-SHA256 signature | none | allowlisted repositories only | denials |
 | `POST /api/mcp/report` | ingest bearer token | none | none | denials |
 | `DELETE /scim/v2/Users/{id}` | SCIM bearer token | none | none | yes |
