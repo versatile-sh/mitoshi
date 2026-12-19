@@ -63,8 +63,10 @@ const FleetBar = ({ keys }: BarProps) => {
 }
 
 const RepoBar = ({ keys, repo, disabled }: BarProps & { repo: string }) => {
-  const { data } = useRunsQuery({ repo }, { skip: disabled === true })
-  return <Chips keys={keys} disabled={disabled === true} options={optionsOf([repo], facets(data ?? []))} />
+  const { currentData } = useRunsQuery({ repo }, { skip: disabled === true })
+  return (
+    <Chips keys={keys} disabled={disabled === true} options={optionsOf([repo], facets(currentData ?? []))} />
+  )
 }
 
 /** Variable chips; with a repository the options come from that repository only, and `disabled` makes the chips inert and stops their query. */

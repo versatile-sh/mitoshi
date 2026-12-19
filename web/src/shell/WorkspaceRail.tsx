@@ -86,6 +86,7 @@ export const WorkspaceRail = () => {
           const active = s.key === current
           return (
             <button
+              key={s.key}
               type="button"
               data-stop=""
               className={active ? 'rail-btn is-active' : 'rail-btn'}

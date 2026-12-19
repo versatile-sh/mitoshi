@@ -10,6 +10,9 @@ type TransitionDocument = Document & {
 
 const MARK = 'data-vt'
 
+let latest = 0
+let crossfading = 0
+
 const pageOf = (r: Route): string => {
   switch (r.name) {
     case 'run':
@@ -31,19 +34,37 @@ const commit = (to: string): void => {
   })
 }
 
-/** Goes to a hash route: a cross-fade of the content region when the page changes, a plain change otherwise. */
+const markCrossfade = (): void => {
+  crossfading += 1
+  document.documentElement.setAttribute(MARK, '')
+}
+
+const releaseCrossfade = (): void => {
+  crossfading = Math.max(0, crossfading - 1)
+  if (crossfading === 0) document.documentElement.removeAttribute(MARK)
+}
+
+/** Goes to a hash route, cross-fading the content region when the page changes.
+ * The page code loads first, so the swap mounts the page and never a placeholder. */
 export const go = (to: string): void => {
   if (to === location.hash) return
+  latest += 1
+  const turn = latest
+  const current = (): boolean => turn === latest
   const doc: TransitionDocument = document
   const next = parseRoute(to, '')
-  const same = pageOf(parseRoute(location.hash, '')) === pageOf(next)
-  if (!doc.startViewTransition || same || prefersReducedMotion()) {
+  if (pageOf(parseRoute(location.hash, '')) === pageOf(next)) {
     location.hash = to
     return
   }
-  const root = document.documentElement
-  root.setAttribute(MARK, '')
-  const clear = () => root.removeAttribute(MARK)
+  if (!doc.startViewTransition || prefersReducedMotion()) {
+    const land = (): void => {
+      if (current()) location.hash = to
+    }
+    void preload(next).then(land, land)
+    return
+  }
+  markCrossfade()
   const transition = doc.startViewTransition(async () => {
     try {
       await preload(next)
@@ -52,7 +73,7 @@ export const go = (to: string): void => {
       location.reload()
       return
     }
-    commit(to)
+    if (current()) commit(to)
   })
-  void transition.finished.then(clear, clear)
+  void transition.finished.then(releaseCrossfade, releaseCrossfade)
 }

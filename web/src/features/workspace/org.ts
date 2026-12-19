@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { useConfig } from '../../app/config'
-import { useAppDispatch, useAppSelector } from '../../app/hooks'
+import { useAppDispatch, useAppSelector, useCurrentRoute } from '../../app/hooks'
 import { go } from '../../app/navigate'
-import { href, repoOf, useRoute } from '../../app/route'
+import { href, repoOf } from '../../app/route'
 import { setRepo } from '../../app/uiSlice'
 import { setOrg } from '../../app/workspaceSlice'
 import {
@@ -22,7 +22,7 @@ import { useFleetReposQuery } from './api'
 /** Every repository the signed-in person can see, across organizations. */
 export const useAllRepos = (): string[] => {
   const config = useConfig()
-  const { data } = useFleetReposQuery()
+  const { data } = useFleetReposQuery(undefined, { selectFromResult: (result) => ({ data: result.data }) })
   return useMemo(() => [...new Set([...config.repos, ...(data ?? [])])].toSorted(), [config.repos, data])
 }
 
@@ -33,9 +33,8 @@ export const useOrgs = (): string[] => {
 
 /** The organization the portal is working in: the open repository's, the Local page's, or the one chosen last. */
 export const useActiveOrg = (): string => {
-  const remembered = useAppSelector((s) => s.ui.repo)
   const saved = useAppSelector((s) => s.workspace.prefs.org)
-  const route = useRoute(remembered)
+  const route = useCurrentRoute()
   const orgs = useOrgs()
   if (route.name === 'local' && orgs.some((o) => o.toLowerCase() === LOCAL_ORG)) return LOCAL_ORG
   return resolveOrg(orgs, repoOf(route) ?? '', saved)
@@ -67,8 +66,7 @@ export const useLensRepos = (): string[] => {
 export const useSwitchOrg = (): ((org: string) => void) => {
   const dispatch = useAppDispatch()
   const all = useAllRepos()
-  const remembered = useAppSelector((s) => s.ui.repo)
-  const route = useRoute(remembered)
+  const route = useCurrentRoute()
   return (org) => {
     dispatch(setOrg(org))
     dispatch(setRepo(firstRepoOf(all, org)))

@@ -67,8 +67,9 @@ html[data-vt] .shell-content {
   view-transition-name: content;
 }
 html[data-vt] .shell-content > .page,
-html[data-vt] .shell-content > main {
-  animation: none;
+html[data-vt] .shell-content > main,
+html[data-vt] [role='tabpanel'] {
+  animation-duration: 0s;
 }
 ::view-transition-group(content) {
   animation-duration: 0s;

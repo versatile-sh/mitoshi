@@ -2,7 +2,7 @@ import { useTrendsQuery } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { inTimeRange, timeQuery, useTimeRange } from '../../app/range'
 import { duration } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { RunSummary, TrendPoint } from '../../model/types'
 import { Cell, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { NoHistory } from '../onboarding/empty'
@@ -13,7 +13,7 @@ const H = 120
 export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] }) => {
   const time = useTimeRange()
   const { mode } = useConfig()
-  const now = useNow()
+  const now = useNow(RELATIVE_TICK_MS)
   const { data, isLoading, isError, error, refetch } = useTrendsQuery(
     { repo, ...timeQuery(time) },
     { skip: !repo },

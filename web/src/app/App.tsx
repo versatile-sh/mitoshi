@@ -6,7 +6,7 @@ import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
-import { useAppSelector } from './hooks'
+import { useCurrentRoute } from './hooks'
 import {
   AccessPage,
   AlertingPage,
@@ -22,21 +22,22 @@ import {
   RunPage,
   SettingsPage,
 } from './pages'
-import { parseRoute, useHash, type Route } from './route'
+import { pageKey, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
 
-const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
+/** The page a route opens; only an entity page carries a key, so a switch of repository keeps the scope mounted. */
+export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
   switch (route.name) {
     case 'overview':
       return <OverviewPage />
     case 'repos':
       return <ReposPage />
     case 'repo':
-      return <RepoScope key={route.repo} repo={route.repo} tab={route.tab} />
+      return <RepoScope repo={route.repo} tab={route.tab} />
     case 'run':
-      return <RunPage key={`${route.repo}/${route.id}/${route.attempt}`} route={route} mode={mode} />
+      return <RunPage key={pageKey(route)} route={route} mode={mode} />
     case 'pr':
-      return <PrPage key={`${route.repo}/${route.number}`} route={route} />
+      return <PrPage key={pageKey(route)} route={route} />
     case 'local':
       return <LocalPage />
     case 'alerting':
@@ -64,8 +65,7 @@ const crash = ({ error, reset }: { error: unknown; reset: () => void }) => (
 
 export const App = ({ config }: { config: AppConfig }) => {
   const hash = useHash()
-  const fallback = useAppSelector((s) => s.ui.repo)
-  const route = parseRoute(hash, fallback)
+  const route = useCurrentRoute()
   if (route.name === 'login' || loginRequired(config))
     return (
       <ConfigProvider value={config}>
