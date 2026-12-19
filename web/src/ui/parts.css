@@ -403,7 +403,11 @@
   margin: 0;
 }
 .dt-wrap.is-sticky {
+  margin-block-start: 0;
   overflow: visible;
+}
+.cell-body:has(> .dt-wrap.is-sticky:first-child) {
+  padding-block-start: 0;
 }
 .dt-wrap.is-stack {
   container: dt / inline-size;
@@ -559,9 +563,6 @@
   }
   .dt.is-stack .col-main {
     flex: 1 1 100%;
-  }
-  .dt.is-stack .col-end {
-    margin-inline-start: auto;
   }
   .dt.is-stack .col-aux,
   .dt.is-stack .is-none {
