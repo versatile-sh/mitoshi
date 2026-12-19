@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/components/icons';
 import { Link } from '@/components/site-link';
 import { ProductShot } from '@/components/product-shot';
 import { CopyCommand, Screen, Segmented, StateIcon } from '@/components/ui';

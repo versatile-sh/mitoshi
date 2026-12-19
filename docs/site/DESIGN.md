@@ -71,7 +71,7 @@ Every color, size, radius, space, text size and duration is a token declared in 
 | Text | `--text-micro`, `--text-meta`, `--text-label`, `--text-body`, `--text-lead`, `--text-h3`, `--text-h2`, `--text-h1`, `--text-hero` |
 | Space | `--space-1` to `--space-9`, `--frame`, `--gutter` |
 | Controls | `--control` (button, field), `--control-sm` (small button, segmented option) |
-| Boxes | `--bar-h`, `--lane-h`, `--lane-label`, `--lane-state`, `--icon`, `--chart-h`, `--chart-label`, `--chart-value`, `--pane-h`, `--diagram-min`, `--prompt-h`, `--tour-side` |
+| Boxes | `--bar-h`, `--lane-h`, `--lane-label`, `--lane-state`, `--icon`, `--icon-card`, `--chart-h`, `--chart-label`, `--chart-value`, `--pane-h`, `--diagram-min`, `--prompt-h`, `--tour-side` |
 | Motion | `--duration-fast`, `--duration-settle`, `--duration-slow`, `--duration-stripes`, `--duration-pulse`, `--duration-spin`, `--duration-travel`, `--ease-settle`, `--ease-glide` |
 
 ### Radius relations
@@ -93,6 +93,7 @@ One primitive per pattern.
 | One choice among a few | `Segmented` in `app/components/ui.tsx`: tabs when it controls panels, a radio group when it only sets a value |
 | A command with a copy button | `CopyCommand`; the same `useCopy` hook backs every copy button. The shell glyph is `.command-prompt`, a plain muted `$`; the icon and the label of the copy button sit on one row |
 | An illustrative product screen | `Screen`: a bar with the title and the `Sample data` label, then the content |
+| An icon | `app/components/icons.tsx`: the `icon` factory and the control glyphs (arrows, check, copy, caret, menu, search, close, sun, moon). `app/components/marks.tsx`: the marks of cards, tabs and sidebar entries. Both are Phosphor Icons (MIT, regular weight, 256 unit grid) copied as paths, inline, decorative and `aria-hidden`, so no icon font, no request and no layout shift. One weight across the site, `currentColor`, sized by `--icon-card` (1.25 em of the title it sits on) or `--icon-inline`. A card puts its mark first in `.card-title`, on the first line of the title (`.card-icon`, accent), never above it |
 | A state | `StateIcon`: filled green disc with a check (passed), half-filled blue ring that turns (running), red square with a cross (failed), dashed ring (queued), always with a text label |
 | A landing section head | `SectionHead`: one headline, one paragraph |
 
@@ -107,7 +108,7 @@ Persuade mode: one claim per section, proven by a screen the visitor can operate
 5. Add the sampler: the real diff of a workflow, and the step table before and after.
 6. Local or team: one toggle that can be linked by hash, with the four deploy methods and their prerequisites.
 7. Who can read a private run: two sample people, one allowed and one denied, and the four controls behind the answer.
-8. Enterprise: six text groups (identity and access, audit and evidence, data and retention, supply chain, hardening, AI under the same rules) in a ruled grid, each ending in a link to the document that specifies it, then one note on what is not claimed. It reuses `SectionHead`, `button` and the sunken section. No icons, no cards.
+8. Enterprise: six text groups (identity and access, audit and evidence, data and retention, supply chain, hardening, AI under the same rules) in a ruled grid, each ending in a link to the document that specifies it, then one note on what is not claimed. It reuses `SectionHead`, `button` and the sunken section. Each group title carries its mark, a ruled grid and no cards.
 9. The agent: the full setup prompt with one copy button, the skill line, the MCP line, what to check afterwards.
 10. A comparison of the two setups, as a table.
 11. FAQ: native disclosures, each linkable.
@@ -149,4 +150,8 @@ The landing page states what is verifiable and labels estimates. It does not sta
 
 ## What the page does not do
 
-No eyebrow above a headline, no section numbers, no gradient text, no row of same-size icon cards, no hero metric template, no colored side stripe, no decorative motion, no stock imagery, no testimonials or logos. No second brand colour: status colours state how a run went and are never used for decoration.
+No eyebrow above a headline, no section numbers, no gradient text, no icon above a title or inside a coloured tile, no icon that does not mean something about its card, no hero metric template, no colored side stripe, no decorative motion, no stock imagery, no testimonials or logos. No second brand colour: status colours state how a run went and are never used for decoration.
+
+## Credits
+
+Icons are Phosphor Icons, copyright Phosphor Icons, MIT licence (https://github.com/phosphor-icons/core). Only the regular-weight paths the site uses are copied into `app/components/icons.tsx` and `app/components/marks.tsx`.

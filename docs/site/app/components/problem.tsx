@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { CaretDown } from '@/components/icons';
 import { ProductShot } from '@/components/product-shot';
 import { Screen, SectionHead, StateIcon } from '@/components/ui';
 import { problem } from '@/lib/copy';
@@ -44,7 +44,7 @@ export function Problem() {
                       <span className="check-time">{clock(c.seconds)} so far</span>
                       <span className="check-action">
                         {open ? 'Close' : 'Open Tests'}
-                        <ChevronDown aria-hidden="true" className="chevron" data-open={open || undefined} />
+                        <CaretDown aria-hidden="true" className="chevron" data-open={open || undefined} />
                       </span>
                     </button>
                   </li>

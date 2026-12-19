@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/components/icons';
+import { BellRinging, Bug, ChartLine, FlowArrow, Lightbulb, Terminal, type Icon } from '@/components/marks';
 import { Link } from '@/components/site-link';
 import { ProductShot } from '@/components/product-shot';
 import { Segmented, SectionHead } from '@/components/ui';
@@ -7,6 +8,8 @@ import { button } from '@/lib/skin';
 import { gallery } from '@/lib/shots';
 import type { ShotId } from '@/lib/shot-files';
 import { docRoutes } from '../../src/nav';
+
+const marks: Record<(typeof gallery.stops)[number]['id'], Icon> = { insights: Lightbulb, pipeline: FlowArrow, failures: Bug, trends: ChartLine, logs: Terminal, alerting: BellRinging };
 
 const options = gallery.stops.map((stop) => ({ value: stop.id, label: stop.label }));
 
@@ -22,10 +25,14 @@ export function Gallery() {
           <div className="gallery-stage">
             {gallery.stops.map((stop) => {
               const on = stop.id === current;
+              const Mark = marks[stop.id];
               return (
                 <div key={stop.id} id={`gallery-panel-${stop.id}`} role="tabpanel" aria-labelledby={`gallery-tab-${stop.id}`} className="gallery-panel" data-active={on || undefined} inert={!on} aria-hidden={!on}>
                   <div className="gallery-copy">
-                    <h3>{stop.question}</h3>
+                    <h3 className="card-title">
+                      <Mark className="card-icon" />
+                      {stop.question}
+                    </h3>
                     <p>{stop.text}</p>
                     <Link className={button({ variant: 'quiet', size: 'sm' })} to={docRoutes[stop.link.to]}>
                       {stop.link.label}

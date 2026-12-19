@@ -1,4 +1,5 @@
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight } from '@/components/icons';
+import { Database, IdentificationBadge, ListMagnifyingGlass, Package, ShieldCheck, Sparkle, type Icon } from '@/components/marks';
 import { Link } from '@/components/site-link';
 import { ProductShot } from '@/components/product-shot';
 import { SectionHead } from '@/components/ui';
@@ -6,6 +7,8 @@ import { shotCopy } from '@/lib/shots';
 import { button } from '@/lib/skin';
 import { enterprise } from '@/lib/copy';
 import { docRoutes } from '../../src/nav';
+
+const marks: Record<(typeof enterprise.groups)[number]['to'], Icon> = { authModel: IdentificationBadge, governance: ListMagnifyingGlass, securityModel: Database, verify: Package, security: ShieldCheck, assistant: Sparkle };
 
 /** The controls a security reviewer checks, in six plain groups, each linked to the document that specifies it, and what is not claimed. */
 export function Enterprise() {
@@ -34,20 +37,26 @@ export function Enterprise() {
           </div>
         </div>
         <div className="enterprise-groups">
-          {enterprise.groups.map((group) => (
-            <section key={group.title} className="enterprise-group" aria-labelledby={`enterprise-${group.to}`}>
-              <h3 id={`enterprise-${group.to}`}>{group.title}</h3>
-              <ul>
-                {group.items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-              <Link className="enterprise-link" to={docRoutes[group.to]}>
-                {group.link}
-                <ArrowRight aria-hidden="true" />
-              </Link>
-            </section>
-          ))}
+          {enterprise.groups.map((group) => {
+            const Mark = marks[group.to];
+            return (
+              <section key={group.title} className="enterprise-group" aria-labelledby={`enterprise-${group.to}`}>
+                <h3 id={`enterprise-${group.to}`} className="card-title">
+                  <Mark className="card-icon" />
+                  {group.title}
+                </h3>
+                <ul>
+                  {group.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+                <Link className="enterprise-link" to={docRoutes[group.to]}>
+                  {group.link}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </section>
+            );
+          })}
         </div>
         <p className="enterprise-honest">{enterprise.honest}</p>
       </div>

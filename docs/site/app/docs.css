@@ -31,15 +31,15 @@
   font: 700 var(--text-h3) / 1.2 var(--font-serif);
   letter-spacing: var(--tracking-snug);
 }
-.start-card-title svg {
+.start-card-title > svg {
   width: var(--icon-glyph);
   height: var(--icon-glyph);
   flex: none;
   color: var(--accent);
   transition: transform var(--duration-fast) var(--ease-settle);
 }
-.start-card:hover svg,
-.start-card:focus-visible svg {
+.start-card:hover .start-card-title > svg,
+.start-card:focus-visible .start-card-title > svg {
   transform: translateX(var(--space-1));
 }
 .start-card-text {

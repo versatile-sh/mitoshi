@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { AppWindow, Cpu, Database, HardDrives, Laptop, type Icon } from '@/components/marks';
 import { ProductShot } from '@/components/product-shot';
 import { SectionHead } from '@/components/ui';
 import { how } from '@/lib/copy';
@@ -12,6 +13,8 @@ const lit: Record<Node, string[]> = {
   portal: ['server', 'db', 'store', 'view', 'portal'],
   agent: ['github', 'local', 'agent', 'ask', 'client'],
 };
+
+const marks: Record<Node, Icon> = { runner: Cpu, server: HardDrives, store: Database, portal: AppWindow, agent: Laptop };
 
 /** The data path as one diagram and a step list: select a step to light its nodes, and the last step reveals the optional AI client. */
 export function How() {
@@ -124,14 +127,20 @@ export function How() {
             </svg>
           </figure>
           <ol className="how-steps">
-            {how.steps.map((s, i) => (
-              <li key={s.node}>
-                <button type="button" className="how-step" aria-pressed={i === step} onClick={() => setStep(i)}>
-                  <span className="how-step-label">{s.label}</span>
-                  <span className="how-step-text">{s.text}</span>
-                </button>
-              </li>
-            ))}
+            {how.steps.map((s, i) => {
+              const Mark = marks[s.node];
+              return (
+                <li key={s.node}>
+                  <button type="button" className="how-step" aria-pressed={i === step} onClick={() => setStep(i)}>
+                    <span className="how-step-label card-title">
+                      <Mark className="card-icon" />
+                      {s.label}
+                    </span>
+                    <span className="how-step-text">{s.text}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         </div>
         <ProductShot id="runner" sizes="(min-width: 76rem) 1216px, 100vw" className="shot-after" />

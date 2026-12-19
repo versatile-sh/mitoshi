@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy } from '@/components/icons';
 import { button } from '@/lib/skin';
 import { useCopy } from '@/lib/use-copy';
 import { sampleTagText } from '@/lib/sample';

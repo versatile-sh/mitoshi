@@ -1,4 +1,4 @@
-import { Moon, Sun } from 'lucide-react';
+import { Moon, Sun } from '@/components/icons';
 import { useTheme } from 'next-themes';
 
 /** The theme switch: one button that sets the other theme; the icon follows the root class. */

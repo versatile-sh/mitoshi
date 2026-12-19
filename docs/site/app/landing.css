@@ -238,7 +238,9 @@
 .tour-item {
   position: relative;
   flex: none;
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   text-align: left;
   background: transparent;
   border: 0;
@@ -249,6 +251,13 @@
   padding-inline: var(--space-4);
   font: 600 var(--text-label) / 1 var(--font-sans);
   white-space: nowrap;
+}
+.tour-item .card-icon {
+  margin-block: 0;
+  color: currentColor;
+}
+.tour-item[aria-selected='true'] .card-icon {
+  color: var(--accent);
 }
 .tour-item:hover {
   color: var(--ink);
@@ -707,7 +716,7 @@
   align-items: center;
   font-weight: 600;
 }
-.deploy-name svg {
+.deploy-name > svg {
   width: var(--icon-inline);
   height: var(--icon-inline);
   flex: none;

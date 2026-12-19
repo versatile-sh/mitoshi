@@ -1,6 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
-import { Menu, Search, X } from 'lucide-react';
+import { List, MagnifyingGlass, X } from '@/components/icons';
 import { useSearchContext } from 'fumadocs-ui/contexts/search';
 import { Link } from '@/components/site-link';
 import { GitHubMark, Logo } from '@/components/logo';
@@ -54,14 +54,14 @@ export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'
             Read the docs
           </Link>
           <button type="button" className="icon-button" aria-label="Search" onClick={() => setOpenSearch(true)}>
-            <Search aria-hidden="true" />
+            <MagnifyingGlass aria-hidden="true" />
           </button>
           <a className="icon-button" href={repoUrl} aria-label="GitHub" title="GitHub">
             <GitHubMark />
           </a>
           <ThemeToggle />
           <button type="button" className="icon-button site-menu-button" aria-expanded={menu} aria-label={menu ? 'Close the menu' : 'Open the menu'} onClick={() => setMenu((v) => !v)}>
-            {menu ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+            {menu ? <X aria-hidden="true" /> : <List aria-hidden="true" />}
           </button>
         </div>
       </div>
