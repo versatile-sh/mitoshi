@@ -31,7 +31,7 @@ const Roles = ({ roles }: { roles: RoleRow[] }) =>
       action={docsAction('AUTHZ.md', 'Read how roles work', '#policy-file')}
     />
   ) : (
-    <Table>
+    <Table sticky>
       <thead>
         <tr>
           <th scope="col">Role</th>
@@ -106,6 +106,7 @@ const PolicyCells = ({ access }: { access: Access }) =>
         title="Roles"
         info="A role maps identity provider groups and bindings to a fixed set of actions."
         data={access.policy.roles}
+        scroll
       >
         <Roles roles={access.policy.roles} />
       </Cell>
@@ -115,6 +116,7 @@ const PolicyCells = ({ access }: { access: Access }) =>
         info="Any matching deny wins; otherwise the first matching allow decides; otherwise the request is denied."
         meta={`${access.policy.rules.length} rules`}
         data={access.policy.rules}
+        scroll
       >
         <Rules rules={access.policy.rules} />
       </Cell>

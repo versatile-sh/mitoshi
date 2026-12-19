@@ -3,9 +3,20 @@
   color: var(--muted);
   font-size: var(--text-meta);
 }
+.st-panel {
+  --st-card-max: 48rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--gutter-card);
+  min-inline-size: 0;
+}
+.st-panel > .cell {
+  max-inline-size: var(--st-card-max);
+}
 .st-cols {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
   gap: var(--gutter-card);
   align-items: start;
 }
@@ -35,9 +46,6 @@
   font-size: var(--text-meta);
 }
 .st-sources-scroll {
-  max-block-size: min(32rem, 60dvh);
-  overflow: auto;
-  overscroll-behavior: contain;
   padding-inline-end: var(--space-2);
 }
 .st-stack {
@@ -104,7 +112,6 @@
   display: grid;
   grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr);
   gap: var(--gutter-card);
-  align-items: start;
 }
 .st-detectors .st-bar {
   grid-column: 1 / -1;

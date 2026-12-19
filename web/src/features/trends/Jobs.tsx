@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { duration, pct, plural, usd } from '../../lib/format'
 import type { JobStat, RunnerStat, StatsCoverage } from '../../model/types'
-import { Badge, Cell, ErrorState, Meter, Skeleton, Table, Th, useFirstLoad } from '../../ui'
+import { Badge, Cell, ErrorState, Meter, Skeleton, Table, Th, Tip, useFirstLoad } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { NothingInRange } from '../onboarding/empty'
 import { useStats } from './api'
 import { Note } from './parts'
@@ -22,7 +23,7 @@ const coverageLine = (c: StatsCoverage): string => {
 const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
   const top = Math.max(1, ...jobs.map((j) => j.p95_s))
   return (
-    <Table label="Jobs by p95 duration">
+    <Table label="Jobs by p95 duration" sticky>
       <thead>
         <tr>
           <th scope="col">Job</th>
@@ -39,19 +40,18 @@ const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
         {jobs.map((j) => (
           <tr key={`${j.repo}/${j.workflow}/${j.job}`}>
             <td className="trends-name">
-              <span className="dt-name" title={j.job}>
-                {j.job}
-              </span>
-              <span className="trends-sub" title={j.workflow}>
-                {j.workflow}
-              </span>
+              <ClipText className="trends-label">{j.job}</ClipText>
+              <ClipText className="trends-sub">{j.workflow}</ClipText>
             </td>
             <td className="col-num mono">{j.runs}</td>
-            <td
-              className="col-num mono"
-              title={`${j.failed} failed, ${j.cancelled} cancelled of ${plural(j.runs, 'run', 'runs')}`}
-            >
-              {j.runs === 0 ? '–' : pct((100 * j.failed) / j.runs, 0)}
+            <td className="col-num mono">
+              {j.runs === 0 ? (
+                '–'
+              ) : (
+                <Tip tip={`${j.failed} failed, ${j.cancelled} cancelled of ${plural(j.runs, 'run', 'runs')}`}>
+                  {pct((100 * j.failed) / j.runs, 0)}
+                </Tip>
+              )}
             </td>
             <td className="trends-bar-cell">
               <span className="trends-bar">
@@ -71,7 +71,7 @@ const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
 }
 
 const RunnerRows = ({ runners }: { runners: RunnerStat[] }) => (
-  <Table label="Runners by runner time">
+  <Table label="Runners by runner time" sticky>
     <thead>
       <tr>
         <th scope="col">Runner</th>
@@ -87,9 +87,7 @@ const RunnerRows = ({ runners }: { runners: RunnerStat[] }) => (
         <tr key={`${r.runner}/${r.os}`}>
           <td className="trends-name">
             <span className="trends-runner">
-              <span className="dt-name" title={r.runner}>
-                {r.runner}
-              </span>
+              <ClipText className="trends-label">{r.runner}</ClipText>
               <Badge tone="neutral">{r.os}</Badge>
             </span>
           </td>
@@ -137,6 +135,7 @@ export const Jobs = ({ repo }: { repo: string }) => {
     <div className="tr-grid">
       <Cell
         id="trends-jobs"
+        scroll
         title="Slowest jobs"
         span="full"
         info="Jobs ranked by the p95 of their duration across the newest completed runs of the range. The failure rate is failed and timed-out runs over all runs of the job."
@@ -172,6 +171,7 @@ export const Jobs = ({ repo }: { repo: string }) => {
       </Cell>
       <Cell
         id="trends-runners"
+        scroll
         title="Runners"
         span="full"
         info="The runners the jobs ran on: how many jobs, how much runner time, billed minutes (rounded up per job), estimated cost and the median wait for a runner."

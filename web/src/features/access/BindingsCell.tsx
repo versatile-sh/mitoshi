@@ -37,7 +37,7 @@ const BindingsTable = ({ access, draft, onChange }: DraftProps) =>
       action={docsAction('AUTHZ.md', 'Read how bindings work')}
     />
   ) : (
-    <Table>
+    <Table sticky>
       <thead>
         <tr>
           <th scope="col">Provider</th>
@@ -148,6 +148,7 @@ export const BindingsCell = ({ access }: { access: Access }) => {
       meta={`${draft.length} bindings`}
       data={access.bindings}
       span="full"
+      scroll
       actions={
         access.editable ? (
           <>

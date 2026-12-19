@@ -18,6 +18,7 @@ export const UsersCell = ({ users }: { users: UserRow[] }) => {
       meta={`${users.length} people`}
       data={users}
       span="full"
+      scroll
     >
       {users.length === 0 ? (
         <GuidedEmpty
@@ -26,7 +27,7 @@ export const UsersCell = ({ users }: { users: UserRow[] }) => {
           action={docsAction('AUTH.md', 'Read how sign-in works')}
         />
       ) : (
-        <Table>
+        <Table sticky>
           <thead>
             <tr>
               <th scope="col">Person</th>

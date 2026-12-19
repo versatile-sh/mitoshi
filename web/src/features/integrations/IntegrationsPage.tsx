@@ -16,8 +16,10 @@ import {
   tabIds,
   Table,
   Tabs,
+  Tip,
   type TabItem,
 } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { useIntegrationsQuery } from './api'
 import { RunSources } from './Sources'
 import { deliverySummary, type IntegrationsDoc, type McpClient, type Snippet } from './read'
@@ -85,7 +87,7 @@ const Clients = ({ clients }: { clients: McpClient[] }) => {
               {c.version ? <span className="mono muted"> {c.version}</span> : null}
             </td>
             <td className="mono">{c.transport}</td>
-            <td title={c.connectedAt}>{c.connectedAt ? relative(c.connectedAt, now) : '–'}</td>
+            <td>{c.connectedAt ? <Tip tip={c.connectedAt}>{relative(c.connectedAt, now)}</Tip> : '–'}</td>
             <td>
               {c.lastTool ? <span className="mono">{c.lastTool}</span> : <span className="muted">none</span>}
               <span className="muted"> {c.lastTool ? ago(c.lastCallAt, now) : ''}</span>
@@ -216,9 +218,9 @@ const Card = ({ card, onOpen }: { card: IntegrationCard; onOpen: (key: Integrati
     <span className="cell-title ig-card-title">{card.title}</span>
     <span className="ig-card-meta">
       <Badge tone={card.tone}>{card.status}</Badge>
-      <span className="ig-card-line" title={card.line}>
+      <ClipText className="ig-card-line" tabbable={false}>
         {card.line}
-      </span>
+      </ClipText>
     </span>
     <Icon name="chevron-right" className="ig-card-go" />
   </button>

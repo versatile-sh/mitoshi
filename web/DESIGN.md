@@ -48,7 +48,7 @@ Neutral grey is kept for the queue and for the queue series of a trend (`--chart
 
 ## Lists of failures
 
-A list of failures fills the width it is given: cards sit in a grid of `repeat(auto-fill, minmax(min(100%, <min>), 1fr))` and fall to one column on a narrow container, with `--gutter-card` between them and equal-height rows. The runs table keeps its table form on a wide panel and becomes that grid, 18rem a card, once it folds (`.failures-table`, container `dt`); the diagnosis causes use 20rem. The 22rem Diagnosis column is a sidebar and stays one column; it goes to a grid when the page stacks it under the list. On a run, failures of one job form a grid of `repeat(auto-fit, minmax(min(100%, 26rem), 1fr))`, so a lone failure takes the full width.
+A list of failures is a bounded panel of one-line rows (`RunLines`, `src/features/runs/RunLines.tsx`), not a grid of cards. The Failures tab shows the newest 20 in a panel that scrolls inside `--bound-page`, with a sticky head, beside the 22rem Diagnosis column; the two panels of the row share one height. A diagnosis cause is three lines (kind, title and run count; hint; run links), each clipped to one line, and the causes scroll inside their panel. The sidebar stays one column and goes under the list when the page stacks. On a run, failures of one job form a grid of `repeat(auto-fit, minmax(min(100%, 26rem), 1fr))`, so a lone failure takes the full width.
 
 ## Stacked tables
 
@@ -94,3 +94,17 @@ The home is a dashboard: the main facts are read at a glance, so every panel is 
 - Slowest pipelines and Recent failures show six rows each, with `All pipelines` and `All failures` in the panel head (the second opens Pipelines already filtered to Failed). Recent failures drops the status icon (every row is a failure) and the second pipeline action (the title opens the run).
 - The failure-rate chart has a plot of 12.5rem (`--chart-plot` on `.hm-chart`), so its body is as tall as a list body, and no note under it: the panel's `info` carries what it means and what is good. The rate itself is the Failure rate tile above, so the panel head repeats no figure.
 - An age in a narrow column is `Age` (`5m`, `3h`, `2d` in a `time` element, spelled out for a screen reader).
+
+## Repository and fleet panels
+
+Every panel of a repository page and of a fleet page is bounded: it has a head that stays, a body that scrolls inside it, and rows that never wrap. Nothing grows with its data.
+
+- Two tokens in `src/features/bounded.css`: `--bound-page` (`min(48rem, 70dvh)`) caps a panel that browses a whole list, and `--bound-list` (`min(32rem, 60dvh)`) caps a list inside a card. A page opts in with the class `bounded` on its root (`Page className="bounded"`); inside it a `scroll` cell (`.cell-scroll`) is capped by `--bound-page`, its body scrolls and its head stays. A `scroll` cell outside such a page is not capped, so a new page must set the class. A list inside a card takes the class `bound-list`.
+- A table in a bounded panel is `sticky` so its head stays, and sits first in the body so nothing scrolls above it. The sticky head only works when the table is the first child of the cell body (or of `.tr-slot` on Trends, which has its own rule).
+- A preview panel shows a fixed number of rows and links to the page that lists them all (`All pipelines`, `Diagnose`, `Trends`). The repository overview shows seven recent runs and, in Needs attention, three failures and three slowest workflows, so the two panels of the row are about 18rem tall and share the row height. The overview no longer stretches to the viewport (`--fit-body-rows: auto`, `--fit-body-align: start` on `.scope`).
+- One-line rows are a `.ln-table` (`table-layout: fixed`, `--row-height` rows, `--dt-pad` of `--space-2`, figures in `--text-meta`). Optional columns drop by the page container: Duration below 40rem, Findings below 48rem, Workflow below 72rem. Group rows (`.dt-group`) head a section inside one table.
+- Text is clipped with an ellipsis and the full text opens in the kit tooltip: `ClipLink` for a link, `ClipText` (`src/features/fleet/ClipText.tsx`) for plain text; `tabbable={false}` inside a link or a button. The native `title` attribute is not used for text; a plain cell with an explanation uses `Tip`.
+- An insight is a one-line row (severity, detector, title, yield) that opens in place to what happened, the evidence, why it matters and the fix. The first one is open; the rest are closed.
+- Browse pages (repository Pipelines, Pull requests, Repositories, fleet Pipelines and Pull requests, Audit, Access, Alerting) keep their two-line rows (title above its meta) and scroll in a `--bound-page` panel.
+- Two panels in one row share the row height (grid stretch, no `align-items: start`); the shorter one keeps its rows at the top and does not stretch its content.
+- Settings cards sit in a grid of `repeat(auto-fill, minmax(min(26rem, 100%), 1fr))`, so one card is one track, never the full width; a card that sits alone in the panel is at most `--st-card-max` (48rem) wide.

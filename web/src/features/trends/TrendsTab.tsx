@@ -6,6 +6,7 @@ import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Cell, Delta, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
+import { ClipText } from '../fleet/ClipText'
 import { RUN_LIMIT, useRepoRuns } from './api'
 import { FEW_RUNS } from '../../lib/chart/chartKit'
 import { Chart, ChartKey, type Key, type Series } from './charts'
@@ -331,6 +332,7 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
   return (
     <Cell
       id="trends-workflows"
+      scroll
       title="Slowest workflows"
       info="Workflows ranked by the median duration of their finished runs in the range. The move compares the older half of their runs with the newer half."
       meta={plural(stats.length, 'workflow', 'workflows')}
@@ -343,7 +345,7 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
         />
       ) : (
         <>
-          <Table>
+          <Table sticky>
             <thead>
               <tr>
                 <th scope="col">Workflow</th>
@@ -363,9 +365,7 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
               {stats.map((s) => (
                 <tr key={s.workflow}>
                   <td className="trends-name">
-                    <span className="dt-name" title={s.workflow}>
-                      {s.workflow}
-                    </span>
+                    <ClipText className="trends-label">{s.workflow}</ClipText>
                   </td>
                   <td className="col-num mono">{s.runs}</td>
                   <td className="trends-bar-cell">

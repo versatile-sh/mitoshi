@@ -33,7 +33,7 @@ const Rules = ({ rules }: { rules: PolicyRuleView[] }) =>
       action={docsAction('AUTHZ.md', 'Read how rules work', '#policy-file')}
     />
   ) : (
-    <Table>
+    <Table sticky>
       <thead>
         <tr>
           <th scope="col">Order</th>
@@ -215,10 +215,10 @@ export const PolicyPage = () => {
           >
             <DryRun />
           </Cell>
-          <Cell id="policy-rules" title="Rules" meta={`${data.rules.length}`} data={data.rules}>
+          <Cell id="policy-rules" scroll title="Rules" meta={`${data.rules.length}`} data={data.rules}>
             <Rules rules={data.rules} />
           </Cell>
-          <Cell id="policy-roles" title="Roles" data={data.roles}>
+          <Cell id="policy-roles" scroll title="Roles" data={data.roles}>
             <Roles policy={data} />
           </Cell>
         </>

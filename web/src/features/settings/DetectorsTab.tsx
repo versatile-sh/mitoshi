@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Badge, Button, Cell, Field, Input, Switch } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { Feedback } from './Feedback'
 import {
   detectorPatch,
@@ -127,9 +128,9 @@ export const DetectorsTab = ({ doc }: { doc: SettingsDoc }) => {
                 aria-pressed={d.id === current?.id}
               >
                 <span className="mono st-did">{d.id}</span>
-                <span className="st-dname" title={d.name}>
+                <ClipText className="st-dname" tabbable={false}>
                   {d.name}
-                </span>
+                </ClipText>
                 {customCount(d) > 0 || drafts[d.id] ? <Badge tone="accent">edited</Badge> : null}
               </button>
               <Switch

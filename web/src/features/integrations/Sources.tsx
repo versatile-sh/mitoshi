@@ -4,6 +4,7 @@ import { useNow } from '../../lib/now'
 import { Badge, KeyValueList, SearchField } from '../../ui'
 import type { RunSource, SourceState } from './read'
 import { NoFollowedRepos } from '../onboarding/empty'
+import '../bounded.css'
 
 const every = (s: number | null): string => {
   if (s === null) return '—'
@@ -98,7 +99,7 @@ export const RunSourcesPanel = ({ sources }: { sources: RunSource[] }) => {
         <p className="st-hint">No repository matches “{query.trim()}”.</p>
       ) : (
         <div
-          className="st-sources-scroll"
+          className="st-sources-scroll bound-list"
           role="region"
           aria-label="Run data source per repository"
           tabIndex={0}
