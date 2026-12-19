@@ -14,10 +14,27 @@ const stamp = (iso: string): number => {
   return Number.isFinite(t) ? t : 0
 }
 
+const byRecent = (a: PrSummary, b: PrSummary): number => stamp(b.updated_at) - stamp(a.updated_at)
+
 export const selectPrs = (prs: PrSummary[], repo: string, view: PrView): PrSummary[] =>
-  prs
-    .filter((p) => p.repo === repo && matchesView(p.state, view))
-    .toSorted((a, b) => stamp(b.updated_at) - stamp(a.updated_at))
+  prs.filter((p) => p.repo === repo && matchesView(p.state, view)).toSorted(byRecent)
+
+/** The open pull requests of several repositories as one list, most recently updated first. */
+export const mergeOpenPrs = (lists: PrSummary[][]): PrSummary[] =>
+  lists
+    .flat()
+    .filter((p) => matchesView(p.state, 'open'))
+    .toSorted((a, b) => byRecent(a, b) || a.repo.localeCompare(b.repo) || b.number - a.number)
+
+/** The pull requests whose title, repository or author contains every word of the query. */
+export const searchPrs = (prs: PrSummary[], query: string): PrSummary[] => {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return prs
+  return prs.filter((p) => {
+    const hay = `${p.title} ${p.repo} ${p.author} #${p.number}`.toLowerCase()
+    return words.every((w) => hay.includes(w))
+  })
+}
 
 export const viewCounts = (prs: PrSummary[], repo: string): Record<PrView, number> => {
   const counts: Record<PrView, number> = { open: 0, closed: 0, all: 0 }

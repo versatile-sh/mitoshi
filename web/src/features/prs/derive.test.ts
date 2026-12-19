@@ -6,8 +6,10 @@ import {
   groupChecks,
   hasQuietResources,
   jobRank,
+  mergeOpenPrs,
   rollupSummary,
   rollupText,
+  searchPrs,
   selectPrs,
   statCells,
   topFindings,
@@ -77,6 +79,31 @@ describe('selectPrs', () => {
   })
   it('counts each view', () => {
     expect(viewCounts(prs, 'o/r')).toEqual({ open: 2, closed: 2, all: 4 })
+  })
+})
+
+describe('mergeOpenPrs', () => {
+  it('merges the open pull requests of every repository, newest update first', () => {
+    const a = [pr(1, 'open', '2026-12-18T08:00:00Z', 'o/a'), pr(2, 'merged', '2026-12-18T12:00:00Z', 'o/a')]
+    const b = [pr(1, 'open', '2026-12-18T10:00:00Z', 'o/b')]
+    expect(mergeOpenPrs([a, b]).map((p) => `${p.repo}#${p.number}`)).toEqual(['o/b#1', 'o/a#1'])
+  })
+  it('is empty without lists', () => {
+    expect(mergeOpenPrs([])).toEqual([])
+  })
+})
+
+describe('searchPrs', () => {
+  const list = [
+    pr(1, 'open', '2026-12-18T08:00:00Z', 'o/api'),
+    pr(2, 'open', '2026-12-18T09:00:00Z', 'o/web'),
+  ]
+  it('matches the title, repository and author words', () => {
+    expect(searchPrs(list, 'web').map((p) => p.number)).toEqual([2])
+    expect(searchPrs(list, 'DEV pr 1').map((p) => p.number)).toEqual([1])
+  })
+  it('returns the list unchanged for a blank query', () => {
+    expect(searchPrs(list, '  ')).toBe(list)
   })
 })
 

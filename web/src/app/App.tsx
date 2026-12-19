@@ -9,6 +9,7 @@ import { ConfigProvider } from './config'
 import { useCurrentRoute } from './hooks'
 import {
   AlertingPage,
+  FleetPrsPage,
   LocalPage,
   LoginPage,
   PrPage,
@@ -29,6 +30,8 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return <ReposPage />
     case 'repo':
       return <RepoScope repo={route.repo} tab={route.tab} />
+    case 'prs':
+      return route.repo ? <RepoScope repo={route.repo} tab="prs" /> : <FleetPrsPage />
     case 'run':
       return <RunPage key={pageKey(route)} route={route} mode={mode} />
     case 'pr':
