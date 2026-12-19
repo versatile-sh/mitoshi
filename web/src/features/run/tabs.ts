@@ -56,9 +56,15 @@ export const withPane = (r: RunRoute, job: number, pane: JobPane): RunRoute =>
 export const paneOf = (r: RunFocus, job: number | undefined): JobPane =>
   r.pane ?? (job !== undefined && r.job === job && hasFocus(r) ? 'logs' : 'steps')
 
-/** The job whose log the Failures tab shows: the linked job when it failed or the link points inside its log, else the first failed job. */
-export const failureLogJob = (all: readonly JobView[], r: RunFocus): JobView | undefined => {
+/** The job whose log the Failures tab shows: the linked job when it failed, holds a diagnosed failure or the link points inside its log, else the first failed job, else the first job with a diagnosed failure. */
+export const failureLogJob = (
+  all: readonly JobView[],
+  r: RunFocus,
+  diagnosed: readonly number[] = [],
+): JobView | undefined => {
   const linked = r.job === undefined ? undefined : all.find((j) => j.id === r.job)
-  if (linked && (isFailed(linked) || hasFocus(r))) return linked
-  return all.find(isFailed)
+  if (linked && (isFailed(linked) || hasFocus(r) || diagnosed.includes(linked.id))) return linked
+  const failed = all.find(isFailed)
+  if (failed) return failed
+  return diagnosed.map((id) => all.find((j) => j.id === id)).find((j) => j !== undefined)
 }
