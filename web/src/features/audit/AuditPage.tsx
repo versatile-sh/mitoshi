@@ -13,6 +13,7 @@ import {
   Skeleton,
   Table,
   TextField,
+  Tip,
   Toolbar,
 } from '../../ui'
 import { isNotFound } from '../../lib/problem'
@@ -27,6 +28,7 @@ import {
   type AuditFilters,
   type Decision,
 } from './filters'
+import { ClipText } from '../fleet/ClipText'
 import './audit.css'
 import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 
@@ -36,9 +38,9 @@ const ChainBadge = () => {
   const { data, isError } = useAuditChainQuery()
   const look = chainLook(isError ? null : data)
   return (
-    <Badge tone={look.tone} title={look.title}>
-      {look.label}
-    </Badge>
+    <Tip tip={look.title}>
+      <Badge tone={look.tone}>{look.label}</Badge>
+    </Tip>
   )
 }
 
@@ -46,17 +48,17 @@ const Rows = ({ rows }: { rows: AuditEntry[] }) =>
   rows.map((e) => (
     <tr key={`${e.tenant}-${e.seq}`}>
       <td className="mono au-nowrap">{stamp(e.t)}</td>
-      <td className="mono au-cut" title={e.actor}>
-        {e.actor || '–'}
+      <td className="mono au-cut">
+        <ClipText>{e.actor || '–'}</ClipText>
       </td>
       <td>
         <Badge tone={actionTone(e)}>{e.action || 'unknown'}</Badge>
       </td>
-      <td className="mono au-cut" title={e.target}>
-        {e.target || '–'}
+      <td className="mono au-cut">
+        <ClipText>{e.target || '–'}</ClipText>
       </td>
-      <td className="au-detail muted" title={e.detail}>
-        {e.detail ?? '–'}
+      <td className="au-detail muted">
+        <ClipText>{e.detail ?? '–'}</ClipText>
       </td>
     </tr>
   ))
@@ -109,7 +111,7 @@ const OlderPage = ({ filters, cursor }: { filters: AuditFilters; cursor: string 
 }
 
 const AuditTable = ({ filters, rows, next }: { filters: AuditFilters; rows: AuditEntry[]; next: string }) => (
-  <Table>
+  <Table sticky>
     <thead>
       <tr>
         <th scope="col">Time (UTC)</th>
@@ -221,6 +223,8 @@ const Events = ({ filters }: { filters: AuditFilters }) => {
   return (
     <Cell
       id="audit-events"
+      size="flow"
+      reason="The events are the content of this page, which scrolls."
       title="Events"
       info="Every repository read decision, sign-in, link, logout, webhook purge, export and audit read, newest first. Each row links to the one before it by hash."
       meta={data ? `${data.entries.length}${data.more ? '+' : ''}` : undefined}

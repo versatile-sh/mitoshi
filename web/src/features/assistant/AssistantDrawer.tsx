@@ -19,7 +19,7 @@ const Panel = () => {
   const chat = useChat()
   const remembered = useAppSelector((s) => s.ui.repo)
   const repos = useAllRepos()
-  const route = useRoute(remembered)
+  const route = useRoute()
   const candidate = candidateOf(route, remembered)
   const key = candidateKey(candidate)
   const [stored, setStored] = useState<Removal>({ key, ids: [], picked: '' })

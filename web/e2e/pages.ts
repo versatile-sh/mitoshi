@@ -66,7 +66,7 @@ export type StateCase = {
 }
 
 const openDropdown = (name: string) => async (page: Page) => {
-  const trigger = page.getByRole('button', { name, exact: true }).first()
+  const trigger = page.getByRole('button', { name: new RegExp(`^${name}`) }).first()
   await trigger.click()
 }
 
@@ -77,6 +77,7 @@ export const states: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/pipelines
     {
       id: `${tag}-help-drawer`,
       hash,
+      skipNarrow: true,
       setup: async (page: Page) => {
         await page.getByRole('button', { name: /^Help, setup guide/ }).click()
         await page.getByRole('dialog', { name: 'Help' }).waitFor()

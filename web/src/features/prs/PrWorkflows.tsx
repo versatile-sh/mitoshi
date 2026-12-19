@@ -3,6 +3,7 @@ import { href } from '../../app/route'
 import { duration, pct } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
 import { Badge, Button, Meter, RouteLink, StatusIcon } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { Caret } from '../run/Caret'
 import { capPassing, isFailingState, type JobNode, type WorkflowNode } from './derive'
 import { GuidedEmpty } from '../onboarding/empty'
@@ -12,7 +13,9 @@ const PASSING_SHOWN = 6
 const JobBody = ({ job }: { job: JobNode }) => (
   <>
     <StatusIcon status={job.status} conclusion={job.conclusion} />
-    <span className="pr-job-name">{job.name}</span>
+    <ClipText className="pr-job-name" tabbable={false}>
+      {job.name}
+    </ClipText>
     <span className="pr-job-progress">
       {job.progressPct !== null ? (
         <>

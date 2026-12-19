@@ -1,5 +1,7 @@
 .scope {
   --fit-rows: auto auto minmax(min-content, 1fr);
+  --fit-body-rows: auto;
+  --fit-body-align: start;
 }
 .page-head.scope-head {
   display: grid;
@@ -83,7 +85,7 @@
 }
 .scope-overview {
   display: grid;
-  grid-template-rows: auto minmax(min-content, 1fr);
+  grid-template-rows: auto auto;
   gap: var(--gutter-card);
   min-inline-size: 0;
 }
@@ -95,55 +97,5 @@
 @container page (min-width: 56rem) {
   .scope-panels {
     grid-template-columns: minmax(0, 1fr) 22rem;
-    grid-template-rows: minmax(min-content, 1fr);
   }
-}
-.scope-attention {
-  display: grid;
-  gap: var(--space-2);
-}
-.scope-h {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin: var(--space-2) 0 0;
-  font-size: var(--text-label);
-  font-weight: 600;
-}
-.scope-h:first-child {
-  margin-block-start: 0;
-}
-.scope-h :is(a, .route-link) {
-  font-size: var(--text-meta);
-  font-weight: 400;
-}
-.scope-list {
-  display: grid;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.scope-list li {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--space-2);
-  min-block-size: var(--row-height);
-  border-block-end: 1px solid var(--line);
-  font-size: var(--text-label);
-}
-.scope-list li:last-child {
-  border-block-end: 0;
-}
-.scope-list-main {
-  min-inline-size: 0;
-  overflow: hidden;
-  color: inherit;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.scope-list-main:hover {
-  text-decoration: underline;
 }

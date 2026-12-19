@@ -1,8 +1,11 @@
 export { Badge, SeverityBadge, StatusIcon, statusLook, type Tone } from './Badge'
 export { Button, LinkButton } from './Button'
 export { RouteLink } from './RouteLink'
+export { ClipLink, type ClipLinkProps } from './ClipLink'
 export { Card, type CardProps } from './Card'
-export { Cell } from './Cell'
+export { Cell, type CellProps, type PanelSize, type PanelSizing } from './Cell'
+export { type SeeAll } from './PanelHead'
+export { LIST_ROWS, capped } from './capped'
 export { CopyButton, type CopyButtonProps } from './CopyButton'
 export { Combobox, type ComboOption } from './Combobox'
 export { Icon, type IconName } from './Icon'
@@ -22,10 +25,12 @@ export { Switch } from './Switch'
 export {
   SortButton,
   Table,
+  Td,
   Th,
   type SortButtonProps,
   type SortDir,
   type TableProps,
+  type TdProps,
   type ThProps,
 } from './Table'
 export { Toolbar } from './Toolbar'

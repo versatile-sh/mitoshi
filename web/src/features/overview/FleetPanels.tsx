@@ -1,14 +1,13 @@
 import { useMemo } from 'react'
 import { useConfig } from '../../app/config'
-import { timeLabel, useTimeRange } from '../../app/range'
+import { useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
 import { useVariables, matchesRepo } from '../../app/variables'
-import { pct } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Cell, ErrorState, RouteLink, Skeleton, useFirstLoad } from '../../ui'
+import { Cell, ErrorState, RouteLink, Skeleton, Table, Th, useFirstLoad } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { bucketsFor, summarize } from '../trends/derive'
-import { FailureRateChart, Note } from '../trends/parts'
+import { FailureRateChart } from '../trends/parts'
 import { useOverview } from './api'
 import { RepoSummary } from '../repos/RepoSummary'
 import type { RepoCardData } from './types'
@@ -23,16 +22,16 @@ const lastAt = (r: RepoCardData): number => (r.last_run ? Date.parse(r.last_run.
 const busy = (r: RepoCardData): number => r.running + r.queued
 const neverRan = (r: RepoCardData): boolean => !r.last_run && r.sparkline.length === 0
 
-/** Repositories worth a card on the home: worst health first, then the busiest and most recent; repositories that never ran come last. */
+/** Repositories worth a card on the home: worst health first, then the most recent run; repositories that never ran come last. */
 export const homeHealth = (repos: readonly RepoCardData[], limit = HOME_HEALTH_LIMIT): RepoCardData[] =>
   repos
     .toSorted(
       (a, b) =>
         Number(neverRan(a)) - Number(neverRan(b)) ||
         rank[a.health] - rank[b.health] ||
+        lastAt(b) - lastAt(a) ||
         busy(b) - busy(a) ||
         b.failed_24h - a.failed_24h ||
-        lastAt(b) - lastAt(a) ||
         a.repo.localeCompare(b.repo),
     )
     .slice(0, limit)
@@ -50,7 +49,7 @@ export const HealthByRepo = () => {
       body="list"
       stale={isError && data !== undefined}
       title="Health by repository"
-      info="The six repositories that need a look: worst health first, then the busiest and most recent. Repositories that never ran come last. All of them are on the Repositories page."
+      info="The six repositories that need a look: worst health first, then the busiest and most recent. Repositories that never ran come last. All of them are on the Repositories page. Failed counts the last 24 hours; success the last 7 days."
       meta={
         data
           ? all.length > repos.length
@@ -59,7 +58,6 @@ export const HealthByRepo = () => {
           : undefined
       }
       actions={<RouteLink to={href({ name: 'repos' })}>All repositories</RouteLink>}
-      scroll
       data={repos}
     >
       {first ? (
@@ -69,11 +67,39 @@ export const HealthByRepo = () => {
       ) : all.length === 0 ? (
         <NoFollowedRepos />
       ) : (
-        <div className="repo-grid">
-          {repos.map((r) => (
-            <RepoSummary key={r.repo} card={r} layout="card" />
-          ))}
-        </div>
+        <Table className="hm-table" label="Repositories by health">
+          <thead>
+            <tr>
+              <Th>Repository</Th>
+              <Th num className="hm-w-count hm-runs" tip="Runs created in the selected time range">
+                Runs
+              </Th>
+              <Th num className="hm-w-fail" tip="Runs that failed or timed out in the last 24 hours">
+                Failed
+              </Th>
+              <Th num className="hm-w-rate" tip="Share of finished runs that passed in the last 7 days">
+                Success
+              </Th>
+              <Th num className="hm-w-time hm-opt" tip="Median run duration over the last 7 days">
+                p50
+              </Th>
+              <Th
+                className="hm-w-spark hm-opt"
+                tip="One bar per run, oldest to newest. Height is duration, colour is the outcome."
+              >
+                Last 20
+              </Th>
+              <Th num className="hm-w-age" tip="How long ago the latest run started">
+                Last
+              </Th>
+            </tr>
+          </thead>
+          <tbody>
+            {repos.map((r) => (
+              <RepoSummary key={r.repo} card={r} layout="compact" />
+            ))}
+          </tbody>
+        </Table>
       )}
     </Cell>
   )
@@ -94,8 +120,7 @@ export const FleetFailureRate = () => {
       body="chart"
       stale={isError && data !== undefined}
       title="Failure rate"
-      info="Failed and timed-out runs over finished runs of every followed repository, per interval of the selected range. Cancelled runs are left out."
-      meta={`${pct(summary.failureRate, 0)} over ${timeLabel(time).toLowerCase()}`}
+      info="Failed and timed-out runs over finished runs of every followed repository, per interval of the selected range. Cancelled runs are left out. At or near 0% is good: a spike is one bad commit, a steady climb is a flaky pipeline."
       data={frame.buckets.map((b) => ({
         from: new Date(b.start).toISOString(),
         runs: b.runs,
@@ -113,12 +138,8 @@ export const FleetFailureRate = () => {
           why="The rate appears once a run finishes inside the selected time range."
         />
       ) : (
-        <div className="tr-metric">
+        <div className="hm-chart">
           <FailureRateChart frame={frame} />
-          <Note
-            means="The share of finished runs that failed, across all repositories."
-            good="At or near 0%. A spike is one bad commit; a steady climb is a flaky pipeline."
-          />
         </div>
       )}
     </Cell>

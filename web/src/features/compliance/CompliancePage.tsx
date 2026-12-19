@@ -1,4 +1,15 @@
-import { Badge, Cell, ErrorState, KeyValueList, LinkButton, NoAccess, Page, Skeleton, Table } from '../../ui'
+import {
+  Badge,
+  Cell,
+  ErrorState,
+  KeyValueList,
+  LinkButton,
+  NoAccess,
+  Page,
+  Skeleton,
+  Table,
+  Tip,
+} from '../../ui'
 import { isNotFound } from '../../lib/problem'
 import { useComplianceQuery } from './api'
 import { licenseSummary, shortCommit, type Compliance } from './read'
@@ -11,7 +22,7 @@ const Build = ({ c }: { c: Compliance }) => (
       { key: 'version', value: c.version },
       {
         key: 'commit',
-        value: c.commit ? <span title={c.commit}>{shortCommit(c.commit)}</span> : '–',
+        value: c.commit ? <Tip tip={c.commit}>{shortCommit(c.commit)}</Tip> : '–',
         hint: c.dirty ? 'Built from a tree with uncommitted changes.' : 'Built from a clean tree.',
       },
       { key: 'go', value: c.goVersion || '–' },

@@ -1,8 +1,10 @@
+import { useMemo, useState } from 'react'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Badge, KeyValueList } from '../../ui'
+import { Badge, KeyValueList, SearchField } from '../../ui'
 import type { RunSource, SourceState } from './read'
 import { NoFollowedRepos } from '../onboarding/empty'
+import '../bounded.css'
 
 const every = (s: number | null): string => {
   if (s === null) return '—'
@@ -54,5 +56,57 @@ export const RunSources = ({ sources }: { sources: RunSource[] }) => {
         hint: sourceHint(r, now),
       }))}
     />
+  )
+}
+
+const stateOrder: SourceState[] = ['active', 'webhook', 'idle', 'no-actions']
+
+const matches = (r: RunSource, q: string): boolean =>
+  r.repo.toLowerCase().includes(q) || stateLabel[r.state].toLowerCase().includes(q)
+
+/** The summary of every repository (count per state, billed calls per hour) over a searchable list that scrolls inside its own bounded area. */
+export const RunSourcesPanel = ({ sources }: { sources: RunSource[] }) => {
+  const [query, setQuery] = useState('')
+  const counts = useMemo(
+    () => stateOrder.map((state) => ({ state, count: sources.filter((r) => r.state === state).length })),
+    [sources],
+  )
+  const billed = useMemo(() => sources.reduce((sum, r) => sum + r.billedPerHour, 0), [sources])
+  const q = query.trim().toLowerCase()
+  const shown = useMemo(() => (q ? sources.filter((r) => matches(r, q)) : sources), [sources, q])
+  if (sources.length === 0) return <NoFollowedRepos />
+  return (
+    <div className="st-sources">
+      <div className="st-sources-head">
+        <ul className="st-sources-summary" aria-label="Repositories per state">
+          {counts.map(({ state, count }) => (
+            <li key={state}>
+              <Badge tone={stateTone[state]}>
+                {count} {stateLabel[state].toLowerCase()}
+              </Badge>
+            </li>
+          ))}
+          <li className="muted">{billed} billed calls/h</li>
+        </ul>
+        <SearchField
+          label="Filter repositories"
+          placeholder="Filter repositories"
+          value={query}
+          onChange={setQuery}
+        />
+      </div>
+      {shown.length === 0 ? (
+        <p className="st-hint">No repository matches “{query.trim()}”.</p>
+      ) : (
+        <div
+          className="st-sources-scroll bound-list"
+          role="region"
+          aria-label="Run data source per repository"
+          tabIndex={0}
+        >
+          <RunSources sources={shown} />
+        </div>
+      )}
+    </div>
   )
 }

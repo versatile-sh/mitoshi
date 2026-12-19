@@ -26,7 +26,9 @@ const sections: Record<SettingsSection, (props: object) => ReactNode> = {
 
 const AiTab = lazy(() => import('./AiTab').then((m) => ({ default: m.AiTab })))
 
-const panel = (tab: Exclude<SettingsTab, 'ai' | SettingsSection>, doc: SettingsDoc) => {
+const CostTab = lazy(() => import('./CostTab').then((m) => ({ default: m.CostTab })))
+
+const panel = (tab: Exclude<SettingsTab, 'ai' | 'cost' | SettingsSection>, doc: SettingsDoc) => {
   switch (tab) {
     case 'general':
       return <GeneralTab doc={doc} />
@@ -41,7 +43,7 @@ const panel = (tab: Exclude<SettingsTab, 'ai' | SettingsSection>, doc: SettingsD
   }
 }
 
-const Settings = ({ tab }: { tab: Exclude<SettingsTab, 'ai' | SettingsSection> }) => {
+const Settings = ({ tab }: { tab: Exclude<SettingsTab, 'ai' | 'cost' | SettingsSection> }) => {
   const { data, isLoading, isError, error, refetch } = useSettingsQuery()
   if (isLoading)
     return (
@@ -86,7 +88,7 @@ const Section = ({ page }: { page: SettingsSection }) => {
 /** Settings of this server and this browser, one tab per concern, with the integrations and the administration pages as tabs of their own; the page flows at its natural height. */
 export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
   const { isAdmin, adminAi } = sessionOf(useConfig())
-  const shown: SettingsTab = tab === 'ai' && !adminAi ? 'general' : tab
+  const shown: SettingsTab = (tab === 'ai' && !adminAi) || (tab === 'cost' && !isAdmin) ? 'general' : tab
   const ids = tabIds('settings', shown)
   return (
     <Page
@@ -104,7 +106,7 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
         }}
       />
       <div className="st-panel" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
-        {shown === 'ai' ? (
+        {shown === 'ai' || shown === 'cost' ? (
           <Suspense
             fallback={
               <Cell title="Loading">
@@ -112,7 +114,7 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
               </Cell>
             }
           >
-            <AiTab />
+            {shown === 'ai' ? <AiTab /> : <CostTab />}
           </Suspense>
         ) : isSettingsSection(shown) ? (
           <Section page={shown} />

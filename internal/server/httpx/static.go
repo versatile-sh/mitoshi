@@ -70,7 +70,7 @@ func cacheControl(name string) string {
 	case strings.HasPrefix(name, "assets/") && hashedAsset.MatchString(name):
 		return "public, max-age=31536000, immutable"
 	case strings.HasPrefix(name, "fonts/"):
-		return "public, max-age=2592000"
+		return "public, max-age=31536000, immutable"
 	case name == "index.html" || name == "theme.js":
 		return "no-cache"
 	}

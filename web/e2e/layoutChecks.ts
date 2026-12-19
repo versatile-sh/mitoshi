@@ -9,6 +9,7 @@ export type LayoutCheck =
   | 'unreachable-content'
   | 'content-not-scrollable'
   | 'card-squeezed'
+  | 'unbounded-panel'
   | 'row-overlap'
   | 'ignore-without-reason'
 
@@ -49,7 +50,54 @@ export const layoutChecks = (): LayoutResult => {
     const cs = getComputedStyle(el)
     if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false
     if (cs.clip === 'rect(0px, 0px, 0px, 0px)' || (r.width <= 1 && r.height <= 1)) return false
-    return true
+    return el.checkVisibility({
+      contentVisibilityAuto: true,
+      opacityProperty: true,
+      visibilityProperty: true,
+    })
+  }
+
+  type Box = { left: number; top: number; right: number; bottom: number }
+
+  const lineBoxes = (el: Element): Box[] => {
+    const boxes: Box[] = [...el.getClientRects()]
+      .filter((r) => r.width > 0 && r.height > 0)
+      .map((r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom }))
+    for (let cur = el.parentElement; cur && cur !== document.documentElement; cur = cur.parentElement) {
+      const cs = getComputedStyle(cur)
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue
+      const c = cur.getBoundingClientRect()
+      const clip: Box = {
+        left: c.left + (parseFloat(cs.borderLeftWidth) || 0),
+        top: c.top + (parseFloat(cs.borderTopWidth) || 0),
+        right: c.right - (parseFloat(cs.borderRightWidth) || 0),
+        bottom: c.bottom - (parseFloat(cs.borderBottomWidth) || 0),
+      }
+      for (let i = boxes.length - 1; i >= 0; i -= 1) {
+        const b = boxes[i]
+        if (!b) continue
+        const next: Box = {
+          left: cs.overflowX === 'visible' ? b.left : Math.max(b.left, clip.left),
+          right: cs.overflowX === 'visible' ? b.right : Math.min(b.right, clip.right),
+          top: cs.overflowY === 'visible' ? b.top : Math.max(b.top, clip.top),
+          bottom: cs.overflowY === 'visible' ? b.bottom : Math.min(b.bottom, clip.bottom),
+        }
+        if (next.right - next.left <= 0 || next.bottom - next.top <= 0) boxes.splice(i, 1)
+        else boxes[i] = next
+      }
+    }
+    return boxes
+  }
+
+  const overlapOf = (a: Box[], b: Box[]): { w: number; h: number } | null => {
+    let best: { w: number; h: number } | null = null
+    for (const x of a)
+      for (const y of b) {
+        const w = Math.min(x.right, y.right) - Math.max(x.left, y.left)
+        const h = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top)
+        if (w > 1 && h > 1 && (!best || Math.min(w, h) > Math.min(best.w, best.h))) best = { w, h }
+      }
+    return best
   }
 
   const path = (el: Element): string => {
@@ -97,13 +145,45 @@ export const layoutChecks = (): LayoutResult => {
       'the document scrolls: the frame must stay fixed and only the content region scroll',
     )
 
-  for (const sel of ['.shell', '.shell-side', '.sidebar', '.shell-main', '.shell-top', '.shell-content']) {
-    const el = document.querySelector(sel)
-    if (el && el.scrollWidth > el.clientWidth + TOL)
-      add('frame-hscroll', el, el.scrollWidth - el.clientWidth, `${sel} scrollWidth exceeds clientWidth`)
+  const all = [...document.body.querySelectorAll('*')].filter((el) => !el.matches(IGNORE) && visible(el))
+  const visibleSet = new Set<Element>(all)
+
+  const shownOverflow = (el: Element): { x: number; y: number } => {
+    const r = el.getBoundingClientRect()
+    const cs = getComputedStyle(el)
+    const borderLeft = parseFloat(cs.borderLeftWidth) || 0
+    const borderRight = parseFloat(cs.borderRightWidth) || 0
+    const gutter = Math.max(0, el.offsetWidth - el.clientWidth - borderLeft - borderRight)
+    const bothEdges = cs.getPropertyValue('scrollbar-gutter').includes('both-edges')
+    const leadingGutter = bothEdges ? gutter / 2 : cs.direction === 'rtl' ? gutter : 0
+    const right = r.left + borderLeft + leadingGutter + el.clientWidth
+    const bottom = r.top + (parseFloat(cs.borderTopWidth) || 0) + el.clientHeight
+    let x = 0
+    let y = 0
+    for (const d of el.querySelectorAll('*')) {
+      if (!visibleSet.has(d) || getComputedStyle(d).position === 'fixed') continue
+      let inner = false
+      for (let cur = d.parentElement; cur && cur !== el; cur = cur.parentElement) {
+        const ccs = getComputedStyle(cur)
+        if (ccs.overflowX !== 'visible' || ccs.overflowY !== 'visible') {
+          inner = true
+          break
+        }
+      }
+      if (inner) continue
+      const dr = d.getBoundingClientRect()
+      x = Math.max(x, dr.right - right)
+      y = Math.max(y, dr.bottom - bottom)
+    }
+    return { x, y }
   }
 
-  const all = [...document.body.querySelectorAll('*')].filter((el) => !el.matches(IGNORE) && visible(el))
+  for (const sel of ['.shell', '.shell-side', '.sidebar', '.shell-main', '.shell-top', '.shell-content']) {
+    const el = document.querySelector(sel)
+    if (!el) continue
+    const over = shownOverflow(el).x
+    if (over > TOL) add('frame-hscroll', el, over, `${sel} shown content exceeds clientWidth`)
+  }
 
   const scrollChain = (el: Element, stop: Element): { x: boolean; y: boolean } => {
     let x = false
@@ -142,7 +222,6 @@ export const layoutChecks = (): LayoutResult => {
     }
   }
 
-  const visibleSet = new Set<Element>(all)
   const textual = (el: Element): boolean => el.matches(INTERACTIVE) || (el.textContent ?? '').trim() !== ''
   const parents = new Set<Element>()
   for (const el of all) if (el.parentElement) parents.add(el.parentElement)
@@ -163,19 +242,17 @@ export const layoutChecks = (): LayoutResult => {
     for (let i = 0; i < kids.length; i += 1) {
       const a = kids[i]
       if (!a) continue
-      const ra = a.getBoundingClientRect()
+      const ra = lineBoxes(a)
       for (let j = i + 1; j < kids.length; j += 1) {
         const b = kids[j]
         if (!b) continue
-        const rb = b.getBoundingClientRect()
-        const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
-        const hgt = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
-        if (w > 1 && hgt > 1)
+        const o = overlapOf(ra, lineBoxes(b))
+        if (o)
           add(
             'sibling-overlap',
             a,
-            Math.min(w, hgt),
-            `overlaps sibling ${path(b)} by ${Math.round(w)}x${Math.round(hgt)}px`,
+            Math.min(o.w, o.h),
+            `overlaps sibling ${path(b)} by ${Math.round(o.w)}x${Math.round(o.h)}px`,
           )
       }
     }
@@ -191,20 +268,18 @@ export const layoutChecks = (): LayoutResult => {
     const ownText = [...el.childNodes].some(
       (n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '',
     )
-    if (clips(cs.overflowX) && el.scrollWidth > el.clientWidth + TOL && !ellipsis)
+    const shown = ownText ? null : shownOverflow(el)
+    const overX = shown ? shown.x : el.scrollWidth - el.clientWidth
+    const overY = shown ? shown.y : el.scrollHeight - el.clientHeight
+    if (clips(cs.overflowX) && overX > TOL && !ellipsis)
       add(
         ownText ? 'clipped-text' : 'clipped-content',
         el,
-        el.scrollWidth - el.clientWidth,
+        overX,
         'horizontal content is cut off without an ellipsis',
       )
-    if (clips(cs.overflowY) && el.scrollHeight > el.clientHeight + TOL)
-      add(
-        ownText ? 'clipped-text' : 'clipped-content',
-        el,
-        el.scrollHeight - el.clientHeight,
-        'vertical content is cut off',
-      )
+    if (clips(cs.overflowY) && overY > TOL)
+      add(ownText ? 'clipped-text' : 'clipped-content', el, overY, 'vertical content is cut off')
     if (
       ellipsis &&
       ownText &&
@@ -238,6 +313,58 @@ export const layoutChecks = (): LayoutResult => {
       )
   }
 
+  const pixels = (value: string): number => (value.endsWith('px') ? parseFloat(value) : NaN)
+  const probe = document.createElement('div')
+  probe.style.cssText =
+    'position:absolute;visibility:hidden;pointer-events:none;block-size:var(--panel-max-l)'
+  document.body.appendChild(probe)
+  const largestBody = probe.getBoundingClientRect().height
+  probe.remove()
+  for (const el of all) {
+    if (!el.matches('.cell') || el.closest(IGNORE) || el.matches(':fullscreen')) continue
+    const body = [...el.children].find((c) => c.classList.contains('cell-body'))
+    if (!body) continue
+    const rect = el.getBoundingClientRect()
+    if (el.getAttribute('data-panel-size') === 'flow') {
+      if ((el.getAttribute('data-panel-reason') ?? '').trim().length < 8)
+        add(
+          'unbounded-panel',
+          el,
+          rect.height,
+          'a flow panel must carry the reason it grows with its page, for example reason="the page is this one table"',
+        )
+      continue
+    }
+    const head = [...el.children].find((c) => c.classList.contains('cell-head'))
+    const frame = getComputedStyle(el)
+    const chrome =
+      (head ? head.getBoundingClientRect().height : 0) +
+      (parseFloat(frame.borderTopWidth) || 0) +
+      (parseFloat(frame.borderBottomWidth) || 0)
+    const caps = [
+      pixels(getComputedStyle(el).maxBlockSize),
+      pixels(getComputedStyle(body).maxBlockSize) + chrome,
+    ]
+    const declared = Math.min(...caps.filter((c) => Number.isFinite(c)))
+    if (!Number.isFinite(declared)) {
+      add(
+        'unbounded-panel',
+        el,
+        rect.height,
+        'neither the panel nor its body has a max-block-size: it can grow without limit',
+      )
+      continue
+    }
+    const limit = Math.max(window.innerHeight * 0.6, Math.min(declared, largestBody + chrome))
+    if (rect.height > limit + TOL)
+      add(
+        'unbounded-panel',
+        el,
+        rect.height - limit,
+        `the panel is ${Math.round(rect.height)}px tall, over max(60vh, its declared max) of ${Math.round(limit)}px`,
+      )
+  }
+
   const leafText = (el: Element): boolean =>
     el.matches(INTERACTIVE) ||
     [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '')
@@ -253,19 +380,17 @@ export const layoutChecks = (): LayoutResult => {
     for (let i = 0; i < parts.length; i += 1) {
       const a = parts[i]
       if (!a) continue
-      const ra = a.getBoundingClientRect()
+      const ra = lineBoxes(a)
       for (let j = i + 1; j < parts.length; j += 1) {
         const b = parts[j]
         if (!b || a.contains(b) || b.contains(a)) continue
-        const rb = b.getBoundingClientRect()
-        const w = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
-        const hgt = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
-        if (w > 1 && hgt > 1)
+        const o = overlapOf(ra, lineBoxes(b))
+        if (o)
           add(
             'row-overlap',
             a,
-            Math.min(w, hgt),
-            `overlaps ${path(b)} by ${Math.round(w)}x${Math.round(hgt)}px inside ${path(row)}`,
+            Math.min(o.w, o.h),
+            `overlaps ${path(b)} by ${Math.round(o.w)}x${Math.round(o.h)}px inside ${path(row)}`,
           )
       }
     }

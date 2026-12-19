@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react'
 import type { Conclusion, Severity, Status } from '../model/types'
 import { Icon, type IconName } from './Icon'
+import { Tip } from './Tip'
+import { Tooltip } from './Tooltip'
 
 export type Tone = 'ok' | 'warn' | 'danger' | 'info' | 'neutral' | 'accent'
 
-export const Badge = ({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) => (
-  <span className={`badge tone-${tone}`} title={title}>
-    {children}
-  </span>
-)
+export const Badge = ({ tone, children, title }: { tone: Tone; children: ReactNode; title?: string }) => {
+  const badge = <span className={`badge tone-${tone}`}>{children}</span>
+  return title ? <Tip tip={title}>{badge}</Tip> : badge
+}
 
 const severityTone: Record<Severity, Tone> = {
   critical: 'danger',
@@ -54,20 +55,30 @@ export const StatusIcon = ({
 }) => {
   const look = statusLook(status, conclusion)
   return (
-    <span className={`status-icon tone-${look.tone}`} role="img" aria-label={look.label} title={look.label}>
-      {look.icon === 'spin' ? (
-        <svg className="spin" width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden>
-          <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.75" />
-          <path
-            d="M8 2.5a5.5 5.5 0 015.5 5.5"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-          />
-        </svg>
-      ) : (
-        <Icon name={look.icon} size={size} />
+    <Tooltip title={look.label}>
+      {({ onPointerEnter, onPointerLeave }) => (
+        <span
+          className={`status-icon tone-${look.tone}`}
+          role="img"
+          aria-label={look.label}
+          onPointerEnter={onPointerEnter}
+          onPointerLeave={onPointerLeave}
+        >
+          {look.icon === 'spin' ? (
+            <svg className="spin" width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden>
+              <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.75" />
+              <path
+                d="M8 2.5a5.5 5.5 0 015.5 5.5"
+                stroke="currentColor"
+                strokeWidth="1.75"
+                strokeLinecap="round"
+              />
+            </svg>
+          ) : (
+            <Icon name={look.icon} size={size} />
+          )}
+        </span>
       )}
-    </span>
+    </Tooltip>
   )
 }

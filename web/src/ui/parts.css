@@ -503,12 +503,27 @@
   margin: calc(var(--pad-card) * -1);
   overflow-x: auto;
 }
+.cell-body > .dt-wrap:not(:first-child),
+.cell-body > .dt-wrap + * {
+  margin-block-start: var(--space-4);
+}
+.cell-body > .dt-wrap:not(:last-child) {
+  margin-block-end: 0;
+}
 .dt-wrap.is-flush {
   margin: 0;
+}
+:is(.st-stack, .al-sections, .al-section) > .dt-wrap {
+  margin-block: 0;
 }
 .dt-wrap.is-sticky {
   margin-block-start: 0;
   overflow: visible;
+}
+@container page (max-width: 56rem) {
+  .dt-wrap.is-sticky-wide {
+    overflow-x: auto;
+  }
 }
 .cell-body:has(> .dt-wrap.is-sticky:first-child) {
   padding-block-start: 0;
@@ -661,6 +676,7 @@
 .dt.is-stack td.col-figure {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-2);
 }
@@ -679,23 +695,42 @@
     block-size: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    opacity: 0;
     white-space: nowrap;
   }
   .dt.is-stack tr {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-1) var(--col-gap);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    align-items: start;
+    gap: var(--space-2) var(--col-gap);
     padding-block: var(--space-3);
   }
   .dt.is-stack.is-roomy td {
     padding-block: 0;
   }
   .dt.is-stack .col-main {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
   }
-  .dt.is-stack .is-none {
-    display: none;
+  .dt.is-stack td[data-label] {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: var(--space-1);
+    text-align: start;
+  }
+  .dt.is-stack td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--text-micro);
+    font-weight: 600;
+    letter-spacing: var(--tracking-caps);
+    text-transform: uppercase;
+  }
+  .dt.is-stack td[data-label].col-figure {
+    display: grid;
+  }
+  .dt.is-stack td[data-label].col-figure > * {
+    justify-self: start;
   }
 }
 .dt-cell {
@@ -712,6 +747,15 @@
 }
 .dt-owner {
   color: var(--muted);
+}
+.clip {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .popover {
   position: relative;

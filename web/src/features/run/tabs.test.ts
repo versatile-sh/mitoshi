@@ -20,7 +20,7 @@ const run = (over: Partial<RunRoute> = {}): RunRoute => ({
   ...over,
 })
 
-const roundTrip = (r: Route): Route => parseRoute(href(r), '')
+const roundTrip = (r: Route): Route => parseRoute(href(r))
 
 describe('resolveTab', () => {
   it('defaults to the summary', () => {
@@ -126,6 +126,17 @@ describe('failureLogJob', () => {
   it('keeps a job that did not fail when the link points inside its log', () => {
     expect(failureLogJob([ok, bad], run({ job: 1, line: 40 }))?.id).toBe(1)
   })
+  it('falls back to the job that holds a diagnosed failure when no job carries a failed conclusion', () => {
+    const running = job({ id: 5, conclusion: '' })
+    expect(failureLogJob([ok, running], run(), [5])?.id).toBe(5)
+  })
+  it('opens the linked job when it holds a diagnosed failure', () => {
+    const running = job({ id: 5, conclusion: '' })
+    expect(failureLogJob([bad, running], run({ tab: 'failures', job: 5 }), [5])?.id).toBe(5)
+  })
+  it('shows nothing when the diagnosed job is not in the run', () => {
+    expect(failureLogJob([ok], run(), [9])).toBeUndefined()
+  })
   it('shows nothing for a run with no failed job and no deep link', () => {
     expect(failureLogJob([ok], run({ job: 1 }))).toBeUndefined()
   })
@@ -145,7 +156,7 @@ describe('run routes in the url', () => {
     for (const r of routes) expect(roundTrip(r)).toEqual(r)
   })
   it('ignores a tab or a pane it does not know', () => {
-    expect(parseRoute('#/run/o/r/1/1?tab=nope&pane=nope', '')).toEqual(run())
+    expect(parseRoute('#/run/o/r/1/1?tab=nope&pane=nope')).toEqual(run())
   })
 })
 
@@ -165,5 +176,15 @@ describe('withPipelineJob', () => {
     expect(roundTrip(withPipelineJob(run({ open: ['a'] }), 7))).toEqual(
       run({ tab: 'pipeline', job: 7, open: ['a'] }),
     )
+  })
+})
+
+describe('failure card link', () => {
+  it('opens the failures tab on the failed job and line', () => {
+    const r = parseRoute(href({ ...run(), tab: 'failures', job: 2, step: 4, line: 262 }))
+    if (r.name !== 'run') throw new Error('not a run route')
+    expect(resolveTab(r, false)).toBe('failures')
+    expect(failureLogJob([job({ id: 2, conclusion: '' })], r, [2])?.id).toBe(2)
+    expect(r.line).toBe(262)
   })
 })

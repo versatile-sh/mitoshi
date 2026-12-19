@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { approx, byImpact, compareOf, detailsOf, labelOf, plainTitle, savingOf } from './insight'
+import { approx, byImpact, compareOf, detailsOf, labelOf, plainTitle, savingOf, savingShort } from './insight'
 import { finding } from './testViews'
 
 describe('plainTitle', () => {
@@ -55,6 +55,11 @@ describe('savingOf', () => {
     expect(savingOf(finding({ savings: { seconds: 720, usd: null } }))).toBe('saves ~12 min per run')
     expect(savingOf(finding({ savings: { seconds: 984, usd: 0.79 } }))).toBe('saves ~16 min per run ($0.79)')
     expect(savingOf(finding({}))).toBeNull()
+  })
+  it('keeps the short form to one phrase and prefers the time', () => {
+    expect(savingShort(finding({ savings: { seconds: 720, usd: 0.79 } }))).toBe('saves ~12 min')
+    expect(savingShort(finding({ savings: { seconds: null, usd: 0.79 } }))).toBe('saves ~$0.79')
+    expect(savingShort(finding({}))).toBeNull()
   })
   it('rounds to a readable unit', () => {
     expect(approx(40)).toBe('40 s')

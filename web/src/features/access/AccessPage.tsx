@@ -31,7 +31,7 @@ const Roles = ({ roles }: { roles: RoleRow[] }) =>
       action={docsAction('AUTHZ.md', 'Read how roles work', '#policy-file')}
     />
   ) : (
-    <Table>
+    <Table sticky="wide">
       <thead>
         <tr>
           <th scope="col">Role</th>

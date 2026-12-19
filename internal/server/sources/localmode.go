@@ -101,6 +101,15 @@ func (m Mux) CountRuns(ctx context.Context, repo string, since time.Time) (model
 	return c.CountRuns(ctx, repo, since)
 }
 
+// Runners lists the runners of repo, or errors.ErrUnsupported when its source cannot.
+func (m Mux) Runners(ctx context.Context, repo string) ([]model.RunnerInfo, error) {
+	r, ok := m.Pick(repo).(model.RunnerSource)
+	if !ok {
+		return nil, errors.ErrUnsupported
+	}
+	return r.Runners(ctx, repo)
+}
+
 // JobLog returns a job log, or model.ErrLogGone when the source keeps none.
 func (m Mux) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
 	d, ok := m.Pick(repo).(DiagSource)

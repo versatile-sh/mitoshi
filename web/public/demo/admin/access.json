@@ -1,0 +1,169 @@
+{
+  "providers": [
+    {
+      "id": "github",
+      "kind": "github",
+      "display_name": "GitHub",
+      "login_url": "/auth/login/github"
+    }
+  ],
+  "bindings": [
+    {
+      "provider": "github",
+      "github_team": "versatile-sh/platform",
+      "role": "admin"
+    },
+    {
+      "provider": "github",
+      "github_org": "versatile-sh",
+      "role": "viewer",
+      "repos": [
+        "demo-*"
+      ]
+    },
+    {
+      "provider": "github",
+      "email_domain": "example.com",
+      "role": "maintainer"
+    }
+  ],
+  "users": [
+    {
+      "login": "ana",
+      "sub": "gh|1001",
+      "email": "ana@example.com",
+      "provider": "github",
+      "roles": [
+        "admin"
+      ],
+      "grants": [
+        {
+          "role": "admin",
+          "repos": [],
+          "source": "github_team versatile-sh/platform"
+        }
+      ],
+      "since": "2026-10-04T09:12:00Z"
+    },
+    {
+      "login": "bruno",
+      "sub": "gh|1002",
+      "email": "bruno@example.com",
+      "provider": "github",
+      "roles": [
+        "maintainer"
+      ],
+      "grants": [
+        {
+          "role": "maintainer",
+          "repos": [
+            "demo-api"
+          ],
+          "source": "email_domain example.com"
+        }
+      ],
+      "since": "2026-11-18T14:30:00Z"
+    }
+  ],
+  "policy": {
+    "roles": {
+      "viewer": [
+        "read_runs",
+        "read_samples",
+        "read_analysis"
+      ],
+      "maintainer": [
+        "read_runs",
+        "read_samples",
+        "read_analysis",
+        "export"
+      ],
+      "admin": [
+        "read_runs",
+        "read_samples",
+        "read_analysis",
+        "export",
+        "admin_audit"
+      ],
+      "auditor": [
+        "admin_audit"
+      ]
+    },
+    "rules": [
+      {
+        "id": "infra-platform-only",
+        "effect": "deny",
+        "subject": {
+          "not_groups": [
+            "platform"
+          ]
+        },
+        "resource": {
+          "repos": [
+            "infra-*",
+            "terraform-*"
+          ]
+        }
+      },
+      {
+        "id": "engineering",
+        "effect": "allow",
+        "subject": {
+          "roles": [
+            "maintainer"
+          ]
+        },
+        "resource": {
+          "owners": [
+            "versatile-sh"
+          ]
+        }
+      },
+      {
+        "id": "contractors-public-ci",
+        "effect": "allow",
+        "subject": {
+          "groups": [
+            "contractors"
+          ]
+        },
+        "resource": {
+          "owners": [
+            "versatile-sh"
+          ],
+          "topics": [
+            "public-ci"
+          ]
+        },
+        "actions": [
+          "read_runs",
+          "read_samples",
+          "read_analysis"
+        ]
+      },
+      {
+        "id": "audit-only",
+        "effect": "allow",
+        "subject": {
+          "roles": [
+            "auditor"
+          ]
+        },
+        "resource": {
+          "owners": [
+            "versatile-sh"
+          ]
+        }
+      }
+    ]
+  },
+  "role_names": [
+    "viewer",
+    "maintainer",
+    "admin",
+    "auditor"
+  ],
+  "editable": false,
+  "persistent": false,
+  "version": 1
+}

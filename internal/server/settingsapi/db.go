@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/config"
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -22,6 +23,7 @@ import (
 func Validators(env config.Env) map[string]func(scope string, body []byte) error {
 	check := map[string]func(string, []byte) error{
 		settings.KeyBindings: rbac.ValidateBindingsDocument,
+		settings.KeyCost:     cost.ValidateDocument,
 	}
 	for _, key := range config.SettingKeys() {
 		check[key] = func(_ string, body []byte) error { return config.ValidateSetting(key, body, env) }
@@ -111,7 +113,7 @@ func detectorsBody(cfg *config.Config, current []byte) ([]byte, error) {
 
 func pollingBody(p config.Polling) ([]byte, error) {
 	doc := map[string]int{}
-	for k, v := range map[string]int{"fast_s": p.FastS, "slow_s": p.SlowS, "reconcile_s": p.ReconcileS, "idle_max_s": p.IdleMaxS} {
+	for k, v := range map[string]int{"fast_s": p.FastS, "slow_s": p.SlowS, "reconcile_s": p.ReconcileS, "idle_max_s": p.IdleMaxS, "hook_window_s": p.HookWindowS} {
 		if v > 0 {
 			doc[k] = v
 		}

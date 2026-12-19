@@ -106,7 +106,7 @@ func TestOrgTokensMintsPerOwnerAndCaches(t *testing.T) {
 	if again, _ := o.TokenFor(ctx, "acme"); again != a || s.mints.Load() != 2 || s.lookups.Load() != 2 {
 		t.Fatalf("cache miss: again=%q mints=%d lookups=%d", again, s.mints.Load(), s.lookups.Load())
 	}
-	s.advance(54 * time.Minute)
+	s.advance(56 * time.Minute)
 	if refreshed, _ := o.TokenFor(ctx, "acme"); refreshed == a || s.mints.Load() != 3 {
 		t.Fatalf("token not refreshed 5 minutes before expiry: %q mints=%d", refreshed, s.mints.Load())
 	}

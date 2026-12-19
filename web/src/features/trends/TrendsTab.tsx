@@ -6,11 +6,13 @@ import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Cell, Delta, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
+import { ClipText } from '../fleet/ClipText'
 import { RUN_LIMIT, useRepoRuns } from './api'
 import { FEW_RUNS } from '../../lib/chart/chartKit'
 import { Chart, ChartKey, type Key, type Series } from './charts'
 import { overlayValues } from './compare'
 import { Jobs } from './Jobs'
+import { Queue } from './Queue'
 import { FailureRateChart, Note, previousSeries } from './parts'
 import { Reliability } from './Reliability'
 import { TrendTiles } from './TrendTiles'
@@ -27,7 +29,7 @@ import {
 import './trends.css'
 import { GuidedEmpty, NothingInRange, docsAction, routeAction } from '../onboarding/empty'
 
-type View = 'charts' | 'workflows' | 'health' | 'jobs'
+type View = 'charts' | 'workflows' | 'health' | 'jobs' | 'queue'
 
 const Waiting = ({ summary, repo }: { summary: Summary; repo: string }) => (
   <GuidedEmpty
@@ -285,6 +287,7 @@ const Charts = ({
         <Cell
           key={m.id}
           id={m.id}
+          size="m"
           title={m.title}
           info={m.info}
           meta={m.meta}
@@ -343,7 +346,7 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
         />
       ) : (
         <>
-          <Table>
+          <Table sticky>
             <thead>
               <tr>
                 <th scope="col">Workflow</th>
@@ -363,9 +366,7 @@ const Workflows = ({ runs }: { runs: RunSummary[] }) => {
               {stats.map((s) => (
                 <tr key={s.workflow}>
                   <td className="trends-name">
-                    <span className="dt-name" title={s.workflow}>
-                      {s.workflow}
-                    </span>
+                    <ClipText className="trends-label">{s.workflow}</ClipText>
                   </td>
                   <td className="col-num mono">{s.runs}</td>
                   <td className="trends-bar-cell">
@@ -427,13 +428,13 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
 
   if (isError && data === undefined)
     return (
-      <Cell id="trends-error" title="Trends" body="chart">
+      <Cell id="trends-error" size="m" title="Trends" body="chart">
         <ErrorState error={error} onRetry={() => void refetch()} />
       </Cell>
     )
   if (first)
     return (
-      <Cell id="trends-loading" title="Trends" body="chart" data={[]}>
+      <Cell id="trends-loading" size="m" title="Trends" body="chart" data={[]}>
         <Skeleton lines={6} />
       </Cell>
     )
@@ -464,12 +465,15 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
             { value: 'workflows', label: 'Workflows' },
             { value: 'health', label: 'Health' },
             { value: 'jobs', label: 'Jobs' },
+            { value: 'queue', label: 'Queue' },
           ]}
           onChange={setView}
         />
       </div>
       {view === 'jobs' ? (
         <Jobs repo={repo} />
+      ) : view === 'queue' ? (
+        <Queue repo={repo} />
       ) : runs.length === 0 ? (
         <Cell id="trends-empty" title="Trends" data={[]}>
           <NothingInRange

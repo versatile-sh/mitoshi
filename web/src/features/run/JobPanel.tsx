@@ -2,7 +2,21 @@ import type { ReactNode } from 'react'
 import { poll, useSamplesQuery } from '../../api/api'
 import { bytes, duration, pct, signedDuration } from '../../lib/format'
 import type { JobView, RunView, StepView, Mode } from '../../model/types'
-import { Badge, Cell, Icon, LinkButton, Meter, Note, ShareBar, StatusIcon, Table, Th, Tip } from '../../ui'
+import {
+  Badge,
+  Cell,
+  Icon,
+  LinkButton,
+  Meter,
+  Note,
+  ShareBar,
+  StatusIcon,
+  Table,
+  Td,
+  Th,
+  Tip,
+  Tooltip,
+} from '../../ui'
 import { stepDuration } from './derive'
 import { Footprint } from './Footprint'
 import { stepLabel } from '../../model/read'
@@ -33,15 +47,14 @@ const TrendCell = ({ s }: { s: StepView }) => {
   if (!t || t.verdict === 'unknown') return <span className="muted">–</span>
   const cls = t.verdict === 'worse' ? 'delta is-worse' : t.verdict === 'better' ? 'delta is-better' : 'delta'
   return (
-    <span
-      className={cls}
-      title={`Median of ${t.n} earlier runs: ${duration(t.p50_s)}; p90 ${duration(t.p90_s)}`}
-    >
-      {t.verdict !== 'same' ? (
-        <Icon name={t.verdict === 'worse' ? 'arrow-up' : 'arrow-down'} size={12} />
-      ) : null}
-      {signedDuration(t.delta_s)}
-    </span>
+    <Tip tip={`Median of ${t.n} earlier runs: ${duration(t.p50_s)}; p90 ${duration(t.p90_s)}`}>
+      <span className={cls}>
+        {t.verdict !== 'same' ? (
+          <Icon name={t.verdict === 'worse' ? 'arrow-up' : 'arrow-down'} size={12} />
+        ) : null}
+        {signedDuration(t.delta_s)}
+      </span>
+    </Tip>
   )
 }
 
@@ -85,6 +98,8 @@ export const JobPanel = ({
     <Cell
       id="job"
       span="full"
+      size="flow"
+      reason="The steps and the footprint of one job are the content of its tab; the steps table and the chart are each capped inside the panel."
       title={job.name}
       meta={[`in ${view.run.workflow}`, ...where].join(' · ')}
       info="The steps of this job in order. Time is how long a step took, Share is its part of the job, and vs history compares it with the same step in earlier runs. Hover a step name to read the full command."
@@ -112,7 +127,7 @@ export const JobPanel = ({
               .filter(Boolean)
               .join(' ')}
           >
-            <Table label="Steps" bleed={false} stack className="job-steps">
+            <Table label="Steps" bleed={false} stack sticky className="job-steps">
               <thead>
                 <tr>
                   <Th className="col-main">Step</Th>
@@ -153,27 +168,35 @@ export const JobPanel = ({
                         s.status === 'in_progress' ? 'is-running' : skipped ? 'is-skipped' : undefined
                       }
                     >
-                      <td className="col-main">
-                        <span className="step-name" title={label.full}>
-                          <StatusIcon status={s.status} conclusion={s.conclusion} size={14} />
-                          <i className={`kind-dot kind-${s.kind}`} title={s.kind} />
-                          <span className="step-text">{label.text}</span>
-                        </span>
-                      </td>
-                      <td className="col-num col-figure mono">
+                      <Td className="col-main">
+                        <Tooltip title={label.full} description={s.kind}>
+                          {(bind) => (
+                            <span {...bind} className="step-name">
+                              <StatusIcon status={s.status} conclusion={s.conclusion} size={14} />
+                              <i className={`kind-dot kind-${s.kind}`} />
+                              <span className="step-text">{label.text}</span>
+                            </span>
+                          )}
+                        </Tooltip>
+                      </Td>
+                      <Td label="Time" className="col-num col-figure mono">
                         {s.status === 'pending' || skipped ? '–' : duration(stepDuration(s, drift))}
-                      </td>
-                      <td className="col-share">{skipped ? null : <ShareBar value={s.pct_of_job} />}</td>
+                      </Td>
+                      <Td label="Share" className="col-share">
+                        {skipped ? null : <ShareBar value={s.pct_of_job} />}
+                      </Td>
                       {running ? (
-                        <td className="col-prog">
+                        <Td label="Progress" className="col-prog">
                           <ProgressCell s={s} />
-                        </td>
+                        </Td>
                       ) : null}
                       {history ? (
-                        <td className="col-num col-hist">{skipped ? null : <TrendCell s={s} />}</td>
+                        <Td label="vs history" className="col-num col-hist">
+                          {skipped ? null : <TrendCell s={s} />}
+                        </Td>
                       ) : null}
                       {pressure ? (
-                        <td className="col-press">
+                        <Td label="Pressure" className="col-press">
                           {s.footprint?.saturation ? (
                             <Badge tone={satTone[s.footprint.saturation]}>{s.footprint.saturation}</Badge>
                           ) : s.footprint ? (
@@ -181,7 +204,7 @@ export const JobPanel = ({
                           ) : (
                             <span className="muted">–</span>
                           )}
-                        </td>
+                        </Td>
                       ) : null}
                     </tr>
                   )

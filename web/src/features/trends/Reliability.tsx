@@ -3,6 +3,7 @@ import { dateTime, duration, pct, plural, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Cell, Empty, Meter, Table, Th } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { defaultHealth, flakyOf, inFlightOf, MIN_EPISODES, redEpisodes, timeToGreen, wasteOf } from './ci'
 import { MIN_FINISHED } from './compare'
 import { Note } from './parts'
@@ -89,9 +90,7 @@ const HealthCell = ({ runs }: { runs: RunSummary[] }) => {
               {spells.map((e) => (
                 <tr key={`${e.repo}/${e.workflow}/${e.startedAt}`}>
                   <td className="trends-name">
-                    <span className="dt-name" title={e.workflow}>
-                      {e.workflow}
-                    </span>
+                    <ClipText className="trends-label">{e.workflow}</ClipText>
                   </td>
                   <td className="mono">{relative(new Date(e.startedAt).toISOString(), now)}</td>
                   <td className="col-num mono">{e.seconds === null ? 'still red' : duration(e.seconds)}</td>
@@ -150,9 +149,7 @@ const FlakyCell = ({ runs }: { runs: RunSummary[] }) => {
           <ul className="tr-rank" aria-label="Workflows that flake most">
             {flaky.top.map((w) => (
               <li key={w.workflow}>
-                <span className="tr-rank-name" title={w.workflow}>
-                  {w.workflow}
-                </span>
+                <ClipText className="tr-rank-name">{w.workflow}</ClipText>
                 <Meter label={`${w.workflow} flake rate`} value={w.ratePct} tone="warn" />
                 <span className="mono">
                   {w.flaky} of {w.finished}

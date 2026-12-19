@@ -44,6 +44,10 @@ Annotations of failed jobs add failures that have no log, such as `The runner ..
 
 Everything that comes from CI (titles, tests, files, messages, excerpts) is untrusted text, bounded and stripped of control characters. `Failure.Hint` names the test, package or file in its commands for the reader; the findings never copy it: `Finding.Action.Text` is fixed text per kind and the failure text is in `Finding.Untrusted`.
 
+## Quarantine
+
+`diag.MarkQuarantined` sets `quarantined` on a failure whose `test` is, or is a subtest of, a quarantined test of the repository (the name alone, or the suite with `.`, `/`, `::` or a space before it). The engine and `GET /api/run/diagnosis` apply it on every read, so lifting a quarantine takes effect at once. FAIL001 to FAIL007 skip quarantined failures.
+
 ## Flaky
 
 `diag.MarkFlaky` sets `flaky` when the same job (by name) passed in a later attempt of the same run, or passed on the same commit and workflow in the history. A later attempt that failed counts as a pass only when its own diagnosed failures are given and do not contain this failure. The server reads later attempts with `GetRun` (at most four) and the history with `History`. Cancelled failures are never flaky. `first_seen_run` is set when diagnosed earlier runs are supplied through `FlakyInput.KnownRuns`; the server does not supply them yet.
@@ -60,8 +64,8 @@ Without an App, `diag.Inferred` marks what timing shows, with `inferred: true`: 
 
 | Detector | From |
 | --- | --- |
-| FAIL001 to FAIL006 | failures of kind test, lint, build, infra, dependency, permission that are not flaky |
-| FAIL007 | failures with `flaky` |
+| FAIL001 to FAIL006 | failures of kind test, lint, build, infra, dependency, permission that are not flaky and not quarantined |
+| FAIL007 | failures with `flaky` that are not quarantined |
 | OPS001 | `webhook_failed` and `webhook_missing` |
 | OPS002 | `queued_too_long` and `runner_offline` |
 

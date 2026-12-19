@@ -56,7 +56,14 @@ export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => {
         },
         { key: 'pr', label: `#${route.number}`, icon: 'pr' },
       ]
+    case 'queue':
+      return [
+        ws,
+        ...(route.only ? [repoCrumb(route.only)] : []),
+        { key: 'page', label: 'Queue time', icon: 'clock' },
+      ]
     case 'runs':
+    case 'flaky':
     case 'prs': {
       const item = navItem(navIdOf(route))
       return [

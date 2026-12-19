@@ -1,0 +1,14 @@
+▌mitoshi  versatile-sh/vtc  5/5 runs
+[a:all] r:running  f:failed  s:success 
+   workflow       title                       age      took jobs        findings
+>◌ lint           style: gofmt              1m00s      0s   ░░░░░ 0/2   ·
+ ● ci             fix: Playwright and Jest… 3m00s   3m01s   ███░░ 18/28 2 high
+ ✘ ci             feat: batch scheduler     40m0…  41m51s ▲ █████ 28/28 4 crit
+ ✔ release        chore: bump deps          2h10m  10m40s ▼ █████ 6/6   ·
+ ⊘ ci             docs: readme              6h40m     12s   █░░░░ 1/8   ·
+
+
+
+
+
+j/k move  enter open  a/r/f/s filter  / search  p prs  ? help  q quit

@@ -234,6 +234,24 @@ func (e *Engine) flakyContext(ctx context.Context, run model.Run, history []mode
 }
 
 func (e *Engine) diagnosis(ctx context.Context, run model.Run, history []model.Run) *model.Diagnosis {
+	return e.withQuarantine(ctx, run.Repo, e.diagnose(ctx, run, history))
+}
+
+func (e *Engine) withQuarantine(ctx context.Context, repo string, d *model.Diagnosis) *model.Diagnosis {
+	q, ok := e.Store.(model.QuarantineStore)
+	if !ok || d == nil || len(d.Failures) == 0 {
+		return d
+	}
+	entries, err := q.ListQuarantine(ctx, repo)
+	if err != nil || len(entries) == 0 {
+		return d
+	}
+	out := *d
+	out.Failures = diag.MarkQuarantined(d.Failures, entries)
+	return &out
+}
+
+func (e *Engine) diagnose(ctx context.Context, run model.Run, history []model.Run) *model.Diagnosis {
 	src, ok := e.Source.(diagSource)
 	if !ok {
 		return nil

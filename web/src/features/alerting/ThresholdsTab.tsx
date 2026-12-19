@@ -68,7 +68,8 @@ export const ThresholdsTab = ({ view }: { view: AlertingView }) => {
       title="Thresholds"
       info="Each detector compares a run against a few numbers. The value in use is the default unless your file sets it under thresholds:."
       meta={`${overrides(view.detectors)} set by you`}
-      scroll
+      size="flow"
+      reason="The thresholds are the content of this tab, which scrolls."
       data={rows.map((d) => ({ id: d.id, params: d.params, min_saving_s: d.min_saving_s }))}
     >
       <ConfigHint file={view.config_file} />

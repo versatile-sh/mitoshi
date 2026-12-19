@@ -26,7 +26,7 @@ export const UsersCell = ({ users }: { users: UserRow[] }) => {
           action={docsAction('AUTH.md', 'Read how sign-in works')}
         />
       ) : (
-        <Table>
+        <Table sticky="wide">
           <thead>
             <tr>
               <th scope="col">Person</th>

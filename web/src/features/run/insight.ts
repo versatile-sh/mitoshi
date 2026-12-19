@@ -184,5 +184,13 @@ export const savingOf = (f: Finding): string | null => {
   return null
 }
 
+export const savingShort = (f: Finding): string | null => {
+  const s = f.savings.seconds
+  const u = f.savings.usd
+  if (s) return `saves ~${approx(s)}`
+  if (u) return `saves ~${usd(u)}`
+  return null
+}
+
 export const sideText = (c: Side): string =>
   c.u === 's' ? duration(c.v) : c.u === 'usd' ? usd(c.v) : c.u === 'bytes' ? bytes(c.v) : c.text

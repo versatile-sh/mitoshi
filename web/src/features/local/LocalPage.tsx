@@ -143,7 +143,8 @@ const LocalDir = ({ repo }: { repo: string }) => {
         title="Runs"
         info="Every run recorded in this directory, newest first."
         meta={data ? `${data.length} runs` : undefined}
-        scroll
+        size="flow"
+        reason="The runs are the content of this page, which scrolls."
         data={data}
       >
         {state ?? (data && data.length > 0 ? <RunsTable runs={data} /> : <NoLocalRuns />)}
@@ -155,7 +156,8 @@ const LocalDir = ({ repo }: { repo: string }) => {
 const HowTo = () => (
   <Cell
     id="local-howto"
-    scroll
+    size="flow"
+    reason="The guide is the content of this page, which scrolls."
     title="Record your first local run"
     info="mitoshi run records a command as a run of the provider local. Nothing leaves 127.0.0.1."
   >

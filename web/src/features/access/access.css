@@ -9,8 +9,24 @@
 .ac-conds li {
   display: flex;
   flex-wrap: wrap;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: var(--space-1) var(--space-2);
+}
+.ac-conds li > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.ac-conds .chip-list {
+  flex-wrap: wrap;
+  min-inline-size: 0;
+}
+.ac-conds .badge {
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: var(--chip-height);
+  white-space: normal;
 }
 .ac-label {
   font-size: var(--text-meta);

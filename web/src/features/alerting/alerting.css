@@ -22,11 +22,13 @@
   display: grid;
   gap: var(--space-6);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .al-section {
   display: grid;
   gap: var(--space-2);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .al-h {
   display: flex;
@@ -111,6 +113,9 @@
 }
 .al-yaml-toggle[aria-expanded='true'] .icon {
   transform: rotate(90deg);
+}
+.al-yaml .collapse {
+  grid-template-columns: minmax(0, 1fr);
 }
 .al-yaml .codeblock {
   margin-block-start: var(--space-2);

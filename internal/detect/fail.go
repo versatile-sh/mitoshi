@@ -93,7 +93,7 @@ func failureAdvice(f model.Failure) string {
 }
 
 func kindIs(kind string) func(model.Failure) bool {
-	return func(f model.Failure) bool { return f.Kind == kind && !f.Flaky }
+	return func(f model.Failure) bool { return f.Kind == kind && !f.Flaky && !f.Quarantined }
 }
 
 type deliveryDetector struct {
@@ -152,7 +152,7 @@ func failureDetectors() []model.Detector {
 		failureDetector{"FAIL004", model.SeverityMedium, kindIs(model.FailInfra)},
 		failureDetector{"FAIL005", model.SeverityMedium, kindIs(model.FailDependency)},
 		failureDetector{"FAIL006", model.SeverityHigh, kindIs(model.FailPermission)},
-		failureDetector{"FAIL007", model.SeverityMedium, func(f model.Failure) bool { return f.Flaky }},
+		failureDetector{"FAIL007", model.SeverityMedium, func(f model.Failure) bool { return f.Flaky && !f.Quarantined }},
 		deliveryDetector{"OPS001", model.SeverityHigh, []string{model.DeliveryWebhookFailed, model.DeliveryWebhookMissing}},
 		deliveryDetector{"OPS002", model.SeverityMedium, []string{model.DeliveryQueuedTooLong, model.DeliveryRunnerOffline}},
 	}

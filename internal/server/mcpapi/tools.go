@@ -4,13 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
 
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
@@ -52,10 +53,10 @@ func (b *mcpBackend) dispatch(h http.HandlerFunc, path string, q url.Values, out
 	h(rec, req)
 	switch {
 	case rec.over:
-		return errors.New("result too large")
+		return mcp.Public("result too large")
 	case rec.status == http.StatusOK:
 		if err := json.Unmarshal(rec.body.Bytes(), out); err != nil {
-			return errors.New("unavailable")
+			return mcp.Public("unavailable")
 		}
 		return nil
 	case rec.status == http.StatusUnauthorized, rec.status == http.StatusForbidden, rec.status == http.StatusNotFound:
@@ -63,13 +64,13 @@ func (b *mcpBackend) dispatch(h http.HandlerFunc, path string, q url.Values, out
 	case rec.status == http.StatusBadRequest:
 		var p model.Problem
 		if json.Unmarshal(rec.body.Bytes(), &p) == nil && p.Detail != "" {
-			return errors.New(p.Detail)
+			return mcp.Public(p.Detail)
 		}
-		return errors.New("invalid request")
+		return mcp.Public("invalid request")
 	case rec.status == http.StatusTooManyRequests:
-		return errors.New("rate limited, retry later")
+		return mcp.Public("rate limited, retry later")
 	}
-	return errors.New("unavailable")
+	return mcp.Public("unavailable")
 }
 
 func (b *mcpBackend) noteReads(repos []string) {
@@ -95,7 +96,7 @@ func windowQuery(q url.Values, since, until string) {
 func (b *mcpBackend) RunDiagnosis(_ context.Context, runURL string) (model.RunRef, model.Diagnosis, error) {
 	repo, id, attempt, err := github.ParseRunURL(runURL)
 	if err != nil {
-		return model.RunRef{}, model.Diagnosis{}, errors.New("not a GitHub Actions run URL")
+		return model.RunRef{}, model.Diagnosis{}, mcp.Public("not a GitHub Actions run URL")
 	}
 	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return model.RunRef{}, model.Diagnosis{}, err
@@ -128,6 +129,52 @@ func (b *mcpBackend) Insights(_ context.Context, repo, since, until string) (mod
 		repos := make([]string, 0, len(rep.Groups))
 		for _, g := range rep.Groups {
 			repos = append(repos, g.Repo)
+		}
+		b.noteReads(repos)
+	}
+	return rep, nil
+}
+
+func (b *mcpBackend) Queue(_ context.Context, repo, since, until string) (model.QueueReport, error) {
+	q := url.Values{}
+	if repo != "" {
+		if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
+			return model.QueueReport{}, err
+		}
+		q.Set("repo", repo)
+	}
+	windowQuery(q, since, until)
+	var rep model.QueueReport
+	if err := b.dispatch(b.s.API.Queue, "/api/queue", q, &rep); err != nil {
+		return model.QueueReport{}, err
+	}
+	if repo == "" {
+		repos := make([]string, 0, len(rep.Repos))
+		for _, r := range rep.Repos {
+			repos = append(repos, r.Repo)
+		}
+		b.noteReads(repos)
+	}
+	return rep, nil
+}
+
+func (b *mcpBackend) Cost(_ context.Context, repo, since, until string) (cost.Response, error) {
+	q := url.Values{}
+	if repo != "" {
+		if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
+			return cost.Response{}, err
+		}
+		q.Set("repo", repo)
+	}
+	windowQuery(q, since, until)
+	var rep cost.Response
+	if err := b.dispatch(b.s.API.Cost, "/api/cost", q, &rep); err != nil {
+		return cost.Response{}, err
+	}
+	if repo == "" {
+		repos := make([]string, 0, len(rep.Repositories))
+		for _, r := range rep.Repositories {
+			repos = append(repos, r.Repo)
 		}
 		b.noteReads(repos)
 	}
@@ -189,4 +236,27 @@ func (b *mcpBackend) PullRequest(_ context.Context, repo string, number int) (mo
 		return model.PRDetail{}, err
 	}
 	return d, nil
+}
+
+func (b *mcpBackend) FlakyTests(_ context.Context, repo, since, until string) (model.FlakyReport, error) {
+	q := url.Values{}
+	if repo != "" {
+		if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
+			return model.FlakyReport{}, err
+		}
+		q.Set("repo", repo)
+	}
+	windowQuery(q, since, until)
+	var rep model.FlakyReport
+	if err := b.dispatch(b.s.API.Flaky, "/api/flaky", q, &rep); err != nil {
+		return model.FlakyReport{}, err
+	}
+	if repo == "" {
+		repos := make([]string, 0, len(rep.Tests)+len(rep.Quarantined))
+		for _, t := range append(slices.Clone(rep.Tests), rep.Quarantined...) {
+			repos = append(repos, t.Repo)
+		}
+		b.noteReads(repos)
+	}
+	return rep, nil
 }

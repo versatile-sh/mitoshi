@@ -68,6 +68,15 @@ export const relative = (iso: string, now: number): string => {
   return `${Math.round(s / 86400)} d ago`
 }
 
+/** How long ago an instant was in a few characters, `now`, `5m`, `3h` or `2d`, for a column too narrow for `relative`. */
+export const relativeShort = (iso: string, now: number): string => {
+  const s = Math.round((now - Date.parse(iso)) / 1000)
+  if (!(s >= 45)) return 'now'
+  if (s < 3600) return `${Math.round(s / 60)}m`
+  if (s < 86400) return `${Math.round(s / 3600)}h`
+  return `${Math.round(s / 86400)}d`
+}
+
 /** How long ago an instant was, or `never` when there is none. */
 export const ago = (at: string | null | undefined, now: number, never = 'never'): string =>
   at ? relative(at, now) : never

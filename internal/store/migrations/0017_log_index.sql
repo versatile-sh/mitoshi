@@ -68,6 +68,7 @@ BEGIN
         AS $fn$
         DECLARE
             part text := 'log_chunks_p' || to_char(day, 'YYYYMMDD');
+            sch text := (SELECT n.nspname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE c.oid = 'log_chunks'::regclass);
             lo timestamptz := day::timestamp AT TIME ZONE 'UTC';
             hi timestamptz := (day + 1)::timestamp AT TIME ZONE 'UTC';
         BEGIN
@@ -76,7 +77,7 @@ BEGIN
                 RETURN false;
             END IF;
             EXECUTE 'ALTER TABLE log_chunks_default NO FORCE ROW LEVEL SECURITY';
-            EXECUTE format('CREATE TABLE %I (LIKE log_chunks INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING GENERATED)', part);
+            EXECUTE format('CREATE TABLE %I.%I (LIKE log_chunks INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING GENERATED)', sch, part);
             EXECUTE format('WITH m AS (DELETE FROM log_chunks_default WHERE t >= %L AND t < %L RETURNING tenant, repo, run_id, attempt, workflow, job_id, job, step, seq, t, level, text) INSERT INTO %I (tenant, repo, run_id, attempt, workflow, job_id, job, step, seq, t, level, text) SELECT tenant, repo, run_id, attempt, workflow, job_id, job, step, seq, t, level, text FROM m', lo, hi, part);
             EXECUTE 'ALTER TABLE log_chunks_default FORCE ROW LEVEL SECURITY';
             EXECUTE format('ALTER TABLE log_chunks ATTACH PARTITION %I FOR VALUES FROM (%L) TO (%L)', part, lo, hi);

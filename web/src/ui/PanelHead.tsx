@@ -1,7 +1,11 @@
 import type { ReactNode } from 'react'
 import { Badge } from './Badge'
 import { Icon } from './Icon'
+import { RouteLink } from './RouteLink'
 import { Tip } from './Tip'
+import { Tooltip } from './Tooltip'
+
+export type SeeAll = { to: string; label: string }
 
 export type PanelHeadProps = {
   id?: string | undefined
@@ -9,6 +13,7 @@ export type PanelHeadProps = {
   info?: ReactNode
   meta?: ReactNode
   actions?: ReactNode
+  seeAll?: SeeAll | undefined
   menu?: ReactNode
   stale?: boolean
   variant?: 'cell' | 'stat'
@@ -20,20 +25,28 @@ export const PanelHead = ({
   info,
   meta,
   actions,
+  seeAll,
   menu,
   stale = false,
   variant = 'cell',
 }: PanelHeadProps) => {
-  const Title = variant === 'stat' ? 'h3' : 'h2'
+  const Title = 'h2'
   return (
     <header className={variant === 'stat' ? 'stat-head' : 'cell-head'}>
-      <Title
-        className={variant === 'stat' ? 'stat-title' : 'cell-title'}
-        id={id ? `${id}-title` : undefined}
-        title={title}
-      >
-        {title}
-      </Title>
+      <Tooltip title={title}>
+        {({ onPointerEnter, onPointerLeave }) => (
+          <Title
+            className={variant === 'stat' ? 'stat-title' : 'cell-title'}
+            id={id ? `${id}-title` : undefined}
+            onPointerEnter={(e) => {
+              if (e.currentTarget.scrollWidth > e.currentTarget.clientWidth) onPointerEnter(e)
+            }}
+            onPointerLeave={onPointerLeave}
+          >
+            {title}
+          </Title>
+        )}
+      </Tooltip>
       {info ? (
         <Tip tip={info} placement="below" align="start">
           <Icon name="info" size={14} label={`About ${title}`} />
@@ -49,9 +62,10 @@ export const PanelHead = ({
           <Badge tone="warn">stale</Badge>
         </Tip>
       ) : null}
-      {actions || menu ? (
+      {actions || seeAll || menu ? (
         <span className="cell-actions">
           {actions}
+          {seeAll ? <RouteLink to={seeAll.to}>{seeAll.label}</RouteLink> : null}
           {menu}
         </span>
       ) : null}

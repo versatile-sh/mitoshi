@@ -17,6 +17,7 @@ const SetPanel = ({ s, index }: { s: ShardSet; index: number }) => {
       id={`shard-${index}`}
       title={s.group}
       span="full"
+      size="m"
       meta={`${s.duration_s.length} shards`}
       info="The shards of one matrix should finish at about the same time, because the slowest one sets when the group ends. The dashed line is the even split: the time each shard would take if the work were shared equally."
       menu={{ data: s }}

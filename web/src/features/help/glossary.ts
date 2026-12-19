@@ -52,7 +52,7 @@ export const GLOSSARY: Term[] = [
   {
     term: 'Queue time',
     meaning:
-      'The wait between a job being queued and a runner starting it. Reported from 60 s per job (PAR006); over 10 minutes it is a delivery issue (OPS002).',
+      'The wait between a job being queued and a runner starting it. Reported from 60 s per job (PAR006) and as a p95 per runner label (QUE001); over 10 minutes it is a delivery issue (OPS002).',
   },
   {
     term: 'Runner time and wall time',

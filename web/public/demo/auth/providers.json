@@ -1,0 +1,4 @@
+[
+  { "id": "github", "kind": "github", "display_name": "GitHub", "login_url": "/auth/login/github" },
+  { "id": "idp", "kind": "oidc", "display_name": "Company SSO", "login_url": "/auth/login/idp" }
+]

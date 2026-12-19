@@ -11,7 +11,7 @@ export type PageHelp = {
 }
 
 export type HelpKey =
-  | Exclude<Route['name'], 'repo' | 'runs' | 'rules' | 'sinks'>
+  | Exclude<Route['name'], 'repo' | 'runs' | 'pick' | 'rules' | 'sinks'>
   | SettingsSection
   | `repo-${RepoTab}`
 
@@ -22,6 +22,8 @@ export const helpKeyOf = (route: Route): HelpKey => {
       return `repo-${route.tab}`
     case 'runs':
       return 'repo-pipelines'
+    case 'pick':
+      return `repo-${route.tab}`
     case 'prs':
       return route.repo ? 'repo-prs' : 'prs'
     case 'rules':
@@ -139,6 +141,23 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     ],
     reading: 'A repository that fails to load is named above the list; the others still show.',
   },
+  flaky: {
+    title: 'Flaky tests',
+    summary:
+      'Tests that failed and passed on the same commit, flakiest first, across the organization or for one repository.',
+    panels: [
+      {
+        name: 'Flaky tests',
+        text: 'The flip rate is the share of commits a test ran on where it both failed and passed. Open the history to see every run, and quarantine a test with a reason.',
+      },
+      {
+        name: 'Quarantined',
+        text: 'Tests an admin set aside. Their failures show apart in the diagnosis and raise no finding or alert.',
+      },
+    ],
+    reading:
+      'The ranking reads the JUnit reports of recent runs, so a repository that uploads none shows nothing. Quarantine hides a failure from alerts, it does not fix the test.',
+  },
   'repo-prs': {
     title: 'Pull requests',
     summary: 'Pull requests of one repository with the state of their checks.',
@@ -212,6 +231,21 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       { name: 'Failure rate', text: 'The share of finished runs that failed, by day.' },
     ],
   },
+  queue: {
+    title: 'Queue time',
+    summary: 'How long jobs wait for a runner, and how full each runner pool is, across every repository.',
+    panels: [
+      {
+        name: 'Queue wait',
+        text: 'The p50 and p95 wait for a runner per runner label, next to how long the jobs then ran.',
+      },
+      { name: 'Queue wait by repository', text: 'The same wait per repository, slowest first.' },
+      {
+        name: 'Runner saturation',
+        text: 'Peak running and waiting jobs over the range per label, and the busy and online self-hosted runners when the token can list them.',
+      },
+    ],
+  },
   local: {
     title: 'Local runs',
     summary: 'Commands you ran on this machine with mitoshi run.',
@@ -222,6 +256,28 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
     ],
     reading: 'Nothing leaves 127.0.0.1. Runs are kept in ~/.local/state/mitoshi unless you pass --store.',
+  },
+  cost: {
+    title: 'CI cost',
+    summary:
+      'Billable minutes and cost of the completed runs in the time range, from the price table in Settings. It reports spend; it does not claim any saving.',
+    panels: [
+      {
+        name: 'Tiles',
+        text: 'Hosted cost, billable minutes (each job rounded up to a whole minute, times the multiplier of its runner class), self-hosted minutes and the total.',
+      },
+      {
+        name: 'By repository, workflow and runner class',
+        text: 'The same numbers rolled up three ways, costliest first. Self-hosted minutes have their own column and runner class.',
+      },
+      {
+        name: 'Top cost drivers',
+        text: 'The jobs that spend the most, with matrix expansions counted as one job.',
+      },
+      { name: 'Daily trend', text: 'Cost and billable minutes per UTC day of the runs counted.' },
+    ],
+    reading:
+      'Numbers come from the newest completed runs of the range, so a note under the panels says when the scan was cut. Money is exact to a millionth of a dollar and rounds only on screen.',
   },
   alerting: {
     title: 'Alerting',

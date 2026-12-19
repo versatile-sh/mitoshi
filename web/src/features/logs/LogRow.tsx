@@ -1,5 +1,5 @@
 import { href } from '../../app/route'
-import { Badge, ChipList, Icon, LinkButton, type Tone } from '../../ui'
+import { Badge, ChipList, Icon, LinkButton, Tooltip, type Tone } from '../../ui'
 import { firstLine, timeOfDay } from './derive'
 import type { LogLevel, LogLine } from './types'
 
@@ -17,18 +17,20 @@ export const LogRow = ({ line, open, onToggle }: { line: LogLine; open: boolean;
   })
   return (
     <li className={open ? 'lg-row is-open' : 'lg-row'} data-level={line.level}>
-      <button type="button" className="lg-head" aria-expanded={open} onClick={onToggle}>
-        <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
-        <span className="lg-time mono muted">{timeOfDay(Date.parse(line.t), true)}</span>
-        <Badge tone={tone[line.level]}>{line.level}</Badge>
-        <span className="lg-crumb mono muted" title={crumb}>
-          {crumb}
-        </span>
-        <span className="lg-text clamp-2 mono" title={head}>
-          {head}
-          {more > 0 ? <span className="muted"> (+{more} lines)</span> : null}
-        </span>
-      </button>
+      <Tooltip title={head} description={crumb} disabled={open}>
+        {(bind) => (
+          <button type="button" {...bind} className="lg-head" aria-expanded={open} onClick={onToggle}>
+            <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
+            <span className="lg-time mono muted">{timeOfDay(Date.parse(line.t), true)}</span>
+            <Badge tone={tone[line.level]}>{line.level}</Badge>
+            <span className="lg-crumb mono muted">{crumb}</span>
+            <span className="lg-text mono">
+              <span className="lg-first truncate">{head}</span>
+              {more > 0 ? <span className="lg-more muted">(+{more} lines)</span> : null}
+            </span>
+          </button>
+        )}
+      </Tooltip>
       {open ? (
         <div className="lg-detail">
           <pre className="lg-full mono">{line.text}</pre>

@@ -39,7 +39,7 @@ dashboard:
 features: { prs: true, logs: true, diagnosis: true, graph: true }
 
 repos: [acme/app]
-polling: { fast_s: 3, slow_s: 15, reconcile_s: 600, idle_max_s: 300 }
+polling: { fast_s: 3, slow_s: 15, reconcile_s: 600, idle_max_s: 300, hook_window_s: 900 }
 ```
 
 ## thresholds
@@ -51,6 +51,7 @@ polling: { fast_s: 3, slow_s: 15, reconcile_s: 600, idle_max_s: 300 }
 | PAR001 shard imbalance | `ratio` (>= 1), `gap_s` (> 0) | 1.25, 30 |
 | PAR004 dominant step | `ratio` (0 to 1), `min_s` (>= 0) | 0.5, 120 |
 | PAR006 queue wait | `min_s` (> 0) | 60 |
+| QUE001 queue wait p95 | `p95_s` (> 0), `min_jobs` (whole, >= 1) | 120, 3 |
 | REL003 timeout proximity | `ratio` (0 to 1) | 0.85 |
 | REG001 regression | `pct`, `min_s`, `history_runs` (whole, 1 to 100) | 15, 20, 10 |
 | CST001 cost | `budget_usd` (>= 0, 0 is off) | 0 |
@@ -70,7 +71,7 @@ cost:
     my-gpu-runner: 0.4
 ```
 
-`cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0. The overview, the run list and the detectors (`cost_usd`, the CST and PAR005 findings) all read these prices through `internal/cost`.
+`cost.prices` maps a runner label (case-insensitive) to USD per billed minute and overrides the GitHub hosted list price used for `cost_usd` of runs and of the overview. A family key (`linux`, `windows`, `macos`) prices the unsized runners of that family. Self-hosted runners cost 0 unless one of their labels is priced. Values must be >= 0. The overview, the run list and the detectors (`cost_usd`, the CST and PAR005 findings) all read these prices through `internal/cost`. They are read at start. The [CI cost](guide/25-ci-cost.md) page does not read them: it uses the price table edited in Settings, which starts from the same list prices below.
 
 ### List prices
 
@@ -185,7 +186,7 @@ tests:
 
 ## repos and polling
 
-`repos` lists the repositories a local `serve` follows at start (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; both 1 to 3600 and not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
+`repos` lists the repositories a local `serve` follows at start (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
 
 ## Settings page and `/api/settings`
 

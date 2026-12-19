@@ -2,6 +2,7 @@ import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { href, useRoute } from '../app/route'
 import { setHelp, toggleTheme } from '../app/uiSlice'
+import { openHelp } from '../features/help/helpStore'
 import { useLogoutMutation } from '../features/login/api'
 import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
@@ -9,7 +10,7 @@ import { Avatar, Button, Collapse, Icon, Kbd, LinkButton, Menu, MenuItem, Popove
 import { OrgSwitcher } from './OrgSwitcher'
 import { sessionOf } from './session'
 
-const DOCS = 'https://github.com/versatile-sh/mitoshi#readme'
+const showDocs = () => openHelp({ view: 'guide' })
 
 const Updated = ({ at }: { at: number | undefined }) => {
   const now = useNow()
@@ -39,7 +40,13 @@ const Tools = ({ a, expanded }: { a: Actions; expanded: boolean }) => {
         onClick={a.toggleTheme}
       />
       <Button variant="ghost" icon="keyboard" aria-label="Keyboard shortcuts" onClick={a.showHelp} />
-      <LinkButton href={DOCS} icon="book" external label="Documentation" />
+      <Button
+        variant="ghost"
+        icon="book"
+        aria-label="Documentation"
+        aria-haspopup="dialog"
+        onClick={showDocs}
+      />
       <LinkButton
         href={SETTINGS}
         icon="sliders"
@@ -81,7 +88,13 @@ const RailMenu = ({ a }: { a: Actions }) => (
         >
           Keyboard shortcuts
         </MenuItem>
-        <MenuItem icon="book" href={DOCS} onSelect={close}>
+        <MenuItem
+          icon="book"
+          onSelect={() => {
+            close()
+            showDocs()
+          }}
+        >
           Documentation
         </MenuItem>
         <MenuItem icon="sliders" to={SETTINGS} active={a.onSettings} onSelect={close}>
@@ -110,8 +123,7 @@ export const SidebarFooter = ({ expanded }: FooterProps) => {
   const dispatch = useAppDispatch()
   const config = useConfig()
   const theme = useAppSelector((s) => s.ui.theme)
-  const remembered = useAppSelector((s) => s.ui.repo)
-  const route = useRoute(remembered)
+  const route = useRoute()
   const { fulfilledTimeStamp } = useOverview()
   const [logout] = useLogoutMutation()
   const session = sessionOf(config)

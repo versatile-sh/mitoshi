@@ -107,7 +107,7 @@ func TestSecurityHeadersAreComplete(t *testing.T) {
 					t.Errorf("%s %s: csp lacks %q: %s", tc.name, target, want, csp)
 				}
 			}
-			if !strings.Contains(csp, "style-src 'self';") || strings.Contains(csp, "unsafe-inline") {
+			if !strings.Contains(csp, "style-src 'self' 'unsafe-hashes' 'sha256-") || strings.Contains(csp, "unsafe-inline") {
 				t.Errorf("%s %s: csp allows inline styles: %s", tc.name, target, csp)
 			}
 			if strings.Contains(csp, "unsafe-eval") || strings.Contains(csp, "script-src 'self' 'unsafe-inline'") {
@@ -226,7 +226,7 @@ func TestEveryReadRouteRejectsAnonymousCallersInTeamMode(t *testing.T) {
 	for _, target := range []string{
 		"/api/runs?repo=o/web", "/api/run?repo=o/web&id=1", "/api/run/samples?repo=o/web&id=1&job=1",
 		"/api/run/analysis?repo=o/web&id=1", "/api/run/logs?repo=o/web&id=1&job=1", "/api/run/diagnosis?repo=o/web&id=1",
-		"/api/run/graph?repo=o/web&id=1", "/api/trends?repo=o/web", "/api/overview", "/api/logs?query=x", "/api/findings", "/api/stats", "/api/tests",
+		"/api/run/graph?repo=o/web&id=1", "/api/trends?repo=o/web", "/api/overview", "/api/logs?query=x", "/api/findings", "/api/stats", "/api/queue", "/api/tests",
 		"/api/prs?repo=o/web", "/api/pr?repo=o/web&number=1", "/api/stream?repo=o/web", "/api/settings", "/api/integrations",
 		"/api/setup", "/api/retention", "/api/alerting", "/api/admin/audit", "/api/admin/audit/verify", "/api/admin/audit/export",
 		"/api/admin/policy/rules", "/api/admin/compliance", "/api/admin/access", "/api/admin/access/resolve?provider=github", "/metrics",
@@ -648,6 +648,7 @@ func TestStreamEndsWhenTheSessionIsRevoked(t *testing.T) {
 	t.Parallel()
 	f, c := govViewer(t)
 	f.srv.opt.PingEvery = 10 * time.Millisecond
+	f.srv.resyncAPI()
 	ts := httptest.NewServer(f.h)
 	t.Cleanup(ts.Close)
 	rd, _, resp := openStream(t, ts, "/api/stream?repo=o/web", map[string]string{"Cookie": auth.SessionCookie + "=" + c.Value})

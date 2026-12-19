@@ -1,44 +1,47 @@
-import { href, runHref, type RepoTab } from '../../app/route'
-import { duration, plural, relative } from '../../lib/format'
-import { useNow } from '../../lib/now'
+import { useAppDispatch } from '../../app/hooks'
+import { href, type RepoTab } from '../../app/route'
+import { setRunFilter } from '../../app/uiSlice'
+import { duration, plural } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
 import {
   Cell,
+  ClipLink,
   ErrorState,
   Icon,
   RepoName,
   RouteLink,
   Skeleton,
-  StatusIcon,
   Table,
+  Td,
+  Th,
   useFirstLoad,
 } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures, slowestPipelines } from '../fleet/derive'
 import { NothingInRange } from '../onboarding/empty'
+import { FLEET_KEY } from '../runs/filter'
+import { Age } from './Age'
 
 const LIMIT = 6
 
 const RunLink = ({ run }: { run: RunSummary }) => (
-  <RouteLink
-    className="dt-name"
+  <ClipLink
+    className="hm-name"
+    tip={run.title || run.workflow}
     to={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
-    title={run.title || run.workflow}
   >
     {run.title || run.workflow}
-  </RouteLink>
+  </ClipLink>
 )
 
-const Owner = ({ repo, tab = 'overview' }: { repo: string; tab?: RepoTab }) => {
-  return (
-    <RouteLink className="mono" to={href({ name: 'repo', repo, tab })} title={repo}>
-      <RepoName repo={repo} />
-    </RouteLink>
-  )
-}
+const Owner = ({ repo, tab = 'overview' }: { repo: string; tab?: RepoTab }) => (
+  <ClipLink className="hm-quiet" tip={repo} to={href({ name: 'repo', repo, tab })}>
+    <RepoName repo={repo} />
+  </ClipLink>
+)
 
 export const RecentFailures = () => {
-  const now = useNow()
+  const dispatch = useAppDispatch()
   const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
   const first = useFirstLoad(isLoading, data !== undefined)
   const failures = recentFailures(runs, LIMIT)
@@ -49,7 +52,14 @@ export const RecentFailures = () => {
       stale={isError && data !== undefined}
       title="Recent failures"
       info="The newest failed or timed-out runs in the selected range, across the followed repositories."
-      scroll
+      actions={
+        <RouteLink
+          to={href({ name: 'runs' })}
+          onNavigate={() => dispatch(setRunFilter({ repo: FLEET_KEY, status: 'failed' }))}
+        >
+          All failures
+        </RouteLink>
+      }
       data={failures.map((r) => ({
         repo: r.repo,
         id: r.id,
@@ -68,42 +78,28 @@ export const RecentFailures = () => {
           why="No run failed or timed out in this time range. A failure lands here as it happens."
         />
       ) : (
-        <Table>
+        <Table className="hm-table" label="Recent failures">
           <thead>
             <tr>
-              <th scope="col">Run</th>
-              <th scope="col">Repository</th>
-              <th scope="col" className="col-num">
+              <Th>Run</Th>
+              <Th className="hm-w-repo">Repository</Th>
+              <Th num className="hm-w-age">
                 When
-              </th>
-              <th scope="col" className="col-act">
-                <span className="visually-hidden">Actions</span>
-              </th>
+              </Th>
             </tr>
           </thead>
           <tbody>
             {failures.map((r) => (
               <tr key={`${r.repo}/${r.id}/${r.attempt}`}>
-                <td>
-                  <span className="dt-cell">
-                    <StatusIcon status={r.status} conclusion={r.conclusion} />
-                    <RunLink run={r} />
-                  </span>
-                </td>
-                <td>
+                <Td label="Run">
+                  <RunLink run={r} />
+                </Td>
+                <Td label="Repository">
                   <Owner repo={r.repo} tab="failures" />
-                </td>
-                <td className="col-num mono">{relative(r.created_at, now)}</td>
-                <td className="col-act">
-                  <RouteLink
-                    className="btn btn-ghost btn-icon"
-                    to={runHref(r, { tab: 'pipeline' })}
-                    aria-label={`Open the pipeline of ${r.title || r.workflow}`}
-                    title="Open pipeline"
-                  >
-                    <Icon name="workflow" size={16} />
-                  </RouteLink>
-                </td>
+                </Td>
+                <Td label="When" className="col-num mono">
+                  <Age at={r.created_at} />
+                </Td>
               </tr>
             ))}
           </tbody>
@@ -124,7 +120,7 @@ export const SlowestPipelines = () => {
       stale={isError && data !== undefined}
       title="Slowest pipelines"
       info="Workflows ranked by the median duration of their finished runs in the selected range."
-      scroll
+      actions={<RouteLink to={href({ name: 'runs' })}>All pipelines</RouteLink>}
       data={slow.map((p) => ({
         repo: p.repo,
         workflow: p.workflow,
@@ -143,42 +139,45 @@ export const SlowestPipelines = () => {
           why={`${plural(runs.length, 'run')} in this time range, none finished. Pipelines are ranked once a run completes.`}
         />
       ) : (
-        <Table>
+        <Table className="hm-table" label="Slowest pipelines">
           <thead>
             <tr>
-              <th scope="col">Pipeline</th>
-              <th scope="col" className="col-num">
+              <Th>Pipeline</Th>
+              <Th num className="hm-w-count hm-opt">
                 Runs
-              </th>
-              <th scope="col" className="col-num">
+              </Th>
+              <Th num className="hm-w-time">
                 p50
-              </th>
-              <th scope="col" className="col-num">
+              </Th>
+              <Th num className="hm-w-time">
                 Max
-              </th>
+              </Th>
             </tr>
           </thead>
           <tbody>
             {slow.map((p) => (
               <tr key={`${p.repo}/${p.workflow}`}>
-                <td>
+                <Td label="Pipeline">
                   <span className="dt-cell">
                     <Icon name="workflow" size={14} />
-                    <RouteLink
-                      className="dt-name"
+                    <ClipLink
+                      className="hm-name"
+                      tip={`${p.repo} · ${p.workflow}`}
                       to={href({ name: 'repo', repo: p.repo, tab: 'trends' })}
-                      title={`${p.repo} ${p.workflow}`}
                     >
-                      <span className="mono">
-                        <RepoName repo={p.repo} />
-                      </span>{' '}
-                      · {p.workflow}
-                    </RouteLink>
+                      <RepoName repo={p.repo} /> · {p.workflow}
+                    </ClipLink>
                   </span>
-                </td>
-                <td className="col-num mono">{p.runs}</td>
-                <td className="col-num mono">{duration(p.p50_s)}</td>
-                <td className="col-num mono">{duration(p.max_s)}</td>
+                </Td>
+                <Td label="Runs" className="col-num mono hm-opt">
+                  {p.runs}
+                </Td>
+                <Td label="p50" className="col-num mono">
+                  {duration(p.p50_s)}
+                </Td>
+                <Td label="Max" className="col-num mono">
+                  {duration(p.max_s)}
+                </Td>
               </tr>
             ))}
           </tbody>

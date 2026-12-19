@@ -19,15 +19,19 @@ It reads GitHub with the same token as the other commands: `MITOSHI_TOKEN`, `GH_
 | `get_findings` | `url`, `min_severity` (`info`, `low`, `medium`, `high`, `critical`) | Only the findings at or above the severity |
 | `compare_runs` | `url_a`, `url_b` | The duration of every job and step in both runs, matched by name, with the delta in seconds and percent |
 
-The HTTP endpoint of a server (`POST /mcp`) adds five read-only tools that read the data the server holds:
+The HTTP endpoint of a server (`POST /mcp`) adds six read-only tools that read the data the server holds:
 
 | Tool | Input | Returns |
 |---|---|---|
 | `get_diagnosis` | `url` | The failures of the run's failed jobs: kind, location, excerpt, flaky mark and hint |
 | `get_insights` | `repo` (optional), `since` (default `7d`), `until`, `limit` (1 to 100, default 25) | Findings grouped by detector, workflow and target, with savings per week and trend |
 | `get_trend` | `repo` (required), `workflow`, `job`, `limit` (1 to 100, default 30), `since`, `until` | The duration series of completed runs, oldest first |
+| `get_queue` | `repo` (optional), `since` (default `7d`), `until` | Queue wait p50 and p95 and run time per runner label and repository, and the peak running and waiting jobs per label, with runners online and busy when known; labels are under `untrusted` |
 | `search_logs` | `query`, `repo`, `limit` (1 to 200, default 50), `since`, `until` | Matching log lines of the cached job logs, same query language as the Logs page |
 | `get_pr` | `repo`, `number` | One pull request with its checks and the runs behind them |
+| `get_flaky_tests` | `repo` (optional), `limit` (1 to 50, default 20), `since`, `until` | The tests that failed and passed on the same commit with flip rate and last seen; quarantined ones in a separate list |
+| `get_webhook_health` | `repo` (optional) | Whether webhooks arrive for a repository or every one you can read: status, last delivery, accepted and rejected counts, signature mismatches and the polling interval |
+| `get_cost` | `repo` (optional), `since` (default `7d`), `until`, `limit` (1 to 100, default 25) | Billable minutes and cost of the window, per repository, workflow and runner class, with the daily trend and the top cost drivers; money in micro-dollars, self-hosted minutes apart |
 
 A repository you cannot read answers `not found`, as in the portal. Text from CI in these results sits under `untrusted` keys.
 

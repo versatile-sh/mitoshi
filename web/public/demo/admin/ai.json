@@ -1,0 +1,52 @@
+{
+  "tenant": "",
+  "version": 1,
+  "setting": {
+    "enabled": false,
+    "provider": "",
+    "model": "",
+    "classes": [],
+    "budgets": {
+      "user_day_micro_usd": 0,
+      "tenant_day_micro_usd": 0
+    },
+    "retention_days": 30,
+    "audit_content": "digest"
+  },
+  "operator": {
+    "enabled": true,
+    "providers": [
+      {
+        "id": "local",
+        "kind": "ollama",
+        "locality": "local",
+        "models": [
+          "llama3.1"
+        ]
+      }
+    ],
+    "default": {
+      "provider": "local",
+      "model": "llama3.1"
+    },
+    "budgets": {
+      "user_day_micro_usd": 2000000,
+      "tenant_day_micro_usd": 20000000
+    },
+    "limits": {
+      "max_tool_calls": 8,
+      "turn_seconds": 60,
+      "max_turn_tokens": 8000,
+      "requests_per_minute": 30,
+      "active_turns": 4
+    }
+  },
+  "classes": [
+    "run_metadata",
+    "job_logs"
+  ],
+  "retention_days": {
+    "default": 30,
+    "max": 365
+  }
+}

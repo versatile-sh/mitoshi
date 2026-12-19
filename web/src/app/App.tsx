@@ -9,14 +9,19 @@ import { ConfigProvider } from './config'
 import { useCurrentRoute } from './hooks'
 import {
   AlertingPage,
+  CostPage,
+  FlakyPage,
   FleetPrsPage,
+  FleetRunsPage,
   LocalPage,
   LoginPage,
   PrPage,
+  RepoPicker,
   RepoScope,
   ReposPage,
   RunPage,
   SettingsPage,
+  FleetQueuePage,
 } from './pages'
 import { pageKey, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
@@ -30,14 +35,24 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return <ReposPage />
     case 'repo':
       return <RepoScope repo={route.repo} tab={route.tab} />
+    case 'runs':
+      return route.repo ? <RepoScope repo={route.repo} tab="pipelines" /> : <FleetRunsPage />
     case 'prs':
       return route.repo ? <RepoScope repo={route.repo} tab="prs" /> : <FleetPrsPage />
+    case 'flaky':
+      return <FlakyPage {...(route.repo ? { repo: route.repo } : {})} />
+    case 'queue':
+      return <FleetQueuePage {...(route.only ? { only: route.only } : {})} />
+    case 'pick':
+      return <RepoPicker tab={route.tab} />
     case 'run':
       return <RunPage key={pageKey(route)} route={route} mode={mode} />
     case 'pr':
       return <PrPage key={pageKey(route)} route={route} />
     case 'local':
       return <LocalPage />
+    case 'cost':
+      return <CostPage />
     case 'alerting':
       return <AlertingPage tab={route.tab ?? 'rules'} />
     case 'settings':

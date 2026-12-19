@@ -31,9 +31,11 @@ const Facts = ({ d }: { d: AlertDetector }) =>
       {d.params.map((p, i) => (
         <span key={p.key}>
           {i > 0 ? ' · ' : ''}
-          <span className="mono" title={p.meaning}>
-            {p.key} {unitText(p.value, p.unit)}
-          </span>
+          <Tip tip={p.meaning}>
+            <span className="mono">
+              {p.key} {unitText(p.value, p.unit)}
+            </span>
+          </Tip>
           {p.overridden ? (
             <span className="al-over"> (yours, default {unitText(p.default, p.unit)})</span>
           ) : null}

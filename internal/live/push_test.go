@@ -38,7 +38,9 @@ func TestHookRunPushesRowWithoutPolling(t *testing.T) {
 	if rows := rowsOf(t, ch); len(rows) != 1 {
 		t.Fatalf("first rows = %d", len(rows))
 	}
-	listed := src.listN.Load()
+	waitFor(t, func() bool { return src.getN.Load() >= 1 })
+	time.Sleep(30 * time.Millisecond)
+	listed, gets := src.listN.Load(), src.getN.Load()
 	run := mkRun(2, model.StatusInProgress, 0)
 	run.CreatedAt = time.Now()
 	p.ApplyHook(hookRun(run))
@@ -53,8 +55,8 @@ func TestHookRunPushesRowWithoutPolling(t *testing.T) {
 		t.Fatalf("rows = %+v", rows)
 	}
 	time.Sleep(30 * time.Millisecond)
-	if src.listN.Load() != listed || src.getN.Load() != 0 {
-		t.Fatalf("hook caused calls: list %d -> %d, get %d", listed, src.listN.Load(), src.getN.Load())
+	if src.listN.Load() != listed || src.getN.Load() != gets {
+		t.Fatalf("hook caused calls: list %d -> %d, get %d -> %d", listed, src.listN.Load(), gets, src.getN.Load())
 	}
 	info := p.Sources()
 	if len(info) != 1 || info[0].Source != SourceWebhook || info[0].LastDelivery.IsZero() {
@@ -173,6 +175,36 @@ func TestHookExpiresBackToPolling(t *testing.T) {
 	now = now.Add(16 * time.Minute)
 	if got := p.Sources()[0].Source; got != SourcePolling {
 		t.Fatalf("source after ttl = %s", got)
+	}
+}
+
+func TestHookWindowBacksPollingOffAndResumes(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	p := New(Options{Repos: []string{repo}, Fast: 3 * time.Second, Slow: 15 * time.Second, Reconcile: 10 * time.Minute, HookTTL: 2 * time.Minute})
+	p.now = func() time.Time { return now }
+	r := p.repo(repo)
+	r.reconciled = now
+	p.ApplyHook(github.Hook{Event: "push", Repo: repo})
+	if w := p.nextWait(r, false); w != 10*time.Minute {
+		t.Fatalf("healthy wait = %v, want the reconcile cadence", w)
+	}
+	if p.timerMode(r) != modeWatch {
+		t.Fatal("healthy webhook must not list runs")
+	}
+	now = now.Add(119 * time.Second)
+	if got := p.Sources()[0].Source; got != SourceWebhook {
+		t.Fatalf("inside the window source = %s", got)
+	}
+	now = now.Add(2 * time.Second)
+	if got := p.Sources()[0].Source; got != SourcePolling {
+		t.Fatalf("after the window source = %s", got)
+	}
+	if w := p.nextWait(r, false); w != 15*time.Second {
+		t.Fatalf("resumed wait = %v, want the slow poll", w)
+	}
+	if p.timerMode(r) != modeFull {
+		t.Fatal("polling must resume after the window")
 	}
 }
 

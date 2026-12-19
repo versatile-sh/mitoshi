@@ -116,11 +116,11 @@ func diagServer(t *testing.T, fake *fakeDiag, mutate func(*Server)) http.Handler
 	srv := newTestServer(t, hub, nil, Options{})
 	if fake != nil {
 		srv.deps.Source = fake
-		srv.resyncAPI()
 	}
 	if mutate != nil {
 		mutate(srv)
 	}
+	srv.resyncAPI()
 	return srv.Handler()
 }
 

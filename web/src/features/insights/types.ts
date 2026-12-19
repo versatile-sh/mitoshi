@@ -191,6 +191,7 @@ export const detectorNames: Record<string, string> = {
   PAR004: 'Dominant step',
   PAR005: 'Duplicate work',
   PAR006: 'Queue time',
+  QUE001: 'Queue wait p95',
   SET001: 'Setup overhead',
   CAC001: 'Cache miss',
   RES001: 'Underused runner',

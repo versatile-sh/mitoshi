@@ -1,10 +1,20 @@
+import { useState } from 'react'
 import { runHref } from '../../app/route'
 import { plural, usd } from '../../lib/format'
 import type { Finding, RunRef, RunView, Severity } from '../../model/types'
-import { Badge, Note, RouteLink, Row, SeverityBadge, Tip } from '../../ui'
+import { Badge, Button, capped, Note, RouteLink, Row, SeverityBadge, Tip, Tooltip } from '../../ui'
 import { costOf, fixOf, happenedOf, matterOf } from '../insights/explain'
 import { ConfidenceBadge, FixBlock } from '../insights/parts'
-import { approx, byImpact, compareOf, detailsOf, plainTitle, savingOf, type Compare } from './insight'
+import {
+  approx,
+  byImpact,
+  compareOf,
+  detailsOf,
+  plainTitle,
+  savingOf,
+  savingShort,
+  type Compare,
+} from './insight'
 
 const severityTone = (s: Severity): 'danger' | 'warn' | 'neutral' =>
   s === 'critical' || s === 'high' ? 'danger' : s === 'medium' ? 'warn' : 'neutral'
@@ -144,8 +154,7 @@ export const InsightCard = ({
   )
 }
 
-export const topInsights = (view: RunView, n: number): Finding[] =>
-  (view.analysis.findings ?? []).toSorted(byImpact).slice(0, n)
+export const rankInsights = (view: RunView): Finding[] => (view.analysis.findings ?? []).toSorted(byImpact)
 
 export const InsightList = ({
   list,
@@ -163,11 +172,73 @@ export const InsightList = ({
   </ul>
 )
 
+/** One line per finding for a dashboard panel: severity, the title cut to one line, the saving; the full text opens in the tooltip and the row opens the Insights tab. */
+export const InsightBrief = ({ list, to }: { list: Finding[]; to: string }) => (
+  <div className="brief">
+    <div className="brief-head" aria-hidden>
+      <span>Severity</span>
+      <span>Finding</span>
+      <span>Saving</span>
+    </div>
+    <ul className="brief-list">
+      {list.map((f) => {
+        const title = plainTitle(f)
+        const saving = savingShort(f)
+        return (
+          <li key={f.id} className="brief-row">
+            <SeverityBadge severity={f.severity} />
+            <Tooltip title={title} description={happenedOf(f)}>
+              {(bind) => (
+                <RouteLink to={to} {...bind} className="brief-title row-link clip">
+                  {title}
+                </RouteLink>
+              )}
+            </Tooltip>
+            {saving ? <span className="brief-save mono">{saving}</span> : null}
+          </li>
+        )
+      })}
+    </ul>
+  </div>
+)
+
 const GROUPS: { title: string; hint: string; of: Severity[] }[] = [
   { title: 'Fix first', hint: 'high impact on time or reliability', of: ['critical', 'high'] },
   { title: 'Worth a look', hint: 'medium impact', of: ['medium'] },
   { title: 'Good to know', hint: 'low impact or information', of: ['low', 'info'] },
 ]
+
+export const GROUP_CAP = 3
+
+const InsightGroup = ({
+  title,
+  hint,
+  part,
+  onOpenJob,
+  run,
+}: {
+  title: string
+  hint: string
+  part: Finding[]
+  onOpenJob: (id: number) => void
+  run: RunRef
+}) => {
+  const [open, setOpen] = useState(false)
+  const { rows, hidden } = capped(part, GROUP_CAP)
+  const shown = open ? part : rows
+  return (
+    <Row title={title} count={part.length} hint={hint}>
+      <InsightList list={shown} onOpenJob={onOpenJob} run={run} />
+      {hidden > 0 ? (
+        <div className="insight-more">
+          <Button aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+            {open ? 'Show fewer' : `Show ${hidden} more`}
+          </Button>
+        </div>
+      ) : null}
+    </Row>
+  )
+}
 
 export const Insights = ({ view, onOpenJob }: { view: RunView; onOpenJob: (id: number) => void }) => {
   const list = (view.analysis.findings ?? []).toSorted(byImpact)
@@ -193,9 +264,14 @@ export const Insights = ({ view, onOpenJob }: { view: RunView; onOpenJob: (id: n
       {GROUPS.map((g) => {
         const part = list.filter((f) => g.of.includes(f.severity))
         return part.length ? (
-          <Row key={g.title} title={g.title} count={part.length} hint={g.hint}>
-            <InsightList list={part} onOpenJob={onOpenJob} run={view.run} />
-          </Row>
+          <InsightGroup
+            key={g.title}
+            title={g.title}
+            hint={g.hint}
+            part={part}
+            onOpenJob={onOpenJob}
+            run={view.run}
+          />
         ) : null
       })}
     </>

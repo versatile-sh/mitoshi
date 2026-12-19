@@ -5,6 +5,7 @@ export type RuleId =
   | 'negative-margin'
   | 'contain-size'
   | 'row-squeeze'
+  | 'unbounded-panel'
 
 export type Finding = {
   file: string
@@ -32,6 +33,82 @@ export const rules: Record<RuleId, string> = {
   'negative-margin': 'a negative margin: the box can cover its neighbour',
   'contain-size': 'contain size or strict, or content-visibility: the box ignores its content when sized',
   'row-squeeze': 'a grid row with a 0 minimum: a row that can shrink below its content',
+  'unbounded-panel':
+    'a panel (.cell, .cell-body) with no max-block-size, a body that cannot scroll, or a size over 32rem: the panel can grow without limit',
+}
+
+const PANEL_MAX_REM = 32
+
+const PANEL_SUBJECT = /\.cell(?![\w-])|\.cell-(?:body|scroll)(?![\w-])|\.cell-body-[\w-]+/
+
+const PANEL_BODY_SUBJECT = /\.cell-body(?![\w-])|\.cell-body-[\w-]+/
+
+const UNBOUND = new Set(['none', 'unset', 'initial', 'revert', 'revert-layer'])
+
+const SIZE_PROPS = new Set([
+  'max-block-size',
+  'max-height',
+  'block-size',
+  'height',
+  'min-block-size',
+  'min-height',
+])
+
+const remOf = (value: string): number | undefined => {
+  const m = /^(\d*\.?\d+)(rem|em|px)$/.exec(value.trim().toLowerCase())
+  if (!m) return undefined
+  const n = Number(m[1])
+  return m[2] === 'px' ? n / 16 : n
+}
+
+const lastCompound = (selector: string): string => {
+  let depth = 0
+  let cut = -1
+  for (let i = 0; i < selector.length; i += 1) {
+    const ch = selector.charAt(i)
+    if (ch === '(' || ch === '[') depth += 1
+    else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1)
+    else if (depth === 0 && (ch === ' ' || ch === '>' || ch === '+' || ch === '~')) cut = i
+  }
+  return selector.slice(cut + 1)
+}
+
+const splitList = (prelude: string): string[] => {
+  const parts: string[] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < prelude.length; i += 1) {
+    const ch = prelude.charAt(i)
+    if (ch === '(' || ch === '[') depth += 1
+    else if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1)
+    else if (depth === 0 && ch === ',') {
+      parts.push(prelude.slice(start, i))
+      start = i + 1
+    }
+  }
+  parts.push(prelude.slice(start))
+  return parts.map((p) => p.trim()).filter((p) => p !== '')
+}
+
+const subjectsOf = (prelude: string): string[] =>
+  splitList(prelude)
+    .filter((selector) => !selector.includes(':fullscreen'))
+    .map(lastCompound)
+
+const panelFinding = (prelude: string, d: Decl): boolean => {
+  const subjects = subjectsOf(prelude).filter((s) => PANEL_SUBJECT.test(s))
+  if (subjects.length === 0) return false
+  const v = d.value.toLowerCase()
+  if ((d.prop === 'max-block-size' || d.prop === 'max-height') && UNBOUND.has(v)) return true
+  if (SIZE_PROPS.has(d.prop)) {
+    const rem = remOf(v)
+    if (rem !== undefined && rem > PANEL_MAX_REM) return true
+  }
+  if (d.prop === 'overflow' || d.prop === 'overflow-y' || d.prop === 'overflow-block') {
+    const axis = d.prop === 'overflow' ? (v.split(' ').pop() ?? v) : v
+    return axis === 'visible' && subjects.some((s) => PANEL_BODY_SUBJECT.test(s))
+  }
+  return false
 }
 
 const KEEP_SIZE = new Set([
@@ -140,6 +217,7 @@ export const scan = (file: string, source: string): Finding[] => {
     if (clip && fixed) report(block, fixed, file, 'clip-fixed-size', out)
     for (const d of block.decls) {
       const v = d.value
+      if (panelFinding(block.prelude, d)) report(block, d, file, 'unbounded-panel', out)
       if (/(?<![\d.])100(?:dvh|svh|lvh|vh)\b/.test(v)) report(block, d, file, 'viewport-unit', out)
       if ((d.prop === 'min-height' || d.prop === 'min-block-size') && /^0(?:px|rem|em)?$/.test(v))
         report(block, d, file, 'min-height-zero', out)

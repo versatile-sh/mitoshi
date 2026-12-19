@@ -1,0 +1,48 @@
+.fk-grid {
+  display: grid;
+  gap: var(--gutter-card);
+  align-items: start;
+  min-inline-size: 0;
+  margin-block-start: var(--gutter-card);
+}
+.fk-actions {
+  white-space: nowrap;
+  text-align: end;
+}
+.fk-history {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--gutter-card);
+  min-inline-size: 0;
+}
+.fk-history-title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.fk-form {
+  display: grid;
+  gap: var(--space-3);
+}
+.fk-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.fk-name {
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.fk-table {
+  --ln-repo: 12rem;
+  --ln-rate: 5.5rem;
+  --ln-actions: 11rem;
+}
+.fk-table .fk-col-repo {
+  inline-size: var(--ln-repo);
+}
+.fk-table .fk-col-rate {
+  inline-size: var(--ln-rate);
+}
+.fk-table .fk-col-actions {
+  inline-size: var(--ln-actions);
+}

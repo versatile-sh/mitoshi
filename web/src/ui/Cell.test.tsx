@@ -1,0 +1,114 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vite-plus/test'
+import { Cell } from './Cell'
+import kit from './kit.css?raw'
+import tokens from './tokens.css?raw'
+
+const html = (node: React.ReactNode): string => renderToStaticMarkup(node)
+
+const rem = (name: string): number => {
+  const m = new RegExp(`${name}:\\s*(\\d*\\.?\\d+)rem`).exec(tokens)
+  if (!m) throw new Error(`${name} is not a rem token`)
+  return Number(m[1])
+}
+
+const ruleOf = (selector: string): string => {
+  const at = kit.indexOf(`\n${selector} {`)
+  if (at === -1) throw new Error(`no rule for ${selector}`)
+  return kit.slice(at, kit.indexOf('}', at))
+}
+
+describe('Cell size', () => {
+  it('is bounded when nothing is said: the default size is the largest', () => {
+    const out = html(<Cell title="Runs">x</Cell>)
+    expect(out).toContain('data-panel-size="l"')
+    expect(out).not.toContain('data-panel-reason')
+  })
+
+  it('writes each size and keeps the body inside the section', () => {
+    for (const size of ['s', 'm', 'l'] as const) {
+      const out = html(
+        <Cell title="Runs" size={size}>
+          rows
+        </Cell>,
+      )
+      expect(out).toContain(`data-panel-size="${size}"`)
+      expect(out.indexOf('class="cell-body"')).toBeGreaterThan(out.indexOf('<header'))
+      expect(out.indexOf('rows')).toBeGreaterThan(out.indexOf('class="cell-body"'))
+    }
+  })
+
+  it('writes the reason of a flow panel next to its size', () => {
+    const out = html(
+      <Cell title="Runs" size="flow" reason="the page is this one table">
+        rows
+      </Cell>,
+    )
+    expect(out).toContain('data-panel-size="flow"')
+    expect(out).toContain('data-panel-reason="the page is this one table"')
+  })
+
+  it('keeps the old props: span, scroll and the body kinds', () => {
+    const out = html(
+      <Cell title="Runs" span="full" scroll body="list">
+        rows
+      </Cell>,
+    )
+    expect(out).toContain('class="cell cell-full cell-scroll"')
+    expect(out).toContain('class="cell-body cell-body-list"')
+    expect(
+      html(
+        <Cell title="Trend" body="chart">
+          x
+        </Cell>,
+      ),
+    ).toContain('class="cell-body cell-body-chart"')
+  })
+})
+
+describe('Cell see all', () => {
+  it('puts the link in the head actions, outside the scrolling body', () => {
+    const out = html(
+      <Cell title="Runs" seeAll={{ to: '#/runs', label: 'All pipelines' }}>
+        rows
+      </Cell>,
+    )
+    expect(out).toContain('href="#/runs"')
+    expect(out.indexOf('All pipelines')).toBeLessThan(out.indexOf('class="cell-body"'))
+    expect(out.indexOf('class="cell-actions"')).toBeLessThan(out.indexOf('All pipelines'))
+  })
+
+  it('draws no actions area when there is nothing to put in it', () => {
+    expect(html(<Cell title="Runs">rows</Cell>)).not.toContain('cell-actions')
+  })
+})
+
+describe('panel sizes in the stylesheets', () => {
+  it('orders the sizes and keeps each one at least as tall as the minimum body it must hold', () => {
+    const [s, m, l] = [rem('--panel-max-s'), rem('--panel-max-m'), rem('--panel-max-l')]
+    expect(s).toBeLessThan(m)
+    expect(m).toBeLessThan(l)
+    for (const min of ['--panel-tile', '--panel-list', '--panel-chart'])
+      expect(s).toBeGreaterThanOrEqual(rem(min))
+  })
+
+  it('caps every body by default and scrolls it inside', () => {
+    expect(ruleOf('.cell')).toContain('--panel-max: var(--panel-max-l)')
+    const body = ruleOf('.cell-body')
+    expect(body).toContain('max-block-size: var(--panel-max)')
+    expect(body).toContain('overflow-y: auto')
+  })
+
+  it('maps each size to its token and lifts the cap only for flow and fullscreen', () => {
+    expect(ruleOf(".cell[data-panel-size='s']")).toContain('--panel-max: var(--panel-max-s)')
+    expect(ruleOf(".cell[data-panel-size='m']")).toContain('--panel-max: var(--panel-max-m)')
+    expect(ruleOf(".cell[data-panel-size='flow'] > .cell-body")).toContain('max-block-size: none')
+    expect(ruleOf('.cell:fullscreen > .cell-body')).toContain('max-block-size: none')
+    expect(kit.match(/max-block-size: none/g)).toHaveLength(2)
+  })
+
+  it('keeps the head outside the scroller, so it stays in view', () => {
+    expect(ruleOf('.cell')).toContain('flex-direction: column')
+    expect(ruleOf('.cell-head')).not.toContain('position: sticky')
+  })
+})

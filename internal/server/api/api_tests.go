@@ -33,40 +33,46 @@ type runTests struct {
 	Tests model.RunTests
 }
 
-// Tests serves the test report of recent runs.
-func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
+type testScan struct {
+	runs       []runTests
+	considered int
+	failed     int
+	truncated  bool
+	globs      []string
+	repos      []string
+}
+
+func (t testScan) coverage(rep model.TestsCoverage) model.TestsCoverage {
+	rep.RunsConsidered = t.considered
+	rep.RunsFailed = t.failed
+	rep.Truncated = t.truncated
+	rep.Globs = t.globs
+	return rep
+}
+
+func (s *Handlers) scanRequest(w http.ResponseWriter, r *http.Request) (testScan, bool) {
 	if !s.requireLinked(w, r) {
-		return
+		return testScan{}, false
 	}
 	since, until, ok := timeRange(w, r, s.now())
 	if !ok {
-		return
+		return testScan{}, false
 	}
 	org, ok := orgParam(w, r)
 	if !ok {
-		return
+		return testScan{}, false
 	}
 	q := r.URL.Query()
 	ref, workflow := q.Get("ref"), q.Get("workflow")
 	if ref != "" && !model.ValidRefClass(ref) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
-		return
+		return testScan{}, false
 	}
-	var repos []string
-	if one := q.Get("repo"); one != "" {
-		if !s.CanDo(r, one, rbac.ActionReadRuns) {
-			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-			return
-		}
-		repos = []string{one}
-	} else {
-		for _, repo := range s.ConfigReposIn(org) {
-			if s.CanDo(r, repo, rbac.ActionReadRuns) {
-				repos = append(repos, repo)
-			}
-		}
+	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
+	if !ok {
+		return testScan{}, false
 	}
-	refs, truncated := s.statsTargets(repos, since, until, ref, workflow)
+	refs, truncated := s.statsTargets(repos, since, until, ref, workflow, false)
 	if len(refs) > testsRunsTotal {
 		refs, truncated = refs[:testsRunsTotal], true
 	}
@@ -74,12 +80,31 @@ func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
 	results, failed := s.scanTests(actx, refs, globs)
-	rep := buildTests(results)
-	rep.Coverage.RunsConsidered = len(refs)
-	rep.Coverage.RunsFailed = failed
-	rep.Coverage.Truncated = truncated
-	rep.Coverage.Globs = globs
+	return testScan{runs: results, considered: len(refs), failed: failed, truncated: truncated, globs: globs, repos: repos}, true
+}
+
+// Tests serves the test report of recent runs; quarantined tests are listed apart and leave the failing list.
+func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
+	scan, ok := s.scanRequest(w, r)
+	if !ok {
+		return
+	}
+	rep := buildTests(scan.runs, s.quarantinedTests(r.Context(), scan.repos))
+	rep.Coverage = scan.coverage(rep.Coverage)
 	httpx.WriteJSON(w, http.StatusOK, rep)
+}
+
+func (s *Handlers) quarantinedTests(ctx context.Context, repos []string) func(model.TestStat) bool {
+	set := map[string]bool{}
+	for _, repo := range repos {
+		for _, e := range s.quarantineOf(ctx, repo) {
+			set[strings.ToLower(repo)+"\x00"+e.Key()] = true
+		}
+	}
+	if len(set) == 0 {
+		return nil
+	}
+	return func(t model.TestStat) bool { return set[strings.ToLower(t.Repo)+"\x00"+t.Suite+"\x00"+t.Name] }
 }
 
 func (s *Handlers) scanTests(ctx context.Context, refs []scanRef, globs []string) (out []runTests, failed int) {
@@ -126,10 +151,10 @@ type testAcc struct {
 	bySHA     map[string][2]bool
 }
 
-// buildTests builds the test report of the given runs.
-func buildTests(runs []runTests) model.TestsReport {
+// buildTests builds the test report of the given runs; tests that quarantined reports leave the failing and flaky lists and are listed apart.
+func buildTests(runs []runTests, quarantined func(model.TestStat) bool) model.TestsReport {
 	accs := map[testStatKey]*testAcc{}
-	rep := model.TestsReport{Slowest: []model.TestStat{}, Failing: []model.TestStat{}, Flaky: []model.TestStat{}}
+	rep := model.TestsReport{Slowest: []model.TestStat{}, Failing: []model.TestStat{}, Flaky: []model.TestStat{}, Quarantined: []model.TestStat{}}
 	for _, rt := range runs {
 		rep.Coverage.RunsScanned++
 		if rt.Tests.Artifacts == 0 {
@@ -180,13 +205,28 @@ func buildTests(runs []runTests) model.TestsReport {
 		a.stat.P95S = percentileOf(a.durations, 95)
 		all = append(all, a.stat)
 	}
+	live := all
+	if quarantined != nil {
+		live = all[:0:0]
+		var apart []model.TestStat
+		for _, t := range all {
+			if quarantined(t) && (t.Failed > 0 || t.Flaky > 0) {
+				apart = append(apart, t)
+				continue
+			}
+			live = append(live, t)
+		}
+		rep.Quarantined = topTests(apart, func(model.TestStat) bool { return true }, func(a, b model.TestStat) int {
+			return cmp.Or(cmp.Compare(b.Failed, a.Failed), cmp.Compare(b.Flaky, a.Flaky))
+		})
+	}
 	rep.Slowest = topTests(all, func(t model.TestStat) bool { return len(t.Name) > 0 && t.Runs > t.Skipped }, func(a, b model.TestStat) int {
 		return cmp.Compare(b.P95S, a.P95S)
 	})
-	rep.Failing = topTests(all, func(t model.TestStat) bool { return t.Failed > 0 }, func(a, b model.TestStat) int {
+	rep.Failing = topTests(live, func(t model.TestStat) bool { return t.Failed > 0 }, func(a, b model.TestStat) int {
 		return cmp.Or(cmp.Compare(b.Failed, a.Failed), cmp.Compare(float64(b.Failed)/float64(b.Runs), float64(a.Failed)/float64(a.Runs)))
 	})
-	rep.Flaky = topTests(all, func(t model.TestStat) bool { return t.Flaky > 0 }, func(a, b model.TestStat) int {
+	rep.Flaky = topTests(live, func(t model.TestStat) bool { return t.Flaky > 0 }, func(a, b model.TestStat) int {
 		return cmp.Compare(b.Flaky, a.Flaky)
 	})
 	return rep

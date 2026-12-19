@@ -181,7 +181,11 @@ func TestViewReportsSourceFailuresAndContextEnd(t *testing.T) {
 	if len(got) != 2 || got[0] != "history" || got[1] != "samples" {
 		t.Fatalf("OnSourceError sources = %v", got)
 	}
-	if len(v.Analysis.Coverage.Skipped) != 2 {
+	reasons := map[string]string{}
+	for _, s := range v.Analysis.Coverage.Skipped {
+		reasons[s.ID] = s.Reason
+	}
+	if reasons["history"] != "history unavailable" || reasons["samples"] != "samples unavailable" {
 		t.Fatalf("skipped = %v", v.Analysis.Coverage.Skipped)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

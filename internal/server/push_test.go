@@ -61,11 +61,11 @@ func TestWebhookAppliesParsedPayloadsToTheHub(t *testing.T) {
 		}
 	}
 	got := hub.applied()
-	if len(got) != 3 || got[0].Job == nil || got[0].Ref.ID != 42 || got[1].Event != "pull_request" || got[2].Run == nil || got[2].Run.Conclusion != "success" {
+	if len(got) != 2 || got[0].Job == nil || got[0].Ref.ID != 42 || got[1].Run == nil || got[1].Run.Conclusion != "success" {
 		t.Fatalf("applied = %+v", got)
 	}
-	if hub.touchedCount() != 0 {
-		t.Fatal("touched although the hub applies hooks")
+	if hub.touchedCount() != 1 {
+		t.Fatalf("touched = %d, want only the pull_request refresh", hub.touchedCount())
 	}
 }
 
@@ -161,8 +161,8 @@ func TestWithTuningUsesDefaultsAndFileValues(t *testing.T) {
 	if o.Reconcile != 10*time.Minute || o.IdleMax != 5*time.Minute {
 		t.Fatalf("defaults = %v %v", o.Reconcile, o.IdleMax)
 	}
-	o = intake.WithTuning(live.Options{}, config.Polling{ReconcileS: 120, IdleMaxS: 30})
-	if o.Reconcile != 2*time.Minute || o.IdleMax != 30*time.Second {
-		t.Fatalf("file = %v %v", o.Reconcile, o.IdleMax)
+	o = intake.WithTuning(live.Options{}, config.Polling{ReconcileS: 120, IdleMaxS: 30, HookWindowS: 60})
+	if o.Reconcile != 2*time.Minute || o.IdleMax != 30*time.Second || o.HookTTL != time.Minute {
+		t.Fatalf("file = %v %v %v", o.Reconcile, o.IdleMax, o.HookTTL)
 	}
 }

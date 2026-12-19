@@ -5,6 +5,7 @@ import { useAlertingQuery } from './api'
 import { RulesTab } from './RulesTab'
 import { SinksTab } from './SinksTab'
 import { ThresholdsTab } from './ThresholdsTab'
+import '../bounded.css'
 import './alerting.css'
 
 const BASE = 'alerting'
@@ -23,6 +24,7 @@ export const AlertingPage = ({ tab }: { tab: AlertingTab }) => {
       title="Alerting"
       subtitle="What turns a run into a finding, and where those findings are sent."
       width="wide"
+      className="bounded"
     >
       <Tabs
         label="Alerting sections"

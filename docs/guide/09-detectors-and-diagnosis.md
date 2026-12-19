@@ -17,6 +17,7 @@ mitoshi analyze <run-url> --format json
 | PAR004 | A step that dominates its job | Step share of the job (over 50% and at least 120 s) | Split or speed up that step |
 | PAR005 | The same step repeated in many jobs | Total runner time of all copies against running it once (3 or more jobs, 120 s or more) | Run it once and share the result by artifact or cache |
 | PAR006 | Jobs waiting for a runner | Queue per job (60 s or more) | Add runner capacity or lower parallel starts |
+| QUE001 | Runner label with a long p95 queue wait in one run | p95 wait of one label at 120 s or more over 3 or more started jobs | Add capacity for that label or lower parallel starts |
 | SET001 | Setup steps eat the job | Setup share of the job (over 25%) | Cache the toolchain or use a prebuilt image |
 | CAC001 | Slow cache restore or save | Cache step time (30 s per step, 60 s total) | Check the cache key and size |
 | RES001 | Idle runner | Average CPU below 25% on 4 or more cores | Use a smaller runner or parallelize inside the job |
@@ -48,7 +49,7 @@ The Insights tab merges the same finding across workflows and ranks the results 
 
 Diagnosis turns a failed job into a list of failures. Mitoshi downloads the log of a completed job (the tail when over 5 MB), cuts it into steps and runs one parser per tool: `go test`, `go build`, jest and vitest, pytest, JUnit, golangci-lint, eslint, oxlint, tsc, npm, pnpm, yarn, docker and generic runner, GitHub, git and registry rules. If none matches, the exit code of the last `##[error]` line classifies the step.
 
-Failure kinds: `test`, `lint`, `build`, `timeout`, `cancelled`, `infra`, `dependency`, `permission`, `gate`, `unknown`. Each failure carries a stable id, tool, title, file and line when known, an excerpt of at most 30 lines, its line in the job log, a hint with the command to reproduce, and `flaky`.
+Failure kinds: `test`, `lint`, `build`, `timeout`, `cancelled`, `infra`, `dependency`, `permission`, `gate`, `unknown`. A failure of a test an admin quarantined carries `quarantined`, is shown apart and raises no finding. Each failure carries a stable id, tool, title, file and line when known, an excerpt of at most 30 lines, its line in the job log, a hint with the command to reproduce, and `flaky`.
 
 Refinements over a whole run: identical failures of sibling jobs collapse into one with a count; the generic failure of a gate job (such as `ci-ok`) becomes a `gate` failure that points to the jobs it needs; a cancelled job is explained when a newer run of the same workflow and branch started within 90 s (concurrency cancel) or a matrix sibling failed just before (fail-fast).
 

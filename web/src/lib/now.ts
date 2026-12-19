@@ -48,6 +48,10 @@ const idle = (): (() => void) => () => {}
 export const useNow = (resolutionMs: number | null = 1000): number => {
   const [once] = useState(Date.now)
   const clock = clockOf(resolutionMs ?? 1000)
-  const tick = useSyncExternalStore(resolutionMs === null ? idle : clock.subscribe, clock.snapshot)
+  const tick = useSyncExternalStore(
+    resolutionMs === null ? idle : clock.subscribe,
+    clock.snapshot,
+    clock.snapshot,
+  )
   return resolutionMs === null ? once : tick
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
+	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
 // Config carries what the settings handlers read from the server.
@@ -53,13 +54,22 @@ type Handlers struct {
 	cache     *memo.Set
 	metrics   *obs.Metrics
 	prefLimit *httpx.Limiter
+	costs     settings.Store
+	costsKept bool
 	log       *slog.Logger
 	now       func() time.Time
 }
 
 // New builds the settings handlers and their controller.
 func New(c Config) *Handlers {
+	kept := c.Hooks != nil && c.Hooks.Store != nil
+	costs := settings.NewMemory(c.Now)
+	if kept {
+		costs = c.Hooks.Store
+	}
 	return &Handlers{
+		costs:     costs,
+		costsKept: kept,
 		G:         c.G,
 		Ctl:       NewCtl(c.Hooks, c.Now),
 		sessions:  c.Sessions,

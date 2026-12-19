@@ -265,6 +265,55 @@ export type StatsCoverage = {
 
 export type StatsReport = { jobs: JobStat[]; runners: RunnerStat[]; coverage: StatsCoverage }
 
+export type QueueKind = 'github-hosted' | 'larger' | 'self-hosted' | 'arc'
+
+export type QueueGroup = {
+  label: string
+  kind: QueueKind
+  jobs: number
+  wait_p50_s: number
+  wait_p95_s: number
+  wait_max_s: number
+  exec_p50_s: number
+  exec_p95_s: number
+}
+
+export type QueueRepo = {
+  repo: string
+  jobs: number
+  wait_p50_s: number
+  wait_p95_s: number
+  wait_max_s: number
+}
+
+export type SaturationSeries = {
+  label: string
+  kind: QueueKind
+  peak_running: number
+  peak_waiting: number
+  running: number[]
+  waiting: number[]
+  runners_online: number | null
+  runners_busy: number | null
+}
+
+export type QueueSaturation = {
+  since: string
+  until: string
+  bucket_s: number
+  series: SaturationSeries[]
+  runners_online: number | null
+}
+
+export type QueueReport = {
+  labels: QueueGroup[]
+  repos: QueueRepo[]
+  saturation: QueueSaturation
+  skipped: { unstarted: number; invalid: number }
+  runners: { read: number; unavailable: number; reason?: string }
+  coverage: StatsCoverage
+}
+
 export type AppConfig = {
   mode: Mode
   repos: string[]

@@ -9,8 +9,11 @@ export type NavId =
   | 'local'
   | 'insights'
   | 'failures'
+  | 'flaky'
   | 'logs'
   | 'trends'
+  | 'queue'
+  | 'cost'
   | 'alerting'
   | 'settings'
 
@@ -43,10 +46,10 @@ export const navSections: NavSection[] = [
     icon: 'grid',
     items: [
       {
-        id: 'runs',
-        label: 'Pipelines',
-        description: 'Workflow runs of one repository, live, with jobs and steps.',
-        icon: 'workflow',
+        id: 'repos',
+        label: 'Repositories',
+        description: 'Followed repositories with health, success rate and median duration.',
+        icon: 'repo',
       },
       {
         id: 'prs',
@@ -55,10 +58,10 @@ export const navSections: NavSection[] = [
         icon: 'pr',
       },
       {
-        id: 'repos',
-        label: 'Repositories',
-        description: 'Followed repositories with health, success rate and median duration.',
-        icon: 'repo',
+        id: 'runs',
+        label: 'Pipelines',
+        description: 'Workflow runs of every followed repository, newest first, with jobs and steps.',
+        icon: 'workflow',
       },
       {
         id: 'local',
@@ -86,6 +89,13 @@ export const navSections: NavSection[] = [
         icon: 'alert',
       },
       {
+        id: 'flaky',
+        label: 'Flaky tests',
+        description:
+          'Tests that failed and passed on the same commit, ranked, with their history and quarantine.',
+        icon: 'alert',
+      },
+      {
         id: 'logs',
         label: 'Logs explorer',
         description: 'Search log lines across runs with filters, facets and a histogram.',
@@ -96,6 +106,20 @@ export const navSections: NavSection[] = [
         label: 'Trends',
         description: 'How duration and failure rate move over time, per repository and workflow.',
         icon: 'trend',
+      },
+      {
+        id: 'queue',
+        label: 'Queue time',
+        description:
+          'How long jobs wait for a runner and how full each runner pool is, across every repository.',
+        icon: 'clock',
+      },
+      {
+        id: 'cost',
+        label: 'CI cost',
+        description:
+          'Billable minutes and cost per repository, workflow and runner class, with the costliest jobs.',
+        icon: 'chart',
       },
       {
         id: 'alerting',
@@ -142,22 +166,24 @@ export const navIdOf = (r: Route): NavId => {
       return 'overview'
     case 'repo':
       return tabNav[r.tab]
+    case 'pick':
+      return r.tab
     default:
       return r.name
   }
 }
 
-export const navRoute = (id: NavId, repo: string): Route => {
+export const navRoute = (id: NavId): Route => {
   switch (id) {
     case 'runs':
-      return { name: 'repo', repo, tab: 'pipelines' }
+      return { name: 'runs' }
     case 'prs':
       return { name: 'prs' }
     case 'insights':
     case 'failures':
     case 'logs':
     case 'trends':
-      return { name: 'repo', repo, tab: id }
+      return { name: 'pick', tab: id }
     default:
       return { name: id }
   }

@@ -205,6 +205,7 @@ func TestCancellationStopsTheStreamAndStoresInterrupted(t *testing.T) {
 	t.Parallel()
 	sink := newSink(t)
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	p := fake.New("fake", fake.Slow(fake.Text("a", "b", "c"), 50*time.Millisecond))
 	var evs []Event
 	for ev := range Run(ctx, newTurn(sink, okRegistry(), p, "go")) {

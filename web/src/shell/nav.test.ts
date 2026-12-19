@@ -6,7 +6,7 @@ describe('nav', () => {
   it('maps the alerting routes to one entry', () => {
     expect(navIdOf({ name: 'rules' })).toBe('alerting')
     expect(navIdOf({ name: 'sinks' })).toBe('alerting')
-    expect(navRoute('alerting', '')).toEqual({ name: 'alerting' })
+    expect(navRoute('alerting')).toEqual({ name: 'alerting' })
   })
 
   it('keeps Settings out of the navigation groups', () => {
@@ -18,6 +18,23 @@ describe('nav', () => {
     expect(navSections.some((s) => s.id === 'admin')).toBe(false)
     expect(navIdOf({ name: 'settings', tab: 'audit' })).toBe('settings')
     expect(navIdOf({ name: 'settings', tab: 'integrations' })).toBe('settings')
+  })
+
+  it('opens the picker, not a repository, for the pages that need one', () => {
+    expect(navRoute('insights')).toEqual({ name: 'pick', tab: 'insights' })
+    expect(navIdOf({ name: 'pick', tab: 'logs' })).toBe('logs')
+  })
+
+  it('lists the flaky tests under Analyze and opens the organization-wide page', () => {
+    expect(sectionOf('flaky')).toBe('analyze')
+    expect(navRoute('flaky')).toEqual({ name: 'flaky' })
+    expect(navIdOf({ name: 'flaky', repo: 'o/r' })).toBe('flaky')
+  })
+
+  it('puts queue time in the fleet views, not behind the repository picker', () => {
+    expect(navRoute('queue')).toEqual({ name: 'queue' })
+    expect(navIdOf({ name: 'queue', only: 'o/r' })).toBe('queue')
+    expect(sectionOf('queue')).toBe('analyze')
   })
 
   it('finds the section of an item', () => {

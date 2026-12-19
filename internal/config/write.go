@@ -298,6 +298,9 @@ func pollingBlock(v *Polling) []string {
 	if v.IdleMaxS > 0 {
 		out = append(out, "  idle_max_s: "+strconv.Itoa(v.IdleMaxS))
 	}
+	if v.HookWindowS > 0 {
+		out = append(out, "  hook_window_s: "+strconv.Itoa(v.HookWindowS))
+	}
 	return out
 }
 

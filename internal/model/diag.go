@@ -45,6 +45,7 @@ type Failure struct {
 	LogLine      int      `json:"log_line,omitempty"`
 	FirstSeenRun int64    `json:"first_seen_run,omitempty"`
 	Flaky        bool     `json:"flaky,omitempty"`
+	Quarantined  bool     `json:"quarantined,omitempty"`
 	Hint         string   `json:"hint"`
 	JobIDs       []int64  `json:"job_ids,omitempty"`
 	Count        int      `json:"count,omitempty"`

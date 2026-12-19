@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Button, Icon, SearchField } from '../../ui'
+import { Button, Icon, SearchField, Tooltip } from '../../ui'
 import { parseQuery, removeTermAt, stringifyTerm } from './query'
 
 export const QueryBar = ({ query, onSubmit }: { query: string; onSubmit: (q: string) => void }) => {
@@ -35,16 +35,20 @@ export const QueryBar = ({ query, onSubmit }: { query: string; onSubmit: (q: str
         <ul className="logs-terms" aria-label="Active filters">
           {terms.map((t, i) => (
             <li key={`${stringifyTerm(t)}-${i}`}>
-              <button
-                type="button"
-                className={t.negate ? 'logs-term is-neg' : 'logs-term'}
-                onClick={() => onSubmit(removeTermAt(query, i))}
-                title="Remove this filter"
-              >
-                <span className="mono">{stringifyTerm(t)}</span>
-                <Icon name="x" size={12} />
-                <span className="visually-hidden">Remove filter</span>
-              </button>
+              <Tooltip title="Remove this filter">
+                {(bind) => (
+                  <button
+                    type="button"
+                    {...bind}
+                    className={t.negate ? 'logs-term is-neg' : 'logs-term'}
+                    onClick={() => onSubmit(removeTermAt(query, i))}
+                  >
+                    <span className="mono">{stringifyTerm(t)}</span>
+                    <Icon name="x" size={12} />
+                    <span className="visually-hidden">Remove filter</span>
+                  </button>
+                )}
+              </Tooltip>
             </li>
           ))}
         </ul>

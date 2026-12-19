@@ -33,7 +33,7 @@ thresholds:
 disable: [PAR004]
 ```
 
-Omitted keys keep their defaults. The keys and defaults are listed in [configuration](08-configuration.md#thresholds).
+Omitted keys keep their defaults. To alert on queue wait, tune `QUE001`: it judges, inside one run, the p95 wait of the jobs of each runner label and raises a finding when it reaches `p95_s` over at least `min_jobs` started jobs. It looks at one run at a time, so a pool that is slow only across many small runs shows in the Queue view of Trends, not as a finding. The keys and defaults are listed in [configuration](08-configuration.md#thresholds).
 
 ## Where the file is read
 

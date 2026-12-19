@@ -34,7 +34,7 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     chunkSizeWarningLimit: 300,
-    modulePreload: { polyfill: false },
+    modulePreload: false,
     rolldownOptions: {
       output: {
         codeSplitting: {
@@ -98,6 +98,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    css: { include: [/\.css\?raw$/] },
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'scripts/**/*.test.ts'],
   },
 })

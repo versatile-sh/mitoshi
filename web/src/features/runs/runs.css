@@ -1,6 +1,13 @@
 .runs-table {
   --dt-cols: minmax(14rem, 2fr) minmax(5rem, 7rem) minmax(5rem, 8rem) minmax(8rem, 12rem) minmax(5rem, 7rem);
 }
+.runs-table.has-repo {
+  --dt-cols: minmax(14rem, 2fr) minmax(9rem, 1.4fr) minmax(5rem, 7rem) minmax(5rem, 8rem) minmax(8rem, 12rem)
+    minmax(5rem, 7rem);
+}
+.run-repo {
+  gap: var(--space-2);
+}
 .col-run {
   display: flex;
   align-items: flex-start;
@@ -24,14 +31,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-}
-@container dt (max-width: 52rem) {
-  .runs-table .run-jobs {
-    grid-template-columns: auto;
-  }
-  .runs-table .run-jobs .meter {
-    display: none;
-  }
 }
 .trend {
   display: grid;

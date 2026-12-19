@@ -48,7 +48,7 @@ Open a run from Pipelines. The header shows title, workflow, branch, elapsed tim
 | Tab | Content |
 |---|---|
 | **Summary** | Stat panels: wall time, queue, runner time and billed minutes (hosted list price, rounded up per job); with samples, CPU average and p95, memory peak, disk I/O wait and pressure; the job list; the top insights, worst first, each with now, ideal and the action. A button copies the analysis as JSON for an AI assistant |
-| **Pipeline** | A timeline of the jobs on one shared time axis. Each bar is a job coloured by what its steps did, the ringed bars are the critical path that sets when the run ends, and the queue is a number beside the job or, with `Include queue`, a lighter segment before the bar. Matrix jobs fold into one row that opens to its shards, a job opens to its steps, and a running job's bar grows live. Hover or focus a row to read its run, queue and share in place; click a bar, or press `Enter` on a row, to open the job detail with wall, queue, CPU, memory, steps, logs and findings. `↑` `↓` move between rows, `→` and `←` open and close, `Esc` closes the detail. The selected job and the open groups are in the address |
+| **Pipeline** | A timeline of the jobs on one shared time axis. Each bar is a job coloured by what its steps did (the legend names every colour), a red ring marks a failure, a hatched bar was cancelled, the black-outlined bars are the critical path that sets when the run ends, and the queue is a number beside the job or, with `Include queue`, a grey segment before the bar. Matrix jobs fold into one row that opens to its shards, a job opens to its steps, and a running job's bar grows live. Hover or focus a row to read its run, queue and share in place; click a bar, or press `Enter` on a row, to open the job detail with wall, queue, CPU, memory, steps, logs and findings. `↑` `↓` move between rows, `→` and `←` open and close, `Esc` closes the detail. The selected job and the open groups are in the address |
 | **Jobs** | The job list on the left; on the right the steps with duration, percent of the job, progress, trend delta against history, saturation tag and, with samples, the footprint per step |
 | **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |
@@ -67,13 +67,18 @@ A finding states what happened and what it is compared with. Examples: the slowe
 | Page | What it shows |
 |---|---|
 | **Insights** | Findings of every detector across runs, grouped, with the time they could save; below them a Tests section ranks the slowest, most failing and flakiest tests from JUnit XML reports. See [Test ranking](14-concepts.md#test-ranking-from-junit-reports) |
+| **Flaky tests** | The tests that failed and passed on the same commit across the organization, or for one repository: flip rate, last seen, the history of each test and, for an admin, quarantine. See [Flaky tests](14-concepts.md#flaky-tests-and-quarantine) |
 | **Failures** | Failed runs and what went wrong, ready to diagnose |
 | **Logs explorer** | Search log lines by text and by `repo`, `workflow`, `job`, `step`, `level`, `run`; a histogram over time with the error share, and facets of the most frequent values. Example query: `job:build -level:info step:"Run tests" timeout`. Click a facet value to add or remove it. Disabled by `features.logs: false` |
 | **Trends** | One repository over the time range: charts of runs, duration, failure rate, queue time and cost; the slowest workflows; default-branch health, flaky runs and waste; the slowest jobs and the runners behind them. See [Trends](#trends) |
 
+### Queue time
+
+**Queue time** in the sidebar (Analyze, address `#/queue`) is the same Queue view for every followed repository at once, plus a table of queue wait per repository. A repository filter in the header starts on **All repositories**; choosing one keeps it in the address (`#/queue?repo=owner/name`). It never opens a repository on its own.
+
 ### Trends
 
-Trends is a tab of an open repository. The tiles above it show runs, failure rate, median duration, queue time and cost, then the default branch, time to green and runs in flight. A switch in the header compares them with the previous period. A bar below the tiles switches between four views:
+Trends is a tab of an open repository. The tiles above it show runs, failure rate, median duration, queue time and cost, then the default branch, time to green and runs in flight. A switch in the header compares them with the previous period. A bar below the tiles switches between five views:
 
 | View | What it shows |
 |---|---|
@@ -81,8 +86,9 @@ Trends is a tab of an open repository. The tiles above it show runs, failure rat
 | **Workflows** | The slowest workflows by median duration, with p95 and the move between the older and newer half of their runs |
 | **Health** | **Default-branch health**: the success rate of finished default-branch runs, whether the branch is green or red now and since when, the red spells and the time to green. **Flaky runs**: flake rate, pull requests hit, rerun minutes and the workflows that flake most. **Waste and queue**: cancelled runs and their minutes, skipped runs (they bill nothing), rerun minutes and what is queued or running now |
 | **Jobs** | The slowest jobs (p50, p95, queue p50, failure rate, billed minutes) and the runners (jobs, runner time, billed minutes, cost, queue p50), with a line saying how many of the newest completed runs were analysed |
+| **Queue** | **Queue wait**: per runner label (GitHub-hosted, larger, self-hosted, ARC scale set) the jobs, the p50 and p95 wait for a runner and the p50 and p95 run time, with the repository's own p50 and p95 in the header. **Runner saturation**: peak running jobs and peak jobs waiting per interval of the range, one line per label, busiest first (up to 8). With a token that may list runners (admin access), a Runners column shows busy of online self-hosted runners per label; otherwise a line says why runners online are not shown |
 
-Every panel states how many runs it counted. The poller keeps only the newest runs of each repository, so a figure derived from the runs list covers at most that many; a panel with too few runs says so instead of showing a zero. The jobs and runners come from `GET /api/stats` ([API](11-api.md)), which scans a bounded number of the newest completed runs; it narrows by workflow and branch type but not by branch, event or actor, and the page says when a filter is left out.
+Every panel states how many runs it counted. The poller keeps only the newest runs of each repository, so a figure derived from the runs list covers at most that many; a panel with too few runs says so instead of showing a zero. The jobs and runners come from `GET /api/stats` and the queue view from `GET /api/queue` ([API](11-api.md)), which scans a bounded number of the newest completed runs; it narrows by workflow and branch type but not by branch, event or actor, and the page says when a filter is left out.
 
 **The comparison.** The previous period is the window of the same length that ends where the selected one starts. Tiles then carry an arrow and a signed percentage (a lower failure rate, duration, queue time or cost reads as better; the run count is neutral). The comparison is shown only when both periods hold at least 5 finished runs and the server's history reaches back past the start of the previous period; otherwise a line under the tiles says why it is off. It is not offered with the sample data of the demo.
 

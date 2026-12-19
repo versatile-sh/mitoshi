@@ -42,6 +42,10 @@ var DetectorCatalog = map[string]detectorInfo{
 	"PAR006": {catDuration, "Queue wait", "Flags runs whose jobs waited a long time for a runner before they started.", []paramInfo{
 		{"min_s", 60, "s", "Total queue wait before it is reported."},
 	}},
+	"QUE001": {catDuration, "Queue wait p95", "Flags runner labels where the slowest jobs of a run waited long for a runner, the sign of a saturated pool.", []paramInfo{
+		{"p95_s", 120, "s", "p95 queue wait of one runner label in a run that counts as saturated."},
+		{"min_jobs", 3, "jobs", "Fewest started jobs of a label in a run before its p95 is judged."},
+	}},
 	"SET001": {catDuration, "Setup overhead", "Flags jobs that spend a large share of their time on setup before the real work starts.", []paramInfo{
 		{"share", 0.25, "share", "Share of the job spent on setup steps."},
 		{"min_job_s", 60, "s", "Shortest job worth checking."},

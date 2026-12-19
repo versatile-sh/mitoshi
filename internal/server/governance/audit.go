@@ -197,9 +197,8 @@ func mergeAudit(ctx context.Context, sc store.AuditScanner, tenants []string, f 
 }
 
 func (s *Handlers) auditAccess(w http.ResponseWriter, r *http.Request, actions ...rbac.Action) (auth.User, []string, store.AuditScanner, bool) {
-	sess, ok := s.sessions.LiveSession(r)
+	sess, ok := s.linkedSession(w, r)
 	if !ok {
-		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return auth.User{}, nil, nil, false
 	}
 	sc, canScan := s.store.(store.AuditScanner)
@@ -300,17 +299,10 @@ func (s *Handlers) handleAdminAuditVerify(w http.ResponseWriter, r *http.Request
 
 var exportColumns = []string{"tenant", "seq", "t", "actor", "action", "target", "detail", "decision", "prev", "hash"}
 
-func csvCell(v string) string {
-	if v != "" && strings.ContainsRune("=+-@\t\r", rune(v[0])) {
-		return "'" + v
-	}
-	return v
-}
-
 func csvRecord(e AuditRow) []string {
 	return []string{
-		e.Tenant, strconv.FormatInt(e.Seq, 10), e.T.UTC().Format(time.RFC3339Nano), csvCell(e.Actor), csvCell(e.Action),
-		csvCell(e.Target), csvCell(e.Detail), e.Decision, e.Prev, e.Hash,
+		e.Tenant, strconv.FormatInt(e.Seq, 10), e.T.UTC().Format(time.RFC3339Nano), httpx.CSVCell(e.Actor), httpx.CSVCell(e.Action),
+		httpx.CSVCell(e.Target), httpx.CSVCell(e.Detail), e.Decision, e.Prev, e.Hash,
 	}
 }
 

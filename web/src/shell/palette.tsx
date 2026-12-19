@@ -73,7 +73,7 @@ export const buildItems = (ctx: PaletteContext, h: PaletteHandlers): PaletteItem
       label: i.label,
       detail: i.description,
       icon: i.icon,
-      onSelect: () => h.go(href(navRoute(i.id, ctx.repo))),
+      onSelect: () => h.go(href(navRoute(i.id))),
     })),
     ...settingsSectionInfos
       .filter((p) => !p.admin || ctx.isAdmin)

@@ -69,14 +69,15 @@
       "items": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" }
     },
     "polling": {
-      "description": "Poll intervals in seconds for running runs (fast_s) and idle repositories (slow_s), used when --fast and --slow are not set; reconcile_s is the slow safety poll of a repository fed by webhooks (default 600); idle_max_s is where the idle backoff stops (default 300).",
+      "description": "Poll intervals in seconds for running runs (fast_s) and idle repositories (slow_s), used when --fast and --slow are not set; reconcile_s is the slow safety poll of a repository fed by webhooks (default 600); idle_max_s is where the idle backoff stops (default 300); hook_window_s is how long a repository counts as webhook-fed after its last verified delivery, after which polling resumes (default 900).",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "fast_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
         "slow_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
         "reconcile_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
-        "idle_max_s": { "type": "integer", "minimum": 1, "maximum": 3600 }
+        "idle_max_s": { "type": "integer", "minimum": 1, "maximum": 3600 },
+        "hook_window_s": { "type": "integer", "minimum": 1, "maximum": 3600 }
       }
     },
     "disable": {

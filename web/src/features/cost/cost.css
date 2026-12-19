@@ -1,0 +1,56 @@
+.cost-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gutter-card);
+  align-content: start;
+}
+@container page (min-width: 56rem) {
+  .cost-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cost-grid > .cell-full {
+    grid-column: 1 / -1;
+  }
+}
+.cost-slot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.cost-name {
+  min-inline-size: 8rem;
+  max-inline-size: 24rem;
+}
+.cost-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.cost-line .dt-name {
+  flex: 0 1 auto;
+  font-weight: 600;
+}
+.cost-line .cost-sub {
+  flex: 1 1 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.cost-share {
+  min-inline-size: 5rem;
+  inline-size: 6rem;
+}
+.cost-foot {
+  margin: 0;
+  font-size: var(--text-meta);
+  line-height: var(--leading-body);
+}
+.dt-wrap + .cost-foot {
+  margin-block-start: var(--space-3);
+}
+.cost-grid .dt .col-num {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

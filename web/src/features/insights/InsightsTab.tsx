@@ -4,11 +4,14 @@ import { useInsights } from './api'
 import { groupByDetector, rankInsights } from './derive'
 import { InsightsList } from './InsightsList'
 import { SavingsPanel } from './SavingsPanel'
+import { useScopeRepo } from '../../app/route'
+import { FlakySection } from '../flaky/FlakySection'
 import { TestsSection } from './tests/TestsSection'
 import './insights.css'
 
 /** Findings of the open repository merged, ranked by the time they cost and each explained with a fix. */
 export const InsightsTab = () => {
+  const repo = useScopeRepo() ?? ''
   const { data, isLoading, isError, error, refetch } = useInsights()
   const first = useFirstLoad(isLoading, data !== undefined)
   const insights = useMemo(() => rankInsights(data?.groups ?? []), [data])
@@ -38,6 +41,7 @@ export const InsightsTab = () => {
         <SavingsPanel groups={detectors} />
       </div>
       <TestsSection />
+      {repo ? <FlakySection repo={repo} /> : null}
     </>
   )
 }

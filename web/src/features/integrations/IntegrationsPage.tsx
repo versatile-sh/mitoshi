@@ -16,10 +16,13 @@ import {
   tabIds,
   Table,
   Tabs,
+  Tip,
   type TabItem,
 } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { useIntegrationsQuery } from './api'
 import { RunSources } from './Sources'
+import { WebhookHealth } from './Webhooks'
 import { deliverySummary, type IntegrationsDoc, type McpClient, type Snippet } from './read'
 import { integrationCards, integrationLede, type IntegrationCard } from './summary'
 import './integrations.css'
@@ -85,7 +88,7 @@ const Clients = ({ clients }: { clients: McpClient[] }) => {
               {c.version ? <span className="mono muted"> {c.version}</span> : null}
             </td>
             <td className="mono">{c.transport}</td>
-            <td title={c.connectedAt}>{c.connectedAt ? relative(c.connectedAt, now) : '–'}</td>
+            <td>{c.connectedAt ? <Tip tip={c.connectedAt}>{relative(c.connectedAt, now)}</Tip> : '–'}</td>
             <td>
               {c.lastTool ? <span className="mono">{c.lastTool}</span> : <span className="muted">none</span>}
               <span className="muted"> {c.lastTool ? ago(c.lastCallAt, now) : ''}</span>
@@ -204,7 +207,12 @@ const details: Record<IntegrationKey, (doc: IntegrationsDoc) => ReactNode> = {
   clients: (doc) => <Clients clients={doc.mcp.clients} />,
   tools: (doc) => <Tools doc={doc} />,
   github: (doc) => <Github doc={doc} />,
-  sources: (doc) => <RunSources sources={doc.sources} />,
+  sources: (doc) => (
+    <div className="ig-stack">
+      <WebhookHealth />
+      <RunSources sources={doc.sources} />
+    </div>
+  ),
   sinks: (doc) => <Sinks doc={doc} />,
 }
 
@@ -216,9 +224,9 @@ const Card = ({ card, onOpen }: { card: IntegrationCard; onOpen: (key: Integrati
     <span className="cell-title ig-card-title">{card.title}</span>
     <span className="ig-card-meta">
       <Badge tone={card.tone}>{card.status}</Badge>
-      <span className="ig-card-line" title={card.line}>
+      <ClipText className="ig-card-line" tabbable={false}>
         {card.line}
-      </span>
+      </ClipText>
     </span>
     <Icon name="chevron-right" className="ig-card-go" />
   </button>
@@ -284,7 +292,7 @@ const openOf = (query: string | undefined): IntegrationKey | undefined => {
 
 /** One summary card per integration (MCP, GitHub, run sources, sinks); a card opens its details in a sheet the URL names with `?open=`. */
 export const IntegrationsPage = () => {
-  const route = useRoute('')
+  const route = useRoute()
   const open = route.name === 'settings' ? openOf(route.query) : undefined
   const { data, isLoading, isError, error, refetch } = useIntegrationsQuery(undefined, {
     pollingInterval: POLL_MS,

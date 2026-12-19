@@ -1,0 +1,11 @@
+{
+  "repo": "versatile-sh/vtc",
+  "suite": "internal/sched",
+  "name": "TestSchedulerFanout",
+  "observations": [
+    { "run_id": 9004, "attempt": 1, "sha": "a1b2c3d4e5", "workflow": "ci", "branch": "main", "at": "2026-12-01T09:40:00Z", "status": "passed", "flip": true },
+    { "run_id": 9003, "attempt": 1, "sha": "a1b2c3d4e5", "workflow": "ci", "branch": "main", "at": "2026-12-01T09:25:00Z", "status": "failed", "flip": true },
+    { "run_id": 9002, "attempt": 1, "sha": "f6e5d4c3b2", "workflow": "ci", "branch": "main", "at": "2026-11-30T16:10:00Z", "status": "passed", "flip": false },
+    { "run_id": 9001, "attempt": 1, "sha": "0a9b8c7d6e", "workflow": "ci", "branch": "feat/x", "at": "2026-11-30T12:00:00Z", "status": "passed", "flip": false }
+  ]
+}

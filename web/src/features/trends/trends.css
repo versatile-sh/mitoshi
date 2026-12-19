@@ -72,7 +72,7 @@
   --tc: var(--chart-mem);
 }
 .tone-queue {
-  --tc: var(--chart-io);
+  --tc: var(--chart-queue);
 }
 .tone-failed {
   --tc: var(--danger);
@@ -237,12 +237,11 @@
   min-inline-size: 8rem;
   max-inline-size: 20rem;
 }
-.trends-name .dt-name {
-  display: block;
-  overflow: hidden;
+.trends-label {
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.cell-body:has(> .tr-slot > .dt-wrap.is-sticky:first-child) {
+  padding-block-start: 0;
 }
 .trends-bar {
   display: grid;
@@ -354,10 +353,7 @@
   font-size: var(--text-label);
 }
 .tr-rank-name {
-  overflow: hidden;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .tr-rank .mono {
   color: var(--muted);
@@ -365,12 +361,8 @@
   white-space: nowrap;
 }
 .trends-sub {
-  display: block;
-  overflow: hidden;
   color: var(--muted);
   font-size: var(--text-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .trends-runner {
   display: inline-flex;

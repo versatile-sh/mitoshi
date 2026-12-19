@@ -60,6 +60,8 @@ export const JobSection = ({
           <Cell
             id="job-logs"
             span="full"
+            size="flow"
+            reason="The log viewer is the content of its tab and scrolls inside its own box, which is tied to the screen height."
             title={`${job.name} log`}
             meta={job.duration_s ? duration(job.duration_s) : undefined}
             actions={

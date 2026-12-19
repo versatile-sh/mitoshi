@@ -30,6 +30,10 @@ const pages = {
     () => import('../features/compliance/CompliancePage'),
     (m) => m.CompliancePage,
   ),
+  cost: entry(
+    () => import('../features/cost/CostPage'),
+    (m) => m.CostPage,
+  ),
   alerting: entry(
     () => import('../features/alerting/AlertingPage'),
     (m) => m.AlertingPage,
@@ -54,9 +58,21 @@ const pages = {
     () => import('../features/prs/PrPage'),
     (m) => m.PrPage,
   ),
+  pick: entry(
+    () => import('../features/repos/RepoPicker'),
+    (m) => m.RepoPicker,
+  ),
   prs: entry(
     () => import('../features/prs/FleetPrsPage'),
     (m) => m.FleetPrsPage,
+  ),
+  flaky: entry(
+    () => import('../features/flaky/FlakyPage'),
+    (m) => m.FlakyPage,
+  ),
+  runs: entry(
+    () => import('../features/runs/FleetRunsPage'),
+    (m) => m.FleetRunsPage,
   ),
   repos: entry(
     () => import('../features/repos/ReposPage'),
@@ -70,6 +86,10 @@ const pages = {
     () => import('../features/run/RunPage'),
     (m) => m.RunPage,
   ),
+  queue: entry(
+    () => import('../features/queue/FleetQueuePage'),
+    (m) => m.FleetQueuePage,
+  ),
   settings: entry(
     () => import('../features/settings/SettingsPage'),
     (m) => m.SettingsPage,
@@ -79,14 +99,19 @@ const pages = {
 export const AccessPage = pages.access.Page
 export const PolicyPage = pages.policy.Page
 export const CompliancePage = pages.compliance.Page
+export const CostPage = pages.cost.Page
 export const AlertingPage = pages.alerting.Page
 export const AuditPage = pages.audit.Page
 export const LoginPage = pages.login.Page
 export const IntegrationsPage = pages.integrations.Page
 export const LocalPage = pages.local.Page
 export const PrPage = pages.pr.Page
+export const RepoPicker = pages.pick.Page
 export const FleetPrsPage = pages.prs.Page
+export const FlakyPage = pages.flaky.Page
+export const FleetRunsPage = pages.runs.Page
 export const ReposPage = pages.repos.Page
+export const FleetQueuePage = pages.queue.Page
 export const RepoScope = pages.repo.Page
 export const RunPage = pages.run.Page
 export const SettingsPage = pages.settings.Page

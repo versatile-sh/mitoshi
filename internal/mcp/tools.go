@@ -51,13 +51,13 @@ func init() {
 		Name:        "analyze_run",
 		Description: "Get the deterministic analysis of one run: totals, coverage and findings with evidence, baseline, savings and a suggested fix.",
 		Schema:      urlSchema("url", "GitHub Actions run URL."),
-		Annotations: Annotations{ReadOnly: true, DataClass: ClassFindings},
+		Annotations: Annotations{ReadOnly: true, DataClass: ClassFindings, UIKind: "analysis"},
 	}, analyzeRun)
 	Register(Spec{
 		Name:        "get_fix_prompt",
 		Description: "Get a Markdown prompt for fixing one run: failures first, then findings with now versus ideal and the concrete action, and the YAML of the affected jobs. Capped at 12000 tokens.",
 		Schema:      urlSchema("url", "GitHub Actions run URL."),
-		Annotations: Annotations{ReadOnly: true, DataClass: ClassDiagnostics},
+		Annotations: Annotations{ReadOnly: true, DataClass: ClassDiagnostics, UIKind: "fix_prompt"},
 	}, getFixPrompt)
 	Register(Spec{
 		Name:        "get_findings",
@@ -79,7 +79,7 @@ func init() {
 			"url_a": prop("string", "Baseline run URL."),
 			"url_b": prop("string", "Run URL to compare against the baseline."),
 		}),
-		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata},
+		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata, UIKind: "compare"},
 	}, compareRuns)
 }
 

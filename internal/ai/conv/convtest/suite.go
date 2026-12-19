@@ -289,8 +289,13 @@ func providerBlocks(t *testing.T, s conv.Store) {
 	if json.Unmarshal(got.ProviderBlocks, &a) != nil || json.Unmarshal(blocks, &b) != nil || !jsonEqual(a, b) {
 		t.Errorf("provider blocks = %s", got.ProviderBlocks)
 	}
-	if got.Model != "m1" || got.TokensIn != 12 || got.TokensOut != 3 || len(got.Parts) != 2 || got.Parts[1].CallID != "c1" || string(got.Parts[1].Input) != `{"repo":"o/r"}` {
+	if got.Model != "m1" || got.TokensIn != 12 || got.TokensOut != 3 || len(got.Parts) != 2 || got.Parts[1].CallID != "c1" {
 		t.Errorf("message = %+v", got)
+		return
+	}
+	var in, wantIn any
+	if json.Unmarshal(got.Parts[1].Input, &in) != nil || json.Unmarshal([]byte(`{"repo":"o/r"}`), &wantIn) != nil || !jsonEqual(in, wantIn) {
+		t.Errorf("tool call input = %s", got.Parts[1].Input)
 	}
 }
 

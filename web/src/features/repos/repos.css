@@ -1,12 +1,22 @@
 .rp-table {
-  --dt-cols: minmax(12rem, 2.4fr) minmax(8rem, 1.5fr) minmax(4.5rem, 0.7fr) minmax(5.5rem, 0.9fr)
-    minmax(4rem, 0.6fr) minmax(10rem, 2fr);
+  --dt-cols: minmax(9rem, 2.4fr) minmax(7rem, 1.5fr) minmax(6rem, 0.7fr) minmax(8rem, 1fr) minmax(5rem, 0.6fr)
+    minmax(7rem, 2fr);
+}
+.dt.rp-table.is-stack td.col-figure {
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .rp-name {
   gap: var(--space-2);
 }
-.rp-name > .badge {
+.rp-name > :is(.badge, .rp-health-dot, .rp-health-badge) {
   flex: none;
+}
+.rp-health-dot {
+  display: none;
+}
+.rp-health-badge {
+  display: flex;
 }
 .rp-pin {
   display: inline-grid;
@@ -14,7 +24,7 @@
   place-items: center;
   inline-size: var(--control-height);
   block-size: var(--control-height);
-  margin-inline: calc(var(--space-2) * -1);
+  margin-inline: 0 calc(var(--space-2) * -1);
   border: 0;
   border-radius: var(--radius-key);
   background: transparent;
@@ -39,7 +49,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rp-repo:hover {
+.rp-repo:hover,
+tr:hover > td > .rp-name > .rp-repo {
   color: var(--accent);
 }
 .rp-runs {
@@ -74,8 +85,22 @@
     display: none;
   }
 }
+@container dt (max-width: 80rem) {
+  .rp-health-dot {
+    display: flex;
+  }
+  .rp-health-badge {
+    display: none;
+  }
+}
 @container dt (max-width: 52rem) {
   .rp-table .col-last {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
+  }
+  .rp-health-dot {
+    display: none;
+  }
+  .rp-health-badge {
+    display: flex;
   }
 }

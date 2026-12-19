@@ -52,11 +52,14 @@ var PanelTypes = []string{"runs", "trend", "repos", "prs", "findings", "stat"}
 
 // Polling holds the poll intervals in seconds; zero means the command-line or built-in default.
 // ReconcileS is the slow safety poll of a repository fed by webhooks; IdleMaxS is where the idle poll backoff stops.
+// HookWindowS is how long a repository counts as webhook-fed after its last verified delivery.
 type Polling struct {
 	FastS      int `json:"fast_s"`
 	SlowS      int `json:"slow_s"`
 	ReconcileS int `json:"reconcile_s"`
 	IdleMaxS   int `json:"idle_max_s"`
+
+	HookWindowS int `json:"hook_window_s"`
 }
 
 // MaxPollS is the longest poll interval, in seconds, a file may set.
@@ -457,8 +460,8 @@ func (d *decoder) repos(p pair, c *Config) {
 }
 
 func (d *decoder) polling(p pair, c *Config) {
-	f := d.fields(p.val, "polling", "fast_s", "slow_s", "reconcile_s", "idle_max_s")
-	for key, dst := range map[string]*int{"fast_s": &c.Polling.FastS, "slow_s": &c.Polling.SlowS, "reconcile_s": &c.Polling.ReconcileS, "idle_max_s": &c.Polling.IdleMaxS} {
+	f := d.fields(p.val, "polling", "fast_s", "slow_s", "reconcile_s", "idle_max_s", "hook_window_s")
+	for key, dst := range map[string]*int{"fast_s": &c.Polling.FastS, "slow_s": &c.Polling.SlowS, "reconcile_s": &c.Polling.ReconcileS, "idle_max_s": &c.Polling.IdleMaxS, "hook_window_s": &c.Polling.HookWindowS} {
 		fp, ok := f[key]
 		if !ok {
 			continue

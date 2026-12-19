@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -27,6 +28,13 @@ func (insightBackend) Insights(context.Context, string, string, string) (model.F
 	return model.FindingsReport{Groups: []model.FindingGroup{{Detector: "PAR001", Repo: "o/r", Target: injected, Workflow: injected, Title: injected, Count: 2}}}, nil
 }
 
+func (insightBackend) Queue(context.Context, string, string, string) (model.QueueReport, error) {
+	return model.QueueReport{
+		Labels: []model.QueueGroup{{Label: injected, Kind: "self-hosted", Jobs: 4, WaitP50S: 3, WaitP95S: 9}},
+		Repos:  []model.QueueRepo{{Repo: "o/r", Jobs: 4, WaitP95S: 9}},
+	}, nil
+}
+
 func (insightBackend) Trend(context.Context, string, string, int, string, string) ([]model.TrendPoint, error) {
 	return []model.TrendPoint{{RunID: 1, DurationS: 3, Jobs: map[string]float64{"build": 2}}, {RunID: 2, DurationS: 5}}, nil
 }
@@ -35,19 +43,38 @@ func (insightBackend) SearchLogs(context.Context, string, string, int, string, s
 	return model.LogSearch{Lines: []model.LogLine{{Repo: "o/r", Job: injected, Text: strings.Repeat(injected, 100)}}, Total: 1}, nil
 }
 
+func (insightBackend) Cost(context.Context, string, string, string) (cost.Response, error) {
+	row := cost.Row{Repo: "o/r", Workflow: injected, Job: injected, Jobs: 1, Minutes: 2, BillableMinutes: 2, CostMicros: 12000}
+	rep := cost.Response{MicrosPerUnit: cost.MicrosPerUnit, Report: cost.Report{Currency: cost.Currency, Totals: row, Repositories: []cost.Row{row}, Workflows: []cost.Row{row}, Drivers: []cost.Driver{{Row: row, ShareBps: 10000}}}}
+	for range 150 {
+		rep.Trend = append(rep.Trend, cost.Point{Day: "2026-12-01", Row: row})
+	}
+	return rep, nil
+}
+
 func (insightBackend) PullRequest(context.Context, string, int) (model.PRDetail, error) {
 	return model.PRDetail{PR: model.PRSummary{Repo: "o/r", Number: 1, Title: injected}, Checks: []model.Check{{ID: 1, Name: injected}}}, nil
+}
+
+func (insightBackend) FlakyTests(context.Context, string, string, string) (model.FlakyReport, error) {
+	t := model.FlakyTest{Repo: "o/r", Workflow: injected, Suite: injected, Name: strings.Repeat(injected, 100), File: injected, Runs: 4, SHAs: 2, Flips: 1, FlipRate: 0.5}
+	q := t
+	q.Quarantined, q.Quarantine = true, &model.QuarantineEntry{Repo: "o/r", Reason: injected, Actor: injected}
+	return model.FlakyReport{Tests: []model.FlakyTest{t}, Quarantined: []model.FlakyTest{q}}, nil
 }
 
 func TestInsightToolsKeepCIOnlyUnderUntrustedAndCapResults(t *testing.T) {
 	t.Parallel()
 	c := NewCore(insightBackend{newBackend()}, "test")
 	calls := map[string]string{
-		"get_diagnosis": `{"url":"https://github.com/o/r/actions/runs/1"}`,
-		"get_insights":  `{}`,
-		"get_trend":     `{"repo":"o/r"}`,
-		"search_logs":   `{"query":"x"}`,
-		"get_pr":        `{"repo":"o/r","number":1}`,
+		"get_diagnosis":   `{"url":"https://github.com/o/r/actions/runs/1"}`,
+		"get_insights":    `{}`,
+		"get_trend":       `{"repo":"o/r"}`,
+		"search_logs":     `{"query":"x"}`,
+		"get_pr":          `{"repo":"o/r","number":1}`,
+		"get_flaky_tests": `{}`,
+		"get_queue":       `{}`,
+		"get_cost":        `{}`,
 	}
 	for name, args := range calls {
 		res, ok := c.Call(context.Background(), name, json.RawMessage(args))
@@ -120,11 +147,14 @@ func TestInsightToolsRejectBadArguments(t *testing.T) {
 	t.Parallel()
 	c := NewCore(insightBackend{newBackend()}, "test")
 	for name, args := range map[string]string{
-		"get_trend":     `{"repo":"nope"}`,
-		"get_insights":  `{"limit":101}`,
-		"search_logs":   `{"limit":201}`,
-		"get_pr":        `{"repo":"o/r","number":-1}`,
-		"get_diagnosis": `{}`,
+		"get_trend":       `{"repo":"nope"}`,
+		"get_insights":    `{"limit":101}`,
+		"search_logs":     `{"limit":201}`,
+		"get_pr":          `{"repo":"o/r","number":-1}`,
+		"get_flaky_tests": `{"limit":51}`,
+		"get_diagnosis":   `{}`,
+		"get_queue":       `{"repo":"nope"}`,
+		"get_cost":        `{"limit":101}`,
 	} {
 		if res, _ := c.Call(context.Background(), name, json.RawMessage(args)); !res.IsError {
 			t.Errorf("%s %s accepted", name, args)
@@ -137,5 +167,27 @@ func TestClipTextSurvivesInvalidBytesInTheKeptPrefix(t *testing.T) {
 	got := clipText("ok\xffok and a long tail that is clipped", 8)
 	if !strings.HasPrefix(got, "ok") || len(got) < 5 {
 		t.Fatalf("clipText emptied the text: %q", got)
+	}
+}
+
+func TestGetCostKeepsMoneyAsMicrosAndCapsTheTrend(t *testing.T) {
+	t.Parallel()
+	c := NewCore(insightBackend{newBackend()}, "test")
+	res, _ := c.Call(context.Background(), "get_cost", json.RawMessage(`{"repo":"o/r"}`))
+	var out struct {
+		MicrosPerUnit int `json:"micros_per_unit"`
+		Totals        struct {
+			CostMicros int64 `json:"cost_micros"`
+		}
+		Trend   []json.RawMessage
+		Drivers []struct {
+			ShareBps int `json:"share_bps"`
+		}
+	}
+	if err := json.Unmarshal([]byte(res.Content[0].Text), &out); err != nil {
+		t.Fatal(err)
+	}
+	if out.MicrosPerUnit != 1_000_000 || out.Totals.CostMicros != 12000 || len(out.Trend) != maxCostDays || len(out.Drivers) != 1 || out.Drivers[0].ShareBps != 10000 {
+		t.Fatalf("result = %s", res.Content[0].Text)
 	}
 }

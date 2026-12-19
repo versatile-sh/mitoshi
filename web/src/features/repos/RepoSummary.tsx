@@ -5,14 +5,28 @@ import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { duration, pct, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { isFailedConclusion } from '../../model/conclusion'
-import { Badge, Delta, Icon, RepoName, RouteLink, Sparkline, StatusIcon, Tip } from '../../ui'
+import type { RunSummary } from '../../model/types'
+import {
+  Badge,
+  ClipLink,
+  Delta,
+  Icon,
+  RepoName,
+  RouteLink,
+  Sparkline,
+  StatusIcon,
+  Td,
+  Tip,
+  Tooltip,
+} from '../../ui'
 import { rateTone } from '../fleet/derive'
 import { RepoMark } from '../fleet/RepoMark'
+import { Age } from '../overview/Age'
 import { sparkLabel, sparkTone } from '../overview/derive'
 import type { RepoCardData } from '../overview/types'
 import { HealthDot, healthText, healthTone } from './RepoHealth'
 
-export type RepoSummaryProps = { card: RepoCardData; layout: 'card' | 'row' }
+export type RepoSummaryProps = { card: RepoCardData; layout: 'card' | 'row' | 'compact' }
 
 const failedOf = (card: RepoCardData): number =>
   card.sparkline.filter((p) => isFailedConclusion(p.conclusion)).length
@@ -35,13 +49,13 @@ const LastRun = ({ card }: { card: RepoCardData }) => {
   return (
     <span className="repo-run">
       <StatusIcon status={last.status} conclusion={last.conclusion} />
-      <RouteLink
-        className="repo-last-title clamp-2"
+      <ClipLink
+        className="repo-last-title"
         to={href({ name: 'run', repo: last.repo, id: last.id, attempt: last.attempt })}
-        title={last.title || last.workflow}
+        tip={last.title || last.workflow}
       >
         {last.title || last.workflow}
-      </RouteLink>
+      </ClipLink>
       <span className="muted mono repo-last-time">{relative(last.created_at, now)}</span>
     </span>
   )
@@ -79,16 +93,20 @@ const FavouriteToggle = ({ repo }: { repo: string }) => {
   const dispatch = useAppDispatch()
   const favourite = useAppSelector((s) => selectFavourite(s, repo))
   return (
-    <button
-      type="button"
-      className={favourite ? 'rp-pin is-pinned' : 'rp-pin'}
-      aria-pressed={favourite}
-      aria-label={`Favourite ${repo}`}
-      title={favourite ? 'Remove from favourites' : 'Add to favourites'}
-      onClick={() => dispatch(toggleFavourite(repo))}
-    >
-      <Icon name="star" size={16} />
-    </button>
+    <Tooltip title={favourite ? 'Remove from favourites' : 'Add to favourites'}>
+      {(bind) => (
+        <button
+          type="button"
+          {...bind}
+          className={favourite ? 'rp-pin is-pinned' : 'rp-pin'}
+          aria-pressed={favourite}
+          aria-label={`Favourite ${repo}`}
+          onClick={() => dispatch(toggleFavourite(repo))}
+        >
+          <Icon name="star" size={16} />
+        </button>
+      )}
+    </Tooltip>
   )
 }
 
@@ -109,13 +127,13 @@ const Card = ({ card }: { card: RepoCardData }) => {
         <RepoMark repo={card.repo} size="sm" />
         <HealthDot health={card.health} />
         <h3 className="repo-name">
-          <RouteLink to={href({ name: 'repo', repo: card.repo, tab: 'overview' })} title={card.repo}>
+          <ClipLink to={href({ name: 'repo', repo: card.repo, tab: 'overview' })} tip={card.repo}>
             {card.repo}
-          </RouteLink>
+          </ClipLink>
         </h3>
-        <Badge tone="neutral" title="Default branch">
-          {card.default_branch}
-        </Badge>
+        <Tip tip="Default branch">
+          <Badge tone="neutral">{card.default_branch}</Badge>
+        </Tip>
       </header>
       <dl className="repo-stats">
         <CardStat label="Active" tip="Runs running now, and runs waiting for a runner">
@@ -183,21 +201,26 @@ const Card = ({ card }: { card: RepoCardData }) => {
 
 const Row = ({ card }: { card: RepoCardData }) => (
   <tr>
-    <td className="col-main">
+    <Td className="col-main">
       <span className="dt-name rp-name">
         <FavouriteToggle repo={card.repo} />
         <RepoMark repo={card.repo} size="sm" />
-        <RouteLink
+        <span className="rp-health-dot">
+          <HealthDot health={card.health} />
+        </span>
+        <ClipLink
           className="rp-repo"
+          tip={card.repo}
           to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
-          title={card.repo}
         >
           <RepoName repo={card.repo} />
-        </RouteLink>
-        <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
+        </ClipLink>
+        <span className="rp-health-badge">
+          <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
+        </span>
       </span>
-    </td>
-    <td>
+    </Td>
+    <Td label="Runs">
       <span className="rp-runs">
         <span className="mono rp-active">{activity(card)}</span>
         {card.sparkline.length > 0 ? (
@@ -206,21 +229,87 @@ const Row = ({ card }: { card: RepoCardData }) => (
           </span>
         ) : null}
       </span>
-    </td>
-    <td className={`col-num mono ${rateTone(card.success_rate_7d)}`}>{pct(card.success_rate_7d)}</td>
-    <td className="col-num col-figure mono">
+    </Td>
+    <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
+      {pct(card.success_rate_7d)}
+    </Td>
+    <Td label="p50" className="col-num col-figure mono">
       <Delta pct={card.p50_trend_pct} />
       <span>{duration(card.p50_duration_s)}</span>
-    </td>
-    <td className="col-num mono">
+    </Td>
+    <Td label="Open PRs" className="col-num mono">
       <OpenPrs card={card} />
-    </td>
-    <td className="col-last">
+    </Td>
+    <Td label="Last run" className="col-last">
       <LastRun card={card} />
-    </td>
+    </Td>
   </tr>
 )
 
-/** One repository with its health, activity, success, median duration, open pull requests and last run, as a card or as a table row. */
-export const RepoSummary = ({ card, layout }: RepoSummaryProps) =>
-  layout === 'card' ? <Card card={card} /> : <Row card={card} />
+const LastRunAge = ({ run }: { run: RunSummary }) => (
+  <Tooltip title={run.title || run.workflow}>
+    {(bind) => (
+      <RouteLink
+        {...bind}
+        className="hm-age"
+        to={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
+      >
+        <Age at={run.created_at} />
+      </RouteLink>
+    )}
+  </Tooltip>
+)
+
+const CompactRow = ({ card }: { card: RepoCardData }) => {
+  const passed = card.sparkline.filter((p) => p.conclusion === 'success').length
+  return (
+    <tr>
+      <Td label="Repository">
+        <span className="dt-cell">
+          <span className="hm-mark">
+            <RepoMark repo={card.repo} size="sm" />
+          </span>
+          <HealthDot health={card.health} />
+          <ClipLink
+            className="hm-name hm-strong"
+            tip={card.repo}
+            to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
+          >
+            <RepoName repo={card.repo} />
+          </ClipLink>
+        </span>
+      </Td>
+      <Td label="Runs" className="col-num mono hm-runs">
+        {card.runs ?? '–'}
+      </Td>
+      <Td label="Failed 24 h" className={`col-num mono ${card.failed_24h > 0 ? 'is-bad' : 'muted'}`}>
+        {card.failed_24h}
+      </Td>
+      <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
+        {pct(card.success_rate_7d)}
+      </Td>
+      <Td label="p50" className="col-num mono hm-opt">
+        {duration(card.p50_duration_s)}
+      </Td>
+      <Td label="Last runs" className="hm-opt">
+        {card.sparkline.length > 0 ? (
+          <SparkBars
+            card={card}
+            label={`Last ${card.sparkline.length} runs: ${passed} passed, ${failedOf(card)} failed`}
+          />
+        ) : (
+          <span className="muted">–</span>
+        )}
+      </Td>
+      <Td label="Last run" className="col-num mono">
+        {card.last_run ? <LastRunAge run={card.last_run} /> : <span className="muted">–</span>}
+      </Td>
+    </tr>
+  )
+}
+
+/** One repository with its health, activity, success, median duration, open pull requests and last run, as a card, a table row or a one-line row for the home. */
+export const RepoSummary = ({ card, layout }: RepoSummaryProps) => {
+  if (layout === 'card') return <Card card={card} />
+  return layout === 'compact' ? <CompactRow card={card} /> : <Row card={card} />
+}

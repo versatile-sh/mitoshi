@@ -26,7 +26,7 @@ export const CommandPalette = () => {
   const open = useAppSelector((s) => s.ui.paletteOpen)
   const remembered = useAppSelector((s) => s.ui.repo)
   const dark = useAppSelector((s) => s.ui.theme) === 'dark'
-  const route = parseRoute(useHash(), remembered)
+  const route = parseRoute(useHash())
   const repos = useRepoList()
   const favourites = useFavouriteRepos()
   const reposOnly = useAppSelector((s) => s.ui.paletteScope) === 'repos'
@@ -48,7 +48,7 @@ export const CommandPalette = () => {
 
   const handlers: PaletteHandlers = {
     go: (hash) => {
-      const to = parseRoute(hash, remembered)
+      const to = parseRoute(hash)
       const r = repoOf(to)
       if (r) dispatch(setRepo(r))
       go(hash)

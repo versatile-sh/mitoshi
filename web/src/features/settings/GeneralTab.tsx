@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { toggleFavourite } from '../../app/workspaceSlice'
-import { Button, Cell, Field, Input, RouteLink, TextField } from '../../ui'
+import { Button, Cell, ClipLink, Field, Input, TextField } from '../../ui'
+import '../bounded.css'
 import { Feedback } from './Feedback'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
 import { useSave } from './useSave'
@@ -62,14 +63,14 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
             action={{ kind: 'command', code: SERVE_COMMAND, label: 'serve command' }}
           />
         ) : (
-          <ul className="st-repos">
+          <ul className="st-repos bound-list">
             {doc.general.repos.map((r) => {
               const favourite = favourites.some((f) => f.toLowerCase() === r.toLowerCase())
               return (
                 <li key={r}>
-                  <RouteLink className="mono st-repo" to={href({ name: 'runs', repo: r })} title={r}>
+                  <ClipLink className="mono st-repo" to={href({ name: 'runs', repo: r })} tip={r}>
                     {r}
-                  </RouteLink>
+                  </ClipLink>
                   <Button
                     variant="ghost"
                     icon="star"

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Tooltip } from './Tooltip'
 
 export type KeyValueItem = {
   key: string
@@ -12,8 +13,14 @@ export const KeyValueList = ({ items }: { items: KeyValueItem[] }) => (
   <dl className="kv">
     {items.map((i) => (
       <div key={i.key} className="kv-row">
-        <dt className={i.code ? 'kv-key kv-code mono' : 'kv-key'} title={i.key}>
-          {i.key}
+        <dt className={i.code ? 'kv-key kv-code mono' : 'kv-key'}>
+          <Tooltip title={i.key}>
+            {(bind) => (
+              <span {...bind} className="clip">
+                {i.key}
+              </span>
+            )}
+          </Tooltip>
         </dt>
         <dd className="kv-value">
           <span className="kv-val mono">{i.value}</span>

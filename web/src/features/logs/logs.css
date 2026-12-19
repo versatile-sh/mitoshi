@@ -103,8 +103,8 @@
 }
 
 .logs-root {
-  --logs-card-max: min(60vh, 36rem);
-  --logs-fields-max: min(40vh, 22rem);
+  --logs-card-max: max(var(--panel-list), min(60vh, var(--panel-max-l)));
+  --logs-fields-max: max(var(--panel-list), min(40vh, 22rem));
   --chart-plot: 8rem;
   --chart-readout: 1.5rem;
   --chart-axis: 1.5rem;
@@ -112,30 +112,21 @@
   --lh-keys: 1.25rem;
   --lg-row: var(--row-height);
   display: grid;
-  grid-template-rows: auto auto auto minmax(0, 1fr);
   gap: var(--gutter-card);
-  min-block-size: 0;
   min-inline-size: 0;
-}
-.logs-root:not(:has(.logs-coverage)) {
-  grid-template-rows: auto auto minmax(0, 1fr);
 }
 .logs-body {
   display: grid;
   gap: var(--gutter-card);
   align-items: stretch;
   grid-template-columns: minmax(0, 1fr);
-  min-block-size: 0;
   min-inline-size: 0;
 }
 .logs-body > .cell {
-  max-block-size: var(--logs-card-max);
+  --panel-max: var(--logs-card-max);
 }
 .logs-body > #logs-fields {
-  max-block-size: var(--logs-fields-max);
-}
-.logs-body > .cell:fullscreen {
-  max-block-size: none;
+  --panel-max: var(--logs-fields-max);
 }
 .logs-body > .cell > .cell-body {
   display: flex;
@@ -148,10 +139,9 @@
 @container page (min-width: 56rem) {
   .logs-body {
     grid-template-columns: 16rem minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr);
   }
   .logs-body > #logs-fields {
-    max-block-size: var(--logs-card-max);
+    --panel-max: var(--logs-card-max);
   }
 }
 @container page (max-width: 34rem) {
@@ -305,7 +295,17 @@
   white-space: nowrap;
 }
 .lg-text {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   min-inline-size: 0;
+}
+.lg-first {
+  flex: 0 1 auto;
+}
+.lg-more {
+  flex: none;
+  white-space: nowrap;
 }
 @container page (max-width: 48rem) {
   .logs-root {

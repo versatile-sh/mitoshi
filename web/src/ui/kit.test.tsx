@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { Avatar } from './Avatar'
 import { Card } from './Card'
 import { Chip } from './Chip'
+import { ClipLink } from './ClipLink'
 import { CopyButton } from './CopyButton'
 import { TextField } from './Field'
 import { ListOption } from './ListOption'
@@ -11,6 +12,7 @@ import { SearchField } from './SearchField'
 import { SearchTrigger } from './SearchTrigger'
 import { Empty } from './Skeleton'
 import { StatGrid } from './StatGrid'
+import { Table, Td } from './Table'
 
 const html = (node: React.ReactNode): string => renderToStaticMarkup(node)
 
@@ -155,5 +157,62 @@ describe('Card and StatGrid', () => {
 
   it('wraps tiles in the auto grid', () => {
     expect(html(<StatGrid>x</StatGrid>)).toContain('stat-tiles')
+  })
+})
+
+describe('Td', () => {
+  it('names its column for the stacked card when given a label', () => {
+    expect(html(<Td label="Started">1h</Td>)).toContain('data-label="Started"')
+  })
+  it('adds no label attribute without one', () => {
+    expect(html(<Td>1h</Td>)).not.toContain('data-label')
+  })
+})
+
+describe('ClipLink', () => {
+  const link = html(
+    <ClipLink to="#/r/o/a" tip="o/a: a very long title that the column cuts">
+      A very long title
+    </ClipLink>,
+  )
+  it('is one anchor with the clip class and the route', () => {
+    expect(link).toContain('class="route-link clip"')
+    expect(link).toContain('href="#/r/o/a"')
+    expect(link.match(/<a /g)).toHaveLength(1)
+  })
+  it('keeps its own class beside clip and never uses the native title', () => {
+    const named = html(
+      <ClipLink to="#/x" tip="Full" className="hm-name">
+        Short
+      </ClipLink>,
+    )
+    expect(named).toContain('class="route-link clip hm-name"')
+    expect(named).not.toContain('title="')
+  })
+  it('describes the link with the full text for assistive technology', () => {
+    expect(link).toContain('aria-describedby=')
+    expect(link).toContain('o/a: a very long title that the column cuts')
+  })
+})
+
+const wrap = (sticky: boolean | 'wide'): string =>
+  html(
+    <Table sticky={sticky}>
+      <tbody />
+    </Table>,
+  ).split('>')[0] ?? ''
+
+describe('Table sticky', () => {
+  it('pins the head and lets the table overflow with a plain sticky', () => {
+    expect(wrap(true)).toContain('dt-wrap is-sticky')
+    expect(wrap(true)).not.toContain('is-sticky-wide')
+  })
+
+  it('marks the wrapper of a wide sticky table so it scrolls sideways on a narrow page', () => {
+    expect(wrap('wide')).toContain('dt-wrap is-sticky is-sticky-wide')
+  })
+
+  it('draws no sticky class without sticky', () => {
+    expect(wrap(false)).not.toContain('is-sticky')
   })
 })

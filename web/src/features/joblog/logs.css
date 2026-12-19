@@ -228,12 +228,20 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.log-head-btn > * {
+  flex: none;
+}
+.log-head-btn > .log-head-title {
+  flex: 0 1 auto;
+}
 .log-head-meta {
   margin-inline-start: auto;
+  white-space: nowrap;
   font-size: var(--text-micro);
 }
 .log-head-dur {
   min-inline-size: 5ch;
+  white-space: nowrap;
   font-size: var(--text-meta);
   text-align: end;
 }

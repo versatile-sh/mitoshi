@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -98,7 +99,7 @@ func (f *fileStore) GetPreferences(_ context.Context, user string) ([]byte, bool
 	if err != nil {
 		return nil, false, err
 	}
-	return doc, true, nil
+	return bytes.TrimSuffix(doc, []byte("\n")), true, nil
 }
 
 func (f *fileStore) PutPreferences(_ context.Context, user string, doc []byte) error {

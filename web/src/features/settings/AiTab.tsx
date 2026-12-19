@@ -16,6 +16,7 @@ import {
   Skeleton,
   Switch,
   TextField,
+  Tip,
 } from '../../ui'
 import { useActiveOrg } from '../workspace/org'
 import { useAdminAiQuery, useSaveAdminAiMutation } from './aiApi'
@@ -73,9 +74,9 @@ const OperatorCell = ({ doc }: { doc: AiDoc }) => {
               return (
                 <li key={p.id} className="ai-provider">
                   <span className="ai-provider-name mono">{p.id}</span>
-                  <Badge tone={look.tone} title={look.label}>
-                    {p.locality || 'unknown'}
-                  </Badge>
+                  <Tip tip={look.label}>
+                    <Badge tone={look.tone}>{p.locality || 'unknown'}</Badge>
+                  </Tip>
                   <span className="ai-provider-models muted">{p.models.join(', ')}</span>
                 </li>
               )

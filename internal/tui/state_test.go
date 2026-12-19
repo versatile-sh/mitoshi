@@ -168,7 +168,7 @@ func TestRunScreenPanesAndSelection(t *testing.T) {
 	if s.finding != 0 {
 		t.Fatalf("finding below zero: %d", s.finding)
 	}
-	keys(&s, "tab")
+	keys(&s, "tab", "tab")
 	for range 100 {
 		s.handleKey("j")
 	}

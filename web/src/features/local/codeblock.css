@@ -1,15 +1,20 @@
 .codeblock {
-  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
   min-inline-size: 0;
-}
-.codeblock-pre {
-  margin: 0;
-  padding: var(--space-3);
-  padding-inline-end: calc(var(--space-10) * 2 + var(--space-6));
-  overflow-x: auto;
+  padding: var(--space-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-key);
   background: var(--sunken);
+}
+.codeblock-pre {
+  flex: 1 1 20rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  overflow-x: auto;
   font-family: var(--font-mono);
   font-size: var(--text-label);
   line-height: var(--leading-body);
@@ -17,7 +22,6 @@
   white-space: pre;
 }
 .codeblock-copy {
-  position: absolute;
-  inset-block-start: var(--space-2);
-  inset-inline-end: var(--space-2);
+  flex: none;
+  margin-inline-start: auto;
 }

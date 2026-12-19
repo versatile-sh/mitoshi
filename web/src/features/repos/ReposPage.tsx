@@ -5,6 +5,7 @@ import { GuidedEmpty, NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { filterRepos, healthCounts, type HealthFilter } from '../overview/derive'
 import { RepoSummary } from './RepoSummary'
+import { DEFAULT_REPO_SORT, sortRepos, toggleRepoSort, type RepoSort, type RepoSortKey } from './sort'
 import './repos.css'
 
 /** Followed repositories with health, activity and the last run of each. */
@@ -13,9 +14,17 @@ export const ReposPage = () => {
   const vars = useVariables()
   const [health, setHealth] = useState<HealthFilter>('all')
   const [search, setSearch] = useState('')
+  const [sort, setSort] = useState<RepoSort>(DEFAULT_REPO_SORT)
+  const head = (key: RepoSortKey) => ({
+    sorted: sort.key === key ? sort.dir : null,
+    onSort: () => setSort(toggleRepoSort(sort, key)),
+  })
   const scoped = useMemo(() => (data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars)), [data, vars])
   const counts = useMemo(() => healthCounts(scoped), [scoped])
-  const rows = useMemo(() => filterRepos(scoped, health, search), [scoped, health, search])
+  const rows = useMemo(
+    () => sortRepos(filterRepos(scoped, health, search), sort),
+    [scoped, health, search, sort],
+  )
   const option = (value: HealthFilter, label: string) => ({ value, label: `${label} ${counts[value]}` })
 
   const body = () => {
@@ -47,15 +56,23 @@ export const ReposPage = () => {
         />
       )
     return (
-      <Table className="rp-table" stack>
+      <Table className="rp-table" sticky stack>
         <thead>
           <tr>
-            <Th className="col-main">Repository</Th>
-            <Th>Runs</Th>
-            <Th num>Success 7 d</Th>
-            <Th num>p50</Th>
-            <Th num>Open PRs</Th>
-            <Th>Last run</Th>
+            <Th className="col-main" {...head('repo')}>
+              Repository
+            </Th>
+            <Th {...head('runs')}>Runs</Th>
+            <Th num {...head('success')}>
+              Success 7 d
+            </Th>
+            <Th num {...head('p50')}>
+              p50
+            </Th>
+            <Th num {...head('prs')}>
+              Open PRs
+            </Th>
+            <Th {...head('last')}>Last run</Th>
           </tr>
         </thead>
         <tbody>
@@ -70,13 +87,14 @@ export const ReposPage = () => {
   return (
     <Page
       title="Repositories"
-      subtitle="Every repository this server follows, worst health first. Select one to open it."
+      subtitle="Every repository this server follows, most recent activity first. Select one to open it."
       width="wide"
     >
       <div className="page-body">
         <Cell
           id="repos-table"
-          scroll
+          size="flow"
+          reason="The list is the content of its page, which scrolls."
           title="Followed repositories"
           info="Health, activity and the last run of each repository. Success is the share of finished runs that passed in 7 days; p50 is the median duration and how it moved against the week before."
           meta={data ? `${rows.length} of ${scoped.length}` : undefined}

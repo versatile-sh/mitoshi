@@ -6,6 +6,7 @@ import type {
   RunSummary,
   RunView,
   Sample,
+  QueueReport,
   StatsReport,
   TrendPoint,
 } from './types'
@@ -107,6 +108,68 @@ export const isStatsReport = (v: unknown): v is StatsReport => {
     v['jobs'].every(isJobStat) &&
     Array.isArray(v['runners']) &&
     v['runners'].every(isRunnerStat) &&
+    isNumber(cov['runs_considered']) &&
+    isNumber(cov['runs_analysed']) &&
+    isNumber(cov['runs_failed']) &&
+    typeof cov['truncated'] === 'boolean'
+  )
+}
+
+const QUEUE_KINDS = new Set(['github-hosted', 'larger', 'self-hosted', 'arc'])
+
+const isNullableNumber = (v: unknown): boolean => v === null || isNumber(v)
+
+const isNumbers = (v: unknown): boolean => Array.isArray(v) && v.every(isNumber)
+
+const isQueueGroup = (v: unknown): boolean =>
+  isRecord(v) &&
+  typeof v['label'] === 'string' &&
+  QUEUE_KINDS.has(String(v['kind'])) &&
+  isNumber(v['jobs']) &&
+  isNumber(v['wait_p50_s']) &&
+  isNumber(v['wait_p95_s']) &&
+  isNumber(v['wait_max_s']) &&
+  isNumber(v['exec_p50_s']) &&
+  isNumber(v['exec_p95_s'])
+
+const isQueueRepo = (v: unknown): boolean =>
+  isRecord(v) &&
+  typeof v['repo'] === 'string' &&
+  isNumber(v['jobs']) &&
+  isNumber(v['wait_p50_s']) &&
+  isNumber(v['wait_p95_s']) &&
+  isNumber(v['wait_max_s'])
+
+const isSaturationSeries = (v: unknown): boolean =>
+  isRecord(v) &&
+  typeof v['label'] === 'string' &&
+  QUEUE_KINDS.has(String(v['kind'])) &&
+  isNumber(v['peak_running']) &&
+  isNumber(v['peak_waiting']) &&
+  isNumbers(v['running']) &&
+  isNumbers(v['waiting']) &&
+  isNullableNumber(v['runners_online']) &&
+  isNullableNumber(v['runners_busy'])
+
+export const isQueueReport = (v: unknown): v is QueueReport => {
+  if (!isRecord(v) || !isRecord(v['coverage']) || !isRecord(v['saturation']) || !isRecord(v['skipped']))
+    return false
+  const sat = v['saturation']
+  const cov = v['coverage']
+  return (
+    Array.isArray(v['labels']) &&
+    v['labels'].every(isQueueGroup) &&
+    Array.isArray(v['repos']) &&
+    v['repos'].every(isQueueRepo) &&
+    Array.isArray(sat['series']) &&
+    sat['series'].every(isSaturationSeries) &&
+    isNumber(sat['bucket_s']) &&
+    isNullableNumber(sat['runners_online']) &&
+    isRecord(v['runners']) &&
+    isNumber(v['runners']['read']) &&
+    isNumber(v['runners']['unavailable']) &&
+    isNumber(v['skipped']['unstarted']) &&
+    isNumber(v['skipped']['invalid']) &&
     isNumber(cov['runs_considered']) &&
     isNumber(cov['runs_analysed']) &&
     isNumber(cov['runs_failed']) &&

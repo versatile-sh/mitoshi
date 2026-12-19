@@ -64,6 +64,12 @@ export const happenedOf = (f: Finding): string => {
       if (jobs === null || total === null || worst === null) break
       return `${jobs} ${jobs === 1 ? 'job' : 'jobs'} waited for a runner: ${seconds(total)} in total, the longest ${seconds(worst)}.`
     }
+    case 'QUE001': {
+      const jobs = e('jobs')
+      const p95 = e('p95_s')
+      if (jobs === null || p95 === null) break
+      return `${jobs} jobs on one runner label waited for a runner: the p95 wait was ${seconds(p95)}, the median ${seconds(e('p50_s'))}.`
+    }
     case 'SET001': {
       const setup = e('setup_s')
       const job = e('job_s')
@@ -127,6 +133,8 @@ const MATTERS: Record<string, string> = {
   PAR005: 'Every extra copy bills runner minutes and delays the jobs that wait on it.',
   PAR006:
     'Time spent waiting for a runner is time no work happens, and it hides how fast the jobs really are.',
+  QUE001:
+    'A pool that keeps jobs waiting at the p95 is short of runners, so every run on that label ends later than its jobs need.',
   SET001: 'Setup repeats on every run and bills like real work.',
   CAC001: 'A cache that restores slowly can cost more than the work it saves.',
   RES001: 'The job holds cores it does not use, so the runner costs more than the work needs.',

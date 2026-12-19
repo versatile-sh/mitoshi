@@ -111,6 +111,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("POST /api/settings/rollback", s.handleSettingsRollback)
 	mux.HandleFunc("POST /api/settings/ingest-token/rotate", s.handleRotateToken)
 	mux.HandleFunc("POST /api/settings/cache/clear", s.handleClearCache)
+	s.MountCost(mux)
 }
 
 func (s *Handlers) caches() []cacheView {

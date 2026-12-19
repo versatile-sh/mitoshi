@@ -439,7 +439,7 @@ func TestMCPRegistryBoundsAndExpires(t *testing.T) {
 
 func TestSettingsTeamModeIsAdminOnly(t *testing.T) {
 	t.Parallel()
-	f := newSSOFixture(t)
+	f := newSSOFixtureWith(t, ssoSystemPolicy)
 	alice := f.signIn(t, "alice", []string{"platform"}, "alice")
 	carol := f.signIn(t, "carol", []string{"contractors"}, "carol")
 	for _, target := range []string{"/api/settings", "/api/integrations"} {

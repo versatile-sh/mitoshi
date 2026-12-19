@@ -4,17 +4,46 @@ import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import '../run/parts.css'
-import { Chip, Delta, Meter, RouteLink, SeverityBadge, StatusIcon, Table, Th } from '../../ui'
+import {
+  Chip,
+  ClipLink,
+  Delta,
+  Meter,
+  RepoName,
+  RouteLink,
+  SeverityBadge,
+  StatusIcon,
+  Table,
+  Td,
+  Th,
+} from '../../ui'
+import { RepoMark } from '../fleet/RepoMark'
+import './runs.css'
 
-export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
+/** Workflow runs; `showRepo` adds the repository column for a list that spans repositories. */
+export const RunsTable = ({
+  runs,
+  showRepo = false,
+  className,
+}: {
+  runs: RunSummary[]
+  showRepo?: boolean
+  className?: string
+}) => {
   const now = useNow(runs.some((r) => r.status !== 'completed') ? 1000 : RELATIVE_TICK_MS)
+  const classes = ['runs-table', showRepo ? 'has-repo' : null, className ?? null].filter(Boolean).join(' ')
   return (
-    <Table className="runs-table" density="roomy" sticky stack>
+    <Table className={classes} density="roomy" sticky stack>
       <thead>
         <tr>
           <Th tip="Title, workflow, branch and event of the run" className="col-main">
             Run
           </Th>
+          {showRepo ? (
+            <Th tip="The repository the run belongs to" className="col-repo">
+              Repository
+            </Th>
+          ) : null}
           <Th tip="When the run was created" num>
             Started
           </Th>
@@ -43,16 +72,16 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
             : r.duration_s
           return (
             <tr key={`${r.id}-${r.attempt}`} className={running ? 'is-running' : undefined}>
-              <td className="col-run col-main">
+              <Td className="col-run col-main">
                 <StatusIcon status={r.status} conclusion={r.conclusion} />
                 <div className="row-text">
-                  <RouteLink
+                  <ClipLink
                     className="row-title row-link"
+                    tip={r.title || r.workflow}
                     to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
-                    title={r.title || r.workflow}
                   >
                     {r.title || r.workflow}
-                  </RouteLink>
+                  </ClipLink>
                   <span className="row-meta">
                     <span>{r.workflow}</span>
                     {r.branch ? <Chip icon="branch">{r.branch}</Chip> : null}
@@ -60,15 +89,27 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                     <span className="mono">#{r.id}</span>
                   </span>
                 </div>
-              </td>
-              <td className="col-num mono muted">{relative(r.created_at, now)}</td>
-              <td className="col-num col-figure mono">
+              </Td>
+              {showRepo ? (
+                <Td label="Repository" className="col-repo">
+                  <span className="dt-name run-repo">
+                    <RepoMark repo={r.repo} size="sm" />
+                    <RouteLink to={href({ name: 'repo', repo: r.repo, tab: 'pipelines' })}>
+                      <RepoName repo={r.repo} />
+                    </RouteLink>
+                  </span>
+                </Td>
+              ) : null}
+              <Td label="Started" className="col-num mono muted">
+                {relative(r.created_at, now)}
+              </Td>
+              <Td label="Duration" className="col-num col-figure mono">
                 {r.trend && (r.trend.verdict === 'worse' || r.trend.verdict === 'better') ? (
                   <Delta pct={r.trend.delta_pct} verdict={r.trend.verdict} />
                 ) : null}
                 <span>{duration(elapsed)}</span>
-              </td>
-              <td className={r.jobs_total > 0 ? 'col-num col-jobs' : 'col-num col-jobs is-none'}>
+              </Td>
+              <Td label="Jobs" className="col-num col-jobs">
                 {r.jobs_total > 0 ? (
                   <span className="run-jobs">
                     <Meter
@@ -91,12 +132,8 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                 ) : (
                   <span className="muted">–</span>
                 )}
-              </td>
-              <td
-                className={
-                  r.findings > 0 && r.top_severity ? 'col-num col-findings' : 'col-num col-findings is-none'
-                }
-              >
+              </Td>
+              <Td label="Findings" className="col-num col-findings">
                 {r.findings > 0 && r.top_severity ? (
                   <span className="findings">
                     <span className="mono">{r.findings}</span>
@@ -105,7 +142,7 @@ export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
                 ) : (
                   <span className="muted">–</span>
                 )}
-              </td>
+              </Td>
             </tr>
           )
         })}

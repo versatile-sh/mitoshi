@@ -25,8 +25,8 @@ describe('KeyValueList', () => {
   })
 
   it('sets the label in the interface font and only an identifier in mono', () => {
-    expect(html).toContain('<dt class="kv-key" title="GitHub App">')
-    expect(html).toContain('<dt class="kv-key kv-code mono" title="owner/repo">')
+    expect(html).toContain('<dt class="kv-key">')
+    expect(html).toContain('<dt class="kv-key kv-code mono">')
   })
 
   it('stacks by its own width, not by the width of a page', () => {

@@ -28,6 +28,7 @@ Start with the guide. Each page is short and task oriented.
 | [22 Data sources](guide/22-data-sources.md) | Webhook, active, idle and no-Actions states |
 | [23 Settings](guide/23-settings.md) | What each Settings tab changes |
 | [24 FAQ](guide/24-faq.md) | Short answers |
+| [25 CI cost](guide/25-ci-cost.md) | Billable minutes and cost per repository, workflow and runner class, and the price table |
 
 ## Reference
 

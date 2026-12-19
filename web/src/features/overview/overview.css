@@ -224,7 +224,15 @@
 }
 
 .home {
-  --fit-body-rows: auto minmax(min-content, 1fr);
+  --fit-body-rows: auto auto;
+  --fit-body-align: start;
+  --hm-count: 3.25rem;
+  --hm-fail: 4rem;
+  --hm-rate: 4.5rem;
+  --hm-time: 4.25rem;
+  --hm-spark: 4.5rem;
+  --hm-age: 4rem;
+  --hm-repo: 7rem;
 }
 .home-top {
   display: grid;
@@ -234,19 +242,109 @@
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  align-items: stretch;
   gap: var(--gutter-card);
 }
-.home-grid > .cell {
-  min-block-size: 16rem;
-}
-@container page (min-width: 56rem) {
+@container main (min-width: 68.75rem) {
   .home-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, minmax(min-content, 1fr));
   }
 }
-.col-act {
-  inline-size: var(--touch);
-  text-align: end;
-  white-space: nowrap;
+.hm-chart {
+  --chart-plot: 12.5rem;
+  min-inline-size: 0;
+}
+.dt.hm-table {
+  --dt-pad: var(--space-2);
+  --spark-height: var(--chip-height);
+  table-layout: fixed;
+}
+.hm-table td {
+  block-size: var(--row-height);
+  padding-block: 0;
+}
+.hm-table .col-num {
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+.hm-w-count {
+  inline-size: var(--hm-count);
+}
+.hm-w-fail {
+  inline-size: var(--hm-fail);
+}
+.hm-w-rate {
+  inline-size: var(--hm-rate);
+}
+.hm-w-time {
+  inline-size: var(--hm-time);
+}
+.hm-w-spark {
+  inline-size: var(--hm-spark);
+}
+.hm-w-age {
+  inline-size: var(--hm-age);
+}
+.hm-w-repo {
+  inline-size: var(--hm-repo);
+}
+.hm-name {
+  font-size: var(--text-label);
+  text-decoration: none;
+}
+.hm-strong {
+  font-weight: 600;
+}
+.hm-quiet {
+  color: var(--fg-soft);
+  font-size: var(--text-meta);
+  text-decoration: none;
+}
+.hm-age {
+  display: inline-block;
+  text-decoration: none;
+}
+.hm-name:hover,
+.hm-quiet:hover,
+.hm-age:hover {
+  color: var(--accent);
+}
+.hm-mark {
+  display: inline-flex;
+}
+.hm-table .dt-cell > :is(.hm-mark, .tip-anchor, .icon) {
+  flex: none;
+}
+.hm-table .is-ok {
+  color: var(--ok);
+}
+.hm-table .is-warn {
+  color: var(--warn);
+}
+.hm-table .is-bad {
+  color: var(--danger);
+}
+.hm-table .hm-opt,
+.hm-table .hm-runs {
+  display: none;
+}
+@container main (min-width: 44rem) {
+  .hm-table .hm-opt {
+    display: table-cell;
+  }
+}
+@container main (44rem <= width < 68.75rem) {
+  .hm-table .hm-runs {
+    display: table-cell;
+  }
+}
+@container main (width >= 90rem) {
+  .hm-table .hm-runs {
+    display: table-cell;
+  }
+}
+@container main (max-width: 44rem) {
+  .hm-mark {
+    display: none;
+  }
 }
