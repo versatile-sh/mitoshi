@@ -1,3 +1,5 @@
+export const LAST_REPO_KEY = 'mitoshi-repo'
+
 export const readStored = (key: string): string | null => {
   try {
     return localStorage.getItem(key)

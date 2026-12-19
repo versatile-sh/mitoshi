@@ -1,6 +1,6 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
 import type { LiveState } from '../api/live'
-import { readStored } from './persist'
+import { LAST_REPO_KEY, readStored } from './persist'
 
 export type Theme = 'light' | 'dark'
 export type StatusFilter = 'all' | 'running' | 'failed' | 'success'
@@ -34,7 +34,7 @@ const initialTheme = (): Theme =>
 const initialState = (): UiState => ({
   theme: initialTheme(),
   runFilters: {},
-  repo: '',
+  repo: readStored(LAST_REPO_KEY) ?? '',
   sidebarCollapsed: readStored(STORAGE.sidebar) === 'collapsed',
   paletteOpen: false,
   paletteScope: 'all',

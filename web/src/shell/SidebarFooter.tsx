@@ -7,6 +7,7 @@ import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
 import { Avatar, Button, Collapse, Icon, Kbd, LinkButton, Popover, RouteLink } from '../ui'
 import { OrgSwitcher } from './OrgSwitcher'
+import { RepoSwitcher } from './RepoSwitcher'
 import { sessionOf } from './session'
 
 const DOCS = 'https://github.com/versatile-sh/mitoshi#readme'
@@ -129,7 +130,9 @@ const RailMenu = ({ a }: { a: Actions }) => (
 export type SidebarToggle = { expanded: boolean; label: string; onToggle: () => void }
 
 /** The account and the tools at the foot of the sidebar; the full row and the rail menu are both mounted, one open at a time. */
-export const SidebarFooter = ({ expanded, toggle }: { expanded: boolean; toggle: SidebarToggle | null }) => {
+type FooterProps = { expanded: boolean; toggle: SidebarToggle | null; onNavigate: () => void }
+
+export const SidebarFooter = ({ expanded, toggle, onNavigate }: FooterProps) => {
   const dispatch = useAppDispatch()
   const config = useConfig()
   const theme = useAppSelector((s) => s.ui.theme)
@@ -168,6 +171,7 @@ export const SidebarFooter = ({ expanded, toggle }: { expanded: boolean; toggle:
           </div>
         </Collapse>
       ) : null}
+      <RepoSwitcher expanded={expanded} onNavigate={onNavigate} />
       <div className="side-user">
         <Avatar name={session.name} github={session.signedIn} />
         <div className="side-user-text" aria-hidden={!expanded}>
