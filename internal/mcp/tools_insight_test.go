@@ -27,6 +27,13 @@ func (insightBackend) Insights(context.Context, string, string, string) (model.F
 	return model.FindingsReport{Groups: []model.FindingGroup{{Detector: "PAR001", Repo: "o/r", Target: injected, Workflow: injected, Title: injected, Count: 2}}}, nil
 }
 
+func (insightBackend) Queue(context.Context, string, string, string) (model.QueueReport, error) {
+	return model.QueueReport{
+		Labels: []model.QueueGroup{{Label: injected, Kind: "self-hosted", Jobs: 4, WaitP50S: 3, WaitP95S: 9}},
+		Repos:  []model.QueueRepo{{Repo: "o/r", Jobs: 4, WaitP95S: 9}},
+	}, nil
+}
+
 func (insightBackend) Trend(context.Context, string, string, int, string, string) ([]model.TrendPoint, error) {
 	return []model.TrendPoint{{RunID: 1, DurationS: 3, Jobs: map[string]float64{"build": 2}}, {RunID: 2, DurationS: 5}}, nil
 }
@@ -46,6 +53,7 @@ func TestInsightToolsKeepCIOnlyUnderUntrustedAndCapResults(t *testing.T) {
 		"get_diagnosis": `{"url":"https://github.com/o/r/actions/runs/1"}`,
 		"get_insights":  `{}`,
 		"get_trend":     `{"repo":"o/r"}`,
+		"get_queue":     `{}`,
 		"search_logs":   `{"query":"x"}`,
 		"get_pr":        `{"repo":"o/r","number":1}`,
 	}
@@ -121,6 +129,7 @@ func TestInsightToolsRejectBadArguments(t *testing.T) {
 	c := NewCore(insightBackend{newBackend()}, "test")
 	for name, args := range map[string]string{
 		"get_trend":     `{"repo":"nope"}`,
+		"get_queue":     `{"repo":"nope"}`,
 		"get_insights":  `{"limit":101}`,
 		"search_logs":   `{"limit":201}`,
 		"get_pr":        `{"repo":"o/r","number":-1}`,

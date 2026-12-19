@@ -134,6 +134,29 @@ func (b *mcpBackend) Insights(_ context.Context, repo, since, until string) (mod
 	return rep, nil
 }
 
+func (b *mcpBackend) Queue(_ context.Context, repo, since, until string) (model.QueueReport, error) {
+	q := url.Values{}
+	if repo != "" {
+		if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
+			return model.QueueReport{}, err
+		}
+		q.Set("repo", repo)
+	}
+	windowQuery(q, since, until)
+	var rep model.QueueReport
+	if err := b.dispatch(b.s.API.Queue, "/api/queue", q, &rep); err != nil {
+		return model.QueueReport{}, err
+	}
+	if repo == "" {
+		repos := make([]string, 0, len(rep.Repos))
+		for _, r := range rep.Repos {
+			repos = append(repos, r.Repo)
+		}
+		b.noteReads(repos)
+	}
+	return rep, nil
+}
+
 func (b *mcpBackend) Trend(_ context.Context, repo, workflow string, limit int, since, until string) ([]model.TrendPoint, error) {
 	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
 		return nil, err

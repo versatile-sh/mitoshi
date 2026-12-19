@@ -42,6 +42,11 @@ type TrendReader interface {
 	Trend(ctx context.Context, repo, workflow string, limit int, since, until string) ([]model.TrendPoint, error)
 }
 
+// QueueReader reads queue wait and saturation over a window, for one repository or every readable one when repo is empty.
+type QueueReader interface {
+	Queue(ctx context.Context, repo, since, until string) (model.QueueReport, error)
+}
+
 // LogSearcher searches the job logs the server holds, with the semantics and limits of GET /api/logs.
 type LogSearcher interface {
 	SearchLogs(ctx context.Context, repo, query string, limit int, since, until string) (model.LogSearch, error)
@@ -91,6 +96,14 @@ func init() {
 		})),
 		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata, UIKind: "trend_series"},
 	}, getTrend)
+	Register(Spec{
+		Name:        "get_queue",
+		Description: "Get how long jobs waited for a runner and how long they ran, p50 and p95 per runner label and per repository, plus concurrent running and waiting jobs over the window. Optional repository; default window 7d. Runner labels come from workflow files and are under the untrusted key.",
+		Schema: objectSchema(nil, withWindow(map[string]any{
+			"repo": prop("string", "Repository as owner/name. Default: every repository you can read."),
+		})),
+		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata},
+	}, getQueue)
 	Register(Spec{
 		Name:        "search_logs",
 		Description: "Search the job logs the server holds. Query terms are words, quoted phrases, -negation and field:value for repo, workflow, job, step, level and run. Lines are capped and come under the untrusted key.",
@@ -268,6 +281,71 @@ func getInsights(ctx context.Context, b InsightsReader, args json.RawMessage) (a
 		"coverage":  rep.Coverage,
 		"analysed":  rep.Coverage.RunsAnalysed,
 		"notice":    UntrustedNotice,
+	}, nil
+}
+
+type queueLabelRow struct {
+	Kind      string            `json:"kind"`
+	Jobs      int               `json:"jobs"`
+	WaitP50S  float64           `json:"wait_p50_s"`
+	WaitP95S  float64           `json:"wait_p95_s"`
+	WaitMaxS  float64           `json:"wait_max_s"`
+	ExecP50S  float64           `json:"exec_p50_s"`
+	ExecP95S  float64           `json:"exec_p95_s"`
+	Untrusted map[string]string `json:"untrusted"`
+}
+
+type queueSeriesRow struct {
+	Kind        string            `json:"kind"`
+	PeakRunning int               `json:"peak_running"`
+	PeakWaiting int               `json:"peak_waiting"`
+	Untrusted   map[string]string `json:"untrusted"`
+}
+
+func getQueue(ctx context.Context, b QueueReader, args json.RawMessage) (any, error) {
+	var a struct {
+		Repo  string `json:"repo"`
+		Since string `json:"since"`
+		Until string `json:"until"`
+	}
+	if err := decode(args, &a); err != nil {
+		return nil, err
+	}
+	if err := checkRepo(a.Repo, false); err != nil {
+		return nil, err
+	}
+	if a.Since == "" {
+		a.Since = defaultWindow
+	}
+	rep, err := b.Queue(ctx, a.Repo, a.Since, a.Until)
+	if err != nil {
+		return nil, err
+	}
+	labels := make([]queueLabelRow, 0, min(len(rep.Labels), maxInsightRows))
+	for _, g := range rep.Labels {
+		if len(labels) == maxInsightRows {
+			break
+		}
+		labels = append(labels, queueLabelRow{
+			Kind: g.Kind, Jobs: g.Jobs, WaitP50S: g.WaitP50S, WaitP95S: g.WaitP95S, WaitMaxS: g.WaitMaxS, ExecP50S: g.ExecP50S, ExecP95S: g.ExecP95S,
+			Untrusted: map[string]string{"label": clipText(g.Label, clipLine)},
+		})
+	}
+	repos := rep.Repos[:min(len(rep.Repos), maxInsightRows)]
+	series := make([]queueSeriesRow, 0, len(rep.Saturation.Series))
+	for _, s := range rep.Saturation.Series {
+		series = append(series, queueSeriesRow{Kind: s.Kind, PeakRunning: s.PeakRunning, PeakWaiting: s.PeakWaiting, Untrusted: map[string]string{"label": clipText(s.Label, clipLine)}})
+	}
+	return map[string]any{
+		"labels":       labels,
+		"repos":        repos,
+		"saturation":   map[string]any{"bucket_s": rep.Saturation.BucketS, "series": series, "runners_online": rep.Saturation.RunnersOnline},
+		"skipped":      rep.Skipped,
+		"coverage":     rep.Coverage,
+		"labels_total": len(rep.Labels),
+		"repos_total":  len(rep.Repos),
+		"truncated":    len(rep.Labels) > len(labels) || len(rep.Repos) > len(repos),
+		"notice":       UntrustedNotice,
 	}, nil
 }
 

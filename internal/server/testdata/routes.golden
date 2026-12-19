@@ -13,6 +13,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/queue
 GET /api/tests
 GET /api/prs
 GET /api/pr
@@ -57,6 +58,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/queue
 GET /api/tests
 GET /api/prs
 GET /api/pr
@@ -119,6 +121,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/queue
 GET /api/tests
 GET /api/prs
 GET /api/pr
@@ -182,6 +185,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/queue
 GET /api/tests
 GET /api/prs
 GET /api/pr
@@ -246,6 +250,7 @@ GET /api/setup
 GET /api/logs
 GET /api/findings
 GET /api/stats
+GET /api/queue
 GET /api/tests
 GET /api/prs
 GET /api/pr
