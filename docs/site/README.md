@@ -30,7 +30,7 @@ The build ends with five checks that fail it: the patches are applied, no intern
 | Path | Holds |
 | --- | --- |
 | `app/routes/` | The routes: `home`, `docs`, `not-found`, `search` |
-| `app/components/` | Site chrome, the landing sections and `screens/` (the five illustrative product screens) |
+| `app/components/` | Site chrome, the landing sections and `screens/` (the live timeline and resource table) |
 | `app/lib/` | Copy (`copy.ts`), sample data (`sample.ts`), the button skin, the copy hook, SEO helpers |
 | `app/*.css` | Tokens and base (`app.css`), frame and controls (`frame.css`), docs (`docs.css`), landing (`landing.css`), screens (`screens.css`) |
 | `src/nav.ts` | The one source of the docs navigation: groups, entries, descriptions, the route of each source file |

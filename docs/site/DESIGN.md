@@ -1,6 +1,6 @@
 # Design of the Mitoshi site
 
-The site is a tool for people who read CI output for a living. It is calm and exact: warm paper and ink as the base, one brand colour for what you can act on, and green, amber and red only where a pipeline tells you how it went. It uses the same palette, radii and fonts as the product, so the site and the app read as one brand. Information carries the page, not decoration.
+The site helps developers investigate GitHub Actions runs. The landing page adds a violet accent and illustrated telemetry to the shared ink and paper palette.
 
 ## Identity
 
@@ -27,15 +27,11 @@ Colour is a role, not a decoration. Every colour below is a token in `app/app.cs
 | Info | `--info`, `--info-soft` | Reserved; follows the product |
 | Charts | `--chart-cpu`, `--chart-mem`, `--chart-io` | CPU in ink, memory in the accent blue, disk in amber, as in the product |
 
-Rules for colour:
+Landing overrides live under `.landing` in `app/landing.css`. The docs and blog keep the shared defaults.
 
-- **One secondary colour.** The accent is the only chromatic colour outside the status colours. It marks what you can act on or what is live; it never marks a state of success or failure.
-- **Solid is finished, hatched is running.** A finished bar or segment is a solid fill: green when it passed, red when it failed. A running one is hatched blue, with stripes that drift continuously, so a live run is never mistaken for a done one. Amber (`--warn`) is a modelled opportunity, drawn solid. Every legend says the same.
-- **Status colour is always doubled.** Passed is a filled disc with a check and a solid green bar, running is a half-filled ring that turns and a hatched blue bar, failed is a square with a cross and a solid red bar, queued is a dashed ring. Every one has its text label next to it (Finished, Running, Failed).
-- **Filled status chips and bars carry `--paper` text**, which passes 4.5:1 on `--ok`, `--danger`, `--warn` and `--accent` in both themes. Soft fills carry the status colour or `--ink`, never `--muted`.
-- **Primary actions use `--accent-fill`.** The product's own primary button is ink. If the site should match it exactly, set `--accent-fill` to `--ink` and `--accent-on-fill` to `--paper`; nothing else changes.
-- **Hatch tokens**: `--hatch-run` is the one running pattern (a 135 degree stripe on a `--stripe` tile, in the accent) and sits on an `--accent-soft` fill with an accent hairline; `--hatch` and `--hatch-dense` tell two chart series apart and never mean a status.
-- **Focus** is a 2 px accent outline at 3 px offset; **selection** is a tint of the accent. A selected control is told apart by a raised fill and an accent ring, not by colour alone.
+- Use `--brand` for emphasis and links, and `--accent-fill` with white text for primary actions.
+- Pair success green, failure red, running blue and queued amber with icons, text or distinct patterns. The live timeline uses a dark surface in both themes.
+- Keep the focus outline visible on light and dark panels.
 
 ### Mapping from the product
 
@@ -90,31 +86,18 @@ One primitive per pattern.
 | Pattern | Primitive |
 | --- | --- |
 | Button and button-looking link | `button({ variant, size })` in `app/lib/skin.ts`: primary, secondary, quiet; medium and small |
-| One choice among a few | `Segmented` in `app/components/ui.tsx`: tabs when it controls panels, a radio group when it only sets a value |
-| A command with a copy button | `CopyCommand`; the same `useCopy` hook backs every copy button. The shell glyph is `.command-prompt`, a plain muted `$`; the icon and the label of the copy button sit on one row |
-| An illustrative product screen | `Screen`: a bar with the title and the `Sample data` label, then the content |
-| An icon | `app/components/icons.tsx`: the `icon` factory and the control glyphs (arrows, check, copy, caret, menu, search, close, sun, moon). `app/components/marks.tsx`: the marks of cards, tabs and sidebar entries. Both are Phosphor Icons (MIT, regular weight, 256 unit grid) copied as paths, inline, decorative and `aria-hidden`, so no icon font, no request and no layout shift. One weight across the site, `currentColor`, sized by `--icon-card` (1.25 em of the title it sits on) or `--icon-inline`. A card puts its mark first in `.card-title`, on the first line of the title (`.card-icon`, accent), never above it; the tour cards give the mark its own column beside the title |
-| A state | `StateIcon`: filled green disc with a check (passed), half-filled blue ring that turns (running), red square with a cross (failed), dashed ring (queued), always with a text label |
-| A landing section head | `SectionHead`: one headline, one paragraph |
+| A command | `CopyCommand` and `useCopy` provide a keyboard-accessible button and a live status |
+| An icon | Inline decorative SVGs in `icons.tsx` and `marks.tsx`, plus Lucide icons for the run |
+| A start link | `StartLinks` presents the local quick start and team deployment together |
 
 ## Landing page
 
-Persuade mode: one claim per section, proven by a screen the visitor can operate.
-
-1. Hero: the value in one headline, the install command with its copy button, the Deploy choice, and a pull request with its last check advancing.
-2. The problem: three checks passed, one is running. Selecting it opens the four shards: three solid green lanes that finished and one hatched blue lane whose stripes keep drifting, its leading edge pulsing and a soft sweep crossing the dashed expected end, so the run reads as live.
-3. The tour: five stops (live runs, pipeline canvas, processes, diagnosis, findings), one frame, previous and next, and a static view of every screen.
-4. The data path: a diagram with five steps; the optional AI client is revealed only on its own step.
-5. Add the sampler: the real diff of a workflow, and the step table before and after.
-6. Local or team: one toggle that can be linked by hash, with the four deploy methods and their prerequisites.
-7. Who can read a private run: two sample people, one allowed and one denied, and the four controls behind the answer.
-8. Enterprise: six text groups (identity and access, audit and evidence, data and retention, supply chain, hardening, AI under the same rules) in a ruled grid, each ending in a link to the document that specifies it, then one note on what is not claimed. It reuses `SectionHead`, `button` and the sunken section. Each group title carries its mark, a ruled grid and no cards.
-9. The agent: the full setup prompt with one copy button, the skill line, the MCP line, what to check afterwards.
-10. A comparison of the two setups, as a table.
-11. FAQ: native disclosures, each linkable.
-12. A closing call to action.
-
-The Enterprise page of the docs (`docs/guide/19-enterprise.md`) is the reviewer's version of the same section: every claim there names the repository document that specifies it.
+1. Show the pull request problem alongside a live workflow timeline. Keep `#tour` available to the docs home.
+2. List integrations as monochrome marks and names.
+3. Group flaky tests, estimated cost and queue wait in the insights grid.
+4. Alternate the in-job sampler and AI diagnosis panels with their explanations. The MCP command at `#agent` can be copied.
+5. Explain self-hosting and link to identity, access and audit controls. Use the role count and retention defaults from `docs/guide/19-enterprise.md`.
+6. Finish with native FAQ disclosures and the three starting paths.
 
 ## Docs and blog layout
 
@@ -129,28 +112,12 @@ Every page outside the landing page sits in the same centered frame as the landi
 - **Tables.** Inline code in a table cell never breaks inside an identifier: `white-space: nowrap`, and the table scrolls inside its own focusable wrapper. A first column that holds only a name is sized to its content; a cell with several code chips keeps `--col-chips` of width so the list wraps between chips. In running text `overflow-wrap: break-word` handles a long path or URL.
 - **Blog.** The index is a grid of post cards that fills the frame (`--card-min` columns, the whole card is the link); a post is a 44 rem reading column centered in the frame.
 
-## Product shots
+## Product screens
 
-Real captures of the portal, in demo data, sit beside the illustrative screens: the landing page shows what the product looks like, not only what it explains.
-
-- Ten captures at 1440 by 900 (seven full, three cropped to the content area) are encoded by `scripts/build-shots.ts` into `public/shots/`: AVIF at half, three quarters and full width, WebP at the first two, in a dark and a light theme. `app/lib/shot-files.ts` holds the geometry, `app/lib/shots.ts` the titles, alternative texts and captions.
-- `ProductShot` is the one frame: the `Screen` bar with the capture title and a `Demo data` label, then a fixed-ratio box with the `<picture>`. Width and height are always set, so nothing shifts. An idle shot keeps the frame and loads nothing.
-- The theme follows the page: until hydration the `<picture>` follows the system colour scheme, so the browser fetches one image; after hydration the resolved theme decides and an override of the system choice swaps the source in place. The theme is read only behind a hydrated flag, because the stored theme is known on the first client render and the server render cannot know it.
-- Only the first shot (the repository overview under the hero) is eager; every other shot is lazy and only the active tab of the gallery is rendered.
-- The gallery is one frame with six tabs (`Segmented`), each tab a question the screen answers. Crops sit where their claim is made: the shard lanes under the problem, the runner readings under the data path, the compliance page in the enterprise section.
-- The Grafana panel is drawn, not captured: HTML and SVG from the series and alert rules of `deploy/grafana`, in sample data, labelled as such. Status is told by colour, shape (`StateIcon`, solid or hatched fill) and word; colour falls back to ink when a status token is missing.
-- Status colours come from the portal palette (`--ok`, `--warn`, `--danger` and their `-soft` forms). A screenshot that shows a failure next to successes is preferred.
-
-## Rules the screens follow
-
-- **No layout shift.** Panels that swap (tour stops, local and team, before and after, open and closed lanes) are stacked in one grid cell, so the box is as tall as the tallest state. Hidden states are `visibility: hidden` and `inert`.
-- **Animation is transform and opacity only.** Bars grow with `scaleX`, the running check spins, the data dot travels with `translateX`, the chevron rotates. The stripes of a running bar are a layer one tile wider than the bar that slides by exactly one tile (`translateX`), looping with CSS alone; the leading edge pulses in opacity and the sweep over the expected end slides with `translateX`. Direct manipulation (the scrubber cursor) does not animate. `prefers-reduced-motion` ends every animation at once: the stripes stand still, the sweep and the travelling dot are hidden.
-- **Every illustrative screen carries `Sample data`.** Numbers come from one deterministic set in `app/lib/sample.ts` and agree with each other across screens (run #184, shard 3, 8 minutes now against 5 ideal).
-- **Container queries inside screens.** A screen adapts to the width it is given, not to the viewport: below 28 rem the lane state drops under its bar and the three key figures stack.
-- **Every arrow lands on a box.** In the data path each edge starts and ends on the border of a node, and no two edges share an anchor: the runner enters the team server on its left edge at mid height, GitHub enters it lower on the same edge and says how (`API and webhook`). An edge label sits on the line it names, in muted text.
-- **Nothing runs past the page.** Grid and flex children inside a section or a screen take `min-width: 0`, so a long command, path or table cannot widen their track. A single-line command scrolls inside its own box (`.command code`); a wide table, diagram or log scrolls inside its own focusable region; running text breaks with `overflow-wrap`. The page itself never scrolls sideways.
-- **Class names are scoped.** A bare name is used by one pattern only: the shell glyph is `command-prompt` and the setup card is `prompt`; the state ring is `state-ring`, so it cannot meet a Tailwind utility.
-- **Keyboard.** Tabs and segmented controls use a roving tabindex with arrow keys, Home and End. Every state change that has no visible focus move announces itself in a polite live region.
+- Build the screens from HTML, CSS and inline SVG. Keep the illustrative values within the panels and omit data disclaimers.
+- Reserve chart dimensions, keep narrow tables within their frames and wrap long commands.
+- Use semantic tables, real text and accessible chart descriptions. Hide decorative SVGs from assistive technology.
+- Animate transform and opacity only. Respect reduced motion and leave the final state readable without animation.
 
 ## Claims policy
 
@@ -162,9 +129,7 @@ The landing page states what is verifiable and labels estimates. It does not sta
 - Enterprise wording stays factual: no certification, no SLSA level and no compliance badge is claimed (the homologation checklist says approval is pending), and the audit chain is described as tamper-evident only.
 - Self-hosting means no upload to a vendor-hosted Mitoshi service; GitHub, identity providers and AI clients have their own data flows.
 
-## What the page does not do
-
-No eyebrow above a headline, no section numbers, no gradient text, no icon above a title or inside a coloured tile, no icon that does not mean something about its card, no hero metric template, no colored side stripe, no decorative motion, no stock imagery, no testimonials or logos. No second brand colour: status colours state how a run went and are never used for decoration.
+Integration marks indicate compatibility. Avoid customer endorsements, invented adoption metrics and testimonials.
 
 ## Credits
 

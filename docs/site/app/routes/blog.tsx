@@ -1,4 +1,5 @@
 import './blog.css';
+import { ArrowRight } from '@/components/icons';
 import { HomeLayout } from 'fumadocs-ui/layouts/home';
 import { Link } from '@/components/site-link';
 import { SiteHeader } from '@/components/site-header';
@@ -46,13 +47,17 @@ export default function Blog({ loaderData: posts }: { loaderData: ReturnType<typ
           {posts.map((post) => (
             <li key={post.url}>
               <article>
-                <h2>
-                  <Link to={post.url}>{post.title}</Link>
-                </h2>
-                <p>{post.description}</p>
                 <p className="blog-meta">
-                  <time dateTime={post.date}>{format(post.date)}</time> · {post.author}
+                  <time dateTime={post.date}>{format(post.date)}</time>
+                  <span>{post.author}</span>
                 </p>
+                <div>
+                  <h2>
+                    <Link to={post.url}>{post.title}</Link>
+                  </h2>
+                  <p>{post.description}</p>
+                </div>
+                <ArrowRight aria-hidden="true" />
               </article>
             </li>
           ))}

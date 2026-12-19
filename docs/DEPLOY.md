@@ -33,7 +33,7 @@ The server listens on `127.0.0.1:7788` only. History is in memory by default and
 | `github` | API URL, App id, private key file, installation id, webhook secret and OAuth client |
 | `session_key_env` | Name of the variable holding at least 32 random bytes that sign session cookies |
 | `oidc` | Issuer and audience that sampler tokens must carry. The audience defaults to `mitoshi`; the sampler action input `audience` (flag `--audience`, variable `MITOSHI_AUDIENCE`) must equal it, or the otlp relay gets 401 and the dashboard stays empty |
-| `ai` | Assistant providers and defaults; keys are named by environment variable. See [Configuration](CONFIG.md#server-ai-block-assistant-providers) |
+| `ai` | Assistant providers and defaults; keys are named by environment variable. See [Configuration](CONFIG.md#ai-server-config-only) |
 
 The store DSN accepts one extra query parameter, `mitoshi_role=<role>`. The server connects as the owner of the schema, runs the embedded migrations, then issues `SET ROLE` to that role on every connection. Use `mitoshi_role=mitoshi_app` (created by the migrations): that role has no `BYPASSRLS`, so row-level security always applies to the server's own queries. Give the DSN no password; set `PGPASSWORD` (or a `~/.pgpass`) instead.
 

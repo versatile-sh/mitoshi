@@ -9,11 +9,17 @@ import { PrefetchLink } from '@/components/prefetch-link';
 import { SkipLink } from '@/components/skip-link';
 import { InputModality } from '@/components/input-modality';
 import SearchDialog from '@/components/search-lazy';
-import NotFound, { NotFoundMeta } from './routes/not-found';
+import NotFound from './routes/not-found';
 
 export const links: Route.LinksFunction = () => [
   { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
+  { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48' },
+  { rel: 'icon', href: '/favicon-16.png', type: 'image/png', sizes: '16x16' },
   { rel: 'icon', href: '/favicon-32.png', type: 'image/png', sizes: '32x32' },
+  { rel: 'icon', href: '/favicon-48.png', type: 'image/png', sizes: '48x48' },
+  { rel: 'icon', href: '/favicon-192.png', type: 'image/png', sizes: '192x192' },
+  { rel: 'icon', href: '/favicon-512.png', type: 'image/png', sizes: '512x512' },
+  { rel: 'apple-touch-icon', href: '/apple-touch-icon.png', sizes: '180x180' },
   { rel: 'alternate', type: 'text/plain', title: 'llms.txt', href: '/llms.txt' },
   { rel: 'alternate', type: 'application/rss+xml', title: 'Mitoshi blog (RSS)', href: '/blog/rss.xml' },
   { rel: 'alternate', type: 'application/atom+xml', title: 'Mitoshi blog', href: '/blog/feed.xml' },
@@ -27,7 +33,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0e1116" />
-        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f5f2" />
         <Meta />
         <Links />
       </head>
@@ -45,7 +51,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 /** Keeps the SPA fallback out of search results while the router loads. */
 export function HydrateFallback() {
-  return <NotFoundMeta />;
+  return <NotFound />;
 }
 
 export default function App() {
@@ -60,10 +66,5 @@ export default function App() {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   if (isRouteErrorResponse(error) && error.status === 404) return <NotFound />;
   const details = isRouteErrorResponse(error) ? error.statusText : import.meta.env.DEV && error instanceof Error ? error.message : 'An unexpected error occurred.';
-  return (
-    <main className="frame page-main">
-      <h1>Error</h1>
-      <p>{details}</p>
-    </main>
-  );
+  return <NotFound error={details} />;
 }

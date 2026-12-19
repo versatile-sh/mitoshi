@@ -1,4 +1,4 @@
-import { globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { aiCrawlers } from '../src/crawlers';
 import { handle } from '../src/main';
@@ -60,6 +60,11 @@ for (const file of files) {
   if (og('og:url') !== url) fail(where, `og:url ${og('og:url')} is not ${url}`);
   if (og('og:type') !== (isArticle ? 'article' : 'website')) fail(where, `og:type ${og('og:type')}`);
   if (og('og:image:width') !== '1200') fail(where, 'og:image:width is not 1200');
+  if (og('og:image:height') !== '630') fail(where, 'og:image:height is not 630');
+  const section = route === '/docs' || route.startsWith('/docs/') ? 'docs' : route === '/blog' || route.startsWith('/blog/') ? 'blog' : 'home';
+  const socialImage = `${siteUrl}/og-${section}.png`;
+  if (og('og:image') !== socialImage) fail(where, `og:image does not use the ${section} card`);
+  if (metaContent(head, 'name', 'twitter:image') !== socialImage) fail(where, `twitter:image does not use the ${section} card`);
   if (metaContent(head, 'name', 'twitter:card') !== 'summary_large_image') fail(where, 'twitter:card is not summary_large_image');
   if (metaContent(head, 'name', 'twitter:image') === undefined) fail(where, 'missing twitter:image');
   if (metaContent(head, 'name', 'robots')?.includes('noindex')) fail(where, 'noindex on an indexable page');
@@ -88,6 +93,10 @@ for (const file of files) {
       fail(where, 'JSON-LD does not parse');
     }
   }
+}
+
+for (const name of ['favicon.svg', 'favicon.ico', 'favicon-16.png', 'favicon-32.png', 'favicon-48.png', 'favicon-192.png', 'favicon-512.png', 'apple-touch-icon.png', 'og-home.png', 'og-docs.png', 'og-blog.png']) {
+  if (!existsSync(join(out, name))) fail(name, 'missing generated brand asset');
 }
 
 const fallback = readFileSync(join(out, '404.html'), 'utf8');

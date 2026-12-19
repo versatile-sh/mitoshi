@@ -9,13 +9,14 @@
 .start-card {
   display: grid;
   gap: var(--space-2);
+  align-content: start;
   height: 100%;
   padding: var(--space-5);
   min-width: 0;
   color: var(--ink);
   text-decoration: none;
   background: var(--raised);
-  border: var(--hairline) solid var(--line-strong);
+  border: var(--hairline) solid var(--line);
   border-radius: var(--radius-panel);
 }
 .start-card:hover,
@@ -29,7 +30,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   font: 700 var(--text-h3) / 1.2 var(--font-serif);
-  letter-spacing: var(--tracking-snug);
+  letter-spacing: var(--tracking-tight);
 }
 .start-card-title > svg {
   width: var(--icon-glyph);
@@ -76,43 +77,44 @@
 [dir='rtl'] #nd-sidebar-mobile {
   --fd-sidebar-drawer-offset: 100%;
 }
-.prose h1,
-.prose h2,
-.prose h3,
-article h1,
-article h2,
-article h3 {
-  font-family: var(--font-serif);
-  letter-spacing: var(--tracking-snug);
+#nd-page [id] {
+  scroll-margin-top: var(--fd-docs-row-3);
 }
-article h1 {
-  font-weight: 700;
+#nd-page > h1 {
+  font: 700 clamp(2rem, 3vw, 2.625rem) / 1.12 var(--font-serif);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
 }
-article :is(h2, h3) button {
-  font-weight: 700;
+#nd-page > h1 + p {
+  color: var(--muted);
+  line-height: 1.6;
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-6);
+  border-bottom: var(--hairline) solid var(--line);
 }
-article table {
-  font-variant-numeric: tabular-nums;
-}
-article table td:first-child:has(> code) {
-  width: 1%;
-}
-article table td:not(:first-child):has(> code ~ code) {
-  min-width: var(--col-chips);
-}
-article {
-  min-width: 0;
-  overflow-wrap: break-word;
-}
-article :not(pre) > code {
+:is(#nd-sidebar, #nd-sidebar-mobile) :is(a, button)[data-active] {
+  font-size: var(--text-label);
   border-radius: var(--radius-chip);
-  overflow-wrap: break-word;
-  word-break: normal;
 }
-article table code {
-  white-space: nowrap;
-  overflow-wrap: normal;
+:is(#nd-sidebar, #nd-sidebar-mobile) [aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--brand);
+  font-weight: 600;
 }
-article pre {
-  border-radius: var(--radius-panel);
+#toc-title {
+  color: var(--ink-soft);
+  font: 600 var(--text-meta) / 1.5 var(--font-mono);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+#nd-toc a {
+  font-size: var(--text-label);
+  line-height: 1.5;
+}
+#nd-toc a:is(:hover, [data-active='true']),
+[data-toc-popover] a[data-active='true'] {
+  color: var(--brand);
+}
+[data-toc-popover] > header {
+  background: var(--paper);
 }

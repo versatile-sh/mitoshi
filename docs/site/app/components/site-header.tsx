@@ -17,8 +17,23 @@ const links = [
   { to: docRoutes.security, label: 'Security', prefix: '/docs/security', not: [] },
 ] as const;
 
-function NavLinks({ onPick }: { onPick?: () => void }) {
+const sections = [
+  ['insights', 'Insights'],
+  ['how', 'Sampler'],
+  ['agent', 'AI & MCP'],
+  ['enterprise', 'Enterprise'],
+  ['faq', 'FAQ'],
+] as const;
+
+function NavLinks({ home, onPick }: { home: boolean; onPick?: () => void }) {
   const { pathname } = useLocation();
+  if (home) {
+    return sections.map(([id, label]) => (
+      <a key={id} className="site-nav-link" href={`#${id}`} onClick={onPick}>
+        {label}
+      </a>
+    ));
+  }
   const on = (prefix: string, not: readonly string[]) => (pathname.startsWith(prefix) && !not.some((n) => pathname.startsWith(n))) || undefined;
   return (
     <>
@@ -34,8 +49,8 @@ function NavLinks({ onPick }: { onPick?: () => void }) {
   );
 }
 
-/** The one header of the site: the same element on the landing page and every docs page, so nothing moves between them. */
-export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'header'> & { docs?: boolean; leading?: ReactNode }) {
+/** Shared navigation with section links on the landing page. */
+export function SiteHeader({ home = false, docs = false, leading, ...props }: ComponentProps<'header'> & { home?: boolean; docs?: boolean; leading?: ReactNode }) {
   const { setOpenSearch } = useSearchContext();
   const [menu, setMenu] = useState(false);
   return (
@@ -48,26 +63,44 @@ export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'
           </Link>
         </div>
         <nav className="site-nav" aria-label="Main">
-          <NavLinks />
+          <NavLinks home={home} />
         </nav>
         <div className="site-tools">
           <Link className={`${button({ size: 'sm' })} site-cta`} to={docRoutes.home}>
             Read the docs
           </Link>
-          <button type="button" className="icon-button" aria-label="Search" onPointerEnter={preloadSearch} onFocus={preloadSearch} onClick={() => setOpenSearch(true)}>
+          <button
+            type="button"
+            className="icon-button"
+            aria-label="Search"
+            onPointerEnter={preloadSearch}
+            onFocus={preloadSearch}
+            onClick={() => setOpenSearch(true)}
+          >
             <MagnifyingGlass aria-hidden="true" />
           </button>
           <a className="icon-button" href={repoUrl} aria-label="GitHub" title="GitHub">
             <GitHubMark />
           </a>
           <ThemeToggle />
-          <button type="button" className="icon-button site-menu-button" aria-expanded={menu} aria-label={menu ? 'Close the menu' : 'Open the menu'} onClick={() => setMenu((v) => !v)}>
+          <button
+            type="button"
+            className="icon-button site-menu-button"
+            aria-expanded={menu}
+            aria-label={menu ? 'Close the menu' : 'Open the menu'}
+            onClick={() => setMenu((v) => !v)}
+          >
             {menu ? <X aria-hidden="true" /> : <List aria-hidden="true" />}
           </button>
         </div>
       </div>
       <div className="site-menu" hidden={!menu}>
-        <NavLinks onPick={() => setMenu(false)} />
+        {home && (
+          <Link className="site-nav-link" to={docRoutes.home} onClick={() => setMenu(false)}>
+            Read the docs
+          </Link>
+        )}
+        <NavLinks home={home} onPick={() => setMenu(false)} />
       </div>
     </header>
   );

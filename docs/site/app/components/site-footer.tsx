@@ -11,7 +11,7 @@ export function SiteFooter() {
         <div className="footer-grid">
           <div className="footer-brand">
             <Logo />
-            <p>見通し, visibility and foresight. Open-source CI observability for GitHub Actions, under the MIT license.</p>
+            <p>Open-source CI observability for GitHub Actions.</p>
           </div>
           <nav className="footer-col" aria-label="Docs">
             <h2>Docs</h2>
@@ -40,7 +40,6 @@ export function SiteFooter() {
             <h2>Source</h2>
             <a href={repoUrl}>View source</a>
             <a href={`${repoUrl}/releases`}>Releases</a>
-            <a href={`${repoBlob}LICENSE`}>MIT license</a>
           </nav>
         </div>
         <nav className="footer-more" aria-label="More from Versatile">
@@ -54,7 +53,7 @@ export function SiteFooter() {
           <span>
             Built by <a href={org.url}>versatile.sh</a>
           </span>
-          <span>Mitoshi is open source under the MIT license.</span>
+          <span>Mitoshi is open source under the <a href={`${repoBlob}LICENSE`}>MIT license</a>.</span>
         </div>
       </div>
     </footer>
