@@ -479,10 +479,10 @@
   inset-block: 0;
   inset-inline-start: 0;
   border-radius: var(--radius-bar);
-  background: var(--line-strong);
+  background: var(--viz-4);
 }
 .shard-fill.is-hot {
-  background: var(--danger);
+  background: var(--bar-fail);
 }
 .shard-bars::after {
   content: '';
@@ -613,7 +613,7 @@
   background: var(--kind-upload);
 }
 .kind-other {
-  background: var(--kind-other);
+  background: repeating-linear-gradient(135deg, var(--kind-other) 0 1.5px, transparent 1.5px 4px);
 }
 .fp-stats {
   display: grid;
@@ -687,7 +687,7 @@
 .fp-io {
   fill: none;
   stroke: var(--chart-io);
-  stroke-width: 1;
+  stroke-width: 1.5;
   stroke-dasharray: 2 2;
 }
 .fp-cursor {

@@ -6,10 +6,10 @@ import type { RunSummary } from '../../model/types'
 import '../run/parts.css'
 import { Chip, Delta, Meter, RouteLink, SeverityBadge, StatusIcon, Table, Th } from '../../ui'
 
-export const RunsTable = ({ runs }: { runs: RunSummary[] }) => {
+export const RunsTable = ({ runs, className }: { runs: RunSummary[]; className?: string }) => {
   const now = useNow(runs.some((r) => r.status !== 'completed') ? 1000 : RELATIVE_TICK_MS)
   return (
-    <Table className="runs-table" density="roomy" sticky stack>
+    <Table className={className ? `runs-table ${className}` : 'runs-table'} density="roomy" sticky stack>
       <thead>
         <tr>
           <Th tip="Title, workflow, branch and event of the run" className="col-main">

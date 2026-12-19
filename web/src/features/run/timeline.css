@@ -231,26 +231,59 @@
   display: flex;
   overflow: hidden;
   border-radius: var(--radius-bar);
+}
+:where(.bar) {
   background: var(--line);
 }
 .bar.is-group {
-  inset-block: var(--space-1);
-  background: var(--line-strong);
+  inset-block: calc(var(--space-1) + var(--space-0));
+  overflow: visible;
+  background: var(--accent-line);
+}
+.bar.is-group::before,
+.bar.is-group::after {
+  content: '';
+  position: absolute;
+  inset-block: calc(var(--space-1) * -1);
+  inline-size: 2px;
+  border-radius: var(--radius-bar);
+  background: inherit;
+}
+.bar.is-group::before {
+  inset-inline-start: 0;
+}
+.bar.is-group::after {
+  inset-inline-end: 0;
 }
 .bar.is-step {
   inset-block: var(--space-1);
-  background: var(--k);
 }
 .bar.is-failed {
-  box-shadow: 0 0 0 1px var(--danger);
+  box-shadow:
+    0 0 0 1px var(--raised),
+    0 0 0 3px var(--bar-fail);
+}
+.bar.is-group.is-failed {
+  background: var(--bar-fail);
+  box-shadow: none;
 }
 .bar.is-cancelled {
-  opacity: 0.5;
   outline: 1px dashed var(--muted);
+  outline-offset: 1px;
+}
+.bar.is-cancelled::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(135deg, var(--raised) 0 2px, transparent 2px 5px);
+  opacity: 0.8;
 }
 .bar.is-critical {
   outline: 2px solid var(--accent-line);
   outline-offset: 1px;
+}
+.bar.is-critical.is-failed {
+  outline-offset: 4px;
 }
 .bar.is-running::after {
   content: '';
@@ -258,6 +291,14 @@
   inset: 0;
   background: linear-gradient(90deg, transparent, var(--shimmer), transparent);
   animation: sheen 1.8s var(--ease-glide) infinite;
+}
+.bar.is-running::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 2px;
+  background: var(--fg);
 }
 @keyframes sheen {
   from {
@@ -272,7 +313,7 @@
   min-inline-size: 0;
 }
 .seg + .seg {
-  box-shadow: inset 1px 0 0 var(--line);
+  box-shadow: inset 1px 0 0 var(--raised);
 }
 .bar-eta {
   border: 1px dashed var(--accent-line);
@@ -280,7 +321,7 @@
   border-radius: 0 var(--radius-bar) var(--radius-bar) 0;
 }
 .bar-queue {
-  background: var(--queue);
+  background: var(--bar-queue);
   border-radius: var(--radius-bar) 0 0 var(--radius-bar);
 }
 .bar-label,
@@ -353,6 +394,10 @@
 .tl-row.is-critical .tl-label {
   font-weight: 600;
 }
+.tl-row.is-failed .bar-label {
+  color: var(--bar-fail);
+  font-weight: 600;
+}
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -368,8 +413,22 @@
   align-items: center;
   gap: var(--space-1);
 }
+.legend + .legend {
+  padding-block-start: 0;
+}
 .swatch-queue {
-  background: var(--queue);
+  background: var(--bar-queue);
+}
+.swatch-fail {
+  border: 2px solid var(--bar-fail);
+}
+.swatch-cancel {
+  outline: 1px dashed var(--muted);
+  background: repeating-linear-gradient(135deg, var(--muted) 0 1.5px, transparent 1.5px 3.5px);
+}
+.swatch-run {
+  border-inline-end: 2px solid var(--fg);
+  background: var(--line-strong);
 }
 .swatch-eta {
   border: 1px dashed var(--accent-line);
