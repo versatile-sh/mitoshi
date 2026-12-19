@@ -51,7 +51,7 @@ export function CopyCommand({ command, label = 'Copy', prompt = true }: { comman
     <div className="command">
       <code>
         {prompt ? (
-          <span className="prompt" aria-hidden="true">
+          <span className="command-prompt" aria-hidden="true">
             ${' '}
           </span>
         ) : null}
@@ -137,7 +137,7 @@ export function StateIcon({ state }: { state: StateKind }) {
         ) : null}
         {state === 'running' ? (
           <>
-            <circle cx="8" cy="8" r="6.5" className="ring" />
+            <circle cx="8" cy="8" r="6.5" className="state-ring" />
             <path d="M8 1.5a6.5 6.5 0 0 1 0 13Z" className="fill" />
           </>
         ) : null}
@@ -147,7 +147,7 @@ export function StateIcon({ state }: { state: StateKind }) {
             <path d="m5.2 5.2 5.6 5.6m0-5.6-5.6 5.6" className="cut" />
           </>
         ) : null}
-        {state === 'queued' ? <circle cx="8" cy="8" r="6.5" className="ring dashed" /> : null}
+        {state === 'queued' ? <circle cx="8" cy="8" r="6.5" className="state-ring dashed" /> : null}
       </svg>
     </span>
   );
