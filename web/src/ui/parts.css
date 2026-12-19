@@ -690,11 +690,8 @@
     block-size: 1px;
     overflow: hidden;
     clip-path: inset(50%);
+    opacity: 0;
     white-space: nowrap;
-  }
-  .dt.is-stack thead :is(tr, th) {
-    max-block-size: 1px;
-    overflow: hidden;
   }
   .dt.is-stack tr {
     display: grid;

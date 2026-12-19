@@ -201,14 +201,19 @@ const Row = ({ card }: { card: RepoCardData }) => (
       <span className="dt-name rp-name">
         <FavouriteToggle repo={card.repo} />
         <RepoMark repo={card.repo} size="sm" />
-        <RouteLink
+        <span className="rp-health-dot">
+          <HealthDot health={card.health} />
+        </span>
+        <ClipLink
           className="rp-repo"
+          tip={card.repo}
           to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
-          title={card.repo}
         >
           <RepoName repo={card.repo} />
-        </RouteLink>
-        <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
+        </ClipLink>
+        <span className="rp-health-badge">
+          <Badge tone={healthTone[card.health]}>{healthText[card.health].label}</Badge>
+        </span>
       </span>
     </Td>
     <Td label="Runs">

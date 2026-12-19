@@ -50,6 +50,12 @@ Neutral grey is kept for the queue and for the queue series of a trend (`--chart
 
 A list of failures fills the width it is given: cards sit in a grid of `repeat(auto-fill, minmax(min(100%, <min>), 1fr))` and fall to one column on a narrow container, with `--gutter-card` between them and equal-height rows. The runs table keeps its table form on a wide panel and becomes that grid, 18rem a card, once it folds (`.failures-table`, container `dt`); the diagnosis causes use 20rem. The 22rem Diagnosis column is a sidebar and stays one column; it goes to a grid when the page stacks it under the list. On a run, failures of one job form a grid of `repeat(auto-fit, minmax(min(100%, 26rem), 1fr))`, so a lone failure takes the full width.
 
+## Stacked tables
+
+A stacked table (`Table stack`, container `dt`) shows its header row only while its container is wider than 52rem. Below that every row folds into a card whose cells carry their own label, and the header row is hidden for sight (`position: absolute`, 1 px box, `clip-path`, `opacity: 0`) but stays in the accessibility tree. `opacity: 0` is what tells the layout audit that nothing of the header is shown, so its cells, sort buttons and tooltip anchors are never measured against a box nobody sees.
+
+On the Repositories table the name keeps priority over the health label. Between 52rem and 80rem the health of a row is the health dot before the name (the meaning is in its tooltip and its accessible name); from 80rem, and in the folded card, it is the label badge after the name. The dot and the badge are never both shown, and the name is a `ClipLink` that ends in an ellipsis instead of collapsing to nothing.
+
 ## Home panels
 
 The home is a dashboard: the main facts are read at a glance, so every panel is bounded and every row is one line.

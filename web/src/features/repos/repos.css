@@ -5,8 +5,14 @@
 .rp-name {
   gap: var(--space-2);
 }
-.rp-name > .badge {
+.rp-name > :is(.badge, .rp-health-dot, .rp-health-badge) {
   flex: none;
+}
+.rp-health-dot {
+  display: none;
+}
+.rp-health-badge {
+  display: flex;
 }
 .rp-pin {
   display: inline-grid;
@@ -75,8 +81,22 @@ tr:hover > td > .rp-name > .rp-repo {
     display: none;
   }
 }
+@container dt (max-width: 80rem) {
+  .rp-health-dot {
+    display: flex;
+  }
+  .rp-health-badge {
+    display: none;
+  }
+}
 @container dt (max-width: 52rem) {
   .rp-table .col-last {
     grid-column: 1 / -1;
+  }
+  .rp-health-dot {
+    display: none;
+  }
+  .rp-health-badge {
+    display: flex;
   }
 }

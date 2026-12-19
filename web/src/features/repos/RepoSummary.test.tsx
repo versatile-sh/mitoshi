@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { Provider } from 'react-redux'
 import { describe, expect, it } from 'vite-plus/test'
+import { createStore } from '../../app/store'
 import type { RepoCardData } from '../overview/types'
 import { runAt } from './runAt.fixture'
 import { RepoSummary } from './RepoSummary'
@@ -33,14 +35,18 @@ const card = (over: Partial<RepoCardData> = {}): RepoCardData => ({
   ...over,
 })
 
-const row = (c: RepoCardData): string =>
+const render = (c: RepoCardData, layout: 'row' | 'compact'): string =>
   renderToStaticMarkup(
-    <table>
-      <tbody>
-        <RepoSummary card={c} layout="compact" />
-      </tbody>
-    </table>,
+    <Provider store={createStore()}>
+      <table>
+        <tbody>
+          <RepoSummary card={c} layout={layout} />
+        </tbody>
+      </table>
+    </Provider>,
   )
+
+const row = (c: RepoCardData): string => render(c, 'compact')
 
 describe('RepoSummary compact', () => {
   it('is one table row with a cell for each figure', () => {
@@ -75,5 +81,21 @@ describe('RepoSummary compact', () => {
 
   it('describes the sparkline by outcome', () => {
     expect(row(card())).toContain('aria-label="Last 2 runs: 1 passed, 1 failed"')
+  })
+})
+
+describe('RepoSummary row', () => {
+  it('names the repository in a clipped link and never in a native title', () => {
+    const html = render(card(), 'row')
+    expect(html).toContain('class="route-link clip rp-repo"')
+    expect(html).not.toContain('title="acme/pipelines"')
+  })
+
+  it('carries the health twice, as a dot and as a label, for the container to choose between', () => {
+    const html = render(card({ health: 'warn' }), 'row')
+    expect(html).toContain('class="rp-health-dot"')
+    expect(html).toContain('aria-label="Health: Needs attention"')
+    expect(html).toContain('class="rp-health-badge"')
+    expect(html).toContain('>Needs attention</span>')
   })
 })
