@@ -165,11 +165,13 @@ Opt-in export of CI data to Prometheus and OTLP collectors; off unless declared.
 | `otlp.traces`, `otlp.metrics` | signals to send, default `true`, at least one |
 | `otlp.batch` | runs per traces request, 1 to 1000, default 64 |
 | `otlp.flush_s` | partial batch wait, 1 to 3600, default 15 |
+| `grafana_url` | address of the Grafana dashboard (for example the imported `mitoshi-ci-fleet`); the portal shows `Open in Grafana` with the filters of the page when an export is on. An `http` or `https` URL without credentials, at most 512 characters. Not a secret and sends nothing |
 
 ```yaml
 exports:
   prometheus: { enabled: true }
   otlp: { endpoint_env: MITOSHI_OTLP_ENDPOINT, headers_env: MITOSHI_OTLP_HEADERS }
+  grafana_url: https://grafana.example.com/d/mitoshi-ci-fleet
 ```
 
 ## repos and polling
@@ -284,7 +286,7 @@ platform:
 | `pool` | `max_conns`, `min_conns`, `max_conn_lifetime_s`; zero keeps the driver default |
 | `partitions.ahead_days` | Daily `samples` partitions kept ahead of today, 0 to 366; zero selects 7 |
 | `queue` | Durable job queue (`internal/platform/queue`). With a `postgres://` store it is the `jobs` table with `FOR UPDATE SKIP LOCKED` dequeue, leases, exponential backoff and dead letters; with `memory` or `file:` it is an in-process goroutine pool whose jobs do not survive a restart. Nothing enqueues work yet, so turning it on only starts idle workers |
-| `leader` | Leader election (`internal/platform/leader`) with one session advisory lock per role (`poller`, `sweeper`, `partitions`, `reconciler`). Without Postgres every role is always led by the process. Nothing consumes it yet; the poller is not tied to leadership |
+| `leader` | Leader election (`internal/platform/leader`) with one session advisory lock per role (`poller`, `sweeper`, `partitions`, `reconciler`). Without Postgres every role is always led by the process. With `platform.mode: ha` the `poller` role gates GitHub polling to one pod (see [CONTRACT.md](CONTRACT.md#shared-runs-platformmode-ha)); `ha` turns the elector on without `leader.enabled` |
 | `bus` | `LISTEN/NOTIFY` bus (`internal/platform/bus`) carrying ids only as a wake-up hint. With Postgres it also wakes idle queue workers on every pod when a job is enqueued; without it the bus is in-process |
 
 ### Mode and settings

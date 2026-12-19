@@ -244,6 +244,10 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         name: 'Detector thresholds',
         text: 'The limits a run is compared against before a finding is raised.',
       },
+      {
+        name: 'Assistant',
+        text: "Administrators only, and only when the operator turned the assistant on: the operator ceiling, and this organization's opt-in, model, data classes, budgets and retention.",
+      },
     ],
   },
   policy: {

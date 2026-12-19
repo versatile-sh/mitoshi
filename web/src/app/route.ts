@@ -23,7 +23,7 @@ export const prFilters = ['closed', 'all'] as const
 /** The pull request list filter kept in the hash of the prs tab; the open list is the default and is not written. */
 export type PrFilter = (typeof prFilters)[number]
 
-export const settingsTabs = ['general', 'detectors', 'display', 'data', 'tokens'] as const
+export const settingsTabs = ['general', 'detectors', 'display', 'data', 'tokens', 'ai'] as const
 export type SettingsTab = (typeof settingsTabs)[number]
 
 export const repoTabs = ['overview', 'pipelines', 'prs', 'insights', 'failures', 'logs', 'trends'] as const

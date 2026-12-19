@@ -56,3 +56,15 @@ func JobOS(j Job) string {
 	}
 	return "linux"
 }
+
+// JobKey names the job of the workflow file behind j: matrix and shard expansions share the part of the name before " (".
+func JobKey(j Job) string {
+	name := j.Group
+	if name == "" {
+		name = j.Name
+	}
+	if i := strings.Index(name, " ("); i > 0 {
+		name = name[:i]
+	}
+	return strings.TrimSpace(name)
+}

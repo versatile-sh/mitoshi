@@ -459,18 +459,23 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 			return 2
 		}
 	}
-	eng := engine.New(src, src)
+	shared, runSrc, err := openSharedRuns(cfg, st, rt, src)
+	if err != nil {
+		say(stderr, "mitoshi:", err)
+		return 1
+	}
+	eng := engine.New(runSrc, src)
 	eng.Store = st
 	if err := act.configure(eng); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(withTuning(live.Options{Repos: repos, Source: src, Engine: eng, Remaining: src.rate, OnCompleted: platform.Completed(act.completed(eng))}, act.cfg.Polling))
+	poller := live.New(withTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, OnCompleted: platform.Completed(act.completed(eng)), Shared: shared}, act.cfg.Polling))
 	hub := newFleet(poller, repos, func(repo string) pollerHub {
-		e := engine.New(src, src)
+		e := engine.New(runSrc, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: src, Engine: e, OnCompleted: platform.Completed(act.completed(e))})
+		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, OnCompleted: platform.Completed(act.completed(e)), Shared: shared})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	auth := &Auth{
@@ -540,7 +545,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		identity = teamIdentity(cfg.GitHub.AppID, src.rate)
 	}
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: src, Samples: src, RateRemaining: src.rate, Export: act.x, Logger: log, ExtraRepos: hub.Repos,
+		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos,
 		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics,
 	}, opt)
 	if retr != nil {
@@ -557,8 +562,23 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	if auth.Bindings != nil {
 		go auth.Bindings.Watch(ctx, ps.stores.Notify, func(err error) { log.Warn("bindings reload failed", "err", err.Error()) })
 	}
-	go func() { _ = poller.Run(ctx) }()
-	go hub.Run(ctx)
+	if shared != nil {
+		go func() { _ = shared.Run(ctx) }()
+		go func() {
+			_ = rt.Elector.Run(ctx, leader.Poller, func(lctx context.Context) error {
+				shared.Elected(lctx)
+				var wg sync.WaitGroup
+				wg.Go(func() { _ = poller.Run(lctx) })
+				wg.Go(func() { hub.Run(lctx) })
+				wg.Wait()
+				return nil
+			})
+		}()
+	} else {
+		go func() { _ = poller.Run(ctx) }()
+		go hub.Run(ctx)
+	}
+	go srv.LearnDefaultBranches(ctx)
 	follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
 		c, err := src.apiClient(ctx)
 		if err != nil {
@@ -591,4 +611,42 @@ func teamSource(ctx context.Context, cfg Config) (*rotating, error) {
 		return nil, fmt.Errorf("no GitHub App configured and no token found")
 	}
 	return &rotating{token: func(context.Context) (string, error) { return t, nil }, apiURL: g.APIURL}, nil
+}
+
+type sharedRotating struct {
+	*rotating
+	runs    model.Source
+	counter model.RunCounter
+}
+
+func (s sharedRotating) ListRuns(ctx context.Context, repo string, opt model.ListOptions) ([]model.Run, error) {
+	return s.runs.ListRuns(ctx, repo, opt)
+}
+
+func (s sharedRotating) GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
+	return s.runs.GetRun(ctx, repo, id, attempt)
+}
+
+func (s sharedRotating) History(ctx context.Context, run model.Run, n int) ([]model.Run, error) {
+	return s.runs.History(ctx, run, n)
+}
+
+func (s sharedRotating) CountRuns(ctx context.Context, repo string, since time.Time) (model.RunCount, error) {
+	return s.counter.CountRuns(ctx, repo, since)
+}
+
+func openSharedRuns(cfg Config, st model.Store, rt *platform.Runtime, src *rotating) (*live.Shared, model.Source, error) {
+	if !cfg.Platform.sharedState() {
+		return nil, src, nil
+	}
+	runs, ok := st.(model.RevisionedRuns)
+	counter, counts := st.(model.RunCounter)
+	if !ok || !counts {
+		return nil, nil, errors.New("platform.mode ha needs a postgres:// store that persists run revisions")
+	}
+	if rt == nil || rt.Bus == nil || rt.Elector == nil {
+		return nil, nil, errors.New("platform.mode ha needs the bus and leader election")
+	}
+	shared := live.NewShared(runs, rt.Bus, func() bool { return rt.Elector.Leading(leader.Poller) })
+	return shared, sharedRotating{rotating: src, runs: shared.Source(src, store.NewSource(runs, src.Provider())), counter: counter}, nil
 }

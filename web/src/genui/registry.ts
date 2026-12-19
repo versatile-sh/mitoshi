@@ -1,12 +1,28 @@
 import { createElement, type ComponentType, type ReactNode } from 'react'
 import {
+  isAnalysisResult,
+  isCompareResult,
   isDiagnosisResult,
   isFindingResult,
+  isFixPromptResult,
   isInsightResult,
+  isLogHitsResult,
+  isPrChecksResult,
   isRunSummaryResult,
   isTrendSeriesResult,
 } from './guards'
-import { DiagnosisView, FindingView, InsightView, RunSummaryView, TrendSeriesView } from './views'
+import {
+  AnalysisView,
+  CompareView,
+  DiagnosisView,
+  FindingView,
+  FixPromptView,
+  InsightView,
+  LogHitsView,
+  PrChecksView,
+  RunSummaryView,
+  TrendSeriesView,
+} from './views'
 
 export type ResultKind = {
   accepts: (data: unknown) => boolean
@@ -25,6 +41,11 @@ export const registry = {
   diagnosis: kind(isDiagnosisResult, DiagnosisView),
   run_summary: kind(isRunSummaryResult, RunSummaryView),
   trend_series: kind(isTrendSeriesResult, TrendSeriesView),
+  analysis: kind(isAnalysisResult, AnalysisView),
+  compare: kind(isCompareResult, CompareView),
+  fix_prompt: kind(isFixPromptResult, FixPromptView),
+  log_hits: kind(isLogHitsResult, LogHitsView),
+  pr_checks: kind(isPrChecksResult, PrChecksView),
 } as const satisfies Record<string, ResultKind>
 
 export type ResultKindName = keyof typeof registry
@@ -38,6 +59,11 @@ export const toolKinds: Readonly<Record<string, ResultKindName>> = {
   get_diagnosis: 'diagnosis',
   get_insights: 'insight',
   get_trend: 'trend_series',
+  analyze_run: 'analysis',
+  compare_runs: 'compare',
+  get_fix_prompt: 'fix_prompt',
+  search_logs: 'log_hits',
+  get_pr: 'pr_checks',
 }
 
 export const kindOfTool = (tool: string): ResultKindName | null =>

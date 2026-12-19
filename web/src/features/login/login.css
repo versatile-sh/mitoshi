@@ -50,3 +50,11 @@
 .lg-note code {
   overflow-wrap: anywhere;
 }
+@media (max-width: 30rem) {
+  .lg-page {
+    padding: var(--gutter-page);
+  }
+  .lg-card {
+    padding: var(--pad-card);
+  }
+}

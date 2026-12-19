@@ -161,6 +161,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "grafana_url": { "type": "string", "maxLength": 512, "pattern": "^https?://[^@]+$", "description": "Address of the Grafana dashboard the portal links to with the same filters. Not a secret." },
         "prometheus": {
           "type": "object",
           "additionalProperties": false,

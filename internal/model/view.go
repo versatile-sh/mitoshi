@@ -148,6 +148,7 @@ type RunSummary struct {
 	Workflow    string     `json:"workflow"`
 	Branch      string     `json:"branch,omitempty"`
 	Event       string     `json:"event,omitempty"`
+	RefClass    string     `json:"ref_class,omitempty"`
 	Title       string     `json:"title,omitempty"`
 	Actor       string     `json:"actor,omitempty"`
 	URL         string     `json:"url,omitempty"`

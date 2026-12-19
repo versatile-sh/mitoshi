@@ -110,6 +110,38 @@ func (t Table) family(j model.Job) (float64, bool) {
 	return tier(defaults[key], cores), true
 }
 
+// Class names the runner of j with a bounded vocabulary: self-hosted, or the OS family with arm, large, xl or the core tier, such as linux-arm, macos-xl or windows-8-cores.
+func Class(j model.Job) string {
+	if selfHosted(j) {
+		return "self-hosted"
+	}
+	os := model.JobOS(j)
+	switch os {
+	case "macos":
+		switch {
+		case has(j.Labels, "xlarge"), has(j.Labels, "-xl"):
+			return "macos-xl"
+		case has(j.Labels, "large"):
+			return "macos-large"
+		}
+		return os
+	case "linux":
+		if has(j.Labels, "arm") {
+			os = "linux-arm"
+		}
+	}
+	if cores := coresOf(j.Labels); cores >= coreTiers[0] {
+		snapped := coreTiers[0]
+		for _, c := range coreTiers {
+			if c <= cores {
+				snapped = c
+			}
+		}
+		return os + "-" + strconv.Itoa(snapped) + "-cores"
+	}
+	return os
+}
+
 // Rate is the USD per minute of the runner of j; self-hosted runners cost 0 unless a label override prices them.
 func (t Table) Rate(j model.Job) float64 {
 	if v, ok := t.labelOverride(j); ok {

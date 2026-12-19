@@ -5,7 +5,7 @@
 .codeblock-pre {
   margin: 0;
   padding: var(--space-3);
-  padding-inline-end: 6.5rem;
+  padding-inline-end: calc(var(--space-10) * 2 + var(--space-6));
   overflow-x: auto;
   border: 1px solid var(--line);
   border-radius: var(--radius-key);

@@ -1,8 +1,5 @@
-.prs-table .col-checks {
-  inline-size: 18rem;
-}
-.col-pr {
-  min-inline-size: 18rem;
+.prs-table {
+  --dt-cols: minmax(14rem, 4fr) minmax(5rem, 1fr) minmax(12rem, 2.4fr);
 }
 .pr-text {
   display: grid;
@@ -52,7 +49,7 @@
   font-size: var(--text-meta);
 }
 .pr-required .icon {
-  margin-block-start: 0.2rem;
+  margin-block-start: var(--space-0);
 }
 .pr-compact {
   display: grid;
@@ -81,31 +78,10 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }
-  .prs-table thead {
-    display: none;
-  }
-  .prs-table,
-  .prs-table tbody,
-  .prs-table tr,
-  .prs-table td {
-    display: block;
-  }
-  .prs-table tr {
-    display: grid;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    border-block-end: 1px solid var(--line);
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .prs-table td {
-    padding: 0;
-    border: 0;
-  }
-  .prs-table .col-num {
-    text-align: start;
-  }
+}
+@container dt (max-width: 52rem) {
   .prs-table .col-checks {
-    inline-size: auto;
+    flex: 1 1 12rem;
   }
 }
 

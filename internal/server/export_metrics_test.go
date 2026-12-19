@@ -42,7 +42,7 @@ func TestMetricsServeTheCISeriesWhenPrometheusExportIsOn(t *testing.T) {
 	s := exportServer(t, export.Spec{Prometheus: true})
 	body := do(s.Handler(), http.MethodGet, "/metrics", nil).Body.String()
 	for _, want := range []string{
-		`mitoshi_ci_runs_total{org="acme",repo="app",workflow="ci",conclusion="failure"} 1`,
+		`mitoshi_ci_runs_total{org="acme",repo="app",workflow="ci",ref_class="other",conclusion="failure"} 1`,
 		`mitoshi_ci_rate_limit_remaining{identity="acme-app (7) @acme"} 4321`,
 		"mitoshi_http_requests_total",
 	} {

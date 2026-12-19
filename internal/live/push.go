@@ -12,6 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform/bus"
 )
 
 // Values of SourceInfo.Source.
@@ -199,7 +200,7 @@ func (c countedSource) History(ctx context.Context, run model.Run, n int) ([]mod
 }
 
 func (p *Poller) count(repo string) {
-	if p.opt.ClientCounted {
+	if p.opt.ClientCounted || p.follower() {
 		return
 	}
 	if r := p.repo(repo); r != nil {
@@ -228,6 +229,9 @@ func (p *Poller) ApplyHook(h github.Hook) {
 	r.mu.Lock()
 	r.lastHook = p.now()
 	r.mu.Unlock()
+	if p.follower() {
+		p.shared.publish(context.Background(), bus.Event{Kind: kindHook, Repo: r.name})
+	}
 	switch {
 	case h.Run != nil:
 		run := *h.Run
@@ -245,6 +249,9 @@ func (p *Poller) hookRun(r *repoState, run model.Run) {
 	if old, ok := r.knownRunLocked(run.RunRef); ok && len(run.Jobs) == 0 {
 		run.Jobs = old.Jobs
 	}
+	r.mu.Unlock()
+	run = p.settle(r, run)
+	r.mu.Lock()
 	rows := p.applyLocked(r, run)
 	r.mu.Unlock()
 	p.finishHook(r, rows)
@@ -253,13 +260,20 @@ func (p *Poller) hookRun(r *repoState, run model.Run) {
 func (p *Poller) hookJob(r *repoState, ref model.RunRef, job model.Job) {
 	r.mu.Lock()
 	run, ok := r.knownRunLocked(ref)
+	r.mu.Unlock()
 	if !ok {
+		run, ok = p.stored(r, ref)
+	}
+	if !ok {
+		r.mu.Lock()
 		r.kickList = true
 		r.mu.Unlock()
 		p.signal(r)
 		return
 	}
 	run.Jobs = mergeJob(run.Jobs, job)
+	run = p.settle(r, run)
+	r.mu.Lock()
 	rows := p.applyLocked(r, run)
 	r.mu.Unlock()
 	p.finishHook(r, rows)
@@ -375,8 +389,8 @@ func (p *Poller) applyLocked(r *repoState, run model.Run) []model.RunSummary {
 		rows = append(rows, row)
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].CreatedAt.After(rows[j].CreatedAt) })
-	if len(rows) > p.opt.Limit {
-		rows = rows[:p.opt.Limit]
+	if limit := p.listLimit(); len(rows) > limit {
+		rows = rows[:limit]
 	}
 	return rows
 }

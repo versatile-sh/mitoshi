@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -136,6 +137,50 @@ func hasJobs(candidate, run model.Run) bool {
 		}
 	}
 	return len(run.Jobs) > 0
+}
+
+func (s *source) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
+	st, done, err := s.open()
+	if err != nil {
+		return model.JobLog{}, err
+	}
+	defer done()
+	ls, ok := st.(model.LogStore)
+	if !ok {
+		return model.JobLog{}, model.ErrLogGone
+	}
+	ref := model.RunRef{Provider: Provider, Repo: NormalizeRepo(repo), ID: jobID, Attempt: 1}
+	text, found, err := ls.JobLog(ctx, ref, jobID)
+	if err != nil {
+		return model.JobLog{}, err
+	}
+	if !found {
+		if completed {
+			return model.JobLog{}, model.ErrLogGone
+		}
+		return model.JobLog{}, model.ErrLogNotReady
+	}
+	return model.JobLog{Text: text, Truncated: strings.Contains(headLine(text), truncatedMarker)}, nil
+}
+
+func headLine(s string) string {
+	line, _, _ := strings.Cut(s, "\n")
+	return line
+}
+
+// Annotations returns nothing: local runs have no check annotations.
+func (s *source) Annotations(context.Context, string, int64) ([]model.Annotation, error) {
+	return nil, nil
+}
+
+// CheckSuites returns nothing: local runs have no check suites.
+func (s *source) CheckSuites(context.Context, string, string) ([]model.CheckSuite, error) {
+	return nil, nil
+}
+
+// Deliveries returns nothing: local runs have no delivery problems.
+func (s *source) Deliveries(context.Context, time.Time, time.Time) ([]model.DeliveryIssue, error) {
+	return nil, nil
 }
 
 type samples struct{ open opener }

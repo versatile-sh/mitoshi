@@ -190,3 +190,27 @@ func TestViewReportsSourceFailuresAndContextEnd(t *testing.T) {
 		t.Fatalf("cancelled View error = %v", err)
 	}
 }
+
+func TestSummaryClassifiesTheRefAgainstTheDefaultBranch(t *testing.T) {
+	t.Parallel()
+	run := loadRun(t)
+	run.Event, run.Branch = "push", "trunk-x"
+	e := engine.New(nil, nil)
+	e.Now = func() time.Time { return run.ObservedAt }
+	if got := e.Summary(run).RefClass; got != model.RefOther {
+		t.Fatalf("unknown default branch: ref class = %q", got)
+	}
+	e.DefaultBranch = func(repo string) string {
+		if repo != run.Repo {
+			t.Errorf("default branch asked for %q, want %q", repo, run.Repo)
+		}
+		return "trunk-x"
+	}
+	if got := e.Summary(run).RefClass; got != model.RefDefault {
+		t.Fatalf("known default branch: ref class = %q", got)
+	}
+	run.Event = "pull_request"
+	if got := e.Summary(run).RefClass; got != model.RefPR {
+		t.Fatalf("pull request: ref class = %q", got)
+	}
+}

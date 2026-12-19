@@ -1,7 +1,7 @@
 {
   "uid": "mitoshi-ci-fleet",
   "title": "Mitoshi CI fleet",
-  "description": "Failure rate, duration, queue time, cost and findings across every repository Mitoshi follows.",
+  "description": "Failure rate, duration, queue time, cost, findings, jobs, flaky reruns, waste and runners across every repository Mitoshi follows, split by default branch and pull request.",
   "tags": [
     "mitoshi",
     "ci"
@@ -10,7 +10,7 @@
   "editable": true,
   "graphTooltip": 1,
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "1m",
   "time": {
     "from": "now-7d",
@@ -18,9 +18,53 @@
   },
   "timepicker": {},
   "annotations": {
-    "list": []
+    "list": [
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "enable": true,
+        "hide": false,
+        "iconColor": "orange",
+        "name": "Regressions (REG001)",
+        "expr": "increase(mitoshi_ci_findings_total{rule=\"REG001\",org=~\"$org\",repo=~\"$repo\"}[$__interval]) > 0",
+        "step": "60s",
+        "titleFormat": "Regression",
+        "textFormat": "{{org}}/{{repo}} {{severity}}",
+        "tagKeys": "org,repo,severity"
+      },
+      {
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "enable": true,
+        "hide": false,
+        "iconColor": "red",
+        "name": "Default branch turned red",
+        "expr": "(mitoshi_ci_default_branch_red{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"} == 1) unless (mitoshi_ci_default_branch_red{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"} offset 1m == 1)",
+        "step": "60s",
+        "titleFormat": "Default branch red",
+        "textFormat": "{{org}}/{{repo}} {{workflow}}",
+        "tagKeys": "org,repo,workflow"
+      }
+    ]
   },
-  "links": [],
+  "links": [
+    {
+      "title": "Mitoshi",
+      "type": "link",
+      "icon": "external link",
+      "tooltip": "Open Mitoshi at this time range",
+      "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+      "targetBlank": true,
+      "asDropdown": false,
+      "includeVars": false,
+      "keepTime": false,
+      "tags": []
+    }
+  ],
   "liveNow": false,
   "fiscalYearStartMonth": 0,
   "templating": {
@@ -121,6 +165,119 @@
         "options": [],
         "hide": 0,
         "skipUrlSync": false
+      },
+      {
+        "name": "ref_class",
+        "label": "Branch type",
+        "type": "custom",
+        "query": "default,pr,other",
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "All",
+            "value": "$__all"
+          },
+          {
+            "selected": false,
+            "text": "default",
+            "value": "default"
+          },
+          {
+            "selected": false,
+            "text": "pr",
+            "value": "pr"
+          },
+          {
+            "selected": false,
+            "text": "other",
+            "value": "other"
+          }
+        ],
+        "hide": 0,
+        "skipUrlSync": false,
+        "allValue": ".*"
+      },
+      {
+        "name": "job",
+        "label": "Job",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "definition": "label_values(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}, job)",
+        "query": {
+          "query": "label_values(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}, job)",
+          "refId": "var-job",
+          "qryType": 1
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "compare",
+        "label": "Compare to",
+        "type": "custom",
+        "query": "1d,1w",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "selected": true,
+          "text": "1w",
+          "value": "1w"
+        },
+        "options": [
+          {
+            "selected": false,
+            "text": "1d",
+            "value": "1d"
+          },
+          {
+            "selected": true,
+            "text": "1w",
+            "value": "1w"
+          }
+        ],
+        "hide": 0,
+        "skipUrlSync": false
+      },
+      {
+        "name": "mitoshi_url",
+        "label": "Mitoshi URL",
+        "type": "textbox",
+        "query": "http://localhost:8080",
+        "current": {
+          "selected": false,
+          "text": "http://localhost:8080",
+          "value": "http://localhost:8080"
+        },
+        "options": [
+          {
+            "selected": true,
+            "text": "http://localhost:8080",
+            "value": "http://localhost:8080"
+          }
+        ],
+        "hide": 0,
+        "skipUrlSync": false
       }
     ]
   },
@@ -129,13 +286,13 @@
       "id": 1,
       "type": "stat",
       "title": "Failure rate",
-      "description": "Failed and timed out runs over all completed runs in the selected range.",
+      "description": "Failed and timed out runs over all completed runs in the selected range, with the same window shifted back by the Compare to variable. Change is the difference in percentage points.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 6,
         "x": 0,
         "y": 0
@@ -146,7 +303,547 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__range]))",
+          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range]))",
+          "legendFormat": "now",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range] offset ${compare})) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range] offset ${compare}))",
+          "legendFormat": "previous period",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "((sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range]))) - ((sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__range] offset ${compare})) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range] offset ${compare})))",
+          "legendFormat": "change",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.1
+              },
+              {
+                "color": "red",
+                "value": 0.25
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "links": [
+            {
+              "title": "Open Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Runs",
+      "description": "Completed runs counted in the selected range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range]))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "links": [
+            {
+              "title": "Open Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Cost",
+      "description": "Runner cost of the completed runs in the selected range, from the price table of the Mitoshi config. Unpriced runs add nothing.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(mitoshi_ci_cost_minor_units_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range])) / 100",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Flaky reruns",
+      "description": "Run attempts above 1 that ended in success in the selected range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(mitoshi_ci_flaky_reruns_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range]))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "p95 run duration",
+      "description": "p95 of the run duration from creation to completion over the selected range, with the same window shifted back by the Compare to variable.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 0,
+        "y": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range])))",
+          "legendFormat": "now",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (increase(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range] offset ${compare})))",
+          "legendFormat": "previous period",
+          "refId": "B",
+          "range": false,
+          "instant": true
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(histogram_quantile(0.95, sum by (le) (increase(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range])))) - (histogram_quantile(0.95, sum by (le) (increase(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range] offset ${compare}))))",
+          "legendFormat": "change",
+          "refId": "C",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "C"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              },
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Exporting since",
+      "description": "When this Mitoshi process started counting. Runs that completed before it are not in these charts; a restart starts the counters again.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 8,
+        "y": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(mitoshi_ci_export_start_timestamp_seconds) * 1000",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeAsLocal",
+          "noValue": "not exporting"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Time since the last exported run",
+      "description": "Seconds since the latest run completion Mitoshi exported. Orange after 6 hours, red after a day.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 8,
+        "x": 16,
+        "y": 5
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "time() - max(mitoshi_ci_last_run_timestamp_seconds)",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 21600
+              },
+              {
+                "color": "red",
+                "value": 86400
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "noValue": "no run exported yet"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "auto",
+        "justifyMode": "auto",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "type": "row",
+      "title": "Default branch",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "panels": []
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Default branch failure rate",
+      "description": "Failed and timed out runs of the default branch over all completed default branch runs in the selected range. Pull request runs are left out.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 11
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=\"default\",conclusion=~\"failure|timed_out\"}[$__range])) or vector(0)) / sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=\"default\"}[$__range]))",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -176,7 +873,14 @@
           },
           "color": {
             "mode": "thresholds"
-          }
+          },
+          "links": [
+            {
+              "title": "Open Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -196,19 +900,19 @@
       }
     },
     {
-      "id": 2,
+      "id": 10,
       "type": "stat",
-      "title": "Runs",
-      "description": "Completed runs in the selected range.",
+      "title": "Default branch red now",
+      "description": "Workflows whose latest settled default branch run failed. 0 means every workflow is green.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 6,
         "x": 6,
-        "y": 0
+        "y": 11
       },
       "targets": [
         {
@@ -216,7 +920,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__range]))",
+          "expr": "sum(mitoshi_ci_default_branch_red{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}) or vector(0)",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -226,13 +930,16 @@
       "fieldConfig": {
         "defaults": {
           "unit": "short",
-          "decimals": 0,
           "thresholds": {
             "mode": "absolute",
             "steps": [
               {
                 "color": "green",
                 "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
               }
             ]
           },
@@ -258,19 +965,19 @@
       }
     },
     {
-      "id": 3,
+      "id": 11,
       "type": "stat",
-      "title": "Cost",
-      "description": "Billed cost in dollars, from the cost table of the Mitoshi config.",
+      "title": "Time to green p50",
+      "description": "Median time from the first failed default branch run of a workflow to the next green one, over the recoveries completed in the selected range.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 6,
         "x": 12,
-        "y": 0
+        "y": 11
       },
       "targets": [
         {
@@ -278,7 +985,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(mitoshi_ci_cost_minor_units_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__range])) / 100",
+          "expr": "histogram_quantile(0.5, sum by (le) (increase(mitoshi_ci_time_to_green_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__range])))",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -287,20 +994,8 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "currencyUSD",
-          "decimals": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
+          "unit": "s",
+          "noValue": "no recovery in range"
         },
         "overrides": []
       },
@@ -320,19 +1015,19 @@
       }
     },
     {
-      "id": 4,
+      "id": 12,
       "type": "stat",
-      "title": "Flaky reruns",
-      "description": "Reruns that ended in success.",
+      "title": "Time to green p90",
+      "description": "90th percentile of the time from a failed default branch run to the next green one, over the recoveries completed in the selected range.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 6,
         "x": 18,
-        "y": 0
+        "y": 11
       },
       "targets": [
         {
@@ -340,7 +1035,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum(increase(mitoshi_ci_flaky_reruns_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__range]))",
+          "expr": "histogram_quantile(0.9, sum by (le) (increase(mitoshi_ci_time_to_green_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__range])))",
           "legendFormat": "",
           "refId": "A",
           "range": false,
@@ -349,20 +1044,8 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "short",
-          "decimals": 0,
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green",
-                "value": null
-              }
-            ]
-          },
-          "color": {
-            "mode": "thresholds"
-          }
+          "unit": "s",
+          "noValue": "no recovery in range"
         },
         "overrides": []
       },
@@ -382,7 +1065,174 @@
       }
     },
     {
-      "id": 5,
+      "id": 13,
+      "type": "state-timeline",
+      "title": "Default branch red or green",
+      "description": "One row per workflow: red while its latest settled default branch run failed. Click a row to open the repository in Mitoshi.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (org, repo, workflow) (mitoshi_ci_default_branch_red{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"})",
+          "legendFormat": "{{org}}/{{repo}} {{workflow}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "fillOpacity": 70,
+            "lineWidth": 0
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "green",
+                  "color": "green",
+                  "index": 0
+                },
+                "1": {
+                  "text": "red",
+                  "color": "red",
+                  "index": 1
+                }
+              }
+            }
+          ],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "Open pipelines in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}&var-ref=default#/r/${__field.labels.org}/${__field.labels.repo}/pipelines",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "never",
+        "alignValue": "left",
+        "rowHeight": 0.9,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      }
+    },
+    {
+      "id": 14,
+      "type": "table",
+      "title": "Time to green by workflow",
+      "description": "Median recovery time of each workflow of the default branch over the selected range, slowest first.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(15, histogram_quantile(0.5, sum by (le, org, repo, workflow) (increase(mitoshi_ci_time_to_green_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__range]))) > 0)",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "unit": "s",
+          "links": [
+            {
+              "title": "Open pipelines in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}&var-ref=default#/r/${__data.fields.Org}/${__data.fields.Repository}/pipelines",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Median time to green",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Median time to green",
+              "org": "Org",
+              "repo": "Repository",
+              "workflow": "Workflow"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 15,
       "type": "row",
       "title": "Reliability",
       "collapsed": false,
@@ -390,12 +1240,12 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 4
+        "y": 24
       },
       "panels": []
     },
     {
-      "id": 6,
+      "id": 16,
       "type": "timeseries",
       "title": "Failure rate by repository",
       "description": "Share of completed runs that failed or timed out.",
@@ -407,7 +1257,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 5
+        "y": 25
       },
       "targets": [
         {
@@ -415,7 +1265,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",conclusion=~\"failure|timed_out\"}[$__rate_interval])) / sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__rate_interval]))",
+          "expr": "(sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__rate_interval])) or sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])) * 0) / sum by (org, repo) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
           "legendFormat": "{{org}}/{{repo}}",
           "refId": "A",
           "range": true,
@@ -431,7 +1281,14 @@
             "fillOpacity": 10,
             "showPoints": "never",
             "spanNulls": true
-          }
+          },
+          "links": [
+            {
+              "title": "Open trends in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/trends",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -451,10 +1308,10 @@
       }
     },
     {
-      "id": 7,
+      "id": 17,
       "type": "timeseries",
       "title": "Runs by conclusion",
-      "description": "Completed runs per interval.",
+      "description": "Completed runs by how they ended.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -463,7 +1320,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 5
+        "y": 25
       },
       "targets": [
         {
@@ -471,7 +1328,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (conclusion) (increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__rate_interval]))",
+          "expr": "sum by (conclusion) (increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
           "legendFormat": "{{conclusion}}",
           "refId": "A",
           "range": true,
@@ -507,10 +1364,10 @@
       }
     },
     {
-      "id": 8,
+      "id": 18,
       "type": "timeseries",
-      "title": "Flaky reruns by repository",
-      "description": "Reruns (attempt above 1) that passed.",
+      "title": "Failure rate by branch type",
+      "description": "Default branch against pull request runs. Select a Branch type to narrow it.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -519,7 +1376,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 13
+        "y": 33
       },
       "targets": [
         {
@@ -527,7 +1384,829 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (org, repo) (increase(mitoshi_ci_flaky_reruns_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__rate_interval]))",
+          "expr": "(sum by (ref_class) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"failure|timed_out\"}[$__rate_interval])) or sum by (ref_class) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])) * 0) / sum by (ref_class) (rate(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
+          "legendFormat": "{{ref_class}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Runs by branch type",
+      "description": "Completed runs split into default branch, pull request and other.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (ref_class) (increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
+          "legendFormat": "{{ref_class}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "Findings by rule and severity",
+      "description": "Detector findings raised in the selected range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 41
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sort_desc(sum by (rule, severity) (increase(mitoshi_ci_findings_total{org=~\"$org\",repo=~\"$repo\"}[$__range])))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Findings",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Findings",
+              "rule": "Rule",
+              "severity": "Severity"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "row",
+      "title": "Speed",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 49
+      },
+      "panels": []
+    },
+    {
+      "id": 22,
+      "type": "heatmap",
+      "title": "Run duration distribution",
+      "description": "How long runs take, bucket by bucket, over time. Two bands mean two kinds of run, such as a warm and a cold cache; percentiles hide that.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 50
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (le) (increase(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
+          "legendFormat": "{{le}}",
+          "refId": "A",
+          "range": true,
+          "instant": false,
+          "format": "heatmap"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "scaleDistribution": {
+              "type": "linear"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "calculate": false,
+        "cellGap": 1,
+        "color": {
+          "exponent": 0.5,
+          "fill": "dark-orange",
+          "mode": "scheme",
+          "reverse": false,
+          "scale": "exponential",
+          "scheme": "Spectral",
+          "steps": 64
+        },
+        "filterValues": {
+          "le": 1e-09
+        },
+        "legend": {
+          "show": true
+        },
+        "rowsFrame": {
+          "layout": "auto"
+        },
+        "tooltip": {
+          "show": true,
+          "yHistogram": false
+        },
+        "yAxis": {
+          "axisPlacement": "left",
+          "reverse": false,
+          "unit": "s"
+        }
+      }
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Run duration p50 and p95",
+      "description": "From run creation to completion, across the selected fleet, from buckets as fine as 15 seconds up to 4 hours.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 59
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])))",
+          "legendFormat": "p50",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "refId": "B",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "links": [
+            {
+              "title": "Open Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 24,
+      "type": "table",
+      "title": "Top slow workflows (p95)",
+      "description": "Slowest workflows by p95 run duration in the selected range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 67
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(15, histogram_quantile(0.95, sum by (le, org, repo, workflow) (increase(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__range]))))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "unit": "s",
+          "links": [
+            {
+              "title": "Open pipelines in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/pipelines",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "p95 duration",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "p95 duration",
+              "org": "Org",
+              "repo": "Repository",
+              "workflow": "Workflow"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "row",
+      "title": "Jobs",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 76
+      },
+      "panels": []
+    },
+    {
+      "id": 26,
+      "type": "bargauge",
+      "title": "Slowest jobs (p95)",
+      "description": "Job runner time at the 95th percentile. The first 12 job names of each workflow keep their own label; later ones are grouped as other.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 77
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(15, histogram_quantile(0.95, sum by (le, org, repo, workflow, job) (increase(mitoshi_ci_job_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\"}[$__range]))))",
+          "legendFormat": "{{repo}} / {{workflow}} / {{job}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "links": [
+            {
+              "title": "Open pipelines in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__field.labels.workflow:percentencode}#/r/${__field.labels.org}/${__field.labels.repo}/pipelines",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8
+      }
+    },
+    {
+      "id": 27,
+      "type": "table",
+      "title": "Job failure rate",
+      "description": "Failed and timed out jobs over all jobs that ended, per job, worst first.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 77
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(15, (sum by (org, repo, workflow, job) (increase(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\",conclusion=~\"failure|timed_out\"}[$__range])) or sum by (org, repo, workflow, job) (increase(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\"}[$__range])) * 0) / sum by (org, repo, workflow, job) (increase(mitoshi_ci_job_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\"}[$__range])))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "unit": "percentunit",
+          "links": [
+            {
+              "title": "Open pipelines in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/pipelines",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Failure rate",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Failure rate",
+              "org": "Org",
+              "repo": "Repository",
+              "workflow": "Workflow",
+              "job": "Job"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "Job duration p95",
+      "description": "p95 job runner time over time for the jobs picked in the Job variable.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 86
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.95, sum by (le, workflow, job) (rate(mitoshi_ci_job_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",job=~\"$job\"}[$__rate_interval])))",
+          "legendFormat": "{{workflow}} / {{job}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 29,
+      "type": "row",
+      "title": "Flaky reruns",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 94
+      },
+      "panels": []
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "Flake rate by repository",
+      "description": "Runs that needed a rerun to pass, over all completed runs. A flaky rerun is an attempt above 1 that ended in success.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 95
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum by (org, repo) (increase(mitoshi_ci_flaky_reruns_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])) or sum by (org, repo) (increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])) * 0) / sum by (org, repo) (increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
+          "legendFormat": "{{org}}/{{repo}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "links": [
+            {
+              "title": "Open trends in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/trends",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Flake rate: default branch against pull requests",
+      "description": "Share of completed runs that needed a rerun, by branch type.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 95
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(sum by (ref_class) (increase(mitoshi_ci_flaky_reruns_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])) or sum by (ref_class) (increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])) * 0) / sum by (ref_class) (increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
+          "legendFormat": "{{ref_class}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Pull requests hit by flakes",
+      "description": "Pull requests, counted by head branch, whose run needed a rerun to pass. Each branch counts once while Mitoshi remembers it.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 103
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (org, repo) (increase(mitoshi_ci_flaky_prs_total{org=~\"$org\",repo=~\"$repo\"}[$__rate_interval]))",
+          "legendFormat": "{{org}}/{{repo}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "links": [
+            {
+              "title": "Open pull requests in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/prs",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "Flaky reruns by repository",
+      "description": "Run attempts above 1 that ended in success.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 103
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (org, repo) (increase(mitoshi_ci_flaky_reruns_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval]))",
           "legendFormat": "{{org}}/{{repo}}",
           "refId": "A",
           "range": true,
@@ -563,89 +2242,23 @@
       }
     },
     {
-      "id": 9,
-      "type": "table",
-      "title": "Findings by rule and severity",
-      "description": "Detector findings raised in the selected range.",
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 13
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "sort_desc(sum by (rule, severity) (increase(mitoshi_ci_findings_total{org=~\"$org\",repo=~\"$repo\"}[$__range])))",
-          "legendFormat": "",
-          "refId": "A",
-          "range": false,
-          "instant": true,
-          "format": "table"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "renameByName": {
-              "Value": "Findings",
-              "rule": "Rule",
-              "severity": "Severity"
-            }
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "align": "auto"
-          },
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "showHeader": true,
-        "sortBy": [
-          {
-            "displayName": "Findings",
-            "desc": true
-          }
-        ],
-        "footer": {
-          "show": false
-        }
-      }
-    },
-    {
-      "id": 10,
+      "id": 34,
       "type": "row",
-      "title": "Speed",
+      "title": "Waste",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 111
       },
       "panels": []
     },
     {
-      "id": 11,
+      "id": 35,
       "type": "timeseries",
-      "title": "Run duration p50 and p95",
-      "description": "From run creation to completion, across the selected fleet.",
+      "title": "Wasted runner time by reason",
+      "description": "Runner seconds spent on reruns (every run attempt above 1) and on jobs that ended cancelled.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -654,7 +2267,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 22
+        "y": 112
       },
       "targets": [
         {
@@ -662,20 +2275,9 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__rate_interval])))",
-          "legendFormat": "p50",
+          "expr": "sum by (reason) (increase(mitoshi_ci_wasted_runner_seconds_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__rate_interval]))",
+          "legendFormat": "{{reason}}",
           "refId": "A",
-          "range": true,
-          "instant": false
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__rate_interval])))",
-          "legendFormat": "p95",
-          "refId": "B",
           "range": true,
           "instant": false
         }
@@ -684,11 +2286,15 @@
         "defaults": {
           "unit": "s",
           "custom": {
-            "drawStyle": "line",
+            "drawStyle": "bars",
             "lineWidth": 1,
-            "fillOpacity": 10,
+            "fillOpacity": 60,
             "showPoints": "never",
-            "spanNulls": true
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
           }
         },
         "overrides": []
@@ -709,10 +2315,10 @@
       }
     },
     {
-      "id": 12,
+      "id": 36,
       "type": "timeseries",
-      "title": "Queue time p50 and p95",
-      "description": "Wait before the first job started.",
+      "title": "Cancelled and skipped runs",
+      "description": "Runs that ended cancelled or skipped, by repository.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -721,7 +2327,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 22
+        "y": 112
       },
       "targets": [
         {
@@ -729,7 +2335,465 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(mitoshi_ci_run_queue_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__rate_interval])))",
+          "expr": "sum by (org, repo, conclusion) (increase(mitoshi_ci_runs_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\",conclusion=~\"cancelled|skipped\"}[$__rate_interval]))",
+          "legendFormat": "{{org}}/{{repo}} {{conclusion}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "links": [
+            {
+              "title": "Open pipelines in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/pipelines",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 37,
+      "type": "table",
+      "title": "Wasted runner time by workflow",
+      "description": "Runner seconds spent on reruns and cancelled jobs in the selected range, most first.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 120
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "topk(15, sum by (org, repo, workflow, reason) (increase(mitoshi_ci_wasted_runner_seconds_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__range])))",
+          "legendFormat": "",
+          "refId": "A",
+          "range": false,
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto"
+          },
+          "unit": "s",
+          "links": [
+            {
+              "title": "Open pipelines in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}&var-workflow=${__data.fields.Workflow:percentencode}#/r/${__data.fields.Org}/${__data.fields.Repository}/pipelines",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Wasted time",
+            "desc": true
+          }
+        ],
+        "footer": {
+          "show": false
+        }
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Wasted time",
+              "org": "Org",
+              "repo": "Repository",
+              "workflow": "Workflow",
+              "reason": "Reason"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "type": "row",
+      "title": "Runners",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 128
+      },
+      "panels": []
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "Runner minutes by runner",
+      "description": "Minutes jobs spent running on each kind of runner. Runner is self-hosted, or the OS with arm, large, xl or a core count.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 129
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (runner) (increase(mitoshi_ci_runner_seconds_total{org=~\"$org\",repo=~\"$repo\"}[$__rate_interval])) / 60",
+          "legendFormat": "{{runner}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 40,
+      "type": "timeseries",
+      "title": "Billed minutes by runner",
+      "description": "Minutes billed by the runner, each job rounded up to a whole minute.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 129
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (runner) (increase(mitoshi_ci_runner_billed_minutes_total{org=~\"$org\",repo=~\"$repo\"}[$__rate_interval]))",
+          "legendFormat": "{{runner}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "Cost by runner and OS",
+      "description": "Runner cost from the price table of the Mitoshi config. Self-hosted runners cost 0 unless a price is set for them.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 137
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (runner, os) (increase(mitoshi_ci_runner_cost_minor_units_total{org=~\"$org\",repo=~\"$repo\"}[$__rate_interval])) / 100",
+          "legendFormat": "{{runner}} ({{os}})",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 60,
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 42,
+      "type": "bargauge",
+      "title": "Cost by runner (range)",
+      "description": "Runner cost over the selected range.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 137
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sort_desc(sum by (runner) (increase(mitoshi_ci_runner_cost_minor_units_total{org=~\"$org\",repo=~\"$repo\"}[$__range]))) / 100",
+          "legendFormat": "{{runner}}",
+          "refId": "A",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "color": {
+            "mode": "continuous-BlPu"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8
+      }
+    },
+    {
+      "id": 43,
+      "type": "row",
+      "title": "Queue and capacity",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 145
+      },
+      "panels": []
+    },
+    {
+      "id": 44,
+      "type": "timeseries",
+      "title": "Runs in flight by state",
+      "description": "Runs waiting for a runner and runs executing right now, read from the live run list.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 146
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (state) (mitoshi_ci_runs_in_flight{org=~\"$org\",repo=~\"$repo\"})",
+          "legendFormat": "{{state}}",
+          "refId": "A",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 45,
+      "type": "timeseries",
+      "title": "Queue time p50 and p95",
+      "description": "Seconds a run waited before its first job started, from buckets as fine as 1 second.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 146
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(mitoshi_ci_run_queue_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])))",
           "legendFormat": "p50",
           "refId": "A",
           "range": true,
@@ -740,7 +2804,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(mitoshi_ci_run_queue_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(mitoshi_ci_run_queue_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])))",
           "legendFormat": "p95",
           "refId": "B",
           "range": true,
@@ -776,19 +2840,19 @@
       }
     },
     {
-      "id": 13,
-      "type": "table",
-      "title": "Top slow workflows (p95)",
-      "description": "Slowest workflows by p95 run duration in the selected range.",
+      "id": 46,
+      "type": "bargauge",
+      "title": "Queued runs now",
+      "description": "Runs waiting for a runner at the last scrape, by repository.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
       },
       "gridPos": {
-        "h": 9,
+        "h": 6,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 154
       },
       "targets": [
         {
@@ -796,54 +2860,64 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "topk(15, histogram_quantile(0.95, sum by (le, org, repo, workflow) (increase(mitoshi_ci_run_duration_seconds_bucket{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__range]))))",
-          "legendFormat": "",
+          "expr": "sort_desc(sum by (org, repo) (mitoshi_ci_runs_in_flight{org=~\"$org\",repo=~\"$repo\",state=\"queued\"}))",
+          "legendFormat": "{{org}}/{{repo}}",
           "refId": "A",
           "range": false,
-          "instant": true,
-          "format": "table"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Time": true
-            },
-            "renameByName": {
-              "Value": "p95 duration",
-              "org": "Org",
-              "repo": "Repository",
-              "workflow": "Workflow"
-            }
-          }
+          "instant": true
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "custom": {
-            "align": "auto"
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 5
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
           },
-          "unit": "s"
+          "color": {
+            "mode": "thresholds"
+          },
+          "links": [
+            {
+              "title": "Open pipelines in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/pipelines",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
       "options": {
-        "showHeader": true,
-        "sortBy": [
-          {
-            "displayName": "p95 duration",
-            "desc": true
-          }
-        ],
-        "footer": {
-          "show": false
-        }
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "minVizHeight": 16,
+        "minVizWidth": 8
       }
     },
     {
-      "id": 14,
+      "id": 47,
       "type": "row",
       "title": "Cost and quota",
       "collapsed": false,
@@ -851,15 +2925,15 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 39
+        "y": 160
       },
       "panels": []
     },
     {
-      "id": 15,
+      "id": 48,
       "type": "timeseries",
       "title": "Cost by repository",
-      "description": "Billed cost in dollars per interval.",
+      "description": "Runner cost of completed runs.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -868,7 +2942,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 40
+        "y": 161
       },
       "targets": [
         {
@@ -876,7 +2950,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (org, repo) (increase(mitoshi_ci_cost_minor_units_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\"}[$__rate_interval])) / 100",
+          "expr": "sum by (org, repo) (increase(mitoshi_ci_cost_minor_units_total{org=~\"$org\",repo=~\"$repo\",workflow=~\"$workflow\",ref_class=~\"$ref_class\"}[$__rate_interval])) / 100",
           "legendFormat": "{{org}}/{{repo}}",
           "refId": "A",
           "range": true,
@@ -892,7 +2966,14 @@
             "fillOpacity": 10,
             "showPoints": "never",
             "spanNulls": true
-          }
+          },
+          "links": [
+            {
+              "title": "Open trends in Mitoshi",
+              "url": "${mitoshi_url}/?range=custom&from=${__from:date:iso}&to=${__to:date:iso}#/r/${__field.labels.org}/${__field.labels.repo}/trends",
+              "targetBlank": true
+            }
+          ]
         },
         "overrides": []
       },
@@ -912,7 +2993,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 49,
       "type": "timeseries",
       "title": "GitHub API quota remaining",
       "description": "Remaining API calls per GitHub identity (app installation or token).",
@@ -924,7 +3005,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 40
+        "y": 161
       },
       "targets": [
         {

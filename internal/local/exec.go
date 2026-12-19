@@ -57,10 +57,24 @@ func (d Deps) withDefaults(dir string) Deps {
 }
 
 type recorder struct {
-	d   Deps
-	run model.Run
-	job model.Job
-	bad bool
+	d      Deps
+	run    model.Run
+	job    model.Job
+	log    *logSink
+	logs   model.LogStore
+	bad    bool
+	badLog bool
+}
+
+func (r *recorder) saveLog(ctx context.Context) {
+	if r.logs == nil {
+		return
+	}
+	ref := model.RunRef{Provider: Provider, Repo: r.run.Repo, ID: r.job.ID, Attempt: 1}
+	if err := r.logs.PutJobLog(ctx, ref, r.job.ID, r.log.text()); err != nil && !r.badLog {
+		r.badLog = true
+		fmt.Fprintf(r.d.Stderr, "mitoshi: cannot record job log: %v\n", err)
+	}
 }
 
 func (r *recorder) save(ctx context.Context) {
@@ -135,6 +149,14 @@ func runStep(ctx context.Context, p Plan, spec StepSpec, shell []string, d Deps)
 	return exitNotFound, false
 }
 
+func planSecrets(p Plan, d Deps) []string {
+	sources := [][]string{d.Env, envList(p.Env)}
+	for _, s := range p.Steps {
+		sources = append(sources, envList(s.Env))
+	}
+	return secretValues(sources...)
+}
+
 func envList(m map[string]string) []string {
 	out := make([]string, 0, len(m))
 	for _, k := range sortedStringKeys(m) {
@@ -148,14 +170,15 @@ func Execute(ctx context.Context, p Plan, d Deps) (model.Run, int) {
 	d = d.withDefaults(p.Dir)
 	start := d.Now()
 	bctx := context.WithoutCancel(ctx)
-	rec := &recorder{d: d}
+	rec := &recorder{d: d, log: newLogSink(planSecrets(p, d), 0)}
+	rec.logs, _ = d.Store.(model.LogStore)
 	rec.run = model.Run{
 		RunRef:   model.RunRef{Provider: Provider, Repo: d.Git.Repo, ID: start.UnixMilli(), Attempt: 1},
 		Workflow: firstNonEmpty(p.Workflow, p.Name), Event: "local", Branch: d.Git.Branch, SHA: d.Git.SHA, Title: p.Name,
 		Status: model.StatusInProgress, CreatedAt: start, StartedAt: &start, UpdatedAt: start, ObservedAt: start,
 	}
 	rec.job = model.Job{
-		ID: 1, Name: p.Name, Status: model.StatusInProgress, Labels: []string{Provider}, OS: runtime.GOOS,
+		ID: start.UnixMilli(), Name: p.Name, Status: model.StatusInProgress, Labels: []string{Provider}, OS: runtime.GOOS,
 		CreatedAt: start, StartedAt: &start,
 	}
 	for i, s := range p.Steps {
@@ -183,7 +206,12 @@ func Execute(ctx context.Context, p Plan, d Deps) (model.Run, int) {
 		t := d.Now()
 		st.Status, st.StartedAt = model.StatusInProgress, &t
 		rec.save(bctx)
-		code, wasCancelled := runStep(ctx, p, spec, shell, d)
+		rec.log.beginStep(spec.Name, stepCommand(spec))
+		rec.saveLog(bctx)
+		sd := d
+		sd.Stdout, sd.Stderr = io.MultiWriter(d.Stdout, rec.log), io.MultiWriter(d.Stderr, rec.log)
+		code, wasCancelled := runStep(ctx, p, spec, shell, sd)
+		rec.saveLog(bctx)
 		e := d.Now()
 		st.Status, st.CompletedAt = model.StatusCompleted, &e
 		switch {

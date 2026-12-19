@@ -32,6 +32,7 @@ export type Series = {
   values: (number | null)[]
   format: (v: number) => string
   dashed?: boolean
+  previous?: boolean
 }
 
 export type ChartProps = {
@@ -44,7 +45,14 @@ export type ChartProps = {
   vacant?: (b: Bucket) => string
 }
 
-export type Key = { tone: SeriesTone; label: string; kind?: 'line' | 'bar'; dashed?: boolean; value?: string }
+export type Key = {
+  tone: SeriesTone
+  label: string
+  kind?: 'line' | 'bar'
+  dashed?: boolean
+  previous?: boolean
+  value?: string
+}
 
 /** The legend of a chart: one swatch per series that mirrors its mark, with an optional figure beside the name. */
 export const ChartKey = ({ items }: { items: Key[] }) => (
@@ -52,7 +60,7 @@ export const ChartKey = ({ items }: { items: Key[] }) => (
     {items.map((k) => (
       <span key={k.label} className="tc-key">
         <i
-          className={`tc-swatch tone-${k.tone}${k.kind === 'bar' ? ' is-bar' : ''}${k.dashed ? ' is-dashed' : ''}`}
+          className={`tc-swatch tone-${k.tone}${k.kind === 'bar' ? ' is-bar' : ''}${k.dashed ? ' is-dashed' : ''}${k.previous ? ' is-previous' : ''}`}
           aria-hidden
         />
         {k.label}
@@ -236,7 +244,13 @@ export const Chart = ({ label, frame, series, axis, floor = 0, detail, vacant }:
                     .map((s) => {
                       const v = s.values[at]
                       return nonNull(v) ? (
-                        <circle key={s.id} className={`tc-dot tone-${s.tone}`} cx={0} cy={ys(v)} r={4} />
+                        <circle
+                          key={s.id}
+                          className={`tc-dot tone-${s.tone}${s.previous ? ' is-previous' : ''}`}
+                          cx={0}
+                          cy={ys(v)}
+                          r={4}
+                        />
                       ) : null
                     })}
                 </g>
@@ -256,7 +270,7 @@ export const Chart = ({ label, frame, series, axis, floor = 0, detail, vacant }:
                     return nonNull(v) ? (
                       <li key={s.id}>
                         <i
-                          className={`tc-swatch tone-${s.tone}${s.kind === 'bar' ? ' is-bar' : ''}${s.dashed ? ' is-dashed' : ''}`}
+                          className={`tc-swatch tone-${s.tone}${s.kind === 'bar' ? ' is-bar' : ''}${s.dashed ? ' is-dashed' : ''}${s.previous ? ' is-previous' : ''}`}
                           aria-hidden
                         />
                         <strong className="mono">{s.format(v)}</strong>
@@ -296,9 +310,9 @@ export const Chart = ({ label, frame, series, axis, floor = 0, detail, vacant }:
 const LineMarks = ({ s, points }: { s: Series; points: (Point | null)[] }) => {
   const { path, lone } = strokeOf(points)
   const filled = points.filter((p): p is Point => p !== null)
-  const marks = filled.length <= SPARSE_POINTS ? filled : lone
+  const marks = s.previous ? [] : filled.length <= SPARSE_POINTS ? filled : lone
   return (
-    <g className={`tc-line-group tone-${s.tone}`}>
+    <g className={`tc-line-group tone-${s.tone}${s.previous ? ' is-previous' : ''}`}>
       {path ? <path className={`tc-line${s.dashed ? ' is-dashed' : ''}`} d={path} /> : null}
       {marks.map((p) => (
         <circle key={`${p.x}`} className="tc-dot" cx={p.x} cy={p.y} r={4} />
