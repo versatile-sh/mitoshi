@@ -1,0 +1,6 @@
+{
+  "ok": true,
+  "tenants": [
+    { "tenant": "demo", "ok": true, "entries": 6, "anchored": true, "broken_seq": 0, "reason": "" }
+  ]
+}

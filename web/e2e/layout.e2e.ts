@@ -22,6 +22,9 @@ const track = (page: Page): string[] => {
   })
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
   page.on('requestfailed', (r) => errors.push(`requestfailed: ${r.url()}`))
+  page.on('response', (r) => {
+    if (r.status() >= 400) errors.push(`http ${r.status()}: ${r.url()}`)
+  })
   return errors
 }
 

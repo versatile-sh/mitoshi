@@ -150,7 +150,12 @@ export const layoutChecks = (): LayoutResult => {
   const shownOverflow = (el: Element): { x: number; y: number } => {
     const r = el.getBoundingClientRect()
     const cs = getComputedStyle(el)
-    const right = r.left + (parseFloat(cs.borderLeftWidth) || 0) + el.clientWidth
+    const borderLeft = parseFloat(cs.borderLeftWidth) || 0
+    const borderRight = parseFloat(cs.borderRightWidth) || 0
+    const gutter = Math.max(0, el.offsetWidth - el.clientWidth - borderLeft - borderRight)
+    const bothEdges = cs.getPropertyValue('scrollbar-gutter').includes('both-edges')
+    const leadingGutter = bothEdges ? gutter / 2 : cs.direction === 'rtl' ? gutter : 0
+    const right = r.left + borderLeft + leadingGutter + el.clientWidth
     const bottom = r.top + (parseFloat(cs.borderTopWidth) || 0) + el.clientHeight
     let x = 0
     let y = 0

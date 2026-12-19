@@ -258,12 +258,13 @@
   white-space: nowrap;
 }
 .cell-meta {
-  flex: none;
+  flex: 0 1 auto;
+  min-inline-size: 0;
   color: var(--muted);
   font-size: var(--text-meta);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .cell-actions {
   display: flex;

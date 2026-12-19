@@ -1,6 +1,7 @@
 .shell {
   display: grid;
   grid-template-columns: var(--shell-nav, 0) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   block-size: 100%;
   overflow: clip;
   transition: grid-template-columns var(--duration-settle) var(--ease-settle);
