@@ -230,3 +230,34 @@ func TestPollingMovesToTheNewLeader(t *testing.T) {
 		t.Fatal("the deposed leader kept polling")
 	}
 }
+
+func TestCompletionNotifiesOnceAcrossPods(t *testing.T) {
+	t.Parallel()
+	runs, local := newMemRuns(), bus.NewLocal()
+	var notified atomic.Int32
+	count := func(model.RunView) { notified.Add(1) }
+	a, b := newPod(t, runs, local, true), newPod(t, runs, local, false)
+	a.p.opt.OnCompleted, b.p.opt.OnCompleted = count, count
+	now := time.Now()
+	run := mkRun(4, model.StatusInProgress, 1)
+	run.CreatedAt, run.UpdatedAt = now, now
+	if _, err := a.sh.Put(context.Background(), run); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []*pod{a, b} {
+		if _, err := d.p.View(context.Background(), repo, 4, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	done := run
+	done.Status, done.Conclusion, done.UpdatedAt = model.StatusCompleted, model.ConclusionSuccess, now.Add(time.Minute)
+	done.Jobs[0].Status = model.StatusCompleted
+	a.src.setRun(done)
+	a.src.setList(done)
+	a.poll(t)
+	waitFor(t, func() bool { return notified.Load() >= 1 })
+	time.Sleep(50 * time.Millisecond)
+	if n := notified.Load(); n != 1 {
+		t.Fatalf("completion notified %d times", n)
+	}
+}
