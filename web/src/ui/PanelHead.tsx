@@ -12,6 +12,7 @@ export type PanelHeadProps = {
   title: string
   info?: ReactNode
   meta?: ReactNode
+  metaReserve?: string | undefined
   actions?: ReactNode
   seeAll?: SeeAll | undefined
   menu?: ReactNode
@@ -24,6 +25,7 @@ export const PanelHead = ({
   title,
   info,
   meta,
+  metaReserve,
   actions,
   seeAll,
   menu,
@@ -52,7 +54,13 @@ export const PanelHead = ({
           <Icon name="info" size={14} label={`About ${title}`} />
         </Tip>
       ) : null}
-      {meta ? <span className="cell-meta">{meta}</span> : null}
+      {meta ? (
+        <span className="cell-meta">{meta}</span>
+      ) : metaReserve ? (
+        <span className="cell-meta is-reserved" aria-hidden="true">
+          {metaReserve}
+        </span>
+      ) : null}
       {stale ? (
         <Tip
           tip="The last refresh failed. The data shown is from the previous one."

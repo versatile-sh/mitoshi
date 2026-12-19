@@ -12,6 +12,7 @@ export type PanelSizing = { size?: PanelSize; reason?: undefined } | { size: 'fl
 export type CellProps = PanelSizing & {
   title: string
   meta?: ReactNode
+  metaReserve?: string
   info?: ReactNode
   actions?: ReactNode
   data?: unknown
@@ -29,6 +30,7 @@ export type CellProps = PanelSizing & {
 export const Cell = ({
   title,
   meta,
+  metaReserve,
   info,
   actions,
   data,
@@ -72,6 +74,7 @@ export const Cell = ({
         title={title}
         info={info}
         meta={meta}
+        metaReserve={metaReserve}
         actions={actions}
         seeAll={seeAll}
         menu={tools}

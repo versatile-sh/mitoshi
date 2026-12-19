@@ -53,7 +53,7 @@ const Rows = ({ slices, search, onClear }: RowsProps) => {
   const waiting = slices.some((s) => s.pending)
   return (
     <>
-      {failed.length > 0 && failed.length < slices.length ? (
+      {!waiting && failed.length > 0 && failed.length < slices.length ? (
         <Note
           icon="alert"
           tone="danger"
@@ -70,10 +70,10 @@ const Rows = ({ slices, search, onClear }: RowsProps) => {
           {failed.length === 1 ? ' could not be loaded.' : '.'}
         </Note>
       ) : null}
-      {rows.length > 0 ? (
-        <PrsTable prs={rows} showRepo truncated={truncated} />
-      ) : waiting ? (
+      {waiting ? (
         <Skeleton lines={8} />
+      ) : rows.length > 0 ? (
+        <PrsTable prs={rows} showRepo truncated={truncated} />
       ) : failed.length === slices.length && slices.length > 0 ? (
         <ErrorState error={failed[0]?.failed} onRetry={() => failed.forEach((s) => s.retry())} />
       ) : merged.length > 0 ? (
@@ -139,6 +139,7 @@ export const FleetPrsPage = () => {
               ? `${open} in ${withPrs.length} ${withPrs.length === 1 ? 'repository' : 'repositories'}`
               : undefined
           }
+          metaReserve="00 in 00 repositories"
           actions={
             <Toolbar>
               <SearchField

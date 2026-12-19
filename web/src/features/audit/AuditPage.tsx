@@ -228,6 +228,7 @@ const Events = ({ filters }: { filters: AuditFilters }) => {
       title="Events"
       info="Every repository read decision, sign-in, link, logout, webhook purge, export and audit read, newest first. Each row links to the one before it by hash."
       meta={data ? `${data.entries.length}${data.more ? '+' : ''}` : undefined}
+      metaReserve="000"
       data={data?.entries}
       actions={isError && isNotFound(error) ? undefined : <Exports filters={filters} />}
     >

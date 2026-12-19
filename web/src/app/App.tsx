@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from 'react'
+import { Suspense, useDeferredValue, useMemo, type ReactNode } from 'react'
 import { Boundary } from '../ui/Boundary'
 import { CrashState } from '../ui/CrashState'
 import type { AppConfig } from '../model/types'
@@ -6,7 +6,6 @@ import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
 import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
-import { useCurrentRoute } from './hooks'
 import {
   AlertingPage,
   CostPage,
@@ -24,7 +23,7 @@ import {
   SetupPage,
   FleetQueuePage,
 } from './pages'
-import { pageKey, useHash, type Route } from './route'
+import { pageKey, parseRoute, ShownHashProvider, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
 
 /** The page a route opens; only an entity page carries a key, so a switch of repository keeps the scope mounted. */
@@ -76,8 +75,8 @@ const Standalone = ({ config, hash, children }: { config: AppConfig; hash: strin
 )
 
 export const App = ({ config }: { config: AppConfig }) => {
-  const hash = useHash()
-  const route = useCurrentRoute()
+  const hash = useDeferredValue(useHash())
+  const route = useMemo(() => parseRoute(hash), [hash])
   if (route.name === 'setup')
     return (
       <Standalone config={config} hash={hash}>
@@ -96,11 +95,13 @@ export const App = ({ config }: { config: AppConfig }) => {
   return (
     <ConfigProvider value={config}>
       <Shell>
-        <Boundary fallback={crash} resetKey={hash}>
-          <Suspense fallback={<RouteFallback />}>
-            <Page route={route} mode={config.mode} />
-          </Suspense>
-        </Boundary>
+        <ShownHashProvider value={hash}>
+          <Boundary fallback={crash} resetKey={hash}>
+            <Suspense fallback={<RouteFallback />}>
+              <Page route={route} mode={config.mode} />
+            </Suspense>
+          </Boundary>
+        </ShownHashProvider>
       </Shell>
     </ConfigProvider>
   )

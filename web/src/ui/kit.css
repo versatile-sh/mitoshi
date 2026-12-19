@@ -267,6 +267,9 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+.cell-meta.is-reserved {
+  visibility: hidden;
+}
 .cell-actions {
   display: flex;
   flex: 0 1 auto;
