@@ -35,7 +35,7 @@ export const InsightsTab = () => {
         <InsightsList
           list={insights}
           coverage={
-            data?.coverage ?? { runs_considered: 0, runs_analysed: 0, runs_failed: 0, truncated: false }
+            data?.coverage ?? { runs_considered: 0, runs_analysed: 0, runs_failed: 0, truncated: false, pending: 0 }
           }
         />
         <SavingsPanel groups={detectors} />

@@ -73,16 +73,23 @@ describe('readFindings', () => {
   it('keeps valid groups and reads the coverage', () => {
     const r = readFindings({
       groups: [group({}), { detector: 1 }],
-      coverage: { runs_considered: 4, runs_analysed: 3, runs_failed: 1, truncated: true },
+      coverage: { runs_considered: 5, runs_analysed: 3, runs_failed: 1, truncated: true, pending: 1 },
     })
     expect(r.groups).toHaveLength(1)
     expect(r.totals).toMatchObject({ findings: 2, groups: 1, saving_s: 100 })
-    expect(r.coverage).toEqual({ runs_considered: 4, runs_analysed: 3, runs_failed: 1, truncated: true })
+    expect(r.coverage).toEqual({
+      runs_considered: 5,
+      runs_analysed: 3,
+      runs_failed: 1,
+      truncated: true,
+      pending: 1,
+    })
   })
 
   it('survives a body that is not a report', () => {
     expect(readFindings(null).groups).toEqual([])
     expect(readFindings({ groups: 'x' }).coverage.runs_analysed).toBe(0)
+    expect(readFindings({ groups: [], coverage: { runs_analysed: 2 } }).coverage.pending).toBe(0)
   })
 })
 

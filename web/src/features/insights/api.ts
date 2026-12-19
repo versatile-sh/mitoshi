@@ -1,4 +1,5 @@
-import { api } from '../../api/api'
+import { useState } from 'react'
+import { api, pendingPoll } from '../../api/api'
 import { timeQuery, useTimeRange } from '../../app/range'
 import { useVariables } from '../../app/variables'
 import { useActiveOrg } from '../workspace/org'
@@ -24,7 +25,10 @@ export const useInsights = () => {
   const time = useTimeRange()
   const vars = useVariables()
   const org = useActiveOrg()
-  const result = useFindingsQuery({ ...timeQuery(time), org })
+  const [pending, setPending] = useState(0)
+  const result = useFindingsQuery({ ...timeQuery(time), org }, { ...pendingPoll(pending) })
+  const reported = result.data?.coverage.pending ?? 0
+  if (reported !== pending) setPending(reported)
   return {
     data:
       result.data === undefined

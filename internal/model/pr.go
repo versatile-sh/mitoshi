@@ -128,11 +128,12 @@ type OverviewSummary struct {
 	CostRuns  int      `json:"cost_runs"`
 }
 
-// Overview is the body of GET /api/overview.
+// Overview is the body of GET /api/overview; Pending counts the repository cards still being completed in the background.
 type Overview struct {
 	Repos   []RepoCard      `json:"repos"`
 	Summary OverviewSummary `json:"summary"`
 	At      time.Time       `json:"at"`
+	Pending int             `json:"pending,omitempty"`
 }
 
 // PRSource reads pull requests and their checks; every method is read-only.

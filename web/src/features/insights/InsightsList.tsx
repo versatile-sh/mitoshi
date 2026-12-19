@@ -56,6 +56,9 @@ export const InsightsList = ({ list, coverage }: { list: Insight[]; coverage: Fi
             {coverage.truncated
               ? ' Only the newest runs with findings were analysed; older ones are not counted.'
               : ''}
+            {coverage.pending > 0
+              ? ` ${plural(coverage.pending, 'run', 'runs')} still loading; the list grows as they arrive.`
+              : ''}
             {coverage.runs_failed > 0
               ? ` ${plural(coverage.runs_failed, 'run', 'runs')} could not be analysed.`
               : ''}

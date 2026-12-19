@@ -123,20 +123,33 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	}
 	cards := make([]model.RepoCard, len(repos))
 	runsOf := make([][]model.RunSummary, len(repos))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, overviewWorkers)
+	jobs := make([]*overviewJob, len(repos))
 	for i, repo := range repos {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func() {
-			defer func() { <-sem; wg.Done() }()
-			meta := s.RepoMeta(r.Context(), repo)
-			runsOf[i] = inRange(s.deps.Hub.Runs(repo), since, until)
-			cards[i] = BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, runsOf[i], now)
-			cards[i].Runs, cards[i].FailedRuns = s.rangeCounts(r.Context(), repo, since, until, runsOf[i])
-		}()
+		runsOf[i] = inRange(s.deps.Hub.Runs(repo), since, until)
+		jobs[i] = s.startCard(r.Context(), repo, since, until, runsOf[i], now)
 	}
-	wg.Wait()
+	timer := time.NewTimer(s.lightWait)
+	defer timer.Stop()
+	pending := 0
+	expired := false
+	for i, j := range jobs {
+		if !expired {
+			select {
+			case <-j.done:
+			case <-timer.C:
+				expired = true
+			case <-r.Context().Done():
+				expired = true
+			}
+		}
+		select {
+		case <-j.done:
+			cards[i] = j.card
+		default:
+			cards[i] = s.localCard(repos[i], runsOf[i], now)
+			pending++
+		}
+	}
 	if cards == nil {
 		cards = []model.RepoCard{}
 	}
@@ -144,7 +157,7 @@ func (s *Handlers) Overview(w http.ResponseWriter, r *http.Request) {
 	for _, c := range cards {
 		sum.Runs += c.Runs
 	}
-	httpx.WriteJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: sum, At: now.UTC()})
+	httpx.WriteJSON(w, http.StatusOK, model.Overview{Repos: cards, Summary: sum, At: now.UTC(), Pending: pending})
 }
 
 func (s *Handlers) runCounter() model.RunCounter {
@@ -377,4 +390,46 @@ func summarize(runsOf [][]model.RunSummary) model.OverviewSummary {
 		sum.CostUSD = &usd
 	}
 	return sum
+}
+
+type overviewJob struct {
+	done chan struct{}
+	card model.RepoCard
+}
+
+func (s *Handlers) localCard(repo string, rows []model.RunSummary, now time.Time) model.RepoCard {
+	card := BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), memo.RepoMeta{}, rows, now)
+	card.Runs = len(rows)
+	for _, rs := range rows {
+		if rs.Status == model.StatusCompleted && isFailure(rs.Conclusion) {
+			card.FailedRuns++
+		}
+	}
+	return card
+}
+
+func (s *Handlers) startCard(ctx context.Context, repo string, since, until time.Time, rows []model.RunSummary, now time.Time) *overviewJob {
+	key := repo + "|" + since.UTC().Format(time.RFC3339) + "|" + until.UTC().Format(time.RFC3339)
+	s.cardMu.Lock()
+	defer s.cardMu.Unlock()
+	if j, ok := s.cardJobs[key]; ok {
+		return j
+	}
+	j := &overviewJob{done: make(chan struct{})}
+	s.cardJobs[key] = j
+	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), loaderFetchWait)
+	go func() {
+		defer cancel()
+		s.cardSem <- struct{}{}
+		meta := s.RepoMeta(bg, repo)
+		card := BuildCard(repo, sources.ProviderOf(repo, s.opt.LocalRuns), meta, rows, now)
+		card.Runs, card.FailedRuns = s.rangeCounts(bg, repo, since, until, rows)
+		<-s.cardSem
+		j.card = card
+		s.cardMu.Lock()
+		delete(s.cardJobs, key)
+		s.cardMu.Unlock()
+		close(j.done)
+	}()
+	return j
 }

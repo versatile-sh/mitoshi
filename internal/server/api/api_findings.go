@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -84,31 +83,8 @@ func (s *Handlers) FindingTargets(repos []string, since, until time.Time) (refs 
 	return refs, truncated, starts
 }
 
-func (s *Handlers) analysedRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed int) {
-	results := make([]*model.RunView, len(refs))
-	var wg sync.WaitGroup
-	sem := make(chan struct{}, findingsWorkers)
-	for i := range refs {
-		wg.Add(1)
-		sem <- struct{}{}
-		go func() {
-			defer func() { <-sem; wg.Done() }()
-			v, err := s.deps.Hub.View(ctx, refs[i].repo, refs[i].rs.ID, refs[i].rs.Attempt)
-			if err != nil {
-				return
-			}
-			results[i] = &v
-		}()
-	}
-	wg.Wait()
-	for _, v := range results {
-		if v == nil {
-			failed++
-			continue
-		}
-		views = append(views, *v)
-	}
-	return views, failed
+func (s *Handlers) analysedRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed, pending int) {
+	return s.viewLoader.gather(ctx, refs, s.lightWait)
 }
 
 // AggregateFindings groups the findings of several runs by detector and target.
@@ -276,13 +252,13 @@ func (s *Handlers) Findings(w http.ResponseWriter, r *http.Request) {
 	refs, truncated, starts := s.FindingTargets(repos, since, until)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
-	views, failed := s.analysedRuns(actx, refs)
+	views, failed, pending := s.analysedRuns(actx, refs)
 	groups := AggregateFindings(views)
 	RateGroups(groups, starts, until, s.now())
 	rep := model.FindingsReport{
 		Groups: groups,
 		Coverage: model.FindingsCoverage{
-			RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated,
+			RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated, Pending: pending,
 		},
 	}
 	rep.Totals.Groups = len(groups)

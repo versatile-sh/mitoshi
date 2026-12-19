@@ -34,6 +34,7 @@ export type FindingsCoverage = {
   runs_analysed: number
   runs_failed: number
   truncated: boolean
+  pending: number
 }
 
 export type FindingsReport = {
@@ -166,6 +167,7 @@ const readCoverage = (v: unknown): FindingsCoverage => {
     runs_analysed: n('runs_analysed'),
     runs_failed: n('runs_failed'),
     truncated: c['truncated'] === true,
+    pending: n('pending'),
   }
 }
 
