@@ -94,3 +94,25 @@ The home is a dashboard: the main facts are read at a glance, so every panel is 
 - Slowest pipelines and Recent failures show six rows each, with `All pipelines` and `All failures` in the panel head (the second opens Pipelines already filtered to Failed). Recent failures drops the status icon (every row is a failure) and the second pipeline action (the title opens the run).
 - The failure-rate chart has a plot of 12.5rem (`--chart-plot` on `.hm-chart`), so its body is as tall as a list body, and no note under it: the panel's `info` carries what it means and what is good. The rate itself is the Failure rate tile above, so the panel head repeats no figure.
 - An age in a narrow column is `Age` (`5m`, `3h`, `2d` in a `time` element, spelled out for a screen reader).
+
+## Run panels
+
+The run page and the Logs page follow the panel contract above: every `Cell` has a size, and the list or chart inside it never sets the height of the panel.
+
+| Panel | Size | What holds the height |
+| --- | --- | --- |
+| Summary: Jobs, Top insights | `s`, list body | 16rem exactly; the two panels of a row end together. Jobs scrolls under its sticky header; Top insights shows six rows (`LIST_ROWS`) and `seeAll` opens the Insights tab |
+| Jobs tab: the list | `l` | the kit body scrolls; the header stays |
+| Pipeline: Timeline | `l` | `.tl-scroll` holds 11 job rows and a sticky axis (`--run-tl-rows`); the legend and the keys stay under it, and the three together fit the 32rem body, so the body never scrolls a second time |
+| Pipeline: job detail | `l` | the kit body scrolls the facts, links and steps |
+| Jobs tab: steps and footprint | `flow`, with a reason | the steps table scrolls in `.steps-box` (11 control heights) with a sticky header; the footprint chart is 200 px at any width. Both are capped inside the panel, which is the content of the tab |
+| Failures: why it failed | `l` | the kit body scrolls the failure cards; an excerpt is cut at 12rem |
+| Failures and Jobs: log | `flow`, with a reason | the viewer scrolls in its own box, tied to the screen height (`clamp(14rem, 100dvh - 22rem, 60rem)`), so the toolbar and the first lines stay in view |
+| Shards: one set | `m` | the kit body scrolls the bars |
+| Logs: Fields, Lines | `l`, `--panel-max` set by `.logs-root` | `min(60vh, 32rem)`, and `min(40vh, 22rem)` for Fields while it is above Lines; the list inside each scrolls |
+
+- **One scroller per panel.** The kit body is the scroller. A feature adds an inner scroller only when part of the body must stay in view (the Timeline legend, the log toolbar), and then the inner scroller plus what stays outside it must fit the body cap. A feature never lifts the cap: a panel that needs more is `flow` with a reason, or a design to change.
+- **A summary row is a brief row, not a card.** Top insights is `InsightBrief`: severity, the title cut to one line, and the saving (`saves ~12 min`), in rows of `--control-height` under a header row. The sentence of the finding is the row's kit tooltip; the full card (comparison bars, the fix, the details) lives on the Insights tab, where each group shows three cards and a `Show N more` button.
+- **No native title.** A cut job name, step, finding, link or log line shows its full text in the kit `Tooltip` (focus and hover, 600 ms, one at a time), and the dot, the ratio flag and the saturation badge use the kit `Tip` or an accessible name. The `title` of `PanelHead`, `StatusIcon` and `Badge` is the kit's own and is not touched here.
+- **A chart has a fixed height.** The footprint chart is measured for its width (`useElementSize`) and drawn 200 px tall, so it does not grow with its column. The job grid takes two columns (steps and a 26rem chart) from 84rem of the run container, one column below.
+- **Run title.** The run title is cut at two lines; the kit tooltip carries the whole title when it is long.

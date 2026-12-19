@@ -1,13 +1,7 @@
 .page.run-page {
-  --run-rows: 8;
-  --run-list-max: calc(var(--control-height) * (var(--run-rows) + 1));
-  --run-tl-rows: 12;
+  --run-tl-rows: 11;
   --run-tl-max: calc(var(--control-height) * (var(--run-tl-rows) + 1));
   --run-steps-max: calc(var(--control-height) * 11);
-  --run-detail-max: min(32rem, 70vh);
-  --run-log-height: clamp(14rem, calc(100dvh - 22rem), 60rem);
-  --run-log-bar: calc(var(--control-height) + var(--space-4) + 1px);
-  --run-shard-max: calc(var(--control-height) * 7);
   --run-sev-col: 4.5rem;
   --run-save-col: 7.5rem;
   container: page run / inline-size;
@@ -43,17 +37,9 @@
 .pane-failures.is-single {
   grid-template-columns: minmax(0, 1fr);
 }
-.pane-failures #why > .cell-body {
-  max-block-size: var(--run-log-height);
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
-.pane-failures:not(.is-single) #why > .cell-body {
-  max-block-size: calc(var(--run-log-height) + var(--run-log-bar));
-}
 .pane-jobs .log-scroll,
 .pane-failures .log-scroll {
-  block-size: var(--run-log-height);
+  block-size: clamp(14rem, calc(100dvh - 22rem), 60rem);
 }
 .run-page .log-toolbar {
   inset-block-start: 0;
@@ -180,14 +166,7 @@
   }
 }
 
-:is(
-  .jobs-scroll,
-  .tl-scroll,
-  .steps-box,
-  .shard-scroll,
-  .pane-failures #why > .cell-body,
-  .job-detail > .cell > .cell-body
-) {
+:is(.tl-scroll, .steps-box) {
   scrollbar-color: var(--scroll-thumb) transparent;
 }
 
@@ -215,12 +194,6 @@
 }
 .cell-body:has(> :is(.jobs, .brief)) {
   padding-block: 0;
-}
-.jobs-scroll {
-  max-block-size: var(--run-list-max);
-  overflow-x: clip;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
 }
 .jobs-head,
 .job-row {
@@ -308,14 +281,6 @@
 .jc-q,
 .jc-t.is-muted {
   color: var(--muted);
-}
-.jobs-key {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-block-start: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-meta);
 }
 .crit {
   flex: none;
@@ -553,12 +518,6 @@
 .shard-ideal {
   font-size: var(--text-meta);
 }
-.shard-scroll {
-  max-block-size: var(--run-shard-max);
-  overflow-x: clip;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
 .shard-bars {
   position: relative;
   display: grid;
@@ -596,7 +555,7 @@
 .shard-bars::after {
   content: '';
   position: absolute;
-  inset-block: 0;
+  inset-block: -4px;
   inset-inline-start: calc(
     var(--gut) + var(--space-2) + (100% - var(--gut) - var(--end) - var(--space-2) * 2) * var(--ideal-frac, 0)
   );

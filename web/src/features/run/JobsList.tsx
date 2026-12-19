@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { useHash } from '../../app/route'
 import { duration, plural, ratio } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
@@ -24,8 +23,7 @@ export type JobsListProps = {
   drift: number
   selected: number | null
   onSelect: (id: number) => void
-  actions?: ReactNode
-  body?: 'list'
+  compact?: boolean
 }
 
 type Cols = { queue: number; time: string; share: number; skipped: boolean }
@@ -166,7 +164,7 @@ const Group = ({
   )
 }
 
-export const JobsList = ({ id, view, drift, selected, onSelect, actions, body }: JobsListProps) => {
+export const JobsList = ({ id, view, drift, selected, onSelect, compact = false }: JobsListProps) => {
   const groups = groupsOf(useHash())
   const wall = wallOf(view, drift)
   const entries = lanes(view)
@@ -178,8 +176,7 @@ export const JobsList = ({ id, view, drift, selected, onSelect, actions, body }:
       id={id}
       title="Jobs"
       span="full"
-      {...(body ? { body } : {})}
-      actions={actions}
+      {...(compact ? ({ body: 'list', size: 's' } as const) : {})}
       meta={`${view.run.workflow} · ${plural(all.length, 'job')}`}
       info="Every job of this workflow, with how long it waited for a runner, how long it ran and what share of the run's wall time that is. Pick a job to see its steps. Shards of one matrix are grouped; open a group to see each shard. A dot marks a job on the critical path: these jobs set when the run ends."
       menu={{
@@ -195,49 +192,47 @@ export const JobsList = ({ id, view, drift, selected, onSelect, actions, body }:
       }}
     >
       <div className="jobs">
-        <div className="jobs-scroll">
-          <div className="jobs-head">
-            <span>Job</span>
-            <span className="jc-q">
-              <Tip tip="Time the job waited for a runner before it started">Queue</Tip>
-            </span>
-            <span className="jc-t">Time</span>
-            <span className="jc-s">
-              <Tip tip="Job time as a share of the run's wall time. Jobs run in parallel, so shares can add up to more than 100%.">
-                % of run
-              </Tip>
-            </span>
-          </div>
-          <ul className="jobs-list">
-            {entries.map((lane) =>
-              lane.jobs.length > 1 ? (
-                <Group
-                  key={lane.key}
-                  lane={lane}
-                  open={open(lane)}
-                  onToggle={() => toggle(lane)}
-                  wall={wall}
-                  drift={drift}
-                  selected={selected}
-                  onSelect={onSelect}
-                />
-              ) : (
-                lane.jobs.map((j) => (
-                  <li key={j.id}>
-                    <JobRow
-                      job={j}
-                      label={j.name}
-                      wall={wall}
-                      drift={drift}
-                      selected={j.id === selected}
-                      onSelect={onSelect}
-                    />
-                  </li>
-                ))
-              ),
-            )}
-          </ul>
+        <div className="jobs-head">
+          <span>Job</span>
+          <span className="jc-q">
+            <Tip tip="Time the job waited for a runner before it started">Queue</Tip>
+          </span>
+          <span className="jc-t">Time</span>
+          <span className="jc-s">
+            <Tip tip="Job time as a share of the run's wall time. Jobs run in parallel, so shares can add up to more than 100%.">
+              % of run
+            </Tip>
+          </span>
         </div>
+        <ul className="jobs-list">
+          {entries.map((lane) =>
+            lane.jobs.length > 1 ? (
+              <Group
+                key={lane.key}
+                lane={lane}
+                open={open(lane)}
+                onToggle={() => toggle(lane)}
+                wall={wall}
+                drift={drift}
+                selected={selected}
+                onSelect={onSelect}
+              />
+            ) : (
+              lane.jobs.map((j) => (
+                <li key={j.id}>
+                  <JobRow
+                    job={j}
+                    label={j.name}
+                    wall={wall}
+                    drift={drift}
+                    selected={j.id === selected}
+                    onSelect={onSelect}
+                  />
+                </li>
+              ))
+            ),
+          )}
+        </ul>
       </div>
     </Cell>
   )

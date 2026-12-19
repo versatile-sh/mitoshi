@@ -11,11 +11,6 @@
     inset-block-start: var(--space-4);
   }
 }
-.job-detail > .cell > .cell-body {
-  max-block-size: var(--run-detail-max);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
 .detail-body {
   display: grid;
   gap: var(--space-4);
