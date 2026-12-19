@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useConfig } from '../../app/config'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { dateTime, duration, pct, usd } from '../../lib/format'
+import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Cell, Delta, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
@@ -414,14 +415,15 @@ const CompareNote = ({ comparison }: { comparison: Comparison }) => {
 export const TrendsTab = ({ repo }: { repo: string }) => {
   const { mode } = useConfig()
   const time = useTimeRange()
+  const now = useNow(60_000)
   const [view, setView] = useState<View>('charts')
   const { data, runs, held, isLoading, isError, error, refetch } = useRepoRuns(repo)
   const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
   const cutOff = held >= RUN_LIMIT
   const frame = useMemo(
-    () => bucketsFor(runs, time, mode !== 'demo', Date.now(), cutOff),
-    [runs, time, mode, cutOff],
+    () => bucketsFor(runs, time, mode !== 'demo', now, cutOff),
+    [runs, time, mode, cutOff, now],
   )
   const comparison = useComparison(repo, runs, frame.sizeMs)
 

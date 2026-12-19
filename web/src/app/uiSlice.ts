@@ -3,6 +3,7 @@ import type { LiveState } from '../api/live'
 import { readStored } from './persist'
 
 export type Theme = 'light' | 'dark'
+export type ThemePreference = Theme | 'system'
 export type StatusFilter = 'all' | 'running' | 'failed' | 'success'
 export type RunFilter = { status: StatusFilter; search: string }
 export type LiveInfo = { state: LiveState; at: number | null }
@@ -11,6 +12,7 @@ export const NO_FILTER: RunFilter = { status: 'all', search: '' }
 
 export type UiState = {
   theme: Theme
+  themePreference: ThemePreference
   runFilters: Record<string, RunFilter>
   repo: string
   sidebarCollapsed: boolean
@@ -28,8 +30,17 @@ export const STORAGE = {
 const initialTheme = (): Theme =>
   typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
 
+const initialPreference = (): ThemePreference => {
+  const stored = readStored(STORAGE.theme)
+  return stored === 'light' || stored === 'dark' ? stored : 'system'
+}
+
+const systemTheme = (): Theme =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+
 const initialState = (): UiState => ({
   theme: initialTheme(),
+  themePreference: initialPreference(),
   runFilters: {},
   repo: '',
   sidebarCollapsed: readStored(STORAGE.sidebar) === 'collapsed',
@@ -45,6 +56,16 @@ export const uiSlice = createSlice({
   reducers: {
     toggleTheme: (s) => {
       s.theme = s.theme === 'dark' ? 'light' : 'dark'
+      s.themePreference = s.theme
+    },
+    setThemePreference: {
+      reducer: (s, a: PayloadAction<{ preference: ThemePreference; theme: Theme }>) => {
+        s.themePreference = a.payload.preference
+        s.theme = a.payload.theme
+      },
+      prepare: (preference: ThemePreference) => ({
+        payload: { preference, theme: preference === 'system' ? systemTheme() : preference },
+      }),
     },
     setRunFilter: (s, a: PayloadAction<{ repo: string } & Partial<RunFilter>>) => {
       const { repo, ...patch } = a.payload
@@ -71,8 +92,17 @@ export const uiSlice = createSlice({
   },
 })
 
-export const { toggleTheme, setRunFilter, setRepo, toggleSidebar, setPalette, setHelp, setDrawer, setLive } =
-  uiSlice.actions
+export const {
+  toggleTheme,
+  setThemePreference,
+  setRunFilter,
+  setRepo,
+  toggleSidebar,
+  setPalette,
+  setHelp,
+  setDrawer,
+  setLive,
+} = uiSlice.actions
 
 /** The status and search filter of one repository's runs; every repository starts unfiltered. */
 export const selectRunFilter = (s: { ui: UiState }, repo: string): RunFilter =>

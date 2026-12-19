@@ -1,9 +1,7 @@
-import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { ranges, rangeLabel } from '../../app/range'
 import { refreshIntervals, refreshLabel } from '../../app/refresh'
-import { readStored, writeStored } from '../../app/persist'
-import { STORAGE, toggleTheme, type Theme } from '../../app/uiSlice'
+import { setThemePreference, type ThemePreference } from '../../app/uiSlice'
 import { bytes, clock, duration, pct, usd } from '../../lib/format'
 import {
   DURATION_FORMATS,
@@ -16,13 +14,6 @@ import {
 } from '../../lib/prefs'
 import { Button, Cell, Segmented } from '../../ui'
 import { ConfigPanels } from './ConfigPanels'
-
-type ThemeMode = Theme | 'system'
-
-const storedMode = (): ThemeMode => {
-  const t = readStored(STORAGE.theme)
-  return t === 'light' || t === 'dark' ? t : 'system'
-}
 
 const zones = (): string[] => {
   const list = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []
@@ -43,17 +34,9 @@ const Row = ({ label, hint, children }: { label: string; hint?: string; children
 
 const Appearance = () => {
   const dispatch = useAppDispatch()
-  const current = useAppSelector((s) => s.ui.theme)
+  const mode = useAppSelector((s) => s.ui.themePreference)
   const prefs = usePrefs()
-  const [mode, setMode] = useState<ThemeMode>(storedMode)
-  const chooseTheme = (next: ThemeMode) => {
-    setMode(next)
-    const target: Theme =
-      next === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : next
-    if (target !== current) dispatch(toggleTheme())
-    if (next === 'system') setTimeout(() => writeStored(STORAGE.theme, null), 0)
-    else writeStored(STORAGE.theme, next)
-  }
+  const chooseTheme = (next: ThemePreference) => dispatch(setThemePreference(next))
   return (
     <Cell title="Appearance" info="Kept in this browser only.">
       <div className="st-stack">

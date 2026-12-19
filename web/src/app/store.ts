@@ -7,7 +7,7 @@ import {
 } from '@reduxjs/toolkit'
 import { api } from '../api/api'
 import { writeStored } from './persist'
-import { STORAGE, toggleSidebar, toggleTheme, uiSlice } from './uiSlice'
+import { STORAGE, setThemePreference, toggleSidebar, toggleTheme, uiSlice } from './uiSlice'
 import { persistWorkspace, syncWorkspace, type SyncRoot } from './workspaceSync'
 import { savesPreferences, setLens, workspaceSlice } from './workspaceSlice'
 
@@ -15,11 +15,11 @@ const listener = createListenerMiddleware()
 const listen = listener.startListening.withTypes<SyncRoot, ThunkDispatch<SyncRoot, unknown, UnknownAction>>()
 
 listen({
-  actionCreator: toggleTheme,
+  matcher: isAnyOf(toggleTheme, setThemePreference),
   effect: (_, l) => {
-    const theme = l.getState().ui.theme
+    const { theme, themePreference } = l.getState().ui
     document.documentElement.dataset.theme = theme
-    writeStored(STORAGE.theme, theme)
+    writeStored(STORAGE.theme, themePreference === 'system' ? null : themePreference)
   },
 })
 

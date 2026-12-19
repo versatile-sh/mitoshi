@@ -71,6 +71,10 @@ describe('selectPrs', () => {
     expect(selectPrs(prs, 'o/r', 'open').map((p) => p.number)).toEqual([5, 1])
     expect(selectPrs(prs, 'o/r', 'closed').map((p) => p.number)).toEqual([2, 3])
   })
+  it('sorts a pull request with an unreadable date last without breaking the order', () => {
+    const list = [pr(8, 'open', 'not a date'), pr(9, 'open', '2026-12-18T09:00:00Z')]
+    expect(selectPrs(list, 'o/r', 'all').map((p) => p.number)).toEqual([9, 8])
+  })
   it('counts each view', () => {
     expect(viewCounts(prs, 'o/r')).toEqual({ open: 2, closed: 2, all: 4 })
   })
