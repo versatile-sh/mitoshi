@@ -1,11 +1,13 @@
 @import 'tailwindcss';
 @import 'fumadocs-ui/css/lib/default-colors.css';
-@import 'fumadocs-ui/css/preset.css';
+@import 'fumadocs-ui/css/lib/base.css';
+@import 'fumadocs-ui/css/lib/shiki.css';
+@plugin '../node_modules/fumadocs-ui/dist/tailwind/typography.js';
+@import 'fumadocs-ui/css/generated/home.css';
+@import 'fumadocs-ui/css/generated/notebook.css';
+@import 'fumadocs-ui/css/generated/shared.css';
 @import './fonts.css';
 @import './frame.css';
-@import './docs.css';
-@import './landing.css';
-@import './screens.css';
 
 @theme {
   --font-sans: 'Noto Sans', 'Noto Sans Fallback', ui-sans-serif, system-ui, sans-serif;

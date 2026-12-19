@@ -1,5 +1,5 @@
-import { HomeLayout } from 'fumadocs-ui/layouts/home';
-import { baseOptions } from '@/lib/layout.shared';
+import '../landing.css';
+import '../screens.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
@@ -25,7 +25,8 @@ export function meta() {
 
 export default function Home() {
   return (
-    <HomeLayout {...baseOptions()} slots={{ header: SiteHeader, container: PageShell }}>
+    <PageShell>
+      <SiteHeader />
       <main id="main">
         <Hero />
         <Problem />
@@ -41,6 +42,6 @@ export default function Home() {
         <Closing />
       </main>
       <SiteFooter />
-    </HomeLayout>
+    </PageShell>
   );
 }
