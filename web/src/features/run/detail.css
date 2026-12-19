@@ -155,3 +155,19 @@
   margin: 0;
   font-size: var(--text-meta);
 }
+.job-detail .cell-head {
+  flex-wrap: nowrap;
+}
+.job-detail .cell-title {
+  flex: 0 1 auto;
+}
+.job-detail .cell-meta {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.job-detail .cell-actions {
+  flex: none;
+}

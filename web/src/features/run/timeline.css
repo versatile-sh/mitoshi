@@ -79,6 +79,9 @@
 .tl-ticks span:first-child {
   transform: translateY(-50%);
 }
+.tl-ticks span:last-child:not(:first-child) {
+  transform: translate(calc(var(--s) * (100cqw - var(--gut)) - 100%), -50%);
+}
 .tl-body {
   position: relative;
 }
@@ -512,9 +515,9 @@
     min-block-size: 0;
   }
 }
-@container tl (max-width: 30rem) {
+@container tl (max-width: 56rem) {
   .tl-ticks .is-minor {
-    display: none;
+    visibility: hidden;
   }
 }
 @media (prefers-reduced-motion: reduce) {
