@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"syscall"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -142,6 +143,9 @@ func runStep(ctx context.Context, p Plan, spec StepSpec, shell []string, d Deps)
 	if errors.As(err, &ee) {
 		if code := ee.ExitCode(); code > 0 {
 			return code, false
+		}
+		if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+			return 128 + int(ws.Signal()), false
 		}
 		return 1, false
 	}
