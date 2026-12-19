@@ -1,4 +1,5 @@
-import { Empty, ErrorState, Skeleton } from '../ui'
+import { Suspense } from 'react'
+import { CopyButton, Empty, ErrorState, Skeleton } from '../ui'
 import { kindOfTool, resolveResult } from './registry'
 
 export type ToolState = 'pending' | 'done' | 'error'
@@ -17,6 +18,7 @@ const Fallback = ({ title, kind, data }: { title: string; kind: string; data: un
   <Empty title={title}>
     <span className="mono">{kind}</span>
     <pre className="genui-raw mono">{preview(data)}</pre>
+    <CopyButton text={() => preview(data)} subject="result" />
   </Empty>
 )
 
@@ -25,7 +27,7 @@ export const ToolResult = ({ kind, data, state = 'done', error }: ToolResultProp
   if (state === 'pending') return <Skeleton />
   if (state === 'error') return <ErrorState error={error ?? new Error('The tool failed')} />
   const out = resolveResult(kind, data)
-  if (out.status === 'ok') return out.node
+  if (out.status === 'ok') return <Suspense fallback={<Skeleton />}>{out.node}</Suspense>
   return (
     <Fallback
       title={out.status === 'unknown-kind' ? 'Unsupported result' : 'Result does not match its kind'}

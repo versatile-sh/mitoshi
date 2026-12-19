@@ -11,7 +11,7 @@ import {
   isRunSummaryResult,
   isTrendSeriesResult,
 } from './guards'
-import { isResultKind, kindOfTool, registry, resolveResult } from './registry'
+import { isResultKind, kindOfTool, registry, resolveResult, toolKinds } from './registry'
 
 const finding = {
   id: 'f1',
@@ -264,5 +264,24 @@ describe('registry kinds', () => {
 
   it('flags an unknown kind instead of rendering it', () => {
     expect(resolveResult('script', { html: '<img onerror=x>' }).status).toBe('unknown-kind')
+  })
+})
+
+describe('tool registry coverage', () => {
+  it('maps every tool to a registered kind', () => {
+    for (const kind of Object.values(toolKinds)) expect(isResultKind(kind)).toBe(true)
+  })
+
+  it('rejects an empty payload for every tool kind', () => {
+    for (const [tool, kind] of Object.entries(toolKinds)) {
+      expect(kindOfTool(tool)).toBe(kind)
+      expect(resolveResult(kind, {}).status).toBe('invalid')
+      expect(resolveResult(kind, null).status).toBe('invalid')
+    }
+  })
+
+  it('treats an unmapped tool as no kind so the raw fallback renders', () => {
+    expect(kindOfTool('unlisted_tool')).toBeNull()
+    expect(resolveResult('unlisted_tool', {}).status).toBe('unknown-kind')
   })
 })
