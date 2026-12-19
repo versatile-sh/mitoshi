@@ -5,8 +5,9 @@ import {
   expiryNote,
   initialDraft,
   isFinished,
-  ownerLabel,
+  checkNoteOf,
   ownerProblem,
+  ownerToSend,
   retype,
   stepCaption,
   stepMarks,
@@ -44,9 +45,8 @@ describe('retype', () => {
 })
 
 describe('ownerProblem', () => {
-  it('asks for an organization or a username by the type', () => {
+  it('asks for an organization when it is empty', () => {
     expect(ownerProblem({ ownerType: 'org', owner: ' ' })).toBe('Enter the organization.')
-    expect(ownerProblem({ ownerType: 'user', owner: '' })).toBe('Enter the GitHub username.')
   })
 
   it('refuses a name GitHub cannot have', () => {
@@ -56,12 +56,42 @@ describe('ownerProblem', () => {
   it('accepts a name with spaces around it, which is trimmed before it is sent', () => {
     expect(ownerProblem({ ownerType: 'org', owner: ' acme ' })).toBeUndefined()
   })
+
+  it('asks for nothing on a personal account, which GitHub takes from the account signed in there', () => {
+    expect(ownerProblem({ ownerType: 'user', owner: '' })).toBeUndefined()
+    expect(ownerProblem({ ownerType: 'user', owner: 'not a name!' })).toBeUndefined()
+  })
 })
 
-describe('ownerLabel', () => {
-  it('names the field by the owner type', () => {
-    expect(ownerLabel('org')).toBe('Organization')
-    expect(ownerLabel('user')).toBe('GitHub username')
+describe('ownerToSend', () => {
+  it('sends the trimmed organization', () => {
+    expect(ownerToSend({ ownerType: 'org', owner: ' acme ' })).toBe('acme')
+  })
+
+  it('sends no owner for a personal account, whatever was typed before', () => {
+    expect(ownerToSend({ ownerType: 'user', owner: 'acme' })).toBe('')
+  })
+})
+
+describe('checkNoteOf', () => {
+  it('says nothing when the state moved on, because the card changes by itself', () => {
+    expect(checkNoteOf('app_created', { kind: 'answered', state: 'done' })).toBeNull()
+  })
+
+  it('says the same state when nothing changed', () => {
+    expect(checkNoteOf('app_created', { kind: 'answered', state: 'app_created' })).toBe('unchanged')
+  })
+
+  it('says the server restarted when the setup is gone and the normal server answers', () => {
+    expect(checkNoteOf('done', { kind: 'gone', serverRunning: true })).toBe('restarted')
+  })
+
+  it('says the link expired when the setup is gone and no normal server answers, so Sign in is not offered', () => {
+    expect(checkNoteOf('done', { kind: 'gone', serverRunning: false })).toBe('expired')
+  })
+
+  it('says the server did not answer when the check failed', () => {
+    expect(checkNoteOf('done', { kind: 'failed' })).toBe('unreachable')
   })
 })
 

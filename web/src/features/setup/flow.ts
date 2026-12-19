@@ -1,5 +1,5 @@
 import { clock } from '../../lib/format'
-import { isGithubName, type OwnerType, type SetupInfo } from './read'
+import { isGithubName, type OwnerType, type SetupInfo, type SetupStateName } from './read'
 
 export type OwnerDraft = { ownerType: OwnerType; owner: string }
 
@@ -29,17 +29,18 @@ export const initialDraft = (org: string): OwnerDraft =>
 export const retype = (draft: OwnerDraft, type: OwnerType, org: string): OwnerDraft =>
   type === draft.ownerType ? draft : { ownerType: type, owner: type === 'org' ? org : '' }
 
-/** The text that names what the owner field holds. */
-export const ownerLabel = (type: OwnerType): string => (type === 'org' ? 'Organization' : 'GitHub username')
-
-/** What is wrong with the owner, or undefined when it can be sent. */
+/** What is wrong with the owner, or undefined when it can be sent; a personal account has no owner to check, GitHub uses the account signed in there. */
 export const ownerProblem = ({ ownerType, owner }: OwnerDraft): string | undefined => {
+  if (ownerType === 'user') return undefined
   const name = owner.trim()
-  const what = ownerType === 'org' ? 'organization' : 'GitHub username'
-  if (!name) return `Enter the ${what}.`
+  if (!name) return 'Enter the organization.'
   if (!isGithubName(name)) return 'Use letters, digits and single hyphens, up to 39 characters.'
   return undefined
 }
+
+/** The owner the create call sends: the organization, or nothing for a personal account. */
+export const ownerToSend = ({ ownerType, owner }: OwnerDraft): string =>
+  ownerType === 'org' ? owner.trim() : ''
 
 type Stage = Pick<SetupInfo, 'state' | 'restartRequired'>
 
@@ -71,3 +72,24 @@ export const stepCaption = (marks: StepMark[]): string => {
 /** When the link stops working, as a clock time, or an empty text when the server did not say. */
 export const expiryNote = (expiresAt: string): string =>
   expiresAt ? `This setup link works until ${clock(expiresAt)}.` : ''
+
+/** What the last press of Check again found: the same state, no answer, a server that is no longer in setup mode, or a link that ran out. */
+export type CheckNote = 'unchanged' | 'unreachable' | 'restarted' | 'expired' | null
+
+/** What a check of the setup state came back with; for a setup that is gone, whether the server answers its config as a normal server would. */
+export type CheckResult =
+  | { kind: 'answered'; state: SetupStateName }
+  | { kind: 'gone'; serverRunning: boolean }
+  | { kind: 'failed' }
+
+/** The note a check leaves: a setup that is gone is a restart only when the normal server answers; otherwise the link has expired while the server stayed in setup mode. */
+export const checkNoteOf = (before: SetupStateName, result: CheckResult): CheckNote => {
+  switch (result.kind) {
+    case 'answered':
+      return result.state === before ? 'unchanged' : null
+    case 'gone':
+      return result.serverRunning ? 'restarted' : 'expired'
+    default:
+      return 'unreachable'
+  }
+}
