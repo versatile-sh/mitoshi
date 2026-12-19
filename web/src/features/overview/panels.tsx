@@ -10,6 +10,7 @@ import {
   SearchField,
   Segmented,
   Skeleton,
+  Stat,
   Toolbar,
   useFirstLoad,
 } from '../../ui'
@@ -22,7 +23,7 @@ import { TrendPanel } from '../runs/TrendPanel'
 import { useState } from 'react'
 import { useOverview } from './api'
 import { filterRepos, healthCounts, totals, type HealthFilter, type Totals } from './derive'
-import { RepoCard } from './RepoCard'
+import { RepoSummary } from '../repos/RepoSummary'
 import type { PanelSpec, PanelType, RepoCardData, StatMetric } from './types'
 
 export type PanelProps = { spec: PanelSpec }
@@ -100,7 +101,7 @@ const ReposPanel = () => {
       ) : (
         <div className="repo-grid">
           {repos.map((r) => (
-            <RepoCard key={r.repo} card={r} />
+            <RepoSummary key={r.repo} card={r} layout="card" />
           ))}
         </div>
       )}
@@ -153,29 +154,19 @@ const StatPanel = ({ spec }: PanelProps) => {
   const followed = useFollowed()
   const def = statDefs[spec.metric ?? 'success_rate_7d']
   const t = totals(scoped(followed, spec))
+  const value = first || failed ? '–' : def.value(t)
+  const sub = failed ? 'Could not load the overview.' : (def.sub?.(t) ?? def.hint)
   return (
-    <Cell
+    <Stat
       id={`stat-${spec.id}`}
-      body="tile"
-      stale={isError && data !== undefined}
-      title={def.title}
+      title={spec.repo ? `${def.title} · ${spec.repo}` : def.title}
       info={def.hint}
-      meta={spec.repo}
-      data={t}
-    >
-      {first ? (
-        <Skeleton lines={2} />
-      ) : (
-        <div className="ov-stat">
-          <span className={def.bad?.(t) ? 'ov-stat-value is-bad' : 'ov-stat-value'}>
-            {failed ? '–' : def.value(t)}
-          </span>
-          <span className="muted ov-stat-hint">
-            {failed ? 'Could not load the overview.' : (def.sub?.(t) ?? def.hint)}
-          </span>
-        </div>
-      )}
-    </Cell>
+      value={value}
+      tone={def.bad?.(t) ? 'danger' : 'neutral'}
+      sub={first ? '' : sub}
+      stale={isError && data !== undefined}
+      menu={{ data: { title: def.title, value, detail: sub, repo: spec.repo, totals: t } }}
+    />
   )
 }
 

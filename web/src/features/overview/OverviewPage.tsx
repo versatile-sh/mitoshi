@@ -6,7 +6,7 @@ import { useFleetRuns } from '../fleet/api'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestPipelines } from './Attention'
-import { FleetFailureRate, RepoHealth } from './FleetPanels'
+import { FleetFailureRate, HealthByRepo } from './FleetPanels'
 import { defaultPanels } from './panelConfig'
 import { panelRegistry } from './panels'
 import { Tiles } from './Tiles'
@@ -77,7 +77,7 @@ export const OverviewPage = () => {
         </div>
         {view === 'fleet' || !custom ? (
           <div className="home-grid">
-            <RepoHealth />
+            <HealthByRepo />
             <FleetFailureRate />
             <SlowestPipelines />
             <RecentFailures />

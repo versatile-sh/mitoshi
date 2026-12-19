@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { duration, pct } from '../../lib/format'
+import { duration, pct, plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Stat } from '../../ui'
@@ -7,8 +7,6 @@ import { defaultHealth, inFlightOf, MIN_EPISODES, timeToGreen } from './ci'
 import './ci.css'
 
 export type CiStatsProps = { runs: RunSummary[]; loading: boolean; idPrefix: string; stale?: boolean }
-
-const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 const Sub = ({ children }: { children: string }) => <span className="ci-sub">{children}</span>
 
@@ -26,7 +24,7 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false }: CiStatsProps
         ? `Red for ${redFor} · n ${health.finished}`
         : `Green now · n ${health.finished}`
   const greenSub = green.enough
-    ? `Median of ${count(green.closed, 'spell', 'spells')}${green.open > 0 ? ` · ${green.open} still red` : ''}`
+    ? `Median of ${plural(green.closed, 'spell', 'spells')}${green.open > 0 ? ` · ${green.open} still red` : ''}`
     : `Not enough episodes: ${green.closed} of ${MIN_EPISODES} needed${green.open > 0 ? ` · ${green.open} still red` : ''}`
   const inFlight = flight.queued + flight.running
   const flightSub = `${flight.running} running · ${flight.queued} queued`

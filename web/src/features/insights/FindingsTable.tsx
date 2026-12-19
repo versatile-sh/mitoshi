@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import { href } from '../../app/route'
-import { duration, relative, usd } from '../../lib/format'
+import { duration, plural, relative, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Cell, RouteLink, SeverityBadge, Table } from '../../ui'
 import { detectorNames, type DetectorGroup } from './types'
@@ -66,9 +66,7 @@ export const FindingsTable = ({ groups, analysed }: { groups: DetectorGroup[]; a
                     <span className="insights-group">
                       <span className="mono">{g.detector}</span>
                       <span className="muted">{detectorNames[g.detector] ?? ''}</span>
-                      <span className="mono muted">
-                        {g.count} {g.count === 1 ? 'finding' : 'findings'}
-                      </span>
+                      <span className="mono muted">{plural(g.count, 'finding')}</span>
                       <span className="mono insights-group-saves">
                         {saves(g.seconds || null, g.usd || null)}
                       </span>
@@ -89,7 +87,7 @@ export const FindingsTable = ({ groups, analysed }: { groups: DetectorGroup[]; a
                       {f.repo}
                     </td>
                     <td className="mono muted" title={`${f.trend}, last ${relative(f.last_seen, now)}`}>
-                      {f.count}× in {f.runs} {f.runs === 1 ? 'run' : 'runs'} · {f.trend}
+                      {f.count}× in {plural(f.runs, 'run')} · {f.trend}
                     </td>
                     <td className="mono">
                       <RouteLink

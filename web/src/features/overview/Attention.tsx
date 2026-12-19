@@ -1,5 +1,5 @@
 import { href, runHref, type RepoTab } from '../../app/route'
-import { duration, relative } from '../../lib/format'
+import { duration, plural, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import {
@@ -140,7 +140,7 @@ export const SlowestPipelines = () => {
       ) : slow.length === 0 ? (
         <NothingInRange
           title="No finished runs in this range"
-          why={`${runs.length} ${runs.length === 1 ? 'run' : 'runs'} in this time range, none finished. Pipelines are ranked once a run completes.`}
+          why={`${plural(runs.length, 'run')} in this time range, none finished. Pipelines are ranked once a run completes.`}
         />
       ) : (
         <Table>

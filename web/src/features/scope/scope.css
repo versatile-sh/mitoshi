@@ -87,16 +87,6 @@
   gap: var(--gutter-card);
   min-inline-size: 0;
 }
-.scope-stats {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--gutter-card);
-}
-@container page (max-width: 56rem) {
-  .scope-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 .scope-panels {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -156,8 +146,4 @@
 }
 .scope-list-main:hover {
   text-decoration: underline;
-}
-.scope-none {
-  margin: 0;
-  font-size: var(--text-label);
 }

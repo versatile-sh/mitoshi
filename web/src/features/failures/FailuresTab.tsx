@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { plural } from '../../lib/format'
 import { href } from '../../app/route'
 import { Badge, Cell, ErrorState, Skeleton, useFirstLoad, RouteLink } from '../../ui'
 import { kindLabel } from '../diagnosis/derive'
@@ -97,12 +98,10 @@ export const FailuresTab = () => {
               <li key={`${c.kind}#${c.title}`} className="failures-cause">
                 <span className="failures-cause-head">
                   <Badge tone={c.flaky ? 'warn' : 'danger'}>{c.flaky ? 'flaky' : kindLabel[c.kind]}</Badge>
-                  <span className="failures-name" title={c.title}>
+                  <span className="failures-name clamp-2" title={c.title}>
                     {c.title}
                   </span>
-                  <span className="mono muted">
-                    {c.runs.length} {c.runs.length === 1 ? 'run' : 'runs'}
-                  </span>
+                  <span className="mono muted">{plural(c.runs.length, 'run')}</span>
                 </span>
                 {c.hint ? <span className="failures-hint muted">{c.hint}</span> : null}
                 <span className="failures-runs">

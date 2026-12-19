@@ -33,11 +33,11 @@
   align-content: start;
   gap: var(--space-4);
   min-inline-size: 0;
-  min-block-size: calc(var(--tc-plot, 11rem) + 7.5rem);
+  min-block-size: calc(var(--chart-plot, 11rem) + 7.5rem);
 }
 .tr-metric.is-slim {
-  --tc-plot: 6rem;
-  min-block-size: calc(var(--tc-plot) + 5rem);
+  --chart-plot: 6rem;
+  min-block-size: calc(var(--chart-plot) + 5rem);
 }
 .tr-note {
   display: grid;
@@ -49,7 +49,7 @@
 }
 .tr-note > div {
   display: grid;
-  grid-template-columns: var(--tc-gutter, 3.25rem) minmax(0, 1fr);
+  grid-template-columns: var(--chart-gutter, 3.25rem) minmax(0, 1fr);
   align-items: baseline;
 }
 .tr-note dt {
@@ -64,81 +64,6 @@
 .tc {
   margin: 0;
   min-inline-size: 0;
-}
-.tc-frame {
-  display: grid;
-  grid-template-columns: var(--tc-gutter, 3.25rem) minmax(0, 1fr);
-  grid-template-rows: var(--tc-plot, 11rem) 1.5rem;
-  min-inline-size: 0;
-}
-.tc-y {
-  position: relative;
-  grid-column: 1;
-  grid-row: 1;
-}
-.tc-ytick {
-  position: absolute;
-  inset-inline-end: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-micro);
-  line-height: 1;
-  white-space: nowrap;
-  transform: translateY(-50%);
-}
-.tc-plot {
-  position: relative;
-  grid-column: 2;
-  grid-row: 1;
-  min-inline-size: 0;
-  outline-offset: 2px;
-  touch-action: pan-y;
-  cursor: crosshair;
-}
-.tc-plot[data-keyboard-focus]:focus-visible {
-  outline: 2px solid var(--focus);
-  border-radius: var(--radius-bar);
-}
-.tc-svg {
-  position: absolute;
-  inset: 0;
-  display: block;
-  overflow: visible;
-}
-.tc-x {
-  position: relative;
-  grid-column: 2;
-  grid-row: 2;
-  min-inline-size: 0;
-}
-.tc-xtick {
-  position: absolute;
-  inset-block-start: var(--space-2);
-  color: var(--muted);
-  font-size: var(--text-micro);
-  line-height: 1;
-  white-space: nowrap;
-}
-.tc-xtick.is-major {
-  color: var(--fg-soft);
-  font-weight: 600;
-}
-.tc-grid,
-.tc-base,
-.tc-tick {
-  stroke-width: 1;
-  shape-rendering: crispEdges;
-}
-.tc-grid {
-  stroke: var(--chart-grid);
-}
-.tc-base {
-  stroke: var(--line-strong);
-}
-.tc-tick {
-  stroke: var(--line-strong);
-}
-.tc-band {
-  fill: var(--accent-soft);
 }
 .tone-p50 {
   --tc: var(--chart-cpu);
@@ -203,13 +128,7 @@
 }
 .tc-line-group,
 .tc-bars {
-  animation: tc-rise var(--duration-settle) var(--ease-settle) both;
-}
-@keyframes tc-rise {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
+  animation: chart-rise var(--duration-settle) var(--ease-settle) both;
 }
 .tc-tip {
   position: absolute;
@@ -217,7 +136,7 @@
   z-index: var(--z-popover);
   display: grid;
   gap: var(--space-1);
-  min-inline-size: 9rem;
+  min-inline-size: min(9rem, 100%);
   max-inline-size: 16rem;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line-strong);
@@ -293,6 +212,8 @@
 .tc-swatch {
   display: inline-block;
   flex: none;
+  align-self: center;
+  vertical-align: middle;
   inline-size: 1rem;
   block-size: 0;
   border-block-start: 2px solid var(--tc, var(--muted));
@@ -325,7 +246,7 @@
 }
 .trends-bar {
   display: grid;
-  grid-template-columns: minmax(3rem, 1fr) 9rem;
+  grid-template-columns: minmax(2rem, 1fr) max-content;
   align-items: center;
   gap: var(--space-2);
 }
@@ -334,22 +255,12 @@
   white-space: nowrap;
 }
 .trends-bar-cell {
-  min-inline-size: 14rem;
+  min-inline-size: 8rem;
 }
 .dt-wrap + .tr-note {
   margin-block-start: var(--space-4);
 }
 
-.tr-tiles {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--gutter-card);
-}
-@container page (max-width: 56rem) {
-  .tr-tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @container page (max-width: 40rem) {
   .tr-bar .segmented {
     inline-size: 100%;

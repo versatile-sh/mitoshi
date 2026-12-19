@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Badge, Cell, Segmented, SeverityBadge, Tip } from '../../ui'
+import { Badge, Cell, Empty, Segmented, SeverityBadge, Tip } from '../../ui'
 import {
   categoryBlurb,
   categoryLabel,
@@ -105,10 +105,9 @@ const Yours = ({ view }: { view: AlertingView }) => (
 )
 
 const NoneYet = () => (
-  <p className="muted al-none">
-    No rule or external detector of your own is configured. Add one under <code>rules:</code> or{' '}
-    <code>detectors:</code> in the file.
-  </p>
+  <Empty title="No rule or external detector of your own is configured">
+    Add one under <code>rules:</code> or <code>detectors:</code> in the file.
+  </Empty>
 )
 
 /** The built-in detectors by category, then the rules and external detectors the user wrote. */

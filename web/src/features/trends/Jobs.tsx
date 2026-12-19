@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { duration, pct, usd } from '../../lib/format'
+import { duration, pct, plural, usd } from '../../lib/format'
 import type { JobStat, RunnerStat, StatsCoverage } from '../../model/types'
 import { Badge, Cell, ErrorState, Meter, Skeleton, Table, Th, useFirstLoad } from '../../ui'
 import { NothingInRange } from '../onboarding/empty'
@@ -8,8 +8,6 @@ import { Note } from './parts'
 
 const JOB_ROWS = 25
 const RUNNER_ROWS = 15
-
-const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 const joined = (items: string[]): string =>
   items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
@@ -51,7 +49,7 @@ const JobRows = ({ jobs }: { jobs: JobStat[] }) => {
             <td className="col-num mono">{j.runs}</td>
             <td
               className="col-num mono"
-              title={`${j.failed} failed, ${j.cancelled} cancelled of ${count(j.runs, 'run', 'runs')}`}
+              title={`${j.failed} failed, ${j.cancelled} cancelled of ${plural(j.runs, 'run', 'runs')}`}
             >
               {j.runs === 0 ? '–' : pct((100 * j.failed) / j.runs, 0)}
             </td>
@@ -142,7 +140,7 @@ export const Jobs = ({ repo }: { repo: string }) => {
         title="Slowest jobs"
         span="full"
         info="Jobs ranked by the p95 of their duration across the newest completed runs of the range. The failure rate is failed and timed-out runs over all runs of the job."
-        meta={first ? undefined : count(report?.jobs.length ?? 0, 'job', 'jobs')}
+        meta={first ? undefined : plural(report?.jobs.length ?? 0, 'job', 'jobs')}
         data={jobs}
         stale={isError && report !== undefined}
       >
@@ -177,7 +175,7 @@ export const Jobs = ({ repo }: { repo: string }) => {
         title="Runners"
         span="full"
         info="The runners the jobs ran on: how many jobs, how much runner time, billed minutes (rounded up per job), estimated cost and the median wait for a runner."
-        meta={first ? undefined : count(report?.runners.length ?? 0, 'runner', 'runners')}
+        meta={first ? undefined : plural(report?.runners.length ?? 0, 'runner', 'runners')}
         data={runners}
         stale={isError && report !== undefined}
       >

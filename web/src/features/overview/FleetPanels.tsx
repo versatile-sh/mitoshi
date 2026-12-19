@@ -3,71 +3,21 @@ import { useConfig } from '../../app/config'
 import { timeLabel, useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
 import { useVariables, matchesRepo } from '../../app/variables'
-import { duration, pct } from '../../lib/format'
+import { pct } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Cell, Delta, ErrorState, RepoName, RouteLink, Skeleton, Sparkline, useFirstLoad } from '../../ui'
+import { Cell, ErrorState, RouteLink, Skeleton, useFirstLoad } from '../../ui'
 import { useFleetRuns } from '../fleet/api'
 import { bucketsFor, summarize } from '../trends/derive'
 import { FailureRateChart, Note } from '../trends/parts'
 import { useOverview } from './api'
-import { sparkLabel, sparkTone } from './derive'
-import { HealthDot, healthText } from './RepoCard'
+import { RepoSummary } from '../repos/RepoSummary'
 import type { RepoCardData } from './types'
-import { rateTone } from '../fleet/derive'
-import { RepoMark } from '../fleet/RepoMark'
 import { NoFollowedRepos, NothingInRange } from '../onboarding/empty'
 
 const rank: Record<RepoCardData['health'], number> = { failing: 0, warn: 1, unknown: 2, ok: 3 }
 
-const RepoTile = ({ card }: { card: RepoCardData }) => {
-  return (
-    <RouteLink
-      className="home-repo"
-      to={href({ name: 'repo', repo: card.repo, tab: 'overview' })}
-      title={`${card.repo}: ${healthText[card.health].label}`}
-    >
-      <span className="home-repo-head">
-        <RepoMark repo={card.repo} size="sm" />
-        <HealthDot health={card.health} />
-        <span className="home-repo-name">
-          <RepoName repo={card.repo} />
-        </span>
-      </span>
-      <span className="home-repo-stats">
-        <span className={`mono repo-rate ${rateTone(card.success_rate_7d)}`} title="Success rate over 7 days">
-          {pct(card.success_rate_7d)}
-        </span>
-        <span className="mono" title="Median duration over 7 days">
-          {duration(card.p50_duration_s)}
-          <Delta pct={card.p50_trend_pct} />
-        </span>
-        <span
-          className={card.failed_24h > 0 ? 'mono repo-bad' : 'mono muted'}
-          title="Failed in the last 24 hours"
-        >
-          {card.failed_24h} failed
-        </span>
-      </span>
-      {card.sparkline.length > 0 ? (
-        <span className="home-repo-spark">
-          <Sparkline
-            label={`Last ${card.sparkline.length} runs of ${card.repo}`}
-            points={card.sparkline.map((p) => ({
-              value: p.duration_s,
-              tone: sparkTone(p.conclusion),
-              label: sparkLabel(p),
-            }))}
-          />
-        </span>
-      ) : (
-        <span className="muted home-repo-spark">No runs yet</span>
-      )}
-    </RouteLink>
-  )
-}
-
-/** One tile per followed repository, worst health first; each opens the repository. */
-export const RepoHealth = () => {
+/** One card per followed repository, worst health first; each opens the repository. */
+export const HealthByRepo = () => {
   const { data, isLoading, isError, error, refetch } = useOverview()
   const first = useFirstLoad(isLoading, data !== undefined)
   const vars = useVariables()
@@ -97,9 +47,9 @@ export const RepoHealth = () => {
       ) : repos.length === 0 ? (
         <NoFollowedRepos />
       ) : (
-        <div className="home-repos">
+        <div className="repo-grid">
           {repos.map((r) => (
-            <RepoTile key={r.repo} card={r} />
+            <RepoSummary key={r.repo} card={r} layout="card" />
           ))}
         </div>
       )}

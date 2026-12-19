@@ -1,10 +1,11 @@
 import { timeLabel, useTimeRange } from '../../app/range'
-import { duration, pct, usd } from '../../lib/format'
+import { duration, pct, plural, usd } from '../../lib/format'
 import { Stat, useFirstLoad } from '../../ui'
 import { totalsOf } from '../fleet/derive'
 import { useFleetRuns } from '../fleet/api'
 import { CiStats } from '../trends/CiStats'
 import { useOverview } from './api'
+import { StatGrid } from './StatGrid'
 
 type Tile = {
   id: string
@@ -39,7 +40,7 @@ export const Tiles = () => {
       title: 'Failure rate',
       info: 'Finished runs that failed or timed out, as a share of all finished runs in the range.',
       value: pct(totals.failureRate, 1),
-      sub: totals.failed === 1 ? '1 failed run' : `${totals.failed} failed runs`,
+      sub: plural(totals.failed, 'failed run'),
       bad: totals.failed > 0,
     },
     {
@@ -66,7 +67,7 @@ export const Tiles = () => {
   ]
   const first = useFirstLoad(isLoading || fleet.isLoading, data !== undefined && fleet.data !== undefined)
   return (
-    <div className="ov-tiles">
+    <StatGrid>
       {tiles.map((t) => (
         <Stat
           key={t.id}
@@ -81,6 +82,6 @@ export const Tiles = () => {
         />
       ))}
       <CiStats runs={runs} loading={first || failed} idPrefix="tile" stale={isError && data !== undefined} />
-    </div>
+    </StatGrid>
   )
 }

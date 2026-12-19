@@ -1,7 +1,7 @@
 import { Badge, Cell, Table } from '../../ui'
-import { CodeBlock } from '../local/CodeBlock'
 import { categoryLabel, overrides, tunable, unitText } from './derive'
 import { ConfigHint } from './Item'
+import { YamlSnippet } from './YamlSnippet'
 import type { AlertDetector, AlertingView } from './types'
 import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
@@ -55,10 +55,7 @@ const Detector = ({ d }: { d: AlertDetector }) => (
         ) : null}
       </tbody>
     </Table>
-    <details className="al-yaml">
-      <summary>YAML snippet</summary>
-      <CodeBlock code={d.yaml} label={`${d.id} thresholds YAML`} />
-    </details>
+    <YamlSnippet code={d.yaml} label={`${d.id} thresholds YAML`} />
   </section>
 )
 

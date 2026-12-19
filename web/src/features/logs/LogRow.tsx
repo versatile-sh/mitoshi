@@ -24,7 +24,7 @@ export const LogRow = ({ line, open, onToggle }: { line: LogLine; open: boolean;
         <span className="lg-crumb mono muted" title={crumb}>
           {crumb}
         </span>
-        <span className="lg-text mono" title={head}>
+        <span className="lg-text clamp-2 mono" title={head}>
           {head}
           {more > 0 ? <span className="muted"> (+{more} lines)</span> : null}
         </span>

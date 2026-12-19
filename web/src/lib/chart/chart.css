@@ -1,0 +1,103 @@
+.chart-frame {
+  display: grid;
+  grid-template-columns: var(--chart-gutter, 3.25rem) minmax(0, 1fr);
+  grid-template-rows: var(--chart-plot, 11rem) var(--chart-axis, 1.5rem);
+  min-inline-size: 0;
+}
+.chart-y {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+}
+.chart-ytick {
+  position: absolute;
+  inset-inline-end: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-micro);
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.chart-plot {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  min-inline-size: 0;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.chart-plot[data-keyboard-focus]:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-bar);
+}
+.chart-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+}
+.chart-x {
+  position: relative;
+  grid-column: 2;
+  grid-row: 2;
+  min-inline-size: 0;
+}
+.chart-xtick {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-micro);
+  line-height: 1;
+  white-space: nowrap;
+}
+.chart-xtick.is-major {
+  color: var(--fg-soft);
+  font-weight: 600;
+}
+.chart-grid,
+.chart-base,
+.chart-tick {
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+.chart-grid {
+  stroke: var(--chart-grid);
+}
+.chart-base,
+.chart-tick {
+  stroke: var(--line-strong);
+}
+.chart-band {
+  fill: var(--accent-soft);
+}
+.chart-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: start;
+  gap: var(--space-1) var(--space-3);
+  min-block-size: var(--chart-readout, 1.5rem);
+  margin: 0;
+  font-size: var(--text-label);
+}
+.chart-readout-note,
+.chart-readout-range {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  text-wrap: pretty;
+}
+.chart-readout-range {
+  color: var(--fg-soft);
+  font-variant-numeric: tabular-nums;
+}
+.chart-readout-figure {
+  color: var(--fg);
+  font-weight: 600;
+}
+@keyframes chart-rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
