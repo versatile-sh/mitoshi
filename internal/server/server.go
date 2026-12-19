@@ -18,6 +18,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
+	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/memo"
@@ -93,6 +94,7 @@ type Server struct {
 	prefLimit   *httpx.Limiter
 	metrics     *obs.Metrics
 	log         *slog.Logger
+	auditW      *auditlog.Writer
 	now         func() time.Time
 	cache       *memo.Set
 	settings    *settingsCtl
@@ -150,6 +152,7 @@ func New(deps Deps, opt Options) *Server {
 		mcpClients:  newMCPRegistry(deps.Now),
 		ingestTok:   opt.IngestToken,
 	}
+	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: s.denyLimiter, TrustedProxies: opt.TrustedProxies}
 	s.discoverScope = newAllowlist(opt.Repos)
 	s.deliveries, s.mcpSessions = s.stateStores()
 	s.settings = newSettingsCtl(deps.Settings, s.now)
