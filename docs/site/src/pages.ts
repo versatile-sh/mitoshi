@@ -2,7 +2,7 @@ import { Glob } from 'bun';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-export type Page = { slug: string; url: string; title: string; description: string; body: string };
+export type Page = { slug: string; url: string; title: string; description: string; updated: string; body: string };
 
 const field = (front: string, key: string): string => {
   const line = front.split('\n').find((l) => l.startsWith(`${key}:`));
@@ -19,7 +19,7 @@ export function readPages(root: string): Page[] {
     const fm = /^---\n([\s\S]*?)\n---\n?/.exec(text);
     const slug = file.replace(/\.mdx$/, '').replace(/(^|\/)index$/, '');
     const body = text.slice(fm?.[0].length ?? 0).replace(/\\([{}<>])/g, '$1').trim();
-    pages.push({ slug, url: `/docs${slug ? `/${slug}` : ''}`, title: field(fm?.[1] ?? '', 'title'), description: field(fm?.[1] ?? '', 'description'), body });
+    pages.push({ slug, url: `/docs${slug ? `/${slug}` : ''}`, title: field(fm?.[1] ?? '', 'title'), description: field(fm?.[1] ?? '', 'description'), updated: field(fm?.[1] ?? '', 'updated'), body });
   }
   return pages;
 }

@@ -56,7 +56,7 @@ export const groups: Group[] = [
     icon: 'Robot',
     entries: [
       { slug: 'agents-and-mcp', icon: 'PlugsConnected', source: 'docs/guide/15-agents.md', description: 'The read-only MCP tools, how to register the server in Claude Code, Claude Desktop, Cursor and VS Code, the setup skill and the setup prompt.' },
-      { slug: 'agent-task-guides', icon: 'ListChecks', source: 'docs/guide/17-agent-task-guides.md', description: 'Follow a pull request check, find the critical path of a run and rebalance shards with the read-only MCP tools, with the calls, the answer shapes and when to stop.' },
+      { slug: 'agent-task-guides', icon: 'ListChecks', source: 'docs/guide/17-agent-task-guides.md', description: 'Follow a pull request check, find the critical path of a run and rebalance shards with the read-only MCP tools: the calls, the answer shapes and when to stop.' },
       { slug: 'ai-assistant', icon: 'Sparkle', source: 'docs/guide/18-ai-assistant.md', description: 'The optional assistant: off by default, the read-only tools it uses, untrusted log handling, and the operator and organization switches that turn it on.' },
     ],
   },
