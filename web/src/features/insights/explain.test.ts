@@ -42,6 +42,9 @@ describe('happenedOf', () => {
     expect(
       happenedOf(finding('PAR006', 'add_runner_capacity', { jobs: 10, total_s: 3307, worst_s: 628 })),
     ).toBe('10 jobs waited for a runner: 55m 07s in total, the longest 10m 28s.')
+    expect(happenedOf(finding('QUE001', 'add_runner_capacity', { jobs: 12, p50_s: 20, p95_s: 400 }))).toBe(
+      '12 jobs on one runner label waited for a runner: the p95 wait was 6m 40s, the median 20s.',
+    )
     expect(happenedOf(finding('REL003', 'raise_or_cut_timeout', { duration_s: 1829, timeout_s: 1800 }))).toBe(
       'The job ran 30m 29s against a timeout of 30m 00s, 102% of the limit.',
     )
