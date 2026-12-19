@@ -135,7 +135,7 @@ const Packages = ({ p }: { p: TestProfile }) => (
 )
 
 const Grid = ({ p, fleet }: { p: TestProfile; fleet: boolean }) => (
-  <div className="profile-grid">
+  <div className="profile-grid fill-grid">
     <Ranking
       id="profile-slowest"
       title="Slowest tests"

@@ -2,6 +2,18 @@ import type { Allow } from './layoutRules.ts'
 
 export const allowlist: Allow[] = [
   {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'min-height-zero',
+    selector: "[data-slot='popover-content'] :is([data-slot='command'], [data-slot='pick']):has([data-slot='command-list'])",
+    reason: 'A picker popover is capped to the space beside its trigger; its body must shrink so only the list scrolls, not the popover too.',
+  },
+  {
+    file: 'src/ui/sdk/sdk.css',
+    rule: 'min-height-zero',
+    selector: "[data-slot='popover-content'] [data-slot='command-list']",
+    reason: 'The list is the one scroller of a capped picker popover.',
+  },
+  {
     file: 'src/shell/shell.css',
     rule: 'row-squeeze',
     selector: '.shell',
