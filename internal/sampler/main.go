@@ -28,6 +28,7 @@ type config struct {
 	background     bool
 	stop           bool
 	summary        bool
+	vtcRecords     bool
 	mark           string
 	progressFile   string
 	progressFormat string
@@ -86,6 +87,7 @@ func parseFlags(args []string, getenv func(string) string, stderr io.Writer) (co
 	fs.BoolVar(&c.background, "background", false, "detach and return at once")
 	fs.BoolVar(&c.stop, "stop", false, "stop the background sampler and flush")
 	fs.BoolVar(&c.summary, "summary", false, "with --stop, append the footprint to the step summary")
+	fs.BoolVar(&c.vtcRecords, "vtc-records", true, "with --stop, copy the vtc run records written during the job into the artifact folder")
 	fs.StringVar(&c.mark, "mark", "", "name of the workflow step that starts now; later samples carry it")
 	fs.StringVar(&c.progressFile, "progress-file", "", "file the test runner tees its output into")
 	fs.StringVar(&c.progressFormat, "progress-format", "auto", "gojson, vtc, junit or auto")

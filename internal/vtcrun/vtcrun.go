@@ -22,6 +22,8 @@ import (
 const (
 	// Dir is the folder of the sampler artifact that holds the run records.
 	Dir = "vtc"
+	// File is the name of a run record inside its run folder.
+	File = "run.json"
 	// MaxRecordBytes is the largest run record that is decoded.
 	MaxRecordBytes = 8 << 20
 	// MaxUnits is the most packages and tests kept from one record.
@@ -211,7 +213,7 @@ func clip(s string) string {
 }
 
 func isRecord(name string) bool {
-	return path.Base(name) == "run.json" && strings.HasPrefix(name, Dir+"/") && !strings.ContainsAny(name, "\\:") && !strings.HasPrefix(name, "/") && !slices.Contains(strings.Split(name, "/"), "..")
+	return path.Base(name) == File && strings.HasPrefix(name, Dir+"/") && !strings.ContainsAny(name, "\\:") && !strings.HasPrefix(name, "/") && !slices.Contains(strings.Split(name, "/"), "..")
 }
 
 // ParseZip decodes every vtc/<id>/run.json of an artifact archive; an unknown schema, a malformed record or an unsafe name is skipped with a debug line.

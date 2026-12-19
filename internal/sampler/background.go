@@ -7,9 +7,12 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/vtcrun"
 )
 
 func startBackground(cfg config, getenv func(string) string) error {
@@ -23,6 +26,7 @@ func startBackground(cfg config, getenv func(string) string) error {
 	}
 	defer logf.Close()
 	_ = os.Remove(cfg.stopFile(getenv))
+	writeStart(cfg.startFile(getenv), time.Now())
 	cmd := exec.Command(exe, append([]string{"sample"}, cfg.childArgs()...)...)
 	cmd.Stdout, cmd.Stderr = logf, logf
 	cmd.SysProcAttr = detachAttr()
@@ -75,6 +79,12 @@ func stopSampler(_ context.Context, cfg config, getenv func(string) string, stde
 			warnf(stderr, "the sampler did not flush within %s", stopWait)
 		}
 	}
+	if cfg.vtcRecords {
+		if start, ok := readStart(cfg.startFile(getenv)); ok {
+			collectVTCRecords(getenv("GITHUB_WORKSPACE"), filepath.Join(tempDir(getenv), vtcrun.Dir), start)
+		}
+	}
+	_ = os.Remove(cfg.startFile(getenv))
 	if !cfg.summary {
 		return nil
 	}
