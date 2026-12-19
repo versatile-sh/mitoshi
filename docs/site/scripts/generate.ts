@@ -1,3 +1,4 @@
+import GithubSlugger from 'github-slugger';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { groups, routeOf } from '../src/nav';
@@ -13,6 +14,7 @@ const out = join(site, 'content/docs');
 const dropped = [/^Screenshots are placeholders\b/];
 
 const registry: Registry = new Map();
+const slugger = new GithubSlugger();
 for (const group of groups) for (const entry of group.entries) if (!entry.section) registry.set(entry.source, routeOf(group, entry));
 
 function front(title: string, description: string, icon: string, updated?: string): string {
@@ -31,6 +33,14 @@ function promoteHeadings(text: string): string {
     .join('\n');
 }
 
+function anchorsToWholePage(text: string, source: string): string {
+  const own = new Set([...text.matchAll(/^#{2,6} (.+)$/gm)].map((m) => slugger.slug(m[1]!)));
+  slugger.reset();
+  const page = registry.get(source);
+  if (!page) return text;
+  return text.replace(/(?<!!)\]\(#([^)\s]+)\)/g, (all, anchor: string) => (own.has(anchor) ? all : `](${page}#${anchor})`));
+}
+
 function body(source: string, raw: string, section?: string): { title: string; text: string } {
   const title = titleOf(raw);
   let text = raw;
@@ -44,6 +54,7 @@ function body(source: string, raw: string, section?: string): { title: string; t
     .filter((block) => !dropped.some((pattern) => pattern.test(block.trim())))
     .join('\n\n');
   text = dropMissingImages(text, source, (path) => existsSync(join(repo, path)));
+  if (section) text = anchorsToWholePage(text, source);
   return { title, text: escapeMdx(rewriteLinks(escapeTablePipes(text), source, registry)).replace(/\n{3,}/g, '\n\n') };
 }
 
