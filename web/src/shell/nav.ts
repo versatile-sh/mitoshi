@@ -142,12 +142,14 @@ export const navIdOf = (r: Route): NavId => {
       return 'overview'
     case 'repo':
       return tabNav[r.tab]
+    case 'pick':
+      return r.tab
     default:
       return r.name
   }
 }
 
-export const navRoute = (id: NavId, repo: string): Route => {
+export const navRoute = (id: NavId): Route => {
   switch (id) {
     case 'runs':
       return { name: 'runs' }
@@ -157,7 +159,7 @@ export const navRoute = (id: NavId, repo: string): Route => {
     case 'failures':
     case 'logs':
     case 'trends':
-      return { name: 'repo', repo, tab: id }
+      return { name: 'pick', tab: id }
     default:
       return { name: id }
   }

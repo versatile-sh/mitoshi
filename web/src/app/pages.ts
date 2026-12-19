@@ -54,6 +54,10 @@ const pages = {
     () => import('../features/prs/PrPage'),
     (m) => m.PrPage,
   ),
+  pick: entry(
+    () => import('../features/repos/RepoPicker'),
+    (m) => m.RepoPicker,
+  ),
   prs: entry(
     () => import('../features/prs/FleetPrsPage'),
     (m) => m.FleetPrsPage,
@@ -89,6 +93,7 @@ export const LoginPage = pages.login.Page
 export const IntegrationsPage = pages.integrations.Page
 export const LocalPage = pages.local.Page
 export const PrPage = pages.pr.Page
+export const RepoPicker = pages.pick.Page
 export const FleetPrsPage = pages.prs.Page
 export const FleetRunsPage = pages.runs.Page
 export const ReposPage = pages.repos.Page

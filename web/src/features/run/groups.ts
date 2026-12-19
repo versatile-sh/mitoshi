@@ -7,13 +7,13 @@ const NONE: Groups = { open: [], shut: [] }
 
 /** The shard groups the address forces open or closed; empty on any other page. */
 export const groupsOf = (hash: string): Groups => {
-  const r = parseRoute(hash, '')
+  const r = parseRoute(hash)
   return r.name === 'run' ? { open: r.open ?? [], shut: r.shut ?? [] } : NONE
 }
 
 /** The address with its shard group overrides replaced and every other part of the run route kept. */
 export const groupsHash = (hash: string, groups: Groups): string => {
-  const r = parseRoute(hash, '')
+  const r = parseRoute(hash)
   if (r.name !== 'run') return hash
   return href({
     name: 'run',

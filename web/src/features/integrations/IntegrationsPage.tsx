@@ -284,7 +284,7 @@ const openOf = (query: string | undefined): IntegrationKey | undefined => {
 
 /** One summary card per integration (MCP, GitHub, run sources, sinks); a card opens its details in a sheet the URL names with `?open=`. */
 export const IntegrationsPage = () => {
-  const route = useRoute('')
+  const route = useRoute()
   const open = route.name === 'settings' ? openOf(route.query) : undefined
   const { data, isLoading, isError, error, refetch } = useIntegrationsQuery(undefined, {
     pollingInterval: POLL_MS,

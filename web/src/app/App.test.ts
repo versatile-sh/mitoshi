@@ -4,7 +4,7 @@ import { Page } from './App'
 import { parseRoute, repoTabs } from './route'
 
 const open = (hash: string): ReactElement => {
-  const node = Page({ route: parseRoute(hash, ''), mode: 'server' })
+  const node = Page({ route: parseRoute(hash), mode: 'server' })
   if (!isValidElement(node)) throw new Error(`no page for ${hash}`)
   return node
 }
