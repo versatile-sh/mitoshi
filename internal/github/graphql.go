@@ -61,7 +61,7 @@ func (c *Client) GraphQL(ctx context.Context, query string, vars map[string]any,
 	for _, e := range env.Errors {
 		if e.Type == graphQLRateLimited {
 			reset := c.now().Add(secondaryDelay)
-			c.pause(reset)
+			c.pause(requestTokenID(resp), reset)
 			return nil, &RateLimitError{Reset: reset}
 		}
 	}

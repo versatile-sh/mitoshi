@@ -53,8 +53,8 @@ func TestPauseAddsJitter(t *testing.T) {
 	c := NewClient("t", "")
 	c.now = func() time.Time { return now }
 	c.jitter = func(time.Duration) time.Duration { return 5 * time.Second }
-	c.pause(now.Add(10 * time.Second))
-	if until, ok := c.blockedUntil(); !ok || !until.Equal(now.Add(15*time.Second)) {
+	c.pause(tokenID("t"), now.Add(10*time.Second))
+	if until, ok := c.blockedUntil(tokenID("t")); !ok || !until.Equal(now.Add(15*time.Second)) {
 		t.Fatalf("until = %v ok = %v", until, ok)
 	}
 }

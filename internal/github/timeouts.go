@@ -108,8 +108,15 @@ func (s *source) defs(ctx context.Context, run model.Run) ([]jobDef, error) {
 	return defs, nil
 }
 
+type noDefsKey struct{}
+
+// WithoutDefs makes GetRun under ctx skip the workflow file fetch that fills job timeouts, for callers that only read job counts.
+func WithoutDefs(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noDefsKey{}, true)
+}
+
 func (s *source) applyTimeouts(ctx context.Context, r *model.Run) {
-	if len(r.Jobs) == 0 {
+	if len(r.Jobs) == 0 || ctx.Value(noDefsKey{}) != nil {
 		return
 	}
 	defs, err := s.defs(ctx, *r)

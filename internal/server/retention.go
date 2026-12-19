@@ -67,7 +67,7 @@ func days(n int) time.Duration {
 
 // Store converts the settings to the durations the store sweeps with; a kept-forever kind is zero.
 func (r Retention) Store() store.Retention {
-	return store.Retention{Samples: days(r.SamplesDays), Analyses: days(r.RunsDays), Audit: days(r.AuditDays)}
+	return store.Retention{Samples: days(r.SamplesDays), Analyses: days(r.RunsDays), Audit: days(r.AuditDays), Logs: days(r.LogsDays)}
 }
 
 // SweepStatus is the outcome of the latest retention sweep.
@@ -79,14 +79,15 @@ type SweepStatus struct {
 
 // Sweeper applies retention to a store once a day and remembers the last outcome.
 type Sweeper struct {
-	st       model.Store
-	settings Retention
-	enforced bool
-	log      *slog.Logger
-	now      func() time.Time
-	audit    func(ctx context.Context, actor, action, target, detail string)
-	mu       sync.Mutex
-	last     *SweepStatus
+	st            model.Store
+	settings      Retention
+	enforced      bool
+	log           *slog.Logger
+	now           func() time.Time
+	logsPersisted bool
+	audit         func(ctx context.Context, actor, action, target, detail string)
+	mu            sync.Mutex
+	last          *SweepStatus
 }
 
 func newSweeper(st model.Store, settings Retention, enforced bool, log *slog.Logger, now func() time.Time) *Sweeper {
@@ -144,7 +145,7 @@ type retentionView struct {
 func (w *Sweeper) view() retentionView {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	v := retentionView{Retention: w.settings, Enforced: w.enforced}
+	v := retentionView{Retention: w.settings, Enforced: w.enforced, LogsPersisted: w.logsPersisted}
 	if w.last != nil {
 		last := *w.last
 		v.LastSweep = &last

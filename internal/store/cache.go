@@ -74,6 +74,9 @@ func (f *fileStore) GetCache(_ context.Context, kind, key string) (model.CacheEn
 	if json.Unmarshal(raw, &rec) != nil || rec.Key != key {
 		return model.CacheEntry{}, false, nil
 	}
+	if info, err := os.Stat(path); err == nil {
+		f.touch(path, info)
+	}
 	return rec.CacheEntry, true, nil
 }
 

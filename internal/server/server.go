@@ -28,7 +28,7 @@ type Hub interface {
 	Runs(repo string) []model.RunSummary
 	View(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error)
 	Subscribe(repo string, id int64) (<-chan model.Event, func())
-	Ingest(ref model.RunRef, samples []model.Sample)
+	Ingest(ref model.RunRef, samples []model.Sample) error
 	Touch(repo string, id int64)
 }
 
@@ -57,6 +57,7 @@ type Deps struct {
 	Settings      *SettingsHooks
 	GitHub        func(ctx context.Context) github.Status
 	Identity      func(ctx context.Context, repo string) identityView
+	Platform      *PlatformRuntime
 
 	PlatformMetrics func(w io.Writer)
 }

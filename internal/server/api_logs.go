@@ -12,6 +12,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/diag"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform/logs"
 )
 
 const (
@@ -27,6 +28,7 @@ const (
 	logSearchBudget  = 25 * time.Second
 	runCacheTTL      = 10 * time.Minute
 	logSourceCache   = "cache"
+	logSourceIndex   = "index"
 	logFacetRepo     = "repo"
 	logFacetWorkflow = "workflow"
 	logFacetJob      = "job"
@@ -147,30 +149,9 @@ func anyContains(values []string, s string) bool {
 	return slices.ContainsFunc(values, func(v string) bool { return strings.Contains(s, v) })
 }
 
-func levelOf(text string) string {
-	l := strings.ToLower(strings.TrimSpace(text))
-	switch {
-	case strings.HasPrefix(l, "##[error]"), strings.HasPrefix(l, "::error"), strings.HasPrefix(l, "error"),
-		strings.HasPrefix(l, "fatal"), strings.HasPrefix(l, "panic:"), strings.HasPrefix(l, "--- fail"),
-		strings.HasPrefix(l, "fail\t"), strings.HasPrefix(l, "fail "), strings.HasPrefix(l, "npm err!"):
-		return model.LevelError
-	case strings.HasPrefix(l, "##[warning]"), strings.HasPrefix(l, "::warning"), strings.HasPrefix(l, "warn"),
-		strings.HasPrefix(l, "npm warn"):
-		return model.LevelWarn
-	}
-	return model.LevelInfo
-}
+func levelOf(text string) string { return logs.LevelOf(text) }
 
-func lineTime(raw string, fallback time.Time) time.Time {
-	i := strings.IndexByte(raw, ' ')
-	if i < 20 || i > 34 || raw[i-1] != 'Z' {
-		return fallback
-	}
-	if t, err := time.Parse(time.RFC3339Nano, raw[:i]); err == nil {
-		return t
-	}
-	return fallback
-}
+func lineTime(raw string, fallback time.Time) time.Time { return logs.LineTime(raw, fallback) }
 
 func (s *Server) requireLinked(w http.ResponseWriter, r *http.Request) bool {
 	if s.opt.Auth == nil {
@@ -424,6 +405,13 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 	runs := s.loadRuns(lctx, refs)
 	ctx := model.WithCachedLogsOnly(lctx)
 	jobTerms := positiveValues(sc.terms, logFacetJob)
+	source := logSourceCache
+	indexed := map[logs.JobKey]bool{}
+	if svc := s.indexedLogs(); svc != nil {
+		source = logSourceIndex
+		indexed = s.indexedJobs(lctx, svc, runs)
+		s.searchIndexed(lctx, svc, sc, runs)
+	}
 	for _, run := range runs {
 		src, hasSrc := s.diagSource(run.Repo)
 		for _, job := range run.Jobs {
@@ -431,6 +419,10 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			if job.Status != model.StatusCompleted || !anyContains(jobTerms, job.Name) {
+				continue
+			}
+			if indexed[logs.JobKey{Repo: run.Repo, RunID: run.ID, Attempt: run.Attempt, JobID: job.ID}] {
+				sc.jobsFound++
 				continue
 			}
 			if !hasSrc {
@@ -456,7 +448,7 @@ func (s *Server) handleLogSearch(w http.ResponseWriter, r *http.Request) {
 		Histogram: histogramOf(sc.times, sc.errs, since, until),
 		Fields:    facetsOf(sc.facets),
 		Coverage: model.LogCoverage{
-			Source: logSourceCache, RunsScanned: len(runs), JobsSearched: sc.jobsFound,
+			Source: source, RunsScanned: len(runs), JobsSearched: sc.jobsFound,
 			JobsNotCached: sc.jobsMiss, Truncated: truncated || sc.capped,
 		},
 	})

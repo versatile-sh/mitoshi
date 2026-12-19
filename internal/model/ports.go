@@ -105,6 +105,11 @@ type Cache interface {
 	PutCache(ctx context.Context, kind, key string, e CacheEntry) error
 }
 
+// CachePruner is a Cache that can trim itself to a byte budget, dropping the least recently used entries first.
+type CachePruner interface {
+	PruneCache(ctx context.Context, maxBytes int64) (int, error)
+}
+
 // AuditEntry records who did what in server mode.
 type AuditEntry struct {
 	T      time.Time `json:"t"`
