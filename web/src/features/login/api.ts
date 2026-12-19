@@ -10,7 +10,7 @@ const loginApi = api.injectEndpoints({
     logout: b.mutation<void, void>({
       queryFn: async () => {
         try {
-          const res = await fetch('/auth/logout', {
+          const res = await fetch('auth/logout', {
             method: 'POST',
             credentials: 'same-origin',
             headers: { accept: 'application/json' },

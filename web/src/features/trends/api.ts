@@ -3,6 +3,7 @@ import { api, narrow, useRunsQuery } from '../../api/api'
 import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
 import { useVariables, type Variables } from '../../app/variables'
+import { useNow } from '../../lib/now'
 import { isStatsReport } from '../../model/guards'
 import type { RunSummary, StatsReport } from '../../model/types'
 import { scopeRuns } from '../fleet/derive'
@@ -38,17 +39,13 @@ export const useRepoRuns = (repo: string, filtered = true) => {
   const { mode } = useConfig()
   const time = useTimeRange()
   const vars = useVariables()
+  const now = useNow(60_000)
   const result = useRepoRunsQuery({ repo, ...timeQuery(time) }, { skip: !repo })
   const data = result.data
   const runs = useMemo(
     () =>
-      scopeRuns(
-        data ?? [],
-        filtered ? { ...vars, repo: [repo] } : none,
-        mode === 'demo' ? null : time,
-        Date.now(),
-      ),
-    [data, vars, repo, mode, time, filtered],
+      scopeRuns(data ?? [], filtered ? { ...vars, repo: [repo] } : none, mode === 'demo' ? null : time, now),
+    [data, vars, repo, mode, time, filtered, now],
   )
   return { ...result, runs, held: data?.length ?? 0 }
 }

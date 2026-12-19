@@ -8,6 +8,7 @@ import {
   Cell,
   ErrorState,
   Field,
+  KeyValueList,
   NoAccess,
   Note,
   SelectField,
@@ -36,7 +37,6 @@ import {
   type DataClass,
 } from './aiModel'
 import { fieldErrors } from './model'
-import { KeyValueList } from './KeyValue'
 
 const localityLook = (locality: string): { tone: 'warn' | 'ok' | 'neutral'; label: string } =>
   locality === 'private'

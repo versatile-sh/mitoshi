@@ -8,6 +8,7 @@ import { newestFirst, scopeRuns } from './derive'
 import type { FleetData } from './types'
 import { useMemo } from 'react'
 import { mapLimit } from '../../lib/mapLimit'
+import { useNow } from '../../lib/now'
 import { inOrg } from '../../lib/workspace'
 import { useActiveOrg, useAllRepos } from '../workspace/org'
 
@@ -47,11 +48,12 @@ export const useFleetRuns = () => {
   const vars = useVariables()
   const time = useTimeRange()
   const { mode } = useConfig()
+  const now = useNow(60_000)
   const result = useFleetQuery({ repos }, { skip: repos.length === 0 })
   const all = result.data?.runs
   const runs = useMemo(
-    () => scopeRuns(all ?? [], vars, mode === 'demo' ? null : time, Date.now()),
-    [all, vars, time, mode],
+    () => scopeRuns(all ?? [], vars, mode === 'demo' ? null : time, now),
+    [all, vars, time, mode, now],
   )
   return { ...result, repos, runs, all: all ?? [], unreachable: result.data?.unreachable ?? [] }
 }
