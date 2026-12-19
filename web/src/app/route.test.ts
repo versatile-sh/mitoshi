@@ -155,16 +155,30 @@ describe('run focus', () => {
 })
 
 describe('view state in the hash', () => {
-  it('reads the canvas node and the shard groups of a run', () => {
-    expect(parseRoute('#/run/o/r/9/1?tab=pipeline&node=grp%3Atest&open=a&open=b&shut=c', '')).toEqual({
+  it('reads the shard groups of a run', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=pipeline&open=a&open=b&shut=c', '')).toEqual({
       name: 'run',
       repo: 'o/r',
       id: 9,
       attempt: 1,
       tab: 'pipeline',
-      node: 'grp:test',
       open: ['a', 'b'],
       shut: ['c'],
+    })
+  })
+  it('opens the timeline for an old canvas address, ignoring the view and node it carried', () => {
+    expect(parseRoute('#/run/o/r/9/1?tab=pipeline&view=canvas&node=grp%3Atest', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      tab: 'pipeline',
+    })
+    expect(parseRoute('#/run/o/r/9/1?view=canvas', '')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
     })
   })
   it('reads the pull request filter of the prs tab only', () => {
@@ -201,7 +215,7 @@ describe('href', () => {
         open: ['a', 'b c'],
         shut: ['d'],
       },
-      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'pipeline', node: 'grp:test' },
+      { name: 'run', repo: 'o/r', id: 5, attempt: 1, tab: 'pipeline', open: ['grp:test'] },
       { name: 'repo', repo: 'o/r', tab: 'prs', state: 'closed' },
       { name: 'repo', repo: 'o/r', tab: 'prs', state: 'all' },
       { name: 'pr', repo: 'o/r', number: 3 },

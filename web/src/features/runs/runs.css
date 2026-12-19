@@ -1,6 +1,6 @@
 .runs-table {
   --dt-cols: minmax(12rem, 3fr) minmax(4.5rem, 1fr) minmax(6.5rem, 1fr) minmax(7rem, 1.3fr)
-    minmax(6.5rem, 1fr) var(--touch);
+    minmax(6.5rem, 1fr);
 }
 .col-run {
   display: flex;
@@ -49,22 +49,7 @@
   align-items: center;
   gap: var(--space-2);
 }
-.runs-table .col-act {
-  display: flex;
-  justify-content: flex-end;
-}
 @container dt (max-width: 52rem) {
-  .runs-table .col-main {
-    flex-basis: calc(100% - var(--touch) - var(--col-gap) - var(--space-1));
-    order: 0;
-  }
-  .runs-table .col-act {
-    order: 1;
-    margin-inline-start: 0;
-  }
-  .runs-table td:not(.col-main, .col-act) {
-    order: 2;
-  }
   .runs-table .run-jobs {
     grid-template-columns: auto;
   }

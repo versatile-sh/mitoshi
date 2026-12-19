@@ -26,7 +26,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/analysis` | The analysis as JSON, or `format=md` or `format=prompt` |
 | `GET /api/run/logs` | The log of a completed job, as text |
 | `GET /api/run/diagnosis` | Failures, annotations and delivery issues |
-| `GET /api/run/graph` | Jobs and `needs:` edges for the canvas |
+| `GET /api/run/graph` | Jobs and `needs:` edges of a run |
 | `GET /api/trends` | Duration points per run, oldest first |
 | `GET /api/overview` | Repository cards and a summary; `org=` keeps one organization |
 | `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization and favourites |

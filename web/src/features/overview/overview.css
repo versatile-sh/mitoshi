@@ -323,3 +323,8 @@
 .home-repo-stats .repo-rate.is-bad {
   color: var(--danger);
 }
+.col-act {
+  inline-size: var(--touch);
+  text-align: end;
+  white-space: nowrap;
+}

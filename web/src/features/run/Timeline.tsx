@@ -1,9 +1,27 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { runHref, useHash } from '../../app/route'
 import { duration } from '../../lib/format'
+import { stepLabel } from '../../model/read'
 import type { RunView } from '../../model/types'
-import { Cell, StatusIcon } from '../../ui'
-import { buildChart, tickLabel, type Chart, type JobRow } from './chart'
-import { jobDuration, lanes } from './derive'
+import { Cell, Empty, Icon, Kbd, RouteLink, StatusIcon, statusLook, Switch } from '../../ui'
+import { buildChart, orderedLanes, readout, tickLabel, type Chart, type JobRow, type Span } from './chart'
+import { groupLook, jobDuration, lanes as lanesOf, wallOf } from './derive'
+import { flipGroup, groupOpen, groupsOf, writeGroups } from './groups'
+import {
+  entriesOf,
+  readSide,
+  tabStopOf,
+  type Entry,
+  type GroupEntry,
+  type JobEntry,
+  type ReadSide,
+  type StepEntry,
+} from './timeline'
+import './timeline.css'
+
+const KINDS = ['setup', 'checkout', 'cache', 'install', 'build', 'test', 'lint', 'upload', 'other']
+
+const NO_STEPS: ReadonlySet<number> = new Set()
 
 const frac = (chart: Chart, s: number): number => Math.max(0, Math.min(1, s / chart.span))
 
@@ -15,20 +33,28 @@ const place = (chart: Chart, from: number, to: number): CSSProperties => ({
   ['--e' as string]: frac(chart, to),
 })
 
-const KINDS = ['setup', 'checkout', 'cache', 'install', 'build', 'test', 'lint', 'upload', 'other']
+const Readout = ({ chart, from, to, text }: { chart: Chart; from: number; to: number; text: string }) => {
+  const side: ReadSide = readSide(frac(chart, from), frac(chart, to))
+  return (
+    <span className={`bar-read mono is-${side}`} style={place(chart, from, to)} aria-hidden>
+      {text}
+    </span>
+  )
+}
 
-const Track = ({
+const JobTrack = ({
   row,
   chart,
   withQueue,
   drift,
+  text,
 }: {
   row: JobRow
   chart: Chart
   withQueue: boolean
   drift: number
+  text: string
 }) => {
-  const job = row.job
   if (row.kind === 'skipped') return <span className="bar-note">skipped</span>
   if (row.kind === 'cancelled') return <span className="bar-note">cancelled before it started</span>
   if (row.kind === 'idle') return <span className="bar-note">did not start</span>
@@ -43,30 +69,278 @@ const Track = ({
         {withQueue ? null : <span className="bar-note">waiting for a runner</span>}
       </>
     )
+  const job = row.job
   const dur = jobDuration(job, drift)
   const running = job.status === 'in_progress'
   const steps = (job.step_views ?? []).filter((s) => s.duration_s > 0)
   const total = steps.reduce((n, s) => n + s.duration_s, 0) || 1
-  const end = row.etaTo > row.runTo ? row.etaTo : row.runTo
-  const cls = `bar${running ? ' is-running' : ''}${job.conclusion === 'failure' || job.conclusion === 'timed_out' ? ' is-failed' : ''}${job.conclusion === 'cancelled' ? ' is-cancelled' : ''}`
+  const end = Math.max(row.runTo, row.etaTo)
+  const cls = [
+    'bar',
+    running ? 'is-running' : '',
+    job.conclusion === 'failure' || job.conclusion === 'timed_out' ? 'is-failed' : '',
+    job.conclusion === 'cancelled' ? 'is-cancelled' : '',
+    row.critical ? 'is-critical' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
   return (
     <>
       {queue}
-      <span
-        className={cls}
-        style={place(chart, row.runFrom, row.runTo)}
-        title={`${job.name}: ran ${duration(dur)}${row.queue_s > 0 ? `, waited ${duration(row.queue_s)}` : ''}`}
-      >
+      <span className={cls} style={place(chart, row.runFrom, row.runTo)}>
         {steps.map((s) => (
           <span key={s.number} className={`seg kind-${s.kind}`} style={{ flexGrow: s.duration_s / total }} />
         ))}
       </span>
       {row.etaTo > row.runTo ? <span className="bar-eta" style={place(chart, row.runTo, row.etaTo)} /> : null}
-      <span className="bar-label mono" style={place(chart, row.runFrom, end)}>
+      <span className="bar-label mono" style={place(chart, row.runFrom, end)} aria-hidden>
         {duration(dur)}
       </span>
+      <Readout chart={chart} from={row.runFrom} to={end} text={text} />
     </>
   )
+}
+
+const GroupTrack = ({ span, chart, text }: { span: Span | null; chart: Chart; text: string }) => {
+  if (!span) return <span className="bar-note">no shard started</span>
+  const end = Math.max(span.to, span.etaTo)
+  return (
+    <>
+      <span
+        className={`bar is-group${span.critical ? ' is-critical' : ''}`}
+        style={place(chart, span.from, span.to)}
+      />
+      <span className="bar-label mono" style={place(chart, span.from, end)} aria-hidden>
+        {duration(span.to - span.from)}
+      </span>
+      <Readout chart={chart} from={span.from} to={end} text={text} />
+    </>
+  )
+}
+
+type RowsProps = {
+  view: RunView
+  chart: Chart
+  withQueue: boolean
+  drift: number
+  wall: number
+  selected: number | null
+  tabStop: string | null
+  onSelect: (id: number) => void
+  onSteps: (id: number) => void
+  onGroup: (entry: GroupEntry) => void
+  onRow: (key: string) => void
+}
+
+const Queue = ({ s, skipped }: { s: number; skipped?: boolean }) => (
+  <span className="tl-queue mono" title={s > 0 ? `Waited ${duration(s)} for a runner` : undefined}>
+    {s > 0 && !skipped ? duration(s) : '–'}
+  </span>
+)
+
+const GroupRow = ({
+  entry,
+  p,
+}: {
+  entry: GroupEntry
+  p: Pick<RowsProps, 'chart' | 'withQueue' | 'tabStop' | 'onGroup' | 'onRow'>
+}) => {
+  const { lane, open, span } = entry
+  const look = groupLook(lane.jobs)
+  const text = `${lane.jobs.length} shards · slowest ${duration(entry.slowest_s)}${lane.ratio !== undefined ? ` · ${lane.ratio.toFixed(2)}× the mean` : ''}`
+  return (
+    <div className={`tl-row is-group${entry.laneStart ? ' is-lane-start' : ''}`}>
+      <button
+        type="button"
+        className="tl-expand tl-toggle row-link"
+        data-tl-focus
+        data-tl-key={entry.key}
+        data-tl-open={open}
+        tabIndex={p.tabStop === entry.key ? 0 : -1}
+        aria-expanded={open}
+        aria-label={`${lane.label}, ${lane.jobs.length} shards. ${text}`}
+        onClick={() => p.onGroup(entry)}
+        onFocus={() => p.onRow(entry.key)}
+      >
+        <Icon name="chevron" size={14} className={`tl-chevron${open ? '' : ' is-closed'}`} />
+      </button>
+      <span className="tl-pick is-static">
+        <StatusIcon status={look.status} conclusion={look.conclusion} size={14} />
+        <span className="tl-label" title={lane.label}>
+          {lane.label}
+        </span>
+        <span className="tl-count mono">{lane.jobs.length}</span>
+        {lane.ratio !== undefined && !lane.balanced ? (
+          <span className="ratio is-bad" title="The slowest shard takes more than 1.25 times the average">
+            {lane.ratio.toFixed(2)}×
+          </span>
+        ) : null}
+      </span>
+      {p.withQueue ? null : <Queue s={entry.queue_s} />}
+      <span className="bar-track">
+        <GroupTrack span={span} chart={p.chart} text={text} />
+      </span>
+    </div>
+  )
+}
+
+const JobRowView = ({ entry, p }: { entry: JobEntry; p: RowsProps }) => {
+  const { job, row } = entry
+  const picked = job.id === p.selected
+  const key = entry.key
+  const look = statusLook(job.status, job.conclusion)
+  const text = readout(row, p.drift, p.wall)
+  const label = entry.nested ? `shard ${job.index ?? ''}`.trim() : job.name
+  const cls = [
+    'tl-row',
+    picked ? 'is-selected' : '',
+    row.kind === 'ran' ? '' : 'is-idle',
+    entry.nested ? 'is-nested' : '',
+    row.critical ? 'is-critical' : '',
+    entry.laneStart ? 'is-lane-start' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return (
+    <div className={cls}>
+      {entry.expandable ? (
+        <button
+          type="button"
+          className="tl-expand"
+          tabIndex={-1}
+          aria-expanded={entry.expanded}
+          aria-label={`Steps of ${job.name}`}
+          onClick={() => p.onSteps(job.id)}
+        >
+          <Icon name="chevron" size={14} className={`tl-chevron${entry.expanded ? '' : ' is-closed'}`} />
+        </button>
+      ) : (
+        <span className="tl-expand is-none" aria-hidden />
+      )}
+      <button
+        type="button"
+        className="tl-pick row-link"
+        data-tl-focus
+        data-tl-key={key}
+        data-tl-open={entry.expandable ? entry.expanded : undefined}
+        tabIndex={p.tabStop === key ? 0 : -1}
+        aria-pressed={picked}
+        aria-controls={picked ? 'job-detail' : undefined}
+        aria-label={`${job.name}: ${look.label}. ${text}${row.critical ? '. On the critical path' : ''}`}
+        title={job.name}
+        onClick={() => p.onSelect(job.id)}
+        onFocus={() => p.onRow(key)}
+      >
+        <StatusIcon status={job.status} conclusion={job.conclusion} size={14} />
+        <span className="tl-label">{label}</span>
+        {row.critical ? <span className="crit" title="On the critical path" aria-hidden /> : null}
+      </button>
+      {p.withQueue ? null : <Queue s={row.queue_s} skipped={row.kind === 'skipped'} />}
+      <span className="bar-track">
+        <JobTrack row={row} chart={p.chart} withQueue={p.withQueue} drift={p.drift} text={text} />
+      </span>
+    </div>
+  )
+}
+
+const StepRow = ({ entry, p }: { entry: StepEntry; p: RowsProps }) => {
+  const { job, bar } = entry
+  const run = { repo: p.view.run.repo, id: p.view.run.id, attempt: p.view.run.attempt }
+  const label = stepLabel(bar.name)
+  const dur = bar.to - bar.from
+  return (
+    <div className="tl-row is-step">
+      <span className="tl-expand is-none" aria-hidden />
+      <RouteLink
+        className="tl-pick row-link"
+        to={runHref(run, { tab: 'jobs', job: job.id, step: bar.number, pane: 'logs' })}
+        data-tl-focus
+        data-tl-key={entry.key}
+        tabIndex={p.tabStop === entry.key ? 0 : -1}
+        aria-label={`Step ${bar.number}, ${label.full}: ${duration(dur)}. Open its log`}
+        title={label.full}
+        onFocus={() => p.onRow(entry.key)}
+      >
+        <i className={`kind-dot kind-${bar.kind}`} aria-hidden />
+        <span className="tl-label">{label.text}</span>
+      </RouteLink>
+      {p.withQueue ? null : <span className="tl-queue" />}
+      <span className="bar-track">
+        <span
+          className={`bar is-step${bar.conclusion === 'failure' ? ' is-failed' : ''}`}
+          style={{ ...place(p.chart, bar.from, bar.to), ['--k' as string]: `var(--kind-${bar.kind})` }}
+        />
+        <span className="bar-label mono" style={place(p.chart, bar.from, bar.to)} aria-hidden>
+          {duration(dur)}
+        </span>
+      </span>
+    </div>
+  )
+}
+
+const Row = ({ entry, p }: { entry: Entry; p: RowsProps }) => {
+  if (entry.type === 'group') return <GroupRow entry={entry} p={p} />
+  if (entry.type === 'job') return <JobRowView entry={entry} p={p} />
+  return <StepRow entry={entry} p={p} />
+}
+
+const Legend = ({ critical }: { critical: boolean }) => (
+  <>
+    <ul className="legend" aria-label="Bar colours">
+      {KINDS.map((k) => (
+        <li key={k}>
+          <i className={`swatch kind-${k}`} />
+          {k}
+        </li>
+      ))}
+      <li>
+        <i className="swatch swatch-queue" />
+        queued
+      </li>
+      <li>
+        <i className="swatch swatch-eta" />
+        estimated remaining
+      </li>
+      {critical ? (
+        <li>
+          <i className="swatch swatch-crit" />
+          critical path
+        </li>
+      ) : null}
+    </ul>
+    <p className="tl-keys">
+      <Kbd>↑</Kbd>
+      <Kbd>↓</Kbd> move · <Kbd>→</Kbd> steps · <Kbd>Enter</Kbd> details · <Kbd>Esc</Kbd> close
+    </p>
+  </>
+)
+
+const move = (items: HTMLElement[], from: number, key: string): HTMLElement | undefined => {
+  if (key === 'ArrowDown') return items[Math.min(items.length - 1, from + 1)]
+  if (key === 'ArrowUp') return items[Math.max(0, from - 1)]
+  if (key === 'Home') return items[0]
+  if (key === 'End') return items[items.length - 1]
+  return undefined
+}
+
+const onKeys = (e: KeyboardEvent<HTMLDivElement>) => {
+  const target = e.target
+  if (!(target instanceof HTMLElement) || !target.matches('[data-tl-focus]')) return
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+  const open = target.dataset['tlOpen']
+  if ((e.key === 'ArrowRight' && open === 'false') || (e.key === 'ArrowLeft' && open === 'true')) {
+    e.preventDefault()
+    const toggle = target.matches('.tl-toggle')
+      ? target
+      : target.closest('.tl-row')?.querySelector<HTMLElement>('.tl-expand')
+    toggle?.click()
+    return
+  }
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-tl-focus]')]
+  const next = move(items, items.indexOf(target), e.key)
+  if (!next) return
+  e.preventDefault()
+  next.focus()
 }
 
 export type TimelineProps = {
@@ -75,30 +349,38 @@ export type TimelineProps = {
   selected: number | null
   onSelect: (id: number) => void
   withQueue: boolean
-  actions?: ReactNode
+  onQueue: (on: boolean) => void
 }
 
-export const Timeline = ({ view, drift, selected, onSelect, withQueue, actions }: TimelineProps) => {
+/** The jobs of a run on one time axis: matrix groups fold, a job opens its steps, a row opens the job detail, and the arrow keys move between rows. */
+export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }: TimelineProps) => {
+  const groups = groupsOf(useHash())
+  const [steps, setSteps] = useState<ReadonlySet<number>>(NO_STEPS)
+  const [remembered, setRemembered] = useState<string | null>(null)
   const chart = buildChart(view, drift, withQueue)
-  const ls = lanes(view)
+  const entries = entriesOf(chart, orderedLanes(chart, lanesOf(view)), { groups, selected, steps })
+  const tabStop = tabStopOf(entries, remembered, selected)
   const count = (view.jobs ?? []).length
-  const grid = (
-    <div className="tl-grid" aria-hidden>
-      {chart.ticks.map((t) => (
-        <span key={t} className="tl-line" style={at(frac(chart, t))} />
-      ))}
-      {chart.now !== null ? <span className="tl-now" style={at(frac(chart, chart.now))} /> : null}
-    </div>
-  )
+  const wall = wallOf(view, drift)
+  const live = chart.now !== null
+
+  const flipSteps = (id: number) =>
+    setSteps((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  const flip = (entry: GroupEntry) =>
+    writeGroups(flipGroup(groups, entry.lane.key, groupOpen(groups, entry.lane, selected)))
+
   return (
     <Cell
       id="timeline"
       title="Timeline"
       span="full"
-      scroll
-      actions={actions}
+      actions={<Switch label="Include queue" checked={withQueue} onChange={onQueue} />}
       meta={`${count} ${count === 1 ? 'job' : 'jobs'} · ${duration(chart.span)} ${withQueue ? 'from the first queued job' : 'from the first start'}`}
-      info="When each job ran, on one time axis. The bar is the job, coloured by what its steps did. Queue time is the number to the left of the bar, or drawn as hatching when Include queue is on. Click a job to open its steps."
+      info="When each job ran, on one time axis. The bar is the job, coloured by what its steps did, and the ringed bars are the critical path: they set when the run ends. Queue time is the number left of the bar, or a lighter lead segment when Include queue is on. Open a job's steps with its arrow, a matrix group with its row, and click a bar for the job detail."
       menu={{
         data: [...chart.rows.values()].map((r) => ({
           job: r.job.name,
@@ -109,84 +391,56 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, actions }
         })),
       }}
     >
-      <div className={`timeline${withQueue ? '' : ' has-queue'}`}>
-        <div className="tl-axis" aria-hidden>
-          <span />
-          {withQueue ? null : <span className="tl-queue-head">Queue</span>}
-          <div className="tl-ticks">
-            {chart.ticks.map((t) => (
-              <span key={t} style={at(frac(chart, t))}>
-                {tickLabel(t)}
-              </span>
-            ))}
+      {count === 0 ? (
+        <div className="tl-empty">
+          <Empty title="No jobs yet">GitHub reports the jobs of a run a moment after it starts.</Empty>
+        </div>
+      ) : (
+        <div className="tl-frame">
+          <div
+            className={`timeline${withQueue ? '' : ' has-qcol'}${chart.critical ? ' has-critical' : ''}${live ? ' is-live' : ''}`}
+          >
+            <div className="tl-axis" aria-hidden>
+              {withQueue ? null : <span className="tl-queue-head">Queue</span>}
+              <div className="tl-ticks">
+                {chart.ticks.map((t, i) => (
+                  <span key={t} className={i % 2 === 1 ? 'is-minor' : undefined} style={at(frac(chart, t))}>
+                    {tickLabel(t)}
+                  </span>
+                ))}
+              </div>
+            </div>
+            <div className="tl-body" role="group" aria-label="Jobs on a shared time axis" onKeyDown={onKeys}>
+              <div className="tl-grid" aria-hidden>
+                {chart.ticks.map((t) => (
+                  <span key={t} className="tl-line" style={at(frac(chart, t))} />
+                ))}
+                {chart.now !== null ? <span className="tl-now" style={at(frac(chart, chart.now))} /> : null}
+              </div>
+              {entries.map((entry) => (
+                <Row
+                  key={entry.key}
+                  entry={entry}
+                  p={{
+                    view,
+                    chart,
+                    withQueue,
+                    drift,
+                    wall,
+                    selected,
+                    tabStop,
+                    onSelect,
+                    onSteps: flipSteps,
+                    onGroup: flip,
+                    onRow: setRemembered,
+                  }}
+                />
+              ))}
+            </div>
+            <Legend critical={chart.critical} />
           </div>
         </div>
-        <div className="tl-body">
-          {grid}
-          {ls.map((lane) => (
-            <div key={lane.key} className="tl-lane" role="group" aria-label={lane.label}>
-              {lane.jobs.length > 1 ? (
-                <p className="tl-group">
-                  <span className="tl-group-name">{lane.label}</span>
-                  {lane.ratio !== undefined ? (
-                    <span className={lane.balanced ? 'ratio is-ok' : 'ratio is-bad'}>
-                      {lane.ratio.toFixed(2)}×
-                    </span>
-                  ) : null}
-                </p>
-              ) : null}
-              {lane.jobs.map((j) => {
-                const row = chart.rows.get(j.id)
-                if (!row) return null
-                return (
-                  <button
-                    key={j.id}
-                    type="button"
-                    className={`tl-row${j.id === selected ? ' is-selected' : ''}${row.kind === 'ran' ? '' : ' is-idle'}`}
-                    onClick={() => onSelect(j.id)}
-                    aria-pressed={j.id === selected}
-                  >
-                    <span className="tl-name">
-                      <StatusIcon status={j.status} conclusion={j.conclusion} size={14} />
-                      <span className="tl-label">
-                        {lane.jobs.length > 1 ? `shard ${j.index ?? ''}`.trim() : j.name}
-                      </span>
-                      {j.critical ? <span className="crit" title="On the critical path" /> : null}
-                    </span>
-                    {withQueue ? null : (
-                      <span
-                        className="tl-queue mono"
-                        title={row.queue_s > 0 ? `Waited ${duration(row.queue_s)} for a runner` : undefined}
-                      >
-                        {row.queue_s > 0 && row.kind !== 'skipped' ? duration(row.queue_s) : '–'}
-                      </span>
-                    )}
-                    <span className="bar-track">
-                      <Track row={row} chart={chart} withQueue={withQueue} drift={drift} />
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          ))}
-        </div>
-        <ul className="legend" aria-label="Bar colours">
-          {KINDS.map((k) => (
-            <li key={k}>
-              <i className={`swatch kind-${k}`} />
-              {k}
-            </li>
-          ))}
-          <li>
-            <i className="swatch swatch-queue" />
-            queued
-          </li>
-          <li>
-            <i className="swatch swatch-eta" />
-            estimated remaining
-          </li>
-        </ul>
-      </div>
+      )}
     </Cell>
   )
 }

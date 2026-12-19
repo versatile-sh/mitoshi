@@ -29,6 +29,11 @@ const build = (r: RunId, p: Parts): RunRoute => ({
   ...(p.pane === 'logs' ? { pane: 'logs' as const } : {}),
 })
 
+const groupsOf = (r: RunRoute): Pick<RunRoute, 'open' | 'shut'> => ({
+  ...(r.open ? { open: r.open } : {}),
+  ...(r.shut ? { shut: r.shut } : {}),
+})
+
 /** Switches the tab and keeps the selected job; a log position or pane belongs to one tab and is dropped. Opening the Jobs tab pins the job on screen so a live run cannot swap it. */
 export const withTab = (r: RunRoute, tab: RunTab, onScreen?: number): RunRoute =>
   build(r, { tab, job: r.job ?? (tab === 'jobs' ? onScreen : undefined) })
@@ -36,6 +41,12 @@ export const withTab = (r: RunRoute, tab: RunTab, onScreen?: number): RunRoute =
 /** Opens a job on the Jobs tab, on its steps unless the caller keeps the pane the reader was on. */
 export const withJob = (r: RunRoute, job: number, pane?: JobPane): RunRoute =>
   build(r, { tab: 'jobs', job, pane })
+
+/** Picks a job on the Pipeline tab, or clears the pick with no job; the matrix groups the reader opened or shut stay as they were. */
+export const withPipelineJob = (r: RunRoute, job: number | undefined): RunRoute => ({
+  ...build(r, { tab: 'pipeline', job }),
+  ...groupsOf(r),
+})
 
 /** Flips the Steps or Logs pane of the selected job; the job becomes explicit in the URL. */
 export const withPane = (r: RunRoute, job: number, pane: JobPane): RunRoute =>
