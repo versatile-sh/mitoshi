@@ -19,7 +19,15 @@ export { ListOption, type ListOptionProps } from './ListOption'
 export { Menu, MenuItem, type MenuItemProps, type MenuProps } from './Menu'
 export { useFirstLoad } from './useFirstLoad'
 export { Switch } from './Switch'
-export { Table, Th, type TableProps, type ThProps } from './Table'
+export {
+  SortButton,
+  Table,
+  Th,
+  type SortButtonProps,
+  type SortDir,
+  type TableProps,
+  type ThProps,
+} from './Table'
 export { Toolbar } from './Toolbar'
 export { Chip, ChipList, type ChipProps, type ChipListProps } from './Chip'
 export {

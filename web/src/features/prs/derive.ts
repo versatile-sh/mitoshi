@@ -2,7 +2,15 @@ import type { Tone } from '../../ui'
 import { bytes, duration, pct, usd } from '../../lib/format'
 import { isFailedItem } from '../../model/conclusion'
 import type { Conclusion, Severity, RunSummary, Status } from '../../model/types'
-import type { Check, CheckRollup, PrDetail, PrFinding, PrState, PrSummary } from './types'
+import {
+  OPEN_PRS_LIMIT,
+  type Check,
+  type CheckRollup,
+  type PrDetail,
+  type PrFinding,
+  type PrState,
+  type PrSummary,
+} from './types'
 
 export type PrView = 'open' | 'closed' | 'all'
 
@@ -25,6 +33,45 @@ export const mergeOpenPrs = (lists: PrSummary[][]): PrSummary[] =>
     .flat()
     .filter((p) => matchesView(p.state, 'open'))
     .toSorted((a, b) => byRecent(a, b) || a.repo.localeCompare(b.repo) || b.number - a.number)
+
+export type PrSortKey = 'updated' | 'repo' | 'title' | 'number' | 'author'
+export type PrSort = { key: PrSortKey; dir: 'asc' | 'desc' }
+
+export const DEFAULT_PR_SORT: PrSort = { key: 'updated', dir: 'desc' }
+
+const compareBy = (key: PrSortKey, a: PrSummary, b: PrSummary): number => {
+  switch (key) {
+    case 'updated':
+      return stamp(a.updated_at) - stamp(b.updated_at)
+    case 'repo':
+      return a.repo.localeCompare(b.repo)
+    case 'title':
+      return a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })
+    case 'author':
+      return a.author.localeCompare(b.author, undefined, { sensitivity: 'base' })
+    case 'number':
+      return a.number - b.number
+    default:
+      return 0
+  }
+}
+
+/** The pull requests ordered by one column; ties fall back to repository then number so the order is stable. */
+export const sortPrs = (prs: PrSummary[], sort: PrSort): PrSummary[] => {
+  const sign = sort.dir === 'asc' ? 1 : -1
+  return prs.toSorted(
+    (a, b) => sign * compareBy(sort.key, a, b) || a.repo.localeCompare(b.repo) || b.number - a.number,
+  )
+}
+
+/** The sort after a header press: the active column flips direction, another starts at its natural direction. */
+export const toggleSort = (sort: PrSort, key: PrSortKey): PrSort => {
+  if (sort.key === key) return { key, dir: sort.dir === 'asc' ? 'desc' : 'asc' }
+  return { key, dir: key === 'updated' || key === 'number' ? 'desc' : 'asc' }
+}
+
+/** True when a repository returned a full page of open pull requests, so older ones may be missing. */
+export const isTruncatedOpen = (count: number): boolean => count >= OPEN_PRS_LIMIT
 
 /** The pull requests whose title, repository or author contains every word of the query. */
 export const searchPrs = (prs: PrSummary[], query: string): PrSummary[] => {

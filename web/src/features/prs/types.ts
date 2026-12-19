@@ -1,5 +1,8 @@
 import type { Conclusion, Finding, RunSummary, Status } from '../../model/types'
 
+/** Most pull requests the server returns for one repository in one call. */
+export const OPEN_PRS_LIMIT = 100
+
 export type PrState = 'open' | 'closed' | 'merged'
 export type RollupState = 'success' | 'failure' | 'running' | 'pending' | 'neutral'
 

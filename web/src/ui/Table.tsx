@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Icon } from './Icon'
 import { Tip } from './Tip'
 
 export type TableProps = {
@@ -45,14 +46,49 @@ export const Table = ({
   )
 }
 
-export type ThProps = { tip?: ReactNode; num?: boolean; className?: string; children: ReactNode }
+export type SortDir = 'asc' | 'desc'
 
-/** A column header: `num` right-aligns a numeric column, `tip` explains the column in a tooltip. */
-export const Th = ({ tip, num = false, className, children }: ThProps) => {
+export type SortButtonProps = { dir: SortDir | null; onClick: () => void; children: ReactNode }
+
+/** A header label that sorts its column when pressed; the arrow box is always reserved so the header never shifts. */
+export const SortButton = ({ dir, onClick, children }: SortButtonProps) => (
+  <button type="button" className={dir ? 'dt-sort is-active' : 'dt-sort'} onClick={onClick}>
+    {children}
+    <span className="dt-sort-icon" aria-hidden="true">
+      {dir ? <Icon name={dir === 'asc' ? 'arrow-up' : 'arrow-down'} size={12} /> : null}
+    </span>
+  </button>
+)
+
+export type ThProps = {
+  tip?: ReactNode
+  num?: boolean
+  className?: string
+  sorted?: SortDir | null
+  onSort?: () => void
+  children: ReactNode
+}
+
+type AriaSort = 'none' | 'ascending' | 'descending'
+
+const ariaSort = (sorted: SortDir | null | undefined): { 'aria-sort'?: AriaSort } => {
+  if (sorted === undefined) return {}
+  return { 'aria-sort': sorted === null ? 'none' : sorted === 'asc' ? 'ascending' : 'descending' }
+}
+
+/** A column header: `num` right-aligns a numeric column, `tip` explains it in a tooltip, `onSort` makes the label a sort button and `sorted` sets aria-sort. */
+export const Th = ({ tip, num = false, className, sorted, onSort, children }: ThProps) => {
   const cls = [num ? 'col-num' : '', className ?? ''].filter(Boolean).join(' ')
+  const label = onSort ? (
+    <SortButton dir={sorted ?? null} onClick={onSort}>
+      {children}
+    </SortButton>
+  ) : (
+    children
+  )
   return (
-    <th scope="col" {...(cls ? { className: cls } : {})}>
-      {tip ? <Tip tip={tip}>{children}</Tip> : children}
+    <th scope="col" {...(cls ? { className: cls } : {})} {...ariaSort(sorted)}>
+      {tip ? <Tip tip={tip}>{label}</Tip> : label}
     </th>
   )
 }
