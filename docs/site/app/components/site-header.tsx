@@ -1,8 +1,7 @@
-import { useState, type ComponentProps } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 import { useLocation } from 'react-router';
 import { Menu, Search, X } from 'lucide-react';
 import { useSearchContext } from 'fumadocs-ui/contexts/search';
-import { SidebarTrigger } from 'fumadocs-ui/layouts/notebook/slots/sidebar';
 import { Link } from '@/components/site-link';
 import { GitHubMark, Logo } from '@/components/logo';
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -33,14 +32,14 @@ function NavLinks({ onPick }: { onPick?: () => void }) {
 }
 
 /** The one header of the site: the same element on the landing page and every docs page, so nothing moves between them. */
-export function SiteHeader({ docs = false, ...props }: ComponentProps<'header'> & { docs?: boolean }) {
+export function SiteHeader({ docs = false, leading, ...props }: ComponentProps<'header'> & { docs?: boolean; leading?: ReactNode }) {
   const { setOpenSearch } = useSearchContext();
   const [menu, setMenu] = useState(false);
   return (
     <header {...props} className="site-header" data-docs={docs || undefined}>
       <div className="site-header-inner">
         <div className="site-brand">
-          {docs ? <SidebarTrigger className="icon-button site-sidebar-trigger" aria-label="Open the docs menu" /> : null}
+          {leading}
           <Link to="/" aria-label="Mitoshi, home">
             <Logo />
           </Link>
@@ -66,9 +65,4 @@ export function SiteHeader({ docs = false, ...props }: ComponentProps<'header'> 
       </div>
     </header>
   );
-}
-
-/** The header slot of the docs layout. */
-export function DocsHeader(props: ComponentProps<'header'>) {
-  return <SiteHeader {...props} docs />;
 }
