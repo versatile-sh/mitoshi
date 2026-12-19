@@ -1,10 +1,15 @@
 .screen {
   container-type: inline-size;
+  min-width: 0;
   border: var(--hairline) solid var(--line-strong);
   border-radius: var(--radius-panel);
-  background: var(--paper);
+  background: var(--raised);
   overflow: hidden;
+  overflow-wrap: anywhere;
   text-align: left;
+}
+.screen :where(div, ul, ol, li, dl, dd, p, section, figure) {
+  min-width: 0;
 }
 .screen-bar {
   display: flex;
@@ -12,7 +17,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4);
-  background: var(--wash);
+  background: var(--sunken);
   border-bottom: var(--hairline) solid var(--line);
 }
 .screen-title {
@@ -39,8 +44,10 @@
 
 .btn-secondary[aria-pressed='true'],
 .btn-quiet[aria-pressed='true'] {
-  border-color: var(--ink);
-  background: var(--wash-strong);
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--raised);
+  box-shadow: var(--ring-accent);
 }
 
 .state {
@@ -63,13 +70,28 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.state .ring {
+.state .state-ring {
   fill: none;
   stroke: var(--ink);
   stroke-width: 1.5;
 }
 .state .dashed {
   stroke-dasharray: 2 2.5;
+}
+.state-passed .fill {
+  fill: var(--ok);
+}
+.state-running .fill {
+  fill: var(--accent);
+}
+.state-running .state-ring {
+  stroke: var(--accent);
+}
+.state-failed .fill {
+  fill: var(--danger);
+}
+.state-queued .state-ring {
+  stroke: var(--muted);
 }
 .state-running svg {
   animation: spin var(--duration-spin) linear infinite;
@@ -99,6 +121,9 @@
 .check + .check {
   border-top: var(--hairline) solid var(--line);
 }
+.check[data-state='running'] {
+  background: var(--accent-soft);
+}
 .check-name {
   font-weight: 600;
   font-size: var(--text-label);
@@ -115,18 +140,18 @@
   width: 100%;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   text-align: left;
-  background: var(--wash);
+  background: transparent;
   border: 0;
   cursor: pointer;
 }
 .check-button:hover {
-  background: var(--wash-strong);
+  background: var(--wash);
 }
 .check-action {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--ink);
+  color: var(--accent);
   font-weight: 600;
   min-width: var(--col-action);
   justify-content: flex-end;
@@ -237,23 +262,23 @@
   }
 }
 .lane-bar-done {
-  background: var(--hatch-dense);
-  box-shadow: var(--ring);
+  background: var(--hatch-ok), var(--ok-soft);
+  box-shadow: var(--ring-ok);
 }
 .lane-bar-running {
-  background: var(--ink);
+  background: var(--accent);
 }
 .lane-bar-expected {
   left: calc(var(--from) * 100%);
   background: transparent;
-  border: var(--hairline) dashed var(--ink);
+  border: var(--hairline) dashed var(--accent);
 }
 .lane-now {
   position: absolute;
   inset-block: calc(var(--space-1) * -1);
   left: calc(var(--at) * 100%);
   width: var(--rule);
-  background: var(--ink);
+  background: var(--accent);
 }
 .lane-axis {
   display: flex;
@@ -311,8 +336,8 @@
   background: var(--wash);
 }
 .step[aria-pressed='true'] {
-  border-color: var(--ink);
-  background: var(--wash);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .step .state {
   grid-area: icon;
@@ -350,11 +375,11 @@
   height: 100%;
   min-width: var(--rule);
   width: calc(var(--w) * 100%);
-  background: var(--ink);
+  background: var(--ok);
 }
 .step-fill-running {
-  background: var(--hatch-dense);
-  box-shadow: var(--ring);
+  background: var(--hatch-accent), var(--accent-soft);
+  box-shadow: var(--ring-accent);
 }
 .step-detail {
   margin-top: var(--space-3);
@@ -392,15 +417,17 @@
   border-radius: var(--radius-bar);
 }
 .key-hatch {
-  background: var(--hatch-dense);
+  background: var(--hatch-ok), var(--ok-soft);
+  border-color: var(--ok);
 }
 .key-solid {
-  background: var(--ink);
+  background: var(--danger);
+  border-color: var(--danger);
 }
 .key-path {
   height: var(--rule-bold);
   border: 0;
-  background: var(--ink);
+  background: var(--accent);
 }
 .canvas-scroll {
   overflow-x: auto;
@@ -439,17 +466,17 @@
   font: 400 var(--text-svg-sm) var(--font-mono);
 }
 .cv-hatch {
-  stroke: var(--ink);
+  stroke: var(--ok);
   stroke-width: 1;
 }
 .cv-bar-hatch {
   fill: url(#canvas-hatch);
-  stroke: var(--ink);
+  stroke: var(--ok);
   stroke-width: 1;
   rx: 2;
 }
 .cv-bar-solid {
-  fill: var(--ink);
+  fill: var(--danger);
   rx: 2;
 }
 .cv-edges path {
@@ -457,9 +484,12 @@
   stroke: var(--line-strong);
   stroke-width: 1.5;
 }
-.cv-arrow,
-.cv-arrow-bold {
+.cv-arrow {
   fill: var(--ink);
+  fill: context-stroke;
+}
+.cv-arrow-bold {
+  fill: var(--accent);
   fill: context-stroke;
 }
 .cv-dim {
@@ -480,13 +510,13 @@
 }
 .cv-path path {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--accent);
   stroke-width: 3;
   stroke-linejoin: round;
 }
 .cv-path-box {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--accent);
   stroke-width: 3;
   rx: 3;
 }
@@ -529,7 +559,7 @@
   inset-block: 0;
   left: calc(var(--at) * 1%);
   width: var(--rule);
-  background: var(--ink);
+  background: var(--accent);
 }
 .chart-plot .area {
   position: absolute;
@@ -538,7 +568,7 @@
   opacity: 0.45;
 }
 .chart-plot .area-soft {
-  background: var(--wash-strong);
+  background: color-mix(in srgb, var(--chart-mem) 16%, transparent);
   opacity: 1;
 }
 .chart-plot svg {
@@ -549,11 +579,12 @@
 }
 .chart-plot .line {
   fill: none;
-  stroke: var(--ink);
+  stroke: var(--chart-cpu);
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
 .chart-plot .line-bold {
+  stroke: var(--chart-mem);
   stroke-width: 2.25;
 }
 .chart-bars {
@@ -564,7 +595,7 @@
 .chart-bars .bar {
   flex: 1;
   min-width: var(--hairline);
-  background: var(--ink);
+  background: var(--chart-io);
 }
 .scrub {
   display: grid;
@@ -575,7 +606,7 @@
 .scrub input {
   width: 100%;
   height: var(--control);
-  accent-color: var(--ink);
+  accent-color: var(--accent);
   cursor: pointer;
 }
 .procs {
@@ -596,6 +627,9 @@
 .procs td {
   font-family: var(--font-mono);
   font-size: var(--text-meta);
+}
+.procs :is(th, td) {
+  overflow-wrap: anywhere;
 }
 .procs tbody th {
   padding: 0;
@@ -649,6 +683,7 @@
 .chip {
   display: inline-block;
   padding: 0 var(--space-2);
+  background: var(--neutral-soft);
   border: var(--hairline) solid var(--ink);
   border-radius: var(--radius-chip);
   font: 600 var(--text-micro) / 1.7 var(--font-mono);
@@ -739,7 +774,8 @@
   user-select: none;
 }
 .log-mark {
-  background: var(--wash-strong);
+  background: var(--danger-soft);
+  box-shadow: var(--ring-danger);
   font-weight: 700;
 }
 .earlier {
@@ -828,6 +864,9 @@
   color: var(--muted);
   letter-spacing: 0;
 }
+.finding-nums > div:last-child dd {
+  color: var(--accent);
+}
 .finding-lanes {
   list-style: none;
   display: grid;
@@ -848,7 +887,7 @@
   transition: transform var(--duration-slow) var(--ease-settle);
 }
 .finding-bar[data-slow] {
-  background: var(--ink);
+  background: var(--warn);
 }
 .disclosure {
   display: inline-flex;
@@ -859,6 +898,7 @@
   padding: 0;
   background: transparent;
   border: 0;
+  color: var(--accent);
   font: 600 var(--text-label) / 1 var(--font-sans);
   cursor: pointer;
   text-decoration: underline;
@@ -931,8 +971,29 @@
 
 .inline-code {
   padding: var(--inset-xs) var(--space-2);
-  background: var(--wash);
+  background: var(--neutral-soft);
   border-radius: var(--radius-bar);
   font-size: var(--text-code);
   overflow-wrap: anywhere;
+}
+
+@container (max-width: 28rem) {
+  .lane,
+  .finding-lanes li {
+    grid-template-columns: var(--lane-label) minmax(0, 1fr);
+  }
+  .lane-state {
+    grid-column: 2;
+    text-align: left;
+  }
+  .lane-axis {
+    margin-inline-end: 0;
+  }
+  .finding-nums {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .finding-nums > div {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+  }
 }
