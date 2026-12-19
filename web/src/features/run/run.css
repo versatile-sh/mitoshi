@@ -1,7 +1,7 @@
 .page.run-page {
   --run-tl-rows: 11;
-  --run-tl-max: calc(var(--control-height) * (var(--run-tl-rows) + 1));
-  --run-steps-max: calc(var(--control-height) * 11);
+  --run-tl-max: max(calc(var(--control-height) * (var(--run-tl-rows) + 1)), calc(100dvh - 26rem));
+  --run-steps-max: max(calc(var(--control-height) * 11), calc(100dvh - 30rem));
   --run-sev-col: 4.5rem;
   --run-save-col: 7.5rem;
   container: page run / inline-size;
@@ -46,6 +46,12 @@
 }
 .run-page .log-toolbar {
   inset-block-start: 0;
+}
+@container run (min-width: 72rem) {
+  .pane-jobs:has(> :nth-child(2)) {
+    grid-template-columns: minmax(22rem, 2fr) minmax(0, 3fr);
+    align-items: stretch;
+  }
 }
 @container run (max-width: 64rem) {
   .pane-failures {

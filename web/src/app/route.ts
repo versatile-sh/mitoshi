@@ -7,7 +7,7 @@ export type LogFocus = { job?: number; step?: number; line?: number }
 export const runTabs = ['summary', 'pipeline', 'jobs', 'insights', 'failures', 'shards'] as const
 export type RunTab = (typeof runTabs)[number]
 
-export const jobPanes = ['steps', 'logs'] as const
+export const jobPanes = ['steps', 'logs', 'tests'] as const
 export type JobPane = (typeof jobPanes)[number]
 
 /** Pipeline selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
