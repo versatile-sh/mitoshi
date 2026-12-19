@@ -76,11 +76,7 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
                 <span className="dt-name rp-name">
                   <RepoMark repo={card.repo} size="sm" />
                   <HealthDot health={card.health} />
-                  <RouteLink
-                    className="rp-repo"
-                    to={href({ name: 'repo', repo: card.repo, tab })}
-                    title={card.repo}
-                  >
+                  <RouteLink className="rp-repo row-link" to={href({ name: 'repo', repo: card.repo, tab })}>
                     <RepoName repo={card.repo} />
                   </RouteLink>
                   {card.repo === remembered ? <Badge tone="neutral">Last opened</Badge> : null}

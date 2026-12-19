@@ -39,7 +39,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.rp-repo:hover {
+.rp-repo:hover,
+tr:hover > td > .rp-name > .rp-repo {
   color: var(--accent);
 }
 .rp-runs {
