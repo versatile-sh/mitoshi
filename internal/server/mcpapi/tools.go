@@ -260,3 +260,19 @@ func (b *mcpBackend) FlakyTests(_ context.Context, repo, since, until string) (m
 	}
 	return rep, nil
 }
+
+func (b *mcpBackend) TestProfile(_ context.Context, repo, test, since, until string) (model.TestsReport, error) {
+	if err := b.allow(repo, rbac.ActionReadRuns); err != nil {
+		return model.TestsReport{}, err
+	}
+	q := url.Values{"repo": {repo}}
+	if test != "" {
+		q.Set("test", test)
+	}
+	windowQuery(q, since, until)
+	var rep model.TestsReport
+	if err := b.dispatch(b.s.API.Tests, "/api/tests", q, &rep); err != nil {
+		return model.TestsReport{}, err
+	}
+	return rep, nil
+}

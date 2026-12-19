@@ -100,6 +100,7 @@ type Config struct {
 	LocalUser     string
 	LocalRuns     bool
 	OIDCEnabled   bool
+	OIDC          RunVerifier
 	IngestToken   string
 	AI            core.AIOptions
 }
@@ -116,6 +117,8 @@ type Handlers struct {
 	live      func(r *http.Request) (*auth.Session, bool)
 	discovery Discovery
 	settings  Settings
+	oidc      RunVerifier
+	timings   *httpx.Limiter
 }
 
 // New builds Handlers from cfg.
@@ -139,6 +142,8 @@ func New(cfg Config) *Handlers {
 		live:      cfg.Live,
 		discovery: cfg.Discovery,
 		settings:  cfg.Settings,
+		oidc:      cfg.OIDC,
+		timings:   httpx.NewLimiter(1, 10, cfg.Now),
 	}
 }
 
@@ -161,6 +166,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/queue", s.Queue)
 	mux.HandleFunc("GET /api/cost", s.Cost)
 	mux.HandleFunc("GET /api/tests", s.Tests)
+	mux.HandleFunc("GET /api/tests/timings", s.TestTimings)
 	mux.HandleFunc("GET /api/flaky", s.Flaky)
 	mux.HandleFunc("GET /api/flaky/history", s.FlakyHistory)
 	mux.HandleFunc("GET /api/flaky/quarantine", s.QuarantineList)

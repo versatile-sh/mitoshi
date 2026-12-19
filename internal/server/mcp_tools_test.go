@@ -21,6 +21,7 @@ var newToolCalls = map[string]string{
 	"search_logs":        `{"query":"boom","repo":"x/y"}`,
 	"get_pr":             `{"repo":"x/y","number":1}`,
 	"get_flaky_tests":    `{"repo":"x/y"}`,
+	"get_test_profile":   `{"repo":"x/y"}`,
 	"get_webhook_health": `{"repo":"x/y"}`,
 	"get_queue":          `{"repo":"x/y"}`,
 	"get_cost":           `{"repo":"x/y"}`,
@@ -34,7 +35,7 @@ func TestMCPHTTPListsTheReadTools(t *testing.T) {
 	for _, raw := range rpcResult(t, rec)["result"].(map[string]any)["tools"].([]any) {
 		names[raw.(map[string]any)["name"].(string)] = true
 	}
-	if len(names) != 15 {
+	if len(names) != 16 {
 		t.Fatalf("tools = %v", names)
 	}
 	for name := range newToolCalls {

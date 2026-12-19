@@ -28,6 +28,7 @@ export const GUIDES: GuideEntry[] = [
   { slug: '23-settings', title: 'Settings' },
   { slug: '24-faq', title: 'FAQ' },
   { slug: '25-ci-cost', title: 'CI cost' },
+  { slug: '26-vtc', title: 'vtc' },
 ]
 
 export const guideTitle = (slug: string): string => GUIDES.find((g) => g.slug === slug)?.title ?? slug

@@ -32,6 +32,7 @@ type Engine struct {
 	DefaultBranch func(repo string) string
 
 	diags  diagCache
+	vtcs   vtcCache
 	latest latestSummaries
 	detMu  sync.RWMutex
 }
@@ -143,6 +144,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 		return model.RunView{}, err
 	}
 	in.Diagnosis = e.diagnosis(ctx, run, in.History)
+	in.VTC = e.vtcRecords(ctx, run)
 	ain := in
 	ain.Diagnosis = withInferredDelivery(in.Diagnosis, run, in.Now)
 	analysis := detect.Analyze(ain, ds)

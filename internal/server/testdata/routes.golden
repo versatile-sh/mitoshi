@@ -16,6 +16,7 @@ GET /api/stats
 GET /api/queue
 GET /api/cost
 GET /api/tests
+GET /api/tests/timings
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -72,6 +73,7 @@ GET /api/stats
 GET /api/queue
 GET /api/cost
 GET /api/tests
+GET /api/tests/timings
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -146,6 +148,7 @@ GET /api/stats
 GET /api/queue
 GET /api/cost
 GET /api/tests
+GET /api/tests/timings
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -221,6 +224,7 @@ GET /api/stats
 GET /api/queue
 GET /api/cost
 GET /api/tests
+GET /api/tests/timings
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -297,6 +301,7 @@ GET /api/stats
 GET /api/queue
 GET /api/cost
 GET /api/tests
+GET /api/tests/timings
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine

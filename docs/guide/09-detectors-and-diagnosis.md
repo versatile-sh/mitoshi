@@ -36,6 +36,7 @@ mitoshi analyze <run-url> --format json
 | FAIL007 | Flaky failure | Passed on a re-run of the same commit | Repeat the test, fix the race, track a quarantine |
 | OPS001 | Webhook failed or missing | Delivery between GitHub and Mitoshi | Redeliver, check the workflow trigger and webhook setup |
 | OPS002 | Queued too long or runner offline | Queue longer than 10 min, or a self-hosted label with no runner | Bring a runner online or fix `runs-on` |
+| VTC001 | A bottleneck vtc found in its own run | A hint in a [vtc run record](26-vtc.md) of the job artifact (one per kind and subject, at most 10 per run), with vtc's impact estimate as the saving | Follow the hint vtc printed: it names the package or test and what to change |
 
 Severities and thresholds shown are defaults. Tune them with [configuration](08-configuration.md), add your own with rules or external detectors, and disable any by id. The `FAIL` and `OPS` detectors need the diagnosis described below; without it they stay silent. Detectors that need samples are listed under `coverage.skipped` in the analysis when the [sampler](04-sampler-action.md) did not run.
 

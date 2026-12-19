@@ -82,6 +82,7 @@ var DetectorCatalog = map[string]detectorInfo{
 	"FAIL007": {catFailures, "Flaky failure", "Reports failures that passed on a re-run of the same commit.", nil},
 	"OPS001":  {catOps, "Webhook delivery", "Flags webhook deliveries that failed or never arrived, which leaves runs missing from the dashboard.", nil},
 	"OPS002":  {catOps, "Runner availability", "Flags runs queued for too long or a runner that went offline.", nil},
+	"VTC001":  {catDuration, "vtc hint", "Reports the bottlenecks vtc found in its own run, read from the run records of the sampler artifact.", nil},
 }
 
 func infoOf(id string) detectorInfo {

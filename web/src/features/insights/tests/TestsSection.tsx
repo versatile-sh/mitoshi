@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { duration } from '../../../lib/format'
-import { Cell, Empty, ErrorState, Skeleton, Table, Th } from '../../../ui'
+import { pct } from '../../../lib/format'
+import { Badge, Cell, Empty, ErrorState, Skeleton, Table, Th } from '../../../ui'
 import { ClipText } from '../../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../../onboarding/empty'
 import { useTests } from './api'
-import type { TestStat, TestsCoverage } from './types'
+import type { TestStat, TestsCoverage, VtcSummary } from './types'
 import './tests.css'
 
 const rate = (t: TestStat): string => `${t.failed}/${t.runs}`
@@ -28,6 +29,11 @@ const coverageNote = (c: TestsCoverage): string =>
   (c.runs_failed > 0 ? `, ${c.runs_failed} could not be read` : '') +
   (c.truncated ? ', newest runs only' : '')
 
+const vtcNote = (v: VtcSummary): string =>
+  v.records === 0 || v.cache_units === 0
+    ? ''
+    : ` · vtc cache ${pct(v.hit_rate * 100)} hit, ${duration(v.saved_ms / 1000)} saved`
+
 const Ranking = ({
   id,
   title,
@@ -37,6 +43,7 @@ const Ranking = ({
   value,
   none,
   meta,
+  retries = false,
 }: {
   id: string
   title: string
@@ -46,6 +53,7 @@ const Ranking = ({
   value: (t: TestStat) => string
   none: string
   meta: string
+  retries?: boolean
 }) => (
   <Cell id={id} scroll title={title} info={info} meta={meta} data={rows}>
     {rows.length === 0 ? (
@@ -65,6 +73,11 @@ const Ranking = ({
             <Th num className="tests-w-count">
               {column}
             </Th>
+            {retries && (
+              <Th num className="tests-w-count" tip="Reruns vtc made of the test inside its runs.">
+                Retries
+              </Th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -77,12 +90,20 @@ const Ranking = ({
                 >
                   {t.name}
                 </ClipText>
-                <ClipText className="tests-suite mono muted">{t.suite}</ClipText>
+                <span className="tests-sub">
+                  <ClipText className="tests-suite mono muted">{t.suite}</ClipText>
+                  {t.vtc && (
+                    <Badge tone="info" title="Read from a vtc run record">
+                      vtc
+                    </Badge>
+                  )}
+                </span>
               </td>
               <td className="mono col-num">
                 {duration(t.p50_s)} / {duration(t.p95_s)}
               </td>
               <td className="mono col-num">{value(t)}</td>
+              {retries && <td className="mono col-num">{t.retries > 0 ? t.retries : '–'}</td>}
             </tr>
           ))}
         </tbody>
@@ -112,7 +133,7 @@ export const TestsSection = () => {
         <NoReports globs={data.coverage.globs} />
       </Cell>
     )
-  const meta = coverageNote(data.coverage)
+  const meta = coverageNote(data.coverage) + vtcNote(data.vtc)
   return (
     <div className="tests-grid">
       <Ranking
@@ -144,6 +165,7 @@ export const TestsSection = () => {
         value={(t) => `${t.flaky}×`}
         none="No flaky test found."
         meta={meta}
+        retries={data.flaky.some((t) => t.retries > 0)}
       />
     </div>
   )

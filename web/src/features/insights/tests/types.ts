@@ -12,6 +12,9 @@ export type TestStat = {
   flaky: number
   p50_s: number
   p95_s: number
+  cached: number
+  retries: number
+  vtc?: boolean | undefined
 }
 
 export type TestsCoverage = {
@@ -25,12 +28,23 @@ export type TestsCoverage = {
   globs: string[]
 }
 
+/** What the vtc run records of the scanned runs add up to. */
+export type VtcSummary = {
+  records: number
+  runs: number
+  cache_units: number
+  cache_hits: number
+  hit_rate: number
+  saved_ms: number
+}
+
 /** Contract of `GET /api/tests`. */
 export type TestsReport = {
   slowest: TestStat[]
   failing: TestStat[]
   flaky: TestStat[]
   coverage: TestsCoverage
+  vtc: VtcSummary
 }
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
@@ -53,6 +67,9 @@ const readStat = (v: TestStat): TestStat => ({
   flaky: num(v.flaky),
   p50_s: num(v.p50_s),
   p95_s: num(v.p95_s),
+  cached: num(v.cached),
+  retries: num(v.retries),
+  vtc: v.vtc === true,
 })
 
 const stats = (v: unknown): TestStat[] => (Array.isArray(v) ? v.filter(isTestStat).map(readStat) : [])
@@ -61,10 +78,19 @@ const stats = (v: unknown): TestStat[] => (Array.isArray(v) ? v.filter(isTestSta
 export const readTests = (body: unknown): TestsReport => {
   const o = isRecord(body) ? body : {}
   const c = isRecord(o['coverage']) ? o['coverage'] : {}
+  const v = isRecord(o['vtc']) ? o['vtc'] : {}
   return {
     slowest: stats(o['slowest']),
     failing: stats(o['failing']),
     flaky: stats(o['flaky']),
+    vtc: {
+      records: num(v['records']),
+      runs: num(v['runs']),
+      cache_units: num(v['cache_units']),
+      cache_hits: num(v['cache_hits']),
+      hit_rate: num(v['hit_rate']),
+      saved_ms: num(v['saved_ms']),
+    },
     coverage: {
       runs_considered: num(c['runs_considered']),
       runs_scanned: num(c['runs_scanned']),

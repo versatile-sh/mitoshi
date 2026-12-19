@@ -89,7 +89,8 @@ func (s *Handlers) Tests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rep := buildTests(scan.runs, s.quarantinedTests(r.Context(), scan.repos))
+	rep := buildTests(narrowTests(scan.runs, r.URL.Query().Get("test")), s.quarantinedTests(r.Context(), scan.repos))
+	rep.VTC = summarizeVTC(scan.runs)
 	rep.Coverage = scan.coverage(rep.Coverage)
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
@@ -180,7 +181,12 @@ func buildTests(runs []runTests, quarantined func(model.TestStat) bool) model.Te
 			if c.Flaky {
 				a.stat.Flaky++
 			}
-			if c.Status != model.TestSkipped {
+			if c.Cached {
+				a.stat.Cached++
+			}
+			a.stat.Retries += c.Retries
+			a.stat.VTC = a.stat.VTC || c.Source == model.SourceVTC
+			if c.Status != model.TestSkipped && !c.Cached {
 				a.durations = append(a.durations, c.DurationS)
 			}
 			if rt.Run.SHA != "" && c.Status != model.TestSkipped && !c.Flaky {

@@ -334,6 +334,7 @@ func (s *Server) newAPI() *api.Handlers {
 		LocalUser:     s.opt.LocalUser,
 		LocalRuns:     s.opt.LocalRuns,
 		OIDCEnabled:   s.opt.OIDC != nil,
+		OIDC:          runVerifier(s.opt),
 		IngestToken:   s.opt.IngestToken,
 		AI:            s.opt.AI,
 		Prices:        s.settingsH.CostPrices,
@@ -355,3 +356,10 @@ func (s *Server) LearnDefaultBranches(ctx context.Context) { s.api.LearnDefaultB
 
 // StartAssistantSweeper runs the conversation retention sweep until ctx ends; it does nothing while the assistant is off.
 func (s *Server) StartAssistantSweeper(ctx context.Context) { s.aiH.StartAssistantSweeper(ctx) }
+
+func runVerifier(opt Options) intake.RunVerifier {
+	if opt.OIDC == nil {
+		return nil
+	}
+	return opt.OIDC
+}

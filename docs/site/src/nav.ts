@@ -38,6 +38,7 @@ export const groups: Group[] = [
       { slug: 'data-sources', icon: 'Database', source: 'docs/guide/22-data-sources.md', title: 'Data sources and integrations', description: 'Webhook, active, idle and no-Actions states per repository, what each costs the GitHub quota, and the Integrations page.' },
       { slug: 'settings', icon: 'GearSix', source: 'docs/guide/23-settings.md', description: 'The Settings tabs, what each one changes and where the change is written.' },
       { slug: 'ci-cost', icon: 'CurrencyDollar', source: 'docs/guide/25-ci-cost.md', title: 'CI cost', description: 'Billable minutes and cost per repository, workflow and runner class, the editable price table and its CSV export.' },
+      { slug: 'vtc', icon: 'ListChecks', source: 'docs/guide/26-vtc.md', title: 'vtc', description: 'Send vtc run records through the sampler, read cache and flaky data in Insights, and hand timings back to vtc for shard balance.' },
       { slug: 'export', icon: 'ChartLine', source: 'docs/EXPORT.md', title: 'Export to Grafana and OTLP', description: 'Prometheus metrics, OTLP traces, incident sinks and the Grafana dashboard and alert rules.' },
       { slug: 'cli-tui-mcp', icon: 'TerminalWindow', source: 'docs/guide/10-cli-tui-mcp.md', description: 'Every mitoshi command and flag, the terminal dashboard keys and the tools of the read-only MCP server.' },
       { slug: 'terminal-dashboard', icon: 'Monitor', source: 'docs/TUI.md', description: 'The screens and keys of mitoshi tui, the live terminal view of runs and findings.' },
