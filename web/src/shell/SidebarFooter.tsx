@@ -6,6 +6,7 @@ import { useLogoutMutation } from '../features/login/api'
 import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
 import { Avatar, Button, Collapse, Icon, Kbd, LinkButton, Popover, RouteLink } from '../ui'
+import { OrgSwitcher } from './OrgSwitcher'
 import { sessionOf } from './session'
 
 const DOCS = 'https://github.com/versatile-sh/mitoshi#readme'
@@ -185,6 +186,7 @@ export const SidebarFooter = ({ expanded, toggle }: { expanded: boolean; toggle:
             )}
           </span>
         </div>
+        <OrgSwitcher expanded={expanded} />
       </div>
       <Collapse open={expanded}>
         <div className="side-more-tools">

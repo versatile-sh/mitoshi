@@ -156,12 +156,6 @@
   background: var(--sunken);
   color: var(--fg);
 }
-.switcher-btn.org-static {
-  cursor: default;
-}
-.switcher-btn.org-static:hover {
-  background: transparent;
-}
 .side-switch .popover {
   inline-size: 100%;
 }
@@ -429,7 +423,42 @@
   gap: var(--space-2);
   min-inline-size: 0;
   padding-inline-start: calc((var(--control-height) - var(--avatar-md)) / 2);
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.sidebar[data-nav='rail'] .side-user {
+  row-gap: var(--space-2);
+  grid-template-columns: auto;
+}
+.sidebar[data-nav='rail'] .side-user-text,
+.sidebar[data-nav='rail'] .org-name,
+.sidebar[data-nav='rail'] .org-btn > .popover-caret {
+  display: none;
+}
+.popover-trigger.org-btn {
+  max-inline-size: 9rem;
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  background: transparent;
+  color: var(--fg);
+}
+.org-btn:hover {
+  border-color: transparent;
+  background: var(--sunken);
+}
+.org-btn.org-static {
+  cursor: default;
+}
+.org-btn.org-static:hover {
+  background: transparent;
+}
+.org-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sidebar[data-nav='rail'] .org-btn {
+  padding-inline: 0;
 }
 .side-user .avatar {
   flex: none;

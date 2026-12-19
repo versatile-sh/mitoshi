@@ -295,6 +295,10 @@
 }
 [data-slot='pick-search'][data-hidden] {
   position: absolute;
+  inset-block-start: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   inline-size: 1px;
   block-size: 1px;
   overflow: hidden;
@@ -330,10 +334,12 @@
   color: var(--muted);
   font-family: var(--font-mono);
   font-size: var(--text-micro);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
 }
 [data-slot='popover-content'] [data-slot='command'] {
   display: grid;
-  padding: var(--space-1);
+  padding: var(--space-1) 0;
   grid-template-columns: minmax(0, 1fr);
 }
 [data-slot='command'] > [data-slot='pick-search'] {
