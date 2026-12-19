@@ -15,12 +15,13 @@ func mcpCall(name, args string) string {
 }
 
 var newToolCalls = map[string]string{
-	"get_diagnosis":   `{"url":"https://github.com/x/y/actions/runs/5"}`,
-	"get_insights":    `{"repo":"x/y"}`,
-	"get_trend":       `{"repo":"x/y"}`,
-	"search_logs":     `{"query":"boom","repo":"x/y"}`,
-	"get_pr":          `{"repo":"x/y","number":1}`,
-	"get_flaky_tests": `{"repo":"x/y"}`,
+	"get_diagnosis":      `{"url":"https://github.com/x/y/actions/runs/5"}`,
+	"get_insights":       `{"repo":"x/y"}`,
+	"get_trend":          `{"repo":"x/y"}`,
+	"search_logs":        `{"query":"boom","repo":"x/y"}`,
+	"get_pr":             `{"repo":"x/y","number":1}`,
+	"get_flaky_tests":    `{"repo":"x/y"}`,
+	"get_webhook_health": `{"repo":"x/y"}`,
 }
 
 func TestMCPHTTPListsTheReadTools(t *testing.T) {

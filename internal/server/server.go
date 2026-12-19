@@ -202,7 +202,7 @@ func New(deps Deps, opt Options) *Server {
 }
 
 func (s *Server) newMCP() *mcpapi.Handlers {
-	return mcpapi.New(mcpapi.Config{G: s.guard, Sessions: s.authH, API: s.api, Hub: s.deps.Hub, Auth: s.opt.Auth, AI: s.opt.AI, LocalUser: s.opt.LocalUser, TrustedProxies: s.opt.TrustedProxies, Repos: s.repos, Limiter: s.mcpLimiter, Store: s.mcpStore, Log: s.log, Now: s.now})
+	return mcpapi.New(mcpapi.Config{G: s.guard, Sessions: s.authH, API: s.api, Hub: s.deps.Hub, Auth: s.opt.Auth, AI: s.opt.AI, LocalUser: s.opt.LocalUser, TrustedProxies: s.opt.TrustedProxies, Repos: s.repos, Limiter: s.mcpLimiter, Store: s.mcpStore, Health: s.health, Log: s.log, Now: s.now})
 }
 
 func (s *Server) newStream() *stream.Handlers {
