@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"reflect"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,6 +17,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/platform/bus"
 )
 
 const (
@@ -74,6 +76,8 @@ type Options struct {
 	OnError       func(source string, err error)
 	Cache         model.Cache
 	ClientCounted bool
+
+	Shared *Shared
 }
 
 type watchKey struct {
@@ -141,6 +145,8 @@ type repoState struct {
 type Poller struct {
 	opt     Options
 	v       viewer
+	shared  *Shared
+	claims  memClaims
 	samples *sampleStore
 	seq     atomic.Int64
 	fast    atomic.Int64
@@ -184,6 +190,7 @@ func New(opt Options) *Poller {
 		repos:        make(map[string]*repoState, len(opt.Repos)),
 		now:          time.Now,
 		unwatchAfter: unwatchAfter,
+		shared:       opt.Shared,
 	}
 	if opt.Source != nil {
 		p.opt.Source = countedSource{inner: opt.Source, p: p}
@@ -212,6 +219,9 @@ func New(opt Options) *Poller {
 		}
 		p.repos[key] = newRepoState(r, p.now())
 		p.warm(p.repos[key])
+	}
+	if p.shared != nil {
+		p.shared.attach(p)
 	}
 	return p
 }
@@ -571,10 +581,18 @@ func (p *Poller) refreshList(ctx context.Context, r *repoState) {
 		return
 	}
 	p.listOK(r)
-	p.storeRows(r, p.rowsOf(r, runs))
+	p.publishRows(ctx, r, runs)
 	if p.v != nil && p.enrich(ctx, r, runs) > 0 {
-		p.storeRows(r, p.rowsOf(r, runs))
+		p.publishRows(ctx, r, runs)
 	}
+}
+
+func (p *Poller) publishRows(ctx context.Context, r *repoState, runs []model.Run) {
+	if p.shared != nil {
+		p.reload(ctx, r)
+		return
+	}
+	p.storeRows(r, p.rowsOf(r, runs))
 }
 
 func (p *Poller) rowsOf(r *repoState, runs []model.Run) []model.RunSummary {
@@ -601,7 +619,7 @@ func (p *Poller) storeRows(r *repoState, rows []model.RunSummary) {
 		return
 	}
 	r.hasRuns, r.runs = true, rows
-	r.runsRev++
+	r.runsRev = p.nextRunsRev(r, rows)
 	r.idle = 0
 	p.publish(r, p.event(model.EventRuns, r.runsRev, nil, rows))
 	r.mu.Unlock()
@@ -711,7 +729,7 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		if restale {
 			p.signal(r)
 		}
-		if settled != nil && p.opt.OnCompleted != nil {
+		if settled != nil && p.opt.OnCompleted != nil && p.claim(settled.Run.RunRef) {
 			p.opt.OnCompleted(*settled)
 		}
 	}()
@@ -742,7 +760,7 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		}
 	}
 	if !w.has || !sameView(w.view, view) {
-		w.rev++
+		w.rev = p.nextViewRev(w, view.Run.RunRef)
 		view.Rev = w.rev
 		w.view, w.has = view, true
 		ref := view.Run.RunRef
@@ -976,6 +994,9 @@ func (p *Poller) Ingest(ref model.RunRef, samples []model.Sample) error {
 	r.kickSamples = true
 	r.mu.Unlock()
 	p.signal(r)
+	if p.follower() {
+		go p.refreshDirty(r)
+	}
 	return nil
 }
 
@@ -1001,6 +1022,9 @@ func (p *Poller) Recompute() {
 		r.mu.Unlock()
 		if touched {
 			p.signal(r)
+			if p.follower() {
+				go p.refreshDirty(r)
+			}
 		}
 	}
 }
@@ -1011,6 +1035,13 @@ func (p *Poller) Touch(repo string, id int64) {
 	if r == nil {
 		return
 	}
+	p.touchLocal(r, id)
+	if p.follower() {
+		p.shared.publish(context.Background(), bus.Event{Kind: kindTouch, Repo: r.name, RunID: strconv.FormatInt(id, 10)})
+	}
+}
+
+func (p *Poller) touchLocal(r *repoState, id int64) {
 	r.mu.Lock()
 	for k, w := range r.watches {
 		if id == 0 || k.id == id {
