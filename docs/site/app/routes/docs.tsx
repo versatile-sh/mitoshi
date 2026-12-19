@@ -34,7 +34,7 @@ export async function clientLoader({ serverLoader }: Route.ClientLoaderArgs) {
 
 export function meta({ loaderData: data }: Route.MetaArgs) {
   if (!data) return [{ title: 'Mitoshi' }];
-  return seo({ path: data.url, title: `${data.title} · Mitoshi docs`, description: data.description, crumbs: data.crumbs });
+  return seo({ path: data.url, title: `Mitoshi docs · ${data.title}`, description: data.description, crumbs: data.crumbs });
 }
 
 function Content({ path }: { path: string }) {

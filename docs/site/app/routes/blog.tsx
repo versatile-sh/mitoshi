@@ -9,7 +9,7 @@ import { blogSource } from '@/lib/blog-source';
 import { seo } from '@/lib/seo';
 import { siteUrl } from '@/lib/shared';
 
-const title = 'Blog · Mitoshi';
+const title = 'Mitoshi · Blog';
 const description = 'Notes from the Mitoshi team on CI observability, governance and audit, and using Mitoshi from a coding agent.';
 
 export function loader() {

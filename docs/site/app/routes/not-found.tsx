@@ -9,7 +9,7 @@ import { docRoutes } from '../../src/nav';
 export function NotFoundMeta() {
   return (
     <>
-      <title>Page not found · Mitoshi</title>
+      <title>Mitoshi · Page not found</title>
       <meta name="robots" content="noindex" />
     </>
   );

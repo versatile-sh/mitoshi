@@ -32,7 +32,7 @@ export function meta({ loaderData: data }: Route.MetaArgs) {
   if (!data) return [{ title: 'Mitoshi' }];
   return seo({
     path: data.url,
-    title: `${data.title} · Mitoshi blog`,
+    title: `Mitoshi blog · ${data.title}`,
     description: data.description,
     post: { published: data.date, author: data.author },
     crumbs: [

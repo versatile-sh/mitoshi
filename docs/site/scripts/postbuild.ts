@@ -29,7 +29,7 @@ for (const file of prerendered) {
   if (/<meta\b(?=[^>]*\sname=["']robots["'])[^>]*\scontent=["'][^"']*\bnoindex\b/i.test(head)) throw new Error(`${file}: unexpected noindex`);
 }
 const fallback = readFileSync(join(out, '__spa-fallback.html'), 'utf8');
-for (const tag of ['<title>Page not found · Mitoshi</title>', '<meta name="robots" content="noindex"/>']) {
+for (const tag of ['<title>Mitoshi · Page not found</title>', '<meta name="robots" content="noindex"/>']) {
   if (!fallback.includes(tag)) throw new Error(`__spa-fallback.html is missing ${tag}`);
 }
 
