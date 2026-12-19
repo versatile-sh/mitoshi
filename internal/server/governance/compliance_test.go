@@ -1,4 +1,4 @@
-package server
+package governance
 
 import (
 	"runtime/debug"

@@ -1,4 +1,5 @@
-package server
+// Package accessapi serves the admin access API: users, bindings, resolve and revoke.
+package accessapi
 
 import (
 	"context"
@@ -10,9 +11,14 @@ import (
 	"strconv"
 	"strings"
 
+	"log/slog"
+
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/obs"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
 
@@ -21,14 +27,40 @@ const (
 	maxResolveItems = 100
 )
 
-type accessPolicy struct {
-	Roles map[string][]Action `json:"roles"`
-	Rules []Rule              `json:"rules"`
+// Handlers serves the admin access API.
+type Handlers struct {
+	G        *guard.Guard
+	sessions *auth.Handlers
+	auth     *auth.Auth
+	policy   *rbac.Policy
+	metrics  *obs.Metrics
+	log      *slog.Logger
 }
 
-type accessDoc struct {
+// Config carries what the access handlers read from the composition root.
+type Config struct {
+	Guard    *guard.Guard
+	Sessions *auth.Handlers
+	Auth     *auth.Auth
+	Policy   *rbac.Policy
+	Metrics  *obs.Metrics
+	Log      *slog.Logger
+}
+
+// New builds Handlers from cfg.
+func New(cfg Config) *Handlers {
+	return &Handlers{G: cfg.Guard, sessions: cfg.Sessions, auth: cfg.Auth, policy: cfg.Policy, metrics: cfg.Metrics, log: cfg.Log}
+}
+
+type accessPolicy struct {
+	Roles map[string][]rbac.Action `json:"roles"`
+	Rules []rbac.Rule              `json:"rules"`
+}
+
+// AccessDoc is the admin access document.
+type AccessDoc struct {
 	Providers  []auth.ProviderInfo `json:"providers"`
-	Bindings   []Binding           `json:"bindings"`
+	Bindings   []rbac.Binding      `json:"bindings"`
 	Users      []auth.AccessUser   `json:"users"`
 	Policy     *accessPolicy       `json:"policy,omitempty"`
 	RoleNames  []string            `json:"role_names"`
@@ -38,14 +70,15 @@ type accessDoc struct {
 }
 
 type resolveDecision struct {
-	Action Action `json:"action"`
-	Allow  bool   `json:"allow"`
-	Rule   string `json:"rule"`
+	Action rbac.Action `json:"action"`
+	Allow  bool        `json:"allow"`
+	Rule   string      `json:"rule"`
 }
 
-type resolveDoc struct {
+// ResolveDoc is the answer of the access resolver.
+type ResolveDoc struct {
 	Provider  string            `json:"provider"`
-	Grants    []Grant           `json:"grants"`
+	Grants    []rbac.Grant      `json:"grants"`
 	Roles     []string          `json:"roles"`
 	Access    bool              `json:"access"`
 	Repo      string            `json:"repo,omitempty"`
@@ -53,55 +86,56 @@ type resolveDoc struct {
 	Note      string            `json:"note"`
 }
 
-func (s *Server) mountAccess(mux httpx.Router) {
+// Mount registers the access routes in their fixed order, device flow last.
+func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/auth/providers", s.handleProviders)
 	mux.HandleFunc("GET /api/admin/access", s.handleAccess)
 	mux.HandleFunc("GET /api/admin/access/resolve", s.handleAccessResolve)
 	mux.HandleFunc("PUT /api/admin/access/bindings", s.handleBindingsPut)
 	mux.HandleFunc("POST /api/admin/access/revoke", s.handleAccessRevoke)
-	if s.opt.Auth.Device != nil && s.opt.Auth.GitHubLoginAllowed() {
-		mux.HandleFunc("POST /auth/device/start", s.authH.DeviceStart)
-		mux.HandleFunc("POST /auth/device/poll", s.authH.DevicePoll)
+	if s.auth.Device != nil && s.auth.GitHubLoginAllowed() {
+		mux.HandleFunc("POST /auth/device/start", s.sessions.DeviceStart)
+		mux.HandleFunc("POST /auth/device/poll", s.sessions.DevicePoll)
 	}
 }
 
-func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
-	httpx.WriteJSON(w, http.StatusOK, s.opt.Auth.PublicProviders())
+func (s *Handlers) handleProviders(w http.ResponseWriter, r *http.Request) {
+	httpx.WriteJSON(w, http.StatusOK, s.auth.PublicProviders())
 }
 
-func (s *Server) adminAccess(w http.ResponseWriter, r *http.Request) (*session, bool) {
-	sess, ok := s.liveSession(r)
+func (s *Handlers) adminAccess(w http.ResponseWriter, r *http.Request) (*auth.Session, bool) {
+	sess, ok := s.sessions.LiveSession(r)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return nil, false
 	}
-	if s.opt.Policy == nil {
+	if s.policy == nil {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return nil, false
 	}
-	user := s.userOf(sess)
-	d := s.systemDecision(user, ActionAdminAccess)
+	user := s.G.UserOf(sess)
+	d := s.G.SystemDecision(user, rbac.ActionAdminAccess)
 	if d.Allow {
 		return sess, true
 	}
-	s.auditDecision(r.Context(), user, ActionAdminAccess, r.URL.Path, d)
+	s.G.AuditDecision(r.Context(), user, rbac.ActionAdminAccess, r.URL.Path, d)
 	httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 	return nil, false
 }
 
-func (s *Server) accessDoc() accessDoc {
-	a := s.opt.Auth
-	doc := accessDoc{Providers: a.PublicProviders(), Users: a.Users(), RoleNames: []string{"viewer", "maintainer", "admin", "auditor"}}
-	doc.Bindings = []Binding{}
+func (s *Handlers) accessDoc() AccessDoc {
+	a := s.auth
+	doc := AccessDoc{Providers: a.PublicProviders(), Users: a.Users(), RoleNames: []string{"viewer", "maintainer", "admin", "auditor"}}
+	doc.Bindings = []rbac.Binding{}
 	if a.Bindings != nil {
 		doc.Bindings = a.Bindings.List()
 		doc.Editable = true
 		doc.Persistent = a.Bindings.Persistent()
 		doc.Version = a.Bindings.Version()
 	}
-	if p := s.opt.Policy; p != nil {
-		roles := map[string][]Action{}
-		for name, actions := range roleActions {
+	if p := s.policy; p != nil {
+		roles := map[string][]rbac.Action{}
+		for name, actions := range rbac.RoleActions {
 			roles[name] = actions
 		}
 		doc.Policy = &accessPolicy{Roles: roles, Rules: p.Rules}
@@ -109,7 +143,7 @@ func (s *Server) accessDoc() accessDoc {
 	return doc
 }
 
-func (s *Server) handleAccess(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleAccess(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.adminAccess(w, r); !ok {
 		return
 	}
@@ -128,33 +162,33 @@ func queryList(r *http.Request, name string) []string {
 	return out
 }
 
-func (s *Server) handleAccessResolve(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleAccessResolve(w http.ResponseWriter, r *http.Request) {
 	sess, ok := s.adminAccess(w, r)
 	if !ok {
 		return
 	}
 	q := r.URL.Query()
-	p := Principal{
+	p := rbac.Principal{
 		Provider: q.Get("provider"), Login: strings.TrimSpace(q.Get("login")),
 		Email: strings.ToLower(strings.TrimSpace(q.Get("email"))), EmailVerified: q.Get("email_verified") == "true",
-		Groups: queryList(r, "group"), Orgs: lowerAll(queryList(r, "org")), Teams: lowerAll(queryList(r, "team")),
+		Groups: queryList(r, "group"), Orgs: rbac.LowerAll(queryList(r, "org")), Teams: rbac.LowerAll(queryList(r, "team")),
 	}
-	if !providerID.MatchString(p.Provider) || len(p.Login) > core.MaxClaimLen || len(p.Email) > core.MaxClaimLen {
+	if !rbac.ProviderID.MatchString(p.Provider) || len(p.Login) > core.MaxClaimLen || len(p.Email) > core.MaxClaimLen {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid principal")
 		return
 	}
-	var bindings []Binding
-	if s.opt.Auth.Bindings != nil {
-		bindings = s.opt.Auth.Bindings.List()
+	var bindings []rbac.Binding
+	if s.auth.Bindings != nil {
+		bindings = s.auth.Bindings.List()
 	}
-	doc := resolveDoc{
-		Provider: p.Provider, Grants: ResolveBindings(bindings, p),
+	doc := ResolveDoc{
+		Provider: p.Provider, Grants: rbac.ResolveBindings(bindings, p),
 		Note: "Bindings and policy only. GitHub still decides per request whether the person can read each repository.",
 	}
 	if doc.Grants == nil {
-		doc.Grants = []Grant{}
+		doc.Grants = []rbac.Grant{}
 	}
-	doc.Roles = RoleSummary(doc.Grants)
+	doc.Roles = rbac.RoleSummary(doc.Grants)
 	if doc.Roles == nil {
 		doc.Roles = []string{}
 	}
@@ -165,37 +199,37 @@ func (s *Server) handleAccessResolve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		owner, name, _ := strings.Cut(repo, "/")
-		subj := Subject{Login: p.Login, Groups: p.Groups, Grants: doc.Grants}
+		subj := rbac.Subject{Login: p.Login, Groups: p.Groups, Grants: doc.Grants}
 		if p.EmailVerified {
 			subj.Email = p.Email
 		}
 		doc.Repo = repo
-		for _, act := range []Action{ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport} {
-			d := s.opt.Policy.Decide(subj, Resource{Owner: strings.ToLower(owner), Name: name}, act)
+		for _, act := range []rbac.Action{rbac.ActionReadRuns, rbac.ActionReadSamples, rbac.ActionReadAnalysis, rbac.ActionExport} {
+			d := s.policy.Decide(subj, rbac.Resource{Owner: strings.ToLower(owner), Name: name}, act)
 			doc.Decisions = append(doc.Decisions, resolveDecision{Action: act, Allow: d.Allow, Rule: d.Rule})
 		}
 	}
-	s.audit(r.Context(), auth.ActorOf(s.userOf(sess)), "access.resolve", p.Provider, "login="+strconv.Quote(p.Login))
+	s.G.Audit(r.Context(), auth.ActorOf(s.G.UserOf(sess)), "access.resolve", p.Provider, "login="+strconv.Quote(p.Login))
 	httpx.WriteJSON(w, http.StatusOK, doc)
 }
 
-func (s *Server) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 	sess, ok := s.adminAccess(w, r)
 	if !ok {
 		return
 	}
-	if !s.csrfOK(r) {
+	if !s.sessions.CSRFOK(r) {
 		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
-	a := s.opt.Auth
+	a := s.auth
 	if a.Bindings == nil {
 		httpx.WriteProblem(w, r, http.StatusConflict, "bindings are not enabled on this server")
 		return
 	}
 	var body struct {
-		Bindings        []Binding `json:"bindings"`
-		ExpectedVersion *int      `json:"expected_version"`
+		Bindings        []rbac.Binding `json:"bindings"`
+		ExpectedVersion *int           `json:"expected_version"`
 	}
 	if !httpx.DecodeJSON(w, r, maxAccessBody, true, &body, "invalid body") {
 		return
@@ -207,11 +241,11 @@ func (s *Server) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := validateBindings(body.Bindings); err != nil {
+	if err := rbac.ValidateBindings(body.Bindings); err != nil {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, err.Error())
 		return
 	}
-	if hasRole(sess.Grants(), "admin") && !hasRole(ResolveBindings(body.Bindings, a.Principal(sess)), "admin") {
+	if hasRole(sess.Grants(), "admin") && !hasRole(rbac.ResolveBindings(body.Bindings, a.Principal(sess)), "admin") {
 		httpx.WriteProblem(w, r, http.StatusConflict, "this change would remove your own admin binding")
 		return
 	}
@@ -220,18 +254,18 @@ func (s *Server) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 		expected = *body.ExpectedVersion
 	}
 	prior := a.Bindings.List()
-	actor := auth.ActorOf(s.userOf(sess))
+	actor := auth.ActorOf(s.G.UserOf(sess))
 	_, err := a.Bindings.Edit(context.WithoutCancel(r.Context()), body.Bindings, expected, actor, func(before, after settings.Record) error {
 		detail := "before=" + strconv.Itoa(len(prior)) + " after=" + strconv.Itoa(len(body.Bindings)) +
 			" before_digest=" + httpx.DigestOf(prior) + " after_digest=" + httpx.DigestOf(body.Bindings) +
 			" persisted=" + strconv.FormatBool(a.Bindings.Persistent()) + " version=" + strconv.Itoa(after.Version)
-		if s.auditErr(r.Context(), actor, "access.bindings.replace", "", detail) != nil {
-			return errAuditFailed
+		if s.G.Err(r.Context(), actor, "access.bindings.replace", "", detail) != nil {
+			return guard.ErrAuditFailed
 		}
 		return nil
 	})
 	switch {
-	case errors.Is(err, errAuditFailed):
+	case errors.Is(err, guard.ErrAuditFailed):
 		s.metrics.AuditFailed.Add(1)
 		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the change could not be recorded in the audit log")
 		return
@@ -246,16 +280,16 @@ func (s *Server) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, s.accessDoc())
 }
 
-func hasRole(grants []Grant, role string) bool {
-	return slices.ContainsFunc(grants, func(g Grant) bool { return g.Role == role })
+func hasRole(grants []rbac.Grant, role string) bool {
+	return slices.ContainsFunc(grants, func(g rbac.Grant) bool { return g.Role == role })
 }
 
-func (s *Server) handleAccessRevoke(w http.ResponseWriter, r *http.Request) {
+func (s *Handlers) handleAccessRevoke(w http.ResponseWriter, r *http.Request) {
 	sess, ok := s.adminAccess(w, r)
 	if !ok {
 		return
 	}
-	if !s.csrfOK(r) {
+	if !s.sessions.CSRFOK(r) {
 		httpx.WriteProblem(w, r, http.StatusForbidden, "origin not allowed")
 		return
 	}
@@ -271,11 +305,11 @@ func (s *Server) handleAccessRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	n, target := 0, body.Login
 	if body.Sub != "" {
-		n, target = s.opt.Auth.RevokeSubject(body.Sub), body.Sub
+		n, target = s.auth.RevokeSubject(body.Sub), body.Sub
 	} else {
-		n = s.opt.Auth.RevokeLogin(body.Login)
+		n = s.auth.RevokeLogin(body.Login)
 	}
-	if !s.auditRequired(w, r, r.Context(), auth.ActorOf(s.userOf(sess)), "access.revoke", target, "sessions="+strconv.Itoa(n)) {
+	if !s.G.Required(w, r, r.Context(), auth.ActorOf(s.G.UserOf(sess)), "access.revoke", target, "sessions="+strconv.Itoa(n)) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]int{"revoked": n})

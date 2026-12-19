@@ -1,6 +1,6 @@
 //go:build sbom
 
-package server
+package governance
 
 import _ "embed"
 

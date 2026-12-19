@@ -1,4 +1,4 @@
-package server
+package governance
 
 import (
 	"context"
@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -28,7 +30,8 @@ const (
 
 var errAuditInput = errors.New("invalid audit query")
 
-type auditRow struct {
+// AuditRow is one audit entry as the API shows it.
+type AuditRow struct {
 	Seq      int64     `json:"seq"`
 	Tenant   string    `json:"tenant"`
 	T        time.Time `json:"t"`
@@ -41,15 +44,16 @@ type auditRow struct {
 	Hash     string    `json:"hash"`
 }
 
-func rowOf(e store.ChainedEntry) auditRow {
-	return auditRow{
+func rowOf(e store.ChainedEntry) AuditRow {
+	return AuditRow{
 		Seq: e.Seq, Tenant: e.Tenant, T: e.T, Actor: e.Actor, Action: e.Action, Target: e.Target, Detail: e.Detail,
 		Decision: store.AuditDecision(e.Detail), Prev: e.Prev, Hash: e.Hash,
 	}
 }
 
-type auditPageView struct {
-	Entries []auditRow `json:"entries"`
+// AuditPageView is one page of audit rows.
+type AuditPageView struct {
+	Entries []AuditRow `json:"entries"`
 	Next    string     `json:"next,omitempty"`
 	More    bool       `json:"more"`
 }
@@ -116,7 +120,7 @@ func decodeAuditCursor(v string) (map[string]int64, error) {
 		return nil, errAuditInput
 	}
 	for t, n := range pos {
-		if !tenantPattern.MatchString(t) || n < 0 {
+		if !rbac.TenantPattern.MatchString(t) || n < 0 {
 			return nil, errAuditInput
 		}
 	}
@@ -192,20 +196,20 @@ func mergeAudit(ctx context.Context, sc store.AuditScanner, tenants []string, f 
 	return out, nil
 }
 
-func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...Action) (auth.User, []string, store.AuditScanner, bool) {
-	sess, ok := s.liveSession(r)
+func (s *Handlers) auditAccess(w http.ResponseWriter, r *http.Request, actions ...rbac.Action) (auth.User, []string, store.AuditScanner, bool) {
+	sess, ok := s.sessions.LiveSession(r)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusUnauthorized, "login required")
 		return auth.User{}, nil, nil, false
 	}
-	sc, canScan := s.deps.Store.(store.AuditScanner)
-	if s.opt.Policy == nil || s.deps.Store == nil || !canScan {
+	sc, canScan := s.store.(store.AuditScanner)
+	if s.policy == nil || s.store == nil || !canScan {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return auth.User{}, nil, nil, false
 	}
-	tenants := s.auditTenants()
+	tenants := s.G.AuditTenants()
 	if t := r.URL.Query().Get("tenant"); t != "" {
-		if !tenantPattern.MatchString(t) {
+		if !rbac.TenantPattern.MatchString(t) {
 			httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid tenant")
 			return auth.User{}, nil, nil, false
 		}
@@ -216,13 +220,13 @@ func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...
 		}
 		tenants = []string{t}
 	}
-	user := s.userOf(sess)
+	user := s.G.UserOf(sess)
 	var allowed []string
 	for _, t := range tenants {
 		granted := true
 		for _, a := range actions {
-			d := s.opt.Policy.Decide(subjectOf(user), Resource{Owner: t, Complete: true}, a)
-			s.auditDecision(r.Context(), user, a, t, d)
+			d := s.policy.Decide(guard.SubjectOf(user), rbac.Resource{Owner: t, Complete: true}, a)
+			s.G.AuditDecision(r.Context(), user, a, t, d)
 			granted = granted && d.Allow
 		}
 		if granted {
@@ -236,8 +240,8 @@ func (s *Server) auditAccess(w http.ResponseWriter, r *http.Request, actions ...
 	return user, allowed, sc, true
 }
 
-func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
-	_, tenants, sc, ok := s.auditAccess(w, r, ActionAdminAudit)
+func (s *Handlers) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
+	_, tenants, sc, ok := s.auditAccess(w, r, rbac.ActionAdminAudit)
 	if !ok {
 		return
 	}
@@ -258,7 +262,7 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadGateway, "audit unavailable")
 		return
 	}
-	view := auditPageView{Entries: make([]auditRow, 0, len(win.rows)), More: win.more}
+	view := AuditPageView{Entries: make([]AuditRow, 0, len(win.rows)), More: win.more}
 	for _, e := range win.rows {
 		view.Entries = append(view.Entries, rowOf(e))
 	}
@@ -269,17 +273,18 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, view)
 }
 
-type chainReport struct {
+// ChainReport is the audit chain verification result.
+type ChainReport struct {
 	OK      bool                `json:"ok"`
 	Tenants []store.ChainStatus `json:"tenants"`
 }
 
-func (s *Server) handleAdminAuditVerify(w http.ResponseWriter, r *http.Request) {
-	_, tenants, sc, ok := s.auditAccess(w, r, ActionAdminAudit)
+func (s *Handlers) handleAdminAuditVerify(w http.ResponseWriter, r *http.Request) {
+	_, tenants, sc, ok := s.auditAccess(w, r, rbac.ActionAdminAudit)
 	if !ok {
 		return
 	}
-	report := chainReport{OK: true, Tenants: make([]store.ChainStatus, 0, len(tenants))}
+	report := ChainReport{OK: true, Tenants: make([]store.ChainStatus, 0, len(tenants))}
 	for _, t := range tenants {
 		st, err := store.VerifyAudit(r.Context(), sc, t)
 		if err != nil {
@@ -302,7 +307,7 @@ func csvCell(v string) string {
 	return v
 }
 
-func csvRecord(e auditRow) []string {
+func csvRecord(e AuditRow) []string {
 	return []string{
 		e.Tenant, strconv.FormatInt(e.Seq, 10), e.T.UTC().Format(time.RFC3339Nano), csvCell(e.Actor), csvCell(e.Action),
 		csvCell(e.Target), csvCell(e.Detail), e.Decision, e.Prev, e.Hash,
@@ -321,8 +326,8 @@ func exportSummary(q url.Values, format string, tenants []string) string {
 
 const exportPageDeadline = 30 * time.Second
 
-func (s *Server) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) {
-	user, tenants, sc, ok := s.auditAccess(w, r, ActionAdminAudit, ActionExport)
+func (s *Handlers) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) {
+	user, tenants, sc, ok := s.auditAccess(w, r, rbac.ActionAdminAudit, rbac.ActionExport)
 	if !ok {
 		return
 	}
@@ -336,24 +341,24 @@ func (s *Server) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) 
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid audit query")
 		return
 	}
-	if !s.auditRequired(w, r, r.Context(), auth.ActorOf(user), "audit.export", "audit", exportSummary(q, format, tenants)) {
+	if !s.G.Required(w, r, r.Context(), auth.ActorOf(user), "audit.export", "audit", exportSummary(q, format, tenants)) {
 		return
 	}
 	rc := http.NewResponseController(w)
 	h := w.Header()
 	h.Set("Cache-Control", "no-store")
 	h.Set("Content-Disposition", `attachment; filename="audit.`+format+`"`)
-	var emit func(auditRow) error
+	var emit func(AuditRow) error
 	if format == "csv" {
 		h.Set("Content-Type", "text/csv; charset=utf-8")
 		cw := csv.NewWriter(w)
 		_ = cw.Write(exportColumns)
 		defer cw.Flush()
-		emit = func(e auditRow) error { return cw.Write(csvRecord(e)) }
+		emit = func(e AuditRow) error { return cw.Write(csvRecord(e)) }
 	} else {
 		h.Set("Content-Type", "application/x-ndjson")
 		enc := json.NewEncoder(w)
-		emit = func(e auditRow) error { return enc.Encode(e) }
+		emit = func(e AuditRow) error { return enc.Encode(e) }
 	}
 	total := 0
 	for _, t := range tenants {
@@ -374,13 +379,4 @@ func (s *Server) handleAdminAuditExport(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 	}
-}
-
-func (s *Server) governanceRoutes(mux httpx.Router) {
-	mux.HandleFunc("GET /api/admin/audit", s.handleAdminAudit)
-	mux.HandleFunc("GET /api/admin/audit/verify", s.handleAdminAuditVerify)
-	mux.HandleFunc("GET /api/admin/audit/export", s.handleAdminAuditExport)
-	mux.HandleFunc("GET /api/admin/policy/rules", s.handlePolicyRules)
-	mux.HandleFunc("POST /api/admin/policy/check", s.handlePolicyCheck)
-	mux.HandleFunc("GET /api/admin/compliance", s.handleCompliance)
 }

@@ -1,4 +1,4 @@
-package server
+package governance
 
 import (
 	"encoding/json"
@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 const docsBase = "https://github.com/versatile-sh/mitoshi/blob/main/docs/"
@@ -58,7 +59,8 @@ type docLink struct {
 	URL   string `json:"url"`
 }
 
-type complianceView struct {
+// ComplianceView is the compliance document.
+type ComplianceView struct {
 	Version      string           `json:"version"`
 	Commit       string           `json:"commit"`
 	Dirty        bool             `json:"dirty"`
@@ -169,8 +171,8 @@ func provenanceOf(ref string) provenanceStatus {
 	return provenanceStatus{Status: "declared", Ref: ref, Note: "The release workflow declared this reference; verify the attestation with VERIFY.md."}
 }
 
-func buildCompliance(bi *debug.BuildInfo, version, commit, provenance string, sbom []byte) complianceView {
-	v := complianceView{Version: version, Commit: commit, SBOM: summarizeSBOM(sbom), Provenance: provenanceOf(provenance), Links: complianceLinks()}
+func buildCompliance(bi *debug.BuildInfo, version, commit, provenance string, sbom []byte) ComplianceView {
+	v := ComplianceView{Version: version, Commit: commit, SBOM: summarizeSBOM(sbom), Provenance: provenanceOf(provenance), Links: complianceLinks()}
 	v.Dependencies = dependencyPolicy{
 		Licenses:    []string{"MIT", "BSD-2-Clause", "BSD-3-Clause", "Apache-2.0", "ISC"},
 		Copyleft:    "refused",
@@ -201,8 +203,8 @@ func buildCompliance(bi *debug.BuildInfo, version, commit, provenance string, sb
 	return v
 }
 
-func (s *Server) handleCompliance(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.adminGate(w, r, ActionAdminAudit); !ok {
+func (s *Handlers) handleCompliance(w http.ResponseWriter, r *http.Request) {
+	if _, ok := s.adminGate(w, r, rbac.ActionAdminAudit); !ok {
 		return
 	}
 	bi, _ := debug.ReadBuildInfo()
