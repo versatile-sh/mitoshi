@@ -12,7 +12,7 @@ import {
   type Density,
   type DurationFormat,
 } from '../../lib/prefs'
-import { Button, Cell, Segmented } from '../../ui'
+import { Button, Cell, Picker, Segmented, type PickerOption } from '../../ui'
 import { ConfigPanels } from './ConfigPanels'
 
 const zones = (): string[] => {
@@ -30,6 +30,28 @@ const Row = ({ label, hint, children }: { label: string; hint?: string; children
     </div>
     <div className="st-row-control">{children}</div>
   </div>
+)
+
+type ChoiceProps = {
+  label: string
+  options: PickerOption[]
+  value: string
+  onSelect: (value: string) => void
+  searchable?: boolean
+}
+
+const Choice = ({ label, options, value, onSelect, searchable }: ChoiceProps) => (
+  <Picker
+    label={label}
+    triggerClassName="st-choice"
+    caret
+    placement="end"
+    value={value}
+    options={options}
+    searchable={searchable ?? false}
+    onSelect={onSelect}
+    trigger={<span className="st-choice-text">{options.find((o) => o.value === value)?.text ?? value}</span>}
+  />
 )
 
 const Appearance = () => {
@@ -78,32 +100,21 @@ const Formats = () => {
     >
       <div className="st-stack">
         <Row label="Time zone" hint="Used for clock times and custom ranges.">
-          <select
-            className="field-input"
-            aria-label="Time zone"
+          <Choice
+            label="Time zone"
+            searchable
             value={prefs.timezone}
-            onChange={(e) => setPref('timezone', e.target.value)}
-          >
-            {zones().map((z) => (
-              <option key={z} value={z}>
-                {z === 'local' ? 'Browser local time' : z}
-              </option>
-            ))}
-          </select>
+            options={zones().map((z) => ({ value: z, text: z === 'local' ? 'Browser local time' : z }))}
+            onSelect={(v) => setPref('timezone', v)}
+          />
         </Row>
         <Row label="Numbers" hint="Decimal and group separators.">
-          <select
-            className="field-input"
-            aria-label="Number format"
+          <Choice
+            label="Number format"
             value={prefs.numberLocale}
-            onChange={(e) => setPref('numberLocale', e.target.value)}
-          >
-            {NUMBER_LOCALES.map((l) => (
-              <option key={l} value={l}>
-                {l === 'auto' ? 'Default' : l}
-              </option>
-            ))}
-          </select>
+            options={NUMBER_LOCALES.map((l) => ({ value: l, text: l === 'auto' ? 'Default' : l }))}
+            onSelect={(v) => setPref('numberLocale', v)}
+          />
         </Row>
         <Row label="Durations">
           <Segmented<DurationFormat>
@@ -114,34 +125,26 @@ const Formats = () => {
           />
         </Row>
         <Row label="Default time range" hint="When the URL names no range.">
-          <select
-            className="field-input"
-            aria-label="Default time range"
+          <Choice
+            label="Default time range"
             value={prefs.range ?? ''}
-            onChange={(e) => setPref('range', e.target.value === '' ? null : e.target.value)}
-          >
-            <option value="">Last 24 hours (built in)</option>
-            {ranges.map((r) => (
-              <option key={r} value={r}>
-                {rangeLabel[r]}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', text: 'Last 24 hours (built in)' },
+              ...ranges.map((r) => ({ value: r, text: rangeLabel[r] })),
+            ]}
+            onSelect={(v) => setPref('range', v === '' ? null : v)}
+          />
         </Row>
         <Row label="Default refresh" hint="When the URL names no refresh interval.">
-          <select
-            className="field-input"
-            aria-label="Default refresh"
+          <Choice
+            label="Default refresh"
             value={prefs.refresh ?? ''}
-            onChange={(e) => setPref('refresh', e.target.value === '' ? null : e.target.value)}
-          >
-            <option value="">Each page decides</option>
-            {refreshIntervals.map((r) => (
-              <option key={r} value={r}>
-                {refreshLabel[r]}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', text: 'Each page decides' },
+              ...refreshIntervals.map((r) => ({ value: r, text: refreshLabel[r] })),
+            ]}
+            onSelect={(v) => setPref('refresh', v === '' ? null : v)}
+          />
         </Row>
         <p className="st-preview mono" aria-label="Preview">
           {clock(now)} · {duration(3725)} · {pct(12.5, 1)} · {bytes(5_400_000_000)} · {usd(1234.5)}

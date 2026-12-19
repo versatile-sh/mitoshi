@@ -5,9 +5,9 @@ import {
   Cell,
   ChipList,
   ErrorState,
-  Field,
   NoAccess,
   Page,
+  SelectField,
   Skeleton,
   Table,
   TextField,
@@ -158,19 +158,12 @@ const DryRun = () => {
         value={input.groups}
         onChange={(groups) => set({ groups })}
       />
-      <Field label="Action">
-        <select
-          className="field-input"
-          value={input.action}
-          onChange={(e) => set({ action: e.target.value })}
-        >
-          {policyActions.map((a) => (
-            <option key={a} value={a}>
-              {a}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <SelectField
+        label="Action"
+        value={input.action}
+        options={policyActions.map((x) => ({ value: x, label: x }))}
+        onChange={(action) => set({ action })}
+      />
       <TextField label="Owner" value={input.owner} onChange={(owner) => set({ owner })} />
       <TextField label="Repository" value={input.name} onChange={(name) => set({ name })} />
       <TextField
@@ -178,17 +171,12 @@ const DryRun = () => {
         value={input.topics}
         onChange={(topics) => set({ topics })}
       />
-      <Field label="Visibility">
-        <select
-          className="field-input"
-          value={input.visibility}
-          onChange={(e) => set({ visibility: e.target.value })}
-        >
-          <option value="private">private</option>
-          <option value="internal">internal</option>
-          <option value="public">public</option>
-        </select>
-      </Field>
+      <SelectField
+        label="Visibility"
+        value={input.visibility}
+        options={['private', 'internal', 'public'].map((x) => ({ value: x, label: x }))}
+        onChange={(visibility) => set({ visibility })}
+      />
       <div className="pol-run">
         <Button type="submit" variant="primary" disabled={isLoading}>
           Check

@@ -21,14 +21,11 @@
 }
 .st-inline {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: var(--space-2);
 }
 .st-inline .field {
   flex: 1;
-}
-.st-inline .btn {
-  margin-block-start: var(--label-offset);
 }
 .st-actions,
 .st-bar {
@@ -42,9 +39,9 @@
   overflow-wrap: anywhere;
 }
 .st-bar {
-  padding-block: var(--space-2);
+  padding: var(--space-2) var(--pad-card);
   border-block-start: 1px solid var(--line);
-  background: var(--canvas);
+  background: var(--raised);
   position: sticky;
   inset-block-end: 0;
 }
@@ -91,7 +88,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding-block: var(--space-1);
+  padding: var(--space-1);
   border-block-end: 1px solid var(--line);
 }
 .st-dlist li.is-selected {
@@ -103,6 +100,7 @@
   align-items: center;
   gap: var(--space-2);
   min-inline-size: 0;
+  min-block-size: var(--control-height);
   padding: var(--space-1);
   border: 0;
   background: transparent;
@@ -210,15 +208,25 @@
   gap: var(--space-2);
 }
 .ai-class {
+  --switch-text: calc(1.75rem + var(--space-2));
   display: grid;
   gap: var(--space-0);
 }
 .ai-class-hint {
-  padding-inline-start: var(--space-8);
+  padding-inline-start: var(--switch-text);
   font-size: var(--text-meta);
 }
 .ai-stale {
   display: grid;
   justify-items: start;
   gap: var(--space-2);
+}
+.st-row-control .popover-trigger.st-choice {
+  inline-size: 100%;
+  justify-content: space-between;
+}
+.st-choice-text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

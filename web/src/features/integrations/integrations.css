@@ -12,13 +12,14 @@
   min-inline-size: 0;
 }
 .ig-card {
+  --icon-pick: 2.5rem;
   position: relative;
   isolation: isolate;
   display: grid;
   align-items: center;
   gap: var(--space-1) var(--space-3);
   inline-size: 100%;
-  min-block-size: calc(var(--touch) * 2);
+  min-block-size: calc(var(--icon-pick) + var(--pad-card) * 2);
   min-inline-size: 0;
   padding: var(--pad-card);
   border: 1px solid var(--line);
@@ -87,7 +88,7 @@ button.ig-card:hover::before {
   transition: translate var(--duration-fast) var(--ease-settle);
 }
 button.ig-card:hover .ig-card-go {
-  translate: var(--space-0) 0;
+  translate: var(--space-1) 0;
   color: var(--fg);
 }
 .ig-card.is-ghost > .skeleton {
@@ -157,13 +158,19 @@ button.ig-card:hover .ig-card-go {
   border-block-end: 1px solid var(--line);
   font-size: var(--text-label);
 }
+.ig-tools li {
+  display: grid;
+  grid-template-columns: minmax(min(9rem, 40%), max-content) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+}
 .ig-tools li:last-child,
 .ig-sinks li:last-child {
   border-block-end: 0;
 }
 .ig-tool {
-  min-inline-size: 9rem;
+  overflow-wrap: anywhere;
 }
-.ig-tools li > span:last-child {
-  flex: 1 1 18rem;
+.ig-sinks .ig-tool {
+  min-inline-size: 9rem;
 }
