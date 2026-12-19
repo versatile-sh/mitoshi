@@ -52,8 +52,6 @@ func newCluster(t *testing.T) cluster {
 	c.exec(t, "postgres", fmt.Sprintf(`DO $$ BEGIN
 		IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mitoshi_app') THEN
 			GRANT mitoshi_app TO %s;
-			IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'va_app') THEN CREATE ROLE va_app NOLOGIN; END IF;
-			GRANT va_app TO mitoshi_app;
 		END IF;
 	END $$`, ownerRole))
 	return c
