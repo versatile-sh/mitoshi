@@ -1,4 +1,4 @@
-package server
+package rbac
 
 import (
 	"encoding/json"
@@ -27,14 +27,16 @@ const (
 	ActionAdminAI       Action = "admin_ai"
 )
 
-var roleActions = map[string][]Action{
+// RoleActions lists the actions each built-in role grants.
+var RoleActions = map[string][]Action{
 	"viewer":     {ActionReadRuns, ActionReadSamples, ActionReadAnalysis},
 	"maintainer": {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionUseAI},
 	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI},
 	"auditor":    {ActionAdminAudit},
 }
 
-func validAction(a Action) bool {
+// ValidAction reports whether a is a known action.
+func ValidAction(a Action) bool {
 	switch a {
 	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI:
 		return true
@@ -125,14 +127,15 @@ func ParsePolicy(r io.Reader) (*Policy, error) {
 	if err := dec.Decode(&p); err != nil {
 		return nil, fmt.Errorf("policy: %w", err)
 	}
-	if err := p.validate(); err != nil {
+	if err := p.Validate(); err != nil {
 		return nil, err
 	}
-	p.normalize()
+	p.Normalize()
 	return &p, nil
 }
 
-func (p *Policy) validate() error {
+// Validate checks the policy rules and returns the first violation.
+func (p *Policy) Validate() error {
 	if p.Version != 1 {
 		return errors.New("policy: version must be 1")
 	}
@@ -140,7 +143,7 @@ func (p *Policy) validate() error {
 		return fmt.Errorf("policy: rules must hold 1 to %d entries", maxPolicyRules)
 	}
 	for role := range p.Roles {
-		if _, ok := roleActions[role]; !ok {
+		if _, ok := RoleActions[role]; !ok {
 			return fmt.Errorf("policy: unknown role %q", role)
 		}
 	}
@@ -165,12 +168,12 @@ func (r Rule) validate() error {
 		return fmt.Errorf("policy: rule %q: effect must be allow or deny", r.ID)
 	}
 	for _, a := range r.Actions {
-		if !validAction(a) {
+		if !ValidAction(a) {
 			return fmt.Errorf("policy: rule %q: unknown action %q", r.ID, a)
 		}
 	}
 	for _, role := range r.Subject.Roles {
-		if _, ok := roleActions[role]; !ok {
+		if _, ok := RoleActions[role]; !ok {
 			return fmt.Errorf("policy: rule %q: unknown role %q", r.ID, role)
 		}
 	}
@@ -208,7 +211,8 @@ func topicsOverlap(want, have []string) bool {
 	return false
 }
 
-func lowerAll(in []string) []string {
+// LowerAll returns the input lowercased element by element.
+func LowerAll(in []string) []string {
 	out := make([]string, len(in))
 	for i, s := range in {
 		out[i] = strings.ToLower(strings.TrimSpace(s))
@@ -216,15 +220,16 @@ func lowerAll(in []string) []string {
 	return out
 }
 
-func (p *Policy) normalize() {
+// Normalize lowercases the matcher lists of every rule in place.
+func (p *Policy) Normalize() {
 	for i := range p.Rules {
 		r := &p.Rules[i]
-		r.Subject.EmailDomains = lowerAll(r.Subject.EmailDomains)
-		r.Subject.Logins = lowerAll(r.Subject.Logins)
-		r.Resource.Owners = lowerAll(r.Resource.Owners)
-		r.Resource.Repos = lowerAll(r.Resource.Repos)
-		r.Resource.Topics = lowerAll(r.Resource.Topics)
-		r.Resource.Visibility = lowerAll(r.Resource.Visibility)
+		r.Subject.EmailDomains = LowerAll(r.Subject.EmailDomains)
+		r.Subject.Logins = LowerAll(r.Subject.Logins)
+		r.Resource.Owners = LowerAll(r.Resource.Owners)
+		r.Resource.Repos = LowerAll(r.Resource.Repos)
+		r.Resource.Topics = LowerAll(r.Resource.Topics)
+		r.Resource.Visibility = LowerAll(r.Resource.Visibility)
 	}
 	links := map[string]string{}
 	for k, v := range p.Links {
@@ -250,7 +255,7 @@ func (p *Policy) Decide(s Subject, r Resource, a Action) Decision {
 	if p == nil {
 		return Decision{Rule: "no-policy", Reason: "no policy loaded"}
 	}
-	if !validAction(a) {
+	if !ValidAction(a) {
 		return Decision{Rule: "invalid-action", Reason: "unknown action"}
 	}
 	roles := p.RolesOf(s.Groups)
@@ -288,7 +293,7 @@ func (r Rule) covers(a Action, roles []string) bool {
 		return true
 	}
 	for _, role := range r.Subject.Roles {
-		if slices.Contains(roles, role) && slices.Contains(roleActions[role], a) {
+		if slices.Contains(roles, role) && slices.Contains(RoleActions[role], a) {
 			return true
 		}
 	}
