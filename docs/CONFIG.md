@@ -177,7 +177,7 @@ exports:
 
 ## tests
 
-`tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as JUnit XML reports for the per-test ranking on Insights. The default is `["*junit*", "*test-results*"]`. Only artifacts that match, are not expired and are at most 20 MiB are downloaded, and only for runs inside the window the page asks for.
+`tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON; the format is told from the content) for the per-test ranking on Insights. The default is `["*junit*", "*test-results*"]`. Only artifacts that match, are not expired and are at most 20 MiB are downloaded, and only for runs inside the window the page asks for.
 
 ```yaml
 tests:

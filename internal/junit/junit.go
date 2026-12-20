@@ -1,4 +1,4 @@
-// Package junit reads JUnit XML test reports, alone or inside a zip archive, with hard size limits.
+// Package junit reads test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON), alone or inside a zip archive, with hard size limits.
 package junit
 
 import (
@@ -26,6 +26,8 @@ const (
 	maxUnpackedSize = 96 << 20
 	maxEntries      = 500
 )
+
+var reportExt = map[string]bool{".xml": true, ".trx": true, ".json": true, ".jsonl": true, ".tap": true}
 
 // ErrTooLarge reports an archive or report that is over a limit.
 var ErrTooLarge = errors.New("junit: input too large")
@@ -151,7 +153,7 @@ func clip(s string) string {
 	return s
 }
 
-// ParseZip reads every .xml entry of a zip archive as a JUnit report; unsafe names, over-limit entries and malformed reports are skipped.
+// ParseZip reads every report entry of a zip archive (.xml, .trx, .json, .jsonl, .tap), told apart by content; unsafe names, over-limit entries, unknown content and malformed reports are skipped.
 func ParseZip(raw []byte) ([]model.TestCase, error) {
 	if len(raw) > MaxArtifactBytes {
 		return nil, ErrTooLarge
@@ -166,7 +168,7 @@ func ParseZip(raw []byte) ([]model.TestCase, error) {
 	var out []model.TestCase
 	var unpacked uint64
 	for _, f := range zr.File {
-		if f.FileInfo().IsDir() || !safeName(f.Name) || !strings.EqualFold(path.Ext(f.Name), ".xml") {
+		if f.FileInfo().IsDir() || !safeName(f.Name) || !reportExt[strings.ToLower(path.Ext(f.Name))] {
 			continue
 		}
 		unpacked += f.UncompressedSize64
@@ -177,7 +179,7 @@ func ParseZip(raw []byte) ([]model.TestCase, error) {
 		if err != nil {
 			continue
 		}
-		cases, err := Parse(rc)
+		cases, err := ParseReport(rc)
 		_ = rc.Close()
 		if err != nil {
 			continue

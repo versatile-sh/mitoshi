@@ -40,7 +40,7 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
             )}
           </Tooltip>
           <p className="run-sub">
-            <span>{run.workflow}</span>
+            <span>{run.number ? `${run.workflow} #${run.number}` : run.workflow}</span>
             {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
             {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
             {run.event ? <span>{run.event}</span> : null}

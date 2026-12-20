@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useRunQuery } from '../api/api'
+import { useRunQuery, useRunsQuery } from '../api/api'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import { useRefreshNow } from '../app/refresh'
@@ -16,9 +16,29 @@ import { copyText } from '../lib/clipboard'
 import { MOTION } from '../lib/motion'
 import { Palette, useLinger, Kbd } from '../ui'
 import type { KeyboardEvent } from 'react'
+import type { RunSummary } from '../model/types'
 import { buildItems, searchItems, type PaletteHandlers } from './palette'
 import { sessionOf } from './session'
 import { useViewport } from './useViewport'
+
+const RUN_SOURCES = 5
+const RUNS_PER_SOURCE = 50
+
+/** The repositories whose recent runs the palette lists: the current one, the favourites, then the first followed ones. */
+export const runSources = (repo: string, favourites: string[], repos: string[]): string[] => [
+  ...new Set([repo, ...favourites, ...repos].filter(Boolean)),
+].slice(0, RUN_SOURCES)
+
+const useRunsOf = (open: boolean, repo: string | undefined): RunSummary[] =>
+  useRunsQuery({ repo: repo ?? '' }, { skip: !open || repo === undefined }).data?.slice(0, RUNS_PER_SOURCE) ?? []
+
+const useRecentRuns = (open: boolean, sources: string[]): RunSummary[] => [
+  ...useRunsOf(open, sources[0]),
+  ...useRunsOf(open, sources[1]),
+  ...useRunsOf(open, sources[2]),
+  ...useRunsOf(open, sources[3]),
+  ...useRunsOf(open, sources[4]),
+]
 
 export const CommandPalette = () => {
   const dispatch = useAppDispatch()
@@ -41,6 +61,7 @@ export const CommandPalette = () => {
   if (!shown && query !== '') setQuery('')
   const repo = repoOf(route) || remembered
   const favourite = useAppSelector((s) => selectFavourite(s, repo))
+  const runs = useRecentRuns(open, runSources(repo, favourites, repos))
   const key = route.name === 'run' ? { repo: route.repo, id: route.id, attempt: route.attempt } : null
   const { currentData: run } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, {
     skip: !open || key === null,
@@ -68,6 +89,7 @@ export const CommandPalette = () => {
   const health = new Map((overview?.repos ?? []).map((r) => [r.repo, r.health]))
   const ctx = {
     repos,
+    runs: reposOnly ? [] : runs,
     favourites,
     reposOnly,
     repoMark: (r: string) => <span className={`health-dot is-${health.get(r) ?? 'unknown'}`} aria-hidden />,
@@ -94,12 +116,12 @@ export const CommandPalette = () => {
       onClose={close}
       label="Command palette"
       placeholder={
-        reposOnly ? 'Search repositories' : 'Jump to a repository, run #, pull request #, page or action'
+        reposOnly ? 'Search repositories' : 'Search a repository, run (ci #69), pull request, page or action, or paste a GitHub link'
       }
       query={query}
       onQuery={setQuery}
       items={shown ? searchItems(buildItems(ctx, handlers), query, ctx, handlers) : []}
-      emptyText="Nothing matches. Try a page name, a repository, or a run number."
+      emptyText="Nothing matches. Try a page name, a repository, a run like ci #69, or a GitHub link."
       onItemKey={onItemKey}
       foot={(highlighted) =>
         highlighted?.startsWith('repo:') ? (

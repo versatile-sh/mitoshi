@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	cacheKindTests   = "artifact-tests-2"
+	cacheKindTests   = "artifact-tests-3"
 	samplesFile      = "mitoshi-samples.ndjson"
 	maxSampleLine    = 64 << 10
 	samplesArtifact  = "mitoshi-samples-"
@@ -50,7 +50,7 @@ func MatchArtifact(globs []string, name string) bool {
 	return false
 }
 
-// RunTests reads the JUnit reports among the artifacts of a run whose names match globs, and the vtc run records in the sampler artifacts.
+// RunTests reads the test reports (JUnit, TRX, Jest and Vitest JSON, TAP, libtest JSON) among the artifacts of a run whose names match globs, and the vtc run records in the sampler artifacts.
 // Each artifact is downloaded once, at most junit.MaxArchiveBytes, and what it held is kept in the persistent cache by artifact ID.
 func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error) {
 	base, err := repoPath(repo)
