@@ -161,13 +161,34 @@ func stepKindOf(name string) string {
 	return model.FailUnknown
 }
 
-func genericFailure(seg Segment) model.Failure {
-	last := -1
-	for i, l := range seg.Lines {
-		if strings.HasPrefix(l, "##[error]") {
-			last = i
+var reSignal = regexp.MustCompile(`^\s*(?:✘|✖|×|FAIL\b|Error:|Assertion failed|AssertionError)|AssertionError`)
+
+const signalReach = 29
+
+func isSignal(l string) bool {
+	return strings.HasPrefix(l, "##[error]") || reSignal.MatchString(l)
+}
+
+func lastIndex(lines []string, ok func(string) bool) int {
+	for i := len(lines) - 1; i >= 0; i-- {
+		if ok(lines[i]) {
+			return i
 		}
 	}
+	return -1
+}
+
+func firstSignalBefore(lines []string, end int) int {
+	for i := max(0, end-signalReach); i < end; i++ {
+		if isSignal(lines[i]) && !strings.HasPrefix(lines[i], "##[error]Process completed") {
+			return i
+		}
+	}
+	return -1
+}
+
+func genericFailure(seg Segment) model.Failure {
+	last := lastIndex(seg.Lines, func(l string) bool { return strings.HasPrefix(l, "##[error]") })
 	f := model.Failure{
 		Kind:  stepKindOf(seg.Name),
 		Title: "Step \"" + seg.Name + "\" failed",
@@ -177,9 +198,16 @@ func genericFailure(seg Segment) model.Failure {
 		f.Title = "Job failed"
 	}
 	if last < 0 {
-		f.Message = "the step failed without an error line"
-		f.Excerpt = tail(seg.Lines, 15)
-		f.LogLine = seg.First + max(len(seg.Lines)-1, 0)
+		at := lastIndex(seg.Lines, func(l string) bool { return reSignal.MatchString(l) })
+		if at < 0 {
+			f.Message = "the step failed without an error line"
+			f.Excerpt = tail(seg.Lines, 15)
+			f.LogLine = seg.First + max(len(seg.Lines)-1, 0)
+			return f
+		}
+		f.Message = strings.TrimSpace(seg.Lines[at])
+		f.Excerpt = window(seg.Lines, at-15, at+4)
+		f.LogLine = seg.First + at
 		return f
 	}
 	f.Message = strings.TrimSpace(strings.TrimPrefix(seg.Lines[last], "##[error]"))
@@ -187,9 +215,17 @@ func genericFailure(seg Segment) model.Failure {
 		f.Title += " with exit code " + m[1]
 	}
 	from := max(0, last-15)
+	cause := -1
+	if strings.HasPrefix(f.Message, "Process completed with exit code") {
+		cause = firstSignalBefore(seg.Lines, last)
+	}
+	if cause >= 0 {
+		f.Message = strings.TrimSpace(strings.TrimPrefix(seg.Lines[cause], "##[error]"))
+		from = max(0, min(from, cause-1))
+	}
 	f.Excerpt = append([]string(nil), seg.Lines[from:last+1]...)
 	f.LogLine = seg.First + last
-	if code, ok := exitCodeOf(f.Message); ok {
+	if code, ok := exitCodeOf(seg.Lines[last]); ok {
 		return classifyExit(f, seg, code)
 	}
 	return f

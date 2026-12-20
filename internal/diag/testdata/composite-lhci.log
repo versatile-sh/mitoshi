@@ -1,0 +1,54 @@
+2026-12-20T17:30:30.0000000Z Current runner version: 2.330.0
+2026-12-20T17:30:30.0000001Z ##[group]Runner Image
+2026-12-20T17:30:30.0000002Z Image: ubuntu-24.04
+2026-12-20T17:30:30.0000003Z ##[endgroup]
+2026-12-20T17:30:31.0000000Z ##[group]Run actions/setup-node@v4
+2026-12-20T17:30:31.0000001Z with:
+2026-12-20T17:30:31.0000002Z   node-version: 22
+2026-12-20T17:30:31.0000003Z ##[endgroup]
+2026-12-20T17:30:32.0000000Z Found in cache @ /opt/hostedtoolcache/node/22.0.0/x64
+2026-12-20T17:30:38.2354140Z Prepare all required actions
+2026-12-20T17:30:38.2402652Z ##[group]Run ./.github/actions/lhci
+2026-12-20T17:30:38.2402943Z with:
+2026-12-20T17:30:38.2403147Z   working-directory: web
+2026-12-20T17:30:38.2403370Z   preset: mobile
+2026-12-20T17:30:38.2403569Z ##[endgroup]
+2026-12-20T17:30:38.2504803Z ##[start-action display=Lighthouse mobile;id=__self.__run]
+2026-12-20T17:30:38.2533761Z ##[group]Run args=(--config=lighthouserc.json "--upload.outputDir=.lighthouseci/$PRESET")
+2026-12-20T17:30:38.2534428Z [36;1margs=(--config=lighthouserc.json "--upload.outputDir=.lighthouseci/$PRESET")[0m
+2026-12-20T17:30:38.2534982Z [36;1mif [ "$PRESET" = desktop ]; then args+=(--collect.settings.preset=desktop); fi[0m
+2026-12-20T17:30:38.2535567Z [36;1mfor attempt in 1 2 3; do[0m
+2026-12-20T17:30:38.2535979Z [36;1m  if npx --yes @lhci/cli@0.15.1 autorun "${args[@]}" 2>&1 | tee lhci.log; then exit 0; fi[0m
+2026-12-20T17:30:38.2536443Z [36;1m  grep -q NO_NAVSTART lhci.log || exit 1[0m
+2026-12-20T17:30:38.2536903Z [36;1m  echo "::warning::Chrome did not record the trace (NO_NAVSTART), attempt $attempt of 3"[0m
+2026-12-20T17:30:38.2537399Z [36;1mdone[0m
+2026-12-20T17:30:38.2537591Z [36;1mexit 1[0m
+2026-12-20T17:30:38.2582677Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+2026-12-20T17:30:38.2583045Z env:
+2026-12-20T17:30:38.2583233Z   PRESET: mobile
+2026-12-20T17:30:38.2583442Z ##[endgroup]
+2026-12-20T17:30:49.2055570Z ✅  .lighthouseci/ directory writable
+2026-12-20T17:30:49.2061200Z ✅  Configuration file found
+2026-12-20T17:30:49.2247713Z ✅  Chrome installation found
+2026-12-20T17:30:49.2254651Z ⚠️   GitHub token not set
+2026-12-20T17:30:49.2255364Z Healthcheck passed!
+2026-12-20T17:30:49.2338661Z 
+2026-12-20T17:34:49.6251005Z Done running Lighthouse!
+2026-12-20T17:34:49.6455462Z 
+2026-12-20T17:34:49.9568828Z Checking assertions against 1 URL(s), 18 total run(s)
+2026-12-20T17:34:49.9569210Z 
+2026-12-20T17:34:49.9571320Z 1 result(s) for [1mhttp://127.0.0.1:7788/?demo[0m :
+2026-12-20T17:34:49.9572067Z 
+2026-12-20T17:34:49.9573124Z   [31m✘[0m  [1mcategories[0m.performance failure for [1mminScore[0m assertion
+2026-12-20T17:34:49.9574073Z         expected: >=[32m1[0m
+2026-12-20T17:34:49.9574746Z            found: [31m0.99[0m
+2026-12-20T17:34:49.9576298Z       [2mall values: 0.81, 0.82, 0.93, 0.98, 0.99, 0.99, 0.89, 0.98, 0.98, 0.98, 0.98, 0.82, 0.99, 0.99, 0.99, 0.99, 0.99, 0.99[0m
+2026-12-20T17:34:49.9577119Z 
+2026-12-20T17:34:49.9578264Z Assertion failed. Exiting with status code 1.
+2026-12-20T17:34:49.9671640Z 
+2026-12-20T17:34:50.2836742Z Dumping 18 reports to disk at /home/runner/work/mitoshi/mitoshi/web/.lighthouseci/mobile...
+2026-12-20T17:34:50.9917205Z Done writing reports to disk.
+2026-12-20T17:34:51.0137548Z 
+2026-12-20T17:34:51.0138225Z assert command failed. Exiting with status code 1.
+2026-12-20T17:34:51.0778070Z ##[error]Process completed with exit code 1.
+2026-12-20T17:34:51.0791951Z ##[end-action id=__self.__run;outcome=failure;conclusion=failure;duration_ms=252828]
