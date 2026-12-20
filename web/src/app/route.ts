@@ -96,6 +96,7 @@ export type Route =
   | { name: 'settings'; tab?: SettingsTab; query?: string }
   | { name: 'login'; error?: string }
   | { name: 'setup'; token?: string; error?: string }
+  | { name: 'notfound'; path: string }
   | { name: 'runs'; repo?: string }
   | { name: 'prs'; repo?: string }
   | { name: 'flaky'; repo?: string }
@@ -175,6 +176,7 @@ const workflowPick = (query: URLSearchParams): WorkflowPick => {
 const names = (values: string[]): string[] => values.filter(Boolean)
 
 const tabAliases: Record<string, RepoTab> = {
+  pulls: 'prs',
   runs: 'runs',
   pipelines: 'runs',
   prs: 'prs',
@@ -226,6 +228,7 @@ const parseHash = (hash: string): Route => {
   if (head === 'r') {
     if (parts.length < 3) return { name: 'repos' }
     const tab = parts[3] === 'pipelines' ? 'runs' : parts[3]
+    if (tab !== undefined && !isRepoTab(tab)) return { name: 'notfound', path: `/${parts.join('/')}` }
     const repoTab = isRepoTab(tab) ? tab : 'overview'
     return scoped(
       `${parts[1]}/${parts[2]}`,
@@ -235,7 +238,7 @@ const parseHash = (hash: string): Route => {
     )
   }
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
-  if (head === 'prs' && parts.length < 3) return { name: 'prs' }
+  if ((head === 'prs' || head === 'pulls') && parts.length < 3) return { name: 'prs' }
   if (head === 'flaky')
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
   if (head === 'profile')
@@ -269,9 +272,12 @@ const parseHash = (hash: string): Route => {
       : { name: 'overview' }
   }
   if (head === 'integrations') return settingsRoute('integrations', query)
+  if (head === 'audit') return settingsRoute('audit', query)
   if (head === 'alerting') return { name: 'alerting', tab: isAlertingTab(parts[1]) ? parts[1] : 'rules' }
   if (head === 'settings') return settingsRoute(isSettingsTab(parts[1]) ? parts[1] : undefined, query)
-  return own(pages, head) ?? { name: 'overview' }
+  const page = own(pages, head)
+  if (page) return page
+  return parts.length === 0 ? { name: 'overview' } : { name: 'notfound', path: `/${parts.join('/')}` }
 }
 
 let last: { hash: string; route: Route } | null = null
@@ -343,6 +349,8 @@ export const href = (r: Route): string => {
       return `#/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
     case 'pr':
       return `#/pr/${r.repo}/${r.number}${r.tab ? `?tab=${r.tab}` : ''}`
+    case 'notfound':
+      return '#/'
     case 'local':
       return '#/local'
     case 'cost':
@@ -386,7 +394,7 @@ export const pageKey = (r: Route): string | undefined => {
 
 export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
 
-const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations'])
+const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations', 'audit'])
 
 /** The current form of a link written before a rename, or the hash itself when it is already current. */
 export const canonicalHash = (hash: string): string => {

@@ -89,6 +89,8 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
           ]
         : [ws, page]
     }
+    case 'notfound':
+      return [ws, { key: 'page', label: 'Page not found', icon: 'alert' }]
     default: {
       const item = navItem(navIdOf(route))
       return [ws, { key: 'page', label: item?.label ?? 'Home', icon: item?.icon ?? 'home' }]

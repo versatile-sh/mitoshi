@@ -172,6 +172,7 @@ export const navIdOf = (r: Route): NavId => {
       return 'alerting'
     case 'login':
     case 'setup':
+    case 'notfound':
       return 'overview'
     case 'repo':
       return tabNav[r.tab]

@@ -57,12 +57,22 @@ describe('parseRoute', () => {
   it('opens the fleet overview by default', () => {
     expect(parseRoute('')).toEqual({ name: 'overview' })
     expect(parseRoute('#/')).toEqual({ name: 'overview' })
-    expect(parseRoute('#/run/o/r/x')).toEqual({ name: 'overview' })
-    expect(parseRoute('#/nowhere')).toEqual({ name: 'overview' })
+  })
+  it('says not found for an address that names no page, and keeps what was asked for', () => {
+    expect(parseRoute('#/nowhere')).toEqual({ name: 'notfound', path: '/nowhere' })
+    expect(parseRoute('#/run/o/r/x')).toEqual({ name: 'notfound', path: '/run/o/r/x' })
+    expect(parseRoute('#/r/o/r/nowhere')).toEqual({ name: 'notfound', path: '/r/o/r/nowhere' })
+  })
+  it('reads the old names of pages as aliases', () => {
+    expect(parseRoute('#/pulls')).toEqual({ name: 'prs' })
+    expect(parseRoute('#/pulls/o/r')).toEqual({ name: 'repo', repo: 'o/r', tab: 'prs' })
+    expect(parseRoute('#/audit')).toEqual({ name: 'settings', tab: 'audit' })
+    expect(canonicalHash('#/pulls')).toBe('#/prs')
+    expect(canonicalHash('#/audit')).toBe('#/settings/audit')
   })
   it('reads pull request routes', () => {
     expect(parseRoute('#/pr/o/r/12')).toEqual({ name: 'pr', repo: 'o/r', number: 12 })
-    expect(parseRoute('#/pr/o/r/x')).toEqual({ name: 'overview' })
+    expect(parseRoute('#/pr/o/r/x')).toEqual({ name: 'notfound', path: '/pr/o/r/x' })
   })
   it('round-trips the files tab of a pull request and ignores an unknown one', () => {
     const files: Route = { name: 'pr', repo: 'o/r', number: 12, tab: 'files' }
@@ -138,7 +148,6 @@ describe('the setup route', () => {
 describe('repository scope', () => {
   it('opens the overview tab of a repository by default', () => {
     expect(parseRoute('#/r/o/r')).toEqual({ name: 'repo', repo: 'o/r', tab: 'overview' })
-    expect(parseRoute('#/r/o/r/nowhere')).toEqual({ name: 'repo', repo: 'o/r', tab: 'overview' })
   })
   it.each(repoTabs)('reads the %s tab', (tab) => {
     expect(parseRoute(`#/r/o/r/${tab}`)).toEqual({ name: 'repo', repo: 'o/r', tab })
@@ -375,9 +384,9 @@ describe('hostile hashes', () => {
   })
 
   it.each(['#/constructor', '#/__proto__', '#/toString', '#/admin/constructor', '#/admin/__proto__'])(
-    'sends %s to the overview',
+    'sends %s to the not found page',
     (hash) => {
-      expect(parseRoute(hash)).toEqual({ name: 'overview' })
+      expect(parseRoute(hash).name).toBe(hash.startsWith('#/admin') ? 'overview' : 'notfound')
     },
   )
 
@@ -390,7 +399,7 @@ describe('run and pull request numbers', () => {
   it.each(['#/run/o/r/0', '#/run/o/r/-4', '#/run/o/r/1e3', '#/run/o/r/1.5', '#/pr/o/r/0'])(
     'refuses %s',
     (hash) => {
-      expect(parseRoute(hash).name).toBe('overview')
+      expect(parseRoute(hash).name).toBe('notfound')
     },
   )
 

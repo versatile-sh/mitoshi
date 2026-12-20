@@ -4,6 +4,7 @@ import { CrashState } from '../ui/CrashState'
 import type { AppConfig } from '../model/types'
 import { loginRequired } from '../features/login/read'
 import { OverviewPage } from '../features/overview/OverviewPage'
+import { NotFoundPage } from '../features/onboarding/NotFoundPage'
 import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
 import {
@@ -55,6 +56,8 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return <RunPage key={pageKey(route)} route={route} mode={mode} />
     case 'pr':
       return <PrPage key={pageKey(route)} route={route} />
+    case 'notfound':
+      return <NotFoundPage path={route.path} />
     case 'local':
       return <LocalPage />
     case 'cost':
