@@ -16,7 +16,7 @@ const fixtureDir = "../../e2e/webhook-replay/testdata/github"
 func TestWebhookRealFixtures(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob(filepath.Join(fixtureDir, "*.json"))
-	if err != nil || len(files) != 8 {
+	if err != nil || len(files) != 10 {
 		t.Fatalf("fixtures = %d, err = %v", len(files), err)
 	}
 	for _, file := range files {
@@ -28,7 +28,7 @@ func TestWebhookRealFixtures(t *testing.T) {
 				t.Fatal(err)
 			}
 			hub := &hookHub{fakeHub: newFakeHub()}
-			h := newHookServer(t, hub, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret, Repos: []string{"Codertocat/*", "octo-org/*"}}).Handler()
+			h := newHookServer(t, hub, Options{Mode: core.ModeServer, WebhookSecret: webhookSecret, Repos: []string{"Codertocat/*", "octo-org/*", "versatile-sh/*"}}).Handler()
 
 			bad := postWebhook(h, event, "bad-"+filepath.Base(file), sign([]byte("other"), body), string(body))
 			if bad.Code != http.StatusUnauthorized {
