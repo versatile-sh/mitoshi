@@ -1,6 +1,45 @@
 {
   "failures": [
     {
+      "id": "f-gate-darwin",
+      "job_id": 155249746937,
+      "step_number": 2,
+      "kind": "gate",
+      "tool": "gate",
+      "title": "The darwin portability shard was cancelled, so the gate failed",
+      "message": "The gate job checks that every portability shard succeeded; the macOS shard was cancelled after its runner lost communication.",
+      "excerpt": [
+        "Run test \"$CHANGES\" = success",
+        "  test \"$CHANGES\" = success",
+        "  for r in $SHARDS; do test \"$r\" = success || exit 1; done",
+        "  shell: /usr/bin/bash -e {0}",
+        "  env:",
+        "    SHARDS: cancelled",
+        "Error: Process completed with exit code 1."
+      ],
+      "log_line": 18,
+      "hint": "Re-run the cancelled macOS shard; the gate passes once every shard succeeds."
+    },
+    {
+      "id": "f-gate-windows",
+      "job_id": 155249746959,
+      "step_number": 2,
+      "kind": "gate",
+      "tool": "gate",
+      "title": "The windows portability shard is still running, so the gate failed early",
+      "message": "The gate job ran before the Windows shard finished and read its result as not successful.",
+      "excerpt": [
+        "Run test \"$CHANGES\" = success",
+        "  for r in $SHARDS; do test \"$r\" = success || exit 1; done",
+        "  shell: /usr/bin/bash -e {0}",
+        "  env:",
+        "    SHARDS: in_progress",
+        "Error: Process completed with exit code 1."
+      ],
+      "log_line": 17,
+      "hint": "Make the gate need the Windows shard so it waits for its result."
+    },
+    {
       "id": "f-test-1",
       "job_id": 155230101903,
       "step_number": 7,

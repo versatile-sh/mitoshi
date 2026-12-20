@@ -5,7 +5,6 @@ import { duration } from '../../lib/format'
 import {
   Badge,
   Cell,
-  CodeBlock,
   Empty,
   ErrorState,
   Meter,
@@ -18,6 +17,7 @@ import {
   Th,
 } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
+import { StackCommands } from '../onboarding/StackCommands'
 import { GuidedEmpty, NoFollowedRepos, docsAction } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { useTestHistoryQuery, useTestProfile } from './api'
@@ -230,10 +230,7 @@ function Body({ repo, window }: { repo: string; window: Window }) {
             why="Capture test output and connect the file to the sampler. Timings appear after a run finishes."
             action={docsAction('guide/04-sampler-action.md', 'Connect the test output', '#test-progress')}
           />
-          <CodeBlock code="go test -json ./... | tee test.json" label="Capture Go test results" />
-          <p className="muted">
-            Set <code>progress-file: test.json</code> in the sampler action.
-          </p>
+          <StackCommands mode="sampler" />
         </div>
       </Cell>
     )

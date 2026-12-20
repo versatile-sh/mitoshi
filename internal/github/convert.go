@@ -27,6 +27,7 @@ type wireRun struct {
 	UpdatedAt    time.Time  `json:"updated_at"`
 	RunStartedAt *time.Time `json:"run_started_at"`
 	RunAttempt   int        `json:"run_attempt"`
+	RunNumber    int        `json:"run_number"`
 	Actor        struct {
 		Login string `json:"login"`
 	} `json:"actor"`
@@ -67,6 +68,7 @@ func convertRun(w wireRun, observed time.Time) model.Run {
 			ID:       w.ID,
 			Attempt:  w.RunAttempt,
 		},
+		Number:       w.RunNumber,
 		Workflow:     w.Name,
 		WorkflowPath: strings.SplitN(w.Path, "@", 2)[0],
 		Event:        w.Event,

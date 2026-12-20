@@ -27,6 +27,7 @@ export const readsVariables = (tab: RepoTab): boolean => filtered.has(tab)
 /** The variable keys the shell bar offers for a route; an open repository carries its own in its header. */
 export const variablesFor = (route: Route): VarKey[] => {
   if (route.name === 'repos') return ['repo']
+  if (route.name === 'failures') return ['repo', 'workflow']
   if (route.name === 'overview') return [...variableKeys]
   return []
 }

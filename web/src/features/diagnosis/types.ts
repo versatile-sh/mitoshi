@@ -43,6 +43,7 @@ export type Annotation = {
   end_line?: number
   title?: string
   message: string
+  url?: string
 }
 
 export type DeliveryKind =

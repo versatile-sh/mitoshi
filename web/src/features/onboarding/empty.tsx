@@ -7,12 +7,14 @@ import { listOrgs, orgsOf } from '../../lib/workspace'
 import type { AppConfig, RunSummary } from '../../model/types'
 import { Button, CodeBlock, Empty, LinkButton } from '../../ui'
 import { useSignOut } from '../login/useSignOut'
+import { StackCommands } from './StackCommands'
 import { emptyReasonOf, type EmptyReason } from './emptyReason'
-import { KEEP_HISTORY_COMMAND, LOCAL_RUN_COMMAND, SAMPLER_STEPS, SERVE_COMMAND } from './snippets'
+import { KEEP_HISTORY_COMMAND, SAMPLER_STEPS, SERVE_COMMAND } from './snippets'
 import './empty.css'
 
 export type EmptyAction =
   | { kind: 'command'; code: string; label: string }
+  | { kind: 'stacks'; mode: 'sampler' | 'local' }
   | { kind: 'link'; href: string; label: string; external?: boolean; primary?: boolean }
   | { kind: 'button'; label: string; onClick: () => void; primary?: boolean }
 
@@ -37,6 +39,8 @@ const Action = ({ action }: { action: EmptyAction }) => {
   switch (action.kind) {
     case 'command':
       return <CodeBlock code={action.code} label={action.label} />
+    case 'stacks':
+      return <StackCommands mode={action.mode} />
     case 'link':
       return (
         <LinkButton
@@ -197,7 +201,7 @@ export const NoRuns = ({ repo }: { repo: string }) =>
     <GuidedEmpty
       title="No runs yet"
       why="Nothing was recorded for this directory. Run a command through mitoshi and it shows up here."
-      action={{ kind: 'command', code: LOCAL_RUN_COMMAND, label: 'local run command' }}
+      action={{ kind: 'stacks', mode: 'local' }}
     />
   ) : (
     <GuidedEmpty
@@ -230,7 +234,7 @@ export const NoLocalRuns = () => (
   <GuidedEmpty
     title="No runs recorded"
     why="Nothing was recorded for this repository yet. Run a command through mitoshi and it appears here."
-    action={{ kind: 'command', code: LOCAL_RUN_COMMAND, label: 'local run command' }}
+    action={{ kind: 'stacks', mode: 'local' }}
   />
 )
 

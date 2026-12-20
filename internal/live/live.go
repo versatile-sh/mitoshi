@@ -751,7 +751,7 @@ func (p *Poller) rowsOf(r *repoState, runs []model.Run) []model.RunSummary {
 	defer r.mu.Unlock()
 	rows := make([]model.RunSummary, 0, len(runs))
 	for _, run := range runs {
-		row := model.RunSummary{RunRef: run.RunRef, Workflow: run.Workflow, Status: run.Status, Conclusion: run.Conclusion}
+		row := model.RunSummary{RunRef: run.RunRef, Number: run.Number, Workflow: run.Workflow, Status: run.Status, Conclusion: run.Conclusion}
 		if p.v != nil {
 			row = p.v.Summary(run)
 		}

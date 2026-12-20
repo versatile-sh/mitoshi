@@ -73,6 +73,20 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       { name: 'Last run', text: 'The newest run of each repository. Click it to open the run.' },
     ],
   },
+  failures: {
+    title: 'Failures',
+    summary: 'The failed and timed-out runs of every followed repository, newest first.',
+    panels: [
+      {
+        name: 'Failed runs',
+        text: 'Run, repository, branch, actor and when it failed. Click a run to open its diagnosed failures.',
+      },
+      {
+        name: 'Filters',
+        text: 'The Repository and Workflow chips narrow the list and are kept in the address.',
+      },
+    ],
+  },
   'repo-overview': {
     title: 'Repository overview',
     summary: 'One repository at a glance over the time range chosen in the top bar.',
@@ -177,7 +191,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
     ],
     reading:
-      'The profile reads the per-test results the sampler stored while jobs ran, so a repository whose jobs never pass go test -json to the sampler shows nothing.',
+      'The profile reads the per-test results the sampler stored while jobs ran, so a repository whose jobs never give a test report to the sampler (go test -json, JUnit XML, TRX, Jest or Vitest JSON, TAP or libtest JSON) shows nothing.',
   },
   'repo-prs': {
     title: 'Pull requests',
@@ -240,6 +254,20 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       {
         name: 'Facets',
         text: 'The most frequent values of each field. Click one to add or remove it from the query.',
+      },
+    ],
+  },
+  'repo-workflows': {
+    title: 'Workflows',
+    summary: 'Every workflow of one repository with its last run, success rate, triggers and file.',
+    panels: [
+      {
+        name: 'Workflows',
+        text: 'Last run, success rate and median duration over the time range, the triggers read from the file (with the next scheduled run in your time zone) and whether the workflow is disabled.',
+      },
+      {
+        name: 'Runs and file',
+        text: 'Select a workflow to read its runs, or its file with the detector findings placed on the job they concern.',
       },
     ],
   },

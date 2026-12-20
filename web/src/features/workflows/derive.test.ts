@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vite-plus/test'
+import type { Conclusion, RunSummary } from '../../model/types'
+import { workflowRows } from './derive'
+
+const run = (id: number, workflow: string, conclusion: Conclusion, at: string, duration_s: number): RunSummary => ({
+    provider: 'github',
+    repo: 'o/r',
+    id,
+    attempt: 1,
+    workflow,
+    status: conclusion === '' ? 'in_progress' : 'completed',
+    conclusion,
+    created_at: at,
+    duration_s,
+    jobs_done: 0,
+    jobs_total: 0,
+    findings: 0,
+})
+
+const runs = [
+  run(4, 'ci', '', '2026-12-20T10:00:00Z', 30),
+  run(3, 'ci', 'failure', '2026-12-19T10:00:00Z', 300),
+  run(2, 'ci', 'success', '2026-12-18T10:00:00Z', 100),
+  run(1, 'ci', 'success', '2026-12-17T10:00:00Z', 200),
+  run(9, 'old', 'success', '2026-12-01T10:00:00Z', 50),
+]
+
+describe('workflowRows', () => {
+  it('counts only the runs in range and reads the last run from all of them', () => {
+    const rows = workflowRows(
+      [
+        { id: 1, name: 'ci', path: '.github/workflows/ci.yml', state: 'active', disabled: false },
+        { id: 2, name: 'nightly', path: '.github/workflows/nightly.yml', state: 'disabled_manually', disabled: true },
+        { id: 3, name: 'old', path: '.github/workflows/old.yml', state: 'active', disabled: false },
+      ],
+      runs,
+      runs.slice(0, 4),
+    )
+    expect(rows.map((r) => r.name)).toEqual(['ci', 'old', 'nightly'])
+    const ci = rows[0]
+    expect(ci?.last?.id).toBe(4)
+    expect(ci?.total).toBe(4)
+    expect(ci?.finished).toBe(3)
+    expect(ci?.passRate).toBeCloseTo(66.67, 1)
+    expect(ci?.medianS).toBe(200)
+    expect(rows[1]?.total).toBe(0)
+    expect(rows[1]?.passRate).toBeNull()
+    expect(rows[2]?.disabled).toBe(true)
+  })
+
+  it('lists a workflow that only appears in the runs when the provider list is missing', () => {
+    const rows = workflowRows(undefined, runs, runs)
+    expect(rows.map((r) => [r.name, r.path, r.key])).toEqual([
+      ['ci', null, 'ci'],
+      ['old', null, 'old'],
+    ])
+  })
+})

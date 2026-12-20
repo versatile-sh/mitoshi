@@ -152,6 +152,7 @@ export const navItem = (id: NavId): NavItem | undefined => allNavItems.find((i) 
 const tabNav: Record<RepoTab, NavId> = {
   overview: 'repos',
   runs: 'runs',
+  workflows: 'runs',
   prs: 'prs',
   insights: 'insights',
   failures: 'failures',
@@ -187,8 +188,9 @@ export const navRoute = (id: NavId): Route => {
       return { name: 'runs' }
     case 'prs':
       return { name: 'prs' }
-    case 'insights':
     case 'failures':
+      return { name: 'failures' }
+    case 'insights':
     case 'logs':
     case 'trends':
       return { name: 'pick', tab: id }

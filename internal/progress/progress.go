@@ -9,20 +9,26 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/junit"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // Supported formats of Options.Format; empty or auto detects from the first bytes.
 const (
-	FormatAuto   = "auto"
-	FormatGoJSON = "gojson"
-	FormatVTC    = "vtc"
-	FormatJUnit  = "junit"
+	FormatAuto    = "auto"
+	FormatGoJSON  = "gojson"
+	FormatVTC     = "vtc"
+	FormatJUnit   = "junit"
+	FormatTRX     = junit.FormatTRX
+	FormatJest    = junit.FormatJest
+	FormatTAP     = junit.FormatTAP
+	FormatLibtest = junit.FormatLibtest
 )
 
 const (
 	maxChunk     = 4 << 20
 	maxJUnitFile = 32 << 20
+	sniffWait    = 64 << 10
 )
 
 // Options configures a Tailer; Total is the expected number of tests (0 when unknown), PlanPath and Shard feed the vtc adapter.
@@ -59,7 +65,7 @@ type Tailer struct {
 // NewTailer returns a Tailer for o; the file may not exist yet.
 func NewTailer(o Options) *Tailer {
 	f := o.Format
-	if f == FormatAuto {
+	if !knownFormat(f) {
 		f = ""
 	}
 	return &Tailer{opts: o, format: f, live: newTracker(o.Now)}
@@ -92,7 +98,7 @@ func (t *Tailer) Poll() *model.TestProgress {
 	if src, ok := t.parser.(taskSource); ok {
 		p.Tasks = src.drainTasks()
 	}
-	if t.format == FormatJUnit {
+	if t.isDoc() {
 		p.Tasks = t.junit.drain()
 	}
 	return p
@@ -106,19 +112,20 @@ func (t *Tailer) poll() *model.TestProgress {
 	if err != nil || st.IsDir() {
 		return t.current()
 	}
-	if t.format == FormatJUnit {
-		t.pollJUnit(st)
+	if t.isDoc() {
+		t.pollDoc(st)
 		return t.current()
 	}
 	if st.Size() < t.offset {
 		t.reset()
 	}
 	if st.Size() == t.offset {
+		t.flushParser()
 		return t.current()
 	}
 	t.pollLines(st.Size())
-	if t.format == FormatJUnit {
-		t.pollJUnit(st)
+	if t.isDoc() {
+		t.pollDoc(st)
 	}
 	return t.current()
 }
@@ -138,7 +145,7 @@ func (t *Tailer) reset() {
 	t.live = newTracker(t.opts.Now)
 	t.have = false
 	t.seen = nil
-	if t.opts.Format == "" || t.opts.Format == FormatAuto {
+	if !knownFormat(t.opts.Format) {
 		t.format = ""
 	}
 }
@@ -167,10 +174,14 @@ func (t *Tailer) pollLines(size int64) {
 	t.partial = nil
 	if t.format == "" {
 		if head := bytes.TrimSpace(data); len(head) > 0 {
-			t.format = detect(head)
+			t.format = detect(head, bytes.IndexByte(data, '\n') >= 0)
+			if t.format == "" {
+				t.partial = append([]byte(nil), data...)
+				return
+			}
 		}
 	}
-	if t.format == FormatJUnit {
+	if t.isDoc() {
 		return
 	}
 	for len(data) > 0 {
@@ -182,9 +193,6 @@ func (t *Tailer) pollLines(size int64) {
 		t.consume(data[:i])
 		data = data[i+1:]
 	}
-	if t.format == FormatJUnit {
-		return
-	}
 	if t.parser != nil {
 		t.last = t.parser.snapshot()
 		t.have = true
@@ -192,21 +200,51 @@ func (t *Tailer) pollLines(size int64) {
 }
 
 func (t *Tailer) consume(line []byte) {
+	raw := bytes.TrimRight(line, "\r")
 	line = bytes.TrimSpace(line)
-	if len(line) == 0 || t.format == FormatJUnit {
+	if len(line) == 0 || t.isDoc() {
 		return
 	}
 	if t.format == "" {
-		t.format = detect(line)
-		if t.format == FormatJUnit {
+		if t.format = detect(line, true); t.format == "" {
+			t.format = FormatGoJSON
+		}
+		if t.isDoc() {
 			return
 		}
 	}
 	if t.parser == nil {
 		t.parser = t.newParser()
 	}
+	if _, own := t.parser.(liveOwner); own {
+		t.parser.feed(raw)
+		return
+	}
 	t.parser.feed(line)
 	t.live.feed(line)
+}
+
+type liveOwner interface{ ownsLive() }
+
+type flusher interface{ flush() }
+
+func (t *Tailer) flushParser() {
+	if f, ok := t.parser.(flusher); ok {
+		f.flush()
+		t.last = t.parser.snapshot()
+	}
+}
+
+func (t *Tailer) isDoc() bool {
+	return t.format == FormatJUnit || t.format == FormatTRX || t.format == FormatJest
+}
+
+func knownFormat(f string) bool {
+	switch f {
+	case FormatGoJSON, FormatVTC, FormatJUnit, FormatTRX, FormatJest, FormatTAP, FormatLibtest:
+		return true
+	}
+	return false
 }
 
 func (t *Tailer) newParser() lineParser {
@@ -215,17 +253,23 @@ func (t *Tailer) newParser() lineParser {
 			return newVTC(units)
 		}
 	}
+	if t.format == FormatTAP || t.format == FormatLibtest {
+		return newEventParser(t.format, t.opts.Total, t.live)
+	}
 	return newGoJSON(t.opts.Total)
 }
 
-func detect(line []byte) string {
-	if line[0] == '<' {
-		return FormatJUnit
+func detect(head []byte, complete bool) string {
+	if f := junit.Detect(head); f != "" {
+		return f
+	}
+	if head[0] == '{' && !complete && len(head) < sniffWait {
+		return ""
 	}
 	return FormatGoJSON
 }
 
-func (t *Tailer) pollJUnit(st os.FileInfo) {
+func (t *Tailer) pollDoc(st os.FileInfo) {
 	if st.Size() == t.size && st.ModTime().Equal(t.modTime) {
 		return
 	}
@@ -235,6 +279,10 @@ func (t *Tailer) pollJUnit(st os.FileInfo) {
 	}
 	data, err := os.ReadFile(t.opts.Path)
 	if err != nil {
+		return
+	}
+	if t.format != FormatJUnit {
+		t.pollReport(data)
 		return
 	}
 	var cases []junitCase
@@ -247,7 +295,7 @@ func (t *Tailer) pollJUnit(st os.FileInfo) {
 		if !t.seen[key] {
 			t.seen[key] = true
 			t.junit.add(task)
-			t.live.addExternal(cases[i].pkg, cases[i].name, task.Status, task.DurationS)
+			t.live.addExternal(cases[i].pkg, cases[i].name, task.Status, task.DurationS, nil)
 		}
 	}
 	t.last.Tasks = nil

@@ -64,6 +64,9 @@ func TestConvertRunFixture(t *testing.T) {
 	if r.Provider != "github" || r.Repo != "versatile-sh/vtc" || r.ID != 50322554217 || r.Attempt != 2 {
 		t.Fatalf("ref = %+v", r.RunRef)
 	}
+	if r.Number != 1415 {
+		t.Fatalf("number = %d", r.Number)
+	}
 	if r.Workflow != "ci" || r.WorkflowPath != ".github/workflows/ci.yml" || r.Branch != "fix/674-playwright-jest-batch" ||
 		r.Event != "pull_request" || r.Actor != "javabetatester" || r.Status != model.StatusCompleted || r.Conclusion != model.ConclusionSuccess {
 		t.Fatalf("run = %+v", r)

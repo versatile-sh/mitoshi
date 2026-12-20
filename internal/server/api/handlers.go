@@ -209,7 +209,13 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("DELETE /api/flaky/quarantine", s.QuarantineDelete)
 	mux.HandleFunc("GET /api/prs", s.PRs)
 	mux.HandleFunc("GET /api/pr", s.PR)
+	mux.HandleFunc("GET /api/pr/files", s.PRFiles)
+	mux.HandleFunc("GET /api/pr/context", s.PRContext)
+	mux.HandleFunc("GET /api/run/workflow", s.RunWorkflow)
+	mux.HandleFunc("GET /api/repo/workflows", s.RepoWorkflows)
 	mux.HandleFunc("GET /api/run/graph", s.Graph)
+	mux.HandleFunc("GET /api/run/artifacts", s.RunArtifacts)
+	mux.HandleFunc("GET /api/run/annotations", s.RunAnnotations)
 }
 
 type diagSource = sources.DiagSource

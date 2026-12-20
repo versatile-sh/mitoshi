@@ -38,7 +38,7 @@ With `version` set the action downloads `mitoshi_<version>_<os>_<arch>` from the
 | `audience` | `mitoshi` | OIDC audience of the token, for `otlp`; must equal `oidc.audience` of the server |
 | `interval` | `2s` | time between samples |
 | `progress-file` | | file the test runner tees its output into |
-| `progress-format` | `auto` | `gojson`, `vtc`, `junit` or `auto` |
+| `progress-format` | `auto` | `gojson`, `vtc`, `junit`, `trx`, `jest`, `tap`, `libtest` or `auto` |
 | `summary` | `true` | append the footprint table to the job summary on `stop` |
 | `artifact-suffix` | `<job>-<attempt>-<runner name>` | unique suffix of the artifact name; matrix jobs must set it from their matrix values |
 | `vtc-records` | `true` | on `stop`, add the vtc run records written during the job (`.vtc/runs/*/run.json`, at most 16 and 32 MiB) to the artifact under `vtc/`; `false` turns it off |
