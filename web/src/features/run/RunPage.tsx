@@ -1,7 +1,7 @@
 import type { Mode } from '../../model/types'
 import { useState, type KeyboardEvent } from 'react'
 import { useLiveRun } from '../../api/live'
-import { poll, useRunQuery } from '../../api/api'
+import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
 import { href, replaceHash } from '../../app/route'
 import { duration, plural } from '../../lib/format'
@@ -28,7 +28,8 @@ import { drift, isFailed, jobs, pickJob } from './derive'
 import { InsightBrief, Insights, rankInsights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
-import { attemptRoute } from './attempts'
+import { attemptRoute, baselineOf, compareRoute, liveAttempt } from './attempts'
+import { Compare } from './Compare'
 import { RunHead } from './RunHead'
 import { RunStats } from './RunStats'
 import { Shards, worstFirst } from './Shards'
@@ -60,14 +61,19 @@ const loadingContext: Record<RunTab, string> = {
   insights: 'Fetching analysis results and finding severity.',
   failures: 'Checking failed jobs and delivery problems.',
   shards: 'Fetching shard timings and balance analysis.',
+  compare: 'Fetching both attempts to compare.',
 }
 
 /** Run details with attempt-specific jobs, analysis and diagnostics. */
 export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const key = { repo: route.repo, id: route.id, attempt: route.attempt }
-  const { currentData: view, isLoading, isError } = useRunQuery(key)
-  useLiveRun(key)
-  const now = useNow(view?.run.status === 'completed' ? null : 1000)
+  const { currentData: view, isLoading, isError } = useRunQuery(key, { refetchOnMountOrArgChange: true })
+  const history = useRunAttemptsQuery({ repo: route.repo, id: route.id })
+  const attempts = history.currentData?.attempts ?? []
+  const baseline =
+    route.tab === 'compare' && view ? baselineOf(attempts, view.run.attempt, route.vs) : undefined
+  useLiveRun({ ...key, attempt: liveAttempt(key.attempt, baseline) })
+  const now = useNow(baseline || view?.run.status === 'completed' ? null : 1000)
   const [withQueue, setWithQueue] = useState(false)
   const diagnosis = useDiagnosisQuery(key, {
     ...poll(!view || view.run.status === 'completed' || mode === 'demo' ? 0 : 15000),
@@ -113,7 +119,9 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const job = pickJob(view, route.job)
   const { rows: top, hidden } = capped(rankInsights(view))
 
-  const onTab = (t: RunTab) => go(withTab(route, t, job?.id))
+  const onTab = (t: RunTab) => {
+    if (t !== 'compare') go(withTab(route, t, job?.id))
+  }
   const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
   const onAttempt = (n: number, latest: number) => go(attemptRoute(route, n, latest, tab))
   const openJob = (id: number) => go(withJob(route, id))
@@ -134,6 +142,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     { value: 'jobs', label: runTabLabel.jobs, count: all.length },
     { value: 'insights', label: runTabLabel.insights, count: findings.length },
     { value: 'failures', label: runTabLabel.failures, count: failures.length },
+    ...(tab === 'compare' ? [{ value: 'compare' as const, label: runTabLabel.compare }] : []),
     ...(sets.length > 0 ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }] : []),
   ]
 
@@ -146,6 +155,18 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
 
   const pane = (() => {
     switch (tab) {
+      case 'compare':
+        return (
+          <div className="pane pane-compare">
+            {baseline ? (
+              <Compare view={view} baseline={baseline} />
+            ) : history.isLoading ? (
+              <Skeleton />
+            ) : (
+              <Note>Two attempts are needed to compare this run.</Note>
+            )}
+          </div>
+        )
       case 'graph':
         return (
           <div className={`pane pane-graph${picked ? ' has-detail' : ''}`} onKeyDown={closePick}>
@@ -295,7 +316,13 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   return (
     <>
       <main className="page run-page">
-        <RunHead view={view} onAttempt={onAttempt} />
+        <RunHead
+          view={view}
+          attempts={attempts}
+          baseline={baseline}
+          onCompare={(a, b) => go(compareRoute(route, a, b))}
+          onAttempt={onAttempt}
+        />
         <Tabs label="Run sections" base={BASE} value={tab} tabs={tabs} onChange={onTab} />
         <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
           {pane}

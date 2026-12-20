@@ -62,10 +62,36 @@ export const attemptTitle = (attempt: number, latest: number): string =>
   attempt === latest ? `Latest attempt #${attempt}` : `Attempt #${attempt}`
 
 /** The run route of one attempt: the newest is the open-ended attempt 0, the tab stays and job, step, line and pane are dropped. */
-export const attemptRoute = (r: RunRoute, attempt: number, latest: number, tab: RunRoute['tab']): RunRoute => ({
+export const attemptRoute = (
+  r: RunRoute,
+  attempt: number,
+  latest: number,
+  tab: RunRoute['tab'],
+): RunRoute => ({
   name: 'run',
   repo: r.repo,
   id: r.id,
   attempt: attempt === latest ? 0 : attempt,
   ...(tab && tab !== 'summary' ? { tab } : {}),
 })
+
+/** Defaults to the nearest earlier attempt, or the next one for the oldest run. */
+export const baselineOf = (attempts: Attempt[], shown: number, vs?: number): number | undefined =>
+  vs && vs !== shown
+    ? vs
+    : (attempts.find((a) => a.attempt < shown)?.attempt ??
+      attempts.findLast((a) => a.attempt > shown)?.attempt)
+
+/** Pins both attempts and drops selections that belong to a single job. */
+export const compareRoute = (r: RunRoute, a: number, b: number): RunRoute => ({
+  name: 'run',
+  repo: r.repo,
+  id: r.id,
+  attempt: b,
+  tab: 'compare',
+  vs: a,
+})
+
+/** Routes the single live stream to the newer side, preserving the open-ended latest key. */
+export const liveAttempt = (target: number, baseline?: number): number =>
+  target === 0 ? 0 : Math.max(target, baseline ?? target)

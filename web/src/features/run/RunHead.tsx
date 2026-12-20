@@ -1,20 +1,26 @@
-import { useRunAttemptsQuery } from '../../api/api'
+import { baselineOf, type Attempt } from './attempts'
 import { shortSha } from '../../lib/format'
 import type { RunView } from '../../model/types'
-import { Chip, LinkButton, Meter, StatusIcon, statusLook, Tooltip } from '../../ui'
-import { AttemptPickerView } from './AttemptPicker'
+import { Button, Picker, Chip, LinkButton, Meter, StatusIcon, statusLook, Tooltip } from '../../ui'
+import { attemptOptions, AttemptPickerView } from './AttemptPicker'
 import { CopyForAI } from './CopyForAI'
 import { DataSources } from './DataSources'
 import { overallPct } from './derive'
 
 const LONG_TITLE = 110
 
-type RunHeadProps = { view: RunView; onAttempt: (attempt: number, latest: number) => void }
+type RunHeadProps = {
+  view: RunView
+  attempts: Attempt[]
+  baseline: number | undefined
+  onCompare: (a: number, b: number) => void
+  onAttempt: (attempt: number, latest: number) => void
+}
 
-export const RunHead = ({ view, onAttempt }: RunHeadProps) => {
+export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunHeadProps) => {
   const { run, analysis } = view
-  const { data: history } = useRunAttemptsQuery({ repo: run.repo, id: run.id })
-  const attempts = history?.attempts ?? []
+  const latest = attempts[0]?.attempt ?? run.attempt
+  const previous = baselineOf(attempts, run.attempt)
   const running = run.status !== 'completed'
   const look = statusLook(run.status, run.conclusion)
   const pct = overallPct(view)
@@ -37,8 +43,36 @@ export const RunHead = ({ view, onAttempt }: RunHeadProps) => {
             {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
             {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
             {run.event ? <span>{run.event}</span> : null}
-            {attempts.length > 1 ? (
-              <AttemptPickerView attempts={attempts} shown={run.attempt} onPick={onAttempt} />
+            {attempts.length > 1 && previous ? (
+              <span className="attempt-trigger">
+                {baseline ? (
+                  <>
+                    <Picker
+                      label="Baseline attempt"
+                      trigger={`From #${baseline}`}
+                      options={attemptOptions(attempts, latest)}
+                      value={String(baseline)}
+                      onSelect={(v) =>
+                        onCompare(Number(v), Number(v) === run.attempt ? baseline : run.attempt)
+                      }
+                    />
+                    <Picker
+                      label="Target attempt"
+                      trigger={`To #${run.attempt}`}
+                      options={attemptOptions(attempts, latest)}
+                      value={String(run.attempt)}
+                      onSelect={(v) => onCompare(Number(v) === baseline ? run.attempt : baseline, Number(v))}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <AttemptPickerView attempts={attempts} shown={run.attempt} onPick={onAttempt} />
+                    <Button variant="ghost" onClick={() => onCompare(previous, run.attempt)}>
+                      Compare
+                    </Button>
+                  </>
+                )}
+              </span>
             ) : (
               <span className="mono">attempt {run.attempt}</span>
             )}

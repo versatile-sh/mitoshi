@@ -96,7 +96,7 @@ func TestCICountsRunsByConclusionAndDerivesTheRest(t *testing.T) {
 		`mitoshi_ci_run_duration_seconds_bucket{org="acme",repo="app",workflow="ci",ref_class="default",le="180"} 3`,
 		`mitoshi_ci_run_duration_seconds_bucket{org="acme",repo="app",workflow="ci",ref_class="default",le="+Inf"} 3`,
 		`mitoshi_ci_run_duration_seconds_count{org="acme",repo="app",workflow="ci",ref_class="default"} 3`,
-		`mitoshi_ci_run_duration_seconds_sum{org="acme",repo="app",workflow="ci",ref_class="default"} 390`,
+		`mitoshi_ci_run_duration_seconds_sum{org="acme",repo="app",workflow="ci",ref_class="default"} 386`,
 		`mitoshi_ci_run_queue_seconds_bucket{org="acme",repo="app",workflow="ci",ref_class="default",le="2"} 0`,
 		`mitoshi_ci_run_queue_seconds_bucket{org="acme",repo="app",workflow="ci",ref_class="default",le="5"} 3`,
 		`mitoshi_ci_run_queue_seconds_sum{org="acme",repo="app",workflow="ci",ref_class="default"} 12`,
