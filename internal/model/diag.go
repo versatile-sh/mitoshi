@@ -61,6 +61,7 @@ type Annotation struct {
 	EndLine   int    `json:"end_line,omitempty"`
 	Title     string `json:"title,omitempty"`
 	Message   string `json:"message"`
+	URL       string `json:"url,omitempty"`
 }
 
 // DeliveryIssue is a problem between GitHub and this tool: a failed webhook delivery or a gap inferred from timing.
