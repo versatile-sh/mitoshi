@@ -85,7 +85,15 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "budget_percent": { "type": "integer", "minimum": 1, "maximum": 100 }
+        "budget_percent": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "actions": {
+          "description": "Actions that write to GitHub from the portal; off unless write is true.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "write": { "type": "boolean", "default": false }
+          }
+        }
       }
     },
     "disable": {

@@ -64,15 +64,31 @@ type Polling struct {
 
 // GitHub holds the GitHub settings of the file: BudgetPercent is the share of the token's hourly request limit Mitoshi may spend, zero meaning the default of 20.
 type GitHub struct {
-	BudgetPercent int `json:"budget_percent"`
+	BudgetPercent int
+	Actions       GitHubActions
+}
+
+// GitHubActions switches the actions that write to GitHub (rerun, cancel, dispatch, approve, merge); Write is off unless the file says true.
+type GitHubActions struct {
+	Write bool
 }
 
 func (d *decoder) github(p pair, c *Config) {
-	f := d.fields(p.val, "github", "budget_percent")
-	fp, ok := f["budget_percent"]
-	if !ok {
-		return
+	f := d.fields(p.val, "github", "budget_percent", "actions")
+	if fp, ok := f["budget_percent"]; ok {
+		d.budgetPercent(fp, c)
 	}
+	if ap, ok := f["actions"]; ok {
+		af := d.fields(ap.val, "github.actions", "write")
+		if wp, ok := af["write"]; ok {
+			if v, ok := d.boolean(wp, "github.actions.write"); ok {
+				c.GitHub.Actions.Write = v
+			}
+		}
+	}
+}
+
+func (d *decoder) budgetPercent(fp pair, c *Config) {
 	v, ok := d.integer(fp, "github.budget_percent")
 	if !ok {
 		return

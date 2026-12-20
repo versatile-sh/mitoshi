@@ -211,16 +211,22 @@ type RetentionConfig struct {
 
 // GitHubConfig holds the GitHub App and OAuth settings; every secret is an environment variable name.
 type GitHubConfig struct {
-	APIURL            string `json:"api_url"`
-	AppID             int64  `json:"app_id"`
-	PrivateKeyFile    string `json:"private_key_file"`
-	InstallationID    int64  `json:"installation_id"`
-	WebhookSecretEnv  string `json:"webhook_secret_env"`
-	WebhookSecretFile string `json:"webhook_secret_file"`
-	ClientID          string `json:"client_id"`
-	ClientSecretEnv   string `json:"client_secret_env"`
-	ClientSecretFile  string `json:"client_secret_file"`
-	BudgetPercent     int    `json:"budget_percent"`
+	APIURL            string              `json:"api_url"`
+	AppID             int64               `json:"app_id"`
+	PrivateKeyFile    string              `json:"private_key_file"`
+	InstallationID    int64               `json:"installation_id"`
+	WebhookSecretEnv  string              `json:"webhook_secret_env"`
+	WebhookSecretFile string              `json:"webhook_secret_file"`
+	ClientID          string              `json:"client_id"`
+	ClientSecretEnv   string              `json:"client_secret_env"`
+	ClientSecretFile  string              `json:"client_secret_file"`
+	BudgetPercent     int                 `json:"budget_percent"`
+	Actions           GitHubActionsConfig `json:"actions"`
+}
+
+// GitHubActionsConfig switches the portal actions that write to GitHub; Write is off unless the file says true.
+type GitHubActionsConfig struct {
+	Write bool `json:"write"`
 }
 
 // OIDCConfig names the issuer and audience of sampler tokens.

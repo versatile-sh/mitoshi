@@ -156,3 +156,16 @@ func TestParseConfigDiscover(t *testing.T) {
 		t.Fatal("max_repos above the follow cap accepted")
 	}
 }
+
+func TestParseConfigGitHubActionsWriteIsOffByDefault(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig(strings.NewReader(validConfig))
+	if err != nil || c.GitHub.Actions.Write {
+		t.Fatalf("default write = %v err = %v", c.GitHub.Actions.Write, err)
+	}
+	on := strings.Replace(validConfig, `"client_id": "Iv1.abc",`, `"client_id": "Iv1.abc", "actions": {"write": true},`, 1)
+	c, err = ParseConfig(strings.NewReader(on))
+	if err != nil || !c.GitHub.Actions.Write {
+		t.Fatalf("write = %v err = %v", c.GitHub.Actions.Write, err)
+	}
+}

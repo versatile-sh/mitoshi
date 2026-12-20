@@ -22,3 +22,23 @@ func TestGitHubBudgetPercentIsReadAndBounded(t *testing.T) {
 		}
 	}
 }
+
+func TestGitHubActionsWriteIsOffByDefaultAndStrict(t *testing.T) {
+	t.Parallel()
+	c, err := Parse("mitoshi.yaml", []byte("repos: []\n"), nil)
+	if err != nil || c.GitHub.Actions.Write {
+		t.Fatalf("default write = %v err = %v", c.GitHub.Actions.Write, err)
+	}
+	c, err = Parse("mitoshi.yaml", []byte("github:\n  actions:\n    write: true\n  budget_percent: 30\n"), nil)
+	if err != nil || !c.GitHub.Actions.Write || c.GitHub.BudgetPercent != 30 {
+		t.Fatalf("write = %v budget = %d err = %v", c.GitHub.Actions.Write, c.GitHub.BudgetPercent, err)
+	}
+	for name, src := range map[string]string{
+		"not a bool": "github:\n  actions:\n    write: maybe\n",
+		"unknown":    "github:\n  actions:\n    merge: true\n",
+	} {
+		if _, err := Parse("mitoshi.yaml", []byte(src), nil); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
