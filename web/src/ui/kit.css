@@ -403,12 +403,15 @@ button.segmented-item {
 .cell[data-panel-size='fill'] {
   flex: 1 1 0;
   min-block-size: var(--panel-list);
-  max-block-size: none;
+  max-block-size: 100%;
 }
 .cell[data-panel-size='fill'] > .cell-body {
   flex: 1 1 0;
   min-block-size: 0;
-  max-block-size: none;
+  max-block-size: 100%;
+}
+:is(.fill-host, .fill-last) .cell[data-panel-size='fill'] {
+  max-block-size: calc(100dvh - var(--control-height) * 2);
 }
 .cell-body-tile {
   min-block-size: var(--panel-tile);

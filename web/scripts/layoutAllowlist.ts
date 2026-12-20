@@ -5,16 +5,79 @@ export const allowlist: Allow[] = [
     file: 'src/ui/parts.css',
     rule: 'min-height-zero',
     selector:
-      ".page:has( > .cell[data-panel-size='fill'], > .page-body > .cell[data-panel-size='fill'], > .page-body > .fill-grid > .cell[data-panel-size='fill'], > .page-body > :is(.fill-host, .fill-last), > .fill-host ), .page-body:has( > .cell[data-panel-size='fill'], > .fill-grid > .cell[data-panel-size='fill'], > :is(.fill-host, .fill-last) )",
+      ".page:has( > .page-body > .cell[data-panel-size='fill'], > .page-body > .fill-grid > .cell[data-panel-size='fill'] ):not(:has(.fill-host, .fill-last)), .page-body:has(> .cell[data-panel-size='fill'], > .fill-grid > .cell[data-panel-size='fill']):not( :has(.fill-host, .fill-last) )",
     reason:
-      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+      'A page whose main panel fills is exactly the screen tall: the page and its body shrink to the viewport so the panel scrolls inside and the page never scrolls.',
   },
   {
-    file: 'src/ui/parts.css',
-    rule: 'min-height-zero',
-    selector: '.fill-host',
+    file: 'src/ui/kit.css',
+    rule: 'viewport-unit',
+    selector: ":is(.fill-host, .fill-last) .cell[data-panel-size='fill']",
     reason:
-      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+      'On a page of several panels that scrolls, a fill panel is capped at the screen so its head and body stay in view together.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'min-height-zero',
+    selector: '.run-page:has(> .run-panel > .pane-summary)',
+    reason:
+      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'min-height-zero',
+    selector: '.run-panel:has(> .pane-summary)',
+    reason:
+      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'min-height-zero',
+    selector: '.pane-summary',
+    reason:
+      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'row-squeeze',
+    selector: '.pane-summary > .overview-row',
+    reason:
+      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'min-height-zero',
+    selector: '.pane-summary .overview',
+    reason:
+      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'row-squeeze',
+    selector: '.pane-summary .overview',
+    reason:
+      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'min-height-zero',
+    selector: '.pane-summary .overview > .cell',
+    reason:
+      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'min-height-zero',
+    selector: '.pane-summary .overview > .cell > .cell-body',
+    reason:
+      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
+  },
+  {
+    file: 'src/features/run/run.css',
+    rule: 'unbounded-panel',
+    selector: '.pane-summary .overview > .cell > .cell-body',
+    reason:
+      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
   },
   {
     file: 'src/features/run/timeline.css',
@@ -95,20 +158,6 @@ export const allowlist: Allow[] = [
     rule: 'min-height-zero',
     selector: ".cell[data-panel-size='fill'] > .cell-body",
     reason: 'The body is the one scroller of a fill panel, so it shrinks to the space the panel was given.',
-  },
-  {
-    file: 'src/ui/kit.css',
-    rule: 'unbounded-panel',
-    selector: ".cell[data-panel-size='fill']",
-    reason:
-      'A fill panel is bounded by the page, which is bounded by the screen; the panel takes the height left under the page head, never more.',
-  },
-  {
-    file: 'src/ui/kit.css',
-    rule: 'unbounded-panel',
-    selector: ".cell[data-panel-size='fill'] > .cell-body",
-    reason:
-      'The body takes the height of its fill panel, which the page bounds to the screen, and scrolls inside it.',
   },
   {
     file: 'src/features/run/run.css',

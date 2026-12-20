@@ -294,7 +294,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         )
       default:
         return (
-          <div className="pane">
+          <div className="pane pane-summary">
             <RunStats view={view} drift={d} />
             <section className="overview-row">
               <div className={`overview${top.length ? ' has-top' : ''}`}>
@@ -309,7 +309,6 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
                 {top.length ? (
                   <Cell
                     id="top-insights"
-                    span="full"
                     size="s"
                     body="list"
                     title="Top insights"
