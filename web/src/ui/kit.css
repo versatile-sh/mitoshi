@@ -386,7 +386,11 @@ button.segmented-item {
   max-block-size: var(--panel-max);
   overflow-x: clip;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: var(--pad-card);
+}
+.cell[data-panel-size='flow'] > .cell-body {
+  scrollbar-gutter: auto;
 }
 .cell[data-panel-size='s'] {
   --panel-max: var(--panel-max-s);
@@ -401,12 +405,12 @@ button.segmented-item {
 .cell[data-panel-size='fill'] {
   flex: 1 1 0;
   min-block-size: var(--panel-list);
-  max-block-size: calc(100dvh - var(--control-height) * 2);
+  max-block-size: none;
 }
 .cell[data-panel-size='fill'] > .cell-body {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-block-size: 0;
-  max-block-size: calc(100dvh - var(--control-height) * 3);
+  max-block-size: none;
 }
 .cell-body-tile {
   min-block-size: var(--panel-tile);

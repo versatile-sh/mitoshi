@@ -2,6 +2,82 @@ import type { Allow } from './layoutRules.ts'
 
 export const allowlist: Allow[] = [
   {
+    file: 'src/ui/parts.css',
+    rule: 'min-height-zero',
+    selector:
+      ".page:has( > .cell[data-panel-size='fill'], > .page-body > .cell[data-panel-size='fill'], > .page-body > .fill-grid > .cell[data-panel-size='fill'], > .page-body > :is(.fill-host, .fill-last), > .fill-host ), .page-body:has( > .cell[data-panel-size='fill'], > .fill-grid > .cell[data-panel-size='fill'], > :is(.fill-host, .fill-last) )",
+    reason:
+      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'min-height-zero',
+    selector: '.fill-host',
+    reason:
+      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'min-height-zero',
+    selector: '.run-page:has(> .run-panel > .pane-graph)',
+    reason:
+      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'min-height-zero',
+    selector: '.run-panel:has(> .pane-graph)',
+    reason:
+      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'min-height-zero',
+    selector: '.run-panel:has(> .pane-graph) > .pane-graph',
+    reason:
+      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'row-squeeze',
+    selector: '.run-panel:has(> .pane-graph) > .pane-graph',
+    reason:
+      'The one row is the height left under the run head; the timeline and the job detail scroll inside it.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'min-height-zero',
+    selector: '.pane-graph > .cell, .pane-graph > .job-detail, .pane-graph > .job-detail > .cell',
+    reason:
+      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'min-height-zero',
+    selector: '.pane-graph > .job-detail > .cell > .cell-body',
+    reason: 'The job detail body is the scroller of the detail panel.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'unbounded-panel',
+    selector: '.pane-graph > .job-detail > .cell > .cell-body',
+    reason: 'The detail panel is bounded by the graph pane, which the page bounds to the screen.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'min-height-zero',
+    selector: '.pane-graph > #timeline > .cell-body',
+    reason:
+      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+  },
+  {
+    file: 'src/features/run/timeline.css',
+    rule: 'min-height-zero',
+    selector: '.pane-graph .tl-frame',
+    reason:
+      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
+  },
+  {
     file: 'src/features/prs/files.css',
     rule: 'min-height-zero',
     selector: '.files-split',
@@ -22,15 +98,17 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/ui/kit.css',
-    rule: 'viewport-unit',
+    rule: 'unbounded-panel',
     selector: ".cell[data-panel-size='fill']",
-    reason: 'A fill panel never grows past the screen, so its head and body together stay in view on a phone.',
+    reason:
+      'A fill panel is bounded by the page, which is bounded by the screen; the panel takes the height left under the page head, never more.',
   },
   {
     file: 'src/ui/kit.css',
-    rule: 'viewport-unit',
+    rule: 'unbounded-panel',
     selector: ".cell[data-panel-size='fill'] > .cell-body",
-    reason: 'A fill panel never grows past the screen: its body is capped there and scrolls inside.',
+    reason:
+      'The body takes the height of its fill panel, which the page bounds to the screen, and scrolls inside it.',
   },
   {
     file: 'src/features/run/run.css',
