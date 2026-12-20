@@ -29,6 +29,8 @@ GET /api/flaky/quarantine
 PUT /api/flaky/quarantine
 DELETE /api/flaky/quarantine
 GET /api/prs
+GET /api/prs/page
+GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
@@ -107,6 +109,8 @@ GET /api/flaky/quarantine
 PUT /api/flaky/quarantine
 DELETE /api/flaky/quarantine
 GET /api/prs
+GET /api/prs/page
+GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
@@ -206,6 +210,8 @@ GET /api/flaky/quarantine
 PUT /api/flaky/quarantine
 DELETE /api/flaky/quarantine
 GET /api/prs
+GET /api/prs/page
+GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
@@ -322,6 +328,8 @@ GET /api/flaky/quarantine
 PUT /api/flaky/quarantine
 DELETE /api/flaky/quarantine
 GET /api/prs
+GET /api/prs/page
+GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
@@ -423,6 +431,8 @@ GET /api/flaky/quarantine
 PUT /api/flaky/quarantine
 DELETE /api/flaky/quarantine
 GET /api/prs
+GET /api/prs/page
+GET /api/prs/counts
 GET /api/pr
 GET /api/pr/files
 GET /api/pr/context

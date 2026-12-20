@@ -7,17 +7,28 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-const graphQLRepoChunk = 10
+const (
+	graphQLRepoChunk = 10
+	restPrefix       = "rest:"
+)
 
-var _ model.PRBatchSource = (*prSource)(nil)
+var errInvalidCursor = errors.New("github: invalid pull request cursor")
+
+var (
+	_ model.PRBatchSource = (*prSource)(nil)
+	_ model.PRPageSource  = (*prSource)(nil)
+	_ model.PRCountSource = (*prSource)(nil)
+)
 
 const prFragment = `fragment prs on PullRequestConnection {
+  pageInfo { hasNextPage endCursor }
   nodes {
     number title state isDraft mergedAt url updatedAt
     author { login }
@@ -86,6 +97,10 @@ type gqlPR struct {
 
 type gqlRepo struct {
 	PullRequests struct {
+		PageInfo struct {
+			HasNextPage bool   `json:"hasNextPage"`
+			EndCursor   string `json:"endCursor"`
+		} `json:"pageInfo"`
 		Nodes []gqlPR `json:"nodes"`
 	} `json:"pullRequests"`
 }
@@ -100,17 +115,20 @@ func graphQLStates(state string) []string {
 	return []string{"OPEN"}
 }
 
-func buildPRQuery(repos []string, state string, limit int) (string, map[string]any) {
+func buildPRQuery(repos []string, state string, limit int, after string) (string, map[string]any) {
 	vars := map[string]any{"limit": limit, "states": graphQLStates(state)}
+	if after != "" {
+		vars["after"] = after
+	}
 	var decl, body strings.Builder
 	for i, repo := range repos {
 		owner, name, _ := strings.Cut(repo, "/")
 		fmt.Fprintf(&decl, "$o%d: String!, $n%d: String!, ", i, i)
-		fmt.Fprintf(&body, "r%d: repository(owner: $o%d, name: $n%d) { pullRequests(first: $limit, states: $states, orderBy: {field: UPDATED_AT, direction: DESC}) { ...prs } }\n", i, i, i)
+		fmt.Fprintf(&body, "r%d: repository(owner: $o%d, name: $n%d) { pullRequests(first: $limit, after: $after, states: $states, orderBy: {field: UPDATED_AT, direction: DESC}) { ...prs } }\n", i, i, i)
 		vars[fmt.Sprintf("o%d", i)] = owner
 		vars[fmt.Sprintf("n%d", i)] = name
 	}
-	q := "query(" + decl.String() + "$limit: Int!, $states: [PullRequestState!]) {\nrateLimit { cost remaining resetAt }\n" + body.String() + "}\n" + prFragment
+	q := "query(" + decl.String() + "$limit: Int!, $after: String, $states: [PullRequestState!]) {\nrateLimit { cost remaining resetAt }\n" + body.String() + "}\n" + prFragment
 	return q, vars
 }
 
@@ -140,6 +158,10 @@ func (g gqlPR) wire() wirePR {
 }
 
 func (p *prSource) PullRequestsBatch(ctx context.Context, repos []string, state string, limit int) map[string]model.PRBatchResult {
+	return p.batch(ctx, repos, state, limit, "")
+}
+
+func (p *prSource) batch(ctx context.Context, repos []string, state string, limit int, after string) map[string]model.PRBatchResult {
 	out := make(map[string]model.PRBatchResult, len(repos))
 	state, limit, qerr := normalizePRQuery(state, limit)
 	var valid []string
@@ -169,7 +191,7 @@ func (p *prSource) PullRequestsBatch(ctx context.Context, repos []string, state 
 	}
 	for _, owner := range owners {
 		for chunk := range slices.Chunk(byOwner[owner], graphQLRepoChunk) {
-			p.graphQLChunk(ctx, owner, chunk, state, limit, out)
+			p.graphQLChunk(ctx, owner, chunk, state, limit, after, out)
 		}
 	}
 	return out
@@ -195,12 +217,12 @@ func (p *prSource) graphQLFailed(owner string, err error) {
 	p.noGQL[strings.ToLower(owner)] = p.now().Add(wait)
 }
 
-func (p *prSource) graphQLChunk(ctx context.Context, owner string, repos []string, state string, limit int, out map[string]model.PRBatchResult) {
-	if p.graphQLOff(owner) {
-		p.restChunk(ctx, repos, state, limit, out)
+func (p *prSource) graphQLChunk(ctx context.Context, owner string, repos []string, state string, limit int, after string, out map[string]model.PRBatchResult) {
+	if p.graphQLOff(owner) || strings.HasPrefix(after, restPrefix) {
+		p.restChunk(ctx, repos, state, limit, after, out)
 		return
 	}
-	query, vars := buildPRQuery(repos, state, limit)
+	query, vars := buildPRQuery(repos, state, limit, after)
 	var data map[string]json.RawMessage
 	_, err := p.c.GraphQL(withOwner(ctx, owner), query, vars, &data)
 	if err != nil {
@@ -212,7 +234,7 @@ func (p *prSource) graphQLChunk(ctx context.Context, owner string, repos []strin
 			return
 		}
 		p.graphQLFailed(owner, err)
-		p.restChunk(ctx, repos, state, limit, out)
+		p.restChunk(ctx, repos, state, limit, after, out)
 		return
 	}
 	for i, repo := range repos {
@@ -227,14 +249,29 @@ func (p *prSource) graphQLChunk(ctx context.Context, owner string, repos []strin
 			continue
 		}
 		prs, err := p.convertGraphQL(ctx, repo, gr.PullRequests.Nodes)
-		out[repo] = model.PRBatchResult{PRs: prs, Err: err}
+		out[repo] = model.PRBatchResult{PRs: prs, Next: gr.PullRequests.PageInfo.EndCursor, HasMore: gr.PullRequests.PageInfo.HasNextPage, Err: err}
 	}
 }
 
-func (p *prSource) restChunk(ctx context.Context, repos []string, state string, limit int, out map[string]model.PRBatchResult) {
+func (p *prSource) restChunk(ctx context.Context, repos []string, state string, limit int, after string, out map[string]model.PRBatchResult) {
+	page := 1
+	if after != "" {
+		n, ok := restPage(after)
+		if !ok {
+			for _, r := range repos {
+				out[r] = model.PRBatchResult{Err: errInvalidCursor}
+			}
+			return
+		}
+		page = n
+	}
 	for _, r := range repos {
-		prs, err := p.pullRequestsREST(ctx, r, state, limit)
-		out[r] = model.PRBatchResult{PRs: prs, Err: err}
+		prs, err := p.pullRequestsREST(ctx, r, state, limit, page)
+		res := model.PRBatchResult{PRs: prs, Err: err}
+		if err == nil && len(prs) == limit {
+			res.HasMore, res.Next = true, restPrefix+strconv.Itoa(page+1)
+		}
+		out[r] = res
 	}
 }
 
@@ -273,4 +310,13 @@ func graphQLChecks(n gqlPR, now time.Time) ([]model.Check, bool) {
 		checks = append(checks, convertCheck(g.wire(), now))
 	}
 	return checks, true
+}
+
+func restPage(cursor string) (int, bool) {
+	rest, ok := strings.CutPrefix(cursor, restPrefix)
+	if !ok {
+		return 0, false
+	}
+	n, err := strconv.Atoi(rest)
+	return n, err == nil && n >= 2 && n <= maxRESTPage
 }

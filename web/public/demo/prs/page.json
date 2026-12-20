@@ -1,0 +1,154 @@
+{
+ "prs": [
+  {
+   "repo": "versatile-sh/vtc",
+   "number": 712,
+   "title": "Batch Playwright and Jest suites",
+   "author": "dev",
+   "branch": "fix/674-playwright-jest-batch",
+   "base": "main",
+   "state": "open",
+   "draft": false,
+   "url": "https://github.com/versatile-sh/vtc/pull/712",
+   "updated_at": "2026-12-18T15:18:00Z",
+   "head_sha": "9f3c2ab41d7e0c5b8a61f4d92e7b30c1a5d8e6f2",
+   "checks": {
+    "total": 31,
+    "success": 20,
+    "failure": 2,
+    "running": 6,
+    "queued": 2,
+    "skipped": 0,
+    "cancelled": 1,
+    "state": "failure",
+    "required_failing": [
+     "portability-check (darwin)",
+     "portability-check (windows)"
+    ]
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "number": 709,
+   "title": "Speed up race shards",
+   "author": "maria",
+   "branch": "feat/vtc-shards",
+   "base": "main",
+   "state": "open",
+   "draft": false,
+   "url": "https://github.com/versatile-sh/vtc/pull/709",
+   "updated_at": "2026-12-18T13:55:00Z",
+   "head_sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5",
+   "checks": {
+    "total": 30,
+    "success": 30,
+    "failure": 0,
+    "running": 0,
+    "queued": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "state": "success",
+    "required_failing": []
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "number": 706,
+   "title": "Cache the module download step",
+   "author": "lee",
+   "branch": "chore/module-cache",
+   "base": "main",
+   "state": "open",
+   "draft": true,
+   "url": "https://github.com/versatile-sh/vtc/pull/706",
+   "updated_at": "2026-12-18T08:40:00Z",
+   "head_sha": "5c2d9e8a7b1f30462d5e8c91a7f3b0d46e2c8a19",
+   "checks": {
+    "total": 11,
+    "success": 8,
+    "failure": 0,
+    "running": 0,
+    "queued": 3,
+    "skipped": 0,
+    "cancelled": 0,
+    "state": "pending",
+    "required_failing": []
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "number": 701,
+   "title": "Retry flaky portability jobs",
+   "author": "sam",
+   "branch": "fix/portability-retry",
+   "base": "main",
+   "state": "open",
+   "draft": false,
+   "url": "https://github.com/versatile-sh/vtc/pull/701",
+   "updated_at": "2026-12-17T14:50:00Z",
+   "head_sha": "e8b4a1c7d52f90368b1e4a7c5d2f9e30a8b6c147",
+   "checks": {
+    "total": 28,
+    "success": 25,
+    "failure": 1,
+    "running": 0,
+    "queued": 0,
+    "skipped": 2,
+    "cancelled": 0,
+    "state": "failure",
+    "required_failing": [
+     "race (6/6)"
+    ]
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "number": 704,
+   "title": "Split the lint job per package",
+   "author": "maria",
+   "branch": "refactor/lint-split",
+   "base": "main",
+   "state": "merged",
+   "draft": false,
+   "url": "https://github.com/versatile-sh/vtc/pull/704",
+   "updated_at": "2026-12-16T15:10:00Z",
+   "head_sha": "7d1f6a3e9c5b82047e3a9d1c6f5b2a80c4e7d391",
+   "checks": {
+    "total": 28,
+    "success": 28,
+    "failure": 0,
+    "running": 0,
+    "queued": 0,
+    "skipped": 0,
+    "cancelled": 0,
+    "state": "success",
+    "required_failing": []
+   }
+  },
+  {
+   "repo": "versatile-sh/vtc",
+   "number": 698,
+   "title": "Drop the unused coverage upload",
+   "author": "lee",
+   "branch": "chore/coverage-drop",
+   "base": "main",
+   "state": "closed",
+   "draft": false,
+   "url": "https://github.com/versatile-sh/vtc/pull/698",
+   "updated_at": "2026-12-14T14:50:00Z",
+   "head_sha": "3b9c7e1a5d8f20466c4b8e2a9d7f1c30e5a8b642",
+   "checks": {
+    "total": 20,
+    "success": 12,
+    "failure": 3,
+    "running": 0,
+    "queued": 0,
+    "skipped": 0,
+    "cancelled": 5,
+    "state": "failure",
+    "required_failing": []
+   }
+  }
+ ],
+ "has_more": false
+}

@@ -33,6 +33,12 @@ export type PrSummary = {
   checks: CheckRollup
 }
 
+/** One page of pull requests, newest updated first; `next` is the opaque cursor of the following page. */
+export type PrPage = { prs: PrSummary[]; has_more: boolean; next?: string }
+
+/** Real totals of a repository: `closed` counts closed and merged. */
+export type PrCounts = { open: number; closed: number; all: number }
+
 export type Check = {
   id: number
   name: string

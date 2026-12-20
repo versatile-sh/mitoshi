@@ -209,7 +209,7 @@ func TestPullRequestsBatchRateLimitedGraphQL(t *testing.T) {
 
 func TestBuildPRQueryAliasesEveryRepo(t *testing.T) {
 	t.Parallel()
-	q, vars := buildPRQuery([]string{"o/a", "p/b"}, "closed", 20)
+	q, vars := buildPRQuery([]string{"o/a", "p/b"}, "closed", 20, "")
 	for _, want := range []string{"r0: repository(owner: $o0, name: $n0)", "r1: repository(owner: $o1, name: $n1)", "rateLimit { cost remaining resetAt }"} {
 		if !contains(q, want) {
 			t.Errorf("query lacks %q", want)

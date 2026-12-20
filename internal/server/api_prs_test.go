@@ -21,6 +21,27 @@ type fakePRs struct {
 	err      error
 	listHits int
 	metaHits int
+	counts   model.PRCounts
+	countHit int
+	cursors  []string
+}
+
+func (f *fakePRs) PullRequestsPage(ctx context.Context, repo, state string, limit int, cursor string) (model.PRPage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.listHits++
+	f.cursors = append(f.cursors, cursor)
+	if cursor == "" {
+		return model.PRPage{PRs: f.list, HasMore: true, Next: "c1"}, f.err
+	}
+	return model.PRPage{PRs: []model.PRSummary{{Repo: repo, Number: 1, State: "closed"}}}, f.err
+}
+
+func (f *fakePRs) PRCounts(ctx context.Context, repo string) (model.PRCounts, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.countHit++
+	return f.counts, f.err
 }
 
 func (f *fakePRs) PullRequests(ctx context.Context, repo, state string, limit int) ([]model.PRSummary, error) {
@@ -151,5 +172,50 @@ func TestPRDetailJoinsRunsAndRollup(t *testing.T) {
 	c := d.PR.Checks
 	if c.Total != 3 || c.Failure != 1 || c.Success != 1 || c.Running != 1 || c.State != "failure" || len(c.RequiredFailing) != 1 || c.RequiredFailing[0] != "test" {
 		t.Fatalf("rollup = %+v", c)
+	}
+}
+
+func TestPRsPagePagesAndCachesPerCursor(t *testing.T) {
+	t.Parallel()
+	prs := &fakePRs{list: []model.PRSummary{{Repo: "o/r", Number: 7, State: "closed", Checks: model.Rollup(nil)}}}
+	h := prServer(t, newFakeHub(), prs, Options{}, nil).Handler()
+	var first, second model.PRPage
+	for range 2 {
+		rec := do(h, http.MethodGet, "/api/prs/page?repo=o/r&state=closed&limit=100", nil)
+		if err := json.Unmarshal(rec.Body.Bytes(), &first); err != nil || rec.Code != 200 || !first.HasMore || first.Next != "c1" || len(first.PRs) != 1 {
+			t.Fatalf("first: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	rec := do(h, http.MethodGet, "/api/prs/page?repo=o/r&state=closed&limit=100&cursor=c1", nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &second); err != nil || second.HasMore || second.PRs[0].Number != 1 {
+		t.Fatalf("second: %d %s", rec.Code, rec.Body.String())
+	}
+	if len(prs.cursors) != 2 || prs.cursors[0] != "" || prs.cursors[1] != "c1" {
+		t.Fatalf("upstream reads = %q, want one per distinct cursor", prs.cursors)
+	}
+	if rec := do(h, http.MethodGet, "/api/prs?repo=o/r&state=closed&limit=100", nil); rec.Code != 200 || rec.Body.String()[0] != '[' {
+		t.Fatalf("legacy list: %d %s", rec.Code, rec.Body.String())
+	}
+	if prs.listHits != 2 {
+		t.Fatalf("legacy list missed the shared cache: %d reads", prs.listHits)
+	}
+}
+
+func TestPRCountsCachedOneQueryPerWindow(t *testing.T) {
+	t.Parallel()
+	prs := &fakePRs{counts: model.PRCounts{Open: 3, Closed: 185, All: 188}}
+	h := prServer(t, newFakeHub(), prs, Options{}, nil).Handler()
+	for range 3 {
+		rec := do(h, http.MethodGet, "/api/prs/counts?repo=o/r", nil)
+		var got model.PRCounts
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || rec.Code != 200 || got != prs.counts {
+			t.Fatalf("counts: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	if prs.countHit != 1 {
+		t.Fatalf("count queries = %d, want 1", prs.countHit)
+	}
+	if rec := do(h, http.MethodGet, "/api/prs/counts?repo=o/other", nil); rec.Code != 404 {
+		t.Fatalf("unfollowed repo: %d", rec.Code)
 	}
 }

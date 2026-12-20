@@ -18,12 +18,13 @@ func (s *Handlers) prSource(repo string) model.PRSource {
 	return s.deps.PRs
 }
 
-// PRs serves the pull request list of a repository.
-func (s *Handlers) PRs(w http.ResponseWriter, r *http.Request) {
+const maxCursorLen = 512
+
+func (s *Handlers) loadPRPage(w http.ResponseWriter, r *http.Request) (model.PRPage, bool) {
 	q := r.URL.Query()
 	repo := q.Get("repo")
 	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
-		return
+		return model.PRPage{}, false
 	}
 	state := q.Get("state")
 	switch state {
@@ -32,34 +33,79 @@ func (s *Handlers) PRs(w http.ResponseWriter, r *http.Request) {
 	case model.PRStateOpen, model.PRStateClosed, "all":
 	default:
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid state")
-		return
+		return model.PRPage{}, false
 	}
 	limit, ok := httpx.IntParam(r, "limit", 30, 1, 100)
-	if !ok {
-		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid limit")
-		return
+	cursor := q.Get("cursor")
+	if !ok || len(cursor) > maxCursorLen {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid limit or cursor")
+		return model.PRPage{}, false
 	}
 	src := s.prSource(repo)
 	if src == nil {
-		httpx.WriteJSON(w, http.StatusOK, []model.PRSummary{})
-		return
+		return model.PRPage{PRs: []model.PRSummary{}}, true
 	}
-	key := repo + "\x00" + state + "\x00" + strconv.Itoa(limit)
+	key := repo + "\x00" + state + "\x00" + strconv.Itoa(limit) + "\x00" + cursor
 	if v, ok := s.cache.PRList.Get(key); ok {
-		httpx.WriteJSON(w, http.StatusOK, v)
-		return
+		return v, true
 	}
-	list, err := src.PullRequests(github.WithStale(r.Context()), repo, state, limit)
+	ctx := github.WithStale(r.Context())
+	var page model.PRPage
+	var err error
+	if ps, ok := src.(model.PRPageSource); ok {
+		page, err = ps.PullRequestsPage(ctx, repo, state, limit, cursor)
+	} else {
+		page.PRs, err = src.PullRequests(ctx, repo, state, limit)
+	}
 	if err != nil {
 		s.log.Warn("pull requests failed", "repo", repo, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull requests unavailable")
+		return model.PRPage{}, false
+	}
+	if page.PRs == nil {
+		page.PRs = []model.PRSummary{}
+	}
+	s.cache.PRList.Put(key, page)
+	return page, true
+}
+
+// PRs serves the pull request list of a repository.
+func (s *Handlers) PRs(w http.ResponseWriter, r *http.Request) {
+	if page, ok := s.loadPRPage(w, r); ok {
+		httpx.WriteJSON(w, http.StatusOK, page.PRs)
+	}
+}
+
+// PRsPage serves one page of the pull request list with has_more and the cursor of the next page.
+func (s *Handlers) PRsPage(w http.ResponseWriter, r *http.Request) {
+	if page, ok := s.loadPRPage(w, r); ok {
+		httpx.WriteJSON(w, http.StatusOK, page)
+	}
+}
+
+// PRCounts serves the real open, closed and all pull request totals of a repository.
+func (s *Handlers) PRCounts(w http.ResponseWriter, r *http.Request) {
+	repo := r.URL.Query().Get("repo")
+	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
 		return
 	}
-	if list == nil {
-		list = []model.PRSummary{}
+	src, _ := s.prSource(repo).(model.PRCountSource)
+	if src == nil {
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+		return
 	}
-	s.cache.PRList.Put(key, list)
-	httpx.WriteJSON(w, http.StatusOK, list)
+	if v, ok := s.cache.PRCounts.Get(repo); ok {
+		httpx.WriteJSON(w, http.StatusOK, v)
+		return
+	}
+	counts, err := src.PRCounts(github.WithStale(r.Context()), repo)
+	if err != nil {
+		s.log.Warn("pull request counts failed", "repo", repo, "err", err.Error())
+		httpx.UpstreamProblem(s.now, w, r, err, "pull request counts unavailable")
+		return
+	}
+	s.cache.PRCounts.Put(repo, counts)
+	httpx.WriteJSON(w, http.StatusOK, counts)
 }
 
 // PR serves one pull request with its checks.
