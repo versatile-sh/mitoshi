@@ -1,4 +1,5 @@
 import { poll } from '../../api/api'
+import { useLivePollMs } from '../../app/refresh'
 import { useMemo } from 'react'
 import type { LogFocus } from '../../app/route'
 import { toProblem } from '../../lib/problem'
@@ -29,9 +30,10 @@ export const JobLogs = ({
   const runKey = { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt }
   const running = job.status === 'in_progress'
   const waiting = job.status !== 'completed'
+  const pollMs = useLivePollMs(5000)
   const { data, error, isLoading } = useJobLogQuery(
     { ...runKey, job: job.id },
-    { ...poll(waiting && mode !== 'demo' ? 5000 : 0) },
+    { ...poll(waiting && mode !== 'demo' ? pollMs : 0) },
   )
   const { data: diagnosis } = useDiagnosisQuery(runKey)
   const parsed = useMemo(() => (data ? parseLog(data.text) : null), [data])
