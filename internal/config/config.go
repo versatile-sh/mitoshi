@@ -65,6 +65,14 @@ type Polling struct {
 	Sync string `json:"sync,omitempty"`
 }
 
+// SyncMode returns how a local serve reads GitHub: SyncBackground only when the file or flag asks, else SyncOnDemand.
+func (p Polling) SyncMode() string {
+	if p.Sync == SyncBackground {
+		return SyncBackground
+	}
+	return SyncOnDemand
+}
+
 const (
 	SyncOnDemand   = "on-demand"
 	SyncBackground = "background"

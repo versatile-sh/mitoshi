@@ -204,6 +204,16 @@ func (f *Fleet) Sync(repo string) (model.RepoSync, bool) {
 	return model.RepoSync{}, false
 }
 
+// Refresh syncs repo once from the poller that follows it and returns its freshness.
+func (f *Fleet) Refresh(ctx context.Context, repo string) (model.RepoSync, bool) {
+	if h, ok := f.hubFor(repo).(interface {
+		Refresh(ctx context.Context, repo string) (model.RepoSync, bool)
+	}); ok {
+		return h.Refresh(ctx, repo)
+	}
+	return model.RepoSync{}, false
+}
+
 // RunJobs forwards the light run read to the poller that follows repo, and reports ErrUnsupported when that hub has none.
 func (f *Fleet) RunJobs(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
 	if h, ok := f.hubFor(repo).(interface {

@@ -54,6 +54,7 @@ type deps struct {
 	Logs          *logs.Service
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
 	Prices        func(ctx context.Context) (cost.Prices, int, error)
+	Rediscover    func()
 }
 
 type opt struct {
@@ -96,6 +97,7 @@ type Config struct {
 	Logs          *logs.Service
 	StoreLater    func(run model.Run, job model.Job, jl model.JobLog)
 	Prices        func(ctx context.Context) (cost.Prices, int, error)
+	Rediscover    func()
 	Mode          string
 	OptRepos      []string
 	Actions       *config.Config
@@ -143,7 +145,7 @@ func New(cfg Config) *Handlers {
 			Hub: cfg.Hub, Store: cfg.Store, LocalStore: cfg.LocalStore, Source: cfg.Source, Samples: cfg.Samples, Branches: cfg.Branches,
 			ExtraRepos: cfg.ExtraRepos, PRs: cfg.PRs, Workflows: cfg.Workflows, RateRemaining: cfg.RateRemaining,
 			Export: cfg.Export, GitHub: cfg.GitHub, Identity: cfg.Identity, Logs: cfg.Logs, StoreLater: cfg.StoreLater,
-			Prices: cfg.Prices,
+			Prices: cfg.Prices, Rediscover: cfg.Rediscover,
 		},
 		opt: opt{
 			Mode: cfg.Mode, Repos: cfg.OptRepos, Actions: cfg.Actions, Auth: cfg.Auth, Retention: cfg.Retention,
@@ -174,6 +176,9 @@ func New(cfg Config) *Handlers {
 
 // Mount registers the dashboard read routes in their fixed order.
 func (s *Handlers) Mount(mux httpx.Router) {
+	if s.opt.Mode == core.ModeLocal {
+		mux.HandleFunc("POST /api/refresh", s.Refresh)
+	}
 	mux.HandleFunc("GET /api/config", s.Config)
 	mux.HandleFunc("GET /api/alerting", s.Alerting)
 	mux.HandleFunc("GET /api/runs", s.Runs)

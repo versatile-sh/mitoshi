@@ -12,6 +12,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/report"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
+	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/dto"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -88,6 +89,9 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 	}
 	if discovery != "" {
 		doc["discovery"] = discovery
+	}
+	if s.opt.Mode == core.ModeLocal {
+		doc["sync"] = ac.Polling.SyncMode()
 	}
 	if len(repos) == 0 && emptyReason != "" {
 		doc["empty_reason"] = emptyReason

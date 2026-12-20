@@ -70,6 +70,7 @@ type Deps struct {
 	Platform      *platformrt.Runtime
 	Discover      *fleet.TeamDiscovery
 	HookClient    func(ctx context.Context) (*github.Client, error)
+	Rediscover    func()
 
 	PlatformMetrics func(w io.Writer)
 }
@@ -432,6 +433,7 @@ func (s *Server) newAPI() *api.Handlers {
 		AI:            s.opt.AI,
 		Org:           s.opt.Org,
 		Prices:        s.settingsH.CostPrices,
+		Rediscover:    s.deps.Rediscover,
 	}
 	if id := s.deps.Identity; id != nil {
 		cfg.Identity = func(ctx context.Context, repo string) (string, *int) {
