@@ -64,7 +64,12 @@
         "webhook_secret_file": { "type": "string" },
         "client_id": { "type": "string" },
         "client_secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
-        "client_secret_file": { "type": "string" }
+        "client_secret_file": { "type": "string" },
+        "actions": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "write": { "type": "boolean", "default": false }, "approve": { "type": "boolean", "default": false } }
+        }
       }
     },
     "session_key_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },

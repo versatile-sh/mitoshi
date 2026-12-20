@@ -26,20 +26,31 @@ const (
 	ActionUseAI         Action = "use_ai"
 	ActionAdminAI       Action = "admin_ai"
 	ActionAdminErasure  Action = "admin_erasure"
+	ActionActGitHub     Action = "act_github"
 )
 
 // RoleActions lists the actions each built-in role grants.
 var RoleActions = map[string][]Action{
 	"viewer":     {ActionReadRuns, ActionReadSamples, ActionReadAnalysis},
-	"maintainer": {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionUseAI},
-	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI, ActionAdminErasure},
+	"maintainer": {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionUseAI, ActionActGitHub},
+	"admin":      {ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI, ActionAdminErasure, ActionActGitHub},
 	"auditor":    {ActionAdminAudit},
+}
+
+// RolesAllow reports whether any of the built-in roles grants a.
+func RolesAllow(roles []string, a Action) bool {
+	for _, r := range roles {
+		if slices.Contains(RoleActions[r], a) {
+			return true
+		}
+	}
+	return false
 }
 
 // ValidAction reports whether a is a known action.
 func ValidAction(a Action) bool {
 	switch a {
-	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI, ActionAdminErasure:
+	case ActionReadRuns, ActionReadSamples, ActionReadAnalysis, ActionExport, ActionAdminAudit, ActionAdminAccess, ActionAdminSettings, ActionUseAI, ActionAdminAI, ActionAdminErasure, ActionActGitHub:
 		return true
 	}
 	return false

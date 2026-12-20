@@ -22,6 +22,7 @@ import { tabIds } from '../../ui/Tabs'
 import { usePrContextQuery, usePrQuery } from './api'
 import { baseDelta, openToGreen } from './baseline'
 import { rollupParts, rollupSummary, rollupText, statCells, workflowTree } from './derive'
+import { PrActions } from '../actions/PrActions'
 import { PrBody } from './PrBody'
 import { PrFindings } from './PrAside'
 import { PrFacts } from './PrFacts'
@@ -288,7 +289,11 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
     <Page
       title={pr.title}
       subtitle={<Subtitle pr={pr} now={now} />}
-      actions={<PrHeaderActions pr={pr} />}
+      actions={
+        <PrHeaderActions pr={pr}>
+          <PrActions pr={pr} />
+        </PrHeaderActions>
+      }
       className="pr-page"
     >
       {tabs}
