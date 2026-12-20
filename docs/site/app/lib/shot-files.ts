@@ -1,6 +1,21 @@
 export type Theme = 'dark' | 'light';
 export type Format = 'avif' | 'webp';
-export type ShotId = 'fleet' | 'overview' | 'pipeline' | 'insights' | 'failures' | 'trends' | 'cost' | 'queue' | 'logs' | 'alerting';
+export type ShotId =
+  | 'fleet'
+  | 'overview'
+  | 'pipeline'
+  | 'insights'
+  | 'failures'
+  | 'pr'
+  | 'files'
+  | 'workflows'
+  | 'flaky'
+  | 'trends'
+  | 'cost'
+  | 'queue'
+  | 'logs'
+  | 'alerting'
+  | 'access';
 
 type Crop = { x: number; y: number; width: number; height: number };
 
@@ -20,6 +35,11 @@ export const shotFiles: Record<ShotId, ShotFile> = {
   queue: { source: 'queue', ...screen },
   logs: { source: 'logs', ...screen },
   alerting: { source: 'alerting-rules', ...screen },
+  pr: { source: 'pr-overview', ...screen },
+  files: { source: 'pr-files', ...screen },
+  workflows: { source: 'repo-workflows', ...screen },
+  flaky: { source: 'flaky', ...screen },
+  access: { source: 'access', ...screen },
 };
 
 const steps = [0.5, 0.75, 1] as const;
