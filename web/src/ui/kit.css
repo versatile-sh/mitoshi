@@ -147,6 +147,9 @@
 .status-icon.tone-queued {
   color: var(--queued);
 }
+.status-icon.tone-warn {
+  color: var(--warn);
+}
 .status-icon.tone-neutral {
   color: var(--skipped);
 }

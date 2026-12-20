@@ -1,5 +1,15 @@
 export type Status = 'queued' | 'waiting' | 'in_progress' | 'completed' | 'pending'
-export type Conclusion = '' | 'success' | 'failure' | 'cancelled' | 'skipped' | 'timed_out' | 'neutral'
+export type Conclusion =
+  | ''
+  | 'success'
+  | 'failure'
+  | 'cancelled'
+  | 'skipped'
+  | 'timed_out'
+  | 'neutral'
+  | 'action_required'
+  | 'startup_failure'
+  | 'stale'
 export type Severity = 'critical' | 'high' | 'medium' | 'low' | 'info'
 
 export type RunRef = { provider: string; repo: string; id: number; attempt: number }
