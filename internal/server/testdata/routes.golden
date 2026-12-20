@@ -6,6 +6,7 @@ GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
+GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -70,6 +71,7 @@ GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
+GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -155,6 +157,7 @@ GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
+GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -257,6 +260,7 @@ GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
+GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis
@@ -344,6 +348,7 @@ GET /api/sync
 GET /api/run
 GET /api/run/samples
 GET /api/run/tests
+GET /api/run/attempts
 GET /api/run/analysis
 GET /api/run/logs
 GET /api/run/diagnosis

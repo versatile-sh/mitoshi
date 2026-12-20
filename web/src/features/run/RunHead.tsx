@@ -1,14 +1,20 @@
+import { useRunAttemptsQuery } from '../../api/api'
 import { shortSha } from '../../lib/format'
 import type { RunView } from '../../model/types'
 import { Chip, LinkButton, Meter, StatusIcon, statusLook, Tooltip } from '../../ui'
+import { AttemptPickerView } from './AttemptPicker'
 import { CopyForAI } from './CopyForAI'
 import { DataSources } from './DataSources'
 import { overallPct } from './derive'
 
 const LONG_TITLE = 110
 
-export const RunHead = ({ view }: { view: RunView }) => {
+type RunHeadProps = { view: RunView; onAttempt: (attempt: number, latest: number) => void }
+
+export const RunHead = ({ view, onAttempt }: RunHeadProps) => {
   const { run, analysis } = view
+  const { data: history } = useRunAttemptsQuery({ repo: run.repo, id: run.id })
+  const attempts = history?.attempts ?? []
   const running = run.status !== 'completed'
   const look = statusLook(run.status, run.conclusion)
   const pct = overallPct(view)
@@ -31,7 +37,11 @@ export const RunHead = ({ view }: { view: RunView }) => {
             {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
             {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
             {run.event ? <span>{run.event}</span> : null}
-            <span className="mono">attempt {run.attempt}</span>
+            {attempts.length > 1 ? (
+              <AttemptPickerView attempts={attempts} shown={run.attempt} onPick={onAttempt} />
+            ) : (
+              <span className="mono">attempt {run.attempt}</span>
+            )}
             {run.status === 'in_progress' ? (
               <span className="live-pill">
                 <span className="live-dot" aria-hidden />
