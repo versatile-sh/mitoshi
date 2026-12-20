@@ -39,7 +39,7 @@ Counters read from `/proc` (or the platform equivalent on macOS and Windows) per
 | `endpoint` | | ingest server URL, for `otlp` |
 | `interval` | `2s` | time between samples |
 | `progress-file` | | file the test runner tees its output into |
-| `progress-format` | `auto` | `gojson`, `vtc`, `junit` or `auto` |
+| `progress-format` | `auto` | `gojson`, `vtc`, `junit`, `trx`, `jest`, `tap`, `libtest` or `auto` |
 | `summary` | `true` | append the footprint table to the job summary on `stop` |
 | `vtc-records` | `true` | on `stop`, add the [vtc](26-vtc.md) run records written during the job to the artifact under `vtc/`; `false` turns it off |
 | `artifact-suffix` | `<job>-<attempt>-<runner name>` | unique artifact suffix; matrix jobs must set it from their matrix values |
@@ -77,9 +77,43 @@ Tee the test runner output to a file and name it:
 - run: go test -json ./... | tee test.json
 ```
 
+### Native command per stack
+
+Every stack below writes a format Mitoshi reads with no plugin, except where the table says so. Point `progress-file` at the file (or tee the output into it); `auto` detects the format from the content, never from the file name. The same files are read from [report artifacts](14-concepts.md#test-ranking-from-junit-reports) after the run.
+
+| Stack | Command | Format |
+|---|---|---|
+| Go | `go test -json ./... \| tee test.json` | `gojson` |
+| .NET / C# | `dotnet test --logger "trx;LogFileName=test.trx"` | `trx` |
+| Java (Maven, Gradle) | Surefire and Gradle write JUnit XML on their own (`target/surefire-reports/*.xml`, `build/test-results/test/*.xml`) | `junit` |
+| Kotlin | the same Gradle or Maven JUnit XML | `junit` |
+| Python | `pytest --junitxml=test.xml` | `junit` |
+| JS and TS, Jest | `jest --json --outputFile=test.json` | `jest` |
+| JS and TS, Vitest | `vitest run --reporter=json --outputFile=test.json` (or `--reporter=junit`) | `jest` (or `junit`) |
+| JS and TS, Node | `node --test --test-reporter=tap \| tee test.tap` | `tap` |
+| Rust, cargo-nextest | `cargo nextest run --profile ci` with a JUnit report in `.config/nextest.toml` | `junit` |
+| Rust, libtest | `cargo test -- -Z unstable-options --format json \| tee test.jsonl` (nightly, or `RUSTC_BOOTSTRAP=1`) | `libtest` |
+| PHP | `phpunit --log-junit test.xml` | `junit` |
+| Ruby | RSpec has no JUnit output of its own: add the `rspec_junit_formatter` gem and run `rspec --format RspecJunitFormatter --out test.xml` | `junit` |
+| Swift | `swift test --xunit-output test.xml` | `junit` |
+| Elixir | ExUnit has no JUnit output of its own: add the `junit_formatter` package | `junit` |
+| Dart | `dart test --reporter json` is not read; convert with a JUnit converter such as `junitreport` | `junit` |
+| Shell (bats), Perl (prove), Deno | `bats --tap`, `prove -v`, `deno test --reporter=tap` | `tap` |
+
+What each format gives the panel:
+
+| Format | Read | Running now | Finished tests and failure text |
+|---|---|---|---|
+| `gojson`, `vtc` | line by line while it runs | yes | yes |
+| `libtest` | line by line while it runs | yes | yes, failure text is the captured stdout |
+| `tap` | line by line while it runs | no, TAP has no start event | yes, failure text is the YAML block of the point; a test is reported once its diagnostics are read |
+| `junit`, `trx`, `jest` | once, when the file is complete and again when it changes | no | yes; the failure text comes from `trx` and `jest` only |
+
+Test identity is the class or file plus the test name: the `className` of a TRX test method, the `classname` of JUnit, the file of Jest and Vitest, the subtest names of TAP (`parent/child` as suite), the module path of libtest (`mod::sub` as suite). A TAP point that only groups subtests is not a test of its own; it is counted in the progress and reported only when it fails with no failing child. TAP `# SKIP` and `# TODO` are skipped; TRX `NotExecuted` and `Inconclusive` are skipped, `Timeout` and `Aborted` count as errors.
+
 ### Per-test data
 
-With `go test -json` (also vtc output and JUnit XML) the sampler sends, besides the counters, which test functions are running now and which finished. Every 2 s, only when something changed (a heartbeat every 10 s otherwise), it POSTs one JSON batch to `<endpoint>/api/ingest/tests` with the same token as the samples.
+With the formats above (`go test -json`, vtc output, JUnit XML, TRX, Jest and Vitest JSON, TAP and libtest JSON lines) the sampler sends, besides the counters, which test functions are running now and which finished. Every 2 s, only when something changed (a heartbeat every 10 s otherwise), it POSTs one JSON batch to `<endpoint>/api/ingest/tests` with the same token as the samples.
 
 | Sent | Detail |
 |---|---|

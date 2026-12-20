@@ -145,6 +145,7 @@ type RunView struct {
 // RunSummary is one row of the runs list.
 type RunSummary struct {
 	RunRef
+	Number      int        `json:"number,omitempty"`
 	Workflow    string     `json:"workflow"`
 	Branch      string     `json:"branch,omitempty"`
 	Event       string     `json:"event,omitempty"`

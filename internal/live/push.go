@@ -364,7 +364,7 @@ func (p *Poller) applyLocked(r *repoState, run model.Run) []model.RunSummary {
 			w.done, w.finalPending, w.completed = false, false, false
 		}
 	}
-	row := model.RunSummary{RunRef: run.RunRef, Workflow: run.Workflow, Status: run.Status, Conclusion: run.Conclusion}
+	row := model.RunSummary{RunRef: run.RunRef, Number: run.Number, Workflow: run.Workflow, Status: run.Status, Conclusion: run.Conclusion}
 	if p.v != nil {
 		row = p.v.Summary(run)
 	}
