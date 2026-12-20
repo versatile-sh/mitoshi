@@ -63,7 +63,7 @@ export type RepoTab = (typeof repoTabs)[number]
 export const alertingTabs = ['rules', 'sinks', 'thresholds'] as const
 export type AlertingTab = (typeof alertingTabs)[number]
 
-export const pickTabs = ['insights', 'failures', 'logs', 'trends'] as const
+export const pickTabs = ['insights', 'logs', 'trends'] as const
 /** A page that works on one repository and asks for it first; it never opens one on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
@@ -84,6 +84,7 @@ export type Route =
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
   | { name: 'queue'; only?: string }
+  | { name: 'failures' }
   | { name: 'pick'; tab: PickTab }
   | { name: 'rules' }
   | { name: 'sinks' }
@@ -114,6 +115,7 @@ const positive = (v: string | null): number | null => {
 
 const pages: Record<string, Route> = {
   repos: { name: 'repos' },
+  failures: { name: 'failures' },
   local: { name: 'local' },
   cost: { name: 'cost' },
 }
@@ -293,6 +295,8 @@ export const href = (r: Route): string => {
       return r.repo ? `#/profile/${r.repo}` : '#/profile'
     case 'queue':
       return r.only ? `#/queue?repo=${encodeURIComponent(r.only)}` : '#/queue'
+    case 'failures':
+      return '#/failures'
     case 'pick':
       return `#/${r.tab}`
     case 'run':

@@ -187,8 +187,9 @@ export const navRoute = (id: NavId): Route => {
       return { name: 'runs' }
     case 'prs':
       return { name: 'prs' }
-    case 'insights':
     case 'failures':
+      return { name: 'failures' }
+    case 'insights':
     case 'logs':
     case 'trends':
       return { name: 'pick', tab: id }
