@@ -28,7 +28,8 @@
 .pane > * {
   min-inline-size: 0;
 }
-.pane-graph {
+.pane-graph,
+.pane-artifacts {
   grid-template-rows: minmax(min-content, 1fr);
 }
 .pane-shards {
