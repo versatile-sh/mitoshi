@@ -5,7 +5,19 @@ import { href, type Route } from '../../app/route'
 import { plural, relative, shortSha } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
 import { useNow } from '../../lib/now'
-import { Cell, Chip, ErrorState, Icon, LinkButton, Note, Page, RollupBar, Skeleton, Tabs, Tip } from '../../ui'
+import {
+  Cell,
+  Chip,
+  ErrorState,
+  Icon,
+  LinkButton,
+  Note,
+  Page,
+  RollupBar,
+  Skeleton,
+  Tabs,
+  Tip,
+} from '../../ui'
 import { tabIds } from '../../ui/Tabs'
 import { usePrContextQuery, usePrQuery } from './api'
 import { baseDelta, openToGreen } from './baseline'
@@ -73,6 +85,9 @@ const tabsOf = (files: number | undefined): { value: PrView; label: string; coun
   { value: 'files', label: 'Files changed', ...(files === undefined ? {} : { count: files }) },
 ]
 
+const WORKFLOWS_REASON =
+  'The CI of the pull request is what a reviewer checks first, so it shows whole at the top: passing jobs fold behind one row and failing ones come first.'
+
 const Board = ({ main, aside }: { main: ReactNode; aside: ReactNode }) => (
   <div className="pr-board">
     <div className="pr-main">{main}</div>
@@ -87,11 +102,11 @@ const OverviewSkeleton = ({ error, onRetry }: { error: unknown; onRetry: () => v
     <Board
       main={
         <>
-          <Cell id="pr-description" size="s" body="tile" title="Description">
-            <Skeleton lines={3} />
-          </Cell>
-          <Cell id="pr-workflows" size="fill" title="Workflows">
+          <Cell id="pr-workflows" size="flow" reason={WORKFLOWS_REASON} title="Workflows">
             {error ? <ErrorState error={error} onRetry={onRetry} /> : <Skeleton lines={8} />}
+          </Cell>
+          <Cell id="pr-description" size="fill" body="tile" title="Description">
+            <Skeleton lines={3} />
           </Cell>
         </>
       }
@@ -119,7 +134,7 @@ const Description = ({ pr, context }: { pr: PrSummary; context: PrContext | unde
   return (
     <Cell
       id="pr-description"
-      size="s"
+      size="fill"
       body="tile"
       title="Description"
       info="The description written on the pull request. Links open on GitHub; HTML in it shows as plain text."
@@ -139,7 +154,12 @@ const Description = ({ pr, context }: { pr: PrSummary; context: PrContext | unde
               tone="warn"
               action={
                 onGitHub ? (
-                  <LinkButton href={onGitHub} icon="external" external label="Read the whole description on GitHub">
+                  <LinkButton
+                    href={onGitHub}
+                    icon="external"
+                    external
+                    label="Read the whole description on GitHub"
+                  >
                     On GitHub
                   </LinkButton>
                 ) : undefined
@@ -154,7 +174,15 @@ const Description = ({ pr, context }: { pr: PrSummary; context: PrContext | unde
   )
 }
 
-const Overview = ({ data, context, now }: { data: PrDetail; context: PrContext | undefined; now: number }) => {
+const Overview = ({
+  data,
+  context,
+  now,
+}: {
+  data: PrDetail
+  context: PrContext | undefined
+  now: number
+}) => {
   const { pr } = data
   const runs = useRunsQuery({ repo: pr.repo })
   const delta = runs.data ? baseDelta(data, runs.data) : null
@@ -168,16 +196,19 @@ const Overview = ({ data, context, now }: { data: PrDetail; context: PrContext |
       <Board
         main={
           <>
-            <Description pr={pr} context={context} />
             <Cell
               id="pr-workflows"
-              size="fill"
+              size="flow"
+              reason={WORKFLOWS_REASON}
               title="Workflows"
-              meta={nodes.length > 0 ? `${plural(nodes.length, 'run')} · ${plural(jobCount, 'job')}` : undefined}
+              meta={
+                nodes.length > 0 ? `${plural(nodes.length, 'run')} · ${plural(jobCount, 'job')}` : undefined
+              }
               info="The workflow runs on the latest commit, failing and running jobs first. A job opens on its run's Job graph, selected."
             >
               <PrWorkflows nodes={nodes} repo={pr.repo} base={pr.base} deltas={deltas} />
             </Cell>
+            <Description pr={pr} context={context} />
           </>
         }
         aside={

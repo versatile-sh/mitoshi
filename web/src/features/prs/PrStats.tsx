@@ -48,12 +48,22 @@ const detailOf = (cell: StatCell, delta: BaseDelta | null): ReactNode => {
 export const PrStats = ({ cells, delta }: { cells: StatCell[]; delta: BaseDelta | null }) => {
   const available = cells.filter((cell) => !cell.quiet)
   const missing = cells.filter((cell) => cell.quiet)
+  const hint =
+    missing.length > 0 ? (
+      <p className="pr-stats-hint">
+        <strong>Telemetry unavailable:</strong> {missing.map((cell) => cell.label).join(', ')}.
+        {missing.some((cell) => cell.group === 'resource')
+          ? ' Add the sampler step to collect resource usage.'
+          : ' Measurements appear after the latest runs are processed.'}
+      </p>
+    ) : null
+  const inline = hint !== null && available.length <= 4
   return (
     <div className="pr-stats-block">
       {available.length > 0 ? (
         <dl
           className={available.length > 4 ? 'pr-stats is-many' : 'pr-stats'}
-          style={columns(available.length)}
+          style={columns(available.length + (inline ? 2 : 0))}
         >
           {available.map((cell) => {
             const extra = detailOf(cell, delta)
@@ -67,16 +77,10 @@ export const PrStats = ({ cells, delta }: { cells: StatCell[]; delta: BaseDelta 
               </div>
             )
           })}
+          {inline ? <div className="pr-stats-aside">{hint}</div> : null}
         </dl>
       ) : null}
-      {missing.length > 0 ? (
-        <p className="pr-stats-hint">
-          <strong>Telemetry unavailable:</strong> {missing.map((cell) => cell.label).join(', ')}.
-          {missing.some((cell) => cell.group === 'resource')
-            ? ' Add the sampler step to collect resource usage.'
-            : ' Measurements appear after the latest runs are processed.'}
-        </p>
-      ) : null}
+      {inline ? null : hint}
     </div>
   )
 }
