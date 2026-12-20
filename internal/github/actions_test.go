@@ -150,3 +150,137 @@ func TestMergeMethodsReadsTheRepositoryFlags(t *testing.T) {
 		t.Fatalf("allowed = %v", m.Allowed())
 	}
 }
+
+func TestValidRefAcceptsOnlyBareNamesAndHeadsOrTagsRefs(t *testing.T) {
+	t.Parallel()
+	for ref, want := range map[string]bool{
+		"main":                 true,
+		"release/1.x":          true,
+		"v1.2.3":               true,
+		"refs/heads/feature/x": true,
+		"refs/tags/v1":         true,
+		"refs/pull/7/head":     false,
+		"refs/remotes/o/main":  false,
+		"refs/heads/../x":      false,
+		"a..b":                 false,
+		"-flag":                false,
+		"branch/":              false,
+		"/branch":              false,
+		"a@{1}":                false,
+		"topic.lock":           false,
+		"refs/heads/x.lock/y":  false,
+		"a//b":                 false,
+		"trailing.":            false,
+		".hidden":              false,
+		"a b":                  false,
+		"line\nbreak":          false,
+		"":                     false,
+	} {
+		if ValidRef(ref) != want {
+			t.Errorf("ValidRef(%q) = %v, want %v", ref, !want, want)
+		}
+	}
+}
+
+func TestActionRepoRefusesTheReservedLocalOwner(t *testing.T) {
+	t.Parallel()
+	for repo, want := range map[string]bool{"o/r": true, "local/x": false, "LOCAL/x": false, "locals/x": true} {
+		if ValidActionRepo(repo) != want {
+			t.Errorf("ValidActionRepo(%q) = %v", repo, !want)
+		}
+	}
+}
+
+func TestRepoPermissionsFailClosed(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name         string
+		reply        string
+		write, merge bool
+	}{
+		{"missing object", `{}`, false, false},
+		{"read only", `{"permissions":{"pull":true,"push":false}}`, false, false},
+		{"writer", `{"permissions":{"push":true}}`, true, false},
+		{"maintainer", `{"permissions":{"push":true,"maintain":true}}`, true, true},
+		{"admin", `{"permissions":{"push":true,"admin":true}}`, true, true},
+		{"maintain without push", `{"permissions":{"maintain":true}}`, false, false},
+	} {
+		a, _ := fakeActions(t, http.StatusOK, tc.reply)
+		info, err := a.Repo(context.Background(), "o/r")
+		if err != nil || info.Permissions.CanWrite() != tc.write || info.Permissions.CanMerge() != tc.merge {
+			t.Errorf("%s: %+v %v", tc.name, info.Permissions, err)
+		}
+	}
+}
+
+func TestCheckMergeAndApproveGateOnWhatGitHubReports(t *testing.T) {
+	t.Parallel()
+	pull := func(state string, draft bool, sha, mergeable, author string) string {
+		b, _ := json.Marshal(map[string]any{"state": state, "draft": draft, "mergeable_state": mergeable, "head": map[string]string{"sha": sha}, "user": map[string]string{"login": author}})
+		return string(b)
+	}
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name  string
+		reply string
+		actor string
+		code  string
+	}{
+		{"clean", pull("open", false, headSHA, "clean", "ann"), "bob", ""},
+		{"has hooks", pull("open", false, headSHA, "has_hooks", "ann"), "bob", ""},
+		{"unstable", pull("open", false, headSHA, "unstable", "ann"), "bob", ""},
+		{"blocked", pull("open", false, headSHA, "blocked", "ann"), "bob", GateBlocked},
+		{"dirty", pull("open", false, headSHA, "dirty", "ann"), "bob", GateConflicts},
+		{"behind", pull("open", false, headSHA, "behind", "ann"), "bob", GateBehind},
+		{"unknown", pull("open", false, headSHA, "unknown", "ann"), "bob", GateNotReady},
+		{"draft", pull("open", true, headSHA, "clean", "ann"), "bob", GateDraft},
+		{"closed", pull("closed", false, headSHA, "clean", "ann"), "bob", GateNotOpen},
+		{"head moved", pull("open", false, "ffffffffffffffffffffffffffffffffffffffff", "clean", "ann"), "bob", GateHeadChanged},
+	} {
+		a, _ := fakeActions(t, http.StatusOK, tc.reply)
+		err := a.CheckMerge(ctx, "o/r", 7, headSHA, tc.actor)
+		var g *Gate
+		switch {
+		case tc.code == "" && err != nil, tc.code != "" && (!errors.As(err, &g) || g.Code != tc.code):
+			t.Errorf("%s: err = %v", tc.name, err)
+		}
+	}
+	a, _ := fakeActions(t, http.StatusOK, pull("open", false, headSHA, "clean", "Ann"))
+	var g *Gate
+	if err := a.CheckApprove(ctx, "o/r", 7, headSHA, "ann"); !errors.As(err, &g) || g.Code != GateSelfApproval {
+		t.Errorf("self approval: %v", err)
+	}
+	if err := a.CheckApprove(ctx, "o/r", 7, headSHA, "bob"); err != nil {
+		t.Errorf("other approver: %v", err)
+	}
+}
+
+func TestAuthorMergeNeedsAnIndependentHumanApproval(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		reviews string
+		ok      bool
+	}{
+		{"none", `[]`, false},
+		{"only the app", `[{"state":"APPROVED","user":{"login":"mitoshi[bot]","type":"Bot"}}]`, false},
+		{"only the author", `[{"state":"APPROVED","user":{"login":"Ann","type":"User"}}]`, false},
+		{"approval then changes requested", `[{"state":"APPROVED","user":{"login":"bob","type":"User"}},{"state":"CHANGES_REQUESTED","user":{"login":"bob","type":"User"}}]`, false},
+		{"another person", `[{"state":"APPROVED","user":{"login":"bob","type":"User"}}]`, true},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasSuffix(r.URL.Path, "/reviews") {
+				_, _ = io.WriteString(w, tc.reviews)
+				return
+			}
+			_, _ = io.WriteString(w, `{"state":"open","mergeable_state":"clean","head":{"sha":"`+headSHA+`"},"user":{"login":"ann"}}`)
+		}))
+		a := ActionAdmin{C: NewClient("tok", srv.URL)}
+		err := a.CheckMerge(context.Background(), "o/r", 7, headSHA, "ANN")
+		var g *Gate
+		if tc.ok && err != nil || !tc.ok && (!errors.As(err, &g) || g.Code != GateSelfApproval) {
+			t.Errorf("%s: err = %v", tc.name, err)
+		}
+		srv.Close()
+	}
+}
