@@ -33,9 +33,9 @@ export function generateBrandAssets(site: string) {
   const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="512" height="512"><rect width="16" height="16" rx="3" fill="${ink}"/><g transform="translate(2.5 2.5) scale(.6875)"><path fill="${iconViolet}" d="${bars}"/></g></svg>`;
   writeFileSync(join(out, 'favicon.svg'), icon);
   for (const size of [16, 32, 48, 192, 512]) {
-    run(['-background', 'none', 'msvg:-', '-resize', `${size}x${size}`, '-depth', '8', '-strip', join(out, `favicon-${size}.png`)], icon);
+    run(['-background', 'none', 'svg:-', '-resize', `${size}x${size}`, '-depth', '8', '-strip', join(out, `favicon-${size}.png`)], icon);
   }
-  run(['-background', ink, 'msvg:-', '-resize', '180x180', '-alpha', 'remove', '-depth', '8', '-strip', join(out, 'apple-touch-icon.png')], icon);
+  run(['-background', ink, 'svg:-', '-resize', '180x180', '-alpha', 'remove', '-depth', '8', '-strip', join(out, 'apple-touch-icon.png')], icon);
   run([join(out, 'favicon-16.png'), join(out, 'favicon-32.png'), join(out, 'favicon-48.png'), '-strip', join(out, 'favicon.ico')]);
 
   const displayFont = join(site, 'node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff');
@@ -47,7 +47,7 @@ export function generateBrandAssets(site: string) {
   ];
   const background = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${paper}"/><path d="M910 0H1200V630H1110Z" fill="${mist}"/><path d="M1090 0H1200V630H1170Z" fill="#baa1ff"/><rect x="72" y="558" width="1056" height="2" fill="${mist}"/><g transform="translate(74 67) scale(3.5)"><path fill="${violet}" d="${bars}"/></g></svg>`;
   for (const card of cards) {
-    const args = ['msvg:-', '-font', displayFont, '-fill', ink, '-pointsize', '64', '-annotate', '+153+120', 'mitoshi', '-font', bodyFont, '-fill', violet, '-pointsize', '21', '-annotate', '+76+205', card.label, '-font', displayFont, '-fill', ink, '-pointsize', '58'];
+    const args = ['svg:-', '-font', displayFont, '-fill', ink, '-pointsize', '64', '-annotate', '+153+120', 'mitoshi', '-font', bodyFont, '-fill', violet, '-pointsize', '21', '-annotate', '+76+205', card.label, '-font', displayFont, '-fill', ink, '-pointsize', '58'];
     for (const [index, line] of wrap(card.title, 30).entries()) args.push('-annotate', `+72+${288 + index * 68}`, line);
     args.push('-font', bodyFont, '-fill', '#525a6c', '-pointsize', '25');
     for (const [index, line] of wrap(card.description, 67).entries()) args.push('-annotate', `+76+${448 + index * 36}`, line);

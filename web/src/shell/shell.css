@@ -129,7 +129,7 @@
 }
 .sidebar[data-nav='rail'] .brand > span[aria-hidden],
 .sidebar[data-nav='rail'] .side-head-end {
-  opacity: 0;
+  display: none;
 }
 .side-rail-toggle {
   display: flex;
@@ -321,7 +321,7 @@
   pointer-events: none;
 }
 .sidebar[data-nav='rail'] .nav-count {
-  opacity: 0;
+  display: none;
 }
 .sidebar[data-nav='rail'] .nav-dot {
   opacity: 1;

@@ -23,6 +23,13 @@ test.describe('layoutChecks', () => {
     const result = await run(page, `<div id="content" class="shell-content">${wide}${tall}</div>`)
     expect(result.violations.map((v) => v.check)).toContain('frame-hscroll')
   })
+  test('screen-reader-only text is not reported as clipped', async ({ page }) => {
+    const hidden =
+      '<style>.visually-hidden{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}</style><ol style="display:flex"><li><span class="visually-hidden" style="display:block">Choose the owner of the repositories</span></li></ol>'
+    const result = await run(page, `<div id="content" class="shell-content">${hidden}</div>`)
+    expect(result.violations.filter((v) => v.check === 'clipped-text')).toEqual([])
+  })
+
   const panelCss =
     '<style>:root{--panel-max-l:32rem}.cell{--panel-max:var(--panel-max-l);display:flex;flex-direction:column;border:1px solid #888}.cell-head{block-size:3rem}.cell-body{flex:1;max-block-size:var(--panel-max);overflow-y:auto}</style>'
   const rows = '<div style="block-size:3000px"><p style="margin:0">rows</p></div>'
@@ -33,6 +40,14 @@ test.describe('layoutChecks', () => {
 
   test('a panel whose body is capped and scrolls is bounded', async ({ page }) => {
     const result = await run(page, panel('data-panel-size="l"'))
+    expect(unbounded(result.violations)).toEqual([])
+  })
+
+  test('a panel sized to the screen within its declared max is bounded', async ({ page }) => {
+    const result = await run(
+      page,
+      panel('style="block-size:calc(100vh - 2rem)"', 'max-block-size:calc(100vh - 5rem)'),
+    )
     expect(unbounded(result.violations)).toEqual([])
   })
 
