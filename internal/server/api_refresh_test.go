@@ -31,7 +31,7 @@ func TestRefreshEndpointSyncsOnlyTheAskedRepositories(t *testing.T) {
 	t.Parallel()
 	hub := &refreshHub{fakeHub: newFakeHub()}
 	s := New(Deps{Hub: hub, UI: testUI}, Options{Repos: []string{"o/a", "o/b", "o/missing"}})
-	rec := do(s.Handler(), http.MethodPost, "/api/refresh?repo=o/a&repo=o/missing", nil)
+	rec := do(s.Handler(), http.MethodPost, "/api/refresh?repo=o/a,o/missing", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
 	}

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -55,7 +56,10 @@ func (s *Handlers) Refresh(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "refresh is available on a local server only")
 		return
 	}
-	repos := r.URL.Query()["repo"]
+	var repos []string
+	for _, v := range r.URL.Query()["repo"] {
+		repos = append(repos, strings.Split(v, ",")...)
+	}
 	if len(repos) > refreshMaxRepos {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "too many repositories")
 		return
