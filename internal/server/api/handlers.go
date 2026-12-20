@@ -57,17 +57,19 @@ type deps struct {
 }
 
 type opt struct {
-	Mode        string
-	Repos       []string
-	Actions     *config.Config
-	Auth        *auth.Auth
-	Retention   *retention.Sweeper
-	LocalUser   string
-	LocalRuns   bool
-	OIDCEnabled bool
-	IngestToken string
-	AI          core.AIOptions
-	Org         string
+	Mode         string
+	Repos        []string
+	Actions      *config.Config
+	Auth         *auth.Auth
+	Retention    *retention.Sweeper
+	LocalUser    string
+	LocalRuns    bool
+	OIDCEnabled  bool
+	IngestToken  string
+	AI           core.AIOptions
+	Org          string
+	GitHubWrite  bool
+	GitHubReason string
 }
 
 // Config carries the collaborators of Handlers; Hub is required.
@@ -108,6 +110,8 @@ type Config struct {
 	IngestToken   string
 	AI            core.AIOptions
 	Org           string
+	GitHubActions bool
+	GitHubReason  string
 }
 
 // Handlers are the dashboard endpoints: reads, and the audited quarantine of flaky tests.
@@ -147,7 +151,7 @@ func New(cfg Config) *Handlers {
 		},
 		opt: opt{
 			Mode: cfg.Mode, Repos: cfg.OptRepos, Actions: cfg.Actions, Auth: cfg.Auth, Retention: cfg.Retention,
-			LocalUser: cfg.LocalUser, LocalRuns: cfg.LocalRuns, OIDCEnabled: cfg.OIDCEnabled, IngestToken: cfg.IngestToken, AI: cfg.AI, Org: cfg.Org,
+			LocalUser: cfg.LocalUser, LocalRuns: cfg.LocalRuns, OIDCEnabled: cfg.OIDCEnabled, IngestToken: cfg.IngestToken, AI: cfg.AI, Org: cfg.Org, GitHubWrite: cfg.GitHubActions, GitHubReason: cfg.GitHubReason,
 		},
 		repos:     cfg.Repos,
 		cache:     cfg.Cache,

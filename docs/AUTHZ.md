@@ -60,7 +60,7 @@ Email is used by the policy only when the token carries `email_verified: true`. 
 | Role | Actions |
 | --- | --- |
 | `viewer` | `read_runs`, `read_samples`, `read_analysis` |
-| `maintainer` | viewer plus `export` and `use_ai` |
+| `maintainer` | viewer plus `export`, `use_ai` and `act_github` |
 | `admin` | maintainer plus `admin_audit`, `admin_access`, `admin_settings`, `admin_ai` and `admin_erasure` |
 | `auditor` | `admin_audit` only |
 
@@ -79,6 +79,7 @@ The role `admin` also grants `admin_settings` (`PATCH /api/settings`, token rota
 | `admin_audit` | `/api/admin/audit` (matched against the tenant, which is the repository owner, or `_system`) |
 | `admin_access` | `/api/admin/access*`: read and change providers, bindings and sessions; see [AUTH.md](AUTH.md) |
 | `admin_erasure` | `/api/admin/erasure/*`: preview and run the erasure of a person, a repository or an organisation; see [GOVERNANCE.md](GOVERNANCE.md#data-erasure) |
+| `act_github` | `/api/github/*`: rerun, cancel, dispatch, approve and merge on GitHub; off unless `github.actions.write` (approve also needs `github.actions.approve`), see [CONFIG.md](CONFIG.md#github-actions) |
 
 `/api/stream` carries samples and analysis, so it needs `read_runs`, `read_samples` and `read_analysis` together.
 
@@ -161,6 +162,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `admin_audit` | `auditor`, `admin` |
 | `admin_access`, `admin_settings` | `admin` |
 | `use_ai` | `maintainer`, `admin` |
+| `act_github` | `maintainer`, `admin`; never `viewer`, `auditor` or an API token of any scope |
 | `admin_ai` | `admin` |
 | `admin_erasure` | `admin` |
 
@@ -186,6 +188,8 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/tests/timings` | session (or the bearer session of `mitoshi login`), linked; or the Actions job OIDC token, the verifier of `POST /api/ingest` | `read_runs` for a session; a token needs none and opens only the repository of its `repository` claim | one repository, required; a session passes the caller's own GitHub read check, a token must name its own repository and be on the allowlist, else `404`; read-only, rate limited per repository | decisions; `timings.oidc` per token use (actor `github-actions/<repo>`, detail `run=<id>`), `timings.denied` on a refusal |
 | `GET /api/flaky`, `/api/flaky/history`, `/api/flaky/quarantine` | session, linked | `read_runs` | each repository is filtered by the same checks | decisions |
 | `PUT` and `DELETE /api/flaky/quarantine` | session, linked, same-origin, JSON | `read_runs` and `admin_settings` on the repository | one repository | yes, `flaky.quarantine` and `flaky.unquarantine` with the suite and test; fails when the audit row cannot be written |
+| `GET /api/github/actions` | session, linked | `read_runs` and `act_github` (reports `allowed`, never an error, for a role without it) | one repository | no |
+| `POST /api/github/runs/rerun`, `/runs/rerun-failed`, `/runs/cancel`, `/workflows/dispatch`, `/pr/approve`, `/pr/merge` | session, linked, same-origin, JSON; off (404) unless `github.actions.write` | `read_runs` and `act_github` on the repository, which must be followed and readable with the person's own GitHub token, plus `push` (merge: `maintain` or `admin`) on it with that token; the action is sent with the person's own token on a team server | one repository | yes: `github.rerun`, `github.rerun_failed`, `github.cancel`, `github.dispatch`, `github.pr.approve`, `github.pr.merge` written before the call, then `.done` or `.failed`, and `.denied` for a refusal; fails closed when the first row cannot be written |
 | `GET /api/alerting`, `/api/setup`, `/api/retention` | session | none | none | no |
 | `GET /api/settings`, `/api/settings/cost`, `/api/settings/orgs`, `/api/integrations`, `/api/integrations/webhooks` | session, linked | `admin_settings` | none | decisions |
 | `PUT /api/settings/cost` | session, linked, same-origin, JSON | `admin_settings` | none | yes, `settings.update` with digests; fails when the audit row cannot be written |
