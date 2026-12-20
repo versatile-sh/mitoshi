@@ -1,32 +1,47 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
-import { describe, expect, it, vi } from 'vite-plus/test'
+import { describe, expect, it } from 'vite-plus/test'
 import { viewOfAttempt } from '../../api/live'
 import { createStore } from '../../app/store'
 import { attemptOptions } from './AttemptPicker'
-import { attemptRoute, attemptTitle, attemptTrigger, readRunAttempts } from './attempts'
+import { href, parseRoute } from '../../app/route'
+import { withTab } from './tabs'
+import {
+  baselineOf,
+  liveAttempt,
+  compareRoute,
+  attemptRoute,
+  attemptTitle,
+  attemptTrigger,
+  readRunAttempts,
+} from './attempts'
 import { RunHead } from './RunHead'
 import { view } from './testViews'
 import type { RunRoute } from './tabs'
 
-const hoisted = vi.hoisted(() => ({ data: undefined as unknown }))
-
-vi.mock('../../api/api', async (original) => ({
-  ...(await original<typeof import('../../api/api')>()),
-  useRunAttemptsQuery: () => ({ data: hoisted.data }),
-}))
-
 const two = readRunAttempts({
   attempts: [
-    { attempt: 1, status: 'completed', conclusion: 'success', created_at: '2026-12-20T00:00:00Z', actor: 'a' },
+    {
+      attempt: 1,
+      status: 'completed',
+      conclusion: 'success',
+      created_at: '2026-12-20T00:00:00Z',
+      actor: 'a',
+    },
     { attempt: 2, status: 'in_progress', created_at: '2026-12-20T01:00:00Z' },
   ],
 })
 
-const head = (): string =>
+const head = (attempts = two.attempts, baseline?: number): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
-      <RunHead view={view([])} onAttempt={() => {}} />
+      <RunHead
+        attempts={attempts}
+        baseline={baseline}
+        onCompare={() => {}}
+        view={view([])}
+        onAttempt={() => {}}
+      />
     </Provider>,
   )
 
@@ -67,10 +82,25 @@ describe('attempt labels', () => {
 })
 
 describe('attemptRoute', () => {
-  const route: RunRoute = { name: 'run', repo: 'o/r', id: 9, attempt: 0, tab: 'jobs', job: 5, pane: 'logs', step: 2 }
+  const route: RunRoute = {
+    name: 'run',
+    repo: 'o/r',
+    id: 9,
+    attempt: 0,
+    tab: 'jobs',
+    job: 5,
+    pane: 'logs',
+    step: 2,
+  }
 
   it('keeps the tab and drops job, step and pane when choosing an older attempt', () => {
-    expect(attemptRoute(route, 1, 2, 'jobs')).toEqual({ name: 'run', repo: 'o/r', id: 9, attempt: 1, tab: 'jobs' })
+    expect(attemptRoute(route, 1, 2, 'jobs')).toEqual({
+      name: 'run',
+      repo: 'o/r',
+      id: 9,
+      attempt: 1,
+      tab: 'jobs',
+    })
   })
 
   it('goes to the open-ended attempt 0 for the newest', () => {
@@ -80,22 +110,21 @@ describe('attemptRoute', () => {
 
 describe('RunHead attempts', () => {
   it('shows the plain text with one attempt', () => {
-    hoisted.data = { attempts: [two.attempts[0]] }
-    const html = head()
+    const html = head(two.attempts.slice(0, 1))
+    expect(html).not.toContain('Compare')
     expect(html).toContain('attempt 1')
     expect(html).not.toContain('attempt-trigger')
   })
 
   it('shows the picker with two attempts', () => {
-    hoisted.data = two
     const html = head()
+    expect(html).toContain('Compare')
     expect(html).toContain('attempt-trigger')
     expect(html).toContain('Attempt #1 of 2')
   })
 
   it('falls back to the plain text when the request failed', () => {
-    hoisted.data = undefined
-    expect(head()).toContain('attempt 1')
+    expect(head([])).toContain('attempt 1')
   })
 })
 
@@ -107,5 +136,44 @@ describe('viewOfAttempt', () => {
   it('drops a streamed view of another attempt so an earlier attempt stays shown', () => {
     expect(viewOfAttempt({ run: { attempt: 2 } }, 1)).toBe(false)
     expect(viewOfAttempt({ run: { attempt: 1 } }, 1)).toBe(true)
+  })
+})
+
+describe('comparison links', () => {
+  it('pins both sides, clears log focus and drops the baseline on exit', () => {
+    const r = compareRoute(
+      { name: 'run', repo: 'o/r', id: 42, attempt: 0, job: 9, line: 2, tab: 'jobs' },
+      1,
+      3,
+    )
+    expect(href(r)).toBe('#/run/o/r/42/3?tab=compare&vs=1')
+    expect(parseRoute(href(r))).toEqual(r)
+    expect(href(withTab(r, 'summary'))).toBe('#/run/o/r/42/3')
+    expect(parseRoute('#/run/o/r/42/3?tab=compare&vs=-1')).not.toHaveProperty('vs')
+    expect(parseRoute('#/run/o/r/42/3?tab=jobs&vs=1')).not.toHaveProperty('vs')
+  })
+
+  it('uses the nearest available neighbor and avoids self-comparison', () => {
+    const history = readRunAttempts({
+      attempts: [5, 3, 1].map((attempt) => ({ attempt, status: 'completed' })),
+    }).attempts
+    expect(baselineOf(history, 5)).toBe(3)
+    expect(baselineOf(history, 3, 3)).toBe(1)
+    expect(baselineOf(history, 1)).toBe(3)
+    expect(baselineOf(history, 5, 1)).toBe(1)
+    expect(baselineOf([], 1)).toBeUndefined()
+  })
+
+  it('streams the newer side even when the baseline is newer', () => {
+    expect(liveAttempt(3, 1)).toBe(3)
+    expect(liveAttempt(1, 3)).toBe(3)
+    expect(liveAttempt(0, 1)).toBe(0)
+    expect(liveAttempt(1)).toBe(1)
+  })
+
+  it('offers distinct baseline and target pickers while comparing', () => {
+    const html = head(two.attempts, 2)
+    expect(html).toContain('Baseline attempt')
+    expect(html).toContain('Target attempt')
   })
 })
