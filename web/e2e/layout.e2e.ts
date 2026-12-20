@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { layoutChecks, type LayoutResult } from './layoutChecks'
-import { pages, states } from './pages'
+import { bottomGapWaivers, pages, states } from './pages'
 
 const themes = ['light', 'dark'] as const
 type Theme = (typeof themes)[number]
@@ -58,7 +58,10 @@ const open = async (page: Page, hash: string, query?: string) => {
 const audit = async (page: Page, id: string, theme: Theme, errors: string[]) => {
   const result = await page.evaluate(layoutChecks)
   await attachResult(id, theme, result, errors)
-  const report = result.violations.map((v) => `${v.check} ${v.px}px ${v.selector} "${v.text}" ${v.detail}`)
+  const waived = (bottomGapWaivers[id] ?? '').trim() !== ''
+  const report = result.violations
+    .filter((v) => !(waived && v.check === 'bottom-gap'))
+    .map((v) => `${v.check} ${v.px}px ${v.selector} "${v.text}" ${v.detail}`)
   expect(report, `layout violations on ${id} (${theme})`).toEqual([])
   expect(errors, `console errors on ${id} (${theme})`).toEqual([])
 }

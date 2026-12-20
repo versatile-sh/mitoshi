@@ -3,6 +3,14 @@ import type { Page } from '@playwright/test'
 export const REPO = 'versatile-sh/vtc'
 export const RUN = `${REPO}/50322554217/0`
 
+/** Page or state ids whose last panel may stop short of the bottom of the screen, each with the reason. */
+export const bottomGapWaivers: Record<string, string> = Object.fromEntries(
+  ['repo-prs', 'fleet-prs', 'pr-704', 'pr-709', 'pr-712'].map((id) => [
+    id,
+    'The pull request screens are reworked in a parallel change that makes their main panel fill; drop this waiver when it lands.',
+  ]),
+)
+
 export type PageCase = {
   id: string
   hash: string
@@ -23,6 +31,9 @@ const repoTabs = ['overview', 'runs', 'prs', 'insights', 'failures', 'logs', 'tr
 export const pages: PageCase[] = [
   { id: 'fleet-home', hash: '#/' },
   { id: 'repositories', hash: '#/repos' },
+  ...['runs', 'prs', 'flaky', 'profile', 'queue', 'cost'].map((name) => ({ id: `fleet-${name}`, hash: `#/${name}` })),
+  ...['failures', 'insights', 'logs', 'trends'].map((tab) => ({ id: `pick-${tab}`, hash: `#/${tab}` })),
+  ...['flaky', 'profile'].map((name) => ({ id: `repo-${name}`, hash: `#/${name}/${REPO}` })),
   ...repoTabs.map((t) => ({
     id: `repo-${t}`,
     hash: t === 'overview' ? `#/r/${REPO}` : `#/r/${REPO}/${t}`,
