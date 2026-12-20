@@ -99,9 +99,9 @@ export const RunsTable = ({
                       {r.title || r.workflow}
                     </ClipLink>
                     <span className="row-meta">
-                      {r.title && r.title !== r.workflow ? (
+                      {r.number || (r.title && r.title !== r.workflow) ? (
                         <span className="truncate" title={r.workflow}>
-                          {r.workflow}
+                          {r.number ? `${r.workflow} #${r.number}` : r.workflow}
                         </span>
                       ) : null}
                       {r.branch ? <Chip icon="branch">{r.branch}</Chip> : null}

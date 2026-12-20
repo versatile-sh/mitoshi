@@ -40,6 +40,7 @@ type RunRef struct {
 // Run is one attempt of a workflow run with its jobs, as last observed.
 type Run struct {
 	RunRef
+	Number       int        `json:"number,omitempty"`
 	Workflow     string     `json:"workflow"`
 	WorkflowPath string     `json:"workflow_path,omitempty"`
 	Event        string     `json:"event,omitempty"`

@@ -1,13 +1,16 @@
 import type { ReactNode } from 'react'
-import { href } from '../app/route'
+import { href, type Route } from '../app/route'
 import { ranges, rangeLabel, type Range } from '../app/range'
 import { orgLabel, sameOrg } from '../lib/workspace'
 import { settingsSectionInfos } from '../features/settings/tabs'
-import { Icon, type PaletteItem } from '../ui'
+import type { RunSummary } from '../model/types'
+import { Icon, StatusIcon, type PaletteItem } from '../ui'
+import { githubRoute } from './githubLink'
 import { allNavItems, navRoute } from './nav'
 
 export type PaletteContext = {
   repos: string[]
+  runs: RunSummary[]
   favourites: string[]
   reposOnly: boolean
   repoMark?: (repo: string) => ReactNode
@@ -36,6 +39,10 @@ export type PaletteHandlers = {
 }
 
 export const LIMIT = 40
+
+const RUN_LIMIT = 8
+const RUN_ID_DIGITS = 7
+const EXACT_NUMBER_BONUS = 5
 
 const FAVOURITES = 'Favourites'
 const REPOSITORIES = 'Repositories'
@@ -190,6 +197,60 @@ const favouritesFirst = (ranked: PaletteItem[]): PaletteItem[] => {
   return ranked.map((i) => (isRepo(i) ? (sorted[at++] ?? i) : i))
 }
 
+const runName = (run: RunSummary): string => (run.number ? `${run.workflow} #${run.number}` : run.workflow)
+
+const runDetail = (run: RunSummary): string =>
+  [run.repo, run.title, run.branch, run.actor].filter(Boolean).join(' · ')
+
+const openRun = (run: RunSummary, h: PaletteHandlers) => () =>
+  h.go(href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt }))
+
+const runScore = (query: string, run: RunSummary): number | null => {
+  const score = rank(query, runName(run), runDetail(run))
+  if (score === null) return null
+  const exact = run.number
+    ? query
+        .toLowerCase()
+        .split(/\s+/)
+        .some((t) => t === `#${run.number}`)
+    : false
+  return exact ? score - EXACT_NUMBER_BONUS : score
+}
+
+const runItem = (run: RunSummary, h: PaletteHandlers): PaletteItem => ({
+  id: `run:${run.repo}:${run.id}:${run.attempt}`,
+  group: 'Runs',
+  label: runName(run),
+  detail: runDetail(run),
+  icon: 'workflow',
+  mark: <StatusIcon status={run.status} conclusion={run.conclusion} />,
+  onSelect: openRun(run, h),
+})
+
+const linkTitle = (route: Route): string => {
+  switch (route.name) {
+    case 'run':
+      return route.job ? `${route.repo} run ${route.id} job ${route.job}` : `${route.repo} run ${route.id}`
+    case 'pr':
+      return `${route.repo} pull request #${route.number}`
+    case 'repo':
+      return route.tab === 'runs' ? `${route.repo} runs` : route.repo
+    default:
+      return ''
+  }
+}
+
+const linkItem = (route: Route, h: PaletteHandlers): PaletteItem => ({
+  id: 'link:open',
+  group: 'Open',
+  label: 'Open in Mitoshi',
+  detail: linkTitle(route),
+  icon: 'link',
+  onSelect: () => h.go(href(route)),
+})
+
+const isShortNumber = (n: number): boolean => String(n).length < RUN_ID_DIGITS
+
 export const searchItems = (
   items: PaletteItem[],
   query: string,
@@ -197,33 +258,62 @@ export const searchItems = (
   h: PaletteHandlers,
 ): PaletteItem[] => {
   const q = query.trim()
-  const ranked = items
-    .flatMap((item) => {
+  const link = githubRoute(q)
+  if (link !== null) return [linkItem(link, h)]
+  const n = numericTarget(q)
+  const matching = q === '' || ctx.reposOnly ? [] : ctx.runs
+  const scored = matching.flatMap((run) => {
+    const score = runScore(q, run)
+    return score === null ? [] : [{ run, score }]
+  })
+  const byNumber =
+    n !== null && isShortNumber(n)
+      ? scored
+          .filter((s) => s.run.number === n)
+          .toSorted((a, b) => Number(b.run.repo === ctx.repo) - Number(a.run.repo === ctx.repo))
+          .map((s) => s.run)
+      : []
+  const listed = new Set(byNumber)
+  const runs = scored
+    .filter((s) => !listed.has(s.run))
+    .toSorted((a, b) => a.score - b.score)
+    .slice(0, RUN_LIMIT)
+  const ranked = [
+    ...items.flatMap((item) => {
       const score = rank(q, item.label, item.detail)
       return score === null ? [] : [{ item, score }]
-    })
+    }),
+    ...runs.map((s) => ({ item: runItem(s.run, h), score: s.score })),
+  ]
     .toSorted((a, b) => a.score - b.score)
     .map((r) => r.item)
   const ordered = favouritesFirst(ranked)
-  const n = numericTarget(q)
-  if (n === null || !ctx.repo) return ordered.slice(0, LIMIT)
-  const jump: PaletteItem[] = [
-    {
-      id: `jump:run:${n}`,
-      group: 'Jump to',
-      label: `Run #${n}`,
-      detail: ctx.repo,
-      icon: 'workflow',
-      onSelect: () => h.go(href({ name: 'run', repo: ctx.repo, id: n, attempt: 0 })),
-    },
-    {
-      id: `jump:pr:${n}`,
-      group: 'Jump to',
-      label: `Pull request #${n}`,
-      detail: ctx.repo,
-      icon: 'pr',
-      onSelect: () => h.go(href({ name: 'pr', repo: ctx.repo, number: n })),
-    },
-  ]
-  return [...jump, ...ordered].slice(0, LIMIT)
+  const matches: PaletteItem[] = byNumber.map((run) => ({
+    id: `jump:run:${run.repo}:${run.id}:${run.attempt}`,
+    group: 'Jump to',
+    label: `Run #${run.number} · ${run.workflow}`,
+    detail: runDetail(run),
+    icon: 'workflow',
+    mark: <StatusIcon status={run.status} conclusion={run.conclusion} />,
+    onSelect: openRun(run, h),
+  }))
+  if (n === null || !ctx.repo) return [...matches, ...ordered].slice(0, LIMIT)
+  const byId: PaletteItem = {
+    id: `jump:run:${n}`,
+    group: 'Jump to',
+    label: `Run id ${n}`,
+    detail: ctx.repo,
+    icon: 'workflow',
+    onSelect: () => h.go(href({ name: 'run', repo: ctx.repo, id: n, attempt: 0 })),
+  }
+  const pr: PaletteItem = {
+    id: `jump:pr:${n}`,
+    group: 'Jump to',
+    label: `Pull request #${n}`,
+    detail: ctx.repo,
+    icon: 'pr',
+    onSelect: () => h.go(href({ name: 'pr', repo: ctx.repo, number: n })),
+  }
+  const jump = isShortNumber(n) ? [pr] : [byId]
+  return [...matches, ...jump, ...ordered].slice(0, LIMIT)
 }
