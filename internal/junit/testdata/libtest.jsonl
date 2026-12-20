@@ -1,0 +1,10 @@
+{ "type": "suite", "event": "started", "test_count": 4 }
+{ "type": "test", "event": "started", "name": "parser::tests::reads_header" }
+{ "type": "test", "event": "started", "name": "parser::tests::rejects_empty" }
+{ "type": "test", "event": "started", "name": "slow_one" }
+{ "type": "test", "event": "started", "name": "ignored_one" }
+{ "type": "test", "name": "parser::tests::reads_header", "event": "ok", "exec_time": 0.000412 }
+{ "type": "test", "name": "parser::tests::rejects_empty", "event": "failed", "exec_time": 0.002, "stdout": "thread 'parser::tests::rejects_empty' panicked at src/parser.rs:44:9:\nassertion `left == right` failed\n  left: 1\n right: 0\n" }
+{ "type": "test", "name": "slow_one", "event": "ok", "exec_time": 2.5 }
+{ "type": "test", "name": "ignored_one", "event": "ignored" }
+{ "type": "suite", "event": "failed", "passed": 2, "failed": 1, "ignored": 1, "measured": 0, "filtered_out": 0, "exec_time": 2.6 }
