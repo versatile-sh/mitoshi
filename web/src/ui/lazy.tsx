@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState, type ComponentType, type HTMLAttributes } from 'react'
 import { Boundary } from './Boundary'
+import { isPopupButton, Landed, slotOf, type Armed, type Pending } from './lazyFocus'
 
 type Loader<P> = () => Promise<ComponentType<P>>
 
@@ -15,7 +16,7 @@ export type OpenOnMount = { openOnMount?: boolean }
 /** What a static trigger spreads on its root (`root`) and calls on click (`open`). */
 export type Gate = {
   root: Pick<HTMLAttributes<HTMLElement>, 'onPointerOver' | 'onFocus' | 'onTouchStart'>
-  open: () => void
+  open: (e?: { currentTarget: Element }) => void
 }
 
 /** Mounts a `lazyOverlay` closed ahead of its first open, so that open animates like any later one. */
@@ -40,7 +41,7 @@ export const lazyOverlay = <P extends { open: boolean }>(load: Loader<P>) => {
   return Object.assign(Overlay, { preload: (): void => void load().catch(() => undefined) })
 }
 
-/** A control with its own trigger: a static trigger shows until intent, hover or focus fetches the chunk and a click mounts it open. */
+/** A control with its own trigger: a static trigger shows until intent, hover or focus fetches the chunk, and a click mounts the real trigger, gives it the focus the static one held and opens it the way any later click does. */
 export const lazyTrigger = <P extends object>(
   load: Loader<P & OpenOnMount>,
   Static: ComponentType<P & { gate: Gate }>,
@@ -48,13 +49,25 @@ export const lazyTrigger = <P extends object>(
 ) => {
   const impl = retryable(load)
   const prefetch = (): void => void load().catch(() => undefined)
+  let pending: Pending | null = null
+  const take = (): Pending | null => {
+    const taken = pending
+    pending = null
+    return taken
+  }
   const Trigger = (props: P) => {
     const eager = useEager(props)
-    const [armed, setArmed] = useState<'idle' | 'closed' | 'open'>(eager ? 'closed' : 'idle')
+    const [armed, setArmed] = useState<Armed>(eager ? 'closed' : 'idle')
     if (armed === 'idle' && eager) setArmed('closed')
     const gate: Gate = {
       root: { onPointerOver: prefetch, onFocus: prefetch, onTouchStart: prefetch },
-      open: () => setArmed('open'),
+      open: (e) => {
+        const target = e?.currentTarget ?? document.activeElement
+        const slot = slotOf(target)
+        const click = slot !== null && isPopupButton(target)
+        pending = slot ? { slot, click } : null
+        setArmed(click ? 'click' : 'open')
+      },
     }
     if (armed === 'idle') return <Static {...props} gate={gate} />
     const Impl = impl.get()
@@ -63,6 +76,7 @@ export const lazyTrigger = <P extends object>(
       <Boundary fallback={fallback} resetKey={armed} onError={impl.renew}>
         <Suspense fallback={fallback}>
           <Impl {...props} openOnMount={armed === 'open'} />
+          <Landed take={take} miss={setArmed} />
         </Suspense>
       </Boundary>
     )
