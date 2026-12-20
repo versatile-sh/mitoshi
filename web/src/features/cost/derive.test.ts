@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { bps, costShares, coverageLine, money, reportUsd, sharePct, sparkOf, totalMicros } from './derive'
+import demoCost from '../../../public/demo/cost.json'
 import { readCost, type CostPoint, type CostReport, type CostRow } from './types'
 
 const row = (over: Partial<CostRow> = {}): CostRow => ({
@@ -131,5 +132,31 @@ describe('reportUsd', () => {
   })
   it('is null when nothing was priced', () => {
     expect(reportUsd(report(row({ jobs: 0, costMicros: 0 })))).toBeNull()
+  })
+})
+
+describe('a cost report', () => {
+  const report = readCost(demoCost)
+  const sum = (rows: readonly CostRow[]) => rows.reduce((a, r) => a + totalMicros(r), 0)
+
+  it('has the same total in every roll-up', () => {
+    const total = totalMicros(report.totals)
+    expect(sum(report.repositories)).toBe(total)
+    expect(sum(report.workflows)).toBe(total)
+    expect(sum(report.runners)).toBe(total)
+    expect(sum(report.trend)).toBe(total)
+  })
+
+  it('has shares that add up to 100 percent in every roll-up', () => {
+    for (const rows of [report.repositories, report.workflows, report.runners]) {
+      const shares = rows.reduce((a, r) => a + sharePct(r, report.totals), 0)
+      expect(shares).toBeCloseTo(100, 6)
+    }
+  })
+
+  it('has donut shares that match the table shares', () => {
+    const slices = costShares(report.runners, (r) => ({ text: r.runner }))
+    const donut = slices.reduce((a, s) => a + s.value, 0)
+    expect(donut).toBe(totalMicros(report.totals))
   })
 })
