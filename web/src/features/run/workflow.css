@@ -38,3 +38,18 @@
   padding-inline-end: var(--space-4);
   white-space: pre;
 }
+
+.wf-line.has-note > .wf-code {
+  background: var(--warn-soft);
+}
+.wf-note {
+  grid-column: 2;
+  position: sticky;
+  inset-inline-start: 0;
+  display: grid;
+  gap: var(--space-1);
+  max-inline-size: min(100%, 52rem);
+  margin-block: var(--space-1) var(--space-2);
+  padding-inline-end: var(--space-4);
+  font-family: var(--font-body);
+}

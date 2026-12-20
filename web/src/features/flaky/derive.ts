@@ -4,7 +4,7 @@ import type { FlakyReport, FlakyTest, Observation } from './types'
 /** The flip rate as a whole percent, with a floor of 1 so a rare flip never reads as zero. */
 export const flipPct = (rate: number): string => `${rate > 0 ? Math.max(1, Math.round(rate * 100)) : 0}%`
 
-/** The badge tone of a flip rate: half the commits or more is danger, a fifth or more is a warning. */
+/** The badge tone of a flip rate: half the commits or more is danger, 20% or more is a warning. */
 export const flipTone = (rate: number): Tone => (rate >= 0.5 ? 'danger' : rate >= 0.2 ? 'warn' : 'neutral')
 
 /** Sparkline bars of the observations, oldest first: failures tall and red, passes short and green. */
@@ -21,12 +21,20 @@ export const historyPoints = (obs: readonly Observation[], max = 40): SparkPoint
       }
     })
 
+export type Impact = { failed: number; total: number }
+
+/** How many of the observed runs failed or errored, out of all the runs the test was seen in. */
+export const impactOf = (obs: readonly Observation[]): Impact => ({
+  failed: obs.filter((o) => o.status === 'failed' || o.status === 'error').length,
+  total: obs.length,
+})
+
 export const testKey = (t: Pick<FlakyTest, 'repo' | 'suite' | 'name'>): string =>
   `${t.repo}\u0000${t.suite}\u0000${t.name}`
 
 export type FlakyShares = { bands: ShareDatum[]; states: ShareDatum[] }
 
-/** Flaky tests split by flip-rate band (half the commits or more, a fifth or more, below) and by quarantine state; a test listed twice counts once. */
+/** Flaky tests split by flip-rate band (half the commits or more, 20% to 49%, below 20%) and by quarantine state; a test listed twice counts once. */
 export const flakyShares = (report: Pick<FlakyReport, 'tests' | 'quarantined'>): FlakyShares => {
   const all = new Map<string, FlakyTest>()
   const held = new Set<string>()
@@ -43,8 +51,8 @@ export const flakyShares = (report: Pick<FlakyReport, 'tests' | 'quarantined'>):
   return {
     bands: [
       { key: 'frequent', label: 'Flips on half the commits or more', value: count((t) => t.flip_rate >= 0.5), tone: 'danger' },
-      { key: 'recurring', label: 'Flips on a fifth or more', value: count((t) => t.flip_rate >= 0.2 && t.flip_rate < 0.5), tone: 'warn' },
-      { key: 'occasional', label: 'Flips on fewer', value: count((t) => t.flip_rate < 0.2), tone: 'neutral' },
+      { key: 'recurring', label: 'Flips on 20% to 49% of commits', value: count((t) => t.flip_rate >= 0.2 && t.flip_rate < 0.5), tone: 'warn' },
+      { key: 'occasional', label: 'Flips on under 20% of commits', value: count((t) => t.flip_rate < 0.2), tone: 'neutral' },
     ],
     states: [
       { key: 'active', label: 'Active', value: tests.length - held.size, tone: 'warn' },

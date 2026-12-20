@@ -4,6 +4,7 @@ import { duration } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Badge, Button, Empty, Meter, Segmented, Skeleton } from '../../ui'
 import { isLive, liveElapsed, PAGE, shortPkg, sortFinished, summarize, type FinishedSort } from './derive'
+import { StackCommands } from '../onboarding/StackCommands'
 import type { JobTests, TestResult } from './types'
 import './live.css'
 
@@ -138,8 +139,9 @@ export const LiveTests = ({ run, job }: { run: RunKey; job: number }) => {
   if (!jt)
     return (
       <Empty size="inline" title="No per-test data for this job.">
-        Run the tests with <span className="mono">go test -json</span> into a file and give it to the sampler
-        with <span className="mono">progress-file</span>.
+        Write the test output of your stack to a file and give it to the sampler with{' '}
+        <span className="mono">progress-file</span>.
+        <StackCommands mode="sampler" />
       </Empty>
     )
   return <Panel job={jt} />

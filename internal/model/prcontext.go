@@ -63,3 +63,17 @@ type PRFilesSource interface {
 type PRContextSource interface {
 	PullRequestContext(ctx context.Context, repo string, number int) (PRContext, error)
 }
+
+// RepoWorkflow is one workflow of a repository as the provider registers it; State is "active" or a disabled reason.
+type RepoWorkflow struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	Path     string `json:"path"`
+	State    string `json:"state"`
+	Disabled bool   `json:"disabled"`
+}
+
+// RepoWorkflowSource lists the workflows registered on a repository, including the disabled ones.
+type RepoWorkflowSource interface {
+	RepoWorkflows(ctx context.Context, repo string) ([]RepoWorkflow, error)
+}

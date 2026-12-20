@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { go } from '../../app/navigate'
 import { href } from '../../app/route'
-import { Page, SelectField } from '../../ui'
+import { Page, Picker, type PickerOption } from '../../ui'
 import { NoFollowedRepos } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { FlakySection } from './FlakySection'
@@ -12,6 +12,10 @@ const ALL = ''
 export const FlakyPage = ({ repo = ALL }: { repo?: string }) => {
   const { data } = useOverview()
   const repos = useMemo(() => (data?.repos ?? []).map((r) => r.repo).toSorted(), [data])
+  const options = useMemo<PickerOption[]>(
+    () => [{ value: ALL, text: 'All repositories' }, ...repos.map((r) => ({ value: r, text: r }))],
+    [repos],
+  )
   if (data !== undefined && repos.length === 0)
     return (
       <Page title="Flaky tests" width="wide">
@@ -24,11 +28,19 @@ export const FlakyPage = ({ repo = ALL }: { repo?: string }) => {
       subtitle="Tests that failed and passed on the same commit across the followed repositories, with their history and quarantine."
       width="wide"
       actions={
-        <SelectField
+        <Picker
           label="Repository"
+          triggerClassName={repo ? 'chip-btn is-set' : 'chip-btn'}
+          trigger={
+            <>
+              <span className="chip-key">Repository</span>
+              <span className="chip-value">{repo || 'All'}</span>
+            </>
+          }
+          options={options}
           value={repo}
-          options={[{ value: ALL, label: 'All repositories' }, ...repos.map((r) => ({ value: r, label: r }))]}
-          onChange={(v) => {
+          searchable
+          onSelect={(v) => {
             go(href({ name: 'flaky', ...(v ? { repo: v } : {}) }))
           }}
         />

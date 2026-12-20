@@ -177,7 +177,9 @@ describe('repository scope', () => {
     expect(parseRoute('#/r/o/r/pipelines')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs' })
   })
   it('opens the repository picker for a page that needs one repository, never a repository', () => {
-    for (const tab of ['insights', 'failures', 'logs', 'trends'] as const) {
+    expect(parseRoute('#/failures')).toEqual({ name: 'failures' })
+    expect(href({ name: 'failures' })).toBe('#/failures')
+    for (const tab of ['insights', 'logs', 'trends'] as const) {
       expect(parseRoute(`#/${tab}`)).toEqual({ name: 'pick', tab })
       expect(href({ name: 'pick', tab })).toBe(`#/${tab}`)
     }
@@ -275,6 +277,18 @@ describe('view state in the hash', () => {
     expect(parseRoute('#/r/o/r/prs?state=nope')).toEqual({ name: 'repo', repo: 'o/r', tab: 'prs' })
     expect(parseRoute('#/r/o/r/logs?state=closed')).toEqual({ name: 'repo', repo: 'o/r', tab: 'logs' })
   })
+  it('keeps the selected workflow and its view in the hash of the workflows tab', () => {
+    const wf = '.github/workflows/ci.yml'
+    const link = href({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'file' })
+    expect(link).toBe('#/r/o/r/workflows?wf=.github%2Fworkflows%2Fci.yml&view=file')
+    expect(parseRoute(link)).toEqual({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'file' })
+    expect(href({ name: 'repo', repo: 'o/r', tab: 'workflows', workflow: wf, view: 'runs' })).toBe(
+      '#/r/o/r/workflows?wf=.github%2Fworkflows%2Fci.yml',
+    )
+    expect(parseRoute('#/r/o/r/workflows?view=file')).toEqual({ name: 'repo', repo: 'o/r', tab: 'workflows' })
+    expect(parseRoute('#/r/o/r/runs?wf=x')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs' })
+  })
+
   it('writes the open list without a state', () => {
     expect(href({ name: 'repo', repo: 'o/r', tab: 'prs' })).toBe('#/r/o/r/prs')
     expect(href({ name: 'repo', repo: 'o/r', tab: 'prs', state: 'all' })).toBe('#/r/o/r/prs?state=all')
@@ -313,7 +327,8 @@ describe('href', () => {
       ...settingsTabs.map((tab): Route => ({ name: 'settings', tab })),
       { name: 'prs' },
       { name: 'runs' },
-      ...(['insights', 'failures', 'logs', 'trends'] as const).map((tab): Route => ({ name: 'pick', tab })),
+      { name: 'failures' },
+      ...(['insights', 'logs', 'trends'] as const).map((tab): Route => ({ name: 'pick', tab })),
       { name: 'login' },
       { name: 'login', error: 'denied' },
       { name: 'setup' },
