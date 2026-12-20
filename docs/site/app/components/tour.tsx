@@ -8,17 +8,22 @@ const stops: Stop[] = [
   { id: 'pipeline', tab: 'Run timeline', title: 'Where the wall time went', body: 'Every job on one timeline, with queue time, the critical path and each step coloured by what it does.' },
   { id: 'insights', tab: 'Insights', title: 'Findings ranked by time saved', body: 'Unbalanced shards, slow steps and saturated runners, each with its evidence and the time it costs.' },
   { id: 'failures', tab: 'Failures', title: 'Why it broke, in one place', body: 'Failed jobs grouped by cause, with the log line that broke.' },
+  { id: 'pr', tab: 'Pull request', title: 'Can it merge, and what did CI cost?', body: 'The merge verdict, every check, wall time and runner cost against main, with the workflows first.' },
+  { id: 'files', tab: 'Files changed', title: 'Review the diff beside its CI', body: 'A file tree next to the diff, with syntax highlighting and the size of every change.' },
+  { id: 'workflows', tab: 'Workflows', title: 'Every workflow of a repository', body: 'Runs, success rate and duration per workflow, with the slowest and the flakiest on top.' },
+  { id: 'flaky', tab: 'Flaky tests', title: 'Tests that pass and fail on the same code', body: 'Flaky tests ranked by how often they flip, with the runs where they did.' },
   { id: 'overview', tab: 'Repository', title: 'One repository, the whole picture', body: 'Recent runs with their findings, what needs attention and the slowest workflows, on one page.' },
   { id: 'trends', tab: 'Trends', title: 'Is CI getting slower?', body: 'Duration, failure rate, queue wait and cost over time, compared with the period before.' },
   { id: 'cost', tab: 'Cost', title: 'What CI costs, and who spends it', body: 'Estimated spend by repository, runner class and workflow, at your own rates.' },
   { id: 'queue', tab: 'Queue', title: 'Waiting for a runner', body: 'Queue wait by runner label and repository, so you can see which pool is short.' },
   { id: 'logs', tab: 'Logs', title: 'Search every job log', body: 'One search across the logs of every run, with the step and the line it came from.' },
   { id: 'alerting', tab: 'Alerting', title: 'Hear about it first', body: 'Rules on duration, failures and cost, delivered to Slack or a webhook.' },
+  { id: 'access', tab: 'Access', title: 'Who can see and do what', body: 'Roles per workspace, single sign-on and an audit trail of every change.' },
 ];
 
 const themes: Theme[] = ['dark', 'light'];
 
-function Shot({ id, title }: { id: ShotId; title: string }) {
+function Shot({ id, title, first }: { id: ShotId; title: string; first: boolean }) {
   const file = shotFiles[id];
   const widths = shotWidths(id);
   return (
@@ -32,7 +37,8 @@ function Shot({ id, title }: { id: ShotId; title: string }) {
             width={file.width}
             height={file.height}
             alt={`Mitoshi panel: ${title.toLowerCase()}`}
-            loading="lazy"
+            loading={first ? 'eager' : 'lazy'}
+            fetchPriority={first ? 'high' : 'low'}
             decoding="async"
           />
         </picture>
@@ -89,8 +95,12 @@ export function Tour() {
             <span />
             <span />
           </div>
-          <div className="tour-screen" key={stop.id}>
-            <Shot id={stop.id} title={stop.title} />
+          <div className="tour-screens">
+            {stops.map((s, i) => (
+              <div key={s.id} className="tour-screen" data-active={i === at || undefined} aria-hidden={i !== at} inert={i !== at}>
+                <Shot id={s.id} title={s.title} first={i === 0} />
+              </div>
+            ))}
           </div>
         </div>
       </div>
