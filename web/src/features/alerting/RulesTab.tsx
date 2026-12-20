@@ -1,13 +1,12 @@
-import { useState } from 'react'
-import { Badge, Cell, Empty, Segmented, SeverityBadge, Tip } from '../../ui'
+import { Badge, Cell, Empty, SectionNav, SeverityBadge, Tip } from '../../ui'
 import {
   categoryBlurb,
   categoryLabel,
-  filterOptions,
   inCategory,
+  sectionAnchor,
+  sectionOptions,
   stateLabel,
   unitText,
-  type RuleFilter,
 } from './derive'
 import { ConfigHint, Item, Section } from './Item'
 import type { Severity } from '../../model/types'
@@ -45,7 +44,12 @@ const Facts = ({ d }: { d: AlertDetector }) =>
   )
 
 const Detectors = ({ category, detectors }: { category: Category; detectors: AlertDetector[] }) => (
-  <Section title={categoryLabel[category]} count={detectors.length} blurb={categoryBlurb[category]}>
+  <Section
+    id={sectionAnchor(category)}
+    title={categoryLabel[category]}
+    count={detectors.length}
+    blurb={categoryBlurb[category]}
+  >
     {detectors.map((d) => (
       <Item
         key={d.id}
@@ -63,6 +67,7 @@ const Detectors = ({ category, detectors }: { category: Category; detectors: Ale
 const Yours = ({ view }: { view: AlertingView }) => (
   <>
     <Section
+      id={sectionAnchor('yours')}
       title="Your rules"
       count={view.rules.length}
       blurb="Rules you wrote under rules: in the file. Each one raises a finding when its conditions hold for a step or a job."
@@ -107,18 +112,20 @@ const Yours = ({ view }: { view: AlertingView }) => (
 )
 
 const NoneYet = () => (
-  <Empty title="No rule or external detector of your own is configured">
-    Add one under <code>rules:</code> or <code>detectors:</code> in the file.
-  </Empty>
+  <section id={sectionAnchor('yours')} className="al-section section-anchor">
+    <h3 className="al-h">
+      Your rules <span className="muted mono">0</span>
+    </h3>
+    <Empty title="No rule or external detector of your own is configured">
+      Add one under <code>rules:</code> or <code>detectors:</code> in the file.
+    </Empty>
+  </section>
 )
 
-/** The built-in detectors by category, then the rules and external detectors the user wrote. */
+/** The built-in detectors by category, then the rules and external detectors the user wrote; the bar above them jumps between these sections. */
 export const RulesTab = ({ view }: { view: AlertingView }) => {
-  const [filter, setFilter] = useState<RuleFilter>('all')
-  const options = filterOptions(view)
-  const active = options.some((o) => o.value === filter) ? filter : 'all'
+  const options = sectionOptions(view)
   const own = view.rules.length + view.external.length
-  const shown: Category[] = active === 'all' ? [...categories] : active === 'yours' ? [] : [active]
   const live = view.detectors.filter((d) => d.state === 'active').length
   return (
     <Cell
@@ -130,21 +137,17 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
       scroll
       data={{ detectors: view.detectors, rules: view.rules, external: view.external }}
     >
-      <div className="al-filter">
-        <Segmented
-          label="Rule category"
-          value={active}
-          onChange={setFilter}
-          options={options.map((o) => ({ value: o.value, label: `${o.label} ${o.count}` }))}
-        />
-      </div>
+      <SectionNav
+        label="Rule categories"
+        items={options.map((o) => ({ id: sectionAnchor(o.value), label: `${o.label} ${o.count}` }))}
+      />
       <ConfigHint file={view.config_file} />
       <div className="al-sections">
-        {shown.map((c) => {
+        {categories.map((c) => {
           const detectors = inCategory(view.detectors, c)
           return detectors.length > 0 ? <Detectors key={c} category={c} detectors={detectors} /> : null
         })}
-        {active === 'all' || active === 'yours' ? own > 0 ? <Yours view={view} /> : <NoneYet /> : null}
+        {own > 0 ? <Yours view={view} /> : <NoneYet />}
       </div>
     </Cell>
   )

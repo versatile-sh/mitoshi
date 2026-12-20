@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { eventLabel, filterOptions, overrides, sinkGroups, tunable, unitText } from './derive'
+import { eventLabel, sectionAnchor, sectionOptions, overrides, sinkGroups, tunable, unitText } from './derive'
 import type { AlertDetector, AlertingView, AlertSink } from './types'
 
 const detector = (over: Partial<AlertDetector> & { id: string }): AlertDetector => ({
@@ -37,9 +37,9 @@ const view = (over: Partial<AlertingView>): AlertingView => ({
   ...over,
 })
 
-describe('filterOptions', () => {
-  it('lists all, only the categories that have detectors, and the user items', () => {
-    const options = filterOptions(
+describe('sectionOptions', () => {
+  it('lists only the categories that have detectors, then the user items', () => {
+    const options = sectionOptions(
       view({
         detectors: [
           detector({ id: 'A', category: 'cache' }),
@@ -62,11 +62,15 @@ describe('filterOptions', () => {
       }),
     )
     expect(options.map((o) => [o.value, o.count])).toEqual([
-      ['all', 5],
       ['duration', 2],
       ['cache', 1],
       ['yours', 2],
     ])
+  })
+
+  it('gives every section its own anchor', () => {
+    expect(sectionAnchor('cache')).toBe('rules-cache')
+    expect(sectionAnchor('yours')).toBe('rules-yours')
   })
 })
 

@@ -276,6 +276,13 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/ui/parts.css',
+    rule: 'negative-margin',
+    selector: '.section-nav',
+    reason:
+      'The sticky section bar runs edge to edge inside a padded panel body, so rows scrolling under it never show beside it; the same inline padding is added back.',
+  },
+  {
+    file: 'src/ui/parts.css',
     rule: 'clip-fixed-size',
     selector: '.dt.is-stack thead',
     reason: 'The stacked table hides its header row visually while keeping it for screen readers.',

@@ -667,15 +667,46 @@
 }
 .cell-body {
   --dt-sticky-top: calc(var(--pad-card) * -1);
+  --bar-h: 0px;
 }
 .cell-body:has(> .dt-wrap.is-sticky:first-child),
 .cell-body:has(> .tr-slot > .dt-wrap.is-sticky:first-child),
 .cell[data-panel-size='flow'] > .cell-body {
-  --dt-sticky-top: 0;
+  --dt-sticky-top: 0px;
+}
+.cell-body:has(> .section-nav:first-child) {
+  --dt-sticky-top: 0px;
+  --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
+  padding-block-start: 0;
+}
+.section-nav {
+  position: sticky;
+  inset-block-start: var(--dt-sticky-top, 0px);
+  z-index: var(--z-sticky);
+  display: flex;
+  min-inline-size: 0;
+  margin-inline: calc(var(--pad-card) * -1);
+  margin-block-end: var(--space-3);
+  padding: var(--space-2) var(--pad-card);
+  border-block-end: 1px solid var(--line);
+  background: var(--raised);
+}
+@container page (min-width: 40rem) {
+  .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-sticky);
+  }
+  .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-body {
+    --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
+  }
+}
+.section-anchor {
+  scroll-margin-block-start: calc(var(--bar-h, 0px) + var(--space-3));
 }
 .dt.is-sticky th {
   position: sticky;
-  inset-block-start: var(--dt-sticky-top, 0);
+  inset-block-start: calc(var(--dt-sticky-top, 0px) + var(--bar-h, 0px));
   z-index: var(--z-float);
   background: var(--sunken);
 }
@@ -728,7 +759,7 @@
 @container dt (width > 52rem) {
   .dt.is-stack.is-sticky thead {
     position: sticky;
-    inset-block-start: var(--dt-sticky-top, 0);
+    inset-block-start: calc(var(--dt-sticky-top, 0px) + var(--bar-h, 0px));
     z-index: var(--z-float);
     background: var(--raised);
   }
