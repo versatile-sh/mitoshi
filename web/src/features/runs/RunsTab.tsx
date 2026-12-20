@@ -1,17 +1,16 @@
 import { useRunsQuery } from '../../api/api'
 import { useLiveRuns } from '../../api/live'
 import { useConfig } from '../../app/config'
-import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useTimeRange } from '../../app/range'
-import { selectRunFilter, setRunFilter, type StatusFilter } from '../../app/uiSlice'
 import { clearVariables, useVariables } from '../../app/variables'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { Cell, ErrorState, SearchField, Segmented, Skeleton, Toolbar, useFirstLoad } from '../../ui'
 import { scopeRuns } from '../fleet/derive'
 import { GuidedEmpty, NoRuns } from '../onboarding/empty'
-import { filterRuns } from './filter'
+import { filterRuns, type StatusFilter } from './filter'
 import { RunsOutOfRange } from './RunsOutOfRange'
 import { RunsTable } from './RunsTable'
+import { useRunsFilter } from './useRunsFilter'
 import './runs.css'
 
 const statusOptions: { value: StatusFilter; label: string }[] = [
@@ -23,9 +22,8 @@ const statusOptions: { value: StatusFilter; label: string }[] = [
 
 /** Workflow runs of the open repository, live, with search and a status filter. */
 export const RunsTab = ({ repo }: { repo: string }) => {
-  const dispatch = useAppDispatch()
   const { mode } = useConfig()
-  const { status: filter, search } = useAppSelector((s) => selectRunFilter(s, repo))
+  const { status: filter, search, setStatus, setSearch, clear } = useRunsFilter(repo)
   const vars = useVariables()
   const time = useTimeRange()
   const now = useNow(RELATIVE_TICK_MS)
@@ -52,13 +50,13 @@ export const RunsTab = ({ repo }: { repo: string }) => {
             label="Search runs"
             placeholder="Search runs"
             value={search}
-            onChange={(v) => dispatch(setRunFilter({ repo, search: v }))}
+            onChange={setSearch}
           />
           <Segmented
             label="Status"
             value={filter}
             options={statusOptions}
-            onChange={(v) => dispatch(setRunFilter({ repo, status: v }))}
+            onChange={setStatus}
           />
         </Toolbar>
       }
@@ -78,7 +76,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
               kind: 'button',
               label: 'Clear the filters',
               onClick: () => {
-                dispatch(setRunFilter({ repo, search: '', status: 'all' }))
+                clear()
                 clearVariables()
               },
             }}

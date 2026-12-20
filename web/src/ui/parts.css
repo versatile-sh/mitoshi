@@ -599,15 +599,15 @@
 .dt .row-link::after {
   z-index: var(--z-raise);
 }
-:where(li, article):where(:has(.row-link)) {
+:where(li, article, .stat):where(:has(.row-link)) {
   position: relative;
 }
-:where(.dt tbody tr, li, article):where(:has(.row-link))
+:where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
   :where(.btn, a, button, label, input, select, [role='button']):not(.row-link) {
   position: relative;
   z-index: var(--z-float);
 }
-:where(.dt tbody tr, li, article):where(:hover:has(.row-link)) {
+:where(.dt tbody tr, li, article, .stat):where(:hover:has(.row-link)) {
   background: var(--sunken);
 }
 .row-link[data-keyboard-focus]:focus-visible {

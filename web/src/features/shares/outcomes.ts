@@ -1,11 +1,11 @@
 import type { RunSummary } from '../../model/types'
 import { isFailedItem } from '../../model/conclusion'
-import type { StatusFilter } from '../../app/uiSlice'
+import type { RunStatus } from '../../app/route'
 import type { ShareDatum } from '../../ui'
 
 export type OutcomeKey = 'passed' | 'failed' | 'cancelled' | 'skipped' | 'running' | 'neutral'
 
-export type Outcome = ShareDatum & { key: OutcomeKey; filter: StatusFilter | null }
+export type Outcome = ShareDatum & { key: OutcomeKey; filter: RunStatus | null }
 
 const LOOK: Record<OutcomeKey, Pick<Outcome, 'label' | 'tone' | 'filter'>> = {
   passed: { label: 'Passed', tone: 'ok', filter: 'success' },

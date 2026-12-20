@@ -1,7 +1,5 @@
-import { useAppDispatch } from '../../app/hooks'
 import { href, type RepoTab } from '../../app/route'
 import { runLink } from '../../app/runLink'
-import { setRunFilter } from '../../app/uiSlice'
 import { duration, plural } from '../../lib/format'
 import { runName } from '../../lib/runName'
 import type { RunSummary } from '../../model/types'
@@ -21,7 +19,6 @@ import {
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures, slowestWorkflows } from '../fleet/derive'
 import { NothingInRange } from '../onboarding/empty'
-import { FLEET_KEY } from '../runs/filter'
 import { Age } from './Age'
 
 const LIMIT = 6
@@ -39,7 +36,6 @@ const Owner = ({ repo, tab = 'overview' }: { repo: string; tab?: RepoTab }) => (
 )
 
 export const RecentFailures = () => {
-  const dispatch = useAppDispatch()
   const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
   const first = useFirstLoad(isLoading, data !== undefined)
   const failures = recentFailures(runs, LIMIT)
@@ -51,12 +47,7 @@ export const RecentFailures = () => {
       title="Recent failures"
       info="The newest failed or timed-out runs in the selected range, across the followed repositories."
       actions={
-        <RouteLink
-          to={href({ name: 'runs' })}
-          onNavigate={() => dispatch(setRunFilter({ repo: FLEET_KEY, status: 'failed' }))}
-        >
-          All failures
-        </RouteLink>
+        <RouteLink to={href({ name: 'runs', status: 'failed' })}>All failures</RouteLink>
       }
       data={failures.map((r) => ({
         repo: r.repo,

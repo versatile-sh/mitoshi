@@ -1,9 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { poll, PENDING_POLL_MS, useRunsQuery, useSyncQuery } from '../../api/api'
 import { useConfig } from '../../app/config'
-import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { useTimeRange } from '../../app/range'
-import { selectRunFilter, setRunFilter, type StatusFilter } from '../../app/uiSlice'
 import { clearVariables, matchesRepo, useVariables } from '../../app/variables'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
@@ -13,9 +11,10 @@ import { GuidedEmpty, NoFollowedRepos, routeAction } from '../onboarding/empty'
 import { haltOf, pausedLine } from '../fleet/budget'
 import { useRepoList } from '../fleet/api'
 import { useActiveOrg } from '../workspace/org'
-import { filterRuns, FLEET_KEY, mergeRuns } from './filter'
+import { filterRuns, mergeRuns, type StatusFilter } from './filter'
 import { RunsOutOfRange } from './RunsOutOfRange'
 import { RunsTable } from './RunsTable'
+import { useRunsFilter } from './useRunsFilter'
 import './runs.css'
 
 const MAX_IN_FLIGHT = 6
@@ -72,11 +71,10 @@ const Gather = ({ repos, syncing, slices, children }: GatherProps) => {
   )
 }
 
-type RowsProps = { slices: RepoRuns[]; status: StatusFilter; search: string }
+type RowsProps = { slices: RepoRuns[]; status: StatusFilter; search: string; onClear: () => void }
 
 /** The merged runs of the repositories, held behind a skeleton until every repository has answered. */
-export const Rows = ({ slices, status, search }: RowsProps) => {
-  const dispatch = useAppDispatch()
+export const Rows = ({ slices, status, search, onClear }: RowsProps) => {
   const { mode } = useConfig()
   const vars = useVariables()
   const time = useTimeRange()
@@ -119,7 +117,7 @@ export const Rows = ({ slices, status, search }: RowsProps) => {
             kind: 'button',
             label: 'Clear the filters',
             onClick: () => {
-              dispatch(setRunFilter({ repo: FLEET_KEY, search: '', status: 'all' }))
+              onClear()
               clearVariables()
             },
           }}
@@ -145,8 +143,7 @@ export const FleetRunsPage = () => {
   const anySyncing =
     sync.data === undefined ? sync.isLoading : sync.data.some((r) => r.syncing || r.stale !== undefined)
   if (anySyncing !== watching) setWatching(anySyncing)
-  const dispatch = useAppDispatch()
-  const { status, search } = useAppSelector((s) => selectRunFilter(s, FLEET_KEY))
+  const { status, search, setStatus, setSearch, clear } = useRunsFilter(null)
   const vars = useVariables()
   const names = useMemo(() => all.filter((r) => matchesRepo(r, vars)), [all, vars])
   const syncing = useMemo(
@@ -176,7 +173,7 @@ export const FleetRunsPage = () => {
           </Note>
         ) : null}
         <Gather repos={names} syncing={syncing} slices={[]}>
-          {(slices) => <Rows slices={slices} status={status} search={search} />}
+          {(slices) => <Rows slices={slices} status={status} search={search} onClear={clear} />}
         </Gather>
       </>
     )
@@ -198,13 +195,13 @@ export const FleetRunsPage = () => {
                 label="Search runs"
                 placeholder="Search runs or repositories"
                 value={search}
-                onChange={(v) => dispatch(setRunFilter({ repo: FLEET_KEY, search: v }))}
+                onChange={setSearch}
               />
               <Segmented
                 label="Status"
                 value={status}
                 options={statusOptions}
-                onChange={(v) => dispatch(setRunFilter({ repo: FLEET_KEY, status: v }))}
+                onChange={setStatus}
               />
             </Toolbar>
           }

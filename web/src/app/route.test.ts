@@ -450,3 +450,27 @@ describe('canonicalHash', () => {
       expect(canonicalHash(canonicalHash(hash))).toBe(canonicalHash(hash))
   })
 })
+
+describe('runs filter in the address', () => {
+  it('reads the status and the search of the fleet runs list', () => {
+    expect(parseRoute('#/runs?status=running&q=deploy')).toEqual({ name: 'runs', status: 'running', q: 'deploy' })
+    expect(parseRoute('#/runs')).toEqual({ name: 'runs' })
+  })
+  it('reads the status and the search of the runs tab of a repository', () => {
+    expect(parseRoute('#/r/o/r/runs?status=failed')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs', status: 'failed' })
+  })
+  it('ignores a status that is not one of the three', () => {
+    expect(parseRoute('#/runs?status=weird')).toEqual({ name: 'runs' })
+  })
+  it('round-trips through href, writing nothing for the unfiltered list', () => {
+    const routes: Route[] = [
+      { name: 'runs' },
+      { name: 'runs', status: 'success' },
+      { name: 'runs', status: 'failed', q: 'a b&c' },
+      { name: 'repo', repo: 'o/r', tab: 'runs', q: 'nightly' },
+    ]
+    for (const route of routes) expect(parseRoute(href(route))).toEqual(route)
+    expect(href({ name: 'runs' })).toBe('#/runs')
+    expect(href({ name: 'repo', repo: 'o/r', tab: 'runs' })).toBe('#/r/o/r/runs')
+  })
+})

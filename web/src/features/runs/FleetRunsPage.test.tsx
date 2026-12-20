@@ -45,7 +45,7 @@ const slice = (repo: string, runs: RunSummary[], pending: boolean) => ({
 const render = (slices: ReturnType<typeof slice>[]): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
-      <Rows slices={slices} status="all" search="" />
+      <Rows slices={slices} status="all" search="" onClear={() => {}} />
     </Provider>,
   );
 

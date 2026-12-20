@@ -1,6 +1,6 @@
 import { duration, pct, plural, usd } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
-import { Stat, StatGrid, type StatTone } from '../../ui'
+import { Stat, StatGrid, type SeeAll, type StatTone } from '../../ui'
 import { CiStats } from './CiStats'
 import { moveOf, type Move } from './compare'
 import type { Frame, Summary } from './derive'
@@ -14,7 +14,10 @@ export type TrendTilesProps = {
   loading?: boolean
   stale?: boolean
   fleetTotals?: boolean
+  drill?: Partial<Record<'runs' | 'failure' | 'cost' | 'flight', SeeAll>>
 }
+
+const NO_DRILL: NonNullable<TrendTilesProps['drill']> = {}
 
 const rateTone = (rate: number | null): StatTone =>
   rate === null ? 'neutral' : rate <= 10 ? 'ok' : rate <= 30 ? 'warn' : 'danger'
@@ -32,6 +35,7 @@ export const TrendTiles = ({
   loading = false,
   stale = false,
   fleetTotals = false,
+  drill = NO_DRILL,
 }: TrendTilesProps) => {
   const prefix = scope === 'trends' ? 'trends-tile' : scope
   const { buckets } = frame
@@ -56,6 +60,7 @@ export const TrendTiles = ({
       <StatGrid>
         <Stat
           id={`${prefix}-runs`}
+          {...(drill.runs ? { drill: drill.runs } : {})}
           info={`Workflow runs started in the range, including active runs. The columns show starts per interval.${baseline}`}
           {...common(
             'Workflow runs',
@@ -68,6 +73,7 @@ export const TrendTiles = ({
         />
         <Stat
           id={scope === 'repo' ? 'repo-failure-rate' : `${prefix}-failure`}
+          {...(drill.failure ? { drill: drill.failure } : {})}
           info={`Failed and timed-out runs as a share of finished runs. Cancelled and skipped runs are excluded.${baseline}`}
           tone={loading ? 'neutral' : rateTone(s.failureRate)}
           {...common(
@@ -113,6 +119,7 @@ export const TrendTiles = ({
       <StatGrid compact>
         <Stat
           id={`${prefix}-cost`}
+          {...(drill.cost ? { drill: drill.cost } : {})}
           info={`Estimated runner cost at list prices in USD.${fleetTotals ? '' : baseline}`}
           {...common(
             'Estimated cost',
@@ -121,7 +128,13 @@ export const TrendTiles = ({
           )}
           {...deltaOf(fleetTotals ? null : moveOf(s.costUsd, prev?.costUsd ?? null, 'lower'))}
         />
-        <CiStats runs={runs} loading={loading} idPrefix={scope} stale={stale} />
+        <CiStats
+          runs={runs}
+          loading={loading}
+          idPrefix={scope}
+          stale={stale}
+          {...(drill.flight ? { flight: drill.flight } : {})}
+        />
       </StatGrid>
       {prev && scope !== 'trends' ? (
         <p className="ci-baseline">Changes vs. previous period · {plural(prev.finished, 'finished run')}</p>
