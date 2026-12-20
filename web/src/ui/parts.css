@@ -1170,12 +1170,6 @@
 .stat-strip .stat.is-linked {
   box-shadow: var(--ring-accent);
 }
-.stat-strip .stat-value {
-  font-size: var(--text-heading);
-}
-.stat-strip .stat-unit {
-  font-size: var(--text-label);
-}
 .stat-strip .stat + .stat {
   border-inline-start: 1px solid var(--line);
 }

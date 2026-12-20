@@ -850,6 +850,15 @@ button.segmented-item {
 .stat.tone-danger .stat-value {
   color: var(--danger);
 }
+.stat-value .row-link {
+  color: inherit;
+  text-decoration: none;
+}
+.stat:hover .stat-value .row-link,
+.stat-value .row-link:focus-visible {
+  text-decoration: underline;
+  text-decoration-color: var(--accent-line);
+}
 .stat-unit {
   margin-inline: 1px;
   color: var(--muted);
@@ -884,6 +893,7 @@ button.segmented-item {
   overflow-wrap: anywhere;
   color: var(--muted);
   font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
 }
 .stat-off {
   color: var(--muted);
