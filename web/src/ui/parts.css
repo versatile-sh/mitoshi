@@ -666,9 +666,17 @@
   border-collapse: separate;
   border-spacing: 0;
 }
+.cell-body {
+  --dt-sticky-top: calc(var(--pad-card) * -1);
+}
+.cell-body:has(> .dt-wrap.is-sticky:first-child),
+.cell-body:has(> .tr-slot > .dt-wrap.is-sticky:first-child),
+.cell[data-panel-size='flow'] > .cell-body {
+  --dt-sticky-top: 0;
+}
 .dt.is-sticky th {
   position: sticky;
-  inset-block-start: 0;
+  inset-block-start: var(--dt-sticky-top, 0);
   z-index: var(--z-float);
   background: var(--sunken);
 }
@@ -721,7 +729,7 @@
 @container dt (width > 52rem) {
   .dt.is-stack.is-sticky thead {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: var(--dt-sticky-top, 0);
     z-index: var(--z-float);
     background: var(--raised);
   }
