@@ -1,0 +1,95 @@
+.cmp-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-5);
+  font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+}
+.cmp-summary strong {
+  font-weight: 600;
+}
+.cmp-table {
+  --dt-cols: minmax(9rem, 2fr) 6rem 6rem minmax(5rem, 1fr) 6rem 10rem;
+  --cmp-head-h: calc(2rem + 2px);
+  font-size: var(--text-label);
+}
+.cmp-table tbody tr {
+  position: relative;
+}
+.cmp-toggle,
+.cmp-time {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cmp-toggle {
+  max-inline-size: 100%;
+  min-block-size: var(--control-height);
+  background: none;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.cmp-name {
+  display: block;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.cmp-step {
+  background: var(--sunken);
+  color: var(--muted);
+}
+.cmp-step .cmp-name {
+  padding-inline-start: var(--space-5);
+  font-weight: 400;
+}
+.cmp-bars {
+  display: grid;
+  gap: var(--space-0);
+}
+.cmp-bars > span {
+  block-size: var(--space-1);
+  border-radius: var(--radius-bar);
+  transform-origin: left;
+  background: var(--accent);
+}
+.cmp-bars > :first-child {
+  background: var(--muted);
+  opacity: 0.55;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cmp-bars > span {
+    transition: transform var(--duration-settle) var(--ease-glide);
+  }
+}
+@container dt (max-width: 52rem) {
+  .cmp-table .cmp-plot {
+    grid-row: 2;
+  }
+  .cmp-table .cmp-step td:last-child {
+    display: none;
+  }
+}
+.pane-compare > .cell {
+  --panel-max: calc(var(--run-jobs-body) - 4.5rem);
+  block-size: calc(var(--run-jobs-body) - 4.5rem + var(--run-cell-head));
+}
+.cmp-table tbody tr.is-open {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-float);
+  background: var(--raised);
+  box-shadow: 0 1px 0 var(--line);
+}
+@container dt (width > 52rem) {
+  .cmp-table tbody tr.is-open {
+    inset-block-start: var(--cmp-head-h);
+  }
+}
+.cmp-table .cmp-group:not(:last-child) tr:last-child {
+  border-block-end: 1px solid var(--line);
+}

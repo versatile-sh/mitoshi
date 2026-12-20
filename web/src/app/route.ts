@@ -4,7 +4,7 @@ import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
 
-export const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards'] as const
+export const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards', 'compare'] as const
 export type RunTab = (typeof runTabs)[number]
 
 export const jobPanes = ['steps', 'logs', 'tests'] as const
@@ -13,6 +13,7 @@ export type JobPane = (typeof jobPanes)[number]
 /** Job graph selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
   tab?: RunTab
+  vs?: number
   pane?: JobPane
   open?: string[]
   shut?: string[]
@@ -152,6 +153,7 @@ const parseHash = (hash: string): Route => {
     const step = positive(query.get('step'))
     const line = positive(query.get('line'))
     const tab = oneOf(runTabs, runTabParam(query.get('tab')))
+    const vs = tab === 'compare' ? positive(query.get('vs')) : null
     const pane = oneOf(jobPanes, query.get('pane'))
     const open = names(query.getAll('open'))
     const shut = names(query.getAll('shut'))
@@ -165,6 +167,7 @@ const parseHash = (hash: string): Route => {
       return {
         ...base,
         ...(tab === null ? {} : { tab }),
+        ...(vs === null ? {} : { vs }),
         ...(job === null ? {} : { job }),
         ...(step === null ? {} : { step }),
         ...(line === null ? {} : { line }),
@@ -235,6 +238,7 @@ export const parseRoute = (hash: string): Route => {
 const focusQuery = (f: RunFocus): string => {
   const q = new URLSearchParams()
   if (f.tab) q.set('tab', f.tab)
+  if (f.tab === 'compare' && f.vs) q.set('vs', String(f.vs))
   if (f.job) q.set('job', String(f.job))
   if (f.step) q.set('step', String(f.step))
   if (f.line) q.set('line', String(f.line))

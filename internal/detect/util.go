@@ -129,8 +129,11 @@ func QueueS(j model.Job, now time.Time) float64 {
 	return 0
 }
 
-// RunStart is the earliest creation time among the run and its jobs.
+// RunStart is the earliest creation time among the run and its jobs; a re-run attempt starts when that attempt started.
 func RunStart(r model.Run) time.Time {
+	if r.Attempt > 1 && r.StartedAt != nil && !r.StartedAt.IsZero() {
+		return *r.StartedAt
+	}
 	start := r.CreatedAt
 	for _, j := range r.Jobs {
 		if !j.CreatedAt.IsZero() && (start.IsZero() || j.CreatedAt.Before(start)) {
