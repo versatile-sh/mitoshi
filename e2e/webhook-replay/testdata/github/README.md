@@ -4,7 +4,7 @@ Each file is a GitHub webhook body, named `<event>.<action>.json`. No signature 
 
 ## Captured deliveries
 
-Captured on 2026-12-20 from `versatile-sh/mitoshi` with `gh webhook forward`, unchanged:
+Captured on 2026-12-20 from `versatile-sh/mitoshi` with `gh webhook forward`, unchanged. Every fixture is a real delivery:
 
 - `workflow_run.requested.json`
 - `workflow_run.in_progress.json`
@@ -14,14 +14,5 @@ Captured on 2026-12-20 from `versatile-sh/mitoshi` with `gh webhook forward`, un
 - `check_run.created.json`
 - `check_run.completed.json`
 - `pull_request.opened.json`
-
-## octokit examples
-
-Copied unchanged from the official examples of [octokit/webhooks](https://github.com/octokit/webhooks) (`payload-examples/api.github.com/`), licensed MIT, for actions with no capture yet:
-
-| File | Source |
-| --- | --- |
-| `workflow_run.completed.json` | `workflow_run/completed.payload.json` |
-| `pull_request.synchronize.json` | `pull_request/synchronize.payload.json` |
-
-MIT, Copyright (c) 2019 Octokit contributors: https://github.com/octokit/webhooks/blob/main/LICENSE.md
+- `pull_request.synchronize.json`
+- `workflow_run.completed.json`

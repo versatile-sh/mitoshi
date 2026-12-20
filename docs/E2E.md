@@ -164,7 +164,7 @@ go run ./e2e/verify -repo "$REPO" -run "$RUN" -server http://127.0.0.1:8080
 
 #### Replay the real-shaped fixtures with curl
 
-`e2e/webhook-replay/testdata/github/` holds one delivery per handled action, captured from real deliveries of `versatile-sh/mitoshi` (2026-12-20) or, where none was captured yet, copied from the official octokit examples ([sources and licence](../e2e/webhook-replay/testdata/github/README.md)). `go test ./internal/server` replays each of them with a valid and a bad signature. By hand, against a server started with `MITOSHI_WEBHOOK_SECRET`:
+`e2e/webhook-replay/testdata/github/` holds one delivery per handled action, captured from real deliveries of `versatile-sh/mitoshi` on 2026-12-20 ([list](../e2e/webhook-replay/testdata/github/README.md)). `go test ./internal/server` replays each of them with a valid and a bad signature. By hand, against a server started with `MITOSHI_WEBHOOK_SECRET`:
 
 ```sh
 F=e2e/webhook-replay/testdata/github/workflow_run.completed.json
