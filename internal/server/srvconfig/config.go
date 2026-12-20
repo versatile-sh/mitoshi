@@ -224,9 +224,10 @@ type GitHubConfig struct {
 	Actions           GitHubActionsConfig `json:"actions"`
 }
 
-// GitHubActionsConfig switches the portal actions that write to GitHub; Write is off unless the file says true.
+// GitHubActionsConfig switches the portal actions that write to GitHub; Write and Approve are off unless the file says true, and Approve needs Write.
 type GitHubActionsConfig struct {
-	Write bool `json:"write"`
+	Write   bool `json:"write"`
+	Approve bool `json:"approve"`
 }
 
 // OIDCConfig names the issuer and audience of sampler tokens.

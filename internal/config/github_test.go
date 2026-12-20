@@ -29,8 +29,11 @@ func TestGitHubActionsWriteIsOffByDefaultAndStrict(t *testing.T) {
 	if err != nil || c.GitHub.Actions.Write {
 		t.Fatalf("default write = %v err = %v", c.GitHub.Actions.Write, err)
 	}
-	c, err = Parse("mitoshi.yaml", []byte("github:\n  actions:\n    write: true\n  budget_percent: 30\n"), nil)
-	if err != nil || !c.GitHub.Actions.Write || c.GitHub.BudgetPercent != 30 {
+	if c.GitHub.Actions.Approve {
+		t.Fatalf("approve is on by default")
+	}
+	c, err = Parse("mitoshi.yaml", []byte("github:\n  actions:\n    write: true\n    approve: true\n  budget_percent: 30\n"), nil)
+	if err != nil || !c.GitHub.Actions.Write || !c.GitHub.Actions.Approve || c.GitHub.BudgetPercent != 30 {
 		t.Fatalf("write = %v budget = %d err = %v", c.GitHub.Actions.Write, c.GitHub.BudgetPercent, err)
 	}
 	for name, src := range map[string]string{

@@ -68,9 +68,10 @@ type GitHub struct {
 	Actions       GitHubActions
 }
 
-// GitHubActions switches the actions that write to GitHub (rerun, cancel, dispatch, approve, merge); Write is off unless the file says true.
+// GitHubActions switches the actions that write to GitHub: Write the runs, dispatch and merge, Approve the pull request approval on top of it; both are off unless the file says true.
 type GitHubActions struct {
-	Write bool
+	Write   bool
+	Approve bool
 }
 
 func (d *decoder) github(p pair, c *Config) {
@@ -79,10 +80,15 @@ func (d *decoder) github(p pair, c *Config) {
 		d.budgetPercent(fp, c)
 	}
 	if ap, ok := f["actions"]; ok {
-		af := d.fields(ap.val, "github.actions", "write")
+		af := d.fields(ap.val, "github.actions", "write", "approve")
 		if wp, ok := af["write"]; ok {
 			if v, ok := d.boolean(wp, "github.actions.write"); ok {
 				c.GitHub.Actions.Write = v
+			}
+		}
+		if wp, ok := af["approve"]; ok {
+			if v, ok := d.boolean(wp, "github.actions.approve"); ok {
+				c.GitHub.Actions.Approve = v
 			}
 		}
 	}

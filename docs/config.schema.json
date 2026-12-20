@@ -91,7 +91,8 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "write": { "type": "boolean", "default": false }
+            "write": { "type": "boolean", "default": false },
+            "approve": { "type": "boolean", "default": false }
           }
         }
       }
