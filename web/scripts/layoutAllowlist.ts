@@ -73,6 +73,18 @@ export const allowlist: Allow[] = [
     reason: 'The help body is the scroller of a drawer exactly as tall as the screen.',
   },
   {
+    file: 'src/features/flaky/flaky.css',
+    rule: 'viewport-unit',
+    selector: '.fk-history',
+    reason: 'The test history is a drawer exactly as tall as the screen; its body scrolls inside.',
+  },
+  {
+    file: 'src/features/flaky/flaky.css',
+    rule: 'min-height-zero',
+    selector: '.fk-history > .fk-history-body',
+    reason: 'The history body is the scroller of a drawer exactly as tall as the screen.',
+  },
+  {
     file: 'src/features/joblog/logs.css',
     rule: 'negative-margin',
     selector: '.logs',

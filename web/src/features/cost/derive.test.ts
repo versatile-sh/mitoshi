@@ -135,28 +135,29 @@ describe('reportUsd', () => {
   })
 })
 
+const sum = (rows: readonly CostRow[]) => rows.reduce((a, r) => a + totalMicros(r), 0)
+
 describe('a cost report', () => {
-  const report = readCost(demoCost)
-  const sum = (rows: readonly CostRow[]) => rows.reduce((a, r) => a + totalMicros(r), 0)
+  const demo = readCost(demoCost)
 
   it('has the same total in every roll-up', () => {
-    const total = totalMicros(report.totals)
-    expect(sum(report.repositories)).toBe(total)
-    expect(sum(report.workflows)).toBe(total)
-    expect(sum(report.runners)).toBe(total)
-    expect(sum(report.trend)).toBe(total)
+    const total = totalMicros(demo.totals)
+    expect(sum(demo.repositories)).toBe(total)
+    expect(sum(demo.workflows)).toBe(total)
+    expect(sum(demo.runners)).toBe(total)
+    expect(sum(demo.trend)).toBe(total)
   })
 
   it('has shares that add up to 100 percent in every roll-up', () => {
-    for (const rows of [report.repositories, report.workflows, report.runners]) {
-      const shares = rows.reduce((a, r) => a + sharePct(r, report.totals), 0)
+    for (const rows of [demo.repositories, demo.workflows, demo.runners]) {
+      const shares = rows.reduce((a, r) => a + sharePct(r, demo.totals), 0)
       expect(shares).toBeCloseTo(100, 6)
     }
   })
 
   it('has donut shares that match the table shares', () => {
-    const slices = costShares(report.runners, (r) => ({ text: r.runner }))
+    const slices = costShares(demo.runners, (r) => ({ text: r.runner }))
     const donut = slices.reduce((a, s) => a + s.value, 0)
-    expect(donut).toBe(totalMicros(report.totals))
+    expect(donut).toBe(totalMicros(demo.totals))
   })
 })

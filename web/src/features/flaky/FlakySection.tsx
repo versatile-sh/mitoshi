@@ -19,7 +19,6 @@ import {
   Skeleton,
   Sparkline,
   Tip,
-  Picker,
   Table,
   Td,
   TextField,
