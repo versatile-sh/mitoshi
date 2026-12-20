@@ -1,5 +1,6 @@
 import { href } from '../../app/route'
 import { Badge, Icon, RollupBar, RouteLink } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { rollupParts, rollupSummary, rollupText } from './derive'
 import type { CheckRollup, PrSummary } from './types'
 import '../run/parts.css'
@@ -28,12 +29,10 @@ export const PrStateBadge = ({ pr }: { pr: PrSummary }) => {
   )
 }
 
-const SHOWN = 2
-
-/** Check outcomes with an explicit unreported state. */
+/** Check outcomes on one line, a bar and the passed count, with the failing required checks named on a second line that ends in an ellipsis. */
 export const PrRollup = ({ checks }: { checks: CheckRollup }) => {
   const summary = rollupSummary(checks)
-  const extra = checks.required_failing.length - SHOWN
+  const failing = checks.required_failing
   if (checks.total === 0)
     return (
       <span className="pr-no-checks">
@@ -44,20 +43,18 @@ export const PrRollup = ({ checks }: { checks: CheckRollup }) => {
   return (
     <div className="pr-rollup">
       <div className="pr-rollup-line">
-        <RollupBar segments={rollupParts(checks)} label={summary} />
-        <span className="mono pr-rollup-text" title={summary}>
-          {rollupText(checks)} passed
+        <span className="pr-rollup-bar">
+          <RollupBar segments={rollupParts(checks)} label={summary} />
         </span>
+        <span className="mono pr-rollup-text">{rollupText(checks)} passed</span>
       </div>
-      {checks.required_failing.length > 0 ? (
-        <p className="pr-required">
+      {failing.length > 0 ? (
+        <span className="pr-required">
           <Icon name="alert" size={12} />
-          <span>
-            Required failing:{' '}
-            <span className="mono">{checks.required_failing.slice(0, SHOWN).join(', ')}</span>
-            {extra > 0 ? ` +${extra}` : ''}
-          </span>
-        </p>
+          <ClipText tip={`Required checks failing: ${failing.join(', ')}`} tabbable={false}>
+            {`${failing.length} required failing: ${failing.join(', ')}`}
+          </ClipText>
+        </span>
       ) : null}
     </div>
   )

@@ -1,6 +1,9 @@
 package model
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // PRFile is one changed file of a pull request; Patch is empty for binary or oversized files.
 type PRFile struct {
@@ -35,6 +38,12 @@ type PRReview struct {
 	State  string `json:"state"`
 }
 
+// PRLabel is one label of a pull request; Color is six hex digits without the hash.
+type PRLabel struct {
+	Name  string `json:"name"`
+	Color string `json:"color"`
+}
+
 // PRContext is the body of GET /api/pr/context; Available is false when the host cannot answer.
 type PRContext struct {
 	Available      bool         `json:"available"`
@@ -43,6 +52,14 @@ type PRContext struct {
 	MergeState     string       `json:"merge_state,omitempty"`
 	Closing        []PRIssueRef `json:"closing"`
 	Reviews        []PRReview   `json:"reviews"`
+	Body           string       `json:"body,omitempty"`
+	BodyTruncated  bool         `json:"body_truncated,omitempty"`
+	Labels         []PRLabel    `json:"labels"`
+	Commits        int          `json:"commits,omitempty"`
+	Additions      int          `json:"additions,omitempty"`
+	Deletions      int          `json:"deletions,omitempty"`
+	ChangedFiles   int          `json:"changed_files,omitempty"`
+	CreatedAt      *time.Time   `json:"created_at,omitempty"`
 }
 
 // WorkflowFile is the body of GET /api/run/workflow.

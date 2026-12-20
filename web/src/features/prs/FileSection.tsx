@@ -4,6 +4,7 @@ import { Badge, Icon, LinkButton, Note } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { Caret } from '../run/Caret'
 import { DiffView } from './DiffView'
+import { fileAnchor } from './tree'
 import { fileTitle, filesUrl, noDiff, noDiffText, statusTone } from './files'
 import type { PrFile } from './types'
 
@@ -39,9 +40,9 @@ const Body = ({ file, highlighter, prUrl }: Omit<FileSectionProps, 'open' | 'onT
             href={onProvider}
             icon="external"
             external
-            label={`Open ${file.filename} on the provider`}
+            label={`Open ${file.filename} on GitHub`}
           >
-            View on provider
+            View on GitHub
           </LinkButton>
         ) : null}
       </div>
@@ -60,8 +61,8 @@ const Body = ({ file, highlighter, prUrl }: Omit<FileSectionProps, 'open' | 'onT
             This diff is long and is cut here.
           </Note>
           {onProvider ? (
-            <LinkButton href={onProvider} icon="external" external label="Open the full diff on the provider">
-              Full diff on provider
+            <LinkButton href={onProvider} icon="external" external label="Open the full diff on GitHub">
+              Full diff on GitHub
             </LinkButton>
           ) : null}
         </div>
@@ -73,9 +74,15 @@ const Body = ({ file, highlighter, prUrl }: Omit<FileSectionProps, 'open' | 'onT
 /** One changed file: a disclosure header with its status and counts, and its diff while open. */
 export const FileSection = ({ file, open, onToggle, highlighter, prUrl }: FileSectionProps) => {
   const { name, from } = fileTitle(file)
-  const id = `file-${file.filename.replace(/[^\w-]/g, '_')}`
+  const anchor = fileAnchor(file.filename)
+  const id = `${anchor}-body`
   return (
-    <section className={open ? 'file is-open' : 'file'} aria-label={file.filename}>
+    <section
+      id={anchor}
+      data-file={file.filename}
+      className={open ? 'file is-open' : 'file'}
+      aria-label={file.filename}
+    >
       <h3 className="file-head">
         <button
           type="button"

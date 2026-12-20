@@ -30,8 +30,7 @@ export const PrsTab = ({ repo }: { repo: string }) => {
       stale={isError && data !== undefined}
       title={viewTitle[view]}
       meta={data ? `${prs.length} shown` : undefined}
-      size="flow"
-      reason="The list is the content of its page, which scrolls."
+      size="fill"
       actions={
         <Segmented
           label="State"
