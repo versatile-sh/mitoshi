@@ -31,6 +31,7 @@ export type Job = {
 }
 
 export type Run = RunRef & {
+  number?: number
   workflow: string
   workflow_path?: string
   event?: string
@@ -201,6 +202,7 @@ export type RunView = {
 export type RefClass = 'default' | 'pr' | 'other'
 
 export type RunSummary = RunRef & {
+  number?: number
   workflow: string
   branch?: string
   event?: string

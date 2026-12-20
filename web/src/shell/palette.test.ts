@@ -7,6 +7,7 @@ import {
   type PaletteContext,
   type PaletteHandlers,
 } from './palette'
+import type { RunSummary } from '../model/types'
 
 const noop = () => {}
 const handlers: PaletteHandlers = {
@@ -24,6 +25,7 @@ const handlers: PaletteHandlers = {
 
 const ctx = (over: Partial<PaletteContext> = {}): PaletteContext => ({
   repos: ['o/a', 'o/b'],
+  runs: [],
   favourites: [],
   reposOnly: false,
   repo: 'o/a',
@@ -140,13 +142,101 @@ describe('searchItems', () => {
       ),
     ).toBe(true)
   })
-  it('puts jump targets first for a number', () => {
+  it('jumps to the pull request for a short number with no matching run', () => {
     const c = ctx()
     const found = searchItems(buildItems(c, handlers), '712', c, handlers)
-    expect(found.map((i) => i.id).slice(0, 2)).toEqual(['jump:run:712', 'jump:pr:712'])
+    expect(found.map((i) => i.id).slice(0, 2)).toEqual(['jump:pr:712'])
+  })
+  it('jumps to the run id for a long number', () => {
+    const c = ctx()
+    const found = searchItems(buildItems(c, handlers), '#50659250871', c, handlers)
+    expect(found[0]?.id).toBe('jump:run:50659250871')
+    expect(found[0]?.label).toBe('Run id 50659250871')
+    expect(found.some((i) => i.id.startsWith('jump:pr:'))).toBe(false)
   })
   it('offers no jump target without a repository', () => {
     const c = ctx({ repo: '' })
     expect(searchItems(buildItems(c, handlers), '712', c, handlers)).toEqual([])
+  })
+})
+
+const run = (over: Partial<RunSummary> & { id: number }): RunSummary => ({
+  provider: 'github',
+  repo: 'o/a',
+  attempt: 1,
+  workflow: 'ci',
+  status: 'completed',
+  conclusion: 'success',
+  created_at: '2026-12-18T15:06:04Z',
+  duration_s: 10,
+  jobs_done: 1,
+  jobs_total: 1,
+  findings: 0,
+  ...over,
+})
+
+const recent = [
+  run({ id: 1, number: 690, title: 'bump deps', branch: 'main', actor: 'dev' }),
+  run({ id: 2, number: 69, title: 'fix flaky cache', branch: 'fix/cache', actor: 'maria' }),
+  run({ id: 3, number: 70, workflow: 'release', title: 'cut v2', branch: 'main', actor: 'dev' }),
+  run({ id: 4, number: 69, repo: 'o/b', title: 'other repo', actor: 'zed' }),
+]
+
+describe('runs in the palette', () => {
+  const c = ctx({ runs: recent })
+  const find = (q: string) => searchItems(buildItems(c, handlers), q, c, handlers)
+  it('ranks the run named like "ci #69" first', () => {
+    const first = find('ci #69').find((i) => i.group === 'Runs')
+    expect(first?.id).toBe('run:o/a:2:1')
+    expect(first?.label).toBe('ci #69')
+  })
+  it('finds a run by workflow and repository, title, branch and actor', () => {
+    expect(find('release').map((i) => i.id)).toContain('run:o/a:3:1')
+    expect(find('flaky').map((i) => i.id)).toContain('run:o/a:2:1')
+    expect(find('fix/cache').map((i) => i.id)).toContain('run:o/a:2:1')
+    expect(find('maria').map((i) => i.id)).toContain('run:o/a:2:1')
+    expect(find('ci o/b').map((i) => i.id)).toContain('run:o/b:4:1')
+  })
+  it('puts the run number match before the pull request for #N', () => {
+    const found = find('#69')
+    expect(found.slice(0, 3).map((i) => i.id)).toEqual([
+      'jump:run:o/a:2:1',
+      'jump:run:o/b:4:1',
+      'jump:pr:69',
+    ])
+    expect(found[0]?.label).toBe('Run #69 · ci')
+    expect(found.filter((i) => i.id === 'run:o/a:2:1')).toEqual([])
+  })
+  it('opens the run on select', () => {
+    const hashes: string[] = []
+    const found = searchItems(buildItems(c, handlers), 'flaky', c, { ...handlers, go: (h) => hashes.push(h) })
+    found.find((i) => i.id === 'run:o/a:2:1')?.onSelect()
+    expect(hashes).toEqual(['#/run/o/a/2/1'])
+  })
+  it('lists no run for an empty query or a repositories-only palette', () => {
+    expect(find('').some((i) => i.group === 'Runs')).toBe(false)
+    const only = ctx({ runs: recent, reposOnly: true })
+    expect(searchItems(buildItems(only, handlers), 'ci', only, handlers).some((i) => i.group === 'Runs')).toBe(
+      false,
+    )
+  })
+})
+
+const open = (q: string) => {
+  const hashes: string[] = []
+  const c = ctx()
+  const found = searchItems(buildItems(c, handlers), q, c, { ...handlers, go: (h) => hashes.push(h) })
+  found[0]?.onSelect()
+  return { found, hashes }
+}
+
+describe('pasted GitHub links', () => {
+  it('offers one Open in Mitoshi item that goes to the run', () => {
+    const { found, hashes } = open('https://github.com/versatile-sh/mitoshi/actions/runs/50659250871')
+    expect(found.map((i) => i.label)).toEqual(['Open in Mitoshi'])
+    expect(hashes).toEqual(['#/run/versatile-sh/mitoshi/50659250871/0'])
+  })
+  it('offers nothing for text that is not a GitHub link', () => {
+    expect(open('https://example.com/o/r/pull/1').hashes).toEqual([])
   })
 })
