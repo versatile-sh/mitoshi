@@ -153,8 +153,8 @@ const Panel = ({
       id={id}
       title={title}
       span={span}
-      size="m"
-      scroll
+      size="flow"
+      reason="The table is capped at 15 rows, so the panel is as tall as its rows and none is cut off."
       info={info}
       meta={first ? undefined : plural(rows.length, noun, nouns)}
       data={rows}
@@ -203,7 +203,7 @@ const Trend = ({
       id="cost-trend"
       title="Daily trend"
       span="narrow"
-      size="m"
+      size="fill"
       scroll
       info="Cost and billable minutes per UTC day of the runs counted, newest first."
       meta={first ? undefined : plural(days.length, 'day')}
@@ -274,7 +274,7 @@ const Drivers = ({
       id="cost-drivers"
       title="Top cost drivers"
       span="narrow"
-      size="m"
+      size="fill"
       scroll
       info="The jobs that spend the most, with matrix and shard expansions counted as one job."
       meta={first ? undefined : plural(report?.drivers.length ?? 0, 'job')}

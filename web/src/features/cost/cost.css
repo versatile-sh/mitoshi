@@ -1,12 +1,21 @@
+.page:has(> .cost-grid) {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  flex-grow: 1;
+}
 .cost-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(4, auto) 1fr;
+  flex: 1 1 auto;
   gap: var(--gutter-card);
-  align-content: start;
+  align-content: stretch;
 }
 @container page (min-width: 56rem) {
   .cost-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
   }
   .cost-grid > .cell-full {
     grid-column: 1 / -1;
@@ -62,16 +71,21 @@
   inline-size: 100%;
 }
 .cost-breakdown th:first-child {
-  inline-size: 34%;
+  inline-size: 30%;
 }
 .cost-breakdown th:nth-child(2) {
-  inline-size: 10%;
+  inline-size: 9%;
 }
 .cost-breakdown th:nth-child(3) {
-  inline-size: 16%;
+  inline-size: 17%;
 }
 .cost-breakdown th:nth-child(4) {
-  inline-size: 20%;
+  inline-size: 22%;
+}
+.cost-breakdown thead th {
+  white-space: normal;
+  overflow-wrap: normal;
+  line-height: var(--leading-tight);
 }
 .cost-breakdown .cost-name {
   min-inline-size: auto;
