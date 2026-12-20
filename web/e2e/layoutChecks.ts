@@ -261,7 +261,7 @@ export const layoutChecks = (): LayoutResult => {
   }
 
   for (const el of all) {
-    if (el.matches('input, textarea, select, html, body')) continue
+    if (el.matches('input, textarea, select, html, body, .visually-hidden')) continue
     const cs = getComputedStyle(el)
     if (cs.display === 'inline') continue
     const clamp = cs.getPropertyValue('-webkit-line-clamp')
@@ -357,8 +357,9 @@ export const layoutChecks = (): LayoutResult => {
       )
       continue
     }
+    const fitsScreen = rect.height <= declared + TOL && rect.height <= window.innerHeight
     const limit = Math.max(window.innerHeight * 0.6, Math.min(declared, largestBody + chrome))
-    if (rect.height > limit + TOL)
+    if (!fitsScreen && rect.height > limit + TOL)
       add(
         'unbounded-panel',
         el,

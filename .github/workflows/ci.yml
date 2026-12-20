@@ -212,7 +212,7 @@ jobs:
       - name: Install bun
         run: npm install --global bun@1.4.4
       - name: Install brand image renderer
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends imagemagick librsvg2-bin
       - name: Build the site
         working-directory: docs/site
         run: |

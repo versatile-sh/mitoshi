@@ -39,5 +39,8 @@ const Prompt = () => {
   )
 }
 
-/** One-time Home prompt, for administrators only, that points at Settings, Organizations while several owners are visible and none was chosen; it never opens a repository. */
-export const OrgScopePrompt = () => (sessionOf(useConfig()).isAdmin ? <Prompt /> : null)
+/** One-time Home prompt, for administrators outside the demo, that points at Settings, Organizations while several owners are visible and none was chosen; it never opens a repository. */
+export const OrgScopePrompt = () => {
+  const config = useConfig()
+  return config.mode !== 'demo' && sessionOf(config).isAdmin ? <Prompt /> : null
+}
