@@ -204,6 +204,9 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("DELETE /api/flaky/quarantine", s.QuarantineDelete)
 	mux.HandleFunc("GET /api/prs", s.PRs)
 	mux.HandleFunc("GET /api/pr", s.PR)
+	mux.HandleFunc("GET /api/pr/files", s.PRFiles)
+	mux.HandleFunc("GET /api/pr/context", s.PRContext)
+	mux.HandleFunc("GET /api/run/workflow", s.RunWorkflow)
 	mux.HandleFunc("GET /api/run/graph", s.Graph)
 }
 

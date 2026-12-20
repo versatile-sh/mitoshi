@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { canonicalHash, href, parseRoute, repoOf, repoTabs, scopeRepoOf, settingsTabs, type Route } from './route'
+import {
+  canonicalHash,
+  href,
+  parseRoute,
+  repoOf,
+  repoTabs,
+  scopeRepoOf,
+  settingsTabs,
+  type Route,
+} from './route'
 
 describe('the queue route', () => {
   it('opens the fleet with every repository, and keeps a chosen filter in the address', () => {
@@ -54,6 +63,16 @@ describe('parseRoute', () => {
   it('reads pull request routes', () => {
     expect(parseRoute('#/pr/o/r/12')).toEqual({ name: 'pr', repo: 'o/r', number: 12 })
     expect(parseRoute('#/pr/o/r/x')).toEqual({ name: 'overview' })
+  })
+  it('round-trips the files tab of a pull request and ignores an unknown one', () => {
+    const files: Route = { name: 'pr', repo: 'o/r', number: 12, tab: 'files' }
+    expect(href(files)).toBe('#/pr/o/r/12?tab=files')
+    expect(parseRoute(href(files))).toEqual(files)
+    expect(parseRoute('#/pr/o/r/12?tab=nope')).toEqual({ name: 'pr', repo: 'o/r', number: 12 })
+  })
+  it('round-trips the workflow file tab of a run', () => {
+    const wf: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 1, tab: 'workflow' }
+    expect(parseRoute(href(wf))).toEqual(wf)
   })
   it('reads the portal pages', () => {
     expect(parseRoute('#/repos')).toEqual({ name: 'repos' })

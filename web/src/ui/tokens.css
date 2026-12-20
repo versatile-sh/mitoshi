@@ -218,6 +218,13 @@
   --chart-queue: var(--queued);
   --chart-grid: var(--line);
   --selection: color-mix(in srgb, var(--accent) 26%, transparent);
+  --syn-keyword: var(--brand);
+  --syn-string: var(--ok);
+  --syn-number: var(--warn);
+  --syn-type: var(--info);
+  --syn-comment: var(--muted);
+  --diff-add: var(--ok-soft);
+  --diff-del: var(--danger-soft);
 }
 
 [data-theme='dark'] {
@@ -287,4 +294,11 @@
   --chart-queue: var(--queued);
   --chart-grid: var(--line);
   --selection: color-mix(in srgb, var(--accent) 26%, transparent);
+  --syn-keyword: var(--brand);
+  --syn-string: var(--ok);
+  --syn-number: var(--warn);
+  --syn-type: var(--info);
+  --syn-comment: var(--muted);
+  --diff-add: var(--ok-soft);
+  --diff-del: var(--danger-soft);
 }

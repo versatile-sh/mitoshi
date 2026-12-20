@@ -45,6 +45,8 @@ type prSource struct {
 	req     map[string]requiredEntry
 	waiting map[batchKey]*pendingBatch
 	noGQL   map[string]time.Time
+	files   filesCache
+	ctxs    contextCache
 }
 
 // NewPRSource returns the model.PRSource for GitHub backed by c.

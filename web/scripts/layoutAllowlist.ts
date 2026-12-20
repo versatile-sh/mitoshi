@@ -5,7 +5,8 @@ export const allowlist: Allow[] = [
     file: 'src/ui/kit.css',
     rule: 'min-height-zero',
     selector: ".cell[data-panel-size='fill']",
-    reason: 'A fill panel takes the height left on the screen and hugs a short list (max-content); its body scrolls the rest.',
+    reason:
+      'A fill panel takes the height left on the screen and hugs a short list (max-content); its body scrolls the rest.',
   },
   {
     file: 'src/ui/kit.css',
@@ -23,13 +24,16 @@ export const allowlist: Allow[] = [
     file: 'src/features/run/run.css',
     rule: 'viewport-unit',
     selector: '.page.run-page',
-    reason: 'The timeline and the job steps grow to the bottom of the screen, never below their 11-row floor; both scroll inside.',
+    reason:
+      'The timeline and the job steps grow to the bottom of the screen, never below their 11-row floor; both scroll inside.',
   },
   {
     file: 'src/ui/sdk/sdk.css',
     rule: 'min-height-zero',
-    selector: "[data-slot='popover-content'] :is([data-slot='command'], [data-slot='pick']):has([data-slot='command-list'])",
-    reason: 'A picker popover is capped to the space beside its trigger; its body must shrink so only the list scrolls, not the popover too.',
+    selector:
+      "[data-slot='popover-content'] :is([data-slot='command'], [data-slot='pick']):has([data-slot='command-list'])",
+    reason:
+      'A picker popover is capped to the space beside its trigger; its body must shrink so only the list scrolls, not the popover too.',
   },
   {
     file: 'src/ui/sdk/sdk.css',
@@ -115,6 +119,13 @@ export const allowlist: Allow[] = [
     selector: '.pane-jobs .log-scroll, .pane-failures .log-scroll',
     reason:
       'The log viewer is the content of its tab: its scroller is tied to the screen height so the toolbar and the first lines stay in view.',
+  },
+  {
+    file: 'src/features/run/workflow.css',
+    rule: 'viewport-unit',
+    selector: '.pane-workflow .wf-scroll',
+    reason:
+      'The workflow file is the content of its tab: its scroller is tied to the screen height so the header and the first lines stay in view.',
   },
   {
     file: 'src/features/run/run.css',
