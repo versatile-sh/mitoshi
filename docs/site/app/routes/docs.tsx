@@ -5,8 +5,10 @@ import { use, useEffect, useMemo } from 'react';
 import { DocsLayout } from 'fumadocs-ui/layouts/notebook';
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/notebook/page';
 import { getBreadcrumbItems } from 'fumadocs-core/breadcrumb';
+import { findNeighbour, type Item } from 'fumadocs-core/page-tree';
 import { docs, source } from '@/lib/source';
 import { fullTree, slimTree, type SlimNode } from '@/lib/slim-tree';
+import { GlyphSprite } from '@/components/glyph-sprite';
 import { baseOptions } from '@/lib/layout.shared';
 import { DocsHeader } from '@/components/docs-header';
 import { SiteFooter } from '@/components/site-footer';
@@ -26,7 +28,9 @@ async function pageData(params: { '*'?: string }) {
   const crumbs = getBreadcrumbItems(page.url, source.getPageTree(), { includePage: true, includeRoot: true })
     .filter((c) => typeof c.name === 'string' && c.url)
     .map((c) => ({ name: c.name as string, path: c.url! }));
-  return { path: page.path, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs, pageTree: (slimmedTree ??= slimTree(source.getPageTree())) };
+  const near = findNeighbour(source.getPageTree(), page.url);
+  const link = (item?: Item) => (item && typeof item.name === 'string' ? { name: item.name, url: item.url, description: typeof item.description === 'string' ? item.description : undefined } : undefined);
+  return { path: page.path, neighbours: { previous: link(near.previous), next: link(near.next) }, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs, pageTree: (slimmedTree ??= slimTree(source.getPageTree())) };
 }
 
 export function loader({ params }: Route.LoaderArgs) {
@@ -44,13 +48,15 @@ export function meta({ loaderData: data }: Route.MetaArgs) {
   return seo({ path: data.url, title: `Mitoshi docs · ${data.title}`, description: data.description, crumbs: data.crumbs, doc: { updated: data.updated } });
 }
 
-function Content({ path }: { path: string }) {
+type Neighbours = { previous?: { name: string; url: string; description?: string }; next?: { name: string; url: string; description?: string } };
+
+function Content({ path, neighbours }: { path: string; neighbours: Neighbours }) {
   const page = docs.getPage(path);
   if (!page) throw new Error(`unknown page: ${path}`);
   const { toc } = use(page.load());
   const Mdx = page.body;
   return (
-    <DocsPage toc={toc} full={page.full}>
+    <DocsPage toc={toc} full={page.full} footer={{ items: neighbours }}>
       <DocsTitle id="main">{page.title}</DocsTitle>
       <DocsDescription>{page.description}</DocsDescription>
       <DocsBody>
@@ -67,9 +73,10 @@ export default function Page({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <DocsLayout {...base} nav={{ ...base.nav, mode: 'top' }} slots={{ header: DocsHeader }} tabs={false} tree={pageTree}>
-        <Content path={loaderData.path} />
+        <Content path={loaderData.path} neighbours={loaderData.neighbours} />
       </DocsLayout>
       <SiteFooter />
+      <GlyphSprite />
     </>
   );
 }

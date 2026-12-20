@@ -2,15 +2,16 @@ import type { JSX, SVGProps } from 'react';
 
 export type IconProps = SVGProps<SVGSVGElement>;
 
-export type Icon = (props: IconProps) => JSX.Element;
+export type Icon = ((props: IconProps) => JSX.Element) & { readonly path: string };
 
 /** A Phosphor regular glyph as an inline, decorative SVG that takes its colour from `currentColor` and its size from the `icon` class. */
 export function icon(d: string): Icon {
-  return ({ className, ...props }) => (
+  const Glyph = ({ className, ...props }: IconProps) => (
     <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false" className={className ? `icon ${className}` : 'icon'} {...props}>
       <path d={d} />
     </svg>
   );
+  return Object.assign(Glyph, { path: d });
 }
 
 export const ArrowRight = icon('M221.66,133.66l-72,72a8,8,0,0,1-11.32-11.32L196.69,136H40a8,8,0,0,1,0-16H196.69L138.34,61.66a8,8,0,0,1,11.32-11.32l72,72A8,8,0,0,1,221.66,133.66Z');

@@ -6,7 +6,7 @@ import { defineDocs } from 'fumadocs-mdx/macro';
 import { applyMdxPreset } from 'fumadocs-mdx/config';
 import { docsRoute } from './shared';
 import { codeThemes } from './code-themes';
-import { glyphs } from './slim-tree';
+import { SpriteGlyph, glyphs } from '@/components/glyph-sprite';
 
 export const docs = defineDocs({
   dir: 'content/docs',
@@ -21,7 +21,6 @@ export const source = loader({
   source: docs.toFumadocsSource(),
   baseUrl: docsRoute,
   icon: (name) => {
-    const Glyph = name ? glyphs[name] : undefined;
-    return Glyph ? createElement(Glyph) : undefined;
+    return name && glyphs[name] ? createElement(SpriteGlyph, { name }) : undefined;
   },
 });
