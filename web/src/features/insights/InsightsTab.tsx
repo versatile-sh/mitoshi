@@ -16,6 +16,7 @@ export const InsightsTab = () => {
   const first = useFirstLoad(isLoading, data !== undefined)
   const insights = useMemo(() => rankInsights(data?.groups ?? []), [data])
   const detectors = useMemo(() => groupByDetector(data?.groups ?? []), [data])
+  const saves = detectors.some((g) => g.seconds > 0)
 
   if (isError && data === undefined)
     return (
@@ -31,14 +32,14 @@ export const InsightsTab = () => {
     )
   return (
     <>
-      <div className="insights-body">
+      <div className={saves ? 'insights-body has-savings' : 'insights-body'}>
         <InsightsList
           list={insights}
           coverage={
             data?.coverage ?? { runs_considered: 0, runs_analysed: 0, runs_failed: 0, truncated: false, pending: 0 }
           }
         />
-        <SavingsPanel groups={detectors} />
+        {saves ? <SavingsPanel groups={detectors} /> : null}
       </div>
       <TestsSection />
       {repo ? <FlakySection repo={repo} /> : null}

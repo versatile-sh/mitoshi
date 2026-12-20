@@ -41,6 +41,12 @@ describe('InsightItem', () => {
     expect(html).toContain('data-open="true"')
   })
 
+  it('leaves out the Fix row when the finding carries no action and no fix', () => {
+    const html = renderToStaticMarkup(<InsightItem i={insight} defaultOpen />)
+    expect(html).toContain('<dt>Why it matters</dt>')
+    expect(html).not.toContain('<dt>Fix</dt>')
+  })
+
   it('keeps the evidence mounted but inert while closed and never uses a native title', () => {
     const html = renderToStaticMarkup(<InsightItem i={insight} />)
     expect(html).toContain('Worst run id 1')

@@ -114,11 +114,15 @@ export const InsightItem = ({ i, defaultOpen = false }: { i: Insight; defaultOpe
               {cost ? ` Each occurrence costs about ${cost.text}.` : ''} {impact.basis}
               {cost?.method ? <span className="muted"> Estimated as: {cost.method}.</span> : null}
             </dd>
-            <dt>Fix</dt>
-            <dd>
-              {f?.action.text ? <p className="ins-fix">{f.action.text}</p> : null}
-              {fix ? <FixBlock fix={fix} /> : null}
-            </dd>
+            {f?.action.text || fix ? (
+              <>
+                <dt>Fix</dt>
+                <dd>
+                  {f?.action.text ? <p className="ins-fix">{f.action.text}</p> : null}
+                  {fix ? <FixBlock fix={fix} /> : null}
+                </dd>
+              </>
+            ) : null}
           </dl>
         </div>
       </Collapse>
