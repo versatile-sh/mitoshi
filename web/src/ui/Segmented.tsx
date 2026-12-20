@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { SegmentHost } from './SegmentHost'
 
 export type SegmentedOption<T extends string> = { value: T; label: string }
 
@@ -21,29 +22,36 @@ export const Segmented = <T extends string>({ label, value, options, onChange }:
     options.findIndex((o) => o.value === value),
   )
   return (
-    <div
-      className="segmented"
-      role="radiogroup"
-      aria-label={label}
-      style={{
-        ['--seg-count' as string]: options.length,
-        ['--seg-index' as string]: index,
-        ['--seg-fit' as string]: `${Math.max(...options.map((o) => fitLength(o.label)))}ch`,
-      }}
+    <SegmentHost
+      label={label}
+      choices={options}
+      value={value}
+      onSelect={(v) => onChange(options.find((o) => o.value === v)?.value ?? value)}
     >
-      <span className="segmented-thumb" aria-hidden />
-      {options.map((o) => (
-        <label key={o.value} className={o.value === value ? 'segmented-item is-active' : 'segmented-item'}>
-          <input
-            type="radio"
-            name={name}
-            value={o.value}
-            checked={o.value === value}
-            onChange={() => onChange(o.value)}
-          />
-          <span>{o.label}</span>
-        </label>
-      ))}
-    </div>
+      <div
+        className="segmented"
+        role="radiogroup"
+        aria-label={label}
+        style={{
+          ['--seg-count' as string]: options.length,
+          ['--seg-index' as string]: index,
+          ['--seg-fit' as string]: `${Math.max(...options.map((o) => fitLength(o.label)))}ch`,
+        }}
+      >
+        <span className="segmented-thumb" aria-hidden />
+        {options.map((o) => (
+          <label key={o.value} className={o.value === value ? 'segmented-item is-active' : 'segmented-item'}>
+            <input
+              type="radio"
+              name={name}
+              value={o.value}
+              checked={o.value === value}
+              onChange={() => onChange(o.value)}
+            />
+            <span>{o.label}</span>
+          </label>
+        ))}
+      </div>
+    </SegmentHost>
   )
 }

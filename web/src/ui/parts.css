@@ -412,7 +412,6 @@
 }
 .toolbar .segmented {
   max-inline-size: 100%;
-  overflow-x: auto;
 }
 .cell-actions:has(.toolbar) {
   flex: 1 1 20rem;
