@@ -10,10 +10,13 @@ import {
   rollupSummary,
   rollupText,
   searchPrs,
+  headMeta,
+  joinPages,
+  searchHint,
+  segmentLabel,
   selectPrs,
   statCells,
   topFindings,
-  viewCounts,
   workflowTree,
   type StatCell,
 } from './derive'
@@ -76,9 +79,6 @@ describe('selectPrs', () => {
   it('sorts a pull request with an unreadable date last without breaking the order', () => {
     const list = [pr(8, 'open', 'not a date'), pr(9, 'open', '2026-12-18T09:00:00Z')]
     expect(selectPrs(list, 'o/r', 'all').map((p) => p.number)).toEqual([9, 8])
-  })
-  it('counts each view', () => {
-    expect(viewCounts(prs, 'o/r')).toEqual({ open: 2, closed: 2, all: 4 })
   })
 })
 
@@ -467,5 +467,28 @@ describe('failingChecks', () => {
       }),
     )
     expect(out.map((c) => c.name)).toEqual(['a', 'b'])
+  })
+})
+
+describe('paging', () => {
+  it('appends older pages after the newest and drops repeats', () => {
+    const newest = [pr(9, 'closed', '2026-12-18T12:00:00Z'), pr(8, 'closed', '2026-12-18T11:00:00Z')]
+    const older = [pr(8, 'closed', '2026-12-18T11:00:00Z'), pr(7, 'closed', '2026-12-18T10:00:00Z')]
+    expect(joinPages(newest, older).map((p) => p.number)).toEqual([9, 8, 7])
+  })
+  it('says how many of the total are loaded while older ones remain', () => {
+    expect(headMeta(100, 188, true)).toBe('100 most recent of 188')
+    expect(headMeta(100, undefined, true)).toBe('100 most recent')
+    expect(headMeta(188, 188, false)).toBe('188 shown')
+  })
+  it('names the loaded rows a search covers', () => {
+    expect(searchHint(200, true)).toBe('Search 200 loaded')
+    expect(searchHint(12, false)).toBe('Search title, author or number')
+  })
+  it('shows the real total in a segment once known', () => {
+    const counts = { open: 3, closed: 185, all: 188 }
+    expect(segmentLabel('Closed', counts, 'closed')).toBe('Closed 185')
+    expect(segmentLabel('All', counts, 'all')).toBe('All 188')
+    expect(segmentLabel('All', undefined, 'all')).toBe('All')
   })
 })

@@ -4,6 +4,13 @@
 .prs-table.has-repo {
   --dt-cols: minmax(0, 1fr) minmax(7rem, 11rem) 5.5rem 13rem;
 }
+.pr-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
+}
 .pr-repo {
   gap: var(--space-2);
 }

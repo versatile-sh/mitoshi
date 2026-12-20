@@ -39,7 +39,7 @@ dashboard:
 features: { prs: true, logs: true, diagnosis: true, graph: true }
 
 repos: [acme/app]
-polling: { fast_s: 3, slow_s: 15, reconcile_s: 600, idle_max_s: 300, hook_window_s: 900 }
+polling: { fast_s: 3, slow_s: 15, reconcile_s: 600, idle_max_s: 300, hook_window_s: 900, sync: on-demand }
 ```
 
 ## thresholds
@@ -210,7 +210,7 @@ github: { budget_percent: 20 }
 
 ## repos and polling
 
-`repos` lists the repositories a local `serve` follows at start (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
+`polling.sync` (`on-demand`, the default, or `background`; the flag `--sync` wins) decides whether a local `serve` or `watch` polls GitHub on a timer. On demand, nothing is read in the background: GitHub is read when a view has no stored data, when the person presses refresh, or when they pick an auto-refresh interval in the UI (default off), and `fast_s`, `slow_s`, `reconcile_s`, `idle_max_s` apply only to `background`. A refresh of a repository within 5 seconds of its last sync is answered from the store. `GET /api/config` reports the mode as `sync` on a local server (absent on the team server, which keeps webhooks plus reconcile polling). `repos` lists the repositories a local `serve` follows at start (at most 200, `owner/name`), merged with `--repo`. `polling` sets `fast_s` (running runs) and `slow_s` (idle repositories), each 1 to 3600 with `fast_s` not above `slow_s`; the flags `--fast` and `--slow` win. `reconcile_s` (default 600) is the only poll of a repository whose webhook is healthy, and `idle_max_s` (default 300) is where the idle backoff of a polled repository stops; `hook_window_s` (default 900) is how long a repository stays webhook-fed after its last verified delivery before polling resumes; all three are 1 to 3600 and `reconcile_s` and `idle_max_s` are not below `fast_s`. See "Data path" in [CONTRACT.md](CONTRACT.md#data-path).
 
 ## Organization scope
 

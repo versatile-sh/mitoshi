@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/discover"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -58,6 +59,7 @@ type localFlags struct {
 	maxRepos    int
 	apiBudget   int
 	budgetPct   int
+	syncMode    string
 	set         map[string]bool
 }
 
@@ -84,6 +86,7 @@ func newLocalFlags(name string, openDefault bool, stderr io.Writer) (*flag.FlagS
 	fs.IntVar(&f.maxRepos, "max-repos", discover.DefaultMax, "most discovered repositories followed, most recently pushed first; --repo pins never count")
 	fs.IntVar(&f.apiBudget, "api-budget", fleet.DefaultAPIBudget, "GitHub REST requests per hour the discovered repositories may use; polling slows down to stay under it")
 	fs.IntVar(&f.budgetPct, "github-budget", 0, "share of the GitHub token's hourly request limit Mitoshi may spend, 1 to 100 (default 20, or github.budget_percent of the config file); the rest is left to you")
+	fs.StringVar(&f.syncMode, "sync", "", `when GitHub is read: "on-demand" reads only when you open a view, press refresh or pick an auto-refresh interval; "background" also polls on a timer (default on-demand, or polling.sync of the config file)`)
 	return fs, f
 }
 
@@ -125,6 +128,7 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	}
 	f.markSet(fs)
 	f.discover = false
+	defaultWatchSync(f)
 	if len(rest) != 1 {
 		say(stderr, "usage: mitoshi watch <run-url>")
 		return 2
@@ -136,6 +140,12 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	}
 	f.repos = stringList{repo}
 	return runLocal(ctx, f, fmt.Sprintf("#/run/%s/%d/%d", repo, id, attempt), stdout, stderr)
+}
+
+func defaultWatchSync(f *localFlags) {
+	if !f.set["sync"] {
+		f.syncMode = config.SyncBackground
+	}
 }
 
 func isLoopbackAddr(addr string) bool {
@@ -192,6 +202,14 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	if p := act.cfg.Polling; p.SlowS > 0 && !f.set["slow"] {
 		f.slow = time.Duration(p.SlowS) * time.Second
 	}
+	if f.syncMode != "" && f.syncMode != config.SyncOnDemand && f.syncMode != config.SyncBackground {
+		say(stderr, "mitoshi: --sync must be", config.SyncOnDemand, "or", config.SyncBackground)
+		return 2
+	}
+	if f.syncMode != "" {
+		act.cfg.Polling.Sync = f.syncMode
+	}
+	onDemand := act.cfg.Polling.SyncMode() == config.SyncOnDemand
 	f.repos = settingsapi.MergeRepos(f.repos, act.cfg.Repos)
 	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
 	orgs, err := fleet.LoadOrgTokens(stateDir, f.apiURL)
@@ -276,7 +294,8 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	if pr, ok := st.(model.CachePruner); ok {
 		go settingsapi.PruneCache(ctx, pr, log, settingsapi.CachePruneEvery, settingsapi.CacheBudget)
 	}
-	poller := live.New(intake.WithTuning(live.Options{Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, Budget: pacer(gov), OnCompleted: act.completed(eng), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+	remoteOnDemand := func(repo string) bool { return onDemand && !sources.IsLocalRepo(repo) }
+	poller := live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, Budget: pacer(gov), OnCompleted: act.completed(eng), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
 	if client != nil {
 		client.OnRead(poller.Read)
 	}
@@ -286,7 +305,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			e := engine.New(src, samples)
 			e.Store = st
 			_ = act.configure(e)
-			return live.New(intake.WithTuning(live.Options{Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), OnCompleted: act.completed(e), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
+			return live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), OnCompleted: act.completed(e), Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))
 		}
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
@@ -364,6 +383,11 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		Logger: log, LocalStore: lst, ExtraRepos: hub.Repos,
 		PRs: prs, Workflows: workflowsOf(remoteSrc), Follow: hub.Add, Settings: hooks, GitHub: ghStatus, Identity: identity,
 		HookClient: localHookClient(client),
+		Rediscover: func() {
+			if localDisc != nil {
+				localDisc.Kick()
+			}
+		},
 	}, opt)
 	fleet.Follow(ctx, min(f.slow, localDiscoverEvery), sources.LocalRepoLister(stateDir), hub.Add, log)
 	if discovering {
@@ -373,7 +397,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 			Finder: localFinder,
 			List:   fleet.ViewerList(client), Key: "local:" + localLogin, Pins: poller.Followed,
 			Add: hub.Add, Push: hub.NotePush, Remove: hub.Remove, Admit: srv.admitRepo, Revoke: srv.revokeRepo,
-			Log: log, Max: maxRepos,
+			Log: log, Max: maxRepos, OnDemand: onDemand,
 		}
 		localDisc = d
 		go d.Run(ctx)

@@ -352,6 +352,7 @@ export type AppConfig = {
   providers?: { id: string; kind: string; display_name: string; login_url: string }[]
   features?: Partial<Record<'prs' | 'logs' | 'diagnosis' | 'graph' | 'ai', boolean>>
   version?: string
+  sync?: 'on-demand' | 'background'
 }
 
 export type LiveEvent<T = unknown> = {

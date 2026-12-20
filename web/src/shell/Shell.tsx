@@ -33,7 +33,6 @@ import './workspace.css'
 export const Shell = ({ children }: { children: ReactNode }) => {
   const dispatch = useAppDispatch()
   const config = useConfig()
-  const { mode } = config
   const { ai } = sessionOf(config)
   const viewport = useViewport()
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed)
@@ -45,7 +44,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const nav = navModeOf(viewport, collapsed)
   const org = useActiveOrg()
 
-  useRefreshTimer(mode)
+  useRefreshTimer()
   useInputModality()
   useOverflowGuard()
   useScrollbarSize()
