@@ -38,7 +38,7 @@ export const WorkflowText = ({ file, highlighter, notes }: WorkflowTextProps) =>
   )
 }
 
-/** The workflow file the run executed, at the commit it ran on, with a link to it on the provider. */
+/** The workflow file the run executed, at the commit it ran on, with a link to it on GitHub. */
 export const RunWorkflow = ({ run }: { run: RunKey }) => {
   const { data, isLoading, isError, error, refetch } = useRunWorkflowQuery(run)
   const highlighter = useHighlighter()
@@ -57,8 +57,8 @@ export const RunWorkflow = ({ run }: { run: RunKey }) => {
           <>
             <CopyButton text={data.text} subject="workflow file" />
             {link ? (
-              <LinkButton href={link} icon="external" external label="Open the workflow file on the provider">
-                View on provider
+              <LinkButton href={link} icon="external" external label="Open the workflow file on GitHub">
+                Open on GitHub
               </LinkButton>
             ) : null}
           </>

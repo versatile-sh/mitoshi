@@ -81,8 +81,8 @@ export const WorkflowFileView = ({ run, workflow }: { run: RunSummary; workflow:
         <span className="wf-file-actions">
           <CopyButton text={data.text} subject="workflow file" />
           {link ? (
-            <LinkButton href={link} icon="external" external label="Open the workflow file on the provider">
-              View on provider
+            <LinkButton href={link} icon="external" external label="Open the workflow file on GitHub">
+              Open on GitHub
             </LinkButton>
           ) : null}
         </span>

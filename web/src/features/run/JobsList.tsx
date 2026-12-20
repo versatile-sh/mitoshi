@@ -220,7 +220,7 @@ export const JobsList = ({ id, view, drift, selected, onSelect, compact = false 
     >
       {all.length === 0 ? (
         view.run.status === 'completed' ? (
-          <Empty title="No jobs reported">Open the workflow on the provider to check its history.</Empty>
+          <Empty title="No jobs reported">Open the workflow on GitHub to check its history.</Empty>
         ) : (
           <Empty title="Waiting for jobs">Jobs appear when the provider reports them.</Empty>
         )
