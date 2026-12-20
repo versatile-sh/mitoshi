@@ -40,7 +40,7 @@ func TestPRFilesAndContextEndpoints(t *testing.T) {
 	t.Parallel()
 	prs := &contextPRs{
 		files:   model.PRFiles{HeadSHA: "a", Files: []model.PRFile{{Filename: "main.go", Status: "modified", Additions: 2, Patch: "@@ -1 +1,2 @@"}}},
-		context: model.PRContext{Available: true, ReviewDecision: "APPROVED", Closing: []model.PRIssueRef{{Number: 12, Title: "Bug", State: "OPEN", URL: "https://github.com/o/r/issues/12"}}, Reviews: []model.PRReview{{Author: "amy", State: "APPROVED"}}},
+		context: model.PRContext{Available: true, ReviewDecision: "APPROVED", Body: "Fixes the shard plan.", Labels: []model.PRLabel{{Name: "perf", Color: "a2eeef"}}, Commits: 2, Closing: []model.PRIssueRef{{Number: 12, Title: "Bug", State: "OPEN", URL: "https://github.com/o/r/issues/12"}}, Reviews: []model.PRReview{{Author: "amy", State: "APPROVED"}}},
 	}
 	s := prServer(t, newFakeHub(), prs, Options{}, nil)
 	h := s.Handler()
@@ -51,7 +51,7 @@ func TestPRFilesAndContextEndpoints(t *testing.T) {
 	}
 	var c model.PRContext
 	rec = do(h, http.MethodGet, "/api/pr/context?repo=o/r&number=3", nil)
-	if err := json.Unmarshal(rec.Body.Bytes(), &c); err != nil || rec.Code != 200 || c.ReviewDecision != "APPROVED" || len(c.Closing) != 1 || c.Closing[0].Number != 12 {
+	if err := json.Unmarshal(rec.Body.Bytes(), &c); err != nil || rec.Code != 200 || c.ReviewDecision != "APPROVED" || len(c.Closing) != 1 || c.Closing[0].Number != 12 || c.Body != "Fixes the shard plan." || len(c.Labels) != 1 || c.Commits != 2 {
 		t.Fatalf("context: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := do(h, http.MethodGet, "/api/pr/files?repo=o/r&number=3&head="+strings.Repeat("c", 40), nil); rec.Code != 200 || prs.heads[len(prs.heads)-1] != strings.Repeat("c", 40) {
