@@ -2,6 +2,24 @@ import type { Allow } from './layoutRules.ts'
 
 export const allowlist: Allow[] = [
   {
+    file: 'src/ui/kit.css',
+    rule: 'min-height-zero',
+    selector: ".cell[data-panel-size='fill']",
+    reason: 'A fill panel takes the height left on the screen and hugs a short list (max-content); its body scrolls the rest.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'min-height-zero',
+    selector: ".cell[data-panel-size='fill'] > .cell-body",
+    reason: 'The body is the one scroller of a fill panel, so it shrinks to the space the panel was given.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'viewport-unit',
+    selector: ".cell[data-panel-size='fill'] > .cell-body",
+    reason: 'A fill panel never grows past the screen: its body is capped there and scrolls inside.',
+  },
+  {
     file: 'src/features/run/run.css',
     rule: 'viewport-unit',
     selector: '.page.run-page',

@@ -184,7 +184,7 @@ export const FleetRunsPage = () => {
       <div className="page-body fill-grid">
         <Cell
           id="fleet-runs"
-          size="l"
+          size="fill"
           title="Workflow runs"
           info="Recent runs of every followed repository in the selected time range. A repository that fails to load is named above the list and does not hide the others."
           meta={`${names.length} ${names.length === 1 ? 'repository' : 'repositories'}`}

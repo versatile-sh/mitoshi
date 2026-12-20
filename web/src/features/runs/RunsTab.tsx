@@ -39,7 +39,7 @@ export const RunsTab = ({ repo }: { repo: string }) => {
       id="runs"
       body="list"
       stale={isError && data !== undefined}
-      size="l"
+      size="fill"
       title="Workflow runs"
       info="Every run of this repository in the selected time range, newest first."
       data={runs}

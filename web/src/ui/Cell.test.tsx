@@ -26,7 +26,7 @@ describe('Cell size', () => {
   })
 
   it('writes each size and keeps the body inside the section', () => {
-    for (const size of ['s', 'm', 'l'] as const) {
+    for (const size of ['s', 'm', 'l', 'fill'] as const) {
       const out = html(
         <Cell title="Runs" size={size}>
           rows
@@ -105,6 +105,13 @@ describe('panel sizes in the stylesheets', () => {
     expect(ruleOf(".cell[data-panel-size='flow'] > .cell-body")).toContain('max-block-size: none')
     expect(ruleOf('.cell:fullscreen > .cell-body')).toContain('max-block-size: none')
     expect(kit.match(/max-block-size: none/g)).toHaveLength(2)
+  })
+
+  it('stretches a fill panel to the screen, hugs a short list and caps the body at the screen', () => {
+    const cell = ruleOf(".cell[data-panel-size='fill']")
+    expect(cell).toContain('flex: 1 1 0')
+    expect(cell).toContain('max-block-size: max-content')
+    expect(ruleOf(".cell[data-panel-size='fill'] > .cell-body")).toContain('max-block-size: calc(100dvh')
   })
 
   it('keeps the head outside the scroller, so it stays in view', () => {

@@ -357,6 +357,16 @@
   max-block-size: none;
   overflow-y: visible;
 }
+.cell[data-panel-size='fill'] {
+  flex: 1 1 0;
+  min-block-size: 0;
+  max-block-size: max-content;
+}
+.cell[data-panel-size='fill'] > .cell-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  max-block-size: calc(100dvh - var(--control-height) * 3);
+}
 .cell-body-tile {
   min-block-size: var(--panel-tile);
 }

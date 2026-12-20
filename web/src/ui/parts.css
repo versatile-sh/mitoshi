@@ -209,6 +209,16 @@
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+.page:has(> .cell[data-panel-size='fill'], > .page-body > .cell[data-panel-size='fill']),
+.page-body:has(> .cell[data-panel-size='fill']) {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  flex-grow: 1;
+}
+.page:has(> .page-body > .cell[data-panel-size='fill']) > .page-body {
+  flex-grow: 1;
+}
 .page-narrow {
   max-inline-size: var(--page-narrow);
 }

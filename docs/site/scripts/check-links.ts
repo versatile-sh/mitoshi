@@ -12,7 +12,7 @@ for (const file of new Glob('**/*.html').scanSync(root)) {
   const html = readFileSync(join(root, file), 'utf8');
   const route = `/${file}`.replace(/\/index\.html$/, '') || '/';
   pages.set(route, new Set(Array.from(html.matchAll(/\sid="([^"]+)"/g), (m) => m[1]!)));
-  for (const [, raw] of html.matchAll(/\s(?:href|src)="((?:\/(?!\/)|#)[^"]*)"/g)) {
+  for (const [, raw] of html.replaceAll(/<use\s[^>]*>/g, '').matchAll(/\s(?:href|src)="((?:\/(?!\/)|#)[^"]*)"/g)) {
     const url = new URL(raw!, `https://site.local${route}`);
     const path = decodeURIComponent(url.pathname).replace(/\/$/, '') || '/';
     links.push({ from: file, path, fragment: decodeURIComponent(url.hash.slice(1)) });
