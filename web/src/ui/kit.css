@@ -273,6 +273,10 @@
     transform: translateX(calc(var(--space-1) * -1));
   }
 }
+.cell,
+.stat {
+  box-shadow: var(--shadow-key);
+}
 .cell {
   --panel-max: var(--panel-max-l);
   position: relative;
@@ -292,7 +296,7 @@
   padding: var(--space-2) var(--pad-card);
   border-block-end: 1px solid var(--line);
   border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: var(--sunken);
+  background: color-mix(in srgb, var(--raised) 60%, var(--sunken));
 }
 .cell-title {
   min-inline-size: 0;
@@ -695,6 +699,24 @@
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
+.spark-base {
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.spark-bar {
+  fill: var(--accent);
+  opacity: 0.85;
+}
+.spark.tone-ok .spark-bar {
+  fill: var(--success);
+}
+.spark.tone-warn .spark-bar {
+  fill: var(--warn);
+}
+.spark.tone-danger .spark-bar {
+  fill: var(--failure);
+}
 .spark.tone-ok .spark-line {
   stroke: var(--success);
 }
@@ -759,7 +781,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 var(--space-2);
+  gap: 0 var(--space-1);
+  font-variant-numeric: tabular-nums;
   font-family: var(--font-display);
   font-size: var(--text-display);
   font-weight: 600;
@@ -783,6 +806,10 @@
   font-weight: 500;
 }
 .stat-delta {
+  margin-inline-start: var(--space-1);
+  padding: var(--space-0) var(--space-1);
+  border-radius: var(--radius-key);
+  background: color-mix(in srgb, currentColor 10%, transparent);
   display: inline-flex;
   align-items: center;
   gap: var(--space-0);
@@ -803,11 +830,9 @@
   color: var(--muted);
 }
 .stat-sub {
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--muted);
   font-size: var(--text-meta);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .stat-off {
   color: var(--muted);
@@ -826,6 +851,9 @@
   block-size: 100%;
   border-radius: var(--radius-bar);
   background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(var(--fill));
+  transition: transform var(--duration-settle) var(--ease-settle);
 }
 .stat-gauge.tone-ok > span {
   background: var(--success);

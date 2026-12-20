@@ -13,6 +13,7 @@
   }
 }
 .cost-slot {
+  container: costs / inline-size;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
@@ -53,4 +54,60 @@
 .cost-grid .dt .col-num {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.dt.cost-breakdown {
+  --dt-pad: var(--space-2);
+  table-layout: fixed;
+  inline-size: 100%;
+}
+.cost-breakdown th:first-child {
+  inline-size: 34%;
+}
+.cost-breakdown th:nth-child(2) {
+  inline-size: 10%;
+}
+.cost-breakdown th:nth-child(3) {
+  inline-size: 16%;
+}
+.cost-breakdown th:nth-child(4) {
+  inline-size: 20%;
+}
+.cost-breakdown .cost-name {
+  min-inline-size: auto;
+}
+.cost-breakdown .cost-line {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+.cost-breakdown .cost-line .cost-sub {
+  flex: 0 1 auto;
+}
+.cost-detail {
+  display: block;
+}
+.cost-detail + .cost-detail {
+  margin-block-start: var(--space-1);
+  font-size: var(--text-meta);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.cost-breakdown td:last-child .meter {
+  margin-block-start: var(--space-2);
+}
+
+.cost-slot > .dt-wrap:has(.cost-breakdown) {
+  margin-block: 0;
+}
+@container costs (max-width: 28rem) {
+  .dt.cost-breakdown :is(th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-inline: var(--space-1);
+    font-size: var(--text-meta);
+  }
+  .cost-breakdown th:first-child {
+    inline-size: 30%;
+  }
 }

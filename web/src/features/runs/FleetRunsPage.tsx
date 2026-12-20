@@ -85,7 +85,6 @@ export const Rows = ({ slices, status, search }: RowsProps) => {
   const rows = filterRuns(scoped, status, search)
   const failed = slices.filter((s) => s.failed !== null)
   const waiting = slices.some((s) => s.pending)
-
   return (
     <>
       {!waiting && failed.length > 0 && failed.length < slices.length ? (
@@ -140,7 +139,8 @@ export const FleetRunsPage = () => {
   const all = useRepoList()
   const [watching, setWatching] = useState(true)
   const sync = useSyncQuery({ org }, { skip: mode === 'demo', ...(watching ? poll(PENDING_POLL_MS) : {}) })
-  const anySyncing = sync.data === undefined ? sync.isLoading : sync.data.some((r) => r.syncing || r.stale !== undefined)
+  const anySyncing =
+    sync.data === undefined ? sync.isLoading : sync.data.some((r) => r.syncing || r.stale !== undefined)
   if (anySyncing !== watching) setWatching(anySyncing)
   const dispatch = useAppDispatch()
   const { status, search } = useAppSelector((s) => selectRunFilter(s, FLEET_KEY))
@@ -180,16 +180,11 @@ export const FleetRunsPage = () => {
   }
 
   return (
-    <Page
-      title="Runs"
-      subtitle="Recent workflow runs across the repositories this server follows, running first, then newest."
-      width="wide"
-    >
-      <div className="page-body">
+    <Page title="Runs" subtitle="Active runs first, then the most recent across repositories." width="wide">
+      <div className="page-body fill-grid">
         <Cell
           id="fleet-runs"
-          size="flow"
-          reason="The list is the content of its page, which scrolls."
+          size="l"
           title="Workflow runs"
           info="Recent runs of every followed repository in the selected time range. A repository that fails to load is named above the list and does not hide the others."
           meta={`${names.length} ${names.length === 1 ? 'repository' : 'repositories'}`}
@@ -198,7 +193,7 @@ export const FleetRunsPage = () => {
             <Toolbar>
               <SearchField
                 label="Search runs"
-                placeholder="Title, repository, branch, workflow, actor"
+                placeholder="Search runs or repositories"
                 value={search}
                 onChange={(v) => dispatch(setRunFilter({ repo: FLEET_KEY, search: v }))}
               />

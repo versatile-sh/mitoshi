@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Icon } from '../../ui'
 import { YamlSnippet } from './YamlSnippet'
 
+/** Content and configuration of an alert rule. */
 export type ItemProps = {
   id: string
   title: string
@@ -16,10 +17,12 @@ export const Item = ({ id, title, summary, state, facts, yaml }: ItemProps) => (
   <li className="al-item">
     <div className="al-item-head">
       <span className="mono al-id">{id}</span>
-      <span className="al-title" title={title}>
-        {title}
-      </span>
-      <span className="al-state">{state}</span>
+      <div className="al-name-state">
+        <span className="al-title" title={title}>
+          {title}
+        </span>
+        <span className="al-state">{state}</span>
+      </div>
     </div>
     <p className="al-summary">{summary}</p>
     {facts ? <p className="al-facts">{facts}</p> : null}
@@ -27,6 +30,7 @@ export const Item = ({ id, title, summary, state, facts, yaml }: ItemProps) => (
   </li>
 )
 
+/** A named group of alert rules. */
 export const Section = ({
   title,
   count,
@@ -47,13 +51,13 @@ export const Section = ({
   </section>
 )
 
+/** Configuration file and restart guidance for read-only alert rules. */
 export const ConfigHint = ({ file }: { file: string }) => (
   <p className="al-note">
     <Icon name="info" size={14} />
     <span>
-      Read only. These are set in <code>{file || 'mitoshi.yaml'}</code>
-      {file ? '' : ' (no file is loaded, so the built-in defaults apply)'}; edit it and restart{' '}
-      <code>mitoshi serve</code>. Each item has the snippet to copy.
+      Edit <code>{file || 'mitoshi.yaml'}</code> and restart <code>mitoshi serve</code> to apply changes.
+      {file ? '' : ' Built-in defaults are in use.'}
     </span>
   </p>
 )

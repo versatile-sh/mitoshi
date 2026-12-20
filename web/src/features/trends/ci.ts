@@ -105,6 +105,15 @@ export const timeToGreen = (runs: RunSummary[]): TimeToGreen => {
   }
 }
 
+/** Plain-words reading of a time-to-green result: what the median covers, or why there is none yet. */
+export const greenReading = (g: TimeToGreen): string => {
+  const still = g.open > 0 ? ` · ${g.open} still red` : ''
+  if (g.enough) return `Median of ${g.closed} recoveries${still}`
+  if (g.closed === 0 && g.open === 0) return 'The branch was never red in this range'
+  if (g.closed === 0) return `No recovery yet · ${g.open} still red`
+  return `Only ${g.closed} recovery so far · a median needs ${MIN_EPISODES}${still}`
+}
+
 export type FlakyWorkflow = { workflow: string; flaky: number; finished: number; ratePct: number }
 
 export type Flaky = {

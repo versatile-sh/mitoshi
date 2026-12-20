@@ -31,7 +31,7 @@ export type RepoSummaryProps = { card: RepoCardData; layout: 'card' | 'row' | 'c
 const failedOf = (card: RepoCardData): number =>
   card.sparkline.filter((p) => isFailedConclusion(p.conclusion)).length
 
-const SparkBars = ({ card, label }: { card: RepoCardData; label: string }) => (
+export const SparkBars = ({ card, label }: { card: RepoCardData; label: string }) => (
   <Sparkline
     label={label}
     points={card.sparkline.map((p) => ({
@@ -115,7 +115,7 @@ const activity = (card: RepoCardData): string => {
     card.running > 0 ? `${card.running} running` : '',
     card.queued > 0 ? `${card.queued} queued` : '',
   ].filter(Boolean)
-  return parts.length > 0 ? parts.join(' · ') : 'idle'
+  return parts.length > 0 ? parts.join(' · ') : card.runs === undefined ? 'Idle' : String(card.runs)
 }
 
 const Card = ({ card }: { card: RepoCardData }) => {
@@ -233,7 +233,7 @@ const Row = ({ card }: { card: RepoCardData }) => (
     <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
       {pct(card.success_rate_7d)}
     </Td>
-    <Td label="p50" className="col-num col-figure mono">
+    <Td label="Median duration · 7d" className="col-num col-figure mono">
       <Delta pct={card.p50_trend_pct} />
       <span>{duration(card.p50_duration_s)}</span>
     </Td>

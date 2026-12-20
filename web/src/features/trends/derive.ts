@@ -46,7 +46,7 @@ export { percentile }
 
 const ascending = (xs: number[]): number[] => xs.toSorted((a, b) => a - b)
 
-const isFinished = (r: RunSummary): boolean =>
+export const isFinished = (r: RunSummary): boolean =>
   r.status === 'completed' && r.conclusion !== 'cancelled' && r.conclusion !== 'skipped'
 
 const sumOrNull = (xs: number[]): number | null => (xs.length === 0 ? null : sum(xs))

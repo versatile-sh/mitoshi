@@ -1,7 +1,17 @@
 import { useMemo } from 'react'
 import { plural } from '../../lib/format'
 import { href } from '../../app/route'
-import { Badge, Cell, Donut, DonutSkeleton, ErrorState, Skeleton, useFirstLoad, RouteLink } from '../../ui'
+import {
+  Badge,
+  Cell,
+  Donut,
+  DonutSkeleton,
+  ErrorState,
+  Meter,
+  Skeleton,
+  useFirstLoad,
+  RouteLink,
+} from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { kindLabel } from '../diagnosis/derive'
 import { useFleetRuns } from '../fleet/api'
@@ -15,7 +25,7 @@ import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 const LIMIT = 20
 
 /** Failed runs of the open repository and the causes found in their logs. */
-export const FailuresTab = () => {
+export function FailuresTab() {
   const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
   const first = useFirstLoad(isLoading, data !== undefined)
   const diagnosis = useFailureDiagnosis()
@@ -25,8 +35,11 @@ export const FailuresTab = () => {
   const firstDiagnosis = useFirstLoad(diagnosis.isLoading, causes.length > 0 || diagnosis.runs > 0)
   const failedTotal = useMemo(() => recentFailures(runs, runs.length).length, [runs])
 
+  const completed = runs.filter((run) => run.status === 'completed').length
+  const failureRate = completed > 0 ? (100 * failedTotal) / completed : 0
+
   return (
-    <div className="failures-body">
+    <div className="failures-body fill-grid">
       <Cell
         id="failures-recent"
         body="list"
@@ -34,7 +47,7 @@ export const FailuresTab = () => {
         scroll
         title="Recent failures"
         info="Runs that failed or timed out, newest first, for the repositories, workflows and time range selected above."
-        meta={first ? undefined : `${failures.length} of ${failedTotal}`}
+        meta={first ? undefined : `${plural(failedTotal, 'failure')} · ${plural(completed, 'completed run')}`}
         metaReserve="00 of 00"
         data={failures.map((r) => ({
           repo: r.repo,
@@ -52,12 +65,29 @@ export const FailuresTab = () => {
           <Skeleton lines={LIMIT} />
         ) : failures.length === 0 ? (
           <GuidedEmpty
-            title="No failures"
-            why="Failed and timed out runs appear here as they happen."
+            title={completed > 0 ? 'No failed runs in this range' : 'No completed runs in this range'}
+            why={
+              completed > 0
+                ? `${plural(completed, 'completed run')} checked for failures and timeouts.`
+                : 'Failures appear after runs finish. Open the overview to check current activity.'
+            }
             action={routeAction({ name: 'overview' }, 'Open the overview')}
           />
         ) : (
-          <RunLines runs={failures} label="Recent failures" status={false} />
+          <>
+            <div className="failures-summary">
+              <Badge tone="danger">{failureRate.toFixed(0)}% failed</Badge>
+              <span className="muted">
+                {failedTotal} of {plural(completed, 'completed run')} in the selected range
+              </span>
+              <Meter
+                value={failureRate}
+                tone="danger"
+                label="Share of completed runs that failed or timed out"
+              />
+            </div>
+            <RunLines runs={failures} label="Recent failures" status={false} />
+          </>
         )}
       </Cell>
       <Cell
@@ -100,30 +130,30 @@ export const FailuresTab = () => {
           />
         ) : (
           <>
-          <Donut data={shares} label="Failure causes by kind" unit="failures" />
-          <ul className="failures-list fill-grid" aria-label="Failure causes">
-            {causes.map((c) => (
-              <li key={`${c.kind}#${c.title}`} className="failures-cause">
-                <span className="failures-cause-head">
-                  <Badge tone={c.flaky ? 'warn' : 'danger'}>{c.flaky ? 'flaky' : kindLabel[c.kind]}</Badge>
-                  <ClipText className="failures-name">{c.title}</ClipText>
-                  <span className="mono muted">{plural(c.runs.length, 'run')}</span>
-                </span>
-                {c.hint ? <ClipText className="failures-hint muted">{c.hint}</ClipText> : null}
-                <span className="failures-runs">
-                  {c.runs.slice(0, 4).map((r) => (
-                    <RouteLink
-                      key={r.id}
-                      className="mono"
-                      to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
-                    >
-                      #{r.id}
-                    </RouteLink>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
+            <Donut data={shares} label="Failure causes by kind" unit="failures" />
+            <ul className="failures-list fill-grid" aria-label="Failure causes">
+              {causes.map((c) => (
+                <li key={`${c.kind}#${c.title}`} className="failures-cause">
+                  <span className="failures-cause-head">
+                    <Badge tone={c.flaky ? 'warn' : 'danger'}>{c.flaky ? 'flaky' : kindLabel[c.kind]}</Badge>
+                    <ClipText className="failures-name">{c.title}</ClipText>
+                    <span className="mono muted">{plural(c.runs.length, 'run')}</span>
+                  </span>
+                  {c.hint ? <ClipText className="failures-hint muted">{c.hint}</ClipText> : null}
+                  <span className="failures-runs">
+                    {c.runs.slice(0, 4).map((r) => (
+                      <RouteLink
+                        key={r.id}
+                        className="mono"
+                        to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
+                      >
+                        #{r.id}
+                      </RouteLink>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </Cell>

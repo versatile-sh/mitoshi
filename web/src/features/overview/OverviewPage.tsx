@@ -7,7 +7,14 @@ import { OrgScopePrompt } from './OrgScopePrompt'
 import { SetupGuide } from '../onboarding/SetupGuide'
 import { usePanelsQuery } from './api'
 import { RecentFailures, SlowestWorkflows } from './Attention'
-import { FleetFailureRate, FleetFailureSources, FleetOutcomes, HealthByRepo } from './FleetPanels'
+import {
+  FleetDistribution,
+  FleetTiming,
+  FleetFailureRate,
+  FleetFailureSources,
+  FleetOutcomes,
+  HealthByRepo,
+} from './FleetPanels'
 import { defaultPanels } from './panelConfig'
 import { panelRegistry } from './panels'
 import { Tiles } from './Tiles'
@@ -53,8 +60,8 @@ export const OverviewPage = () => {
   const custom = panels !== undefined && panels !== defaultPanels
   return (
     <Page
-      title="Fleet"
-      subtitle={`Every followed repository together, ${timeLabel(time).toLowerCase()}. Open a repository for its runs, pull requests and trends.`}
+      title="Fleet overview"
+      subtitle={`Up to 50 recent runs per repository · ${timeLabel(time).toLowerCase()}`}
       className="fit"
       actions={
         custom ? (
@@ -79,10 +86,12 @@ export const OverviewPage = () => {
         </div>
         {view === 'fleet' || !custom ? (
           <div className="home-grid">
-            <HealthByRepo />
+            <FleetTiming />
             <FleetFailureRate />
-            <SlowestWorkflows />
+            <HealthByRepo />
             <RecentFailures />
+            <SlowestWorkflows />
+            <FleetDistribution />
             <FleetOutcomes />
             <FleetFailureSources />
           </div>

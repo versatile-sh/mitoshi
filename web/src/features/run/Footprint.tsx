@@ -134,10 +134,23 @@ export const Footprint = ({
       </svg>
       <figcaption className="fp-legend">
         {h ? (
-          <span className="fp-readout mono">
-            {clock(h.s.t)} · {hoverStep ? hoverStep.name : ''} · cpu {pct(h.cpu)} · mem {bytes(h.s.mem_used)}{' '}
-            ({pct(h.mem)}) · iowait {pct(h.io, 1)}
-            {h.s.top?.[0] ? ` · top ${h.s.top[0].name}` : ''}
+          <span className="fp-readout">
+            <span className="fp-readout-head">
+              <span className="mono">{clock(h.s.t)}</span>
+              {hoverStep ? <span className="fp-readout-step">{hoverStep.name}</span> : null}
+            </span>
+            <span className="fp-readout-values mono">
+              <span>
+                <i className="swatch swatch-cpu" /> CPU {pct(h.cpu)}
+              </span>
+              <span>
+                <i className="swatch swatch-mem" /> mem {bytes(h.s.mem_used)} ({pct(h.mem)})
+              </span>
+              <span>
+                <i className="swatch swatch-io" /> I/O wait {pct(h.io, 1)}
+              </span>
+              {h.s.top?.[0] ? <span className="fp-readout-top">top {h.s.top[0].name}</span> : null}
+            </span>
           </span>
         ) : (
           <>

@@ -34,3 +34,19 @@ export const outcomeShares = (runs: readonly RunSummary[]): Outcome[] => {
   for (const r of runs) counts.set(outcomeOf(r), (counts.get(outcomeOf(r)) ?? 0) + 1)
   return ORDER.map((key) => Object.assign({ key, value: counts.get(key) ?? 0 }, LOOK[key]))
 }
+
+/** The meter tone of a run's job progress: accent while running, then green, red or amber by how it ended. */
+export const progressTone = (r: RunSummary): 'accent' | 'ok' | 'danger' | 'warn' | 'neutral' => {
+  switch (outcomeOf(r)) {
+    case 'running':
+      return 'accent'
+    case 'passed':
+      return 'ok'
+    case 'failed':
+      return 'danger'
+    case 'cancelled':
+      return 'warn'
+    default:
+      return 'neutral'
+  }
+}

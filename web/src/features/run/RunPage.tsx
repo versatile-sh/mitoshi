@@ -4,10 +4,22 @@ import { useLiveRun } from '../../api/live'
 import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
 import { href, replaceHash } from '../../app/route'
-import { duration } from '../../lib/format'
+import { duration, plural } from '../../lib/format'
 import { isFailedConclusion } from '../../model/conclusion'
 import { useNow } from '../../lib/now'
-import { capped, Cell, isModalOpen, LinkButton, Note, Skeleton, Tabs, tabIds, type TabItem } from '../../ui'
+import {
+  Badge,
+  capped,
+  Cell,
+  isModalOpen,
+  LinkButton,
+  Note,
+  RouteLink,
+  Skeleton,
+  Tabs,
+  tabIds,
+  type TabItem,
+} from '../../ui'
 import { DiagnosisCell } from '../diagnosis/DiagnosisCell'
 import { useDiagnosisQuery } from '../diagnosis/api'
 import { JobLogs } from '../joblog/JobLogs'
@@ -41,6 +53,18 @@ import { GuidedEmpty, routeAction } from '../onboarding/empty'
 const go = (next: RunRoute): void => navigate(href(next))
 
 const BASE = 'run'
+
+const loadingContext: Record<RunTab, string> = {
+  summary: 'Fetching run timing, job outcomes and analysis.',
+  graph: 'Fetching jobs and steps for the elapsed-time graph.',
+  jobs: 'Fetching the job list, step timings and log selection.',
+  insights: 'Fetching analysis results and finding severity.',
+  failures: 'Checking failed jobs and delivery problems.',
+  shards: 'Fetching shard timings and balance analysis.',
+  compare: 'Fetching both attempts to compare.',
+}
+
+/** Run details with attempt-specific jobs, analysis and diagnostics. */
 export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const key = { repo: route.repo, id: route.id, attempt: route.attempt }
   const { currentData: view, isLoading, isError } = useRunQuery(key, { refetchOnMountOrArgChange: true })
@@ -71,8 +95,12 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
               />
             </Cell>
           ) : (
-            <Cell title="Run">
-              <Skeleton lines={6} />
+            <Cell
+              title={`Loading ${runTabLabel[resolveTab(route, true)].toLowerCase()}`}
+              meta={`${route.repo} · run #${route.id} · ${route.attempt > 0 ? `attempt ${route.attempt}` : 'latest attempt'}`}
+            >
+              <p className="run-loading-context">{loadingContext[resolveTab(route, true)]}</p>
+              <Skeleton lines={route.tab === 'graph' || route.tab === 'jobs' ? 5 : 3} />
             </Cell>
           )}
         </main>
@@ -84,8 +112,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const sets = view.shards ?? []
   const unbalanced = worstFirst(sets).filter((s) => !s.balanced).length
   const findings = view.analysis.findings ?? []
-  const failures = diagnosis.data?.failures ?? []
-  const delivery = diagnosis.data?.delivery ?? []
+  const failures = diagnosis.currentData?.failures ?? []
+  const delivery = diagnosis.currentData?.delivery ?? []
   const failedRun = isFailedConclusion(view.run.conclusion) || all.some(isFailed)
   const tab = resolveTab(route, sets.length > 0)
   const job = pickJob(view, route.job)
@@ -181,12 +209,28 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         )
       case 'failures': {
         const clean =
-          diagnosis.data !== undefined && !failedRun && failures.length === 0 && delivery.length === 0
+          diagnosis.currentData !== undefined && !failedRun && failures.length === 0 && delivery.length === 0
         return (
           <div className={`pane pane-failures${logJob ? '' : ' is-single'}`}>
             <div>
               {clean ? (
-                <Note icon="check">No failures and no delivery problems in this run.</Note>
+                <Cell id="run-healthy" title="No failures detected" size="s" span="full">
+                  <div className="run-healthy">
+                    {view.run.status !== 'completed' || !all.length ? (
+                      <Badge tone="neutral">{all.length ? 'In progress' : 'No jobs reported'}</Badge>
+                    ) : (
+                      <Badge tone="ok">Checks clear</Badge>
+                    )}
+                    <p>{plural(all.length, 'job')} reported. No delivery problems detected.</p>
+                    {view.run.status !== 'completed' ? (
+                      <p className="muted">This run is still active. Diagnosis updates as jobs finish.</p>
+                    ) : null}
+                    <div className="run-healthy-actions">
+                      <RouteLink to={href(withTab(route, 'jobs'))}>Inspect jobs</RouteLink>
+                      <RouteLink to={href(withTab(route, 'insights'))}>Review insights</RouteLink>
+                    </div>
+                  </div>
+                </Cell>
               ) : (
                 <DiagnosisCell view={view} mode={mode} />
               )}

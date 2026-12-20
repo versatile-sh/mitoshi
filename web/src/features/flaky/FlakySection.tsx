@@ -13,6 +13,7 @@ import {
   Drawer,
   Empty,
   ErrorState,
+  Meter,
   RepoName,
   RouteLink,
   Skeleton,
@@ -316,8 +317,8 @@ const Ranking = ({
   )
 }
 
-/** The tests that failed and passed on the same commit, flakiest first, for one repository or the active organization; an admin quarantines a test from it. */
-export const FlakySection = ({ repo = '' }: { repo?: string }) => {
+/** Shows scan coverage and flaky tests for the selected repositories. */
+export function FlakySection({ repo = '' }: { repo?: string }) {
   const { data, isLoading, isError, error, refetch } = useFlaky(repo)
   const now = useNow(RELATIVE_TICK_MS)
   const canQuarantine = useCanQuarantine()
@@ -337,6 +338,36 @@ export const FlakySection = ({ repo = '' }: { repo?: string }) => {
       </Cell>
     )
   const meta = coverageNote(data.coverage)
+  if ((data.coverage.pending ?? 0) > 0 && data.tests.length === 0 && data.quarantined.length === 0)
+    return (
+      <Cell id="flaky-scanning" size="s" title="Scanning test reports" meta={meta} data={[]}>
+        <div className="fk-scan" role="status">
+          <Badge tone="neutral">Scan in progress</Badge>
+          <Meter
+            value={
+              data.coverage.runs_considered > 0
+                ? (100 * data.coverage.runs_scanned) / data.coverage.runs_considered
+                : 0
+            }
+            label="Runs scanned for JUnit reports"
+            indeterminate={data.coverage.runs_considered === 0}
+          />
+          <p className="muted">
+            Results appear as reports arrive. {plural(data.coverage.pending ?? 0, 'run')} still loading.
+          </p>
+        </div>
+      </Cell>
+    )
+  if (data.coverage.runs_failed > 0 && data.coverage.runs_with_reports === 0 && data.quarantined.length === 0)
+    return (
+      <Cell id="flaky-unavailable" size="s" title="Report coverage incomplete" meta={meta} data={[]}>
+        <GuidedEmpty
+          title="Some runs could not be read"
+          why="No readable JUnit report is available yet. Retry the scan before changing your artifact setup."
+          action={{ kind: 'button', label: 'Retry scan', onClick: refetch }}
+        />
+      </Cell>
+    )
   if (data.coverage.runs_with_reports === 0 && data.quarantined.length === 0)
     return (
       <Cell id="flaky" size="s" title="Flaky tests" meta={meta} data={[]}>
@@ -360,9 +391,7 @@ export const FlakySection = ({ repo = '' }: { repo?: string }) => {
         title="Flaky tests"
         info="Tests that failed and passed on the same commit, in different runs or on a retry. The flip rate is the share of the commits they ran on that did both."
         size={{
-          size: 'flow',
-          reason:
-            'The ranking is the content of the page, so the page scrolls and the sticky head sticks to it.',
+          size: 'l',
         }}
         rows={data.tests}
         none="No flaky test found in the scanned runs."

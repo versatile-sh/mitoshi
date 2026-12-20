@@ -1,5 +1,5 @@
 import { approx, plural } from '../../lib/format'
-import { Cell } from '../../ui'
+import { Badge, Cell, Meter } from '../../ui'
 import { InsightItem } from './InsightItem'
 import type { FindingsCoverage, Insight } from './types'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
@@ -22,8 +22,8 @@ const rows = (list: Insight[]): unknown[] =>
     worst_run: i.worst.run_id,
   }))
 
-/** Insights of the analysed runs ranked by what they cost, each with its evidence, its reason and a fix. */
-export const InsightsList = ({ list, coverage }: { list: Insight[]; coverage: FindingsCoverage }) => {
+/** Ranks findings by impact and distinguishes pending analysis from completed coverage. */
+export function InsightsList({ list, coverage }: { list: Insight[]; coverage: FindingsCoverage }) {
   const top = list.find((i) => i.impactS > 0)
   return (
     <Cell
@@ -35,10 +35,24 @@ export const InsightsList = ({ list, coverage }: { list: Insight[]; coverage: Fi
       meta={plural(list.length, 'insight', 'insights')}
       data={rows(list)}
     >
-      {list.length === 0 ? (
+      {list.length === 0 && coverage.pending > 0 ? (
+        <div className="ins-scan" role="status">
+          <Badge tone="neutral">Analysis in progress</Badge>
+          <Meter
+            value={
+              coverage.runs_considered > 0 ? (100 * coverage.runs_analysed) / coverage.runs_considered : 0
+            }
+            label="Run analysis progress"
+            indeterminate={coverage.runs_considered === 0}
+          />
+          <p className="muted">
+            {plural(coverage.runs_analysed, 'run')} analysed; {plural(coverage.pending, 'run')} still loading.
+          </p>
+        </div>
+      ) : list.length === 0 ? (
         <GuidedEmpty
-          title="Nothing to fix"
-          why="The detectors found nothing in the latest runs."
+          title={coverage.runs_analysed > 0 ? 'No findings in analysed runs' : 'No analysis available'}
+          why={`${plural(coverage.runs_analysed, 'run')} analysed out of ${coverage.runs_considered} considered.${coverage.runs_failed > 0 ? ` ${plural(coverage.runs_failed, 'run')} could not be analysed.` : ''}`}
           action={docsAction('DIAGNOSIS.md', 'Read what the detectors check')}
         />
       ) : (

@@ -446,6 +446,10 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
         })),
       }}
     >
+      <p className="run-graph-context">
+        <strong>{duration(wall)} wall time</strong>
+        <span>Select a bar for details or expand a job to see its steps.</span>
+      </p>
       {count === 0 ? (
         <div className="tl-empty">
           <Empty title="No jobs yet">GitHub reports the jobs of a run a moment after it starts.</Empty>

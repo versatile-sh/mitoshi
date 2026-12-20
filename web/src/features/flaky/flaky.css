@@ -1,7 +1,7 @@
 .fk-grid {
   display: grid;
   gap: var(--gutter-card);
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
   margin-block-start: var(--gutter-card);
 }
@@ -50,4 +50,12 @@
   display: grid;
   gap: var(--space-4);
   min-inline-size: 0;
+}
+
+.fk-scan {
+  display: grid;
+  gap: var(--space-3);
+}
+.fk-scan p {
+  margin: 0;
 }

@@ -224,9 +224,9 @@
   --fit-body-rows: auto auto;
   --fit-body-align: start;
   --hm-count: 3.25rem;
-  --hm-fail: 4rem;
+  --hm-fail: 5.5rem;
   --hm-rate: 4.5rem;
-  --hm-time: 4.25rem;
+  --hm-time: 4.5rem;
   --hm-spark: 4.5rem;
   --hm-age: 4rem;
   --hm-repo: 7rem;
@@ -248,7 +248,7 @@
   }
 }
 .hm-chart {
-  --chart-plot: 12.5rem;
+  --chart-plot: 11rem;
   min-inline-size: 0;
 }
 .dt.hm-table {

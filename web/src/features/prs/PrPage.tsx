@@ -44,12 +44,7 @@ const Pending = ({ route, error, onRetry }: { route: PrRoute; error: unknown; on
   <Page title={`Pull request #${route.number}`} subtitle={<span className="mono">{route.repo}</span>}>
     <PrStatsSkeleton />
     <div className="pr-board">
-      <Cell
-        id="pr-workflows"
-        size="flow"
-        reason="The workflows are the content of this page, which scrolls."
-        title="Workflows"
-      >
+      <Cell id="pr-workflows" size="l" title="Workflows">
         {error ? <ErrorState error={error} onRetry={onRetry} /> : <Skeleton lines={8} />}
       </Cell>
       <div className="pr-aside">
@@ -64,6 +59,7 @@ const Pending = ({ route, error, onRetry }: { route: PrRoute; error: unknown; on
   </Page>
 )
 
+/** Pull request workflows, measurements and actionable check outcomes. */
 export const PrPage = ({ route }: { route: PrRoute }) => {
   const now = useNow()
   const { data, isLoading, isError, error, refetch } = usePrQuery({ repo: route.repo, number: route.number })
@@ -88,8 +84,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
       <div className="pr-board">
         <Cell
           id="pr-workflows"
-          size="flow"
-          reason="The workflows are the content of this page, which scrolls."
+          size="l"
           title="Workflows"
           meta={nodes.length > 0 ? `${nodes.length} runs · ${jobCount} jobs` : undefined}
         >

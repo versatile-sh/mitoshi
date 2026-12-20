@@ -3,12 +3,15 @@ import { useConfig } from '../../app/config'
 import { useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
 import { useVariables, matchesRepo } from '../../app/variables'
+import { duration, plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Cell, ErrorState, RouteLink, Skeleton, Table, Th, useFirstLoad } from '../../ui'
 import { OutcomesPanel } from '../shares/OutcomesPanel'
 import { useFleetRuns } from '../fleet/api'
 import { FailureSourcesPanel } from '../shares/FailureSourcesPanel'
 import { bucketsFor, summarize } from '../trends/derive'
+import { Chart, ChartKey } from '../trends/charts'
+import { DurationDistribution } from './DurationDistribution'
 import { FailureRateChart } from '../trends/parts'
 import { useOverview } from './api'
 import { RepoSummary } from '../repos/RepoSummary'
@@ -56,7 +59,7 @@ export const HealthByRepo = () => {
         data
           ? all.length > repos.length
             ? `${repos.length} of ${all.length}`
-            : `${all.length} repositories`
+            : plural(all.length, 'repository', 'repositories')
           : undefined
       }
       actions={<RouteLink to={href({ name: 'repos' })}>All repositories</RouteLink>}
@@ -77,13 +80,13 @@ export const HealthByRepo = () => {
                 Runs
               </Th>
               <Th num className="hm-w-fail" tip="Runs that failed or timed out in the last 24 hours">
-                Failed
+                Failed 24h
               </Th>
               <Th num className="hm-w-rate" tip="Share of finished runs that passed in the last 7 days">
-                Success
+                Pass 7d
               </Th>
               <Th num className="hm-w-time hm-opt" tip="Median run duration over the last 7 days">
-                p50
+                p50 7d
               </Th>
               <Th
                 className="hm-w-spark hm-opt"
@@ -107,8 +110,7 @@ export const HealthByRepo = () => {
   )
 }
 
-/** Failure rate of every followed repository together, per interval of the selected range. */
-export const FleetFailureRate = () => {
+const FleetHistory = ({ timing }: { timing: boolean }) => {
   const { mode } = useConfig()
   const time = useTimeRange()
   const now = useNow(60_000)
@@ -116,19 +118,30 @@ export const FleetFailureRate = () => {
   const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
   const frame = useMemo(() => bucketsFor(runs, time, mode !== 'demo', now), [runs, time, mode, now])
+  const { buckets } = frame
+  const series = [
+    { tone: 'p95', label: 'p95', value: duration(summary.p95), kind: 'bar' },
+    { tone: 'p50', label: 'Median', value: duration(summary.p50), kind: 'bar' },
+  ] as const
   return (
     <Cell
-      id="home-failure-rate"
+      id={timing ? 'home-duration' : 'home-failure-rate'}
       body="chart"
       stale={isError && data !== undefined}
-      title="Failure rate"
-      info="Failed and timed-out runs over finished runs of every followed repository, per interval of the selected range. Cancelled runs are left out. At or near 0% is good: a spike is one bad commit, a steady climb is a flaky workflow."
-      data={frame.buckets.map((b) => ({
-        from: new Date(b.start).toISOString(),
-        runs: b.runs,
-        finished: b.finished,
-        failed: b.failed,
-      }))}
+      title={timing ? 'Run duration' : 'Failure rate'}
+      meta={
+        first || !summary.finished ? undefined : timing ? (
+          <ChartKey items={[...series]} />
+        ) : (
+          `${summary.failed} of ${summary.finished} finished runs failed`
+        )
+      }
+      info={
+        timing
+          ? 'Elapsed time by start interval: the solid column is the median, the lighter column above it the 95th percentile. With fewer than 20 finished runs the 95th percentile is the slowest run.'
+          : 'Failed and timed-out runs as a share of finished runs per interval. Cancelled and skipped runs are excluded.'
+      }
+      data={buckets}
     >
       {first ? (
         <Skeleton lines={5} />
@@ -136,23 +149,52 @@ export const FleetFailureRate = () => {
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : summary.finished === 0 ? (
         <NothingInRange
-          title="No finished runs in this range"
-          why="The rate appears once a run finishes inside the selected time range."
+          title="No finished runs"
+          why="Choose a wider time range or wait for a workflow to finish."
         />
       ) : (
         <div className="hm-chart">
-          <FailureRateChart frame={frame} />
+          {timing ? (
+            <Chart
+              frame={frame}
+              label="Median and p95 run duration over time"
+              axis="seconds"
+              series={series.map(({ tone, label }) => ({
+                id: tone,
+                kind: 'bar',
+                tone,
+                label,
+                values: buckets.map((b) => b[tone]),
+                format: duration,
+              }))}
+              detail={(b) => plural(b.finished, 'finished run')}
+              vacant={() => 'No finished runs in this interval'}
+            />
+          ) : (
+            <FailureRateChart frame={frame} />
+          )}
         </div>
       )}
     </Cell>
   )
 }
 
+export const FleetTiming = () => <FleetHistory timing />
+export const FleetFailureRate = () => <FleetHistory timing={false} />
+
+export const FleetDistribution = () => {
+  const { data, runs, isLoading, isError } = useFleetRuns()
+  const first = useFirstLoad(isLoading, data !== undefined)
+  return <DurationDistribution id="home-duration-bands" runs={runs} loading={first} stale={isError} />
+}
+
 /** How the runs of every followed repository ended, as a donut. */
 export const FleetOutcomes = () => {
   const { data, runs, isLoading, isError } = useFleetRuns()
   const first = useFirstLoad(isLoading, data !== undefined)
-  return <OutcomesPanel id="home-outcomes" runs={runs} loading={first} stale={isError && data !== undefined} />
+  return (
+    <OutcomesPanel id="home-outcomes" runs={runs} loading={first} stale={isError && data !== undefined} />
+  )
 }
 
 /** Where the failed runs of the range come from, repository by repository. */

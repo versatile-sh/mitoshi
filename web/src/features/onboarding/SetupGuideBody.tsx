@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { panelParam } from '../../lib/panelLink'
 import { go } from '../../app/navigate'
 import { Button, Cell, Icon, Meter } from '../../ui'
 import { AiSetup } from './AiSetup'
@@ -60,6 +61,7 @@ const StepRow = ({ n, title, detail, done, open, onToggle, children }: RowProps)
 
 export const SetupGuideBody = () => {
   const { facts, steps, settled, recheck } = useSetup()
+  const [expanded, setExpanded] = useState<boolean | null>(null)
   const [picked, setPicked] = useState<Picked>(null)
   const [first, setFirst] = useState<Picked>(null)
   const { done, total } = progressOf(steps)
@@ -67,6 +69,40 @@ export const SetupGuideBody = () => {
   if (settled && first === null) setFirst(next ?? 'done')
   const open: Picked = picked ?? first ?? 'none'
   const toggle = (id: Exclude<Picked, null>) => setPicked(open === id ? 'none' : id)
+  const linked = panelParam() === 'setup-guide'
+  const show = linked || (expanded ?? !facts.followed.length)
+  const toggleGuide = () => {
+    setExpanded(!show)
+    if (linked) go('#/')
+    requestAnimationFrame(() => document.getElementById('setup-toggle')?.focus())
+  }
+  const dismiss = (
+    <Button
+      variant="ghost"
+      icon="x"
+      aria-label="Dismiss the setup guide. Reopen it from Help."
+      onClick={dismissSetup}
+    />
+  )
+  if (!show)
+    return (
+      <div className="su-compact" id="setup-guide">
+        <Button
+          variant="ghost"
+          icon="chevron-right"
+          id="setup-toggle"
+          aria-expanded={false}
+          onClick={toggleGuide}
+        >
+          Set up Mitoshi
+        </Button>
+        <span className="mono">
+          {done} of {total} done
+        </span>
+        <Meter value={(100 * done) / total} label="Setup progress" tone="ok" />
+        {dismiss}
+      </div>
+    )
   return (
     <Cell
       id="setup-guide"
@@ -74,12 +110,12 @@ export const SetupGuideBody = () => {
       meta={`${done} of ${total} done`}
       info="Five short steps from a first start to your own runs, with your AI attached. Each step checks itself against the API. Reopen this guide any time from Help."
       actions={
-        <Button
-          variant="ghost"
-          icon="x"
-          aria-label="Dismiss the setup guide. Reopen it from Help."
-          onClick={dismissSetup}
-        />
+        <>
+          <Button variant="ghost" icon="chevron-down" id="setup-toggle" onClick={toggleGuide}>
+            Collapse
+          </Button>
+          {dismiss}
+        </>
       }
     >
       <div className="su">

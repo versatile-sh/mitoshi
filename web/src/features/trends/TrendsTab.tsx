@@ -45,7 +45,6 @@ type Metric = {
   meta: ReactNode
   info: string
   means: string
-  good: string
   wide?: boolean
   needsFinished: boolean
   chart: ReactNode
@@ -117,7 +116,6 @@ const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric
       ),
       info: 'How many runs were created in each interval, including runs still going and cancelled ones.',
       means: 'The activity behind the other charts: how many runs each interval holds.',
-      good: 'Enough runs per interval to trust the charts below. A few runs make a percentile jump.',
       wide: true,
       needsFinished: false,
       chart: (
@@ -142,7 +140,7 @@ const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric
     },
     {
       id: 'trends-duration',
-      title: 'Duration',
+      title: 'Run duration',
       meta: (
         <ChartKey
           items={[
@@ -154,7 +152,6 @@ const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric
       ),
       info: 'How long finished runs took in each interval: the median (p50) and the slow tail (p95).',
       means: 'p50 is the typical run. p95 is the slow tail that one run in twenty reaches.',
-      good: 'Both lines flat and low. A p95 that climbs while p50 holds means a few runs got very slow.',
       needsFinished: true,
       chart: (
         <Chart
@@ -208,7 +205,6 @@ const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric
       ),
       info: 'Failed and timed-out runs over finished runs in each interval. Cancelled runs are left out.',
       means: 'The share of finished runs that failed in each interval.',
-      good: 'At or near 0%. A single spike is a bad commit; a steady climb is a flaky workflow.',
       needsFinished: true,
       chart: <FailureRateChart frame={frame} {...(over ? { previous: over.failure } : {})} />,
     },
@@ -216,9 +212,8 @@ const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric
       id: 'trends-queue',
       title: 'Queue time',
       meta: `p50 ${duration(summary.queueP50)}`,
-      info: 'Median time a run waited for a runner before it started, per interval.',
-      means: 'How long runs waited for a runner before any job started.',
-      good: 'Seconds. Minutes of waiting mean the runners are saturated or the queue is stuck.',
+      info: 'Median reported wait per completed run in each interval. Zero and missing waits are excluded.',
+      means: 'Only runs with a positive reported wait are included.',
       needsFinished: true,
       chart: (
         <Chart
@@ -240,11 +235,10 @@ const metricsOf = (frame: Frame, summary: Summary, over: Overlay | null): Metric
     },
     {
       id: 'trends-cost',
-      title: 'Cost',
+      title: 'Estimated cost · USD',
       meta: `${usd(summary.costUsd)} in range`,
       info: 'Estimated billed runner cost of the runs created in each interval, from list prices.',
       means: 'What the runs of each interval cost to run, from list prices.',
-      good: 'Steady. A step up right after a change usually means a new or slower job.',
       needsFinished: false,
       chart: (
         <Chart
@@ -320,7 +314,7 @@ const Charts = ({
             ) : (
               m.chart
             )}
-            <Note means={m.means} good={m.good} />
+            <p className="muted tr-coverage">{m.means} Gaps mean no measured samples.</p>
           </div>
         </Cell>
       ))}
@@ -410,7 +404,7 @@ const CompareNote = ({ comparison }: { comparison: Comparison }) => {
   )
 }
 
-/** How a repository's duration, reliability, queue time and cost moved over the selected range, with its jobs, runners and default-branch health. */
+/** Repository performance and reliability across the selected range. */
 export const TrendsTab = ({ repo }: { repo: string }) => {
   const { mode } = useConfig()
   const time = useTimeRange()
@@ -442,6 +436,7 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
     <div className="tr-root">
       <ExportsBanner runs={runs} repo={repo} />
       <TrendTiles
+        frame={frame}
         runs={runs}
         summary={summary}
         previous={comparison.state === 'ready' ? comparison.summary : null}
@@ -473,7 +468,7 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
       {view === 'jobs' ? (
         <Jobs repo={repo} />
       ) : view === 'queue' ? (
-        <Queue repo={repo} />
+        <Queue repo={repo} runs={runs} />
       ) : runs.length === 0 ? (
         <Cell id="trends-empty" title="Trends" data={[]}>
           <NothingInRange

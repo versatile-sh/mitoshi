@@ -261,32 +261,44 @@ export const bucketAt = (x: number, axis: Axis, size: number, p: Plot, count: nu
   return Math.min(count - 1, Math.max(0, Math.floor((t - axis.from) / size)))
 }
 
+const px = (n: number): string => n.toFixed(1)
+
 export type Point = { x: number; y: number }
 
 export type Stroke = { path: string; lone: Point[] }
 
-/** Line segments over the non-null values: a gap in the data breaks the line; a value with no neighbour becomes a lone point. */
+/** Monotone cubic path through the points in x order: smooth, never overshooting a sample. */
+export const smoothPath = (pts: Point[]): string => {
+  if (pts.length < 2) return ''
+  if (pts.length === 2) return `M${px(pts[0]!.x)},${px(pts[0]!.y)}L${px(pts[1]!.x)},${px(pts[1]!.y)}`
+  const n = pts.length
+  const d = pts.slice(1).map((p, i) => (p.y - pts[i]!.y) / (p.x - pts[i]!.x || 1))
+  const m = pts.map((_, i) => {
+    if (i === 0) return d[0]!
+    if (i === n - 1) return d[n - 2]!
+    const a = d[i - 1]!
+    const b = d[i]!
+    return a * b <= 0 ? 0 : (3 * (a + b)) / ((2 * b + a) / a + (b + 2 * a) / b)
+  })
+  let path = `M${px(pts[0]!.x)},${px(pts[0]!.y)}`
+  for (let i = 0; i < n - 1; i++) {
+    const p = pts[i]!
+    const q = pts[i + 1]!
+    const h = (q.x - p.x) / 3
+    path += `C${px(p.x + h)},${px(p.y + m[i]! * h)},${px(q.x - h)},${px(q.y - m[i + 1]! * h)},${px(q.x)},${px(q.y)}`
+  }
+  return path
+}
+
+/** Joins measured samples at their original positions with a smooth curve, bridging empty intervals. */
 export const strokeOf = (points: (Point | null)[]): Stroke => {
-  let path = ''
-  const lone: Point[] = []
-  let run: Point[] = []
-  const flush = (): void => {
-    if (run.length === 1 && run[0]) lone.push(run[0])
-    if (run.length > 1)
-      path += run.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('')
-    run = []
-  }
-  for (const p of points) {
-    if (p === null) flush()
-    else run.push(p)
-  }
-  flush()
-  return { path, lone }
+  const measured = points.filter((p) => p !== null)
+  if (measured.length < 2) return { path: '', lone: measured }
+  return { path: smoothPath(measured), lone: [] }
 }
 
 export const BAR_RADIUS = 4
 
-const px = (n: number): string => n.toFixed(1)
 
 /** A column from the baseline `base` up to `y`, square at the baseline and rounded at its data end. */
 export const barPath = (x: number, y: number, w: number, base: number): string => {

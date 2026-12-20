@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { RunSummary } from '../../model/types'
-import { defaultHealth, flakyOf, inFlightOf, redEpisodes, timeToGreen, wasteOf } from './ci'
+import { defaultHealth, flakyOf, greenReading, inFlightOf, redEpisodes, timeToGreen, wasteOf } from './ci'
 
 const T0 = Date.parse('2026-12-18T00:00:00Z')
 
@@ -161,5 +161,19 @@ describe('inFlightOf', () => {
       run(3),
     ])
     expect(f).toEqual({ queued: 2, running: 1 })
+  })
+})
+
+describe('greenReading', () => {
+  const g = { closed: 0, open: 0, medianS: null, enough: false, longestS: null }
+  it('says the branch was never red when there is no spell', () => {
+    expect(greenReading(g)).toBe('The branch was never red in this range')
+  })
+  it('says what is missing for a median', () => {
+    expect(greenReading({ ...g, closed: 1 })).toBe('Only 1 recovery so far · a median needs 2')
+    expect(greenReading({ ...g, open: 1 })).toBe('No recovery yet · 1 still red')
+  })
+  it('reports the median once enough spells closed', () => {
+    expect(greenReading({ ...g, closed: 3, enough: true, medianS: 60 })).toBe('Median of 3 recoveries')
   })
 })

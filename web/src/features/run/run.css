@@ -830,17 +830,46 @@
 .fp-legend {
   display: flex;
   flex-wrap: wrap;
+  align-content: start;
   gap: var(--space-3);
-  min-block-size: 1.25rem;
+  min-block-size: 2.6rem;
   margin-block-start: var(--space-2);
   color: var(--muted);
   font-size: var(--text-micro);
 }
 .fp-readout {
+  display: grid;
+  gap: var(--space-1);
+  inline-size: 100%;
+  min-inline-size: 0;
+  color: var(--fg);
+}
+.fp-readout-head {
+  display: flex;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  color: var(--muted);
+}
+.fp-readout-step {
   overflow: hidden;
   color: var(--fg);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.fp-readout-values {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-3);
+  row-gap: var(--space-1);
+}
+.fp-readout-values > span {
+  white-space: nowrap;
+}
+.fp-readout-top {
+  overflow: hidden;
+  max-inline-size: 100%;
+  color: var(--muted);
+  text-overflow: ellipsis;
 }
 .swatch-cpu {
   background: var(--chart-cpu);
@@ -883,4 +912,69 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.run-loading-context {
+  margin-block: 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+.run-healthy {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+.run-healthy p {
+  margin: 0;
+}
+.run-healthy-actions,
+.run-job-context,
+.run-graph-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.run-job-context,
+.run-graph-context {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.run-graph-context strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+.job-outcome {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-micro);
+}
+@container (max-width: 30rem) {
+  .job-outcome {
+    display: none;
+  }
+}
+
+.run-compare-head {
+  display: grid;
+  grid-template-columns: minmax(12rem, 20rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+  margin-block-end: var(--space-4);
+}
+.run-compare-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.run-compare-table {
+  --dt-cols: minmax(12rem, 2fr) repeat(2, minmax(10rem, 1fr)) minmax(12rem, 1fr);
+}
+@container (max-width: 40rem) {
+  .run-compare-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

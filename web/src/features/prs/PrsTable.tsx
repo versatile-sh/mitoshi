@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { href } from '../../app/route'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
-import { Chip, ClipLink, Icon, RepoName, SortButton, Table, Td, Th } from '../../ui'
+import { Chip, ClipLink, Icon, RepoName, SortButton, Table, Td, Th, Tip } from '../../ui'
 import { RepoMark } from '../fleet/RepoMark'
 import { DEFAULT_PR_SORT, sortPrs, toggleSort, type PrSort, type PrSortKey } from './derive'
 import { PrRollup, PrStateBadge } from './PrBits'
@@ -11,11 +11,12 @@ import '../run/parts.css'
 
 export type PrsTableProps = { prs: PrSummary[]; showRepo?: boolean; truncated?: ReadonlySet<string> }
 
+/** Notice for a repository whose open pull requests reached the server limit. */
 export const TRUNCATED_NOTE = 'Showing the 100 most recent open pull requests'
 
 const MAIN_KEYS: { key: PrSortKey; label: string }[] = [
   { key: 'title', label: 'Title' },
-  { key: 'number', label: '#' },
+  { key: 'number', label: 'Number' },
   { key: 'author', label: 'Author' },
 ]
 
@@ -27,7 +28,7 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
   const mainActive = MAIN_KEYS.some((k) => k.key === sort.key)
   const sorted = sortPrs(prs, sort)
   return (
-    <Table className={showRepo ? 'prs-table has-repo' : 'prs-table'} density="roomy" sticky stack>
+    <Table className={showRepo ? 'prs-table has-repo' : 'prs-table'} density="default" sticky stack>
       <thead>
         <tr>
           <Th
@@ -35,11 +36,14 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
             className="col-main"
             sorted={mainActive ? sort.dir : null}
           >
-            {MAIN_KEYS.map((k) => (
-              <SortButton key={k.key} dir={dirOf(k.key)} onClick={() => setSort(toggleSort(sort, k.key))}>
-                {k.label}
-              </SortButton>
-            ))}
+            <span className="pr-sort-label">Sort by</span>
+            <span className="pr-sort-controls">
+              {MAIN_KEYS.map((k) => (
+                <SortButton key={k.key} dir={dirOf(k.key)} onClick={() => setSort(toggleSort(sort, k.key))}>
+                  {k.label}
+                </SortButton>
+              ))}
+            </span>
           </Th>
           {showRepo ? (
             <Th
@@ -83,11 +87,13 @@ export const PrsTable = ({ prs, showRepo = false, truncated }: PrsTableProps) =>
                   <PrStateBadge pr={p} />
                   <span className="mono">#{p.number}</span>
                   <span>{p.author}</span>
-                  <Chip icon="branch">
-                    {p.branch}
-                    <Icon name="arrow-right" size={12} />
-                    {p.base}
-                  </Chip>
+                  <Tip tip={`${p.branch} → ${p.base}`}>
+                    <Chip icon="branch">
+                      {p.branch}
+                      <Icon name="arrow-right" size={12} />
+                      {p.base}
+                    </Chip>
+                  </Tip>
                 </span>
               </div>
             </Td>

@@ -128,15 +128,15 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
       meta={`${live} of ${view.detectors.length} detectors active`}
       scroll
       data={{ detectors: view.detectors, rules: view.rules, external: view.external }}
-      actions={
+    >
+      <div className="al-filter">
         <Segmented
           label="Rule category"
           value={active}
           onChange={setFilter}
           options={options.map((o) => ({ value: o.value, label: `${o.label} ${o.count}` }))}
         />
-      }
-    >
+      </div>
       <ConfigHint file={view.config_file} />
       <div className="al-sections">
         {shown.map((c) => {

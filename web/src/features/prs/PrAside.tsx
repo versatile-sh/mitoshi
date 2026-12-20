@@ -1,10 +1,9 @@
 import { href } from '../../app/route'
 import { duration, usd } from '../../lib/format'
-import { Badge, ClipLink, LinkButton, SeverityBadge, StatusIcon } from '../../ui'
+import { Badge, ClipLink, Icon, LinkButton, SeverityBadge, StatusIcon } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { failingChecks, topFindings } from './derive'
 import type { PrDetail, PrFinding } from './types'
-import { GuidedEmpty, docsAction, routeAction } from '../onboarding/empty'
 
 const FINDINGS_SHOWN = 6
 
@@ -21,11 +20,13 @@ export const PrFindings = ({ detail }: { detail: PrDetail }) => {
   const list = topFindings(detail, FINDINGS_SHOWN)
   if (list.length === 0)
     return (
-      <GuidedEmpty
-        title="No findings on the latest runs"
-        why="Findings appear once a run is analysed."
-        action={docsAction('DIAGNOSIS.md', 'Read what the analysis covers')}
-      />
+      <div className="pr-quiet-state">
+        <Icon name="check" size={18} />
+        <div>
+          <strong>No findings reported</strong>
+          <p>Open a workflow run to inspect its analysis.</p>
+        </div>
+      </div>
     )
   return (
     <ul className="pr-findings">
@@ -65,14 +66,17 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
   return (
     <div className="pr-failing">
       {failing.length === 0 ? (
-        <GuidedEmpty
-          title="No failing checks"
-          why="Every finished check on this commit passed."
-          action={routeAction(
-            { name: 'repo', repo: detail.pr.repo, tab: 'failures' },
-            'Open the repository failures',
-          )}
-        />
+        <div className="pr-quiet-state">
+          <Icon name={detail.pr.checks.total > 0 ? 'check' : 'clock'} size={18} />
+          <div>
+            <strong>{detail.pr.checks.total > 0 ? 'No failing checks' : 'No checks reported'}</strong>
+            <p>
+              {detail.pr.checks.total > 0
+                ? `${detail.pr.checks.success} passed · ${detail.pr.checks.running + detail.pr.checks.queued} pending`
+                : 'Checks appear when the provider reports them.'}
+            </p>
+          </div>
+        </div>
       ) : (
         <ul className="pr-failing-list">
           {failing.map((c) => (
@@ -100,9 +104,11 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
           ))}
         </ul>
       )}
-      <LinkButton href={href({ name: 'repo', repo: detail.pr.repo, tab: 'failures' })} icon="arrow-right">
-        Diagnose failures
-      </LinkButton>
+      {failing.length > 0 ? (
+        <LinkButton href={href({ name: 'repo', repo: detail.pr.repo, tab: 'failures' })} icon="arrow-right">
+          Diagnose failures
+        </LinkButton>
+      ) : null}
     </div>
   )
 }

@@ -3,7 +3,7 @@ import { duration, pct, plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { Stat } from '../../ui'
-import { defaultHealth, inFlightOf, MIN_EPISODES, timeToGreen } from './ci'
+import { defaultHealth, greenReading, inFlightOf, timeToGreen } from './ci'
 import './ci.css'
 
 export type CiStatsProps = { runs: RunSummary[]; loading: boolean; idPrefix: string; stale?: boolean }
@@ -21,11 +21,9 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false }: CiStatsProps
     health.finished === 0
       ? 'No finished default-branch run'
       : health.red
-        ? `Red for ${redFor} · n ${health.finished}`
-        : `Green now · n ${health.finished}`
-  const greenSub = green.enough
-    ? `Median of ${plural(green.closed, 'spell', 'spells')}${green.open > 0 ? ` · ${green.open} still red` : ''}`
-    : `Not enough episodes: ${green.closed} of ${MIN_EPISODES} needed${green.open > 0 ? ` · ${green.open} still red` : ''}`
+        ? `Failing for ${redFor} · ${plural(health.finished, 'run')}`
+        : `${health.green} of ${health.finished} passed · healthy`
+  const greenSub = greenReading(green)
   const inFlight = flight.queued + flight.running
   const flightSub = `${flight.running} running · ${flight.queued} queued`
   const healthValue = health.ratePct === null ? '–' : pct(health.ratePct, 0)
@@ -34,9 +32,10 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false }: CiStatsProps
     <>
       <Stat
         id={`${idPrefix}-health`}
-        title="Default branch"
+        title="Default branch success"
         info="The share of finished default-branch runs that passed in the range, and whether the branch is green or red now. Scheduled runs count; pull requests do not."
         value={loading ? '–' : healthValue}
+        {...(!loading && health.ratePct !== null ? { gauge: health.ratePct } : {})}
         tone={loading || health.red === null ? 'neutral' : health.red ? 'danger' : 'ok'}
         sub={loading ? '' : <Sub>{healthSub}</Sub>}
         stale={stale}
@@ -56,6 +55,7 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false }: CiStatsProps
         title="In flight now"
         info="Runs of the range that are queued or running right now, from their status."
         value={loading ? '–' : String(inFlight)}
+        tone={!loading && flight.queued > 0 ? 'warn' : 'neutral'}
         sub={loading ? '' : <Sub>{flightSub}</Sub>}
         stale={stale}
         menu={{ data: { title: 'In flight now', value: String(inFlight), detail: flightSub } }}

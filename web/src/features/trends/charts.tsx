@@ -78,7 +78,7 @@ const TIP_MAX = 256
 const tipRoom = (x: number, width: number): number =>
   Math.min(TIP_MAX, Math.max(0, x > width / 2 ? x : width - x) - TIP_GAP)
 
-const nonNull = (v: number | null | undefined): v is number => typeof v === 'number'
+const nonNull = (v: number | null | undefined): v is number => typeof v === 'number' && Number.isFinite(v)
 
 const lastWithData = (series: Series[], count: number): number =>
   lastIndexWith(count, (i) => series.some((s) => nonNull(s.values[i])))
@@ -260,7 +260,7 @@ export const Chart = ({ label, frame, series, axis, floor = 0, detail, vacant }:
 const LineMarks = ({ s, points }: { s: Series; points: (Point | null)[] }) => {
   const { path, lone } = strokeOf(points)
   const filled = points.filter((p): p is Point => p !== null)
-  const marks = s.previous ? [] : filled.length <= SPARSE_POINTS ? filled : lone
+  const marks = !s.previous && filled.length <= SPARSE_POINTS ? filled : lone
   return (
     <g className={`tc-line-group tone-${s.tone}${s.previous ? ' is-previous' : ''}`}>
       {path && s.previous ? <path className="tc-line tc-outline" d={path} /> : null}

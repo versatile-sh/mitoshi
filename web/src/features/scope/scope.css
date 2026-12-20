@@ -96,6 +96,9 @@
 }
 @container page (min-width: 56rem) {
   .scope-panels {
-    grid-template-columns: minmax(0, 1fr) 22rem;
+    grid-template-columns: minmax(0, 1.85fr) minmax(22rem, 1fr);
+  }
+  .scope-charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

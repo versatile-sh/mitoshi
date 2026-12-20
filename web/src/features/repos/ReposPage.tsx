@@ -67,7 +67,7 @@ export const ReposPage = () => {
               Success 7 d
             </Th>
             <Th num {...head('p50')}>
-              p50
+              Median 7d
             </Th>
             <Th num {...head('prs')}>
               Open PRs
@@ -87,14 +87,13 @@ export const ReposPage = () => {
   return (
     <Page
       title="Repositories"
-      subtitle="Every repository this server follows, most recent activity first. Select one to open it."
+      subtitle="Recent run durations by outcome · medians compared with the prior week."
       width="wide"
     >
       <div className="page-body">
         <Cell
           id="repos-table"
-          size="flow"
-          reason="The list is the content of its page, which scrolls."
+          size="l"
           title="Followed repositories"
           info="Health, activity and the last run of each repository. Success is the share of finished runs that passed in 7 days; p50 is the median duration and how it moved against the week before."
           meta={data ? `${rows.length} of ${scoped.length}` : undefined}

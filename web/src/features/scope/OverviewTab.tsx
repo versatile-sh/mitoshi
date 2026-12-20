@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
-import { timeLabel, useTimeRange } from '../../app/range'
+import { useConfig } from '../../app/config'
+import { useNow } from '../../lib/now'
+import { useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
-import { duration, pct, signedPct, usd } from '../../lib/format'
+import { duration } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
 import {
   Cell,
@@ -11,30 +13,25 @@ import {
   Icon,
   RouteLink,
   Skeleton,
-  Stat,
-  StatGrid,
   StatusIcon,
   Table,
   capped,
   useFirstLoad,
-  type StatTone,
 } from '../../ui'
 import { isFailed, newestFirst } from '../fleet/derive'
-import { useOverviewData } from '../overview/api'
+import { DurationDistribution } from '../overview/DurationDistribution'
 import { Age } from '../overview/Age'
 import { RunLines } from '../runs/RunLines'
-import { useRepoRuns } from '../trends/api'
-import { CiStats } from '../trends/CiStats'
-import { summarize, TREND_MIN_PCT, workflowStats } from '../trends/derive'
+import { RUN_LIMIT, useRepoRuns } from '../trends/api'
+import { TrendTiles } from '../trends/TrendTiles'
+import { useComparison } from '../trends/useComparison'
+import { bucketsFor, summarize, TREND_MIN_PCT, workflowStats } from '../trends/derive'
 import { NothingInRange } from '../onboarding/empty'
 import { OutcomesPanel } from '../shares/OutcomesPanel'
 import '../bounded.css'
 
 const RECENT = 7
 const ATTENTION = 3
-
-const rateTone = (rate: number | null): StatTone =>
-  rate === null ? 'neutral' : rate <= 10 ? 'ok' : rate <= 30 ? 'warn' : 'danger'
 
 const Attention = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
   const failures = useMemo(() => newestFirst(runs.filter(isFailed)).slice(0, ATTENTION), [runs])
@@ -128,11 +125,15 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
   const time = useTimeRange()
   const { data, runs, isLoading, isError, error, refetch } = useRepoRuns(repo, false)
   const first = useFirstLoad(isLoading, data !== undefined)
-  const overview = useOverviewData()
-  const card = overview?.repos.find((r) => r.repo === repo)
+  const { mode } = useConfig()
+  const now = useNow(60_000)
+  const frame = useMemo(
+    () => bucketsFor(runs, time, mode !== 'demo', now, runs.length >= RUN_LIMIT),
+    [runs, time, mode, now],
+  )
+  const comparison = useComparison(repo, runs, frame.sizeMs, true)
   const s = useMemo(() => summarize(runs), [runs])
   const { rows: recent, hidden } = useMemo(() => capped(newestFirst(runs), RECENT), [runs])
-  const range = timeLabel(time).toLowerCase()
 
   if (isError && data === undefined)
     return (
@@ -140,57 +141,17 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
         <ErrorState error={error} onRetry={() => void refetch()} />
       </Cell>
     )
-  const trend = card?.p50_trend_pct ?? null
   return (
     <div className="scope-overview">
-      <StatGrid>
-        <Stat
-          id="repo-runs"
-          title="Runs"
-          info="Workflow runs of this repository that started in the selected time range."
-          value={first ? '–' : String(s.runs)}
-          sub={`${s.finished} finished, ${s.failed} failed`}
-        />
-        <Stat
-          id="repo-failure-rate"
-          title="Failure rate"
-          info="Failed and timed-out runs as a share of the runs that finished in the range."
-          value={first ? '–' : pct(s.failureRate, 0)}
-          tone={rateTone(s.failureRate)}
-          sub={range}
-        />
-        <Stat
-          id="repo-p50"
-          title="Median duration"
-          info="Half of the finished runs complete faster than this. The arrow is the move against the week before."
-          value={first ? '–' : duration(s.p50)}
-          sub={`p95 ${duration(s.p95)}`}
-          {...(trend !== null && Math.abs(trend) >= 2
-            ? {
-                delta: {
-                  text: signedPct(trend),
-                  tone: trend > 0 ? ('warn' as const) : ('ok' as const),
-                  dir: trend > 0 ? ('up' as const) : ('down' as const),
-                },
-              }
-            : {})}
-        />
-        <Stat
-          id="repo-queue"
-          title="Queue time"
-          info="Median wait between a run being queued and a runner picking it up."
-          value={first ? '–' : duration(s.queueP50)}
-          sub="p50 wait for a runner"
-        />
-        <Stat
-          id="repo-cost"
-          title="Cost"
-          info="Estimated billed runner cost of the runs in the range, from list prices."
-          value={first ? '–' : usd(s.costUsd)}
-          sub="estimated, list price"
-        />
-        <CiStats runs={runs} loading={first} idPrefix="repo" stale={isError && data !== undefined} />
-      </StatGrid>
+      <TrendTiles
+        scope="repo"
+        runs={runs}
+        summary={s}
+        frame={frame}
+        loading={first}
+        stale={isError}
+        previous={comparison.state === 'ready' ? comparison.summary : null}
+      />
       <div className="scope-panels">
         <Cell
           id="repo-recent"
@@ -227,6 +188,9 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
         >
           {first ? <Skeleton lines={6} /> : <Attention runs={runs} repo={repo} />}
         </Cell>
+      </div>
+      <div className="scope-panels scope-charts">
+        <DurationDistribution id="repo-duration-bands" runs={runs} loading={first} stale={isError} />
         <OutcomesPanel
           id="repo-outcomes"
           runs={runs}

@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
+import { useConfig } from '../../app/config'
+import { useTimeRange } from '../../app/range'
+import { useNow } from '../../lib/now'
 import { dateTime, duration, plural } from '../../lib/format'
-import type { QueueGroup, QueueRepo, SaturationSeries } from '../../model/types'
+import type { QueueGroup, QueueRepo, RunSummary, SaturationSeries } from '../../model/types'
 import {
   Badge,
   Cell,
   Donut,
-  DonutSkeleton,
   ErrorState,
   Meter,
   Skeleton,
@@ -18,6 +20,8 @@ import {
 import { ClipText } from '../fleet/ClipText'
 import { NothingInRange } from '../onboarding/empty'
 import { useQueue } from './api'
+import { Chart } from './charts'
+import { bucketsFor } from './derive'
 import { jobsByLabel } from './shares'
 import { headcount, kindLabel, runnersLine, skippedLine, waitTone } from './queue'
 
@@ -145,14 +149,35 @@ const SaturationRows = ({ series }: { series: SaturationSeries[] }) => (
   </Table>
 )
 
-/** Queue wait and runner saturation of one repository, or of every readable one when `repo` is empty: p50 and p95 wait per runner label, and concurrent running and waiting jobs over the range. */
-export const Queue = ({ repo }: { repo: string }) => {
+const noRuns: RunSummary[] = []
+
+/** Job wait percentiles, sampled run wait and runner capacity for the selected scope. */
+export const Queue = ({ repo, runs = noRuns }: { repo: string; runs?: RunSummary[] }) => {
+  const { mode } = useConfig()
+  const time = useTimeRange()
+  const now = useNow(60_000)
+  const frame = useMemo(() => bucketsFor(runs, time, mode !== 'demo', now, false), [runs, time, mode, now])
+  const hasWait = frame.buckets.some((bucket) => bucket.queueP50 !== null)
   const { data, isLoading, isError, error, refetch } = useQueue(repo)
   const first = useFirstLoad(isLoading, data !== undefined)
-  const { rows: labels, hidden: hiddenLabels } = useMemo(() => capped(data?.labels ?? [], LABEL_ROWS), [data])
+  const { rows: labels, hidden: hiddenLabels } = useMemo(
+    () =>
+      capped(
+        (data?.labels ?? []).toSorted((a, b) => b.wait_p95_s - a.wait_p95_s),
+        LABEL_ROWS,
+      ),
+    [data],
+  )
   const fleet = repo === ''
   const own = fleet ? undefined : data?.repos.find((r) => r.repo === repo)
-  const { rows: repos, hidden: hiddenRepos } = useMemo(() => capped(data?.repos ?? [], LABEL_ROWS), [data])
+  const { rows: repos, hidden: hiddenRepos } = useMemo(
+    () =>
+      capped(
+        (data?.repos ?? []).toSorted((a, b) => b.wait_p95_s - a.wait_p95_s),
+        LABEL_ROWS,
+      ),
+    [data],
+  )
   const skipped = data ? skippedLine(data.skipped) : ''
 
   if (isError && data === undefined)
@@ -167,12 +192,42 @@ export const Queue = ({ repo }: { repo: string }) => {
     )
   return (
     <div className="tr-grid">
+      {hasWait ? (
+        <Cell
+          id="queue-run-wait"
+          title="Median queue wait per run"
+          span="full"
+          size="m"
+          info="Median positive queue time reported by completed runs in the available run sample, grouped by run creation time. Zero and absent values are excluded, so empty intervals are bridged by the line. This differs from the per-job percentiles below, which come from a separate scan."
+          data={frame.buckets}
+        >
+          <div className="tr-metric">
+            <Chart
+              label="Median positive reported run wait over time"
+              frame={frame}
+              axis="seconds"
+              series={[
+                {
+                  id: 'wait',
+                  kind: 'line',
+                  tone: 'queue',
+                  label: 'Run wait p50',
+                  values: frame.buckets.map((bucket) => bucket.queueP50),
+                  format: duration,
+                },
+              ]}
+              detail={(bucket) => plural(bucket.runs, 'sampled run')}
+              vacant={() => 'No positive run wait reported in this interval'}
+            />
+          </div>
+        </Cell>
+      ) : null}
       <Cell
         id="trends-queue"
-        title="Queue wait"
+        title="Job wait by runner label"
         span="full"
         size="m"
-        info="Time from a job being created to a runner starting it, per runner label: GitHub-hosted, larger, self-hosted and ARC scale sets. The percentiles are nearest rank over the jobs that started in the newest runs of the range."
+        info="Wait is the time before a job starts. Run time measures execution. The median is p50. For p95, 95% of jobs waited that long or less. The scan covers started jobs in the newest runs. Bars show p95 wait on one shared scale, longest waits first."
         meta={
           first
             ? undefined
@@ -185,18 +240,14 @@ export const Queue = ({ repo }: { repo: string }) => {
       >
         <div className="tr-slot">
           {first ? (
-            <>
-              <DonutSkeleton />
-              <Skeleton lines={5} />
-            </>
+            <Skeleton lines={5} />
           ) : labels.length === 0 ? (
             <NothingInRange
               title="No started jobs in this range"
-              why="Queue wait appears here once jobs of this repository start inside the selected range."
+              why="Widen the time range or wait for a job to start."
             />
           ) : (
             <>
-              <Donut data={jobsByLabel(data?.labels ?? [])} label="Jobs by runner label" unit="jobs" />
               <LabelRows labels={labels} />
               {hiddenLabels > 0 ? (
                 <p className="muted tr-none">
@@ -207,6 +258,22 @@ export const Queue = ({ repo }: { repo: string }) => {
           )}
           {skipped ? <p className="muted tr-coverage">{skipped}</p> : null}
         </div>
+      </Cell>
+      <Cell
+        id="queue-job-mix"
+        title="Job mix by runner label"
+        span="narrow"
+        size="s"
+        info="Job counts by runner label explain workload distribution; they do not measure queue wait."
+        data={data?.labels ?? []}
+      >
+        {first ? (
+          <Skeleton lines={3} />
+        ) : labels.length > 0 ? (
+          <Donut data={jobsByLabel(data?.labels ?? [])} label="Jobs by runner label" unit="jobs" />
+        ) : (
+          <p className="muted">No started jobs in this range.</p>
+        )}
       </Cell>
       {fleet ? (
         <Cell
@@ -220,7 +287,13 @@ export const Queue = ({ repo }: { repo: string }) => {
           stale={isError && data !== undefined}
         >
           <div className="tr-slot">
-            {first ? <Skeleton lines={4} /> : repos.length === 0 ? null : <RepoRows repos={repos} />}
+            {first ? (
+              <Skeleton lines={4} />
+            ) : repos.length === 0 ? (
+              <p className="muted">No repository reported a started job in this range.</p>
+            ) : (
+              <RepoRows repos={repos} />
+            )}
             {hiddenRepos > 0 ? (
               <p className="muted tr-none">
                 The {LABEL_ROWS} slowest of {data?.repos.length} repositories.
@@ -231,8 +304,8 @@ export const Queue = ({ repo }: { repo: string }) => {
       ) : null}
       <Cell
         id="trends-saturation"
-        title="Runner saturation"
-        span="narrow"
+        title="Concurrency and runner capacity"
+        span={fleet ? 'full' : 'narrow'}
         size="m"
         info="Peak concurrent jobs per interval of the range, per runner label. Jobs waiting while others run mean the pool is full."
         meta={
@@ -254,7 +327,7 @@ export const Queue = ({ repo }: { repo: string }) => {
           ) : (
             <SaturationRows series={data.saturation.series} />
           )}
-          <p className="muted tr-coverage">{data ? runnersLine(data) : ''}</p>
+          {data && runnersLine(data) ? <p className="muted tr-coverage">{runnersLine(data)}</p> : null}
         </div>
       </Cell>
     </div>
