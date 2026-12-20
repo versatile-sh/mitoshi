@@ -78,6 +78,7 @@ func Split(log string, skipped int, steps []model.Step) []Segment {
 	cur := 0
 	start := 0
 	inGroup := false
+	inAction := false
 	flush := func(end int) {
 		seg := Segment{First: skipped + start + 1, Raw: make([]string, 0, end-start), Lines: make([]string, 0, end-start)}
 		for _, l := range raw[start:end] {
@@ -92,7 +93,7 @@ func Split(log string, skipped int, steps []model.Step) []Segment {
 	}
 	for i, l := range raw {
 		msg := stripTimestamp(strings.TrimRight(StripANSI(l), "\r"))
-		if i > start && !inGroup && stepBoundary(msg) && cur < len(logged)-1 {
+		if i > start && !inGroup && !inAction && stepBoundary(msg) && cur < len(logged)-1 {
 			flush(i)
 			cur++
 			start = i
@@ -102,6 +103,10 @@ func Split(log string, skipped int, steps []model.Step) []Segment {
 			inGroup = true
 		case strings.HasPrefix(msg, "##[endgroup]"):
 			inGroup = false
+		case strings.HasPrefix(msg, "##[start-action"):
+			inAction = true
+		case strings.HasPrefix(msg, "##[end-action"):
+			inAction = false
 		}
 	}
 	flush(len(raw))
