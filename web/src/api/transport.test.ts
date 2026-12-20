@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { ConfigUnavailableError, detectMode } from './transport'
+import { ConfigUnavailableError, createTransport, detectMode } from './transport'
 
 const stubLocation = (search: string): void => {
   vi.stubGlobal('location', { search })
@@ -7,6 +7,18 @@ const stubLocation = (search: string): void => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+describe('the demo transport', () => {
+  it('serves the files, context and workflow of the demo pull requests and run', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    expect(t.url({ path: 'pr/files', params: { repo: 'o/r', number: 709 } })).toBe('demo/pr/files-709.json')
+    expect(t.url({ path: 'pr/context', params: { repo: 'o/r', number: 709 } })).toBe(
+      'demo/pr/context-709.json',
+    )
+    expect(t.url({ path: 'run/workflow', params: { repo: 'o/r', id: 1 } })).toBe('demo/run/workflow.json')
+  })
 })
 
 describe('detectMode', () => {

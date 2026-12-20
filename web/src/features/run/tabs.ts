@@ -13,6 +13,7 @@ export const runTabLabel: Record<RunTab, string> = {
   failures: 'Failures',
   shards: 'Shards',
   compare: 'Compare',
+  workflow: 'Workflow file',
 }
 
 export type RunRoute = Extract<Route, { name: 'run' }>

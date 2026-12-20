@@ -1,0 +1,13 @@
+{
+ "available": true,
+ "review_decision": "APPROVED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "CLEAN",
+ "closing": [],
+ "reviews": [
+  {
+   "author": "ana-dev",
+   "state": "APPROVED"
+  }
+ ]
+}

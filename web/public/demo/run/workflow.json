@@ -1,0 +1,7 @@
+{
+ "path": ".github/workflows/ci.yml",
+ "sha": "86271be4e0bd239209735b83766360d287082791",
+ "text": "name: ci\n\non:\n  push:\n    branches: [main]\n  pull_request:\n\nconcurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n\njobs:\n  test:\n    name: test (shard ${{ matrix.shard }})\n    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    strategy:\n      fail-fast: false\n      matrix:\n        shard: [1, 2, 3, 4]\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-go@v5\n        with:\n          go-version-file: go.mod\n          cache: true\n      - name: Plan shards\n        run: mitoshi plan --shards 4 --index ${{ matrix.shard }} > shard.txt\n      - name: Test the shard\n        run: go test -race $(cat shard.txt)\n        env:\n          GOFLAGS: \"-count=1\"\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: make lint # golangci-lint, 2.x\n  build:\n    needs: [test, lint]\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: go build -trimpath ./cmd/...\n",
+ "truncated": false,
+ "url": "https://github.com/versatile-sh/vtc/blob/86271be4e0bd239209735b83766360d287082791/.github/workflows/ci.yml"
+}

@@ -1,9 +1,11 @@
 import { href } from '../../app/route'
 import { duration, usd } from '../../lib/format'
+import { safeHref } from '../../lib/safeHref'
 import { Badge, ClipLink, Icon, LinkButton, SeverityBadge, StatusIcon } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
+import { decisionLook, issueState, mergeLook, reviewLook } from './context'
 import { failingChecks, topFindings } from './derive'
-import type { PrDetail, PrFinding } from './types'
+import type { PrContext, PrDetail, PrFinding } from './types'
 
 const FINDINGS_SHOWN = 6
 
@@ -110,5 +112,91 @@ export const PrFailing = ({ detail }: { detail: PrDetail }) => {
         </LinkButton>
       ) : null}
     </div>
+  )
+}
+
+const Pending = ({ label }: { label: string }) => (
+  <div className="pr-quiet-state">
+    <Icon name="clock" size={18} />
+    <div>
+      <strong>{label}</strong>
+      <p>The host did not report it for this pull request.</p>
+    </div>
+  </div>
+)
+
+/** The review decision, how the pull request stands for merging, and the latest review of each reviewer. */
+export const PrReviews = ({ context }: { context: PrContext }) => {
+  if (!context.available) return <Pending label="Review state unavailable" />
+  const decision = decisionLook(context.review_decision)
+  const merge = mergeLook(context)
+  return (
+    <div className="pr-reviews">
+      <div className="pr-review-badges">
+        <Badge tone={decision.tone}>{decision.label}</Badge>
+        {merge ? <Badge tone={merge.tone}>{merge.label}</Badge> : null}
+      </div>
+      {context.reviews.length === 0 ? (
+        <p className="muted">No reviews yet.</p>
+      ) : (
+        <ul className="pr-reviewers">
+          {context.reviews.map((r) => {
+            const look = reviewLook(r.state)
+            return (
+              <li key={r.author} className="pr-reviewer">
+                <ClipText className="pr-reviewer-name" tabbable={false}>
+                  {r.author}
+                </ClipText>
+                <Badge tone={look.tone}>{look.label}</Badge>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** The issues this pull request closes when it merges. */
+export const PrClosing = ({ context }: { context: PrContext }) => {
+  if (!context.available) return <Pending label="Linked issues unavailable" />
+  if (context.closing.length === 0)
+    return (
+      <div className="pr-quiet-state">
+        <Icon name="link" size={18} />
+        <div>
+          <strong>No linked issues</strong>
+          <p>Write “Closes #12” in the description to link one.</p>
+        </div>
+      </div>
+    )
+  return (
+    <ul className="pr-closing">
+      {context.closing.map((i) => {
+        const link = safeHref(i.url)
+        const text = `#${i.number} ${i.title}`
+        return (
+          <li key={i.number} className="pr-closing-row">
+            <span className="pr-closing-verb muted">Closes</span>
+            {link ? (
+              <a
+                className="pr-closing-title row-link clip"
+                href={link}
+                target="_blank"
+                rel="noreferrer noopener"
+                title={text}
+              >
+                {text}
+              </a>
+            ) : (
+              <ClipText className="pr-closing-title" tabbable={false}>
+                {text}
+              </ClipText>
+            )}
+            <Badge tone={i.state === 'OPEN' ? 'ok' : 'neutral'}>{issueState(i.state)}</Badge>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

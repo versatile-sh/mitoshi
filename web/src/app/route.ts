@@ -4,7 +4,16 @@ import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
 
-export const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards', 'compare'] as const
+export const runTabs = [
+  'summary',
+  'graph',
+  'jobs',
+  'insights',
+  'failures',
+  'shards',
+  'compare',
+  'workflow',
+] as const
 export type RunTab = (typeof runTabs)[number]
 
 export const jobPanes = ['steps', 'logs', 'tests'] as const
@@ -18,6 +27,10 @@ export type RunFocus = LogFocus & {
   open?: string[]
   shut?: string[]
 }
+
+export const prTabs = ['files'] as const
+/** The sections of a pull request page after its overview, kept in the hash query. */
+export type PrTab = (typeof prTabs)[number]
 
 export const prFilters = ['closed', 'all'] as const
 /** The pull request list filter kept in the hash of the prs tab; the open list is the default and is not written. */
@@ -59,7 +72,7 @@ export type Route =
   | { name: 'repos' }
   | { name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter }
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
-  | { name: 'pr'; repo: string; number: number }
+  | { name: 'pr'; repo: string; number: number; tab?: PrTab }
   | { name: 'local' }
   | { name: 'cost' }
   | { name: 'alerting'; tab?: AlertingTab }
@@ -198,7 +211,9 @@ const parseHash = (hash: string): Route => {
   if (isPickTab(head)) return { name: 'pick', tab: head }
   if (head === 'pr' && parts.length >= 4) {
     const number = positive(parts[3] ?? null)
-    if (number !== null) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
+    const tab = oneOf(prTabs, query.get('tab'))
+    if (number !== null)
+      return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number, ...(tab === null ? {} : { tab }) }
   }
   if (head === 'queue') {
     const only = query.get('repo')
@@ -283,7 +298,7 @@ export const href = (r: Route): string => {
     case 'run':
       return `#/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
     case 'pr':
-      return `#/pr/${r.repo}/${r.number}`
+      return `#/pr/${r.repo}/${r.number}${r.tab ? `?tab=${r.tab}` : ''}`
     case 'local':
       return '#/local'
     case 'cost':
@@ -372,7 +387,11 @@ export const ShownHashProvider = ShownHash.Provider
 /** The location hash; inside a page, the one that page renders. */
 export const useHash = (): string => {
   const shown = useContext(ShownHash)
-  const live = useSyncExternalStore(subscribe, () => location.hash, () => '')
+  const live = useSyncExternalStore(
+    subscribe,
+    () => location.hash,
+    () => '',
+  )
   return shown ?? live
 }
 
