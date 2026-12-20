@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { dateTime, duration, plural } from '../../lib/format'
-import type { QueueGroup, QueueReport, QueueRepo, SaturationSeries } from '../../model/types'
+import type { QueueGroup, QueueRepo, SaturationSeries } from '../../model/types'
 import {
   Badge,
   Cell,
@@ -18,18 +18,10 @@ import {
 import { ClipText } from '../fleet/ClipText'
 import { NothingInRange } from '../onboarding/empty'
 import { useQueue } from './api'
-import { Note } from './parts'
 import { jobsByLabel } from './shares'
 import { headcount, kindLabel, runnersLine, skippedLine, waitTone } from './queue'
 
 const LABEL_ROWS = 12
-
-const coverageLine = (c: QueueReport['coverage']): string => {
-  const base = `Counted from the newest runs of the range: ${c.runs_analysed} of ${c.runs_considered} runs analysed`
-  const unread = c.runs_failed > 0 ? `, ${c.runs_failed} could not be read` : ''
-  const loading = c.pending ? `, ${c.pending} still loading` : ''
-  return `${base}${unread}${loading}${c.truncated ? '. The scan hit its limit, so older runs of the range are left out.' : '.'}`
-}
 
 const LabelRows = ({ labels }: { labels: QueueGroup[] }) => {
   const top = Math.max(1, ...labels.map((g) => g.wait_p95_s))
@@ -213,12 +205,7 @@ export const Queue = ({ repo }: { repo: string }) => {
               ) : null}
             </>
           )}
-          {data ? <p className="muted tr-coverage">{coverageLine(data.coverage)}</p> : null}
           {skipped ? <p className="muted tr-coverage">{skipped}</p> : null}
-          <Note
-            means="How long a job sat queued before a runner picked it up, split from how long it then ran."
-            good="A p95 wait of seconds. Above a minute the pool is short of runners for that label."
-          />
         </div>
       </Cell>
       {fleet ? (
