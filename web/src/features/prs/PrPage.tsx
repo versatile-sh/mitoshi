@@ -1,25 +1,36 @@
+import type { ReactNode } from 'react'
+import { useRunsQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
 import { href, type Route } from '../../app/route'
-import { relative, shortSha } from '../../lib/format'
+import { plural, relative, shortSha } from '../../lib/format'
+import { safeHref } from '../../lib/safeHref'
 import { useNow } from '../../lib/now'
-import { Cell, Chip, ErrorState, Icon, LinkButton, Page, RollupBar, Skeleton, Tabs, Tip } from '../../ui'
+import { Cell, Chip, ErrorState, Icon, LinkButton, Note, Page, RollupBar, Skeleton, Tabs, Tip } from '../../ui'
 import { tabIds } from '../../ui/Tabs'
 import { usePrContextQuery, usePrQuery } from './api'
+import { baseDelta, openToGreen } from './baseline'
 import { rollupParts, rollupSummary, rollupText, statCells, workflowTree } from './derive'
-import { PrClosing, PrFailing, PrFindings, PrReviews } from './PrAside'
+import { PrBody } from './PrBody'
+import { PrFindings } from './PrAside'
+import { PrFacts } from './PrFacts'
 import { PrFiles } from './PrFiles'
 import { PrStateBadge } from './PrBits'
 import { PrStats, PrStatsSkeleton } from './PrStats'
+import { PrVerdict, PrVerdictSkeleton } from './PrVerdict'
 import { PrWorkflows } from './PrWorkflows'
-import type { PrDetail, PrSummary } from './types'
+import type { PrContext, PrDetail, PrSummary } from './types'
+import { verdictOf } from './verdict'
 import '../run/parts.css'
 import './prs.css'
 
 type PrRoute = Extract<Route, { name: 'pr' }>
 
+const UNAVAILABLE: PrContext = { available: false, closing: [], reviews: [], labels: [] }
+
 const Subtitle = ({ pr, now }: { pr: PrSummary; now: number }) => (
   <span className="row-meta">
     <PrStateBadge pr={pr} />
+    <span className="mono">#{pr.number}</span>
     <span>{pr.author}</span>
     <Chip icon="branch">
       {pr.branch}
@@ -43,91 +54,163 @@ const Subtitle = ({ pr, now }: { pr: PrSummary; now: number }) => (
   </span>
 )
 
-const Pending = ({ route, error, onRetry }: { route: PrRoute; error: unknown; onRetry: () => void }) => (
-  <Page title={`Pull request #${route.number}`} subtitle={<span className="mono">{route.repo}</span>}>
-    <PrStatsSkeleton />
-    <div className="pr-board">
-      <Cell id="pr-workflows" size="l" title="Workflows">
-        {error ? <ErrorState error={error} onRetry={onRetry} /> : <Skeleton lines={8} />}
-      </Cell>
-      <div className="pr-aside">
-        <Cell id="pr-findings" size="s" title="Top findings">
-          <Skeleton lines={4} />
-        </Cell>
-        <Cell id="pr-failing" size="s" title="Failing checks">
-          <Skeleton lines={3} />
-        </Cell>
-      </div>
-    </div>
-  </Page>
+/** The actions in the header of a pull request: actions passed as children (review, merge) come first, the GitHub link last. */
+export const PrHeaderActions = ({ pr, children }: { pr: PrSummary; children?: ReactNode }) => (
+  <>
+    {children}
+    <LinkButton href={pr.url} icon="external" external label="Open the pull request on GitHub">
+      Open on GitHub
+    </LinkButton>
+  </>
 )
 
 const BASE = 'pr'
 
 type PrView = 'overview' | 'files'
 
-const views: { value: PrView; label: string }[] = [
+const tabsOf = (files: number | undefined): { value: PrView; label: string; count?: number }[] => [
   { value: 'overview', label: 'Overview' },
-  { value: 'files', label: 'Files changed' },
+  { value: 'files', label: 'Files changed', ...(files === undefined ? {} : { count: files }) },
 ]
 
-const Overview = ({ data }: { data: PrDetail }) => {
+const Board = ({ main, aside }: { main: ReactNode; aside: ReactNode }) => (
+  <div className="pr-board">
+    <div className="pr-main">{main}</div>
+    <div className="pr-aside">{aside}</div>
+  </div>
+)
+
+const OverviewSkeleton = ({ error, onRetry }: { error: unknown; onRetry: () => void }) => (
+  <>
+    <PrVerdictSkeleton />
+    <PrStatsSkeleton />
+    <Board
+      main={
+        <>
+          <Cell id="pr-description" size="s" body="tile" title="Description">
+            <Skeleton lines={3} />
+          </Cell>
+          <Cell id="pr-workflows" size="fill" title="Workflows">
+            {error ? <ErrorState error={error} onRetry={onRetry} /> : <Skeleton lines={8} />}
+          </Cell>
+        </>
+      }
+      aside={
+        <>
+          <Cell
+            id="pr-details"
+            title="Details"
+            size="flow"
+            reason="The facts are short and bounded (labels, size, timing, reviewers, closed issues) and read whole beside the workflows."
+          >
+            <Skeleton lines={6} />
+          </Cell>
+          <Cell id="pr-findings" size="fill" title="Top findings">
+            <Skeleton lines={4} />
+          </Cell>
+        </>
+      }
+    />
+  </>
+)
+
+const Description = ({ pr, context }: { pr: PrSummary; context: PrContext | undefined }) => {
+  const onGitHub = safeHref(pr.url)
+  return (
+    <Cell
+      id="pr-description"
+      size="s"
+      body="tile"
+      title="Description"
+      info="The description written on the pull request. Links open on GitHub; HTML in it shows as plain text."
+    >
+      {context === undefined ? (
+        <Skeleton lines={3} />
+      ) : !context.available ? (
+        <p className="muted">GitHub did not send the description of this pull request.</p>
+      ) : (context.body ?? '') === '' ? (
+        <p className="muted">No description provided.</p>
+      ) : (
+        <>
+          <PrBody text={context.body ?? ''} prUrl={pr.url} />
+          {context.body_truncated ? (
+            <Note
+              icon="alert"
+              tone="warn"
+              action={
+                onGitHub ? (
+                  <LinkButton href={onGitHub} icon="external" external label="Read the whole description on GitHub">
+                    On GitHub
+                  </LinkButton>
+                ) : undefined
+              }
+            >
+              The description is long and is cut here.
+            </Note>
+          ) : null}
+        </>
+      )}
+    </Cell>
+  )
+}
+
+const Overview = ({ data, context, now }: { data: PrDetail; context: PrContext | undefined; now: number }) => {
   const { pr } = data
-  const context = usePrContextQuery({ repo: pr.repo, number: pr.number })
+  const runs = useRunsQuery({ repo: pr.repo })
+  const delta = runs.data ? baseDelta(data, runs.data) : null
+  const deltas = new Map((delta?.workflows ?? []).map((w) => [w.workflow.toLowerCase(), w]))
   const nodes = workflowTree(data)
   const jobCount = nodes.reduce((n, w) => n + w.jobsTotal, 0)
   return (
     <>
-      <PrStats cells={statCells(data)} />
-      <div className="pr-board">
-        <Cell
-          id="pr-workflows"
-          size="l"
-          title="Workflows"
-          meta={nodes.length > 0 ? `${nodes.length} runs · ${jobCount} jobs` : undefined}
-        >
-          <PrWorkflows nodes={nodes} repo={pr.repo} />
-        </Cell>
-        <div className="pr-aside">
-          <Cell id="pr-reviews" size="s" title="Review">
-            {context.data ? (
-              <PrReviews context={context.data} />
-            ) : context.isError ? (
-              <ErrorState error={context.error} onRetry={() => void context.refetch()} />
-            ) : (
-              <Skeleton lines={3} />
-            )}
-          </Cell>
-          <Cell id="pr-closing" size="s" title="Closes">
-            {context.data ? (
-              <PrClosing context={context.data} />
-            ) : context.isError ? (
-              <ErrorState error={context.error} onRetry={() => void context.refetch()} />
-            ) : (
-              <Skeleton lines={2} />
-            )}
-          </Cell>
-          <Cell id="pr-findings" size="s" title="Top findings">
-            <PrFindings detail={data} />
-          </Cell>
-          <Cell id="pr-failing" size="s" title="Failing checks">
-            <PrFailing detail={data} />
-          </Cell>
-        </div>
-      </div>
+      <PrVerdict verdict={verdictOf(pr, context)} detail={data} />
+      <PrStats cells={statCells(data)} delta={delta} />
+      <Board
+        main={
+          <>
+            <Description pr={pr} context={context} />
+            <Cell
+              id="pr-workflows"
+              size="fill"
+              title="Workflows"
+              meta={nodes.length > 0 ? `${plural(nodes.length, 'run')} · ${plural(jobCount, 'job')}` : undefined}
+              info="The workflow runs on the latest commit, failing and running jobs first. A job opens on its run's Job graph, selected."
+            >
+              <PrWorkflows nodes={nodes} repo={pr.repo} base={pr.base} deltas={deltas} />
+            </Cell>
+          </>
+        }
+        aside={
+          <>
+            <Cell
+              id="pr-details"
+              title="Details"
+              size="flow"
+              reason="The facts are short and bounded (labels, size, timing, reviewers, closed issues) and read whole beside the workflows."
+            >
+              <PrFacts
+                detail={data}
+                context={context}
+                greenIn={openToGreen(data, context?.created_at)}
+                now={now}
+              />
+            </Cell>
+            <Cell id="pr-findings" size="fill" title="Top findings">
+              <PrFindings detail={data} />
+            </Cell>
+          </>
+        }
+      />
     </>
   )
 }
 
-/** Pull request workflows, measurements and actionable check outcomes, and the files it changes. */
+/** A pull request: whether it can merge and why, its description, workflows, facts and findings, and the files it changes. */
 export const PrPage = ({ route }: { route: PrRoute }) => {
   const now = useNow()
   const { data, isLoading, isError, error, refetch } = usePrQuery({ repo: route.repo, number: route.number })
-
-  if (isLoading || !data)
-    return <Pending route={route} error={isError ? error : null} onRetry={() => void refetch()} />
-
-  const { pr } = data
+  const ctx = usePrContextQuery({ repo: route.repo, number: route.number })
+  const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const view: PrView = route.tab ?? 'overview'
   const ids = tabIds(BASE, view)
   const onTab = (v: PrView) =>
@@ -139,19 +222,47 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
         ...(v === 'files' ? { tab: 'files' } : {}),
       }),
     )
+  const tabs = (
+    <Tabs
+      label="Pull request sections"
+      base={BASE}
+      value={view}
+      tabs={tabsOf(context?.changed_files)}
+      onChange={onTab}
+    />
+  )
+
+  if (isLoading || !data)
+    return (
+      <Page
+        title={`Pull request #${route.number}`}
+        subtitle={<span className="mono">{route.repo}</span>}
+        className="pr-page"
+      >
+        {tabs}
+        <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="page-body" key={view}>
+          {view === 'files' ? (
+            <Cell id="pr-files" size="fill" title="Files changed">
+              <Skeleton lines={8} />
+            </Cell>
+          ) : (
+            <OverviewSkeleton error={isError ? error : null} onRetry={() => void refetch()} />
+          )}
+        </div>
+      </Page>
+    )
+
+  const { pr } = data
   return (
     <Page
       title={pr.title}
       subtitle={<Subtitle pr={pr} now={now} />}
-      actions={
-        <LinkButton href={pr.url} icon="external" external label="Open the pull request on the provider">
-          Open on provider
-        </LinkButton>
-      }
+      actions={<PrHeaderActions pr={pr} />}
+      className="pr-page"
     >
-      <Tabs label="Pull request sections" base={BASE} value={view} tabs={views} onChange={onTab} />
+      {tabs}
       <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="page-body" key={view}>
-        {view === 'files' ? <PrFiles pr={pr} /> : <Overview data={data} />}
+        {view === 'files' ? <PrFiles pr={pr} /> : <Overview data={data} context={context} now={now} />}
       </div>
     </Page>
   )

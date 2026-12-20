@@ -121,7 +121,9 @@ export type PrIssueRef = { number: number; title: string; state: string; url: st
 
 export type PrReview = { author: string; state: string }
 
-/** Closing issues and review state of a pull request; `available` is false when the host could not answer. */
+export type PrLabel = { name: string; color: string }
+
+/** Closing issues, review state, description, labels and size of a pull request; `available` is false when the host could not answer. */
 export type PrContext = {
   available: boolean
   review_decision?: string
@@ -129,4 +131,12 @@ export type PrContext = {
   merge_state?: string
   closing: PrIssueRef[]
   reviews: PrReview[]
+  body?: string
+  body_truncated?: boolean
+  labels?: PrLabel[]
+  commits?: number
+  additions?: number
+  deletions?: number
+  changed_files?: number
+  created_at?: string
 }
