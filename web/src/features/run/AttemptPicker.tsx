@@ -5,7 +5,7 @@ import { attemptTitle, attemptTrigger, type Attempt } from './attempts'
 const detail = (a: Attempt): string =>
   [
     statusLook(a.status, a.conclusion).label,
-    a.created_at ? dateTime(Date.parse(a.created_at)) : '',
+    a.started_at || a.created_at ? dateTime(Date.parse(a.started_at || a.created_at)) : '',
     a.actor ? `by ${a.actor}` : '',
   ]
     .filter(Boolean)

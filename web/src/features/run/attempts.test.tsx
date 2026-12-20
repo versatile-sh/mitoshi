@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import { viewOfAttempt } from '../../api/live'
 import { createStore } from '../../app/store'
 import { attemptOptions } from './AttemptPicker'
 import { attemptRoute, attemptTitle, attemptTrigger, readRunAttempts } from './attempts'
@@ -95,5 +96,16 @@ describe('RunHead attempts', () => {
   it('falls back to the plain text when the request failed', () => {
     hoisted.data = undefined
     expect(head()).toContain('attempt 1')
+  })
+})
+
+describe('viewOfAttempt', () => {
+  it('follows the latest view when the page shows attempt 0', () => {
+    expect(viewOfAttempt({ run: { attempt: 2 } }, 0)).toBe(true)
+  })
+
+  it('drops a streamed view of another attempt so an earlier attempt stays shown', () => {
+    expect(viewOfAttempt({ run: { attempt: 2 } }, 1)).toBe(false)
+    expect(viewOfAttempt({ run: { attempt: 1 } }, 1)).toBe(true)
   })
 })
