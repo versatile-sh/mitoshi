@@ -57,17 +57,18 @@
 }
 .al-item {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: var(--al-id) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-1) var(--space-4);
   min-inline-size: 0;
   padding-block: var(--space-3);
   border-block-end: 1px solid var(--line);
 }
-.al-item-head {
+.al-text {
   display: grid;
-  grid-template-columns: var(--al-id) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-1);
   min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
 }
 .al-name-state {
   display: flex;
@@ -97,7 +98,6 @@
 .al-facts {
   max-inline-size: var(--measure);
   margin: 0;
-  padding-inline-start: var(--al-indent);
   font-size: var(--text-label);
 }
 .al-facts {
@@ -113,6 +113,18 @@
 }
 .al-yaml-toggle {
   color: var(--muted);
+}
+.al-item .al-yaml {
+  display: contents;
+}
+.al-item .al-yaml-toggle {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
+.al-item .al-yaml .collapse {
+  grid-column: 2 / -1;
+  grid-row: 2;
 }
 .al-yaml-toggle .icon {
   transition: transform var(--duration-fast) var(--ease-settle);
@@ -135,8 +147,6 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 40rem) {
-  .al-summary,
-  .al-facts,
   .al-yaml {
     padding-inline-start: 0;
   }
@@ -144,7 +154,15 @@
   .al-section {
     --al-indent: 0px;
   }
-  .al-item-head {
-    grid-template-columns: var(--al-id) minmax(0, 1fr);
+  .al-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .al-item .al-yaml-toggle {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .al-item .al-yaml .collapse {
+    grid-column: 1;
+    grid-row: auto;
   }
 }

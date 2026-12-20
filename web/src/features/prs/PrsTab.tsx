@@ -117,8 +117,7 @@ const PrsPanel = (p: PrsPanelProps) => (
     stale={p.stale}
     title={viewTitle[p.view]}
     meta={p.loading ? undefined : panelMeta(p)}
-    size="flow"
-    reason="The list is the content of its page, which scrolls."
+    size="fill"
     actions={<PrsControls {...p} />}
   >
     <PrsBody {...p} />

@@ -35,7 +35,13 @@ export const Menu = ({ label, children }: MenuProps) => (
   </div>
 )
 
-type MenuItemBase = { icon?: IconName; trailing?: ReactNode; active?: boolean; children: ReactNode }
+type MenuItemBase = {
+  icon?: IconName
+  trailing?: ReactNode
+  active?: boolean
+  disabled?: boolean
+  children: ReactNode
+}
 
 export type MenuItemProps = MenuItemBase &
   (
@@ -44,8 +50,17 @@ export type MenuItemProps = MenuItemBase &
     | { href: string; onSelect?: () => void; to?: undefined }
   )
 
-/** One action of a `Menu`: a button with `onSelect`, a router link with `to`, or an external link with `href` that opens in a new tab. */
-export const MenuItem = ({ icon, trailing, active = false, children, onSelect, to, href }: MenuItemProps) => {
+/** One action of a `Menu`: a button with `onSelect` (`disabled` greys it out), a router link with `to`, or an external link with `href` that opens in a new tab. */
+export const MenuItem = ({
+  icon,
+  trailing,
+  active = false,
+  disabled = false,
+  children,
+  onSelect,
+  to,
+  href,
+}: MenuItemProps) => {
   const className = active ? 'menu-item is-active' : 'menu-item'
   const body = (
     <>
@@ -87,6 +102,7 @@ export const MenuItem = ({ icon, trailing, active = false, children, onSelect, t
       role="menuitem"
       className={className}
       aria-current={active ? 'page' : undefined}
+      disabled={disabled}
       onClick={onSelect}
     >
       {body}

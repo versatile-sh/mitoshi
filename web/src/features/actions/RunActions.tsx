@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { Run } from '../../model/types'
-import { Button, Picker, Textarea, TextField, Field, Tip } from '../../ui'
+import { Button, Field, Icon, Menu, MenuItem, Picker, Popover, Textarea, TextField, Tip } from '../../ui'
 import { ActionDialog, ActionNote } from './ActionDialog'
 import { parseInputs, validRef, workflowFile, type Gate } from './derive'
 import { useGitHubActions } from './useGitHubActions'
@@ -18,11 +18,35 @@ const RERUN_OPTIONS = [
 
 const isRunDialog = (v: string): v is RunDialog => v === 'rerun' || v === 'rerun-failed'
 
-/** The run page buttons: Rerun with its choices once finished, Cancel while it runs, Run workflow when the run names its file; hidden when the feature is off, disabled with the reason when the role lacks it. */
+export type RunMenuItemsProps = RunButtonsProps & { close: () => void }
+
+/** The run actions kept out of the header row as menu items: Cancel run while it runs and Run workflow when the run names its file; greyed out when the role lacks them. */
+export const RunMenuItems = ({ run, gate, onOpen, close }: RunMenuItemsProps) => {
+  const locked = gate.mode === 'locked'
+  const pick = (d: RunDialog) => () => {
+    close()
+    onOpen(d)
+  }
+  return (
+    <Menu label="More run actions">
+      {run.status !== 'completed' ? (
+        <MenuItem icon="stop" disabled={locked} onSelect={pick('cancel')}>
+          Cancel run
+        </MenuItem>
+      ) : null}
+      {workflowFile(run.workflow_path) ? (
+        <MenuItem icon="workflow" disabled={locked} onSelect={pick('dispatch')}>
+          Run workflow
+        </MenuItem>
+      ) : null}
+    </Menu>
+  )
+}
+
+/** The run page buttons: Rerun with its choices once finished, and a More menu with Cancel run while it runs and Run workflow when the run names its file; hidden when the feature is off, disabled with the reason when the role lacks it. */
 export const RunButtons = ({ run, gate, onOpen }: RunButtonsProps) => {
   if (gate.mode === 'hidden') return null
   const running = run.status !== 'completed'
-  const file = workflowFile(run.workflow_path)
   const locked = gate.mode === 'locked'
   const rerun = locked ? (
     <Button icon="refresh" disabled>
@@ -39,22 +63,23 @@ export const RunButtons = ({ run, gate, onOpen }: RunButtonsProps) => {
       }}
     />
   )
-  const primary = running ? (
-    <Button icon="stop" disabled={locked} onClick={() => onOpen('cancel')}>
-      Cancel run
-    </Button>
-  ) : (
-    rerun
-  )
-  const dispatch = file ? (
-    <Button icon="workflow" disabled={locked} onClick={() => onOpen('dispatch')}>
-      Run workflow
-    </Button>
-  ) : null
+  const more =
+    running || workflowFile(run.workflow_path) ? (
+      <Popover
+        label="More run actions"
+        caret={false}
+        placement="end"
+        tip="More run actions"
+        tipPlacement="below"
+        trigger={<Icon name="more" size={16} />}
+      >
+        {(close) => <RunMenuItems run={run} gate={gate} onOpen={onOpen} close={close} />}
+      </Popover>
+    ) : null
   const group = (
     <span className="gh-actions" role="group" aria-label="GitHub actions">
-      {primary}
-      {dispatch}
+      {running ? null : rerun}
+      {more}
     </span>
   )
   return locked ? <Tip tip={gate.reason}>{group}</Tip> : group

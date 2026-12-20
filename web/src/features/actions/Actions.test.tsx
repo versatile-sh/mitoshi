@@ -1,9 +1,10 @@
+import { isValidElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import type { Run } from '../../model/types'
 import { ActionNote, ConfirmView } from './ActionDialog'
 import { PrButtons } from './PrActions'
-import { RunButtons } from './RunActions'
+import { RunButtons, RunMenuItems } from './RunActions'
 import type { Gate } from './derive'
 
 const run: Run = {
@@ -24,6 +25,19 @@ const noop = (): void => undefined
 
 const runHtml = (r: Run, gate: Gate): string =>
   renderToStaticMarkup(<RunButtons run={r} gate={gate} onOpen={noop} />)
+
+const menuHtml = (r: Run, gate: Gate): string =>
+  renderToStaticMarkup(<RunMenuItems run={r} gate={gate} onOpen={noop} close={noop} />)
+
+type SelectProps = { onSelect?: () => void; children?: ReactNode }
+
+const selects = (node: ReactNode): (() => void)[] => {
+  if (!isValidElement<SelectProps>(node)) return []
+  const own = typeof node.props.onSelect === 'function' ? [node.props.onSelect] : []
+  return [...own, ...[node.props.children].flat().flatMap(selects)]
+}
+
+const going: Run = { ...run, status: 'in_progress' }
 
 const checks = {
   total: 3,
@@ -49,29 +63,70 @@ describe('RunButtons', () => {
     expect(runHtml(run, { mode: 'hidden' })).toBe('')
   })
 
-  it('offers Rerun and Run workflow on a finished run', () => {
+  it('offers Rerun and the More menu on a finished run', () => {
     const out = runHtml(run, open)
     expect(out).toContain('Rerun')
+    expect(out).toContain('aria-label="More run actions"')
+    expect(out).not.toContain('Run workflow')
+    expect(out).not.toContain('Cancel run')
+  })
+
+  it('offers only the More menu, not Rerun, while the run is going', () => {
+    const { conclusion: _done, ...rest } = going
+    const out = runHtml(rest, open)
+    expect(out).toContain('aria-label="More run actions"')
+    expect(out).not.toContain('>Rerun<')
+    expect(out).not.toContain('Cancel run')
+  })
+
+  it('skips the More menu on a finished run that names no workflow file', () => {
+    const { workflow_path: _omit, ...rest } = run
+    expect(runHtml(rest, open)).not.toContain('More run actions')
+  })
+
+  it('disables Rerun and says why when the role cannot act', () => {
+    const out = runHtml(run, locked)
+    expect(out).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Rerun/)
+    expect(out).toContain('Needs the maintainer role')
+  })
+})
+
+describe('RunMenuItems', () => {
+  it('lists Run workflow on a finished run, without Cancel run', () => {
+    const out = menuHtml(run, open)
     expect(out).toContain('Run workflow')
     expect(out).not.toContain('Cancel run')
   })
 
-  it('offers Cancel, not Rerun, while the run is going', () => {
-    const { conclusion: _done, ...going } = run
-    const out = runHtml({ ...going, status: 'in_progress' }, open)
-    expect(out).toContain('Cancel run')
-    expect(out).not.toContain('>Rerun<')
+  it('lists Cancel run before Run workflow while the run is going', () => {
+    const out = menuHtml(going, open)
+    expect(out.indexOf('Cancel run')).toBeGreaterThan(-1)
+    expect(out.indexOf('Cancel run')).toBeLessThan(out.indexOf('Run workflow'))
   })
 
   it('skips Run workflow when the run names no workflow file', () => {
-    const { workflow_path: _omit, ...rest } = run
-    expect(runHtml(rest, open)).not.toContain('Run workflow')
+    const { workflow_path: _omit, ...rest } = going
+    const out = menuHtml(rest, open)
+    expect(out).toContain('Cancel run')
+    expect(out).not.toContain('Run workflow')
   })
 
-  it('disables the buttons and says why when the role cannot act', () => {
-    const out = runHtml(run, locked)
-    expect(out).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Rerun/)
-    expect(out).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Run workflow/)
+  it('disables its items when the role cannot act', () => {
+    const out = menuHtml(going, locked)
+    expect(out.match(/disabled=""/g)).toHaveLength(2)
+  })
+
+  it('enables its items for a role that can act', () => {
+    expect(menuHtml(going, open)).not.toContain('disabled=""')
+  })
+
+  it('closes the menu before it opens the dialog of the chosen action', () => {
+    const calls: string[] = []
+    const items = RunMenuItems({ run: going, gate: open, onOpen: (d) => calls.push(d), close: () => calls.push('close') })
+    const [cancel, dispatch] = selects(items)
+    cancel?.()
+    dispatch?.()
+    expect(calls).toEqual(['close', 'cancel', 'close', 'dispatch'])
   })
 })
 

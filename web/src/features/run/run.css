@@ -102,8 +102,16 @@
 }
 .run-id {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-2);
+}
+.run-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  flex: 1 1 26rem;
 }
 .run-id .status-icon {
   margin-block-start: var(--space-1);
@@ -146,11 +154,18 @@
 .state.tone-neutral {
   color: var(--skipped);
 }
+.run-data {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
 .run-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
+  margin-inline-start: auto;
   gap: var(--space-2);
 }
 .run-progress {
@@ -203,11 +218,9 @@
   grid-template-columns: minmax(0, 1fr);
 }
 @container main (max-width: 40rem) {
-  .run-id {
-    flex-wrap: wrap;
-  }
   .run-actions {
     inline-size: 100%;
+    justify-content: flex-start;
   }
 }
 
@@ -362,9 +375,12 @@
   color: var(--fg);
 }
 .insight-list {
+  display: grid;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .insight-more {
   display: flex;
@@ -432,7 +448,11 @@
 .insight {
   display: grid;
   gap: var(--space-2);
+  min-inline-size: 0;
   padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
   grid-template-columns: minmax(0, 1fr);
 }
 .insight-head {

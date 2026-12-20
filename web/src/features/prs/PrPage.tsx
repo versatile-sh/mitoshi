@@ -198,7 +198,7 @@ const Overview = ({
   return (
     <>
       <PrVerdict verdict={verdictOf(pr, context)} detail={data} />
-      <PrStats cells={statCells(data)} delta={delta} />
+      <PrStats cells={statCells(data)} delta={delta} repo={pr.repo} />
       <Board
         main={
           <>
