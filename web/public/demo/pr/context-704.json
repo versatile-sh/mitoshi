@@ -1,25 +1,26 @@
 {
- "available": true,
- "review_decision": "APPROVED",
- "mergeable": "MERGEABLE",
- "merge_state": "CLEAN",
- "closing": [],
- "reviews": [
-  {
-   "author": "ana-dev",
-   "state": "APPROVED"
-  }
- ],
- "body": "Runs golangci-lint once per top-level package so a lint failure points at one package and the jobs run in parallel.",
- "labels": [
-  {
-   "name": "ci",
-   "color": "0e8a16"
-  }
- ],
- "commits": 2,
- "additions": 8,
- "deletions": 4,
- "changed_files": 2,
- "created_at": "2026-12-15T11:02:00Z"
+  "available": true,
+  "review_decision": "APPROVED",
+  "mergeable": "MERGEABLE",
+  "merge_state": "CLEAN",
+  "closing": [],
+  "reviews": [
+    {
+      "author": "ana-dev",
+      "state": "APPROVED"
+    }
+  ],
+  "body": "Runs golangci-lint once per top-level package so a lint failure points at one package and the jobs run in parallel.",
+  "labels": [
+    {
+      "name": "ci",
+      "color": "0e8a16"
+    }
+  ],
+  "commits": 2,
+  "additions": 8,
+  "deletions": 4,
+  "changed_files": 2,
+  "created_at": "2026-12-15T11:02:00Z",
+  "body_html": "<p>Bumps the minor-and-patch group with 11 updates in the / directory:</p><table><thead><tr><th>Package</th><th>From</th><th>To</th></tr></thead><tbody><tr><td><a href=\"https://github.com/getkin/kin-openapi\">github.com/getkin/kin-openapi</a></td><td><code>0.153.0</code></td><td><code>0.154.0</code></td></tr><tr><td><a href=\"https://github.com/open-telemetry/opentelemetry-go\">go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp</a></td><td><code>1.47.0</code></td><td><code>1.48.0</code></td></tr><tr><td><a href=\"https://github.com/open-telemetry/opentelemetry-go\">go.opentelemetry.io/otel/exporters/prometheus</a></td><td><code>0.69.0</code></td><td><code>0.70.0</code></td></tr><tr><td><a href=\"https://github.com/open-telemetry/opentelemetry-go\">google.golang.org/genproto/googleapis/rpc</a></td><td><code>0.0.0-20260928230214-8a89bd6388cc</code></td><td><code>0.0.0-20261202194610-22e8acf14972</code></td></tr><tr><td><a href=\"https://github.com/open-telemetry/opentelemetry-go\">google.golang.org/grpc</a></td><td><code>1.85.0</code></td><td><code>1.86.0</code></td></tr></tbody></table><p>Updates <code>github.com/getkin/kin-openapi</code> from 0.153.0 to 0.154.0</p><details><summary>Release notes</summary><p><em>Sourced from <a href=\"https://github.com/getkin/kin-openapi/releases\">github.com/getkin/kin-openapi's releases</a>.</em></p><blockquote><h2>v0.154.0</h2><h2>What&#39;s Changed</h2><ul><li>openapi3: add ReadFromURIPerLoader, a per-Loader alternative to DefaultReadFromURI&#39;s cache</li><li>More fuzzing &amp; fixing</li><li>openapi3filter: decode a boolean parameter as a JSON boolean</li></ul></blockquote></details><details><summary>Commits</summary><ul><li><code>2b1e0c4</code> openapi3: reject a YAML $ref whose value is not a string</li><li><code>9f0a7d1</code> fix nil SchemaRef panic for recursive *Ref types</li></ul></details><p>Updates <code>google.golang.org/grpc</code> from 1.85.0 to 1.86.0</p><details><summary>Release notes</summary><p><em>Sourced from <a href=\"https://github.com/getkin/kin-openapi/releases\">google.golang.org/grpc's releases</a>.</em></p><blockquote><h2>v1.86.0</h2><h2>What&#39;s Changed</h2><ul><li>openapi3: add ReadFromURIPerLoader, a per-Loader alternative to DefaultReadFromURI&#39;s cache</li><li>More fuzzing &amp; fixing</li><li>openapi3filter: decode a boolean parameter as a JSON boolean</li></ul></blockquote></details><details><summary>Commits</summary><ul><li><code>2b1e0c4</code> openapi3: reject a YAML $ref whose value is not a string</li><li><code>9f0a7d1</code> fix nil SchemaRef panic for recursive *Ref types</li></ul></details>"
 }

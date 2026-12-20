@@ -139,6 +139,7 @@ export type PrContext = {
   reviews: PrReview[]
   body?: string
   body_truncated?: boolean
+  body_html?: string
   labels?: PrLabel[]
   commits?: number
   additions?: number

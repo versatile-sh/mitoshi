@@ -11,6 +11,7 @@ export type LayoutCheck =
   | 'card-squeezed'
   | 'unbounded-panel'
   | 'bottom-gap'
+  | 'prose-hscroll'
   | 'row-overlap'
   | 'empty-band'
   | 'row-height-mismatch'
@@ -539,6 +540,21 @@ export const layoutChecks = (): LayoutResult => {
           lastPanel,
           cr.bottom - lowest,
           `the last panel stops ${Math.round(cr.bottom - lowest)}px above the bottom of the screen; the main panel fills the height that is left`,
+        )
+    }
+  }
+
+  for (const prose of document.querySelectorAll('.pr-md, .help-md')) {
+    if (!visibleSet.has(prose)) continue
+    for (const el of [prose, ...prose.querySelectorAll('*')]) {
+      if (el.closest('pre')) continue
+      const over = el.scrollWidth - el.clientWidth
+      if (over > TOL && el.clientWidth > 0)
+        add(
+          'prose-hscroll',
+          el,
+          over,
+          `rendered text scrolls ${Math.round(over)}px sideways; prose and its tables wrap to the width of the panel`,
         )
     }
   }

@@ -18,6 +18,7 @@ const (
 	contextTTL        = 90 * time.Second
 	contextCacheLimit = 256
 	maxBodyBytes      = 16 << 10
+	maxBodyHTMLBytes  = 128 << 10
 	maxLabels         = 20
 	maxLabelBytes     = 100
 )
@@ -27,7 +28,7 @@ var labelColor = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
 var _ model.PRContextSource = (*prSource)(nil)
 
 const prContextQuery = `query($o: String!, $n: String!, $num: Int!) { repository(owner: $o, name: $n) { pullRequest(number: $num) {
-reviewDecision mergeable mergeStateStatus body createdAt additions deletions changedFiles
+reviewDecision mergeable mergeStateStatus body bodyHTML createdAt additions deletions changedFiles
 commits { totalCount }
 labels(first: 20) { nodes { name color } }
 closingIssuesReferences(first: 10) { nodes { number title state url } }
@@ -70,6 +71,7 @@ type gqlPRContext struct {
 			Mergeable        string     `json:"mergeable"`
 			MergeStateStatus string     `json:"mergeStateStatus"`
 			Body             string     `json:"body"`
+			BodyHTML         string     `json:"bodyHTML"`
 			CreatedAt        *time.Time `json:"createdAt"`
 			Additions        int        `json:"additions"`
 			Deletions        int        `json:"deletions"`
@@ -126,7 +128,7 @@ func (p *prSource) PullRequestContext(ctx context.Context, repo string, number i
 	out := model.PRContext{
 		Available: true, ReviewDecision: g.ReviewDecision, Mergeable: g.Mergeable, MergeState: g.MergeStateStatus,
 		Closing: append([]model.PRIssueRef{}, g.ClosingIssuesReferences.Nodes...), Reviews: []model.PRReview{},
-		Body: body, BodyTruncated: cut, Labels: cleanLabels(g.Labels.Nodes), Commits: g.Commits.TotalCount,
+		Body: body, BodyTruncated: cut, BodyHTML: boundedHTML(g.BodyHTML), Labels: cleanLabels(g.Labels.Nodes), Commits: g.Commits.TotalCount,
 		Additions: g.Additions, Deletions: g.Deletions, ChangedFiles: g.ChangedFiles, CreatedAt: g.CreatedAt,
 	}
 	for _, r := range g.LatestReviews.Nodes {
@@ -158,6 +160,14 @@ func cleanBody(s string) (string, bool) {
 		s = s[:len(s)-1]
 	}
 	return s, true
+}
+
+// boundedHTML returns the body GitHub rendered, or empty when it is larger than maxBodyHTMLBytes.
+func boundedHTML(s string) string {
+	if len(s) > maxBodyHTMLBytes || !utf8.ValidString(s) {
+		return ""
+	}
+	return s
 }
 
 // cleanLabels keeps at most maxLabels labels with a bounded name and a six-digit hex color, else none.
