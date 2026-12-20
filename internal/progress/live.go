@@ -251,9 +251,25 @@ func (t *tracker) add(r model.TestResult) {
 	}
 }
 
-func (t *tracker) addExternal(pkg, name, outcome string, dur float64) {
+func (t *tracker) addExternal(pkg, name, outcome string, dur float64, out []string) {
 	t.seen = true
-	t.add(model.TestResult{Pkg: pkg, Name: name, Outcome: outcome, DurationS: dur, At: t.now()})
+	if outcome != model.OutcomeFail {
+		out = nil
+	}
+	t.add(model.TestResult{Pkg: pkg, Name: name, Outcome: outcome, DurationS: dur, At: t.now(), Output: scrub(out)})
+}
+
+func (t *tracker) begin(pkg, name string) {
+	t.start(fullEvent{Package: pkg, Test: name}, t.now())
+}
+
+func (t *tracker) end(pkg, name, outcome string, dur float64, out []string) {
+	k := key(pkg, name)
+	if r := t.running[k]; r != nil && dur <= 0 {
+		dur = r.elapsed(t.now())
+	}
+	delete(t.running, k)
+	t.addExternal(pkg, name, outcome, dur, out)
 }
 
 func (t *tracker) trim(limit int) {
