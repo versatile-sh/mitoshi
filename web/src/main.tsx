@@ -23,9 +23,17 @@ const mount = () => {
   return el ? createRoot(el) : null
 }
 
+const splashPainted = (): Promise<void> =>
+  new Promise((resolve) => {
+    const done = () => resolve()
+    requestAnimationFrame(() => setTimeout(done))
+    setTimeout(done, 100)
+  })
+
 const boot = async (root: Root) => {
   const setup = setupLocation(location)
   if (setup) history.replaceState(history.state, '', setup)
+  const painted = splashPainted()
   const config = await detectMode().catch((error: unknown) => {
     if (!(error instanceof ConfigUnavailableError)) throw error
     const fallback = setupFallback(location.hash)
@@ -34,6 +42,7 @@ const boot = async (root: Root) => {
     return null
   })
   if (!config) return
+  await painted
   setTransport(createTransport(config.mode))
   const store = createStore()
   setupListeners(store.dispatch)
