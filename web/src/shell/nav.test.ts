@@ -20,6 +20,11 @@ describe('nav', () => {
     expect(navIdOf({ name: 'settings', tab: 'integrations' })).toBe('settings')
   })
 
+  it('opens the fleet failures list, not a repository, for Failures', () => {
+    expect(navRoute('failures')).toEqual({ name: 'failures' })
+    expect(navIdOf({ name: 'failures' })).toBe('failures')
+  })
+
   it('opens the picker, not a repository, for the pages that need one', () => {
     expect(navRoute('insights')).toEqual({ name: 'pick', tab: 'insights' })
     expect(navIdOf({ name: 'pick', tab: 'logs' })).toBe('logs')

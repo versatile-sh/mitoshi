@@ -23,6 +23,7 @@ import {
   SettingsPage,
   SetupPage,
   FleetQueuePage,
+  FleetFailuresPage,
 } from './pages'
 import { pageKey, parseRoute, ShownHashProvider, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
@@ -46,6 +47,8 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return <ProfilePage {...(route.repo ? { repo: route.repo } : {})} />
     case 'queue':
       return <FleetQueuePage {...(route.only ? { only: route.only } : {})} />
+    case 'failures':
+      return <FleetFailuresPage />
     case 'pick':
       return <RepoPicker tab={route.tab} />
     case 'run':

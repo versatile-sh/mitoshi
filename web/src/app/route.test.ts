@@ -173,7 +173,9 @@ describe('repository scope', () => {
     expect(parseRoute('#/r/o/r/pipelines')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs' })
   })
   it('opens the repository picker for a page that needs one repository, never a repository', () => {
-    for (const tab of ['insights', 'failures', 'logs', 'trends'] as const) {
+    expect(parseRoute('#/failures')).toEqual({ name: 'failures' })
+    expect(href({ name: 'failures' })).toBe('#/failures')
+    for (const tab of ['insights', 'logs', 'trends'] as const) {
       expect(parseRoute(`#/${tab}`)).toEqual({ name: 'pick', tab })
       expect(href({ name: 'pick', tab })).toBe(`#/${tab}`)
     }
@@ -309,7 +311,8 @@ describe('href', () => {
       ...settingsTabs.map((tab): Route => ({ name: 'settings', tab })),
       { name: 'prs' },
       { name: 'runs' },
-      ...(['insights', 'failures', 'logs', 'trends'] as const).map((tab): Route => ({ name: 'pick', tab })),
+      { name: 'failures' },
+      ...(['insights', 'logs', 'trends'] as const).map((tab): Route => ({ name: 'pick', tab })),
       { name: 'login' },
       { name: 'login', error: 'denied' },
       { name: 'setup' },

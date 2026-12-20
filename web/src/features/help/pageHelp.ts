@@ -73,6 +73,20 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       { name: 'Last run', text: 'The newest run of each repository. Click it to open the run.' },
     ],
   },
+  failures: {
+    title: 'Failures',
+    summary: 'The failed and timed-out runs of every followed repository, newest first.',
+    panels: [
+      {
+        name: 'Failed runs',
+        text: 'Run, repository, branch, actor and when it failed. Click a run to open its diagnosed failures.',
+      },
+      {
+        name: 'Filters',
+        text: 'The Repository and Workflow chips narrow the list and are kept in the address.',
+      },
+    ],
+  },
   'repo-overview': {
     title: 'Repository overview',
     summary: 'One repository at a glance over the time range chosen in the top bar.',

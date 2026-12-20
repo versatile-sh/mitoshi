@@ -39,6 +39,7 @@ export const pages: PageCase[] = [
   { id: 'trends', hash: `#/trends/${REPO}` },
   { id: 'logs', hash: `#/logs/${REPO}` },
   { id: 'failures', hash: `#/failures/${REPO}` },
+  { id: 'failures-fleet', hash: '#/failures' },
   { id: 'insights', hash: `#/insights/${REPO}` },
   { id: 'local-runs', hash: '#/local' },
   ...settingsTabs.map((t) => ({
