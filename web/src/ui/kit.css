@@ -389,9 +389,6 @@ button.segmented-item {
   scrollbar-gutter: stable;
   padding: var(--pad-card);
 }
-.cell[data-panel-size='flow'] > .cell-body {
-  scrollbar-gutter: auto;
-}
 .cell[data-panel-size='s'] {
   --panel-max: var(--panel-max-s);
 }
@@ -401,6 +398,7 @@ button.segmented-item {
 .cell[data-panel-size='flow'] > .cell-body {
   max-block-size: none;
   overflow-y: visible;
+  scrollbar-gutter: auto;
 }
 .cell[data-panel-size='fill'] {
   flex: 1 1 0;
