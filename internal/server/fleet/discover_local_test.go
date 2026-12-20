@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -197,5 +198,38 @@ func TestTeamRescopeUnfollowsOutOfScopeAtOnce(t *testing.T) {
 	d.Rescope()
 	if !reflect.DeepEqual(gone, []string{"ana/dots"}) {
 		t.Fatalf("unfollowed = %v", gone)
+	}
+}
+
+func TestOnDemandDiscoveryListsOnceAtStartAndAgainOnlyOnKick(t *testing.T) {
+	t.Parallel()
+	var lists atomic.Int32
+	visible := []discover.Repo{}
+	d, _ := newTestDiscovery(&visible, nil, 10, New(nil, nil, nil))
+	inner := d.List
+	d.List = func(ctx context.Context, n int) ([]discover.Repo, bool, error) {
+		lists.Add(1)
+		return inner(ctx, n)
+	}
+	d.OnDemand = true
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { d.Run(ctx); close(done) }()
+	t.Cleanup(func() { cancel(); <-done })
+	waitLists(t, &lists, 1)
+	time.Sleep(100 * time.Millisecond)
+	if lists.Load() != 1 {
+		t.Fatalf("lists = %d before any kick", lists.Load())
+	}
+	d.Kick()
+	waitLists(t, &lists, 2)
+}
+
+func waitLists(t *testing.T, n *atomic.Int32, want int32) {
+	t.Helper()
+	for end := time.Now().Add(2 * time.Second); n.Load() != want; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatalf("lists = %d, want %d", n.Load(), want)
+		}
 	}
 }

@@ -156,6 +156,7 @@ Every error is an RFC 9457 `application/problem+json` body and every response, s
 | `GET /api/flaky/quarantine?repo=&org=` | The quarantined tests of one repository or of every readable repository: `{"quarantined":[{repo,suite,name,file?,reason?,actor,at}]}`. Needs `read_runs` |
 | `PUT /api/flaky/quarantine` | Quarantines one test: body `{repo, suite?, name, file?, reason?}` (single-line text, `reason` up to 500 characters). 201 when added, 200 when it was already quarantined (the first entry stays). Needs `read_runs` and `admin_settings` on the repository, a same-origin JSON request, and is audited as `flaky.quarantine` before it is saved |
 | `DELETE /api/flaky/quarantine` | Lifts the quarantine: body `{repo, suite?, name}`. 204, or 404 when the test was not quarantined. Same permissions as the PUT; audited as `flaky.unquarantine` |
+| `POST /api/refresh?repo=o/a,o/b` | Local mode only (not mounted on the team server). Syncs each named repository from GitHub once and answers `[]model.RepoSync` like `/api/sync`; no `repo` re-runs repository discovery. A repository synced within 5 seconds, or being synced by another call, is answered from the store or joins that sync, so concurrent calls cost one sync. At most 25 repositories; needs `read_runs` per repository |
 | `GET /api/github/actions?repo=o/r[&methods=1]` | `{enabled, allowed, approve, can_merge, reason?, merge_methods?}`: whether the write actions are switched on (`github.actions.write`) and allowed for the caller on that repository (`act_github`); `reason` says why not. With `methods=1` and `allowed`, `merge_methods` lists what the repository takes, in the order `merge`, `squash`, `rebase`. `GET /api/config` also carries `github_actions: {enabled, allowed, reason?}` for the signed-in person |
 | `POST /api/github/runs/rerun`, `/runs/rerun-failed`, `/runs/cancel` | Body `{repo, run_id}`. Sends `POST /repos/{o}/{r}/actions/runs/{id}/rerun`, `rerun-failed-jobs` or `cancel`. 200 `{ok, action, repo, target}` |
 | `POST /api/github/workflows/dispatch` | Body `{repo, workflow, ref, inputs?}`: `workflow` is a numeric id or a file name ending `.yml` or `.yaml`, `ref` a branch or tag, `inputs` at most 25 string values. Sends `POST /repos/{o}/{r}/actions/workflows/{workflow}/dispatches`. 200 `{ok, action, repo, target}` |
@@ -216,13 +217,15 @@ These routes exist only while `mitoshi server --setup` runs (the product API is 
 
 ### Local runs and the token file
 
-`serve` and `watch` read runs recorded by `run` from `local.StateDir` (a `file:` store reopened on every call). Repositories named `local/<name>` go to the local source and local samples; everything else goes to GitHub. The local-run repositories found in that store are followed and re-listed every `--slow` interval, and listed in `/api/config`. Ingest accepts `local/*` in local mode and stamps the run with provider `local`; such samples are also persisted in the local store.
+`serve` and `watch` read runs recorded by `run` from `local.StateDir` (a `file:` store reopened on every call). Repositories named `local/<name>` go to the local source and local samples; everything else goes to GitHub. The local-run repositories found in that store are followed and re-listed every `--slow` interval (local files, never GitHub), and listed in `/api/config`. Ingest accepts `local/*` in local mode and stamps the run with provider `local`; such samples are also persisted in the local store.
 
 Ingest of a new `local/` repository follows it at once (before the samples reach the poller), and the store is scanned for new `local/` repositories every 2 s or `--slow`, whichever is shorter. Local mode prints the token file path only; the token itself is printed only when the file could not be written.
 
 Local mode writes its ingest token to `$XDG_RUNTIME_DIR/mitoshi/ingest-token` (directory 0700, file 0600), or `<tmp>/mitoshi-<uid>/ingest-token` when `XDG_RUNTIME_DIR` is unset, and removes it on shutdown. In server mode `owner/*` entries are re-expanded every 15 s; new repositories are followed without a restart.
 
 ## Data path
+
+This section is the team server and a local `serve --sync=background`. A local `serve` is on demand by default: its pollers hold no timer, and `live.Poller.Refresh` (behind `POST /api/refresh`) syncs one repository on request, shares a sync already running, and skips one done within `MinGap` (5 s); a view with no stored runs asks once. `GET /api/config` carries `sync`, and `GET /api/sync` keeps the stored `synced_at` across restarts.
 
 Push first, polling as the fallback, decided per repository by `live.Poller`:
 

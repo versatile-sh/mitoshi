@@ -45,6 +45,8 @@ type LocalDiscovery struct {
 	Log    *slog.Logger
 	Max    int
 
+	OnDemand bool
+
 	mu     sync.Mutex
 	have   map[string]string
 	capped bool
@@ -133,16 +135,20 @@ func (d *LocalDiscovery) pass(ctx context.Context) {
 	d.capped = res.Capped
 }
 
-// Run discovers once and then every minute until ctx ends.
+// Run discovers once and then every minute until ctx ends; when OnDemand it passes again only on Kick.
 func (d *LocalDiscovery) Run(ctx context.Context) {
 	d.pass(ctx)
-	t := time.NewTicker(discoverEvery)
-	defer t.Stop()
+	var tick <-chan time.Time
+	if !d.OnDemand {
+		t := time.NewTicker(discoverEvery)
+		defer t.Stop()
+		tick = t.C
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case <-tick:
 			d.pass(ctx)
 		case <-d.wakeCh():
 			d.pass(ctx)

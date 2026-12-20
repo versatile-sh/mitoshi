@@ -301,6 +301,9 @@ func pollingBlock(v *Polling) []string {
 	if v.HookWindowS > 0 {
 		out = append(out, "  hook_window_s: "+strconv.Itoa(v.HookWindowS))
 	}
+	if v.Sync != "" {
+		out = append(out, "  sync: "+v.Sync)
+	}
 	return out
 }
 

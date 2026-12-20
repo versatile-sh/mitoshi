@@ -53,6 +53,7 @@ var PanelTypes = []string{"runs", "trend", "repos", "prs", "findings", "stat"}
 // Polling holds the poll intervals in seconds; zero means the command-line or built-in default.
 // ReconcileS is the slow safety poll of a repository fed by webhooks; IdleMaxS is where the idle poll backoff stops.
 // HookWindowS is how long a repository counts as webhook-fed after its last verified delivery.
+// Sync is how a local serve reads GitHub: SyncOnDemand (the default) only when asked, SyncBackground on a timer.
 type Polling struct {
 	FastS      int `json:"fast_s"`
 	SlowS      int `json:"slow_s"`
@@ -60,7 +61,22 @@ type Polling struct {
 	IdleMaxS   int `json:"idle_max_s"`
 
 	HookWindowS int `json:"hook_window_s"`
+
+	Sync string `json:"sync,omitempty"`
 }
+
+// SyncMode returns how a local serve reads GitHub: SyncBackground only when the file or flag asks, else SyncOnDemand.
+func (p Polling) SyncMode() string {
+	if p.Sync == SyncBackground {
+		return SyncBackground
+	}
+	return SyncOnDemand
+}
+
+const (
+	SyncOnDemand   = "on-demand"
+	SyncBackground = "background"
+)
 
 // GitHub holds the GitHub settings of the file: BudgetPercent is the share of the token's hourly request limit Mitoshi may spend, zero meaning the default of 20.
 type GitHub struct {
@@ -508,7 +524,16 @@ func (d *decoder) repos(p pair, c *Config) {
 }
 
 func (d *decoder) polling(p pair, c *Config) {
-	f := d.fields(p.val, "polling", "fast_s", "slow_s", "reconcile_s", "idle_max_s", "hook_window_s")
+	f := d.fields(p.val, "polling", "fast_s", "slow_s", "reconcile_s", "idle_max_s", "hook_window_s", "sync")
+	if fp, ok := f["sync"]; ok {
+		if v, ok := d.text(fp, "polling.sync"); ok {
+			if v != SyncOnDemand && v != SyncBackground {
+				d.fail(fp.line, "polling.sync must be %s or %s", SyncOnDemand, SyncBackground)
+			} else {
+				c.Polling.Sync = v
+			}
+		}
+	}
 	for key, dst := range map[string]*int{"fast_s": &c.Polling.FastS, "slow_s": &c.Polling.SlowS, "reconcile_s": &c.Polling.ReconcileS, "idle_max_s": &c.Polling.IdleMaxS, "hook_window_s": &c.Polling.HookWindowS} {
 		fp, ok := f[key]
 		if !ok {

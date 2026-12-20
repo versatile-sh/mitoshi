@@ -3,6 +3,7 @@ import { useState, type KeyboardEvent } from 'react'
 import { useLiveRun } from '../../api/live'
 import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
+import { useLivePollMs } from '../../app/refresh'
 import { href, replaceHash } from '../../app/route'
 import { duration, plural } from '../../lib/format'
 import { isFailedConclusion } from '../../model/conclusion'
@@ -33,6 +34,7 @@ import { Compare } from './Compare'
 import { RunHead } from './RunHead'
 import { RunArtifacts } from './Artifacts'
 import { RunWorkflow } from './WorkflowFile'
+import { RunStale } from './RunStale'
 import { RunStats } from './RunStats'
 import { Shards, worstFirst } from './Shards'
 import {
@@ -79,8 +81,9 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   useLiveRun({ ...key, attempt: liveAttempt(key.attempt, baseline) })
   const now = useNow(baseline || view?.run.status === 'completed' ? null : 1000)
   const [withQueue, setWithQueue] = useState(false)
+  const diagnosisMs = useLivePollMs(15000)
   const diagnosis = useDiagnosisQuery(key, {
-    ...poll(!view || view.run.status === 'completed' || mode === 'demo' ? 0 : 15000),
+    ...poll(!view || view.run.status === 'completed' || mode === 'demo' ? 0 : diagnosisMs),
   })
 
   if (isLoading || !view)
@@ -341,6 +344,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           onCompare={(a, b) => go(compareRoute(route, a, b))}
           onAttempt={onAttempt}
         />
+        <RunStale running={view.run.status !== 'completed' && !baseline} />
         <Tabs label="Run sections" base={BASE} value={tab} tabs={tabs} onChange={onTab} />
         <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
           {pane}
