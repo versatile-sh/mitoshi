@@ -227,3 +227,21 @@ func TestBackgroundIdleHourCycleCountPerRepository(t *testing.T) {
 	}
 	t.Logf("background, 3 repositories, one idle hour: %d list cycles when dormant, %d when not; on-demand: 0", dormant, plain)
 }
+
+func TestAFailedFirstSyncDoesNotLeaveTheRepositorySyncingForever(t *testing.T) {
+	t.Parallel()
+	src := newFakeSource()
+	src.listErr = context.DeadlineExceeded
+	p := New(Options{Repos: []string{repo}, Source: src, OnDemand: func(string) bool { return true }})
+	startPoller(t, p)
+	p.Runs(repo)
+	waitCond(t, func() bool { return src.listN.Load() == 1 })
+	waitCond(t, func() bool { s, _ := p.Sync(repo); return !s.Syncing })
+	for range 5 {
+		p.Runs(repo)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if s, _ := p.Sync(repo); s.Syncing || src.listN.Load() != 1 {
+		t.Fatalf("syncing=%v lists=%d, want one failed attempt and no skeleton", s.Syncing, src.listN.Load())
+	}
+}
