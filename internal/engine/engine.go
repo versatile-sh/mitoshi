@@ -170,6 +170,7 @@ func (e *Engine) View(ctx context.Context, run model.Run) (model.RunView, error)
 func (e *Engine) Summary(run model.Run) model.RunSummary {
 	s := model.RunSummary{
 		RunRef:     run.RunRef,
+		Number:     run.Number,
 		Workflow:   run.Workflow,
 		Branch:     run.Branch,
 		Event:      run.Event,

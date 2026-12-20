@@ -104,6 +104,17 @@ func TestSummaryBeforeViewHasNoFindings(t *testing.T) {
 	}
 }
 
+func TestSummaryCarriesTheRunNumber(t *testing.T) {
+	t.Parallel()
+	run := loadRun(t)
+	run.Number = 69
+	e := engine.New(nil, nil)
+	e.Now = func() time.Time { return run.ObservedAt }
+	if got := e.Summary(run).Number; got != 69 {
+		t.Errorf("number = %d", got)
+	}
+}
+
 func TestSourceErrorsAreRecordedNotFatal(t *testing.T) {
 	t.Parallel()
 	run := loadRun(t)
