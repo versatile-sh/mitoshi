@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import detail from './detail.css?raw'
 import footprint from './Footprint.tsx?raw'
+import live from '../livetests/live.css?raw'
 import run from './run.css?raw'
 import timeline from './timeline.css?raw'
 
@@ -34,5 +35,12 @@ describe('run panel css', () => {
     expect(run).not.toContain('.jobs-scroll')
     expect(run).not.toContain('.shard-scroll')
     expect(detail).not.toContain('.cell-body')
+    expect(live).not.toMatch(/\.lt-(?:list|running|finished)\s*\{[^}]*(?:overflow|max-block-size)/)
+  })
+
+  it('gives both cards of the Jobs tab the same screen-tied height and one scroller each', () => {
+    expect(run).toContain('--run-jobs-body: calc(var(--run-tl-max) + 7rem);')
+    expect(run).toMatch(/\.pane-jobs:has\(> :nth-child\(2\)\) > \.cell,\s*\.pane-jobs:has\(> :nth-child\(2\)\) \.job-pane > \.cell \{[^}]*block-size: calc\(var\(--run-jobs-body\) \+ var\(--run-cell-head\)\);/)
+    expect(run).toMatch(/\.pane-jobs:has\(> :nth-child\(2\)\) #job \.steps-box \{[^}]*max-block-size: none;[^}]*overflow-y: visible;/)
   })
 })
