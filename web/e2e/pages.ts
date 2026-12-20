@@ -17,6 +17,27 @@ const clickTab = (name: string) => async (page: Page) => {
   await page.getByRole('tab', { name, exact: true }).click()
 }
 
+type DemoPr = { summary?: Record<string, unknown> }
+
+const patchPr = (number: string, edit: (detail: DemoPr) => void) => async (page: Page) => {
+  await page.route(`**/demo/pr/${number}.json`, async (route) => {
+    const response = await route.fetch()
+    const detail = (await response.json()) as DemoPr
+    edit(detail)
+    await route.fulfill({ response, json: detail })
+  })
+  await page.reload()
+  await page.getByText('Telemetry unavailable').waitFor()
+}
+
+const withoutSamples = patchPr('709', (detail) => {
+  if (detail.summary) detail.summary.has_samples = false
+})
+
+const withoutSummary = patchPr('712', (detail) => {
+  delete detail.summary
+})
+
 const settingsTabs = ['General', 'Detectors', 'Display', 'Data', 'Tokens & connection']
 
 const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards', 'artifacts']
@@ -43,6 +64,8 @@ export const pages: PageCase[] = [
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
   ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
   { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
+  { id: 'pr-709-no-samples', hash: `#/pr/${REPO}/709`, prepare: withoutSamples },
+  { id: 'pr-712-no-summary', hash: `#/pr/${REPO}/712`, prepare: withoutSummary },
   { id: 'run-graph-job', hash: `#/run/${RUN}?tab=graph&job=155249746937` },
   { id: 'alerting-rules', hash: '#/alerting/rules' },
   { id: 'alerting-sinks', hash: '#/alerting/sinks' },
