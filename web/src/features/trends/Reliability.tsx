@@ -1,8 +1,8 @@
 import { useMemo, type ReactNode } from 'react'
-import { dateTime, duration, pct, plural, relative } from '../../lib/format'
+import { dateTime, duration, pct, plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Cell, Empty, Meter, Table, Th } from '../../ui'
+import { Cell, Empty, Meter, Table, Th, RelativeTime } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { defaultHealth, flakyOf, inFlightOf, MIN_EPISODES, redEpisodes, timeToGreen, wasteOf } from './ci'
 import { MIN_FINISHED } from './compare'
@@ -92,7 +92,7 @@ const HealthCell = ({ runs }: { runs: RunSummary[] }) => {
                   <td className="trends-name">
                     <ClipText className="trends-label">{e.workflow}</ClipText>
                   </td>
-                  <td className="mono">{relative(new Date(e.startedAt).toISOString(), now)}</td>
+                  <td className="mono"><RelativeTime at={new Date(e.startedAt).toISOString()} now={now} /></td>
                   <td className="col-num mono">{e.seconds === null ? 'still red' : duration(e.seconds)}</td>
                 </tr>
               ))}

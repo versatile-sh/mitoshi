@@ -1,6 +1,6 @@
 import { href } from '../../app/route'
 import { runLink } from '../../app/runLink'
-import { duration, plural, relative, shortSha } from '../../lib/format'
+import { duration, plural, shortSha } from '../../lib/format'
 import { runName, runWorkflowLine } from '../../lib/runName'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
@@ -19,6 +19,7 @@ import {
   Table,
   Td,
   Th,
+  RelativeTime,
 } from '../../ui'
 import { outcomeShares, progressTone } from '../shares/outcomes'
 import { RepoMark } from '../fleet/RepoMark'
@@ -120,7 +121,7 @@ export const RunsTable = ({
                   </Td>
                 ) : null}
                 <Td label="Started" className="col-num mono muted">
-                  {relative(r.created_at, now)}
+                  <RelativeTime at={r.created_at} now={now} />
                 </Td>
                 <Td label="Duration" className="col-num col-figure mono">
                   {r.trend && (r.trend.verdict === 'worse' || r.trend.verdict === 'better') ? (

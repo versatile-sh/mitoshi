@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange } from '../../app/range'
 import { href, runHref } from '../../app/route'
-import { plural, relative, shortSha } from '../../lib/format'
+import { plural, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { runIdLabel } from '../../lib/runName'
 import {
@@ -23,6 +23,7 @@ import {
   Td,
   TextField,
   Th,
+  RelativeTime,
 } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
@@ -120,7 +121,7 @@ const History = ({ test, onClose }: { test: FlakyTest; onClose: () => void }) =>
                           </Badge>
                         ) : null}
                       </Td>
-                      <Td className="mono col-num">{o.at ? relative(o.at, now) : '–'}</Td>
+                      <Td className="mono col-num">{o.at ? <RelativeTime at={o.at} now={now} /> : '–'}</Td>
                     </tr>
                   ))}
                 </tbody>
@@ -236,7 +237,7 @@ const Row = ({
       )}
     </Td>
     <Td label="Last seen" className="mono col-num">
-      {t.last_seen ? relative(t.last_seen, now) : '–'}
+      {t.last_seen ? <RelativeTime at={t.last_seen} now={now} /> : '–'}
     </Td>
     <Td label="Actions" className="fk-actions">
       {t.runs > 0 ? (
