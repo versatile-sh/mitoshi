@@ -4,9 +4,9 @@ import { PanelHead, type SeeAll } from './PanelHead'
 import { PanelMenu } from './PanelMenu'
 import { RunPanelMenu, type PanelTools } from './RunPanelMenu'
 
-export type PanelSize = 's' | 'm' | 'l'
+export type PanelSize = 's' | 'm' | 'l' | 'fill'
 
-/** The height contract of a panel: `s`, `m` or `l` caps the scrolling body at 16, 24 or 32 rem (default `l`); `flow` lifts the cap and must say why. */
+/** The height contract of a panel: `s`, `m` or `l` caps the scrolling body at 16, 24 or 32 rem (default `l`); `fill` stretches the page's main list to the bottom of the screen; `flow` lifts the cap and must say why. */
 export type PanelSizing = { size?: PanelSize; reason?: undefined } | { size: 'flow'; reason: string }
 
 export type CellProps = PanelSizing & {

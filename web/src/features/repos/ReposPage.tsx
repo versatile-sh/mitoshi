@@ -93,7 +93,7 @@ export const ReposPage = () => {
       <div className="page-body">
         <Cell
           id="repos-table"
-          size="l"
+          size="fill"
           title="Followed repositories"
           info="Health, activity and the last run of each repository. Success is the share of finished runs that passed in 7 days; p50 is the median duration and how it moved against the week before."
           meta={data ? `${rows.length} of ${scoped.length}` : undefined}

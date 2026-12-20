@@ -123,6 +123,7 @@ export const RulesTab = ({ view }: { view: AlertingView }) => {
   return (
     <Cell
       id="alerting-rules"
+      size="fill"
       title="Rules"
       info="A detector reads a finished run and raises findings. Built-in detectors are grouped by what they look at; your own rules and external detectors come from the file."
       meta={`${live} of ${view.detectors.length} detectors active`}
