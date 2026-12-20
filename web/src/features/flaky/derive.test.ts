@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { flakyShares, flipPct, flipTone, historyPoints } from './derive'
+import { flakyShares, flipPct, flipTone, historyPoints, impactOf } from './derive'
 import type { FlakyTest, Observation } from './types'
 
 const obs = (run_id: number, status: Observation['status'], flip = false): Observation => ({
@@ -69,5 +69,22 @@ describe('flakyShares', () => {
     const held = t('a', 0.6, { quarantined: true })
     const out = flakyShares({ tests: [held, t('b', 0.1)], quarantined: [held] })
     expect(out.states.map((s) => s.value)).toEqual([1, 1])
+  })
+})
+
+describe('impactOf', () => {
+  describe('with failed, errored and passing runs', () => {
+    it('counts the failed and errored ones out of all', () => {
+      expect(impactOf([obs(1, 'failed'), obs(2, 'passed'), obs(3, 'error'), obs(4, 'skipped')])).toEqual({
+        failed: 2,
+        total: 4,
+      })
+    })
+  })
+
+  describe('without observations', () => {
+    it('is zero of zero', () => {
+      expect(impactOf([])).toEqual({ failed: 0, total: 0 })
+    })
   })
 })

@@ -1,7 +1,8 @@
 import { useHash } from '../../app/route'
+import { useRunAnnotationsQuery, notesOf, type RunAnnotations } from './runExtrasApi'
 import { duration, plural, ratio } from '../../lib/format'
 import type { JobView, RunView } from '../../model/types'
-import { Badge, Cell, Empty, ShareBar, StatusIcon, Tip, Tooltip, statusLook } from '../../ui'
+import { Badge, Cell, Empty, Icon, ShareBar, StatusIcon, Tip, Tooltip, statusLook } from '../../ui'
 import { Caret } from './Caret'
 import './parts.css'
 import {
@@ -61,6 +62,15 @@ const Cells = ({ cols }: { cols: Cols }) => (
   </>
 )
 
+const NoteCount = ({ n }: { n: number }) =>
+  n > 0 ? (
+    <span className="job-notes-count mono" role="img" aria-label={plural(n, 'annotation')}>
+      <Icon name="alert" size={12} /> {n}
+    </span>
+  ) : null
+
+const countOf = (data: RunAnnotations | undefined, id: number): number => notesOf(data, id)?.count ?? 0
+
 const JobRow = ({
   job,
   label,
@@ -68,6 +78,7 @@ const JobRow = ({
   drift,
   selected,
   onSelect,
+  notes = 0,
 }: {
   job: JobView
   label: string
@@ -75,6 +86,7 @@ const JobRow = ({
   drift: number
   selected: boolean
   onSelect: (id: number) => void
+  notes?: number
 }) => (
   <Tooltip title={job.name} description={job.critical ? 'On the critical path' : undefined}>
     {(bind) => (
@@ -90,6 +102,7 @@ const JobRow = ({
           <span className="job-label">{label}</span>
           <span className="job-outcome">{statusLook(job.status, job.conclusion).label}</span>
           {job.critical ? <span className="crit" role="img" aria-label="On the critical path" /> : null}
+          <NoteCount n={notes} />
         </span>
         <Cells cols={colsOf([job], wall, drift)} />
       </button>
@@ -105,6 +118,7 @@ const Group = ({
   drift,
   selected,
   onSelect,
+  notes,
 }: {
   lane: Lane
   open: boolean
@@ -113,6 +127,7 @@ const Group = ({
   drift: number
   selected: number | null
   onSelect: (id: number) => void
+  notes: RunAnnotations | undefined
 }) => {
   const look = groupLook(lane.jobs)
   const unbalanced = lane.ratio !== undefined && !lane.balanced
@@ -142,6 +157,7 @@ const Group = ({
               {unbalanced && lane.ratio !== undefined ? (
                 <span className="job-flag mono">{ratio(lane.ratio)}</span>
               ) : null}
+              <NoteCount n={lane.jobs.reduce((n, j) => n + countOf(notes, j.id), 0)} />
             </span>
             <Cells cols={colsOf(lane.jobs, wall, drift)} />
           </button>
@@ -158,6 +174,7 @@ const Group = ({
                 drift={drift}
                 selected={j.id === selected}
                 onSelect={onSelect}
+                notes={countOf(notes, j.id)}
               />
             </li>
           ))}
@@ -170,6 +187,10 @@ const Group = ({
 /** Selectable job timing list with grouped matrix rows and outcome coverage. */
 export const JobsList = ({ id, view, drift, selected, onSelect, compact = false }: JobsListProps) => {
   const groups = groupsOf(useHash())
+  const { currentData: notes } = useRunAnnotationsQuery(
+    { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt },
+    { skip: compact || view.run.provider !== 'github' },
+  )
   const wall = wallOf(view, drift)
   const entries = lanes(view)
   const all = view.jobs ?? []
@@ -237,6 +258,7 @@ export const JobsList = ({ id, view, drift, selected, onSelect, compact = false 
                     drift={drift}
                     selected={selected}
                     onSelect={onSelect}
+                    notes={notes}
                   />
                 ) : (
                   lane.jobs.map((j) => (
@@ -248,6 +270,7 @@ export const JobsList = ({ id, view, drift, selected, onSelect, compact = false 
                         drift={drift}
                         selected={j.id === selected}
                         onSelect={onSelect}
+                        notes={countOf(notes, j.id)}
                       />
                     </li>
                   ))

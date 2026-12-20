@@ -133,3 +133,26 @@ func TestPRContextRoutesRejectAnonymousInTeamMode(t *testing.T) {
 		}
 	}
 }
+
+type workflowLister struct {
+	model.Source
+	list []model.RepoWorkflow
+}
+
+func (w workflowLister) RepoWorkflows(context.Context, string) ([]model.RepoWorkflow, error) {
+	return w.list, nil
+}
+
+func TestRepoWorkflowsServesTheListAndRefusesLocalRepos(t *testing.T) {
+	t.Parallel()
+	src := workflowLister{list: []model.RepoWorkflow{{ID: 1, Name: "ci", Path: ".github/workflows/ci.yml", State: "active"}}}
+	s := New(Deps{Hub: newFakeHub(), UI: testUI, Source: src}, Options{Repos: []string{"o/r"}, LocalRuns: true})
+	var out []model.RepoWorkflow
+	rec := do(s.Handler(), http.MethodGet, "/api/repo/workflows?repo=o/r", nil)
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != 200 || len(out) != 1 || out[0].Name != "ci" {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(s.Handler(), http.MethodGet, "/api/repo/workflows?repo=local/app", nil); rec.Code != 404 {
+		t.Fatalf("local: %d", rec.Code)
+	}
+}

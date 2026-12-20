@@ -1,0 +1,183 @@
+{
+  "runs": 120,
+  "tests": 412,
+  "total_s": 8000.0,
+  "slowest": [
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/plan",
+      "name": "TestPlanLarge",
+      "runs": 120,
+      "failed": 0,
+      "p50_s": 38.2,
+      "p95_s": 52.9,
+      "mean_s": 40.1,
+      "total_s": 4812.0,
+      "cv": 0.18,
+      "latest_s": 39.0,
+      "regression_pct": 0
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/sched",
+      "name": "TestSchedulerFanout",
+      "runs": 120,
+      "failed": 2,
+      "p50_s": 21.4,
+      "p95_s": 30.1,
+      "mean_s": 23.0,
+      "total_s": 2760.0,
+      "cv": 0.34,
+      "latest_s": 34.5,
+      "regression_pct": 61
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/cache",
+      "name": "TestCacheEvict",
+      "runs": 118,
+      "failed": 9,
+      "p50_s": 6.2,
+      "p95_s": 9.8,
+      "mean_s": 6.8,
+      "total_s": 802.4,
+      "cv": 0.27,
+      "latest_s": 6.4,
+      "regression_pct": 0
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/walk",
+      "name": "TestWalkSymlinks",
+      "runs": 120,
+      "failed": 0,
+      "p50_s": 4.1,
+      "p95_s": 4.9,
+      "mean_s": 4.2,
+      "total_s": 504.0,
+      "cv": 0.08,
+      "latest_s": 6.8,
+      "regression_pct": 66
+    }
+  ],
+  "variable": [
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/sched",
+      "name": "TestSchedulerFanout",
+      "runs": 120,
+      "failed": 2,
+      "p50_s": 21.4,
+      "p95_s": 30.1,
+      "mean_s": 23.0,
+      "total_s": 2760.0,
+      "cv": 0.34,
+      "latest_s": 34.5,
+      "regression_pct": 61
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/cache",
+      "name": "TestCacheEvict",
+      "runs": 118,
+      "failed": 9,
+      "p50_s": 6.2,
+      "p95_s": 9.8,
+      "mean_s": 6.8,
+      "total_s": 802.4,
+      "cv": 0.27,
+      "latest_s": 6.4,
+      "regression_pct": 0
+    }
+  ],
+  "regressions": [
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/walk",
+      "name": "TestWalkSymlinks",
+      "runs": 120,
+      "failed": 0,
+      "p50_s": 4.1,
+      "p95_s": 4.9,
+      "mean_s": 4.2,
+      "total_s": 504.0,
+      "cv": 0.08,
+      "latest_s": 6.8,
+      "regression_pct": 66
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/sched",
+      "name": "TestSchedulerFanout",
+      "runs": 120,
+      "failed": 2,
+      "p50_s": 21.4,
+      "p95_s": 30.1,
+      "mean_s": 23.0,
+      "total_s": 2760.0,
+      "cv": 0.34,
+      "latest_s": 34.5,
+      "regression_pct": 61
+    }
+  ],
+  "failing": [
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/cache",
+      "name": "TestCacheEvict",
+      "runs": 118,
+      "failed": 9,
+      "p50_s": 6.2,
+      "p95_s": 9.8,
+      "mean_s": 6.8,
+      "total_s": 802.4,
+      "cv": 0.27,
+      "latest_s": 6.4,
+      "regression_pct": 0
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/sched",
+      "name": "TestSchedulerFanout",
+      "runs": 120,
+      "failed": 2,
+      "p50_s": 21.4,
+      "p95_s": 30.1,
+      "mean_s": 23.0,
+      "total_s": 2760.0,
+      "cv": 0.34,
+      "latest_s": 34.5,
+      "regression_pct": 61
+    }
+  ],
+  "packages": [
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/plan",
+      "total_s": 4320.0,
+      "share": 0.54,
+      "tests": 38
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/sched",
+      "total_s": 2480.0,
+      "share": 0.31,
+      "tests": 52
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/cache",
+      "total_s": 720.0,
+      "share": 0.09,
+      "tests": 41
+    },
+    {
+      "repo": "versatile-sh/vtc",
+      "pkg": "internal/walk",
+      "total_s": 480.0,
+      "share": 0.06,
+      "tests": 27
+    }
+  ]
+}

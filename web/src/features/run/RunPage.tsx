@@ -31,6 +31,7 @@ import { JobsList } from './JobsList'
 import { attemptRoute, baselineOf, compareRoute, liveAttempt } from './attempts'
 import { Compare } from './Compare'
 import { RunHead } from './RunHead'
+import { RunArtifacts } from './Artifacts'
 import { RunWorkflow } from './WorkflowFile'
 import { RunStats } from './RunStats'
 import { Shards, worstFirst } from './Shards'
@@ -64,6 +65,7 @@ const loadingContext: Record<RunTab, string> = {
   shards: 'Fetching shard timings and balance analysis.',
   compare: 'Fetching both attempts to compare.',
   workflow: 'Fetching the workflow file at the run commit.',
+  artifacts: 'Fetching the artifacts this run uploaded.',
 }
 
 /** Run details with attempt-specific jobs, analysis and diagnostics. */
@@ -147,6 +149,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     ...(tab === 'compare' ? [{ value: 'compare' as const, label: runTabLabel.compare }] : []),
     ...(sets.length > 0 ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }] : []),
     ...(view.run.workflow_path ? [{ value: 'workflow' as const, label: runTabLabel.workflow }] : []),
+    ...(view.run.provider === 'github' ? [{ value: 'artifacts' as const, label: runTabLabel.artifacts }] : []),
   ]
 
   const logJob = failureLogJob(
@@ -277,6 +280,12 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         return (
           <div className="pane pane-workflow">
             <RunWorkflow run={key} />
+          </div>
+        )
+      case 'artifacts':
+        return (
+          <div className="pane pane-artifacts">
+            <RunArtifacts run={key} />
           </div>
         )
       default:

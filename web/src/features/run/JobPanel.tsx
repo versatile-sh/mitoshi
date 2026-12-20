@@ -19,6 +19,8 @@ import {
 } from '../../ui'
 import { stepDuration } from './derive'
 import { Footprint } from './Footprint'
+import { JobNotes } from './JobNotes'
+import { notesOf, useRunAnnotationsQuery } from './runExtrasApi'
 import { stepLabel } from '../../model/read'
 
 const ProgressCell = ({ s }: { s: StepView }) => {
@@ -85,6 +87,11 @@ export const JobPanel = ({
     skip: !view.has_samples || !job.footprint,
     ...poll(job.status === 'in_progress' && mode !== 'demo' ? 5000 : 0),
   })
+  const { currentData: all } = useRunAnnotationsQuery(
+    { repo: view.run.repo, id: view.run.id, attempt: view.run.attempt },
+    { skip: view.run.provider !== 'github' },
+  )
+  const notes = notesOf(all, job.id)?.annotations ?? []
   const steps = job.step_views ?? []
   const fp = job.footprint
   const showChart = view.has_samples && Boolean(fp)
@@ -249,6 +256,7 @@ export const JobPanel = ({
               <Footprint samples={samples ?? []} steps={steps} hasSampler={view.has_samples} />
             </div>
           ) : null}
+          {notes.length > 0 ? <JobNotes notes={notes} /> : null}
         </div>
       )}
     </Cell>
