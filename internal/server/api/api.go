@@ -102,6 +102,7 @@ func (s *Handlers) Config(w http.ResponseWriter, r *http.Request) {
 			doc["dashboard"] = live
 		}
 		doc["sinks"] = dto.MaskSinks(ac.Sinks)
+		doc["github_actions"] = s.githubActionsView(roles)
 		if s.opt.Retention != nil {
 			doc["retention"] = s.opt.Retention.View()
 		}
@@ -437,4 +438,20 @@ func trendPoint(run model.Run) TrendPoint {
 		}
 	}
 	return p
+}
+
+type githubActionsView struct {
+	Enabled bool   `json:"enabled"`
+	Allowed bool   `json:"allowed"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+func (s *Handlers) githubActionsView(roles []string) githubActionsView {
+	if !s.opt.GitHubWrite {
+		return githubActionsView{Reason: s.opt.GitHubReason}
+	}
+	if s.opt.Auth == nil || rbac.RolesAllow(roles, rbac.ActionActGitHub) {
+		return githubActionsView{Enabled: true, Allowed: true}
+	}
+	return githubActionsView{Enabled: true, Reason: "your role cannot act on GitHub here; it needs the maintainer or admin role"}
 }

@@ -2,6 +2,19 @@ import type { Allow } from './layoutRules.ts'
 
 export const allowlist: Allow[] = [
   {
+    file: 'src/features/prs/files.css',
+    rule: 'min-height-zero',
+    selector: '.files-split',
+    reason:
+      'The file tree and the diffs share the height of the Files changed panel and each scrolls on its own; the split must not grow to the length of every diff.',
+  },
+  {
+    file: 'src/features/prs/files.css',
+    rule: 'row-squeeze',
+    selector: '.files-split',
+    reason: 'The one row is the panel height; the tree pane and the diffs pane scroll inside it.',
+  },
+  {
     file: 'src/ui/kit.css',
     rule: 'min-height-zero',
     selector: ".cell[data-panel-size='fill'] > .cell-body",

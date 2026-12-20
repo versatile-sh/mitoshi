@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react'
 
 export type IconName =
+  | 'folder'
+  | 'file'
+  | 'file-added'
+  | 'file-removed'
+  | 'file-modified'
+  | 'file-renamed'
   | 'check'
   | 'x'
   | 'clock'
@@ -237,6 +243,32 @@ const paths: Record<IconName, ReactNode> = {
     <path d="M7 2.5l1.2 3.3 3.3 1.2-3.3 1.2L7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12.5 10.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" />
   ),
   stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
+  folder: <path d="M2 4.5A1.5 1.5 0 013.5 3h2.75L8 4.75h4.5A1.5 1.5 0 0114 6.25v5.25a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5z" />,
+  file: <path d="M4 2.5h5l3 3v8H4zM9 2.5v3h3" />,
+  'file-added': (
+    <>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+      <path d="M8 5.5v5M5.5 8h5" />
+    </>
+  ),
+  'file-removed': (
+    <>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+      <path d="M5.5 8h5" />
+    </>
+  ),
+  'file-modified': (
+    <>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+      <circle cx="8" cy="8" r="1.75" fill="currentColor" stroke="none" />
+    </>
+  ),
+  'file-renamed': (
+    <>
+      <rect x="2.5" y="2.5" width="11" height="11" rx="2" />
+      <path d="M5.5 8h5M8.5 6l2 2-2 2" />
+    </>
+  ),
 }
 
 export type IconProps = { name: IconName; size?: number; label?: string; className?: string }

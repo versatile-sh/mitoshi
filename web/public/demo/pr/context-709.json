@@ -30,5 +30,25 @@
    "author": "bot-lint",
    "state": "COMMENTED"
   }
- ]
+ ],
+ "body": "<!-- Describe the change and link the issue it closes. -->\n## Why\n\nRace shards are split by **package count**, so the shard that draws `internal/plan` runs twice as long as the others. The run waits for the slowest shard.\n\n## What changes\n\n- The planner reads the measured duration of each package from `testdata/timings.json`.\n- Packages are placed longest first on the least loaded shard.\n- The shard bar shows the planned and the measured time side by side.\n\n```go\nfor _, p := range pkgs {\n    least := lightest(load)\n    out[least] = append(out[least], p.Name)\n    load[least] += p.Took\n}\n```\n\n## Checklist\n\n- [x] Planner tests cover uneven shards\n- [x] Timings refreshed from the last 20 runs on main\n- [ ] Docs updated for the new `shard.balance` key\n\nCloses #688 and #691. Measured on [run 1871](https://github.com/versatile-sh/vtc/actions/runs/50322550471).",
+ "labels": [
+  {
+   "name": "performance",
+   "color": "a2eeef"
+  },
+  {
+   "name": "ci",
+   "color": "0e8a16"
+  },
+  {
+   "name": "needs docs",
+   "color": "fbca04"
+  }
+ ],
+ "commits": 7,
+ "additions": 4594,
+ "deletions": 1248,
+ "changed_files": 19,
+ "created_at": "2026-12-17T09:12:00Z"
 }

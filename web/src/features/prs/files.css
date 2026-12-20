@@ -1,8 +1,3 @@
-.files-bar {
-  display: flex;
-  justify-content: flex-end;
-  margin-block-end: var(--space-3);
-}
 .files {
   display: grid;
   gap: var(--space-3);
@@ -151,4 +146,174 @@
   color: var(--muted);
   font-size: var(--text-meta);
   font-style: italic;
+}
+
+.cell:has(> .cell-body > .files-split) {
+  container: files / inline-size;
+}
+.cell-body:has(> .files-split) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.files-split {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(15rem, 18rem) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.files-tree-pane {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  border-inline-end: 1px solid var(--line);
+  background: var(--canvas);
+}
+.files-tree-search {
+  flex: none;
+  padding: var(--space-3);
+  border-block-end: 1px solid var(--line);
+}
+.files-tree-search .search-field {
+  inline-size: 100%;
+  max-inline-size: none;
+}
+.files-tree-scroll {
+  flex: 1 1 auto;
+  padding: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.files-diffs {
+  position: relative;
+  min-inline-size: 0;
+  padding: var(--pad-card);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.files-diffs .file-head {
+  position: sticky;
+  inset-block-start: calc(var(--pad-card) * -1);
+  z-index: var(--z-raise);
+  border-radius: var(--radius-key) var(--radius-key) 0 0;
+  background: var(--raised);
+}
+.files-diffs .file {
+  scroll-margin-block-start: var(--pad-card);
+}
+.files-tree-toggle {
+  display: none;
+}
+@container files (max-width: 52rem) {
+  .files-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .files-split > .files-tree-pane {
+    display: none;
+  }
+  .files-tree-toggle {
+    display: inline-flex;
+  }
+}
+
+.tree {
+  display: grid;
+  gap: var(--space-0);
+  grid-template-columns: minmax(0, 1fr);
+}
+.tree-row {
+  --tree-indent: calc(var(--tree-level, 0) * var(--space-4));
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--control-height);
+  min-inline-size: 0;
+  padding-inline: calc(var(--space-2) + var(--tree-indent)) var(--space-2);
+  border-radius: var(--radius-key);
+  color: var(--fg-soft);
+  font-size: var(--text-label);
+  cursor: pointer;
+  user-select: none;
+}
+.tree-row:hover {
+  background: var(--wash);
+  color: var(--fg);
+}
+.tree-row:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.tree-row.is-file.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tree-row.is-file {
+  padding-inline-start: calc(var(--space-2) + var(--tree-indent) + var(--space-4) + var(--space-2));
+}
+.tree-row > .icon {
+  flex: none;
+}
+.tree-row.is-dir {
+  color: var(--fg);
+  font-weight: 500;
+}
+.tree-glyph {
+  color: var(--muted);
+}
+.tree-glyph.is-added {
+  color: var(--ok);
+}
+.tree-glyph.is-removed {
+  color: var(--danger);
+}
+.tree-glyph:is(.is-modified, .is-changed) {
+  color: var(--warn);
+}
+.tree-glyph:is(.is-renamed, .is-copied) {
+  color: var(--info);
+}
+.tree-name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+.tree-row.is-file .tree-name {
+  font-family: var(--font-mono);
+}
+.tree-counts {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+}
+.tree-empty {
+  margin: 0;
+  padding: var(--space-3);
+  font-size: var(--text-label);
+}
+
+.files-drawer {
+  inline-size: min(22rem, calc(100% - var(--space-10)));
+}
+.files-drawer-body {
+  display: flex;
+  flex-direction: column;
+  block-size: 100%;
+}
+.files-drawer-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--pad-card);
+  border-block-end: 1px solid var(--line);
+}
+.files-drawer-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-title);
+  font-weight: 600;
 }

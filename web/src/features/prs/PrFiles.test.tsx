@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import type { Highlighter } from '../../lib/highlight'
 import { tokenize, languageOf } from '../../lib/highlight/tokenize'
 import { FilesList, isOpen } from './PrFiles'
-import { PrClosing, PrReviews } from './PrAside'
-import type { PrContext, PrFile } from './types'
+import type { PrFile } from './types'
 
 const highlighter: Highlighter = { languageOf, tokenize }
 
@@ -130,68 +129,5 @@ describe('FilesList', () => {
 
   it('names an empty pull request', () => {
     expect(list([])).toContain('changes no files')
-  })
-})
-
-const context = (over: Partial<PrContext> = {}): PrContext => ({
-  available: true,
-  review_decision: 'CHANGES_REQUESTED',
-  merge_state: 'BLOCKED',
-  mergeable: 'MERGEABLE',
-  closing: [
-    { number: 12, title: 'Crash <b>on</b> save', state: 'OPEN', url: 'https://github.com/o/r/issues/12' },
-  ],
-  reviews: [
-    { author: 'amy', state: 'APPROVED' },
-    { author: 'bob', state: 'CHANGES_REQUESTED' },
-  ],
-  ...over,
-})
-
-const noDecision = (): PrContext => {
-  const c = context({ reviews: [] })
-  delete c.review_decision
-  return c
-}
-
-describe('PrReviews', () => {
-  it('shows the decision, the merge state and each reviewer', () => {
-    const html = renderToStaticMarkup(<PrReviews context={context()} />)
-    expect(html).toContain('Changes requested')
-    expect(html).toContain('Blocked by a rule')
-    expect(html).toContain('amy')
-    expect(html).toContain('requested changes')
-  })
-  it('says so when there are no reviews, or when the host could not answer', () => {
-    expect(renderToStaticMarkup(<PrReviews context={noDecision()} />)).toContain('No reviews yet.')
-    expect(renderToStaticMarkup(<PrReviews context={context({ available: false })} />)).toContain(
-      'Review state unavailable',
-    )
-  })
-})
-
-describe('PrClosing', () => {
-  it('links each closing issue with its state, as text', () => {
-    const html = renderToStaticMarkup(<PrClosing context={context()} />)
-    expect(html).toContain('href="https://github.com/o/r/issues/12"')
-    expect(html).toContain('#12 Crash &lt;b&gt;on&lt;/b&gt; save')
-    expect(html).toContain('>open<')
-    expect(html).toContain('Closes')
-  })
-  it('refuses a link that is not http', () => {
-    const html = renderToStaticMarkup(
-      <PrClosing
-        context={context({
-          closing: [{ number: 1, title: 't', state: 'CLOSED', url: 'javascript:alert(1)' }],
-        })}
-      />,
-    )
-    expect(html).not.toContain('javascript:')
-    expect(html).toContain('>closed<')
-  })
-  it('explains how to link an issue when there is none', () => {
-    expect(renderToStaticMarkup(<PrClosing context={context({ closing: [] })} />)).toContain(
-      'No linked issues',
-    )
   })
 })

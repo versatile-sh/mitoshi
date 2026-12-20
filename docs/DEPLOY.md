@@ -235,13 +235,31 @@ The blueprint is written to Render's documented format and has not been deployed
 
 ## Registering the GitHub App
 
-`deploy/github-app/manifest.json` is the App manifest. Its permissions are read-only; any feature that writes to GitHub (a check run with the sampler series, a pull request comment) is a separate opt-in permission that is off in the manifest. Review the manifest's permission list before you submit it.
+`deploy/github-app/manifest.json` is the App manifest. Its permissions are read-only; any feature that writes to GitHub (a check run with the sampler series, a pull request comment) is a separate opt-in permission that is off in the manifest. The portal actions (rerun, cancel, dispatch, approve, merge) are one of them: leave `github.actions.write` false unless you also grant the permissions below. Review the manifest's permission list before you submit it.
 
 1. Replace the placeholder URLs in a copy of the manifest with your `public_url`.
 2. Open `https://github.com/settings/apps/new?state=<random>` (or the organization equivalent) and submit the manifest, or paste its fields in the form.
 3. Generate a private key, store it as the secret `github-app.pem` above, and set `app_id` and `client_id` in the config.
 4. Set the webhook URL to `<public_url>/api/webhook` and a long random webhook secret; export it as the variable named in `webhook_secret_env`. Subscribe the App to `workflow_run`, `workflow_job`, `check_run` and `pull_request` (read-only permissions Actions, Checks and Pull requests): they are the primary source of run state, and a repository with a delivery in the last 15 minutes is no longer polled, only reconciled every 10 minutes. Without them the server polls with ETag and backs off while idle. **Integrations** shows per repository whether it is fed by webhook or polling, the last delivery and the billed calls, free conditional reads and store hits per hour.
 5. Install the App on the organization and note the installation id (`installation_id`).
+
+### Opt-in: write actions from the portal
+
+Set `github.actions.write` to `true` in the server config and extend the App permissions in a copy of the manifest, never in `deploy/github-app/manifest.json`:
+
+```json
+"default_permissions": {
+  "actions": "write",
+  "checks": "read",
+  "contents": "write",
+  "metadata": "read",
+  "pull_requests": "write"
+}
+```
+
+Install the App on selected repositories only, never on all repositories of the organization. `contents: write` lets the App token push to any repository it is installed on, so the blast radius of a leaked or abused installation token is every installed repository, even though the portal never calls a contents endpoint. Because the portal acts with the signed-in person's own token, GitHub also limits each action to what that person may do. Approving is a separate switch (`github.actions.approve`, off by default) because an approval can satisfy branch protection.
+
+`actions: write` is for rerun, cancel and dispatch; `pull_requests: write` and `contents: write` are for approving and merging. The organization owner approves the new permissions on the installation. Without them GitHub answers 403 and the portal says which permission is missing. Only `maintainer` and `admin` roles (action `act_github`) can use the buttons, and each use is audited.
 
 ## Own GitHub App for a local `serve`
 

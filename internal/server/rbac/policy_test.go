@@ -77,6 +77,11 @@ func TestDecideTable(t *testing.T) {
 		{"email on private repo", Subject{Email: "x@corp.example", Claims: map[string]string{"department": "eng"}}, repoOf("acme", "web", "private"), ActionReadRuns, false, "default-deny"},
 		{"login match", Subject{Login: "DAVE-gh"}, repoOf("z", "tools", "private"), ActionReadRuns, true, "dave-login"},
 		{"login other repo", Subject{Login: "dave-gh"}, repoOf("z", "other", "private"), ActionReadRuns, false, "default-deny"},
+		{"viewer cannot act on GitHub", Subject{Groups: []string{"readers"}}, repoOf("acme", "web", "private"), ActionActGitHub, false, "default-deny"},
+		{"auditor cannot act on GitHub", Subject{Groups: []string{"auditors"}}, repoOf("acme", "web", "private"), ActionActGitHub, false, "default-deny"},
+		{"maintainer acts on GitHub", Subject{Groups: []string{"devs"}}, repoOf("acme", "web", "private"), ActionActGitHub, true, "maintainers"},
+		{"admin acts on GitHub", Subject{Groups: []string{"platform"}}, repoOf("acme", "web", "private"), ActionActGitHub, true, "admins"},
+		{"deny rule blocks acting", Subject{Groups: []string{"devs"}}, repoOf("acme", "infra-db", "private"), ActionActGitHub, false, "deny-infra"},
 		{"unknown action", Subject{Groups: []string{"platform"}}, repoOf("acme", "web", "public"), Action("write"), false, "invalid-action"},
 		{"empty action", Subject{Groups: []string{"platform"}}, repoOf("acme", "web", "public"), Action(""), false, "invalid-action"},
 	}

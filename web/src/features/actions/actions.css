@@ -1,0 +1,30 @@
+.gh-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.gh-actions-pr {
+  justify-content: flex-end;
+}
+.gh-confirm {
+  display: grid;
+  gap: var(--space-3);
+}
+.gh-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.gh-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+}
+.gh-facts dt {
+  color: var(--muted);
+}
+.gh-facts dd {
+  margin: 0;
+}

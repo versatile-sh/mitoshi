@@ -134,8 +134,7 @@ export const FleetPrsPage = () => {
       <div className="page-body">
         <Cell
           id="fleet-prs"
-          size="flow"
-          reason="The list is the content of its page, which scrolls."
+          size="fill"
           title="Open pull requests"
           info="Open pull requests of every followed repository with the state of their checks. A repository that fails to load is named above the list and does not hide the others."
           meta={

@@ -4,6 +4,7 @@ import { runName, runWorkflowLine } from '../../lib/runName'
 import type { RunView } from '../../model/types'
 import { Button, Picker, Chip, LinkButton, Meter, StatusIcon, statusLook, Tooltip } from '../../ui'
 import { attemptOptions, AttemptPickerView } from './AttemptPicker'
+import { RunActions } from '../actions/RunActions'
 import { CopyForAI } from './CopyForAI'
 import { DataSources } from './DataSources'
 import { overallPct } from './derive'
@@ -91,6 +92,7 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
           </p>
         </div>
         <div className="run-actions">
+          <RunActions run={run} />
           <DataSources view={view} />
           {run.url ? (
             <LinkButton href={run.url} icon="external" external>

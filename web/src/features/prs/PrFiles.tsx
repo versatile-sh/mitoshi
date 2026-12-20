@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import { useHighlighter } from '../../lib/highlight'
 import { safeHref } from '../../lib/safeHref'
-import { Button, Cell, ErrorState, LinkButton, Note, Skeleton } from '../../ui'
+import { Button, Cell, Drawer, ErrorState, LinkButton, Note, SearchField, Skeleton } from '../../ui'
+import { GuidedEmpty } from '../onboarding/empty'
 import { usePrFilesQuery } from './api'
 import { FileSection } from './FileSection'
+import { FileTree } from './FileTree'
+import { buildTree, fileAnchor, filterFiles, treeOrder } from './tree'
 import { filesTotals, filesUrl, startsCollapsed } from './files'
 import type { PrFile, PrSummary } from './types'
 import './files.css'
@@ -11,6 +14,11 @@ import './files.css'
 const HEAD = /^[0-9a-f]{40}$/
 
 const plural = (n: number): string => `${n} ${n === 1 ? 'file' : 'files'}`
+
+const SCROLL_LOCK_MS = 1200
+
+const reduced = (): boolean =>
+  typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export type FilesListProps = {
   files: PrFile[]
@@ -36,8 +44,8 @@ export const FilesList = ({ files, truncated, prUrl, overrides, onToggle, highli
             Only the first {files.length} files are shown.
           </Note>
           {onProvider ? (
-            <LinkButton href={onProvider} icon="external" external label="Open every file on the provider">
-              All files on provider
+            <LinkButton href={onProvider} icon="external" external label="Open every file on GitHub">
+              All files on GitHub
             </LinkButton>
           ) : null}
         </div>
@@ -59,7 +67,48 @@ export const FilesList = ({ files, truncated, prUrl, overrides, onToggle, highli
   )
 }
 
-/** The Files changed panel; it reads the files and loads the highlighter only once it is on screen. */
+const revealRow = (scroller: HTMLElement | null, key: string) => {
+  const row = scroller?.querySelector<HTMLElement>(`[data-tree-key="${CSS.escape(key)}"]`)
+  if (!scroller || !row) return
+  const top = row.offsetTop
+  const bottom = top + row.offsetHeight
+  if (top < scroller.scrollTop) scroller.scrollTop = top
+  else if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight
+}
+
+type TreePaneProps = {
+  files: PrFile[]
+  filter: string
+  onFilter: (v: string) => void
+  shut: ReadonlySet<string>
+  active: string | null
+  onToggle: (dir: string) => void
+  onPick: (filename: string) => void
+  scrollRef?: Ref<HTMLDivElement>
+}
+
+const TreePane = ({ files, filter, onFilter, shut, active, onToggle, onPick, scrollRef }: TreePaneProps) => {
+  const nodes = buildTree(filterFiles(files, filter))
+  return (
+    <>
+      <div className="files-tree-search">
+        <SearchField label="Filter changed files" placeholder="Filter files" value={filter} onChange={onFilter} />
+      </div>
+      <div className="files-tree-scroll" ref={scrollRef}>
+        <FileTree
+          nodes={nodes}
+          shut={filter.trim() === '' ? shut : new Set()}
+          active={active}
+          label="Changed files"
+          onToggle={onToggle}
+          onPick={onPick}
+        />
+      </div>
+    </>
+  )
+}
+
+/** The Files changed panel: a file tree beside the diffs (a drawer on narrow screens), a filter, and the tree follows the diff in view; it reads the files and loads the highlighter only once it is on screen. */
 export const PrFiles = ({ pr }: { pr: PrSummary }) => {
   const head = HEAD.test(pr.head_sha) ? pr.head_sha : ''
   const { data, isLoading, isError, error, refetch } = usePrFilesQuery({
@@ -69,11 +118,83 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
   })
   const highlighter = useHighlighter()
   const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(new Map())
-  const files = data?.files ?? []
+  const [filter, setFilter] = useState('')
+  const [shut, setShut] = useState<ReadonlySet<string>>(new Set())
+  const [active, setActive] = useState<string | null>(null)
+  const [drawer, setDrawer] = useState(false)
+  const diffs = useRef<HTMLDivElement>(null)
+  const tree = useRef<HTMLDivElement>(null)
+  const lockUntil = useRef(0)
+  const files = treeOrder(data?.files ?? [])
+  const shown = filterFiles(files, filter)
+  const shownKey = shown.map((f) => f.filename).join('\n')
   const totals = filesTotals(files)
   const setAll = (open: boolean) => setOverrides(new Map(files.map((f) => [f.filename, open])))
   const toggle = (f: PrFile, open: boolean) => setOverrides((prev) => new Map(prev).set(f.filename, open))
   const anyOpen = files.some((f) => isOpen(f, overrides))
+  const current = active ?? shown[0]?.filename ?? null
+
+  const flipDir = (dir: string) =>
+    setShut((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(dir)) next.add(dir)
+      return next
+    })
+
+  const pick = (filename: string) => {
+    setOverrides((prev) => (prev.get(filename) === true ? prev : new Map(prev).set(filename, true)))
+    setActive(filename)
+    setDrawer(false)
+    const scroller = diffs.current
+    const section = scroller?.querySelector<HTMLElement>(`#${CSS.escape(fileAnchor(filename))}`)
+    if (!scroller || !section) return
+    lockUntil.current = performance.now() + SCROLL_LOCK_MS
+    scroller.scrollTo({ top: section.offsetTop, behavior: reduced() ? 'auto' : 'smooth' })
+  }
+
+  useEffect(
+    function followTheDiffInView() {
+      const root = diffs.current
+      if (!root || shownKey === '') return undefined
+      const inView = new Set<Element>()
+      const io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (e.isIntersecting) inView.add(e.target)
+            else inView.delete(e.target)
+          }
+          if (performance.now() < lockUntil.current) return
+          const top = [...inView].toSorted(
+            (a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top,
+          )[0]
+          const name = top?.getAttribute('data-file')
+          if (name) setActive(name)
+        },
+        { root, rootMargin: '0px 0px -88% 0px', threshold: 0 },
+      )
+      for (const el of root.querySelectorAll('[data-file]')) io.observe(el)
+      return () => io.disconnect()
+    },
+    [shownKey],
+  )
+
+  useEffect(
+    function keepTheActiveRowInView() {
+      if (current) revealRow(tree.current, current)
+    },
+    [current],
+  )
+
+  const paneProps = {
+    files,
+    filter,
+    onFilter: setFilter,
+    shut,
+    active: current,
+    onToggle: flipDir,
+    onPick: pick,
+  }
+
   return (
     <Cell
       id="pr-files"
@@ -81,30 +202,74 @@ export const PrFiles = ({ pr }: { pr: PrSummary }) => {
       title="Files changed"
       meta={data ? `${plural(files.length)} · +${totals.additions} −${totals.deletions}` : undefined}
       metaReserve="000 files · +00000 −00000"
-      info="Every file this pull request changes at its latest commit, with the diff and syntax colors. A long file starts collapsed."
+      info="Every file this pull request changes at its latest commit, with the diff and syntax colors. The tree beside it lists the files by folder; a long file starts collapsed."
+      actions={
+        files.length > 0 ? (
+          <>
+            <Button
+              variant="secondary"
+              icon="list"
+              className="files-tree-toggle"
+              aria-haspopup="dialog"
+              onClick={() => setDrawer(true)}
+            >
+              Files
+            </Button>
+            <Button variant="secondary" onClick={() => setAll(!anyOpen)}>
+              {anyOpen ? 'Collapse all' : 'Expand all'}
+            </Button>
+          </>
+        ) : undefined
+      }
     >
       {isError && !data ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : isLoading || !data ? (
-        <Skeleton lines={8} />
-      ) : (
-        <>
-          {files.length > 0 ? (
-            <div className="files-bar">
-              <Button variant="secondary" onClick={() => setAll(!anyOpen)}>
-                {anyOpen ? 'Collapse all' : 'Expand all'}
-              </Button>
+        <div className="files-split">
+          <nav className="files-tree-pane" aria-label="Changed files">
+            <div className="files-tree-scroll">
+              <Skeleton lines={10} />
             </div>
+          </nav>
+          <div className="files-diffs">
+            <Skeleton lines={8} />
+          </div>
+        </div>
+      ) : (
+        <div className="files-split">
+          {files.length > 0 ? (
+            <nav className="files-tree-pane" aria-label="Changed files">
+              <TreePane {...paneProps} scrollRef={tree} />
+            </nav>
           ) : null}
-          <FilesList
-            files={files}
-            truncated={data.truncated}
-            prUrl={pr.url}
-            overrides={overrides}
-            onToggle={toggle}
-            highlighter={highlighter}
-          />
-        </>
+          <div className="files-diffs" ref={diffs}>
+            {shown.length === 0 && files.length > 0 ? (
+              <GuidedEmpty
+                title="No file matches"
+                why={`No changed file has “${filter.trim()}” in its path.`}
+                action={{ kind: 'button', label: 'Clear the filter', onClick: () => setFilter('') }}
+              />
+            ) : (
+              <FilesList
+                files={shown}
+                truncated={data.truncated}
+                prUrl={pr.url}
+                overrides={overrides}
+                onToggle={toggle}
+                highlighter={highlighter}
+              />
+            )}
+          </div>
+          <Drawer open={drawer} onClose={() => setDrawer(false)} label="Changed files" className="files-drawer">
+            <div className="files-drawer-body">
+              <div className="files-drawer-head">
+                <h2 className="files-drawer-title">Changed files</h2>
+                <Button variant="ghost" icon="x" aria-label="Close the file list" onClick={() => setDrawer(false)} />
+              </div>
+              <TreePane {...paneProps} />
+            </div>
+          </Drawer>
+        </div>
       )}
     </Cell>
   )

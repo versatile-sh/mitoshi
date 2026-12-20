@@ -4,12 +4,7 @@ export const REPO = 'versatile-sh/vtc'
 export const RUN = `${REPO}/50322554217/0`
 
 /** Page or state ids whose last panel may stop short of the bottom of the screen, each with the reason. */
-export const bottomGapWaivers: Record<string, string> = Object.fromEntries(
-  ['repo-prs', 'fleet-prs', 'pr-704', 'pr-709', 'pr-712'].map((id) => [
-    id,
-    'The pull request screens are reworked in a parallel change that makes their main panel fill; drop this waiver when it lands.',
-  ]),
-)
+export const bottomGapWaivers: Record<string, string> = {}
 
 export type PageCase = {
   id: string
@@ -31,7 +26,10 @@ const repoTabs = ['overview', 'runs', 'workflows', 'prs', 'insights', 'failures'
 export const pages: PageCase[] = [
   { id: 'fleet-home', hash: '#/' },
   { id: 'repositories', hash: '#/repos' },
-  ...['runs', 'prs', 'flaky', 'profile', 'queue', 'cost'].map((name) => ({ id: `fleet-${name}`, hash: `#/${name}` })),
+  ...['runs', 'prs', 'flaky', 'profile', 'queue', 'cost'].map((name) => ({
+    id: `fleet-${name}`,
+    hash: `#/${name}`,
+  })),
   ...['failures', 'insights', 'logs', 'trends'].map((tab) => ({ id: `pick-${tab}`, hash: `#/${tab}` })),
   ...['flaky', 'profile'].map((name) => ({ id: `repo-${name}`, hash: `#/${name}/${REPO}` })),
   ...repoTabs.map((t) => ({
@@ -44,6 +42,8 @@ export const pages: PageCase[] = [
   })),
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
   ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
+  { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
+  { id: 'run-graph-job', hash: `#/run/${RUN}?tab=graph&job=155249746937` },
   { id: 'alerting-rules', hash: '#/alerting/rules' },
   { id: 'alerting-sinks', hash: '#/alerting/sinks' },
   { id: 'alerting-thresholds', hash: '#/alerting/thresholds' },
