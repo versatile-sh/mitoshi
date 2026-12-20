@@ -115,6 +115,10 @@
   margin-block: 0;
 }
 @container costs (max-width: 28rem) {
+  .cost-grid .dt.cost-breakdown thead th.col-num {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .dt.cost-breakdown :is(th, td) {
     white-space: normal;
     overflow-wrap: anywhere;
