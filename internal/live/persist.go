@@ -13,6 +13,7 @@ import (
 const (
 	kindRuns    = "hub-runs"
 	kindView    = "hub-view"
+	kindSynced  = "hub-synced"
 	persistWait = 5 * time.Second
 )
 
@@ -56,9 +57,14 @@ func (p *Poller) warm(r *repoState) {
 	if !p.load(kindRuns, r.name, &rows) {
 		return
 	}
+	var at time.Time
+	synced := p.load(kindSynced, r.name, &at)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.hasRuns, r.runs = true, rows
+	if synced {
+		r.syncedAt = at
+	}
 	r.runsRev++
 	for _, row := range rows {
 		if settledRow(row) {

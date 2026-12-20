@@ -31,6 +31,7 @@ const (
 	activeRecount  = 30 * time.Second
 	failedRecount  = 5 * time.Minute
 
+	defaultMinGap    = 5 * time.Second
 	defaultReconcile = 10 * time.Minute
 	defaultHookTTL   = 15 * time.Minute
 	defaultRateFloor = 100
@@ -79,6 +80,9 @@ type Options struct {
 
 	Shared *Shared
 	Budget Pacer
+
+	OnDemand func(repo string) bool
+	MinGap   time.Duration
 }
 
 type watchKey struct {
@@ -115,6 +119,11 @@ type repoState struct {
 	name   string
 	touch  chan struct{}
 	cancel context.CancelFunc
+
+	syncing   bool
+	force     bool
+	attemptAt time.Time
+	cycleCh   chan struct{}
 
 	mu       sync.Mutex
 	counts   map[model.RunRef]jobCounts
@@ -190,6 +199,9 @@ func New(opt Options) *Poller {
 	if opt.Reconcile <= 0 {
 		opt.Reconcile = defaultReconcile
 	}
+	if opt.MinGap <= 0 {
+		opt.MinGap = defaultMinGap
+	}
 	if opt.HookTTL <= 0 {
 		opt.HookTTL = defaultHookTTL
 	}
@@ -244,6 +256,7 @@ func newRepoState(name string, now time.Time) *repoState {
 	return &repoState{
 		name:    name,
 		touch:   make(chan struct{}, 1),
+		cycleCh: make(chan struct{}),
 		subs:    make(map[*sub]struct{}),
 		watches: make(map[watchKey]*watch),
 		counts:  make(map[model.RunRef]jobCounts),
@@ -367,6 +380,10 @@ func (p *Poller) Run(ctx context.Context) error {
 }
 
 func (p *Poller) loop(ctx context.Context, r *repoState) {
+	if p.onDemand(r) {
+		p.demandLoop(ctx, r)
+		return
+	}
 	mode := modeFull
 	first := true
 	for {
@@ -375,7 +392,7 @@ func (p *Poller) loop(ctx context.Context, r *repoState) {
 			release = p.coldSlot(ctx, r)
 			first = false
 		}
-		active := p.cycle(ctx, r, mode)
+		active := p.syncCycle(ctx, r, mode, false)
 		release()
 		timer := time.NewTimer(p.nextWait(r, active))
 		select {
@@ -389,6 +406,96 @@ func (p *Poller) loop(ctx context.Context, r *repoState) {
 			mode = p.timerMode(r)
 		}
 	}
+}
+
+func (p *Poller) onDemand(r *repoState) bool {
+	return p.opt.OnDemand != nil && p.opt.OnDemand(r.name)
+}
+
+func (p *Poller) demandLoop(ctx context.Context, r *repoState) {
+	first := true
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-r.touch:
+		}
+		mode := p.touchMode(r)
+		if !p.demanded(r) {
+			continue
+		}
+		release := func() {}
+		if first {
+			release = p.coldSlot(ctx, r)
+			first = false
+		}
+		p.syncCycle(ctx, r, mode, true)
+		release()
+	}
+}
+
+func (p *Poller) demanded(r *repoState) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.syncing {
+		return false
+	}
+	want := r.force
+	r.force = false
+	if !want && p.now().Sub(r.attemptAt) >= p.opt.MinGap {
+		want = !r.hasRuns
+		for _, w := range r.watches {
+			want = want || !w.has
+		}
+	}
+	if want {
+		r.syncing, r.attemptAt = true, p.now()
+	}
+	return want
+}
+
+func (p *Poller) syncCycle(ctx context.Context, r *repoState, mode int, begun bool) bool {
+	if !begun {
+		r.mu.Lock()
+		r.syncing, r.attemptAt = true, p.now()
+		r.mu.Unlock()
+	}
+	active := p.cycle(ctx, r, mode)
+	r.mu.Lock()
+	r.syncing = false
+	close(r.cycleCh)
+	r.cycleCh = make(chan struct{})
+	r.mu.Unlock()
+	return active
+}
+
+// Refresh syncs repo from GitHub once and returns its freshness; within MinGap of the last sync it reads nothing, and concurrent calls share one sync.
+func (p *Poller) Refresh(ctx context.Context, repo string) (model.RepoSync, bool) {
+	r := p.repo(repo)
+	if r == nil {
+		return model.RepoSync{}, false
+	}
+	r.mu.Lock()
+	wait := r.cycleCh
+	switch {
+	case r.syncing:
+	case !r.attemptAt.IsZero() && p.now().Sub(r.attemptAt) < p.opt.MinGap:
+		wait = nil
+	default:
+		r.kickList, r.force = true, true
+	}
+	kick := wait != nil && !r.syncing
+	r.mu.Unlock()
+	if kick {
+		p.signal(r)
+	}
+	if wait != nil {
+		select {
+		case <-wait:
+		case <-ctx.Done():
+		}
+	}
+	return p.Sync(repo)
 }
 
 func (p *Poller) touchMode(r *repoState) int {
@@ -593,8 +700,12 @@ func (p *Poller) errBackoff(fails int) time.Duration {
 func (p *Poller) listOK(r *repoState) {
 	r.mu.Lock()
 	r.fails, r.lastErr, r.lastErrAt = 0, "", time.Time{}
-	r.syncedAt = p.now()
+	now := p.now()
+	r.syncedAt = now
 	r.mu.Unlock()
+	if p.onDemand(r) {
+		p.persist(kindSynced, r.name, now)
+	}
 }
 
 func (p *Poller) expire(r *repoState) {
@@ -857,6 +968,10 @@ func (p *Poller) Runs(repo string) []model.RunSummary {
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if !r.hasRuns && p.onDemand(r) {
+		r.kickList = true
+		p.signal(r)
+	}
 	return append([]model.RunSummary(nil), r.runs...)
 }
 
