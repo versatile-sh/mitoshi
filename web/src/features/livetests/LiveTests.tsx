@@ -3,7 +3,7 @@ import { useRunTestsQuery, type RunKey } from '../../api/api'
 import { duration } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Badge, Button, Empty, Meter, Segmented, Skeleton } from '../../ui'
-import { liveElapsed, PAGE, shortPkg, sortFinished, summarize, type FinishedSort } from './derive'
+import { isLive, liveElapsed, PAGE, shortPkg, sortFinished, summarize, type FinishedSort } from './derive'
 import type { JobTests, TestResult } from './types'
 import './live.css'
 
@@ -106,6 +106,7 @@ const Finished = ({ job }: { job: JobTests }) => {
 const Panel = ({ job }: { job: JobTests }) => {
   const now = useNow(job.running.length > 0 ? 1000 : null)
   const s = summarize(job)
+  const live = isLive(job)
   return (
     <div className="lt">
       <div className="lt-summary">
@@ -119,10 +120,10 @@ const Panel = ({ job }: { job: JobTests }) => {
       </div>
       {s.slowest ? (
         <p className="lt-slowest muted">
-          Slowest so far <span className="mono">{s.slowest.name}</span> {secs(s.slowest.duration_s)}
+          {live ? 'Slowest so far' : 'Slowest'} <span className="mono">{s.slowest.name}</span> {secs(s.slowest.duration_s)}
         </p>
       ) : null}
-      <Running job={job} now={now} />
+      {live ? <Running job={job} now={now} /> : null}
       <Finished job={job} />
     </div>
   )

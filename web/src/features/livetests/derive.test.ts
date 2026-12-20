@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { applyBatch, liveElapsed, MAX_FINISHED, shortPkg, sortFinished, summarize } from './derive'
+import { applyBatch, isLive, liveElapsed, MAX_FINISHED, shortPkg, sortFinished, summarize } from './derive'
 import { readBatch, readRunTests, type JobTests, type TestBatch, type TestResult } from './types'
 
 const res = (seq: number, name: string, outcome: TestResult['outcome'] = 'pass', d = 1): TestResult => ({
@@ -108,5 +108,18 @@ describe('readers', () => {
   it('reads a run body with jobs stamped at the given time', () => {
     expect(readRunTests({ jobs: [{ job_id: 1, seq: 2 }, 5] }, 77).jobs).toMatchObject([{ job_id: 1, received_at: 77 }])
     expect(readRunTests(null).jobs).toEqual([])
+  })
+})
+
+const jobOf = (runner: string): JobTests => ({ ...batch(1), runner, received_at: 0 })
+
+describe('isLive', () => {
+  it('treats a sampler that pushes batches as live', () => {
+    expect(isLive(jobOf('go test'))).toBe(true)
+  })
+
+  it('treats stored results and sampler artifacts as finished', () => {
+    expect(isLive(jobOf('stored'))).toBe(false)
+    expect(isLive(jobOf('artifact'))).toBe(false)
   })
 })
