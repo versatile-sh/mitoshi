@@ -471,7 +471,7 @@
   color: var(--muted);
 }
 
-.insight-copy + .insight-save {
+.insight-copy ~ .insight-save {
   margin-inline-start: 0;
 }
 .insight-save {
@@ -1130,4 +1130,16 @@
 .run-res-docs {
   color: var(--muted);
   font-size: var(--text-meta);
+}
+@container page (max-width: 40rem) {
+  .insight-head {
+    flex-wrap: wrap;
+  }
+  .insight-copy {
+    inline-size: var(--control-height);
+    padding: 0;
+  }
+  .insight-copy .btn-label {
+    display: none;
+  }
 }

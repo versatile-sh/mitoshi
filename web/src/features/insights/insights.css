@@ -252,3 +252,15 @@
 .ins-scan p {
   margin: 0;
 }
+@container page (max-width: 40rem) {
+  .ins-copy {
+    inline-size: var(--control-height);
+    padding: 0;
+  }
+  .ins-copy .btn-label {
+    display: none;
+  }
+  .ins-id {
+    display: none;
+  }
+}
