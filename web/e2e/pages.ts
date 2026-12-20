@@ -24,9 +24,9 @@ const clickTab = (name: string) => async (page: Page) => {
 
 const settingsTabs = ['General', 'Detectors', 'Display', 'Data', 'Tokens & connection']
 
-const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards']
+const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards', 'artifacts']
 
-const repoTabs = ['overview', 'runs', 'prs', 'insights', 'failures', 'logs', 'trends']
+const repoTabs = ['overview', 'runs', 'workflows', 'prs', 'insights', 'failures', 'logs', 'trends']
 
 export const pages: PageCase[] = [
   { id: 'fleet-home', hash: '#/' },
@@ -50,6 +50,7 @@ export const pages: PageCase[] = [
   { id: 'trends', hash: `#/trends/${REPO}` },
   { id: 'logs', hash: `#/logs/${REPO}` },
   { id: 'failures', hash: `#/failures/${REPO}` },
+  { id: 'failures-fleet', hash: '#/failures' },
   { id: 'insights', hash: `#/insights/${REPO}` },
   { id: 'local-runs', hash: '#/local' },
   ...settingsTabs.map((t) => ({

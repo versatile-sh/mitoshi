@@ -34,10 +34,6 @@ const focus = {
     metric: 'Findings · last run',
     hint: 'Open a repository to see which findings could save the most time.',
   },
-  failures: {
-    metric: 'Failed · 24h',
-    hint: 'Choose a repository to diagnose failed runs and inspect their logs.',
-  },
   logs: { metric: 'Runs in range', hint: 'Choose a repository to search its run logs.' },
   trends: {
     metric: 'Median · 7d',
@@ -55,12 +51,6 @@ const Signal = ({ card, tab }: { card: RepoCardData; tab: PickTab }) => {
         <span className="muted">{findings === 0 ? 'None' : '–'}</span>
       )
     }
-    case 'failures':
-      return card.failed_24h ? (
-        <Badge tone="danger">{card.failed_24h}</Badge>
-      ) : (
-        <span className="muted">0</span>
-      )
     case 'logs':
       return <span>{card.runs ?? '–'}</span>
     default:

@@ -5,12 +5,61 @@
   white-space: nowrap;
   text-align: end;
 }
+.drawer.fk-drawer {
+  inline-size: min(36rem, calc(100dvw - var(--space-10)));
+}
 .fk-history {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
+  block-size: 100dvh;
   padding: var(--gutter-card);
   min-inline-size: 0;
 }
+.fk-history > * {
+  flex: none;
+}
+.fk-history > .fk-history-body {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  overflow: auto;
+  display: grid;
+  gap: var(--space-3);
+  align-content: start;
+}
+.fk-history p {
+  margin: 0;
+}
+.fk-history-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.fk-history-id {
+  min-inline-size: 0;
+}
+.fk-impact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.fk-obs {
+  table-layout: auto;
+  inline-size: 100%;
+}
+.fk-obs :is(th, td) {
+  white-space: nowrap;
+}
+.fk-obs td:first-child {
+  white-space: normal;
+}
+.fk-row.is-clickable {
+  cursor: pointer;
+}
+
 .fk-history-title {
   margin: 0;
   overflow-wrap: anywhere;

@@ -1,0 +1,55 @@
+.pane-workflow .wf-scroll {
+  block-size: clamp(14rem, calc(100dvh - 22rem), 60rem);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-key);
+  background: var(--code-surface);
+  scrollbar-width: thin;
+}
+.wf-scroll:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.wf-lines {
+  inline-size: max-content;
+  min-inline-size: 100%;
+  margin: 0;
+  padding: var(--space-2) 0;
+  list-style: none;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  line-height: var(--leading-body);
+  tab-size: 2;
+}
+.wf-line {
+  display: grid;
+  grid-template-columns: 5ch auto;
+  gap: var(--space-3);
+}
+.wf-no {
+  padding-inline-start: var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  user-select: none;
+}
+.wf-code {
+  padding-inline-end: var(--space-4);
+  white-space: pre;
+}
+
+.wf-line.has-note > .wf-code {
+  background: var(--warn-soft);
+}
+.wf-note {
+  grid-column: 2;
+  position: sticky;
+  inset-inline-start: 0;
+  display: grid;
+  gap: var(--space-1);
+  max-inline-size: min(100%, 52rem);
+  margin-block: var(--space-1) var(--space-2);
+  padding-inline-end: var(--space-4);
+  font-family: var(--font-body);
+}

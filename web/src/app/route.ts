@@ -4,7 +4,17 @@ import { LAST_REPO_KEY, readStored, writeStored } from './persist'
 
 export type LogFocus = { job?: number; step?: number; line?: number }
 
-export const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards', 'compare'] as const
+export const runTabs = [
+  'summary',
+  'graph',
+  'jobs',
+  'insights',
+  'failures',
+  'shards',
+  'compare',
+  'workflow',
+  'artifacts',
+] as const
 export type RunTab = (typeof runTabs)[number]
 
 export const jobPanes = ['steps', 'logs', 'tests'] as const
@@ -18,6 +28,10 @@ export type RunFocus = LogFocus & {
   open?: string[]
   shut?: string[]
 }
+
+export const prTabs = ['files'] as const
+/** The sections of a pull request page after its overview, kept in the hash query. */
+export type PrTab = (typeof prTabs)[number]
 
 export const prFilters = ['closed', 'all'] as const
 /** The pull request list filter kept in the hash of the prs tab; the open list is the default and is not written. */
@@ -44,22 +58,38 @@ export const integrationKeys = ['mcp', 'clients', 'tools', 'github', 'sources', 
 /** The integration whose detail sheet is open, kept in the hash query of the integrations page as `open`. */
 export type IntegrationKey = (typeof integrationKeys)[number]
 
-export const repoTabs = ['overview', 'runs', 'prs', 'insights', 'failures', 'logs', 'trends'] as const
+export const repoTabs = [
+  'overview',
+  'runs',
+  'workflows',
+  'prs',
+  'insights',
+  'failures',
+  'logs',
+  'trends',
+] as const
 export type RepoTab = (typeof repoTabs)[number]
+
+export const workflowViews = ['runs', 'file'] as const
+/** What the Workflows tab shows for the selected workflow: its runs or its file; the runs are the default and are not written. */
+export type WorkflowView = (typeof workflowViews)[number]
+
+/** The workflow selected in the Workflows tab, by its file path, and what is shown for it. */
+export type WorkflowPick = { workflow?: string; view?: WorkflowView }
 
 export const alertingTabs = ['rules', 'sinks', 'thresholds'] as const
 export type AlertingTab = (typeof alertingTabs)[number]
 
-export const pickTabs = ['insights', 'failures', 'logs', 'trends'] as const
+export const pickTabs = ['insights', 'logs', 'trends'] as const
 /** A page that works on one repository and asks for it first; it never opens one on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
 export type Route =
   | { name: 'overview' }
   | { name: 'repos' }
-  | { name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter }
+  | ({ name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter } & WorkflowPick)
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
-  | { name: 'pr'; repo: string; number: number }
+  | { name: 'pr'; repo: string; number: number; tab?: PrTab }
   | { name: 'local' }
   | { name: 'cost' }
   | { name: 'alerting'; tab?: AlertingTab }
@@ -71,6 +101,7 @@ export type Route =
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
   | { name: 'queue'; only?: string }
+  | { name: 'failures' }
   | { name: 'pick'; tab: PickTab }
   | { name: 'rules' }
   | { name: 'sinks' }
@@ -101,6 +132,7 @@ const positive = (v: string | null): number | null => {
 
 const pages: Record<string, Route> = {
   repos: { name: 'repos' },
+  failures: { name: 'failures' },
   local: { name: 'local' },
   cost: { name: 'cost' },
 }
@@ -123,8 +155,22 @@ const settingsRoute = (tab: SettingsTab | undefined, query: URLSearchParams): Ro
 const oneOf = <T extends string>(list: readonly T[], v: string | null): T | null =>
   list.find((x) => x === v) ?? null
 
-const scoped = (repo: string, tab: RepoTab, state: PrFilter | null = null): Route =>
-  repo ? { name: 'repo', repo, tab, ...(state === null ? {} : { state }) } : { name: 'repos' }
+const scoped = (
+  repo: string,
+  tab: RepoTab,
+  state: PrFilter | null = null,
+  pick: WorkflowPick = {},
+): Route =>
+  repo ? { name: 'repo', repo, tab, ...(state === null ? {} : { state }), ...pick } : { name: 'repos' }
+
+const workflowPick = (query: URLSearchParams): WorkflowPick => {
+  const workflow = query.get('wf')
+  const view = oneOf(workflowViews, query.get('view'))
+  return {
+    ...(workflow ? { workflow } : {}),
+    ...(workflow && view && view !== 'runs' ? { view } : {}),
+  }
+}
 
 const names = (values: string[]): string[] => values.filter(Boolean)
 
@@ -185,6 +231,7 @@ const parseHash = (hash: string): Route => {
       `${parts[1]}/${parts[2]}`,
       repoTab,
       repoTab === 'prs' ? oneOf(prFilters, query.get('state')) : null,
+      repoTab === 'workflows' ? workflowPick(query) : {},
     )
   }
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
@@ -198,7 +245,9 @@ const parseHash = (hash: string): Route => {
   if (isPickTab(head)) return { name: 'pick', tab: head }
   if (head === 'pr' && parts.length >= 4) {
     const number = positive(parts[3] ?? null)
-    if (number !== null) return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number }
+    const tab = oneOf(prTabs, query.get('tab'))
+    if (number !== null)
+      return { name: 'pr', repo: `${parts[1]}/${parts[2]}`, number, ...(tab === null ? {} : { tab }) }
   }
   if (head === 'queue') {
     const only = query.get('repo')
@@ -253,12 +302,20 @@ const unreachable = (value: never): never => {
   throw new Error(`unhandled link target ${JSON.stringify(value)}`)
 }
 
-const repoHref = (repo: string, tab: RepoTab, state?: PrFilter): string =>
+const repoQuery = (tab: RepoTab, state?: PrFilter, pick: WorkflowPick = {}): string => {
+  if (tab === 'prs' && state) return `?state=${state}`
+  if (tab !== 'workflows' || !pick.workflow) return ''
+  const q = new URLSearchParams({ wf: pick.workflow })
+  if (pick.view && pick.view !== 'runs') q.set('view', pick.view)
+  return `?${q.toString()}`
+}
+
+const repoHref = (repo: string, tab: RepoTab, state?: PrFilter, pick: WorkflowPick = {}): string =>
   !repo
     ? '#/repos'
     : tab === 'overview'
       ? `#/r/${repo}`
-      : `#/r/${repo}/${tab}${tab === 'prs' && state ? `?state=${state}` : ''}`
+      : `#/r/${repo}/${tab}${repoQuery(tab, state, pick)}`
 
 export const href = (r: Route): string => {
   switch (r.name) {
@@ -267,7 +324,7 @@ export const href = (r: Route): string => {
     case 'repos':
       return '#/repos'
     case 'repo':
-      return repoHref(r.repo, r.tab, r.state)
+      return repoHref(r.repo, r.tab, r.state, r)
     case 'runs':
       return r.repo ? repoHref(r.repo, 'runs') : '#/runs'
     case 'prs':
@@ -278,12 +335,14 @@ export const href = (r: Route): string => {
       return r.repo ? `#/profile/${r.repo}` : '#/profile'
     case 'queue':
       return r.only ? `#/queue?repo=${encodeURIComponent(r.only)}` : '#/queue'
+    case 'failures':
+      return '#/failures'
     case 'pick':
       return `#/${r.tab}`
     case 'run':
       return `#/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
     case 'pr':
-      return `#/pr/${r.repo}/${r.number}`
+      return `#/pr/${r.repo}/${r.number}${r.tab ? `?tab=${r.tab}` : ''}`
     case 'local':
       return '#/local'
     case 'cost':
@@ -372,7 +431,11 @@ export const ShownHashProvider = ShownHash.Provider
 /** The location hash; inside a page, the one that page renders. */
 export const useHash = (): string => {
   const shown = useContext(ShownHash)
-  const live = useSyncExternalStore(subscribe, () => location.hash, () => '')
+  const live = useSyncExternalStore(
+    subscribe,
+    () => location.hash,
+    () => '',
+  )
   return shown ?? live
 }
 

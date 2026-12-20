@@ -1,0 +1,16 @@
+2026-12-20T17:39:13.9233324Z ##[group]Run for r in "$CHECK" "$CROSS" "$POSTGRES" "$WEB" "$LAYOUT" "$LH_PORTAL" "$LH_SITE"; do
+2026-12-20T17:39:13.9235160Z [36;1mfor r in "$CHECK" "$CROSS" "$POSTGRES" "$WEB" "$LAYOUT" "$LH_PORTAL" "$LH_SITE"; do[0m
+2026-12-20T17:39:13.9236428Z [36;1m  test "$r" = success || { echo "::error::a job finished as $r"; exit 1; }[0m
+2026-12-20T17:39:13.9238188Z [36;1mdone[0m
+2026-12-20T17:39:13.9877481Z shell: /usr/bin/bash -e {0}
+2026-12-20T17:39:13.9878533Z env:
+2026-12-20T17:39:13.9878873Z   CHECK: success
+2026-12-20T17:39:13.9879245Z   CROSS: success
+2026-12-20T17:39:13.9879593Z   POSTGRES: success
+2026-12-20T17:39:13.9879961Z   WEB: success
+2026-12-20T17:39:13.9880331Z   LAYOUT: success
+2026-12-20T17:39:13.9880671Z   LH_PORTAL: failure
+2026-12-20T17:39:13.9881069Z   LH_SITE: success
+2026-12-20T17:39:13.9881417Z ##[endgroup]
+2026-12-20T17:39:14.0071426Z ##[error]a job finished as failure
+2026-12-20T17:39:14.0082326Z ##[error]Process completed with exit code 1.

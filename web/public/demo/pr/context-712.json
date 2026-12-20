@@ -1,0 +1,15 @@
+{
+ "available": true,
+ "review_decision": "REVIEW_REQUIRED",
+ "mergeable": "MERGEABLE",
+ "merge_state": "BEHIND",
+ "closing": [
+  {
+   "number": 702,
+   "title": "Playwright and Jest run serially",
+   "state": "OPEN",
+   "url": "https://github.com/versatile-sh/vtc/issues/702"
+  }
+ ],
+ "reviews": []
+}

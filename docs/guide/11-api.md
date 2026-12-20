@@ -39,6 +39,10 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/overview` | Repository cards and a summary; `org=` keeps one organization |
 | `GET /api/me/preferences`, `PUT /api/me/preferences` | The signed-in person's workspace: organization and favourites |
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
+| `GET /api/pr/files`, `GET /api/pr/context` | Changed files with patches; closing issues and review state |
+| `GET /api/run/workflow` | Workflow file of a run at its commit |
+| `GET /api/run/artifacts` | Artifacts a run uploaded (metadata; downloads stay on GitHub) |
+| `GET /api/run/annotations` | Check-run annotations of the jobs of a run |
 | `GET /api/stream` | Server-Sent Events: run lists and run views as they change |
 | `GET`, `POST /api/tokens`, `DELETE /api/tokens/{id}` | Your own API tokens: list, create (the secret is shown once), revoke ([AUTH.md](../AUTH.md#api-tokens)) |
 | `GET /api/admin/tokens`, `DELETE /api/admin/tokens/{id}` | Admin only: every token, and revoke any |
