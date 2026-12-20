@@ -1,0 +1,22 @@
+{
+ "head_sha": "7d1f6a3e9c5b82047e3a9d1c6f5b2a80c4e7d391",
+ "files": [
+  {
+   "filename": ".github/workflows/ci.yml",
+   "status": "modified",
+   "additions": 6,
+   "deletions": 2,
+   "changes": 8,
+   "patch": "@@ -30,8 +30,12 @@ jobs:\n   lint:\n     runs-on: ubuntu-latest\n-    steps:\n-      - run: make lint\n+    strategy:\n+      matrix:\n+        package: [api, web, cli]\n+    steps:\n+      - uses: actions/checkout@v4\n+      - run: make lint PKG=${{ matrix.package }}"
+  },
+  {
+   "filename": "Makefile",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 2,
+   "changes": 4,
+   "patch": "@@ -1,3 +1,4 @@\n-lint:\n-\tgolangci-lint run ./...\n+lint:\n+\tgolangci-lint run ./$(PKG)/..."
+  }
+ ],
+ "truncated": false
+}

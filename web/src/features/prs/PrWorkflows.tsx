@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { href } from '../../app/route'
-import { duration, pct } from '../../lib/format'
+import { duration, pct, plural } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
-import { Badge, Button, Meter, RouteLink, StatusIcon } from '../../ui'
+import { Badge, Button, Delta, Meter, RouteLink, StatusIcon, Tip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { Caret } from '../run/Caret'
+import type { WorkflowDelta } from './baseline'
 import { capPassing, isFailingState, type JobNode, type WorkflowNode } from './derive'
 import { GuidedEmpty } from '../onboarding/empty'
 
@@ -42,6 +43,7 @@ const JobRow = ({ job, repo, node }: { job: JobNode; repo: string; node: Workflo
             repo,
             id: node.runId,
             attempt: node.attempt,
+            tab: 'graph',
             ...(job.jobId === null ? {} : { job: job.jobId }),
           })}
         >
@@ -64,7 +66,20 @@ const JobRow = ({ job, repo, node }: { job: JobNode; repo: string; node: Workflo
   )
 }
 
-const WorkflowSection = ({ node, repo }: { node: WorkflowNode; repo: string }) => {
+const VersusBase = ({ d, base }: { d: WorkflowDelta; base: string }) => (
+  <Tip
+    tip={`${duration(d.head_s)} here against ${duration(d.base_s)}, the median of ${plural(d.samples, 'successful run')} on ${base}`}
+  >
+    <span className="pr-vs">
+      <Delta pct={d.pct} steady />
+      <span className="muted">vs {base}</span>
+    </span>
+  </Tip>
+)
+
+type SectionProps = { node: WorkflowNode; repo: string; delta: WorkflowDelta | undefined; base: string }
+
+const WorkflowSection = ({ node, repo, delta, base }: SectionProps) => {
   const [open, setOpen] = useState(false)
   const { head, rest } = capPassing(node.jobs, PASSING_SHOWN)
   const rows = open ? node.jobs : head
@@ -85,6 +100,7 @@ const WorkflowSection = ({ node, repo }: { node: WorkflowNode; repo: string }) =
         <span className="pr-wf-stats mono muted">
           {node.jobsDone}/{node.jobsTotal} jobs · {duration(node.duration_s)}
         </span>
+        {delta ? <VersusBase d={delta} base={base} /> : null}
         {node.progressPct !== null ? (
           <span className="pr-wf-progress">
             <Meter value={node.progressPct} label={`${node.name} progress`} />
@@ -107,8 +123,15 @@ const WorkflowSection = ({ node, repo }: { node: WorkflowNode; repo: string }) =
   )
 }
 
-/** Workflow runs on the head commit, each with its jobs, failing and running ones first. */
-export const PrWorkflows = ({ nodes, repo }: { nodes: WorkflowNode[]; repo: string }) => {
+export type PrWorkflowsProps = {
+  nodes: WorkflowNode[]
+  repo: string
+  base: string
+  deltas?: ReadonlyMap<string, WorkflowDelta>
+}
+
+/** Workflow runs on the head commit, each with its jobs, failing and running ones first; a job opens on the run's Job graph with it selected. */
+export const PrWorkflows = ({ nodes, repo, base, deltas }: PrWorkflowsProps) => {
   if (nodes.length === 0)
     return (
       <GuidedEmpty
@@ -125,7 +148,13 @@ export const PrWorkflows = ({ nodes, repo }: { nodes: WorkflowNode[]; repo: stri
   return (
     <div className="pr-wfs">
       {nodes.map((n) => (
-        <WorkflowSection key={n.key} node={n} repo={repo} />
+        <WorkflowSection
+          key={n.key}
+          node={n}
+          repo={repo}
+          base={base}
+          delta={deltas?.get(n.name.toLowerCase())}
+        />
       ))}
     </div>
   )

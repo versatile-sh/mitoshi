@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
-import { ConfigUnavailableError, detectMode } from './transport'
+import demoProfile from '../../public/demo/tests/profile.json'
+import { readProfile } from '../features/livetests/types'
+import { ConfigUnavailableError, createTransport, detectMode } from './transport'
 
 const stubLocation = (search: string): void => {
   vi.stubGlobal('location', { search })
@@ -7,6 +9,30 @@ const stubLocation = (search: string): void => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+})
+
+describe('the demo transport', () => {
+  it('serves the files, context and workflow of the demo pull requests and run', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    expect(t.url({ path: 'pr/files', params: { repo: 'o/r', number: 709 } })).toBe('demo/pr/files-709.json')
+    expect(t.url({ path: 'pr/context', params: { repo: 'o/r', number: 709 } })).toBe(
+      'demo/pr/context-709.json',
+    )
+    expect(t.url({ path: 'run/workflow', params: { repo: 'o/r', id: 1 } })).toBe('demo/run/workflow.json')
+    expect(t.url({ path: 'repo/workflows', params: { repo: 'o/r' } })).toBe('demo/repo/workflows.json')
+  })
+
+  it('serves the test profile from a fixture that reads whole', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    expect(t.url({ path: 'tests/profile', params: { repo: '', org: '', runs: 50 } })).toBe(
+      'demo/tests/profile.json',
+    )
+    const profile = readProfile(demoProfile)
+    expect(profile.slowest.length).toBeGreaterThan(0)
+    expect(profile.packages.reduce((a, p) => a + p.share, 0)).toBeCloseTo(1, 6)
+  })
 })
 
 describe('detectMode', () => {

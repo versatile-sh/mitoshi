@@ -77,6 +77,15 @@ export const relativeShort = (iso: string, now: number): string => {
   return `${Math.round(s / 86400)}d`
 }
 
+/** How long until an instant, `in 3 d`, or `expired` once it has passed. */
+export const until = (iso: string, now: number): string => {
+  const s = Math.round((Date.parse(iso) - now) / 1000)
+  if (s <= 0) return 'expired'
+  if (s < 3600) return `in ${Math.max(1, Math.round(s / 60))} min`
+  if (s < 86400) return `in ${Math.round(s / 3600)} h`
+  return `in ${Math.round(s / 86400)} d`
+}
+
 /** How long ago an instant was, or `never` when there is none. */
 export const ago = (at: string | null | undefined, now: number, never = 'never'): string =>
   at ? relative(at, now) : never

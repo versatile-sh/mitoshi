@@ -4,12 +4,6 @@ export const allowlist: Allow[] = [
   {
     file: 'src/ui/kit.css',
     rule: 'min-height-zero',
-    selector: ".cell[data-panel-size='fill']",
-    reason: 'A fill panel takes the height left on the screen and hugs a short list (max-content); its body scrolls the rest.',
-  },
-  {
-    file: 'src/ui/kit.css',
-    rule: 'min-height-zero',
     selector: ".cell[data-panel-size='fill'] > .cell-body",
     reason: 'The body is the one scroller of a fill panel, so it shrinks to the space the panel was given.',
   },
@@ -20,16 +14,32 @@ export const allowlist: Allow[] = [
     reason: 'A fill panel never grows past the screen: its body is capped there and scrolls inside.',
   },
   {
+    file: 'src/features/prs/files.css',
+    rule: 'min-height-zero',
+    selector: '.files-split',
+    reason:
+      'The file tree and the diffs share the height of the Files changed panel and each scrolls on its own; the split must not grow to the length of every diff.',
+  },
+  {
+    file: 'src/features/prs/files.css',
+    rule: 'row-squeeze',
+    selector: '.files-split',
+    reason: 'The one row is the panel height; the tree pane and the diffs pane scroll inside it.',
+  },
+  {
     file: 'src/features/run/run.css',
     rule: 'viewport-unit',
     selector: '.page.run-page',
-    reason: 'The timeline and the job steps grow to the bottom of the screen, never below their 11-row floor; both scroll inside.',
+    reason:
+      'The timeline and the job steps grow to the bottom of the screen, never below their 11-row floor; both scroll inside.',
   },
   {
     file: 'src/ui/sdk/sdk.css',
     rule: 'min-height-zero',
-    selector: "[data-slot='popover-content'] :is([data-slot='command'], [data-slot='pick']):has([data-slot='command-list'])",
-    reason: 'A picker popover is capped to the space beside its trigger; its body must shrink so only the list scrolls, not the popover too.',
+    selector:
+      "[data-slot='popover-content'] :is([data-slot='command'], [data-slot='pick']):has([data-slot='command-list'])",
+    reason:
+      'A picker popover is capped to the space beside its trigger; its body must shrink so only the list scrolls, not the popover too.',
   },
   {
     file: 'src/ui/sdk/sdk.css',
@@ -67,6 +77,18 @@ export const allowlist: Allow[] = [
     rule: 'min-height-zero',
     selector: '.help-body',
     reason: 'The help body is the scroller of a drawer exactly as tall as the screen.',
+  },
+  {
+    file: 'src/features/flaky/flaky.css',
+    rule: 'viewport-unit',
+    selector: '.fk-history',
+    reason: 'The test history is a drawer exactly as tall as the screen; its body scrolls inside.',
+  },
+  {
+    file: 'src/features/flaky/flaky.css',
+    rule: 'min-height-zero',
+    selector: '.fk-history > .fk-history-body',
+    reason: 'The history body is the scroller of a drawer exactly as tall as the screen.',
   },
   {
     file: 'src/features/joblog/logs.css',
@@ -115,6 +137,13 @@ export const allowlist: Allow[] = [
     selector: '.pane-jobs .log-scroll, .pane-failures .log-scroll',
     reason:
       'The log viewer is the content of its tab: its scroller is tied to the screen height so the toolbar and the first lines stay in view.',
+  },
+  {
+    file: 'src/features/run/workflow.css',
+    rule: 'viewport-unit',
+    selector: '.pane-workflow .wf-scroll',
+    reason:
+      'The workflow file is the content of its tab: its scroller is tied to the screen height so the header and the first lines stay in view.',
   },
   {
     file: 'src/features/run/run.css',

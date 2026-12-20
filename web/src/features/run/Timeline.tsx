@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { runHref, useHash } from '../../app/route'
 import { duration, plural, ratio } from '../../lib/format'
 import { isFailedConclusion } from '../../model/conclusion'
@@ -12,6 +12,7 @@ import { groupLook, jobDuration, lanes as lanesOf, wallOf } from './derive'
 import { flipGroup, groupOpen, groupsOf, writeGroups } from './groups'
 import {
   entriesOf,
+  jobKey,
   readSide,
   tabStopOf,
   type Entry,
@@ -395,6 +396,19 @@ const onKeys = (e: KeyboardEvent<HTMLDivElement>) => {
   next.focus()
 }
 
+const revealSelected = (scroller: HTMLElement | null, id: number | null) => {
+  if (!scroller || id === null) return
+  const row = scroller.querySelector<HTMLElement>(`[data-tl-key="${jobKey(id)}"]`)
+  if (!row) return
+  const box = scroller.getBoundingClientRect()
+  const rect = row.getBoundingClientRect()
+  const head = parseFloat(getComputedStyle(scroller).scrollPaddingBlockStart) || 0
+  if (rect.top >= box.top + head && rect.bottom <= box.bottom) return
+  const top = scroller.scrollTop + rect.top - box.top - (scroller.clientHeight - rect.height) / 2
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+  scroller.scrollTo({ top: Math.max(0, top), behavior: reduce ? 'auto' : 'smooth' })
+}
+
 export type TimelineProps = {
   view: RunView
   drift: number
@@ -415,6 +429,14 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
   const count = (view.jobs ?? []).length
   const wall = wallOf(view, drift)
   const live = chart.now !== null
+  const scroller = useRef<HTMLDivElement>(null)
+
+  useEffect(
+    function centreTheSelectedJob() {
+      revealSelected(scroller.current, selected)
+    },
+    [selected, count],
+  )
 
   const flipSteps = (id: number) =>
     setSteps((prev) => {
@@ -456,7 +478,7 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
         </div>
       ) : (
         <div className="tl-frame">
-          <div className="tl-scroll">
+          <div className="tl-scroll" ref={scroller}>
             <div
               className={`timeline${withQueue ? '' : ' has-qcol'}${chart.critical ? ' has-critical' : ''}${live ? ' is-live' : ''}`}
             >
