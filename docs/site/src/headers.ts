@@ -3,6 +3,12 @@ import { createHash } from 'node:crypto';
 export const immutableCache = 'public, max-age=31536000, immutable';
 export const revalidateCache = 'public, max-age=300, must-revalidate';
 
+/** What Cloudflare keeps of a path, read only by its edge: pages, data and media for a day since every deploy purges the host; a missing page a minute, so a deploy that adds it shows at once. */
+export function edgeCache(path: string, status: number): string | null {
+  if (path.startsWith('/assets/')) return null;
+  return status === 200 ? 'public, max-age=86400, stale-while-revalidate=86400' : 'public, max-age=60';
+}
+
 export const securityHeaders: Record<string, string> = {
   'strict-transport-security': 'max-age=31536000; includeSubDomains',
   'x-content-type-options': 'nosniff',
