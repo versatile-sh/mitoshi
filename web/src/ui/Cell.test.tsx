@@ -99,20 +99,27 @@ describe('panel sizes in the stylesheets', () => {
     expect(body).toContain('overflow-y: auto')
   })
 
-  it('maps each size to its token and lifts the cap only for flow and fullscreen', () => {
+  it('maps each size to its token and lifts the cap only for flow and fullscreen, and bounds fill by its page', () => {
     expect(ruleOf(".cell[data-panel-size='s']")).toContain('--panel-max: var(--panel-max-s)')
     expect(ruleOf(".cell[data-panel-size='m']")).toContain('--panel-max: var(--panel-max-m)')
     expect(ruleOf(".cell[data-panel-size='flow'] > .cell-body")).toContain('max-block-size: none')
     expect(ruleOf('.cell:fullscreen > .cell-body')).toContain('max-block-size: none')
+    expect(ruleOf(".cell[data-panel-size='fill']")).toContain('max-block-size: 100%')
     expect(kit.match(/max-block-size: none/g)).toHaveLength(2)
   })
 
-  it('stretches a fill panel to the bottom of the screen even when it is empty, and caps the body at the screen', () => {
+  it('stretches a fill panel to the height left under the page head, never a fixed screen fraction', () => {
     const cell = ruleOf(".cell[data-panel-size='fill']")
     expect(cell).toContain('flex: 1 1 0')
     expect(cell).toContain('min-block-size: var(--panel-list)')
-    expect(cell).toContain('max-block-size: calc(100dvh')
-    expect(ruleOf(".cell[data-panel-size='fill'] > .cell-body")).toContain('max-block-size: calc(100dvh')
+    expect(cell).not.toContain('100dvh')
+    const body = ruleOf(".cell[data-panel-size='fill'] > .cell-body")
+    expect(body).toContain('min-block-size: 0')
+    expect(body).not.toContain('100dvh')
+  })
+
+  it('reserves the scrollbar gutter of a scrolling body, so content never shifts sideways', () => {
+    expect(ruleOf('.cell-body')).toContain('scrollbar-gutter: stable')
   })
 
   it('keeps the head outside the scroller, so it stays in view', () => {

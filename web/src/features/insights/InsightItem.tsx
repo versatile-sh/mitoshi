@@ -3,8 +3,9 @@ import { runHref } from '../../app/route'
 import { approx, plural, relative, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { runIdLabel } from '../../lib/runName'
-import { Collapse, Icon, RouteLink, SeverityBadge, Tooltip } from '../../ui'
+import { Collapse, CopyButton, Icon, RouteLink, SeverityBadge, Tooltip } from '../../ui'
 import { plainTitle } from '../run/insight'
+import { insightMarkdown, pageBase } from './copy'
 import { costOf, fixOf, happenedOf, matterOf } from './explain'
 import { ConfidenceBadge, Facts, FixBlock } from './parts'
 import { detectorNames, type Insight } from './types'
@@ -70,10 +71,18 @@ export const InsightItem = ({ i, defaultOpen = false }: { i: Insight; defaultOpe
               <SeverityBadge severity={i.severity} />
               <span className="ins-id mono muted">{i.detector}</span>
               <span className="ins-name clip">{title}</span>
-              <span className="ins-impact mono">{impact.head}</span>
             </button>
           )}
         </Tooltip>
+        <CopyButton
+          text={() => insightMarkdown(i, { base: pageBase() })}
+          subject={`${i.detector} insight for AI`}
+          label="Copy for AI"
+          className="ins-copy"
+        />
+        <span className="ins-impact mono" onClick={() => setOpen((o) => !o)}>
+          {impact.head}
+        </span>
       </h3>
       <Collapse open={open} id={bodyId}>
         <div className="ins-body">

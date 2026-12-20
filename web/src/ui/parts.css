@@ -210,17 +210,31 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .page:has(
-    > .cell[data-panel-size='fill'],
-    > .page-body > .cell[data-panel-size='fill'],
-    > .page-body > .fill-grid > .cell[data-panel-size='fill'],
-    > .page-body > :is(.fill-host, .fill-last),
-    > .fill-host
-  ),
-.page-body:has(> .cell[data-panel-size='fill'], > .fill-grid > .cell[data-panel-size='fill'], > :is(.fill-host, .fill-last)) {
+  > .cell[data-panel-size='fill'],
+  > .page-body > .cell[data-panel-size='fill'],
+  > .page-body > .fill-grid > .cell[data-panel-size='fill'],
+  > .page-body > :is(.fill-host, .fill-last),
+  > .fill-host
+),
+.page-body:has(
+  > .cell[data-panel-size='fill'],
+  > .fill-grid > .cell[data-panel-size='fill'],
+  > :is(.fill-host, .fill-last)
+) {
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
   flex-grow: 1;
+}
+.page:has(
+    > .page-body > .cell[data-panel-size='fill'],
+    > .page-body > .fill-grid > .cell[data-panel-size='fill']
+  ):not(:has(.fill-host, .fill-last)),
+.page-body:has(> .cell[data-panel-size='fill'], > .fill-grid > .cell[data-panel-size='fill']):not(
+    :has(.fill-host, .fill-last)
+  ) {
+  flex: 1 1 0;
+  min-block-size: 0;
 }
 .page:has(
     > .page-body > .cell[data-panel-size='fill'],
