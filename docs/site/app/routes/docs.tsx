@@ -1,12 +1,12 @@
 import '../prose.css';
 import '../docs.css';
 import type { Route } from './+types/docs';
-import { use, useEffect } from 'react';
+import { use, useEffect, useMemo } from 'react';
 import { DocsLayout } from 'fumadocs-ui/layouts/notebook';
 import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/notebook/page';
 import { getBreadcrumbItems } from 'fumadocs-core/breadcrumb';
-import { useFumadocsLoader } from 'fumadocs-core/source/client';
 import { docs, source } from '@/lib/source';
+import { fullTree, slimTree, type SlimNode } from '@/lib/slim-tree';
 import { baseOptions } from '@/lib/layout.shared';
 import { DocsHeader } from '@/components/docs-header';
 import { SiteFooter } from '@/components/site-footer';
@@ -17,7 +17,7 @@ import { preloadAllDocsPages } from '@/lib/docs-preload';
 
 export const links: Route.LinksFunction = () => [{ rel: 'preload', href: monoAscii, as: 'font', type: 'font/woff2', crossOrigin: 'anonymous' }];
 
-let serializedTree: ReturnType<typeof source.serializePageTree> | undefined;
+let slimmedTree: SlimNode | undefined;
 
 async function pageData(params: { '*'?: string }) {
   const slugs = (params['*'] ?? '').split('/').filter((v) => v.length > 0);
@@ -26,7 +26,7 @@ async function pageData(params: { '*'?: string }) {
   const crumbs = getBreadcrumbItems(page.url, source.getPageTree(), { includePage: true, includeRoot: true })
     .filter((c) => typeof c.name === 'string' && c.url)
     .map((c) => ({ name: c.name as string, path: c.url! }));
-  return { path: page.path, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs, pageTree: await (serializedTree ??= source.serializePageTree(source.getPageTree())) };
+  return { path: page.path, url: page.url, title: page.data.title, description: page.data.description ?? '', updated: page.data.updated, crumbs, pageTree: (slimmedTree ??= slimTree(source.getPageTree())) };
 }
 
 export function loader({ params }: Route.LoaderArgs) {
@@ -61,7 +61,7 @@ function Content({ path }: { path: string }) {
 }
 
 export default function Page({ loaderData }: Route.ComponentProps) {
-  const { pageTree } = useFumadocsLoader(loaderData);
+  const pageTree = useMemo(() => fullTree(loaderData.pageTree), [loaderData.pageTree]);
   const base = baseOptions();
   useEffect(() => preloadAllDocsPages(), []);
   return (

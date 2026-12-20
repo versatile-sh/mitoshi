@@ -6,8 +6,7 @@ import { defineDocs } from 'fumadocs-mdx/macro';
 import { applyMdxPreset } from 'fumadocs-mdx/config';
 import { docsRoute } from './shared';
 import { codeThemes } from './code-themes';
-import * as docMarks from '@/components/doc-marks';
-import * as marks from '@/components/marks';
+import { glyphs } from './slim-tree';
 
 export const docs = defineDocs({
   dir: 'content/docs',
@@ -17,8 +16,6 @@ export const docs = defineDocs({
     schema: pageSchema.extend({ updated: z.string().optional() }),
   },
 });
-
-const glyphs: Record<string, marks.Icon | undefined> = { ...marks, ...docMarks };
 
 export const source = loader({
   source: docs.toFumadocsSource(),
