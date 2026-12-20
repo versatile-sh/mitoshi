@@ -8,6 +8,7 @@ export type CopyButtonProps = {
   copiedLabel?: string
   variant?: ButtonVariant
   className?: string
+  disabled?: boolean
 }
 
 /** Copies `text` and answers on the spot: the icon turns to a check, the label to `copiedLabel`, and a polite status names the `subject`; `label={null}` makes it an icon-only button. */
@@ -18,11 +19,12 @@ export const CopyButton = ({
   copiedLabel = 'Copied',
   variant = 'ghost',
   className,
+  disabled = false,
 }: CopyButtonProps) => {
   const [copied, copy] = useClipboard()
   const icon = copied ? 'check' : 'copy'
   const onClick = () => void copy(typeof text === 'function' ? text() : text)
-  const classes = className ? { className } : {}
+  const classes = { ...(className ? { className } : {}), disabled }
   return (
     <>
       {label === null ? (
