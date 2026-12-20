@@ -1,7 +1,7 @@
 import { join, normalize } from 'node:path';
 import { brotliCompressSync, gzipSync } from 'node:zlib';
 import { contentType } from './content-type';
-import { csp, immutableCache, revalidateCache, securityHeaders } from './headers';
+import { csp, edgeCache, immutableCache, revalidateCache, securityHeaders } from './headers';
 import { groupRedirects } from './nav';
 
 const root = join(import.meta.dir, '../build/client');
@@ -36,6 +36,8 @@ async function file(path: string, status = 200, accept: string | null = null): P
   if (!(await f.exists())) return null;
   const type = contentType(full) ?? (path === '/api/search' ? 'application/json; charset=utf-8' : path === '/install' ? 'text/plain; charset=utf-8' : f.type);
   const headers: Record<string, string> = { ...securityHeaders, 'cache-control': path.startsWith('/assets/') ? immutableCache : revalidateCache, 'content-type': type };
+  const edge = edgeCache(path, status);
+  if (edge) headers['cloudflare-cdn-cache-control'] = edge;
   const encoding = compressible.test(type) ? negotiate(accept) : null;
   const key = `${full}:${f.lastModified}`;
   if (encoding) headers['vary'] = 'accept-encoding';
