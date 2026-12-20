@@ -12,20 +12,20 @@ export type ItemProps = {
   yaml: string
 }
 
-/** One alerting item: its id and title, a one-line explanation, its current state and a copyable YAML snippet. */
+/** One alerting item as a row of id, text and actions: its title and current state, a short explanation, and a copyable YAML snippet behind the toggle in the actions column. */
 export const Item = ({ id, title, summary, state, facts, yaml }: ItemProps) => (
   <li className="al-item">
-    <div className="al-item-head">
-      <span className="mono al-id">{id}</span>
+    <span className="mono al-id">{id}</span>
+    <div className="al-text">
       <div className="al-name-state">
         <span className="al-title" title={title}>
           {title}
         </span>
         <span className="al-state">{state}</span>
       </div>
+      <p className="al-summary">{summary}</p>
+      {facts ? <p className="al-facts">{facts}</p> : null}
     </div>
-    <p className="al-summary">{summary}</p>
-    {facts ? <p className="al-facts">{facts}</p> : null}
     <YamlSnippet code={yaml} label={`${id} YAML`} />
   </li>
 )
