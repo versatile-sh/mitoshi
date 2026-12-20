@@ -257,6 +257,20 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
     ],
   },
+  'repo-workflows': {
+    title: 'Workflows',
+    summary: 'Every workflow of one repository with its last run, success rate, triggers and file.',
+    panels: [
+      {
+        name: 'Workflows',
+        text: 'Last run, success rate and median duration over the time range, the triggers read from the file (with the next scheduled run in your time zone) and whether the workflow is disabled.',
+      },
+      {
+        name: 'Runs and file',
+        text: 'Select a workflow to read its runs, or its file with the detector findings placed on the job they concern.',
+      },
+    ],
+  },
   'repo-trends': {
     title: 'Trends',
     summary: 'How duration and failures move over the time range.',

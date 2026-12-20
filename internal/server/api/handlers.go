@@ -207,6 +207,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/pr/files", s.PRFiles)
 	mux.HandleFunc("GET /api/pr/context", s.PRContext)
 	mux.HandleFunc("GET /api/run/workflow", s.RunWorkflow)
+	mux.HandleFunc("GET /api/repo/workflows", s.RepoWorkflows)
 	mux.HandleFunc("GET /api/run/graph", s.Graph)
 }
 

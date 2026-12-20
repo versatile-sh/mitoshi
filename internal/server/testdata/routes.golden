@@ -32,6 +32,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/run/workflow
+GET /api/repo/workflows
 GET /api/run/graph
 GET /api/retention
 GET /api/stream
@@ -100,6 +101,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/run/workflow
+GET /api/repo/workflows
 GET /api/run/graph
 GET /api/retention
 GET /api/stream
@@ -189,6 +191,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/run/workflow
+GET /api/repo/workflows
 GET /api/run/graph
 GET /api/retention
 GET /api/stream
@@ -295,6 +298,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/run/workflow
+GET /api/repo/workflows
 GET /api/run/graph
 GET /api/retention
 GET /api/stream
@@ -386,6 +390,7 @@ GET /api/pr
 GET /api/pr/files
 GET /api/pr/context
 GET /api/run/workflow
+GET /api/repo/workflows
 GET /api/run/graph
 GET /api/retention
 GET /api/stream

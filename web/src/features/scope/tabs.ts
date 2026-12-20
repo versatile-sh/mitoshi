@@ -4,6 +4,7 @@ import type { IconName } from '../../ui'
 export const repoTabLabel: Record<RepoTab, string> = {
   overview: 'Overview',
   runs: 'Runs',
+  workflows: 'Workflows',
   prs: 'Pull requests',
   insights: 'Insights',
   failures: 'Failures',
@@ -14,6 +15,7 @@ export const repoTabLabel: Record<RepoTab, string> = {
 export const repoTabIcon: Record<RepoTab, IconName> = {
   overview: 'home',
   runs: 'workflow',
+  workflows: 'code',
   prs: 'pr',
   insights: 'chart',
   failures: 'alert',

@@ -152,6 +152,7 @@ export const navItem = (id: NavId): NavItem | undefined => allNavItems.find((i) 
 const tabNav: Record<RepoTab, NavId> = {
   overview: 'repos',
   runs: 'runs',
+  workflows: 'runs',
   prs: 'prs',
   insights: 'insights',
   failures: 'failures',

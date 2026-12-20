@@ -18,6 +18,7 @@ describe('the demo transport', () => {
       'demo/pr/context-709.json',
     )
     expect(t.url({ path: 'run/workflow', params: { repo: 'o/r', id: 1 } })).toBe('demo/run/workflow.json')
+    expect(t.url({ path: 'repo/workflows', params: { repo: 'o/r' } })).toBe('demo/repo/workflows.json')
   })
 })
 
