@@ -47,10 +47,14 @@
 .run-page .log-toolbar {
   inset-block-start: 0;
 }
-@container run (min-width: 72rem) {
+@container run (min-width: 60rem) {
   .pane-jobs:has(> :nth-child(2)) {
     grid-template-columns: minmax(22rem, 2fr) minmax(0, 3fr);
-    align-items: stretch;
+    align-items: start;
+  }
+  .pane-jobs:has(> :nth-child(2)) > * {
+    grid-column: auto;
+    min-inline-size: 0;
   }
 }
 @container run (max-width: 64rem) {
@@ -645,7 +649,35 @@
   font-size: var(--text-micro);
   white-space: nowrap;
 }
-@container dt (max-width: 52rem) {
+@container dt (min-width: 30rem) and (max-width: 52rem) {
+  .dt.is-stack.job-steps thead {
+    position: static;
+    inline-size: auto;
+    block-size: auto;
+    overflow: visible;
+    clip-path: none;
+    opacity: 1;
+  }
+  .dt.is-stack.job-steps tr {
+    grid-template-columns: var(--dt-cols);
+    align-items: center;
+    gap: 0 var(--col-gap);
+    padding-block: 0;
+  }
+  .dt.is-stack.job-steps :is(.col-main, .col-prog) {
+    grid-column: auto;
+  }
+  .dt.is-stack.job-steps td[data-label] {
+    display: block;
+  }
+  .dt.is-stack.job-steps td[data-label].col-num {
+    text-align: end;
+  }
+  .dt.is-stack.job-steps td[data-label]::before {
+    content: none;
+  }
+}
+@container dt (max-width: 30rem) {
   .job-steps tr {
     padding-block: var(--space-2);
   }
