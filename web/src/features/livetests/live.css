@@ -42,14 +42,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-.lt-running {
-  max-block-size: 11rem;
-}
-.lt-finished {
-  max-block-size: 20rem;
 }
 .lt-list > li,
 .lt-list summary {
