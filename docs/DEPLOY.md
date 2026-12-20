@@ -257,6 +257,8 @@ Set `github.actions.write` to `true` in the server config and extend the App per
 }
 ```
 
+Install the App on selected repositories only, never on all repositories of the organization. `contents: write` lets the App token push to any repository it is installed on, so the blast radius of a leaked or abused installation token is every installed repository, even though the portal never calls a contents endpoint. Because the portal acts with the signed-in person's own token, GitHub also limits each action to what that person may do. Approving is a separate switch (`github.actions.approve`, off by default) because an approval can satisfy branch protection.
+
 `actions: write` is for rerun, cancel and dispatch; `pull_requests: write` and `contents: write` are for approving and merging. The organization owner approves the new permissions on the installation. Without them GitHub answers 403 and the portal says which permission is missing. Only `maintainer` and `admin` roles (action `act_github`) can use the buttons, and each use is audited.
 
 ## Own GitHub App for a local `serve`
