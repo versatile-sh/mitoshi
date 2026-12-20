@@ -84,9 +84,9 @@ describe('insightMarkdown', () => {
 
     it('carries the fix text and ends with the instruction', () => {
       expect(text).toContain('Raise timeout-minutes or split the job.')
-      expect(text.endsWith("Apply the fix in this repository's workflows or code and explain the change.")).toBe(
-        true,
-      )
+      expect(
+        text.endsWith("Apply the fix in this repository's workflows or code and explain the change."),
+      ).toBe(true)
     })
 
     it('prints no undefined or null', () => {
