@@ -61,7 +61,7 @@ export const attemptTrigger = (shown: number, latest: number): string =>
 export const attemptTitle = (attempt: number, latest: number): string =>
   attempt === latest ? `Latest attempt #${attempt}` : `Attempt #${attempt}`
 
-/** The run route of one attempt: the newest is the open-ended attempt 0, the tab stays and job, step, line and pane are dropped. */
+/** The run route of one attempt: the newest is the open-ended attempt 0, the tab stays (the summary only when the link wrote it) and job, step, line and pane are dropped. */
 export const attemptRoute = (
   r: RunRoute,
   attempt: number,
@@ -72,7 +72,7 @@ export const attemptRoute = (
   repo: r.repo,
   id: r.id,
   attempt: attempt === latest ? 0 : attempt,
-  ...(tab && tab !== 'summary' ? { tab } : {}),
+  ...(tab && (tab !== 'summary' || r.tab === 'summary') ? { tab } : {}),
 })
 
 /** Defaults to the nearest earlier attempt, or the next one for the oldest run. */

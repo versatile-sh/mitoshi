@@ -7,7 +7,11 @@ import { navItem, navIdOf } from './nav'
 
 export type Crumb = { key: string; label: string; icon: IconName; href?: string; owner?: string }
 
-export type CrumbContext = { workspace: string; jobName?: string | undefined }
+export type CrumbContext = {
+  workspace: string
+  jobName?: string | undefined
+  runName?: string | undefined
+}
 
 const repoCrumb = (repo: string): Crumb => {
   const crumb: Crumb = {
@@ -36,7 +40,7 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
         { key: 'tab', label: repoTabLabel[route.tab], icon: repoTabIcon[route.tab] },
       ]
     case 'run': {
-      const run: Crumb = { key: 'run', label: `Run #${route.id}`, icon: 'workflow' }
+      const run: Crumb = { key: 'run', label: ctx.runName ?? 'Run', icon: 'workflow' }
       const job: Crumb[] = ctx.jobName ? [{ key: 'job', label: ctx.jobName, icon: 'cpu' }] : []
       const linked =
         job.length > 0

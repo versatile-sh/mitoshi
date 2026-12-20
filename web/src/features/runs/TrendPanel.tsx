@@ -3,6 +3,7 @@ import { useConfig } from '../../app/config'
 import { inTimeRange, timeQuery, useTimeRange } from '../../app/range'
 import { duration } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { runIdLabel } from '../../lib/runName'
 import { median } from '../../lib/stats'
 import { hasFailedConclusion, isFailedConclusion } from '../../model/conclusion'
 import type { RunSummary, TrendPoint } from '../../model/types'
@@ -90,7 +91,7 @@ export const TrendPanel = ({ repo, runs }: { repo: string; runs: RunSummary[] })
                     rx={1}
                   >
                     <title>
-                      #{p.run_id}: {duration(p.duration_s)} ({p.conclusion})
+                      {runIdLabel(p.run_id)}: {duration(p.duration_s)} ({p.conclusion})
                     </title>
                   </rect>
                 )

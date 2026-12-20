@@ -148,6 +148,7 @@ type RunSummary struct {
 	Number      int        `json:"number,omitempty"`
 	Workflow    string     `json:"workflow"`
 	Branch      string     `json:"branch,omitempty"`
+	SHA         string     `json:"sha,omitempty"`
 	Event       string     `json:"event,omitempty"`
 	RefClass    string     `json:"ref_class,omitempty"`
 	Title       string     `json:"title,omitempty"`

@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { plural } from '../../lib/format'
+import { runIdLabel } from '../../lib/runName'
 import { href } from '../../app/route'
+import { runLink } from '../../app/runLink'
 import {
   Badge,
   Cell,
@@ -145,9 +147,9 @@ export function FailuresTab() {
                       <RouteLink
                         key={r.id}
                         className="mono"
-                        to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
+                        to={runLink({ ...r, status: 'completed', conclusion: 'failure' })}
                       >
-                        #{r.id}
+                        {runIdLabel(r.id)}
                       </RouteLink>
                     ))}
                   </span>

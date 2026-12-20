@@ -173,6 +173,7 @@ func (e *Engine) Summary(run model.Run) model.RunSummary {
 		Number:     run.Number,
 		Workflow:   run.Workflow,
 		Branch:     run.Branch,
+		SHA:        run.SHA,
 		Event:      run.Event,
 		RefClass:   e.refClass(run),
 		Title:      run.Title,

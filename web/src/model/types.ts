@@ -205,6 +205,7 @@ export type RunSummary = RunRef & {
   number?: number
   workflow: string
   branch?: string
+  sha?: string
   event?: string
   ref_class?: RefClass
   title?: string

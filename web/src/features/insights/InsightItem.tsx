@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { runHref } from '../../app/route'
 import { approx, plural, relative, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { runIdLabel } from '../../lib/runName'
 import { Collapse, Icon, RouteLink, SeverityBadge, Tooltip } from '../../ui'
 import { plainTitle } from '../run/insight'
 import { costOf, fixOf, happenedOf, matterOf } from './explain'
@@ -97,7 +98,7 @@ export const InsightItem = ({ i, defaultOpen = false }: { i: Insight; defaultOpe
               </p>
               <p className="ins-links">
                 <RouteLink to={link({})} className="mono">
-                  Worst run #{i.worst.run_id}
+                  Worst run {runIdLabel(i.worst.run_id)}
                 </RouteLink>
                 {f?.job_id ? (
                   <RouteLink to={link({ job: f.job_id })}>{job ? `Job ${job}` : 'Job'}</RouteLink>

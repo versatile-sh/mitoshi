@@ -4,6 +4,7 @@ import { timeQuery, useTimeRange } from '../../app/range'
 import { href, runHref } from '../../app/route'
 import { plural, relative, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { runIdLabel } from '../../lib/runName'
 import {
   Badge,
   Button,
@@ -102,7 +103,7 @@ const History = ({ test, onClose }: { test: FlakyTest; onClose: () => void }) =>
                           className="row-link"
                           to={runHref({ repo: test.repo, id: o.run_id, attempt: o.attempt })}
                         >
-                          #{o.run_id}
+                          {runIdLabel(o.run_id)}
                         </RouteLink>
                         <span className="muted"> {o.workflow}</span>
                       </Td>

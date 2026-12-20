@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { runIdLabel } from '../../lib/runName'
 import { toProblem } from '../../lib/problem'
 import { Banner, Button, Empty, ErrorState, Icon, Skeleton } from '../../ui'
 import { useConversationsQuery, useDeleteConversationMutation, useLazyConversationQuery } from './api'
@@ -13,7 +14,7 @@ const CONFIRM_MS = 4000
 const where = (c: ConversationSummary): string => {
   const ctx = c.context
   if (ctx === null) return ''
-  if (ctx.run_id !== undefined) return `${ctx.repo} run #${ctx.run_id}`
+  if (ctx.run_id !== undefined) return `${ctx.repo} run ${runIdLabel(ctx.run_id)}`
   return ctx.pr === undefined ? ctx.repo : `${ctx.repo} pull request #${ctx.pr}`
 }
 

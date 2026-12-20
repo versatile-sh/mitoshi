@@ -43,7 +43,7 @@ describe('InsightItem', () => {
 
   it('keeps the evidence mounted but inert while closed and never uses a native title', () => {
     const html = renderToStaticMarkup(<InsightItem i={insight} />)
-    expect(html).toContain('Worst run #1')
+    expect(html).toContain('Worst run id 1')
     expect(html).not.toContain('title="')
   })
 })

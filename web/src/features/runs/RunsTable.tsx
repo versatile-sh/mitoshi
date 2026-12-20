@@ -1,5 +1,7 @@
 import { href } from '../../app/route'
-import { duration, plural, relative } from '../../lib/format'
+import { runLink } from '../../app/runLink'
+import { duration, plural, relative, shortSha } from '../../lib/format'
+import { runName, runWorkflowLine } from '../../lib/runName'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import '../run/parts.css'
@@ -91,22 +93,19 @@ export const RunsTable = ({
                 <Td className="col-run col-main">
                   <StatusIcon status={r.status} conclusion={r.conclusion} />
                   <div className="row-text">
-                    <ClipLink
-                      className="row-title row-link"
-                      tip={r.title || r.workflow}
-                      to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
-                    >
-                      {r.title || r.workflow}
+                    <ClipLink className="row-title row-link" tip={runName(r)} to={runLink(r)}>
+                      {runName(r)}
                     </ClipLink>
                     <span className="row-meta">
-                      {r.number || (r.title && r.title !== r.workflow) ? (
+                      {runWorkflowLine(r) ? (
                         <span className="truncate" title={r.workflow}>
-                          {r.number ? `${r.workflow} #${r.number}` : r.workflow}
+                          {runWorkflowLine(r)}
                         </span>
                       ) : null}
                       {r.branch ? <Chip icon="branch">{r.branch}</Chip> : null}
+                      {r.sha ? <Chip icon="commit">{shortSha(r.sha)}</Chip> : null}
+                      {r.actor ? <span className="truncate">{r.actor}</span> : null}
                       {r.event ? <span>{r.event}</span> : null}
-                      <span className="mono">#{r.id}</span>
                     </span>
                   </div>
                 </Td>

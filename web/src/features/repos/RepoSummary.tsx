@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
+import { runLink } from '../../app/runLink'
 import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
 import { duration, pct, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { runName } from '../../lib/runName'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import {
@@ -247,12 +249,12 @@ const Row = ({ card }: { card: RepoCardData }) => (
 )
 
 const LastRunAge = ({ run }: { run: RunSummary }) => (
-  <Tooltip title={run.title || run.workflow}>
+  <Tooltip title={runName(run)}>
     {(bind) => (
       <RouteLink
         {...bind}
         className="hm-age"
-        to={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
+        to={runLink(run)}
       >
         <Age at={run.created_at} />
       </RouteLink>

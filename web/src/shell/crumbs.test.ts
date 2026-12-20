@@ -12,6 +12,14 @@ describe('crumbsOf', () => {
     expect(linked({ name: 'repos' })).toEqual(['#/'])
   })
 
+  it('names the run crumb after the loaded run, and plainly while it loads', () => {
+    const route: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 0 }
+    const label = (c: { runName?: string }) =>
+      crumbsOf(route, { ...ctx, ...c }).find((crumb) => crumb.key === 'run')?.label
+    expect(label({ runName: 'Fix the cache key' })).toBe('Fix the cache key')
+    expect(label({})).toBe('Run')
+  })
+
   it('leaves the Fleet crumb of Home without a link, because it would open the page already open', () => {
     const crumbs = crumbsOf({ name: 'overview' }, ctx)
     expect(crumbs.map((c) => c.label)).toEqual(['Fleet', 'Home'])

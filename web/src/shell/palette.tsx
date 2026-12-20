@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { href, type Route } from '../app/route'
 import { ranges, rangeLabel, type Range } from '../app/range'
+import { runIdLabel, runName } from '../lib/runName'
 import { orgLabel, sameOrg } from '../lib/workspace'
 import { settingsSectionInfos } from '../features/settings/tabs'
 import type { RunSummary } from '../model/types'
@@ -197,7 +198,7 @@ const favouritesFirst = (ranked: PaletteItem[]): PaletteItem[] => {
   return ranked.map((i) => (isRepo(i) ? (sorted[at++] ?? i) : i))
 }
 
-const runName = (run: RunSummary): string => (run.number ? `${run.workflow} #${run.number}` : run.workflow)
+const runLabel = (run: RunSummary): string => (run.number ? `${run.workflow} #${run.number}` : run.workflow)
 
 const runDetail = (run: RunSummary): string =>
   [run.repo, run.title, run.branch, run.actor].filter(Boolean).join(' · ')
@@ -206,7 +207,7 @@ const openRun = (run: RunSummary, h: PaletteHandlers) => () =>
   h.go(href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt }))
 
 const runScore = (query: string, run: RunSummary): number | null => {
-  const score = rank(query, runName(run), runDetail(run))
+  const score = rank(query, runLabel(run), runDetail(run))
   if (score === null) return null
   const exact = run.number
     ? query
@@ -220,17 +221,20 @@ const runScore = (query: string, run: RunSummary): number | null => {
 const runItem = (run: RunSummary, h: PaletteHandlers): PaletteItem => ({
   id: `run:${run.repo}:${run.id}:${run.attempt}`,
   group: 'Runs',
-  label: runName(run),
+  label: runLabel(run),
   detail: runDetail(run),
   icon: 'workflow',
   mark: <StatusIcon status={run.status} conclusion={run.conclusion} />,
   onSelect: openRun(run, h),
 })
 
-const linkTitle = (route: Route): string => {
+const linkTitle = (route: Route, runs: readonly RunSummary[]): string => {
   switch (route.name) {
-    case 'run':
-      return route.job ? `${route.repo} run ${route.id} job ${route.job}` : `${route.repo} run ${route.id}`
+    case 'run': {
+      const known = runs.find((r) => r.repo === route.repo && r.id === route.id)
+      const name = known ? runName(known) : `run ${runIdLabel(route.id)}`
+      return route.job ? `${route.repo} ${name} job ${route.job}` : `${route.repo} ${name}`
+    }
     case 'pr':
       return `${route.repo} pull request #${route.number}`
     case 'repo':
@@ -240,11 +244,11 @@ const linkTitle = (route: Route): string => {
   }
 }
 
-const linkItem = (route: Route, h: PaletteHandlers): PaletteItem => ({
+const linkItem = (route: Route, runs: readonly RunSummary[], h: PaletteHandlers): PaletteItem => ({
   id: 'link:open',
   group: 'Open',
   label: 'Open in Mitoshi',
-  detail: linkTitle(route),
+  detail: linkTitle(route, runs),
   icon: 'link',
   onSelect: () => h.go(href(route)),
 })
@@ -259,7 +263,7 @@ export const searchItems = (
 ): PaletteItem[] => {
   const q = query.trim()
   const link = githubRoute(q)
-  if (link !== null) return [linkItem(link, h)]
+  if (link !== null) return [linkItem(link, ctx.runs, h)]
   const n = numericTarget(q)
   const matching = q === '' || ctx.reposOnly ? [] : ctx.runs
   const scored = matching.flatMap((run) => {

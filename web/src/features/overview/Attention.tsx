@@ -1,7 +1,9 @@
 import { useAppDispatch } from '../../app/hooks'
 import { href, type RepoTab } from '../../app/route'
+import { runLink } from '../../app/runLink'
 import { setRunFilter } from '../../app/uiSlice'
 import { duration, plural } from '../../lib/format'
+import { runName } from '../../lib/runName'
 import type { RunSummary } from '../../model/types'
 import {
   Cell,
@@ -25,12 +27,8 @@ import { Age } from './Age'
 const LIMIT = 6
 
 const RunLink = ({ run }: { run: RunSummary }) => (
-  <ClipLink
-    className="hm-name row-link"
-    tip={run.title || run.workflow}
-    to={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
-  >
-    {run.title || run.workflow}
+  <ClipLink className="hm-name row-link" tip={runName(run)} to={runLink(run)}>
+    {runName(run)}
   </ClipLink>
 )
 
@@ -64,7 +62,7 @@ export const RecentFailures = () => {
         repo: r.repo,
         id: r.id,
         workflow: r.workflow,
-        title: r.title,
+        title: runName(r),
         at: r.created_at,
       }))}
     >
