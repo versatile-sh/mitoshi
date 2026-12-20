@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import type { StepView } from '../../model/types'
+import type { Conclusion, StepView } from '../../model/types'
 import { openByDefault } from './openSections'
 import type { LogSection } from './types'
 
@@ -9,8 +9,15 @@ const sections: LogSection[] = [
   { index: 2, title: 'Post checkout', from: 9, to: 11 },
 ]
 
-const step = (number: number, name: string, conclusion: StepView['conclusion']): StepView =>
-  ({ number, name, status: 'completed', conclusion }) as StepView
+const step = (number: number, name: string, conclusion: Conclusion): StepView => ({
+  number,
+  name,
+  status: 'completed',
+  conclusion,
+  duration_s: 1,
+  pct_of_job: 0,
+  kind: 'other',
+})
 
 describe('openByDefault', () => {
   describe('with a section that holds a failing line', () => {
