@@ -66,6 +66,13 @@ export const pages: PageCase[] = [
   { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
   { id: 'pr-709-no-samples', hash: `#/pr/${REPO}/709`, prepare: withoutSamples },
   { id: 'pr-712-no-summary', hash: `#/pr/${REPO}/712`, prepare: withoutSummary },
+  {
+    id: 'pr-704-notes',
+    hash: `#/pr/${REPO}/704`,
+    prepare: async (page) => {
+      for (const summary of await page.locator('.pr-md-details > summary').all()) await summary.click()
+    },
+  },
   { id: 'run-graph-job', hash: `#/run/${RUN}?tab=graph&job=155249746937` },
   { id: 'alerting-rules', hash: '#/alerting/rules' },
   { id: 'alerting-sinks', hash: '#/alerting/sinks' },

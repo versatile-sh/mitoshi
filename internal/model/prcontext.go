@@ -54,6 +54,7 @@ type PRContext struct {
 	Reviews        []PRReview   `json:"reviews"`
 	Body           string       `json:"body,omitempty"`
 	BodyTruncated  bool         `json:"body_truncated,omitempty"`
+	BodyHTML       string       `json:"body_html,omitempty"`
 	Labels         []PRLabel    `json:"labels"`
 	Commits        int          `json:"commits,omitempty"`
 	Additions      int          `json:"additions,omitempty"`

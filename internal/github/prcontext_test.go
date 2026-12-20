@@ -13,7 +13,7 @@ import (
 )
 
 const contextReply = `{"data":{"repository":{"pullRequest":{"reviewDecision":"CHANGES_REQUESTED","mergeable":"MERGEABLE","mergeStateStatus":"BLOCKED",
-"body":"## Why\r\nShards are slow.\u0007\n\n- [x] tests","createdAt":"2026-12-17T10:00:00Z","additions":30,"deletions":9,"changedFiles":4,
+"body":"## Why\r\nShards are slow.\u0007\n\n- [x] tests","bodyHTML":"<h2>Why</h2><p>Shards are slow.</p>","createdAt":"2026-12-17T10:00:00Z","additions":30,"deletions":9,"changedFiles":4,
 "commits":{"totalCount":3},"labels":{"nodes":[{"name":"perf","color":"A2EEEF"},{"name":"  ci   speed ","color":"#zz"},{"name":"","color":"ffffff"}]},
 "closingIssuesReferences":{"nodes":[{"number":12,"title":"Crash on save","state":"OPEN","url":"https://github.com/o/r/issues/12"}]},
 "latestReviews":{"nodes":[{"state":"APPROVED","author":{"login":"amy"}},{"state":"CHANGES_REQUESTED","author":{"login":"bob"}},{"state":"COMMENTED","author":null}]}}}}}`
@@ -51,6 +51,9 @@ func TestPullRequestContextMapsGraphQL(t *testing.T) {
 	}
 	if got.Body != "## Why\nShards are slow.\n\n- [x] tests" || got.BodyTruncated {
 		t.Fatalf("body = %q cut=%v", got.Body, got.BodyTruncated)
+	}
+	if got.BodyHTML != "<h2>Why</h2><p>Shards are slow.</p>" {
+		t.Fatalf("body html = %q", got.BodyHTML)
 	}
 	if got.Commits != 3 || got.Additions != 30 || got.Deletions != 9 || got.ChangedFiles != 4 || got.CreatedAt == nil || got.CreatedAt.Day() != 17 {
 		t.Fatalf("size = %+v", got)
@@ -106,5 +109,17 @@ func TestCleanLabelsCapsTheList(t *testing.T) {
 	out := cleanLabels(in)
 	if len(out) != maxLabels || len(out[0].Name) != maxLabelBytes || out[0].Color != "00ff00" {
 		t.Fatalf("got %d labels, first %d bytes %q", len(out), len(out[0].Name), out[0].Color)
+	}
+}
+
+func TestBoundedHTMLDropsOversizedBodies(t *testing.T) {
+	if got := boundedHTML("<p>ok</p>"); got != "<p>ok</p>" {
+		t.Fatalf("small = %q", got)
+	}
+	if got := boundedHTML(strings.Repeat("a", maxBodyHTMLBytes+1)); got != "" {
+		t.Fatalf("oversized kept %d bytes", len(got))
+	}
+	if got := boundedHTML("\xff<p>"); got != "" {
+		t.Fatalf("invalid utf-8 kept %q", got)
 	}
 }

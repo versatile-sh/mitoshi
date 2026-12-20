@@ -23,6 +23,7 @@ import { usePrContextQuery, usePrQuery } from './api'
 import { baseDelta, openToGreen } from './baseline'
 import { rollupParts, rollupSummary, rollupText, statCells, workflowTree } from './derive'
 import { PrActions } from '../actions/PrActions'
+import { canParseHtml, HtmlBody } from './HtmlBody'
 import { PrBody } from './PrBody'
 import { PrFindings } from './PrAside'
 import { PrFacts } from './PrFacts'
@@ -148,8 +149,12 @@ const Description = ({ pr, context }: { pr: PrSummary; context: PrContext | unde
         <p className="muted">No description provided.</p>
       ) : (
         <>
-          <PrBody text={context.body ?? ''} prUrl={pr.url} />
-          {context.body_truncated ? (
+          {context.body_html && canParseHtml() ? (
+            <HtmlBody html={context.body_html} />
+          ) : (
+            <PrBody text={context.body ?? ''} prUrl={pr.url} />
+          )}
+          {context.body_truncated && !context.body_html ? (
             <Note
               icon="alert"
               tone="warn"
