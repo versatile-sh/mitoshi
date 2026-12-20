@@ -4,18 +4,13 @@ import { LAST_REPO_KEY, readStored } from './persist'
 
 export type Theme = 'light' | 'dark'
 export type ThemePreference = Theme | 'system'
-export type StatusFilter = 'all' | 'running' | 'failed' | 'success'
-export type RunFilter = { status: StatusFilter; search: string }
 export type LiveInfo = { state: LiveState; at: number | null }
-
-export const NO_FILTER: RunFilter = { status: 'all', search: '' }
 
 export type PaletteScope = 'all' | 'repos'
 
 export type UiState = {
   theme: Theme
   themePreference: ThemePreference
-  runFilters: Record<string, RunFilter>
   repo: string
   sidebarCollapsed: boolean
   paletteOpen: boolean
@@ -44,7 +39,6 @@ const systemTheme = (): Theme =>
 const initialState = (): UiState => ({
   theme: initialTheme(),
   themePreference: initialPreference(),
-  runFilters: {},
   repo: readStored(LAST_REPO_KEY) ?? '',
   sidebarCollapsed: readStored(STORAGE.sidebar) === 'collapsed',
   paletteOpen: false,
@@ -70,10 +64,6 @@ export const uiSlice = createSlice({
       prepare: (preference: ThemePreference) => ({
         payload: { preference, theme: preference === 'system' ? systemTheme() : preference },
       }),
-    },
-    setRunFilter: (s, a: PayloadAction<{ repo: string } & Partial<RunFilter>>) => {
-      const { repo, ...patch } = a.payload
-      s.runFilters[repo] = { ...(s.runFilters[repo] ?? NO_FILTER), ...patch }
     },
     setRepo: (s, a: PayloadAction<string>) => {
       s.repo = a.payload
@@ -104,7 +94,6 @@ export const uiSlice = createSlice({
 export const {
   toggleTheme,
   setThemePreference,
-  setRunFilter,
   setRepo,
   toggleSidebar,
   setPalette,
@@ -113,7 +102,3 @@ export const {
   setDrawer,
   setLive,
 } = uiSlice.actions
-
-/** The status and search filter of one repository's runs; every repository starts unfiltered. */
-export const selectRunFilter = (s: { ui: UiState }, repo: string): RunFilter =>
-  s.ui.runFilters[repo] ?? NO_FILTER

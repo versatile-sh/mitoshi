@@ -26,6 +26,14 @@ describe('resolveTab', () => {
   it('defaults to the summary', () => {
     expect(resolveTab(run(), true)).toBe('summary')
   })
+  it('defaults to the failures of a finished failed run', () => {
+    expect(resolveTab(run(), true, true)).toBe('failures')
+  })
+  it('keeps an explicit summary tab on a failed run', () => {
+    expect(resolveTab(run({ tab: 'summary' }), true, true)).toBe('summary')
+    const back = roundTrip(withTab(run({ tab: 'failures' }), 'summary', undefined, true))
+    expect(back.name === 'run' ? resolveTab(back, false, true) : null).toBe('summary')
+  })
   it('sends a log deep link to the failures tab and a job link to the jobs tab', () => {
     expect(resolveTab(run({ job: 3, line: 9 }), false)).toBe('failures')
     expect(resolveTab(run({ job: 3, step: 2 }), false)).toBe('failures')

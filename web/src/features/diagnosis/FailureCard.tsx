@@ -101,7 +101,7 @@ export const FailureCard = ({ failure: f, run, jobNames, titles }: Props) => {
                 className="fail-seen mono"
                 to={runHref({ repo: run.repo, id: f.first_seen_run ?? 0, attempt: 0 })}
               >
-                first seen in run #{f.first_seen_run}
+                first seen in run id {f.first_seen_run}
               </RouteLink>
             )}
           </Tooltip>

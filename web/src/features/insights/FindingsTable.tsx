@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { href } from '../../app/route'
 import { duration, plural, relative, usd } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { runIdLabel } from '../../lib/runName'
 import { Cell, RouteLink, SeverityBadge, Table } from '../../ui'
 import { detectorNames, type DetectorGroup } from './types'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
@@ -99,7 +100,7 @@ export const FindingsTable = ({ groups, analysed }: { groups: DetectorGroup[]; a
                           attempt: f.worst.attempt,
                         })}
                       >
-                        #{f.worst.run_id}
+                        {runIdLabel(f.worst.run_id)}
                       </RouteLink>
                     </td>
                     <td className="col-num mono">{saves(f.saving_s || null, f.saving_usd || null)}</td>

@@ -104,7 +104,16 @@ html[data-vt] [role='tabpanel'] {
 .popover-trigger[aria-expanded='true'] > .popover-caret {
   transform: rotate(180deg);
 }
+@keyframes pulse-quiet {
+  50% {
+    opacity: 0.35;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
+  .spin,
+  .btn.is-spinning .icon {
+    animation: pulse-quiet var(--duration-pulse) ease-in-out infinite !important;
+  }
   .shell-content > .page,
   .shell-content > main,
   [role='tabpanel'],

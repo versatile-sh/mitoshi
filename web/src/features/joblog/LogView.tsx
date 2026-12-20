@@ -12,6 +12,7 @@ import { useClipboard } from '../../lib/clipboard'
 import { duration, plural } from '../../lib/format'
 import type { StepView } from '../../model/types'
 import { Badge, Button, Icon, SearchField, StatusIcon } from '../../ui'
+import { openByDefault, stepOfSection } from './openSections'
 import type { Annotation } from '../diagnosis/types'
 import {
   anchorNotes,
@@ -25,7 +26,7 @@ import {
   type Row,
 } from './layout'
 import { indexOfLine } from './parse'
-import type { LogSection, ParsedLog } from './types'
+import type { ParsedLog } from './types'
 
 const GUTTER_MIN_DIGITS = 4
 
@@ -53,14 +54,6 @@ const highlight = (text: string, q: string): ReactNode => {
   out.push(text.slice(at))
   return out
 }
-
-const stepFor = (
-  section: LogSection,
-  sections: readonly LogSection[],
-  steps: readonly StepView[],
-): StepView | undefined =>
-  steps.find((s) => s.name === section.title) ??
-  (sections.length === steps.length ? steps[section.index] : undefined)
 
 export type LogLink = Pick<RunFocus, 'tab' | 'pane'>
 
@@ -123,16 +116,15 @@ export const LogView = ({
     const flagged = new Set<number>()
     for (const i of failing) flagged.add(lines[i]?.section ?? -1)
     for (const i of anchored.keys()) flagged.add(lines[i]?.section ?? -1)
-    if (flagged.size === 0 && lines.length <= 2000) return sections.map(() => true)
-    return sections.map((s) => flagged.has(s.index))
-  }, [failing, anchored, lines, sections])
+    return openByDefault({ sections, steps, flagged, lineCount: lines.length })
+  }, [failing, anchored, lines, sections, steps])
 
   const focusSection = useMemo(
     () =>
       focusIdx >= 0
         ? (lines[focusIdx]?.section ?? -1)
         : focus.step
-          ? (sections.find((s) => stepFor(s, sections, steps)?.number === focus.step)?.index ?? -1)
+          ? (sections.find((s) => stepOfSection(s, sections, steps)?.number === focus.step)?.index ?? -1)
           : -1,
     [focusIdx, focus.step, lines, sections, steps],
   )
@@ -238,7 +230,7 @@ export const LogView = ({
     const line = lines[idx]
     if (!line) return ''
     const section = sections[line.section]
-    const stepNo = section ? stepFor(section, sections, steps)?.number : undefined
+    const stepNo = section ? stepOfSection(section, sections, steps)?.number : undefined
     const hash = runHref(runKey, { ...link, job: jobId, ...(stepNo ? { step: stepNo } : {}), line: line.n })
     return `${location.origin}${location.pathname}${hash}`
   }
@@ -291,7 +283,7 @@ export const LogView = ({
     if (row.kind === 'head') {
       const s = sections[row.section]
       if (!s) return null
-      const st = stepFor(s, sections, steps)
+      const st = stepOfSection(s, sections, steps)
       const errors = errorCounts[s.index] ?? 0
       const o = isOpen(s.index)
       return (

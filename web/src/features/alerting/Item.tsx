@@ -32,17 +32,19 @@ export const Item = ({ id, title, summary, state, facts, yaml }: ItemProps) => (
 
 /** A named group of alert rules. */
 export const Section = ({
+  id,
   title,
   count,
   blurb,
   children,
 }: {
+  id?: string
   title: string
   count: number
   blurb?: string
   children: ReactNode
 }) => (
-  <section className="al-section">
+  <section id={id} className={id ? 'al-section section-anchor' : 'al-section'}>
     <h3 className="al-h">
       {title} <span className="muted mono">{count}</span>
     </h3>

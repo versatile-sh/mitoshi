@@ -118,6 +118,7 @@
   --duration-in: 160ms;
   --duration-fast: var(--duration-in);
   --duration-spin: 900ms;
+  --duration-pulse: 1600ms;
   --duration-loop: 1.4s;
   --duration-fetch: 1.2s;
   --duration-stagger: 15ms;

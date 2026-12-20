@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { relative } from '../../lib/format'
-import { Badge, Button, ChipList, Table } from '../../ui'
+import { Badge, Button, ChipList, Table, RelativeTime } from '../../ui'
 import { lifeText, scopeLabel, statusTone } from './model'
 import type { ApiToken } from './types'
 
@@ -43,7 +42,7 @@ export const TokenTable = ({ tokens, now, busy, showOwner = false, onRevoke }: T
             </td>
             <td>{t.repos.length > 0 ? <ChipList values={t.repos} /> : <span className="muted">All</span>}</td>
             <td className="tk-nowrap">
-              {t.lastUsedAt ? relative(t.lastUsedAt, now) : <span className="muted">Never</span>}
+              {t.lastUsedAt ? <RelativeTime at={t.lastUsedAt} now={now} /> : <span className="muted">Never</span>}
             </td>
             <td className="tk-nowrap">
               <Badge tone={statusTone[t.status]}>{lifeText(t, now)}</Badge>

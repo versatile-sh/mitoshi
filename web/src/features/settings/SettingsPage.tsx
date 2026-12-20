@@ -107,7 +107,7 @@ export const SettingsPage = ({ tab }: { tab: SettingsTab }) => {
           go(href({ name: 'settings', tab: t }))
         }}
       />
-      <div className="st-panel" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
+      <div className="st-panel fill-host" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab}>
         {shown === 'ai' || shown === 'cost' || shown === 'orgs' ? (
           <Suspense
             fallback={

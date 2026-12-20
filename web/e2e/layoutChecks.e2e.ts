@@ -74,6 +74,28 @@ test.describe('layoutChecks', () => {
     expect(unbounded(said.violations)).toEqual([])
   })
 
+  const gapCss = '<style>:root{--space-6:24px}.cell{display:block;border:1px solid #888}</style>'
+  const gaps = (violations: { check: string }[]) => violations.filter((v) => v.check === 'bottom-gap')
+  const stage = (panel: string) => `${gapCss}<div id="content" class="shell-content">${panel}</div>`
+
+  test('a short last panel that stops above the bottom of the screen is reported', async ({ page }) => {
+    const result = await run(page, stage('<section class="cell" style="block-size:60px">short</section>'))
+    expect(gaps(result.violations)).toHaveLength(1)
+  })
+
+  test('a last panel that reaches the bottom, less the page padding, is not reported', async ({ page }) => {
+    const result = await run(
+      page,
+      stage('<section class="cell" style="block-size:calc(100% - 24px)">fills</section>'),
+    )
+    expect(gaps(result.violations)).toEqual([])
+  })
+
+  test('a page that scrolls has no bottom gap to report', async ({ page }) => {
+    const result = await run(page, stage(`<section class="cell" style="block-size:900px">tall</section>`))
+    expect(gaps(result.violations)).toEqual([])
+  })
+
   const grid = (columns: string, items: string, style = '') =>
     `<style>.cell{border:1px solid #888;display:block}</style><div id="content" class="shell-content"><div style="display:grid;grid-template-columns:${columns};gap:16px;${style}">${items}</div></div>`
   const cell = (style = '') => `<section class="cell" style="${style}"><p style="margin:0">panel</p></section>`

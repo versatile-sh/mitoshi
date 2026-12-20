@@ -1,5 +1,6 @@
 import { baselineOf, type Attempt } from './attempts'
 import { shortSha } from '../../lib/format'
+import { runName, runWorkflowLine } from '../../lib/runName'
 import type { RunView } from '../../model/types'
 import { Button, Picker, Chip, LinkButton, Meter, StatusIcon, statusLook, Tooltip } from '../../ui'
 import { attemptOptions, AttemptPickerView } from './AttemptPicker'
@@ -25,7 +26,8 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
   const running = run.status !== 'completed'
   const look = statusLook(run.status, run.conclusion)
   const pct = overallPct(view)
-  const title = run.title || run.workflow
+  const title = runName(run)
+  const workflowLine = runWorkflowLine(run)
 
   return (
     <section className="run-head" aria-label="Run summary">
@@ -40,10 +42,11 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
             )}
           </Tooltip>
           <p className="run-sub">
-            <span>{run.number ? `${run.workflow} #${run.number}` : run.workflow}</span>
+            {workflowLine ? <span>{workflowLine}</span> : null}
             {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
             {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
             {run.event ? <span>{run.event}</span> : null}
+            {run.actor ? <span>{run.actor}</span> : null}
             {attempts.length > 1 && previous ? (
               <span className="attempt-trigger">
                 {baseline ? (
@@ -93,7 +96,7 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
           <DataSources view={view} />
           {run.url ? (
             <LinkButton href={run.url} icon="external" external>
-              GitHub
+              Open on GitHub
             </LinkButton>
           ) : null}
           <CopyForAI analysis={analysis} />

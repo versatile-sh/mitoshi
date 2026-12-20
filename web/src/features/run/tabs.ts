@@ -21,15 +21,21 @@ export type RunRoute = Extract<Route, { name: 'run' }>
 
 type RunId = Pick<RunRoute, 'repo' | 'id' | 'attempt'>
 
-type Parts = { tab?: RunTab | undefined; job?: number | undefined; pane?: JobPane | undefined }
+type Parts = {
+  tab?: RunTab | undefined
+  job?: number | undefined
+  pane?: JobPane | undefined
+  explicit?: boolean
+}
 
 const hasFocus = (f: RunFocus): boolean => Boolean(f.step || f.line)
 
-/** The tab a run route opens: an explicit tab first, then a log deep link, then a job link, then the summary. */
-export const resolveTab = (r: RunFocus, hasShards: boolean): RunTab => {
+/** The tab a run route opens: an explicit tab first, then a log deep link, then a job link, then the failures of a finished failed run, else the summary. */
+export const resolveTab = (r: RunFocus, hasShards: boolean, failed = false): RunTab => {
   if (r.tab) return r.tab === 'shards' && !hasShards ? 'summary' : r.tab
   if (r.job && hasFocus(r)) return 'failures'
-  return r.job ? 'jobs' : 'summary'
+  if (r.job) return 'jobs'
+  return failed ? 'failures' : 'summary'
 }
 
 const build = (r: RunId, p: Parts): RunRoute => ({
@@ -37,7 +43,7 @@ const build = (r: RunId, p: Parts): RunRoute => ({
   repo: r.repo,
   id: r.id,
   attempt: r.attempt,
-  ...(p.tab && (p.tab !== 'summary' || p.job !== undefined) ? { tab: p.tab } : {}),
+  ...(p.tab && (p.tab !== 'summary' || p.job !== undefined || p.explicit) ? { tab: p.tab } : {}),
   ...(p.job === undefined ? {} : { job: p.job }),
   ...(p.pane && p.pane !== 'steps' ? { pane: p.pane } : {}),
 })
@@ -47,9 +53,9 @@ const groupsOf = (r: RunRoute): Pick<RunRoute, 'open' | 'shut'> => ({
   ...(r.shut ? { shut: r.shut } : {}),
 })
 
-/** Switches the tab and keeps the selected job; a log position or pane belongs to one tab and is dropped. Opening the Jobs tab pins the job on screen so a live run cannot swap it. */
-export const withTab = (r: RunRoute, tab: RunTab, onScreen?: number): RunRoute =>
-  build(r, { tab, job: r.job ?? (tab === 'jobs' ? onScreen : undefined) })
+/** Switches the tab and keeps the selected job; a log position or pane belongs to one tab and is dropped. Opening the Jobs tab pins the job on screen so a live run cannot swap it. A run that opens on its failures by default writes the summary explicitly. */
+export const withTab = (r: RunRoute, tab: RunTab, onScreen?: number, opensOnFailures = false): RunRoute =>
+  build(r, { tab, job: r.job ?? (tab === 'jobs' ? onScreen : undefined), explicit: opensOnFailures })
 
 /** Opens a job on the Jobs tab, on its steps unless the caller keeps the pane the reader was on. */
 export const withJob = (r: RunRoute, job: number, pane?: JobPane): RunRoute =>

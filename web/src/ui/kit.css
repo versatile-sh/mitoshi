@@ -147,6 +147,9 @@
 .status-icon.tone-queued {
   color: var(--queued);
 }
+.status-icon.tone-warn {
+  color: var(--warn);
+}
 .status-icon.tone-neutral {
   color: var(--skipped);
 }
@@ -161,16 +164,41 @@
     transform: rotate(360deg);
   }
 }
+.segmented-host {
+  display: inline-grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: clip;
+  overflow-clip-margin: var(--space-2);
+}
+.segmented-host > * {
+  grid-area: 1 / 1;
+}
+.segmented-host > .segmented-select {
+  visibility: hidden;
+  min-inline-size: 0;
+}
+.segmented-host > .segmented-select > .field-input {
+  inline-size: 100%;
+}
+.segmented-host.is-compact > .segmented {
+  visibility: hidden;
+}
+.segmented-host.is-compact > .segmented-select {
+  visibility: visible;
+}
 .segmented {
   --seg-w: max(var(--segment-width), calc(var(--seg-fit, 0ch) + var(--space-4)));
   position: relative;
   display: inline-grid;
   grid-template-columns: repeat(var(--seg-count), var(--seg-w));
   flex: none;
+  justify-self: start;
   max-inline-size: 100%;
   block-size: var(--control-height);
   padding: var(--space-0);
-  overflow-x: auto;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-key);
   background: var(--sunken);
@@ -208,9 +236,19 @@
 .segmented-item.is-active {
   color: var(--accent);
 }
-.segmented-item:has(input[data-keyboard-focus]:focus-visible) {
+button.segmented-item {
+  padding-block: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+}
+.segmented:has(input[data-keyboard-focus]:focus-visible),
+.segmented-item[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: -2px;
+  outline-offset: 2px;
+}
+.segmented-item[data-keyboard-focus]:focus-visible {
+  z-index: var(--z-raise);
   border-radius: var(--radius-inner);
 }
 .tip-anchor {
@@ -289,7 +327,6 @@
 }
 .cell-head {
   display: flex;
-  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
@@ -330,6 +367,9 @@
   max-inline-size: 100%;
   margin-inline-start: auto;
 }
+.cell-actions > .segmented-host {
+  flex: 0 1 auto;
+}
 .cell-actions > .segmented {
   flex: 0 1 auto;
   min-inline-size: 0;
@@ -361,6 +401,7 @@
 .cell[data-panel-size='fill'] {
   flex: 1 1 0;
   min-block-size: var(--panel-list);
+  max-block-size: calc(100dvh - var(--control-height) * 2);
 }
 .cell[data-panel-size='fill'] > .cell-body {
   flex: 1 1 auto;

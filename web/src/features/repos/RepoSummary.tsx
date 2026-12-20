@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
+import { runLink } from '../../app/runLink'
 import { selectFavourite, toggleFavourite } from '../../app/workspaceSlice'
-import { duration, pct, relative } from '../../lib/format'
+import { duration, pct } from '../../lib/format'
 import { useNow } from '../../lib/now'
+import { runName } from '../../lib/runName'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 import {
@@ -18,6 +20,7 @@ import {
   Td,
   Tip,
   Tooltip,
+  RelativeTime,
 } from '../../ui'
 import { rateTone } from '../fleet/derive'
 import { RepoMark } from '../fleet/RepoMark'
@@ -56,7 +59,7 @@ const LastRun = ({ card }: { card: RepoCardData }) => {
       >
         {last.title || last.workflow}
       </ClipLink>
-      <span className="muted mono repo-last-time">{relative(last.created_at, now)}</span>
+      <span className="muted mono repo-last-time"><RelativeTime at={last.created_at} now={now} /></span>
     </span>
   )
 }
@@ -247,12 +250,12 @@ const Row = ({ card }: { card: RepoCardData }) => (
 )
 
 const LastRunAge = ({ run }: { run: RunSummary }) => (
-  <Tooltip title={run.title || run.workflow}>
+  <Tooltip title={runName(run)}>
     {(bind) => (
       <RouteLink
         {...bind}
         className="hm-age"
-        to={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
+        to={runLink(run)}
       >
         <Age at={run.created_at} />
       </RouteLink>

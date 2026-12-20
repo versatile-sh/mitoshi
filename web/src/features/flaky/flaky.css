@@ -1,8 +1,4 @@
 .fk-grid {
-  display: grid;
-  gap: var(--gutter-card);
-  grid-template-columns: minmax(0, 1fr);
-  min-inline-size: 0;
   margin-block-start: var(--gutter-card);
 }
 .fk-actions {

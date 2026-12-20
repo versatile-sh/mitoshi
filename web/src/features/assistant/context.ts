@@ -1,4 +1,5 @@
 import { repoOf, type Route } from '../../app/route'
+import { runIdLabel } from '../../lib/runName'
 import type { ChatContext } from './protocol'
 
 export type ChipId = 'repo' | 'run' | 'job' | 'pr'
@@ -50,7 +51,9 @@ export const chipsOf = (ctx: ChatContext | null): Chip[] => {
   if (ctx.run_id !== undefined)
     chips.push({
       id: 'run',
-      label: ctx.attempt ? `Run #${ctx.run_id}, attempt ${ctx.attempt}` : `Run #${ctx.run_id}`,
+      label: ctx.attempt
+        ? `Run ${runIdLabel(ctx.run_id)}, attempt ${ctx.attempt}`
+        : `Run ${runIdLabel(ctx.run_id)}`,
     })
   if (ctx.job !== undefined) chips.push({ id: 'job', label: `Job ${ctx.job}` })
   if (ctx.pr !== undefined) chips.push({ id: 'pr', label: `Pull request #${ctx.pr}` })

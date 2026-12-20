@@ -64,7 +64,7 @@ describe('chipsOf', () => {
       'job',
       'pr',
     ])
-    expect(chipsOf({ repo: 'o/r', run_id: 42, attempt: 2 })[1]?.label).toBe('Run #42, attempt 2')
+    expect(chipsOf({ repo: 'o/r', run_id: 42, attempt: 2 })[1]?.label).toBe('Run id 42, attempt 2')
   })
 })
 

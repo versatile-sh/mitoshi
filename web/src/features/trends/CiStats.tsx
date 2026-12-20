@@ -2,16 +2,22 @@ import { useMemo } from 'react'
 import { duration, pct, plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
-import { Stat } from '../../ui'
+import { Stat, type SeeAll } from '../../ui'
 import { defaultHealth, greenReading, inFlightOf, timeToGreen } from './ci'
 import './ci.css'
 
-export type CiStatsProps = { runs: RunSummary[]; loading: boolean; idPrefix: string; stale?: boolean }
+export type CiStatsProps = {
+  runs: RunSummary[]
+  loading: boolean
+  idPrefix: string
+  stale?: boolean
+  flight?: SeeAll
+}
 
 const Sub = ({ children }: { children: string }) => <span className="ci-sub">{children}</span>
 
 /** The default-branch health, time-to-green and in-flight tiles of a set of runs, to sit in any grid of stat tiles. */
-export const CiStats = ({ runs, loading, idPrefix, stale = false }: CiStatsProps) => {
+export const CiStats = ({ runs, loading, idPrefix, stale = false, flight: flightLink }: CiStatsProps) => {
   const now = useNow(60_000)
   const health = useMemo(() => defaultHealth(runs), [runs])
   const green = useMemo(() => timeToGreen(runs), [runs])
@@ -52,6 +58,7 @@ export const CiStats = ({ runs, loading, idPrefix, stale = false }: CiStatsProps
       />
       <Stat
         id={`${idPrefix}-flight`}
+        {...(flightLink ? { drill: flightLink } : {})}
         title="In flight now"
         info="Runs of the range that are queued or running right now, from their status."
         value={loading ? '–' : String(inFlight)}

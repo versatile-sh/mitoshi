@@ -65,6 +65,7 @@ func (s *Handlers) loadPRPage(w http.ResponseWriter, r *http.Request) (model.PRP
 	if page.PRs == nil {
 		page.PRs = []model.PRSummary{}
 	}
+	rollupFromRuns(page.PRs, s.deps.Hub.Runs(repo))
 	s.cache.PRList.Put(key, page)
 	return page, true
 }
@@ -106,6 +107,34 @@ func (s *Handlers) PRCounts(w http.ResponseWriter, r *http.Request) {
 	}
 	s.cache.PRCounts.Put(repo, counts)
 	httpx.WriteJSON(w, http.StatusOK, counts)
+}
+
+// rollupFromRuns fills the rollup of a pull request the provider reported no checks for from the stored runs of its head commit, one check per run at its latest attempt.
+// It adds no provider request and leaves a pull request with a rollup, or with no stored run, as it was.
+func rollupFromRuns(list []model.PRSummary, runs []model.RunSummary) {
+	bySHA := map[string]map[int64]model.RunSummary{}
+	for _, rs := range runs {
+		if rs.SHA == "" {
+			continue
+		}
+		if bySHA[rs.SHA] == nil {
+			bySHA[rs.SHA] = map[int64]model.RunSummary{}
+		}
+		if prev, ok := bySHA[rs.SHA][rs.ID]; !ok || rs.Attempt > prev.Attempt {
+			bySHA[rs.SHA][rs.ID] = rs
+		}
+	}
+	for i := range list {
+		found := bySHA[list[i].HeadSHA]
+		if list[i].Checks.Total > 0 || len(found) == 0 {
+			continue
+		}
+		checks := make([]model.Check, 0, len(found))
+		for _, rs := range found {
+			checks = append(checks, model.Check{Name: rs.Workflow, Status: rs.Status, Conclusion: rs.Conclusion, RunID: rs.ID})
+		}
+		list[i].Checks = model.Rollup(checks)
+	}
 }
 
 // PR serves one pull request with its checks.

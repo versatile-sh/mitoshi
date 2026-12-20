@@ -27,14 +27,22 @@ type StatusLook = { icon: IconName | 'spin'; tone: Tone | 'queued'; label: strin
 
 export const statusLook = (status: Status, conclusion?: Conclusion): StatusLook => {
   if (status === 'in_progress') return { icon: 'spin', tone: 'accent', label: 'Running' }
+  if (status === 'waiting') return { icon: 'clock', tone: 'warn', label: 'Waiting for approval' }
   if (status !== 'completed')
     return { icon: 'clock', tone: 'queued', label: status === 'pending' ? 'Pending' : 'Queued' }
   switch (conclusion) {
     case 'success':
       return { icon: 'check', tone: 'ok', label: 'Succeeded' }
     case 'failure':
+      return { icon: 'x', tone: 'danger', label: 'Failed' }
     case 'timed_out':
-      return { icon: 'x', tone: 'danger', label: conclusion === 'timed_out' ? 'Timed out' : 'Failed' }
+      return { icon: 'x', tone: 'danger', label: 'Timed out' }
+    case 'startup_failure':
+      return { icon: 'x', tone: 'danger', label: 'Failed to start' }
+    case 'action_required':
+      return { icon: 'alert', tone: 'warn', label: 'Needs action' }
+    case 'stale':
+      return { icon: 'clock', tone: 'neutral', label: 'Stale' }
     case 'cancelled':
       return { icon: 'slash', tone: 'neutral', label: 'Cancelled' }
     case 'skipped':

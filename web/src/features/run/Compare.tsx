@@ -30,7 +30,6 @@ const orderOptions: { value: Order; label: string }[] = [
 
 const outcome = (item: Row['a']) => {
   if (!item) return undefined
-  if (item.status === 'waiting') return 'Waiting'
   if (item.conclusion === 'neutral') return 'Neutral'
   return statusLook(item.status, item.conclusion).label
 }

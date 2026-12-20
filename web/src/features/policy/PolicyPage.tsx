@@ -225,7 +225,7 @@ export const PolicyPage = () => {
           >
             <Rules rules={data.rules} />
           </Cell>
-          <Cell id="policy-roles" title="Roles" data={data.roles}>
+          <Cell id="policy-roles" size="fill" title="Roles" data={data.roles}>
             <Roles policy={data} />
           </Cell>
         </>

@@ -35,7 +35,7 @@ export default defineConfig({
     use: { viewport: { width: v.width, height: v.height } },
   })),
   webServer: {
-    command: `../mitoshi serve --open=false --addr 127.0.0.1:${PORT}`,
+    command: `../mitoshi serve --open=false --discover=false --github-budget 1 --addr 127.0.0.1:${PORT}`,
     url: `http://127.0.0.1:${PORT}/`,
     reuseExistingServer: false,
     timeout: 60_000,

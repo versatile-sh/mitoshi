@@ -76,10 +76,6 @@
   gap: var(--space-1) var(--space-3);
   min-inline-size: 0;
 }
-.al-filter {
-  margin-block-end: var(--space-3);
-  max-inline-size: 100%;
-}
 .al-id {
   color: var(--muted);
   font-size: var(--text-label);

@@ -138,6 +138,21 @@ export const dateTime = (ms: number): string => {
   })
 }
 
+const stamp = (iso: string, zone: string | undefined): string =>
+  new Date(iso).toLocaleString(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+    hourCycle: 'h23',
+    ...(zone ? { timeZone: zone } : {}),
+  })
+
+/** An instant written out in full, in the timezone of the preferences and in UTC: the two lines behind a relative time. */
+export const absoluteTime = (iso: string): { local: string; utc: string } => {
+  const zone = getPrefs().timezone
+  const name = zone === 'local' ? Intl.DateTimeFormat().resolvedOptions().timeZone : zone
+  return { local: `${stamp(iso, zone === 'local' ? undefined : zone)} ${name}`, utc: `${stamp(iso, 'UTC')} UTC` }
+}
+
 /** A time as HH:MM in the local time zone. */
 export const hhmm = (at: Date): string =>
   at.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })

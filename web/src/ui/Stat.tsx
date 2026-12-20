@@ -1,7 +1,8 @@
 import { useRef, type ReactNode } from 'react'
 import { panelParam } from '../lib/panelLink'
 import { Icon } from './Icon'
-import { PanelHead } from './PanelHead'
+import { PanelHead, type SeeAll } from './PanelHead'
+import { RouteLink } from './RouteLink'
 import { RunPanelMenu, type PanelTools } from './RunPanelMenu'
 import { Trendline } from './Trendline'
 
@@ -22,6 +23,7 @@ export type StatProps = {
   off?: string
   menu?: PanelTools
   stale?: boolean
+  drill?: SeeAll
 }
 
 const UNIT = /(\d[\d.,]*)|([^\d]+)/g
@@ -53,6 +55,7 @@ export const Stat = ({
   off,
   menu,
   stale,
+  drill,
 }: StatProps) => {
   const ref = useRef<HTMLElement>(null)
   const linked = panelParam() === id
@@ -76,7 +79,13 @@ export const Stat = ({
       ) : (
         <>
           <p className="stat-value mono">
-            <Figure text={value ?? '–'} />
+            {drill ? (
+              <RouteLink to={drill.to} className="row-link" aria-label={`${drill.label}: ${title} ${value ?? ''}`.trim()}>
+                <Figure text={value ?? '–'} />
+              </RouteLink>
+            ) : (
+              <Figure text={value ?? '–'} />
+            )}
             {delta ? (
               <span className={`stat-delta tone-${delta.tone}`}>
                 {delta.dir ? <Icon name={delta.dir === 'up' ? 'arrow-up' : 'arrow-down'} size={12} /> : null}

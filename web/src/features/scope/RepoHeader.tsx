@@ -1,11 +1,11 @@
 import { setCompare, useCompare } from '../../app/compare'
 import { useConfig } from '../../app/config'
 import { href, repoTabs, type RepoTab } from '../../app/route'
-import { plural, relative } from '../../lib/format'
+import { plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
 import { readsVariables, repoVariableKeys, VariablesBar } from '../../shell/VariablesBar'
-import { Badge, Icon, LinkButton, RouteLink, StatusIcon, Switch } from '../../ui'
+import { Badge, Icon, LinkButton, RouteLink, StatusIcon, Switch, RelativeTime } from '../../ui'
 import { useOverviewData } from '../overview/api'
 import { HealthDot, healthText } from '../repos/RepoHealth'
 import { isLocalRepo } from '../fleet/derive'
@@ -70,7 +70,7 @@ export const RepoHeader = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
           <li>
             <StatusIcon status={last.status} conclusion={last.conclusion} size={14} />
             <RouteLink to={href({ name: 'run', repo, id: last.id, attempt: last.attempt })}>
-              Last run {relative(last.created_at, now)}
+              Last run <RelativeTime at={last.created_at} now={now} />
             </RouteLink>
           </li>
         ) : null}

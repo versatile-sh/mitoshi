@@ -2,18 +2,6 @@ import type { Allow } from './layoutRules.ts'
 
 export const allowlist: Allow[] = [
   {
-    file: 'src/ui/kit.css',
-    rule: 'min-height-zero',
-    selector: ".cell[data-panel-size='fill'] > .cell-body",
-    reason: 'The body is the one scroller of a fill panel, so it shrinks to the space the panel was given.',
-  },
-  {
-    file: 'src/ui/kit.css',
-    rule: 'viewport-unit',
-    selector: ".cell[data-panel-size='fill'] > .cell-body",
-    reason: 'A fill panel never grows past the screen: its body is capped there and scrolls inside.',
-  },
-  {
     file: 'src/features/prs/files.css',
     rule: 'min-height-zero',
     selector: '.files-split',
@@ -25,6 +13,24 @@ export const allowlist: Allow[] = [
     rule: 'row-squeeze',
     selector: '.files-split',
     reason: 'The one row is the panel height; the tree pane and the diffs pane scroll inside it.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'min-height-zero',
+    selector: ".cell[data-panel-size='fill'] > .cell-body",
+    reason: 'The body is the one scroller of a fill panel, so it shrinks to the space the panel was given.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'viewport-unit',
+    selector: ".cell[data-panel-size='fill']",
+    reason: 'A fill panel never grows past the screen, so its head and body together stay in view on a phone.',
+  },
+  {
+    file: 'src/ui/kit.css',
+    rule: 'viewport-unit',
+    selector: ".cell[data-panel-size='fill'] > .cell-body",
+    reason: 'A fill panel never grows past the screen: its body is capped there and scrolls inside.',
   },
   {
     file: 'src/features/run/run.css',
@@ -302,6 +308,13 @@ export const allowlist: Allow[] = [
     selector: '.dt-wrap',
     reason:
       'A table wrapper that runs edge to edge inside a padded card; it scrolls sideways when the table is wide.',
+  },
+  {
+    file: 'src/ui/parts.css',
+    rule: 'negative-margin',
+    selector: '.section-nav',
+    reason:
+      'The sticky section bar runs edge to edge inside a padded panel body, so rows scrolling under it never show beside it; the same inline padding is added back.',
   },
   {
     file: 'src/ui/parts.css',

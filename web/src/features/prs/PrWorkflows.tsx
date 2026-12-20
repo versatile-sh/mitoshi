@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { href } from '../../app/route'
+import { runLink } from '../../app/runLink'
 import { duration, pct, plural } from '../../lib/format'
+import { runIdLabel } from '../../lib/runName'
 import { safeHref } from '../../lib/safeHref'
 import { Badge, Button, Delta, Meter, RouteLink, StatusIcon, Tip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
@@ -91,9 +93,15 @@ const WorkflowSection = ({ node, repo, delta, base }: SectionProps) => {
         {node.runId !== null ? (
           <RouteLink
             className="mono muted"
-            to={href({ name: 'run', repo, id: node.runId, attempt: node.attempt })}
+            to={runLink({
+              repo,
+              id: node.runId,
+              attempt: node.attempt,
+              status: node.status,
+              conclusion: node.failing > 0 ? 'failure' : node.conclusion,
+            })}
           >
-            run #{node.runId}
+            run {runIdLabel(node.runId)}
           </RouteLink>
         ) : null}
         {node.failing > 0 ? <Badge tone="danger">{node.failing} failed</Badge> : null}

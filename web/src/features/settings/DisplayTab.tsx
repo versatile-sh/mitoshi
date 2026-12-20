@@ -15,8 +15,6 @@ import {
 import { Button, Cell, Picker, Segmented, type PickerOption } from '../../ui'
 import { ConfigPanels } from './ConfigPanels'
 
-const noScroll = 'A settings card shows all of its rows; the page scrolls, never the card.'
-
 const zones = (): string[] => {
   const list = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : []
   return ['local', 'UTC', ...list.filter((z) => z !== 'UTC')]
@@ -68,7 +66,7 @@ const Appearance = () => {
   const prefs = usePrefs()
   const chooseTheme = (next: ThemePreference) => dispatch(setThemePreference(next))
   return (
-    <Cell title="Appearance" info="Kept in this browser only." size="flow" reason={noScroll}>
+    <Cell title="Appearance" info="Kept in this browser only." size="fill">
       <div className="st-stack">
         <Row label="Theme" hint="System follows your operating system when the page loads.">
           <Segmented
@@ -104,8 +102,7 @@ const Formats = () => {
   return (
     <Cell
       title="Time and numbers"
-      size="flow"
-      reason={noScroll}
+      size="fill"
       info="How times, durations and numbers read on every page. Pages you open next use them at once."
     >
       <div className="st-stack">

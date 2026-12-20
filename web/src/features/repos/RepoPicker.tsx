@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useAppSelector } from '../../app/hooks'
 import { clearVariables, matchesRepo, useVariables } from '../../app/variables'
 import { href, type PickTab } from '../../app/route'
-import { duration, pct, relative } from '../../lib/format'
+import { duration, pct } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import {
   Badge,
@@ -17,6 +17,7 @@ import {
   Table,
   Td,
   Th,
+  RelativeTime,
 } from '../../ui'
 import { navItem } from '../../shell/nav'
 import { RepoMark } from '../fleet/RepoMark'
@@ -140,7 +141,7 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
                 {pct(card.success_rate_7d)}
               </Td>
               <Td label="Last run" className="col-num muted mono">
-                {card.last_run ? relative(card.last_run.created_at, now) : 'No runs yet'}
+                {card.last_run ? <RelativeTime at={card.last_run.created_at} now={now} /> : 'No runs yet'}
               </Td>
             </tr>
           ))}
@@ -154,8 +155,7 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
       <div className="page-body">
         <Cell
           id="repo-picker"
-          size="flow"
-          reason="A short repository list sizes to its rows instead of leaving a void"
+          size="fill"
           title="Choose a repository"
           info="Most recent activity first. Findings count the latest run only, so a repository with older insights can show none. A dash means the server did not report a value."
           meta={data ? `${rows.length} of ${scoped.length}` : undefined}

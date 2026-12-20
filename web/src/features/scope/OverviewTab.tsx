@@ -3,7 +3,9 @@ import { useConfig } from '../../app/config'
 import { useNow } from '../../lib/now'
 import { useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
+import { runLink } from '../../app/runLink'
 import { duration } from '../../lib/format'
+import { runName } from '../../lib/runName'
 import type { RunSummary } from '../../model/types'
 import {
   Cell,
@@ -64,12 +66,8 @@ const Attention = ({ runs, repo }: { runs: RunSummary[]; repo: string }) => {
               <td>
                 <span className="dt-cell">
                   <StatusIcon status={r.status} conclusion={r.conclusion} />
-                  <ClipLink
-                    className="ln-name row-link"
-                    tip={r.title || r.workflow}
-                    to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
-                  >
-                    {r.title || r.workflow}
+                  <ClipLink className="ln-name row-link" tip={runName(r)} to={runLink(r)}>
+                    {runName(r)}
                   </ClipLink>
                 </span>
               </td>

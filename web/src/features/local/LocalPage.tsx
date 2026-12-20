@@ -153,6 +153,7 @@ const LocalDir = ({ repo }: { repo: string }) => {
 const HowTo = () => (
   <Cell
     id="local-howto"
+    size="fill"
     scroll
     title="Record your first local run"
     info="mitoshi run records a command as a run of the provider local. Nothing leaves 127.0.0.1."

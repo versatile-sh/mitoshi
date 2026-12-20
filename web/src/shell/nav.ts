@@ -81,13 +81,13 @@ export const navSections: NavSection[] = [
         id: 'insights',
         label: 'Insights',
         description: 'Findings of every detector, grouped, with the time they could save.',
-        icon: 'chart',
+        icon: 'spark',
       },
       {
         id: 'failures',
         label: 'Failures',
         description: 'Failed runs and what went wrong, ready to diagnose.',
-        icon: 'alert',
+        icon: 'x-circle',
       },
       {
         id: 'flaky',
@@ -100,7 +100,7 @@ export const navSections: NavSection[] = [
         id: 'profile',
         label: 'Test profile',
         description: 'Slowest, most variable, regressed and failing tests, and the time each package takes.',
-        icon: 'chart',
+        icon: 'cpu',
       },
       {
         id: 'logs',
@@ -126,7 +126,7 @@ export const navSections: NavSection[] = [
         label: 'CI cost',
         description:
           'Billable minutes and cost per repository, workflow and runner class, with the costliest jobs.',
-        icon: 'chart',
+        icon: 'dollar',
       },
       {
         id: 'alerting',
@@ -172,6 +172,7 @@ export const navIdOf = (r: Route): NavId => {
       return 'alerting'
     case 'login':
     case 'setup':
+    case 'notfound':
       return 'overview'
     case 'repo':
       return tabNav[r.tab]

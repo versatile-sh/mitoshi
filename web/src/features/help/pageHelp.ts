@@ -11,7 +11,7 @@ export type PageHelp = {
 }
 
 export type HelpKey =
-  | Exclude<Route['name'], 'repo' | 'runs' | 'pick' | 'rules' | 'sinks'>
+  | Exclude<Route['name'], 'repo' | 'runs' | 'pick' | 'rules' | 'sinks' | 'notfound'>
   | SettingsSection
   | `repo-${RepoTab}`
 
@@ -29,6 +29,8 @@ export const helpKeyOf = (route: Route): HelpKey => {
     case 'rules':
     case 'sinks':
       return 'alerting'
+    case 'notfound':
+      return 'overview'
     case 'settings':
       return route.tab && isSettingsSection(route.tab) ? route.tab : 'settings'
     default:

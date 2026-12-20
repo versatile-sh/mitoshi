@@ -6,7 +6,7 @@ import { go as navigate } from '../../app/navigate'
 import { useLivePollMs } from '../../app/refresh'
 import { href, replaceHash } from '../../app/route'
 import { duration, plural } from '../../lib/format'
-import { isFailedConclusion } from '../../model/conclusion'
+import { isFailedConclusion, isFailedItem } from '../../model/conclusion'
 import { useNow } from '../../lib/now'
 import {
   Badge,
@@ -104,7 +104,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           ) : (
             <Cell
               title={`Loading ${runTabLabel[resolveTab(route, true)].toLowerCase()}`}
-              meta={`${route.repo} · run #${route.id} · ${route.attempt > 0 ? `attempt ${route.attempt}` : 'latest attempt'}`}
+              meta={`${route.repo} · run id ${route.id} · ${route.attempt > 0 ? `attempt ${route.attempt}` : 'latest attempt'}`}
             >
               <p className="run-loading-context">{loadingContext[resolveTab(route, true)]}</p>
               <Skeleton lines={route.tab === 'graph' || route.tab === 'jobs' ? 5 : 3} />
@@ -122,12 +122,13 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const failures = diagnosis.currentData?.failures ?? []
   const delivery = diagnosis.currentData?.delivery ?? []
   const failedRun = isFailedConclusion(view.run.conclusion) || all.some(isFailed)
-  const tab = resolveTab(route, sets.length > 0)
+  const opensOnFailures = isFailedItem(view.run)
+  const tab = resolveTab(route, sets.length > 0, opensOnFailures)
   const job = pickJob(view, route.job)
   const { rows: top, hidden } = capped(rankInsights(view))
 
   const onTab = (t: RunTab) => {
-    if (t !== 'compare') go(withTab(route, t, job?.id))
+    if (t !== 'compare') go(withTab(route, t, job?.id, opensOnFailures))
   }
   const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
   const onAttempt = (n: number, latest: number) => go(attemptRoute(route, n, latest, tab))
@@ -275,7 +276,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       }
       case 'shards':
         return (
-          <div className="pane">
+          <div className="pane pane-shards">
             <Shards view={view} />
           </div>
         )

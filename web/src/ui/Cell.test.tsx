@@ -111,7 +111,7 @@ describe('panel sizes in the stylesheets', () => {
     const cell = ruleOf(".cell[data-panel-size='fill']")
     expect(cell).toContain('flex: 1 1 0')
     expect(cell).toContain('min-block-size: var(--panel-list)')
-    expect(cell).not.toContain('max-block-size')
+    expect(cell).toContain('max-block-size: calc(100dvh')
     expect(ruleOf(".cell[data-panel-size='fill'] > .cell-body")).toContain('max-block-size: calc(100dvh')
   })
 

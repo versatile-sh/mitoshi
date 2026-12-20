@@ -74,10 +74,10 @@
   inline-size: 30%;
 }
 .cost-breakdown th:nth-child(2) {
-  inline-size: 9%;
+  inline-size: 10%;
 }
 .cost-breakdown th:nth-child(3) {
-  inline-size: 17%;
+  inline-size: 20%;
 }
 .cost-breakdown th:nth-child(4) {
   inline-size: 22%;
@@ -115,6 +115,10 @@
   margin-block: 0;
 }
 @container costs (max-width: 28rem) {
+  .cost-grid .dt.cost-breakdown thead th.col-num {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .dt.cost-breakdown :is(th, td) {
     white-space: normal;
     overflow-wrap: anywhere;

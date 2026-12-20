@@ -2,11 +2,11 @@ import { poll } from '../../api/api'
 import { useLivePollMs } from '../../app/refresh'
 import { useDiagnosisQuery } from './api'
 import { runHref } from '../../app/route'
-import { plural, relative } from '../../lib/format'
+import { plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { JobView, RunView, Mode } from '../../model/types'
-import { Cell, ErrorState, Icon, Skeleton, RouteLink } from '../../ui'
+import { Cell, ErrorState, Icon, Skeleton, RouteLink, RelativeTime } from '../../ui'
 import { deliveryLabel, groupFailures, splitQuarantined } from './derive'
 import { FailureCard } from './FailureCard'
 import './diagnosis.css'
@@ -61,7 +61,7 @@ export const DiagnosisCell = ({ view, mode }: { view: RunView; mode: Mode }) => 
               <span className="delivery-label">{deliveryLabel[d.kind]}</span>
               <span className="delivery-detail">{d.detail}</span>
               {d.delivery_id ? <span className="mono muted">#{d.delivery_id}</span> : null}
-              <span className="muted delivery-at">{relative(d.at, now)}</span>
+              <span className="muted delivery-at"><RelativeTime at={d.at} now={now} /></span>
             </li>
           ))}
         </ul>

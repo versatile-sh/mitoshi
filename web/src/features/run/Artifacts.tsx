@@ -31,7 +31,7 @@ const Row = ({ a, now, link }: { a: RunArtifact; now: number; link: string | und
     </Td>
     <Td label="Download">
       {link && !a.expired ? (
-        <LinkButton href={link} icon="download" external label={`Open ${a.name} on the provider`}>
+        <LinkButton href={link} icon="download" external label={`Open ${a.name} on GitHub`}>
           Download
         </LinkButton>
       ) : (
@@ -62,7 +62,7 @@ export const ArtifactList = ({ data, link, now }: { data: Listing; link: string 
     </Table>
     {data.truncated ? (
       <Note icon="alert" tone="warn">
-        The run has more artifacts than this list shows. Open the run on the provider for the rest.
+        The run has more artifacts than this list shows. Open the run on GitHub for the rest.
       </Note>
     ) : null}
   </>
@@ -82,12 +82,12 @@ export const RunArtifacts = ({ run }: { run: RunKey }) => {
       body="list"
       title="Artifacts"
       meta={data ? plural(list.length, 'artifact') : undefined}
-      info="The files this run uploaded, with their size and when they expire. Downloads happen on the provider: Mitoshi lists them and never serves the bytes."
+      info="The files this run uploaded, with their size and when they expire. Downloads happen on GitHub: Mitoshi lists them and never serves the bytes."
       {...(data ? { data: list } : {})}
       actions={
         link ? (
-          <LinkButton href={link} icon="external" external label="Open the run artifacts on the provider">
-            View on provider
+          <LinkButton href={link} icon="external" external label="Open the run artifacts on GitHub">
+            Open on GitHub
           </LinkButton>
         ) : undefined
       }

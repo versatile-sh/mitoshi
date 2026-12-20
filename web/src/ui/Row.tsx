@@ -8,14 +8,16 @@ export type RowProps = {
   count?: number | undefined
   hint?: string | undefined
   defaultOpen?: boolean
+  fill?: boolean
   children: ReactNode
 }
 
-export const Row = ({ title, meta, count, hint, defaultOpen = true, children }: RowProps) => {
+/** A collapsible band of panels under a title; with `fill` it takes the height its page has left. */
+export const Row = ({ title, meta, count, hint, defaultOpen = true, fill = false, children }: RowProps) => {
   const [open, setOpen] = useState(defaultOpen)
   const bodyId = useId()
   return (
-    <section className="panel-row" aria-label={title}>
+    <section className={fill ? 'panel-row is-fill' : 'panel-row'} aria-label={title}>
       <button
         type="button"
         className="panel-row-head"

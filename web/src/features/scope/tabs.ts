@@ -17,8 +17,8 @@ export const repoTabIcon: Record<RepoTab, IconName> = {
   runs: 'workflow',
   workflows: 'code',
   prs: 'pr',
-  insights: 'chart',
-  failures: 'alert',
+  insights: 'spark',
+  failures: 'x-circle',
   logs: 'logs',
   trends: 'trend',
 }

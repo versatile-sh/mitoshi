@@ -1,12 +1,9 @@
 import { useMemo } from 'react'
-import { useAppDispatch } from '../../app/hooks'
 import { href } from '../../app/route'
-import { setRunFilter } from '../../app/uiSlice'
 import { plural } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
 import { Cell, Donut, DonutSkeleton, type DonutDatum } from '../../ui'
 import { NothingInRange } from '../onboarding/empty'
-import { FLEET_KEY } from '../runs/filter'
 import { outcomeShares } from './outcomes'
 
 export type OutcomesPanelProps = {
@@ -20,20 +17,14 @@ export type OutcomesPanelProps = {
 
 /** How the runs of the range ended, as a donut: passed, failed, cancelled, skipped, still running. Failed, passed and running open the runs list already filtered to them. */
 export const OutcomesPanel = ({ id, runs, loading, stale, repo, size = 's' }: OutcomesPanelProps) => {
-  const dispatch = useAppDispatch()
-  const to = href(repo ? { name: 'runs', repo } : { name: 'runs' })
-  const key = repo ?? FLEET_KEY
   const data = useMemo<DonutDatum[]>(
     () =>
       outcomeShares(runs).map(({ filter, ...o }) =>
         filter
-          ? Object.assign(o, {
-              to,
-              onNavigate: () => dispatch(setRunFilter({ repo: key, status: filter, search: '' })),
-            })
+          ? Object.assign(o, { to: href(repo ? { name: 'repo', repo, tab: 'runs', status: filter } : { name: 'runs', status: filter }) })
           : o,
       ),
-    [runs, to, key, dispatch],
+    [runs, repo],
   )
   return (
     <Cell

@@ -188,6 +188,7 @@
 }
 .nav-heading::after {
   content: '';
+  pointer-events: none;
   position: absolute;
   inset-block-start: 50%;
   inset-inline: var(--space-2);

@@ -16,7 +16,7 @@ const SetPanel = ({ s, index }: { s: ShardSet; index: number }) => {
     <Cell
       id={`shard-${index}`}
       title={s.group}
-      size="m"
+      size="fill"
       meta={`${s.duration_s.length} shards`}
       info="The shards of one matrix should finish at about the same time, because the slowest one sets when the group ends. The dashed line is the even split: the time each shard would take if the work were shared equally."
       menu={{ data: s }}
@@ -57,20 +57,20 @@ export const Shards = ({ view }: { view: RunView }) => {
   const good = sets.filter((s) => s.balanced)
   return (
     <>
+      {good.length ? (
+        <Note icon="check">
+          {good.map((s) => s.group).join(', ')} {good.length === 1 ? 'is' : 'are'} balanced: the slowest shard
+          is within {ratio(SHARD_TARGET)} of the average.
+        </Note>
+      ) : null}
       {bad.length ? (
-        <Row title="Unbalanced" count={bad.length} hint="worst first">
+        <Row title="Unbalanced" count={bad.length} hint="worst first" fill>
           <div className="masonry fill-grid">
             {bad.map((s, i) => (
               <SetPanel key={s.group} s={s} index={i} />
             ))}
           </div>
         </Row>
-      ) : null}
-      {good.length ? (
-        <Note icon="check">
-          {good.map((s) => s.group).join(', ')} {good.length === 1 ? 'is' : 'are'} balanced: the slowest shard
-          is within {ratio(SHARD_TARGET)} of the average.
-        </Note>
       ) : null}
     </>
   )

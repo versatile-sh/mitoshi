@@ -3,6 +3,9 @@ import type { Page } from '@playwright/test'
 export const REPO = 'versatile-sh/vtc'
 export const RUN = `${REPO}/50322554217/0`
 
+/** Page or state ids whose last panel may stop short of the bottom of the screen, each with the reason. */
+export const bottomGapWaivers: Record<string, string> = {}
+
 export type PageCase = {
   id: string
   hash: string
@@ -23,6 +26,12 @@ const repoTabs = ['overview', 'runs', 'workflows', 'prs', 'insights', 'failures'
 export const pages: PageCase[] = [
   { id: 'fleet-home', hash: '#/' },
   { id: 'repositories', hash: '#/repos' },
+  ...['runs', 'prs', 'flaky', 'profile', 'queue', 'cost'].map((name) => ({
+    id: `fleet-${name}`,
+    hash: `#/${name}`,
+  })),
+  ...['failures', 'insights', 'logs', 'trends'].map((tab) => ({ id: `pick-${tab}`, hash: `#/${tab}` })),
+  ...['flaky', 'profile'].map((name) => ({ id: `repo-${name}`, hash: `#/${name}/${REPO}` })),
   ...repoTabs.map((t) => ({
     id: `repo-${t}`,
     hash: t === 'overview' ? `#/r/${REPO}` : `#/r/${REPO}/${t}`,
@@ -32,7 +41,6 @@ export const pages: PageCase[] = [
     hash: t === 'summary' ? `#/run/${RUN}` : `#/run/${RUN}?tab=${t}`,
   })),
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
-  { id: 'fleet-prs', hash: '#/prs' },
   ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
   { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
   { id: 'run-graph-job', hash: `#/run/${RUN}?tab=graph&job=155249746937` },

@@ -1,9 +1,9 @@
-import type { StatusFilter } from '../../app/uiSlice'
+import type { RunStatus } from '../../app/route'
 import { isFailedItem } from '../../model/conclusion'
 import type { RunSummary } from '../../model/types'
 
-/** The key under which the fleet Runs page keeps its status and search filter. */
-export const FLEET_KEY = 'fleet'
+/** The status a runs list is filtered to; `all` shows every run. */
+export type StatusFilter = 'all' | RunStatus
 
 export const matchesStatus = (r: RunSummary, f: StatusFilter): boolean => {
   switch (f) {

@@ -1,5 +1,6 @@
 import { href, runHref } from '../app/route'
 import { clock, duration, signedDuration, usd } from '../lib/format'
+import { runIdLabel } from '../lib/runName'
 import {
   Badge,
   CodeBlock,
@@ -187,11 +188,11 @@ export const CompareView = ({ data }: { data: CompareResult }) => {
     <div className="genui-stack">
       <p className="genui-compare-head">
         <RouteLink className="mono" to={runHref(data.a.run)}>
-          #{data.a.run.id}
+          {runIdLabel(data.a.run.id)}
         </RouteLink>
         <Icon name="arrow-right" size={12} />
         <RouteLink className="mono" to={runHref(data.b.run)}>
-          #{data.b.run.id}
+          {runIdLabel(data.b.run.id)}
         </RouteLink>
         <span className="mono">
           {duration(data.a.wall_s)} to {duration(data.b.wall_s)}
@@ -210,7 +211,7 @@ export const FixPromptView = ({ data }: { data: FixPromptResult }) => (
     <p className="muted genui-caption">
       For{' '}
       <RouteLink className="mono" to={runHref(data.run)}>
-        {data.run.repo} #{data.run.id}
+        {data.run.repo} {runIdLabel(data.run.id)}
       </RouteLink>
       . Paste it into a coding agent.
     </p>

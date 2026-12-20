@@ -69,6 +69,7 @@ A panel (`Cell`) is bounded. Its head stays in view and its body scrolls inside 
 | `s` | 16rem | `--panel-max-s` | one list of six rows, a few tiles |
 | `m` | 24rem | `--panel-max-m` | a chart with its axis and readout, a list with a filter |
 | `l` (default) | 32rem | `--panel-max-l` | a long list, a table, a form |
+| `fill` | the screen, to the bottom | `--panel-list` floor | the main panel of a page: it grows to the bottom of the screen even when empty or short, and scrolls inside when the content is longer |
 | `flow` | none | none | the content of its page; needs `reason`, a sentence of 8 characters or more |
 
 - The cap is on the **body**, never on the section. The head and the border are extra, and the body minimums (`--panel-tile` 4.5rem, `--panel-list` 16rem, `--panel-chart` 12rem) are never taller than `--panel-max-s`, so a minimum can not push a panel past its own cap (`src/ui/Cell.test.tsx` holds it). A `size="s"` list panel is exactly 16rem of body in every state: loading, empty, error and full.
@@ -79,9 +80,18 @@ A panel (`Cell`) is bounded. Its head stays in view and its body scrolls inside 
 - A list shows `LIST_ROWS` (6) rows by default: `capped(items, limit)` returns `{ rows, hidden }`. The way to the rest is the one `seeAll={{ to, label }}` link in the head actions, after `actions` and before the menu, outside the scroller. It is set only when `hidden > 0`. There is no footer link.
 - A chart keeps its height from `--chart-plot` (11rem by default, set on `:root`), never from the panel. A feature that needs another plot height sets `--chart-plot` on its own element, which wins over the root value. The plot rows are fixed, so a stretched panel leaves room under the chart instead of stretching it.
 
+### The last panel reaches the bottom
+
+On every page the main or last panel reaches the bottom of the screen, empty, short or full; a long one scrolls inside and no empty band is left under it (owner rule, 2026-12-20).
+
+- A `Cell` of `size="fill"` has `flex: 1 1 0`, a floor of `--panel-list` and a ceiling of the screen less two controls (`100dvh`), so on a phone it never stretches past one screen. Its body grows with it and scrolls inside.
+- The page grows down to it through `.fill-host` (a flex column whose last child grows; `.fill-host > :last-child:not(.cell)`), `.fill-grid` (every `.cell[fill]` of a row grows) and `.fill-last` (a grid whose last row takes the rest, `grid-auto-rows: minmax(min-content, 1fr)`). A row of panels with a collapsible head uses `Row fill`, which stretches its body through `.panel-row.is-fill`. The rules are in `src/ui/parts.css`; `minmax(0, 1fr)` rows stay forbidden (`row-squeeze`).
+- Two or more panels in a column: only the last is `fill`; the others keep their size. Panels that sit side by side are all `fill` so the row ends together.
+- A page whose last element is not a panel (the pull request page) says so in `bottomGapWaivers` of `e2e/pages.ts`, with a reason; the waiver is dropped when the page fills.
+
 ### The guard
 
-Two checks keep a panel bounded; both use the layout allowlist and carry the rule name `unbounded-panel`.
+The bottom-gap check of `e2e/layoutChecks.ts` fails a page whose last panel stops more than `--space-6` above the bottom of the screen while the page itself does not scroll. Two checks keep a panel bounded; both use the layout allowlist and carry the rule name `unbounded-panel`.
 
 - `pnpm check:layout` (`scripts/layoutRules.ts`) reads every stylesheet. It flags, in a rule whose subject is `.cell`, `.cell-body`, `.cell-scroll` or `.cell-body-*`: `max-block-size` or `max-height` of `none`, `unset`, `initial` or `revert`; `overflow` visible on a body; a literal `height`, `block-size`, `min-*` or `max-*` over 32rem. A selector that has `:fullscreen` in it is exempt. A deliberate case goes in `scripts/layoutAllowlist.ts` with a reason, which is how the `flow` rule in `kit.css` is kept.
 - `e2e/layoutChecks.ts` (run on every page, theme and width of the layout audit) measures each visible `.cell`: it is reported when neither the section nor its body has a computed `max-block-size`, when it is taller than `max(60vh, its declared maximum)` (the declared maximum is the body cap plus the head and the border, and counts only up to the size of `l`, so a section a grid row stretches past its body is reported), or when a `flow` panel has no reason. A panel inside `[data-layout-ignore]` is skipped, as for every other check.
@@ -151,6 +161,14 @@ Every panel of a repository page and of a fleet page follows the panel contract 
 - A row with one destination is one click target. The primary link of a table row or a list item takes the class `row-link`: its `::after` stretches over the row (`inset: 0`, the row is `position: relative`), the row takes the `--sunken` hover and the keyboard ring is drawn on the stretched box. The link stays a real anchor, so a middle click, a copy of the address and a screen reader still work. Buttons, other links, labels and inputs inside the row stay above it (`--z-float`) and keep their own click.
 - A row that holds several destinations (the runs of a failure cause) or whose link is already the whole row has no `row-link`. `pnpm check:layout` lists every keyed `<tr>` or `<li>` with an in-app link and no `row-link`; an exception needs an entry with a reason in `scripts/rowAllowlist.ts`.
 - A breadcrumb that would link to the page already open has no link (`crumbsOf`).
+- A link to the provider says **Open on GitHub**, visible text and name alike, on the run, the repository, the artifacts, the workflow file and a job.
+- A time written as "3 h ago" is a `RelativeTime`: its tooltip gives the local time and the UTC time, to the second (`absoluteTime`). A bare relative time is a defect.
+- A figure tile that has a page behind it takes `drill={{ to, label }}` on `Stat`: the value becomes the stretched `row-link` of the tile, and the head, the info tip and the menu stay clickable above it. Home drills In flight to the running runs, Failure rate to Failures and Estimated cost to CI cost.
+- The status and the search of a runs list live in the address (`#/runs?status=running&q=deploy`, `#/r/<repo>/runs?...`), read through `useRunsFilter`, so a link opens the list already filtered and the back button keeps it. The search text is held in the component too, so typing never waits for the page to catch up with the address.
+- An address that names no page opens the Not found page (`#/nowhere`, an unknown repository tab, a malformed run link) with the path that was asked for and the way back; `#/pulls` and `#/audit` stay aliases of `prs` and `settings/audit`. The document title reads the page first and `mitoshi` last (`pageTitle`), and a visually hidden polite status repeats it on each navigation.
+- The sidebar gives each entry an icon of its own (a test fails on a repeat) so the rail reads by shape, and the collapsed rail shows the label and the count in a tooltip on hover and on focus. A link is named by its text, never by an `aria-label` that replaces it.
+- A control whose chunk loads on first use (`lazyTrigger`) hands the keyboard focus and the open to the real trigger with a real click, so the first keyboard open puts the focus in the list like any later one (`e2e/lazyFocus.e2e.ts`).
+- A list the ranking can interleave (the command palette) keys each section by its first row, never by the group name (`paletteSectionKey`); a group that comes back twice with one key leaves rows of an earlier query on screen (`e2e/palette.e2e.ts`).
 - A label is the click target of its control: it wraps the control or names it with `htmlFor`, and the control keeps its own box. A settings row whose control is a picker is one `<label>` (`Row` with `opens`), so a click on the name or the hint opens the list.
 - A control that cannot act in the demo (ending a session) is disabled with a tooltip that says why, never left to fail on click.
 
@@ -216,4 +234,4 @@ A team server says why a person sees no repository (`empty_reason` of `GET /api/
 
 ## Code blocks
 
-Every snippet with a Copy action is the one `CodeBlock` (`src/ui/CodeBlock.tsx`) on the `--code-surface` token. The code and the button are two grid columns, so the text never runs under the button: one line centres Copy against the code, several lines pin it to the top. The code area scrolls on its own, in both axes up to 20rem tall, with a thin scrollbar and a visible focus ring; Copy turns to Copied and a polite status announces it. A feature never styles its own snippet box.
+Every snippet with a Copy action is the one `CodeBlock` (`src/ui/CodeBlock.tsx`) on the `--code-surface` token. The code and the button are two grid columns, so the text never runs under the button: one line centres Copy against the code, several lines pin it to the top. The code area scrolls on its own, in both axes up to 20rem tall, with a thin scrollbar and a visible focus ring; Copy turns to Copied and a polite status announces it. Under 36rem of page width Copy moves under the code and right-aligned, so the code keeps the full width. A feature never styles its own snippet box.

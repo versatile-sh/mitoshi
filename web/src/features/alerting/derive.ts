@@ -51,24 +51,22 @@ export const eventLabel = (event: string): string =>
           ? `a ${event.slice('finding:'.length)} finding is raised`
           : event
 
-export type RuleFilter = Category | 'yours' | 'all'
+export type RuleSection = Category | 'yours'
 
-export type FilterOption = { value: RuleFilter; label: string; count: number }
+export type SectionOption = { value: RuleSection; label: string; count: number }
 
 export const inCategory = (detectors: AlertDetector[], category: Category): AlertDetector[] =>
   detectors.filter((d) => d.category === category)
 
-/** The filter switch of the Rules tab: all items, each category that has detectors, and the user's own items. */
-export const filterOptions = (view: AlertingView): FilterOption[] => {
+export const sectionAnchor = (section: RuleSection): string => `rules-${section}`
+
+/** The segments of the Rules tab, one per section of the list: each category that has detectors, then the user's own items. */
+export const sectionOptions = (view: AlertingView): SectionOption[] => {
   const own = view.rules.length + view.external.length
   const cats = categories
     .map((c) => ({ value: c, label: categoryLabel[c], count: inCategory(view.detectors, c).length }))
     .filter((o) => o.count > 0)
-  return [
-    { value: 'all', label: 'All', count: view.detectors.length + own },
-    ...cats,
-    { value: 'yours', label: 'Yours', count: own },
-  ]
+  return [...cats, { value: 'yours', label: 'Yours', count: own }]
 }
 
 /** The sinks grouped by kind in a fixed order; kinds with no sink are left out. */

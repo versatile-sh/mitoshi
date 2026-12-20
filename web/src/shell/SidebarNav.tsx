@@ -5,7 +5,7 @@ import { openRepoPalette } from '../app/uiSlice'
 import { toggleFavourite } from '../app/workspaceSlice'
 import { useFavouriteRepos } from '../features/workspace/org'
 import type { RepoCardData } from '../features/overview/types'
-import { Badge, Button, Collapse, Icon, RepoName, RouteLink } from '../ui'
+import { Badge, Button, Collapse, Icon, RepoName, RouteLink, Tooltip } from '../ui'
 import { navCounts, type NavCount } from './counts'
 import { navIdOf, navRoute, navSections, sectionOf, type NavItem } from './nav'
 import { isSectionOpen, setSectionOpen, useSectionChoices } from './sections'
@@ -74,26 +74,35 @@ const NavLink = ({
   onNavigate: () => void
 }) => (
   <li>
-    <RouteLink
-      className={active ? 'nav-item is-active' : 'nav-item'}
-      to={target}
-      current={active}
-      aria-label={count ? `${item.label} ${count.value} ${count.label}` : item.label}
-      onNavigate={onNavigate}
+    <Tooltip
+      title={count ? `${item.label} · ${count.value} ${count.label}` : item.label}
+      placement="right"
+      disabled={expanded}
     >
-      <Icon name={item.icon} />
-      <span className="nav-label" aria-hidden={!expanded}>
-        {item.label}
-      </span>
-      {count ? (
-        <>
-          <span className="nav-count">
-            <Badge tone={count.tone}>{count.value}</Badge>
-          </span>
-          <span className={`badge tone-${count.tone} nav-dot`} aria-hidden />
-        </>
-      ) : null}
-    </RouteLink>
+      {(bind) => (
+        <RouteLink
+          className={active ? 'nav-item is-active' : 'nav-item'}
+          to={target}
+          current={active}
+          onNavigate={onNavigate}
+          {...bind}
+        >
+          <Icon name={item.icon} />
+          <span className="nav-label">{item.label}</span>
+          {count ? (
+            <>
+              <span className="nav-count" aria-hidden>
+                <Badge tone={count.tone}>{count.value}</Badge>
+              </span>
+              <span className={`badge tone-${count.tone} nav-dot`} aria-hidden />
+              <span className="visually-hidden">
+                {count.value} {count.label}
+              </span>
+            </>
+          ) : null}
+        </RouteLink>
+      )}
+    </Tooltip>
   </li>
 )
 
@@ -111,19 +120,23 @@ const FavouriteRepo = ({
   const dispatch = useAppDispatch()
   return (
     <li className="nav-pin">
-      <RouteLink
-        className="nav-item"
-        to={href({ name: 'runs', repo })}
-        onNavigate={onNavigate}
-        aria-label={repo}
-      >
-        <span className="nav-glyph" aria-hidden>
-          <span className={`health-dot is-${card?.health ?? 'unknown'}`} />
-        </span>
-        <span className="nav-label" aria-hidden={!expanded}>
-          <RepoName repo={repo} />
-        </span>
-      </RouteLink>
+      <Tooltip title={repo} placement="right" disabled={expanded}>
+        {(bind) => (
+          <RouteLink
+            className="nav-item"
+            to={href({ name: 'runs', repo })}
+            onNavigate={onNavigate}
+            {...bind}
+          >
+            <span className="nav-glyph" aria-hidden>
+              <span className={`health-dot is-${card?.health ?? 'unknown'}`} />
+            </span>
+            <span className="nav-label">
+              <RepoName repo={repo} />
+            </span>
+          </RouteLink>
+        )}
+      </Tooltip>
       <Button
         variant="ghost"
         icon="star"

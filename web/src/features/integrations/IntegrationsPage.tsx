@@ -15,7 +15,7 @@ import {
   tabIds,
   Table,
   Tabs,
-  Tip,
+  RelativeTime,
   type TabItem,
 } from '../../ui'
 import { useIntegrationsQuery } from './api'
@@ -81,7 +81,7 @@ const Clients = ({ clients }: { clients: McpClient[] }) => {
               {c.version ? <span className="mono muted"> {c.version}</span> : null}
             </td>
             <td className="mono">{c.transport}</td>
-            <td>{c.connectedAt ? <Tip tip={c.connectedAt}>{relative(c.connectedAt, now)}</Tip> : '–'}</td>
+            <td>{c.connectedAt ? <RelativeTime at={c.connectedAt} now={now} /> : '–'}</td>
             <td>
               {c.lastTool ? <span className="mono">{c.lastTool}</span> : <span className="muted">none</span>}
               <span className="muted"> {c.lastTool ? ago(c.lastCallAt, now) : ''}</span>

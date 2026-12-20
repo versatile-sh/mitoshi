@@ -37,6 +37,13 @@ export const prFilters = ['closed', 'all'] as const
 /** The pull request list filter kept in the hash of the prs tab; the open list is the default and is not written. */
 export type PrFilter = (typeof prFilters)[number]
 
+export const runStatuses = ['running', 'failed', 'success'] as const
+/** The status a runs list is filtered to; the unfiltered list is the default and is not written. */
+export type RunStatus = (typeof runStatuses)[number]
+
+/** The filter of a runs list kept in the hash query: `status` and the search text `q`. */
+export type RunsView = { status?: RunStatus; q?: string }
+
 export const settingsSections = ['integrations', 'access', 'audit', 'policy', 'compliance'] as const
 /** The sections of Settings that are whole pages of their own, each mounted under a tab. */
 export type SettingsSection = (typeof settingsSections)[number]
@@ -87,7 +94,7 @@ export type PickTab = (typeof pickTabs)[number]
 export type Route =
   | { name: 'overview' }
   | { name: 'repos' }
-  | ({ name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter } & WorkflowPick)
+  | ({ name: 'repo'; repo: string; tab: RepoTab; state?: PrFilter } & WorkflowPick & RunsView)
   | ({ name: 'run'; repo: string; id: number; attempt: number } & RunFocus)
   | { name: 'pr'; repo: string; number: number; tab?: PrTab }
   | { name: 'local' }
@@ -96,7 +103,8 @@ export type Route =
   | { name: 'settings'; tab?: SettingsTab; query?: string }
   | { name: 'login'; error?: string }
   | { name: 'setup'; token?: string; error?: string }
-  | { name: 'runs'; repo?: string }
+  | { name: 'notfound'; path: string }
+  | ({ name: 'runs'; repo?: string } & RunsView)
   | { name: 'prs'; repo?: string }
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
@@ -160,8 +168,17 @@ const scoped = (
   tab: RepoTab,
   state: PrFilter | null = null,
   pick: WorkflowPick = {},
+  view: RunsView = {},
 ): Route =>
-  repo ? { name: 'repo', repo, tab, ...(state === null ? {} : { state }), ...pick } : { name: 'repos' }
+  repo
+    ? { name: 'repo', repo, tab, ...(state === null ? {} : { state }), ...pick, ...view }
+    : { name: 'repos' }
+
+const runsView = (query: URLSearchParams): RunsView => {
+  const status = oneOf(runStatuses, query.get('status'))
+  const q = query.get('q')
+  return { ...(status === null ? {} : { status }), ...(q ? { q } : {}) }
+}
 
 const workflowPick = (query: URLSearchParams): WorkflowPick => {
   const workflow = query.get('wf')
@@ -175,6 +192,7 @@ const workflowPick = (query: URLSearchParams): WorkflowPick => {
 const names = (values: string[]): string[] => values.filter(Boolean)
 
 const tabAliases: Record<string, RepoTab> = {
+  pulls: 'prs',
   runs: 'runs',
   pipelines: 'runs',
   prs: 'prs',
@@ -226,21 +244,23 @@ const parseHash = (hash: string): Route => {
   if (head === 'r') {
     if (parts.length < 3) return { name: 'repos' }
     const tab = parts[3] === 'pipelines' ? 'runs' : parts[3]
+    if (tab !== undefined && !isRepoTab(tab)) return { name: 'notfound', path: `/${parts.join('/')}` }
     const repoTab = isRepoTab(tab) ? tab : 'overview'
     return scoped(
       `${parts[1]}/${parts[2]}`,
       repoTab,
       repoTab === 'prs' ? oneOf(prFilters, query.get('state')) : null,
       repoTab === 'workflows' ? workflowPick(query) : {},
+      repoTab === 'runs' ? runsView(query) : {},
     )
   }
   const alias = Object.hasOwn(tabAliases, head) ? tabAliases[head] : undefined
-  if (head === 'prs' && parts.length < 3) return { name: 'prs' }
+  if ((head === 'prs' || head === 'pulls') && parts.length < 3) return { name: 'prs' }
   if (head === 'flaky')
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
   if (head === 'profile')
     return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
-  if ((head === 'pipelines' || head === 'runs') && parts.length < 3) return { name: 'runs' }
+  if ((head === 'pipelines' || head === 'runs') && parts.length < 3) return { name: 'runs', ...runsView(query) }
   if (alias && parts.length >= 3) return scoped(`${parts[1]}/${parts[2]}`, alias)
   if (isPickTab(head)) return { name: 'pick', tab: head }
   if (head === 'pr' && parts.length >= 4) {
@@ -269,9 +289,12 @@ const parseHash = (hash: string): Route => {
       : { name: 'overview' }
   }
   if (head === 'integrations') return settingsRoute('integrations', query)
+  if (head === 'audit') return settingsRoute('audit', query)
   if (head === 'alerting') return { name: 'alerting', tab: isAlertingTab(parts[1]) ? parts[1] : 'rules' }
   if (head === 'settings') return settingsRoute(isSettingsTab(parts[1]) ? parts[1] : undefined, query)
-  return own(pages, head) ?? { name: 'overview' }
+  const page = own(pages, head)
+  if (page) return page
+  return parts.length === 0 ? { name: 'overview' } : { name: 'notfound', path: `/${parts.join('/')}` }
 }
 
 let last: { hash: string; route: Route } | null = null
@@ -302,20 +325,35 @@ const unreachable = (value: never): never => {
   throw new Error(`unhandled link target ${JSON.stringify(value)}`)
 }
 
-const repoQuery = (tab: RepoTab, state?: PrFilter, pick: WorkflowPick = {}): string => {
+const runsQuery = (view: RunsView): string => {
+  const q = new URLSearchParams()
+  if (view.status) q.set('status', view.status)
+  if (view.q) q.set('q', view.q)
+  const rest = q.toString()
+  return rest ? `?${rest}` : ''
+}
+
+const repoQuery = (tab: RepoTab, state?: PrFilter, pick: WorkflowPick = {}, view: RunsView = {}): string => {
   if (tab === 'prs' && state) return `?state=${state}`
+  if (tab === 'runs') return runsQuery(view)
   if (tab !== 'workflows' || !pick.workflow) return ''
   const q = new URLSearchParams({ wf: pick.workflow })
   if (pick.view && pick.view !== 'runs') q.set('view', pick.view)
   return `?${q.toString()}`
 }
 
-const repoHref = (repo: string, tab: RepoTab, state?: PrFilter, pick: WorkflowPick = {}): string =>
+const repoHref = (
+  repo: string,
+  tab: RepoTab,
+  state?: PrFilter,
+  pick: WorkflowPick = {},
+  view: RunsView = {},
+): string =>
   !repo
     ? '#/repos'
     : tab === 'overview'
       ? `#/r/${repo}`
-      : `#/r/${repo}/${tab}${repoQuery(tab, state, pick)}`
+      : `#/r/${repo}/${tab}${repoQuery(tab, state, pick, view)}`
 
 export const href = (r: Route): string => {
   switch (r.name) {
@@ -324,9 +362,9 @@ export const href = (r: Route): string => {
     case 'repos':
       return '#/repos'
     case 'repo':
-      return repoHref(r.repo, r.tab, r.state, r)
+      return repoHref(r.repo, r.tab, r.state, r, r)
     case 'runs':
-      return r.repo ? repoHref(r.repo, 'runs') : '#/runs'
+      return r.repo ? repoHref(r.repo, 'runs', undefined, {}, r) : `#/runs${runsQuery(r)}`
     case 'prs':
       return r.repo ? repoHref(r.repo, 'prs') : '#/prs'
     case 'flaky':
@@ -343,6 +381,8 @@ export const href = (r: Route): string => {
       return `#/run/${r.repo}/${r.id}/${r.attempt}${focusQuery(r)}`
     case 'pr':
       return `#/pr/${r.repo}/${r.number}${r.tab ? `?tab=${r.tab}` : ''}`
+    case 'notfound':
+      return '#/'
     case 'local':
       return '#/local'
     case 'cost':
@@ -386,7 +426,7 @@ export const pageKey = (r: Route): string | undefined => {
 
 export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
 
-const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations'])
+const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations', 'audit'])
 
 /** The current form of a link written before a rename, or the hash itself when it is already current. */
 export const canonicalHash = (hash: string): string => {
@@ -427,6 +467,17 @@ const ShownHash = createContext<string | null>(null)
 
 /** Holds the hash the page tree renders, so a page keeps one route while the next page loads. */
 export const ShownHashProvider = ShownHash.Provider
+
+/** True while the page on screen renders the address in the bar, false for the instant a deferred render still lags behind it. */
+export const useAddressShown = (): boolean => {
+  const shown = useContext(ShownHash)
+  const live = useSyncExternalStore(
+    subscribe,
+    () => location.hash,
+    () => '',
+  )
+  return shown === null || shown === live
+}
 
 /** The location hash; inside a page, the one that page renders. */
 export const useHash = (): string => {

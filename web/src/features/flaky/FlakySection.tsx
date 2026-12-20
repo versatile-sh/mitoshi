@@ -2,7 +2,8 @@ import { useState, type MouseEvent } from 'react'
 import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange } from '../../app/range'
 import { href, runHref } from '../../app/route'
-import { plural, relative, shortSha } from '../../lib/format'
+import { runIdLabel } from '../../lib/runName'
+import { plural, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import {
   Badge,
@@ -17,6 +18,7 @@ import {
   RepoName,
   RouteLink,
   Skeleton,
+  RelativeTime,
   Sparkline,
   Tip,
   Table,
@@ -154,7 +156,7 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
                             className="row-link"
                             to={runHref({ repo: test.repo, id: o.run_id, attempt: o.attempt })}
                           >
-                            #{o.run_id}
+                            {runIdLabel(o.run_id)}
                           </RouteLink>
                           <span className="muted"> {o.workflow}</span>
                         </Td>
@@ -173,7 +175,7 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
                             </Badge>
                           ) : null}
                         </Td>
-                        <Td className="mono col-num">{o.at ? relative(o.at, now) : '–'}</Td>
+                        <Td className="mono col-num">{o.at ? <RelativeTime at={o.at} now={now} /> : '–'}</Td>
                       </tr>
                     ))}
                   </tbody>
@@ -283,7 +285,7 @@ const Row = ({ test: t, showRepo, now, onHistory }: RowProps) => (
       )}
     </Td>
     <Td label="Last seen" className="mono col-num">
-      {t.last_seen ? relative(t.last_seen, now) : '–'}
+      {t.last_seen ? <RelativeTime at={t.last_seen} now={now} /> : '–'}
     </Td>
     <Td label="Actions" className="fk-actions">
       {t.runs > 0 ? (
@@ -336,7 +338,7 @@ const Ranking = ({
                 Last seen
               </Th>
               <Th className="fk-col-actions">
-                <span className="sr-only">Actions</span>
+                <span className="visually-hidden">Actions</span>
               </Th>
             </tr>
           </thead>
@@ -414,15 +416,13 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
     showRepo: repo === '',
   }
   return (
-    <div className="fk-grid">
+    <div className="fk-grid fill-host">
       <FlakyShares report={data} />
       <Ranking
         id="flaky"
         title="Flaky tests"
         info="Tests that failed and passed on the same commit, in different runs or on a retry. The flip rate is the share of the commits they ran on that did both."
-        size={{
-          size: 'l',
-        }}
+        size={{ size: data.quarantined.length > 0 ? 'l' : 'fill' }}
         rows={data.tests}
         none="No flaky test found in the scanned runs."
         meta={meta}
@@ -433,7 +433,7 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
           id="flaky-quarantined"
           title="Quarantined"
           info="Tests an admin set aside. Their failures are listed apart and do not count as a regression."
-          size={{ size: 'm' }}
+          size={{ size: 'fill' }}
           rows={data.quarantined}
           none="Nothing is quarantined."
           meta={plural(data.quarantined.length, 'test')}

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useConfig } from '../../app/config'
+import { href } from '../../app/route'
 import { useTimeRange } from '../../app/range'
 import { activeCount, useVariables } from '../../app/variables'
 import { useNow } from '../../lib/now'
@@ -11,6 +12,13 @@ import { bucketsFor, summarize, windowOf } from '../trends/derive'
 import { TrendTiles } from '../trends/TrendTiles'
 import { useOverview } from './api'
 import { fleetBaseline } from './metrics'
+
+const drill = {
+  runs: { to: href({ name: 'runs' }), label: 'Open the runs' },
+  failure: { to: href({ name: 'failures' }), label: 'Open the failures' },
+  cost: { to: href({ name: 'cost' }), label: 'Open the CI cost' },
+  flight: { to: href({ name: 'runs', status: 'running' }), label: 'Open the running runs' },
+}
 
 export const Tiles = () => {
   const time = useTimeRange()
@@ -45,6 +53,7 @@ export const Tiles = () => {
         loading={first}
         stale={isError || fleet.isError}
         fleetTotals={Boolean(totals)}
+        drill={drill}
       />
     </>
   )

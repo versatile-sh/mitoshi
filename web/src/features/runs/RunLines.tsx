@@ -1,5 +1,6 @@
-import { href } from '../../app/route'
+import { runLink } from '../../app/runLink'
 import { duration } from '../../lib/format'
+import { runMeta, runName, runWorkflowLine } from '../../lib/runName'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { ClipLink, SeverityBadge, StatusIcon, Table, Td, Th } from '../../ui'
@@ -9,7 +10,7 @@ import '../bounded.css'
 import './runs.css'
 
 const detail = (r: RunSummary): string =>
-  [r.workflow, r.branch, r.event, `#${r.id}`].filter(Boolean).join(' · ')
+  [runWorkflowLine(r) ?? r.workflow, ...runMeta(r), r.event].filter(Boolean).join(' · ')
 
 /** Runs as one-line rows (status, title, workflow, started, duration, findings) that end in an ellipsis; the full title and the branch, event and number open in the tooltip. */
 export const RunLines = ({
@@ -45,7 +46,7 @@ export const RunLines = ({
           const elapsed = running
             ? Math.max(r.duration_s, (now - Date.parse(r.created_at)) / 1000)
             : r.duration_s
-          const title = r.title || r.workflow
+          const title = runName(r)
           return (
             <tr key={`${r.repo}/${r.id}/${r.attempt}`}>
               <Td label="Run">
@@ -53,7 +54,7 @@ export const RunLines = ({
                   {status ? <StatusIcon status={r.status} conclusion={r.conclusion} /> : null}
                   <ClipLink
                     className="ln-name row-link"
-                    to={href({ name: 'run', repo: r.repo, id: r.id, attempt: r.attempt })}
+                    to={runLink(r)}
                     tip={
                       <span className="ln-tip">
                         <span>{title}</span>

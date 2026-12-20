@@ -1,7 +1,7 @@
-import { useAppDispatch } from '../../app/hooks'
 import { href, type RepoTab } from '../../app/route'
-import { setRunFilter } from '../../app/uiSlice'
+import { runLink } from '../../app/runLink'
 import { duration, plural } from '../../lib/format'
+import { runName } from '../../lib/runName'
 import type { RunSummary } from '../../model/types'
 import {
   Cell,
@@ -19,18 +19,13 @@ import {
 import { useFleetRuns } from '../fleet/api'
 import { recentFailures, slowestWorkflows } from '../fleet/derive'
 import { NothingInRange } from '../onboarding/empty'
-import { FLEET_KEY } from '../runs/filter'
 import { Age } from './Age'
 
 const LIMIT = 6
 
 const RunLink = ({ run }: { run: RunSummary }) => (
-  <ClipLink
-    className="hm-name row-link"
-    tip={run.title || run.workflow}
-    to={href({ name: 'run', repo: run.repo, id: run.id, attempt: run.attempt })}
-  >
-    {run.title || run.workflow}
+  <ClipLink className="hm-name row-link" tip={runName(run)} to={runLink(run)}>
+    {runName(run)}
   </ClipLink>
 )
 
@@ -41,7 +36,6 @@ const Owner = ({ repo, tab = 'overview' }: { repo: string; tab?: RepoTab }) => (
 )
 
 export const RecentFailures = () => {
-  const dispatch = useAppDispatch()
   const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
   const first = useFirstLoad(isLoading, data !== undefined)
   const failures = recentFailures(runs, LIMIT)
@@ -53,18 +47,13 @@ export const RecentFailures = () => {
       title="Recent failures"
       info="The newest failed or timed-out runs in the selected range, across the followed repositories."
       actions={
-        <RouteLink
-          to={href({ name: 'runs' })}
-          onNavigate={() => dispatch(setRunFilter({ repo: FLEET_KEY, status: 'failed' }))}
-        >
-          All failures
-        </RouteLink>
+        <RouteLink to={href({ name: 'runs', status: 'failed' })}>All failures</RouteLink>
       }
       data={failures.map((r) => ({
         repo: r.repo,
         id: r.id,
         workflow: r.workflow,
-        title: r.title,
+        title: runName(r),
         at: r.created_at,
       }))}
     >

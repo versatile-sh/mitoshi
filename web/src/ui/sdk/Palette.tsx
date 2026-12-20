@@ -13,22 +13,13 @@ import { Popover as FloatingRoot, PopoverContent } from '@ui-sdk/react/popover'
 import { Icon } from '../Icon'
 import { Kbd } from '../Kbd'
 import type { PaletteItem, PalettePlacement, PaletteProps } from '../Palette'
+import { paletteSectionKey, paletteSections } from '../paletteSections'
 import { SearchFrame } from '../SearchField'
 import './sdk.css'
 
 export type { PaletteItem, PalettePlacement, PaletteProps }
 
-type Section = { group: string; items: PaletteItem[] }
-
 type BodyProps = Omit<PaletteProps, 'open' | 'placement'>
-
-const sections = (items: PaletteItem[]): Section[] =>
-  items.reduce<Section[]>((acc, item) => {
-    const last = acc[acc.length - 1]
-    if (last && last.group === item.group) last.items.push(item)
-    else acc.push({ group: item.group, items: [item] })
-    return acc
-  }, [])
 
 const Body = ({
   onClose,
@@ -71,8 +62,8 @@ const Body = ({
         </div>
         <CommandEmpty>{emptyText}</CommandEmpty>
         <CommandList aria-label={label}>
-          {sections(items).map((s) => (
-            <CommandGroup key={s.group}>
+          {paletteSections(items).map((s) => (
+            <CommandGroup key={paletteSectionKey(s)}>
               <CommandGroupLabel>{s.group}</CommandGroupLabel>
               {s.items.map((item) => (
                 <CommandItem key={item.id} value={item.id} label={item.label}>

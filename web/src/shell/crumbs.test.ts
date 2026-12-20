@@ -1,15 +1,42 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { href, type Route } from '../app/route'
-import { crumbsOf } from './crumbs'
+import { crumbsOf, pageTitle } from './crumbs'
 
 const ctx = { workspace: 'Demo workspace' }
 
 const linked = (route: Route): string[] =>
   crumbsOf(route, ctx).flatMap((c) => (c.href === undefined ? [] : [c.href]))
 
+describe('pageTitle', () => {
+  it('names the page first and the app last, without the workspace crumb', () => {
+    expect(pageTitle(crumbsOf({ name: 'repos' }, ctx))).toBe('Repositories · mitoshi')
+  })
+
+  it('goes from the most specific crumb to the least', () => {
+    const route: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 0 }
+    expect(pageTitle(crumbsOf(route, { ...ctx, runName: 'Fix the cache key' }))).toBe(
+      'Fix the cache key · r · mitoshi',
+    )
+  })
+
+  it('names a settings section under Settings', () => {
+    expect(pageTitle(crumbsOf({ name: 'settings', tab: 'audit' }, ctx))).toBe(
+      'Audit log · Settings · mitoshi',
+    )
+  })
+})
+
 describe('crumbsOf', () => {
   it('links the Fleet crumb of a page below Home to Home', () => {
     expect(linked({ name: 'repos' })).toEqual(['#/'])
+  })
+
+  it('names the run crumb after the loaded run, and plainly while it loads', () => {
+    const route: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 0 }
+    const label = (c: { runName?: string }) =>
+      crumbsOf(route, { ...ctx, ...c }).find((crumb) => crumb.key === 'run')?.label
+    expect(label({ runName: 'Fix the cache key' })).toBe('Fix the cache key')
+    expect(label({})).toBe('Run')
   })
 
   it('leaves the Fleet crumb of Home without a link, because it would open the page already open', () => {

@@ -10,6 +10,7 @@ export type LayoutCheck =
   | 'content-not-scrollable'
   | 'card-squeezed'
   | 'unbounded-panel'
+  | 'bottom-gap'
   | 'row-overlap'
   | 'empty-band'
   | 'row-height-mismatch'
@@ -516,6 +517,30 @@ export const layoutChecks = (): LayoutResult => {
         'ends below the visible content region after scrolling to the end',
       )
     content.scrollTop = previous
+    if (!overflowing) {
+      const probe = document.createElement('div')
+      probe.style.cssText = 'position:absolute;visibility:hidden;block-size:var(--space-6)'
+      document.body.appendChild(probe)
+      const allowed = probe.getBoundingClientRect().height
+      probe.remove()
+      let lowest = 0
+      let lastPanel: Element | null = null
+      for (const panel of content.querySelectorAll('.cell')) {
+        if (panel.parentElement?.closest('.cell') || !visibleSet.has(panel)) continue
+        const bottom = panel.getBoundingClientRect().bottom
+        if (bottom > lowest) {
+          lowest = bottom
+          lastPanel = panel
+        }
+      }
+      if (lastPanel && cr.bottom - lowest > allowed + TOL)
+        add(
+          'bottom-gap',
+          lastPanel,
+          cr.bottom - lowest,
+          `the last panel stops ${Math.round(cr.bottom - lowest)}px above the bottom of the screen; the main panel fills the height that is left`,
+        )
+    }
   }
 
   return {

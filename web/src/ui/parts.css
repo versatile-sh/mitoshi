@@ -209,15 +209,45 @@
   min-inline-size: 0;
   grid-template-columns: minmax(0, 1fr);
 }
-.page:has(> .cell[data-panel-size='fill'], > .page-body > .cell[data-panel-size='fill']),
-.page-body:has(> .cell[data-panel-size='fill']) {
+.page:has(
+    > .cell[data-panel-size='fill'],
+    > .page-body > .cell[data-panel-size='fill'],
+    > .page-body > .fill-grid > .cell[data-panel-size='fill'],
+    > .page-body > :is(.fill-host, .fill-last),
+    > .fill-host
+  ),
+.page-body:has(> .cell[data-panel-size='fill'], > .fill-grid > .cell[data-panel-size='fill'], > :is(.fill-host, .fill-last)) {
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
   flex-grow: 1;
 }
-.page:has(> .page-body > .cell[data-panel-size='fill']) > .page-body {
+.page:has(
+    > .page-body > .cell[data-panel-size='fill'],
+    > .page-body > .fill-grid > .cell[data-panel-size='fill'],
+    > .page-body > :is(.fill-host, .fill-last)
+  )
+  > .page-body,
+.page-body > .fill-grid:has(> .cell[data-panel-size='fill']),
+.page-body > .fill-last {
   flex-grow: 1;
+}
+.fill-last {
+  align-content: stretch;
+  grid-auto-rows: minmax(min-content, 1fr);
+}
+.fill-host {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+  gap: var(--gutter-card);
+  min-inline-size: 0;
+}
+.fill-host > :last-child:not(.cell) {
+  flex-grow: 1;
+}
+.fill-grid > .cell[data-panel-size='fill'] {
+  flex: 1 1 min(100%, var(--fill-min, 14rem));
 }
 .page-narrow {
   max-inline-size: var(--page-narrow);
@@ -412,7 +442,6 @@
 }
 .toolbar .segmented {
   max-inline-size: 100%;
-  overflow-x: auto;
 }
 .cell-actions:has(.toolbar) {
   flex: 1 1 20rem;
@@ -485,6 +514,17 @@
 .panel-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+}
+.panel-row.is-fill {
+  grid-template-rows: auto minmax(min-content, 1fr);
+}
+.panel-row.is-fill > .collapse > .collapse-inner {
+  display: flex;
+  flex-direction: column;
+}
+.panel-row.is-fill .panel-row-body {
+  flex: 1 1 auto;
+  grid-template-rows: minmax(min-content, 1fr);
 }
 .row-caret {
   transition: transform var(--duration-in) var(--ease-settle);
@@ -559,15 +599,15 @@
 .dt .row-link::after {
   z-index: var(--z-raise);
 }
-:where(li, article):where(:has(.row-link)) {
+:where(li, article, .stat):where(:has(.row-link)) {
   position: relative;
 }
-:where(.dt tbody tr, li, article):where(:has(.row-link))
+:where(.dt tbody tr, li, article, .stat):where(:has(.row-link))
   :where(.btn, a, button, label, input, select, [role='button']):not(.row-link) {
   position: relative;
   z-index: var(--z-float);
 }
-:where(.dt tbody tr, li, article):where(:hover:has(.row-link)) {
+:where(.dt tbody tr, li, article, .stat):where(:hover:has(.row-link)) {
   background: var(--sunken);
 }
 .row-link[data-keyboard-focus]:focus-visible {
@@ -666,9 +706,48 @@
   border-collapse: separate;
   border-spacing: 0;
 }
+.cell-body {
+  --dt-sticky-top: calc(var(--pad-card) * -1);
+  --bar-h: 0px;
+}
+.cell-body:has(> .dt-wrap.is-sticky:first-child),
+.cell-body:has(> .tr-slot > .dt-wrap.is-sticky:first-child),
+.cell[data-panel-size='flow'] > .cell-body {
+  --dt-sticky-top: 0px;
+}
+.cell-body:has(> .section-nav:first-child) {
+  --dt-sticky-top: 0px;
+  --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
+  padding-block-start: 0;
+}
+.section-nav {
+  position: sticky;
+  inset-block-start: var(--dt-sticky-top, 0px);
+  z-index: var(--z-sticky);
+  display: flex;
+  min-inline-size: 0;
+  margin-inline: calc(var(--pad-card) * -1);
+  margin-block-end: var(--space-3);
+  padding: var(--space-2) var(--pad-card);
+  border-block-end: 1px solid var(--line);
+  background: var(--raised);
+}
+@container page (min-width: 40rem) {
+  .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: var(--z-sticky);
+  }
+  .cell[data-panel-size='flow']:has(> .cell-head .segmented-host) > .cell-body {
+    --bar-h: calc(var(--control-height) + var(--space-2) * 2 + 1px);
+  }
+}
+.section-anchor {
+  scroll-margin-block-start: calc(var(--bar-h, 0px) + var(--space-3));
+}
 .dt.is-sticky th {
   position: sticky;
-  inset-block-start: 0;
+  inset-block-start: calc(var(--dt-sticky-top, 0px) + var(--bar-h, 0px));
   z-index: var(--z-float);
   background: var(--sunken);
 }
@@ -721,7 +800,7 @@
 @container dt (width > 52rem) {
   .dt.is-stack.is-sticky thead {
     position: sticky;
-    inset-block-start: 0;
+    inset-block-start: calc(var(--dt-sticky-top, 0px) + var(--bar-h, 0px));
     z-index: var(--z-float);
     background: var(--raised);
   }

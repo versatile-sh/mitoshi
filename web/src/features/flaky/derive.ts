@@ -1,3 +1,4 @@
+import { runIdLabel } from '../../lib/runName'
 import type { ShareDatum, SparkPoint, Tone } from '../../ui'
 import type { FlakyReport, FlakyTest, Observation } from './types'
 
@@ -17,7 +18,7 @@ export const historyPoints = (obs: readonly Observation[], max = 40): SparkPoint
       return {
         value: failed ? 2 : 1,
         tone: failed ? 'danger' : o.status === 'passed' ? 'ok' : 'neutral',
-        label: `run #${o.run_id}: ${o.status}${o.flip ? ' (flipped on its commit)' : ''}`,
+        label: `run ${runIdLabel(o.run_id)}: ${o.status}${o.flip ? ' (flipped on its commit)' : ''}`,
       }
     })
 
