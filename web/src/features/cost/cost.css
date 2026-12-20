@@ -62,16 +62,16 @@
   inline-size: 100%;
 }
 .cost-breakdown th:first-child {
-  inline-size: 34%;
+  inline-size: 30%;
 }
 .cost-breakdown th:nth-child(2) {
   inline-size: 10%;
 }
 .cost-breakdown th:nth-child(3) {
-  inline-size: 16%;
+  inline-size: 20%;
 }
 .cost-breakdown th:nth-child(4) {
-  inline-size: 20%;
+  inline-size: 22%;
 }
 .cost-breakdown .cost-name {
   min-inline-size: auto;
@@ -106,8 +106,5 @@
     overflow-wrap: anywhere;
     padding-inline: var(--space-1);
     font-size: var(--text-meta);
-  }
-  .cost-breakdown th:first-child {
-    inline-size: 30%;
   }
 }
