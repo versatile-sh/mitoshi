@@ -226,3 +226,15 @@ func (g *Guard) RepoActor(w http.ResponseWriter, r *http.Request, repo string, a
 	}
 	return actor, true
 }
+
+// UserToken returns the GitHub login and OAuth user token of the request's session, both empty without a signed-in person.
+func (g *Guard) UserToken(r *http.Request) (login, token string) {
+	if g.cfg.Auth == nil {
+		return "", ""
+	}
+	sess, ok := g.cfg.Sessions.LiveSession(r)
+	if !ok || sess.APIToken() != nil {
+		return "", ""
+	}
+	return sess.Login(), sess.Token()
+}

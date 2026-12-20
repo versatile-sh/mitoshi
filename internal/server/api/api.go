@@ -448,7 +448,7 @@ type githubActionsView struct {
 
 func (s *Handlers) githubActionsView(roles []string) githubActionsView {
 	if !s.opt.GitHubWrite {
-		return githubActionsView{Reason: "GitHub actions are switched off on this server"}
+		return githubActionsView{Reason: s.opt.GitHubReason}
 	}
 	if s.opt.Auth == nil || rbac.RolesAllow(roles, rbac.ActionActGitHub) {
 		return githubActionsView{Enabled: true, Allowed: true}

@@ -71,6 +71,7 @@ type Deps struct {
 	Platform      *platformrt.Runtime
 	Discover      *fleet.TeamDiscovery
 	HookClient    func(ctx context.Context) (*github.Client, error)
+	UserClient    func(token string) *github.Client
 
 	PlatformMetrics func(w io.Writer)
 }
@@ -104,6 +105,8 @@ type Options struct {
 	TokenDefaultTTL time.Duration
 	TokenMaxTTL     time.Duration
 	GitHubWrite     bool
+	GitHubApprove   bool
+	GitHubApp       bool
 }
 
 // Server is the HTTP surface of mitoshi.
@@ -207,7 +210,7 @@ func New(deps Deps, opt Options) *Server {
 		runs = opt.OIDC
 	}
 	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Metrics: s.metrics, Deliveries: deliveries, Health: s.health, Cache: s.cache, Log: s.log, Now: s.now})
-	s.ghActionsH = ghactions.New(ghactions.Config{G: s.guard, Enabled: opt.GitHubWrite, Client: deps.HookClient, Hub: deps.Hub, Cache: s.cache, Metrics: s.metrics})
+	s.ghActionsH = ghactions.New(ghactions.Config{G: s.guard, Enabled: opt.GitHubWrite, Approve: opt.GitHubApprove, Team: opt.Auth != nil, App: opt.GitHubApp, Client: deps.HookClient, User: deps.UserClient, Login: opt.LocalUser, Hub: deps.Hub, Cache: s.cache, Metrics: s.metrics, Now: s.now})
 	s.api = s.newAPI()
 	s.mcpLimiter, s.mcpStore = limiter, mcpStore
 	s.mcpH = s.newMCP()
@@ -437,6 +440,7 @@ func (s *Server) newAPI() *api.Handlers {
 		AI:            s.opt.AI,
 		Org:           s.opt.Org,
 		GitHubActions: s.ghActionsH.Enabled(),
+		GitHubReason:  s.ghActionsH.Reason(),
 		Prices:        s.settingsH.CostPrices,
 	}
 	if id := s.deps.Identity; id != nil {

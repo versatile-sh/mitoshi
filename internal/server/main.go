@@ -299,10 +299,11 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write}
+	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve}
 	if loopback {
 		opt.HostPort = port
-	} else {
+	}
+	if localNeedsAccessToken(loopback, opt.GitHubWrite) {
 		opt.AccessToken = httpx.RandomToken(24)
 	}
 	tokenPath, removeToken, err := sources.PublishToken(os.Getenv, os.Getuid(), opt.IngestToken)
@@ -387,8 +388,8 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	if fragment != "" {
 		say(stdout, landing)
 	}
-	if f.open && opt.AccessToken == "" {
-		if err := openBrowser(landing); err != nil {
+	if f.open && (opt.AccessToken == "" || loopback) {
+		if err := openBrowser(openURL(base, fragment, opt.AccessToken)); err != nil {
 			say(stderr, "mitoshi: could not open the browser:", err)
 		}
 	}
@@ -491,6 +492,15 @@ func serveHTTPWith(ctx context.Context, h http.Handler, ln net.Listener, certFil
 		_ = hs.Close()
 	}
 	return nil
+}
+
+func localNeedsAccessToken(loopback, writes bool) bool { return !loopback || writes }
+
+func openURL(base, fragment, access string) string {
+	if access == "" {
+		return base + "/" + fragment
+	}
+	return base + "/?access=" + access + fragment
 }
 
 func say(w io.Writer, a ...any) { _, _ = fmt.Fprintln(w, a...) }
