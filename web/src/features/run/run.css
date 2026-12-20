@@ -375,9 +375,12 @@
   color: var(--fg);
 }
 .insight-list {
+  display: grid;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+  grid-template-columns: minmax(0, 1fr);
 }
 .insight-more {
   display: flex;
@@ -445,7 +448,11 @@
 .insight {
   display: grid;
   gap: var(--space-2);
+  min-inline-size: 0;
   padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--raised);
   grid-template-columns: minmax(0, 1fr);
 }
 .insight-head {
