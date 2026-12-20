@@ -90,7 +90,7 @@ func parseFlags(args []string, getenv func(string) string, stderr io.Writer) (co
 	fs.BoolVar(&c.vtcRecords, "vtc-records", true, "with --stop, copy the vtc run records written during the job into the artifact folder")
 	fs.StringVar(&c.mark, "mark", "", "name of the workflow step that starts now; later samples carry it")
 	fs.StringVar(&c.progressFile, "progress-file", "", "file the test runner tees its output into")
-	fs.StringVar(&c.progressFormat, "progress-format", "auto", "gojson, vtc, junit or auto")
+	fs.StringVar(&c.progressFormat, "progress-format", "auto", "gojson, vtc, junit, trx, jest, tap, libtest or auto")
 	fs.StringVar(&c.progressPlan, "progress-plan", "", "vtc plan.json, for the total of a shard")
 	fs.IntVar(&c.progressTotal, "progress-total", 0, "expected number of tests, 0 when unknown")
 	fs.IntVar(&c.progressShard, "progress-shard", 0, "vtc shard index")
