@@ -3,6 +3,11 @@ import { allNavItems, navIdOf, navRoute, navSections, sectionOf } from './nav'
 import { isSectionOpen } from './sections'
 
 describe('nav', () => {
+  it('gives every entry an icon of its own, so the collapsed rail can be read by shape', () => {
+    const icons = allNavItems.map((i) => i.icon)
+    expect(new Set(icons).size).toBe(icons.length)
+  })
+
   it('maps the alerting routes to one entry', () => {
     expect(navIdOf({ name: 'rules' })).toBe('alerting')
     expect(navIdOf({ name: 'sinks' })).toBe('alerting')

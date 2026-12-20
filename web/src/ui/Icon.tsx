@@ -62,6 +62,7 @@ export type IconName =
   | 'chevron'
   | 'x-circle'
   | 'spark'
+  | 'dollar'
   | 'stop'
 
 const paths: Record<IconName, ReactNode> = {
@@ -207,6 +208,12 @@ const paths: Record<IconName, ReactNode> = {
     <path d="M6.5 9.5a2.5 2.5 0 003.5 0l2.5-2.5a2.5 2.5 0 00-3.5-3.5L8 4.5M9.5 6.5a2.5 2.5 0 00-3.5 0L3.5 9a2.5 2.5 0 003.5 3.5L8 11.5" />
   ),
   code: <path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3l-2 10" />,
+  dollar: (
+    <>
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M8 4.5v7M9.8 6.3C9.4 5.7 8.8 5.4 8 5.4c-.9 0-1.7.5-1.7 1.2s.7 1 1.7 1.2 1.7.5 1.7 1.3c0 .7-.8 1.2-1.7 1.2-.8 0-1.4-.3-1.8-.9" />
+    </>
+  ),
   bell: <path d="M4 11V7a4 4 0 118 0v4l1 1.5H3zM6.5 14h3" />,
   key: (
     <>
