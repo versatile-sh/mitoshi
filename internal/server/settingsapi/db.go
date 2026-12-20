@@ -114,7 +114,10 @@ func detectorsBody(cfg *config.Config, current []byte) ([]byte, error) {
 }
 
 func pollingBody(p config.Polling) ([]byte, error) {
-	doc := map[string]int{}
+	doc := map[string]any{}
+	if p.Sync != "" {
+		doc["sync"] = p.Sync
+	}
 	for k, v := range map[string]int{"fast_s": p.FastS, "slow_s": p.SlowS, "reconcile_s": p.ReconcileS, "idle_max_s": p.IdleMaxS, "hook_window_s": p.HookWindowS} {
 		if v > 0 {
 			doc[k] = v
