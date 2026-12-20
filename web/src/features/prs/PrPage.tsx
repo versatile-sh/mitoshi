@@ -4,6 +4,7 @@ import { useNow } from '../../lib/now'
 import { Cell, Chip, ErrorState, Icon, LinkButton, Page, RollupBar, Skeleton, Tip } from '../../ui'
 import { usePrQuery } from './api'
 import { rollupParts, rollupSummary, rollupText, statCells, workflowTree } from './derive'
+import { PrActions } from '../actions/PrActions'
 import { PrFailing, PrFindings } from './PrAside'
 import { PrStateBadge } from './PrBits'
 import { PrStats, PrStatsSkeleton } from './PrStats'
@@ -80,6 +81,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
         </LinkButton>
       }
     >
+      <PrActions pr={pr} />
       <PrStats cells={statCells(data)} />
       <div className="pr-board">
         <Cell
