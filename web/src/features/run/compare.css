@@ -11,6 +11,7 @@
 }
 .cmp-table {
   --dt-cols: minmax(9rem, 2fr) 6rem 6rem minmax(5rem, 1fr) 6rem 10rem;
+  --cmp-head-h: calc(2rem + 2px);
   font-size: var(--text-label);
 }
 .cmp-table tbody tr {
@@ -76,4 +77,19 @@
 .pane-compare > .cell {
   --panel-max: calc(var(--run-jobs-body) - 4.5rem);
   block-size: calc(var(--run-jobs-body) - 4.5rem + var(--run-cell-head));
+}
+.cmp-table tbody tr.is-open {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-float);
+  background: var(--raised);
+  box-shadow: 0 1px 0 var(--line);
+}
+@container dt (width > 52rem) {
+  .cmp-table tbody tr.is-open {
+    inset-block-start: var(--cmp-head-h);
+  }
+}
+.cmp-table .cmp-group:not(:last-child) tr:last-child {
+  border-block-end: 1px solid var(--line);
 }

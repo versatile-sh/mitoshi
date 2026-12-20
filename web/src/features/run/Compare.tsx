@@ -98,8 +98,8 @@ const Name = ({ row, labels }: { row: Row; labels: Labels }) => {
 const JobRows = ({ job, labels }: { job: JobDiff; labels: Labels }) => {
   const [open, setOpen] = useState(false)
   return (
-    <>
-      <tr>
+    <tbody className="cmp-group">
+      <tr className={open ? 'cmp-job is-open' : 'cmp-job'}>
         <Td className="col-main">
           {job.steps.length ? (
             <button
@@ -132,7 +132,7 @@ const JobRows = ({ job, labels }: { job: JobDiff; labels: Labels }) => {
             </tr>
           ))
         : null}
-    </>
+    </tbody>
   )
 }
 
@@ -197,11 +197,9 @@ export const Comparison = ({ a, b, now }: { a: RunView; b: RunView; now: number 
                 <Th num>Queue</Th>
               </tr>
             </thead>
-            <tbody>
-              {rows.map((job) => (
-                <JobRows key={job.key} job={job} labels={labels} />
-              ))}
-            </tbody>
+            {rows.map((job) => (
+              <JobRows key={job.key} job={job} labels={labels} />
+            ))}
           </Table>
         ) : (
           <Empty title="No jobs in either attempt" />
