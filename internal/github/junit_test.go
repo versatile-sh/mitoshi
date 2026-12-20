@@ -112,3 +112,42 @@ func TestRunTestsFilesEachSamplerArtifactUnderItsJob(t *testing.T) {
 		t.Fatalf("job 103 = %+v", c)
 	}
 }
+
+func TestRunTestsReadsNativeReportsFromArtifacts(t *testing.T) {
+	t.Parallel()
+	trx := `<TestRun xmlns="http://microsoft.com/schemas/VisualStudio/TeamTest/2010"><Results>` +
+		`<UnitTestResult testId="t1" testName="Adds" duration="00:00:01.5000000" outcome="Failed"/></Results>` +
+		`<TestDefinitions><UnitTest id="t1" name="Adds"><TestMethod className="Calc.Tests, Calc"/></UnitTest></TestDefinitions></TestRun>`
+	jest := `{"numTotalTests":1,"success":true,"testResults":[{"name":"/w/a.test.ts","status":"passed","assertionResults":[{"fullName":"a works","status":"passed","duration":5}]}]}`
+	tap := "TAP version 13\n1..1\nok 1 - tap works\n"
+	arts := map[string][]byte{
+		"1": zipOf(t, map[string]string{"TestResults/results.trx": trx}),
+		"2": zipOf(t, map[string]string{"report.json": jest}),
+		"3": zipOf(t, map[string]string{"out.tap": tap}),
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/runs/7/artifacts") {
+			_, _ = w.Write([]byte(`{"artifacts":[{"id":1,"name":"trx-results","size_in_bytes":10},{"id":2,"name":"jest-results","size_in_bytes":10},{"id":3,"name":"tap-results","size_in_bytes":10}]}`))
+			return
+		}
+		parts := strings.Split(r.URL.Path, "/")
+		if z, ok := arts[parts[len(parts)-2]]; ok {
+			_, _ = w.Write(z)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	d := NewDiagSource(nopSource{}, NewClient("tok", srv.URL), nil)
+	got, err := d.RunTests(context.Background(), "o/r", 7, []string{"*-results"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	names := map[string]model.TestCase{}
+	for _, c := range got.Cases {
+		names[c.Name] = c
+	}
+	if got.Artifacts != 3 || len(got.Cases) != 3 || names["Adds"].Suite != "Calc.Tests" || !names["Adds"].Failing() || names["a works"].DurationS != 0.005 || names["tap works"].Status != model.TestPassed {
+		t.Fatalf("got = %+v", got)
+	}
+}
