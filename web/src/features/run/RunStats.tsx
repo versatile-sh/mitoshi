@@ -1,13 +1,13 @@
 import { useTrendsQuery } from '../../api/api'
 import { bytes, duration, pct, plural, signedPct, usd } from '../../lib/format'
 import type { RunView } from '../../model/types'
-import { Icon, Row, Stat, StatGrid, type StatTone } from '../../ui'
+import { Row, Stat, StatGrid, type StatTone } from '../../ui'
+import { LockedResources } from './LockedResources'
 import { didRun, jobs, longestQueue, resources, wallOf } from './derive'
 
 /** Sampler installation guide for resource telemetry. */
 export const SAMPLER_DOCS = 'https://github.com/versatile-sh/mitoshi/blob/main/action/README.md'
 
-const NEEDS_SAMPLER = 'needs the sampler step'
 const HISTORY_RUNS = 20
 
 const level = (v: number, ok: number, warn: number): StatTone =>
@@ -105,7 +105,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
           />
         </StatGrid>
       </Row>
-      <Row title="Runner resources" hint={res ? undefined : NEEDS_SAMPLER}>
+      <Row title="Runner resources">
         {res ? (
           <StatGrid>
             <Stat
@@ -150,15 +150,7 @@ export const RunStats = ({ view, drift }: { view: RunView; drift: number }) => {
             />
           </StatGrid>
         ) : (
-          <p className="note run-stat-hint">
-            <Icon name="cpu" size={14} />
-            <span>
-              CPU, memory, disk and pressure appear when a job runs the sampler step.{' '}
-              <a href={SAMPLER_DOCS} target="_blank" rel="noreferrer noopener">
-                How to add it
-              </a>
-            </span>
-          </p>
+          <LockedResources repo={run.repo} />
         )}
       </Row>
     </>
