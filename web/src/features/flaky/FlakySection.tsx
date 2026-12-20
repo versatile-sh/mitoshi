@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { useConfig } from '../../app/config'
 import { timeQuery, useTimeRange } from '../../app/range'
 import { href, runHref } from '../../app/route'
@@ -18,6 +18,8 @@ import {
   RouteLink,
   Skeleton,
   Sparkline,
+  Tip,
+  Picker,
   Table,
   Td,
   TextField,
@@ -27,7 +29,7 @@ import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 import { FlakyShares } from './FlakyShares'
 import { useFlakyHistoryQuery, useFlaky, useQuarantineMutation, useUnquarantineMutation } from './api'
-import { flipPct, flipTone, historyPoints, testKey } from './derive'
+import { flipPct, flipTone, historyPoints, impactOf, testKey } from './derive'
 import type { PanelSizing } from '../../ui'
 import type { FlakyCoverage, FlakyTest } from './types'
 import '../bounded.css'
@@ -53,12 +55,44 @@ const NoReports = ({ globs }: { globs: string[] }) => (
   />
 )
 
-const useCanQuarantine = (): boolean => {
+type Quarantining = { allowed: true } | { allowed: false; reason: string }
+
+const useQuarantining = (): Quarantining => {
   const config = useConfig()
-  return config.mode === 'local' || (config.mode === 'server' && (config.roles ?? []).includes('admin'))
+  if (config.mode === 'local' || (config.mode === 'server' && (config.roles ?? []).includes('admin')))
+    return { allowed: true }
+  return {
+    allowed: false,
+    reason:
+      config.mode === 'server'
+        ? 'Only an admin of this workspace can quarantine or lift a test.'
+        : 'Quarantine is not available in the demo.',
+  }
 }
 
-const History = ({ test, onClose }: { test: FlakyTest; onClose: () => void }) => {
+type HistoryProps = {
+  test: FlakyTest
+  quarantine: Quarantining
+  lifting: boolean
+  onClose: () => void
+  onQuarantine: (t: FlakyTest) => void
+  onLift: (t: FlakyTest) => void
+}
+
+const QuarantineAction = ({ test, quarantine, lifting, onQuarantine, onLift }: Omit<HistoryProps, 'onClose'>) => {
+  const button = test.quarantined ? (
+    <Button variant="secondary" disabled={!quarantine.allowed || lifting} onClick={() => onLift(test)}>
+      Lift quarantine
+    </Button>
+  ) : (
+    <Button variant="secondary" disabled={!quarantine.allowed} onClick={() => onQuarantine(test)}>
+      Quarantine
+    </Button>
+  )
+  return quarantine.allowed ? button : <Tip tip={quarantine.reason}>{button}</Tip>
+}
+
+const History = ({ test, onClose, ...actions }: HistoryProps) => {
   const time = useTimeRange()
   const now = useNow(RELATIVE_TICK_MS)
   const { data, isLoading, isError, error, refetch } = useFlakyHistoryQuery({
@@ -67,66 +101,88 @@ const History = ({ test, onClose }: { test: FlakyTest; onClose: () => void }) =>
     name: test.name,
     ...timeQuery(time),
   })
+  const impact = data ? impactOf(data.observations) : null
   return (
-    <Drawer open onClose={onClose} label={`History of ${test.name}`}>
+    <Drawer open onClose={onClose} label={`History of ${test.name}`} side="end" className="fk-drawer">
       <div className="fk-history">
-        <h2 className="fk-history-title">{test.name}</h2>
-        <p className="muted mono">
-          {test.repo} · {test.suite}
-        </p>
-        {isLoading ? <Skeleton lines={6} /> : null}
-        {isError && data === undefined ? <ErrorState error={error} onRetry={() => void refetch()} /> : null}
-        {data ? (
-          data.observations.length === 0 ? (
-            <Empty title="No observation in this range" />
-          ) : (
-            <>
-              <Sparkline
-                points={historyPoints(data.observations)}
-                label={`Outcomes of ${test.name}, oldest first`}
-              />
-              <Table className="fk-obs" label={`Observations of ${test.name}`}>
-                <thead>
-                  <tr>
-                    <Th>Run</Th>
-                    <Th>Commit</Th>
-                    <Th>Outcome</Th>
-                    <Th num>When</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.observations.map((o) => (
-                    <tr key={`${o.run_id}-${o.attempt}`}>
-                      <Td>
-                        <RouteLink
-                          className="row-link"
-                          to={runHref({ repo: test.repo, id: o.run_id, attempt: o.attempt })}
-                        >
-                          #{o.run_id}
-                        </RouteLink>
-                        <span className="muted"> {o.workflow}</span>
-                      </Td>
-                      <Td className="mono">{shortSha(o.sha) || '–'}</Td>
-                      <Td>
-                        <Badge
-                          tone={o.status === 'passed' ? 'ok' : o.status === 'skipped' ? 'neutral' : 'danger'}
-                        >
-                          {o.status}
-                        </Badge>
-                        {o.flip ? (
-                          <Badge tone="warn" title="This commit both failed and passed this test">
-                            flipped
-                          </Badge>
-                        ) : null}
-                      </Td>
-                      <Td className="mono col-num">{o.at ? relative(o.at, now) : '–'}</Td>
+        <div className="fk-history-head">
+          <div className="fk-history-id">
+            <h2 className="fk-history-title">{test.name}</h2>
+            <p className="muted mono">
+              {test.repo} · {test.suite}
+            </p>
+          </div>
+          <Button variant="ghost" icon="x" aria-label="Close history" onClick={onClose} />
+        </div>
+        <div className="fk-impact">
+          <p>
+            {impact
+              ? `Failed in ${impact.failed} of ${plural(impact.total, 'run')} in this range.`
+              : 'Counting the runs.'}{' '}
+            {test.shas > 0
+              ? `It failed and passed on ${test.flips} of ${plural(test.shas, 'commit')}.`
+              : ''}
+          </p>
+          <QuarantineAction test={test} {...actions} />
+        </div>
+        {test.quarantine?.reason ? <p className="muted">Quarantined: {test.quarantine.reason}</p> : null}
+        <div className="fk-history-body">
+          {isLoading ? <Skeleton lines={6} /> : null}
+          {isError && data === undefined ? <ErrorState error={error} onRetry={() => void refetch()} /> : null}
+          {data ? (
+            data.observations.length === 0 ? (
+              <Empty title="No observation in this range" />
+            ) : (
+              <>
+                <Sparkline
+                  points={historyPoints(data.observations)}
+                  label={`Outcomes of ${test.name}, oldest first`}
+                />
+                <Table className="fk-obs" label={`Observations of ${test.name}`}>
+                  <thead>
+                    <tr>
+                      <Th>Run</Th>
+                      <Th>Commit</Th>
+                      <Th>Outcome</Th>
+                      <Th num>When</Th>
                     </tr>
-                  ))}
-                </tbody>
-              </Table>
-            </>
-          )
-        ) : null}
+                  </thead>
+                  <tbody>
+                    {data.observations.map((o) => (
+                      <tr key={`${o.run_id}-${o.attempt}`}>
+                        <Td>
+                          <RouteLink
+                            className="row-link"
+                            to={runHref({ repo: test.repo, id: o.run_id, attempt: o.attempt })}
+                          >
+                            #{o.run_id}
+                          </RouteLink>
+                          <span className="muted"> {o.workflow}</span>
+                        </Td>
+                        <Td className="mono">{shortSha(o.sha) || '–'}</Td>
+                        <Td>
+                          <Badge
+                            tone={
+                              o.status === 'passed' ? 'ok' : o.status === 'skipped' ? 'neutral' : 'danger'
+                            }
+                          >
+                            {o.status}
+                          </Badge>
+                          {o.flip ? (
+                            <Badge tone="warn" title="This commit both failed and passed this test">
+                              flipped
+                            </Badge>
+                          ) : null}
+                        </Td>
+                        <Td className="mono col-num">{o.at ? relative(o.at, now) : '–'}</Td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </>
+            )
+          ) : null}
+        </div>
       </div>
     </Drawer>
   )
@@ -182,24 +238,17 @@ type RowProps = {
   test: FlakyTest
   showRepo: boolean
   now: number
-  canQuarantine: boolean
   onHistory: (t: FlakyTest) => void
-  onQuarantine: (t: FlakyTest) => void
-  onLift: (t: FlakyTest) => void
-  lifting: boolean
 }
 
-const Row = ({
-  test: t,
-  showRepo,
-  now,
-  canQuarantine,
-  onHistory,
-  onQuarantine,
-  onLift,
-  lifting,
-}: RowProps) => (
-  <tr>
+const opensHistory = (target: EventTarget): boolean =>
+  !(target instanceof Element && target.closest('a, button'))
+
+const Row = ({ test: t, showRepo, now, onHistory }: RowProps) => (
+  <tr
+    className={t.runs > 0 ? 'fk-row is-clickable' : 'fk-row'}
+    {...(t.runs > 0 ? { onClick: (e: MouseEvent) => opensHistory(e.target) && onHistory(t) } : {})}
+  >
     <Td label="Test">
       <ClipText
         className="fk-name"
@@ -239,23 +288,9 @@ const Row = ({
     </Td>
     <Td label="Actions" className="fk-actions">
       {t.runs > 0 ? (
-        <Button
-          variant="ghost"
-          icon="list"
-          aria-label={`History of ${t.name}`}
-          onClick={() => onHistory(t)}
-        />
-      ) : null}
-      {canQuarantine ? (
-        t.quarantined ? (
-          <Button variant="ghost" disabled={lifting} onClick={() => onLift(t)}>
-            Lift
-          </Button>
-        ) : (
-          <Button variant="ghost" onClick={() => onQuarantine(t)}>
-            Quarantine
-          </Button>
-        )
+        <Button variant="ghost" icon="list" onClick={() => onHistory(t)}>
+          History
+        </Button>
       ) : null}
     </Td>
   </tr>
@@ -321,7 +356,7 @@ const Ranking = ({
 export function FlakySection({ repo = '' }: { repo?: string }) {
   const { data, isLoading, isError, error, refetch } = useFlaky(repo)
   const now = useNow(RELATIVE_TICK_MS)
-  const canQuarantine = useCanQuarantine()
+  const quarantine = useQuarantining()
   const [history, setHistory] = useState<FlakyTest | null>(null)
   const [quarantining, setQuarantining] = useState<FlakyTest | null>(null)
   const [lift, { isLoading: lifting, isError: liftFailed, error: liftError }] = useUnquarantineMutation()
@@ -376,11 +411,7 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
     )
   const common = {
     now,
-    canQuarantine,
     onHistory: setHistory,
-    onQuarantine: setQuarantining,
-    onLift: (t: FlakyTest) => void lift({ repo: t.repo, suite: t.suite, name: t.name }),
-    lifting,
     showRepo: repo === '',
   }
   return (
@@ -411,7 +442,22 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
         />
       ) : null}
       {liftFailed ? <ErrorState error={liftError} /> : null}
-      {history ? <History test={history} onClose={() => setHistory(null)} /> : null}
+      {history ? (
+        <History
+          test={history}
+          quarantine={quarantine}
+          lifting={lifting}
+          onClose={() => setHistory(null)}
+          onQuarantine={(t) => {
+            setHistory(null)
+            setQuarantining(t)
+          }}
+          onLift={(t) => {
+            setHistory(null)
+            void lift({ repo: t.repo, suite: t.suite, name: t.name })
+          }}
+        />
+      ) : null}
       {quarantining ? <QuarantineDialog test={quarantining} onClose={() => setQuarantining(null)} /> : null}
     </div>
   )
