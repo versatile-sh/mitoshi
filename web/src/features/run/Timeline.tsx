@@ -430,6 +430,8 @@ export const Timeline = ({ view, drift, selected, onSelect, withQueue, onQueue }
       id="timeline"
       title="Timeline"
       span="full"
+      size="flow"
+      reason="The timeline scrolls inside its own frame, which reaches the bottom of the screen; a second scroller on the card would nest."
       body="list"
       actions={<Switch label="Include queue" checked={withQueue} onChange={onQueue} />}
       meta={`${plural(count, 'job')} · ${duration(chart.span)} ${withQueue ? 'from the first queued job' : 'from the first start'}`}

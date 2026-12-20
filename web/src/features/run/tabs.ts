@@ -36,7 +36,7 @@ const build = (r: RunId, p: Parts): RunRoute => ({
   attempt: r.attempt,
   ...(p.tab && (p.tab !== 'summary' || p.job !== undefined) ? { tab: p.tab } : {}),
   ...(p.job === undefined ? {} : { job: p.job }),
-  ...(p.pane === 'logs' ? { pane: 'logs' as const } : {}),
+  ...(p.pane && p.pane !== 'steps' ? { pane: p.pane } : {}),
 })
 
 const groupsOf = (r: RunRoute): Pick<RunRoute, 'open' | 'shut'> => ({
@@ -58,7 +58,7 @@ export const withGraphJob = (r: RunRoute, job: number | undefined): RunRoute => 
   ...groupsOf(r),
 })
 
-/** Flips the Steps or Logs pane of the selected job; the job becomes explicit in the URL. */
+/** Flips the Steps, Logs or Tests pane of the selected job; the job becomes explicit in the URL. */
 export const withPane = (r: RunRoute, job: number, pane: JobPane): RunRoute =>
   build(r, { tab: 'jobs', job, pane })
 

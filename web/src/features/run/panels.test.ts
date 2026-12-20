@@ -20,6 +20,12 @@ describe('run panel css', () => {
     expect(run).toMatch(/--run-steps-max: max\(calc\(var\(--control-height\) \* 11\), /)
   })
 
+  it('puts the job list and the open job side by side, freeing them from the full-row span of their cells', () => {
+    const rule = /@container run \(min-width: (\d+)rem\) \{\s*\.pane-jobs:has\(> :nth-child\(2\)\) \{[^}]*grid-template-columns:[^}]*\}\s*\.pane-jobs:has\(> :nth-child\(2\)\) > \* \{[^}]*grid-column: auto;/.exec(run)
+    expect(rule).not.toBeNull()
+    expect(Number(rule?.[1])).toBeLessThanOrEqual(64)
+  })
+
   it('draws the footprint chart at a fixed height, never a ratio of its width', () => {
     expect(footprint).toContain('const H = 200')
   })
