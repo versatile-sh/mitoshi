@@ -1,11 +1,13 @@
 import '../landing.css';
 import '../screens.css';
 import '../gallery.css';
+import '../tour.css';
 import { SiteHeader } from '@/components/site-header';
 import { SiteFooter } from '@/components/site-footer';
 import { PageShell } from '@/components/page-shell';
 import { Hero } from '@/components/hero';
 import { Gallery } from '@/components/gallery';
+import { Tour } from '@/components/tour';
 import { How } from '@/components/how';
 import { Enterprise } from '@/components/enterprise';
 import { Stack } from '@/components/stack';
@@ -34,6 +36,7 @@ export default function Home() {
       <main id="main">
         <Hero />
         <Stack />
+        <Tour />
         <Gallery />
         <How />
         <Agent />
