@@ -13,6 +13,7 @@ Captured on 2026-12-20 from `versatile-sh/mitoshi` with `gh webhook forward`, un
 - `workflow_job.completed.json`
 - `check_run.created.json`
 - `check_run.completed.json`
+- `pull_request.opened.json`
 
 ## octokit examples
 
@@ -21,7 +22,6 @@ Copied unchanged from the official examples of [octokit/webhooks](https://github
 | File | Source |
 | --- | --- |
 | `workflow_run.completed.json` | `workflow_run/completed.payload.json` |
-| `pull_request.opened.json` | `pull_request/opened.payload.json` |
 | `pull_request.synchronize.json` | `pull_request/synchronize.payload.json` |
 
 MIT, Copyright (c) 2019 Octokit contributors: https://github.com/octokit/webhooks/blob/main/LICENSE.md
