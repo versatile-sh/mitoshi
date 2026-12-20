@@ -173,7 +173,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /metrics` | ingest bearer token, or an admin session | `admin_settings` | none | denials |
 | `GET /api/config` | optional session | none | repositories listed are the ones the person may read | no |
 | `GET /api/auth/providers` | none | none | none | no |
-| `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/pr`, `/api/pr/files`, `/api/pr/context`, `/api/run/workflow`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
+| `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/pr`, `/api/pr/files`, `/api/pr/context`, `/api/run/workflow`, `/api/run/artifacts`, `/api/run/annotations`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
 | `GET /api/run` | session, linked | `read_runs`; the analysis block also needs `read_analysis` | one repository | decisions |
 | `GET /api/run/attempts` | session, linked | `read_runs` | one repository | decisions |
 | `GET /api/run/samples` | session, linked | `read_samples` | one repository; the job must belong to the run | decisions |

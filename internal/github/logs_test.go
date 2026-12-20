@@ -230,3 +230,21 @@ func TestCheckSuites(t *testing.T) {
 		t.Fatal("sha must be validated")
 	}
 }
+
+func TestRunArtifactsListsMetadataOnly(t *testing.T) {
+	t.Parallel()
+	d, _ := newDiag(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/o/r/actions/runs/7/artifacts" || r.URL.Query().Get("per_page") != "100" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`{"total_count":150,"artifacts":[{"id":1,"name":"dist","size_in_bytes":2048,"expired":false,"created_at":"2026-12-01T10:00:00Z","expires_at":"2027-03-01T10:00:00Z","archive_download_url":"https://x/zip"},{"id":2,"name":"old","size_in_bytes":9,"expired":true}]}`))
+	}))
+	got, more, err := d.RunArtifacts(context.Background(), "o/r", 7)
+	if err != nil || len(got) != 2 || !more {
+		t.Fatalf("artifacts = %+v more=%v err=%v", got, more, err)
+	}
+	if got[0].Name != "dist" || got[0].SizeBytes != 2048 || got[0].ExpiresAt == nil || got[0].Expired || !got[1].Expired || got[1].CreatedAt != nil {
+		t.Errorf("mapped = %+v", got)
+	}
+}

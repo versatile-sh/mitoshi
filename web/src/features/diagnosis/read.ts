@@ -86,6 +86,7 @@ const readAnnotation = (r: Json): Annotation | null => {
     ...(num(r['end_line']) > 0 ? { end_line: num(r['end_line']) } : {}),
     ...(str(r['title']) ? { title: str(r['title']) } : {}),
     message: str(r['message']),
+    ...(str(r['url']) ? { url: str(r['url']) } : {}),
   }
 }
 

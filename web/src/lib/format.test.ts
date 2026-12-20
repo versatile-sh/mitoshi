@@ -11,6 +11,7 @@ import {
   relative,
   relativeShort,
   signedDuration,
+  until,
 } from './format'
 
 describe('duration', () => {
@@ -104,5 +105,20 @@ describe('relativeShort', () => {
   it('treats a future or unreadable instant as now', () => {
     expect(relativeShort(at(-30), now)).toBe('now')
     expect(relativeShort('not a date', now)).toBe('now')
+  })
+})
+
+describe('until', () => {
+  const now = Date.parse('2026-12-20T12:00:00Z')
+
+  it('says expired once the instant has passed', () => {
+    expect(until('2026-12-20T11:59:00Z', now)).toBe('expired')
+    expect(until('2026-12-20T12:00:00Z', now)).toBe('expired')
+  })
+
+  it('counts minutes, hours and days ahead', () => {
+    expect(until('2026-12-20T12:30:00Z', now)).toBe('in 30 min')
+    expect(until('2026-12-20T15:00:00Z', now)).toBe('in 3 h')
+    expect(until('2026-12-23T12:00:00Z', now)).toBe('in 3 d')
   })
 })

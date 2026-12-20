@@ -170,6 +170,14 @@ func (c diagHistoryCache) Annotations(ctx context.Context, repo string, jobID in
 	return c.d.Annotations(ctx, repo, jobID)
 }
 
+func (c diagHistoryCache) RunArtifacts(ctx context.Context, repo string, runID int64) ([]model.Artifact, bool, error) {
+	as, ok := c.d.(model.ArtifactSource)
+	if !ok {
+		return nil, false, errors.ErrUnsupported
+	}
+	return as.RunArtifacts(ctx, repo, runID)
+}
+
 func cacheHistory(src model.Source, p *Poller) model.Source {
 	h := &historyCache{Source: src, p: p, order: list.New(), items: make(map[string]*list.Element)}
 	if d, ok := src.(diagSource); ok {

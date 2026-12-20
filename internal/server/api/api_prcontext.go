@@ -77,17 +77,27 @@ func (s *Handlers) PRContext(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-func workflowURL(run model.Run) string {
+func runHost(run model.Run) string {
 	u, err := url.Parse(run.URL)
-	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") || run.WorkflowPath == "" || run.SHA == "" {
+	if err != nil || u.Host == "" || (u.Scheme != "https" && u.Scheme != "http") {
 		return ""
 	}
-	parts := strings.Split(run.WorkflowPath, "/")
+	return u.Scheme + "://" + u.Host
+}
+
+func blobURL(run model.Run, path string) string {
+	host := runHost(run)
+	if host == "" || path == "" || run.SHA == "" {
+		return ""
+	}
+	parts := strings.Split(path, "/")
 	for i := range parts {
 		parts[i] = url.PathEscape(parts[i])
 	}
-	return u.Scheme + "://" + u.Host + "/" + run.Repo + "/blob/" + run.SHA + "/" + strings.Join(parts, "/")
+	return host + "/" + run.Repo + "/blob/" + run.SHA + "/" + strings.Join(parts, "/")
 }
+
+func workflowURL(run model.Run) string { return blobURL(run, run.WorkflowPath) }
 
 // RunWorkflow serves the workflow file of a run at the commit it ran on.
 func (s *Handlers) RunWorkflow(w http.ResponseWriter, r *http.Request) {
