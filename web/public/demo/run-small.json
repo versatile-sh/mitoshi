@@ -4,6 +4,7 @@
     "repo": "versatile-sh/mitoshi",
     "id": 50418800123,
     "attempt": 1,
+    "number": 1023,
     "workflow": "ci",
     "workflow_path": ".github/workflows/ci.yml",
     "event": "pull_request",
