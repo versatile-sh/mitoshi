@@ -299,7 +299,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 		return 1
 	}
 	_, port, _ := net.SplitHostPort(ln.Addr().String())
-	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv)}
+	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: httpx.RandomToken(24), LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write}
 	if loopback {
 		opt.HostPort = port
 	} else {

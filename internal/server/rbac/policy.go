@@ -37,6 +37,16 @@ var RoleActions = map[string][]Action{
 	"auditor":    {ActionAdminAudit},
 }
 
+// RolesAllow reports whether any of the built-in roles grants a.
+func RolesAllow(roles []string, a Action) bool {
+	for _, r := range roles {
+		if slices.Contains(RoleActions[r], a) {
+			return true
+		}
+	}
+	return false
+}
+
 // ValidAction reports whether a is a known action.
 func ValidAction(a Action) bool {
 	switch a {

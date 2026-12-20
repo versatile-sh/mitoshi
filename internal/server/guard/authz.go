@@ -180,3 +180,49 @@ func (g *Guard) SessionActor(w http.ResponseWriter, r *http.Request, action rbac
 	}
 	return "", false
 }
+
+// RequestActor names the identity behind a request for the audit trail: "local" without auth, the session actor, or "anonymous".
+func (g *Guard) RequestActor(r *http.Request) string {
+	if g.cfg.Auth == nil {
+		return "local"
+	}
+	if sess, ok := g.cfg.Sessions.LiveSession(r); ok {
+		return auth.ActorOf(g.UserOf(sess))
+	}
+	return "anonymous"
+}
+
+// RepoGate decides action on one repository without writing a response: the actor on success, else an HTTP status and message.
+// With auth on it needs a loaded policy, so no role-less deployment can act; audit controls whether the decision is recorded.
+func (g *Guard) RepoGate(r *http.Request, repo string, action rbac.Action, audit bool) (actor string, status int, msg string) {
+	if !httpx.ValidRepo(repo) {
+		return "", http.StatusBadRequest, "repo must be owner/name"
+	}
+	if g.cfg.Auth == nil {
+		if !g.cfg.Repos.Allows(repo) {
+			return "", http.StatusNotFound, "not found"
+		}
+		return "local", 0, ""
+	}
+	az := g.cfg.Authz
+	if az == nil {
+		az = g.cfg.Auth
+	}
+	if _, ok := az.(ActionAuthorizer); !ok || g.cfg.Policy == nil {
+		return "", http.StatusNotFound, "not found"
+	}
+	if code, msg := g.CheckWith(r, repo, audit, rbac.ActionReadRuns, action); code != 0 {
+		return "", code, msg
+	}
+	return g.RequestActor(r), 0, ""
+}
+
+// RepoActor is RepoGate that records the decision and writes the problem response on denial.
+func (g *Guard) RepoActor(w http.ResponseWriter, r *http.Request, repo string, action rbac.Action) (string, bool) {
+	actor, status, msg := g.RepoGate(r, repo, action, true)
+	if status != 0 {
+		httpx.WriteProblem(w, r, status, msg)
+		return "", false
+	}
+	return actor, true
+}

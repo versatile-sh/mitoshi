@@ -181,7 +181,8 @@ func (a ActionAdmin) Merge(ctx context.Context, repo string, number int, req Mer
 	if req.Message != "" {
 		body["commit_message"] = req.Message
 	}
-	return res, a.C.Send(ctx, http.MethodPut, p, body, &res)
+	err = a.C.Send(ctx, http.MethodPut, p, body, &res)
+	return res, err
 }
 
 // MergeMethods reads which merge methods the repository allows.

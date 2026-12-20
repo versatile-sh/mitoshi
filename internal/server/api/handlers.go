@@ -68,6 +68,7 @@ type opt struct {
 	IngestToken string
 	AI          core.AIOptions
 	Org         string
+	GitHubWrite bool
 }
 
 // Config carries the collaborators of Handlers; Hub is required.
@@ -108,6 +109,7 @@ type Config struct {
 	IngestToken   string
 	AI            core.AIOptions
 	Org           string
+	GitHubActions bool
 }
 
 // Handlers are the dashboard endpoints: reads, and the audited quarantine of flaky tests.
@@ -147,7 +149,7 @@ func New(cfg Config) *Handlers {
 		},
 		opt: opt{
 			Mode: cfg.Mode, Repos: cfg.OptRepos, Actions: cfg.Actions, Auth: cfg.Auth, Retention: cfg.Retention,
-			LocalUser: cfg.LocalUser, LocalRuns: cfg.LocalRuns, OIDCEnabled: cfg.OIDCEnabled, IngestToken: cfg.IngestToken, AI: cfg.AI, Org: cfg.Org,
+			LocalUser: cfg.LocalUser, LocalRuns: cfg.LocalRuns, OIDCEnabled: cfg.OIDCEnabled, IngestToken: cfg.IngestToken, AI: cfg.AI, Org: cfg.Org, GitHubWrite: cfg.GitHubActions,
 		},
 		repos:     cfg.Repos,
 		cache:     cfg.Cache,
