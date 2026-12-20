@@ -129,7 +129,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     switch (tab) {
       case 'compare':
         return (
-          <div className="pane">
+          <div className="pane pane-compare">
             {baseline ? (
               <Compare view={view} baseline={baseline} />
             ) : history.isLoading ? (

@@ -73,3 +73,7 @@
     display: none;
   }
 }
+.pane-compare > .cell {
+  --panel-max: calc(var(--run-jobs-body) - 4.5rem);
+  block-size: calc(var(--run-jobs-body) - 4.5rem + var(--run-cell-head));
+}
