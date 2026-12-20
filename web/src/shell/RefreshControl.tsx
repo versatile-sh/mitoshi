@@ -10,21 +10,28 @@ import {
   useRefreshNow,
 } from '../app/refresh'
 import { Button, Picker, Tooltip } from '../ui'
+import { useSyncAge } from './syncAge'
 
 export const RefreshControl = () => {
-  const { mode } = useConfig()
-  const interval = useRefresh(defaultRefresh(mode))
+  const config = useConfig()
+  const interval = useRefresh(defaultRefresh(config))
+  const age = useSyncAge()
   const refreshNow = useRefreshNow()
   const busy = useRefreshBusy()
   return (
     <div className="refresh">
-      <Tooltip title="Refresh now" placement="below">
+      {age ? (
+        <span className="refresh-age muted" title="This server reads GitHub only when you refresh.">
+          {age.text}
+        </span>
+      ) : null}
+      <Tooltip title={age ? 'Refresh from GitHub' : 'Refresh now'} placement="below">
         {(bind) => (
           <Button
             {...bind}
             variant="ghost"
             icon="refresh"
-            aria-label="Refresh now"
+            aria-label={age ? 'Refresh from GitHub' : 'Refresh now'}
             className={busy ? 'is-spinning' : ''}
             aria-busy={busy}
             aria-disabled={busy}

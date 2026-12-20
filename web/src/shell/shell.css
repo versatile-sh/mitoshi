@@ -603,6 +603,15 @@ a.crumb:hover {
   align-items: center;
   gap: var(--space-1);
 }
+.refresh-age {
+  font-size: var(--text-meta);
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .refresh-age {
+    display: none;
+  }
+}
 .range-panel {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

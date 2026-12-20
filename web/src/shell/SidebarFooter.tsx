@@ -8,6 +8,7 @@ import { useOverview } from '../features/overview/api'
 import { useNow } from '../lib/now'
 import { Avatar, Button, Collapse, Icon, Kbd, LinkButton, Menu, MenuItem, Popover } from '../ui'
 import { OrgSwitcher } from './OrgSwitcher'
+import { useSyncAge } from './syncAge'
 import { sessionOf } from './session'
 
 const showDocs = () => openHelp({ view: 'guide', side: 'start' })
@@ -125,6 +126,7 @@ export const SidebarFooter = ({ expanded }: FooterProps) => {
   const theme = useAppSelector((s) => s.ui.theme)
   const route = useRoute()
   const { fulfilledTimeStamp } = useOverview()
+  const syncAge = useSyncAge()
   const signOut = useSignOut()
   const session = sessionOf(config)
   const demo = session.mode === 'demo'
@@ -151,7 +153,7 @@ export const SidebarFooter = ({ expanded }: FooterProps) => {
                 <span className="side-dot" aria-hidden>
                   ·
                 </span>
-                <Updated at={fulfilledTimeStamp} />
+                <Updated at={syncAge ? syncAge.at : fulfilledTimeStamp} />
               </>
             )}
           </span>
