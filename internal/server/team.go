@@ -255,6 +255,14 @@ func (r *rotating) Annotations(ctx context.Context, repo string, jobID int64) ([
 	return src.Annotations(ctx, repo, jobID)
 }
 
+func (r *rotating) RunArtifacts(ctx context.Context, repo string, runID int64) ([]model.Artifact, bool, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	return src.RunArtifacts(ctx, repo, runID)
+}
+
 func (r *rotating) CheckSuites(ctx context.Context, repo, sha string) ([]model.CheckSuite, error) {
 	src, _, err := r.get(ctx)
 	if err != nil {

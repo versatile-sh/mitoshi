@@ -31,6 +31,9 @@ const demoPath = ({ path, params }: Route): string => {
       return `demo/logs/${params?.job ?? 0}.txt`
     case 'pr':
       return `demo/pr/${params?.number ?? 0}.json`
+    case 'pr/files':
+    case 'pr/context':
+      return `demo/${path}-${params?.number ?? 0}.json`
     case 'trends':
       return `demo/trends${demoVariant()}.json`
     default:

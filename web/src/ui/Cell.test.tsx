@@ -107,10 +107,11 @@ describe('panel sizes in the stylesheets', () => {
     expect(kit.match(/max-block-size: none/g)).toHaveLength(2)
   })
 
-  it('stretches a fill panel to the screen, hugs a short list and caps the body at the screen', () => {
+  it('stretches a fill panel to the bottom of the screen even when it is empty, and caps the body at the screen', () => {
     const cell = ruleOf(".cell[data-panel-size='fill']")
     expect(cell).toContain('flex: 1 1 0')
-    expect(cell).toContain('max-block-size: max-content')
+    expect(cell).toContain('min-block-size: var(--panel-list)')
+    expect(cell).not.toContain('max-block-size')
     expect(ruleOf(".cell[data-panel-size='fill'] > .cell-body")).toContain('max-block-size: calc(100dvh')
   })
 

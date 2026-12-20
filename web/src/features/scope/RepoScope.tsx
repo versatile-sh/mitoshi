@@ -9,6 +9,9 @@ import './fit.css'
 import './scope.css'
 
 const RunsTab = lazy(() => import('../runs/RunsTab').then((m) => ({ default: m.RunsTab })))
+const WorkflowsTab = lazy(() =>
+  import('../workflows/WorkflowsTab').then((m) => ({ default: m.WorkflowsTab })),
+)
 const PrsTab = lazy(() => import('../prs/PrsTab').then((m) => ({ default: m.PrsTab })))
 const InsightsTab = lazy(() => import('../insights/InsightsTab').then((m) => ({ default: m.InsightsTab })))
 const FailuresTab = lazy(() => import('../failures/FailuresTab').then((m) => ({ default: m.FailuresTab })))
@@ -19,6 +22,8 @@ const Body = ({ repo, tab }: { repo: string; tab: RepoTab }) => {
   switch (tab) {
     case 'runs':
       return <RunsTab repo={repo} />
+    case 'workflows':
+      return <WorkflowsTab repo={repo} />
     case 'prs':
       return <PrsTab repo={repo} />
     case 'insights':

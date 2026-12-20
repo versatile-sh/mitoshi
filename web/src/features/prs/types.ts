@@ -104,3 +104,45 @@ export type PrDetail = {
   workflows?: PrWorkflow[]
   findings?: PrFinding[]
 }
+
+export type FileStatus = 'added' | 'removed' | 'modified' | 'renamed' | 'copied' | 'changed' | 'unchanged'
+
+/** One changed file of a pull request; `patch` is absent for binary or oversized files. */
+export type PrFile = {
+  filename: string
+  status: FileStatus
+  additions: number
+  deletions: number
+  changes: number
+  patch?: string
+  patch_truncated?: boolean
+  previous_filename?: string
+}
+
+export type PrFiles = { head_sha: string; files: PrFile[]; truncated: boolean }
+
+export type ReviewDecision = 'APPROVED' | 'CHANGES_REQUESTED' | 'REVIEW_REQUIRED'
+
+export type PrIssueRef = { number: number; title: string; state: string; url: string }
+
+export type PrReview = { author: string; state: string }
+
+export type PrLabel = { name: string; color: string }
+
+/** Closing issues, review state, description, labels and size of a pull request; `available` is false when the host could not answer. */
+export type PrContext = {
+  available: boolean
+  review_decision?: string
+  mergeable?: string
+  merge_state?: string
+  closing: PrIssueRef[]
+  reviews: PrReview[]
+  body?: string
+  body_truncated?: boolean
+  labels?: PrLabel[]
+  commits?: number
+  additions?: number
+  deletions?: number
+  changed_files?: number
+  created_at?: string
+}

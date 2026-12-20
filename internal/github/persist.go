@@ -28,6 +28,7 @@ var (
 	runAttemptPath = regexp.MustCompile(`/repos/[^/]+/[^/]+/actions/runs/\d+/attempts/\d+(/jobs)?$`)
 	runsListPath   = regexp.MustCompile(`/repos/([^/]+/[^/]+)/actions/(?:workflows/[^/]+/)?runs$`)
 	repoOfPath     = regexp.MustCompile(`/repos/([^/]+/[^/]+)/`)
+	prFilesPath    = regexp.MustCompile(`/repos/[^/]+/[^/]+/pulls/\d+/files$`)
 	commitRef      = regexp.MustCompile(`^[0-9a-f]{40}$`)
 )
 
@@ -219,6 +220,9 @@ func (c *Client) immutable(ctx context.Context, raw string, body []byte) bool {
 	if strings.Contains(u.Path, "/contents/") {
 		return commitRef.MatchString(u.Query().Get("ref"))
 	}
+	if prFilesPath.MatchString(u.Path) {
+		return prFilesImmutable(u.Query().Get("head"), body)
+	}
 	m := runAttemptPath.FindStringSubmatch(u.Path)
 	if m == nil {
 		return false
@@ -324,4 +328,22 @@ func (c *Client) metaFresh(raw string, e cacheEntry) bool {
 	c.mu.Unlock()
 	u, err := url.Parse(raw)
 	return !strict && err == nil && u.RawQuery == "" && repoRootPath.MatchString(u.Path) && !e.at.IsZero() && c.now().Sub(e.at) < repoMetaTTL
+}
+
+func prFilesImmutable(head string, body []byte) bool {
+	if !commitRef.MatchString(head) {
+		return false
+	}
+	var page []struct {
+		ContentsURL string `json:"contents_url"`
+	}
+	if json.Unmarshal(body, &page) != nil {
+		return false
+	}
+	for _, f := range page {
+		if f.ContentsURL != "" && !strings.Contains(f.ContentsURL, "ref="+head) {
+			return false
+		}
+	}
+	return true
 }

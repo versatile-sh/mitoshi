@@ -1,0 +1,185 @@
+package github
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const (
+	contextTTL        = 90 * time.Second
+	contextCacheLimit = 256
+	maxBodyBytes      = 16 << 10
+	maxLabels         = 20
+	maxLabelBytes     = 100
+)
+
+var labelColor = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
+
+var _ model.PRContextSource = (*prSource)(nil)
+
+const prContextQuery = `query($o: String!, $n: String!, $num: Int!) { repository(owner: $o, name: $n) { pullRequest(number: $num) {
+reviewDecision mergeable mergeStateStatus body createdAt additions deletions changedFiles
+commits { totalCount }
+labels(first: 20) { nodes { name color } }
+closingIssuesReferences(first: 10) { nodes { number title state url } }
+latestReviews(first: 10) { nodes { state author { login } } }
+} } }`
+
+type contextEntry struct {
+	at  time.Time
+	val model.PRContext
+}
+
+type contextCache struct {
+	mu    sync.Mutex
+	items map[string]contextEntry
+}
+
+func (c *contextCache) get(key string, now time.Time) (model.PRContext, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.items[key]
+	if !ok || now.Sub(e.at) > contextTTL {
+		return model.PRContext{}, false
+	}
+	return e.val, true
+}
+
+func (c *contextCache) put(key string, v model.PRContext, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.items == nil || len(c.items) >= contextCacheLimit {
+		c.items = map[string]contextEntry{}
+	}
+	c.items[key] = contextEntry{at: now, val: v}
+}
+
+type gqlPRContext struct {
+	Repository *struct {
+		PullRequest *struct {
+			ReviewDecision   string     `json:"reviewDecision"`
+			Mergeable        string     `json:"mergeable"`
+			MergeStateStatus string     `json:"mergeStateStatus"`
+			Body             string     `json:"body"`
+			CreatedAt        *time.Time `json:"createdAt"`
+			Additions        int        `json:"additions"`
+			Deletions        int        `json:"deletions"`
+			ChangedFiles     int        `json:"changedFiles"`
+			Commits          struct {
+				TotalCount int `json:"totalCount"`
+			} `json:"commits"`
+			Labels struct {
+				Nodes []model.PRLabel `json:"nodes"`
+			} `json:"labels"`
+			ClosingIssuesReferences struct {
+				Nodes []model.PRIssueRef `json:"nodes"`
+			} `json:"closingIssuesReferences"`
+			LatestReviews struct {
+				Nodes []struct {
+					State  string `json:"state"`
+					Author *struct {
+						Login string `json:"login"`
+					} `json:"author"`
+				} `json:"nodes"`
+			} `json:"latestReviews"`
+		} `json:"pullRequest"`
+	} `json:"repository"`
+}
+
+func (p *prSource) PullRequestContext(ctx context.Context, repo string, number int) (model.PRContext, error) {
+	if _, err := repoPath(repo); err != nil {
+		return model.PRContext{}, err
+	}
+	key := strings.ToLower(repo) + "#" + strconv.Itoa(number)
+	if v, ok := p.ctxs.get(key, p.now()); ok {
+		return v, nil
+	}
+	owner, name, _ := strings.Cut(repo, "/")
+	none := model.PRContext{Closing: []model.PRIssueRef{}, Reviews: []model.PRReview{}, Labels: []model.PRLabel{}}
+	if p.graphQLOff(owner) {
+		return none, nil
+	}
+	var data gqlPRContext
+	_, err := p.c.GraphQL(withOwner(ctx, owner), prContextQuery, map[string]any{"o": owner, "n": name, "num": number}, &data)
+	if err != nil {
+		var rl *RateLimitError
+		if errors.As(err, &rl) || ctx.Err() != nil {
+			return model.PRContext{}, err
+		}
+		p.graphQLFailed(owner, err)
+		return none, nil
+	}
+	if data.Repository == nil || data.Repository.PullRequest == nil {
+		return model.PRContext{}, &APIError{Status: 404, Message: "Not Found"}
+	}
+	g := data.Repository.PullRequest
+	body, cut := cleanBody(g.Body)
+	out := model.PRContext{
+		Available: true, ReviewDecision: g.ReviewDecision, Mergeable: g.Mergeable, MergeState: g.MergeStateStatus,
+		Closing: append([]model.PRIssueRef{}, g.ClosingIssuesReferences.Nodes...), Reviews: []model.PRReview{},
+		Body: body, BodyTruncated: cut, Labels: cleanLabels(g.Labels.Nodes), Commits: g.Commits.TotalCount,
+		Additions: g.Additions, Deletions: g.Deletions, ChangedFiles: g.ChangedFiles, CreatedAt: g.CreatedAt,
+	}
+	for _, r := range g.LatestReviews.Nodes {
+		if r.Author != nil {
+			out.Reviews = append(out.Reviews, model.PRReview{Author: r.Author.Login, State: r.State})
+		}
+	}
+	p.ctxs.put(key, out, p.now())
+	return out, nil
+}
+
+// cleanBody drops control characters other than newline and tab and cuts the text at maxBodyBytes on a rune edge.
+func cleanBody(s string) (string, bool) {
+	s = strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\t' {
+			return r
+		}
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
+	s = strings.TrimSpace(s)
+	if len(s) <= maxBodyBytes {
+		return s, false
+	}
+	s = s[:maxBodyBytes]
+	for !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s, true
+}
+
+// cleanLabels keeps at most maxLabels labels with a bounded name and a six-digit hex color, else none.
+func cleanLabels(in []model.PRLabel) []model.PRLabel {
+	out := make([]model.PRLabel, 0, min(len(in), maxLabels))
+	for _, l := range in {
+		if len(out) == maxLabels {
+			break
+		}
+		name, _ := cleanBody(l.Name)
+		name = strings.Join(strings.Fields(name), " ")
+		if name == "" {
+			continue
+		}
+		if len(name) > maxLabelBytes {
+			name = strings.ToValidUTF8(name[:maxLabelBytes], "")
+		}
+		color := ""
+		if labelColor.MatchString(l.Color) {
+			color = strings.ToLower(l.Color)
+		}
+		out = append(out, model.PRLabel{Name: name, Color: color})
+	}
+	return out
+}

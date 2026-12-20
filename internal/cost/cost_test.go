@@ -125,3 +125,33 @@ func TestClassNamesTheRunnerWithABoundedVocabulary(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildReportRollUpsAddUpToTheTotal(t *testing.T) {
+	t.Parallel()
+	lines := []Line{
+		{Repo: "o/a", Workflow: "ci", Job: "unit", At: t0, Charge: Charge{Class: "linux", Minutes: 3, Billable: 3, CostMicros: 18000}},
+		{Repo: "o/a", Workflow: "ci", Job: "mac", At: t0, Charge: Charge{Class: "macos", Minutes: 2, Billable: 20, CostMicros: 82000}},
+		{Repo: "o/b", Workflow: "release", Job: "pub", At: t0.AddDate(0, 0, 1), Charge: Charge{Class: "self-hosted", Minutes: 7, CostMicros: 7000, SelfHosted: true}},
+	}
+	rep := BuildReport(lines)
+	sum := func(n int, get func(i int) int64) int64 {
+		var s int64
+		for i := range n {
+			s += get(i)
+		}
+		return s
+	}
+	want := rep.Totals.Total()
+	if got := sum(len(rep.Repositories), func(i int) int64 { return rep.Repositories[i].Total() }); got != want {
+		t.Errorf("repositories add up to %d, want %d", got, want)
+	}
+	if got := sum(len(rep.Workflows), func(i int) int64 { return rep.Workflows[i].Total() }); got != want {
+		t.Errorf("workflows add up to %d, want %d", got, want)
+	}
+	if got := sum(len(rep.Runners), func(i int) int64 { return rep.Runners[i].Total() }); got != want {
+		t.Errorf("runners add up to %d, want %d", got, want)
+	}
+	if got := sum(len(rep.Trend), func(i int) int64 { return rep.Trend[i].Total() }); got != want {
+		t.Errorf("trend adds up to %d, want %d", got, want)
+	}
+}

@@ -289,6 +289,7 @@
 }
 .cell-head {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
@@ -359,8 +360,7 @@
 }
 .cell[data-panel-size='fill'] {
   flex: 1 1 0;
-  min-block-size: 0;
-  max-block-size: max-content;
+  min-block-size: var(--panel-list);
 }
 .cell[data-panel-size='fill'] > .cell-body {
   flex: 1 1 auto;
