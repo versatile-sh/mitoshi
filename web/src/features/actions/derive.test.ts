@@ -117,6 +117,12 @@ describe('readCapabilities and failureMessage', () => {
       allowed: true,
       merge_methods: ['squash'],
     })
+    expect(readCapabilities({ enabled: true, allowed: true, approve: true, can_merge: false })).toEqual({
+      enabled: true,
+      allowed: true,
+      approve: true,
+      can_merge: false,
+    })
     expect(readCapabilities({ enabled: 'yes' })).toEqual({ enabled: false, allowed: false })
     expect(readCapabilities(null)).toEqual({ enabled: false, allowed: false })
   })

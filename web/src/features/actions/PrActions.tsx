@@ -13,6 +13,8 @@ export type PrButtonsProps = {
   pr: Pick<PrSummary, 'state' | 'draft' | 'checks'>
   gate: Gate
   methods: MergeMethod[]
+  canApprove?: boolean
+  canMerge?: boolean
   onApprove: () => void
   onMerge: (m: MergeMethod) => void
 }
@@ -20,11 +22,15 @@ export type PrButtonsProps = {
 const isMethod = (v: string, methods: MergeMethod[]): v is MergeMethod => methods.some((m) => m === v)
 
 /** The pull request buttons: Approve and Merge with its methods; hidden when the feature is off, disabled with a reason when the role, the draft state or failing checks forbid it. */
-export const PrButtons = ({ pr, gate, methods, onApprove, onMerge }: PrButtonsProps) => {
+export const PrButtons = ({ pr, gate, methods, canApprove = true, canMerge = true, onApprove, onMerge }: PrButtonsProps) => {
   if (gate.mode === 'hidden') return null
   const locked = gate.mode === 'locked'
   const approveWhy = locked ? gate.reason : approveBlock(pr)
-  const mergeWhy = locked ? gate.reason : (mergeBlock(pr) ?? (methods.length === 0 ? 'The repository allows no merge method.' : null))
+  const mergeWhy = locked
+    ? gate.reason
+    : !canMerge
+      ? 'Merging needs the maintain or admin permission on this repository.'
+      : (mergeBlock(pr) ?? (methods.length === 0 ? 'The repository allows no merge method.' : null))
   const approve = (
     <Button icon="check" disabled={approveWhy !== null} onClick={onApprove}>
       Approve
@@ -48,7 +54,7 @@ export const PrButtons = ({ pr, gate, methods, onApprove, onMerge }: PrButtonsPr
     )
   return (
     <span className="gh-actions gh-actions-pr" role="group" aria-label="GitHub actions">
-      {approveWhy === null ? approve : <Tip tip={approveWhy}>{approve}</Tip>}
+      {!canApprove ? null : approveWhy === null ? approve : <Tip tip={approveWhy}>{approve}</Tip>}
       {mergeWhy === null ? merge : <Tip tip={mergeWhy}>{merge}</Tip>}
     </span>
   )
@@ -79,6 +85,8 @@ export const PrActions = ({ pr }: { pr: PrSummary }) => {
         pr={pr}
         gate={gh.gate}
         methods={gh.caps?.merge_methods ?? []}
+        canApprove={gh.caps?.approve ?? false}
+        canMerge={gh.caps?.can_merge ?? false}
         onApprove={() => ask({ kind: 'approve' })}
         onMerge={(m) => ask({ kind: 'merge', method: m })}
       />

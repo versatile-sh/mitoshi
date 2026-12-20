@@ -17,6 +17,8 @@ export type MergeMethod = 'merge' | 'squash' | 'rebase'
 export type Capabilities = {
   enabled: boolean
   allowed: boolean
+  approve?: boolean
+  can_merge?: boolean
   reason?: string
   merge_methods?: MergeMethod[]
 }
@@ -38,6 +40,8 @@ export const readCapabilities = (body: unknown): Capabilities => {
   return {
     enabled: body['enabled'],
     allowed: body['allowed'],
+    ...(typeof body['approve'] === 'boolean' ? { approve: body['approve'] } : {}),
+    ...(typeof body['can_merge'] === 'boolean' ? { can_merge: body['can_merge'] } : {}),
     ...(typeof body['reason'] === 'string' ? { reason: body['reason'] } : {}),
     ...(methods ? { merge_methods: methods } : {}),
   }

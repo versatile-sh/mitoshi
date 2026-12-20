@@ -37,8 +37,12 @@ const checks = {
   required_failing: [],
 }
 
-const prHtml = (pr: Parameters<typeof PrButtons>[0]['pr'], gate: Gate, methods: ('merge' | 'squash')[] = ['merge', 'squash']): string =>
-  renderToStaticMarkup(<PrButtons pr={pr} gate={gate} methods={methods} onApprove={noop} onMerge={noop} />)
+const prHtml = (
+  pr: Parameters<typeof PrButtons>[0]['pr'],
+  gate: Gate,
+  methods: ('merge' | 'squash')[] = ['merge', 'squash'],
+  flags: { canApprove?: boolean; canMerge?: boolean } = {},
+): string => renderToStaticMarkup(<PrButtons pr={pr} gate={gate} methods={methods} onApprove={noop} onMerge={noop} {...flags} />)
 
 describe('RunButtons', () => {
   it('renders nothing when the feature is off', () => {
@@ -91,6 +95,14 @@ describe('PrButtons', () => {
     const failing = prHtml({ ...ready, checks: { ...checks, state: 'failure', failure: 1 } }, open)
     expect(failing).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Merge/)
     expect(failing).not.toMatch(/<button[^>]*disabled=""[^>]*>[^]*Approve/)
+  })
+
+  it('hides Approve while the server has approving off', () => {
+    expect(prHtml(ready, open, undefined, { canApprove: false })).not.toContain('Approve')
+  })
+
+  it('disables Merge without the maintain permission', () => {
+    expect(prHtml(ready, open, undefined, { canMerge: false })).toMatch(/<button[^>]*disabled=""[^>]*>[^]*Merge/)
   })
 
   it('disables both with the role reason when the role cannot act', () => {
