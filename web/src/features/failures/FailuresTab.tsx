@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import { plural } from '../../lib/format'
 import { runIdLabel } from '../../lib/runName'
-import { href } from '../../app/route'
 import { runLink } from '../../app/runLink'
 import {
   Badge,
@@ -44,6 +43,7 @@ export function FailuresTab() {
     <div className="failures-body fill-grid">
       <Cell
         id="failures-recent"
+        size="fill"
         body="list"
         stale={isError && data !== undefined}
         scroll
@@ -94,6 +94,7 @@ export function FailuresTab() {
       </Cell>
       <Cell
         id="failures-diagnosis"
+        size="fill"
         body="list"
         stale={diagnosis.isError && causes.length > 0}
         scroll

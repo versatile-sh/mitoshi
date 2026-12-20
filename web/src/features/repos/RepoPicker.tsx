@@ -164,8 +164,7 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
       <div className="page-body">
         <Cell
           id="repo-picker"
-          size="flow"
-          reason="A short repository list sizes to its rows instead of leaving a void"
+          size="fill"
           title="Choose a repository"
           info="Most recent activity first. Findings count the latest run only, so a repository with older insights can show none. A dash means the server did not report a value."
           meta={data ? `${rows.length} of ${scoped.length}` : undefined}

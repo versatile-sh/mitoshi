@@ -22,7 +22,7 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
   const remove = (repo: string) => void saver.save({ general: { repos: { remove: [repo] } } })
   const error = saver.errors['general.repos.add[0]'] ?? saver.errors['general.repos']
   return (
-    <Cell
+    <Cell size="fill"
       title="Followed repositories"
       scroll
       info="Repositories this server polls. Adding one checks that GitHub lets the current token read it."
@@ -125,7 +125,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
   }
   const disabled = !doc.writable || saver.saving
   return (
-    <Cell
+    <Cell size="fill"
       title="Polling and history"
       scroll
       info="How often runs are refreshed, and how many earlier runs a run is compared with."

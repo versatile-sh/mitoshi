@@ -180,6 +180,25 @@ export const Queue = ({ repo, runs = noRuns }: { repo: string; runs?: RunSummary
   )
   const skipped = data ? skippedLine(data.skipped) : ''
 
+  const jobMix = (
+        <Cell
+          id="queue-job-mix"
+          title="Job mix by runner label"
+          span="narrow"
+          size="s"
+          info="Job counts by runner label explain workload distribution; they do not measure queue wait."
+          data={data?.labels ?? []}
+        >
+          {first ? (
+            <Skeleton lines={3} />
+          ) : labels.length > 0 ? (
+            <Donut data={jobsByLabel(data?.labels ?? [])} label="Jobs by runner label" unit="jobs" />
+          ) : (
+            <p className="muted">No started jobs in this range.</p>
+          )}
+        </Cell>
+  )
+
   if (isError && data === undefined)
     return (
       <div className="tr-grid">
@@ -191,145 +210,135 @@ export const Queue = ({ repo, runs = noRuns }: { repo: string; runs?: RunSummary
       </div>
     )
   return (
-    <div className="tr-grid">
-      {hasWait ? (
+    <>
+      <div className="tr-grid">
+        {hasWait ? (
+          <Cell
+            id="queue-run-wait"
+            title="Median queue wait per run"
+            span="full"
+            size="m"
+            info="Median positive queue time reported by completed runs in the available run sample, grouped by run creation time. Zero and absent values are excluded, so empty intervals are bridged by the line. This differs from the per-job percentiles below, which come from a separate scan."
+            data={frame.buckets}
+          >
+            <div className="tr-metric">
+              <Chart
+                label="Median positive reported run wait over time"
+                frame={frame}
+                axis="seconds"
+                series={[
+                  {
+                    id: 'wait',
+                    kind: 'line',
+                    tone: 'queue',
+                    label: 'Run wait p50',
+                    values: frame.buckets.map((bucket) => bucket.queueP50),
+                    format: duration,
+                  },
+                ]}
+                detail={(bucket) => plural(bucket.runs, 'sampled run')}
+                vacant={() => 'No positive run wait reported in this interval'}
+              />
+            </div>
+          </Cell>
+        ) : null}
         <Cell
-          id="queue-run-wait"
-          title="Median queue wait per run"
+          id="trends-queue"
+          title="Job wait by runner label"
           span="full"
           size="m"
-          info="Median positive queue time reported by completed runs in the available run sample, grouped by run creation time. Zero and absent values are excluded, so empty intervals are bridged by the line. This differs from the per-job percentiles below, which come from a separate scan."
-          data={frame.buckets}
+          info="Wait is the time before a job starts. Run time measures execution. The median is p50. For p95, 95% of jobs waited that long or less. The scan covers started jobs in the newest runs. Bars show p95 wait on one shared scale, longest waits first."
+          meta={
+            first
+              ? undefined
+              : own
+                ? `${plural(own.jobs, 'job', 'jobs')} · p50 ${duration(own.wait_p50_s)} · p95 ${duration(own.wait_p95_s)}`
+                : undefined
+          }
+          data={labels}
+          stale={isError && data !== undefined}
         >
-          <div className="tr-metric">
-            <Chart
-              label="Median positive reported run wait over time"
-              frame={frame}
-              axis="seconds"
-              series={[
-                {
-                  id: 'wait',
-                  kind: 'line',
-                  tone: 'queue',
-                  label: 'Run wait p50',
-                  values: frame.buckets.map((bucket) => bucket.queueP50),
-                  format: duration,
-                },
-              ]}
-              detail={(bucket) => plural(bucket.runs, 'sampled run')}
-              vacant={() => 'No positive run wait reported in this interval'}
-            />
+          <div className="tr-slot">
+            {first ? (
+              <Skeleton lines={5} />
+            ) : labels.length === 0 ? (
+              <NothingInRange
+                title="No started jobs in this range"
+                why="Widen the time range or wait for a job to start."
+              />
+            ) : (
+              <>
+                <LabelRows labels={labels} />
+                {hiddenLabels > 0 ? (
+                  <p className="muted tr-none">
+                    The {LABEL_ROWS} slowest of {data?.labels.length} runner labels.
+                  </p>
+                ) : null}
+              </>
+            )}
+            {skipped ? <p className="muted tr-coverage">{skipped}</p> : null}
           </div>
         </Cell>
-      ) : null}
-      <Cell
-        id="trends-queue"
-        title="Job wait by runner label"
-        span="full"
-        size="m"
-        info="Wait is the time before a job starts. Run time measures execution. The median is p50. For p95, 95% of jobs waited that long or less. The scan covers started jobs in the newest runs. Bars show p95 wait on one shared scale, longest waits first."
-        meta={
-          first
-            ? undefined
-            : own
-              ? `${plural(own.jobs, 'job', 'jobs')} · p50 ${duration(own.wait_p50_s)} · p95 ${duration(own.wait_p95_s)}`
-              : undefined
-        }
-        data={labels}
-        stale={isError && data !== undefined}
-      >
-        <div className="tr-slot">
-          {first ? (
-            <Skeleton lines={5} />
-          ) : labels.length === 0 ? (
-            <NothingInRange
-              title="No started jobs in this range"
-              why="Widen the time range or wait for a job to start."
-            />
-          ) : (
-            <>
-              <LabelRows labels={labels} />
-              {hiddenLabels > 0 ? (
+        {fleet ? jobMix : null}
+        {fleet ? (
+          <Cell
+            id="queue-repos"
+            title="Queue wait by repository"
+            span="narrow"
+            size="m"
+            info="The p50 and p95 wait of the started jobs of each repository, slowest first."
+            meta={first ? undefined : plural(data?.repos.length ?? 0, 'repository', 'repositories')}
+            data={repos}
+            stale={isError && data !== undefined}
+          >
+            <div className="tr-slot">
+              {first ? (
+                <Skeleton lines={4} />
+              ) : repos.length === 0 ? (
+                <p className="muted">No repository reported a started job in this range.</p>
+              ) : (
+                <RepoRows repos={repos} />
+              )}
+              {hiddenRepos > 0 ? (
                 <p className="muted tr-none">
-                  The {LABEL_ROWS} slowest of {data?.labels.length} runner labels.
+                  The {LABEL_ROWS} slowest of {data?.repos.length} repositories.
                 </p>
               ) : null}
-            </>
-          )}
-          {skipped ? <p className="muted tr-coverage">{skipped}</p> : null}
-        </div>
-      </Cell>
-      <Cell
-        id="queue-job-mix"
-        title="Job mix by runner label"
-        span="narrow"
-        size="s"
-        info="Job counts by runner label explain workload distribution; they do not measure queue wait."
-        data={data?.labels ?? []}
-      >
-        {first ? (
-          <Skeleton lines={3} />
-        ) : labels.length > 0 ? (
-          <Donut data={jobsByLabel(data?.labels ?? [])} label="Jobs by runner label" unit="jobs" />
-        ) : (
-          <p className="muted">No started jobs in this range.</p>
-        )}
-      </Cell>
-      {fleet ? (
+            </div>
+          </Cell>
+        ) : null}
+      </div>
+      <div className="tr-grid fill-last">
+        {fleet ? null : jobMix}
         <Cell
-          id="queue-repos"
-          title="Queue wait by repository"
-          span="narrow"
-          size="m"
-          info="The p50 and p95 wait of the started jobs of each repository, slowest first."
-          meta={first ? undefined : plural(data?.repos.length ?? 0, 'repository', 'repositories')}
-          data={repos}
+          id="trends-saturation"
+          title="Concurrency and runner capacity"
+          span={fleet ? 'full' : 'narrow'}
+          size="fill"
+          info="Peak concurrent jobs per interval of the range, per runner label. Jobs waiting while others run mean the pool is full."
+          meta={
+            first || !data || data.saturation.series.length === 0
+              ? undefined
+              : `${dateTime(Date.parse(data.saturation.since))} to ${dateTime(Date.parse(data.saturation.until))}`
+          }
+          data={data?.saturation.series ?? []}
           stale={isError && data !== undefined}
         >
           <div className="tr-slot">
             {first ? (
               <Skeleton lines={4} />
-            ) : repos.length === 0 ? (
-              <p className="muted">No repository reported a started job in this range.</p>
+            ) : !data || data.saturation.series.length === 0 ? (
+              <NothingInRange
+                title="No concurrency to show"
+                why="Saturation appears here once jobs ran or waited inside the selected range."
+              />
             ) : (
-              <RepoRows repos={repos} />
+              <SaturationRows series={data.saturation.series} />
             )}
-            {hiddenRepos > 0 ? (
-              <p className="muted tr-none">
-                The {LABEL_ROWS} slowest of {data?.repos.length} repositories.
-              </p>
-            ) : null}
+            {data && runnersLine(data) ? <p className="muted tr-coverage">{runnersLine(data)}</p> : null}
           </div>
         </Cell>
-      ) : null}
-      <Cell
-        id="trends-saturation"
-        title="Concurrency and runner capacity"
-        span={fleet ? 'full' : 'narrow'}
-        size="m"
-        info="Peak concurrent jobs per interval of the range, per runner label. Jobs waiting while others run mean the pool is full."
-        meta={
-          first || !data || data.saturation.series.length === 0
-            ? undefined
-            : `${dateTime(Date.parse(data.saturation.since))} to ${dateTime(Date.parse(data.saturation.until))}`
-        }
-        data={data?.saturation.series ?? []}
-        stale={isError && data !== undefined}
-      >
-        <div className="tr-slot">
-          {first ? (
-            <Skeleton lines={4} />
-          ) : !data || data.saturation.series.length === 0 ? (
-            <NothingInRange
-              title="No concurrency to show"
-              why="Saturation appears here once jobs ran or waited inside the selected range."
-            />
-          ) : (
-            <SaturationRows series={data.saturation.series} />
-          )}
-          {data && runnersLine(data) ? <p className="muted tr-coverage">{runnersLine(data)}</p> : null}
-        </div>
-      </Cell>
-    </div>
+      </div>
+    </>
   )
 }

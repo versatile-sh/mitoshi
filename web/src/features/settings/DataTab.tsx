@@ -23,7 +23,7 @@ export const DataTab = ({ doc }: { doc: SettingsDoc }) => {
   }
   return (
     <div className="st-cols fill-grid">
-      <Cell title="Store" info="Where runs, samples and analyses are kept.">
+      <Cell size="fill" title="Store" info="Where runs, samples and analyses are kept.">
         <div className="st-stack">
           <KeyValueList
             items={[
@@ -52,7 +52,7 @@ export const DataTab = ({ doc }: { doc: SettingsDoc }) => {
           />
         </div>
       </Cell>
-      <Cell title="Caches" info="Short-lived copies that spare the GitHub API.">
+      <Cell size="fill" title="Caches" info="Short-lived copies that spare the GitHub API.">
         <div className="st-stack">
           {server.error ? (
             <Banner tone="danger">

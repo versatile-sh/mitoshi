@@ -28,6 +28,16 @@
 .pane > * {
   min-inline-size: 0;
 }
+.pane-graph {
+  grid-template-rows: minmax(min-content, 1fr);
+}
+.pane-shards {
+  display: flex;
+  flex-direction: column;
+}
+.pane-shards > .panel-row.is-fill {
+  flex-grow: 1;
+}
 .pane-failures {
   grid-template-columns: minmax(20rem, 2fr) minmax(0, 3fr);
   align-items: start;

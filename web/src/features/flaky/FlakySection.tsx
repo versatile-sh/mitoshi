@@ -385,15 +385,13 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
     showRepo: repo === '',
   }
   return (
-    <div className="fk-grid">
+    <div className="fk-grid fill-host">
       <FlakyShares report={data} />
       <Ranking
         id="flaky"
         title="Flaky tests"
         info="Tests that failed and passed on the same commit, in different runs or on a retry. The flip rate is the share of the commits they ran on that did both."
-        size={{
-          size: 'l',
-        }}
+        size={{ size: data.quarantined.length > 0 ? 'l' : 'fill' }}
         rows={data.tests}
         none="No flaky test found in the scanned runs."
         meta={meta}
@@ -404,7 +402,7 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
           id="flaky-quarantined"
           title="Quarantined"
           info="Tests an admin set aside. Their failures are listed apart and do not count as a regression."
-          size={{ size: 'm' }}
+          size={{ size: 'fill' }}
           rows={data.quarantined}
           none="Nothing is quarantined."
           meta={plural(data.quarantined.length, 'test')}

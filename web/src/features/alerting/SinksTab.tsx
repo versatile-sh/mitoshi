@@ -26,6 +26,7 @@ export const SinksTab = ({ view }: { view: AlertingView }) => {
   return (
     <Cell
       id="alerting-sinks"
+      size="fill"
       title="Sinks"
       info="A sink delivers an event of a run, such as a failure or a high finding, to a webhook. The URL is read from an environment variable and never shown in full."
       meta={`${view.sinks.length} configured`}

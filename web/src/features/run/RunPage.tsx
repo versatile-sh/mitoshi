@@ -267,7 +267,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
       }
       case 'shards':
         return (
-          <div className="pane">
+          <div className="pane pane-shards">
             <Shards view={view} />
           </div>
         )
