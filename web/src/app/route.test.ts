@@ -74,6 +74,10 @@ describe('parseRoute', () => {
     const wf: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 1, tab: 'workflow' }
     expect(parseRoute(href(wf))).toEqual(wf)
   })
+  it('round-trips the artifacts tab of a run', () => {
+    const a: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 1, tab: 'artifacts' }
+    expect(parseRoute(href(a))).toEqual(a)
+  })
   it('reads the portal pages', () => {
     expect(parseRoute('#/repos')).toEqual({ name: 'repos' })
     expect(parseRoute('#/local')).toEqual({ name: 'local' })

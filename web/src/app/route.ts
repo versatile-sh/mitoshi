@@ -13,6 +13,7 @@ export const runTabs = [
   'shards',
   'compare',
   'workflow',
+  'artifacts',
 ] as const
 export type RunTab = (typeof runTabs)[number]
 

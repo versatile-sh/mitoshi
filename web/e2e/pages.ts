@@ -16,7 +16,7 @@ const clickTab = (name: string) => async (page: Page) => {
 
 const settingsTabs = ['General', 'Detectors', 'Display', 'Data', 'Tokens & connection']
 
-const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards']
+const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards', 'artifacts']
 
 const repoTabs = ['overview', 'runs', 'prs', 'insights', 'failures', 'logs', 'trends']
 
