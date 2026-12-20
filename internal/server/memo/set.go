@@ -9,28 +9,31 @@ import (
 
 // Set groups the API response caches of one server.
 type Set struct {
-	PRList *Cache[[]model.PRSummary]
-	Meta   *Cache[RepoMeta]
-	Run    *Cache[model.Run]
-	Count  *Cache[model.RunCount]
+	PRList   *Cache[model.PRPage]
+	PRCounts *Cache[model.PRCounts]
+	Meta     *Cache[RepoMeta]
+	Run      *Cache[model.Run]
+	Count    *Cache[model.RunCount]
 }
 
 // NewSet builds the caches with their TTLs on the given clock.
 func NewSet(now func() time.Time) *Set {
 	return &Set{
-		PRList: NewCache[[]model.PRSummary](APICacheTTL, now),
-		Meta:   NewCache[RepoMeta](APICacheTTL, now),
-		Run:    NewCache[model.Run](RunCacheTTL, now),
-		Count:  NewCache[model.RunCount](RunCountTTL, now),
+		PRList:   NewCache[model.PRPage](APICacheTTL, now),
+		PRCounts: NewCache[model.PRCounts](APICacheTTL, now),
+		Meta:     NewCache[RepoMeta](APICacheTTL, now),
+		Run:      NewCache[model.Run](RunCacheTTL, now),
+		Count:    NewCache[model.RunCount](RunCountTTL, now),
 	}
 }
 
 // Size is the number of live entries across the pull request, metadata and run caches.
-func (s *Set) Size() int { return s.PRList.Size() + s.Meta.Size() + s.Run.Size() }
+func (s *Set) Size() int { return s.PRList.Size() + s.PRCounts.Size() + s.Meta.Size() + s.Run.Size() }
 
 // Clear empties the pull request, metadata and run caches.
 func (s *Set) Clear() {
 	s.PRList.Clear()
+	s.PRCounts.Clear()
 	s.Meta.Clear()
 	s.Run.Clear()
 }
@@ -41,4 +44,5 @@ func (s *Set) DropPR(repo string) {
 		name, _, _ := strings.Cut(key, "\x00")
 		return strings.EqualFold(name, repo)
 	})
+	s.PRCounts.DropWhere(func(key string) bool { return strings.EqualFold(key, repo) })
 }

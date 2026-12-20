@@ -99,6 +99,30 @@ func (r *rotating) PullRequests(ctx context.Context, repo, state string, limit i
 	return p.PullRequests(ctx, repo, state, limit)
 }
 
+func (r *rotating) PullRequestsPage(ctx context.Context, repo, state string, limit int, cursor string) (model.PRPage, error) {
+	p, err := r.prSource(ctx)
+	if err != nil {
+		return model.PRPage{}, err
+	}
+	if ps, ok := p.(model.PRPageSource); ok {
+		return ps.PullRequestsPage(ctx, repo, state, limit, cursor)
+	}
+	prs, err := p.PullRequests(ctx, repo, state, limit)
+	return model.PRPage{PRs: prs}, err
+}
+
+func (r *rotating) PRCounts(ctx context.Context, repo string) (model.PRCounts, error) {
+	p, err := r.prSource(ctx)
+	if err != nil {
+		return model.PRCounts{}, err
+	}
+	cs, ok := p.(model.PRCountSource)
+	if !ok {
+		return model.PRCounts{}, errors.New("pull request counts unavailable")
+	}
+	return cs.PRCounts(ctx, repo)
+}
+
 func (r *rotating) PullRequest(ctx context.Context, repo string, number int) (model.PRSummary, error) {
 	p, err := r.prSource(ctx)
 	if err != nil {
