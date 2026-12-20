@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { bps, costShares, coverageLine, money, sharePct, sparkOf, totalMicros } from './derive'
-import { readCost, type CostPoint, type CostRow } from './types'
+import { bps, costShares, coverageLine, money, reportUsd, sharePct, sparkOf, totalMicros } from './derive'
+import { readCost, type CostPoint, type CostReport, type CostRow } from './types'
 
 const row = (over: Partial<CostRow> = {}): CostRow => ({
   repo: 'o/r',
@@ -110,5 +110,26 @@ describe('costShares', () => {
       { key: '0', label: 'ci · o/r', value: 150 },
       { key: '1', label: 'lint · o/b', value: 10 },
     ])
+  })
+})
+
+const report = (totals: CostRow, microsPerUnit = 1_000_000): CostReport => ({
+  currency: 'USD',
+  microsPerUnit,
+  pricesVersion: 1,
+  totals,
+  repositories: [],
+  workflows: [],
+  runners: [],
+  trend: [],
+  drivers: [],
+  coverage: { runsConsidered: 1, runsAnalysed: 1, runsFailed: 0, truncated: false, pending: 0 },
+})
+describe('reportUsd', () => {
+  it('returns the hosted and self-hosted total in whole units', () => {
+    expect(reportUsd(report(row({ costMicros: 16_000_000, selfHostedCostMicros: 20_000 })))).toBe(16.02)
+  })
+  it('is null when nothing was priced', () => {
+    expect(reportUsd(report(row({ jobs: 0, costMicros: 0 })))).toBeNull()
   })
 })

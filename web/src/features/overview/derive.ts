@@ -1,3 +1,4 @@
+import { duration } from '../../lib/format'
 import { mean, median } from '../../lib/stats'
 import { isFailedConclusion } from '../../model/conclusion'
 import type { Tone } from '../../ui'
@@ -36,7 +37,8 @@ export const sparkTone = (conclusion: string): Tone => {
   }
 }
 
-export const sparkLabel = (p: SparkRun): string => `#${p.run_id}: ${p.conclusion || 'running'}`
+export const sparkLabel = (p: SparkRun): string =>
+  `#${p.run_id} · ${p.conclusion || 'running'} · ${duration(p.duration_s)}`
 
 export type Totals = {
   running: number

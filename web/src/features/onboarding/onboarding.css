@@ -171,13 +171,15 @@
   }
 }
 .su-ai {
-  display: grid;
-  gap: var(--space-3);
   min-inline-size: 0;
   padding-block-end: var(--space-4);
   border-block-end: 1px solid var(--line);
 }
+.su-ai > * + * {
+  margin-block-start: var(--space-3);
+}
 .su-ai-head {
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -189,4 +191,26 @@
   font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 600;
+}
+
+.su-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-key);
+  background: var(--accent-soft);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.su-compact .btn:first-child {
+  color: var(--accent);
+}
+.su-compact .meter {
+  max-inline-size: 7rem;
+  flex: 1;
+}
+.su-compact .btn:last-child {
+  margin-inline-start: auto;
 }

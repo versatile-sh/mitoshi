@@ -14,8 +14,7 @@ import { RunsTable } from '../runs/RunsTable'
 import { groupCommands, type CommandGroup } from './derive'
 import './local.css'
 
-const single = `mitoshi run -- go test ./...
-mitoshi run --name unit -- make test`
+const single = `mitoshi run -- go test ./...`
 
 const steps = `mitoshi run --name ci \\
   --step "build=go build ./..." \\
@@ -142,8 +141,7 @@ const LocalDir = ({ repo }: { repo: string }) => {
         title="Runs"
         info="Every run recorded in this directory, newest first."
         meta={data ? `${data.length} runs` : undefined}
-        size="flow"
-        reason="The runs are the content of this page, which scrolls."
+        scroll
         data={data}
       >
         {state ?? (data && data.length > 0 ? <RunsTable runs={data} /> : <NoLocalRuns />)}
@@ -155,27 +153,24 @@ const LocalDir = ({ repo }: { repo: string }) => {
 const HowTo = () => (
   <Cell
     id="local-howto"
-    size="flow"
-    reason="The guide is the content of this page, which scrolls."
+    scroll
     title="Record your first local run"
     info="mitoshi run records a command as a run of the provider local. Nothing leaves 127.0.0.1."
   >
-    <div className="lc-howto">
+    <div className="lc-howto fill-grid">
       <p className="lc-lead">
-        No local run yet. <code>mitoshi run</code> executes a command on your machine and records it as a run,
-        so it shows here with the same step timings, runner samples and better or worse against earlier runs
-        as a GitHub run. Nothing leaves 127.0.0.1.
+        Run this in your project directory to record timings and runner samples. Your results stay on this
+        machine.
       </p>
-      <section className="lc-step">
-        <h3 className="lc-h">Run a command</h3>
+      <section className="lc-step lc-first">
+        <h3 className="lc-h">1. Record a command</h3>
         <CodeBlock code={single} label="run command" />
         <p className="lc-note muted">
-          The command runs without a shell, its output reaches your terminal untouched and the exit code is
-          the command&apos;s.
+          Replace go test ./... with your command. Output and exit codes pass through to your terminal.
         </p>
       </section>
       <section className="lc-step">
-        <h3 className="lc-h">Several steps</h3>
+        <h3 className="lc-h">Record several steps</h3>
         <CodeBlock code={steps} label="multi step command" />
         <p className="lc-note muted">
           Steps run in order. The first failure stops the run; later steps are recorded as skipped.

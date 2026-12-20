@@ -1,6 +1,6 @@
 .rp-table {
-  --dt-cols: minmax(9rem, 2.4fr) minmax(7rem, 1.5fr) minmax(6rem, 0.7fr) minmax(8rem, 1fr) minmax(5rem, 0.6fr)
-    minmax(7rem, 2fr);
+  --dt-cols: minmax(10rem, 2.5fr) minmax(7rem, 1.5fr) minmax(6rem, 0.7fr) minmax(8rem, 1.15fr)
+    minmax(5rem, 0.6fr) minmax(7rem, 2fr);
 }
 .dt.rp-table.is-stack td.col-figure {
   flex-wrap: nowrap;
@@ -85,7 +85,7 @@ tr:hover > td > .rp-name > .rp-repo {
     display: none;
   }
 }
-@container dt (max-width: 80rem) {
+@container dt (max-width: 66rem) {
   .rp-health-dot {
     display: flex;
   }
@@ -102,5 +102,35 @@ tr:hover > td > .rp-name > .rp-repo {
   }
   .rp-health-badge {
     display: flex;
+  }
+}
+
+.rp-table.rp-picker {
+  --dt-cols: minmax(12rem, 2fr) minmax(8rem, 1.15fr) minmax(8rem, 1fr) minmax(6rem, 0.75fr)
+    minmax(6rem, 0.8fr);
+  --spark-height: 1.75rem;
+}
+.rp-picker .rp-activity {
+  display: block;
+  max-inline-size: 9rem;
+  inline-size: 100%;
+}
+.rp-picker .rp-signal {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: var(--space-1) var(--space-2);
+  font-weight: 600;
+}
+.rp-picker .rp-signal .delta {
+  margin-inline-start: 0;
+}
+.rp-picker .rp-name .badge {
+  flex-shrink: 0;
+}
+@container dt (min-width: 52rem) {
+  .dt.rp-picker td {
+    padding-block: var(--space-4);
   }
 }

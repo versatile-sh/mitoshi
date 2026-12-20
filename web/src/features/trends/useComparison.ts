@@ -2,10 +2,11 @@ import { useMemo } from 'react'
 import { useConfig } from '../../app/config'
 import { useCompare } from '../../app/compare'
 import { useTimeRange } from '../../app/range'
-import { useVariables } from '../../app/variables'
+import { readVariables, useVariables } from '../../app/variables'
+import { useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { scopeRuns } from '../fleet/derive'
-import { useHeldRuns, useRepoRunsQuery } from './api'
+import { RUN_LIMIT, useHeldRuns, useRepoRunsQuery } from './api'
 import { compareVerdict, oldestOf, previousSpan, type Span } from './compare'
 import { bucketRuns, summarize, windowOf, type Bucket, type Summary } from './derive'
 
@@ -26,13 +27,22 @@ const iso = (ms: number): string => new Date(ms).toISOString()
 
 const MINUTE = 60_000
 
-/** The previous period of the same length, fetched only while the URL asks for it, with the verdict on whether comparing is honest. */
-export const useComparison = (repo: string, runs: RunSummary[], sizeMs: number): Comparison => {
+const unfiltered = readVariables('')
+
+/** Compares matching, sufficiently covered periods for the repository overview or filtered trends. */
+export const useComparison = (
+  repo: string,
+  runs: RunSummary[],
+  sizeMs: number,
+  overview = false,
+): Comparison => {
   const { mode } = useConfig()
   const time = useTimeRange()
   const vars = useVariables()
-  const wanted = useCompare() && mode !== 'demo'
-  const win = useMemo(() => windowOf(time, Math.floor(Date.now() / MINUTE) * MINUTE), [time])
+  const compare = useCompare()
+  const wanted = (overview || compare) && mode !== 'demo'
+  const now = useNow(wanted ? MINUTE : null)
+  const win = useMemo(() => windowOf(time, now), [time, now])
   const span = useMemo(() => previousSpan(win), [win])
   const previousQuery = useRepoRunsQuery(
     { repo, since: iso(span.from), until: iso(span.to) },
@@ -42,27 +52,32 @@ export const useComparison = (repo: string, runs: RunSummary[], sizeMs: number):
   const previous = useMemo(
     () =>
       scopeRuns(
-        previousQuery.data ?? [],
-        { ...vars, repo: [repo] },
-        { kind: 'custom', from: iso(span.from), to: iso(span.to) },
-        Date.now(),
+        previousQuery.currentData ?? [],
+        { ...(overview ? unfiltered : vars), repo: [repo] },
+        { kind: 'custom', from: iso(span.from), to: iso(span.to - 1) },
+        span.to,
       ),
-    [previousQuery.data, vars, repo, span],
+    [previousQuery.currentData, vars, repo, span, overview],
   )
   const current = useMemo(() => summarize(runs), [runs])
   const before = useMemo(() => summarize(previous), [previous])
   const buckets = useMemo(() => bucketRuns(previous, sizeMs, span.from, span.to), [previous, sizeMs, span])
   if (!wanted) return { state: 'off' }
-  if (previousQuery.data === undefined || held.data === undefined) {
+  if (previousQuery.currentData === undefined || held.currentData === undefined) {
     if (previousQuery.isError || held.isError)
       return { state: 'blocked', reason: 'The previous period could not be loaded.' }
     return { state: 'loading' }
   }
+  if (runs.length >= RUN_LIMIT || previousQuery.currentData.length >= RUN_LIMIT)
+    return {
+      state: 'blocked',
+      reason: 'One period reached the run limit. Choose a shorter range to compare.',
+    }
   const verdict = compareVerdict({
     current,
     previous: before,
     previousSpan: span,
-    oldestHeld: oldestOf(held.data),
+    oldestHeld: oldestOf(held.currentData),
   })
   if (!verdict.ok) return { state: 'blocked', reason: verdict.reason }
   return { state: 'ready', previous, summary: before, buckets, shiftMs: win.to - win.from, span }

@@ -33,11 +33,9 @@
   align-content: start;
   gap: var(--space-4);
   min-inline-size: 0;
-  min-block-size: calc(var(--chart-plot, 11rem) + 7.5rem);
 }
 .tr-metric.is-slim {
   --chart-plot: 6rem;
-  min-block-size: calc(var(--chart-plot) + 5rem);
 }
 .tr-note {
   display: grid;
@@ -122,6 +120,10 @@
 }
 .tc-cross {
   transition: transform var(--duration-fast) var(--ease-settle);
+}
+.tc-bars.tone-p95 .tc-bar {
+  fill: var(--accent);
+  opacity: 0.32;
 }
 .tc-line-group,
 .tc-bars {
@@ -277,7 +279,6 @@
   align-content: start;
   gap: var(--space-4);
   min-inline-size: 0;
-  min-block-size: 12rem;
 }
 .tr-none,
 .tr-coverage {
@@ -295,7 +296,6 @@
   gap: var(--space-4);
   align-content: start;
   min-inline-size: 0;
-  min-block-size: 12rem;
 }
 .tr-facts {
   display: grid;
@@ -365,4 +365,8 @@
   align-items: center;
   gap: var(--space-2);
   min-inline-size: 0;
+}
+.tc-swatch.tone-p95.is-bar {
+  --tc: var(--accent);
+  opacity: 0.4;
 }

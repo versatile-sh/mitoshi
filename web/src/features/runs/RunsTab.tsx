@@ -33,25 +33,23 @@ export const RunsTab = ({ repo }: { repo: string }) => {
   useLiveRuns(repo)
   const scoped = scopeRuns(data ?? [], { ...vars, repo: [] }, mode === 'demo' ? null : time, now)
   const runs = filterRuns(scoped, filter, search)
-  const active = scoped.filter((r) => r.status !== 'completed').length
 
   return (
     <Cell
       id="runs"
       body="list"
       stale={isError && data !== undefined}
-      size="flow"
-      reason="The list is the content of its page, which scrolls."
+      size="l"
       title="Workflow runs"
       info="Every run of this repository in the selected time range, newest first."
       data={runs}
-      meta={data ? `${runs.length} of ${data.length} · ${active} running` : undefined}
-      metaReserve="000 of 000 · 00 running"
+      meta={data ? `${runs.length} of ${scoped.length} in range` : undefined}
+      metaReserve="000 of 000 in range"
       actions={
         <Toolbar>
           <SearchField
             label="Search runs"
-            placeholder="Title, branch, workflow, actor"
+            placeholder="Search runs"
             value={search}
             onChange={(v) => dispatch(setRunFilter({ repo, search: v }))}
           />

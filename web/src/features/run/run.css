@@ -884,3 +884,68 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.run-loading-context {
+  margin-block: 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-label);
+}
+.run-healthy {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+}
+.run-healthy p {
+  margin: 0;
+}
+.run-healthy-actions,
+.run-job-context,
+.run-graph-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.run-job-context,
+.run-graph-context {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.run-graph-context strong {
+  color: var(--fg);
+  font-weight: 500;
+}
+.job-outcome {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--text-micro);
+}
+@container (max-width: 30rem) {
+  .job-outcome {
+    display: none;
+  }
+}
+
+.run-compare-head {
+  display: grid;
+  grid-template-columns: minmax(12rem, 20rem) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: center;
+  margin-block-end: var(--space-4);
+}
+.run-compare-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+.run-compare-table {
+  --dt-cols: minmax(12rem, 2fr) repeat(2, minmax(10rem, 1fr)) minmax(12rem, 1fr);
+}
+@container (max-width: 40rem) {
+  .run-compare-head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

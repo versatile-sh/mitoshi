@@ -236,3 +236,11 @@
   margin: 0;
   font-size: var(--text-meta);
 }
+
+.ins-scan {
+  display: grid;
+  gap: var(--space-3);
+}
+.ins-scan p {
+  margin: 0;
+}

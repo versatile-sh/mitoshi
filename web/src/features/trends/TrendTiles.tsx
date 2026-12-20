@@ -1,14 +1,19 @@
-import { duration, pct, usd } from '../../lib/format'
+import { duration, pct, plural, usd } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
 import { Stat, StatGrid, type StatTone } from '../../ui'
 import { CiStats } from './CiStats'
-import { moveOf, type Goodness, type Move } from './compare'
-import type { Summary } from './derive'
+import { moveOf, type Move } from './compare'
+import type { Frame, Summary } from './derive'
 
 export type TrendTilesProps = {
   runs: RunSummary[]
   summary: Summary
   previous: Summary | null
+  frame: Frame
+  scope?: 'tile' | 'repo' | 'trends'
+  loading?: boolean
+  stale?: boolean
+  fleetTotals?: boolean
 }
 
 const rateTone = (rate: number | null): StatTone =>
@@ -17,56 +22,110 @@ const rateTone = (rate: number | null): StatTone =>
 const deltaOf = (move: Move | null) =>
   move === null ? {} : { delta: { text: move.text, tone: move.tone, ...(move.dir ? { dir: move.dir } : {}) } }
 
-const moveBetween = (now: number | null, before: number | undefined | null, good: Goodness) =>
-  deltaOf(before === undefined ? null : moveOf(now, before, good))
-
-/** The headline tiles of the Trends tab; with a previous period each carries its move against it. */
-export const TrendTiles = ({ runs, summary: s, previous }: TrendTilesProps) => {
-  const prev = previous
+/** Run outcomes, timing and health for a single time range and optional equal-length baseline. */
+export const TrendTiles = ({
+  runs,
+  summary: s,
+  previous,
+  frame,
+  scope = 'trends',
+  loading = false,
+  stale = false,
+  fleetTotals = false,
+}: TrendTilesProps) => {
+  const prefix = scope === 'trends' ? 'trends-tile' : scope
+  const { buckets } = frame
+  const common = (
+    title: string,
+    value: string,
+    sub: string,
+    series?: (number | null)[],
+    kind: 'line' | 'bars' = 'line',
+  ) => ({
+    title,
+    value: loading ? '–' : value,
+    sub: loading ? 'Loading…' : sub,
+    stale,
+    menu: { data: { title, value, detail: sub } },
+    ...(!loading && series ? { spark: { values: series, kind, label: `${title} by interval, oldest first` } } : {}),
+  })
+  const prev = loading ? null : previous
+  const baseline = prev ? ' Changes compare with the preceding period of equal length.' : ''
   return (
-    <StatGrid>
-      <Stat
-        id="trends-tile-runs"
-        title="Runs"
-        info="Workflow runs created in the selected range, including runs still going."
-        value={String(s.runs)}
-        sub={`${s.finished} finished, ${s.failed} failed`}
-        {...moveBetween(s.runs, prev?.runs, 'neutral')}
-      />
-      <Stat
-        id="trends-tile-failure"
-        title="Failure rate"
-        info="Failed and timed-out runs over finished runs. Cancelled runs are left out."
-        value={pct(s.failureRate, 0)}
-        tone={rateTone(s.failureRate)}
-        sub={`${s.finished} finished runs`}
-        {...moveBetween(s.failureRate, prev?.failureRate, 'lower')}
-      />
-      <Stat
-        id="trends-tile-p50"
-        title="Median duration"
-        info="Half of the finished runs complete faster than this."
-        value={duration(s.p50)}
-        sub={`p95 ${duration(s.p95)}`}
-        {...moveBetween(s.p50, prev?.p50, 'lower')}
-      />
-      <Stat
-        id="trends-tile-queue"
-        title="Queue time"
-        info="Median wait between a run being queued and a runner picking it up."
-        value={duration(s.queueP50)}
-        sub="p50 wait for a runner"
-        {...moveBetween(s.queueP50, prev?.queueP50, 'lower')}
-      />
-      <Stat
-        id="trends-tile-cost"
-        title="Cost"
-        info="Estimated billed runner cost of the runs in the range, from list prices."
-        value={usd(s.costUsd)}
-        sub="estimated, list price"
-        {...moveBetween(s.costUsd, prev?.costUsd, 'lower')}
-      />
-      <CiStats runs={runs} loading={false} idPrefix="trends" />
-    </StatGrid>
+    <div className="ci-metrics">
+      <StatGrid>
+        <Stat
+          id={`${prefix}-runs`}
+          info={`Workflow runs started in the range, including active runs. The columns show starts per interval.${baseline}`}
+          {...common(
+            'Workflow runs',
+            String(s.runs),
+            `${s.runs - s.running} completed · ${s.running} active`,
+            s.runs ? buckets.map((b) => b.runs) : undefined,
+            'bars',
+          )}
+          {...deltaOf(moveOf(s.runs, prev?.runs ?? null, 'neutral'))}
+        />
+        <Stat
+          id={scope === 'repo' ? 'repo-failure-rate' : `${prefix}-failure`}
+          info={`Failed and timed-out runs as a share of finished runs. Cancelled and skipped runs are excluded.${baseline}`}
+          tone={loading ? 'neutral' : rateTone(s.failureRate)}
+          {...common(
+            'Failure rate',
+            pct(s.failureRate, 1),
+            s.finished ? `${s.failed} of ${s.finished} failed` : 'No finished runs',
+            buckets.map((b) => (b.finished ? (100 * b.failed) / b.finished : null)),
+            'bars',
+          )}
+          {...deltaOf(moveOf(s.failureRate, prev?.failureRate ?? null, 'lower'))}
+        />
+        <Stat
+          id={`${prefix}-p50`}
+          info={`Median elapsed time of finished runs. The 95th percentile shows how long the slowest runs take.${baseline}`}
+          {...common(
+            'Median duration',
+            duration(s.p50),
+            s.p95 === null ? 'No finished runs' : `p95 ${duration(s.p95)} · ${plural(s.finished, 'run')}`,
+            buckets.map((b) => b.p50),
+          )}
+          {...deltaOf(moveOf(s.p50, prev?.p50 ?? null, 'lower'))}
+        />
+        <Stat
+          id={`${prefix}-queue`}
+          info={
+            fleetTotals
+              ? 'Median runner wait reported by the server for the entire fleet.'
+              : `Median positive wait reported by completed runs. Missing and zero values are excluded.${baseline}`
+          }
+          {...common(
+            'Median queue wait',
+            duration(s.queueP50),
+            s.queueP50 === null
+              ? 'No wait samples'
+              : fleetTotals
+                ? 'Across the fleet'
+                : 'Runs with a recorded wait',
+            fleetTotals ? undefined : buckets.map((b) => b.queueP50),
+          )}
+          {...deltaOf(fleetTotals ? null : moveOf(s.queueP50, prev?.queueP50 ?? null, 'lower'))}
+        />
+      </StatGrid>
+      <StatGrid compact>
+        <Stat
+          id={`${prefix}-cost`}
+          info={`Estimated runner cost at list prices in USD.${fleetTotals ? '' : baseline}`}
+          {...common(
+            'Estimated cost',
+            usd(s.costUsd),
+            s.costUsd === null ? 'No billing data' : fleetTotals ? 'Fleet total · USD' : 'Priced runs · USD',
+          )}
+          {...deltaOf(fleetTotals ? null : moveOf(s.costUsd, prev?.costUsd ?? null, 'lower'))}
+        />
+        <CiStats runs={runs} loading={loading} idPrefix={scope} stale={stale} />
+      </StatGrid>
+      {prev && scope !== 'trends' ? (
+        <p className="ci-baseline">Changes vs. previous period · {plural(prev.finished, 'finished run')}</p>
+      ) : null}
+    </div>
   )
 }

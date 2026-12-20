@@ -285,7 +285,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     panels: [
       {
         name: 'Tiles',
-        text: 'Hosted cost, billable minutes (each job rounded up to a whole minute, times the multiplier of its runner class), self-hosted minutes and the total.',
+        text: 'Total cost split into hosted and self-hosted, jobs priced, billable minutes (each job rounded up to a whole minute, times the multiplier of its runner class) and self-hosted usage.',
       },
       {
         name: 'By repository, workflow and runner class',

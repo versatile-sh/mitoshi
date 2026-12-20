@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { useConfig } from '../../app/config'
 import { href } from '../../app/route'
-import { plural } from '../../lib/format'
+import { pct, plural } from '../../lib/format'
 import { sessionOf } from '../../shell/session'
 import {
   Cell,
@@ -18,7 +18,6 @@ import {
   StatGrid,
   Table,
   Th,
-  Tip,
   capped,
   useFirstLoad,
   type DonutDatum,
@@ -26,7 +25,17 @@ import {
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, NothingInRange, docsAction } from '../onboarding/empty'
 import { csvUrl, useCost } from './api'
-import { allMinutes, bps, costShares, coverageLine, money, sharePct, sparkOf, totalMicros, workflowName } from './derive'
+import {
+  allMinutes,
+  bps,
+  costShares,
+  coverageLine,
+  money,
+  sharePct,
+  sparkOf,
+  totalMicros,
+  workflowName,
+} from './derive'
 import type { CostPoint, CostReport, CostRow } from './types'
 import '../bounded.css'
 import './cost.css'
@@ -57,45 +66,39 @@ type RowsProps = {
 }
 
 const Rows = ({ label, heading, rows, totals, name }: RowsProps) => (
-  <Table label={label} density="tight" sticky>
+  <Table label={label} className="cost-breakdown" density="tight" sticky>
     <thead>
       <tr>
         <th scope="col">{heading}</th>
         <Th num>Jobs</Th>
-        <Th num tip="Whole minutes: each job is rounded up to a minute, at least one.">
-          Minutes
+        <Th num tip="Each hosted job rounded up to a whole minute, times the multiplier of its runner class.">
+          Billable min
         </Th>
-        <Th num tip="Hosted minutes times the multiplier of the runner class in the price table.">
-          Billable
+        <Th num tip="Hosted and self-hosted costs together, in USD.">
+          Total USD
         </Th>
-        <Th num>Cost</Th>
-        <Th num tip="Self-hosted minutes, kept apart and priced by the self-hosted rate.">
-          Self-hosted
-        </Th>
-        <th scope="col">Share</th>
+        <Th num>Share</Th>
       </tr>
     </thead>
     <tbody>
-      {rows.map((r, i) => {
+      {rows.map((r) => {
         const n = name(r)
         return (
-          <tr key={`${i}:${n.text}:${n.sub ?? ''}`}>
+          <tr key={`${n.text}:${n.sub ?? ''}`}>
             <Name text={n.text} {...(n.sub ? { sub: n.sub } : {})} />
             <td className="col-num mono">{r.jobs}</td>
-            <td className="col-num mono">{r.minutes}</td>
             <td className="col-num mono">{r.billableMinutes}</td>
-            <td className="col-num mono">{money(r.costMicros)}</td>
             <td className="col-num mono">
+              <strong className="cost-detail">{money(totalMicros(r))}</strong>
               {r.selfHostedMinutes > 0 ? (
-                <Tip tip={`${plural(r.selfHostedMinutes, 'minute')} at ${money(r.selfHostedCostMicros)}`}>
-                  {`${r.selfHostedMinutes} min · ${money(r.selfHostedCostMicros)}`}
-                </Tip>
-              ) : (
-                '–'
-              )}
+                <span className="cost-detail muted">
+                  {money(r.selfHostedCostMicros)} · {r.selfHostedMinutes} self-hosted min
+                </span>
+              ) : null}
             </td>
-            <td className="cost-share">
-              <Meter label={`${name(r).text} share of the cost`} value={sharePct(r, totals)} />
+            <td className="col-num mono">
+              <span className="cost-detail">{pct(sharePct(r, totals), 1)}</span>
+              <Meter label={`${n.text} share of total cost`} value={sharePct(r, totals)} />
             </td>
           </tr>
         )
@@ -113,6 +116,7 @@ type PanelProps = {
   stale: boolean
   rows: CostRow[]
   noun: string
+  nouns?: string
   heading: string
   name: (r: CostRow) => { text: string; sub?: string }
   span?: 'wide' | 'full' | 'narrow'
@@ -128,6 +132,7 @@ const Panel = ({
   stale,
   rows,
   noun,
+  nouns,
   heading,
   name,
   span = 'full',
@@ -151,7 +156,7 @@ const Panel = ({
       size="m"
       scroll
       info={info}
-      meta={first ? undefined : plural(rows.length, noun)}
+      meta={first ? undefined : plural(rows.length, noun, nouns)}
       data={rows}
       stale={stale}
     >
@@ -221,8 +226,8 @@ const Trend = ({
                 <tr>
                   <th scope="col">Day</th>
                   <Th num>Jobs</Th>
-                  <Th num>Billable</Th>
-                  <Th num>Cost</Th>
+                  <Th num>Billable min</Th>
+                  <Th num>Cost USD</Th>
                   <Th num>Self-hosted</Th>
                 </tr>
               </thead>
@@ -290,8 +295,8 @@ const Drivers = ({
               <tr>
                 <th scope="col">Job</th>
                 <Th num>Runs</Th>
-                <Th num>Billable</Th>
-                <Th num>Cost</Th>
+                <Th num>Billable min</Th>
+                <Th num>Cost USD</Th>
                 <Th num>Share</Th>
               </tr>
             </thead>
@@ -323,32 +328,32 @@ const Tiles = ({ report }: { report: CostReport | undefined }) => {
   return (
     <StatGrid>
       <Stat
-        id="cost-tile-cost"
-        title="Cost"
-        info="Hosted minutes at the rate of their runner class. Self-hosted minutes are priced apart."
-        value={t ? money(t.costMicros) : '–'}
-        sub={t ? plural(t.jobs, 'job') : ''}
+        id="cost-tile-total"
+        title="Total cost · USD"
+        info="Hosted and self-hosted cost together."
+        value={t ? money(totalMicros(t)) : '–'}
+        sub={t ? `${money(t.costMicros)} hosted · ${money(t.selfHostedCostMicros)} self-hosted` : ''}
+      />
+      <Stat
+        id="cost-tile-jobs"
+        title="Jobs priced"
+        info="Jobs of the completed runs in the range that ran long enough to be priced."
+        value={t ? String(t.jobs) : '–'}
+        sub={t ? `${allMinutes(t)} runner minutes` : ''}
       />
       <Stat
         id="cost-tile-billable"
         title="Billable minutes"
-        info="Each hosted job rounded up to a whole minute, times the multiplier of its runner class."
+        info="Each hosted job rounded up to a whole minute, times the multiplier of its runner class. This is what the hosted cost is charged on."
         value={t ? String(t.billableMinutes) : '–'}
-        sub={t ? `${t.minutes} whole minutes` : ''}
+        sub={t ? `from ${t.minutes} hosted minutes` : ''}
       />
       <Stat
         id="cost-tile-self"
-        title="Self-hosted"
+        title="Self-hosted usage"
         info="Minutes on self-hosted runners, counted apart from the hosted ones at the self-hosted rate."
         value={t ? `${t.selfHostedMinutes} min` : '–'}
         sub={t ? money(t.selfHostedCostMicros) : ''}
-      />
-      <Stat
-        id="cost-tile-total"
-        title="Total"
-        info="Hosted and self-hosted cost together."
-        value={t ? money(totalMicros(t)) : '–'}
-        sub={t ? `${allMinutes(t)} minutes in all` : ''}
       />
     </StatGrid>
   )
@@ -386,6 +391,7 @@ const Body = ({ cost }: { cost: ReturnType<typeof useCost> }): ReactNode => {
           info="Cost per repository, costliest first."
           rows={report?.repositories ?? []}
           noun="repository"
+          nouns="repositories"
           heading="Repository"
           name={repoName}
           link={repoRuns}
@@ -398,6 +404,7 @@ const Body = ({ cost }: { cost: ReturnType<typeof useCost> }): ReactNode => {
           info="Cost per runner class, such as linux, windows, macos or linux-8-cores; self-hosted minutes are one class of their own."
           rows={report?.runners ?? []}
           noun="runner class"
+          nouns="runner classes"
           heading="Runner class"
           name={runnerName}
           span="narrow"
@@ -426,14 +433,14 @@ const Body = ({ cost }: { cost: ReturnType<typeof useCost> }): ReactNode => {
   )
 }
 
-/** Billable minutes and cost of the completed runs of the selected range, by repository, workflow and runner class, with the daily trend and the top cost drivers; it never opens a repository on its own. */
+/** CI usage and estimated cost across the selected range. */
 export const CostPage = () => {
   const { isAdmin } = sessionOf(useConfig())
   const cost = useCost()
   return (
     <Page
       title="CI cost"
-      subtitle="Billable minutes and cost of the completed runs in the selected range, from the price table in Settings."
+      subtitle="Estimated spend for completed runs at your configured rates."
       width="wide"
       actions={
         <>

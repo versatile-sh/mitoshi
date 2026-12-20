@@ -4,3 +4,29 @@
   line-height: var(--leading-body);
   text-wrap: pretty;
 }
+
+.ci-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.ci-baseline {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.ci-metrics .stat > .spark {
+  margin-block-start: var(--space-2);
+}
+.ci-metrics .stat:first-child .spark-line {
+  stroke: var(--viz-1);
+}
+.ci-metrics .stat:first-child .spark-area {
+  fill: var(--info-soft);
+}
+.ci-metrics .stat:nth-child(4) .spark-line {
+  stroke: var(--viz-4);
+}
+.ci-metrics .stat:nth-child(4) .spark-area {
+  fill: color-mix(in srgb, var(--viz-4) 12%, transparent);
+}

@@ -17,7 +17,7 @@ export type StatProps = {
   tone?: StatTone
   sub?: ReactNode
   delta?: StatDelta
-  spark?: { values: number[]; mark?: number; label: string }
+  spark?: { values: (number | null)[]; mark?: number; label: string; kind?: 'line' | 'bars' }
   gauge?: number
   off?: string
   menu?: PanelTools
@@ -94,11 +94,12 @@ export const Stat = ({
               values={spark.values}
               label={spark.label}
               tone={tone}
+              {...(spark.kind ? { kind: spark.kind } : {})}
               {...(spark.mark !== undefined ? { mark: spark.mark } : {})}
             />
           ) : gauge !== undefined ? (
             <span className={`stat-gauge tone-${tone}`} aria-hidden>
-              <span style={{ inlineSize: `${Math.max(0, Math.min(100, gauge))}%` }} />
+              <span style={{ ['--fill' as string]: Math.max(0, Math.min(100, gauge)) / 100 }} />
             </span>
           ) : null}
         </>

@@ -177,10 +177,14 @@ describe('barPath', () => {
 const p = (x: number): { x: number; y: number } => ({ x, y: x })
 
 describe('strokeOf', () => {
-  it('breaks the line at a gap and turns a point with no neighbour into a lone point', () => {
-    const { path, lone } = strokeOf([p(1), p(2), null, p(4), null, p(6), p(7)])
-    expect(path).toBe('M1.0,1.0L2.0,2.0M6.0,6.0L7.0,7.0')
-    expect(lone).toEqual([p(4)])
+  it('bridges empty intervals without shifting samples or extending either end', () => {
+    const { path, lone } = strokeOf([null, p(1), p(2), null, p(4), null, null, p(7), null])
+    expect(path).toBe('M1.0,1.0C1.3,1.3,1.7,1.7,2.0,2.0C2.7,2.7,3.3,3.3,4.0,4.0C5.0,5.0,6.0,6.0,7.0,7.0')
+    expect(lone).toEqual([])
+  })
+
+  it('only uses a lone marker when the entire series has one sample', () => {
+    expect(strokeOf([null, p(2), null])).toEqual({ path: '', lone: [p(2)] })
   })
 
   it('draws nothing for no data', () => {

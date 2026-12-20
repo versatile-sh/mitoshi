@@ -124,3 +124,11 @@
 .pf-pkg-bar .meter {
   grid-column: 1 / -1;
 }
+
+.pf-setup {
+  display: grid;
+  gap: var(--space-4);
+}
+.pf-setup p {
+  margin: 0;
+}

@@ -2,9 +2,23 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react'
 import { go } from '../../app/navigate'
 import { href } from '../../app/route'
 import { duration } from '../../lib/format'
-import { Badge, Cell, Empty, ErrorState, Meter, Page, Segmented, SelectField, Skeleton, Sparkline, Table, Th } from '../../ui'
+import {
+  Badge,
+  Cell,
+  CodeBlock,
+  Empty,
+  ErrorState,
+  Meter,
+  Page,
+  Segmented,
+  SelectField,
+  Skeleton,
+  Sparkline,
+  Table,
+  Th,
+} from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { NoFollowedRepos } from '../onboarding/empty'
+import { GuidedEmpty, NoFollowedRepos, docsAction } from '../onboarding/empty'
 import { useOverview } from '../overview/api'
 import { useTestHistoryQuery, useTestProfile } from './api'
 import { regressionLabel, rowKey, shortPkg, sparkOf } from './derive'
@@ -113,7 +127,13 @@ const Ranking = ({
 }
 
 const Packages = ({ p }: { p: TestProfile }) => (
-  <Cell id="profile-packages" scroll title="Time by package" info="Share of the measured test time each package took." data={p.packages}>
+  <Cell
+    id="profile-packages"
+    scroll
+    title="Time by package"
+    info="Share of the measured test time each package took."
+    data={p.packages}
+  >
     {p.packages.length === 0 ? (
       <Empty title="No package timings yet" />
     ) : (
@@ -126,7 +146,10 @@ const Packages = ({ p }: { p: TestProfile }) => (
             <span className="mono">
               {Math.round(x.share * 100)}% · {secs(x.total_s)}
             </span>
-            <Meter value={x.share * 100} label={`${x.pkg} took ${Math.round(x.share * 100)}% of the test time`} />
+            <Meter
+              value={x.share * 100}
+              label={`${x.pkg} took ${Math.round(x.share * 100)}% of the test time`}
+            />
           </li>
         ))}
       </ul>
@@ -184,22 +207,41 @@ const Grid = ({ p, fleet }: { p: TestProfile; fleet: boolean }) => (
   </div>
 )
 
-const Body = ({ repo, window }: { repo: string; window: Window }) => {
+function Body({ repo, window }: { repo: string; window: Window }) {
   const { data, isLoading, isError, error, refetch } = useTestProfile(repo, Number(window))
   if (isError && data === undefined) return <ErrorState error={error} onRetry={() => void refetch()} />
-  if (isLoading || data === undefined) return <Skeleton lines={6} />
+  if (isLoading || data === undefined)
+    return (
+      <Cell id="profile-loading" size="s" title="Loading test profile" meta={`Up to ${window} runs`}>
+        <Skeleton lines={4} />
+      </Cell>
+    )
   if (data.tests === 0)
     return (
-      <Empty title="No per-test results stored yet">
-        Run the tests with <span className="mono">go test -json</span> and give the output to the sampler with{' '}
-        <span className="mono">progress-file</span>; finished runs show up here.
-      </Empty>
+      <Cell
+        id="profile-setup"
+        size="m"
+        title="Record per-test timings"
+        meta={`Up to ${window} runs · ${repo || 'All repositories'}`}
+      >
+        <div className="pf-setup">
+          <GuidedEmpty
+            title="No per-test results stored yet"
+            why="Capture test output and connect the file to the sampler. Timings appear after a run finishes."
+            action={docsAction('guide/04-sampler-action.md', 'Connect the test output', '#test-progress')}
+          />
+          <CodeBlock code="go test -json ./... | tee test.json" label="Capture Go test results" />
+          <p className="muted">
+            Set <code>progress-file: test.json</code> in the sampler action.
+          </p>
+        </div>
+      </Cell>
     )
   return <Grid p={data} fleet={repo === ALL} />
 }
 
-/** Test profile of the whole organization, or of the one repository picked here, from the stored per-test results. */
-export const ProfilePage = ({ repo = ALL }: { repo?: string }) => {
+/** Shows stored test timings or setup for the selected repository and sample window. */
+export function ProfilePage({ repo = ALL }: { repo?: string }) {
   const { data } = useOverview()
   const [window, setWindow] = useState<Window>('30')
   const repos = useMemo(() => (data?.repos ?? []).map((r) => r.repo).toSorted(), [data])
@@ -229,7 +271,10 @@ export const ProfilePage = ({ repo = ALL }: { repo?: string }) => {
           <SelectField
             label="Repository"
             value={repo}
-            options={[{ value: ALL, label: 'All repositories' }, ...repos.map((r) => ({ value: r, label: r }))]}
+            options={[
+              { value: ALL, label: 'All repositories' },
+              ...repos.map((r) => ({ value: r, label: r })),
+            ]}
             onChange={(v) => {
               go(href({ name: 'profile', ...(v ? { repo: v } : {}) }))
             }}

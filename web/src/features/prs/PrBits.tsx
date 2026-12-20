@@ -4,6 +4,7 @@ import { rollupParts, rollupSummary, rollupText } from './derive'
 import type { CheckRollup, PrSummary } from './types'
 import '../run/parts.css'
 
+/** Pull request lifecycle state. */
 export const PrStateBadge = ({ pr }: { pr: PrSummary }) => {
   if (pr.state === 'open' && pr.draft)
     return (
@@ -29,15 +30,23 @@ export const PrStateBadge = ({ pr }: { pr: PrSummary }) => {
 
 const SHOWN = 2
 
+/** Check outcomes with an explicit unreported state. */
 export const PrRollup = ({ checks }: { checks: CheckRollup }) => {
   const summary = rollupSummary(checks)
   const extra = checks.required_failing.length - SHOWN
+  if (checks.total === 0)
+    return (
+      <span className="pr-no-checks">
+        <Icon name="clock" size={14} />
+        No checks reported
+      </span>
+    )
   return (
     <div className="pr-rollup">
       <div className="pr-rollup-line">
         <RollupBar segments={rollupParts(checks)} label={summary} />
         <span className="mono pr-rollup-text" title={summary}>
-          {checks.total === 0 ? '–' : rollupText(checks)}
+          {rollupText(checks)} passed
         </span>
       </div>
       {checks.required_failing.length > 0 ? (
@@ -54,6 +63,7 @@ export const PrRollup = ({ checks }: { checks: CheckRollup }) => {
   )
 }
 
+/** Compact pull requests and their latest check outcomes. */
 export const PrCompactList = ({ prs }: { prs: PrSummary[] }) => (
   <ul className="pr-compact">
     {prs.map((p) => (

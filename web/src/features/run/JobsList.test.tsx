@@ -34,6 +34,13 @@ describe('JobsList', () => {
       expect(html).toContain('cell-body-list')
     })
 
+    it('names completion coverage and elapsed scope before the rows', () => {
+      expect(html).toContain('3 of 3 jobs finished')
+      expect(html).toContain('wall time')
+      expect(html).toContain('Duration')
+      expect(html).toContain('Completed</span>')
+    })
+
     it('has one row per job and the header outside the list', () => {
       expect(html.match(/class="job-row/g)).toHaveLength(3)
       expect(html).toContain('class="jobs-head"')

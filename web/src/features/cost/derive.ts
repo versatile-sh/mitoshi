@@ -1,12 +1,18 @@
 import type { ShareDatum, SparkPoint } from '../../ui'
 import { plural } from '../../lib/format'
-import type { CostCoverage, CostPoint, CostRow } from './types'
+import type { CostCoverage, CostPoint, CostReport, CostRow } from './types'
 
 /** Hosted and self-hosted cost of a row together, in micro-units. */
 export const totalMicros = (r: CostRow): number => r.costMicros + r.selfHostedCostMicros
 
 /** Whole minutes a row ran for, hosted and self-hosted. */
 export const allMinutes = (r: CostRow): number => r.minutes + r.selfHostedMinutes
+
+/** The report total in whole currency units, or null when no run was priced. */
+export const reportUsd = (r: CostReport): number | null => {
+  const micros = totalMicros(r.totals)
+  return r.microsPerUnit > 0 && (micros > 0 || r.totals.jobs > 0) ? micros / r.microsPerUnit : null
+}
 
 /** Micro-units as dollars, the one place they become money: cents from a dollar up, and up to four decimals below it with no trailing zeros past the cents. */
 export const money = (micros: number): string => {

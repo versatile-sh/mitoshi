@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { toggleFavourite } from '../../app/workspaceSlice'
-import { Button, Cell, ClipLink, Field, Input, TextField } from '../../ui'
+import { Badge, Button, Cell, ClipLink, Field, Input, TextField } from '../../ui'
 import '../bounded.css'
 import { Feedback } from './Feedback'
 import { parseNumber, type SettingsDoc, type SettingsPatch } from './model'
@@ -24,6 +24,7 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
   return (
     <Cell
       title="Followed repositories"
+      scroll
       info="Repositories this server polls. Adding one checks that GitHub lets the current token read it."
       meta={<span className="mono muted">{doc.general.repos.length}</span>}
     >
@@ -63,7 +64,7 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
             action={{ kind: 'command', code: SERVE_COMMAND, label: 'serve command' }}
           />
         ) : (
-          <ul className="st-repos bound-list">
+          <ul className="st-repos">
             {doc.general.repos.map((r) => {
               const favourite = favourites.some((f) => f.toLowerCase() === r.toLowerCase())
               return (
@@ -85,7 +86,9 @@ const Repos = ({ doc }: { doc: SettingsDoc }) => {
                     aria-label={`Stop following ${r}`}
                     disabled={!editable || saver.saving}
                     onClick={() => remove(r)}
-                  />
+                  >
+                    Unfollow
+                  </Button>
                 </li>
               )
             })}
@@ -124,7 +127,9 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
   return (
     <Cell
       title="Polling and history"
+      scroll
       info="How often runs are refreshed, and how many earlier runs a run is compared with."
+      meta={<Badge tone={dirty ? 'warn' : 'neutral'}>{dirty ? 'Unsaved changes' : 'Saved settings'}</Badge>}
     >
       <form
         className="st-stack"
@@ -137,7 +142,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
         <div className="st-grid2">
           <TextField
             mono
-            label="Running runs, seconds"
+            label="Active run interval (seconds)"
             hint="Poll interval while a run is in progress."
             error={saver.errors['general.polling.fast_s']}
             inputMode="numeric"
@@ -147,8 +152,8 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
           />
           <TextField
             mono
-            label="Idle repositories, seconds"
-            hint={`Poll interval otherwise, up to ${polling.maxS}.`}
+            label="Idle repository interval (seconds)"
+            hint={`Poll interval otherwise, up to ${polling.maxS} seconds.`}
             error={saver.errors['general.polling.slow_s']}
             inputMode="numeric"
             value={slow}
@@ -157,7 +162,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
           />
           <TextField
             mono
-            label="History depth, runs"
+            label="History depth (runs)"
             hint={`Earlier runs of a workflow used as the baseline (${history.min} to ${history.max}, default ${history.default}).`}
             error={saver.errors['general.history_runs']}
             inputMode="numeric"
@@ -168,12 +173,12 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
         </div>
         <div className="st-actions">
           <Button variant="primary" type="submit" disabled={disabled || !dirty || !valid}>
-            {saver.saving ? 'Saving' : 'Save'}
+            {saver.saving ? 'Saving' : dirty ? 'Save changes' : 'Saved'}
           </Button>
           <span className="muted st-where">
             {doc.file ? (
               <>
-                Saved to <span className="mono">{doc.file}</span>
+                Configuration: <span className="mono">{doc.file}</span>
                 {doc.fileExists ? '' : ' (created on the first save)'}
               </>
             ) : (
@@ -186,6 +191,7 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
   )
 }
 
+/** Repository subscriptions and polling preferences. */
 export const GeneralTab = ({ doc }: { doc: SettingsDoc }) => (
   <div className="st-cols fill-grid">
     <Repos doc={doc} />
