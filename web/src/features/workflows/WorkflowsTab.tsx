@@ -35,6 +35,7 @@ export const WorkflowsTab = ({ repo }: { repo: string }) => {
     <Cell
       id="workflows"
       size="fill"
+      body="list"
       stale={runsQuery.isError && runsQuery.data !== undefined}
       title="Workflows"
       info="Every workflow of this repository: the last run, the success rate and median duration over the selected time range, what triggers it and whether it is disabled. Select one to read its runs or its file."
