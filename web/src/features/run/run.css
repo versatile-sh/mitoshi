@@ -1,6 +1,6 @@
 .page.run-page {
   --run-tl-rows: 11;
-  --run-tl-max: max(calc(var(--control-height) * (var(--run-tl-rows) + 1)), calc(100dvh - 26rem));
+  --run-tl-max: max(calc(var(--control-height) * (var(--run-tl-rows) + 1)), calc(100dvh - 24rem));
   --run-steps-max: max(calc(var(--control-height) * 11), calc(100dvh - 30rem));
   --run-sev-col: 4.5rem;
   --run-save-col: 7.5rem;
