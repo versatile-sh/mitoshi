@@ -80,3 +80,12 @@ func TestTokenIdentityRequestGate(t *testing.T) {
 		}
 	}
 }
+
+func TestTokenIdentityNeverActsOnGitHub(t *testing.T) {
+	t.Parallel()
+	for _, scopes := range [][]string{{model.ScopeRead}, {model.ScopeIngest}, {model.ScopeAdmin}, {model.ScopeAdmin, model.ScopeRead}} {
+		if (TokenIdentity{Scopes: scopes}).AllowsAction(rbac.ActionActGitHub) {
+			t.Errorf("%v reached act_github", scopes)
+		}
+	}
+}

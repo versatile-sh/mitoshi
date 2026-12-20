@@ -25,6 +25,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/erasure"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
+	"github.com/versatile-sh/mitoshi/internal/server/ghactions"
 	"github.com/versatile-sh/mitoshi/internal/server/governance"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/hookhealth"
@@ -70,6 +71,7 @@ type Deps struct {
 	Platform      *platformrt.Runtime
 	Discover      *fleet.TeamDiscovery
 	HookClient    func(ctx context.Context) (*github.Client, error)
+	UserClient    func(token string) *github.Client
 
 	PlatformMetrics func(w io.Writer)
 }
@@ -102,6 +104,9 @@ type Options struct {
 	Org             string
 	TokenDefaultTTL time.Duration
 	TokenMaxTTL     time.Duration
+	GitHubWrite     bool
+	GitHubApprove   bool
+	GitHubApp       bool
 }
 
 // Server is the HTTP surface of mitoshi.
@@ -132,6 +137,7 @@ type Server struct {
 	mcpH          *mcpapi.Handlers
 	aiH           *aiapi.Handlers
 	integrationsH *integrations.Handlers
+	ghActionsH    *ghactions.Handlers
 	draining      atomic.Bool
 	streamH       *stream.Handlers
 	mcpLimiter    *httpx.Limiter
@@ -204,6 +210,7 @@ func New(deps Deps, opt Options) *Server {
 		runs = opt.OIDC
 	}
 	s.intakeH = intake.New(intake.Config{G: s.guard, Hub: deps.Hub, Store: deps.Store, LocalStore: deps.LocalStore, Follow: deps.Follow, OIDC: runs, LocalRuns: opt.LocalRuns, WebhookSecret: opt.WebhookSecret, Auth: opt.Auth, TrustedProxies: opt.TrustedProxies, Repos: s.repos, Limiter: limiter, Metrics: s.metrics, Deliveries: deliveries, Health: s.health, Cache: s.cache, Log: s.log, Now: s.now})
+	s.ghActionsH = ghactions.New(ghactions.Config{G: s.guard, Enabled: opt.GitHubWrite, Approve: opt.GitHubApprove, Team: opt.Auth != nil, App: opt.GitHubApp, Client: deps.HookClient, User: deps.UserClient, Login: opt.LocalUser, Hub: deps.Hub, Cache: s.cache, Metrics: s.metrics, Now: s.now})
 	s.api = s.newAPI()
 	s.mcpLimiter, s.mcpStore = limiter, mcpStore
 	s.mcpH = s.newMCP()
@@ -349,6 +356,7 @@ func (s *Server) routes(mux httpx.Router) {
 	s.api.Mount(mux)
 	mux.HandleFunc("GET /api/retention", s.settingsH.Retention)
 	s.streamH.Mount(mux)
+	s.ghActionsH.Mount(mux)
 	s.intakeH.Mount(mux)
 	s.settingsH.Mount(mux)
 	mux.HandleFunc("GET /api/integrations", s.integrationsH.Handle)
@@ -431,6 +439,8 @@ func (s *Server) newAPI() *api.Handlers {
 		IngestToken:   s.opt.IngestToken,
 		AI:            s.opt.AI,
 		Org:           s.opt.Org,
+		GitHubActions: s.ghActionsH.Enabled(),
+		GitHubReason:  s.ghActionsH.Reason(),
 		Prices:        s.settingsH.CostPrices,
 	}
 	if id := s.deps.Identity; id != nil {

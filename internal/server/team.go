@@ -571,7 +571,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,
 		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
 		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.Identity.SCIMGroupRoles, Actions: act.cfg, Retention: sweeper,
-		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores, Org: strings.Join(cfg.Org, ","), TokenDefaultTTL: cfg.Tokens.Default(), TokenMaxTTL: cfg.Tokens.Max(),
+		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores, Org: strings.Join(cfg.Org, ","), TokenDefaultTTL: cfg.Tokens.Default(), TokenMaxTTL: cfg.Tokens.Max(), GitHubWrite: cfg.GitHub.Actions.Write, GitHubApprove: cfg.GitHub.Actions.Approve, GitHubApp: cfg.GitHub.AppID != 0,
 	}
 	if ps.settings != nil {
 		opt.AI.Store = settings.AIPolicy(ps.settings, guard.ActorFrom)
@@ -650,6 +650,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	srv := New(Deps{
 		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos,
 		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics, Discover: teamFind, HookClient: src.apiClient,
+		UserClient: func(token string) *github.Client { return github.NewClient(token, cfg.GitHub.APIURL) },
 	}, opt)
 	if retr != nil {
 		retr.SetPolicy(srv.aiH.AIStore())

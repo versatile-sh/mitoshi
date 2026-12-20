@@ -36,9 +36,11 @@ func (t TokenIdentity) HasScope(scope string) bool { return slices.Contains(t.Sc
 // Via is the audit label that marks a request made with this token.
 func (t TokenIdentity) Via() string { return "via=token token=" + t.ID }
 
-// AllowsAction reports whether the scopes reach action: read covers reading, exporting and AI use, admin covers everything, ingest covers no session action.
+// AllowsAction reports whether the scopes reach action: read covers reading, exporting and AI use, admin covers everything except acting on GitHub, ingest covers no session action.
 func (t TokenIdentity) AllowsAction(a rbac.Action) bool {
 	switch a {
+	case rbac.ActionActGitHub:
+		return false
 	case rbac.ActionReadRuns, rbac.ActionReadSamples, rbac.ActionReadAnalysis, rbac.ActionExport, rbac.ActionUseAI:
 		return t.HasScope(model.ScopeRead) || t.HasScope(model.ScopeAdmin)
 	}
