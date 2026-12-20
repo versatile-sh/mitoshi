@@ -14,6 +14,7 @@ import { haltOf, pausedLine } from '../fleet/budget'
 import { useRepoList } from '../fleet/api'
 import { useActiveOrg } from '../workspace/org'
 import { filterRuns, FLEET_KEY, mergeRuns } from './filter'
+import { RunsOutOfRange } from './RunsOutOfRange'
 import { RunsTable } from './RunsTable'
 import './runs.css'
 
@@ -108,6 +109,8 @@ export const Rows = ({ slices, status, search }: RowsProps) => {
         <RunsTable runs={rows} showRepo />
       ) : failed.length === slices.length && slices.length > 0 ? (
         <ErrorState error={failed[0]?.failed} onRetry={() => failed.forEach((s) => s.retry())} />
+      ) : merged.length > 0 && scoped.length === 0 ? (
+        <RunsOutOfRange runs={merged} now={now} />
       ) : merged.length > 0 ? (
         <GuidedEmpty
           title="No run matches the filters"

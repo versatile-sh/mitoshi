@@ -10,6 +10,7 @@ import { Cell, ErrorState, SearchField, Segmented, Skeleton, Toolbar, useFirstLo
 import { scopeRuns } from '../fleet/derive'
 import { GuidedEmpty, NoRuns } from '../onboarding/empty'
 import { filterRuns } from './filter'
+import { RunsOutOfRange } from './RunsOutOfRange'
 import { RunsTable } from './RunsTable'
 import './runs.css'
 
@@ -67,7 +68,9 @@ export const RunsTab = ({ repo }: { repo: string }) => {
       ) : isError && data === undefined ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : runs.length === 0 ? (
-        data?.length ? (
+        data?.length && scoped.length === 0 ? (
+          <RunsOutOfRange runs={data} now={now} />
+        ) : data?.length ? (
           <GuidedEmpty
             title="No run matches the filters"
             why="No run in the selected time range fits this search, status and variables."
