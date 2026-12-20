@@ -1,10 +1,10 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect } from 'react'
 import { useRunQuery } from '../api/api'
 import { useConfig } from '../app/config'
 import { useCurrentRoute } from '../app/hooks'
 import { runName } from '../lib/runName'
 import { Icon, RouteLink } from '../ui'
-import { crumbsOf, type Crumb } from './crumbs'
+import { crumbsOf, pageTitle, type Crumb } from './crumbs'
 import { sessionOf, workspaceName } from './session'
 
 const Segment = ({ crumb, current }: { crumb: Crumb; current: boolean }) => {
@@ -41,8 +41,15 @@ export const Breadcrumbs = () => {
     jobName,
     runName: currentData ? runName(currentData.run) : undefined,
   })
+  const title = pageTitle(crumbs)
+  useEffect(() => {
+    document.title = title
+  }, [title])
   return (
     <nav className="crumbs" aria-label="Breadcrumb">
+      <span className="visually-hidden" role="status" aria-live="polite">
+        {title}
+      </span>
       <ol className="crumb-list">
         {crumbs.map((c, i) => (
           <Fragment key={c.key}>

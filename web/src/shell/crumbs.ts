@@ -101,5 +101,11 @@ const withoutSelfLink = (crumbs: Crumb[], route: Route): Crumb[] => {
   return crumbs.map(({ href: to, ...rest }) => (to === undefined || to === here ? rest : { ...rest, href: to }))
 }
 
+const APP_NAME = 'mitoshi'
+
+/** The document title of a page: its most specific crumb first, then the ones above it, then the app name. */
+export const pageTitle = (crumbs: readonly Crumb[]): string =>
+  [...crumbs.filter((c) => c.key !== 'ws').map((c) => c.label).reverse(), APP_NAME].join(' · ')
+
 /** The breadcrumbs of a route; a crumb that would link to the page already open carries no link. */
 export const crumbsOf = (route: Route, ctx: CrumbContext): Crumb[] => withoutSelfLink(buildCrumbs(route, ctx), route)
