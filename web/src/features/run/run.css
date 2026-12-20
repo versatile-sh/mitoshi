@@ -367,6 +367,12 @@
   }
 }
 
+.insights-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
 .insights-sum {
   color: var(--muted);
   font-size: var(--text-label);
@@ -459,6 +465,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+}
+.insight-copy {
+  margin-inline-start: auto;
+  color: var(--muted);
+}
+
+.insight-copy + .insight-save {
+  margin-inline-start: 0;
 }
 .insight-save {
   margin-inline-start: auto;

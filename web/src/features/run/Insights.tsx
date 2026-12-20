@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { runHref } from '../../app/route'
 import { plural, usd } from '../../lib/format'
 import type { Finding, RunRef, RunView, Severity } from '../../model/types'
-import { Badge, Button, capped, Note, RouteLink, Row, SeverityBadge, ShareStack, Tip, Tooltip, type ShareDatum, type Tone } from '../../ui'
+import { Badge, Button, CopyButton, capped, Note, RouteLink, Row, SeverityBadge, ShareStack, Tip, Tooltip, type ShareDatum, type Tone } from '../../ui'
 import { costOf, fixOf, happenedOf, matterOf } from '../insights/explain'
+import { findingMarkdown, findingsMarkdown, pageBase } from '../insights/copy'
 import { ConfidenceBadge, FixBlock } from '../insights/parts'
 import {
   approx,
@@ -80,6 +81,14 @@ export const InsightCard = ({
           {...(f.rule ? { rule: f.rule } : {})}
           {...(f.vs ? { vs: f.vs } : {})}
         />
+        {run ? (
+          <CopyButton
+            text={() => findingMarkdown(f, run, { base: pageBase() })}
+            subject={`${f.detector} insight for AI`}
+            label="Copy for AI"
+            className="insight-copy"
+          />
+        ) : null}
         {saving ? <span className="insight-save">{saving}</span> : null}
       </div>
       {f.job_id ? (
@@ -269,7 +278,8 @@ export const Insights = ({ view, onOpenJob }: { view: RunView; onOpenJob: (id: n
     )
   return (
     <>
-      <p className="insights-sum">
+      <div className="insights-head">
+        <p className="insights-sum">
         {plural(list.length, 'insight')}
         {t.saved_s ? (
           <>
@@ -277,7 +287,13 @@ export const Insights = ({ view, onOpenJob }: { view: RunView; onOpenJob: (id: n
             {t.saved_usd ? ` (${usd(t.saved_usd)})` : ''}.
           </>
         ) : null}
-      </p>
+        </p>
+        <CopyButton
+          text={() => findingsMarkdown(list, view.run, { base: pageBase(), runs: 1 }, t.saved_s ?? 0)}
+          subject="all insights for AI"
+          label="Copy all for AI"
+        />
+      </div>
       <ShareStack data={severityShares(list)} label="Insights by severity" />
       {GROUPS.map((g) => {
         const part = list.filter((f) => g.of.includes(f.severity))

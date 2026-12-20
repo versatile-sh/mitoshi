@@ -1,5 +1,7 @@
 import { approx, plural } from '../../lib/format'
-import { Badge, Cell, Meter } from '../../ui'
+import { useScopeRepo } from '../../app/route'
+import { Badge, Cell, CopyButton, Meter } from '../../ui'
+import { insightsMarkdown, pageBase } from './copy'
 import { InsightItem } from './InsightItem'
 import type { FindingsCoverage, Insight } from './types'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
@@ -25,6 +27,7 @@ const rows = (list: Insight[]): unknown[] =>
 /** Ranks findings by impact and distinguishes pending analysis from completed coverage. */
 export function InsightsList({ list, coverage }: { list: Insight[]; coverage: FindingsCoverage }) {
   const top = list.find((i) => i.impactS > 0)
+  const repo = useScopeRepo() ?? ''
   return (
     <Cell
       id="insights-findings"
@@ -33,6 +36,14 @@ export function InsightsList({ list, coverage }: { list: Insight[]; coverage: Fi
       title="Insights by impact"
       info="Findings of the analysed runs in the selected range. The same finding in several workflows is one insight. They are ranked by the time they cost per week, or by the time seen in the range when less than a day was observed. Savings of different insights can overlap, so they are not added up."
       meta={plural(list.length, 'insight', 'insights')}
+      actions={
+        <CopyButton
+          text={() => insightsMarkdown(list, { base: pageBase(), repo, runs: coverage.runs_analysed })}
+          subject="all insights for AI"
+          label="Copy all for AI"
+          disabled={list.length === 0}
+        />
+      }
       data={rows(list)}
     >
       {list.length === 0 && coverage.pending > 0 ? (

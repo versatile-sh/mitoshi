@@ -31,13 +31,17 @@
   border-block-end: 0;
 }
 .ins-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0;
   font-size: var(--text-label);
   font-weight: 400;
 }
 .ins-toggle {
   display: grid;
-  grid-template-columns: auto auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto auto auto minmax(0, 1fr);
   align-items: center;
   gap: var(--space-2);
   inline-size: 100%;
@@ -63,7 +67,11 @@
 .ins-name {
   font-weight: 600;
 }
+.ins-copy {
+  color: var(--muted);
+}
 .ins-impact {
+  cursor: pointer;
   font-size: var(--text-label);
   font-weight: 600;
   white-space: nowrap;
