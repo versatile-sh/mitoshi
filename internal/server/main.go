@@ -128,6 +128,7 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	}
 	f.markSet(fs)
 	f.discover = false
+	defaultWatchSync(f)
 	if len(rest) != 1 {
 		say(stderr, "usage: mitoshi watch <run-url>")
 		return 2
@@ -139,6 +140,12 @@ func MainWatch(ctx context.Context, args []string, stdout, stderr io.Writer) int
 	}
 	f.repos = stringList{repo}
 	return runLocal(ctx, f, fmt.Sprintf("#/run/%s/%d/%d", repo, id, attempt), stdout, stderr)
+}
+
+func defaultWatchSync(f *localFlags) {
+	if !f.set["sync"] {
+		f.syncMode = config.SyncBackground
+	}
 }
 
 func isLoopbackAddr(addr string) bool {

@@ -40,7 +40,7 @@ usage: mitoshi <command> [flags]
 
 ## watch
 
-`mitoshi watch <run-url>` takes the same flags as `serve`, follows the run's repository and opens the browser on that run (`--open` defaults to true).
+`mitoshi watch <run-url>` takes the same flags as `serve`, except that `--sync` defaults to `background` (it exists to follow one run live; pass `--sync=on-demand` to read GitHub only on refresh), follows the run's repository and opens the browser on that run (`--open` defaults to true).
 
 ## server
 
