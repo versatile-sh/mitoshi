@@ -69,7 +69,17 @@ export const api = createApi({
     }),
     sync: b.query<RepoSync[], { org: string }>({
       query: ({ org }) => ({ path: 'sync', params: { org } }),
+      providesTags: ['Live'],
       transformResponse: narrow(isRepoSyncs, 'sync', () => []),
+    }),
+    refresh: b.mutation<RepoSync[], { repos: string[] }>({
+      query: ({ repos }) => ({
+        path: 'refresh',
+        method: 'POST',
+        params: { repo: repos.join(',') },
+      }),
+      invalidatesTags: ['Live'],
+      transformResponse: narrow(isRepoSyncs, 'refresh', () => []),
     }),
     run: b.query<RunView, RunKey>({
       query: ({ repo, id, attempt }) => ({ path: 'run', params: { repo, id, attempt } }),
