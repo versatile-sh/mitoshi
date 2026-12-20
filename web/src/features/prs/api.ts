@@ -1,5 +1,5 @@
 import { api } from '../../api/api'
-import { OPEN_PRS_LIMIT, type PrDetail, type PrSummary } from './types'
+import { OPEN_PRS_LIMIT, type PrCounts, type PrDetail, type PrPage, type PrSummary } from './types'
 
 const prsApi = api.injectEndpoints({
   endpoints: (b) => ({
@@ -11,6 +11,16 @@ const prsApi = api.injectEndpoints({
       query: ({ repo }) => ({ path: 'prs', params: { repo, state: 'open', limit: OPEN_PRS_LIMIT } }),
       providesTags: ['Live'],
     }),
+    prsPage: b.query<PrPage, { repo: string; state: string; cursor?: string }>({
+      query: ({ repo, state, cursor }) => ({
+        path: 'prs/page',
+        params: { repo, state, limit: OPEN_PRS_LIMIT, cursor },
+      }),
+      providesTags: ['Live'],
+    }),
+    prCounts: b.query<PrCounts, { repo: string }>({
+      query: ({ repo }) => ({ path: 'prs/counts', params: { repo } }),
+    }),
     pr: b.query<PrDetail, { repo: string; number: number }>({
       query: ({ repo, number }) => ({ path: 'pr', params: { repo, number } }),
       providesTags: ['Live'],
@@ -18,4 +28,11 @@ const prsApi = api.injectEndpoints({
   }),
 })
 
-export const { usePrsQuery, useOpenPrsQuery, usePrQuery } = prsApi
+export const {
+  usePrsQuery,
+  useOpenPrsQuery,
+  usePrsPageQuery,
+  useLazyPrsPageQuery,
+  usePrCountsQuery,
+  usePrQuery,
+} = prsApi

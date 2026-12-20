@@ -8,6 +8,7 @@ import {
   type CheckRollup,
   type PrDetail,
   type PrFinding,
+  type PrCounts,
   type PrState,
   type PrSummary,
 } from './types'
@@ -83,15 +84,25 @@ export const searchPrs = (prs: PrSummary[], query: string): PrSummary[] => {
   })
 }
 
-export const viewCounts = (prs: PrSummary[], repo: string): Record<PrView, number> => {
-  const counts: Record<PrView, number> = { open: 0, closed: 0, all: 0 }
-  for (const p of prs) {
-    if (p.repo !== repo) continue
-    counts.all += 1
-    counts[p.state === 'open' ? 'open' : 'closed'] += 1
-  }
-  return counts
+/** The newest page followed by the older pages loaded after it, without repeating a pull request that moved between pages. */
+export const joinPages = (newest: PrSummary[], older: PrSummary[]): PrSummary[] => {
+  const seen = new Set(newest.map((p) => p.number))
+  return [...newest, ...older.filter((p) => !seen.has(p.number))]
 }
+
+/** The head meta of a list: how many rows are loaded and, while older ones remain, of how many in all. */
+export const headMeta = (loaded: number, total: number | undefined, hasMore: boolean): string => {
+  if (!hasMore) return `${loaded} shown`
+  return total === undefined ? `${loaded} most recent` : `${loaded} most recent of ${total}`
+}
+
+/** What a search covers: only the rows loaded so far, which the field says while older ones remain. */
+export const searchHint = (loaded: number, hasMore: boolean): string =>
+  hasMore ? `Search ${loaded} loaded` : 'Search title, author or number'
+
+/** The segment label of a state: its real total once known. */
+export const segmentLabel = (name: string, counts: PrCounts | undefined, view: PrView): string =>
+  counts === undefined ? name : `${name} ${counts[view]}`
 
 export type RollupPart = { tone: Tone; count: number; label: string }
 
