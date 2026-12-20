@@ -279,6 +279,9 @@ func topTests(all []model.TestStat, keep func(model.TestStat) bool, order func(a
 
 func (s *Handlers) runTestsOf(ctx context.Context, src sources.TestReportSource, ref scanRef, globs []string) (model.RunTests, error) {
 	key := ref.repo + "#" + strconv.FormatInt(ref.rs.ID, 10) + "#" + strings.Join(globs, ",")
+	if model.EveryJobTests(ctx) {
+		key += "#every#" + strconv.Itoa(ref.rs.Attempt)
+	}
 	if t, ok := s.testCache.Get(key); ok {
 		return t, nil
 	}

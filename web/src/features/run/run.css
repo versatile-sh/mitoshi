@@ -2,6 +2,8 @@
   --run-tl-rows: 11;
   --run-tl-max: max(calc(var(--control-height) * (var(--run-tl-rows) + 1)), calc(100dvh - 24rem));
   --run-steps-max: max(calc(var(--control-height) * 11), calc(100dvh - 30rem));
+  --run-jobs-body: calc(var(--run-tl-max) + 7rem);
+  --run-cell-head: calc(var(--control-height) + var(--space-2) * 2 + 3px);
   --run-sev-col: 4.5rem;
   --run-save-col: 7.5rem;
   container: page run / inline-size;
@@ -55,6 +57,22 @@
   .pane-jobs:has(> :nth-child(2)) > * {
     grid-column: auto;
     min-inline-size: 0;
+  }
+  .pane-jobs:has(> :nth-child(2)) > .cell,
+  .pane-jobs:has(> :nth-child(2)) .job-pane > .cell {
+    --panel-max: var(--run-jobs-body);
+    block-size: calc(var(--run-jobs-body) + var(--run-cell-head));
+  }
+  .pane-jobs:has(> :nth-child(2)) .job-pane > #job > .cell-body {
+    max-block-size: 100%;
+    overflow-y: auto;
+  }
+  .pane-jobs:has(> :nth-child(2)) #job .steps-box {
+    max-block-size: none;
+    overflow-y: visible;
+  }
+  .pane-jobs:has(> :nth-child(2)) .log-scroll {
+    block-size: calc(var(--run-jobs-body) - 5rem - 5px);
   }
 }
 @container run (max-width: 64rem) {

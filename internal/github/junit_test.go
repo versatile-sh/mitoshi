@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -69,5 +70,45 @@ func TestRunTestsReadsVTCRecordsFromTheSamplerArtifact(t *testing.T) {
 	c := got.Cases[0]
 	if c.Source != model.SourceVTC || !c.Flaky || c.Retries != 2 || c.Suite != "ex/a" || c.Name != "TestOne" {
 		t.Fatalf("case = %+v", c)
+	}
+}
+
+func TestRunTestsFilesEachSamplerArtifactUnderItsJob(t *testing.T) {
+	t.Parallel()
+	rec := func(name string, ms int) string {
+		return `{"schema":"vtc.run/1","id":"r","kind":"shard","status":"passed","tests":[{"name":"ex/a.` + name + `","package":"ex/a","outcome":"pass","ms":` + strconv.Itoa(ms) + `}]}`
+	}
+	zips := map[string][]byte{}
+	var list []string
+	for i := 1; i <= maxArtifactReads+2; i++ {
+		id := strconv.Itoa(i)
+		zips[id] = zipOf(t, map[string]string{"mitoshi-samples.ndjson": `{"job_id":` + strconv.Itoa(100+i) + `,"seq":0}` + "\n", "vtc/r/run.json": rec("Test"+id, 1000*i)})
+		list = append(list, `{"id":`+id+`,"name":"mitoshi-samples-test-`+id+`","size_in_bytes":10}`)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/runs/7/artifacts") {
+			_, _ = w.Write([]byte(`{"artifacts":[` + strings.Join(list, ",") + `]}`))
+			return
+		}
+		parts := strings.Split(r.URL.Path, "/")
+		if z, ok := zips[parts[len(parts)-2]]; ok {
+			_, _ = w.Write(z)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	d := NewDiagSource(nopSource{}, NewClient("tok", srv.URL), nil)
+	capped, err := d.RunTests(context.Background(), "o/r", 7, nil)
+	if err != nil || len(capped.ByJob) != maxArtifactReads {
+		t.Fatalf("capped scan read %d jobs, err %v", len(capped.ByJob), err)
+	}
+	got, err := d.RunTests(model.WithEveryJobTests(context.Background()), "o/r", 7, nil)
+	if err != nil || len(got.ByJob) != maxArtifactReads+2 {
+		t.Fatalf("every-job read %d jobs, err %v", len(got.ByJob), err)
+	}
+	c := got.ByJob[103]
+	if len(c) != 1 || c[0].Name != "Test3" || c[0].DurationS != 3 {
+		t.Fatalf("job 103 = %+v", c)
 	}
 }
