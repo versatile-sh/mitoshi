@@ -16,6 +16,7 @@ import { drift, isFailed, jobs, pickJob } from './derive'
 import { InsightBrief, Insights, rankInsights } from './Insights'
 import { JobDetail } from './JobDetail'
 import { JobsList } from './JobsList'
+import { attemptRoute } from './attempts'
 import { RunHead } from './RunHead'
 import { RunStats } from './RunStats'
 import { Shards, worstFirst } from './Shards'
@@ -87,6 +88,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
 
   const onTab = (t: RunTab) => go(withTab(route, t, job?.id))
   const choose = (id: number) => go(withJob(route, id, paneOf(route, job?.id)))
+  const onAttempt = (n: number, latest: number) => go(attemptRoute(route, n, latest, tab))
   const openJob = (id: number) => go(withJob(route, id))
   const picked = route.job === undefined ? undefined : all.find((j) => j.id === route.job)
   const pick = (id: number | undefined) => replaceHash(href(withGraphJob(route, id)))
@@ -250,7 +252,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   return (
     <>
       <main className="page run-page">
-        <RunHead view={view} />
+        <RunHead view={view} onAttempt={onAttempt} />
         <Tabs label="Run sections" base={BASE} value={tab} tabs={tabs} onChange={onTab} />
         <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
           {pane}

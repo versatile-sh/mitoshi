@@ -175,6 +175,7 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET /api/auth/providers` | none | none | none | no |
 | `GET /api/runs`, `/api/trends`, `/api/prs`, `/api/pr`, `/api/run/diagnosis`, `/api/run/graph` | session, linked | `read_runs` | one repository, per request | decisions |
 | `GET /api/run` | session, linked | `read_runs`; the analysis block also needs `read_analysis` | one repository | decisions |
+| `GET /api/run/attempts` | session, linked | `read_runs` | one repository | decisions |
 | `GET /api/run/samples` | session, linked | `read_samples` | one repository; the job must belong to the run | decisions |
 | `GET /api/run/tests` | session, linked | `read_samples` | one repository | decisions |
 | `GET /api/run/analysis` | session, linked | `read_analysis`; `format=md` and `prompt` need `export` | one repository | decisions |

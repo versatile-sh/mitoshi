@@ -181,6 +181,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/run", s.Run)
 	mux.HandleFunc("GET /api/run/samples", s.Samples)
 	mux.HandleFunc("GET /api/run/tests", s.RunTests)
+	mux.HandleFunc("GET /api/run/attempts", s.RunAttempts)
 	mux.HandleFunc("GET /api/run/analysis", s.Analysis)
 	mux.HandleFunc("GET /api/run/logs", s.Logs)
 	mux.HandleFunc("GET /api/run/diagnosis", s.Diagnosis)

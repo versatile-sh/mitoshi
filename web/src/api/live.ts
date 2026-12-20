@@ -86,6 +86,10 @@ export const useLiveRuns = (repo: string): LiveState => {
   })
 }
 
+/** Whether a streamed view belongs to the attempt the page shows; attempt 0 follows the latest. */
+export const viewOfAttempt = (view: { run: { attempt: number } }, attempt: number): boolean =>
+  attempt === 0 || view.run.attempt === attempt
+
 export const useLiveRun = (key: RunKey): LiveState => {
   const dispatch = useAppDispatch()
   const { repo, id, attempt } = key
@@ -107,6 +111,7 @@ export const useLiveRun = (key: RunKey): LiveState => {
     if (e.type !== 'run.view' && e.type !== 'run.completed') return
     if (!isRunView(e.data)) return
     const view = e.data
+    if (!viewOfAttempt(view, attempt)) return
     dispatch(
       api.util.updateQueryData('run', { repo, id, attempt }, (cached) =>
         view.rev > cached.rev ? view : cached,

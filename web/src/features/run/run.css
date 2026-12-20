@@ -868,3 +868,19 @@
     transition: none;
   }
 }
+.attempt-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.attempt-opt {
+  display: grid;
+  min-inline-size: 0;
+}
+.attempt-opt-detail {
+  color: var(--muted);
+  font-size: var(--text-micro);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

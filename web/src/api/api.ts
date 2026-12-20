@@ -3,6 +3,7 @@ import type { RepoSync, RunSummary, RunView, Sample, TrendPoint } from '../model
 import { isRepoSyncs, isRunSummaries, isRunView, isSamples, isTrendPoints } from '../model/guards'
 import { redirectToLogin } from '../features/login/redirect'
 import { readRunTests, type RunTests } from '../features/livetests/types'
+import { readRunAttempts, type RunAttempts } from '../features/run/attempts'
 import { createTransport, type Transport } from './transport'
 
 let transport: Transport = createTransport('demo')
@@ -85,6 +86,11 @@ export const api = createApi({
       providesTags: ['Live'],
       transformResponse: (body: unknown) => readRunTests(body),
     }),
+    runAttempts: b.query<RunAttempts, { repo: string; id: number }>({
+      query: ({ repo, id }) => ({ path: 'run/attempts', params: { repo, id } }),
+      providesTags: ['Live'],
+      transformResponse: (body: unknown) => readRunAttempts(body),
+    }),
     trends: b.query<TrendPoint[], { repo: string; workflow?: string; since?: string; until?: string }>({
       query: ({ repo, workflow, since, until }) => ({
         path: 'trends',
@@ -96,4 +102,7 @@ export const api = createApi({
   }),
 })
 
-export const { useRunsQuery, useRunQuery, useSamplesQuery, useSyncQuery, useTrendsQuery, useRunTestsQuery } = api
+export const { useRunsQuery, useRunQuery, useSamplesQuery, useSyncQuery, useTrendsQuery,
+  useRunTestsQuery,
+  useRunAttemptsQuery,
+} = api
