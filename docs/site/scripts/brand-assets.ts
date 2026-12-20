@@ -26,8 +26,17 @@ export function generateBrandAssets(site: string) {
   const bars = /<path\b[^>]*\bd="([^"]+)"/.exec(mark)?.[1];
   if (!bars) throw new Error('Brand mark has no path: docs/assets/brand/mark.svg');
   mkdirSync(out, { recursive: true });
+  const rsvg = Bun.which('rsvg-convert');
+  const raster = (svg: string) => {
+    if (!rsvg) return null;
+    const result = Bun.spawnSync([rsvg, '--format', 'png'], { stdin: Buffer.from(svg), stdout: 'pipe', stderr: 'pipe' });
+    if (result.exitCode !== 0) throw new Error(`Brand asset rendering failed: ${result.stderr.toString()}`);
+    return result.stdout;
+  };
   const run = (args: string[], svg?: string) => {
-    const result = Bun.spawnSync([command, ...args], { stdin: svg ? Buffer.from(svg) : undefined, stdout: 'pipe', stderr: 'pipe' });
+    const png = svg ? raster(svg) : null;
+    const input = png ? args.map((arg) => (arg === 'svg:-' ? 'png:-' : arg)) : args;
+    const result = Bun.spawnSync([command, ...input], { stdin: png ?? (svg ? Buffer.from(svg) : undefined), stdout: 'pipe', stderr: 'pipe' });
     if (result.exitCode !== 0) throw new Error(`Brand asset generation failed: ${result.stderr.toString()}`);
   };
   const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="512" height="512"><rect width="16" height="16" rx="3" fill="${ink}"/><g transform="translate(2.5 2.5) scale(.6875)"><path fill="${iconViolet}" d="${bars}"/></g></svg>`;
