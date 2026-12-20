@@ -32,68 +32,72 @@ export const RunHead = ({ view, attempts, baseline, onCompare, onAttempt }: RunH
   return (
     <section className="run-head" aria-label="Run summary">
       <div className="run-id">
-        <StatusIcon status={run.status} conclusion={run.conclusion} />
-        <div className="run-id-text">
-          <Tooltip title={title} placement="below" align="start" disabled={title.length <= LONG_TITLE}>
-            {(bind) => (
-              <h1 {...bind} className="run-h1 clamp-2">
-                {title}
-              </h1>
-            )}
-          </Tooltip>
-          <p className="run-sub">
-            {workflowLine ? <span>{workflowLine}</span> : null}
-            {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
-            {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
-            {run.event ? <span>{run.event}</span> : null}
-            {run.actor ? <span>{run.actor}</span> : null}
-            {attempts.length > 1 && previous ? (
-              <span className="attempt-trigger">
-                {baseline ? (
-                  <>
-                    <Picker
-                      label="Baseline attempt"
-                      trigger={`From #${baseline}`}
-                      options={attemptOptions(attempts, latest)}
-                      value={String(baseline)}
-                      onSelect={(v) =>
-                        onCompare(Number(v), Number(v) === run.attempt ? baseline : run.attempt)
-                      }
-                    />
-                    <Picker
-                      label="Target attempt"
-                      trigger={`To #${run.attempt}`}
-                      options={attemptOptions(attempts, latest)}
-                      value={String(run.attempt)}
-                      onSelect={(v) => onCompare(Number(v) === baseline ? run.attempt : baseline, Number(v))}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <AttemptPickerView attempts={attempts} shown={run.attempt} onPick={onAttempt} />
-                    <Button variant="ghost" onClick={() => onCompare(previous, run.attempt)}>
-                      Compare
-                    </Button>
-                  </>
-                )}
-              </span>
-            ) : (
-              <span className="mono">attempt {run.attempt}</span>
-            )}
-            {run.status === 'in_progress' ? (
-              <span className="live-pill">
-                <span className="live-dot" aria-hidden />
-                <span aria-hidden>running</span>
-                <span className="visually-hidden">{look.label}</span>
-              </span>
-            ) : (
-              <span className={`state tone-${look.tone}`}>{look.label}</span>
-            )}
-          </p>
+        <div className="run-title">
+          <StatusIcon status={run.status} conclusion={run.conclusion} />
+          <div className="run-id-text">
+            <Tooltip title={title} placement="below" align="start" disabled={title.length <= LONG_TITLE}>
+              {(bind) => (
+                <h1 {...bind} className="run-h1 clamp-2">
+                  {title}
+                </h1>
+              )}
+            </Tooltip>
+            <p className="run-sub">
+              {workflowLine ? <span>{workflowLine}</span> : null}
+              {run.branch ? <Chip icon="branch">{run.branch}</Chip> : null}
+              {run.sha ? <Chip icon="commit">{shortSha(run.sha)}</Chip> : null}
+              {run.event ? <span>{run.event}</span> : null}
+              {run.actor ? <span>{run.actor}</span> : null}
+              {attempts.length > 1 && previous ? (
+                <span className="attempt-trigger">
+                  {baseline ? (
+                    <>
+                      <Picker
+                        label="Baseline attempt"
+                        trigger={`From #${baseline}`}
+                        options={attemptOptions(attempts, latest)}
+                        value={String(baseline)}
+                        onSelect={(v) =>
+                          onCompare(Number(v), Number(v) === run.attempt ? baseline : run.attempt)
+                        }
+                      />
+                      <Picker
+                        label="Target attempt"
+                        trigger={`To #${run.attempt}`}
+                        options={attemptOptions(attempts, latest)}
+                        value={String(run.attempt)}
+                        onSelect={(v) => onCompare(Number(v) === baseline ? run.attempt : baseline, Number(v))}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <AttemptPickerView attempts={attempts} shown={run.attempt} onPick={onAttempt} />
+                      <Button variant="ghost" onClick={() => onCompare(previous, run.attempt)}>
+                        Compare
+                      </Button>
+                    </>
+                  )}
+                </span>
+              ) : (
+                <span className="mono">attempt {run.attempt}</span>
+              )}
+              {run.status === 'in_progress' ? (
+                <span className="live-pill">
+                  <span className="live-dot" aria-hidden />
+                  <span aria-hidden>running</span>
+                  <span className="visually-hidden">{look.label}</span>
+                </span>
+              ) : (
+                <span className={`state tone-${look.tone}`}>{look.label}</span>
+              )}
+            </p>
+            <div className="run-data">
+              <DataSources view={view} />
+            </div>
+          </div>
         </div>
         <div className="run-actions">
           <RunActions run={run} />
-          <DataSources view={view} />
           {run.url ? (
             <LinkButton href={run.url} icon="external" external>
               Open on GitHub
