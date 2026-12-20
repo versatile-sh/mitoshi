@@ -150,10 +150,36 @@ type PRDetailSource interface {
 	PullRequestDetail(ctx context.Context, repo string, number int) (PRSummary, []Check, error)
 }
 
+// PRPage is one page of pull requests, newest updated first; Next is the opaque cursor of the following page when HasMore.
+type PRPage struct {
+	PRs     []PRSummary `json:"prs"`
+	HasMore bool        `json:"has_more"`
+	Next    string      `json:"next,omitempty"`
+}
+
+// PRCounts is the number of open, closed (closed plus merged) and all pull requests of a repository.
+type PRCounts struct {
+	Open   int `json:"open"`
+	Closed int `json:"closed"`
+	All    int `json:"all"`
+}
+
+// PRPageSource reads one page of a repository's pull requests; an empty cursor reads the first page.
+type PRPageSource interface {
+	PullRequestsPage(ctx context.Context, repo, state string, limit int, cursor string) (PRPage, error)
+}
+
+// PRCountSource reads the real totals of a repository's pull requests in one upstream request.
+type PRCountSource interface {
+	PRCounts(ctx context.Context, repo string) (PRCounts, error)
+}
+
 // PRBatchResult is the pull requests of one repository from a batched read, or the error that repository hit.
 type PRBatchResult struct {
-	PRs []PRSummary
-	Err error
+	PRs     []PRSummary
+	Next    string
+	HasMore bool
+	Err     error
 }
 
 // PRBatchSource reads the pull requests of many repositories in one upstream round trip.

@@ -16,6 +16,7 @@ import (
 const (
 	defaultPRLimit = 30
 	maxPRLimit     = 100
+	maxRESTPage    = 1000
 	rollupWorkers  = 4
 	batchWindow    = 15 * time.Millisecond
 	batchTimeout   = 60 * time.Second
@@ -116,21 +117,52 @@ func normalizePRQuery(state string, limit int) (string, int, error) {
 }
 
 func (p *prSource) PullRequests(ctx context.Context, repo, state string, limit int) ([]model.PRSummary, error) {
+	r, err := p.firstPage(ctx, repo, state, limit)
+	return r.PRs, err
+}
+
+func (p *prSource) firstPage(ctx context.Context, repo, state string, limit int) (model.PRBatchResult, error) {
 	state, limit, err := normalizePRQuery(state, limit)
 	if err != nil {
-		return nil, err
+		return model.PRBatchResult{}, err
 	}
 	if _, err := repoPath(repo); err != nil {
-		return nil, err
+		return model.PRBatchResult{}, err
 	}
 	b := p.join(batchKey{state, limit}, repo)
 	select {
 	case <-b.done:
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return model.PRBatchResult{}, ctx.Err()
 	}
 	r := b.res[repo]
-	return r.PRs, r.Err
+	return r, r.Err
+}
+
+func (p *prSource) PullRequestsPage(ctx context.Context, repo, state string, limit int, cursor string) (model.PRPage, error) {
+	var r model.PRBatchResult
+	var err error
+	if cursor == "" {
+		r, err = p.firstPage(ctx, repo, state, limit)
+	} else {
+		r, err = p.laterPage(ctx, repo, state, limit, cursor)
+	}
+	if err != nil {
+		return model.PRPage{}, err
+	}
+	return model.PRPage{PRs: r.PRs, HasMore: r.HasMore, Next: r.Next}, nil
+}
+
+func (p *prSource) laterPage(ctx context.Context, repo, state string, limit int, cursor string) (model.PRBatchResult, error) {
+	state, limit, err := normalizePRQuery(state, limit)
+	if err != nil {
+		return model.PRBatchResult{}, err
+	}
+	if _, err := repoPath(repo); err != nil {
+		return model.PRBatchResult{}, err
+	}
+	r := p.batch(ctx, []string{repo}, state, limit, cursor)[repo]
+	return r, r.Err
 }
 
 func (p *prSource) join(key batchKey, repo string) *pendingBatch {
@@ -161,12 +193,12 @@ func (p *prSource) flush(key batchKey, b *pendingBatch) {
 	close(b.done)
 }
 
-func (p *prSource) pullRequestsREST(ctx context.Context, repo, state string, limit int) ([]model.PRSummary, error) {
+func (p *prSource) pullRequestsREST(ctx context.Context, repo, state string, limit, page int) ([]model.PRSummary, error) {
 	root, err := repoPath(repo)
 	if err != nil {
 		return nil, err
 	}
-	q := url.Values{"state": {state}, "per_page": {strconv.Itoa(limit)}, "sort": {"updated"}, "direction": {"desc"}}
+	q := url.Values{"state": {state}, "per_page": {strconv.Itoa(limit)}, "page": {strconv.Itoa(page)}, "sort": {"updated"}, "direction": {"desc"}}
 	var raw []wirePR
 	if err := p.c.GetJSON(ctx, root+"/pulls?"+q.Encode(), &raw); err != nil {
 		return nil, err
@@ -295,4 +327,42 @@ func (p *prSource) DefaultBranch(ctx context.Context, repo string) (string, erro
 		return "", err
 	}
 	return doc.DefaultBranch, nil
+}
+
+const countsQuery = `query($o: String!, $n: String!) { repository(owner: $o, name: $n) { open: pullRequests(states: OPEN) { totalCount } closed: pullRequests(states: [CLOSED, MERGED]) { totalCount } all: pullRequests { totalCount } } }`
+
+var errCountsUnavailable = errors.New("github: pull request counts unavailable")
+
+type gqlTotal struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// PRCounts reads the open, closed and all pull request totals of repo in one GraphQL request.
+func (p *prSource) PRCounts(ctx context.Context, repo string) (model.PRCounts, error) {
+	if _, err := repoPath(repo); err != nil {
+		return model.PRCounts{}, err
+	}
+	owner, name, _ := strings.Cut(repo, "/")
+	if p.graphQLOff(owner) {
+		return model.PRCounts{}, errCountsUnavailable
+	}
+	var data struct {
+		Repository *struct {
+			Open   gqlTotal `json:"open"`
+			Closed gqlTotal `json:"closed"`
+			All    gqlTotal `json:"all"`
+		} `json:"repository"`
+	}
+	if _, err := p.c.GraphQL(withOwner(ctx, owner), countsQuery, map[string]any{"o": owner, "n": name}, &data); err != nil {
+		var rl *RateLimitError
+		if !errors.As(err, &rl) && ctx.Err() == nil {
+			p.graphQLFailed(owner, err)
+		}
+		return model.PRCounts{}, err
+	}
+	if data.Repository == nil {
+		return model.PRCounts{}, &APIError{Status: 404, Message: "Not Found"}
+	}
+	r := data.Repository
+	return model.PRCounts{Open: r.Open.TotalCount, Closed: r.Closed.TotalCount, All: r.All.TotalCount}, nil
 }
