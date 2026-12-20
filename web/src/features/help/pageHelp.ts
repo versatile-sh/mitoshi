@@ -177,7 +177,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
     ],
     reading:
-      'The profile reads the per-test results the sampler stored while jobs ran, so a repository whose jobs never pass go test -json to the sampler shows nothing.',
+      'The profile reads the per-test results the sampler stored while jobs ran, so a repository whose jobs never give a test report to the sampler (go test -json, JUnit XML, TRX, Jest or Vitest JSON, TAP or libtest JSON) shows nothing.',
   },
   'repo-prs': {
     title: 'Pull requests',

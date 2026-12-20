@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
+import demoProfile from '../../public/demo/tests/profile.json'
+import { readProfile } from '../features/livetests/types'
 import { ConfigUnavailableError, createTransport, detectMode } from './transport'
 
 const stubLocation = (search: string): void => {
@@ -18,6 +20,17 @@ describe('the demo transport', () => {
       'demo/pr/context-709.json',
     )
     expect(t.url({ path: 'run/workflow', params: { repo: 'o/r', id: 1 } })).toBe('demo/run/workflow.json')
+  })
+
+  it('serves the test profile from a fixture that reads whole', () => {
+    stubLocation('?demo')
+    const t = createTransport('demo')
+    expect(t.url({ path: 'tests/profile', params: { repo: '', org: '', runs: 50 } })).toBe(
+      'demo/tests/profile.json',
+    )
+    const profile = readProfile(demoProfile)
+    expect(profile.slowest.length).toBeGreaterThan(0)
+    expect(profile.packages.reduce((a, p) => a + p.share, 0)).toBeCloseTo(1, 6)
   })
 })
 
