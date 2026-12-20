@@ -184,6 +184,16 @@ tests:
   artifact_globs: ["*junit*", "*test-results*"]
 ```
 
+## github actions
+
+`github.actions.write` (default `false`) switches the portal actions that write to GitHub: rerun a run, rerun its failed jobs, cancel it, dispatch a workflow, approve a pull request and merge it. While it is false the buttons are hidden and the routes answer 404. The local file reads it under `github`; the team server reads `github.actions.write` in its JSON configuration. A change needs a restart.
+
+```yaml
+github: { actions: { write: true } }
+```
+
+The credential needs the matching permissions: `actions: write` for rerun, cancel and dispatch, `pull_requests: write` and `contents: write` for approve and merge (for a local token, the `repo` and `workflow` scopes or a fine-grained token with the same two permissions). In a team server the person must also hold `act_github` (the `maintainer` and `admin` roles, see [AUTHZ.md](AUTHZ.md)). Every attempt is audited, branch protection and required reviews are never bypassed, and merge always sends the head SHA the person saw. GitHub requests from these actions count against the rate limit and are never held back by the budget below.
+
 ## github budget
 
 `github.budget_percent` (1 to 100, default 20; the flag `--github-budget` wins) is the share of the hourly GitHub request limit that Mitoshi itself may spend on background polling. Only Mitoshi's own billed requests in the current rate-limit window count (a 304 is free); what other tools spent of the same token does not. Past half of its share Mitoshi stretches every poll interval, up to 20 times as its own spend approaches the share, and at the share it pauses background polling until the window resets (`X-RateLimit-Reset`): `GET /api/sync` marks each repository `stale: "budget"` with `paused_until`, and the portal says background refresh is paused and when it resumes. Requests caused by a person opening a page (a run, its jobs, pull requests, logs) are always sent. The only hard stop is GitHub's own limit: when `X-RateLimit-Remaining` is nearly zero or GitHub answers 403 or 429, Mitoshi sends nothing until the reset, `GET /api/sync` marks repositories `stale: "rate_limit"`, read endpoints answer 429 with `paused_until`, and the portal shows the stored data with "GitHub rate limit reached, resumes at HH:MM". The team server reads the same key under `github` in its configuration. `GET /metrics` exposes `mitoshi_github_budget_allowance`, `mitoshi_github_budget_spent`, `mitoshi_github_budget_paused` and `mitoshi_github_budget_stretch`.
