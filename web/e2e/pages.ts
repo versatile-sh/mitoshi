@@ -18,7 +18,7 @@ const settingsTabs = ['General', 'Detectors', 'Display', 'Data', 'Tokens & conne
 
 const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards']
 
-const repoTabs = ['overview', 'runs', 'prs', 'insights', 'failures', 'logs', 'trends']
+const repoTabs = ['overview', 'runs', 'workflows', 'prs', 'insights', 'failures', 'logs', 'trends']
 
 export const pages: PageCase[] = [
   { id: 'fleet-home', hash: '#/' },
