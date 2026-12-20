@@ -46,6 +46,20 @@ An administrator (`admin_settings`) can register or check the webhook of a repos
 - Team server: register the App with the webhook URL `<public_url>/api/webhook` and subscribe it to `workflow_run`, `workflow_job`, `check_run` and `pull_request`. See [Registering the GitHub App](../DEPLOY.md#registering-the-github-app).
 - Local `serve`: set `MITOSHI_WEBHOOK_SECRET` (at least 16 bytes) before starting and forward deliveries with `gh webhook forward`. The repository returns to polling 15 minutes after the forward stops. See [Webhooks for a local serve](../DEPLOY.md#webhooks-for-a-local-serve).
 
+## Local mode with gh webhook forward
+
+```sh
+gh extension install cli/gh-webhook
+export MITOSHI_WEBHOOK_SECRET="$(openssl rand -hex 24)"
+mitoshi serve --repo o/r
+gh webhook forward --repo=o/r --events=workflow_run,workflow_job,check_run,pull_request \
+  --url=http://127.0.0.1:7788/api/webhook --secret="$MITOSHI_WEBHOOK_SECRET"
+```
+
+- Start `serve` with the secret set (at least 16 bytes) or the endpoint answers `404`. The intake path is `/api/webhook` and the port is the one `serve` listens on (`7788` by default).
+- The command creates a temporary webhook on the repository and GitHub removes it when the command exits. It needs admin rights on the repository.
+- To test the endpoint without GitHub, replay the recorded deliveries: [E2E, step 8](../E2E.md#8-webhooks-and-the-team-server).
+
 A missing or failed delivery is reported by the `OPS001` detector. Without an App it is inferred from timing and marked `inferred`.
 
 ## What else the page shows

@@ -162,6 +162,18 @@ Follow "Row 8" of [VALIDATION.md](VALIDATION.md) with these changes: the secret 
 go run ./e2e/verify -repo "$REPO" -run "$RUN" -server http://127.0.0.1:8080
 ```
 
+#### Replay the real-shaped fixtures with curl
+
+`e2e/webhook-replay/testdata/github/` holds one delivery per handled action, copied from the official octokit examples ([source and licence](../e2e/webhook-replay/testdata/github/README.md)). `go test ./internal/server` replays each of them with a valid and a bad signature. By hand, against a server started with `MITOSHI_WEBHOOK_SECRET`:
+
+```sh
+F=e2e/webhook-replay/testdata/github/workflow_run.completed.json
+SIG="sha256=$(openssl dgst -sha256 -hmac "$MITOSHI_WEBHOOK_SECRET" -r < "$F" | cut -d' ' -f1)"
+curl -si http://127.0.0.1:8080/api/webhook -H "X-GitHub-Event: workflow_run" -H "X-GitHub-Delivery: $(uuidgen)" -H "X-Hub-Signature-256: $SIG" --data-binary @"$F"
+```
+
+A valid signature answers `202`; change one character of `SIG` and it answers `401`. The repository of each fixture (`octo-org/octo-repo`, `Codertocat/Hello-World`) must be in the server's `repos` list to be applied.
+
 `W01` is SKIP while the counters have not moved. Delivery failures from a GitHub App (`webhook_failed`, OPS001) need a real App and are not part of this kit; the inferred cases (`runner_offline`, `queued_too_long`) of step 7 are.
 
 ### 9. The sampler overhead benchmark
