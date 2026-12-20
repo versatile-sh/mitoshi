@@ -1,7 +1,10 @@
 package api
 
 import (
+	"cmp"
+	"context"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -28,7 +31,8 @@ func (s *Handlers) resultStore(repo string) model.TestResultStore {
 	return rs
 }
 
-// RunTests serves the per-test state of every job of a run: the live state while a sampler pushes it, the stored results otherwise.
+// RunTests serves the per-test state of every job of a run: the live state while a sampler pushes it, the stored results otherwise,
+// and for a job with neither the tests its sampler artifact recorded.
 func (s *Handlers) RunTests(w http.ResponseWriter, r *http.Request) {
 	v, ok := s.view(w, r, rbac.ActionReadSamples)
 	if !ok {
@@ -46,12 +50,68 @@ func (s *Handlers) RunTests(w http.ResponseWriter, r *http.Request) {
 		if stored, err := rs.RunTestResults(r.Context(), v.Run.RunRef); err == nil {
 			for job, list := range stored {
 				if !have[job] {
+					have[job] = true
 					out.Jobs = append(out.Jobs, storedJob(job, list))
 				}
 			}
 		}
 	}
+	out.Jobs = append(out.Jobs, s.artifactJobs(r.Context(), v, have)...)
 	httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (s *Handlers) artifactJobs(ctx context.Context, v model.RunView, have map[int64]bool) []model.JobTests {
+	missing := false
+	for _, j := range v.Jobs {
+		if !have[j.ID] && j.Status == model.StatusCompleted {
+			missing = true
+			break
+		}
+	}
+	src, ok := s.testSource(v.Run.Repo)
+	if !missing || !ok {
+		return nil
+	}
+	actx, cancel := context.WithTimeout(model.WithEveryJobTests(ctx), logSearchBudget)
+	defer cancel()
+	var t model.RunTests
+	var err error
+	if v.Run.Status == model.StatusCompleted {
+		t, err = s.runTestsOf(actx, src, scanRef{repo: v.Run.Repo, rs: model.RunSummary{RunRef: v.Run.RunRef}}, s.opt.Actions.TestArtifactGlobs())
+	} else {
+		t, err = src.RunTests(actx, v.Run.Repo, v.Run.ID, s.opt.Actions.TestArtifactGlobs())
+	}
+	if err != nil {
+		s.log.Debug("artifact tests failed", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())
+		return nil
+	}
+	var out []model.JobTests
+	for _, j := range v.Jobs {
+		cases := t.ByJob[j.ID]
+		if have[j.ID] || len(cases) == 0 {
+			continue
+		}
+		j := storedJob(j.ID, resultsOf(cases))
+		j.Runner = "artifact"
+		out = append(out, j)
+	}
+	return out
+}
+
+func resultsOf(cases []model.TestCase) []model.TestResult {
+	list := make([]model.TestResult, 0, len(cases))
+	for _, c := range cases {
+		out := model.OutcomePass
+		switch {
+		case c.Failing():
+			out = model.OutcomeFail
+		case c.Status == model.TestSkipped:
+			out = model.OutcomeSkip
+		}
+		list = append(list, model.TestResult{Seq: int64(len(list) + 1), Pkg: c.Suite, Name: c.Name, Outcome: out, DurationS: c.DurationS})
+	}
+	slices.SortStableFunc(list, func(a, b model.TestResult) int { return cmp.Compare(a.DurationS, b.DurationS) })
+	return list
 }
 
 func storedJob(job int64, list []model.TestResult) model.JobTests {

@@ -68,7 +68,8 @@ export const shortPkg = (pkg: string): string => {
   return parts.length <= 2 ? pkg : `…/${parts.slice(-2).join('/')}`
 }
 
-export const isLive = (job: JobTests): boolean => job.runner !== 'stored'
+/** Whether the job's tests come from a sampler still pushing, not from stored results or an artifact. */
+export const isLive = (job: JobTests): boolean => job.runner !== 'stored' && job.runner !== 'artifact'
 
 export const sparkOf = (h: HistoryPoint[]): SparkPoint[] =>
   h.map((p) => ({

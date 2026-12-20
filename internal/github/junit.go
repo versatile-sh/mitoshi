@@ -1,6 +1,9 @@
 package github
 
 import (
+	"archive/zip"
+	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,7 +19,9 @@ import (
 )
 
 const (
-	cacheKindTests   = "artifact-tests"
+	cacheKindTests   = "artifact-tests-2"
+	samplesFile      = "mitoshi-samples.ndjson"
+	maxSampleLine    = 64 << 10
 	samplesArtifact  = "mitoshi-samples-"
 	maxRunArtifacts  = 100
 	maxArtifactReads = 8
@@ -62,17 +67,19 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 		return model.RunTests{}, err
 	}
 	out := model.RunTests{Cases: []model.TestCase{}}
-	reads := 0
+	reads, every := 0, model.EveryJobTests(ctx)
 	for _, a := range list.Artifacts {
 		report := MatchArtifact(globs, a.Name)
 		sampler := strings.HasPrefix(strings.ToLower(a.Name), samplesArtifact)
 		if a.Expired || a.Size > junit.MaxArtifactBytes || (!report && !sampler) {
 			continue
 		}
-		if reads >= maxArtifactReads {
-			break
+		if !sampler || !every {
+			if reads >= maxArtifactReads {
+				continue
+			}
+			reads++
 		}
-		reads++
 		got, err := d.artifactTests(ctx, repo, base, a.ID)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -85,6 +92,12 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 		}
 		out.Cases = append(out.Cases, got.Cases...)
 		out.VTC = append(out.VTC, got.VTC...)
+		if got.Job != 0 && len(got.Cases) > 0 {
+			if out.ByJob == nil {
+				out.ByJob = map[int64][]model.TestCase{}
+			}
+			out.ByJob[got.Job] = append(out.ByJob[got.Job], got.Cases...)
+		}
 	}
 	if len(out.VTC) > 0 {
 		out.Cases = vtcrun.MergeCases(out.Cases)
@@ -95,6 +108,33 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 type artifactRead struct {
 	Cases []model.TestCase `json:"cases"`
 	VTC   []model.VTCRun   `json:"vtc,omitempty"`
+	Job   int64            `json:"job,omitempty"`
+}
+
+func samplesJob(raw []byte) int64 {
+	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		return 0
+	}
+	for _, f := range zr.File {
+		if path.Base(f.Name) != samplesFile {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return 0
+		}
+		line, _ := bufio.NewReaderSize(io.LimitReader(rc, maxSampleLine), maxSampleLine).ReadBytes('\n')
+		_ = rc.Close()
+		var head struct {
+			JobID int64 `json:"job_id"`
+		}
+		if json.Unmarshal(line, &head) != nil || head.JobID <= 0 {
+			return 0
+		}
+		return head.JobID
+	}
+	return 0
 }
 
 func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, id int64) (artifactRead, error) {
@@ -127,6 +167,7 @@ func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, id in
 		return artifactRead{}, err
 	}
 	got.Cases = append(got.Cases, cases...)
+	got.Job = samplesJob(raw)
 	if recs, err := vtcrun.ParseZip(raw); err == nil {
 		units := 0
 		for _, r := range recs {

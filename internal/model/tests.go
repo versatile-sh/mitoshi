@@ -1,6 +1,9 @@
 package model
 
-import "time"
+import (
+	"context"
+	"time"
+)
 
 // TestStatus is the outcome of one test case; failed and error both count as failures.
 type TestStatus string
@@ -33,11 +36,13 @@ type TestCase struct {
 // Failing reports whether the case counts as a failure.
 func (c TestCase) Failing() bool { return c.Status == TestFailed || c.Status == TestError }
 
-// RunTests is what the test reports of one run held: Artifacts is how many matching artifacts were read, VTC the run records among them.
+// RunTests is what the test reports of one run held: Artifacts is how many matching artifacts were read, VTC the run records among them,
+// ByJob the cases of each sampler artifact under the job that uploaded it, unmerged.
 type RunTests struct {
-	Cases     []TestCase `json:"cases"`
-	Artifacts int        `json:"artifacts"`
-	VTC       []VTCRun   `json:"vtc,omitempty"`
+	Cases     []TestCase           `json:"cases"`
+	Artifacts int                  `json:"artifacts"`
+	VTC       []VTCRun             `json:"vtc,omitempty"`
+	ByJob     map[int64][]TestCase `json:"by_job,omitempty"`
 }
 
 // VTCUnit is one package or top-level test of a vtc record under the key vtc reads in its timing file; Cached units carry no measured time.
@@ -143,4 +148,17 @@ type VTCSummary struct {
 	CPUMS      int64         `json:"cpu_ms"`
 	PeakRSSKiB int64         `json:"peak_rss_kib"`
 	Shards     []VTCShardSet `json:"shards"`
+}
+
+type everyJobKey struct{}
+
+// WithEveryJobTests marks ctx so a test source reads the sampler artifact of every job of a run, past the cap a run scan keeps.
+func WithEveryJobTests(ctx context.Context) context.Context {
+	return context.WithValue(ctx, everyJobKey{}, true)
+}
+
+// EveryJobTests reports whether ctx asks for the sampler artifact of every job.
+func EveryJobTests(ctx context.Context) bool {
+	v, _ := ctx.Value(everyJobKey{}).(bool)
+	return v
 }
