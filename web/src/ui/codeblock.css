@@ -33,3 +33,11 @@
 .codeblock-copy {
   flex: none;
 }
+@container page (max-width: 36rem) {
+  .codeblock {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .codeblock-copy {
+    justify-self: end;
+  }
+}

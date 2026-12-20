@@ -338,7 +338,7 @@ const Ranking = ({
                 Last seen
               </Th>
               <Th className="fk-col-actions">
-                <span className="sr-only">Actions</span>
+                <span className="visually-hidden">Actions</span>
               </Th>
             </tr>
           </thead>
