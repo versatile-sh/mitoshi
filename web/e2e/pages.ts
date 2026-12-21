@@ -40,14 +40,122 @@ const withoutSummary = patchPr('712', (detail) => {
 
 const settingsTabs = ['General', 'Detectors', 'Display', 'Data', 'Tokens & connection']
 
-const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'shards', 'artifacts']
+const runTabs = ['summary', 'graph', 'jobs', 'insights', 'failures', 'tests', 'shards', 'artifacts']
+
+const RUN_TESTS = `#/run/${RUN}?tab=tests`
+
+const testIds = {
+  failed: 'ea9c3f6d3e0c34f917334f1b7ab7a895',
+  visual: '3894cdafc802da9e7090e580471f10a5',
+  flaky: '9dfa2ec86c9f9c35a6307b106fa2df0d',
+  passed: '73e01f0ecd3a682530c511500987d346',
+  'not-run': 'daa4399cd09e37560d3756dd4ce9cd8d',
+}
+
+const VISUAL_TEST = `${RUN_TESTS}&test=${testIds.visual}&retry=1`
+
+const unitTests = [
+  {
+    seq: 1,
+    pkg: 'pkg/cart',
+    name: 'TestTotal',
+    outcome: 'fail',
+    duration_s: 0.12,
+    output: ['got 15, want 16'],
+  },
+  { seq: 2, pkg: 'pkg/cart', name: 'TestAdd', outcome: 'pass', duration_s: 0.01 },
+  { seq: 3, pkg: 'pkg/order', name: 'TestOrder', outcome: 'pass', duration_s: 0.008 },
+]
+
+const unitJob = {
+  job_id: 155249746937,
+  seq: 3,
+  runner: 'go test',
+  done: 3,
+  total: 3,
+  failed: 1,
+  running: [],
+  running_more: 0,
+  dropped: 0,
+  finished: unitTests,
+}
+
+const choose = (label: string, option: string) => async (page: Page) => {
+  const host = page.locator('.segmented-host').filter({ has: page.locator(`[aria-label="${label}"]`) })
+  await host.waitFor()
+  if (await host.evaluate((el) => el.classList.contains('is-compact')))
+    await host.locator('select').selectOption({ label: option })
+  else await host.locator('.segmented-item', { hasText: option }).click()
+}
+
+const patched = (path: string, over: Record<string, unknown>) => async (page: Page) => {
+  await page.route(`**/demo/${path}.json`, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, json: { ...((await response.json()) as object), ...over } })
+  })
+  await page.reload()
+}
+
+const withUnitTests = async (page: Page) => {
+  await patched('run/tests', { jobs: [unitJob] })(page)
+  await choose('Source of the tests', 'Unit')(page)
+}
+
+const noRuns = { runs: [], run_count: 0, pass_rate: null, flaky_rate: null, p50_ms: null, trend: [] }
+
+const runTests: PageCase[] = [
+  ...['specs', 'tests', 'timeline'].map((view) => ({
+    id: `run-tests-${view}`,
+    hash: `${RUN_TESTS}&view=${view}`,
+  })),
+  { id: 'run-tests-filtered', hash: `${RUN_TESTS}&view=tests&outcome=failed&outcome=flaky&project=chromium` },
+  { id: 'run-tests-no-match', hash: `${RUN_TESTS}&view=tests&q=zzzz` },
+  { id: 'run-tests-timeline-filtered', hash: `${RUN_TESTS}&view=timeline&project=firefox` },
+  ...['cypress', 'junit'].flatMap((tool) =>
+    ['causes', 'timeline'].map((view) => ({
+      id: `run-tests-${tool}-${view}`,
+      hash: `${RUN_TESTS}&view=${view}`,
+      query: `e2e=${tool}`,
+    })),
+  ),
+  { id: 'run-tests-unit', hash: RUN_TESTS, prepare: withUnitTests },
+  { id: 'run-tests-none', hash: RUN_TESTS, prepare: patched('run/e2e', { runs: [] }) },
+  ...Object.entries(testIds).map(([name, id]) => ({
+    id: `run-test-${name}`,
+    hash: `${RUN_TESTS}&test=${id}`,
+  })),
+  {
+    id: 'run-test-cypress',
+    hash: `${RUN_TESTS}&test=d878d56625f0375c46785f8a2136db04`,
+    query: 'e2e=cypress',
+  },
+  { id: 'run-test-junit', hash: `${RUN_TESTS}&test=${testIds.failed}`, query: 'e2e=junit' },
+  {
+    id: 'run-test-closed',
+    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    prepare: patched('run/e2e', { can_read_detail: false }),
+  },
+  { id: 'run-test-gone', hash: `${RUN_TESTS}&test=${'f'.repeat(32)}` },
+]
+
+const e2ePages: PageCase[] = [
+  { id: 'fleet-e2e-specs', hash: '#/e2e?tab=specs' },
+  { id: 'fleet-e2e-none', hash: '#/e2e', prepare: patched('e2e', noRuns) },
+  { id: 'repo-e2e', hash: `#/e2e/${REPO}` },
+  ...['specs', 'tests', 'flaky', 'slowest'].map((tab) => ({
+    id: `repo-e2e-${tab}`,
+    hash: `#/e2e/${REPO}?tab=${tab}`,
+  })),
+  { id: 'repo-e2e-one-spec', hash: `#/e2e/${REPO}?tab=tests&spec=tests/checkout.spec.ts` },
+  { id: 'e2e-test-history', hash: `#/e2e/${REPO}/test/${testIds.failed}` },
+]
 
 const repoTabs = ['overview', 'runs', 'workflows', 'prs', 'insights', 'failures', 'logs', 'trends']
 
 export const pages: PageCase[] = [
   { id: 'fleet-home', hash: '#/' },
   { id: 'repositories', hash: '#/repos' },
-  ...['runs', 'prs', 'flaky', 'profile', 'queue', 'cost'].map((name) => ({
+  ...['runs', 'prs', 'flaky', 'profile', 'e2e', 'queue', 'cost'].map((name) => ({
     id: `fleet-${name}`,
     hash: `#/${name}`,
   })),
@@ -61,6 +169,8 @@ export const pages: PageCase[] = [
     id: `run-${t}`,
     hash: t === 'summary' ? `#/run/${RUN}` : `#/run/${RUN}?tab=${t}`,
   })),
+  ...runTests,
+  ...e2ePages,
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
   ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
   { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
@@ -111,9 +221,33 @@ export type StateCase = {
 const openDropdown = (name: string) => async (page: Page) => {
   const trigger = page.getByRole('button', { name: new RegExp(`^${name}`) }).first()
   await trigger.click()
+  await page.locator('[data-slot="popover-content"], [data-slot="combobox-content"]').first().waitFor()
 }
 
-export const states: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/runs`].flatMap((hash, i) => {
+const openMedia = (nth: number) => async (page: Page) => {
+  await page.locator('button.media-open').nth(nth).click()
+  await page.getByRole('dialog').waitFor()
+}
+
+const testStates: StateCase[] = [
+  { id: 'run-test-slider', hash: VISUAL_TEST, setup: choose('Comparison view', 'Slider') },
+  { id: 'run-test-difference', hash: VISUAL_TEST, setup: choose('Comparison view', 'Difference') },
+  ...['image', 'video'].map((kind, i) => ({
+    id: `run-test-${kind}-dialog`,
+    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    setup: openMedia(i),
+  })),
+  {
+    id: 'run-tests-filter-dropdown',
+    hash: RUN_TESTS,
+    setup: async (page) => {
+      await page.locator('.e2e-filters button').first().click()
+      await page.getByRole('listbox').waitFor()
+    },
+  },
+]
+
+const shellStates: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/runs`].flatMap((hash, i) => {
   const tag = ['fleet', 'run', 'repo'][i] ?? 'page'
   return [
     { id: `${tag}-sidebar-collapsed`, hash, wideOnly: true, collapsed: true },
@@ -145,3 +279,5 @@ export const states: StateCase[] = ['#/', `#/run/${RUN}`, `#/r/${REPO}/runs`].fl
     },
   ]
 })
+
+export const states: StateCase[] = [...shellStates, ...testStates]
