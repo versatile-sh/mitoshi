@@ -281,6 +281,8 @@ const noteText: Record<string, (c: CoverageNote) => string> = {
     `${c.count ? plural(c.count, 'test') : 'Some tests'} ran on more than one machine; the worst result counts.`,
   other_attempt: () => 'Reports from another attempt of this run were left out.',
   only_failures: () => 'The report lists failures only, so passed tests are not counted.',
+  junit_only: (c) =>
+    `${c.count ? plural(c.count, 'test') : 'Some tests'} came from a JUnit file only, which does not tell whether a retry was needed.`,
 }
 
 /** What the scan left out, in words; a missing shard is told by `missingText`. */

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import contract from '../../../../docs/CONTRACT.md?raw'
 import {
   balanceText,
   causesOf,
@@ -339,8 +340,17 @@ describe('what was left out of a report', () => {
     expect(coverageText(note('truncated', { count: 40 }))).toContain('40 more were')
   })
 
+  it('has a sentence for every reason of the contract', () => {
+    const listed = /`coverage` notes what was left out \(([^)]*)\)/.exec(contract)?.[1] ?? ''
+    const reasons = [...listed.matchAll(/`([a-z_]+)`/g)].map((m) => m[1] ?? '')
+    expect(reasons.length).toBeGreaterThan(12)
+    const silent = reasons.filter((r) => coverageText(note(r)) === null)
+    expect(silent).toEqual(['missing_shard', 'other_names'])
+  })
+
   it('counts one as one', () => {
     expect(coverageText(note('truncated', { count: 1 }))).toContain('1 more was')
+    expect(coverageText(note('junit_only', { count: 1 }))).toMatch(/^1 test came from a JUnit file only/)
     expect(coverageText(note('duplicate_test', { count: 1 }))).toMatch(/^1 test ran on more than one machine/)
     expect(coverageText(note('duplicate_test', { count: 119 }))).toMatch(/^119 tests ran on/)
   })
