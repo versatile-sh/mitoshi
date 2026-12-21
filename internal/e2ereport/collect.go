@@ -69,13 +69,15 @@ func Reason(err error) string {
 }
 
 type collector struct {
-	out  *Artifact
-	left int64
-	room *room
+	out     *Artifact
+	left    int64
+	room    *room
+	records map[string]splitRecord
+	empty   []string
 }
 
 func newCollector(out *Artifact) *collector {
-	return &collector{out: out, left: maxUnpacked, room: newRoom()}
+	return &collector{out: out, left: maxUnpacked, room: newRoom(), records: map[string]splitRecord{}}
 }
 
 // Collect finds and decodes every browser test report of one artifact, which may be a zip archive or a single file uploaded as it is.
@@ -133,6 +135,7 @@ func (c *collector) read(f zipfetch.File) error {
 		}
 		c.out.Files = append(c.out.Files, Entry{Name: e.Name, Size: size})
 	}
+	c.nameShards()
 	return nil
 }
 
@@ -249,6 +252,12 @@ func (c *collector) file(r io.Reader, entry string) {
 		got, err = decodeVTC(br, c.room, dir)
 	case playwrightHead.Match(head):
 		got, err = decodePlaywrightJSON(br, c.room)
+	case path.Base(entry) == recordFile:
+		c.record(head, dir)
+		return
+	case noSuites.Match(head):
+		c.empty = append(c.empty, entry)
+		return
 	case bytes.HasPrefix(head, []byte(`{"method":"onBlobReportMetadata"`)):
 		got, err = decodeBlob(br, c.room)
 	default:
