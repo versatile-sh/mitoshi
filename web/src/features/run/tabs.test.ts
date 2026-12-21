@@ -46,6 +46,13 @@ describe('resolveTab', () => {
   })
 })
 
+describe('the Tests tab', () => {
+  it('is there for every run, so a run without a report says how to add one', () => {
+    expect(resolveTab(run({ tab: 'tests' }), false)).toBe('tests')
+    expect(resolveTab(run({ tab: 'tests' }), false, true)).toBe('tests')
+  })
+})
+
 describe('withTab', () => {
   it('keeps the selected job across tabs so coming back finds it', () => {
     const jobs = withTab(run({ tab: 'jobs', job: 7 }), 'insights')

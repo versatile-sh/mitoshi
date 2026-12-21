@@ -7,6 +7,14 @@ describe('scrollIdentity', () => {
     expect(scrollIdentity('#/run/o/r/1/1?tab=jobs&job=7')).toBe('run/o/r/1/1?tab=jobs')
     expect(scrollIdentity('#/run/o/r/1/1?tab=insights')).toBe('run/o/r/1/1?tab=insights')
   })
+  it('tells the list of tests from the test opened in its place, but not two attempts of that test', () => {
+    const list = scrollIdentity('#/run/o/r/1/1?tab=tests&outcome=failed')
+    const test = scrollIdentity('#/run/o/r/1/1?tab=tests&outcome=failed&test=a')
+    expect(list).toBe('run/o/r/1/1?tab=tests')
+    expect(test).not.toBe(list)
+    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=a&retry=2')).toBe(test)
+    expect(scrollIdentity('#/run/o/r/1/1?tab=tests&test=b')).not.toBe(test)
+  })
   it('tells two pages apart', () => {
     expect(scrollIdentity('#/r/o/r/runs')).not.toBe(scrollIdentity('#/r/o/r/prs'))
     expect(scrollIdentity('#/')).toBe('')

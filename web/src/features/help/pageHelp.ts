@@ -140,6 +140,10 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
         name: 'Failures',
         text: 'Failures cut out of the job logs, with a hint to reproduce each, and the raw log.',
       },
+      {
+        name: 'Tests',
+        text: 'The browser and unit tests of the run. It opens on what broke: one entry per cause, with the tests it hit and if the failure is new. Open a test for its attempts, error, steps, screenshots, video and trace; j and k go to the next and the previous failure.',
+      },
       { name: 'Shards', text: 'Only for matrix groups: the slowest shard against an even split.' },
     ],
     reading:

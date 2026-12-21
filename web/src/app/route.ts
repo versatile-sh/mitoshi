@@ -10,6 +10,7 @@ export const runTabs = [
   'jobs',
   'insights',
   'failures',
+  'tests',
   'shards',
   'compare',
   'workflow',
@@ -20,6 +21,22 @@ export type RunTab = (typeof runTabs)[number]
 export const jobPanes = ['steps', 'logs', 'tests'] as const
 export type JobPane = (typeof jobPanes)[number]
 
+export const testViews = ['causes', 'specs', 'tests', 'timeline'] as const
+/** What the Tests tab of a run shows; without one it opens on the failure causes when something failed, else on the specs. */
+export type TestView = (typeof testViews)[number]
+
+/** The filters of the Tests tab, each kept in the hash query; an empty filter is not written. */
+export type TestFilter = {
+  outcome?: string[]
+  project?: string[]
+  spec?: string[]
+  tag?: string[]
+  q?: string
+}
+
+/** What the Tests tab of a run is showing: its view, its filters and the open test with the attempt on screen. */
+export type TestsFocus = TestFilter & { tool?: string; view?: TestView; test?: string; retry?: number }
+
 /** Job graph selection and shard groups in the hash query: `open` and `shut` are the groups forced open or closed. */
 export type RunFocus = LogFocus & {
   tab?: RunTab
@@ -27,6 +44,7 @@ export type RunFocus = LogFocus & {
   pane?: JobPane
   open?: string[]
   shut?: string[]
+  tests?: TestsFocus
 }
 
 export const prTabs = ['files'] as const
@@ -191,6 +209,41 @@ const workflowPick = (query: URLSearchParams): WorkflowPick => {
 
 const names = (values: string[]): string[] => values.filter(Boolean)
 
+const attemptIndex = (v: string | null): number | null => {
+  if (v === null || !/^\d{1,3}$/.test(v)) return null
+  return Number(v)
+}
+
+const testsFocus = (query: URLSearchParams): TestsFocus | null => {
+  const view = oneOf(testViews, query.get('view'))
+  const tool = query.get('tool')
+  const q = query.get('q')
+  const test = query.get('test')
+  const retry = attemptIndex(query.get('retry'))
+  const many = (['outcome', 'project', 'spec', 'tag'] as const).flatMap((k) => {
+    const values = names(query.getAll(k))
+    return values.length ? [[k, values] as const] : []
+  })
+  const focus: TestsFocus = {
+    ...(tool ? { tool } : {}),
+    ...(view === null ? {} : { view }),
+    ...Object.fromEntries(many),
+    ...(q ? { q } : {}),
+    ...(test ? { test } : {}),
+    ...(test && retry !== null ? { retry } : {}),
+  }
+  return Object.keys(focus).length ? focus : null
+}
+
+const testsQuery = (f: TestsFocus, q: URLSearchParams): void => {
+  if (f.tool) q.set('tool', f.tool)
+  if (f.view) q.set('view', f.view)
+  for (const k of ['outcome', 'project', 'spec', 'tag'] as const) for (const v of f[k] ?? []) q.append(k, v)
+  if (f.q) q.set('q', f.q)
+  if (f.test) q.set('test', f.test)
+  if (f.test && f.retry !== undefined) q.set('retry', String(f.retry))
+}
+
 const tabAliases: Record<string, RepoTab> = {
   pulls: 'prs',
   runs: 'runs',
@@ -221,6 +274,7 @@ const parseHash = (hash: string): Route => {
     const pane = oneOf(jobPanes, query.get('pane'))
     const open = names(query.getAll('open'))
     const shut = names(query.getAll('shut'))
+    const tests = tab === 'tests' ? testsFocus(query) : null
     if (id !== null) {
       const base = {
         name: 'run' as const,
@@ -238,6 +292,7 @@ const parseHash = (hash: string): Route => {
         ...(pane === null ? {} : { pane }),
         ...(open.length ? { open } : {}),
         ...(shut.length ? { shut } : {}),
+        ...(tests === null ? {} : { tests }),
       }
     }
   }
@@ -317,6 +372,7 @@ const focusQuery = (f: RunFocus): string => {
   if (f.pane) q.set('pane', f.pane)
   for (const g of f.open ?? []) q.append('open', g)
   for (const g of f.shut ?? []) q.append('shut', g)
+  if (f.tab === 'tests' && f.tests) testsQuery(f.tests, q)
   const out = q.toString()
   return out ? `?${out}` : ''
 }

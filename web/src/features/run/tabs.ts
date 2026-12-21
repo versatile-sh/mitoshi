@@ -11,6 +11,7 @@ export const runTabLabel: Record<RunTab, string> = {
   jobs: 'Jobs',
   insights: 'Insights',
   failures: 'Failures',
+  tests: 'Tests',
   shards: 'Shards',
   compare: 'Compare',
   workflow: 'Workflow file',

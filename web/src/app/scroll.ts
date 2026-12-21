@@ -4,13 +4,15 @@ const CAP_MS = 5000
 const MAX_ENTRIES = 200
 const CONTENT = 'content'
 
-/** What identifies the page a hash shows: its path and its tab, never a selection inside the tab. */
+/** What identifies the page a hash shows: its path, its tab and the test opened in place of the tab, never a selection inside the tab. */
 export const scrollIdentity = (hash: string): string => {
   const raw = hash.replace(/^#\/?/, '')
   const at = raw.indexOf('?')
   const path = at === -1 ? raw : raw.slice(0, at)
-  const tab = new URLSearchParams(at === -1 ? '' : raw.slice(at + 1)).get('tab')
-  return tab ? `${path}?tab=${tab}` : path
+  const query = new URLSearchParams(at === -1 ? '' : raw.slice(at + 1))
+  const tab = query.get('tab')
+  const test = tab === 'tests' ? query.get('test') : null
+  return tab ? `${path}?tab=${tab}${test ? `&test=${test}` : ''}` : path
 }
 
 /** Remembers the scroll position of every history entry and says where a visit to one should land. */

@@ -1,5 +1,5 @@
 import type { Mode } from '../../model/types'
-import { useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useState, type KeyboardEvent } from 'react'
 import { useLiveRun } from '../../api/live'
 import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
@@ -56,6 +56,8 @@ import { GuidedEmpty, routeAction } from '../onboarding/empty'
 
 const go = (next: RunRoute): void => navigate(href(next))
 
+const RunTests = lazy(() => import('../e2e/RunTests').then((m) => ({ default: m.RunTests })))
+
 const BASE = 'run'
 
 const loadingContext: Record<RunTab, string> = {
@@ -64,6 +66,7 @@ const loadingContext: Record<RunTab, string> = {
   jobs: 'Fetching the job list, step timings and log selection.',
   insights: 'Fetching analysis results and finding severity.',
   failures: 'Checking failed jobs and delivery problems.',
+  tests: 'Reading the test reports of this run.',
   shards: 'Fetching shard timings and balance analysis.',
   compare: 'Fetching both attempts to compare.',
   workflow: 'Fetching the workflow file at the run commit.',
@@ -150,6 +153,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     { value: 'jobs', label: runTabLabel.jobs, count: all.length },
     { value: 'insights', label: runTabLabel.insights, count: findings.length },
     { value: 'failures', label: runTabLabel.failures, count: failures.length },
+    { value: 'tests', label: runTabLabel.tests },
     ...(tab === 'compare' ? [{ value: 'compare' as const, label: runTabLabel.compare }] : []),
     ...(sets.length > 0 ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }] : []),
     ...(view.run.workflow_path ? [{ value: 'workflow' as const, label: runTabLabel.workflow }] : []),
@@ -274,6 +278,18 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           </div>
         )
       }
+      case 'tests':
+        return (
+          <Suspense
+            fallback={
+              <Cell title={runTabLabel.tests} size="fill" body="list">
+                <Skeleton lines={8} />
+              </Cell>
+            }
+          >
+            <RunTests run={key} route={route} jobs={all} />
+          </Suspense>
+        )
       case 'shards':
         return (
           <div className="pane pane-shards">
