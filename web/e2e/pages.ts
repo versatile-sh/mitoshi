@@ -238,11 +238,20 @@ const openMedia = (nth: number) => async (page: Page) => {
 const testStates: StateCase[] = [
   { id: 'run-test-slider', hash: VISUAL_TEST, setup: choose('Comparison view', 'Slider') },
   { id: 'run-test-difference', hash: VISUAL_TEST, setup: choose('Comparison view', 'Difference') },
-  ...['image', 'video'].map((kind, i) => ({
+  ...['image', 'tall-image', 'video'].map((kind, i) => ({
     id: `run-test-${kind}-dialog`,
     hash: `${RUN_TESTS}&test=${testIds.failed}`,
     setup: openMedia(i),
   })),
+  {
+    id: 'run-test-actual-size',
+    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    setup: async (page) => {
+      await openMedia(1)(page)
+      await page.getByRole('button', { name: 'Actual size' }).click()
+      await page.getByRole('region', { name: /at its actual size$/ }).waitFor()
+    },
+  },
   {
     id: 'run-tests-filter-dropdown',
     hash: RUN_TESTS,

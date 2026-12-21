@@ -71,7 +71,12 @@ describe('readTestDetail', () => {
     expect(detail.attempts.map((a) => a.retry)).toEqual([0, 1, 2])
     expect(detail.attempts[0]?.errors[0]?.message).toContain('toHaveText')
     expect(detail.attempts[0]?.steps.some((s) => s.failed)).toBe(true)
-    expect(detail.attempts[0]?.media.map((m) => m.kind).toSorted()).toEqual(['image', 'trace', 'video'])
+    expect(detail.attempts[0]?.media.map((m) => m.kind).toSorted()).toEqual([
+      'image',
+      'image',
+      'trace',
+      'video',
+    ])
   })
 
   it('keeps an attempt without times or worker unknown, and an unknown status never passed', () => {

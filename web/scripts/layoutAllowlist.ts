@@ -400,12 +400,6 @@ export const allowlist: Allow[] = [
   },
   {
     file: 'src/ui/sdk/sdk.css',
-    rule: 'viewport-unit',
-    selector: "[data-slot='dialog-content'][data-size='lg'] [data-slot='sheet-body']",
-    reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',
-  },
-  {
-    file: 'src/ui/sdk/sdk.css',
     rule: 'min-height-zero',
     selector: "[data-slot='dialog-content'] > .auto-height",
     reason: 'The dialog, drawer or popup of the ui-sdk is sized to the screen and scrolls inside by design.',

@@ -22,7 +22,7 @@
   "shards": [
    2
   ],
-  "media_count": 9,
+  "media_count": 12,
   "failure": "known",
   "broken": true
  },
@@ -97,6 +97,16 @@
      "name": "test-failed-1.png",
      "content_type": "image/png",
      "size_bytes": 48211,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "a4d90f3292ff3c193bd4d08bbe324444",
+     "kind": "image",
+     "name": "full-page.png",
+     "content_type": "image/png",
+     "size_bytes": 150232,
      "inline": true,
      "available": true,
      "expires_at": "2027-03-18T15:20:00Z"
@@ -199,6 +209,16 @@
      "expires_at": "2027-03-18T15:20:00Z"
     },
     {
+     "id": "4dd6010becf9507438455ed1e7b49c58",
+     "kind": "image",
+     "name": "full-page.png",
+     "content_type": "image/png",
+     "size_bytes": 150232,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
      "id": "e3c2ef201943d8849cd24b60fc84eb00",
      "kind": "video",
      "name": "video.webm",
@@ -291,6 +311,16 @@
      "name": "test-failed-1.png",
      "content_type": "image/png",
      "size_bytes": 48211,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "f40a043a37bc1ce8998d332d31fb74c2",
+     "kind": "image",
+     "name": "full-page.png",
+     "content_type": "image/png",
+     "size_bytes": 150232,
      "inline": true,
      "available": true,
      "expires_at": "2027-03-18T15:20:00Z"
