@@ -19,6 +19,7 @@ import {
 } from '../../ui'
 import {
   attemptLabel,
+  attemptName,
   attemptOutcome,
   ms,
   outcomeTone,
@@ -151,7 +152,7 @@ const stripItem = (a: E2EAttempt, i: number): AttemptItem => {
   const outcome = attemptOutcome[a.status]
   return {
     value: String(i),
-    label: a.repeat > 0 ? `Repeat ${a.repeat}, attempt ${a.retry + 1}` : `Attempt ${a.retry + 1}`,
+    label: attemptName(a),
     detail: `${attemptLabel[a.status]}${a.duration_ms === null ? '' : `, ${ms(a.duration_ms)}`}`,
     icon: a.status === 'timed_out' ? 'clock' : outcomeIcon[outcome],
     tone: outcomeTone[outcome],
@@ -313,10 +314,12 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
             </div>
           </div>
         ) : errors && !alone ? (
-          <div className="e2e-panels has-error">
-            {errors}
-            {media}
-            {facts}
+          <div className="e2e-panels">
+            <div className="e2e-side">
+              {errors}
+              {facts}
+            </div>
+            <div className="e2e-side">{media}</div>
           </div>
         ) : (
           <div className="e2e-panels">

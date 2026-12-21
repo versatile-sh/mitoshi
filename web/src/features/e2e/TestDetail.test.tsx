@@ -113,9 +113,11 @@ describe('the panels of an attempt', () => {
 
   it('have no steps panel when the attempt has none, and the pictures come beside the error', () => {
     expect(panels([attempt({ status: 'failed', errors, media: [media()] })], { report: bare })).toEqual([
+      'column',
       'e2e-error',
-      'e2e-media',
       'e2e-facts',
+      'column',
+      'e2e-media',
     ])
   })
 
