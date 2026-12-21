@@ -717,6 +717,10 @@ a.crumb:hover {
   .crumb-list > li:not(:nth-last-child(-n + 3)) {
     display: none;
   }
+  .crumb-item:not(:last-child) {
+    flex-shrink: 99;
+    min-inline-size: var(--space-6);
+  }
 }
 @media (max-width: 30rem) {
   .topbar-extra {
