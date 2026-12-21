@@ -135,6 +135,11 @@ const onMachines = [
   { machine: 'blob-report-macos-latest-1', retry: 0, status: 'passed' },
 ].map((a) => ({ ...actualOnly, media: [], ...a, ...(a.status === 'passed' ? { errors: [] } : {}) }))
 
+const pickReport = async (page: Page) => {
+  await page.locator('#e2e-none .chip-btn').click()
+  await page.getByRole('option').first().click()
+}
+
 const runTests: PageCase[] = [
   ...['specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-${view}`,
@@ -159,6 +164,7 @@ const runTests: PageCase[] = [
   { id: 'run-tests-none', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [], coverage: [] }) },
   { id: 'run-tests-unread', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [] }) },
   { id: 'run-tests-names', hash: RUN_TESTS, query: 'e2e=names' },
+  { id: 'run-tests-names-picked', hash: RUN_TESTS, query: 'e2e=names', prepare: pickReport },
   ...Object.entries(testIds).map(([name, id]) => ({
     id: `run-test-${name}`,
     hash: `${RUN_TESTS}&test=${id}`,
