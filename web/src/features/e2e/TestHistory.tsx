@@ -230,8 +230,8 @@ const Figures = ({ data }: { data: E2EHistory }) => {
           sub={
             first ? (
               <>
-                {t.broken ? 'Broken, first seen at commit' : 'Commit'}{' '}
-                <span className="mono">{shortSha(first.sha)}</span> on {first.branch}
+                {t.broken ? 'Broken at' : 'Commit'} <span className="mono">{shortSha(first.sha)}</span> on{' '}
+                {first.branch}
               </>
             ) : (
               'the newest result did not fail'
