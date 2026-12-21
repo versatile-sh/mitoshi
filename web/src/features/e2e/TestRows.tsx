@@ -39,7 +39,7 @@ const TestRow = ({ test: t, cause, to, run }: RowProps) => {
           />
         </span>
       </Td>
-      <Td label="Signs" className="e2e-opt-signs">
+      <Td label="Flags" className="e2e-opt-signs">
         <span className="e2e-signs">
           <TestMarks test={marked} max={2} />
         </span>
@@ -63,7 +63,7 @@ const Head = ({ brief = false }: { brief?: boolean }) => (
   <thead>
     <tr>
       <Th>Test</Th>
-      <Th className="e2e-w-signs e2e-opt-signs">Signs</Th>
+      <Th className="e2e-w-signs e2e-opt-signs">Flags</Th>
       <Th className="e2e-w-project e2e-opt-project">Project</Th>
       {brief ? null : (
         <Th num className="e2e-w-num e2e-opt-attempts">
