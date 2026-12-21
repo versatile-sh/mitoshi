@@ -442,13 +442,21 @@ func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 }
 
 // Cases projects the tests of one artifact onto the plain test model, so a run without JUnit still feeds the test and flaky rankings.
+// Tests known only from JUnit are left to the JUnit reader, which already gives them.
 func Cases(a *Artifact) []model.TestCase {
-	runs, _ := Build("", []*Artifact{a})
+	rich := *a
+	rich.Reports = nil
+	for _, r := range a.Reports {
+		if r.Source != model.E2ESourceJUnit {
+			rich.Reports = append(rich.Reports, r)
+		}
+	}
+	runs, _ := Build("", []*Artifact{&rich})
 	var out []model.TestCase
 	for _, r := range runs {
 		for _, t := range r.Run.Tests {
 			c := model.TestCase{
-				Suite: t.Spec, Project: t.Project, Name: strings.Join(t.TitlePath, " › "), DurationS: float64(t.DurationMS) / 1000,
+				Suite: t.Spec, Project: t.Project, Name: strings.Join(t.TitlePath, titleSep), DurationS: float64(t.DurationMS) / 1000,
 				Status: model.TestPassed, Flaky: t.Outcome == model.E2EFlaky,
 			}
 			switch t.Outcome {
@@ -457,6 +465,34 @@ func Cases(a *Artifact) []model.TestCase {
 			case model.E2ESkipped, model.E2ENotRun:
 				c.Status = model.TestSkipped
 			}
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+const titleSep = " › "
+
+// MergeCases joins browser cases with the plain ones of the same run and drops a plain case that a browser report already gave.
+func MergeCases(browser, plain []model.TestCase) []model.TestCase {
+	if len(browser) == 0 {
+		return plain
+	}
+	flat := func(name string) string { return strings.ReplaceAll(name, titleSep, " ") }
+	index := map[string][]model.TestCase{}
+	for _, c := range browser {
+		index[flat(c.Name)] = append(index[flat(c.Name)], c)
+	}
+	out := slices.Clone(browser)
+	for _, c := range plain {
+		name := c.Name
+		if c.Project != "" {
+			name = strings.TrimPrefix(name, "["+c.Project+"] ")
+		}
+		if !slices.ContainsFunc(index[flat(name)], func(b model.TestCase) bool {
+			last := b.Name[strings.LastIndex(b.Name, titleSep)+1:]
+			return (b.Suite == c.Suite && (c.Project == "" || c.Project == b.Project)) || strings.TrimPrefix(last, titleSep[1:]) == c.Suite
+		}) {
 			out = append(out, c)
 		}
 	}

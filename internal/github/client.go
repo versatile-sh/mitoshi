@@ -104,7 +104,7 @@ func NewClient(token, apiURL string) *Client {
 	return &Client{
 		token:     token,
 		base:      base,
-		hc:        &http.Client{Timeout: 30 * time.Second},
+		hc:        &http.Client{Timeout: 30 * time.Second, CheckRedirect: followRedirect},
 		now:       time.Now,
 		cache:     make(map[string]cacheEntry),
 		remaining: -1,

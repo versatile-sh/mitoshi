@@ -31,7 +31,7 @@ func TestRunTestsSaysWhatItLeftOut(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"total_count":7,"artifacts":[
 				{"id":1,"name":"junit-old","size_in_bytes":9,"expired":true},
-				{"id":2,"name":"junit-huge","size_in_bytes":99999999},
+				{"id":2,"name":"junit-huge","size_in_bytes":9999999999},
 				{"id":3,"name":"junit-many","size_in_bytes":9},
 				{"id":4,"name":"junit-odd","size_in_bytes":9},
 				{"id":5,"name":"junit-broken","size_in_bytes":9},

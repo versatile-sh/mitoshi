@@ -524,8 +524,15 @@ type E2EStore interface {
 	E2EFacts(ctx context.Context, repo string, w E2EWindow) ([]E2ETestFact, bool, error)
 }
 
+// ArtifactFile is an artifact opened for random reads; Close frees what backs it.
+type ArtifactFile interface {
+	io.ReaderAt
+	io.Closer
+	Size() int64
+}
+
 // E2ESource reads the end-to-end reports of a run attempt from its artifacts and opens an artifact for ranged reads.
 type E2ESource interface {
 	E2EReport(ctx context.Context, run Run, globs []string) (E2ERecord, error)
-	OpenArtifact(ctx context.Context, repo string, artifactID, size int64) (io.ReaderAt, error)
+	OpenArtifact(ctx context.Context, repo string, artifactID, size int64) (ArtifactFile, error)
 }

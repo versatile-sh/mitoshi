@@ -2,6 +2,7 @@
 package zipfetch
 
 import (
+	"bytes"
 	"container/list"
 	"context"
 	"errors"
@@ -129,6 +130,13 @@ func (r *Remote) keep(b block) {
 		r.order.Remove(el)
 	}
 }
+
+type inMemory struct{ *bytes.Reader }
+
+func (inMemory) Close() error { return nil }
+
+// Bytes returns a File over content that is already in memory.
+func Bytes(raw []byte) File { return inMemory{bytes.NewReader(raw)} }
 
 type spooled struct {
 	*os.File

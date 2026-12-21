@@ -71,6 +71,8 @@ type DiagSource struct {
 	now  func() time.Time
 	logs *logCache
 
+	store *storage
+
 	dmu      sync.Mutex
 	dFetched time.Time
 	dSince   time.Time
@@ -79,7 +81,7 @@ type DiagSource struct {
 
 // NewDiagSource wraps src with the log and diagnosis calls of c; app may be nil, which disables webhook deliveries.
 func NewDiagSource(src model.Source, c *Client, app *AppTokens) *DiagSource {
-	return &DiagSource{Source: src, c: c, app: app, now: time.Now, logs: newLogCache()}
+	return &DiagSource{Source: src, c: c, app: app, now: time.Now, logs: newLogCache(), store: newStorage(c)}
 }
 
 func readTail(r io.Reader, limit int) (model.JobLog, error) {

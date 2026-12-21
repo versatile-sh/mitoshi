@@ -13,9 +13,11 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/junit"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/vtcrun"
+	"github.com/versatile-sh/mitoshi/internal/zipfetch"
 )
 
 const (
@@ -67,7 +69,7 @@ func skipReason(err error) string {
 	case errors.As(err, &ae) && ae.Status == http.StatusGone:
 		return model.SkipExpired
 	}
-	return model.SkipFailed
+	return e2ereport.Reason(err)
 }
 
 // MatchArtifact reports whether an artifact name matches one of the patterns, ignoring case.
@@ -81,8 +83,8 @@ func MatchArtifact(globs []string, name string) bool {
 	return false
 }
 
-// RunTests reads the test reports (JUnit, TRX, Jest and Vitest JSON, TAP, libtest JSON) among the artifacts of a run whose names match globs, and the vtc run records in the sampler artifacts.
-// Each artifact is downloaded once, at most junit.MaxArtifactBytes, and what it held is kept in the persistent cache by artifact ID; a report left out is listed in Skipped with its reason.
+// RunTests reads the test reports (JUnit, TRX, Jest and Vitest JSON, TAP, libtest JSON, Playwright and Cypress results) among the artifacts of a run whose names match globs, and the vtc run records in the sampler artifacts.
+// Each artifact is downloaded once, whole up to junit.MaxArtifactBytes and by byte ranges above that, and what it held is kept in the persistent cache by artifact ID; a report left out is listed in Skipped with its reason.
 func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error) {
 	base, err := repoPath(repo)
 	if err != nil {
@@ -100,13 +102,14 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 		skip(model.SkipTooManyArtifacts, "", left)
 	}
 	reads, every := 0, model.EveryJobTests(ctx)
+	var browser []model.TestCase
 	for _, a := range list {
 		report := MatchArtifact(globs, a.Name)
 		sampler := strings.HasPrefix(strings.ToLower(a.Name), samplesArtifact)
 		if !report && !sampler {
 			continue
 		}
-		if a.Expired || a.Size > junit.MaxArtifactBytes {
+		if a.Expired || a.Size > MaxE2EArtifact || (sampler && a.Size > junit.MaxArtifactBytes) {
 			if report {
 				reason := model.SkipTooLarge
 				if a.Expired {
@@ -116,7 +119,8 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 			}
 			continue
 		}
-		if !sampler || !every {
+		got, cached := d.savedTests(ctx, repo, a.ID)
+		if !cached && (!sampler || !every) {
 			if reads >= maxArtifactReads {
 				if report {
 					skip(model.SkipTooManyArtifacts, a.Name, 1)
@@ -125,7 +129,10 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 			}
 			reads++
 		}
-		got, err := d.artifactTests(ctx, repo, base, a.ID)
+		var err error
+		if !cached {
+			got, err = d.artifactTests(ctx, repo, base, a)
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return model.RunTests{}, ctx.Err()
@@ -137,6 +144,13 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 		}
 		for i := range got.Cases {
 			got.Cases[i].Artifact, got.Cases[i].ArtifactID = a.Name, a.ID
+		}
+		if report && got.held != nil {
+			for _, c := range e2ereport.Cases(got.held) {
+				c.Artifact, c.ArtifactID = a.Name, a.ID
+				browser = append(browser, c)
+			}
+			got.Notes = append(got.Notes, got.held.Notes...)
 		}
 		if report {
 			for _, n := range got.Notes {
@@ -155,6 +169,7 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 			out.ByJob[got.Job] = append(out.ByJob[got.Job], got.Cases...)
 		}
 	}
+	out.Cases = e2ereport.MergeCases(browser, out.Cases)
 	if len(out.VTC) > 0 {
 		out.Cases = vtcrun.MergeCases(out.Cases)
 	}
@@ -167,6 +182,9 @@ type artifactRead struct {
 	Job   int64            `json:"job,omitempty"`
 
 	Notes []model.CoverageNote `json:"notes,omitempty"`
+	E2E   json.RawMessage      `json:"e2e,omitempty"`
+
+	held *e2ereport.Artifact
 }
 
 func samplesJob(raw []byte) int64 {
@@ -195,36 +213,110 @@ func samplesJob(raw []byte) int64 {
 	return 0
 }
 
-func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, id int64) (artifactRead, error) {
-	key := d.c.base + "|" + repo + "#" + strconv.FormatInt(id, 10)
-	if raw, ok := d.c.Saved(ctx, cacheKindTests, key); ok {
-		var got artifactRead
-		if json.Unmarshal(raw, &got) == nil {
-			d.c.read("/repos/"+repo+"/", ReadCached)
-			return got, nil
-		}
+func (d *DiagSource) testsKey(repo string, id int64) string {
+	return d.c.base + "|" + repo + "#" + strconv.FormatInt(id, 10)
+}
+
+func (d *DiagSource) savedTests(ctx context.Context, repo string, id int64) (artifactRead, bool) {
+	raw, ok := d.c.Saved(ctx, cacheKindTests, d.testsKey(repo, id))
+	if !ok {
+		return artifactRead{}, false
 	}
+	var got artifactRead
+	if json.Unmarshal(raw, &got) != nil {
+		return artifactRead{}, false
+	}
+	if len(got.E2E) > 0 {
+		held, err := e2ereport.DecodeArtifact(got.E2E)
+		if err != nil {
+			return artifactRead{}, false
+		}
+		got.held, got.E2E = held, nil
+	}
+	d.c.read("/repos/"+repo+"/", ReadCached)
+	return got, true
+}
+
+func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, a wireRunArtifact) (artifactRead, error) {
 	if model.CachedLogsOnly(ctx) {
 		return artifactRead{}, model.ErrLogNotCached
 	}
-	resp, err := d.c.Get(ctx, base+"/actions/artifacts/"+strconv.FormatInt(id, 10)+"/zip")
-	if err != nil {
+	got := artifactRead{Cases: []model.TestCase{}, held: &e2ereport.Artifact{ID: a.ID, Name: a.Name, Size: a.Size}}
+	if a.Size > junit.MaxArtifactBytes {
+		f, err := d.store.open(ctx, artifactPath(base, a.ID), a.Size)
+		if err != nil {
+			return artifactRead{}, err
+		}
+		defer func() { _ = f.Close() }()
+		if err := e2ereport.Collect(f, got.held); err != nil {
+			return artifactRead{}, err
+		}
+		if len(got.held.Reports) == 0 && len(got.held.Notes) == 0 {
+			got.held.Notes = []model.CoverageNote{{Reason: model.SkipTooLarge, Count: 1}}
+		}
+	} else if err := d.smallArtifact(ctx, base, a.ID, &got); err != nil {
 		return artifactRead{}, err
+	}
+	if len(got.held.Reports) == 0 && len(got.held.Files) == 0 && len(got.held.Notes) == 0 {
+		got.held = nil
+	}
+	d.saveTests(ctx, repo, a.ID, got)
+	return got, nil
+}
+
+func (d *DiagSource) saveTests(ctx context.Context, repo string, id int64, got artifactRead) {
+	if got.held != nil {
+		raw, err := got.held.Encode()
+		if err != nil {
+			return
+		}
+		got.E2E = raw
+	}
+	if enc, err := json.Marshal(got); err == nil {
+		d.c.Save(ctx, cacheKindTests, d.testsKey(repo, id), enc)
+	}
+}
+
+func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, got *artifactRead) error {
+	resp, err := d.c.Get(ctx, artifactPath(base, id))
+	if err != nil {
+		return err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, junit.MaxArtifactBytes+1))
 	if err != nil {
-		return artifactRead{}, errors.New("github: reading artifact failed")
+		return errors.New("github: reading artifact failed")
 	}
 	if len(raw) > junit.MaxArtifactBytes {
-		return artifactRead{}, junit.ErrTooLarge
+		return junit.ErrTooLarge
 	}
-	got := artifactRead{Cases: []model.TestCase{}}
+	collectErr := e2ereport.Collect(zipfetch.Bytes(raw), got.held)
+	browser := collectErr == nil && len(got.held.Reports) > 0
+	if !zipfetch.IsZip(raw) {
+		if browser {
+			return nil
+		}
+		cases, err := junit.ParseReport(bytes.NewReader(raw))
+		if err != nil {
+			return err
+		}
+		got.Cases = append(got.Cases, cases...)
+		return nil
+	}
 	cases, notes, err := junit.ParseZip(raw)
 	if err != nil {
-		return artifactRead{}, err
+		if browser {
+			return nil
+		}
+		if collectErr == nil && len(got.held.Files) > 0 {
+			got.Notes = []model.CoverageNote{{Reason: skipReason(err), Count: 1}}
+			return nil
+		}
+		return err
 	}
-	got.Notes = notes
+	if !browser {
+		got.Notes = notes
+	}
 	got.Cases = append(got.Cases, cases...)
 	got.Job = samplesJob(raw)
 	if recs, err := vtcrun.ParseZip(raw); err == nil {
@@ -238,8 +330,5 @@ func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, id in
 			got.VTC = append(got.VTC, r.Run)
 		}
 	}
-	if enc, err := json.Marshal(got); err == nil {
-		d.c.Save(ctx, cacheKindTests, key, enc)
-	}
-	return got, nil
+	return nil
 }
