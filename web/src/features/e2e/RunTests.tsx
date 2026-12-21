@@ -38,6 +38,7 @@ import {
   ms,
   outcomeLabel,
   specRows,
+  toolOf,
   viewOf,
   worstTests,
 } from './derive'
@@ -390,7 +391,8 @@ export const RunTests = ({
     ...runs.map((r) => ({ value: r.framework as string, label: frameworkLabel[r.framework] })),
     ...(unitJobs.length ? [{ value: UNIT, label: 'Unit' }] : []),
   ]
-  const source = sources.find((s) => s.value === focus.tool)?.value ?? sources[0]?.value
+  const asked = toolOf(runs, focus)
+  const source = sources.find((s) => s.value === asked)?.value ?? sources[0]?.value
   const tool = runs.find((r) => r.framework === source)
   const test = focus.test ? tool?.tests.find((t) => t.id === focus.test) : undefined
   if (data && tool && test) {

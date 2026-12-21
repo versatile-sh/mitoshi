@@ -19,6 +19,7 @@ import {
   splitMedia,
   suiteOf,
   titleOf,
+  toolOf,
   totalsText,
   verdict,
   viewOf,
@@ -109,6 +110,27 @@ describe('viewOf', () => {
 
   it('gives way to the view the address asks for', () => {
     expect(viewOf(e2eRun({ totals: totals({ failed: 1 }) }), 'timeline')).toBe('timeline')
+  })
+})
+
+describe('toolOf', () => {
+  const runs = [
+    e2eRun({ framework: 'cypress', tests: [e2eTest({ id: 'c' })] }),
+    e2eRun({ framework: 'playwright', tests: [e2eTest({ id: 'p' })] }),
+  ]
+
+  it('is the tool that ran the linked test when the address names none', () => {
+    expect(toolOf(runs, { test: 'p' })).toBe('playwright')
+    expect(toolOf(runs, { test: 'c' })).toBe('cypress')
+  })
+
+  it('gives way to the tool the address names', () => {
+    expect(toolOf(runs, { tool: 'cypress', test: 'p' })).toBe('cypress')
+  })
+
+  it('leaves the choice to the page without a test, or with one the run does not have', () => {
+    expect(toolOf(runs, {})).toBeUndefined()
+    expect(toolOf(runs, { test: 'gone' })).toBeUndefined()
   })
 })
 
