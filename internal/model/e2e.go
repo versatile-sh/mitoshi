@@ -3,6 +3,8 @@ package model
 import (
 	"context"
 	"io"
+	"maps"
+	"slices"
 	"time"
 )
 
@@ -503,6 +505,59 @@ type E2ERecord struct {
 	At        time.Time
 	Runs      []E2ERunRecord
 	Coverage  []CoverageNote
+}
+
+// Details returns every test of the record with its attempts.
+func (r E2ERecord) Details() []E2ETestDetail {
+	var out []E2ETestDetail
+	for _, run := range r.Runs {
+		for _, t := range run.Tests {
+			out = append(out, run.Detail(t))
+		}
+	}
+	return out
+}
+
+// FindTest returns the test with the given id.
+func (r E2ERecord) FindTest(id string) (E2ETestDetail, bool) {
+	for _, run := range r.Runs {
+		for _, t := range run.Tests {
+			if t.Test.ID == id {
+				return run.Detail(t), true
+			}
+		}
+	}
+	return E2ETestDetail{}, false
+}
+
+// FindMedia returns the media item with the given id, with its location.
+func (r E2ERecord) FindMedia(id string) (E2EMedia, bool) {
+	var out E2EMedia
+	found := false
+	r.EachMedia(func(m *E2EMedia) {
+		if m.ID == id && !found {
+			out, found = *m, true
+		}
+	})
+	return out, found
+}
+
+// EachMedia visits every media item in a fixed order; the pointer is into the record.
+func (r E2ERecord) EachMedia(visit func(*E2EMedia)) {
+	for _, run := range r.Runs {
+		for _, t := range run.Tests {
+			for _, a := range t.Attempts {
+				for i := range a.Media {
+					visit(&a.Media[i])
+				}
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(run.SpecMedia)) {
+			for i := range run.SpecMedia[key] {
+				visit(&run.SpecMedia[key][i])
+			}
+		}
+	}
 }
 
 // Report returns the record as the run page shows it, without the details of each test.

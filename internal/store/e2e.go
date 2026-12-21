@@ -34,29 +34,6 @@ type e2eDetail struct {
 	Locs   []model.E2EMediaLoc
 }
 
-func eachE2EMedia(rec *model.E2ERecord, visit func(*model.E2EMedia)) {
-	for i := range rec.Runs {
-		for j := range rec.Runs[i].Tests {
-			for k := range rec.Runs[i].Tests[j].Attempts {
-				media := rec.Runs[i].Tests[j].Attempts[k].Media
-				for n := range media {
-					visit(&media[n])
-				}
-			}
-		}
-		keys := make([]string, 0, len(rec.Runs[i].SpecMedia))
-		for key := range rec.Runs[i].SpecMedia {
-			keys = append(keys, key)
-		}
-		slices.Sort(keys)
-		for _, key := range keys {
-			for n := range rec.Runs[i].SpecMedia[key] {
-				visit(&rec.Runs[i].SpecMedia[key][n])
-			}
-		}
-	}
-}
-
 func encodeE2E(rec model.E2ERecord) (e2eBlob, error) {
 	head, detail := rec, e2eDetail{Record: rec}
 	head.Runs, detail.Record.Runs = nil, nil
@@ -65,7 +42,7 @@ func encodeE2E(rec model.E2ERecord) (e2eBlob, error) {
 		r.Run.Tests, r.Run.Specs, r.Run.FailureGroups = nil, nil, nil
 		detail.Record.Runs = append(detail.Record.Runs, r)
 	}
-	eachE2EMedia(&rec, func(m *model.E2EMedia) { detail.Locs = append(detail.Locs, m.Loc) })
+	rec.EachMedia(func(m *model.E2EMedia) { detail.Locs = append(detail.Locs, m.Loc) })
 	var out e2eBlob
 	var err error
 	if out.head, err = json.Marshal(head); err != nil {
@@ -81,7 +58,7 @@ func decodeE2EDetail(raw []byte) (model.E2ERecord, error) {
 		return model.E2ERecord{}, err
 	}
 	i := 0
-	eachE2EMedia(&d.Record, func(m *model.E2EMedia) {
+	d.Record.EachMedia(func(m *model.E2EMedia) {
 		if i < len(d.Locs) {
 			m.Loc = d.Locs[i]
 		}
@@ -152,14 +129,8 @@ func localE2ETest(ctx context.Context, l e2eLocal, ref model.RunRef, testID stri
 	if err != nil || !ok {
 		return model.E2ETestDetail{}, false, err
 	}
-	for _, r := range rec.Runs {
-		for _, t := range r.Tests {
-			if t.Test.ID == testID {
-				return r.Detail(t), true, nil
-			}
-		}
-	}
-	return model.E2ETestDetail{}, false, nil
+	d, found := rec.FindTest(testID)
+	return d, found, nil
 }
 
 func localE2EAttempts(ctx context.Context, l e2eLocal, ref model.RunRef) ([]model.E2ETestDetail, error) {
@@ -167,25 +138,13 @@ func localE2EAttempts(ctx context.Context, l e2eLocal, ref model.RunRef) ([]mode
 	if err != nil {
 		return nil, err
 	}
-	var out []model.E2ETestDetail
-	for _, r := range rec.Runs {
-		for _, t := range r.Tests {
-			out = append(out, r.Detail(t))
-		}
-	}
-	return out, nil
+	return rec.Details(), nil
 }
 
 func localE2EMedia(ctx context.Context, l e2eLocal, ref model.RunRef, mediaID string) (model.E2EMedia, bool, error) {
 	rec, _, err := localE2EDetail(ctx, l, ref)
-	var out model.E2EMedia
-	found := false
-	eachE2EMedia(&rec, func(m *model.E2EMedia) {
-		if m.ID == mediaID && !found {
-			out, found = *m, true
-		}
-	})
-	return out, found, err
+	m, found := rec.FindMedia(mediaID)
+	return m, found, err
 }
 
 func localE2ERuns(ctx context.Context, l e2eLocal, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {

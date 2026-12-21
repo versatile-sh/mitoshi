@@ -1,0 +1,361 @@
+// Package e2e reads, keeps and annotates the browser test results of runs, and serves their media from the artifacts on demand.
+package e2e
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/e2estats"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/memo"
+	"github.com/versatile-sh/mitoshi/internal/server/sources"
+)
+
+const (
+	liveTTL     = 30 * time.Second
+	settledTTL  = 10 * time.Minute
+	retryWindow = 24 * time.Hour
+	readTimeout = 5 * time.Minute
+	readSlots   = 4
+	workers     = 2
+	backlog     = 256
+	compareRuns = 50
+	compareIDs  = 500
+)
+
+// ErrReading means the reports of the run are still being read; the same request answers from the result a moment later.
+var ErrReading = errors.New("e2e: the reports are still being read")
+
+// Config carries the collaborators of a Service; Store may lack a browser result store, and then nothing outlives the process.
+type Config struct {
+	Source   model.Source
+	Store    model.Store
+	Branches *model.BranchBook
+	Globs    func() []string
+	Media    func() bool
+	MediaDir string
+	Log      *slog.Logger
+	Now      func() time.Time
+}
+
+// Service answers browser test questions from the store, reading the artifacts of a run once when it has nothing stored.
+type Service struct {
+	cfg     Config
+	store   model.E2EStore
+	live    *memo.Cache[*model.E2ERecord]
+	settled *memo.Cache[*model.E2ERecord]
+	queue   chan model.Run
+	slots   chan struct{}
+	media   *mediaCache
+
+	mu      sync.Mutex
+	reading map[string]*reading
+}
+
+type reading struct {
+	done chan struct{}
+	rec  *model.E2ERecord
+	err  error
+}
+
+// New builds a Service from cfg.
+func New(cfg Config) *Service {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	if cfg.Log == nil {
+		cfg.Log = slog.New(slog.DiscardHandler)
+	}
+	st, _ := cfg.Store.(model.E2EStore)
+	return &Service{
+		cfg: cfg, store: st, live: memo.NewCache[*model.E2ERecord](liveTTL, cfg.Now), settled: memo.NewCache[*model.E2ERecord](settledTTL, cfg.Now),
+		queue: make(chan model.Run, backlog), slots: make(chan struct{}, readSlots), media: newMediaCache(cfg.MediaDir), reading: map[string]*reading{},
+	}
+}
+
+// Stored reports whether results outlive the process and feed the history pages.
+func (s *Service) Stored() bool { return s != nil && s.store != nil }
+
+func (s *Service) source(repo string) model.E2ESource {
+	d, ok := sources.DiagFor(s.cfg.Source, repo)
+	if !ok {
+		return nil
+	}
+	src, _ := d.(model.E2ESource)
+	return src
+}
+
+func keyOf(ref model.RunRef) string {
+	return strings.ToLower(ref.Repo) + "#" + strconv.FormatInt(ref.ID, 10) + "#" + strconv.Itoa(ref.Attempt)
+}
+
+func startOf(run model.Run) time.Time {
+	if run.StartedAt != nil {
+		return *run.StartedAt
+	}
+	return run.CreatedAt
+}
+
+func unread(notes []model.CoverageNote) bool {
+	return slices.ContainsFunc(notes, func(n model.CoverageNote) bool { return n.Reason == model.SkipFailed })
+}
+
+// load returns the record of run when it is only in memory, or nil when the store has it.
+func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, error) {
+	key := keyOf(run.RunRef)
+	if rec, ok := s.settled.Get(key); ok {
+		return rec, nil
+	}
+	if rec, ok := s.live.Get(key); ok {
+		return rec, nil
+	}
+	done := run.Status == model.StatusCompleted
+	if s.store != nil && done {
+		rep, ok, err := s.store.E2ERun(ctx, run.RunRef)
+		if err != nil {
+			return nil, err
+		}
+		if ok && (!unread(rep.Coverage) || s.cfg.Now().Sub(startOf(run)) > retryWindow) {
+			return nil, nil
+		}
+	}
+	s.mu.Lock()
+	r := s.reading[key]
+	if r == nil {
+		r = &reading{done: make(chan struct{})}
+		s.reading[key] = r
+		go s.read(context.WithoutCancel(ctx), key, run, r)
+	}
+	s.mu.Unlock()
+	select {
+	case <-r.done:
+		return r.rec, r.err
+	case <-ctx.Done():
+		return nil, ErrReading
+	}
+}
+
+func (s *Service) read(ctx context.Context, key string, run model.Run, r *reading) {
+	defer func() {
+		if p := recover(); p != nil {
+			r.rec, r.err = nil, errors.New("e2e: reading the reports failed")
+			s.cfg.Log.Error("browser test reports panicked", "repo", run.Repo, "run", run.ID)
+		}
+		s.mu.Lock()
+		delete(s.reading, key)
+		s.mu.Unlock()
+		close(r.done)
+	}()
+	ctx, cancel := context.WithTimeout(ctx, readTimeout)
+	defer cancel()
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	case <-ctx.Done():
+		r.err = ctx.Err()
+		return
+	}
+	rec := model.E2ERecord{Ref: run.RunRef, Runs: []model.E2ERunRecord{}, Coverage: []model.CoverageNote{}}
+	if src := s.source(run.Repo); src != nil {
+		if rec, r.err = src.E2EReport(ctx, run, s.cfg.Globs()); r.err != nil {
+			return
+		}
+	}
+	rec.RefClass = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo))
+	if run.Status != model.StatusCompleted {
+		s.live.Put(key, &rec)
+		r.rec = &rec
+		return
+	}
+	if len(rec.Runs) > 0 && s.store != nil {
+		err := s.store.PutE2E(ctx, rec)
+		if err == nil && !unread(rec.Coverage) {
+			return
+		}
+		if err != nil {
+			s.cfg.Log.Warn("browser test results not stored", "repo", run.Repo, "run", run.ID, "err", err.Error())
+		}
+	}
+	s.settled.Put(key, &rec)
+	r.rec = &rec
+}
+
+// Report returns the browser tests of a run with their failure states filled in from the history.
+func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
+	rec, err := s.load(ctx, run)
+	if err != nil {
+		return model.E2ERunReport{}, err
+	}
+	var rep model.E2ERunReport
+	if rec != nil {
+		rep = rec.Report()
+		for i := range rep.Runs {
+			rep.Runs[i].Tests = slices.Clone(rep.Runs[i].Tests)
+			rep.Runs[i].FailureGroups = slices.Clone(rep.Runs[i].FailureGroups)
+		}
+	} else if rep, _, err = s.store.E2ERun(ctx, run.RunRef); err != nil {
+		return model.E2ERunReport{}, err
+	}
+	rep.Repo, rep.RunID, rep.RunAttempt = run.Repo, run.ID, run.Attempt
+	if rep.Runs == nil {
+		rep.Runs = []model.E2ERun{}
+	}
+	if rep.Coverage == nil {
+		rep.Coverage = []model.CoverageNote{}
+	}
+	var tests []*model.E2ETest
+	for i := range rep.Runs {
+		for j := range rep.Runs[i].Tests {
+			tests = append(tests, &rep.Runs[i].Tests[j])
+		}
+	}
+	return rep, s.annotate(ctx, run, tests)
+}
+
+func (s *Service) annotate(ctx context.Context, run model.Run, tests []*model.E2ETest) error {
+	var failed, all []string
+	for _, t := range tests {
+		all = append(all, t.ID)
+		if t.Outcome == model.E2EFailed {
+			failed = append(failed, t.ID)
+		}
+	}
+	var base, commit []model.E2ETestFact
+	var err error
+	if s.store != nil && len(failed) > 0 {
+		w := model.E2EWindow{Until: startOf(run), RefClass: model.RefDefault, Tests: failed, Runs: compareRuns}
+		if base, _, err = s.store.E2EFacts(ctx, run.Repo, w); err != nil {
+			return err
+		}
+	}
+	if s.store != nil && len(all) > 0 && run.SHA != "" {
+		w := model.E2EWindow{SHA: run.SHA, Runs: compareRuns}
+		if len(all) <= compareIDs {
+			w.Tests = all
+		}
+		if commit, _, err = s.store.E2EFacts(ctx, run.Repo, w); err != nil {
+			return err
+		}
+	}
+	e2estats.Annotate(run.RunRef, tests, base, commit)
+	return nil
+}
+
+// Test returns one test of a run with its attempts; false when the run has no such test.
+func (s *Service) Test(ctx context.Context, run model.Run, id string) (model.E2ETestDetail, bool, error) {
+	rec, err := s.load(ctx, run)
+	if err != nil {
+		return model.E2ETestDetail{}, false, err
+	}
+	var d model.E2ETestDetail
+	ok := false
+	if rec != nil {
+		d, ok = rec.FindTest(id)
+	} else {
+		d, ok, err = s.store.E2ETest(ctx, run.RunRef, id)
+	}
+	if err != nil || !ok {
+		return model.E2ETestDetail{}, false, err
+	}
+	if err := s.annotate(ctx, run, []*model.E2ETest{&d.Test}); err != nil {
+		return model.E2ETestDetail{}, false, err
+	}
+	d.Attempts, d.SpecMedia = slices.Clone(d.Attempts), s.present(d.SpecMedia)
+	for i := range d.Attempts {
+		d.Attempts[i].Media = s.present(d.Attempts[i].Media)
+	}
+	return d, true, nil
+}
+
+func (s *Service) present(list []model.E2EMedia) []model.E2EMedia {
+	out := make([]model.E2EMedia, len(list))
+	for i, m := range list {
+		if m.Reason == "" {
+			m.Reason = s.refusal(m)
+			m.Available = m.Reason == ""
+		}
+		out[i] = m
+	}
+	return out
+}
+
+// Timeline returns the lanes of a run.
+func (s *Service) Timeline(ctx context.Context, run model.Run) (model.E2ETimeline, error) {
+	rec, err := s.load(ctx, run)
+	if err != nil {
+		return model.E2ETimeline{}, err
+	}
+	if rec != nil {
+		return e2estats.Timeline(rec.Report(), rec.Details()), nil
+	}
+	rep, _, err := s.store.E2ERun(ctx, run.RunRef)
+	if err != nil {
+		return model.E2ETimeline{}, err
+	}
+	details, err := s.store.E2EAttempts(ctx, run.RunRef)
+	if err != nil {
+		return model.E2ETimeline{}, err
+	}
+	return e2estats.Timeline(rep, details), nil
+}
+
+// Runs lists the stored results of one repository.
+func (s *Service) Runs(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
+	if s.store == nil {
+		return nil, false, nil
+	}
+	return s.store.E2ERuns(ctx, repo, w)
+}
+
+// Facts lists the stored test results of one repository.
+func (s *Service) Facts(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {
+	if s.store == nil {
+		return nil, false, nil
+	}
+	return s.store.E2EFacts(ctx, repo, w)
+}
+
+// Completed chains base with a background read of the run that just completed; when the backlog is full the run is read at its first view.
+func (s *Service) Completed(base func(model.RunView)) func(model.RunView) {
+	return func(v model.RunView) {
+		if base != nil {
+			base(v)
+		}
+		if s.store == nil || v.Run.Status != model.StatusCompleted || len(v.Run.Jobs) == 0 || s.source(v.Run.Repo) == nil {
+			return
+		}
+		select {
+		case s.queue <- v.Run:
+		default:
+		}
+	}
+}
+
+// Work reads completed runs until ctx ends.
+func (s *Service) Work(ctx context.Context) {
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Go(func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case run := <-s.queue:
+					if _, err := s.load(ctx, run); err != nil && ctx.Err() == nil {
+						s.cfg.Log.Warn("browser test reports unavailable", "repo", run.Repo, "run", run.ID, "err", err.Error())
+					}
+				}
+			}
+		})
+	}
+	wg.Wait()
+}
+
+// Close removes the media kept on disk.
+func (s *Service) Close() { s.media.close() }

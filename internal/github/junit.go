@@ -26,6 +26,7 @@ const (
 	maxSampleLine    = 64 << 10
 	samplesArtifact  = "mitoshi-samples-"
 	maxRunArtifacts  = 100
+	maxScanArtifact  = 128 << 20
 	maxArtifactPages = 5
 	maxArtifactReads = 8
 	maxVTCUnits      = 60000
@@ -109,7 +110,8 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 		if !report && !sampler {
 			continue
 		}
-		if a.Expired || a.Size > MaxE2EArtifact || (sampler && a.Size > junit.MaxArtifactBytes) {
+		got, cached := d.savedTests(ctx, repo, a.ID)
+		if a.Expired || (!cached && a.Size > maxScanArtifact) || (sampler && a.Size > junit.MaxArtifactBytes) {
 			if report {
 				reason := model.SkipTooLarge
 				if a.Expired {
@@ -119,7 +121,6 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 			}
 			continue
 		}
-		got, cached := d.savedTests(ctx, repo, a.ID)
 		if !cached && (!sampler || !every) {
 			if reads >= maxArtifactReads {
 				if report {

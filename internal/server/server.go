@@ -23,6 +23,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/e2e"
 	"github.com/versatile-sh/mitoshi/internal/server/erasure"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/ghactions"
@@ -61,6 +62,7 @@ type Deps struct {
 	Export        *export.Exporter
 	Branches      *model.BranchBook
 	LocalStore    model.Store
+	E2E           *e2e.Service
 	ExtraRepos    func() []string
 	PRs           model.PRSource
 	Workflows     model.WorkflowSource
@@ -444,6 +446,7 @@ func (s *Server) newAPI() *api.Handlers {
 		GitHubReason:  s.ghActionsH.Reason(),
 		Prices:        s.settingsH.CostPrices,
 		Rediscover:    s.deps.Rediscover,
+		E2E:           s.deps.E2E,
 	}
 	if id := s.deps.Identity; id != nil {
 		cfg.Identity = func(ctx context.Context, repo string) (string, *int) {

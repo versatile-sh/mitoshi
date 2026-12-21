@@ -160,7 +160,7 @@ func TestTestsArtifactGlobsDefaultAndOverride(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := d.TestArtifactGlobs(); len(got) != 2 || got[0] != "*junit*" {
+	if got := d.TestArtifactGlobs(); len(got) != 5 || got[0] != "*junit*" {
 		t.Fatalf("default globs = %v", got)
 	}
 	c, err := config.Parse("x.yaml", []byte("tests:\n  artifact_globs: [\"reports-*\"]\n"), nil)
