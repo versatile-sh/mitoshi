@@ -264,7 +264,7 @@ func MergeCases(cases []model.TestCase) []model.TestCase {
 	index := map[string]int{}
 	out := make([]model.TestCase, 0, len(cases))
 	for _, c := range cases {
-		k := c.Suite + "\x00" + c.Name
+		k := c.Suite + "\x00" + c.Project + "\x00" + c.Name
 		i, ok := index[k]
 		if !ok {
 			index[k] = len(out)

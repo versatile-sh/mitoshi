@@ -290,7 +290,7 @@ func TestParseZipReadsEveryFormatAndSkipsOthers(t *testing.T) {
 	if err := zw.Close(); err != nil {
 		t.Fatal(err)
 	}
-	cases, err := junit.ParseZip(buf.Bytes())
+	cases, _, err := junit.ParseZip(buf.Bytes())
 	if err != nil {
 		t.Fatal(err)
 	}

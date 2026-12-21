@@ -56,6 +56,7 @@ type FlakyTest struct {
 	Repo        string           `json:"repo"`
 	Workflow    string           `json:"workflow"`
 	Suite       string           `json:"suite"`
+	Project     string           `json:"project,omitempty"`
 	Name        string           `json:"name"`
 	File        string           `json:"file,omitempty"`
 	Runs        int              `json:"runs"`
@@ -79,6 +80,7 @@ type FlakyReport struct {
 type FlakyObservation struct {
 	RunID    int64      `json:"run_id"`
 	Attempt  int        `json:"attempt"`
+	Project  string     `json:"project,omitempty"`
 	SHA      string     `json:"sha,omitempty"`
 	Workflow string     `json:"workflow"`
 	Branch   string     `json:"branch,omitempty"`
@@ -91,6 +93,7 @@ type FlakyObservation struct {
 type FlakyHistory struct {
 	Repo         string             `json:"repo"`
 	Suite        string             `json:"suite"`
+	Project      string             `json:"project,omitempty"`
 	Name         string             `json:"name"`
 	Observations []FlakyObservation `json:"observations"`
 	Quarantine   *QuarantineEntry   `json:"quarantine,omitempty"`

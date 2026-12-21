@@ -19,24 +19,55 @@ import (
 )
 
 const (
-	cacheKindTests   = "artifact-tests-3"
+	cacheKindTests   = "artifact-tests-4"
 	samplesFile      = "mitoshi-samples.ndjson"
 	maxSampleLine    = 64 << 10
 	samplesArtifact  = "mitoshi-samples-"
 	maxRunArtifacts  = 100
+	maxArtifactPages = 5
 	maxArtifactReads = 8
 	maxVTCUnits      = 60000
 )
 
-type wireArtifact struct {
-	ID      int64  `json:"id"`
-	Name    string `json:"name"`
-	Size    int64  `json:"size_in_bytes"`
-	Expired bool   `json:"expired"`
+type wireArtifacts struct {
+	Total     int               `json:"total_count"`
+	Artifacts []wireRunArtifact `json:"artifacts"`
 }
 
-type wireArtifacts struct {
-	Artifacts []wireArtifact `json:"artifacts"`
+func (d *DiagSource) listArtifacts(ctx context.Context, base string, runID int64) ([]wireRunArtifact, int, error) {
+	var out []wireRunArtifact
+	for page := 1; ; page++ {
+		path := base + "/actions/runs/" + strconv.FormatInt(runID, 10) + "/artifacts?per_page=" + strconv.Itoa(maxRunArtifacts)
+		if page > 1 {
+			path += "&page=" + strconv.Itoa(page)
+		}
+		var list wireArtifacts
+		if err := d.c.GetJSON(ctx, path, &list); err != nil {
+			var ae *APIError
+			if errors.As(err, &ae) && ae.Status == http.StatusNotFound {
+				return out, 0, nil
+			}
+			return nil, 0, err
+		}
+		out = append(out, list.Artifacts...)
+		left := max(0, list.Total-len(out))
+		if left == 0 || len(list.Artifacts) == 0 || page == maxArtifactPages {
+			return out, left, nil
+		}
+	}
+}
+
+func skipReason(err error) string {
+	var ae *APIError
+	switch {
+	case errors.Is(err, junit.ErrTooManyEntries):
+		return model.SkipTooManyEntries
+	case errors.Is(err, junit.ErrTooLarge):
+		return model.SkipTooLarge
+	case errors.As(err, &ae) && ae.Status == http.StatusGone:
+		return model.SkipExpired
+	}
+	return model.SkipFailed
 }
 
 // MatchArtifact reports whether an artifact name matches one of the patterns, ignoring case.
@@ -51,31 +82,45 @@ func MatchArtifact(globs []string, name string) bool {
 }
 
 // RunTests reads the test reports (JUnit, TRX, Jest and Vitest JSON, TAP, libtest JSON) among the artifacts of a run whose names match globs, and the vtc run records in the sampler artifacts.
-// Each artifact is downloaded once, at most junit.MaxArchiveBytes, and what it held is kept in the persistent cache by artifact ID.
+// Each artifact is downloaded once, at most junit.MaxArtifactBytes, and what it held is kept in the persistent cache by artifact ID; a report left out is listed in Skipped with its reason.
 func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error) {
 	base, err := repoPath(repo)
 	if err != nil {
 		return model.RunTests{}, err
 	}
-	var list wireArtifacts
-	err = d.c.GetJSON(ctx, base+"/actions/runs/"+strconv.FormatInt(runID, 10)+"/artifacts?per_page="+strconv.Itoa(maxRunArtifacts), &list)
+	list, left, err := d.listArtifacts(ctx, base, runID)
 	if err != nil {
-		var ae *APIError
-		if errors.As(err, &ae) && ae.Status == http.StatusNotFound {
-			return model.RunTests{Cases: []model.TestCase{}}, nil
-		}
 		return model.RunTests{}, err
 	}
 	out := model.RunTests{Cases: []model.TestCase{}}
+	skip := func(reason, name string, n int) {
+		out.Skipped = append(out.Skipped, model.CoverageNote{Reason: reason, Artifact: name, Count: n})
+	}
+	if left > 0 {
+		skip(model.SkipTooManyArtifacts, "", left)
+	}
 	reads, every := 0, model.EveryJobTests(ctx)
-	for _, a := range list.Artifacts {
+	for _, a := range list {
 		report := MatchArtifact(globs, a.Name)
 		sampler := strings.HasPrefix(strings.ToLower(a.Name), samplesArtifact)
-		if a.Expired || a.Size > junit.MaxArtifactBytes || (!report && !sampler) {
+		if !report && !sampler {
+			continue
+		}
+		if a.Expired || a.Size > junit.MaxArtifactBytes {
+			if report {
+				reason := model.SkipTooLarge
+				if a.Expired {
+					reason = model.SkipExpired
+				}
+				skip(reason, a.Name, 1)
+			}
 			continue
 		}
 		if !sampler || !every {
 			if reads >= maxArtifactReads {
+				if report {
+					skip(model.SkipTooManyArtifacts, a.Name, 1)
+				}
 				continue
 			}
 			reads++
@@ -85,7 +130,18 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 			if ctx.Err() != nil {
 				return model.RunTests{}, ctx.Err()
 			}
+			if report {
+				skip(skipReason(err), a.Name, 1)
+			}
 			continue
+		}
+		for i := range got.Cases {
+			got.Cases[i].Artifact, got.Cases[i].ArtifactID = a.Name, a.ID
+		}
+		if report {
+			for _, n := range got.Notes {
+				skip(n.Reason, a.Name, n.Count)
+			}
 		}
 		if report || len(got.Cases) > 0 || len(got.VTC) > 0 {
 			out.Artifacts++
@@ -109,6 +165,8 @@ type artifactRead struct {
 	Cases []model.TestCase `json:"cases"`
 	VTC   []model.VTCRun   `json:"vtc,omitempty"`
 	Job   int64            `json:"job,omitempty"`
+
+	Notes []model.CoverageNote `json:"notes,omitempty"`
 }
 
 func samplesJob(raw []byte) int64 {
@@ -162,10 +220,11 @@ func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, id in
 		return artifactRead{}, junit.ErrTooLarge
 	}
 	got := artifactRead{Cases: []model.TestCase{}}
-	cases, err := junit.ParseZip(raw)
+	cases, notes, err := junit.ParseZip(raw)
 	if err != nil {
 		return artifactRead{}, err
 	}
+	got.Notes = notes
 	got.Cases = append(got.Cases, cases...)
 	got.Job = samplesJob(raw)
 	if recs, err := vtcrun.ParseZip(raw); err == nil {

@@ -20,9 +20,10 @@ const (
 const SourceVTC = "vtc"
 
 // TestCase is one test of a JUnit report or a vtc run record; Flaky is true when it failed and then passed inside the same report, or vtc labelled it flaky.
-// Cached and Retries come from vtc records only.
+// Cached and Retries come from vtc records only; Project is the browser project of an end-to-end test and part of its identity.
 type TestCase struct {
 	Suite     string     `json:"suite"`
+	Project   string     `json:"project,omitempty"`
 	Name      string     `json:"name"`
 	File      string     `json:"file,omitempty"`
 	DurationS float64    `json:"duration_s"`
@@ -31,18 +32,22 @@ type TestCase struct {
 	Cached    bool       `json:"cached,omitempty"`
 	Retries   int        `json:"retries,omitempty"`
 	Source    string     `json:"source,omitempty"`
+
+	Artifact   string `json:"-"`
+	ArtifactID int64  `json:"-"`
 }
 
 // Failing reports whether the case counts as a failure.
 func (c TestCase) Failing() bool { return c.Status == TestFailed || c.Status == TestError }
 
 // RunTests is what the test reports of one run held: Artifacts is how many matching artifacts were read, VTC the run records among them,
-// ByJob the cases of each sampler artifact under the job that uploaded it, unmerged.
+// ByJob the cases of each sampler artifact under the job that uploaded it, unmerged; Skipped is every matching artifact or report left out.
 type RunTests struct {
 	Cases     []TestCase           `json:"cases"`
 	Artifacts int                  `json:"artifacts"`
 	VTC       []VTCRun             `json:"vtc,omitempty"`
 	ByJob     map[int64][]TestCase `json:"by_job,omitempty"`
+	Skipped   []CoverageNote       `json:"skipped,omitempty"`
 }
 
 // VTCUnit is one package or top-level test of a vtc record under the key vtc reads in its timing file; Cached units carry no measured time.
@@ -90,6 +95,7 @@ type TestStat struct {
 	Repo     string  `json:"repo"`
 	Workflow string  `json:"workflow"`
 	Suite    string  `json:"suite"`
+	Project  string  `json:"project,omitempty"`
 	Name     string  `json:"name"`
 	File     string  `json:"file,omitempty"`
 	Runs     int     `json:"runs"`
@@ -103,7 +109,7 @@ type TestStat struct {
 	VTC      bool    `json:"vtc,omitempty"`
 }
 
-// TestsCoverage says how many runs fed a tests report and how many of them carried no JUnit report.
+// TestsCoverage says how many runs fed a tests report and how many of them carried no report; RunsUnread had one that could not be read, and Skipped says why.
 type TestsCoverage struct {
 	RunsConsidered     int      `json:"runs_considered"`
 	RunsScanned        int      `json:"runs_scanned"`
@@ -114,6 +120,9 @@ type TestsCoverage struct {
 	Truncated          bool     `json:"truncated"`
 	Pending            int      `json:"pending,omitempty"`
 	Globs              []string `json:"globs"`
+
+	RunsUnread int            `json:"runs_unread,omitempty"`
+	Skipped    []CoverageNote `json:"skipped,omitempty"`
 }
 
 // TestsReport is the answer of GET /api/tests: the slowest by p95, the most failing and the flakiest tests; Quarantined holds the quarantined tests that would otherwise rank as failing or flaky.
