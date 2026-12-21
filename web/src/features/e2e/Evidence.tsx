@@ -212,7 +212,6 @@ const StepList = ({ attempt }: { attempt: E2EAttempt }) => (
     id="e2e-steps"
     size="flow"
     reason="The steps end level with the panels beside them and scroll inside their own box."
-    body="list"
     title="Steps"
     meta={plural(attempt.steps.length, 'step')}
     info="The steps of this attempt in order, with the time each one took and when it began. A nested step is part of the one above it."
