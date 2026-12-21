@@ -9,13 +9,13 @@ import (
 	"strings"
 )
 
-// MaxEntries is the most files an archive may list.
+// MaxEntries is the most files an archive may list; the names, extra fields and comments of all of them take at most 8 MiB.
 const MaxEntries = 20000
 
 const encryptedFlag = 1
 
 var (
-	// ErrTooManyEntries reports an archive that lists more than MaxEntries files.
+	// ErrTooManyEntries reports an archive that lists more than MaxEntries files or whose list is too large.
 	ErrTooManyEntries = errors.New("zipfetch: too many entries")
 	// ErrNotFound reports a name the index does not hold.
 	ErrNotFound = errors.New("zipfetch: no such entry")
@@ -39,14 +39,15 @@ func IsZip(head []byte) bool {
 	return bytes.HasPrefix(head, []byte("PK\x03\x04")) || bytes.HasPrefix(head, []byte("PK\x05\x06"))
 }
 
-// NewIndex reads the central directory of f.
+// NewIndex reads the central directory of f. It walks the entries first, so what the archive says about its own size is never trusted.
 func NewIndex(f File) (*Index, error) {
-	zr, err := zip.NewReader(f, f.Size())
+	t, err := trimDirectory(f)
 	if err != nil {
 		return nil, err
 	}
-	if len(zr.File) > MaxEntries {
-		return nil, ErrTooManyEntries
+	zr, err := zip.NewReader(t, t.Size())
+	if err != nil {
+		return nil, err
 	}
 	seen := map[string]int{}
 	for _, e := range zr.File {
