@@ -39,7 +39,9 @@ Upload with `!cancelled()`, not only on success, or the failing shard leaves no 
 
 ## Cypress
 
-Cypress writes no file that keeps the retries of a test. Add this to the configuration: it writes one small JSON file per spec from the documented `after:spec` event, with no package to install.
+If [vtc](26-vtc.md) runs the suite, upload the record folder of each shard (`.vtc/spec/<i>`) in an artifact with `cypress` in its name and add nothing else: Mitoshi reads its `results.json`, which also names the shard, so a missing shard is reported.
+
+Cypress itself writes no file that keeps the retries of a test. Without vtc, add this to the configuration: it writes one small JSON file per spec from the documented `after:spec` event, with no package to install.
 
 ```js
 // cypress.config.js

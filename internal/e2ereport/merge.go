@@ -18,6 +18,15 @@ var richness = map[string]int{
 	model.E2ESourcePlaywrightBlob: 4, model.E2ESourcePlaywrightJSON: 3, model.E2ESourceCypress: 2, model.E2ESourceJUnit: 1,
 }
 
+// rank orders the reports that may hold the same test; of two files with Cypress results the one that names its shard wins.
+func (r *Report) rank() int {
+	n := 2 * richness[r.Source]
+	if r.Source == model.E2ESourceCypress && r.Shard > 0 {
+		n++
+	}
+	return n
+}
+
 func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
 
 type source struct {
@@ -43,7 +52,7 @@ func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.
 	out := []model.E2ERunRecord{}
 	for _, tool := range sortedKeys(byTool) {
 		list := byTool[tool]
-		slices.SortStableFunc(list, func(a, b source) int { return cmp.Compare(richness[b.report.Source], richness[a.report.Source]) })
+		slices.SortStableFunc(list, func(a, b source) int { return cmp.Compare(b.report.rank(), a.report.rank()) })
 		m := merger{runKey: runKey, files: files, index: map[string]int{}, loose: map[string][]int{}, media: map[string][]model.E2EMedia{}}
 		for _, s := range list {
 			m.add(s)
@@ -87,7 +96,7 @@ func looseKey(t model.E2ETest) string { return t.Spec + "\x00" + strings.Join(t.
 func (m *merger) covered(t model.E2ETest, r *Report) bool {
 	for _, i := range m.loose[looseKey(t)] {
 		h := &m.tests[i]
-		if richness[h.from.Source] > richness[r.Source] && (h.Test.Project == t.Project || t.Project == "") {
+		if h.from.rank() > r.rank() && (h.Test.Project == t.Project || t.Project == "") {
 			return true
 		}
 	}

@@ -177,7 +177,7 @@ exports:
 
 ## tests
 
-`tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON, Playwright blob and JSON reports, the [Cypress result files](guide/27-end-to-end-tests.md#cypress); the format is told from the content). The default is `["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]`. Only artifacts that match and are not expired are read. Artifacts over 20 MiB are read over byte ranges, so only the reports inside them are transferred; one that was not read before is left out of the per-test ranking over 128 MiB and of the end-to-end pages over 1 GiB, and the coverage of the page says so.
+`tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON, Playwright blob and JSON reports, the [Cypress result files](guide/27-end-to-end-tests.md#cypress), the `vtc.spec.results` of a Cypress shard; the format is told from the content). The default is `["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]`. Only artifacts that match and are not expired are read. Artifacts over 20 MiB are read over byte ranges, so only the reports inside them are transferred; one that was not read before is left out of the per-test ranking over 128 MiB and of the end-to-end pages over 1 GiB, and the coverage of the page says so.
 
 Each completed run costs one GitHub request for its artifact list, plus one per matching artifact, to store its end-to-end results in the background; on the pages of one run the stored results are used.
 

@@ -22,8 +22,8 @@ type laneKey struct {
 	shard, parallel int
 }
 
-// Timeline places every attempt on the worker slot of its shard. A tool that times whole specs gets one lane per machine,
-// taken as the fewest lanes on which its specs do not overlap.
+// Timeline places every attempt on the worker slot of its shard. A tool that times whole specs gets one lane
+// per shard it names, else the fewest lanes on which its specs do not overlap.
 func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2ETimeline {
 	out := model.E2ETimeline{Unit: "test", Lanes: []model.E2ELane{}, MissingShards: []int{}}
 	lanes := map[laneKey][]placed{}
@@ -55,9 +55,11 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 		if timed[r.Framework] {
 			continue
 		}
-		for i, lane := range packSpecs(r) {
-			k := laneKey{r.Framework, 0, i}
-			lanes[k], specs[k] = lane, true
+		for shard, list := range specsByShard(r) {
+			for i, lane := range packSpecs(list) {
+				k := laneKey{r.Framework, shard, i}
+				lanes[k], specs[k] = lane, true
+			}
 		}
 	}
 	slices.Sort(out.MissingShards)
@@ -91,6 +93,10 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 	for _, k := range keys {
 		lane := model.E2ELane{ID: fmt.Sprintf("%s-%d-%d", k.framework, k.shard, k.parallel), Framework: k.framework, Shard: k.shard, Spans: []model.E2ESpan{}}
 		switch {
+		case specs[k] && k.shard > 0 && k.parallel == 0:
+			lane.Label = fmt.Sprintf("Shard %d", k.shard)
+		case specs[k] && k.shard > 0:
+			lane.Label = fmt.Sprintf("Shard %d, machine %d", k.shard, k.parallel+1)
 		case specs[k]:
 			lane.Label = fmt.Sprintf("Machine %d", k.parallel+1)
 		case k.shard > 0:
@@ -118,9 +124,21 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 	return out
 }
 
-func packSpecs(r model.E2ERun) [][]placed {
-	var list []placed
+func specsByShard(r model.E2ERun) map[int][]model.E2ESpec {
+	out := map[int][]model.E2ESpec{}
 	for _, s := range r.Specs {
+		shard := 0
+		if len(s.Shards) == 1 {
+			shard = s.Shards[0]
+		}
+		out[shard] = append(out[shard], s)
+	}
+	return out
+}
+
+func packSpecs(specs []model.E2ESpec) [][]placed {
+	var list []placed
+	for _, s := range specs {
 		if s.StartedAt == nil {
 			continue
 		}

@@ -65,35 +65,47 @@ func DecodeCypress(r io.Reader) (*Report, error) {
 	if project != "" {
 		out.Browsers = map[string]string{project: project}
 	}
-	out.StartedAt = parseTime(in.Start)
-	if end := parseTime(in.End); end != nil && out.StartedAt != nil && !end.Before(*out.StartedAt) {
-		out.DurationMS = ptr(end.Sub(*out.StartedAt).Milliseconds())
-		out.SpecTimes = map[string]SpecTime{SpecKey(project, spec): {StartedAt: out.StartedAt, DurationMS: *out.DurationMS}}
+	out.cypressSpec(in, spec, project, map[string]bool{})
+	if t, ok := out.SpecTimes[SpecKey(project, spec)]; ok {
+		out.StartedAt, out.DurationMS = t.StartedAt, ptr(t.DurationMS)
+	} else {
+		out.StartedAt = parseTime(in.Start)
+	}
+	return out, nil
+}
+
+// cypressSpec adds the tests, the times and the media of one spec; seen holds the ids of the tests the report already has.
+func (r *Report) cypressSpec(in cypressFile, spec, project string, seen map[string]bool) {
+	key, start := SpecKey(project, spec), parseTime(in.Start)
+	if end := parseTime(in.End); end != nil && start != nil && !end.Before(*start) {
+		if r.SpecTimes == nil {
+			r.SpecTimes = map[string]SpecTime{}
+		}
+		r.SpecTimes[key] = SpecTime{StartedAt: start, DurationMS: end.Sub(*start).Milliseconds()}
 	}
 	if in.Error != "" {
-		out.GlobalErrors = 1
+		r.GlobalErrors++
 	}
 	shots := &shots{}
 	for _, s := range in.Screenshots {
 		shots.paths = append(shots.paths, strings.ReplaceAll(s.Path, `\`, "/"))
 	}
 	shots.taken = make([]bool, len(shots.paths))
-	seen := map[string]bool{}
 	for _, t := range in.Tests {
 		rec := cypressRecord(t, spec, project)
 		shots.give(rec.Attempts, t.Title)
-		out.seal(&rec)
+		r.seal(&rec)
 		if t.Duration != nil {
 			rec.Test.DurationMS = millis(*t.Duration)
 		}
 		switch {
 		case seen[rec.Test.ID]:
-			out.note(model.SkipDuplicateTest, 1)
-		case len(out.Tests) >= maxTests:
-			out.note(model.SkipTruncated, 1)
+			r.note(model.SkipDuplicateTest, 1)
+		case len(r.Tests) >= maxTests:
+			r.note(model.SkipTruncated, 1)
 		default:
 			seen[rec.Test.ID] = true
-			out.Tests = append(out.Tests, rec)
+			r.Tests = append(r.Tests, rec)
 		}
 	}
 	media := shots.rest()
@@ -101,9 +113,11 @@ func DecodeCypress(r io.Reader) (*Report, error) {
 		media = append([]model.E2EMedia{newMedia("video", "video/mp4", in.Video, false)}, media...)
 	}
 	if len(media) > 0 {
-		out.SpecMedia = map[string][]model.E2EMedia{SpecKey(project, spec): media}
+		if r.SpecMedia == nil {
+			r.SpecMedia = map[string][]model.E2EMedia{}
+		}
+		r.SpecMedia[key] = media
 	}
-	return out, nil
 }
 
 func cypressRecord(t cypressTest, spec, project string) model.E2ETestRecord {

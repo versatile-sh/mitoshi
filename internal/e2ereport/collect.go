@@ -75,7 +75,7 @@ func Collect(f zipfetch.File, out *Artifact) error {
 	}
 	c := collector{out: out, left: maxUnpacked}
 	if !zipfetch.IsZip(head[:n]) {
-		c.file(io.NewSectionReader(f, 0, f.Size()), strings.ToLower(path.Ext(out.Name)))
+		c.file(io.NewSectionReader(f, 0, f.Size()), strings.ToLower(path.Ext(out.Name)), "")
 		return nil
 	}
 	x, err := zipfetch.NewIndex(f)
@@ -108,7 +108,7 @@ func Collect(f zipfetch.File, out *Artifact) error {
 				c.out.note(model.SkipFailed)
 				continue
 			}
-			c.file(rc, ext)
+			c.file(rc, ext, path.Dir(e.Name))
 			_ = rc.Close()
 		}
 		out.Files = append(out.Files, Entry{Name: e.Name, Size: size})
@@ -201,8 +201,8 @@ func (c *collector) add(r *Report) {
 
 var playwrightHead = regexp.MustCompile(`^\s*\{\s*"config"\s*:\s*\{`)
 
-// file decodes one loose file when its first bytes look like a report of a browser test tool and ignores it otherwise.
-func (c *collector) file(r io.Reader, ext string) {
+// file decodes one loose file of the folder dir when its first bytes look like a report of a browser test tool, else ignores it.
+func (c *collector) file(r io.Reader, ext, dir string) {
 	br := bufio.NewReaderSize(counted{r, &c.left}, sniffBytes)
 	head, err := br.Peek(sniffBytes)
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -221,6 +221,8 @@ func (c *collector) file(r io.Reader, ext string) {
 		return
 	case bytes.Contains(head, []byte(`"mitoshi.cypress/`)):
 		got, err = DecodeCypress(br)
+	case vtcHead.Match(head):
+		got, err = DecodeVTC(br, dir)
 	case playwrightHead.Match(head):
 		got, err = DecodePlaywrightJSON(br)
 	case bytes.HasPrefix(head, []byte(`{"method":"onBlobReportMetadata"`)):

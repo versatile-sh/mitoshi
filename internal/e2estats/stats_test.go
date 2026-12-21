@@ -150,6 +150,12 @@ func TestTimelineLanes(t *testing.T) {
 	if cy.Unit != "spec" || len(cy.Lanes) != 2 || len(cy.Lanes[0].Spans) != 2 || cy.Lanes[0].Parallel != nil {
 		t.Errorf("specs = %+v", cy)
 	}
+	a, b := spec("a", 0), spec("b", 5*time.Second)
+	a.Shards, b.Shards = []int{1}, []int{2}
+	cy = Timeline(model.E2ERunReport{Runs: []model.E2ERun{{Framework: "cypress", Specs: []model.E2ESpec{a, b}}}}, nil)
+	if len(cy.Lanes) != 2 || cy.Lanes[1].Label != "Shard 2" || cy.Lanes[1].Shard != 2 {
+		t.Errorf("specs of named shards = %+v", cy.Lanes)
+	}
 	if none := Timeline(model.E2ERunReport{Runs: []model.E2ERun{{Framework: "playwright"}}}, nil); !none.Unavailable || none.StartedAt != nil {
 		t.Errorf("a report without times has no timeline: %+v", none)
 	}

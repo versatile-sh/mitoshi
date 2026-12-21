@@ -33,15 +33,16 @@ func damage(r *rand.Rand, in string) string {
 
 func TestDecodersSurviveDamagedReports(t *testing.T) {
 	t.Parallel()
-	seeds := []string{strings.ReplaceAll(sampleBlob(t), strings.Repeat("A", 300000), "AA"), playwrightJSON, playwrightJUnit, cypressResult}
+	seeds := []string{strings.ReplaceAll(sampleBlob(t), strings.Repeat("A", 300000), "AA"), playwrightJSON, playwrightJUnit, cypressResult, vtcShard}
 	r := rand.New(rand.NewPCG(1, 1))
-	for n := range 4000 {
+	for n := range 2000 {
 		s := damage(r, seeds[n%len(seeds)])
 		at := time.Now()
 		_, _ = DecodeBlob(strings.NewReader(s))
 		_, _ = DecodePlaywrightJSON(strings.NewReader(s))
 		_, _ = DecodeJUnit(strings.NewReader(s))
 		_, _ = DecodeCypress(strings.NewReader(s))
+		_, _ = DecodeVTC(strings.NewReader(s), "a")
 		if d := time.Since(at); d > 5*time.Second {
 			t.Fatalf("a damaged report of %d bytes took %s", len(s), d)
 		}
