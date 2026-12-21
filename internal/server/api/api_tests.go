@@ -206,6 +206,7 @@ func buildTests(runs []runTests, quarantined func(model.TestStat) bool) model.Te
 		}
 		rep.Coverage.RunsWithReports++
 		addSkipped(&rep.Coverage, rt.Tests)
+		uploads := flaky.UploadsOf(rt.Run, rt.Tests.Cases)
 		for _, c := range rt.Tests.Cases {
 			rep.Coverage.Cases++
 			k := testStatKey{rt.Run.Repo, rt.Run.Workflow, c.Suite, c.Project, c.Name, c.File}
@@ -236,7 +237,8 @@ func buildTests(runs []runTests, quarantined func(model.TestStat) bool) model.Te
 				if a.bySHA[rt.Run.SHA] == nil {
 					a.bySHA[rt.Run.SHA] = &flaky.Tally{}
 				}
-				a.bySHA[rt.Run.SHA].Add(rt.Run.ID, c.Artifact, c.ArtifactID, c.Failing())
+				artifact, execution := uploads.Of(c)
+				a.bySHA[rt.Run.SHA].Add(rt.Run.ID, artifact, execution, c.Failing())
 			}
 		}
 	}

@@ -149,11 +149,11 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 			continue
 		}
 		for i := range got.Cases {
-			got.Cases[i].Artifact, got.Cases[i].ArtifactID = a.Name, a.ID
+			got.Cases[i].Artifact, got.Cases[i].ArtifactID, got.Cases[i].ArtifactAt = a.Name, a.ID, a.CreatedAt
 		}
 		if report && got.E2E != nil {
 			for _, c := range e2ereport.Cases(got.E2E) {
-				c.Artifact, c.ArtifactID = a.Name, a.ID
+				c.Artifact, c.ArtifactID, c.ArtifactAt = a.Name, a.ID, a.CreatedAt
 				browser = append(browser, c)
 			}
 			got.Notes = append(got.Notes, got.E2E.Notes...)

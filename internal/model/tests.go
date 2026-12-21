@@ -33,8 +33,9 @@ type TestCase struct {
 	Retries   int        `json:"retries,omitempty"`
 	Source    string     `json:"source,omitempty"`
 
-	Artifact   string `json:"-"`
-	ArtifactID int64  `json:"-"`
+	Artifact   string     `json:"-"`
+	ArtifactID int64      `json:"-"`
+	ArtifactAt *time.Time `json:"-"`
 }
 
 // Failing reports whether the case counts as a failure.

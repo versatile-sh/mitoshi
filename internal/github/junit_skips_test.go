@@ -26,7 +26,7 @@ func TestRunTestsSaysWhatItLeftOut(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/runs/7/artifacts") {
 			if r.URL.Query().Get("page") == "2" {
-				_, _ = w.Write([]byte(`{"total_count":7,"artifacts":[{"id":6,"name":"junit-ok","size_in_bytes":9}]}`))
+				_, _ = w.Write([]byte(`{"total_count":7,"artifacts":[{"id":6,"name":"junit-ok","size_in_bytes":9,"created_at":"2026-12-21T12:00:00Z"}]}`))
 				return
 			}
 			_, _ = w.Write([]byte(`{"total_count":7,"artifacts":[
@@ -67,7 +67,7 @@ func TestRunTestsSaysWhatItLeftOut(t *testing.T) {
 			t.Errorf("%s = %q, want %q", name, reasons[name], reason)
 		}
 	}
-	if len(got.Cases) != 1 || got.Cases[0].ArtifactID != 6 {
+	if len(got.Cases) != 1 || got.Cases[0].ArtifactID != 6 || got.Cases[0].ArtifactAt == nil {
 		t.Errorf("the artifact of the second page was not read: %+v", got.Cases)
 	}
 }
