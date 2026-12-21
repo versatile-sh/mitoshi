@@ -1,15 +1,21 @@
 package e2e
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/store"
@@ -22,6 +28,9 @@ type source struct {
 	calls atomic.Int32
 	hold  chan struct{}
 	rec   func(run model.Run) (model.E2ERecord, error)
+
+	opened  atomic.Int32
+	archive []byte
 }
 
 func (s *source) E2EReport(_ context.Context, run model.Run, _ []string) (model.E2ERecord, error) {
@@ -33,7 +42,12 @@ func (s *source) E2EReport(_ context.Context, run model.Run, _ []string) (model.
 }
 
 func (s *source) OpenArtifact(context.Context, string, int64, int64) (model.ArtifactFile, error) {
-	return nil, errors.ErrUnsupported
+	if s.archive == nil {
+		return nil, errors.ErrUnsupported
+	}
+	s.opened.Add(1)
+	<-s.hold
+	return zipfetch.Bytes(s.archive), nil
 }
 
 func oneTest(notes ...model.CoverageNote) func(model.Run) (model.E2ERecord, error) {
@@ -168,5 +182,114 @@ func TestMediaCacheStaysUnderItsBudget(t *testing.T) {
 	c.close()
 	if left, _ := os.ReadDir(dir); len(left) != 0 {
 		t.Errorf("left on disk: %v", left)
+	}
+}
+
+func zipOf(t *testing.T, names []string, body func(string) []byte) []byte {
+	t.Helper()
+	var buf bytes.Buffer
+	zw := zip.NewWriter(&buf)
+	for _, name := range names {
+		w, err := zw.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(body(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buf.Bytes()
+}
+
+func TestTheContainerOfANestedReportIsFetchedOnce(t *testing.T) {
+	t.Parallel()
+	var names []string
+	for i := range 4 * mediaSlots {
+		names = append(names, "resources/"+string(rune('a'+i))+".png")
+	}
+	blob := zipOf(t, names, func(name string) []byte { return []byte("content of " + name) })
+	src := &source{hold: make(chan struct{}), archive: zipOf(t, []string{"report-1.zip"}, func(string) []byte { return blob })}
+	c := newMediaCache(t.TempDir())
+	t.Cleanup(c.close)
+	var started, done sync.WaitGroup
+	for _, name := range names {
+		started.Add(1)
+		done.Go(func() {
+			started.Done()
+			f, err := c.open(t.Context(), src, "o/r", model.E2EMedia{Kind: model.E2EMediaImage, Loc: model.E2EMediaLoc{ArtifactID: 9, Entry: "report-1.zip", Inner: name}})
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			defer func() { _ = f.Close() }()
+			if got, err := io.ReadAll(f); err != nil || string(got) != "content of "+name {
+				t.Errorf("%s = %q, %v", name, got, err)
+			}
+		})
+	}
+	started.Wait()
+	time.Sleep(20 * time.Millisecond)
+	close(src.hold)
+	done.Wait()
+	if n := src.opened.Load(); n != 1 {
+		t.Errorf("the container was fetched %d times", n)
+	}
+	if len(c.slots) != 0 {
+		t.Errorf("%d slots were never given back", len(c.slots))
+	}
+}
+
+func TestOnlyTheNewestRecordsStayInMemory(t *testing.T) {
+	t.Parallel()
+	now := time.Now()
+	r := newRecent(func() time.Time { return now })
+	big := func(steps int) *model.E2ERecord {
+		rec, _ := oneTest()(run(model.StatusCompleted, now))
+		rec.Runs[0].Tests[0].Attempts = []model.E2EAttempt{{Steps: make([]model.E2EStep, steps)}}
+		return &rec
+	}
+	r.budget = 3 * e2ereport.Weight(*big(1000))
+	held := func() (out string) {
+		for _, key := range []string{"a", "b", "c", "d", "huge"} {
+			if _, ok := r.get(key); ok {
+				out += key + " "
+			}
+		}
+		return out
+	}
+	for _, step := range []struct {
+		key   string
+		steps int
+		want  string
+	}{{"a", 1000, "a "}, {"b", 1000, "a b "}, {"a", 1000, "a b "}, {"c", 1000, "a b c "}, {"d", 1000, "a c d "}, {"huge", 9000, "huge "}} {
+		if r.put(step.key, big(step.steps), time.Minute); held() != step.want {
+			t.Errorf("after %s: %q, want %q", step.key, held(), step.want)
+		}
+	}
+	if now = now.Add(time.Minute); held() != "" || len(r.items) != 0 {
+		t.Errorf("%d expired records stay in memory", len(r.items))
+	}
+	for i := range 2 * recentRuns {
+		r.put(strconv.Itoa(i), nil, time.Minute)
+	}
+	if len(r.items) != recentRuns {
+		t.Errorf("%d entries", len(r.items))
+	}
+}
+
+func TestAStoredRunIsNotHeldInMemory(t *testing.T) {
+	t.Parallel()
+	for name, notes := range map[string][]model.CoverageNote{"read": nil, "partly read": {{Reason: model.SkipFailed}}} {
+		s, _ := setup(t, &source{rec: oneTest(notes...)}, nil)
+		r := run(model.StatusCompleted, time.Now())
+		if rep, err := s.Report(t.Context(), r); err != nil || len(rep.Runs) != 1 || len(rep.Runs[0].Tests) != 1 {
+			t.Errorf("%s: %+v, %v", name, rep, err)
+		}
+		if rec, _ := s.recent.get(keyOf(r.RunRef)); rec != nil {
+			t.Errorf("%s: the whole record stays in memory", name)
+		}
 	}
 }

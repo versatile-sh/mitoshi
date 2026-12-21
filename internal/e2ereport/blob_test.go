@@ -3,7 +3,6 @@ package e2ereport
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"slices"
 	"strings"
 	"testing"
@@ -102,7 +101,7 @@ func byTitle(t testing.TB, r *Report) map[string]model.E2ETestRecord {
 
 func TestDecodeBlobJudgesEachTestAgainstItsExpectedStatus(t *testing.T) {
 	t.Parallel()
-	r, err := DecodeBlob(strings.NewReader(sampleBlob(t)))
+	r, err := decodeBlob(strings.NewReader(sampleBlob(t)), newRoom())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,68 +144,21 @@ func TestDecodeBlobJudgesEachTestAgainstItsExpectedStatus(t *testing.T) {
 
 func TestDecodeBlobStatesWhatItCannotRead(t *testing.T) {
 	t.Parallel()
-	unknown, err := DecodeBlob(strings.NewReader(jsonl(t, ev("onBlobReportMetadata", obj{"version": 9}))))
+	unknown, err := decodeBlob(strings.NewReader(jsonl(t, ev("onBlobReportMetadata", obj{"version": 9}))), newRoom())
 	if err != nil || len(unknown.Notes) != 1 || unknown.Notes[0].Reason != model.SkipUnknownVersion {
 		t.Errorf("unknown version: %+v, %v", unknown, err)
 	}
-	if _, err := DecodeBlob(strings.NewReader(`{"hello":1}`)); err != ErrNotAReport {
+	if _, err := decodeBlob(strings.NewReader(`{"hello":1}`), newRoom()); err != ErrNotAReport {
 		t.Errorf("err = %v", err)
 	}
 	whole := sampleBlob(t)
-	cut, err := DecodeBlob(strings.NewReader(whole[:len(whole)*2/3]))
+	cut, err := decodeBlob(strings.NewReader(whole[:len(whole)*2/3]), newRoom())
 	if err != nil || len(cut.Notes) != 1 || cut.Notes[0].Reason != model.SkipTruncated || cut.Status != "" || !slices.Contains(cut.Unavailable, model.E2ELacksRunStatus) {
 		t.Errorf("cut log: %+v, %v", cut, err)
 	}
 }
 
-func TestElideKeepsJSONValidAndCutsLongStrings(t *testing.T) {
-	t.Parallel()
-	long := strings.Repeat("x", maxString)
-	for name, s := range map[string]string{
-		"short": "a\"b\\c", "exact": long, "over": long + "tail", "escape at the cut": long[1:] + "\"\\\"\\", "emoji": strings.Repeat("\u2028😀\n", 30000),
-	} {
-		raw, err := json.Marshal([]string{s, "after"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		short, err := io.ReadAll(elide(strings.NewReader(string(raw)), false))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var got []string
-		if err := json.Unmarshal(short, &got); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
-		if got[1] != "after" || len(short) > maxString*6+20 || (len(s) <= maxString/2 && got[0] != s) || !strings.HasPrefix(long+s, got[0][:min(1, len(got[0]))]) && name == "exact" {
-			t.Errorf("%s: kept %d bytes, after = %q", name, len(got[0]), got[1])
-		}
-	}
-}
-
-func TestElideBoundsOneValueAndTheWholeInput(t *testing.T) {
-	t.Parallel()
-	endless := io.MultiReader(strings.NewReader("["), repeating("1,"))
-	if _, err := io.Copy(io.Discard, elide(endless, false)); err != ErrTooLarge {
-		t.Errorf("one huge value: %v", err)
-	}
-	text := io.MultiReader(strings.NewReader(`"`), repeating("aa"))
-	n, err := io.Copy(io.Discard, elide(text, false))
-	if err != ErrTooLarge || n > maxString+2 {
-		t.Errorf("endless string: kept %d, %v", n, err)
-	}
-}
-
-type repeating string
-
-func (r repeating) Read(p []byte) (int, error) {
-	n := 0
-	for n+len(r) <= len(p) {
-		n += copy(p[n:], r)
-	}
-	return n, nil
-}
-
 func FuzzDecodeBlob(f *testing.F) {
 	f.Add(strings.ReplaceAll(sampleBlob(f), strings.Repeat("A", 300000), "AA"))
-	f.Fuzz(func(_ *testing.T, raw string) { _, _ = DecodeBlob(strings.NewReader(raw)) })
+	f.Fuzz(func(_ *testing.T, raw string) { _, _ = decodeBlob(strings.NewReader(raw), newRoom()) })
 }

@@ -1,9 +1,12 @@
 package e2ereport
 
 import (
-	"encoding/json"
+	"cmp"
+	"encoding/json/jsontext"
 	"errors"
 	"io"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -14,170 +17,302 @@ const (
 	BlobEntry = "report.jsonl"
 
 	blobVersion = 2
+	maxOpen     = 8 << 20
+	sizeRaw     = 160
 )
 
-type blobEntry struct {
-	TestID   string      `json:"testId"`
-	Title    string      `json:"title"`
-	Location *pwLocation `json:"location"`
-	Tags     []string    `json:"tags"`
-	Repeat   int         `json:"repeatEachIndex"`
-	Entries  []blobEntry `json:"entries"`
-}
-
-type blobAttachment struct {
-	Name        string `json:"name"`
-	ContentType string `json:"contentType"`
-	Path        string `json:"path"`
-}
-
-type blobParams struct {
-	Version int      `json:"version"`
-	Shard   *pwShard `json:"shard"`
-
-	Config struct {
-		Version string `json:"version"`
-		RootDir string `json:"rootDir"`
-	} `json:"config"`
-
-	Project struct {
-		Name   string      `json:"name"`
-		Suites []blobEntry `json:"suites"`
-		Use    struct {
-			Browser string `json:"browserName"`
-		} `json:"use"`
-	} `json:"project"`
-
-	TestID   string `json:"testId"`
-	ResultID string `json:"resultId"`
-	Test     struct {
-		TestID   string `json:"testId"`
-		Expected string `json:"expectedStatus"`
-	} `json:"test"`
-	Result struct {
-		ID          string           `json:"id"`
-		Retry       int              `json:"retry"`
-		Worker      int              `json:"workerIndex"`
-		Parallel    int              `json:"parallelIndex"`
-		Start       float64          `json:"startTime"`
-		Duration    float64          `json:"duration"`
-		Status      string           `json:"status"`
-		Errors      []pwError        `json:"errors"`
-		Attachments []blobAttachment `json:"attachments"`
-	} `json:"result"`
-	Step struct {
-		ID       string   `json:"id"`
-		Parent   string   `json:"parentStepId"`
-		Title    string   `json:"title"`
-		Category string   `json:"category"`
-		Start    float64  `json:"startTime"`
-		Duration float64  `json:"duration"`
-		Error    *pwError `json:"error"`
-	} `json:"step"`
-	Attachments []blobAttachment `json:"attachments"`
-}
+type resultKey struct{ test, result string }
 
 type blobEvent struct {
-	Method string     `json:"method"`
-	Params blobParams `json:"params"`
+	method   string
+	version  int
+	test     string
+	result   string
+	expected string
+
+	id, status              string
+	retry, worker, parallel int
+	start, took             float64
+	errors                  []rawError
+
+	step, parent, title, category string
+	stepStart, stepTook           float64
+	failed                        bool
+	message                       string
+
+	attached bool
+	media    []rawMedia
 }
 
 type blobResult struct {
-	attempt model.E2EAttempt
-	start   float64
-	steps   []rawStep
-	index   map[string]int
-	cut     int
+	details
+	test, at int
+	start    float64
+	index    map[string]int
+	held     int
 }
 
 type blobTest struct {
-	rec     model.E2ETestRecord
-	repeat  int
-	order   []string
-	results map[string]*blobResult
+	repeat int
+	lost   bool
 }
 
 type blobDecoder struct {
-	out   *Report
-	root  string
-	order []string
-	tests map[string]*blobTest
+	decoder
+	tests map[string]int
+	state []blobTest
+	open  map[resultKey]*blobResult
+	held  int
 }
 
-// DecodeBlob reads the event log of a Playwright blob report. A log cut in the middle keeps what was read and is noted as truncated.
-func DecodeBlob(r io.Reader) (*Report, error) {
-	d := blobDecoder{tests: map[string]*blobTest{}, out: &Report{Framework: model.E2EPlaywright, Source: model.E2ESourcePlaywrightBlob}}
-	dec := json.NewDecoder(elide(r, true))
-	first := true
-	for {
-		var e blobEvent
-		err := dec.Decode(&e)
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		var mismatch *json.UnmarshalTypeError
-		if err != nil && !errors.As(err, &mismatch) {
-			if first || (!errors.Is(err, io.ErrUnexpectedEOF) && !isSyntax(err)) {
-				return nil, err
-			}
-			d.out.note(model.SkipTruncated, 1)
-			break
-		}
-		if first {
-			if e.Method != "onBlobReportMetadata" {
+func decodeBlob(r io.Reader, m *room) (*Report, error) {
+	out := &Report{Framework: model.E2EPlaywright, Source: model.E2ESourcePlaywrightBlob}
+	d := blobDecoder{decoder: newDecoder(r, true, out, m), tests: map[string]int{}, open: map[resultKey]*blobResult{}}
+	for first := true; ; first = false {
+		e := d.next()
+		if errors.Is(d.Err, io.EOF) {
+			if first {
 				return nil, ErrNotAReport
 			}
-			if e.Params.Version < 1 || e.Params.Version > blobVersion {
-				d.out.note(model.SkipUnknownVersion, 1)
-				return d.out, nil
-			}
-			first = false
+			break
 		}
-		if mismatch != nil {
-			d.out.note(model.SkipFailed, 1)
+		var syntax *jsontext.SyntacticError
+		if d.Err != nil {
+			if first || (!errors.Is(d.Err, io.ErrUnexpectedEOF) && !errors.As(d.Err, &syntax)) {
+				return nil, d.Err
+			}
+			out.note(model.SkipTruncated, 1)
+			break
+		}
+		if first && e.method != "onBlobReportMetadata" {
+			return nil, ErrNotAReport
+		}
+		if first && (e.version < 1 || e.version > blobVersion) {
+			out.note(model.SkipUnknownVersion, 1)
+			return out, nil
+		}
+		if d.Odd {
+			out.note(model.SkipFailed, 1)
+			d.Odd = false
 			continue
 		}
-		d.event(e)
-	}
-	if first {
-		return nil, ErrNotAReport
+		d.apply(&e)
 	}
 	d.finish()
-	return d.out, nil
+	return out, nil
 }
 
-func isSyntax(err error) bool {
-	var s *json.SyntaxError
-	return errors.As(err, &s)
+func (d *blobDecoder) next() (e blobEvent) {
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "method":
+			e.method = d.Text(maxTitle)
+		case "params":
+			d.params(&e)
+		}
+	})
+	return e
 }
 
-func (d *blobDecoder) event(e blobEvent) {
-	p := &e.Params
-	switch e.Method {
-	case "onBlobReportMetadata":
-		d.out.setShard(p.Shard)
-	case "onConfigure":
-		d.out.Version, d.root = line(p.Config.Version), p.Config.RootDir
-	case "onProject":
-		d.project(p)
+func (d *blobDecoder) params(e *blobEvent) {
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "version":
+			e.version = d.Integer()
+		case "shard":
+			d.shard()
+		case "config":
+			d.config()
+		case "project":
+			d.project()
+		case "testId":
+			e.test = d.Text(maxID)
+		case "resultId":
+			e.result = d.Text(maxID)
+		case "test":
+			d.Object(func(name []byte) {
+				switch string(name) {
+				case "testId":
+					e.test = d.Text(maxID)
+				case "expectedStatus":
+					e.expected = d.Text(maxTitle)
+				}
+			})
+		case "result":
+			d.result(e)
+		case "step":
+			d.step(e)
+		case "attachments":
+			e.media = d.attachments()
+		}
+	})
+}
+
+func (d *blobDecoder) config() {
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "version":
+			d.version = d.Text(maxTitle)
+		case "rootDir":
+			d.root = d.Text(maxPath)
+		}
+	})
+}
+
+func (d *blobDecoder) result(e *blobEvent) {
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "id":
+			e.id = d.Text(maxID)
+		case "retry":
+			e.retry = max(d.Integer(), 0)
+		case "workerIndex":
+			e.worker = d.Integer()
+		case "parallelIndex":
+			e.parallel = max(d.Integer(), 0)
+		case "startTime":
+			e.start = d.Number()
+		case "duration":
+			e.took = d.Number()
+		case "status":
+			e.status = d.Text(maxTitle)
+		case "errors":
+			e.errors = d.problems()
+		case "attachments":
+			e.attached = !d.Null()
+			e.media = d.attachments()
+		}
+	})
+}
+
+func (d *blobDecoder) step(e *blobEvent) {
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "id":
+			e.step = d.Text(maxID)
+		case "parentStepId":
+			e.parent = d.Text(maxID)
+		case "title":
+			e.title = d.Text(maxTitle)
+		case "category":
+			e.category = d.Text(maxTitle)
+		case "startTime":
+			e.stepStart = d.Number()
+		case "duration":
+			e.stepTook = d.Number()
+		case "error":
+			e.failed, e.message = d.fault()
+		}
+	})
+}
+
+func (d *blobDecoder) project() {
+	first := len(d.out.Tests)
+	name, browser := "", ""
+	d.Object(func(field []byte) {
+		switch string(field) {
+		case "name":
+			name = d.Text(maxTitle)
+		case "use":
+			d.Object(func(option []byte) {
+				if string(option) == "browserName" {
+					browser = d.Text(maxTitle)
+				}
+			})
+		case "suites":
+			d.List(d.file)
+		}
+	})
+	if browser != "" {
+		d.browser(name, browser)
+	}
+	if len(d.out.Tests) > first {
+		name = line(name)
+	}
+	for i := first; i < len(d.out.Tests); i++ {
+		d.out.Tests[i].Test.Project = name
+	}
+}
+
+func (d *blobDecoder) file() {
+	first := len(d.out.Tests)
+	title, file := "", ""
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "title":
+			title = d.Text(maxPath)
+		case "location":
+			file, _ = d.location()
+		case "entries":
+			d.List(func() { d.entry(0) })
+		}
+	})
+	if len(d.out.Tests) == first {
+		return
+	}
+	spec := slashed(relative(d.root, cmp.Or(file, title)))
+	for i := first; i < len(d.out.Tests); i++ {
+		d.out.Tests[i].Test.Spec = spec
+	}
+}
+
+func (d *blobDecoder) entry(depth int) {
+	if depth > maxDepth {
+		d.out.note(model.SkipTruncated, 1)
+		return
+	}
+	first := len(d.out.Tests)
+	id, title, at, repeat := "", "", 0, 0
+	var tags []string
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "testId":
+			id = d.Text(maxID)
+		case "title":
+			title = d.Text(maxTitle)
+		case "location":
+			_, at = d.location()
+		case "tags":
+			tags = d.texts(2 * maxTags)
+		case "repeatEachIndex":
+			repeat = max(d.Integer(), 0)
+		case "entries":
+			d.List(func() { d.entry(depth + 1) })
+		}
+	})
+	if id == "" {
+		d.out.nest(d.room, first, title)
+		return
+	}
+	if _, seen := d.tests[id]; seen || !d.out.admit(d.room, sizeAttempt+2*textSize(id)+textSize(tags...)) {
+		return
+	}
+	d.tests[id] = len(d.out.Tests)
+	d.state = append(d.state, blobTest{repeat: repeat})
+	d.out.Tests = append(d.out.Tests, model.E2ETestRecord{Test: model.E2ETest{Line: at, Tags: tagsOf(tags), Expected: model.E2EAttemptPassed}})
+	d.out.nest(d.room, len(d.out.Tests)-1, title)
+}
+
+func (d *blobDecoder) apply(e *blobEvent) {
+	switch e.method {
 	case "onTestBegin":
-		d.begin(p)
+		d.begin(e)
 	case "onStepBegin":
-		d.stepBegin(p)
+		d.stepBegin(e)
 	case "onStepEnd":
-		d.stepEnd(p)
+		d.stepEnd(e)
 	case "onAttach":
-		if r := d.result(p.TestID, p.ResultID); r != nil {
-			r.attach(p.Attachments)
+		if r := d.open[resultKey{e.test, e.result}]; r != nil {
+			d.attach(r, e.media)
 		}
 	case "onTestEnd":
-		d.end(p)
+		d.end(e)
 	case "onError":
 		d.out.GlobalErrors++
 	case "onEnd":
-		d.out.Status = runStatus(p.Result.Status)
-		if at := epoch(p.Result.Start); at != nil {
-			d.out.StartedAt, d.out.DurationMS = at, ptr(millis(p.Result.Duration))
+		d.out.Status = runStatus(e.status)
+		if at := epoch(e.start); at != nil {
+			d.out.StartedAt, d.out.DurationMS = at, ptr(millis(e.took))
 		}
 	}
 }
@@ -189,169 +324,146 @@ func epoch(ms float64) *time.Time {
 	return ptr(time.UnixMilli(int64(ms)).UTC())
 }
 
-func (d *blobDecoder) project(p *blobParams) {
-	name := line(p.Project.Name)
-	if b := line(p.Project.Use.Browser); b != "" {
-		if d.out.Browsers == nil {
-			d.out.Browsers = map[string]string{}
-		}
-		d.out.Browsers[name] = b
+func (d *blobDecoder) hold(r *blobResult, n int) bool {
+	if d.held+n > maxOpen {
+		return false
 	}
-	for _, s := range p.Project.Suites {
-		spec := s.Title
-		if s.Location != nil && s.Location.File != "" {
-			spec = s.Location.File
-		}
-		d.plan(name, slashed(relative(d.root, spec)), nil, s.Entries, 0)
-	}
+	d.held += n
+	r.held += n
+	return true
 }
 
-func (d *blobDecoder) plan(project, spec string, titles []string, in []blobEntry, depth int) {
-	if depth > maxDepth {
-		d.out.note(model.SkipTruncated, len(in))
+func (d *blobDecoder) begin(e *blobEvent) {
+	i, ok := d.tests[e.test]
+	key := resultKey{e.test, e.id}
+	if !ok || d.open[key] != nil {
 		return
 	}
-	for _, e := range in {
-		path := append(titles[:len(titles):len(titles)], e.Title)
-		if e.TestID == "" {
-			d.plan(project, spec, path, e.Entries, depth+1)
-			continue
-		}
-		if len(d.order) >= maxTests {
-			d.out.note(model.SkipTruncated, 1)
-			continue
-		}
-		if d.tests[e.TestID] != nil {
-			continue
-		}
-		t := &blobTest{repeat: max(e.Repeat, 0), results: map[string]*blobResult{}}
-		t.rec.Test = model.E2ETest{Spec: spec, Project: project, TitlePath: titlesOf(path), Tags: tagsOf(e.Tags), Expected: model.E2EAttemptPassed}
-		if e.Location != nil {
-			t.rec.Test.Line = max(e.Location.Line, 0)
-		}
-		d.tests[e.TestID] = t
-		d.order = append(d.order, e.TestID)
-	}
-}
-
-func (d *blobDecoder) result(test, id string) *blobResult {
-	if t := d.tests[test]; t != nil {
-		return t.results[id]
-	}
-	return nil
-}
-
-func (d *blobDecoder) begin(p *blobParams) {
-	t := d.tests[p.TestID]
-	if t == nil || t.results[p.Result.ID] != nil {
-		return
-	}
-	if len(t.order) >= maxAttempts {
+	rec := &d.out.Tests[i]
+	if len(rec.Attempts) >= maxAttempts {
 		d.out.note(model.SkipTruncated, 1)
 		return
 	}
-	r := &blobResult{start: p.Result.Start, index: map[string]int{}}
-	r.attempt = model.E2EAttempt{
-		Retry: max(p.Result.Retry, 0), Repeat: t.repeat, Status: model.E2EAttemptInterrupted, StartedAt: epoch(p.Result.Start),
+	r := &blobResult{test: i, at: len(rec.Attempts), start: e.start}
+	if !d.hold(r, sizeAttempt+textSize(e.test, e.id)) || (r.at > 0 && !d.room.take(sizeAttempt, forTests)) {
+		d.held -= r.held
+		d.state[i].lost = true
+		return
 	}
-	if p.Result.Worker >= 0 {
-		r.attempt.Worker, r.attempt.Parallel = ptr(p.Result.Worker), ptr(max(p.Result.Parallel, 0))
+	a := model.E2EAttempt{Retry: e.retry, Repeat: d.state[i].repeat, Status: model.E2EAttemptInterrupted, StartedAt: epoch(e.start)}
+	if e.worker >= 0 {
+		a.Worker, a.Parallel = ptr(e.worker), ptr(e.parallel)
 	}
-	t.results[p.Result.ID] = r
-	t.order = append(t.order, p.Result.ID)
+	rec.Attempts = append(rec.Attempts, a)
+	d.open[key] = r
 }
 
-func (d *blobDecoder) stepBegin(p *blobParams) {
-	r := d.result(p.TestID, p.ResultID)
+func (d *blobDecoder) stepBegin(e *blobEvent) {
+	r := d.open[resultKey{e.test, e.result}]
 	if r == nil {
 		return
 	}
-	if len(r.steps) >= maxRawSteps {
+	if len(r.steps) >= maxRawSteps || !d.hold(r, sizeRaw+textSize(e.title, e.category, e.step)) {
 		r.cut++
 		return
 	}
 	parent, depth := -1, 0
-	if i, ok := r.index[p.Step.Parent]; ok && p.Step.Parent != "" {
+	if i, ok := r.index[e.parent]; ok && e.parent != "" {
 		parent, depth = i, min(r.steps[i].step.Depth+1, maxDepth)
 	}
-	st := model.E2EStep{Title: line(p.Step.Title), Category: line(p.Step.Category), Depth: depth}
-	if r.start > 0 && p.Step.Start >= r.start {
-		st.OffsetMS = ptr(millis(p.Step.Start - r.start))
+	st := model.E2EStep{Title: e.title, Category: e.category, Depth: depth}
+	if r.start > 0 && e.stepStart >= r.start {
+		st.OffsetMS = ptr(millis(e.stepStart - r.start))
 	}
-	r.index[p.Step.ID] = len(r.steps)
+	if r.index == nil {
+		r.index = map[string]int{}
+	}
+	r.index[e.step] = len(r.steps)
 	r.steps = append(r.steps, rawStep{step: st, parent: parent})
 }
 
-func (d *blobDecoder) stepEnd(p *blobParams) {
-	r := d.result(p.TestID, p.ResultID)
+func (d *blobDecoder) stepEnd(e *blobEvent) {
+	r := d.open[resultKey{e.test, e.result}]
 	if r == nil {
 		return
 	}
-	i, ok := r.index[p.Step.ID]
+	i, ok := r.index[e.step]
 	if !ok {
 		return
 	}
 	st := &r.steps[i].step
-	st.DurationMS, st.Failed = millis(p.Step.Duration), p.Step.Error != nil
-	if p.Step.Error != nil {
-		st.Error = clean(p.Step.Error.Message, maxTitle, true)
+	st.DurationMS, st.Failed = millis(e.stepTook), e.failed
+	if st.Error == "" && d.hold(r, len(e.message)) {
+		st.Error = e.message
 	}
 }
 
-func (r *blobResult) attach(in []blobAttachment) {
-	for _, a := range in {
-		if len(r.attempt.Media) <= maxMedia && !internalAttachment(a.Name) {
-			r.attempt.Media = append(r.attempt.Media, newMedia(a.Name, a.ContentType, a.Path, a.Path == ""))
-		}
+func (d *blobDecoder) attach(r *blobResult, in []rawMedia) {
+	n := min(len(in), maxMedia-len(r.media))
+	if more := (details{media: in[:n]}); !d.hold(r, more.size()) {
+		n = 0
 	}
+	r.media = append(r.media, in[:n]...)
+	d.out.note(model.SkipTruncated, len(in)-n)
 }
 
-func (d *blobDecoder) end(p *blobParams) {
-	t := d.tests[p.Test.TestID]
-	if t == nil {
+func (d *blobDecoder) end(e *blobEvent) {
+	i, ok := d.tests[e.test]
+	if !ok {
 		return
 	}
-	if p.Test.Expected != "" {
-		t.rec.Test.Expected = attemptStatus(p.Test.Expected)
+	rec := &d.out.Tests[i]
+	if e.expected != "" {
+		rec.Test.Expected = attemptStatus(e.expected)
 	}
-	r := t.results[p.Result.ID]
+	key := resultKey{e.test, e.id}
+	r := d.open[key]
 	if r == nil {
 		return
 	}
-	r.attempt.Status, r.attempt.DurationMS = attemptStatus(p.Result.Status), ptr(millis(p.Result.Duration))
-	if r.attempt.Status == model.E2EAttemptSkipped {
-		r.attempt.Worker, r.attempt.Parallel = nil, nil
+	a := &rec.Attempts[r.at]
+	a.Status, a.DurationMS, r.errors = attemptStatus(e.status), ptr(millis(e.took)), e.errors
+	if a.Status == model.E2EAttemptSkipped {
+		a.Worker, a.Parallel = nil, nil
 	}
-	for i, e := range p.Result.Errors {
-		if i == maxErrors {
-			break
-		}
-		r.attempt.Errors = append(r.attempt.Errors, e.model(d.root))
+	if e.attached {
+		r.media = e.media
 	}
-	if p.Result.Attachments != nil {
-		r.attempt.Media = nil
-		r.attach(p.Result.Attachments)
-	}
+	d.close(key, r)
+}
+
+func (d *blobDecoder) close(key resultKey, r *blobResult) {
+	d.out.settle(d.room, &d.out.Tests[r.test].Attempts[r.at], r.details)
+	d.held -= r.held
+	delete(d.open, key)
 }
 
 func (d *blobDecoder) finish() {
-	for _, id := range d.order {
-		t := d.tests[id]
-		for _, rid := range t.order {
-			r := t.results[rid]
-			r.attempt.Steps, r.attempt.StepsCut = pickSteps(r.steps)
-			r.attempt.StepsCut += r.cut
-			t.rec.Attempts = append(t.rec.Attempts, r.attempt)
-		}
-		t.rec.Test.Outcome = outcomeOf(t.rec.Attempts, t.rec.Test.Expected)
-		d.out.seal(&t.rec)
-		d.out.Tests = append(d.out.Tests, t.rec)
+	left := slices.SortedFunc(maps.Keys(d.open), func(a, b resultKey) int {
+		x, y := d.open[a], d.open[b]
+		return cmp.Or(cmp.Compare(x.test, y.test), cmp.Compare(x.at, y.at))
+	})
+	for _, key := range left {
+		d.close(key, d.open[key])
 	}
+	kept, lost := d.out.Tests[:0], 0
+	for i, t := range d.out.Tests {
+		if d.state[i].lost {
+			lost++
+			continue
+		}
+		t.Test.Outcome = outcomeOf(t.Attempts, t.Test.Expected)
+		kept = append(kept, t)
+	}
+	d.out.note(model.SkipTruncated, lost)
+	clear(d.out.Tests[len(kept):])
+	d.out.Tests = kept
+	d.out.Version = line(d.version)
+	d.out.place(d.room, 0)
 	if d.out.Shard == 0 {
 		d.out.Unavailable = append(d.out.Unavailable, model.E2ELacksShards)
 	}
 	if d.out.Status == "" {
 		d.out.Unavailable = append(d.out.Unavailable, model.E2ELacksRunStatus)
 	}
-	d.tests, d.order = nil, nil
 }

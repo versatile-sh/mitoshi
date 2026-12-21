@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/bounded"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -26,6 +27,7 @@ const (
 	maxReportBytes  = 32 << 20
 	maxUnpackedSize = 96 << 20
 	maxEntries      = 500
+	maxText         = 512
 )
 
 var reportExt = map[string]bool{".xml": true, ".trx": true, ".json": true, ".jsonl": true, ".tap": true}
@@ -35,6 +37,13 @@ var ErrTooLarge = errors.New("junit: input too large")
 
 // ErrTooManyEntries reports an archive with more files than are read.
 var ErrTooManyEntries = errors.New("junit: too many entries")
+
+func limited(err error) error {
+	if errors.Is(err, bounded.ErrTooLarge) {
+		return ErrTooLarge
+	}
+	return err
+}
 
 type suiteFrame struct{ name, host string }
 
@@ -88,8 +97,7 @@ func (e caseElem) status() model.TestStatus {
 // Parse streams one JUnit XML report and returns its test cases; repeated cases of the same suite, project and name are merged, failed then passed marking the case flaky.
 // The hostname of a suite is the browser project in a Playwright report only; in any other it names a machine and is ignored.
 func Parse(r io.Reader) ([]model.TestCase, error) {
-	lr := &io.LimitedReader{R: r, N: maxReportBytes + 1}
-	dec := xml.NewDecoder(lr)
+	dec := xml.NewDecoder(bounded.NewXML(r))
 	var suites []suiteFrame
 	root := false
 	var out []model.TestCase
@@ -100,10 +108,7 @@ func Parse(r io.Reader) ([]model.TestCase, error) {
 			break
 		}
 		if err != nil {
-			if lr.N <= 0 {
-				return nil, ErrTooLarge
-			}
-			return nil, err
+			return nil, limited(err)
 		}
 		switch t := tok.(type) {
 		case xml.StartElement:
@@ -116,7 +121,7 @@ func Parse(r io.Reader) ([]model.TestCase, error) {
 			case "testcase":
 				var e caseElem
 				if err := dec.DecodeElement(&e, &t); err != nil {
-					return nil, err
+					return nil, limited(err)
 				}
 				c := build(e, suites)
 				c.Project = projectOf(root, e.ClassName, suites)
@@ -130,9 +135,6 @@ func Parse(r io.Reader) ([]model.TestCase, error) {
 				suites = suites[:len(suites)-1]
 			}
 		}
-	}
-	if lr.N <= 0 {
-		return nil, ErrTooLarge
 	}
 	return out, nil
 }
@@ -181,8 +183,8 @@ func seconds(v string) float64 {
 }
 
 func clip(s string) string {
-	if len(s) > 512 {
-		s = strings.ToValidUTF8(s[:512], "")
+	if len(s) > maxText {
+		return strings.Clone(strings.ToValidUTF8(s[:maxText], ""))
 	}
 	return s
 }

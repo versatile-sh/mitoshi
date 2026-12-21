@@ -18,14 +18,11 @@ const (
 	maxDepth    = 20
 	maxErrors   = 5
 	maxMedia    = 20
+	maxShards   = 1000
 )
 
-var (
-	// ErrTooLarge reports a report over a limit.
-	ErrTooLarge = errors.New("e2ereport: report too large")
-	// ErrNotAReport reports content that is no known browser test report.
-	ErrNotAReport = errors.New("e2ereport: unknown format")
-)
+// ErrNotAReport reports content that is no known browser test report.
+var ErrNotAReport = errors.New("e2ereport: unknown format")
 
 // Report is one decoded file: the results of one tool from one machine or shard. Shard and Shards are zero when the report names none.
 // The Loc.Entry of its media is the path the report wrote until Resolve maps it to an archive entry.
@@ -58,12 +55,23 @@ type SpecTime struct {
 func SpecKey(project, spec string) string { return project + "\x00" + spec }
 
 func (r *Report) note(reason string, n int) {
+	if n <= 0 {
+		return
+	}
 	i := slices.IndexFunc(r.Notes, func(c model.CoverageNote) bool { return c.Reason == reason })
 	if i < 0 {
 		r.Notes = append(r.Notes, model.CoverageNote{Reason: reason})
 		i = len(r.Notes) - 1
 	}
 	r.Notes[i].Count += n
+}
+
+func (r *Report) full() bool {
+	if len(r.Tests) < maxTests {
+		return false
+	}
+	r.note(model.SkipTruncated, 1)
+	return true
 }
 
 func (r *Report) has(fact string) bool { return !slices.Contains(r.Unavailable, fact) }
@@ -130,24 +138,13 @@ func outcomeOf(attempts []model.E2EAttempt, expected string) model.E2EOutcome {
 }
 
 func (r *Report) seal(rec *model.E2ETestRecord) {
-	if cut := len(rec.Attempts) - maxAttempts; cut > 0 {
-		rec.Attempts = append(rec.Attempts[:maxAttempts-1:maxAttempts-1], rec.Attempts[len(rec.Attempts)-1])
-		r.note(model.SkipTruncated, cut)
-	}
 	t := &rec.Test
-	t.DurationMS, t.MediaCount = 0, 0
-	retries := 0
+	t.MediaCount = 0
+	retries, took := 0, int64(0)
 	for i := range rec.Attempts {
 		a := &rec.Attempts[i]
 		if a.DurationMS != nil {
-			t.DurationMS += *a.DurationMS
-		}
-		if len(a.Errors) > maxErrors {
-			a.Errors = a.Errors[:maxErrors]
-		}
-		if len(a.Media) > maxMedia {
-			r.note(model.SkipTruncated, len(a.Media)-maxMedia)
-			a.Media = a.Media[:maxMedia]
+			took += *a.DurationMS
 		}
 		a.Errors, a.Steps, a.Media = orEmpty(a.Errors), orEmpty(a.Steps), orEmpty(a.Media)
 		a.Shard, a.JobID = r.Shard, r.JobID
@@ -157,6 +154,7 @@ func (r *Report) seal(rec *model.E2ETestRecord) {
 		retries = max(retries, a.Retry)
 		t.MediaCount += len(a.Media)
 	}
+	t.DurationMS = cmp.Or(took, t.DurationMS)
 	if r.has(model.E2ELacksAttempts) {
 		t.Retries = &retries
 	}

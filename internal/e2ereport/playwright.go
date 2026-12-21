@@ -1,150 +1,16 @@
 package e2ereport
 
 import (
-	"encoding/json"
 	"io"
-	"slices"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-type pwLocation struct {
-	File string `json:"file"`
-	Line int    `json:"line"`
-}
-
-type pwError struct {
-	Message  string      `json:"message"`
-	Stack    string      `json:"stack"`
-	Value    string      `json:"value"`
-	Snippet  string      `json:"snippet"`
-	Location *pwLocation `json:"location"`
-}
-
-func (e pwError) model(root string) model.E2EError {
-	msg := e.Message
-	if msg == "" {
-		msg = e.Value
+func (r *Report) setShard(current, total int) {
+	if total > 0 && total <= maxShards && current > 0 && current <= total {
+		r.Shard, r.Shards = current, total
 	}
-	file, at := "", 0
-	if e.Location != nil {
-		file, at = relative(root, e.Location.File), e.Location.Line
-	}
-	return newError(msg, e.Stack, e.Snippet, file, at)
-}
-
-type pwShard struct {
-	Current int `json:"current"`
-	Total   int `json:"total"`
-}
-
-func (r *Report) setShard(s *pwShard) {
-	if s != nil && s.Total > 0 && s.Total <= 10000 && s.Current > 0 && s.Current <= s.Total {
-		r.Shard, r.Shards = s.Current, s.Total
-	}
-}
-
-type pwStep struct {
-	Title    string   `json:"title"`
-	Duration float64  `json:"duration"`
-	Error    *pwError `json:"error"`
-	Steps    []pwStep `json:"steps"`
-}
-
-type pwResult struct {
-	Worker      int       `json:"workerIndex"`
-	Parallel    int       `json:"parallelIndex"`
-	Status      string    `json:"status"`
-	Duration    float64   `json:"duration"`
-	Error       *pwError  `json:"error"`
-	Errors      []pwError `json:"errors"`
-	Retry       int       `json:"retry"`
-	Start       string    `json:"startTime"`
-	Steps       []pwStep  `json:"steps"`
-	Attachments []struct {
-		Name        string `json:"name"`
-		ContentType string `json:"contentType"`
-		Path        string `json:"path"`
-		Body        string `json:"body"`
-	} `json:"attachments"`
-}
-
-type pwSuite struct {
-	Title  string    `json:"title"`
-	File   string    `json:"file"`
-	Suites []pwSuite `json:"suites"`
-	Specs  []struct {
-		Title string   `json:"title"`
-		Tags  []string `json:"tags"`
-		Line  int      `json:"line"`
-		Tests []struct {
-			Expected string     `json:"expectedStatus"`
-			Project  string     `json:"projectName"`
-			Status   string     `json:"status"`
-			Results  []pwResult `json:"results"`
-		} `json:"tests"`
-	} `json:"specs"`
-}
-
-type pwReport struct {
-	Config struct {
-		RootDir  string            `json:"rootDir"`
-		Version  string            `json:"version"`
-		Shard    *pwShard          `json:"shard"`
-		Reporter []json.RawMessage `json:"reporter"`
-	} `json:"config"`
-	Suites []pwSuite         `json:"suites"`
-	Errors []json.RawMessage `json:"errors"`
-	Stats  *struct {
-		Start    string  `json:"startTime"`
-		Duration float64 `json:"duration"`
-	} `json:"stats"`
-}
-
-// DecodePlaywrightJSON reads the output of the Playwright json reporter.
-func DecodePlaywrightJSON(r io.Reader) (*Report, error) {
-	var in pwReport
-	if err := json.NewDecoder(elide(r, false)).Decode(&in); err != nil {
-		return nil, err
-	}
-	if in.Stats == nil {
-		return nil, ErrNotAReport
-	}
-	out := &Report{
-		Framework: model.E2EPlaywright, Source: model.E2ESourcePlaywrightJSON, Version: line(in.Config.Version), GlobalErrors: len(in.Errors),
-		StartedAt: parseTime(in.Stats.Start), DurationMS: ptr(millis(in.Stats.Duration)),
-		Unavailable: []string{model.E2ELacksStepTimes, model.E2ELacksRunStatus},
-	}
-	out.setShard(in.Config.Shard)
-	if out.Shard == 0 {
-		out.Unavailable = append(out.Unavailable, model.E2ELacksShards)
-	}
-	if onlyFailures(in.Config.Reporter) {
-		out.note(model.SkipOnlyFailures, 1)
-	}
-	d := pwDecoder{out: out, root: in.Config.RootDir, seen: map[string]int{}}
-	for _, s := range in.Suites {
-		d.suite(slashed(s.File), nil, s, 0)
-	}
-	return out, nil
-}
-
-func onlyFailures(reporters []json.RawMessage) bool {
-	for _, raw := range reporters {
-		var pair []json.RawMessage
-		if json.Unmarshal(raw, &pair) != nil || len(pair) < 2 {
-			continue
-		}
-		var name string
-		var opt struct {
-			OnlyFailures bool `json:"onlyFailures"`
-		}
-		if json.Unmarshal(pair[0], &name) == nil && name == "json" && json.Unmarshal(pair[1], &opt) == nil && opt.OnlyFailures {
-			return true
-		}
-	}
-	return false
 }
 
 func parseTime(s string) *time.Time {
@@ -156,86 +22,262 @@ func parseTime(s string) *time.Time {
 }
 
 type pwDecoder struct {
-	out  *Report
-	root string
-	seen map[string]int
+	decoder
+	seen  map[string]int
+	steps []rawStep
 }
 
-func (d *pwDecoder) suite(spec string, titles []string, s pwSuite, depth int) {
+func decodePlaywrightJSON(r io.Reader, m *room) (*Report, error) {
+	out := &Report{Framework: model.E2EPlaywright, Source: model.E2ESourcePlaywrightJSON, Unavailable: []string{model.E2ELacksStepTimes, model.E2ELacksRunStatus}}
+	d := pwDecoder{decoder: newDecoder(r, false, out, m), seen: map[string]int{}}
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "config":
+			d.config()
+		case "suites":
+			d.List(func() { d.suite(0) })
+		case "errors":
+			d.List(func() { out.GlobalErrors++ })
+		case "stats":
+			if !d.Null() {
+				d.stats()
+			}
+		}
+	})
+	if err := d.Failure(); err != nil {
+		return nil, err
+	}
+	if out.DurationMS == nil {
+		return nil, ErrNotAReport
+	}
+	out.Version = line(d.version)
+	if out.Shard == 0 {
+		out.Unavailable = append(out.Unavailable, model.E2ELacksShards)
+	}
+	return out, nil
+}
+
+func (d *pwDecoder) config() {
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "rootDir":
+			d.root = d.Text(maxPath)
+		case "version":
+			d.version = d.Text(maxTitle)
+		case "shard":
+			d.shard()
+		case "reporter":
+			odd := d.Odd
+			d.List(d.reporter)
+			d.Odd = odd
+		}
+	})
+}
+
+func (d *pwDecoder) reporter() {
+	i, tool := 0, ""
+	d.List(func() {
+		if i++; i == 1 {
+			tool = d.Text(maxTitle)
+		}
+		if i != 2 || tool != "json" {
+			return
+		}
+		d.Object(func(name []byte) {
+			if string(name) == "onlyFailures" && d.Bool() {
+				d.out.note(model.SkipOnlyFailures, 1)
+			}
+		})
+	})
+}
+
+func (d *pwDecoder) stats() {
+	took := 0.0
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "startTime":
+			d.out.StartedAt = parseTime(d.Text(maxTime))
+		case "duration":
+			took = d.Number()
+		}
+	})
+	d.out.DurationMS = ptr(millis(took))
+}
+
+func (d *pwDecoder) suite(depth int) {
 	if depth > maxDepth {
-		d.out.note(model.SkipTruncated, len(s.Specs))
+		d.out.note(model.SkipTruncated, 1)
 		return
 	}
-	for _, sp := range s.Specs {
-		path := titlesOf(append(slices.Clone(titles), sp.Title))
-		for _, t := range sp.Tests {
-			if len(d.out.Tests) >= maxTests {
-				d.out.note(model.SkipTruncated, 1)
-				continue
-			}
-			rec := model.E2ETestRecord{Test: model.E2ETest{
-				Spec: spec, Project: line(t.Project), TitlePath: path, Line: max(sp.Line, 0), Tags: tagsOf(sp.Tags), Expected: attemptStatus(t.Expected),
-			}}
-			key := SpecKey(rec.Test.Project, spec) + "\x00" + TestID("", "", "", path)
-			for _, r := range t.Results {
-				a := d.attempt(r)
-				a.Repeat = d.seen[key]
-				rec.Attempts = append(rec.Attempts, a)
-			}
-			d.seen[key]++
-			rec.Test.Outcome = outcomeOf(rec.Attempts, rec.Test.Expected)
-			d.out.seal(&rec)
-			d.out.Tests = append(d.out.Tests, rec)
+	first := len(d.out.Tests)
+	title, file := "", ""
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "title":
+			title = d.Text(maxTitle)
+		case "file":
+			file = d.Text(maxPath)
+		case "suites":
+			d.List(func() { d.suite(depth + 1) })
+		case "specs":
+			d.List(d.spec)
 		}
+	})
+	if depth > 0 {
+		d.out.nest(d.room, first, title)
+		return
 	}
-	for _, c := range s.Suites {
-		d.suite(spec, append(slices.Clone(titles), c.Title), c, depth+1)
+	tests := d.out.Tests[first:]
+	if len(tests) > 0 {
+		file = slashed(file)
+	}
+	for i := range tests {
+		tests[i].Test.Spec = file
+	}
+	d.out.place(d.room, first)
+	for _, rec := range d.out.Tests[first:] {
+		for i := range rec.Attempts {
+			rec.Attempts[i].Repeat = d.seen[rec.Test.ID]
+		}
+		d.seen[rec.Test.ID]++
 	}
 }
 
-func (d *pwDecoder) attempt(r pwResult) model.E2EAttempt {
-	a := model.E2EAttempt{
-		Retry: max(r.Retry, 0), Status: attemptStatus(r.Status), StartedAt: parseTime(r.Start), DurationMS: ptr(millis(r.Duration)),
+func (d *pwDecoder) spec() {
+	first := len(d.out.Tests)
+	title, at := "", 0
+	var tags []string
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "title":
+			title = d.Text(maxTitle)
+		case "tags":
+			tags = d.texts(2 * maxTags)
+		case "line":
+			at = max(d.Integer(), 0)
+		case "tests":
+			d.List(d.test)
+		}
+	})
+	if len(d.out.Tests) > first && !d.room.take(textSize(tags...), forTests) {
+		d.out.cut(first)
 	}
-	if r.Worker >= 0 && a.Status != model.E2EAttemptSkipped {
-		a.Worker, a.Parallel = ptr(r.Worker), ptr(max(r.Parallel, 0))
+	if d.out.nest(d.room, first, title); len(d.out.Tests) == first {
+		return
 	}
-	for i, e := range r.Errors {
-		m := e.model(d.root)
-		if i == 0 && r.Error != nil {
-			if full := r.Error.model(d.root); full.Message != "" {
-				m = full
-				if m.File == "" && e.Location != nil {
-					m.File, m.Line = slashed(relative(d.root, e.Location.File)), max(e.Location.Line, 0)
+	tags = tagsOf(tags)
+	for i := first; i < len(d.out.Tests); i++ {
+		d.out.Tests[i].Test.Line, d.out.Tests[i].Test.Tags = at, tags
+	}
+}
+
+func (d *pwDecoder) test() {
+	if !d.out.admit(d.room, 0) {
+		return
+	}
+	var rec model.E2ETestRecord
+	project, expected, fits := "", "", true
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "expectedStatus":
+			expected = d.Text(maxTitle)
+		case "projectName":
+			project = d.Text(maxTitle)
+		case "results":
+			d.List(func() {
+				last := len(rec.Attempts) == maxAttempts
+				if fits = fits && (last || d.room.take(sizeAttempt, forTests)); !fits {
+					return
 				}
+				a := d.attempt()
+				if !last {
+					rec.Attempts = append(rec.Attempts, a)
+					return
+				}
+				rec.Attempts[maxAttempts-1] = a
+				d.out.note(model.SkipTruncated, 1)
+			})
+		}
+	})
+	if !fits {
+		d.out.note(model.SkipTruncated, 1)
+		return
+	}
+	rec.Test.Project, rec.Test.Expected = line(project), attemptStatus(expected)
+	rec.Test.Outcome = outcomeOf(rec.Attempts, rec.Test.Expected)
+	d.out.Tests = append(d.out.Tests, rec)
+}
+
+func (d *pwDecoder) attempt() model.E2EAttempt {
+	a := model.E2EAttempt{Status: model.E2EAttemptInterrupted}
+	var got details
+	var whole *rawError
+	took, worker, parallel := 0.0, 0, 0
+	d.steps = d.steps[:0]
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "workerIndex":
+			worker = d.Integer()
+		case "parallelIndex":
+			parallel = d.Integer()
+		case "status":
+			a.Status = attemptStatus(d.Text(maxTitle))
+		case "duration":
+			took = d.Number()
+		case "retry":
+			a.Retry = max(d.Integer(), 0)
+		case "startTime":
+			a.StartedAt = parseTime(d.Text(maxTime))
+		case "error":
+			if !d.Null() {
+				whole = ptr(d.problem())
 			}
+		case "errors":
+			got.errors = d.problems()
+		case "steps":
+			d.nested(&got, -1, 0)
+		case "attachments":
+			got.media = d.attachments()
 		}
-		a.Errors = append(a.Errors, m)
+	})
+	a.DurationMS = ptr(millis(took))
+	if worker >= 0 && a.Status != model.E2EAttemptSkipped {
+		a.Worker, a.Parallel = ptr(worker), ptr(max(parallel, 0))
 	}
-	if len(r.Errors) == 0 && r.Error != nil {
-		a.Errors = append(a.Errors, r.Error.model(d.root))
-	}
-	var steps []rawStep
-	flattenSteps(r.Steps, -1, 0, &steps)
-	a.Steps, a.StepsCut = pickSteps(steps)
-	for _, m := range r.Attachments {
-		if !internalAttachment(m.Name) {
-			a.Media = append(a.Media, newMedia(m.Name, m.ContentType, m.Path, m.Path == ""))
+	switch {
+	case whole == nil:
+	case len(got.errors) == 0:
+		got.errors = []rawError{*whole}
+	case whole.message != "":
+		if whole.file == "" {
+			whole.file, whole.line = got.errors[0].file, got.errors[0].line
 		}
+		got.errors[0] = *whole
 	}
+	got.steps = d.steps
+	d.out.settle(d.room, &a, got)
 	return a
 }
 
-func flattenSteps(in []pwStep, parent, depth int, out *[]rawStep) {
-	for _, s := range in {
-		if depth > maxDepth || len(*out) >= maxRawSteps {
+func (d *pwDecoder) nested(got *details, parent, depth int) {
+	d.List(func() {
+		if depth > maxDepth || len(d.steps) >= maxRawSteps {
+			got.cut++
 			return
 		}
-		st := model.E2EStep{Title: line(s.Title), Category: "test.step", Depth: depth, DurationMS: millis(s.Duration), Failed: s.Error != nil}
-		if s.Error != nil {
-			st.Error = clean(s.Error.Message, maxTitle, true)
-		}
-		*out = append(*out, rawStep{step: st, parent: parent})
-		flattenSteps(s.Steps, len(*out)-1, depth+1, out)
-	}
+		i := len(d.steps)
+		d.steps = append(d.steps, rawStep{step: model.E2EStep{Category: "test.step", Depth: depth}, parent: parent})
+		d.Object(func(name []byte) {
+			switch string(name) {
+			case "title":
+				d.steps[i].step.Title = d.Text(maxTitle)
+			case "duration":
+				d.steps[i].step.DurationMS = millis(d.Number())
+			case "error":
+				d.steps[i].step.Failed, d.steps[i].step.Error = d.fault()
+			case "steps":
+				d.nested(got, i, depth+1)
+			}
+		})
+	})
 }

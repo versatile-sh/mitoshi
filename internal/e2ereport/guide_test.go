@@ -73,7 +73,7 @@ func TestTheGuideSnippetWritesWhatTheDecoderReads(t *testing.T) {
 	if strings.Contains(string(raw), "secret-value") {
 		t.Error("the result file holds the configuration")
 	}
-	r, err := DecodeCypress(strings.NewReader(string(raw)))
+	r, err := decodeCypress(strings.NewReader(string(raw)), newRoom())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,7 @@
 package e2ereport
 
 import (
+	"cmp"
 	"encoding/xml"
 	"errors"
 	"io"
@@ -8,55 +9,82 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/bounded"
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/textx"
 )
-
-const maxXML = 64 << 20
 
 var (
 	scriptFile  = regexp.MustCompile(`\.[cm]?[jt]sx?$`)
-	cypressSpec = regexp.MustCompile(`\.cy\.[cm]?[jt]sx?$`)
+	cypressFile = regexp.MustCompile(`\.cy\.[cm]?[jt]sx?$`)
 	attachment  = regexp.MustCompile(`\[\[ATTACHMENT\|([^\]\r\n]{1,1000})\]\]`)
 )
 
-type junitProblem struct {
-	Message string `xml:"message,attr"`
-	Text    string `xml:",chardata"`
-	Stack   string `xml:"stackTrace"`
-}
-
-func (p junitProblem) model() model.E2EError {
-	text := strings.TrimSpace(p.Text)
-	if text == "" {
-		text = strings.TrimSpace(p.Stack)
-	}
-	msg := p.Message
-	if msg == "" {
-		msg, _, _ = strings.Cut(text, "\n    at ")
-	}
-	return newError(msg, text, "", "", 0)
-}
+type junitSuite struct{ name, host, file string }
 
 type junitCase struct {
-	Name    string         `xml:"name,attr"`
-	Class   string         `xml:"classname,attr"`
-	Time    string         `xml:"time,attr"`
-	Failure []junitProblem `xml:"failure"`
-	Error   []junitProblem `xml:"error"`
-	Skipped []struct{}     `xml:"skipped"`
-	Flaky   []junitProblem `xml:"flakyFailure"`
-	FlakyE  []junitProblem `xml:"flakyError"`
-	Rerun   []junitProblem `xml:"rerunFailure"`
-	RerunE  []junitProblem `xml:"rerunError"`
-	Out     []string       `xml:"system-out"`
+	name, class, time string
+	skipped           bool
+	problems          map[string][]rawError
+	counts            map[string]int
+	media             []rawMedia
 }
 
-type junitSuite struct{ name, host, file, at string }
+type junitDecoder struct {
+	dec        *xml.Decoder
+	err        error
+	out        *Report
+	room       *room
+	playwright bool
+	reruns     bool
+	file       string
+	suites     []junitSuite
+}
 
-func xmlAttr(t xml.StartElement, name string) string {
+func decodeJUnit(r io.Reader, m *room) (*Report, error) {
+	d := junitDecoder{dec: xml.NewDecoder(bounded.NewXML(r)), out: &Report{Source: model.E2ESourceJUnit}, room: m}
+	d.each(d.element, nil)
+	if d.err != nil && !errors.Is(d.err, io.EOF) {
+		return nil, d.err
+	}
+	if len(d.out.Tests) == 0 {
+		return nil, ErrNotAReport
+	}
+	d.finish()
+	return d.out, nil
+}
+
+func (d *junitDecoder) each(visit func(xml.StartElement), text func(xml.CharData)) {
+	for d.err == nil {
+		var tok xml.Token
+		if tok, d.err = d.dec.Token(); d.err != nil {
+			return
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			visit(t)
+		case xml.CharData:
+			if text != nil {
+				text(t)
+			}
+		case xml.EndElement:
+			return
+		}
+	}
+}
+
+func (d *junitDecoder) skip(xml.StartElement) { d.each(d.skip, nil) }
+
+func (d *junitDecoder) text(limit int) string {
+	var b []byte
+	d.each(d.skip, func(t xml.CharData) { b = append(b, t[:min(len(t), limit-len(b))]...) })
+	return string(b)
+}
+
+func attr(t xml.StartElement, name string) string {
 	for _, a := range t.Attr {
 		if a.Name.Local == name {
-			return a.Value
+			return strings.Clone(textx.Clip(a.Value, 2*maxMessage))
 		}
 	}
 	return ""
@@ -71,127 +99,136 @@ func hasAttr(t xml.StartElement, name string) bool {
 	return false
 }
 
-type junitDecoder struct {
-	out        *Report
-	playwright bool
-	reruns     bool
-	file       string
-	suites     []junitSuite
-	seen       map[string]int
+func (d *junitDecoder) element(t xml.StartElement) {
+	switch t.Name.Local {
+	case "testsuites":
+		d.playwright = hasAttr(t, "id")
+	case "testsuite":
+		s := junitSuite{name: attr(t, "name"), host: attr(t, "hostname"), file: attr(t, "file")}
+		if cypressFile.MatchString(s.file) {
+			d.file = s.file
+		}
+		d.suites = append(d.suites, s)
+		defer func() { d.suites = d.suites[:len(d.suites)-1] }()
+	case "testcase":
+		d.testcase(t)
+		return
+	}
+	d.each(d.element, nil)
 }
 
-// DecodeJUnit reads a JUnit report only when its shape says a browser test tool wrote it; anything else is ErrNotAReport.
-func DecodeJUnit(r io.Reader) (*Report, error) {
-	lr := &io.LimitedReader{R: r, N: maxXML + 1}
-	dec := xml.NewDecoder(lr)
-	d := junitDecoder{out: &Report{Source: model.E2ESourceJUnit}, seen: map[string]int{}}
-	for {
-		tok, err := dec.Token()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if lr.N <= 0 {
-			return nil, ErrTooLarge
-		}
-		if err != nil {
-			return nil, err
-		}
-		switch t := tok.(type) {
-		case xml.StartElement:
-			switch t.Name.Local {
-			case "testsuites":
-				d.playwright = hasAttr(t, "id")
-			case "testsuite":
-				s := junitSuite{name: xmlAttr(t, "name"), host: xmlAttr(t, "hostname"), file: xmlAttr(t, "file"), at: xmlAttr(t, "timestamp")}
-				if cypressSpec.MatchString(s.file) {
-					d.file = s.file
-				}
-				d.suites = append(d.suites, s)
-			case "testcase":
-				var c junitCase
-				if err := dec.DecodeElement(&c, &t); err != nil {
-					return nil, err
-				}
-				if err := d.add(c); err != nil {
-					return nil, err
-				}
-			}
-		case xml.EndElement:
-			if t.Name.Local == "testsuite" && len(d.suites) > 0 {
-				d.suites = d.suites[:len(d.suites)-1]
-			}
-		}
+func (d *junitDecoder) testcase(t xml.StartElement) {
+	if d.out.full() {
+		d.skip(t)
+		return
 	}
-	if len(d.out.Tests) == 0 {
-		return nil, ErrNotAReport
+	c := junitCase{
+		name: attr(t, "name"), class: attr(t, "classname"), time: attr(t, "time"), problems: map[string][]rawError{}, counts: map[string]int{},
 	}
-	d.finish()
-	return d.out, nil
+	d.each(func(t xml.StartElement) {
+		switch kind := t.Name.Local; kind {
+		case "failure", "error", "flakyFailure", "flakyError", "rerunFailure", "rerunError":
+			if c.counts[kind]++; c.counts[kind] > maxAttempts {
+				d.skip(t)
+				return
+			}
+			c.problems[kind] = append(c.problems[kind], d.problem(t))
+		case "skipped":
+			c.skipped = true
+			d.skip(t)
+		case "system-out":
+			d.each(d.skip, func(text xml.CharData) {
+				for _, m := range attachment.FindAllSubmatch(text, maxMedia) {
+					if len(c.media) == maxMedia {
+						d.out.note(model.SkipTruncated, 1)
+						continue
+					}
+					c.media = append(c.media, rawMedia{file: string(m[1])})
+				}
+			})
+		default:
+			d.skip(t)
+		}
+	}, nil)
+	if d.err == nil {
+		d.add(c)
+	}
 }
 
-func (d *junitDecoder) add(c junitCase) error {
-	rec := model.E2ETestRecord{Test: model.E2ETest{Expected: model.E2EAttemptPassed}}
-	switch {
-	case d.playwright && len(d.suites) == 1 && c.Class == d.suites[0].name && scriptFile.MatchString(c.Class):
-		name, project := c.Name, line(d.suites[0].host)
+func (d *junitDecoder) problem(t xml.StartElement) rawError {
+	var text []byte
+	stack := ""
+	d.each(func(t xml.StartElement) {
+		if t.Name.Local == "stackTrace" {
+			stack = d.text(2 * maxStack)
+			return
+		}
+		d.skip(t)
+	}, func(t xml.CharData) { text = append(text, t[:min(len(t), 2*maxStack-len(text))]...) })
+	body := cmp.Or(strings.TrimSpace(string(text)), strings.TrimSpace(stack))
+	msg := attr(t, "message")
+	if msg == "" {
+		msg, _, _ = strings.Cut(body, "\n    at ")
+	}
+	return rawError{message: textx.Clip(msg, 2*maxMessage), stack: body}
+}
+
+func (d *junitDecoder) add(c junitCase) {
+	playwright := d.playwright && len(d.suites) == 1 && c.class == d.suites[0].name && scriptFile.MatchString(c.class)
+	if !playwright && d.file == "" {
+		d.err = ErrNotAReport
+		return
+	}
+	attempts, found := d.attempts(c)
+	if !d.out.admit(d.room, len(attempts)*sizeAttempt+textSize(c.name, c.class, d.file)) {
+		return
+	}
+	rec := model.E2ETestRecord{Test: model.E2ETest{Expected: model.E2EAttemptPassed}, Attempts: attempts}
+	if playwright {
+		name, project := c.name, line(d.suites[0].host)
 		if project != "" {
 			name = strings.TrimPrefix(name, "["+project+"] ")
 		}
 		d.out.Framework = model.E2EPlaywright
-		rec.Test.Spec, rec.Test.Project, rec.Test.TitlePath = slashed(c.Class), project, titlesOf(strings.Split(name, " › "))
-	case d.file != "":
+		rec.Test.Spec, rec.Test.Project, rec.Test.TitlePath = slashed(c.class), project, titlesOf(strings.Split(name, titleSep))
+	} else {
 		d.out.Framework = model.E2ECypress
-		rec.Test.Spec, rec.Test.TitlePath = slashed(d.file), titlesOf([]string{c.Name})
-	default:
-		return ErrNotAReport
+		rec.Test.Spec, rec.Test.TitlePath = slashed(d.file), titlesOf([]string{c.name})
 	}
-	if len(d.out.Tests) >= maxTests {
-		d.out.note(model.SkipTruncated, 1)
-		return nil
+	for i := range rec.Attempts {
+		d.out.settle(d.room, &rec.Attempts[i], found[i])
 	}
-	rec.Attempts = d.attempts(c)
-	switch last := rec.Attempts[len(rec.Attempts)-1].Status; {
-	case last == model.E2EAttemptSkipped:
+	if rec.Attempts[len(rec.Attempts)-1].Status == model.E2EAttemptSkipped {
 		rec.Test.Outcome, rec.Test.Expected = model.E2ESkipped, model.E2EAttemptSkipped
-	default:
+	} else {
 		rec.Test.Outcome = outcomeOf(rec.Attempts, model.E2EAttemptPassed)
 	}
 	d.out.Tests = append(d.out.Tests, rec)
-	return nil
 }
 
-func (d *junitDecoder) attempts(c junitCase) []model.E2EAttempt {
+func (d *junitDecoder) attempts(c junitCase) (out []model.E2EAttempt, found []details) {
 	final := model.E2EAttempt{Status: model.E2EAttemptPassed}
-	problems := append(c.Error, c.Failure...)
+	problems := append(c.problems["error"], c.problems["failure"]...)
 	if len(problems) > 0 {
 		final.Status = model.E2EAttemptFailed
-	} else if len(c.Skipped) > 0 {
+	} else if c.skipped {
 		final.Status = model.E2EAttemptSkipped
 	}
-	for i, p := range problems {
-		if i < maxErrors {
-			final.Errors = append(final.Errors, p.model())
-		}
-	}
-	if s, err := strconv.ParseFloat(strings.TrimSpace(c.Time), 64); err == nil {
+	if s, err := strconv.ParseFloat(strings.TrimSpace(c.time), 64); err == nil {
 		final.DurationMS = ptr(millis(s * 1000))
 	}
-	for _, o := range c.Out {
-		for _, m := range attachment.FindAllStringSubmatch(o, maxMedia) {
-			final.Media = append(final.Media, newMedia("", "", m[1], false))
+	for _, kind := range []string{"flakyFailure", "flakyError", "rerunFailure", "rerunError"} {
+		for i, e := range c.problems[kind] {
+			if len(out) < maxAttempts-1 {
+				out = append(out, model.E2EAttempt{Retry: final.Retry + i, Status: model.E2EAttemptFailed})
+				found = append(found, details{errors: []rawError{e}})
+			}
 		}
+		final.Retry += c.counts[kind]
 	}
-	earlier := append(append(append(c.Flaky, c.FlakyE...), c.Rerun...), c.RerunE...)
-	if len(earlier) == 0 {
-		return []model.E2EAttempt{final}
-	}
-	d.reruns = true
-	out := make([]model.E2EAttempt, 0, len(earlier)+1)
-	for i, p := range earlier {
-		out = append(out, model.E2EAttempt{Retry: i, Status: model.E2EAttemptFailed, Errors: []model.E2EError{p.model()}})
-	}
-	final.Retry = len(earlier)
-	return append(out, final)
+	d.reruns = d.reruns || final.Retry > 0
+	d.out.note(model.SkipTruncated, final.Retry-len(out))
+	return append(out, final), append(found, details{errors: problems[:min(len(problems), maxErrors)], media: c.media})
 }
 
 func (d *junitDecoder) finish() {
@@ -203,7 +240,8 @@ func (d *junitDecoder) finish() {
 		lacks = append(lacks, model.E2ELacksAttempts)
 	}
 	project, media := false, false
-	for _, t := range d.out.Tests {
+	for i := range d.out.Tests {
+		t := &d.out.Tests[i]
 		project = project || t.Test.Project != ""
 		media = media || len(t.Attempts[len(t.Attempts)-1].Media) > 0
 	}
@@ -214,7 +252,5 @@ func (d *junitDecoder) finish() {
 		lacks = append(lacks, model.E2ELacksMedia)
 	}
 	d.out.Unavailable = lacks
-	for i := range d.out.Tests {
-		d.out.seal(&d.out.Tests[i])
-	}
+	d.out.place(d.room, 0)
 }

@@ -38,6 +38,9 @@ func hash(n int, parts ...string) string {
 }
 
 func clean(s string, limit int, multiline bool) string {
+	if s == "" {
+		return ""
+	}
 	s = strings.Map(func(r rune) rune {
 		switch {
 		case r == '\n' && multiline, r == '\t':
@@ -49,10 +52,16 @@ func clean(s string, limit int, multiline bool) string {
 		}
 		return r
 	}, diag.StripANSI(textx.Clip(s, limit*2)))
-	return textx.Clip(redact.Redact(s), limit)
+	return strings.Clone(textx.Clip(redact.Redact(s), limit))
 }
 
-func line(s string) string { return strings.TrimSpace(clean(s, maxTitle, false)) }
+func line(s string) string {
+	s = clean(s, maxTitle, false)
+	if t := strings.TrimSpace(s); len(t) < len(s) {
+		return strings.Clone(t)
+	}
+	return s
+}
 
 func slashed(p string) string { return line(strings.TrimPrefix(strings.ReplaceAll(p, `\`, "/"), "./")) }
 
@@ -110,7 +119,7 @@ func normalise(message string) string {
 		}
 		kept = append(kept, strings.Join(strings.Fields(l), " "))
 	}
-	s := strings.Join(kept, "\n")
+	s := textx.Clip(strings.Join(kept, "\n"), 4*maxGroup)
 	for _, v := range volatile {
 		s = v.re.ReplaceAllString(s, v.by)
 	}

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/bounded"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
@@ -30,8 +31,7 @@ type trxDefinition struct {
 }
 
 func parseTRX(r io.Reader) ([]Result, error) {
-	lr := &io.LimitedReader{R: r, N: maxReportBytes + 1}
-	dec := xml.NewDecoder(lr)
+	dec := xml.NewDecoder(bounded.NewXML(r))
 	var results []trxResult
 	classes := map[string]string{}
 	for {
@@ -40,10 +40,7 @@ func parseTRX(r io.Reader) ([]Result, error) {
 			break
 		}
 		if err != nil {
-			if lr.N <= 0 {
-				return nil, ErrTooLarge
-			}
-			return nil, err
+			return nil, limited(err)
 		}
 		el, ok := tok.(xml.StartElement)
 		if !ok {
@@ -53,7 +50,7 @@ func parseTRX(r io.Reader) ([]Result, error) {
 		case "UnitTestResult":
 			var res trxResult
 			if err := dec.DecodeElement(&res, &el); err != nil {
-				return nil, err
+				return nil, limited(err)
 			}
 			if results = append(results, res); len(results) > MaxCases {
 				return nil, ErrTooLarge
@@ -61,15 +58,12 @@ func parseTRX(r io.Reader) ([]Result, error) {
 		case "UnitTest":
 			var def trxDefinition
 			if err := dec.DecodeElement(&def, &el); err != nil {
-				return nil, err
+				return nil, limited(err)
 			}
 			if def.ID != "" && len(classes) < MaxCases {
 				classes[def.ID] = trxClass(def.Method.ClassName)
 			}
 		}
-	}
-	if lr.N <= 0 {
-		return nil, ErrTooLarge
 	}
 	col := newCollector()
 	for _, res := range results {

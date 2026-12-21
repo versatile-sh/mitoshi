@@ -38,11 +38,11 @@ func TestDecodersSurviveDamagedReports(t *testing.T) {
 	for n := range 2000 {
 		s := damage(r, seeds[n%len(seeds)])
 		at := time.Now()
-		_, _ = DecodeBlob(strings.NewReader(s))
-		_, _ = DecodePlaywrightJSON(strings.NewReader(s))
-		_, _ = DecodeJUnit(strings.NewReader(s))
-		_, _ = DecodeCypress(strings.NewReader(s))
-		_, _ = DecodeVTC(strings.NewReader(s), "a")
+		_, _ = decodeBlob(strings.NewReader(s), newRoom())
+		_, _ = decodePlaywrightJSON(strings.NewReader(s), newRoom())
+		_, _ = decodeJUnit(strings.NewReader(s), newRoom())
+		_, _ = decodeCypress(strings.NewReader(s), newRoom())
+		_, _ = decodeVTC(strings.NewReader(s), newRoom(), "a")
 		if d := time.Since(at); d > 5*time.Second {
 			t.Fatalf("a damaged report of %d bytes took %s", len(s), d)
 		}

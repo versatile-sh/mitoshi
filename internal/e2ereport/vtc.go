@@ -1,11 +1,9 @@
 package e2ereport
 
 import (
-	"encoding/json"
 	"io"
 	"path"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
 
@@ -16,106 +14,71 @@ const vtcResultsVersion = 1
 
 var vtcHead = regexp.MustCompile(`^\s*\{\s*"schema"\s*:\s*\d+\s*,\s*"runner"\s*:\s*"`)
 
-type vtcFile struct {
-	Schema  int    `json:"schema"`
-	Runner  string `json:"runner"`
-	Version string `json:"runner_version"`
-	Browser struct {
-		Name string `json:"name"`
-	} `json:"browser"`
-	Shard    *int              `json:"shard"`
-	Of       *int              `json:"of"`
-	Problems []json.RawMessage `json:"problems"`
-	Specs    []struct {
-		Path        string `json:"path"`
-		Start       string `json:"started_at"`
-		End         string `json:"ended_at"`
-		Error       string `json:"error"`
-		Video       string `json:"video"`
-		Screenshots []struct {
-			Path string `json:"path"`
-		} `json:"screenshots"`
-		Tests []struct {
-			Name     string   `json:"name"`
-			Title    []string `json:"title"`
-			Result   string   `json:"result"`
-			State    string   `json:"state"`
-			MS       *float64 `json:"ms"`
-			Attempts []string `json:"attempts"`
-			Message  string   `json:"message"`
-		} `json:"tests"`
-	} `json:"specs"`
-}
-
-var vtcStates = map[string]string{"pass": "passed", "fail": "failed", "skip": "pending"}
-
-// DecodeVTC reads the vtc.spec.results document of one Cypress shard, which lies in the folder dir of its artifact.
-// Its media paths are relative to that folder and its shards count from zero.
-func DecodeVTC(r io.Reader, dir string) (*Report, error) {
-	var in vtcFile
-	if err := json.NewDecoder(elide(r, false)).Decode(&in); err != nil {
+func decodeVTC(r io.Reader, m *room, dir string) (*Report, error) {
+	d := newCypress(r, m, dir)
+	schema, runner, shard, of, specs := 0, "", 0, 0, 0
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "schema":
+			schema = d.Integer()
+		case "runner":
+			runner = d.Text(maxTitle)
+		case "runner_version":
+			d.version = d.Text(maxTitle)
+		case "browser":
+			d.Object(func(name []byte) {
+				if string(name) == "name" {
+					d.project = d.Text(maxTitle)
+				}
+			})
+		case "shard":
+			if !d.Null() {
+				shard = d.Integer() + 1
+			}
+		case "of":
+			of = d.Integer()
+		case "problems":
+			d.List(func() { d.out.GlobalErrors++ })
+		case "specs":
+			d.List(func() {
+				specs++
+				d.spec()
+			})
+		}
+	})
+	if err := d.Failure(); err != nil {
 		return nil, err
 	}
-	if in.Runner != model.E2ECypress {
+	if runner != model.E2ECypress {
 		return nil, ErrNotAReport
 	}
-	out := &Report{
-		Framework: model.E2ECypress, Source: model.E2ESourceCypress, Version: line(in.Version), GlobalErrors: len(in.Problems),
-		Unavailable: []string{
-			model.E2ELacksAttemptErrors, model.E2ELacksAttemptDurations, model.E2ELacksSteps, model.E2ELacksStepTimes,
-			model.E2ELacksWorkers, model.E2ELacksRunStatus,
-		},
+	if schema != vtcResultsVersion {
+		return unknownVersion(d.out), nil
 	}
-	if in.Schema != vtcResultsVersion {
-		out.note(model.SkipUnknownVersion, 1)
-		return out, nil
+	if d.out.setShard(shard, of); d.out.Shard == 0 {
+		d.out.Unavailable = append(d.out.Unavailable, model.E2ELacksShards)
 	}
-	if in.Shard != nil && in.Of != nil && *in.Shard >= 0 && *in.Shard < *in.Of {
-		out.setShard(&pwShard{Current: *in.Shard + 1, Total: *in.Of})
-	}
-	if out.Shard == 0 {
-		out.Unavailable = append(out.Unavailable, model.E2ELacksShards)
-	}
-	project := line(in.Browser.Name)
-	if project != "" {
-		out.Browsers = map[string]string{project: project}
-	}
-	seen := map[string]bool{}
-	for _, s := range in.Specs {
-		spec := slashed(s.Path)
-		if spec == "" {
-			out.note(model.SkipFailed, 1)
-			continue
-		}
-		f := cypressFile{Start: s.Start, End: s.End, Error: s.Error, Video: inFolder(dir, s.Video)}
-		for _, shot := range s.Screenshots {
-			shot.Path = inFolder(dir, shot.Path)
-			f.Screenshots = append(f.Screenshots, shot)
-		}
-		for _, t := range s.Tests {
-			c := cypressTest{Title: t.Title, State: t.State, Duration: t.MS, Error: t.Message}
-			if len(c.Title) == 0 {
-				c.Title = []string{t.Name}
-			}
-			if c.State == "" {
-				c.State = vtcStates[t.Result]
-			}
-			for _, a := range t.Attempts {
-				c.Attempts = append(c.Attempts, struct {
-					State string `json:"state"`
-				}{a})
-			}
-			f.Tests = append(f.Tests, c)
-		}
-		out.cypressSpec(f, spec, project, seen)
-	}
-	out.span(len(in.Specs))
-	return out, nil
+	d.finish()
+	d.out.span(specs)
+	return d.out, nil
 }
 
-func (r *Report) span(specs int) {
-	if specs == 0 || len(r.SpecTimes) != specs {
+func (d *cypressDecoder) spec() {
+	first := len(d.out.Tests)
+	var s cypressSpec
+	d.Object(func(name []byte) { d.field(name, &s) })
+	if s.path == "" {
+		clear(d.out.Tests[first:])
+		d.out.Tests, d.stems = d.out.Tests[:first], nil
+		d.out.note(model.SkipFailed, 1)
 		return
+	}
+	d.add(first, s)
+}
+
+func (r *Report) span(specs int) bool {
+	if specs == 0 || len(r.SpecTimes) != specs {
+		return false
 	}
 	var from, to time.Time
 	for _, t := range r.SpecTimes {
@@ -123,9 +86,12 @@ func (r *Report) span(specs int) {
 		if from.IsZero() || t.StartedAt.Before(from) {
 			from = *t.StartedAt
 		}
-		to = slices.MaxFunc([]time.Time{to, end}, time.Time.Compare)
+		if end.After(to) {
+			to = end
+		}
 	}
 	r.StartedAt, r.DurationMS = &from, ptr(to.Sub(from).Milliseconds())
+	return true
 }
 
 func inFolder(dir, p string) string {

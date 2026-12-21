@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
@@ -17,7 +16,12 @@ const (
 	uploadGrace = time.Minute
 )
 
-var errArtifactPanic = errors.New("github: reading an artifact failed")
+var (
+	errArtifactPanic = errors.New("github: reading an artifact failed")
+	errTooManyReads  = errors.New("github: too many artifacts")
+
+	e2eSlots = make(chan struct{}, e2eReaders)
+)
 
 var _ model.E2ESource = (*DiagSource)(nil)
 
@@ -32,7 +36,7 @@ func inAttempt(run model.Run, at *time.Time) bool {
 }
 
 // E2EReport reads the browser test reports of one run attempt from the artifacts whose names match globs and merges them.
-// What an artifact held is cached by its id, and everything left out is a coverage note.
+// What an artifact held is cached by its id, and everything left out is a coverage note. The whole server reads a few artifacts at a time.
 func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []string) (model.E2ERecord, error) {
 	rec := model.E2ERecord{
 		Ref: run.RunRef, RunNumber: run.Number, Workflow: run.Workflow, Branch: run.Branch, SHA: run.SHA, At: run.CreatedAt,
@@ -55,66 +59,79 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 	if left > 0 {
 		skip(model.SkipTooManyArtifacts, "", left)
 	}
-	type job struct {
-		a   wireRunArtifact
-		got artifactRead
-		err error
-	}
-	var jobs []*job
-	reads := 0
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, e2eReaders)
+	var wanted []wireRunArtifact
 	for _, a := range list {
-		if !MatchArtifact(globs, a.Name) {
-			continue
-		}
 		switch {
+		case !MatchArtifact(globs, a.Name):
 		case !inAttempt(run, a.CreatedAt):
 			skip(model.SkipOtherAttempt, a.Name, 1)
-			continue
 		case a.Expired:
 			skip(model.SkipExpired, a.Name, 1)
-			continue
 		case a.Size > MaxE2EArtifact:
 			skip(model.SkipTooLarge, a.Name, 1)
-			continue
+		default:
+			wanted = append(wanted, a)
 		}
-		j := &job{a: a}
-		var cached bool
-		if j.got, cached = d.savedTests(ctx, run.Repo, a.ID); !cached {
-			if reads++; reads > maxE2EReads {
-				skip(model.SkipTooManyArtifacts, a.Name, 1)
-				continue
-			}
-			wg.Go(func() {
-				slots <- struct{}{}
-				defer func() { <-slots }()
-				defer func() {
-					if recover() != nil {
-						j.err = errArtifactPanic
-					}
-				}()
-				j.got, j.err = d.artifactTests(ctx, run.Repo, base, a)
-			})
-		}
-		jobs = append(jobs, j)
 	}
-	wg.Wait()
+	held, after := e2ereport.NewRun(), len(wanted)
+	for j := range d.readInOrder(ctx, run.Repo, base, wanted) {
+		after--
+		<-j.done
+		switch {
+		case errors.Is(j.err, errTooManyReads):
+			skip(model.SkipTooManyArtifacts, j.a.Name, 1)
+		case j.err != nil:
+			skip(skipReason(j.err), j.a.Name, 1)
+		case j.got.E2E != nil:
+			j.got.E2E.CreatedAt, j.got.E2E.ExpiresAt = j.a.CreatedAt, j.a.ExpiresAt
+			held.Add(j.got.E2E, after > 0)
+		}
+		j.turn.free()
+	}
 	if ctx.Err() != nil {
 		return model.E2ERecord{}, ctx.Err()
 	}
-	var held []*e2ereport.Artifact
-	for _, j := range jobs {
-		if j.err != nil {
-			skip(skipReason(j.err), j.a.Name, 1)
-			continue
-		}
-		if j.got.held != nil {
-			j.got.held.CreatedAt, j.got.held.ExpiresAt = j.a.CreatedAt, j.a.ExpiresAt
-			held = append(held, j.got.held)
-		}
-	}
-	runs, notes := e2ereport.Build(run.Repo+"#"+strconv.FormatInt(run.ID, 10)+"#"+strconv.Itoa(run.Attempt), held)
+	runs, notes := e2ereport.Build(run.Repo+"#"+strconv.FormatInt(run.ID, 10)+"#"+strconv.Itoa(run.Attempt), held.Artifacts)
 	rec.Runs, rec.Coverage = runs, append(rec.Coverage, notes...)
 	return rec, nil
+}
+
+type e2eRead struct {
+	a    wireRunArtifact
+	got  artifactRead
+	err  error
+	turn turn
+	done chan struct{}
+}
+
+func (d *DiagSource) readInOrder(ctx context.Context, repo, base string, wanted []wireRunArtifact) <-chan *e2eRead {
+	out := make(chan *e2eRead, e2eReaders)
+	go func() {
+		defer close(out)
+		reads := 0
+		for _, a := range wanted {
+			j := &e2eRead{a: a, turn: turn{slots: e2eSlots}, done: make(chan struct{})}
+			if j.turn.take(ctx) != nil {
+				return
+			}
+			out <- j
+			var cached bool
+			if j.got, cached = d.savedTests(ctx, repo, a.ID, &j.turn); !cached {
+				reads++
+			}
+			switch {
+			case cached:
+				close(j.done)
+			case reads > maxE2EReads:
+				j.err = errTooManyReads
+				close(j.done)
+			default:
+				go func() {
+					defer close(j.done)
+					j.got, j.err = d.artifactTests(ctx, repo, base, a, &j.turn)
+				}()
+			}
+		}
+	}()
+	return out
 }
