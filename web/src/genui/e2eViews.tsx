@@ -96,7 +96,7 @@ const ToolTests = ({ data, tool }: OneTool) => {
 
 export const E2ERunView = ({ data }: { data: E2ERunResult }) =>
   data.runs.length === 0 ? (
-    <Empty title="No browser test report in this run" />
+    <Empty title="No browser tests in this run" />
   ) : (
     <div className="genui-stack genui-e2e">
       {data.runs.map((tool) => (

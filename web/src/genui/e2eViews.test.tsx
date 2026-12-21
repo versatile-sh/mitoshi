@@ -182,7 +182,7 @@ describe('E2ERunView', () => {
 
   it('says so when the run has no browser tests', () => {
     const none: E2ERunResult = { repo: 'o/r', run_id: 1, run_attempt: 1, runs: [] }
-    expect(html(<E2ERunView data={none} />)).toContain('No browser test report in this run')
+    expect(html(<E2ERunView data={none} />)).toContain('No browser tests in this run')
   })
 })
 

@@ -157,7 +157,9 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
     ...(tab === 'compare' ? [{ value: 'compare' as const, label: runTabLabel.compare }] : []),
     ...(sets.length > 0 ? [{ value: 'shards' as const, label: runTabLabel.shards, count: unbalanced }] : []),
     ...(view.run.workflow_path ? [{ value: 'workflow' as const, label: runTabLabel.workflow }] : []),
-    ...(view.run.provider === 'github' ? [{ value: 'artifacts' as const, label: runTabLabel.artifacts }] : []),
+    ...(view.run.provider === 'github'
+      ? [{ value: 'artifacts' as const, label: runTabLabel.artifacts }]
+      : []),
   ]
 
   const logJob = failureLogJob(
@@ -287,7 +289,7 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
               </Cell>
             }
           >
-            <RunTests run={key} route={route} jobs={all} />
+            <RunTests run={key} state={view.run} route={route} jobs={all} />
           </Suspense>
         )
       case 'shards':

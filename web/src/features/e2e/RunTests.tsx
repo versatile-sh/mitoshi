@@ -11,6 +11,7 @@ import {
   type TestView,
 } from '../../app/route'
 import { plural } from '../../lib/format'
+import type { RunSummary } from '../../model/types'
 import {
   Button,
   Cell,
@@ -353,10 +354,12 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
 /** The Tests tab of a run: what broke and if it is new, then the specs, the tests and the work of each machine, with one test opened in place; unit tests reported by the jobs are a source beside the browser tests. */
 export const RunTests = ({
   run,
+  state,
   route,
   jobs,
 }: {
   run: RunKey
+  state: Pick<RunSummary, 'status' | 'conclusion'>
   route: RunRoute
   jobs: readonly JobName[]
 }) => {
@@ -454,7 +457,7 @@ export const RunTests = ({
           onJob={(job) => go(runHref(route, { tab: 'tests', job, tests: { tool: UNIT } }))}
         />
       ) : (
-        <NoReport repo={run.repo} notes={data?.coverage ?? []} />
+        <NoReport run={{ ...state, repo: run.repo }} notes={data?.coverage ?? []} />
       )}
     </div>
   )
