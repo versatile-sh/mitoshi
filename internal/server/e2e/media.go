@@ -39,6 +39,8 @@ var (
 	ErrMediaDisabled = errors.New("e2e: media is turned off")
 	ErrMediaExpired  = errors.New("e2e: the artifact expired")
 	ErrMediaTooLarge = errors.New("e2e: the media is too large")
+
+	errPressure = errors.New("e2e: the media cache is under pressure")
 )
 
 // MediaFile is one media item extracted to a private file; ContentType is what its bytes say, never what the report claims. The caller closes File.
@@ -273,8 +275,7 @@ func cacheKey(repo string, artifact int64, names ...string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func (c *mediaCache) open(ctx context.Context, src model.E2ESource, repo string, m model.E2EMedia) (*os.File, error) {
-	key := cacheKey(repo, m.Loc.ArtifactID, m.Loc.Entry, m.Loc.Inner)
+func (c *mediaCache) fetch(ctx context.Context, key string, build func(context.Context) error) (*os.File, error) {
 	for range 2 {
 		if f := c.held(key); f != nil {
 			return f, nil
@@ -282,7 +283,7 @@ func (c *mediaCache) open(ctx context.Context, src model.E2ESource, repo string,
 		_, err := c.flight.Do(ctx, key, func() (struct{}, error) {
 			own, cancel := context.WithTimeout(context.WithoutCancel(ctx), extractTimeout)
 			defer cancel()
-			return struct{}{}, c.extract(own, src, repo, m, key)
+			return struct{}{}, build(own)
 		})
 		if err != nil {
 			return nil, err
@@ -291,38 +292,39 @@ func (c *mediaCache) open(ctx context.Context, src model.E2ESource, repo string,
 	if f := c.held(key); f != nil {
 		return f, nil
 	}
-	return nil, errors.New("e2e: the media cache is under pressure")
+	return nil, errPressure
 }
 
-func (c *mediaCache) extract(ctx context.Context, src model.E2ESource, repo string, m model.E2EMedia, key string) error {
+func (c *mediaCache) open(ctx context.Context, src model.E2ESource, repo string, m model.E2EMedia) (*os.File, error) {
+	loc, limit := m.Loc, mediaLimit(m.Kind)
+	container, key := cacheKey(repo, loc.ArtifactID, loc.Entry), cacheKey(repo, loc.ArtifactID, loc.Entry, loc.Inner)
+	return c.fetch(ctx, key, func(ctx context.Context) error {
+		if loc.Inner == "" {
+			return c.fromArtifact(ctx, src, repo, loc, key, limit)
+		}
+		f, err := c.fetch(ctx, container, func(ctx context.Context) error {
+			return c.fromArtifact(ctx, src, repo, loc, container, maxContainer)
+		})
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		info, err := f.Stat()
+		if err != nil {
+			return err
+		}
+		return c.working(ctx, func() error { return c.member(sized{f, info.Size()}, loc.Inner, key, limit) })
+	})
+}
+
+func (c *mediaCache) working(ctx context.Context, do func() error) error {
 	select {
 	case c.slots <- struct{}{}:
 		defer func() { <-c.slots }()
+		return do()
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	limit := mediaLimit(m.Kind)
-	if m.Loc.Inner == "" {
-		return c.fromArtifact(ctx, src, repo, m.Loc, key, limit)
-	}
-	outer := cacheKey(repo, m.Loc.ArtifactID, m.Loc.Entry)
-	f := c.held(outer)
-	if f == nil {
-		loc := m.Loc
-		loc.Inner = ""
-		if err := c.fromArtifact(ctx, src, repo, loc, outer, maxContainer); err != nil {
-			return err
-		}
-		if f = c.held(outer); f == nil {
-			return errors.New("e2e: the media cache is under pressure")
-		}
-	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil {
-		return err
-	}
-	return c.member(sized{f, info.Size()}, m.Loc.Inner, key, limit)
 }
 
 type sized struct {
@@ -333,12 +335,14 @@ type sized struct {
 func (s sized) Size() int64 { return s.size }
 
 func (c *mediaCache) fromArtifact(ctx context.Context, src model.E2ESource, repo string, loc model.E2EMediaLoc, key string, limit int64) error {
-	f, err := src.OpenArtifact(ctx, repo, loc.ArtifactID, loc.ArtifactSize)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	return c.member(f, loc.Entry, key, limit)
+	return c.working(ctx, func() error {
+		f, err := src.OpenArtifact(ctx, repo, loc.ArtifactID, loc.ArtifactSize)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = f.Close() }()
+		return c.member(f, loc.Entry, key, limit)
+	})
 }
 
 func (c *mediaCache) member(f zipfetch.File, name, key string, limit int64) error {
