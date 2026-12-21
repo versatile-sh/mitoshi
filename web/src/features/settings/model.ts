@@ -34,6 +34,7 @@ export type SettingsDoc = {
       samplesDays: number
       logsDays: number
       auditDays: number
+      e2eDays: number
       enforced: boolean
     } | null
     caches: { name: string; entries: number; ttlS: number }[]
@@ -120,6 +121,7 @@ export const readSettings = (raw: unknown): SettingsDoc | null => {
             samplesDays: num(retention['samples_days']),
             logsDays: num(retention['logs_days']),
             auditDays: num(retention['audit_days']),
+            e2eDays: num(retention['e2e_days']),
             enforced: retention['enforced'] === true,
           }
         : null,

@@ -67,7 +67,14 @@ describe('readSettings', () => {
       ...body,
       data: {
         ...body.data,
-        retention: { runs_days: 365, samples_days: 30, logs_days: 7, audit_days: -1, enforced: true },
+        retention: {
+          runs_days: 365,
+          samples_days: 30,
+          logs_days: 7,
+          audit_days: -1,
+          e2e_days: 90,
+          enforced: true,
+        },
       },
     })
     expect(doc?.data.retention).toEqual({
@@ -75,6 +82,7 @@ describe('readSettings', () => {
       samplesDays: 30,
       logsDays: 7,
       auditDays: -1,
+      e2eDays: 90,
       enforced: true,
     })
   })
