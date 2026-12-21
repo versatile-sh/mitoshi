@@ -5,10 +5,11 @@
  "unavailable": false,
  "lanes": [
   {
-   "id": "playwright-1-0",
+   "id": "playwright-1-blob-report-1-0",
    "framework": "playwright",
    "label": "Shard 1, worker slot 0",
    "shard": 1,
+   "machine": "blob-report-1",
    "parallel": 0,
    "busy_ms": 17137,
    "spans": [
@@ -85,10 +86,11 @@
    ]
   },
   {
-   "id": "playwright-1-1",
+   "id": "playwright-1-blob-report-1-1",
    "framework": "playwright",
    "label": "Shard 1, worker slot 1",
    "shard": 1,
+   "machine": "blob-report-1",
    "parallel": 1,
    "busy_ms": 16002,
    "spans": [
@@ -155,10 +157,11 @@
    ]
   },
   {
-   "id": "playwright-2-0",
+   "id": "playwright-2-blob-report-2-0",
    "framework": "playwright",
    "label": "Shard 2, worker slot 0",
    "shard": 2,
+   "machine": "blob-report-2",
    "parallel": 0,
    "busy_ms": 32411,
    "spans": [
@@ -235,10 +238,11 @@
    ]
   },
   {
-   "id": "playwright-2-1",
+   "id": "playwright-2-blob-report-2-1",
    "framework": "playwright",
    "label": "Shard 2, worker slot 1",
    "shard": 2,
+   "machine": "blob-report-2",
    "parallel": 1,
    "busy_ms": 31326,
    "spans": [

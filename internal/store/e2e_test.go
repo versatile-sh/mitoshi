@@ -21,7 +21,7 @@ func e2eRecord(repo string, id int64, sha string, outcome model.E2EOutcome) mode
 		return model.E2ETestRecord{
 			Test: model.E2ETest{ID: id, Spec: "a.spec.ts", Project: "chromium", TitlePath: []string{title}, Outcome: o, DurationMS: 10, Retries: &zero, MediaCount: 1},
 			Attempts: []model.E2EAttempt{{
-				Status: model.E2EAttemptFailed, Errors: []model.E2EError{{Message: "private text"}},
+				Status: model.E2EAttemptFailed, Machine: "blob-1", Errors: []model.E2EError{{Message: "private text"}},
 				Steps: []model.E2EStep{}, Media: []model.E2EMedia{media},
 			}},
 		}
@@ -29,7 +29,8 @@ func e2eRecord(repo string, id int64, sha string, outcome model.E2EOutcome) mode
 	tests := []model.E2ETestRecord{test("t1", "adds", outcome), test("t2", "removes", model.E2EPassed)}
 	run := model.E2ERun{
 		Framework: model.E2EPlaywright, Source: model.E2ESourcePlaywrightBlob, Unavailable: []string{}, Totals: model.E2ETotals{Tests: 2, Passed: 1, Failed: 1, Flaky: &zero},
-		Projects: []model.E2EProject{{Name: "chromium"}}, Specs: []model.E2ESpec{{Path: "a.spec.ts", Project: "chromium"}},
+		Projects: []model.E2EProject{{Name: "chromium"}},
+		Specs:    []model.E2ESpec{{Path: "a.spec.ts", Project: "chromium", Runs: []model.E2ESpecRun{{Machine: "blob-1", Shard: 1, StartedAt: at, DurationMS: 5, Failed: true}}}},
 		Tests: []model.E2ETest{tests[0].Test, tests[1].Test}, FailureGroups: []model.E2EFailureGroup{},
 	}
 	spec := model.E2EMedia{ID: "video", Kind: model.E2EMediaVideo, Name: "video", Available: true, Loc: model.E2EMediaLoc{ArtifactID: 9, Entry: "video.webm"}}
@@ -75,8 +76,8 @@ func TestE2EStoreRoundTrip(t *testing.T) {
 		}
 		all, err := es.E2EAttempts(ctx, one.Ref)
 		must(t, err)
-		if len(all) != 2 {
-			t.Errorf("%d tests with attempts", len(all))
+		if len(all) != 2 || all[0].Attempts[0].Machine != "blob-1" {
+			t.Errorf("tests with attempts = %+v", all)
 		}
 		for id, entry := range map[string]string{"media-t1": "resources/t1.png", "video": ""} {
 			m, ok, err := es.E2EMedia(ctx, one.Ref, id)

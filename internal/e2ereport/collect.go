@@ -3,6 +3,7 @@ package e2ereport
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"errors"
 	"io"
 	"path"
@@ -90,7 +91,7 @@ func (c *collector) read(f zipfetch.File) error {
 		return err
 	}
 	if !zipfetch.IsZip(head[:n]) {
-		c.file(io.NewSectionReader(f, 0, f.Size()), strings.ToLower(path.Ext(c.out.Name)), "")
+		c.file(io.NewSectionReader(f, 0, f.Size()), "")
 		return nil
 	}
 	x, err := zipfetch.NewIndex(f)
@@ -123,7 +124,7 @@ func (c *collector) read(f zipfetch.File) error {
 				c.out.note(model.SkipFailed, 1)
 				continue
 			}
-			c.file(rc, ext, path.Dir(e.Name))
+			c.file(rc, e.Name)
 			_ = rc.Close()
 		}
 		if !c.room.take(sizeFile+len(e.Name), forErrors) {
@@ -209,10 +210,11 @@ func (c *collector) blob(x *zipfetch.Index, outer string) {
 			m.Loc.Entry, m.Loc.Inner = outer, e.Name
 		}
 	})
-	c.add(r)
+	c.add(r, outer)
 }
 
-func (c *collector) add(r *Report) {
+func (c *collector) add(r *Report, entry string) {
+	r.Part = partOf(r, entry)
 	for _, n := range r.Notes {
 		c.out.note(n.Reason, n.Count)
 	}
@@ -224,7 +226,8 @@ func (c *collector) add(r *Report) {
 
 var playwrightHead = regexp.MustCompile(`^\s*\{\s*"config"\s*:\s*\{`)
 
-func (c *collector) file(r io.Reader, ext, dir string) {
+func (c *collector) file(r io.Reader, entry string) {
+	ext, dir := strings.ToLower(path.Ext(cmp.Or(entry, c.out.Name))), path.Dir(entry)
 	br := bufio.NewReaderSize(counted{r, &c.left}, sniffBytes)
 	head, err := br.Peek(sniffBytes)
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -258,7 +261,7 @@ func (c *collector) file(r io.Reader, ext, dir string) {
 		}
 		return
 	}
-	c.add(got)
+	c.add(got, entry)
 }
 
 func eachMedia(r *Report, visit func(*model.E2EMedia)) {

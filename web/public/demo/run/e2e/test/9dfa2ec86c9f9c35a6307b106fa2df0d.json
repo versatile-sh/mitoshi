@@ -33,6 +33,7 @@
    "worker": 1,
    "parallel": 1,
    "shard": 1,
+   "machine": "blob-report-1",
    "errors": [
     {
      "message": "TimeoutError: locator.click: Timeout 5000ms exceeded.\nCall log:\n  - waiting for getByRole('button', { name: 'Apply' })",
@@ -99,6 +100,7 @@
    "worker": 0,
    "parallel": 0,
    "shard": 1,
+   "machine": "blob-report-1",
    "errors": [],
    "steps": [
     {

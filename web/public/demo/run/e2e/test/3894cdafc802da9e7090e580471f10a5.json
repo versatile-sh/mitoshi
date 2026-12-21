@@ -33,6 +33,7 @@
    "worker": 3,
    "parallel": 1,
    "shard": 2,
+   "machine": "blob-report-2",
    "errors": [
     {
      "message": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  1284 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: home.png",
@@ -126,6 +127,7 @@
    "worker": 4,
    "parallel": 0,
    "shard": 2,
+   "machine": "blob-report-2",
    "errors": [
     {
      "message": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  1284 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: home.png",
@@ -208,6 +210,7 @@
    "worker": 5,
    "parallel": 1,
    "shard": 2,
+   "machine": "blob-report-2",
    "errors": [
     {
      "message": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  1284 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: home.png",

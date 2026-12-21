@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -122,7 +123,10 @@ func TestE2EReportMergesShardsOfOneAttempt(t *testing.T) {
 func TestTheWholeServerReadsAFewArtifactsAtATime(t *testing.T) {
 	const runs, shards = 5, 7
 	var reading, most atomic.Int32
-	report := zipOf(t, map[string]string{"r.json": fmt.Sprintf(e2eJSON, 1, 1)})
+	reports := map[string][]byte{}
+	for i := range shards {
+		reports[strconv.Itoa(i)] = zipOf(t, map[string]string{"r.json": fmt.Sprintf(e2eJSON, 1, i)})
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/zip") {
 			n := reading.Add(1)
@@ -130,7 +134,8 @@ func TestTheWholeServerReadsAFewArtifactsAtATime(t *testing.T) {
 			for old := most.Load(); n > old && !most.CompareAndSwap(old, n); old = most.Load() {
 			}
 			time.Sleep(5 * time.Millisecond)
-			_, _ = w.Write(report)
+			id := strings.TrimSuffix(r.URL.Path, "/zip")
+			_, _ = w.Write(reports[id[len(id)-1:]])
 			return
 		}
 		run := strings.Split(strings.TrimPrefix(r.URL.Path, "/repos/o/r/actions/runs/"), "/")[0]
@@ -154,7 +159,7 @@ func TestTheWholeServerReadsAFewArtifactsAtATime(t *testing.T) {
 	}
 	wg.Wait()
 	for i, rec := range got {
-		if len(rec.Runs) != 1 || len(rec.Runs[0].Tests) != 1 || len(rec.Runs[0].Tests[0].Attempts) != 2*shards {
+		if len(rec.Runs) != 1 || len(rec.Runs[0].Tests) != shards {
 			t.Errorf("run %d = %+v, notes %+v", i+1, rec.Runs, rec.Coverage)
 		}
 	}

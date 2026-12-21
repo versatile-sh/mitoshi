@@ -35,6 +35,7 @@
    "worker": 0,
    "parallel": 0,
    "shard": 2,
+   "machine": "blob-report-2",
    "errors": [
     {
      "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
@@ -132,6 +133,7 @@
    "worker": 1,
    "parallel": 1,
    "shard": 2,
+   "machine": "blob-report-2",
    "errors": [
     {
      "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
@@ -229,6 +231,7 @@
    "worker": 2,
    "parallel": 0,
    "shard": 2,
+   "machine": "blob-report-2",
    "errors": [
     {
      "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",

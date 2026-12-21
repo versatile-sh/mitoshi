@@ -5,9 +5,10 @@
  "unavailable": false,
  "lanes": [
   {
-   "id": "cypress-0",
+   "id": "cypress-0-cypress-results-0",
    "framework": "cypress",
    "label": "Machine 1",
+   "machine": "cypress-results",
    "parallel": null,
    "busy_ms": 20850,
    "spans": [
