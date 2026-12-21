@@ -1,12 +1,12 @@
 package e2ereport
 
 import (
-	"crypto/sha256"
 	"io"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -14,19 +14,23 @@ import (
 // CypressSchema names the per-spec file the documented after:spec snippet writes.
 const CypressSchema = "mitoshi.cypress/1"
 
-type stem [16]byte
-
 type shotKey struct {
-	stem    stem
+	stem    digest
 	attempt int
 }
 
 type cypressSpec struct {
-	path, video string
-	start, end  *time.Time
-	failed      bool
-	shots       []string
-	media       []model.E2EMedia
+	path, video, fault string
+	start, end         *time.Time
+	tests              int
+	shots              []string
+}
+
+type ranSpec struct {
+	path       string
+	start, end *time.Time
+	failed     bool
+	media      []model.E2EMedia
 }
 
 const maxShots = 2000
@@ -35,9 +39,9 @@ type cypressDecoder struct {
 	decoder
 	dir     string
 	project string
-	specs   []cypressSpec
-	stems   []stem
-	seen    map[string]int
+	specs   []ranSpec
+	stems   []digest
+	seen    map[digest]int
 }
 
 func newCypress(r io.Reader, m *room, dir string) *cypressDecoder {
@@ -48,7 +52,7 @@ func newCypress(r io.Reader, m *room, dir string) *cypressDecoder {
 			model.E2ELacksWorkers, model.E2ELacksRunStatus,
 		},
 	}
-	return &cypressDecoder{decoder: newDecoder(r, false, out, m), dir: dir, seen: map[string]int{}}
+	return &cypressDecoder{decoder: newDecoder(r, false, out, m), dir: dir, seen: map[digest]int{}}
 }
 
 func unknownVersion(out *Report) *Report {
@@ -100,13 +104,16 @@ func (d *cypressDecoder) field(name []byte, s *cypressSpec) {
 	case "ended_at":
 		s.end = parseTime(d.Text(maxTime))
 	case "error":
-		s.failed = d.Text(maxTitle) != ""
+		s.fault = d.Text(maxMessage)
 	case "video":
 		s.video = inFolder(d.dir, d.Text(maxPath))
 	case "screenshots":
 		d.List(func() { d.shot(s) })
 	case "tests":
-		d.List(d.test)
+		d.List(func() {
+			s.tests++
+			d.test()
+		})
 	}
 }
 
@@ -233,45 +240,49 @@ func (d *cypressDecoder) keep(t cypressTest) {
 }
 
 func (d *cypressDecoder) add(first int, s cypressSpec) {
-	tests, stems := d.out.Tests[first:], d.stems
-	d.stems = nil
 	if !d.room.take(sizeSpec+textSize(s.path, s.video), forTests) {
 		d.out.note(model.SkipTruncated, 1)
 		d.out.cut(first)
+		d.stems = nil
 		return
 	}
 	s.path = slashed(s.path)
+	if s.fault != "" && s.tests == 0 {
+		d.keep(cypressTest{titles: []string{s.path}, state: "failed", states: []string{"failed"}, runs: 1, message: s.fault})
+	}
+	ran := ranSpec{path: s.path, start: s.start, end: s.end, failed: s.fault != "" && s.tests > 0}
+	tests, stems := d.out.Tests[first:], d.stems
+	d.stems = nil
 	for i := range tests {
 		t := &tests[i].Test
 		t.Spec = s.path
-		id := TestID("", "", s.path, t.TitlePath)
+		id := digestOf(append([]string{s.path}, t.TitlePath...)...)
 		if d.seen[id]++; d.seen[id] > 1 && len(t.TitlePath) > 0 {
 			t.TitlePath[len(t.TitlePath)-1] += " #" + strconv.Itoa(d.seen[id])
 		}
 	}
 	if s.video != "" {
-		s.media = append(s.media, newMedia("video", "video/mp4", s.video, false))
+		ran.media = append(ran.media, newMedia("video", "video/mp4", s.video, false))
 	}
-	d.share(tests, stems, &s)
-	s.shots = nil
-	d.specs = append(d.specs, s)
+	d.share(tests, stems, s.shots, &ran)
+	d.specs = append(d.specs, ran)
 }
 
-func (d *cypressDecoder) share(tests []model.E2ETestRecord, stems []stem, s *cypressSpec) {
-	if len(s.shots) == 0 {
+func (d *cypressDecoder) share(tests []model.E2ETestRecord, stems []digest, shots []string, spec *ranSpec) {
+	if len(shots) == 0 {
 		return
 	}
 	owner := map[shotKey]*model.E2EAttempt{}
 	for i := range tests {
 		for j := range tests[i].Attempts {
-			if key := (shotKey{stems[i], j + 1}); stems[i] != (stem{}) && owner[key] == nil {
+			if key := (shotKey{stems[i], j + 1}); stems[i] != (digest{}) && owner[key] == nil {
 				owner[key] = &tests[i].Attempts[j]
 			}
 		}
 	}
-	for _, p := range s.shots {
+	for _, p := range shots {
 		base := p[strings.LastIndexByte(p, '/')+1:]
-		list, name := &s.media, ""
+		list, name := &spec.media, ""
 		if a := owner[keyOf(base)]; a != nil {
 			list, name = &a.Media, base
 		}
@@ -283,17 +294,20 @@ func (d *cypressDecoder) share(tests []model.E2ETestRecord, stems []stem, s *cyp
 	}
 }
 
-var (
-	unsafeName    = regexp.MustCompile("[^\\pL\\pN]+")
-	attemptSuffix = regexp.MustCompile(` \(attempt (\d{1,3})\)$`)
-)
+var attemptSuffix = regexp.MustCompile(` \(attempt (\d{1,3})\)$`)
 
-func stemOf(s string) (out stem) {
-	if s = unsafeName.ReplaceAllString(s, ""); s != "" {
-		sum := sha256.Sum256([]byte(s))
-		copy(out[:], sum[:])
+func lettersOnly(r rune) rune {
+	if unicode.IsLetter(r) || unicode.IsNumber(r) {
+		return r
 	}
-	return out
+	return -1
+}
+
+func stemOf(s string) digest {
+	if s = strings.Map(lettersOnly, s); s == "" {
+		return digest{}
+	}
+	return digestOf(s)
 }
 
 func keyOf(base string) shotKey {
