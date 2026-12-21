@@ -32,6 +32,7 @@
    "worker": 3,
    "parallel": 1,
    "shard": 2,
+   "machine": "blob-report-2",
    "errors": [],
    "steps": [
     {

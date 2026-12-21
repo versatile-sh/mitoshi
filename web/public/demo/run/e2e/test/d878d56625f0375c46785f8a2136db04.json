@@ -32,6 +32,7 @@
    "duration_ms": null,
    "worker": null,
    "parallel": null,
+   "machine": "cypress-results",
    "errors": [],
    "steps": [],
    "media": [
@@ -54,6 +55,7 @@
    "duration_ms": null,
    "worker": null,
    "parallel": null,
+   "machine": "cypress-results",
    "errors": [],
    "steps": [],
    "media": [
@@ -76,6 +78,7 @@
    "duration_ms": null,
    "worker": null,
    "parallel": null,
+   "machine": "cypress-results",
    "errors": [
     {
      "message": "AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'",

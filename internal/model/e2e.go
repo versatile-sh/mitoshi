@@ -119,21 +119,33 @@ type E2EProject struct {
 	Totals     E2ETotals `json:"totals"`
 }
 
-// E2EShards says which shards reported; Missing shards ran or were planned but left no report.
+// E2EShards says which shards reported; Missing shards ran or were planned but left no report. When a matrix runs every shard on several
+// machines, a number is in both lists if only some of them reported it.
 type E2EShards struct {
 	Total    int   `json:"total"`
 	Reported []int `json:"reported"`
 	Missing  []int `json:"missing"`
 }
 
-// E2ESpec is one spec file under one project; DurationMS sums its attempts and StartedAt is nil when the report has no times.
+// E2ESpec is one spec file under one project; DurationMS sums its tests and StartedAt is nil when the report has no times.
+// Runs is set for a tool that times specs and not attempts; DurationMS is then the longest of them.
 type E2ESpec struct {
-	Path       string     `json:"path"`
-	Project    string     `json:"project"`
-	Shards     []int      `json:"shards,omitempty"`
-	StartedAt  *time.Time `json:"started_at"`
-	DurationMS int64      `json:"duration_ms"`
-	Totals     E2ETotals  `json:"totals"`
+	Path       string       `json:"path"`
+	Project    string       `json:"project"`
+	Shards     []int        `json:"shards,omitempty"`
+	StartedAt  *time.Time   `json:"started_at"`
+	DurationMS int64        `json:"duration_ms"`
+	Totals     E2ETotals    `json:"totals"`
+	Runs       []E2ESpecRun `json:"runs,omitempty"`
+}
+
+// E2ESpecRun is one spec on one machine; Machine is named as in E2EAttempt.
+type E2ESpecRun struct {
+	Machine    string    `json:"machine,omitempty"`
+	Shard      int       `json:"shard,omitempty"`
+	StartedAt  time.Time `json:"started_at"`
+	DurationMS int64     `json:"duration_ms"`
+	Failed     bool      `json:"failed,omitempty"`
 }
 
 // E2ETest is one test of one project in one run attempt. Retries is nil when the report cannot tell, Duplicate marks a test that several
@@ -227,7 +239,7 @@ type E2EMediaLoc struct {
 }
 
 // E2EAttempt is one execution of a test; Retry counts from zero and is not the run attempt, Repeat is the index of a deliberate repetition.
-// Nil numbers are facts the report does not have; Fingerprint is the id of the failure group of a failed attempt.
+// Nil numbers are facts the report does not have; Machine is the untrusted name of the artifact, or of the part of it, that held the report.
 type E2EAttempt struct {
 	Retry      int        `json:"retry"`
 	Status     string     `json:"status"`
@@ -236,6 +248,7 @@ type E2EAttempt struct {
 	Worker     *int       `json:"worker"`
 	Parallel   *int       `json:"parallel"`
 	Shard      int        `json:"shard,omitempty"`
+	Machine    string     `json:"machine,omitempty"`
 	Repeat     int        `json:"repeat,omitempty"`
 	JobID      int64      `json:"job_id,omitempty"`
 	Errors     []E2EError `json:"errors"`
@@ -311,12 +324,13 @@ type E2ESpan struct {
 	DurationMS int64  `json:"duration_ms"`
 }
 
-// E2ELane is one worker of one shard; JobID is set only when the artifact itself names the job.
+// E2ELane is one worker of one machine, which is named as in E2EAttempt; JobID is set only when the artifact itself names the job.
 type E2ELane struct {
 	ID        string    `json:"id"`
 	Framework string    `json:"framework"`
 	Label     string    `json:"label"`
 	Shard     int       `json:"shard,omitempty"`
+	Machine   string    `json:"machine,omitempty"`
 	Parallel  *int      `json:"parallel"`
 	JobID     int64     `json:"job_id,omitempty"`
 	BusyMS    int64     `json:"busy_ms"`

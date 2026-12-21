@@ -25,7 +25,7 @@ const (
 var ErrNotAReport = errors.New("e2ereport: unknown format")
 
 // Report is one decoded file: the results of one tool from one machine or shard. Shard and Shards are zero when the report names none.
-// The Loc.Entry of its media is the path the report wrote until Resolve maps it to an archive entry.
+// Part is where the artifact held it, and Whole says that a Cypress report covers a whole machine and not one spec.
 type Report struct {
 	Framework    string
 	Version      string
@@ -43,6 +43,9 @@ type Report struct {
 	SpecMedia    map[string][]model.E2EMedia
 	SpecTimes    map[string]SpecTime
 	Notes        []model.CoverageNote
+
+	Part  string
+	Whole bool
 }
 
 // SpecTime is when a spec ran, for tools that time specs and not attempts.

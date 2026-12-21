@@ -34,6 +34,7 @@
    "duration_ms": null,
    "worker": null,
    "parallel": null,
+   "machine": "cypress-results",
    "errors": [],
    "steps": [],
    "media": [
@@ -56,6 +57,7 @@
    "duration_ms": null,
    "worker": null,
    "parallel": null,
+   "machine": "cypress-results",
    "errors": [],
    "steps": [],
    "media": []

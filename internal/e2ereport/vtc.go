@@ -60,6 +60,7 @@ func decodeVTC(r io.Reader, m *room, dir string) (*Report, error) {
 	}
 	d.finish()
 	d.out.span(specs)
+	d.out.Whole = true
 	return d.out, nil
 }
 

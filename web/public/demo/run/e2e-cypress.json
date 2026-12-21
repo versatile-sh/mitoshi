@@ -56,7 +56,14 @@
       "flaky": 0,
       "skipped": 0,
       "not_run": 0
-     }
+     },
+     "runs": [
+      {
+       "machine": "cypress-results",
+       "started_at": "2026-12-18T15:08:00.000Z",
+       "duration_ms": 2530
+      }
+     ]
     },
     {
      "path": "cypress/e2e/profile.cy.ts",
@@ -70,7 +77,15 @@
       "flaky": 1,
       "skipped": 1,
       "not_run": 0
-     }
+     },
+     "runs": [
+      {
+       "machine": "cypress-results",
+       "started_at": "2026-12-18T15:08:03.430Z",
+       "duration_ms": 18320,
+       "failed": true
+      }
+     ]
     }
    ],
    "tests": [

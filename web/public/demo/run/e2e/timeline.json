@@ -5,7 +5,7 @@
  "unavailable": false,
  "lanes": [
   {
-   "id": "playwright-1-0",
+   "id": "playwright-1-blob-report-1-0",
    "framework": "playwright",
    "label": "Shard 1, worker slot 0",
    "shard": 1,
@@ -86,7 +86,7 @@
    ]
   },
   {
-   "id": "playwright-1-1",
+   "id": "playwright-1-blob-report-1-1",
    "framework": "playwright",
    "label": "Shard 1, worker slot 1",
    "shard": 1,
@@ -157,7 +157,7 @@
    ]
   },
   {
-   "id": "playwright-2-0",
+   "id": "playwright-2-blob-report-2-0",
    "framework": "playwright",
    "label": "Shard 2, worker slot 0",
    "shard": 2,
@@ -238,7 +238,7 @@
    ]
   },
   {
-   "id": "playwright-2-1",
+   "id": "playwright-2-blob-report-2-1",
    "framework": "playwright",
    "label": "Shard 2, worker slot 1",
    "shard": 2,

@@ -140,7 +140,7 @@ func TestTimelineLanes(t *testing.T) {
 	details := []model.E2ETestDetail{{Framework: "playwright", Attempts: []model.E2EAttempt{attempt(2, 0, time.Second), attempt(1, 1, 0), attempt(1, 0, time.Second), {Status: "skipped"}}}}
 	report := model.E2ERunReport{Runs: []model.E2ERun{{Framework: "playwright", Shards: &model.E2EShards{Missing: []int{3}}}}}
 	got := Timeline(report, details)
-	if len(got.Lanes) != 3 || got.Lanes[0].ID != "playwright-1-0" || got.Lanes[0].Spans[0].OffsetMS != 1000 || got.DurationMS != 1500 || !slices.Equal(got.MissingShards, []int{3}) || got.Unit != "test" {
+	if len(got.Lanes) != 3 || got.Lanes[0].ID != "playwright-1--0" || got.Lanes[0].Spans[0].OffsetMS != 1000 || got.DurationMS != 1500 || !slices.Equal(got.MissingShards, []int{3}) || got.Unit != "test" {
 		t.Errorf("timeline = %+v", got)
 	}
 	spec := func(name string, offset time.Duration) model.E2ESpec {
@@ -156,7 +156,27 @@ func TestTimelineLanes(t *testing.T) {
 	if len(cy.Lanes) != 2 || cy.Lanes[1].Label != "Shard 2" || cy.Lanes[1].Shard != 2 {
 		t.Errorf("specs of named shards = %+v", cy.Lanes)
 	}
+	a.Runs = []model.E2ESpecRun{{Machine: "m-10", Shard: 2, StartedAt: at, DurationMS: 1000}, {Machine: "m-9", Shard: 2, StartedAt: at, DurationMS: 1000, Failed: true}}
+	cy = Timeline(model.E2ERunReport{Runs: []model.E2ERun{{Framework: "cypress", Specs: []model.E2ESpec{a, b}}}}, nil)
+	var labels []string
+	for _, l := range cy.Lanes {
+		labels = append(labels, l.Machine+": "+l.Label+" "+l.Spans[0].Status)
+	}
+	if !slices.Equal(labels, []string{": Shard 2 passed", "m-9: Shard 2, machine 2 failed", "m-10: Shard 2, machine 3 passed"}) {
+		t.Errorf("specs of several machines = %q", labels)
+	}
 	if none := Timeline(model.E2ERunReport{Runs: []model.E2ERun{{Framework: "playwright"}}}, nil); !none.Unavailable || none.StartedAt != nil {
 		t.Errorf("a report without times has no timeline: %+v", none)
+	}
+}
+
+func TestTimelineCutsLanesAndSaysSo(t *testing.T) {
+	t.Parallel()
+	d := model.E2ETestDetail{Framework: "playwright"}
+	for slot := range maxLanes + 3 {
+		d.Attempts = append(d.Attempts, model.E2EAttempt{Parallel: &slot, StartedAt: &at, DurationMS: ptr(int64(1)), Status: "passed"})
+	}
+	if got := Timeline(model.E2ERunReport{}, []model.E2ETestDetail{d}); len(got.Lanes) != maxLanes || got.Truncated != 3 {
+		t.Errorf("%d lanes, %d cut", len(got.Lanes), got.Truncated)
 	}
 }

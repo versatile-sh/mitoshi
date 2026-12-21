@@ -12,7 +12,10 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-const maxRunSteps = 100000
+const (
+	maxRunSteps = 100000
+	maxSpecRuns = 200
+)
 
 var richness = map[string]int{
 	model.E2ESourcePlaywrightBlob: 4, model.E2ESourcePlaywrightJSON: 3, model.E2ESourceCypress: 2, model.E2ESourceJUnit: 1,
@@ -20,7 +23,7 @@ var richness = map[string]int{
 
 func (r *Report) rank() int {
 	n := 2 * richness[r.Source]
-	if r.Source == model.E2ESourceCypress && r.Shard > 0 {
+	if r.Whole {
 		n++
 	}
 	return n
@@ -29,22 +32,31 @@ func (r *Report) rank() int {
 func sortedKeys[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
 
 type source struct {
-	report *Report
-	from   *Artifact
+	report  *Report
+	from    *Artifact
+	machine string
 }
 
 // Build merges the reports of one run attempt into one record per tool. A test found in several formats counts once, from the richest;
 // one that several machines ran is marked as a duplicate and takes its worst result, which is not flakiness.
 func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.CoverageNote) {
 	var notes []model.CoverageNote
-	byTool := map[string][]source{}
+	byTool, named := map[string][]source{}, map[string]int{}
+	for _, a := range artifacts {
+		named[a.Name]++
+	}
 	for _, a := range artifacts {
 		for _, n := range a.Notes {
 			n.Artifact, n.Framework = a.Name, a.tool()
 			notes = append(notes, n)
 		}
+		name := a.Name
+		if named[name] > 1 {
+			name += " #" + strconv.FormatInt(a.ID, 10)
+		}
+		names := machines(name, a.Reports)
 		for _, r := range a.Reports {
-			byTool[r.Framework] = append(byTool[r.Framework], source{r, a})
+			byTool[r.Framework] = append(byTool[r.Framework], source{r, a, names[r]})
 		}
 	}
 	files := indexFiles(artifacts)
@@ -77,9 +89,40 @@ func (a *Artifact) tool() string {
 	return name
 }
 
+type part struct {
+	report   *Report
+	from, to int
+	took     int64
+}
+
 type held struct {
 	model.E2ETestRecord
-	from *Report
+	parts []part
+}
+
+func same[T comparable](a, b *T) bool { return a == b || (a != nil && b != nil && *a == *b) }
+
+func sameAttempt(a, b model.E2EAttempt) bool {
+	return a.Status == b.Status && a.Retry == b.Retry && a.Repeat == b.Repeat && same(a.StartedAt, b.StartedAt) && same(a.DurationMS, b.DurationMS)
+}
+
+func (h *held) has(t model.E2ETestRecord, r *Report) bool {
+	return slices.ContainsFunc(h.parts, func(p part) bool {
+		return p.report != r && p.report.Shard == r.Shard && p.report.Shards == r.Shards && p.took == t.Test.DurationMS &&
+			slices.EqualFunc(h.Attempts[p.from:p.to], t.Attempts, sameAttempt)
+	})
+}
+
+func (h *held) longest() int64 {
+	most, sum := int64(0), int64(0)
+	for i, p := range h.parts {
+		if i > 0 && p.report != h.parts[i-1].report {
+			sum = 0
+		}
+		sum += p.took
+		most = max(most, sum)
+	}
+	return most
 }
 
 type merger struct {
@@ -89,7 +132,7 @@ type merger struct {
 	index  map[string]int
 	best   map[string]int
 	media  map[string][]model.E2EMedia
-	used   []*Report
+	used   []source
 	notes  []model.CoverageNote
 }
 
@@ -114,23 +157,24 @@ func (m *merger) covered(t model.E2ETest, r *Report) bool {
 func (m *merger) add(s source) {
 	r, used := s.report, len(s.report.Tests) == 0
 	for _, t := range r.Tests {
-		if m.covered(t.Test, r) {
+		i, seen := m.index[t.Test.ID]
+		if m.covered(t.Test, r) || (seen && m.tests[i].has(t, r)) {
 			continue
 		}
 		used = true
 		t.Attempts = slices.Clone(t.Attempts)
 		for i := range t.Attempts {
 			a := &t.Attempts[i]
+			a.Machine = s.machine
 			a.Media = m.resolve(a.Media, s.from, t.Test.ID+"\x00"+strconv.Itoa(a.Repeat)+"\x00"+strconv.Itoa(a.Retry))
 		}
-		i, seen := m.index[t.Test.ID]
 		if !seen {
 			m.index[t.Test.ID] = len(m.tests)
 			for _, project := range []string{"", t.Test.Project} {
 				key := looseKey(t.Test, project)
 				m.best[key] = max(m.best[key], r.rank())
 			}
-			m.tests = append(m.tests, held{t, r})
+			m.tests = append(m.tests, held{t, []part{{r, 0, len(t.Attempts), t.Test.DurationMS}}})
 			continue
 		}
 		m.join(i, t, r)
@@ -138,7 +182,7 @@ func (m *merger) add(s source) {
 	if !used {
 		return
 	}
-	m.used = append(m.used, r)
+	m.used = append(m.used, s)
 	for _, key := range sortedKeys(r.SpecMedia) {
 		m.media[key] = append(m.media[key], m.resolve(r.SpecMedia[key], s.from, "spec\x00"+key)...)
 	}
@@ -146,7 +190,7 @@ func (m *merger) add(s source) {
 
 func (m *merger) join(i int, t model.E2ETestRecord, r *Report) {
 	h := &m.tests[i]
-	if h.from != r && !h.Test.Duplicate {
+	if h.parts[0].report != r && !h.Test.Duplicate {
 		h.Test.Duplicate = true
 		m.note(model.SkipDuplicateTest, 0)
 	}
@@ -155,7 +199,6 @@ func (m *merger) join(i int, t model.E2ETestRecord, r *Report) {
 	if h.Test.Outcome == model.E2EFlaky {
 		h.Test.FlakyReasons = []string{model.E2EFlakyRetry}
 	}
-	h.Test.DurationMS += t.Test.DurationMS
 	h.Test.MediaCount += t.Test.MediaCount
 	if h.Test.Retries == nil || t.Test.Retries == nil {
 		h.Test.Retries = nil
@@ -168,11 +211,18 @@ func (m *merger) join(i int, t model.E2ETestRecord, r *Report) {
 		}
 	}
 	slices.Sort(h.Test.Shards)
+	p := part{r, len(h.Attempts), len(h.Attempts), t.Test.DurationMS}
 	if len(h.Attempts)+len(t.Attempts) <= maxAttempts*4 {
 		h.Attempts = append(h.Attempts, t.Attempts...)
+		p.to = len(h.Attempts)
 	} else {
 		m.note(model.SkipTruncated, 0)
 	}
+	if last := &h.parts[len(h.parts)-1]; last.report == r && len(h.parts) >= maxAttempts*4 {
+		last.took += p.took
+		return
+	}
+	h.parts = append(h.parts, p)
 }
 
 type fileRef struct {
@@ -274,6 +324,7 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 	records := make([]model.E2ETestRecord, len(m.tests))
 	for i, h := range m.tests {
 		records[i] = h.E2ETestRecord
+		records[i].Test.DurationMS = h.longest()
 	}
 	sortTests(records)
 	m.trimSteps(records)
@@ -291,10 +342,9 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 		}
 		return t
 	}
-	browsers, times := map[string]string{}, map[string]SpecTime{}
-	for _, r := range m.used {
-		maps.Copy(browsers, r.Browsers)
-		maps.Copy(times, r.SpecTimes)
+	browsers, runs := map[string]string{}, m.specRuns()
+	for _, s := range m.used {
+		maps.Copy(browsers, s.report.Browsers)
 	}
 	run.Totals = totals()
 	projects, specs := map[string]*model.E2EProject{}, map[string]*model.E2ESpec{}
@@ -332,8 +382,11 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 		run.Projects = append(run.Projects, *projects[name])
 	}
 	for _, s := range specs {
-		if t, ok := times[SpecKey(s.Project, s.Path)]; ok && s.StartedAt == nil {
-			s.StartedAt, s.DurationMS = t.StartedAt, t.DurationMS
+		if list := runs[SpecKey(s.Project, s.Path)]; len(list) > 0 && s.StartedAt == nil {
+			s.Runs, s.StartedAt, s.DurationMS = list, ptr(list[0].StartedAt), 0
+			for _, r := range list {
+				s.DurationMS = max(s.DurationMS, r.DurationMS)
+			}
 		}
 		slices.Sort(s.Shards)
 		run.Specs = append(run.Specs, *s)
@@ -343,6 +396,39 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 	})
 	run.FailureGroups = groups(records)
 	return model.E2ERunRecord{Run: run, Tests: records, SpecMedia: m.media}
+}
+
+func (m *merger) specRuns() map[string][]model.E2ESpecRun {
+	out := map[string][]model.E2ESpecRun{}
+	for _, s := range m.used {
+		r := s.report
+		if len(r.SpecTimes) == 0 {
+			continue
+		}
+		failed := map[string]bool{}
+		for _, t := range r.Tests {
+			if t.Test.Outcome == model.E2EFailed {
+				failed[SpecKey(t.Test.Project, t.Test.Spec)] = true
+			}
+		}
+		for _, key := range sortedKeys(r.SpecTimes) {
+			at := r.SpecTimes[key]
+			run := model.E2ESpecRun{Machine: s.machine, Shard: r.Shard, StartedAt: *at.StartedAt, DurationMS: at.DurationMS, Failed: failed[key]}
+			switch {
+			case slices.ContainsFunc(out[key], func(o model.E2ESpecRun) bool {
+				return o.StartedAt.Equal(run.StartedAt) && o.DurationMS == run.DurationMS
+			}):
+			case len(out[key]) == maxSpecRuns:
+				m.note(model.SkipTruncated, 0)
+			default:
+				out[key] = append(out[key], run)
+			}
+		}
+	}
+	for _, list := range out {
+		slices.SortStableFunc(list, func(a, b model.E2ESpecRun) int { return a.StartedAt.Compare(b.StartedAt) })
+	}
+	return out
 }
 
 func (m *merger) trimSteps(records []model.E2ETestRecord) {
@@ -363,16 +449,23 @@ func (m *merger) trimSteps(records []model.E2ETestRecord) {
 	}
 }
 
+func (r *Report) idle() bool {
+	return len(r.Tests) == 0 && len(r.SpecMedia) == 0 && r.StartedAt == nil && r.Status == "" && r.GlobalErrors == 0
+}
+
 func (m *merger) facts(run *model.E2ERun) {
-	shards := model.E2EShards{Reported: []int{}, Missing: []int{}}
 	var from, to time.Time
 	timed, status := true, true
 	best := 0
-	for _, r := range m.used {
+	for _, s := range m.used {
+		r := s.report
 		if n := richness[r.Source]*1e6 + len(r.Tests); run.Source == "" || (len(r.Tests) > 0 && n > best) {
 			run.Source, best = r.Source, n
 		}
 		run.Version = cmp.Or(run.Version, r.Version)
+		if r.idle() {
+			continue
+		}
 		run.Errors += r.GlobalErrors
 		for _, u := range r.Unavailable {
 			if !slices.Contains(run.Unavailable, u) {
@@ -391,35 +484,76 @@ func (m *merger) facts(run *model.E2ERun) {
 				to = end
 			}
 		}
-		if r.Shard > 0 {
-			shards.Total = max(shards.Total, r.Shards)
-			if !slices.Contains(shards.Reported, r.Shard) {
-				shards.Reported = append(shards.Reported, r.Shard)
-			}
-		}
 	}
 	slices.Sort(run.Unavailable)
 	if timed && !from.IsZero() {
 		run.StartedAt, run.DurationMS = &from, ptr(to.Sub(from).Milliseconds())
 	}
-	if shards.Total > 0 {
-		slices.Sort(shards.Reported)
-		for n := 1; n <= shards.Total; n++ {
-			if !slices.Contains(shards.Reported, n) {
-				shards.Missing = append(shards.Missing, n)
-				m.note(model.SkipMissingShard, n)
+	run.Shards = m.shards()
+	run.Status = m.status(status && (run.Shards == nil || len(run.Shards.Missing) == 0))
+}
+
+type execution struct{ start, took int64 }
+
+type tally struct {
+	timed map[execution]bool
+	other int
+}
+
+func (m *merger) shards() *model.E2EShards {
+	totals := map[int]map[int]*tally{}
+	for _, s := range m.used {
+		r := s.report
+		if r.Shard == 0 {
+			continue
+		}
+		if totals[r.Shards] == nil {
+			totals[r.Shards] = map[int]*tally{}
+		}
+		t := totals[r.Shards][r.Shard]
+		if t == nil {
+			t = &tally{timed: map[execution]bool{}}
+			totals[r.Shards][r.Shard] = t
+		}
+		if r.StartedAt != nil && r.DurationMS != nil {
+			t.timed[execution{r.StartedAt.UnixMilli(), *r.DurationMS}] = true
+		} else {
+			t.other++
+		}
+	}
+	if len(totals) == 0 {
+		return nil
+	}
+	reported, missing := map[int]bool{}, map[int]int{}
+	for total, by := range totals {
+		expected := 1
+		for n, t := range by {
+			reported[n] = true
+			expected = max(expected, len(t.timed))
+		}
+		for n := 1; n <= total; n++ {
+			got := 0
+			if t := by[n]; t != nil {
+				got = len(t.timed) + t.other
+			}
+			if got < expected {
+				missing[n] += expected - got
 			}
 		}
-		run.Shards = &shards
 	}
-	run.Status = m.status(status && len(shards.Missing) == 0)
+	out := &model.E2EShards{Total: slices.Max(slices.Collect(maps.Keys(totals))), Reported: orEmpty(slices.Sorted(maps.Keys(reported))), Missing: orEmpty(slices.Sorted(maps.Keys(missing)))}
+	for _, n := range out.Missing {
+		m.note(model.SkipMissingShard, n)
+		m.notes[len(m.notes)-1].Count = missing[n]
+	}
+	return out
 }
 
 func (m *merger) status(complete bool) string {
 	order := []string{model.E2EAttemptFailed, model.E2EAttemptTimedOut, model.E2EAttemptInterrupted}
 	for _, want := range order {
-		for _, r := range m.used {
-			if r.Status == want {
+		for _, s := range m.used {
+			if s.report.Status == want {
 				return want
 			}
 		}

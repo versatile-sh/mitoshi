@@ -45,7 +45,7 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/run/artifacts` | Artifacts a run uploaded (metadata; downloads stay on GitHub) |
 | `GET /api/run/e2e` | The [end-to-end tests](27-end-to-end-tests.md) of a run: totals, shards, specs, tests and failure groups |
 | `GET /api/run/e2e/test`, `/api/run/e2e/media` | One test with its attempts, errors, steps and media; the bytes of one media item. Need `export` |
-| `GET /api/run/e2e/timeline` | One lane per shard and worker slot |
+| `GET /api/run/e2e/timeline` | One lane per machine and worker slot |
 | `GET /api/e2e` | Stored runs with end-to-end tests, pass and flaky rate, daily trend |
 | `GET /api/e2e/specs`, `/api/e2e/tests` | Spec files and tests, slowest, most failing or flakiest first |
 | `GET /api/e2e/history` | Past results of one test, newest first, and the same test under each browser project |

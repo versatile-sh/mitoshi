@@ -35,9 +35,9 @@ func TestVTCResultsCountOnceAndKeepWhatTheyTell(t *testing.T) {
 	t.Parallel()
 	a := &Artifact{ID: 7, Name: "cypress-shard-1", Size: 100}
 	c := newCollector(a)
-	c.file(strings.NewReader(vtcJUnit), ".xml", "1")
-	c.file(strings.NewReader(snippetFile), ".json", "1")
-	c.file(strings.NewReader(vtcShard), ".json", "1")
+	c.file(strings.NewReader(vtcJUnit), "1/junit.xml")
+	c.file(strings.NewReader(snippetFile), "1/cart.json")
+	c.file(strings.NewReader(vtcShard), "1/results.json")
 	a.Files = []Entry{
 		{Name: "1/results-files/videos/cart.cy.js.mp4", Size: 5}, {Name: "2/results-files/videos/cart.cy.js.mp4", Size: 6},
 		{Name: "1/results-files/screenshots/cart.cy.js/Cart -- pays (failed).png", Size: 4},
@@ -86,7 +86,7 @@ func TestVTCResultsOfAnotherRunnerOrVersion(t *testing.T) {
 		"empty shard":   {`{"schema": 1, "runner": "cypress", "shard": 2, "of": 3, "specs": []}`, 1, ""},
 	} {
 		a := &Artifact{Name: "cypress"}
-		newCollector(a).file(strings.NewReader(c.in), ".json", ".")
+		newCollector(a).file(strings.NewReader(c.in), "results.json")
 		got := ""
 		if len(a.Notes) > 0 {
 			got = a.Notes[0].Reason

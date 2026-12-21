@@ -209,6 +209,9 @@ func e2eAttemptRowOf(at model.E2EAttempt) e2eAttemptRow {
 	for _, m := range at.Media {
 		row.Media[m.Kind]++
 	}
+	if at.Machine != "" {
+		row.Untrusted["machine"] = clipText(at.Machine, clipLine)
+	}
 	if len(at.Errors) > 0 {
 		e := at.Errors[0]
 		row.Untrusted["error"], row.Untrusted["stack"], row.Untrusted["file"] = clipText(e.Message, clipMessage), clipText(e.Stack, clipMessage), clipText(e.File, clipLine)

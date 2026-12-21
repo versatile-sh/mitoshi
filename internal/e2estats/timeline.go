@@ -10,40 +10,73 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-const maxSpans = 5000
+const (
+	maxSpans = 5000
+	maxLanes = 1000
+)
 
 type placed struct {
 	span  model.E2ESpan
 	start time.Time
 }
 
-type laneKey struct {
-	framework       string
-	shard, parallel int
+func (p placed) end() time.Time {
+	return p.start.Add(time.Duration(p.span.DurationMS) * time.Millisecond)
 }
 
-// Timeline places every attempt on the worker slot of its shard. A tool that times whole specs gets one lane
-// per shard it names, else the fewest lanes on which its specs do not overlap.
+type laneKey struct {
+	framework string
+	shard     int
+	machine   string
+	slot      int
+	specs     bool
+}
+
+func (a laneKey) compare(b laneKey) int {
+	return cmp.Or(
+		cmp.Compare(a.framework, b.framework), cmp.Compare(a.shard, b.shard), natural(a.machine, b.machine),
+		cmp.Compare(a.machine, b.machine), cmp.Compare(a.slot, b.slot),
+	)
+}
+
+func natural(a, b string) int {
+	digits := func(s string) int { return len(s) - len(strings.TrimLeft(s, "0123456789")) }
+	for a != "" && b != "" {
+		m, n := digits(a), digits(b)
+		if m == 0 || n == 0 {
+			if a[0] != b[0] {
+				return cmp.Compare(a[0], b[0])
+			}
+			a, b = a[1:], b[1:]
+			continue
+		}
+		x, y := strings.TrimLeft(a[:m], "0"), strings.TrimLeft(b[:n], "0")
+		if c := cmp.Or(cmp.Compare(len(x), len(y)), cmp.Compare(x, y)); c != 0 {
+			return c
+		}
+		a, b = a[m:], b[n:]
+	}
+	return cmp.Compare(len(a), len(b))
+}
+
+// Timeline places every attempt on the worker slot of the machine that ran it. A tool that times whole specs gets, for each machine,
+// the fewest lanes on which its specs do not overlap.
 func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2ETimeline {
 	out := model.E2ETimeline{Unit: "test", Lanes: []model.E2ELane{}, MissingShards: []int{}}
-	lanes := map[laneKey][]placed{}
+	lanes, timed := map[laneKey][]placed{}, map[string]bool{}
 	for _, d := range details {
 		for _, a := range d.Attempts {
 			if a.StartedAt == nil || a.DurationMS == nil || a.Parallel == nil {
 				continue
 			}
-			k := laneKey{d.Framework, a.Shard, *a.Parallel}
+			k := laneKey{framework: d.Framework, shard: a.Shard, machine: a.Machine, slot: *a.Parallel}
+			timed[d.Framework] = true
 			lanes[k] = append(lanes[k], placed{start: *a.StartedAt, span: model.E2ESpan{
 				Test: d.Test.ID, Spec: d.Test.Spec, Project: d.Test.Project, Title: strings.Join(d.Test.TitlePath, " › "),
 				Retry: a.Retry, Status: a.Status, DurationMS: *a.DurationMS,
 			}})
 		}
 	}
-	timed := map[string]bool{}
-	for k := range lanes {
-		timed[k.framework] = true
-	}
-	specs := map[laneKey]bool{}
 	for _, r := range report.Runs {
 		if r.Shards != nil {
 			for _, n := range r.Shards.Missing {
@@ -55,10 +88,10 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 		if timed[r.Framework] {
 			continue
 		}
-		for shard, list := range specsByShard(r) {
-			for i, lane := range packSpecs(list) {
-				k := laneKey{r.Framework, shard, i}
-				lanes[k], specs[k] = lane, true
+		for k, list := range specsByMachine(r) {
+			for i, lane := range pack(list) {
+				k.slot = i
+				lanes[k] = lane
 			}
 		}
 	}
@@ -67,47 +100,42 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 		out.Unavailable = true
 		return out
 	}
-	if len(specs) == len(lanes) {
-		out.Unit = "spec"
-	}
-	var from, to time.Time
-	for _, list := range lanes {
+	keys := make([]laneKey, 0, len(lanes))
+	from, to := time.Time{}, time.Time{}
+	specs := true
+	for k, list := range lanes {
+		keys, specs = append(keys, k), specs && k.specs
 		for _, p := range list {
 			if from.IsZero() || p.start.Before(from) {
 				from = p.start
 			}
-			if end := p.start.Add(time.Duration(p.span.DurationMS) * time.Millisecond); end.After(to) {
+			if end := p.end(); end.After(to) {
 				to = end
 			}
 		}
 	}
-	out.StartedAt, out.DurationMS = &from, to.Sub(from).Milliseconds()
-	keys := make([]laneKey, 0, len(lanes))
-	for k := range lanes {
-		keys = append(keys, k)
+	if specs {
+		out.Unit = "spec"
 	}
-	slices.SortFunc(keys, func(a, b laneKey) int {
-		return cmp.Or(cmp.Compare(b.framework, a.framework), cmp.Compare(a.shard, b.shard), cmp.Compare(a.parallel, b.parallel))
-	})
-	spans := 0
-	for _, k := range keys {
-		lane := model.E2ELane{ID: fmt.Sprintf("%s-%d-%d", k.framework, k.shard, k.parallel), Framework: k.framework, Shard: k.shard, Spans: []model.E2ESpan{}}
-		switch {
-		case specs[k] && k.shard > 0 && k.parallel == 0:
-			lane.Label = fmt.Sprintf("Shard %d", k.shard)
-		case specs[k] && k.shard > 0:
-			lane.Label = fmt.Sprintf("Shard %d, machine %d", k.shard, k.parallel+1)
-		case specs[k]:
-			lane.Label = fmt.Sprintf("Machine %d", k.parallel+1)
-		case k.shard > 0:
-			lane.Label = fmt.Sprintf("Shard %d, worker slot %d", k.shard, k.parallel)
-		default:
-			lane.Label = fmt.Sprintf("Worker slot %d", k.parallel)
-		}
-		if !specs[k] {
-			lane.Parallel = ptr(k.parallel)
+	out.StartedAt, out.DurationMS = &from, to.Sub(from).Milliseconds()
+	slices.SortFunc(keys, laneKey.compare)
+	spans, nth := 0, 0
+	for i, k := range keys {
+		if nth++; i == 0 || k.framework != keys[i-1].framework || k.shard != keys[i-1].shard {
+			nth = 1
 		}
 		list := lanes[k]
+		if i >= maxLanes {
+			out.Truncated += len(list)
+			continue
+		}
+		lane := model.E2ELane{
+			ID: fmt.Sprintf("%s-%d-%s-%d", k.framework, k.shard, k.machine, k.slot), Framework: k.framework, Label: k.label(nth),
+			Shard: k.shard, Machine: k.machine, Spans: []model.E2ESpan{},
+		}
+		if !k.specs {
+			lane.Parallel = ptr(k.slot)
+		}
 		slices.SortStableFunc(list, func(a, b placed) int { return a.start.Compare(b.start) })
 		for _, p := range list {
 			lane.BusyMS += p.span.DurationMS
@@ -124,41 +152,51 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 	return out
 }
 
-func specsByShard(r model.E2ERun) map[int][]model.E2ESpec {
-	out := map[int][]model.E2ESpec{}
+func (k laneKey) label(nth int) string {
+	switch {
+	case k.specs && k.shard > 0 && nth == 1:
+		return fmt.Sprintf("Shard %d", k.shard)
+	case k.specs && k.shard > 0:
+		return fmt.Sprintf("Shard %d, machine %d", k.shard, nth)
+	case k.specs:
+		return fmt.Sprintf("Machine %d", nth)
+	case k.shard > 0:
+		return fmt.Sprintf("Shard %d, worker slot %d", k.shard, k.slot)
+	}
+	return fmt.Sprintf("Worker slot %d", k.slot)
+}
+
+func specsByMachine(r model.E2ERun) map[laneKey][]placed {
+	out := map[laneKey][]placed{}
 	for _, s := range r.Specs {
-		shard := 0
-		if len(s.Shards) == 1 {
-			shard = s.Shards[0]
+		runs := s.Runs
+		if len(runs) == 0 && s.StartedAt != nil {
+			runs = []model.E2ESpecRun{{StartedAt: *s.StartedAt, DurationMS: s.DurationMS, Failed: s.Totals.Failed > 0}}
+			if len(s.Shards) == 1 {
+				runs[0].Shard = s.Shards[0]
+			}
 		}
-		out[shard] = append(out[shard], s)
+		for _, run := range runs {
+			status := model.E2EAttemptPassed
+			if run.Failed {
+				status = model.E2EAttemptFailed
+			}
+			k := laneKey{framework: r.Framework, shard: run.Shard, machine: run.Machine, specs: true}
+			out[k] = append(out[k], placed{start: run.StartedAt, span: model.E2ESpan{Spec: s.Path, Project: s.Project, Title: s.Path, Status: status, DurationMS: run.DurationMS}})
+		}
 	}
 	return out
 }
 
-func packSpecs(specs []model.E2ESpec) [][]placed {
-	var list []placed
-	for _, s := range specs {
-		if s.StartedAt == nil {
-			continue
-		}
-		status := model.E2EAttemptPassed
-		if s.Totals.Failed > 0 {
-			status = model.E2EAttemptFailed
-		}
-		list = append(list, placed{start: *s.StartedAt, span: model.E2ESpan{Spec: s.Path, Project: s.Project, Title: s.Path, Status: status, DurationMS: s.DurationMS}})
-	}
+func pack(list []placed) [][]placed {
 	slices.SortStableFunc(list, func(a, b placed) int { return a.start.Compare(b.start) })
 	var lanes [][]placed
-	var free []time.Time
 	for _, p := range list {
-		end := p.start.Add(time.Duration(p.span.DurationMS) * time.Millisecond)
-		i := slices.IndexFunc(free, func(t time.Time) bool { return !t.After(p.start) })
+		i := slices.IndexFunc(lanes, func(lane []placed) bool { return !lane[len(lane)-1].end().After(p.start) })
 		if i < 0 {
-			lanes, free = append(lanes, nil), append(free, time.Time{})
-			i = len(lanes) - 1
+			lanes, i = append(lanes, nil), len(lanes)
 		}
-		lanes[i], free[i] = append(lanes[i], p), end
+		lanes[i] = append(lanes[i], p)
 	}
 	return lanes
 }
