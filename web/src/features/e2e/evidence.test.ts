@@ -77,8 +77,16 @@ describe('missedText', () => {
       attempt({ machine: 'mac', status: 'failed', retry: 1, errors: [error] }),
     ]
     const told = cypress({ attempts })
-    expect(missedText(told, attempts[0]!)).toEqual([])
+    expect(missedText(told, attempts[0]!)).toEqual(['Cypress gives no error for this attempt.'])
     expect(missedText(told, attempts[1]!)).toEqual(['Cypress gives the error of attempt 2 only.'])
+  })
+
+  it('says that a failure has no error when a retry passed and the tool kept none', () => {
+    const told = cypress({ attempts: [cypressAttempt(), cypressAttempt({ retry: 1, status: 'passed' })] })
+    expect(told.attempts.map((a) => missedText(told, a))).toEqual([
+      ['Cypress gives no error for this attempt.'],
+      [],
+    ])
   })
 
   it('says how to keep pictures of a failure, and that no step was recorded', () => {
