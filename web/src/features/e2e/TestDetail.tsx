@@ -1,22 +1,35 @@
-import { useEffect } from 'react'
-import type { RunKey } from '../../api/api'
+import { useEffect, type ReactNode } from 'react'
+import { useRunQuery, type RunKey } from '../../api/api'
 import { go } from '../../app/navigate'
 import { href } from '../../app/route'
 import { plural } from '../../lib/format'
-import { Badge, Button, Cell, Empty, ErrorState, isModalOpen, Kbd, LinkButton, RouteLink } from '../../ui'
+import {
+  Badge,
+  Button,
+  Cell,
+  CopyButton,
+  Empty,
+  ErrorState,
+  isModalOpen,
+  Kbd,
+  LinkButton,
+  RouteLink,
+} from '../../ui'
 import {
   attemptOutcome,
   failureStep,
   frameworkLabel,
+  headForAI,
   outcomeLabel,
   outcomeTone,
   suiteOf,
+  testForAI,
   titleOf,
 } from './derive'
-import { useE2ETest } from './e2eApi'
+import { useE2ETest, useE2eHistoryQuery } from './e2eApi'
 import { Evidence } from './Evidence'
 import { OutcomeIcon, TestMarks, Waiting } from './parts'
-import type { E2EAttempt, E2ERun, E2ETest } from './types'
+import type { E2EAttempt, E2ERun, E2ETest, E2ETestDetail } from './types'
 
 const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
@@ -45,15 +58,30 @@ export const openingAttempt = (attempts: readonly E2EAttempt[]): number => {
   return failed === -1 ? Math.max(0, attempts.length - 1) : failed
 }
 
-type HeadProps = {
-  run: RunKey
-  report: E2ERun
-  test: E2ETest
-  back: string
-  link: (id: string) => string
+type Shown = { run: RunKey; report: E2ERun; test: E2ETest }
+
+const CopyForAI = ({ run, report, test, detail }: Shown & { detail: E2ETestDetail | undefined }) => {
+  const facts = useRunQuery(run).currentData?.run ?? run
+  const past = useE2eHistoryQuery({ repo: run.repo, test: test.id }).currentData
+  return (
+    <CopyButton
+      className="e2e-copy"
+      text={() =>
+        [
+          headForAI(1, report, facts, location.href),
+          testForAI(test, { ...detail, first_failing: past?.first_failing ?? null }),
+        ].join('\n\n---\n\n')
+      }
+      subject="this test for AI"
+      label="Copy for AI"
+      disabled={!detail}
+    />
+  )
 }
 
-const Head = ({ run, report, test: t, back, link }: HeadProps) => {
+type HeadProps = Shown & { back: string; link: (id: string) => string; copy: ReactNode }
+
+const Head = ({ run, report, test: t, back, link, copy }: HeadProps) => {
   const step = failureStep(report.tests, report.failure_groups, t.id)
   const prev = step.prev ? link(step.prev) : null
   const next = step.next ? link(step.next) : null
@@ -68,6 +96,7 @@ const Head = ({ run, report, test: t, back, link }: HeadProps) => {
           <LinkButton href={href({ name: 'e2e', repo: run.repo, test: t.id })} icon="clock">
             Test history
           </LinkButton>
+          {copy}
         </div>
         {step.total > 0 ? (
           <div className="e2e-head-actions" role="group" aria-label="Failures of this run">
@@ -108,10 +137,7 @@ const Head = ({ run, report, test: t, back, link }: HeadProps) => {
   )
 }
 
-export type TestDetailProps = {
-  run: RunKey
-  report: E2ERun
-  test: E2ETest
+export type TestDetailProps = Shown & {
   canRead: boolean
   retry: number | undefined
   back: string
@@ -124,12 +150,16 @@ export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAt
   const { currentData, isError, reading, error, refetch } = useE2ETest({ ...run, test: test.id }, !canRead)
   const attempts = currentData?.attempts ?? []
   const at = retry !== undefined && retry < attempts.length ? retry : openingAttempt(attempts)
+  const copy =
+    canRead && (test.outcome === 'failed' || test.outcome === 'flaky') ? (
+      <CopyForAI run={run} report={report} test={test} detail={currentData} />
+    ) : null
   return (
     <div className="pane pane-tests fill-host" key={test.id}>
       <span className="visually-hidden" role="status">
         {frameworkLabel[report.framework]} test {titleOf(test)}, {outcomeLabel[test.outcome].toLowerCase()}
       </span>
-      <Head run={run} report={report} test={test} back={back} link={link} />
+      <Head run={run} report={report} test={test} back={back} link={link} copy={copy} />
       {!canRead ? (
         <Cell id="e2e-facts" title="Details are not open to you" size="fill">
           <Empty title="You can see the result, not the evidence">

@@ -89,6 +89,12 @@ describe('the head of an open test', () => {
     expect(out).toContain('href="#/e2e/o/r/test/f1"')
   })
 
+  it('offers a prompt for an AI agent only for a test that failed or is flaky', () => {
+    expect(draw(true)).toMatch(/aria-label="Copy this test for AI"/)
+    expect(draw(true, e2eTest({ outcome: 'flaky' }))).toContain('Copy for AI')
+    expect(draw(true, e2eTest({ outcome: 'skipped' }))).not.toContain('Copy for AI')
+  })
+
   it('counts its place among the failures and tells the keys that step through them', () => {
     const out = draw(true)
     expect(out).toContain('Failure 1 of 2')
@@ -177,5 +183,6 @@ describe('without the permission to read the evidence', () => {
     const out = draw(false)
     expect(out).toContain('need the export permission')
     expect(out).not.toContain('Loading attempts')
+    expect(out).not.toContain('Copy for AI')
   })
 })

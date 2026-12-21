@@ -82,6 +82,20 @@ test.describe('browser tests', () => {
     expect(await hashOf(page)).toContain('test=')
   })
 
+  test('copy a failed test as one prompt with its run, attempts and error', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await open(page, CARD)
+    await page.getByRole('button', { name: 'Copy this test for AI' }).click()
+    const text = await page.evaluate(() => navigator.clipboard.readText())
+    expect(text).toMatch(/^# 1 browser test to fix\n/)
+    expect(text).toContain(`- Repository: ${REPO}`)
+    expect(text).toMatch(/- Branch: \S+\n- Commit: [0-9a-f]{7,40}\n/)
+    expect(text).toContain('## Checkout › pays with a saved card')
+    expect(text).toMatch(/- First failing commit: [0-9a-f]{7,}/)
+    expect(text).toContain('- Failed step: Check the payment status › Expect "toHaveText"')
+    expect(text).toContain('> 27 |   await expect(status)')
+  })
+
   test('fold the steps that passed and open the way to the one that failed', async ({ page }) => {
     await page.route('**/demo/run/e2e/test/ea9c3f6d*.json', async (route) => {
       const response = await route.fetch()
