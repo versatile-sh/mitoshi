@@ -1,7 +1,6 @@
 .attempts {
   display: flex;
   gap: var(--space-2);
-  padding: var(--space-0);
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -25,6 +24,9 @@
 }
 .attempt:hover {
   border-color: var(--line-strong);
+}
+.attempt:focus-visible {
+  outline-offset: -2px;
 }
 .attempt[aria-selected='true'] {
   border-color: var(--accent-line);
