@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 
 export type AutoHeightProps = { className?: string; children: ReactNode }
 
-/** Animates the height of whatever it holds as that content grows or shrinks. */
+/** Follows the height of whatever it holds; it reads the layout height, because the box around it opens at a smaller scale. */
 export const AutoHeight = ({ className, children }: AutoHeightProps) => {
   const outer = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
@@ -11,7 +11,7 @@ export const AutoHeight = ({ className, children }: AutoHeightProps) => {
     const body = inner.current
     if (!shell || !body) return undefined
     const apply = () => {
-      const h = body.getBoundingClientRect().height
+      const h = body.offsetHeight
       if (h > 0) shell.style.blockSize = `${h}px`
     }
     apply()
