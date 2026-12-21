@@ -41,3 +41,11 @@
     justify-self: end;
   }
 }
+@container (max-width: 24rem) {
+  .codeblock {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .codeblock-copy {
+    justify-self: end;
+  }
+}
