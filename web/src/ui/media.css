@@ -117,7 +117,7 @@ button.media-open:hover {
   gap: var(--space-2);
   min-inline-size: 0;
 }
-.media-name .icon {
+.media-name > :not(.clip) {
   flex: none;
 }
 .media-stage {
