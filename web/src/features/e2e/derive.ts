@@ -83,6 +83,10 @@ export const titleOf = (t: { title_path: string[] }): string => t.title_path.at(
 
 export const suiteOf = (t: { title_path: string[] }): string => t.title_path.slice(0, -1).join(' › ')
 
+/** The line under the title of a test: suite, file and project, without the file when it is the title, as for a spec that never ran. */
+export const placeOf = (t: { title_path: string[]; spec: string; project: string }): string[] =>
+  [suiteOf(t), t.spec === titleOf(t) ? '' : t.spec, t.project].filter(Boolean)
+
 /** The one result that stands for many tests: a failure first, then a flaky one, then passed; skipped tests never hide the ones that passed. */
 export const verdict = (t: Totals): Outcome => {
   if (t.failed > 0) return 'failed'

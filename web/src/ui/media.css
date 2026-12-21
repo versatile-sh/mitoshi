@@ -44,6 +44,7 @@
   font-size: var(--text-label);
   font-weight: 600;
   overflow-wrap: anywhere;
+  text-wrap: balance;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;

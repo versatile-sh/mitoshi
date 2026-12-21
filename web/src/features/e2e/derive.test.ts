@@ -18,6 +18,7 @@ import {
   ms,
   notableText,
   notesFor,
+  placeOf,
   share,
   slowest,
   spanKey,
@@ -76,6 +77,12 @@ describe('the name of a test', () => {
     const t = { title_path: ['Checkout', 'Card', 'pays'] }
     expect(titleOf(t)).toBe('pays')
     expect(suiteOf(t)).toBe('Checkout › Card')
+    expect(placeOf({ ...t, spec: 'a.cy.js', project: 'electron' })).toEqual([
+      'Checkout › Card',
+      'a.cy.js',
+      'electron',
+    ])
+    expect(placeOf({ title_path: ['a.cy.js'], spec: 'a.cy.js', project: 'electron' })).toEqual(['electron'])
   })
 
   it('has words of its own when the report gave no title', () => {

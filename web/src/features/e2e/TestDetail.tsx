@@ -22,7 +22,7 @@ import {
   headForAI,
   outcomeLabel,
   outcomeTone,
-  suiteOf,
+  placeOf,
   testForAI,
   titleOf,
 } from './derive'
@@ -132,7 +132,7 @@ const Head = ({ run, report, test: t, back, link, copy }: HeadProps) => {
         <Badge tone={outcomeTone[t.outcome]}>{outcomeLabel[t.outcome]}</Badge>
         <TestMarks test={t} />
       </div>
-      <p className="e2e-sub muted">{[suiteOf(t), t.spec, t.project].filter(Boolean).join(' · ')}</p>
+      <p className="e2e-sub muted">{placeOf(t).join(' · ')}</p>
     </header>
   )
 }
