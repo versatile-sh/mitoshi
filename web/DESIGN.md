@@ -184,9 +184,9 @@ The run page and the Logs page follow the panel contract above: every `Cell` has
 
 | Panel | Size | What holds the height |
 | --- | --- | --- |
-| Summary: Jobs, Top insights | `s`, list body | 16rem exactly; the two panels of a row end together. Jobs scrolls under its sticky header; Top insights shows six rows (`LIST_ROWS`) and `seeAll` opens the Insights tab |
+| Summary: Jobs, Top insights | `s`, list body | 16rem while they are stacked; from 52rem of the run container the row takes the height that is left, with a floor of 16rem, so a short screen scrolls the page instead of squeezing the lists. The two panels of a row end together. Jobs scrolls under its sticky header; Top insights shows six rows (`LIST_ROWS`) and `seeAll` opens the Insights tab |
 | Jobs tab: the list | `l` | the kit body scrolls; the header stays |
-| Job graph: Timeline | `l` | `.tl-scroll` holds 11 job rows and a sticky axis (`--run-tl-rows`); the legend and the keys stay under it, and the three together fit the 32rem body, so the body never scrolls a second time |
+| Job graph: Timeline | `l` | `.tl-scroll` holds 11 job rows and a sticky axis (`--run-tl-rows`); the legend and the keys stay under it, and the three together fit the 32rem body, so the body never scrolls a second time. From 54rem of the run container the timeline and the job detail take the height that is left and the page does not scroll; below that each keeps the height of its content and the page scrolls |
 | Job graph: job detail | `l` | the kit body scrolls the facts, links and steps; from 54rem of the run container it sits beside the Timeline (a column of 18 to 24rem, sticky), below that it takes the full width under it |
 | Jobs tab: steps and footprint | `flow`, with a reason | the steps table scrolls in `.steps-box` (11 control heights) with a sticky header; the footprint chart is 200 px at any width. Both are capped inside the panel, which is the content of the tab |
 | Failures: why it failed | `l` | the kit body scrolls the failure cards; an excerpt is cut at 12rem |
@@ -202,6 +202,35 @@ The run page and the Logs page follow the panel contract above: every `Cell` has
 - **Run title.** The run title is cut at two lines; the kit tooltip carries the whole title when it is long.
 - **Run header.** The title block (status icon, title, the meta line and the Data marker below it) keeps at least 26rem (`.run-title`, `flex: 1 1 26rem`); when the actions do not fit beside it they wrap to a second row under the title instead of squeezing it. The Data jobs, history and samples marker is a row of its own under the meta line, never in the action row. The actions are Open on GitHub and Results for AI, always visible, and one More menu (`Popover` with `Menu`) that holds Cancel run while the run goes and Run workflow when the run names its file; a finished run keeps Rerun beside the menu. The menu closes before the confirmation dialog opens.
 - **A finding is a card.** Each finding of the Insights tab is its own card: `--raised` background, 1 px `--line`, `--radius-card`, `--space-4` padding, and `--space-3` between cards (`.insight-list`).
+
+## End-to-end tests
+
+The Tests tab of a run, the page `#/e2e` and the history of one test. The first screen answers three questions in this order: what broke, is it new, where do I look.
+
+| Panel | Size | What holds the height |
+| --- | --- | --- |
+| Run, Tests tab: Causes, Specs, Tests, Timeline | `fill`, list body | the kit body scrolls; the figures, the note and the filters stay above it |
+| One test, first row: Error, Screenshots and video, Screenshot comparison | `l` | each kit body scrolls, and the two panels of the row share one height |
+| One test, last row: Steps, Attempt details | `fill` | the row takes the height that is left; when the page scrolls it is as tall as its content, up to one screen |
+| `#/e2e` and a repository: the list of a tab | `fill`, list body | the kit body scrolls and `Show N more` asks for the next page of the server |
+| Test history: results, projects | `fill`, list body | the kit body scrolls |
+
+- **The Tests tab is always there.** A run without a report says how to add one, so the tab does not come and go while a run is read. A run with several sources (Playwright, Cypress, unit tests of the jobs) gets one `Segmented` above the figures; with one source there is no switch.
+- **Causes first.** The tab opens on Causes when a test failed and on Specs when none did. A cause is one row with the error, its age and its count; the tests it broke are the rows under it. New causes come before known ones, failures before flaky tests.
+- **A test opens in place, not in a dialog.** The list gives its place to the test and the address takes `test` and `retry`, so a link opens the same attempt and Back returns to the same filters. It opens on the last failed attempt, where the evidence is. `j` and `k` go to the next and the previous failure in the order of the Causes view; they are off while typing or in a dialog.
+- **The panels of a test are rows of two.** The evidence (Error, then Screenshots and video) is the first row and the account of the attempt (Steps, then Attempt details) is the last. With only an error or only media, Attempt details moves up beside it and Steps takes the last row, so no panel stands beside a hole. A pair stands side by side while the first panel keeps 28rem and the second 20rem (`--fill-min`), and is stacked below that.
+- **One name for a state.** Failed, Flaky, Not run, Skipped, Passed, in that order everywhere, each with its own icon. Beside a result come the marks: New, Known or No history for a failure, then Broken, On retry, Mixed (one commit both failed and passed the test), Ran twice and Expected failure. A retry that passes and a commit with mixed results are two signs and are never added up.
+- **A fact the report cannot tell is not a zero.** A figure reads `Not available` and a cell reads `n/a`; both say how to get the fact (the blob report of Playwright, the result writer for Cypress). The notes of a run (a lost shard, a limited report, an artifact that was not read) are one `Note`: two are spelled out and the rest are in its tooltip.
+- **Comparison of images.** `ImageCompare` has three views: side by side, a slider and the difference, and offers only the ones its images allow. The slider is an `input type="range"` over the pair, so the arrow keys move it. `MediaViewer` shows the other images and the video as buttons that open one dialog. The dialog is rendered at the end of the document, not in the panel, so the panel can neither clip nor measure it; the arrow keys step through the media from any control of the dialog except a playing video, which keeps them to seek.
+- **Media never move the page.** Each box keeps a 16 by 10 frame before, during and after the load, also when the file is gone; the reason then stands in the frame. Nothing plays by itself. A trace is a download with its `npx playwright show-trace` command.
+- **Text from a test is data.** Titles, errors and code frames are text nodes. `parseAnsi` turns colour codes into classes (`term-*`) from the theme and drops every other escape.
+- **Timeline.** One lane per worker or machine, named by the server; the name takes up to 22rem and is cut with an ellipsis, with the full text in the kit tooltip on hover and focus. A bar is an attempt, or a spec file when the tool times specs only. Hatching is idle time, a cross marks a failure, and the three slowest bars carry their rank and an outline, so neither needs colour. A shard without a report is a dashed lane that says so. With two tools in one run, each draws its own lanes on its own axis. Under 48rem the name sits above its lane.
+- **A hidden column is still told.** Under 48rem a row keeps the result icon and the name, and what its hidden columns held (the marks, the suite, the project, the branch) moves to a muted second line in words, because an icon alone has no tooltip on a phone. In a list of every repository that line also names the repository, up to the 58rem where its column comes back.
+- **A narrow page scrolls instead of its panel.** Under 48rem the list of a tab is as tall as its rows, up to one screen, and the page scrolls to it: the figures and filters above take most of a phone, and a list held to what is left would be a slit. Under 23rem the four figures stand two by two.
+- **Still reading is a wait, not an error.** While the server reads the artifacts for the first time the panel says so over its skeleton and asks again by itself; unit tests of the run stay one click away.
+- **No repository opens by itself.** `#/e2e` shows every followed repository, whatever tab the address asks for; the `Picker` in the header narrows it. `route.test.ts` holds the bare address to that.
+- **Empty states.** A longer time range is offered first, then the setup guide. A server without a store gets the command that adds one.
+- **Results of the assistant** reuse the rows of these pages. They sit in a `page` container of their own (`.genui-e2e`), so a narrow chat gets the phone layout of the rows, not a squeezed table.
 
 ## Flaky, queue, cost and webhook panels
 
