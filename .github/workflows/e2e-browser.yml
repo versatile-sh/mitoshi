@@ -1,8 +1,7 @@
 name: e2e-browser
 
 on:
-  push:
-    branches: [chore/390-browser-proof]
+  workflow_dispatch:
 
 permissions:
   contents: read

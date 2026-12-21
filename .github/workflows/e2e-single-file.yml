@@ -1,0 +1,48 @@
+name: e2e-single-file
+
+on:
+  push:
+    branches: [chore/390-browser-proof]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: e2e/browser
+
+jobs:
+  single-file:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PLAYWRIGHT_BLOB_OUTPUT_NAME: blob-report-single.zip
+      PLAYWRIGHT_JUNIT_OUTPUT_FILE: junit-single.xml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/shop.spec.ts --reporter=blob,junit
+        continue-on-error: true
+      - run: npx cypress run --spec cypress/e2e/checkout.cy.js
+        continue-on-error: true
+      - run: |
+          cp cypress/results/*.json cypress-single.json
+          ls -l blob-report junit-single.xml cypress-single.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: e2e/browser/blob-report/blob-report-single.zip
+          archive: false
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: e2e/browser/junit-single.xml
+          archive: false
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: e2e/browser/cypress-single.json
+          archive: false
+          retention-days: 14
