@@ -71,7 +71,6 @@
   align-content: center;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px dashed var(--line-strong);
 }
 .media-off {
   max-inline-size: 36ch;
@@ -176,6 +175,7 @@ button.media-open:hover {
 }
 
 .ic {
+  container: compare / inline-size;
   display: grid;
   gap: var(--space-3);
   inline-size: 100%;
@@ -199,6 +199,11 @@ button.media-open:hover {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-3);
+}
+@container compare (max-width: 32rem) {
+  .ic-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .ic-part {
   display: grid;

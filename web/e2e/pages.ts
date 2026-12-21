@@ -104,6 +104,30 @@ const patched = (path: string, over: Record<string, unknown>) => async (page: Pa
 
 const noRuns = { runs: [], run_count: 0, pass_rate: null, flaky_rate: null, p50_ms: null, trend: [] }
 
+const actualOnly = {
+  retry: 0,
+  status: 'failed',
+  started_at: '2026-12-18T15:08:19Z',
+  duration_ms: 2340,
+  worker: 0,
+  parallel: 0,
+  shard: 1,
+  errors: [{ message: "Error: a snapshot doesn't exist at home.png, writing actual." }],
+  media: [
+    {
+      id: '029ddf35a1ea4d130909ccab7cfd4c07',
+      kind: 'image',
+      name: 'home-actual.png',
+      group: 'home',
+      role: 'actual',
+      content_type: 'image/png',
+      size_bytes: 90544,
+      inline: true,
+      available: true,
+    },
+  ],
+}
+
 const runTests: PageCase[] = [
   ...['specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-${view}`,
@@ -142,6 +166,11 @@ const runTests: PageCase[] = [
     mock: patched('run/e2e', { can_read_detail: false }),
   },
   { id: 'run-test-gone', hash: `${RUN_TESTS}&test=${'f'.repeat(32)}` },
+  {
+    id: 'run-test-one-image',
+    hash: `${RUN_TESTS}&test=${testIds.visual}`,
+    mock: patched(`run/e2e/test/${testIds.visual}`, { attempts: [actualOnly] }),
+  },
 ]
 
 const e2ePages: PageCase[] = [

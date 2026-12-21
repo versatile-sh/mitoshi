@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { MediaBox } from './MediaBox'
+import { Note } from './Note'
 import { Segmented } from './Segmented'
 import './media.css'
 
@@ -17,38 +18,57 @@ type Mode = 'side' | 'slider' | 'diff'
 
 const START = 50
 
-const Part = ({ title, image }: { title: string; image: CompareImage | null }) => (
-  <figure className="ic-part">
-    {image && image.off === undefined ? (
-      <MediaBox key={image.src} kind="image" src={image.src} name={`${title}: ${image.name}`} />
-    ) : (
-      <span className="media-box is-off">
-        <span className="media-off">{image?.off ?? 'The report has no such image.'}</span>
-      </span>
-    )}
-    <figcaption>{title}</figcaption>
-  </figure>
-)
-
 const usable = (i: CompareImage | null): i is CompareImage => i !== null && i.off === undefined
 
-/** The expected and the actual screenshot of a visual check: side by side, one over the other behind a slider, or the difference alone. */
+const Part = ({ title, image }: { title: string; image: CompareImage | null }) =>
+  usable(image) ? (
+    <figure className="ic-part">
+      <MediaBox key={image.src} kind="image" src={image.src} name={`${title}: ${image.name}`} />
+      <figcaption>{title}</figcaption>
+    </figure>
+  ) : null
+
+/** One line per reason, with the images it holds back. */
+const whyAbsent = (images: Record<string, CompareImage | null>): string[] => {
+  const titles = new Map<string, string[]>()
+  for (const [title, image] of Object.entries(images)) {
+    const why = image === null ? 'The report has no such image.' : image.off
+    if (why !== undefined) titles.set(why, [...(titles.get(why) ?? []), title])
+  }
+  return [...titles].map(([why, of]) => `${of.join(', ')}: ${why}`)
+}
+
+/** The expected and the actual screenshot of a visual check: side by side, one over the other behind a slider, or the difference alone. An image that cannot be shown is one line that says why, and the views it needs are not offered. */
 export const ImageCompare = ({ label, expected, actual, diff, actions }: ImageCompareProps) => {
   const [mode, setMode] = useState<Mode>('side')
   const [at, setAt] = useState(START)
   const both = usable(expected) && usable(actual)
+  const one = usable(actual) ? 'Actual' : 'Expected'
   const options: { value: Mode; label: string }[] = [
-    { value: 'side', label: 'Side by side' },
+    ...(usable(expected) || usable(actual)
+      ? [{ value: 'side' as const, label: both ? 'Side by side' : one }]
+      : []),
     ...(both ? [{ value: 'slider' as const, label: 'Slider' }] : []),
-    ...(diff ? [{ value: 'diff' as const, label: 'Difference' }] : []),
+    ...(usable(diff) ? [{ value: 'diff' as const, label: 'Difference' }] : []),
   ]
+  const view = options.find((o) => o.value === mode)?.value ?? options[0]?.value
+  const absent = whyAbsent({ Expected: expected, Actual: actual, ...(diff ? { Difference: diff } : {}) })
   return (
     <div className="ic" role="group" aria-label={label}>
-      <div className="ic-bar">
-        <Segmented<Mode> label="Comparison view" value={mode} options={options} onChange={setMode} />
-        {actions}
-      </div>
-      {mode === 'slider' && both ? (
+      {options.length > 1 || actions ? (
+        <div className="ic-bar">
+          {options.length > 1 ? (
+            <Segmented<Mode>
+              label="Comparison view"
+              value={view ?? mode}
+              options={options}
+              onChange={setMode}
+            />
+          ) : null}
+          {actions}
+        </div>
+      ) : null}
+      {view === 'slider' && both ? (
         <div className="ic-part">
           <div className="ic-slider" style={{ ['--at' as string]: `${at}%` }}>
             <MediaBox
@@ -75,14 +95,21 @@ export const ImageCompare = ({ label, expected, actual, diff, actions }: ImageCo
             <span>Actual</span>
           </p>
         </div>
-      ) : mode === 'diff' ? (
+      ) : view === 'diff' ? (
         <Part title="Difference" image={diff} />
-      ) : (
+      ) : both ? (
         <div className="ic-pair">
           <Part title="Expected" image={expected} />
           <Part title="Actual" image={actual} />
         </div>
+      ) : (
+        <Part title={one} image={usable(actual) ? actual : expected} />
       )}
+      {absent.map((why) => (
+        <Note key={why} icon="info">
+          {why}
+        </Note>
+      ))}
     </div>
   )
 }
