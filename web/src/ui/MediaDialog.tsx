@@ -45,7 +45,6 @@ export const MediaDialog = ({ label, items, open, onOpen }: MediaDialogProps) =>
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target instanceof HTMLVideoElement || !item) return
     const pan = zoomed ? PAN[e.key] : undefined
-    if (pan && e.target === box.current) return
     const by = zoomed || items.length < 2 ? undefined : TURN[e.key]
     if (!pan && by === undefined) return
     e.preventDefault()
