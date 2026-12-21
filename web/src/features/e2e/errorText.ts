@@ -6,7 +6,8 @@ export type ErrorParts = { message: string; stack: string; place: string }
 const CALL = /^\s+at\s/
 const OWN_CALL = /webpack:\/\/[^/]*\/(?:\.\/)?([^\s()?]+):(\d+):\d+/
 
-const plain = (text: string): string =>
+/** Terminal text without its colour codes. */
+export const plain = (text: string): string =>
   parseAnsi(text)
     .map((r) => r.text)
     .join('')
