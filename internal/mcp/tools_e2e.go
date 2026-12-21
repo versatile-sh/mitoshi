@@ -64,6 +64,7 @@ func e2eTestRowOf(t model.E2ETest) e2eTestRow {
 
 type noteRow struct {
 	Reason    string            `json:"reason"`
+	Framework string            `json:"framework,omitempty"`
 	Shard     int               `json:"shard,omitempty"`
 	Count     int               `json:"count,omitempty"`
 	Untrusted map[string]string `json:"untrusted,omitempty"`
@@ -75,9 +76,12 @@ func noteRows(in []model.CoverageNote) []noteRow {
 		if len(rows) == maxE2ERows {
 			break
 		}
-		row := noteRow{Reason: n.Reason, Shard: n.Shard, Count: n.Count}
+		row := noteRow{Reason: n.Reason, Framework: n.Framework, Shard: n.Shard, Count: n.Count}
 		if n.Artifact != "" {
 			row.Untrusted = map[string]string{"artifact": clipText(n.Artifact, clipLine)}
+		}
+		if len(n.Names) > 0 {
+			row.Untrusted = map[string]string{"artifacts": clipText(strings.Join(n.Names, ", "), clipLine)}
 		}
 		rows = append(rows, row)
 	}

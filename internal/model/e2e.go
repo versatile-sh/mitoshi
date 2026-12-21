@@ -86,14 +86,19 @@ const (
 	SkipOtherAttempt     = "other_attempt"
 	SkipUnknownVersion   = "unknown_version"
 	SkipOnlyFailures     = "only_failures"
+	SkipOtherNames       = "other_names"
 )
 
-// CoverageNote is one thing a report scan left out and why; Artifact is untrusted text, Count is how many items the note stands for.
+// CoverageNote is one thing a report scan left out and why; Artifact and Names are untrusted text, Count is how many items the note stands for.
+// Framework is empty when the note is about the whole run; Names and Patterns come with SkipOtherNames only.
 type CoverageNote struct {
-	Reason   string `json:"reason"`
-	Artifact string `json:"artifact,omitempty"`
-	Shard    int    `json:"shard,omitempty"`
-	Count    int    `json:"count,omitempty"`
+	Reason    string   `json:"reason"`
+	Artifact  string   `json:"artifact,omitempty"`
+	Framework string   `json:"framework,omitempty"`
+	Shard     int      `json:"shard,omitempty"`
+	Count     int      `json:"count,omitempty"`
+	Names     []string `json:"names,omitempty"`
+	Patterns  []string `json:"patterns,omitempty"`
 }
 
 // E2ETotals counts tests by outcome; Flaky and NotRun are nil when the report cannot tell, never zero.

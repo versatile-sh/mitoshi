@@ -119,6 +119,45 @@ func TestE2EReportMergesShardsOfOneAttempt(t *testing.T) {
 	}
 }
 
+func TestE2EReportNamesTheArtifactsOfARunThatHasNoneItReads(t *testing.T) {
+	t.Parallel()
+	old, now := "2026-12-20T09:00:00Z", "2026-12-20T10:05:00Z"
+	srv := serveArtifacts(t, fmt.Sprintf(`{"total_count":5,"artifacts":[
+		{"id":1,"name":"plan","size_in_bytes":9,"created_at":%q},
+		{"id":2,"name":"e2e-results-1","size_in_bytes":9,"created_at":%q},
+		{"id":3,"name":"first-attempt","size_in_bytes":9,"created_at":%q},
+		{"id":4,"name":"mitoshi-samples-test-1","size_in_bytes":9,"created_at":%q},
+		{"id":5,"name":"dist","size_in_bytes":9,"expired":true,"created_at":%q}]}`, now, now, old, now, now), nil, true)
+	d := NewDiagSource(nopSource{}, NewClient("tok", srv.URL), nil)
+	start := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+	done := model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 7, Attempt: 2}, Status: model.StatusCompleted, StartedAt: &start}
+	live := done
+	live.Status = model.StatusInProgress
+	globs := []string{"*playwright*", "*cypress*"}
+	for name, tc := range map[string]struct {
+		run   model.Run
+		globs []string
+		want  []model.CoverageNote
+	}{
+		"no name is read":   {done, globs, []model.CoverageNote{{Reason: model.SkipOtherNames, Count: 3, Names: []string{"e2e-results-1", "plan", "dist"}, Patterns: globs}}},
+		"the run goes on":   {live, globs, []model.CoverageNote{}},
+		"one name is read":  {done, []string{"dist"}, []model.CoverageNote{{Reason: model.SkipExpired, Artifact: "dist", Count: 1}}},
+		"an earlier upload": {done, []string{"first-*"}, []model.CoverageNote{{Reason: model.SkipOtherAttempt, Artifact: "first-attempt", Count: 1}}},
+	} {
+		got, err := d.E2EReport(context.Background(), tc.run, tc.globs)
+		if err != nil || !reflect.DeepEqual(got.Coverage, tc.want) {
+			t.Errorf("%s: coverage = %+v, %v, want %+v", name, got.Coverage, err, tc.want)
+		}
+	}
+	many := make([]wireRunArtifact, 25)
+	for i := range many {
+		many[i].Name = fmt.Sprintf("shard-%d", i)
+	}
+	if got := otherNames(done, many, globs); len(got) != 1 || got[0].Count != 25 || len(got[0].Names) != maxOtherNames {
+		t.Errorf("a long list: %+v", got)
+	}
+}
+
 func TestTheWholeServerReadsAFewArtifactsAtATime(t *testing.T) {
 	const runs, shards = 5, 7
 	var reading, most atomic.Int32

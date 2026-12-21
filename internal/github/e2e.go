@@ -3,7 +3,9 @@ package github
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
@@ -11,9 +13,10 @@ import (
 )
 
 const (
-	maxE2EReads = 64
-	e2eReaders  = 4
-	uploadGrace = time.Minute
+	maxE2EReads   = 64
+	maxOtherNames = 20
+	e2eReaders    = 4
+	uploadGrace   = time.Minute
 )
 
 var (
@@ -21,6 +24,8 @@ var (
 	errTooManyReads  = errors.New("github: too many artifacts")
 
 	e2eSlots = make(chan struct{}, e2eReaders)
+
+	likeReport = regexp.MustCompile(`(?i)e2e|browser|report|result|test|spec`)
 )
 
 var _ model.E2ESource = (*DiagSource)(nil)
@@ -60,6 +65,9 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 		skip(model.SkipTooManyArtifacts, "", left)
 	}
 	var wanted []wireRunArtifact
+	if left == 0 && run.Status == model.StatusCompleted {
+		rec.Coverage = append(rec.Coverage, otherNames(run, list, globs)...)
+	}
 	for _, a := range list {
 		switch {
 		case !MatchArtifact(globs, a.Name):
@@ -94,6 +102,26 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 	runs, notes := e2ereport.Build(run.Repo+"#"+strconv.FormatInt(run.ID, 10)+"#"+strconv.Itoa(run.Attempt), held.Artifacts)
 	rec.Runs, rec.Coverage = runs, append(rec.Coverage, notes...)
 	return rec, nil
+}
+
+func otherNames(run model.Run, list []wireRunArtifact, globs []string) []model.CoverageNote {
+	var likely, others []string
+	for _, a := range list {
+		switch {
+		case MatchArtifact(globs, a.Name):
+			return nil
+		case !inAttempt(run, a.CreatedAt), strings.HasPrefix(strings.ToLower(a.Name), samplesArtifact):
+		case likeReport.MatchString(a.Name):
+			likely = append(likely, a.Name)
+		default:
+			others = append(others, a.Name)
+		}
+	}
+	names := append(likely, others...)
+	if len(names) == 0 {
+		return nil
+	}
+	return []model.CoverageNote{{Reason: model.SkipOtherNames, Count: len(names), Names: names[:min(len(names), maxOtherNames)], Patterns: globs}}
 }
 
 type e2eRead struct {

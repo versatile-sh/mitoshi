@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -208,6 +209,30 @@ func TestShardsMergeAndAMissingOneIsReported(t *testing.T) {
 	}
 	if m := got.Attempts[2].Media[0]; m.Loc.Entry != png("flaky-r0") || m.Loc.Inner != "" || m.ID == got.Attempts[0].Media[0].ID {
 		t.Errorf("direct media = %+v", m)
+	}
+}
+
+func TestANoteNamesTheToolItIsAbout(t *testing.T) {
+	t.Parallel()
+	one := func(tool string) *Report {
+		return &Report{Framework: tool, Source: model.E2ESourceJUnit, Shard: 1, Shards: 2}
+	}
+	left := []model.CoverageNote{{Reason: model.SkipTruncated, Count: 1}}
+	_, notes := Build("k", []*Artifact{
+		{Name: "both", Notes: left, Reports: []*Report{one(model.E2EPlaywright), one(model.E2ECypress)}},
+		{Name: "cypress", Notes: left, Reports: []*Report{one(model.E2ECypress), one(model.E2ECypress)}},
+		{Name: "unread", Notes: left},
+	})
+	got := map[string]string{}
+	for _, n := range notes {
+		got[n.Reason+" "+n.Artifact+n.Framework] = n.Framework
+	}
+	want := map[string]string{
+		"truncated both": "", "truncated cypresscypress": model.E2ECypress, "truncated unread": "",
+		"missing_shard playwright": model.E2EPlaywright, "missing_shard cypress": model.E2ECypress,
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("notes = %v, want %v", got, want)
 	}
 }
 

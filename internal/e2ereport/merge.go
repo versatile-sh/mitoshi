@@ -40,7 +40,7 @@ func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.
 	byTool := map[string][]source{}
 	for _, a := range artifacts {
 		for _, n := range a.Notes {
-			n.Artifact = a.Name
+			n.Artifact, n.Framework = a.Name, a.tool()
 			notes = append(notes, n)
 		}
 		for _, r := range a.Reports {
@@ -57,10 +57,24 @@ func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.
 			m.add(s)
 		}
 		rec := m.finish(tool)
-		notes = append(notes, m.notes...)
+		for _, n := range m.notes {
+			n.Framework = tool
+			notes = append(notes, n)
+		}
 		out = append(out, rec)
 	}
 	return out, notes
+}
+
+func (a *Artifact) tool() string {
+	name := ""
+	for _, r := range a.Reports {
+		if name != "" && r.Framework != name {
+			return ""
+		}
+		name = r.Framework
+	}
+	return name
 }
 
 type held struct {
