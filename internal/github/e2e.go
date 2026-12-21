@@ -2,7 +2,9 @@ package github
 
 import (
 	"context"
+	"errors"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
@@ -11,8 +13,11 @@ import (
 
 const (
 	maxE2EReads = 64
+	e2eReaders  = 4
 	uploadGrace = time.Minute
 )
+
+var errArtifactPanic = errors.New("github: reading an artifact failed")
 
 var _ model.E2ESource = (*DiagSource)(nil)
 
@@ -51,8 +56,15 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 	if left > 0 {
 		skip(model.SkipTooManyArtifacts, "", left)
 	}
-	var held []*e2ereport.Artifact
+	type job struct {
+		a   wireRunArtifact
+		got artifactRead
+		err error
+	}
+	var jobs []*job
 	reads := 0
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, e2eReaders)
 	for _, a := range list {
 		if !MatchArtifact(globs, a.Name) {
 			continue
@@ -68,23 +80,39 @@ func (d *DiagSource) E2EReport(ctx context.Context, run model.Run, globs []strin
 			skip(model.SkipTooLarge, a.Name, 1)
 			continue
 		}
-		got, cached := d.savedTests(ctx, run.Repo, a.ID)
-		if !cached {
+		j := &job{a: a}
+		var cached bool
+		if j.got, cached = d.savedTests(ctx, run.Repo, a.ID); !cached {
 			if reads++; reads > maxE2EReads {
 				skip(model.SkipTooManyArtifacts, a.Name, 1)
 				continue
 			}
-			if got, err = d.artifactTests(ctx, run.Repo, base, a); err != nil {
-				if ctx.Err() != nil {
-					return model.E2ERecord{}, ctx.Err()
-				}
-				skip(skipReason(err), a.Name, 1)
-				continue
-			}
+			wg.Go(func() {
+				slots <- struct{}{}
+				defer func() { <-slots }()
+				defer func() {
+					if recover() != nil {
+						j.err = errArtifactPanic
+					}
+				}()
+				j.got, j.err = d.artifactTests(ctx, run.Repo, base, a)
+			})
 		}
-		if got.held != nil {
-			got.held.CreatedAt, got.held.ExpiresAt = a.CreatedAt, a.ExpiresAt
-			held = append(held, got.held)
+		jobs = append(jobs, j)
+	}
+	wg.Wait()
+	if ctx.Err() != nil {
+		return model.E2ERecord{}, ctx.Err()
+	}
+	var held []*e2ereport.Artifact
+	for _, j := range jobs {
+		if j.err != nil {
+			skip(skipReason(j.err), j.a.Name, 1)
+			continue
+		}
+		if j.got.held != nil {
+			j.got.held.CreatedAt, j.got.held.ExpiresAt = j.a.CreatedAt, j.a.ExpiresAt
+			held = append(held, j.got.held)
 		}
 	}
 	runs, notes := e2ereport.Build(run.Repo+"#"+strconv.FormatInt(run.ID, 10)+"#"+strconv.Itoa(run.Attempt), held)
