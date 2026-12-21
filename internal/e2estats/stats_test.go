@@ -1,0 +1,156 @@
+package e2estats
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+var at = time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+
+func fact(run int64, sha, ref, id, project string, o model.E2EOutcome, retries *int) model.E2ETestFact {
+	t := model.E2ETest{ID: id, Spec: "a.spec.ts", Project: project, TitlePath: []string{"adds"}, Outcome: o, DurationMS: run * 100, Retries: retries}
+	return model.E2ETestFact{Framework: "playwright", RefClass: ref, Test: t, Result: model.E2EResult{
+		RunID: run, RunAttempt: 1, SHA: sha, At: at.Add(time.Duration(run) * time.Hour), Outcome: o, DurationMS: t.DurationMS, Retries: retries,
+	}}
+}
+
+func TestRankingKeepsTheTwoFlakySignsAndUnknownsApart(t *testing.T) {
+	t.Parallel()
+	zero := 0
+	facts := []model.E2ETestFact{
+		fact(5, "e", "default", "a", "chromium", model.E2EFailed, &zero),
+		fact(4, "d", "default", "a", "chromium", model.E2EFailed, &zero),
+		fact(4, "d", "default", "a", "chromium", model.E2EPassed, &zero),
+		fact(3, "c", "default", "a", "chromium", model.E2EFlaky, &zero),
+		fact(2, "b", "default", "a", "chromium", model.E2ESkipped, &zero),
+		fact(5, "e", "default", "b", "firefox", model.E2EPassed, nil),
+	}
+	facts[2].Result.RunAttempt = 2
+	got := Tests("o/r", facts, func(t model.E2ETest) bool { return t.Project == "firefox" })
+	a, b := got[0], got[1]
+	if a.Runs != 5 || a.Failed != 2 || a.Skipped != 1 || *a.Flaky != 1 || a.MixedCommits != 1 || a.FailureRate != 0.5 || *a.FlakyRate != 0.25 {
+		t.Errorf("a = %+v", a)
+	}
+	if b.Flaky != nil || b.FlakyRate != nil || !b.Quarantined || b.MixedCommits != 0 {
+		t.Errorf("a test read from JUnit cannot be called stable: %+v", b)
+	}
+	SortTests(got, SortFlaky)
+	if got[0].ID != "a" {
+		t.Error("the flaky test must come first")
+	}
+}
+
+func TestBrokenNeedsTwoFailuresAfterAPassOnTheDefaultBranch(t *testing.T) {
+	t.Parallel()
+	const f, p, s = model.E2EFailed, model.E2EPassed, model.E2ESkipped
+	for name, c := range map[string]struct {
+		ref      string
+		outcomes []model.E2EOutcome
+		want     bool
+	}{
+		"two after a pass": {"default", []model.E2EOutcome{f, s, f, p}, true},
+		"one failure":      {"default", []model.E2EOutcome{f, p}, false},
+		"always failed":    {"default", []model.E2EOutcome{f, f, f}, false},
+		"passes again":     {"default", []model.E2EOutcome{p, f, f, p}, false},
+		"pull requests":    {"pr", []model.E2EOutcome{f, f, p}, false},
+	} {
+		var facts []model.E2ETestFact
+		for i, o := range c.outcomes {
+			facts = append(facts, fact(int64(9-i), "", c.ref, "a", "", o, nil))
+		}
+		if got := Tests("o/r", facts, nil)[0].Broken; got != c.want {
+			t.Errorf("%s: broken = %v", name, got)
+		}
+	}
+}
+
+func TestAnnotateSaysNewKnownOrUnknown(t *testing.T) {
+	t.Parallel()
+	tests := []*model.E2ETest{
+		{ID: "new", Outcome: model.E2EFailed}, {ID: "known", Outcome: model.E2EFailed}, {ID: "first", Outcome: model.E2EFailed}, {ID: "fine", Outcome: model.E2EPassed},
+	}
+	base := []model.E2ETestFact{
+		fact(9, "x", "default", "first", "", model.E2EPassed, nil),
+		fact(8, "x", "default", "new", "", model.E2ESkipped, nil), fact(7, "x", "default", "new", "", model.E2EPassed, nil), fact(6, "x", "default", "new", "", model.E2EFailed, nil),
+		fact(8, "x", "default", "known", "", model.E2EFailed, nil), fact(7, "x", "default", "known", "", model.E2EFailed, nil), fact(6, "x", "default", "known", "", model.E2EPassed, nil),
+	}
+	commit := []model.E2ETestFact{fact(8, "x", "pr", "fine", "", model.E2EFailed, nil), fact(9, "x", "pr", "known", "", model.E2EPassed, nil)}
+	Annotate(model.RunRef{ID: 9, Attempt: 1}, tests, base, commit)
+	if tests[0].Failure != model.E2EFailureNew || tests[1].Failure != model.E2EFailureKnown || tests[2].Failure != model.E2EFailureUnknown || tests[3].Failure != "" {
+		t.Errorf("failures = %q %q %q %q", tests[0].Failure, tests[1].Failure, tests[2].Failure, tests[3].Failure)
+	}
+	if !tests[1].Broken || tests[0].Broken {
+		t.Error("only the test that failed twice is broken")
+	}
+	if !slices.Equal(tests[3].FlakyReasons, []string{model.E2EFlakyCommit}) || tests[3].Outcome != model.E2EPassed || len(tests[1].FlakyReasons) != 0 {
+		t.Errorf("reasons = %v %v; the run itself must not count as another run", tests[3].FlakyReasons, tests[1].FlakyReasons)
+	}
+}
+
+func TestSpecsAndHistory(t *testing.T) {
+	t.Parallel()
+	zero := 0
+	facts := []model.E2ETestFact{
+		fact(3, "c", "default", "a", "chromium", model.E2EFailed, &zero), fact(3, "c", "default", "b", "firefox", model.E2EPassed, &zero),
+		fact(2, "b", "default", "a", "chromium", model.E2EFailed, &zero), fact(1, "a", "default", "a", "chromium", model.E2EPassed, &zero),
+	}
+	specs := Specs("o/r", facts)
+	if s := specs[0]; len(specs) != 1 || s.Runs != 3 || s.Failed != 2 || s.Tests != 2 || s.P95MS != 600 || s.LastOutcome != model.E2EFailed || len(s.Projects) != 2 {
+		t.Errorf("specs = %+v", specs)
+	}
+	h, ok := History("o/r", "a", facts, 2)
+	if !ok || len(h.Results) != 2 || !h.Truncated || h.FirstFailing == nil || h.FirstFailing.RunID != 2 || len(h.Projects) != 2 || h.Test.ID != "a" {
+		t.Errorf("history = %+v", h)
+	}
+	if h, _ := History("o/r", "b", facts, 2); h.FirstFailing != nil {
+		t.Error("a passing test has no failing streak")
+	}
+	if _, ok := History("o/r", "zzz", facts, 2); ok {
+		t.Error("an unknown test has no history")
+	}
+}
+
+func TestFleetNeverTurnsUnknownIntoZero(t *testing.T) {
+	t.Parallel()
+	one, ms := 1, int64(1000)
+	runs := []model.E2ERunSummary{
+		{At: at, Totals: model.E2ETotals{Tests: 2, Passed: 1, Flaky: &one, NotRun: &one}, DurationMS: &ms},
+		{At: at.Add(24 * time.Hour), Totals: model.E2ETotals{Tests: 1, Failed: 1}, Limited: true},
+	}
+	f := Fleet(runs)
+	if f.Totals.Flaky != nil || f.Totals.NotRun != nil || *f.PassRate != 0.5 || *f.FlakyRate != 1 || *f.P50MS != 1000 || one != 1 {
+		t.Errorf("fleet = %+v", f)
+	}
+	if len(f.Trend) != 2 || f.Trend[1].FlakyRate != nil || f.Trend[1].P50MS != nil || !f.Runs[0].Limited {
+		t.Errorf("trend = %+v", f.Trend)
+	}
+	if e := Fleet(nil); e.PassRate != nil || e.Runs == nil {
+		t.Errorf("empty = %+v", e)
+	}
+}
+
+func TestTimelineLanes(t *testing.T) {
+	t.Parallel()
+	attempt := func(shard, slot int, offset time.Duration) model.E2EAttempt {
+		return model.E2EAttempt{Shard: shard, Parallel: &slot, StartedAt: ptr(at.Add(offset)), DurationMS: ptr(int64(500)), Status: "passed"}
+	}
+	details := []model.E2ETestDetail{{Framework: "playwright", Attempts: []model.E2EAttempt{attempt(2, 0, time.Second), attempt(1, 1, 0), attempt(1, 0, time.Second), {Status: "skipped"}}}}
+	report := model.E2ERunReport{Runs: []model.E2ERun{{Framework: "playwright", Shards: &model.E2EShards{Missing: []int{3}}}}}
+	got := Timeline(report, details)
+	if len(got.Lanes) != 3 || got.Lanes[0].ID != "playwright-1-0" || got.Lanes[0].Spans[0].OffsetMS != 1000 || got.DurationMS != 1500 || !slices.Equal(got.MissingShards, []int{3}) || got.Unit != "test" {
+		t.Errorf("timeline = %+v", got)
+	}
+	spec := func(name string, offset time.Duration) model.E2ESpec {
+		return model.E2ESpec{Path: name, StartedAt: ptr(at.Add(offset)), DurationMS: 1000}
+	}
+	cy := Timeline(model.E2ERunReport{Runs: []model.E2ERun{{Framework: "cypress", Specs: []model.E2ESpec{spec("a", 0), spec("b", 500*time.Millisecond), spec("c", time.Second)}}}}, nil)
+	if cy.Unit != "spec" || len(cy.Lanes) != 2 || len(cy.Lanes[0].Spans) != 2 || cy.Lanes[0].Parallel != nil {
+		t.Errorf("specs = %+v", cy)
+	}
+	if none := Timeline(model.E2ERunReport{Runs: []model.E2ERun{{Framework: "playwright"}}}, nil); !none.Unavailable || none.StartedAt != nil {
+		t.Errorf("a report without times has no timeline: %+v", none)
+	}
+}
