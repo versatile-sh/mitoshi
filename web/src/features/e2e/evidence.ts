@@ -51,10 +51,11 @@ export const missedText = (told: Told, a: E2EAttempt): string[] => {
   const { run, attempts, specMedia } = told
   const failed = a.status === 'failed' || a.status === 'timed_out'
   const withError = attempts.find((x) => x.machine === a.machine && x.errors.length > 0)
+  const given = withError
+    ? `the error of ${attemptName(withError).toLowerCase()} only`
+    : 'no error for this attempt'
   return [
-    ...(failed && a.errors.length === 0 && withError
-      ? [`${frameworkLabel[run.framework]} gives the error of ${attemptName(withError).toLowerCase()} only.`]
-      : []),
+    ...(failed && a.errors.length === 0 ? [`${frameworkLabel[run.framework]} gives ${given}.`] : []),
     ...(a.steps.length === 0 && !run.unavailable.includes('steps')
       ? ['No step was recorded for this attempt.']
       : []),
