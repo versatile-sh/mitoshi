@@ -313,12 +313,6 @@
   .e2e-panels.has-steps {
     grid-template-columns: minmax(0, 4fr) minmax(0, 3fr);
   }
-  .e2e-panels.has-error {
-    grid-template-rows: auto 1fr;
-  }
-  .e2e-panels.has-error > #e2e-media {
-    grid-area: 1 / 2 / span 2;
-  }
   #e2e-steps > .cell-body {
     flex: 1 1 0;
     min-block-size: min(calc(var(--steps) * var(--row-height) + 2 * var(--pad-card)), 20rem);

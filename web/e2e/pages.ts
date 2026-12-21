@@ -53,6 +53,12 @@ const testIds = {
   'not-run': 'daa4399cd09e37560d3756dd4ce9cd8d',
 }
 
+const cypressIds = {
+  '': 'd878d56625f0375c46785f8a2136db04',
+  '-flaky': '0131f2a639693e4f9487e88b70dee2e8',
+  '-skipped': 'cbbbe0f6535fa3de385c21f797b28181',
+}
+
 const VISUAL_TEST = `${RUN_TESTS}&test=${testIds.visual}&retry=1`
 
 const unitTests = [
@@ -124,11 +130,11 @@ const runTests: PageCase[] = [
     id: `run-test-${name}`,
     hash: `${RUN_TESTS}&test=${id}`,
   })),
-  {
-    id: 'run-test-cypress',
-    hash: `${RUN_TESTS}&test=d878d56625f0375c46785f8a2136db04`,
+  ...Object.entries(cypressIds).map(([name, id]) => ({
+    id: `run-test-cypress${name}`,
+    hash: `${RUN_TESTS}&test=${id}`,
     query: 'e2e=cypress',
-  },
+  })),
   { id: 'run-test-junit', hash: `${RUN_TESTS}&test=${testIds.failed}`, query: 'e2e=junit' },
   {
     id: 'run-test-closed',

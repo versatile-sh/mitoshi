@@ -314,10 +314,12 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
             </div>
           </div>
         ) : errors && !alone ? (
-          <div className="e2e-panels has-error">
-            {errors}
-            {media}
-            {facts}
+          <div className="e2e-panels">
+            <div className="e2e-side">
+              {errors}
+              {facts}
+            </div>
+            <div className="e2e-side">{media}</div>
           </div>
         ) : (
           <div className="e2e-panels">
