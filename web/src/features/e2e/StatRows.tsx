@@ -4,7 +4,7 @@ import { plural, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { ClipLink, RepoName, RelativeTime, ShareBar, Table, Td, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { count, frameworkLabel, ms, notableText, share, verdict } from './derive'
+import { count, frameworkLabel, missingText, ms, notableText, share, verdict } from './derive'
 import { fullReport, Missing, OutcomeIcon, ResultBar, RowFlag, RowName, TestName } from './parts'
 import type { Framework, RunRow, SpecStat, TestStat } from './types'
 
@@ -17,6 +17,15 @@ const RepoCell = ({ repo }: { repo: string }) => (
     </ClipLink>
   </Td>
 )
+
+const LostShards = ({ shards }: Pick<RunRow, 'shards'>) => {
+  const text = missingText(shards)
+  return text ? (
+    <RowFlag icon="alert" tone="warn">
+      {text}
+    </RowFlag>
+  ) : null
+}
 
 const RepoHead = () => <Th className="e2e-w-repo e2e-opt-signs">Repository</Th>
 
@@ -66,11 +75,7 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
                   {r.workflow} {r.run_number ? `#${r.run_number}` : ''}{' '}
                   <span className="ln-quiet">{r.branch}</span>
                 </RowName>
-                {r.shards && r.shards.missing.length > 0 ? (
-                  <RowFlag icon="alert" tone="warn">
-                    {`Shard ${r.shards.missing.join(', ')} of ${r.shards.total} left no report, so the totals are partial.`}
-                  </RowFlag>
-                ) : null}
+                <LostShards shards={r.shards} />
               </span>
             </Td>
             {fleet ? <RepoCell repo={r.repo} /> : null}

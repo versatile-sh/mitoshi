@@ -7,8 +7,9 @@ import {
   failureStep,
   idleMs,
   isFiltered,
+  lanesOf,
   matches,
-  missingShards,
+  missingText,
   ms,
   notableText,
   share,
@@ -288,8 +289,18 @@ describe('what was left out of a report', () => {
   })
 
   it('names the shards without a report', () => {
-    expect(missingShards(e2eRun({ shards: { total: 3, reported: [1, 2], missing: [3] } }))).toEqual([3])
-    expect(missingShards(e2eRun())).toEqual([])
+    expect(missingText({ total: 3, reported: [1, 2], missing: [3] })).toBe(
+      'Shard 3 of 3 left no report, so the totals are partial.',
+    )
+    expect(missingText({ total: 4, reported: [1], missing: [2, 3, 4] })).toMatch(/^Shards 2, 3, 4 of 4 left/)
+    expect(missingText({ total: 2, reported: [1, 2], missing: [] })).toBeNull()
+    expect(missingText(null)).toBeNull()
+  })
+
+  it('tells a shard no machine reported from one that only a part of a matrix reported', () => {
+    expect(missingText({ total: 3, reported: [1, 3], missing: [2, 3] })).toBe(
+      'Shard 2 of 3 left no report. Shard 3 of 3 left a report on some machines only, so the totals are partial.',
+    )
   })
 
   it('says why a file cannot be shown, also for a reason it does not know', () => {
@@ -313,6 +324,7 @@ const span = (over: Partial<Span>): Span => ({
 })
 const lane = (busy_ms: number, spans: Span[]): Lane => ({
   id: 'l',
+  framework: 'playwright',
   label: 'L',
   shard: 0,
   job_id: 0,
@@ -333,6 +345,18 @@ describe('the timeline of a run', () => {
     expect(ranks.get(spanKey(long))).toBe(1)
     expect(ranks.get(spanKey(again))).toBe(2)
     expect(ranks.get(spanKey(span({})))).toBeUndefined()
+  })
+
+  it('draws the lanes of the tool on screen only, from its first bar to its last', () => {
+    const cypress: Lane = {
+      ...lane(40, [span({ offset_ms: 700, duration_ms: 10 }), span({ offset_ms: 900, duration_ms: 30 })]),
+      framework: 'cypress',
+    }
+    const both = { lanes: [lane(10, [span({})]), cypress], duration_ms: 1000 }
+    expect(lanesOf(both, 'cypress')).toEqual({ lanes: [cypress], axis: { from: 700, total: 230 } })
+    const alone = { lanes: [cypress], duration_ms: 1000 }
+    expect(lanesOf(alone, 'cypress').axis).toEqual({ from: 0, total: 1000 })
+    expect(lanesOf(alone, 'playwright')).toEqual({ lanes: [], axis: { from: 0, total: 0 } })
   })
 })
 

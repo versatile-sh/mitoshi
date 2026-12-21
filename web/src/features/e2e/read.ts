@@ -197,6 +197,7 @@ export const readTimeline = (body: unknown): E2ETimeline => {
     unavailable: o['unavailable'] === true,
     lanes: list(o['lanes']).map((l) => ({
       id: str(l['id']),
+      framework: framework(l['framework']),
       label: str(l['label']),
       shard: num(l['shard']),
       job_id: num(l['job_id']),
@@ -212,7 +213,6 @@ export const readTimeline = (body: unknown): E2ETimeline => {
         duration_ms: num(s['duration_ms']),
       })),
     })),
-    missing_shards: nums(o['missing_shards']),
     truncated: num(o['truncated']),
   }
 }

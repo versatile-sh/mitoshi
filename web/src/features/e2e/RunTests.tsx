@@ -35,7 +35,7 @@ import {
   frameworkLabel,
   isFiltered,
   matches,
-  missingShards,
+  missingText,
   ms,
   outcomeLabel,
   specRows,
@@ -140,11 +140,8 @@ const Totals = ({ run }: { run: E2ERun }) => {
 const NOTED = 2
 
 const Notes = ({ run, report }: { run: E2ERun; report: E2EReport }) => {
-  const missing = missingShards(run)
   const said = [
-    missing.length > 0
-      ? `${missing.length === 1 ? 'Shard' : 'Shards'} ${missing.join(', ')} of ${run.shards?.total ?? 0} left no report, so the totals are partial.`
-      : null,
+    missingText(run.shards),
     run.limited ? `A JUnit report has no attempts, steps or media. ${fullReport[run.framework]}` : null,
     run.global_errors > 0
       ? `${plural(run.global_errors, 'error')} happened outside of any test, such as in a setup file: read the job log.`
@@ -287,6 +284,7 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
         return (
           <Timeline
             run={run}
+            tool={tool}
             absent={tool.unavailable.includes('start_times') ? fullReportFor(tool) : null}
             to={open}
             dimmed={(s) =>

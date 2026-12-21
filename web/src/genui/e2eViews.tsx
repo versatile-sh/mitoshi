@@ -7,6 +7,7 @@ import {
   attemptOutcome,
   count,
   frameworkLabel,
+  missingText,
   ms,
   outcomeTone,
   share,
@@ -65,7 +66,7 @@ const ToolTests = ({ data, tool }: OneTool) => {
   const ref = { repo: data.repo, id: data.run_id, attempt: data.run_attempt }
   const link = (test?: string): string =>
     runHref(ref, { tab: 'tests', tests: { tool: tool.framework, ...(test ? { test } : {}) } })
-  const missing = tool.shards?.missing ?? []
+  const missing = missingText(tool.shards)
   return (
     <>
       <p className="genui-compare-head">
@@ -78,9 +79,9 @@ const ToolTests = ({ data, tool }: OneTool) => {
         <Fact label="Passed" value={count(tool.totals.passed)} />
         <Fact label="Not run" value={count(tool.totals.not_run)} />
       </dl>
-      {missing.length > 0 ? (
+      {missing ? (
         <Note icon="alert" tone="warn">
-          Shard {missing.join(', ')} of {tool.shards?.total} left no report, so the totals are partial.
+          {missing}
         </Note>
       ) : null}
       {tool.tests.length > 0 ? (

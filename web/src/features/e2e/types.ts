@@ -150,6 +150,7 @@ export type Span = {
 
 export type Lane = {
   id: string
+  framework: Framework
   label: string
   shard: number
   job_id: number
@@ -162,7 +163,6 @@ export type E2ETimeline = {
   unit: 'test' | 'spec'
   unavailable: boolean
   lanes: Lane[]
-  missing_shards: number[]
   truncated: number
 }
 

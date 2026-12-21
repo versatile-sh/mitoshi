@@ -9,11 +9,14 @@ import {
   type E2ERun,
   type E2ESpec,
   type E2ETest,
+  type E2ETimeline,
   type FailureAge,
   type FailureGroup,
+  type Framework,
   type Lane,
   type Outcome,
   type AttemptStatus,
+  type Shards,
   type Span,
   type Totals,
 } from './types'
@@ -259,12 +262,41 @@ const noteText: Record<string, (c: CoverageNote) => string> = {
   only_failures: () => 'The report lists failures only, so passed tests are not counted.',
 }
 
-/** What the scan left out, in words; a missing shard is told by `missingShards`. */
+/** What the scan left out, in words; a missing shard is told by `missingText`. */
 export const coverageText = (c: CoverageNote): string | null =>
   c.reason === 'missing_shard' ? null : (own(noteText, c.reason)?.(c) ?? null)
 
-/** The shards that left no report, or an empty list. */
-export const missingShards = (run: E2ERun): number[] => run.shards?.missing ?? []
+const shardList = (shards: number[], total: number, what: string): string =>
+  shards.length ? `${shards.length === 1 ? 'Shard' : 'Shards'} ${shards.join(', ')} of ${total} ${what}` : ''
+
+/** The shards the totals lack, or null when every one reported; in a matrix of browsers a shard can report from some machines and not from others. */
+export const missingText = (shards: Shards | null): string | null => {
+  if (!shards?.missing.length) return null
+  const { total, missing, reported } = shards
+  const none = missing.filter((n) => !reported.includes(n))
+  const some = missing.filter((n) => reported.includes(n))
+  const said = [
+    shardList(none, total, 'left no report'),
+    shardList(some, total, 'left a report on some machines only'),
+  ]
+  return `${said.filter(Boolean).join('. ')}, so the totals are partial.`
+}
+
+/** The part of a run a timeline draws: where it starts, in milliseconds from the first attempt of any tool, and how long it is. */
+export type Axis = { from: number; total: number }
+
+/** The lanes of one tool, on an axis from its first bar to its last when the run has another tool beside it. */
+export const lanesOf = (
+  timeline: Pick<E2ETimeline, 'lanes' | 'duration_ms'>,
+  framework: Framework,
+): { lanes: Lane[]; axis: Axis } => {
+  const lanes = timeline.lanes.filter((l) => l.framework === framework)
+  if (lanes.length === timeline.lanes.length) return { lanes, axis: { from: 0, total: timeline.duration_ms } }
+  const spans = lanes.flatMap((l) => l.spans)
+  const from = spans.reduce((at, s) => Math.min(at, s.offset_ms), spans[0]?.offset_ms ?? 0)
+  const to = spans.reduce((at, s) => Math.max(at, s.offset_ms + s.duration_ms), from)
+  return { lanes, axis: { from, total: to - from } }
+}
 
 /** The sum of the idle time of a lane over the whole run. */
 export const idleMs = (lane: Lane, total: number): number => Math.max(0, total - lane.busy_ms)

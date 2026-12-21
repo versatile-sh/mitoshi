@@ -1,9 +1,10 @@
 import type { RunKey } from '../../api/api'
 import { plural } from '../../lib/format'
 import { Empty, ErrorState, Icon, Note, RouteLink, Skeleton, Tooltip } from '../../ui'
-import { attemptLabel, attemptOutcome, idleMs, ms, slowest, spanKey } from './derive'
+import { ClipText } from '../fleet/ClipText'
+import { attemptLabel, attemptOutcome, idleMs, lanesOf, ms, slowest, spanKey, type Axis } from './derive'
 import { useE2ETimeline } from './e2eApi'
-import type { Lane, Span } from './types'
+import type { E2ERun, Lane, Span } from './types'
 
 const TICKS = [0, 0.25, 0.5, 0.75, 1]
 
@@ -12,7 +13,7 @@ const pctOf = (part: number, total: number): string =>
 
 type LaneProps = {
   lane: Lane
-  total: number
+  axis: Axis
   ranks: ReadonlyMap<string, number>
   to: (test: string, retry: number) => string
   dimmed: (s: Span) => boolean
@@ -20,22 +21,23 @@ type LaneProps = {
 
 const Bar = ({
   span: s,
-  total,
+  axis,
   rank,
   to,
   dim,
 }: {
   span: Span
-  total: number
+  axis: Axis
   rank: number | undefined
   to: string | null
   dim: boolean
 }) => {
   const outcome = attemptOutcome[s.status]
+  const at = s.offset_ms - axis.from
   const name = `${s.title || s.spec}, ${s.project ? `${s.project}, ` : ''}${s.retry > 0 ? `retry ${s.retry}, ` : ''}${attemptLabel[s.status].toLowerCase()}, ${ms(s.duration_ms)}${rank ? `, number ${rank} of the slowest` : ''}`
   const shared = {
     className: `tlx-bar is-${outcome}${s.retry > 0 ? ' is-retry' : ''}${rank ? ' is-slow' : ''}${dim ? ' is-dim' : ''}`,
-    style: { insetInlineStart: pctOf(s.offset_ms, total), inlineSize: pctOf(s.duration_ms, total) },
+    style: { insetInlineStart: pctOf(at, axis.total), inlineSize: pctOf(s.duration_ms, axis.total) },
     'aria-label': name,
   }
   const mark = rank ? (
@@ -46,7 +48,7 @@ const Bar = ({
   return (
     <Tooltip
       title={s.title || s.spec}
-      description={`${s.spec}${s.project ? ` · ${s.project}` : ''} · ${attemptLabel[s.status]}${s.retry > 0 ? ` on retry ${s.retry}` : ''} · ${ms(s.duration_ms)}, from ${ms(s.offset_ms)}`}
+      description={`${s.spec}${s.project ? ` · ${s.project}` : ''} · ${attemptLabel[s.status]}${s.retry > 0 ? ` on retry ${s.retry}` : ''} · ${ms(s.duration_ms)}, from ${ms(at)}`}
     >
       {(bind) =>
         to ? (
@@ -63,12 +65,23 @@ const Bar = ({
   )
 }
 
-const LaneRow = ({ lane, total, ranks, to, dimmed }: LaneProps) => (
+const LostLane = ({ shard, partly }: { shard: number; partly: boolean }) => (
   <li className="tlx-lane">
     <span className="tlx-name">
-      <span className="clip">{lane.label}</span>
+      <span className="clip">Shard {shard}</span>
+      <span className="tlx-idle">{partly ? 'one of its machines' : 'every worker'}</span>
+    </span>
+    <span className="tlx-track is-lost">No report, so its work is not known</span>
+  </li>
+)
+
+const LaneRow = ({ lane, axis, ranks, to, dimmed }: LaneProps) => (
+  <li className="tlx-lane">
+    <span className="tlx-name">
+      <ClipText>{lane.label}</ClipText>
       <span className="tlx-idle mono">
-        {Math.round((100 * lane.busy_ms) / Math.max(1, total))}% busy, {ms(idleMs(lane, total))} idle
+        {Math.round((100 * lane.busy_ms) / Math.max(1, axis.total))}% busy, {ms(idleMs(lane, axis.total))}{' '}
+        idle
       </span>
     </span>
     <span className="tlx-track">
@@ -76,7 +89,7 @@ const LaneRow = ({ lane, total, ranks, to, dimmed }: LaneProps) => (
         <Bar
           key={spanKey(s)}
           span={s}
-          total={total}
+          axis={axis}
           rank={ranks.get(spanKey(s))}
           to={s.test ? to(s.test, s.retry) : null}
           dim={dimmed(s)}
@@ -89,11 +102,13 @@ const LaneRow = ({ lane, total, ranks, to, dimmed }: LaneProps) => (
 /** What each machine or worker did over the run: one lane each, a bar per attempt or spec, and the hatched rest is idle time. */
 export const Timeline = ({
   run,
+  tool,
   absent,
   to,
   dimmed,
 }: {
   run: RunKey
+  tool: Pick<E2ERun, 'framework' | 'shards'>
   absent: string | null
   to: LaneProps['to']
   dimmed: LaneProps['dimmed']
@@ -107,9 +122,9 @@ export const Timeline = ({
     )
   if (isError && !data && !reading) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (!data) return <Skeleton lines={6} />
-  if (data.lanes.length === 0) return <Empty title="No worker reported a time" />
-  const total = data.duration_ms
-  const ranks = slowest(data.lanes)
+  const { lanes, axis } = lanesOf(data, tool.framework)
+  if (lanes.length === 0) return <Empty title="No worker reported a time" />
+  const ranks = slowest(lanes)
   return (
     <div className="tlx">
       <p className="tlx-key">
@@ -132,26 +147,26 @@ export const Timeline = ({
           <i className="tlx-swatch is-idle" aria-hidden /> Idle
         </span>
       </p>
-      {data.missing_shards.length > 0 ? (
-        <Note icon="alert" tone="warn">
-          Shard {data.missing_shards.join(', ')} left no report, so its workers are not drawn.
-        </Note>
-      ) : null}
-      <div className="tlx-axis mono" aria-hidden>
-        <span />
-        <span className="tlx-ticks">
-          {TICKS.map((t) => (
-            <span key={t} style={{ insetInlineStart: `${t * 100}%` }}>
-              {ms(total * t)}
-            </span>
+      <div className="tlx-plot">
+        <div className="tlx-axis mono" aria-hidden>
+          <span />
+          <span className="tlx-ticks">
+            {TICKS.map((t) => (
+              <span key={t} style={{ insetInlineStart: `${t * 100}%` }}>
+                {ms(axis.total * t)}
+              </span>
+            ))}
+          </span>
+        </div>
+        <ul className="tlx-lanes" aria-label="Lanes by worker">
+          {lanes.map((l) => (
+            <LaneRow key={l.id} lane={l} axis={axis} ranks={ranks} to={to} dimmed={dimmed} />
           ))}
-        </span>
+          {tool.shards?.missing.map((n) => (
+            <LostLane key={n} shard={n} partly={tool.shards?.reported.includes(n) ?? false} />
+          ))}
+        </ul>
       </div>
-      <ul className="tlx-lanes" aria-label="Lanes by worker">
-        {data.lanes.map((l) => (
-          <LaneRow key={l.id} lane={l} total={total} ranks={ranks} to={to} dimmed={dimmed} />
-        ))}
-      </ul>
       {data.truncated > 0 ? (
         <Note icon="info">
           {plural(data.truncated, 'bar')} more were left out to keep the drawing readable.

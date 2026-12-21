@@ -325,8 +325,10 @@ const isTotals = (v: unknown): v is Totals =>
   isNullableNumber(v['flaky']) &&
   isNullableNumber(v['not_run'])
 
+const areNumbers = (v: unknown): v is number[] => Array.isArray(v) && v.every(isNumber)
+
 const isShards = (v: unknown): v is Shards =>
-  isRecord(v) && isNumber(v['total']) && Array.isArray(v['missing']) && v['missing'].every(isNumber)
+  isRecord(v) && isNumber(v['total']) && areNumbers(v['reported']) && areNumbers(v['missing'])
 
 const isE2ENamed = (v: Record<string, unknown>): boolean => allTexts(v, ['id', 'spec', 'project', 'title'])
 
