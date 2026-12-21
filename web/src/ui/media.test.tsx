@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { AttemptStrip, type AttemptItem } from './AttemptStrip'
 import { ImageCompare } from './ImageCompare'
 import { MediaBox } from './MediaBox'
+import { ownName } from './mediaName'
 import { MediaViewer } from './MediaViewer'
 import { tabIds } from './Tabs'
 
@@ -56,9 +57,53 @@ describe('MediaViewer', () => {
     expect(out.match(/aria-haspopup="dialog"/g)).toHaveLength(1)
   })
 
-  it('keeps the box of an item that cannot be shown, says why and never asks for its bytes', () => {
+  it('says why an item cannot be shown and never asks for its bytes', () => {
     expect(out).toContain('GitHub has deleted this artifact.')
     expect(out).not.toContain('b.webm')
+  })
+
+  const shot = (id: string, name: string) => ({ id, kind: 'image' as const, name, src: `${id}.webp` })
+  const words = (items: Parameters<typeof MediaViewer>[0]['items']): string[] =>
+    [
+      ...html(<MediaViewer label="Files" items={items} />).matchAll(
+        /class="media-name">(.*?)<\/span><\/button>/g,
+      ),
+    ].map((m) =>
+      (m[1] ?? '')
+        .replace(/<svg.*?<\/svg>/g, '')
+        .replace(/<[^>]*>/g, ' ')
+        .trim(),
+    )
+
+  it('starts with the first screenshot and keeps the order of the rest', () => {
+    const video = { id: 'v', kind: 'video' as const, name: 'cart.webm', src: 'v.webm' }
+    expect(words([video, shot('a', 'a.png'), shot('b', 'b.png')]).map((w) => w.split(/\s+/).at(-1))).toEqual([
+      'a.png',
+      'cart.webm',
+      'b.png',
+    ])
+  })
+
+  it('says a kind once, and counts the files that have no name of their own', () => {
+    expect(words([shot('a', 'screenshot')])).toEqual(['Screenshot'])
+    expect(words([shot('a', 'screenshot'), shot('b', 'screenshot.png')])).toEqual([
+      'Screenshot 1',
+      'Screenshot 2',
+    ])
+  })
+
+  it('shows six rows under the first picture, and the rest on request', () => {
+    const many = Array.from({ length: 10 }, (_, i) => shot(`s${i}`, `s${i}.png`))
+    expect(words(many)).toHaveLength(7)
+    expect(html(<MediaViewer label="Files" items={many} />)).toContain('Show 3 more')
+  })
+})
+
+describe('ownName', () => {
+  it('is empty when a name only repeats the kind', () => {
+    expect(ownName('Video', 'video.webm')).toBe('')
+    expect(ownName('Trace', 'trace')).toBe('')
+    expect(ownName('Screenshot', 'cart.png')).toBe('cart.png')
   })
 })
 
