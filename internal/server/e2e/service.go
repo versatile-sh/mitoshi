@@ -13,7 +13,6 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
-	"github.com/versatile-sh/mitoshi/internal/server/memo"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 )
 
@@ -46,13 +45,12 @@ type Config struct {
 
 // Service answers browser test questions from the store, reading the artifacts of a run once when it has nothing stored.
 type Service struct {
-	cfg     Config
-	store   model.E2EStore
-	live    *memo.Cache[*model.E2ERecord]
-	settled *memo.Cache[*model.E2ERecord]
-	queue   chan model.Run
-	slots   chan struct{}
-	media   *mediaCache
+	cfg    Config
+	store  model.E2EStore
+	recent *recent
+	queue  chan model.Run
+	slots  chan struct{}
+	media  *mediaCache
 
 	mu      sync.Mutex
 	reading map[string]*reading
@@ -74,8 +72,8 @@ func New(cfg Config) *Service {
 	}
 	st, _ := cfg.Store.(model.E2EStore)
 	return &Service{
-		cfg: cfg, store: st, live: memo.NewCache[*model.E2ERecord](liveTTL, cfg.Now), settled: memo.NewCache[*model.E2ERecord](settledTTL, cfg.Now),
-		queue: make(chan model.Run, backlog), slots: make(chan struct{}, readSlots), media: newMediaCache(cfg.MediaDir), reading: map[string]*reading{},
+		cfg: cfg, store: st, recent: newRecent(cfg.Now), queue: make(chan model.Run, backlog), slots: make(chan struct{}, readSlots),
+		media: newMediaCache(cfg.MediaDir), reading: map[string]*reading{},
 	}
 }
 
@@ -108,10 +106,7 @@ func unread(notes []model.CoverageNote) bool {
 
 func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, error) {
 	key := keyOf(run.RunRef)
-	if rec, ok := s.settled.Get(key); ok {
-		return rec, nil
-	}
-	if rec, ok := s.live.Get(key); ok {
+	if rec, ok := s.recent.get(key); ok {
 		return rec, nil
 	}
 	done := run.Status == model.StatusCompleted
@@ -168,20 +163,21 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 	}
 	rec.RefClass = model.RefClassOf(run, s.cfg.Branches.Get(run.Repo))
 	if run.Status != model.StatusCompleted {
-		s.live.Put(key, &rec)
+		s.recent.put(key, &rec, liveTTL)
 		r.rec = &rec
 		return
 	}
 	if len(rec.Runs) > 0 && s.store != nil {
 		err := s.store.PutE2E(ctx, rec)
-		if err == nil && !unread(rec.Coverage) {
+		if err == nil {
+			if unread(rec.Coverage) {
+				s.recent.put(key, nil, settledTTL)
+			}
 			return
 		}
-		if err != nil {
-			s.cfg.Log.Warn("browser test results not stored", "repo", run.Repo, "run", run.ID, "err", err.Error())
-		}
+		s.cfg.Log.Warn("browser test results not stored", "repo", run.Repo, "run", run.ID, "err", err.Error())
 	}
-	s.settled.Put(key, &rec)
+	s.recent.put(key, &rec, settledTTL)
 	r.rec = &rec
 }
 
