@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
 import { Evidence } from './Evidence'
 import { openingAttempt, TestDetail } from './TestDetail'
-import { attempt, e2eRun, e2eTest, media } from './testData'
-import type { E2EAttempt, E2EMedia, E2ERun, E2EStep } from './types'
+import { attempt, e2eRun, e2eStep, e2eTest, media } from './testData'
+import type { E2EAttempt, E2EMedia, E2ERun } from './types'
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
@@ -62,9 +62,7 @@ const panels = (attempts: E2EAttempt[], drawn?: Drawn): string[] =>
 
 const errors = [{ message: 'got 2', stack: '', snippet: '', file: 'a.spec.ts', line: 3 }]
 const long = [{ ...errors[0]!, message: Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n') }]
-const steps: E2EStep[] = [
-  { title: 'Open', category: '', depth: 0, offset_ms: 0, duration_ms: 5, failed: false, error: '' },
-]
+const steps = [e2eStep('Open')]
 const bare = { unavailable: ['steps', 'media'] }
 
 describe('openingAttempt', () => {
@@ -89,6 +87,12 @@ describe('the head of an open test', () => {
     expect(out).toContain('>pays</h2>')
     expect(out).toContain('href="#/back"')
     expect(out).toContain('href="#/e2e/o/r/test/f1"')
+  })
+
+  it('offers a prompt for an AI agent only for a test that failed or is flaky', () => {
+    expect(draw(true)).toMatch(/aria-label="Copy this test for AI"/)
+    expect(draw(true, e2eTest({ outcome: 'flaky' }))).toContain('Copy for AI')
+    expect(draw(true, e2eTest({ outcome: 'skipped' }))).not.toContain('Copy for AI')
   })
 
   it('counts its place among the failures and tells the keys that step through them', () => {
@@ -179,5 +183,6 @@ describe('without the permission to read the evidence', () => {
     const out = draw(false)
     expect(out).toContain('need the export permission')
     expect(out).not.toContain('Loading attempts')
+    expect(out).not.toContain('Copy for AI')
   })
 })

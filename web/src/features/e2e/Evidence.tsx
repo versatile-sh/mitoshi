@@ -31,6 +31,7 @@ import { mediaUrl } from './e2eApi'
 import { ErrorBlock } from './ErrorBlock'
 import { absentText, errorLines, missedText } from './evidence'
 import { fullReportFor, Missing, outcomeIcon } from './parts'
+import { openRows } from './stepPath'
 import { Steps } from './Steps'
 import type { E2EAttempt, E2EMedia, E2ERun, E2ETest } from './types'
 
@@ -215,7 +216,7 @@ const StepList = ({ attempt }: { attempt: E2EAttempt }) => (
     reason="The steps end level with the panels beside them and scroll inside their own box."
     title="Steps"
     meta={plural(attempt.steps.length, 'step')}
-    info="The steps of this attempt in order, with the time each one took and when it began. A nested step is part of the one above it."
+    info="The steps of this attempt in order, with the time each one took and when it began. A step with others inside opens and closes; at the start only the way to the failed step is open."
   >
     <Steps attempt={attempt} />
   </Cell>
@@ -307,7 +308,7 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
         ) : null}
         {alone ? errors : null}
         {hasSteps ? (
-          <div className="e2e-panels has-steps" style={{ ['--steps' as string]: attempt.steps.length }}>
+          <div className="e2e-panels has-steps" style={{ ['--steps' as string]: openRows(attempt.steps) }}>
             <div className="e2e-side">
               {alone ? null : errors}
               <StepList attempt={attempt} />

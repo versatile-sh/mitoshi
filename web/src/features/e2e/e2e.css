@@ -464,31 +464,61 @@
 }
 
 .e2e-steps {
+  --step-slot: calc(0.875rem + var(--space-2));
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.e2e-step {
+.e2e-step-row {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 5rem 4rem 5rem;
   align-items: center;
   gap: var(--space-3);
   min-block-size: var(--row-height);
-  border-block-end: 1px solid var(--line);
+  border-block-start: 1px solid var(--line);
   font-size: var(--text-label);
 }
-.e2e-step:last-child {
-  border-block-end: 0;
+.e2e-steps-box {
+  container: steps / inline-size;
+}
+.e2e-steps-box > .e2e-steps > :first-child > .e2e-step-row {
+  border-block-start-color: transparent;
 }
 .e2e-step-name {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-inline-size: 0;
-  padding-inline-start: calc(var(--depth) * var(--space-4));
+  padding-inline-start: calc(var(--level) * var(--step-slot) + var(--step-slot));
 }
-.e2e-step.is-failed .e2e-step-name {
+.e2e-step-row.is-group > .e2e-step-name {
+  align-self: stretch;
+  padding-block: 0;
+  padding-inline-start: calc(var(--level) * var(--step-slot));
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.e2e-step-row.is-group > .e2e-step-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.e2e-step-row.is-group:hover {
+  background: var(--accent-soft);
+}
+.e2e-step-row.is-group > .e2e-step-name:focus-visible {
+  outline-offset: -2px;
+}
+.e2e-step-name > :is(svg, .status-icon, .row-count) {
+  flex: none;
+}
+.e2e-step.is-failed > .e2e-step-row > .e2e-step-name {
   color: var(--danger);
   font-weight: 600;
 }
@@ -510,7 +540,7 @@
   border-radius: inherit;
   background: var(--accent);
 }
-.e2e-step.is-failed .e2e-step-bar > span {
+.e2e-step.is-failed > .e2e-step-row > .e2e-step-bar > span {
   background: var(--failure);
 }
 .e2e-step-time,
@@ -519,12 +549,19 @@
   text-align: end;
   white-space: nowrap;
 }
-@container page (max-width: 36rem) {
-  .e2e-step {
+@container steps (max-width: 34rem) {
+  .e2e-step-row {
+    grid-template-columns: minmax(0, 1fr) 5rem 4rem;
+  }
+  .e2e-step-at {
+    display: none;
+  }
+}
+@container steps (max-width: 24rem) {
+  .e2e-step-row {
     grid-template-columns: minmax(0, 1fr) 4rem;
   }
-  .e2e-step-bar,
-  .e2e-step-at {
+  .e2e-step-bar {
     display: none;
   }
 }

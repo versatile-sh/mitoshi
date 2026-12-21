@@ -275,6 +275,14 @@ const testStates: StateCase[] = [
     setup: openMedia(i),
   })),
   {
+    id: 'run-test-steps-open',
+    hash: `${RUN_TESTS}&test=${testIds.failed}`,
+    setup: async (page) => {
+      for (const name of [/^Before Hooks/, /^beforeEach hook/, /^After Hooks/])
+        await page.locator('#e2e-steps').getByRole('button', { name }).click()
+    },
+  },
+  {
     id: 'run-test-actual-size',
     hash: `${RUN_TESTS}&test=${testIds.failed}`,
     setup: async (page) => {

@@ -82,6 +82,57 @@ test.describe('browser tests', () => {
     expect(await hashOf(page)).toContain('test=')
   })
 
+  test('copy a failed test as one prompt with its run, attempts and error', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await open(page, CARD)
+    await page.getByRole('button', { name: 'Copy this test for AI' }).click()
+    const text = await page.evaluate(() => navigator.clipboard.readText())
+    expect(text).toMatch(/^# 1 browser test to fix\n/)
+    expect(text).toContain(`- Repository: ${REPO}`)
+    expect(text).toMatch(/- Branch: \S+\n- Commit: [0-9a-f]{7,40}\n/)
+    expect(text).toContain('## Checkout › pays with a saved card')
+    expect(text).toMatch(/- First failing commit: [0-9a-f]{7,}/)
+    expect(text).toContain('- Failed step: Check the payment status › Expect "toHaveText"')
+    expect(text).toContain('> 27 |   await expect(status)')
+  })
+
+  test('fold the steps that passed and open the way to the one that failed', async ({ page }) => {
+    await page.route('**/demo/run/e2e/test/ea9c3f6d*.json', async (route) => {
+      const response = await route.fetch()
+      const detail = (await response.json()) as { attempts: { steps: object[] }[] }
+      const looks = Array.from({ length: 30 }, (_, i) => ({
+        title: `Look at page ${i}`,
+        category: 'test.step',
+        depth: 0,
+        offset_ms: 0,
+        duration_ms: 1,
+      }))
+      for (const a of detail.attempts) a.steps.unshift(...looks)
+      await route.fulfill({ response, json: detail })
+    })
+    await open(page, CARD)
+    await expect(page.getByRole('heading', { name: 'pays with a saved card' })).toBeInViewport()
+    const panel = page.locator('#e2e-steps')
+    const row = (hasText: string | RegExp) => panel.locator('.e2e-step-name', { hasText })
+    await panel.scrollIntoViewIfNeeded()
+    await expect(row(/^Look at page 0$/)).not.toBeInViewport()
+    await expect(row('Expect "toHaveText"')).toBeInViewport({ ratio: 1 })
+    await expect(panel.getByRole('button', { name: /Check the payment status/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    const hooks = panel.getByRole('button', { name: /^Before Hooks/ })
+    const inside = panel.getByRole('button', { name: /^beforeEach hook/ })
+    await expect(hooks).toHaveAttribute('aria-expanded', 'false')
+    await expect(inside).toHaveCount(0)
+    await hooks.focus()
+    await page.keyboard.press('Enter')
+    await expect(inside).toBeVisible()
+    await page.keyboard.press('Space')
+    await expect(inside).toHaveCount(0)
+    await expect(hooks).toBeFocused()
+  })
+
   test('read a tall screenshot at its actual size with the arrow keys', async ({ page }) => {
     await open(page, CARD)
     await page.getByRole('button', { name: /full-page\.png$/ }).click()
