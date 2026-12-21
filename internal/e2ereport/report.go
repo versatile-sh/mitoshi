@@ -81,6 +81,15 @@ func (r *Report) has(fact string) bool { return !slices.Contains(r.Unavailable, 
 
 func ptr[T any](v T) *T { return &v }
 
+func plus(a, b *int64) *int64 {
+	if a == nil || b == nil {
+		return cmp.Or(a, b)
+	}
+	return ptr(*a + *b)
+}
+
+func known(v *int64) int64 { return *cmp.Or(v, new(int64)) }
+
 func millis(v float64) int64 {
 	if v > 0 && v < 1e12 {
 		return int64(v)
@@ -143,12 +152,10 @@ func outcomeOf(attempts []model.E2EAttempt, expected string) model.E2EOutcome {
 func (r *Report) seal(rec *model.E2ETestRecord) {
 	t := &rec.Test
 	t.MediaCount = 0
-	retries, took := 0, int64(0)
+	retries, took := 0, (*int64)(nil)
 	for i := range rec.Attempts {
 		a := &rec.Attempts[i]
-		if a.DurationMS != nil {
-			took += *a.DurationMS
-		}
+		took = plus(took, a.DurationMS)
 		a.Errors, a.Steps, a.Media = orEmpty(a.Errors), orEmpty(a.Steps), orEmpty(a.Media)
 		a.Shard, a.JobID = r.Shard, r.JobID
 		if unexpected(a.Status, t.Expected) {

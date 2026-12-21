@@ -78,7 +78,7 @@ func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.
 type part struct {
 	report   *Report
 	from, to int
-	took     int64
+	took     *int64
 }
 
 type held struct {
@@ -94,19 +94,20 @@ func sameAttempt(a, b model.E2EAttempt) bool {
 
 func (h *held) has(t model.E2ETestRecord, r *Report) bool {
 	return slices.ContainsFunc(h.parts, func(p part) bool {
-		return p.report != r && p.report.Shard == r.Shard && p.report.Shards == r.Shards && p.took == t.Test.DurationMS &&
+		return p.report != r && p.report.Shard == r.Shard && p.report.Shards == r.Shards && same(p.took, t.Test.DurationMS) &&
 			slices.EqualFunc(h.Attempts[p.from:p.to], t.Attempts, sameAttempt)
 	})
 }
 
-func (h *held) longest() int64 {
-	most, sum := int64(0), int64(0)
+func (h *held) longest() (most *int64) {
+	var sum *int64
 	for i, p := range h.parts {
 		if i > 0 && p.report != h.parts[i-1].report {
-			sum = 0
+			sum = nil
 		}
-		sum += p.took
-		most = max(most, sum)
+		if sum = plus(sum, p.took); most == nil || known(sum) > *most {
+			most = sum
+		}
 	}
 	return most
 }
@@ -206,7 +207,7 @@ func (m *merger) join(i int, t model.E2ETestRecord, r *Report) {
 		m.note(model.SkipTruncated, 0)
 	}
 	if last := &h.parts[len(h.parts)-1]; last.report == r && len(h.parts) >= maxAttempts*4 {
-		last.took += p.took
+		last.took = plus(last.took, p.took)
 		return
 	}
 	h.parts = append(h.parts, p)
@@ -344,7 +345,7 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 			p = &model.E2EProject{Name: t.Project, Browser: browsers[t.Project], Totals: totals()}
 			projects[t.Project] = p
 		}
-		p.DurationMS += t.DurationMS
+		p.DurationMS += known(t.DurationMS)
 		addOutcome(&p.Totals, t.Outcome)
 		key := SpecKey(t.Project, t.Spec)
 		s := specs[key]
@@ -352,7 +353,7 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 			s = &model.E2ESpec{Path: t.Spec, Project: t.Project, Totals: totals()}
 			specs[key] = s
 		}
-		s.DurationMS += t.DurationMS
+		s.DurationMS += known(t.DurationMS)
 		addOutcome(&s.Totals, t.Outcome)
 		for _, n := range t.Shards {
 			if !slices.Contains(s.Shards, n) {
@@ -619,7 +620,7 @@ func Cases(a *Artifact) []model.TestCase {
 	for _, r := range runs {
 		for _, t := range r.Run.Tests {
 			c := model.TestCase{
-				Suite: t.Spec, Project: t.Project, Name: strings.Join(t.TitlePath, titleSep), DurationS: float64(t.DurationMS) / 1000,
+				Suite: t.Spec, Project: t.Project, Name: strings.Join(t.TitlePath, titleSep), DurationS: float64(known(t.DurationMS)) / 1000,
 				Status: model.TestPassed, Flaky: t.Outcome == model.E2EFlaky,
 			}
 			switch t.Outcome {

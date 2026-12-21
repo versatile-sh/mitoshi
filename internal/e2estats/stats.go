@@ -29,14 +29,14 @@ func rate(part, whole int) float64 {
 	return math.Round(float64(part)/float64(whole)*10000) / 10000
 }
 
-func rank(sorted []int64, p float64) int64 {
+func rank(sorted []int64, p float64) *int64 {
 	if len(sorted) == 0 {
-		return 0
+		return nil
 	}
-	return sorted[min(len(sorted), max(1, int(math.Ceil(p*float64(len(sorted))))))-1]
+	return ptr(sorted[min(len(sorted), max(1, int(math.Ceil(p*float64(len(sorted))))))-1])
 }
 
-func percentiles(v []int64) (p50, p95 int64) {
+func percentiles(v []int64) (p50, p95 *int64) {
 	slices.Sort(v)
 	return rank(v, 0.5), rank(v, 0.95)
 }
@@ -91,10 +91,7 @@ func (r *rates) values() (pass, flakyShare *float64, p50 *int64) {
 	if r.telling > 0 {
 		flakyShare = ptr(rate(r.flaky, r.telling))
 	}
-	if len(r.durations) > 0 {
-		v, _ := percentiles(r.durations)
-		p50 = &v
-	}
+	p50, _ = percentiles(r.durations)
 	return pass, flakyShare, p50
 }
 
@@ -176,7 +173,7 @@ func testStat(repo string, facts []model.E2ETestFact) model.E2ETestStat {
 		Runs: len(facts), LastOutcome: last.Test.Outcome, LastAt: last.Result.At, LastRunID: last.Result.RunID, LastAttempt: last.Result.RunAttempt,
 		Broken: broken(facts),
 	}
-	telling, flakyRuns := 0, 0
+	counted, telling, flakyRuns := 0, 0, 0
 	var durations []int64
 	commits := map[string]*flaky.Tally{}
 	for _, f := range facts {
@@ -184,7 +181,10 @@ func testStat(repo string, facts []model.E2ETestFact) model.E2ETestStat {
 			s.Skipped++
 			continue
 		}
-		durations = append(durations, f.Test.DurationMS)
+		counted++
+		if f.Test.DurationMS != nil {
+			durations = append(durations, *f.Test.DurationMS)
+		}
 		failed := f.Test.Outcome == model.E2EFailed
 		if failed {
 			s.Failed++
@@ -207,7 +207,7 @@ func testStat(repo string, facts []model.E2ETestFact) model.E2ETestStat {
 			s.MixedCommits++
 		}
 	}
-	s.FailureRate = rate(s.Failed, len(durations))
+	s.FailureRate = rate(s.Failed, counted)
 	if telling > 0 {
 		s.Flaky, s.FlakyRate = &flakyRuns, ptr(rate(flakyRuns, telling))
 	}
@@ -258,7 +258,7 @@ func orZero[T any](p *T) T {
 
 // SortTests orders a ranking; quarantined tests go last except when sorted by duration.
 func SortTests(list []model.E2ETestStat, sort string) {
-	by := less(sort, func(s model.E2ETestStat) int64 { return s.P95MS },
+	by := less(sort, func(s model.E2ETestStat) int64 { return orZero(s.P95MS) },
 		func(s model.E2ETestStat) (int, float64) { return s.Failed, s.FailureRate },
 		func(s model.E2ETestStat) (int, float64) { return orZero(s.Flaky) + s.MixedCommits, orZero(s.FlakyRate) },
 		func(s model.E2ETestStat) string {
@@ -277,15 +277,15 @@ func SortTests(list []model.E2ETestStat, sort string) {
 
 // SortSpecs orders a ranking of spec files.
 func SortSpecs(list []model.E2ESpecStat, sort string) {
-	slices.SortFunc(list, less(sort, func(s model.E2ESpecStat) int64 { return s.P95MS },
+	slices.SortFunc(list, less(sort, func(s model.E2ESpecStat) int64 { return orZero(s.P95MS) },
 		func(s model.E2ESpecStat) (int, float64) { return s.Failed, s.FailureRate },
 		func(s model.E2ESpecStat) (int, float64) { return orZero(s.Flaky), orZero(s.FlakyRate) },
 		func(s model.E2ESpecStat) string { return s.Repo + "\x00" + s.Path }))
 }
 
 type specRun struct {
-	failed, flaky, telling, ran bool
-	duration                    int64
+	failed, flaky, telling, ran, timed bool
+	duration                           int64
 }
 
 // Specs ranks each spec file over all its projects; the duration of a run is the sum of its tests in that file.
@@ -320,7 +320,8 @@ func Specs(repo string, facts []model.E2ETestFact) []model.E2ESpecStat {
 				a.stat.LastAt = f.Result.At
 			}
 		}
-		r.duration += f.Test.DurationMS
+		r.duration += orZero(f.Test.DurationMS)
+		r.timed = r.timed || f.Test.DurationMS != nil
 		r.ran = r.ran || ran(f.Test.Outcome)
 		r.failed = r.failed || f.Test.Outcome == model.E2EFailed
 		r.flaky = r.flaky || f.Test.Outcome == model.E2EFlaky
@@ -343,7 +344,9 @@ func Specs(repo string, facts []model.E2ETestFact) []model.E2ESpecStat {
 				continue
 			}
 			counted++
-			durations = append(durations, r.duration)
+			if r.timed {
+				durations = append(durations, r.duration)
+			}
 			if r.failed {
 				s.Failed++
 			}

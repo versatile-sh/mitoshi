@@ -12,14 +12,14 @@ import (
 
 func e2eRecord(repo string, id int64, sha string, outcome model.E2EOutcome) model.E2ERecord {
 	at := base.Add(time.Duration(id) * time.Hour).UTC()
-	zero := 0
+	zero, ten := 0, int64(10)
 	test := func(id, title string, o model.E2EOutcome) model.E2ETestRecord {
 		media := model.E2EMedia{
 			ID: "media-" + id, Kind: model.E2EMediaImage, Name: "shot.png", Available: true,
 			Loc: model.E2EMediaLoc{ArtifactID: 9, ArtifactSize: 100, Entry: "report-1.zip", Inner: "resources/" + id + ".png"},
 		}
 		return model.E2ETestRecord{
-			Test: model.E2ETest{ID: id, Spec: "a.spec.ts", Project: "chromium", TitlePath: []string{title}, Outcome: o, DurationMS: 10, Retries: &zero, MediaCount: 1},
+			Test: model.E2ETest{ID: id, Spec: "a.spec.ts", Project: "chromium", TitlePath: []string{title}, Outcome: o, DurationMS: &ten, Retries: &zero, MediaCount: 1},
 			Attempts: []model.E2EAttempt{{
 				Status: model.E2EAttemptFailed, Machine: "blob-1", Errors: []model.E2EError{{Message: "private text"}},
 				Steps: []model.E2EStep{}, Media: []model.E2EMedia{media},
@@ -31,7 +31,7 @@ func e2eRecord(repo string, id int64, sha string, outcome model.E2EOutcome) mode
 		Framework: model.E2EPlaywright, Source: model.E2ESourcePlaywrightBlob, Unavailable: []string{}, Totals: model.E2ETotals{Tests: 2, Passed: 1, Failed: 1, Flaky: &zero},
 		Projects: []model.E2EProject{{Name: "chromium"}},
 		Specs:    []model.E2ESpec{{Path: "a.spec.ts", Project: "chromium", Runs: []model.E2ESpecRun{{Machine: "blob-1", Shard: 1, StartedAt: at, DurationMS: 5, Failed: true}}}},
-		Tests: []model.E2ETest{tests[0].Test, tests[1].Test}, FailureGroups: []model.E2EFailureGroup{},
+		Tests:    []model.E2ETest{tests[0].Test, tests[1].Test}, FailureGroups: []model.E2EFailureGroup{},
 	}
 	spec := model.E2EMedia{ID: "video", Kind: model.E2EMediaVideo, Name: "video", Available: true, Loc: model.E2EMediaLoc{ArtifactID: 9, Entry: "video.webm"}}
 	return model.E2ERecord{

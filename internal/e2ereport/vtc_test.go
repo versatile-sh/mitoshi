@@ -97,6 +97,9 @@ func TestASpecThatNeverRanIsOneFailedTest(t *testing.T) {
 		if errs := got.Attempts[0].Errors; len(errs) > 0 {
 			text = errs[0].Message
 		}
+		if got.Test.DurationMS != nil || got.Attempts[0].DurationMS != nil {
+			t.Errorf("%s: nothing in the file says how long it took: %+v", name, got)
+		}
 		if got.Test.Outcome != c.outcome || got.Test.Spec != "e2e/a.cy.js" || !slices.Equal(got.Test.TitlePath, []string{c.title}) || text != c.text {
 			t.Errorf("%s: %+v with the text %q", name, got.Test, text)
 		}

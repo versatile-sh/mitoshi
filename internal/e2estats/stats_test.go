@@ -11,7 +11,7 @@ import (
 var at = time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 
 func fact(run int64, sha, ref, id, project string, o model.E2EOutcome, retries *int) model.E2ETestFact {
-	t := model.E2ETest{ID: id, Spec: "a.spec.ts", Project: project, TitlePath: []string{"adds"}, Outcome: o, DurationMS: run * 100, Retries: retries}
+	t := model.E2ETest{ID: id, Spec: "a.spec.ts", Project: project, TitlePath: []string{"adds"}, Outcome: o, DurationMS: ptr(run * 100), Retries: retries}
 	return model.E2ETestFact{Framework: "playwright", RefClass: ref, Test: t, Result: model.E2EResult{
 		RunID: run, RunAttempt: 1, SHA: sha, At: at.Add(time.Duration(run) * time.Hour), Outcome: o, DurationMS: t.DurationMS, Retries: retries,
 	}}
@@ -98,7 +98,7 @@ func TestSpecsAndHistory(t *testing.T) {
 		fact(2, "b", "default", "a", "chromium", model.E2EFailed, &zero), fact(1, "a", "default", "a", "chromium", model.E2EPassed, &zero),
 	}
 	specs := Specs("o/r", facts)
-	if s := specs[0]; len(specs) != 1 || s.Runs != 3 || s.Failed != 2 || s.Tests != 2 || s.P95MS != 600 || s.LastOutcome != model.E2EFailed || len(s.Projects) != 2 {
+	if s := specs[0]; len(specs) != 1 || s.Runs != 3 || s.Failed != 2 || s.Tests != 2 || *s.P95MS != 600 || s.LastOutcome != model.E2EFailed || len(s.Projects) != 2 {
 		t.Errorf("specs = %+v", specs)
 	}
 	h, ok := History("o/r", "a", facts, 2)
@@ -110,6 +110,29 @@ func TestSpecsAndHistory(t *testing.T) {
 	}
 	if _, ok := History("o/r", "zzz", facts, 2); ok {
 		t.Error("an unknown test has no history")
+	}
+}
+
+func TestAnUnknownDurationIsInNoMedian(t *testing.T) {
+	t.Parallel()
+	facts := []model.E2ETestFact{
+		fact(4, "d", "default", "never timed", "", model.E2EFailed, nil), fact(3, "c", "default", "a", "", model.E2EFailed, nil),
+		fact(2, "b", "default", "a", "", model.E2EPassed, nil), fact(1, "a", "default", "a", "", model.E2EPassed, nil),
+	}
+	facts[0].Test.DurationMS, facts[1].Test.DurationMS = nil, nil
+	tests, specs := Tests("o/r", facts, nil), Specs("o/r", facts)
+	if s := tests[0]; s.P50MS != nil || s.P95MS != nil || s.Runs != 1 || s.FailureRate != 1 {
+		t.Errorf("never timed = %+v", s)
+	}
+	if s := tests[1]; *s.P50MS != 100 || *s.P95MS != 200 || s.Runs != 3 || s.FailureRate != 0.3333 {
+		t.Errorf("timed in two of three runs = %+v", s)
+	}
+	if s := specs[0]; *s.P50MS != 100 || *s.P95MS != 200 || s.Runs != 4 || s.FailureRate != 0.5 {
+		t.Errorf("spec = %+v", s)
+	}
+	SortTests(tests, SortSlowest)
+	if tests[1].ID != "never timed" {
+		t.Error("a test that was never timed is last by duration")
 	}
 }
 
