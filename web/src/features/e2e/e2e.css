@@ -372,7 +372,7 @@
   border-block-end: 0;
   grid-template-columns: minmax(0, 1fr);
 }
-.e2e-facts > .kv > :first-child {
+.e2e-facts > .kv > :has(.e2e-wrap) {
   grid-column: 1 / -1;
 }
 .e2e-error {

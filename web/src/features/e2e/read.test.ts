@@ -83,6 +83,7 @@ describe('readTestDetail', () => {
   it('reads each attempt with its error, steps and media', () => {
     const detail = readTestDetail(card)
     expect(detail.attempts.map((a) => a.retry)).toEqual([0, 1, 2])
+    expect(new Set(detail.attempts.map((a) => a.machine))).toEqual(new Set(['blob-report-2']))
     expect(detail.attempts[0]?.errors[0]?.message).toContain('toHaveText')
     expect(detail.attempts[0]?.steps.some((s) => s.failed)).toBe(true)
     expect(detail.attempts[0]?.media.map((m) => m.kind).toSorted()).toEqual([

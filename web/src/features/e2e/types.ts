@@ -128,6 +128,7 @@ export type E2EAttempt = {
   worker: number | null
   parallel: number | null
   shard: number
+  machine: string
   repeat: number
   job_id: number
   errors: E2EError[]

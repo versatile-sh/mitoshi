@@ -23,6 +23,7 @@ import {
   attemptOutcome,
   ms,
   outcomeTone,
+  ranOn,
   splitMedia,
   whyUnavailable,
   type Comparison,
@@ -111,10 +112,12 @@ const known = (key: string, value: string | null, elsewhere: boolean): KeyValueI
   value === null ? (elsewhere ? [{ key, value: <Missing how={ELSEWHERE} /> }] : []) : [{ key, value }]
 
 const factsOf = (t: E2ETest, a: E2EAttempt, all: readonly E2EAttempt[]): KeyValueItem[] => {
-  const shard = a.shard || t.shards[0]
+  const machine = ranOn(a, all)
+  const shard = a.shard || (machine ? 0 : t.shards[0])
   const timed = all.some((x) => x.duration_ms !== null)
   return [
     { key: 'Spec', value: <span className="mono e2e-wrap">{`${t.spec}${t.line ? `:${t.line}` : ''}`}</span> },
+    ...(machine ? [{ key: 'Machine', value: <span className="mono e2e-wrap">{machine}</span> }] : []),
     ...known('Project', t.project || null, false),
     ...known(
       'Started',
@@ -123,7 +126,7 @@ const factsOf = (t: E2ETest, a: E2EAttempt, all: readonly E2EAttempt[]): KeyValu
     ),
     ...(timed || t.duration_ms === 0
       ? known('Time', a.duration_ms === null ? null : ms(a.duration_ms), timed)
-      : [{ key: 'Time, all attempts', value: ms(t.duration_ms) }]),
+      : [{ key: machine ? 'Time, slowest machine' : 'Time, all attempts', value: ms(t.duration_ms) }]),
     ...known(
       'Worker',
       a.worker === null ? null : String(a.worker),
@@ -149,12 +152,18 @@ const factsOf = (t: E2ETest, a: E2EAttempt, all: readonly E2EAttempt[]): KeyValu
   ]
 }
 
-const stripItem = (a: E2EAttempt, i: number): AttemptItem => {
+const stripItem = (a: E2EAttempt, i: number, all: readonly E2EAttempt[]): AttemptItem => {
   const outcome = attemptOutcome[a.status]
+  const machine = ranOn(a, all)
+  const retried = machine !== '' && all.filter((x) => x.machine === a.machine).length > 1
+  const result = attemptLabel[a.status]
   return {
     value: String(i),
-    label: attemptName(a),
-    detail: `${attemptLabel[a.status]}${a.duration_ms === null ? '' : `, ${ms(a.duration_ms)}`}`,
+    label: machine || attemptName(a),
+    detail: [
+      ...(retried ? [attemptName(a), result.toLowerCase()] : [result]),
+      ...(a.duration_ms === null ? [] : [ms(a.duration_ms)]),
+    ].join(', '),
     icon: a.status === 'timed_out' ? 'clock' : outcomeIcon[outcome],
     tone: outcomeTone[outcome],
   }

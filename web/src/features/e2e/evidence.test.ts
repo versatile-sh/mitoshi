@@ -11,7 +11,7 @@ const cypressAttempt = (over: Partial<E2EAttempt> = {}): E2EAttempt =>
 const cypress = (over: Partial<Told> = {}): Told => ({
   run: e2eRun({ framework: 'cypress', unavailable: ['steps', 'workers', 'attempt_durations'] }),
   test: e2eTest({ retries: 1 }),
-  attempts: [cypressAttempt(), cypressAttempt({ errors: [error] })],
+  attempts: [cypressAttempt(), cypressAttempt({ retry: 1, errors: [error] })],
   specMedia: [media({ kind: 'video' })],
   ...over,
 })
@@ -68,6 +68,17 @@ describe('missedText', () => {
     const told = cypress()
     expect(missedText(told, told.attempts[0]!)).toEqual(['Cypress gives the error of attempt 2 only.'])
     expect(missedText(told, told.attempts[1]!)).toEqual([])
+  })
+
+  it('looks for the error on the machine of the attempt', () => {
+    const attempts = [
+      attempt({ machine: 'linux', status: 'failed' }),
+      attempt({ machine: 'mac', status: 'failed' }),
+      attempt({ machine: 'mac', status: 'failed', retry: 1, errors: [error] }),
+    ]
+    const told = cypress({ attempts })
+    expect(missedText(told, attempts[0]!)).toEqual([])
+    expect(missedText(told, attempts[1]!)).toEqual(['Cypress gives the error of attempt 2 only.'])
   })
 
   it('says how to keep pictures of a failure, and that no step was recorded', () => {

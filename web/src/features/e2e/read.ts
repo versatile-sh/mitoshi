@@ -169,6 +169,7 @@ const attempt = (o: Json): E2EAttempt => ({
   worker: numOrNull(o['worker']),
   parallel: numOrNull(o['parallel']),
   shard: num(o['shard']),
+  machine: str(o['machine']),
   repeat: num(o['repeat']),
   job_id: num(o['job_id']),
   errors: list(o['errors']).map(error),
