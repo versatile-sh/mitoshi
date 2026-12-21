@@ -18,6 +18,7 @@ import {
 } from '../../ui'
 import {
   frameworkLabel,
+  ms,
   notableText,
   outcomeLabel,
   outcomeTone,
@@ -270,6 +271,10 @@ export const Missing = ({ how }: { how: string }) => (
     <span className="e2e-na">n/a</span>
   </Tip>
 )
+
+/** A duration in a row, or the mark of a fact no report carries: a spec that never ran and a test that was always skipped have none. */
+export const Took = ({ value }: { value: number | null }) =>
+  value === null ? <Missing how="No report has a time for this." /> : ms(value)
 
 /** The way to a report with every fact, by the tool that wrote it. */
 export const fullReport: Record<Framework, string> = {

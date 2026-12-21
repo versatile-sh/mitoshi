@@ -26,7 +26,7 @@ import { GuidedEmpty, routeAction } from '../onboarding/empty'
 import { ms, outcomeLabel, placeOf, share, titleOf } from './derive'
 import { useE2eHistoryQuery } from './e2eApi'
 import './e2e.css'
-import { fullReport, Missing, OutcomeIcon, outcomeIcon, RowFlag, RowName } from './parts'
+import { fullReport, Missing, OutcomeIcon, outcomeIcon, RowFlag, RowName, Took } from './parts'
 import type { E2EHistory, PastResult, TestStat } from './types'
 
 const SHOWN = 60
@@ -48,9 +48,10 @@ type PastProps = {
 }
 
 /** The past results of a test as columns on a time axis: height for the duration, icon and colour for the result, a flag on the `first` of the present failures. */
-export const PastStrip = ({ repo, test, results, first, median }: PastProps & { median: number }) => {
+export const PastStrip = ({ repo, test, results, first, median }: PastProps & { median: number | null }) => {
   const shown = results.slice(0, SHOWN)
-  const top = Math.max(1, ...shown.map((r) => r.duration_ms))
+  const times = shown.flatMap((r) => r.duration_ms ?? [])
+  const top = Math.max(1, ...times)
   return (
     <figure className="e2e-strip">
       <figcaption className="e2e-strip-key">
@@ -58,22 +59,26 @@ export const PastStrip = ({ repo, test, results, first, median }: PastProps & { 
           {shown.length < results.length
             ? `The newest ${shown.length} results`
             : plural(shown.length, 'result')}
-          , the newest on the right. The height is the duration.
+          , the newest on the right. {times.length ? 'The height is the duration.' : 'None has a duration.'}
         </span>
-        <span className="mono muted">Highest {ms(top)}</span>
+        {times.length ? <span className="mono muted">Highest {ms(top)}</span> : null}
       </figcaption>
       <div className="e2e-strip-scroll" aria-hidden>
         <div
           className="e2e-strip-bars"
-          style={{ ['--median' as string]: `${Math.min(100, (100 * median) / top)}%` }}
+          {...(median === null
+            ? {}
+            : { style: { ['--median' as string]: `${Math.min(100, (100 * median) / top)}%` } })}
         >
           {shown.map((r) => (
             <Tooltip
               key={`${r.run_id}/${r.run_attempt}`}
               title={`${outcomeLabel[r.outcome]}${same(r, first) ? ', first of the present failures' : ''}`}
-              description={[runName(r), `${r.branch} ${shortSha(r.sha)}`.trim(), ms(r.duration_ms)].join(
-                ' · ',
-              )}
+              description={[
+                runName(r),
+                `${r.branch} ${shortSha(r.sha)}`.trim(),
+                r.duration_ms === null ? 'no duration' : ms(r.duration_ms),
+              ].join(' · ')}
             >
               {(bind) => (
                 <RouteLink
@@ -87,7 +92,7 @@ export const PastStrip = ({ repo, test, results, first, median }: PastProps & { 
                     {same(r, first) ? <Icon name="flag" size={12} /> : null}
                   </span>
                   <span className="e2e-result-plot">
-                    <span style={{ blockSize: `${Math.max(4, (100 * r.duration_ms) / top)}%` }} />
+                    <span style={{ blockSize: `${Math.max(4, (100 * (r.duration_ms ?? 0)) / top)}%` }} />
                   </span>
                   <Icon name={outcomeIcon[r.outcome]} size={12} />
                 </RouteLink>
@@ -146,7 +151,7 @@ const Projects = ({ rows, current }: { rows: readonly TestStat[]; current: strin
             {p.flaky_rate === null ? <Missing how={fullReport[p.framework]} /> : share(p.flaky_rate)}
           </Td>
           <Td label="Median" className="col-num mono">
-            {ms(p.p50_ms)}
+            <Took value={p.p50_ms} />
           </Td>
         </tr>
       ))}
@@ -202,7 +207,7 @@ export const PastResults = ({ repo, test, results, first, how }: PastProps & { h
               {r.retries === null ? <Missing how={how} /> : r.retries + 1}
             </Td>
             <Td label="Duration" className="col-num mono">
-              {ms(r.duration_ms)}
+              <Took value={r.duration_ms} />
             </Td>
             <Td label="When" className="col-num mono">
               {r.at ? <RelativeTime at={r.at} now={now} /> : '–'}
@@ -260,8 +265,9 @@ const Figures = ({ data }: { data: E2EHistory }) => {
           id="e2e-duration"
           title="Median duration"
           info="The middle time of the test over these runs, with every attempt added up."
-          value={ms(t.p50_ms)}
-          sub={`${ms(t.p95_ms)} at the 95th percentile`}
+          {...(t.p50_ms === null
+            ? { off: 'Not available. No result of this test has a duration.' }
+            : { value: ms(t.p50_ms), sub: `${ms(t.p95_ms)} at the 95th percentile` })}
         />
       </StatGrid>
     </div>

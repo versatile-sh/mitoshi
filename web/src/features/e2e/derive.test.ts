@@ -180,10 +180,11 @@ describe('worstTests', () => {
       e2eTest({ id: 's', outcome: 'skipped' }),
       e2eTest({ id: 'n', outcome: 'not_run' }),
       e2eTest({ id: 'k', outcome: 'flaky' }),
+      e2eTest({ id: 'untimed', outcome: 'failed', duration_ms: null }),
       e2eTest({ id: 'f', outcome: 'failed', duration_ms: 10 }),
       e2eTest({ id: 'F', outcome: 'failed', duration_ms: 20 }),
     ]
-    expect(worstTests(tests).map((t) => t.id)).toEqual(['F', 'f', 'k', 'n', 's', 'p'])
+    expect(worstTests(tests).map((t) => t.id)).toEqual(['F', 'f', 'untimed', 'k', 'n', 's', 'p'])
   })
 })
 

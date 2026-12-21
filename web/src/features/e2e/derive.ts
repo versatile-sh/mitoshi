@@ -140,7 +140,7 @@ const rank = (o: Outcome): number => outcomes.indexOf(o)
 
 /** Tests worst outcome first, then slowest first. */
 export const worstTests = (tests: readonly E2ETest[]): E2ETest[] =>
-  tests.toSorted((a, b) => rank(a.outcome) - rank(b.outcome) || b.duration_ms - a.duration_ms)
+  tests.toSorted((a, b) => rank(a.outcome) - rank(b.outcome) || (b.duration_ms ?? -1) - (a.duration_ms ?? -1))
 
 export type Cause = {
   id: string

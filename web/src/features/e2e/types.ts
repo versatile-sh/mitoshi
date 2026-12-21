@@ -55,7 +55,7 @@ export type E2ETest = {
   tags: string[]
   outcome: Outcome
   expected: string
-  duration_ms: number
+  duration_ms: number | null
   retries: number | null
   shards: number[]
   media_count: number
@@ -233,8 +233,8 @@ type Stat = {
   flaky: number | null
   failure_rate: number
   flaky_rate: number | null
-  p50_ms: number
-  p95_ms: number
+  p50_ms: number | null
+  p95_ms: number | null
   last_outcome: Outcome
   last_at: string
 }
@@ -266,7 +266,7 @@ export type PastResult = {
   sha: string
   at: string
   outcome: Outcome
-  duration_ms: number
+  duration_ms: number | null
   retries: number | null
 }
 
