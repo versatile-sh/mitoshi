@@ -128,3 +128,13 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.genui-e2e {
+  container: page / inline-size;
+}
+.genui-e2e-sub {
+  flex: 1 0 100%;
+  overflow-wrap: anywhere;
+}
+.genui-e2e > .genui-facts {
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+}

@@ -14,6 +14,10 @@ const labels: Readonly<Record<string, string>> = {
   get_trend: 'Read a trend',
   search_logs: 'Search logs',
   get_pr: 'Read a pull request',
+  list_e2e_runs: 'List browser test runs',
+  get_e2e_run: 'Read the browser tests of a run',
+  get_e2e_test: 'Read one browser test',
+  get_e2e_history: 'Read the history of a test',
 }
 
 export const toolLabel = (tool: string): string =>
@@ -29,6 +33,7 @@ const SUMMARY_KEYS = [
   'branch',
   'job',
   'number',
+  'run_id',
 ] as const
 
 const MAX_PART = 40

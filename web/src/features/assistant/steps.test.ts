@@ -6,6 +6,7 @@ describe('summarizeInput', () => {
     expect(summarizeInput({ repo: 'o/r', branch: 'main', extra: 'ignored' })).toBe('o/r · main')
     expect(summarizeInput({ url: 'https://github.com/o/r/actions/runs/123' })).toBe('o/r #123')
     expect(summarizeInput({ number: 9 })).toBe('#9')
+    expect(summarizeInput({ repo: 'o/r', run_id: 55, test: 'ab12' })).toBe('o/r · #55')
   })
 
   it('clips a long value and tolerates an input that is not an object', () => {
