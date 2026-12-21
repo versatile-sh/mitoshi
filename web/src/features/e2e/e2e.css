@@ -197,7 +197,8 @@
     gap: var(--space-1);
     padding-block: var(--space-2);
   }
-  .e2e-cause > .e2e-cause-text {
+  .e2e-cause > .e2e-cause-text,
+  .e2e-name > .ln-name {
     display: -webkit-box;
     white-space: normal;
     overflow-wrap: anywhere;
