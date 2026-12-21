@@ -91,6 +91,30 @@ func TestE2EStoreRoundTrip(t *testing.T) {
 	})
 }
 
+func TestE2EStoreOrdersTools(t *testing.T) {
+	eachStore(t, func(t *testing.T, st model.Store) {
+		ctx, es, repo := context.Background(), st.(model.E2EStore), freshOwner()+"/app"
+		rec := e2eRecord(repo, 1, "aaa", model.E2EPassed)
+		other := rec.Runs[0]
+		other.Run.Framework, other.Run.Source = model.E2ECypress, model.E2ESourceCypress
+		other.Tests = []model.E2ETestRecord{other.Tests[0]}
+		other.Tests[0].Test.ID, other.SpecMedia = "c1", nil
+		other.Run.Tests = []model.E2ETest{other.Tests[0].Test}
+		rec.Runs = []model.E2ERunRecord{other, rec.Runs[0]}
+		must(t, es.PutE2E(ctx, rec))
+		report, ok, err := es.E2ERun(ctx, rec.Ref)
+		must(t, err)
+		if !ok || len(report.Runs) != 2 || report.Runs[0].Framework != model.E2ECypress {
+			t.Fatalf("report = %+v", report.Runs)
+		}
+		list, _, err := es.E2ERuns(ctx, repo, model.E2EWindow{})
+		must(t, err)
+		if len(list) != 2 || list[0].Framework != model.E2ECypress {
+			t.Errorf("runs = %+v", list)
+		}
+	})
+}
+
 func TestE2EStoreWindows(t *testing.T) {
 	eachStore(t, func(t *testing.T, st model.Store) {
 		ctx, es, repo := context.Background(), st.(model.E2EStore), freshOwner()+"/app"

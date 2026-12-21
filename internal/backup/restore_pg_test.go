@@ -124,6 +124,16 @@ func seed(t *testing.T, c cluster, db string) {
 	if added, err := qs.PutQuarantine(ctx, model.QuarantineEntry{Repo: "acme/app", Suite: "unit", Name: "TestFlaky", Reason: "flaky", Actor: "alice"}); err != nil || !added {
 		t.Fatalf("quarantine: %v %v", added, err)
 	}
+	es, ok := st.(model.E2EStore)
+	if !ok {
+		t.Fatal("no end-to-end store")
+	}
+	if err := es.PutE2E(ctx, model.E2ERecord{
+		Ref: model.RunRef{Provider: "github", Repo: "acme/app", ID: 1, Attempt: 1}, SHA: "abc", RefClass: "default", At: base,
+		Runs: []model.E2ERunRecord{{Run: model.E2ERun{Framework: model.E2ECypress, Source: model.E2ESourceCypress}}},
+	}); err != nil {
+		t.Fatalf("end-to-end results: %v", err)
+	}
 	pool, ok := store.PostgresPool(st)
 	if !ok {
 		t.Fatal("not a postgres store")
@@ -208,7 +218,7 @@ func TestBackupRestoreRoundTripKeepsRowsAndAuditChain(t *testing.T) {
 	if len(sum.Applied) != 0 {
 		t.Fatalf("a dump of the current schema must apply no migration, applied %v", sum.Applied)
 	}
-	for table, want := range map[string]int{"runs": 2, "audit": 6, "audit_head": 2, "settings_versions": 2, "test_quarantine": 1} {
+	for table, want := range map[string]int{"runs": 2, "audit": 6, "audit_head": 2, "settings_versions": 2, "test_quarantine": 1, "e2e_runs": 1} {
 		if got := rowCount(t, c.dsn(t, "", dst), table); got != want {
 			t.Errorf("%s: %d rows after restore, want %d", table, got, want)
 		}

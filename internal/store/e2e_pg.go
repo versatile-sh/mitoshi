@@ -176,7 +176,7 @@ func (p *postgres) e2eRecord(ctx context.Context, ref model.RunRef, testID strin
 	}
 	var rec model.E2ERecord
 	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, e2eRunCols+e2eRunWhere+" ORDER BY framework DESC", ref.Provider, ref.Repo, ref.ID, ref.Attempt)
+		rows, err := tx.Query(ctx, e2eRunCols+e2eRunWhere+" ORDER BY framework", ref.Provider, ref.Repo, ref.ID, ref.Attempt)
 		if err != nil {
 			return err
 		}
@@ -311,7 +311,7 @@ type e2eRunRow struct {
 
 func e2eWindowRuns(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow) ([]e2eRunRow, bool, error) {
 	limit := e2eLimit(w)
-	rows, err := tx.Query(ctx, e2eRunCols+e2eWindowWhere+" ORDER BY at DESC, run_id DESC, attempt DESC, framework DESC LIMIT $7", append(e2eWindowArgs(repo, w), 2*limit+1)...)
+	rows, err := tx.Query(ctx, e2eRunCols+e2eWindowWhere+" ORDER BY at DESC, run_id DESC, attempt DESC, framework LIMIT $7", append(e2eWindowArgs(repo, w), 2*limit+1)...)
 	if err != nil {
 		return nil, false, err
 	}
