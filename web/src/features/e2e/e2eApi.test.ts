@@ -40,6 +40,7 @@ describe('mediaUrl', () => {
     setTransport(createTransport('demo'))
     expect(mediaUrl(run, media({ role: 'expected' }))).toBe('demo/media/expected.webp')
     expect(mediaUrl(run, media({ kind: 'video' }))).toBe('demo/media/recording.webm')
+    expect(mediaUrl(run, media({ name: 'full-page.png' }))).toBe('demo/media/full-page.webp')
     expect(mediaUrl(run, media({ kind: 'trace' }))).toBe('demo/media/trace.zip')
   })
 })

@@ -108,6 +108,7 @@ describe('ownName', () => {
 })
 
 const image = (name: string) => ({ name, src: `${name}.webp` })
+const off = (name: string) => ({ ...image(name), off: 'Expired.' })
 
 const compare = (over: Partial<Parameters<typeof ImageCompare>[0]> = {}): string =>
   html(
@@ -131,7 +132,20 @@ describe('ImageCompare', () => {
   it('offers only the views its images allow', () => {
     expect(compare({ diff: null })).not.toContain('Difference')
     expect(compare({ expected: null })).not.toContain('Slider')
-    expect(compare({ expected: null })).toContain('The report has no such image.')
-    expect(compare({ actual: { ...image('actual'), off: 'Expired.' } })).toContain('Expired.')
+    expect(compare({ diff: off('diff') })).not.toContain('value="diff"')
+  })
+
+  it('shows one image alone, and one line in place of the other', () => {
+    const out = compare({ expected: null, diff: null })
+    expect(out).toContain('alt="Actual: actual"')
+    expect(out).toContain('Expected: The report has no such image.')
+    expect(out).not.toContain('role="radiogroup"')
+    expect(out.match(/<figure/g)).toHaveLength(1)
+  })
+
+  it('says a reason once for all the images it holds back', () => {
+    const out = compare({ expected: off('a'), actual: off('b'), diff: off('c') })
+    expect(out).toContain('Expected, Actual, Difference: Expired.')
+    expect(out).not.toContain('<img')
   })
 })

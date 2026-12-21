@@ -46,6 +46,9 @@
 [data-slot='dialog-content'][data-size='lg'] {
   inline-size: min(72rem, calc(100% - var(--space-6)));
 }
+[data-slot='dialog-content'][data-size='full'] {
+  inline-size: min(100rem, calc(100% - var(--space-6)));
+}
 [data-slot='dialog-content'][data-size='wide'] {
   inline-size: min(46rem, calc(100% - var(--space-6)));
 }
@@ -74,13 +77,14 @@
   font-weight: 600;
 }
 [data-slot='sheet-body'] {
+  --sheet-room: calc(100dvh - var(--space-6) - 2.75rem - 2px);
   min-block-size: 0;
-  max-block-size: calc(100dvh - var(--space-6) - 2.75rem - 2px);
+  max-block-size: var(--sheet-room);
   padding: var(--space-4);
   overflow: auto;
 }
 [data-slot='dialog-content'][data-size='lg'] [data-slot='sheet-body'] {
-  max-block-size: min(70dvh, calc(100dvh - var(--space-6) - 2.75rem - 2px));
+  max-block-size: min(70dvh, var(--sheet-room));
 }
 [data-slot='dialog-content'] > .auto-height {
   min-block-size: 0;

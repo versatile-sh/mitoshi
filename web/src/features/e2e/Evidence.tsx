@@ -290,9 +290,13 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
         {comparisons.length > 0 ? (
           <Cell
             id="e2e-compare"
-            size="l"
             title="Screenshot comparison"
-            {...(comparisons.length > 1 ? { meta: plural(comparisons.length, 'image') } : {})}
+            {...(comparisons.length > 1
+              ? { size: 'l', meta: plural(comparisons.length, 'image') }
+              : {
+                  size: 'flow',
+                  reason: 'The two images of a comparison stay whole, also one above the other on a phone.',
+                })}
           >
             <div className="e2e-media">
               {comparisons.map((c) => (
