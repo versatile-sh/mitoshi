@@ -37,10 +37,10 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
       <thead>
         <tr>
           <Th>Run</Th>
-          <Th className="e2e-w-num e2e-opt-project">Tool</Th>
+          <Th className="e2e-w-tight e2e-opt-project">Tool</Th>
           {fleet ? <RepoHead /> : null}
           <Th className="e2e-w-result e2e-opt-project">Result</Th>
-          <Th num className="e2e-w-num e2e-opt-attempts">
+          <Th num className="e2e-w-tight e2e-opt-attempts">
             Duration
           </Th>
           <Th num className="e2e-w-num">
@@ -77,13 +77,15 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
                     </span>
                   }
                 >
-                  {r.workflow} {r.run_number ? `#${r.run_number}` : ''}
+                  <span>
+                    {r.workflow} {r.run_number ? `#${r.run_number}` : ''}
+                  </span>
                 </RowName>
                 <LostShards shards={r.shards} />
               </span>
             </Td>
             <Td label="Tool" className="e2e-opt-project">
-              {frameworkLabel[r.framework]}
+              <ClipText className="ln-quiet">{frameworkLabel[r.framework]}</ClipText>
             </Td>
             {fleet ? <RepoCell repo={r.repo} /> : null}
             <Td label="Result" className="e2e-opt-project">

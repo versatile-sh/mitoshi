@@ -27,7 +27,7 @@ describe('the rows of browser test runs', () => {
     const out = renderToStaticMarkup(
       <RunRows runs={[row({ framework: 'cypress' }), row({ framework: 'playwright' })]} fleet />,
     )
-    const cells = [...out.matchAll(/data-label="Tool"[^>]*>([^<]+)</g)].map((m) => m[1])
+    const cells = [...out.matchAll(/data-label="Tool"[^>]*><span[^>]*>([^<]+)</g)].map((m) => m[1])
     expect(cells).toEqual(['Cypress', 'Playwright'])
     expect(out).toContain('Cypress · 5 passed · main')
   })

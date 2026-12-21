@@ -64,7 +64,7 @@
   inline-size: 17rem;
 }
 .e2e-w-repo {
-  inline-size: 11rem;
+  inline-size: 9rem;
 }
 .e2e-w-commit {
   inline-size: 6rem;
@@ -137,6 +137,18 @@
 @container page (min-width: 48rem) {
   .e2e-name-rest {
     display: none;
+  }
+  .e2e-name > .ln-name:has(> .e2e-name-trail) {
+    display: flex;
+    gap: var(--space-1);
+  }
+  .e2e-name > .ln-name:has(> .e2e-name-trail) > span {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .e2e-name-trail {
+    flex: 1 1 0;
   }
 }
 @container page (max-width: 58rem) {

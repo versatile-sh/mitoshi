@@ -186,7 +186,7 @@ export const PastResults = ({ repo, test, results, first, how }: PastProps & { h
                   trail={r.branch}
                   sub={[r.branch, shortSha(r.sha)].filter(Boolean).join(' · ')}
                 >
-                  {runName(r)}
+                  <span>{runName(r)}</span>
                 </RowName>
                 {same(r, first) ? (
                   <RowFlag icon="flag" tone="danger">
