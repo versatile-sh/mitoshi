@@ -104,7 +104,7 @@ func (d *cypressDecoder) field(name []byte, s *cypressSpec) {
 	case "ended_at":
 		s.end = parseTime(d.Text(maxTime))
 	case "error":
-		s.fault = d.Text(maxMessage)
+		s.fault = d.Text(maxFault)
 	case "video":
 		s.video = inFolder(d.dir, d.Text(maxPath))
 	case "screenshots":
@@ -138,7 +138,8 @@ var vtcStates = map[string]string{"pass": "passed", "fail": "failed", "skip": "p
 
 type cypressTest struct {
 	titles, states []string
-	name, message  string
+	name           string
+	fault          rawError
 	state, result  string
 	took           *int64
 	runs           int
@@ -164,7 +165,7 @@ func (d *cypressDecoder) test() {
 				t.took = ptr(millis(d.Number()))
 			}
 		case "error", "message":
-			t.message = d.Text(maxMessage)
+			t.fault = splitFault(d.Text(maxFault))
 		case "attempts":
 			d.List(func() {
 				s := d.attempt()
@@ -205,7 +206,7 @@ func (d *cypressDecoder) keep(t cypressTest) {
 		return
 	}
 	d.out.note(model.SkipTruncated, t.runs-len(t.states))
-	rec := model.E2ETestRecord{Test: model.E2ETest{TitlePath: titlesOf(t.titles), Expected: model.E2EAttemptPassed}}
+	rec := model.E2ETestRecord{Test: model.E2ETest{TitlePath: titlesOf(t.titles), Expected: model.E2EAttemptPassed, DurationMS: t.took}}
 	for i, s := range t.states {
 		var got details
 		a := model.E2EAttempt{Retry: i, Status: attemptStatus(s)}
@@ -214,8 +215,8 @@ func (d *cypressDecoder) keep(t cypressTest) {
 		}
 		if i == len(t.states)-1 {
 			a.Retry = t.runs - 1
-			if t.message != "" && a.Status == model.E2EAttemptFailed {
-				got.errors = []rawError{{message: t.message}}
+			if t.fault.message != "" && a.Status == model.E2EAttemptFailed {
+				got.errors = []rawError{t.fault}
 			}
 		}
 		if len(t.states) == 1 {
@@ -232,9 +233,6 @@ func (d *cypressDecoder) keep(t cypressTest) {
 	default:
 		rec.Test.Outcome = outcomeOf(rec.Attempts, model.E2EAttemptPassed)
 	}
-	if t.took != nil {
-		rec.Test.DurationMS = *t.took
-	}
 	d.out.Tests = append(d.out.Tests, rec)
 	d.stems = append(d.stems, stemOf(strings.Join(t.titles, "")))
 }
@@ -248,7 +246,7 @@ func (d *cypressDecoder) add(first int, s cypressSpec) {
 	}
 	s.path = slashed(s.path)
 	if s.fault != "" && s.tests == 0 {
-		d.keep(cypressTest{titles: []string{s.path}, state: "failed", states: []string{"failed"}, runs: 1, message: s.fault})
+		d.keep(cypressTest{titles: []string{s.path}, state: "failed", states: []string{"failed"}, runs: 1, fault: buildFault(s.fault, s.path)})
 	}
 	ran := ranSpec{path: s.path, start: s.start, end: s.end, failed: s.fault != "" && s.tests > 0}
 	tests, stems := d.out.Tests[first:], d.stems
@@ -256,6 +254,9 @@ func (d *cypressDecoder) add(first int, s cypressSpec) {
 	for i := range tests {
 		t := &tests[i].Test
 		t.Spec = s.path
+		for _, a := range tests[i].Attempts {
+			locate(a.Errors, s.path)
+		}
 		id := digestOf(append([]string{s.path}, t.TitlePath...)...)
 		if d.seen[id]++; d.seen[id] > 1 && len(t.TitlePath) > 0 {
 			t.TitlePath[len(t.TitlePath)-1] += " #" + strconv.Itoa(d.seen[id])

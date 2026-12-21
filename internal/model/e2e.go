@@ -149,8 +149,8 @@ type E2ESpecRun struct {
 	Failed     bool      `json:"failed,omitempty"`
 }
 
-// E2ETest is one test of one project in one run attempt. Retries is nil when the report cannot tell, Duplicate marks a test that several
-// shards ran, Failure is new, known or unknown, and Broken says its last two or more default-branch runs failed after a pass.
+// E2ETest is one test of one project in one run attempt. DurationMS and Retries are nil when the report cannot tell, Duplicate marks a test
+// that several shards ran, Failure is new, known or unknown, and Broken says its last two or more default-branch runs failed after a pass.
 type E2ETest struct {
 	ID         string     `json:"id"`
 	Spec       string     `json:"spec"`
@@ -160,7 +160,7 @@ type E2ETest struct {
 	Tags       []string   `json:"tags,omitempty"`
 	Outcome    E2EOutcome `json:"outcome"`
 	Expected   string     `json:"expected,omitempty"`
-	DurationMS int64      `json:"duration_ms"`
+	DurationMS *int64     `json:"duration_ms"`
 	Retries    *int       `json:"retries"`
 	Shards     []int      `json:"shards,omitempty"`
 	MediaCount int        `json:"media_count"`
@@ -418,8 +418,8 @@ type E2ESpecStat struct {
 	Flaky       *int       `json:"flaky"`
 	FailureRate float64    `json:"failure_rate"`
 	FlakyRate   *float64   `json:"flaky_rate"`
-	P50MS       int64      `json:"p50_ms"`
-	P95MS       int64      `json:"p95_ms"`
+	P50MS       *int64     `json:"p50_ms"`
+	P95MS       *int64     `json:"p95_ms"`
 	LastOutcome E2EOutcome `json:"last_outcome"`
 	LastAt      time.Time  `json:"last_at"`
 }
@@ -447,8 +447,8 @@ type E2ETestStat struct {
 	Skipped     int        `json:"skipped"`
 	FailureRate float64    `json:"failure_rate"`
 	FlakyRate   *float64   `json:"flaky_rate"`
-	P50MS       int64      `json:"p50_ms"`
-	P95MS       int64      `json:"p95_ms"`
+	P50MS       *int64     `json:"p50_ms"`
+	P95MS       *int64     `json:"p95_ms"`
 	LastOutcome E2EOutcome `json:"last_outcome"`
 	LastAt      time.Time  `json:"last_at"`
 	LastRunID   int64      `json:"last_run_id"`
@@ -478,7 +478,7 @@ type E2EResult struct {
 	SHA        string     `json:"sha"`
 	At         time.Time  `json:"at"`
 	Outcome    E2EOutcome `json:"outcome"`
-	DurationMS int64      `json:"duration_ms"`
+	DurationMS *int64     `json:"duration_ms"`
 	Retries    *int       `json:"retries"`
 }
 

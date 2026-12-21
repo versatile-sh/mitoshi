@@ -12,14 +12,14 @@ import (
 
 func e2eRecord(repo string, id int64, sha string, outcome model.E2EOutcome) model.E2ERecord {
 	at := base.Add(time.Duration(id) * time.Hour).UTC()
-	zero := 0
+	zero, ten := 0, int64(10)
 	test := func(id, title string, o model.E2EOutcome) model.E2ETestRecord {
 		media := model.E2EMedia{
 			ID: "media-" + id, Kind: model.E2EMediaImage, Name: "shot.png", Available: true,
 			Loc: model.E2EMediaLoc{ArtifactID: 9, ArtifactSize: 100, Entry: "report-1.zip", Inner: "resources/" + id + ".png"},
 		}
 		return model.E2ETestRecord{
-			Test: model.E2ETest{ID: id, Spec: "a.spec.ts", Project: "chromium", TitlePath: []string{title}, Outcome: o, DurationMS: 10, Retries: &zero, MediaCount: 1},
+			Test: model.E2ETest{ID: id, Spec: "a.spec.ts", Project: "chromium", TitlePath: []string{title}, Outcome: o, DurationMS: &ten, Retries: &zero, MediaCount: 1},
 			Attempts: []model.E2EAttempt{{
 				Status: model.E2EAttemptFailed, Machine: "blob-1", Errors: []model.E2EError{{Message: "private text"}},
 				Steps: []model.E2EStep{}, Media: []model.E2EMedia{media},

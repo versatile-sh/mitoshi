@@ -98,26 +98,29 @@ func TestARealCypressRunKeepsEveryTestAndFile(t *testing.T) {
 		outcome     model.E2EOutcome
 		attempts    []string
 		message     string
+		line        int
 	}{
-		{"broken.cy.js", "cypress/e2e/broken.cy.js", model.E2EFailed, []string{"failed"}, "Oops...we found an error preparing this test file:\n\n  > cypress/e2e/broken.cy.js\n"},
-		{"cart.cy.js", "adds an item", model.E2EPassed, []string{"passed"}, ""},
-		{"cart.cy.js", "removes an item", model.E2ESkipped, []string{"skipped"}, ""},
-		{"checkout.cy.js", "shows the total", model.E2EFailed, []string{"failed", "failed", "failed"}, "AssertionError: Timed out retrying after 500ms: expected"},
-		{"checkout.cy.js", "shows the title", model.E2EPassed, []string{"passed"}, ""},
-		{"search.cy.js", "finds the item on a retry", model.E2EFlaky, []string{"failed", "passed"}, ""},
-		{"session.cy.js", "opens", model.E2EFailed, []string{"failed"}, "Error: no session\n\nBecause this error occurred during a `before all` hook"},
-		{"session.cy.js", "closes", model.E2ENotRun, []string{"skipped"}, ""},
+		{"broken.cy.js", "cypress/e2e/broken.cy.js", model.E2EFailed, []string{"failed"}, "SyntaxError: cypress/e2e/broken.cy.js: Unexpected token (2:0)\n\n  1 | it('never compiles', () => {\n> 2 |\n    | ^", 2},
+		{"cart.cy.js", "adds an item", model.E2EPassed, []string{"passed"}, "", 0},
+		{"cart.cy.js", "removes an item", model.E2ESkipped, []string{"skipped"}, "", 0},
+		{"checkout.cy.js", "shows the total", model.E2EFailed, []string{"failed", "failed", "failed"}, "AssertionError: Timed out retrying after 500ms: expected '<span#total>' to have text '42', but the text was '", 4},
+		{"checkout.cy.js", "shows the title", model.E2EPassed, []string{"passed"}, "", 0},
+		{"search.cy.js", "finds the item on a retry", model.E2EFlaky, []string{"failed", "passed"}, "", 0},
+		{"session.cy.js", "opens", model.E2EFailed, []string{"failed"}, "Error: no session\n\nBecause this error occurred during a `before all` hook", 3},
+		{"session.cy.js", "closes", model.E2ENotRun, []string{"skipped"}, "", 0},
 	} {
 		x := find(t, got, "electron", want.title)
 		var states []string
-		text := ""
+		text, spec := "", "cypress/e2e/"+want.spec
 		for _, a := range x.Attempts {
 			states = append(states, a.Status)
 			for _, e := range a.Errors {
-				text += e.Message
+				if text += e.Message; e.File != spec || e.Line != want.line || !strings.Contains(e.Stack, "\n    at ") && !strings.HasPrefix(e.Stack, "    at ") {
+					t.Errorf("%s, %s: error in %s:%d with the stack %q", want.spec, want.title, e.File, e.Line, e.Stack)
+				}
 			}
 		}
-		if x.Test.Spec != "cypress/e2e/"+want.spec || x.Test.Outcome != want.outcome || !slices.Equal(states, want.attempts) || !strings.HasPrefix(text, want.message) || (want.message == "") != (text == "") {
+		if x.Test.Spec != spec || strings.Contains(text, "\n    at ") || x.Test.Outcome != want.outcome || !slices.Equal(states, want.attempts) || !strings.HasPrefix(text, want.message) || (want.message == "") != (text == "") {
 			t.Errorf("%s, %s: %+v, attempts %v, error %q", want.spec, want.title, x.Test, states, text)
 		}
 	}

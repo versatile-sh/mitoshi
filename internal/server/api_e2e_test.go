@@ -50,10 +50,10 @@ func mediaID(n int) string { return fmt.Sprintf("%032x", n) }
 var payID = e2ereport.TestID("playwright", "chromium", "e2e/pay.spec.ts", []string{"Pay", "card"})
 
 func browserRecord(run model.Run, outcome model.E2EOutcome, expires *time.Time) model.E2ERecord {
-	zero := 0
+	zero, took := 0, int64(100)
 	test := func(project string, o model.E2EOutcome) model.E2ETest {
 		titles := []string{"Pay", "card"}
-		return model.E2ETest{ID: e2ereport.TestID("playwright", project, "e2e/pay.spec.ts", titles), Spec: "e2e/pay.spec.ts", Project: project, TitlePath: titles, Outcome: o, DurationMS: 100, Retries: &zero}
+		return model.E2ETest{ID: e2ereport.TestID("playwright", project, "e2e/pay.spec.ts", titles), Spec: "e2e/pay.spec.ts", Project: project, TitlePath: titles, Outcome: o, DurationMS: &took, Retries: &zero}
 	}
 	media := func(n int, kind, entry, inner string, size int64) model.E2EMedia {
 		return model.E2EMedia{ID: mediaID(n), Kind: kind, Name: entry, Available: true, SizeBytes: size, ExpiresAt: expires, Loc: model.E2EMediaLoc{ArtifactID: 9, Entry: entry, Inner: inner}}

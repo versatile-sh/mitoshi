@@ -41,7 +41,7 @@ type e2eRunRow struct {
 type e2eTestRow struct {
 	ID           string            `json:"id"`
 	Outcome      model.E2EOutcome  `json:"outcome"`
-	DurationMS   int64             `json:"duration_ms"`
+	DurationMS   *int64            `json:"duration_ms"`
 	Retries      *int              `json:"retries"`
 	Failure      string            `json:"failure,omitempty"`
 	Broken       bool              `json:"broken,omitempty"`
@@ -267,7 +267,7 @@ type e2eResultRow struct {
 	SHA        string           `json:"sha"`
 	At         time.Time        `json:"at"`
 	Outcome    model.E2EOutcome `json:"outcome"`
-	DurationMS int64            `json:"duration_ms"`
+	DurationMS *int64           `json:"duration_ms"`
 	Retries    *int             `json:"retries"`
 }
 
@@ -283,8 +283,8 @@ type e2eStatRow struct {
 	MixedCommits int               `json:"mixed_commits"`
 	Broken       bool              `json:"broken"`
 	Quarantined  bool              `json:"quarantined"`
-	P50MS        int64             `json:"p50_ms"`
-	P95MS        int64             `json:"p95_ms"`
+	P50MS        *int64            `json:"p50_ms"`
+	P95MS        *int64            `json:"p95_ms"`
 	Untrusted    map[string]string `json:"untrusted"`
 }
 

@@ -168,10 +168,10 @@ func TestATestTakesAsLongAsItsSlowestMachine(t *testing.T) {
 		job{artifact: "linux", project: "chromium"}, job{artifact: "mac", project: "chromium", after: time.Second, retried: true}, job{artifact: "windows", project: "chromium", after: 2 * time.Second},
 	)...)
 	want := minute + minute/2
-	if got := r.Tests[0].Test; got.DurationMS != want || !got.Duplicate || len(r.Tests[0].Attempts) != 4 {
+	if got := r.Tests[0].Test; *got.DurationMS != want || !got.Duplicate || len(r.Tests[0].Attempts) != 4 {
 		t.Errorf("test = %+v", got)
 	}
-	if r.Run.Specs[0].DurationMS != want || r.Run.Projects[0].DurationMS != want || r.Run.Tests[0].DurationMS != want || !hasNote(notes, model.SkipDuplicateTest, 0) {
+	if r.Run.Specs[0].DurationMS != want || r.Run.Projects[0].DurationMS != want || *r.Run.Tests[0].DurationMS != want || !hasNote(notes, model.SkipDuplicateTest, 0) {
 		t.Errorf("run = %+v, notes %+v", r.Run, notes)
 	}
 	var on []string
