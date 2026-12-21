@@ -7,9 +7,12 @@ import { coverageText, globsText } from './derive'
 import { setUpReports } from './parts'
 import type { CoverageNote } from './types'
 
+const NAMED = 3
+
 const namesText = (n: CoverageNote): string => {
-  const more = n.count - n.names.length
-  return `${n.names.join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+  const shown = n.names.slice(0, NAMED)
+  const more = n.count - shown.length
+  return `${shown.join(', ')}${more > 0 ? ` and ${more} more` : ''}`
 }
 
 const OtherNames = ({ note }: { note: CoverageNote }) => {
@@ -17,12 +20,12 @@ const OtherNames = ({ note }: { note: CoverageNote }) => {
   const name = note.names.includes(picked) ? picked : (note.names[0] ?? '')
   return (
     <div className="ge">
-      <Empty title="No artifact is named like a test report">
+      <Empty title="No browser test report in this run">
         {note.count === 1
-          ? `The only artifact of this run, ${namesText(note)}, does not have a name that is read.`
-          : `This run has ${plural(note.count, 'artifact')} and none has a name that is read: ${namesText(note)}.`}{' '}
-        Give the upload a name with playwright or cypress in it, or add the name you have to the configuration
-        of Mitoshi.
+          ? `Its only artifact, ${namesText(note)}, does not have a name that is read.`
+          : `None of its ${plural(note.count, 'artifact')} has a name that is read: ${namesText(note)}.`}{' '}
+        If one holds a Playwright or Cypress report, add its name to the configuration of Mitoshi, or upload
+        it with playwright or cypress in the name.
       </Empty>
       <div className="ge-action">
         {note.names.length > 1 ? (

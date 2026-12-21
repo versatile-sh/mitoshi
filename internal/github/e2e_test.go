@@ -139,7 +139,7 @@ func TestE2EReportNamesTheArtifactsOfARunThatHasNoneItReads(t *testing.T) {
 		globs []string
 		want  []model.CoverageNote
 	}{
-		"no name is read":   {done, globs, []model.CoverageNote{{Reason: model.SkipOtherNames, Count: 3, Names: []string{"e2e-results-1", "plan", "dist"}, Patterns: globs}}},
+		"no name is read":   {done, globs, []model.CoverageNote{{Reason: model.SkipOtherNames, Count: 3, Names: []string{"e2e-results-1", "dist", "plan"}, Patterns: globs}}},
 		"the run goes on":   {live, globs, []model.CoverageNote{}},
 		"one name is read":  {done, []string{"dist"}, []model.CoverageNote{{Reason: model.SkipExpired, Artifact: "dist", Count: 1}}},
 		"an earlier upload": {done, []string{"first-*"}, []model.CoverageNote{{Reason: model.SkipOtherAttempt, Artifact: "first-attempt", Count: 1}}},

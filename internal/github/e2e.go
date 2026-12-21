@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -117,6 +118,8 @@ func otherNames(run model.Run, list []wireRunArtifact, globs []string) []model.C
 			others = append(others, a.Name)
 		}
 	}
+	slices.Sort(likely)
+	slices.Sort(others)
 	names := append(likely, others...)
 	if len(names) == 0 {
 		return nil

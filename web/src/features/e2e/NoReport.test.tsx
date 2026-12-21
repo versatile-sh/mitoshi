@@ -44,9 +44,9 @@ describe('a run without a browser test', () => {
   })
 
   it('names the artifacts that were not opened and gives the configuration that reads them', () => {
-    const out = draw([note({ count: 12, names: ['record-1', 'plan'] })])
+    const out = draw([note({ count: 12, names: ['record-1', 'record-2', 'record-3', 'plan'] })])
     expect(out).toContain(
-      'This run has 12 artifacts and none has a name that is read: record-1, plan and 10 more.',
+      'None of its 12 artifacts has a name that is read: record-1, record-2, record-3 and 9 more.',
     )
     expect(out).toContain('artifact_globs:\n    - "*cypress*"\n    - "record-*"')
     expect(out).toContain('Artifact with the report')
@@ -54,7 +54,7 @@ describe('a run without a browser test', () => {
 
   it('asks for no choice when the run has one artifact', () => {
     const out = draw([note({ count: 1, names: ['record'] })])
-    expect(out).toContain('The only artifact of this run, record, does not have a name that is read.')
+    expect(out).toContain('Its only artifact, record, does not have a name that is read.')
     expect(out).not.toContain('Artifact with the report')
   })
 })
