@@ -21,7 +21,6 @@ import (
 )
 
 const (
-	cacheKindTests   = "artifact-tests-4"
 	samplesFile      = "mitoshi-samples.ndjson"
 	maxSampleLine    = 64 << 10
 	samplesArtifact  = "mitoshi-samples-"
@@ -30,7 +29,10 @@ const (
 	maxArtifactPages = 5
 	maxArtifactReads = 8
 	maxVTCUnits      = 60000
+	testReaders      = 4
 )
+
+var testSlots = make(chan struct{}, testReaders)
 
 type wireArtifacts struct {
 	Total     int               `json:"total_count"`
@@ -104,13 +106,16 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 	}
 	reads, every := 0, model.EveryJobTests(ctx)
 	var browser []model.TestCase
+	t := turn{slots: testSlots}
+	defer t.free()
 	for _, a := range list {
+		t.free()
 		report := MatchArtifact(globs, a.Name)
 		sampler := strings.HasPrefix(strings.ToLower(a.Name), samplesArtifact)
 		if !report && !sampler {
 			continue
 		}
-		got, cached := d.savedTests(ctx, repo, a.ID)
+		got, cached := d.savedTests(ctx, repo, a.ID, &t)
 		if a.Expired || (!cached && a.Size > maxScanArtifact) || (sampler && a.Size > junit.MaxArtifactBytes) {
 			if report {
 				reason := model.SkipTooLarge
@@ -132,7 +137,7 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 		}
 		var err error
 		if !cached {
-			got, err = d.artifactTests(ctx, repo, base, a)
+			got, err = d.artifactTests(ctx, repo, base, a, &t)
 		}
 		if err != nil {
 			if ctx.Err() != nil {
@@ -146,12 +151,12 @@ func (d *DiagSource) RunTests(ctx context.Context, repo string, runID int64, glo
 		for i := range got.Cases {
 			got.Cases[i].Artifact, got.Cases[i].ArtifactID = a.Name, a.ID
 		}
-		if report && got.held != nil {
-			for _, c := range e2ereport.Cases(got.held) {
+		if report && got.E2E != nil {
+			for _, c := range e2ereport.Cases(got.E2E) {
 				c.Artifact, c.ArtifactID = a.Name, a.ID
 				browser = append(browser, c)
 			}
-			got.Notes = append(got.Notes, got.held.Notes...)
+			got.Notes = append(got.Notes, got.E2E.Notes...)
 		}
 		if report {
 			for _, n := range got.Notes {
@@ -183,9 +188,32 @@ type artifactRead struct {
 	Job   int64            `json:"job,omitempty"`
 
 	Notes []model.CoverageNote `json:"notes,omitempty"`
-	E2E   json.RawMessage      `json:"e2e,omitempty"`
+	E2E   *e2ereport.Artifact  `json:"e2e,omitempty"`
+}
 
-	held *e2ereport.Artifact
+type turn struct {
+	slots chan struct{}
+	held  bool
+}
+
+func (t *turn) take(ctx context.Context) error {
+	if t.held {
+		return nil
+	}
+	select {
+	case t.slots <- struct{}{}:
+		t.held = true
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (t *turn) free() {
+	if t.held {
+		<-t.slots
+		t.held = false
+	}
 }
 
 func samplesJob(raw []byte) int64 {
@@ -214,68 +242,47 @@ func samplesJob(raw []byte) int64 {
 	return 0
 }
 
-func (d *DiagSource) testsKey(repo string, id int64) string {
-	return d.c.base + "/" + repo + "#" + strconv.FormatInt(id, 10)
-}
-
-func (d *DiagSource) savedTests(ctx context.Context, repo string, id int64) (artifactRead, bool) {
-	raw, ok := d.c.Saved(ctx, cacheKindTests, d.testsKey(repo, id))
-	if !ok {
-		return artifactRead{}, false
-	}
-	var got artifactRead
-	if json.Unmarshal(raw, &got) != nil {
-		return artifactRead{}, false
-	}
-	if len(got.E2E) > 0 {
-		held, err := e2ereport.DecodeArtifact(got.E2E)
-		if err != nil {
-			return artifactRead{}, false
-		}
-		got.held, got.E2E = held, nil
-	}
-	d.c.read("/repos/"+repo+"/", ReadCached)
-	return got, true
-}
-
-func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, a wireRunArtifact) (artifactRead, error) {
+func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, a wireRunArtifact, t *turn) (got artifactRead, err error) {
 	if model.CachedLogsOnly(ctx) {
 		return artifactRead{}, model.ErrLogNotCached
 	}
-	got := artifactRead{Cases: []model.TestCase{}, held: &e2ereport.Artifact{ID: a.ID, Name: a.Name, Size: a.Size}}
-	if a.Size > junit.MaxArtifactBytes {
-		f, err := d.store.open(ctx, artifactPath(base, a.ID), a.Size)
-		if err != nil {
-			return artifactRead{}, err
+	defer func() {
+		if recover() != nil {
+			got, err = artifactRead{}, errArtifactPanic
 		}
-		defer func() { _ = f.Close() }()
-		if err := e2ereport.Collect(f, got.held); err != nil {
-			return artifactRead{}, err
-		}
-		if len(got.held.Reports) == 0 && len(got.held.Notes) == 0 {
-			got.held.Notes = []model.CoverageNote{{Reason: model.SkipTooLarge, Count: 1}}
-		}
-	} else if err := d.smallArtifact(ctx, base, a.ID, &got); err != nil {
+	}()
+	if err := t.take(ctx); err != nil {
 		return artifactRead{}, err
 	}
-	if len(got.held.Reports) == 0 && len(got.held.Files) == 0 && len(got.held.Notes) == 0 {
-		got.held = nil
+	got = artifactRead{Cases: []model.TestCase{}, E2E: &e2ereport.Artifact{ID: a.ID, Name: a.Name, Size: a.Size}}
+	if a.Size > junit.MaxArtifactBytes {
+		err = d.largeArtifact(ctx, base, a, got.E2E)
+	} else {
+		err = d.smallArtifact(ctx, base, a.ID, &got)
+	}
+	if err != nil {
+		return artifactRead{}, err
+	}
+	if len(got.E2E.Reports) == 0 && len(got.E2E.Files) == 0 && len(got.E2E.Notes) == 0 {
+		got.E2E = nil
 	}
 	d.saveTests(ctx, repo, a.ID, got)
 	return got, nil
 }
 
-func (d *DiagSource) saveTests(ctx context.Context, repo string, id int64, got artifactRead) {
-	if got.held != nil {
-		raw, err := got.held.Encode()
-		if err != nil {
-			return
-		}
-		got.E2E = raw
+func (d *DiagSource) largeArtifact(ctx context.Context, base string, a wireRunArtifact, out *e2ereport.Artifact) error {
+	f, err := d.store.open(ctx, artifactPath(base, a.ID), a.Size)
+	if err != nil {
+		return err
 	}
-	if enc, err := json.Marshal(got); err == nil {
-		d.c.Save(ctx, cacheKindTests, d.testsKey(repo, id), enc)
+	defer func() { _ = f.Close() }()
+	if err := e2ereport.Collect(f, out); err != nil {
+		return err
 	}
+	if len(out.Reports) == 0 && len(out.Notes) == 0 {
+		out.Notes = []model.CoverageNote{{Reason: model.SkipTooLarge, Count: 1}}
+	}
+	return nil
 }
 
 func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, got *artifactRead) error {
@@ -291,8 +298,10 @@ func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, g
 	if len(raw) > junit.MaxArtifactBytes {
 		return junit.ErrTooLarge
 	}
-	collectErr := e2ereport.Collect(zipfetch.Bytes(raw), got.held)
-	browser := collectErr == nil && len(got.held.Reports) > 0
+	if err := e2ereport.Collect(zipfetch.Bytes(raw), got.E2E); err != nil {
+		return err
+	}
+	browser := len(got.E2E.Reports) > 0
 	if !zipfetch.IsZip(raw) {
 		if browser {
 			return nil
@@ -309,7 +318,7 @@ func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, g
 		if browser {
 			return nil
 		}
-		if collectErr == nil && len(got.held.Files) > 0 {
+		if len(got.E2E.Files) > 0 {
 			got.Notes = []model.CoverageNote{{Reason: skipReason(err), Count: 1}}
 			return nil
 		}

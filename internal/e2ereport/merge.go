@@ -52,7 +52,7 @@ func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.
 	for _, tool := range sortedKeys(byTool) {
 		list := byTool[tool]
 		slices.SortStableFunc(list, func(a, b source) int { return cmp.Compare(b.report.rank(), a.report.rank()) })
-		m := merger{runKey: runKey, files: files, index: map[string]int{}, loose: map[string][]int{}, media: map[string][]model.E2EMedia{}}
+		m := merger{runKey: runKey, files: files, index: map[string]int{}, best: map[string]int{}, media: map[string][]model.E2EMedia{}}
 		for _, s := range list {
 			m.add(s)
 		}
@@ -73,7 +73,7 @@ type merger struct {
 	files  fileIndex
 	tests  []held
 	index  map[string]int
-	loose  map[string][]int
+	best   map[string]int
 	media  map[string][]model.E2EMedia
 	used   []*Report
 	notes  []model.CoverageNote
@@ -89,16 +89,12 @@ func (m *merger) note(reason string, shard int) {
 	m.notes = append(m.notes, model.CoverageNote{Reason: reason, Shard: shard, Count: 1})
 }
 
-func looseKey(t model.E2ETest) string { return t.Spec + "\x00" + strings.Join(t.TitlePath, " ") }
+func looseKey(t model.E2ETest, project string) string {
+	return hash(32, t.Spec, strings.Join(t.TitlePath, " "), project)
+}
 
 func (m *merger) covered(t model.E2ETest, r *Report) bool {
-	for _, i := range m.loose[looseKey(t)] {
-		h := &m.tests[i]
-		if h.from.rank() > r.rank() && (h.Test.Project == t.Project || t.Project == "") {
-			return true
-		}
-	}
-	return false
+	return m.best[looseKey(t, t.Project)] > r.rank()
 }
 
 func (m *merger) add(s source) {
@@ -116,7 +112,10 @@ func (m *merger) add(s source) {
 		i, seen := m.index[t.Test.ID]
 		if !seen {
 			m.index[t.Test.ID] = len(m.tests)
-			m.loose[looseKey(t.Test)] = append(m.loose[looseKey(t.Test)], len(m.tests))
+			for _, project := range []string{"", t.Test.Project} {
+				key := looseKey(t.Test, project)
+				m.best[key] = max(m.best[key], r.rank())
+			}
 			m.tests = append(m.tests, held{t, r})
 			continue
 		}
@@ -426,11 +425,14 @@ func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 			}
 			g := index[a.Fingerprint]
 			if g == nil {
-				g = &model.E2EFailureGroup{ID: a.Fingerprint, Rule: FingerprintRule, Message: normalise(a.Errors[0].Message)}
+				g = &model.E2EFailureGroup{ID: a.Fingerprint, Rule: FingerprintRule}
 				index[a.Fingerprint] = g
 			}
+			if g.Message == "" && len(a.Errors) > 0 {
+				g.Message = normalise(a.Errors[0].Message)
+			}
 			g.Count++
-			if !slices.Contains(g.Tests, t.Test.ID) {
+			if n := len(g.Tests); n == 0 || g.Tests[n-1] != t.Test.ID {
 				g.Tests = append(g.Tests, t.Test.ID)
 			}
 		}

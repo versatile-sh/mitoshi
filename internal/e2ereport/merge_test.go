@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"reflect"
 	"slices"
 	"strings"
@@ -179,7 +180,7 @@ func TestJUnitNeverClaimsRetriesItDoesNotHave(t *testing.T) {
 		t.Error("JUnit and JSON must agree on the identity of a test")
 	}
 	other := `<testsuites><testsuite name="pkg" hostname="runner-7"><testcase name="TestA" classname="pkg"/></testsuite></testsuites>`
-	if _, err := DecodeJUnit(strings.NewReader(other)); err != ErrNotAReport {
+	if _, err := decodeJUnit(strings.NewReader(other), newRoom()); err != ErrNotAReport {
 		t.Errorf("a unit test report is not a browser report: %v", err)
 	}
 }
@@ -249,17 +250,30 @@ func TestCypressAttemptsScreenshotsAndVideo(t *testing.T) {
 	}
 }
 
+func throughCache(t testing.TB, a *Artifact) *Artifact {
+	t.Helper()
+	a.Pack()
+	raw, err := json.Marshal(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Unpack(); err != nil {
+		t.Fatal(err)
+	}
+	var b Artifact
+	if err := json.Unmarshal(raw, &b); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Unpack(); err != nil {
+		t.Fatal(err)
+	}
+	return &b
+}
+
 func TestArtifactSurvivesTheCache(t *testing.T) {
 	t.Parallel()
 	a := collect(t, 1, "blob-1", archive(t, map[string]string{BlobEntry: sampleBlob(t), "resources/flaky-r0.png": "x"}))
-	raw, err := a.Encode()
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, err := DecodeArtifact(raw)
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := throughCache(t, a)
 	one, _ := Build("k", []*Artifact{a})
 	two, _ := Build("k", []*Artifact{b})
 	if !reflect.DeepEqual(one, two) {

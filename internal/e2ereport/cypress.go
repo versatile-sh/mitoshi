@@ -1,11 +1,12 @@
 package e2ereport
 
 import (
-	"encoding/json"
+	"crypto/sha256"
 	"io"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -13,135 +14,210 @@ import (
 // CypressSchema names the per-spec file the documented after:spec snippet writes.
 const CypressSchema = "mitoshi.cypress/1"
 
-type cypressTest struct {
-	Title    []string `json:"title"`
-	State    string   `json:"state"`
-	Duration *float64 `json:"duration_ms"`
-	Error    string   `json:"error"`
-	Attempts []struct {
-		State string `json:"state"`
-	} `json:"attempts"`
+type stem [16]byte
+
+type shotKey struct {
+	stem    stem
+	attempt int
 }
 
-type cypressFile struct {
-	Schema      string        `json:"schema"`
-	Version     string        `json:"cypress"`
-	Browser     string        `json:"browser"`
-	Spec        string        `json:"spec"`
-	Start       string        `json:"started_at"`
-	End         string        `json:"ended_at"`
-	Tests       []cypressTest `json:"tests"`
-	Screenshots []struct {
-		Path string `json:"path"`
-	} `json:"screenshots"`
-	Video string `json:"video"`
-	Error string `json:"error"`
+type cypressSpec struct {
+	path, video string
+	start, end  *time.Time
+	failed      bool
+	shots       []string
+	media       []model.E2EMedia
 }
 
-// DecodeCypress reads one per-spec Cypress result file.
-func DecodeCypress(r io.Reader) (*Report, error) {
-	var in cypressFile
-	if err := json.NewDecoder(elide(r, false)).Decode(&in); err != nil {
-		return nil, err
-	}
+const maxShots = 2000
+
+type cypressDecoder struct {
+	decoder
+	dir     string
+	project string
+	specs   []cypressSpec
+	stems   []stem
+	seen    map[string]int
+}
+
+func newCypress(r io.Reader, m *room, dir string) *cypressDecoder {
 	out := &Report{
-		Framework: model.E2ECypress, Source: model.E2ESourceCypress, Version: line(in.Version),
+		Framework: model.E2ECypress, Source: model.E2ESourceCypress,
 		Unavailable: []string{
 			model.E2ELacksAttemptErrors, model.E2ELacksAttemptDurations, model.E2ELacksSteps, model.E2ELacksStepTimes,
-			model.E2ELacksWorkers, model.E2ELacksShards, model.E2ELacksRunStatus,
+			model.E2ELacksWorkers, model.E2ELacksRunStatus,
 		},
 	}
-	if in.Schema != CypressSchema {
-		if !strings.HasPrefix(in.Schema, "mitoshi.cypress/") {
-			return nil, ErrNotAReport
+	return &cypressDecoder{decoder: newDecoder(r, false, out, m), dir: dir, seen: map[string]int{}}
+}
+
+func unknownVersion(out *Report) *Report {
+	r := &Report{Framework: out.Framework, Source: out.Source}
+	r.note(model.SkipUnknownVersion, 1)
+	return r
+}
+
+func decodeCypress(r io.Reader, m *room) (*Report, error) {
+	d := newCypress(r, m, "")
+	schema := ""
+	var s cypressSpec
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "schema":
+			schema = d.Text(maxTitle)
+		case "cypress":
+			d.version = d.Text(maxTitle)
+		case "browser":
+			d.project = d.Text(maxTitle)
+		default:
+			d.field(name, &s)
 		}
-		out.note(model.SkipUnknownVersion, 1)
-		return out, nil
+	})
+	if err := d.Failure(); err != nil {
+		return nil, err
 	}
-	spec, project := slashed(in.Spec), line(in.Browser)
-	if spec == "" {
+	if schema != CypressSchema && strings.HasPrefix(schema, "mitoshi.cypress/") {
+		return unknownVersion(d.out), nil
+	}
+	if schema != CypressSchema || s.path == "" {
 		return nil, ErrNotAReport
 	}
-	if project != "" {
-		out.Browsers = map[string]string{project: project}
+	d.add(0, s)
+	d.finish()
+	if !d.out.span(1) {
+		d.out.StartedAt = s.start
 	}
-	out.cypressSpec(in, spec, project, map[string]bool{})
-	if t, ok := out.SpecTimes[SpecKey(project, spec)]; ok {
-		out.StartedAt, out.DurationMS = t.StartedAt, ptr(t.DurationMS)
-	} else {
-		out.StartedAt = parseTime(in.Start)
-	}
-	return out, nil
+	d.out.Unavailable = append(d.out.Unavailable, model.E2ELacksShards)
+	return d.out, nil
 }
 
-func (r *Report) cypressSpec(in cypressFile, spec, project string, seen map[string]bool) {
-	key, start := SpecKey(project, spec), parseTime(in.Start)
-	if end := parseTime(in.End); end != nil && start != nil && !end.Before(*start) {
-		if r.SpecTimes == nil {
-			r.SpecTimes = map[string]SpecTime{}
-		}
-		r.SpecTimes[key] = SpecTime{StartedAt: start, DurationMS: end.Sub(*start).Milliseconds()}
-	}
-	if in.Error != "" {
-		r.GlobalErrors++
-	}
-	shots := &shots{}
-	for _, s := range in.Screenshots {
-		shots.paths = append(shots.paths, strings.ReplaceAll(s.Path, `\`, "/"))
-	}
-	shots.taken = make([]bool, len(shots.paths))
-	for _, t := range in.Tests {
-		rec := cypressRecord(t, spec, project)
-		shots.give(rec.Attempts, t.Title)
-		r.seal(&rec)
-		if t.Duration != nil {
-			rec.Test.DurationMS = millis(*t.Duration)
-		}
-		switch {
-		case seen[rec.Test.ID]:
-			r.note(model.SkipDuplicateTest, 1)
-		case len(r.Tests) >= maxTests:
-			r.note(model.SkipTruncated, 1)
-		default:
-			seen[rec.Test.ID] = true
-			r.Tests = append(r.Tests, rec)
-		}
-	}
-	media := shots.rest()
-	if in.Video != "" {
-		media = append([]model.E2EMedia{newMedia("video", "video/mp4", in.Video, false)}, media...)
-	}
-	if len(media) > 0 {
-		if r.SpecMedia == nil {
-			r.SpecMedia = map[string][]model.E2EMedia{}
-		}
-		r.SpecMedia[key] = media
+func (d *cypressDecoder) field(name []byte, s *cypressSpec) {
+	switch string(name) {
+	case "path", "spec":
+		s.path = d.Text(maxPath)
+	case "started_at":
+		s.start = parseTime(d.Text(maxTime))
+	case "ended_at":
+		s.end = parseTime(d.Text(maxTime))
+	case "error":
+		s.failed = d.Text(maxTitle) != ""
+	case "video":
+		s.video = inFolder(d.dir, d.Text(maxPath))
+	case "screenshots":
+		d.List(func() { d.shot(s) })
+	case "tests":
+		d.List(d.test)
 	}
 }
 
-func cypressRecord(t cypressTest, spec, project string) model.E2ETestRecord {
-	rec := model.E2ETestRecord{Test: model.E2ETest{Spec: spec, Project: project, TitlePath: titlesOf(t.Title), Expected: model.E2EAttemptPassed}}
-	states := make([]string, 0, len(t.Attempts))
-	for _, a := range t.Attempts {
-		states = append(states, a.State)
+func (d *cypressDecoder) shot(s *cypressSpec) {
+	file := ""
+	d.Object(func(name []byte) {
+		if string(name) == "path" {
+			file = inFolder(d.dir, d.Text(maxPath))
+		}
+	})
+	if file == "" {
+		return
 	}
-	if len(states) == 0 {
-		states = []string{t.State}
+	if len(s.shots) == maxShots || !d.room.take(textSize(file), forErrors) {
+		d.out.note(model.SkipTruncated, 1)
+		return
 	}
-	for i, s := range states {
+	s.shots = append(s.shots, file)
+}
+
+var vtcStates = map[string]string{"pass": "passed", "fail": "failed", "skip": "pending"}
+
+type cypressTest struct {
+	titles, states []string
+	name, message  string
+	state, result  string
+	took           *int64
+	runs           int
+}
+
+func (d *cypressDecoder) test() {
+	if d.out.full() {
+		return
+	}
+	var t cypressTest
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "title":
+			t.titles = d.texts(maxTitles)
+		case "name":
+			t.name = d.Text(maxTitle)
+		case "state":
+			t.state = d.Text(maxTitle)
+		case "result":
+			t.result = d.Text(maxTitle)
+		case "duration_ms", "ms":
+			if !d.Null() {
+				t.took = ptr(millis(d.Number()))
+			}
+		case "error", "message":
+			t.message = d.Text(maxMessage)
+		case "attempts":
+			d.List(func() {
+				s := d.attempt()
+				if t.runs++; len(t.states) < maxAttempts {
+					t.states = append(t.states, s)
+				} else {
+					t.states[maxAttempts-1] = s
+				}
+			})
+		}
+	})
+	if len(t.titles) == 0 && t.name != "" {
+		t.titles = []string{t.name}
+	}
+	if t.state == "" {
+		t.state = vtcStates[t.result]
+	}
+	if len(t.states) == 0 {
+		t.states, t.runs = []string{t.state}, 1
+	}
+	d.keep(t)
+}
+
+func (d *cypressDecoder) attempt() (state string) {
+	if !d.IsObject() {
+		return d.Text(maxTitle)
+	}
+	d.Object(func(name []byte) {
+		if string(name) == "state" {
+			state = d.Text(maxTitle)
+		}
+	})
+	return state
+}
+
+func (d *cypressDecoder) keep(t cypressTest) {
+	if !d.out.admit(d.room, len(t.states)*sizeAttempt+textSize(t.titles...)) {
+		return
+	}
+	d.out.note(model.SkipTruncated, t.runs-len(t.states))
+	rec := model.E2ETestRecord{Test: model.E2ETest{TitlePath: titlesOf(t.titles), Expected: model.E2EAttemptPassed}}
+	for i, s := range t.states {
+		var got details
 		a := model.E2EAttempt{Retry: i, Status: attemptStatus(s)}
 		if s == "pending" {
 			a.Status = model.E2EAttemptSkipped
 		}
-		if i == len(states)-1 && t.Error != "" && a.Status == model.E2EAttemptFailed {
-			a.Errors = []model.E2EError{newError(t.Error, "", "", "", 0)}
+		if i == len(t.states)-1 {
+			a.Retry = t.runs - 1
+			if t.message != "" && a.Status == model.E2EAttemptFailed {
+				got.errors = []rawError{{message: t.message}}
+			}
 		}
-		if len(states) == 1 && t.Duration != nil {
-			a.DurationMS = ptr(millis(*t.Duration))
+		if len(t.states) == 1 {
+			a.DurationMS = t.took
 		}
+		d.out.settle(d.room, &a, got)
 		rec.Attempts = append(rec.Attempts, a)
 	}
-	switch t.State {
+	switch t.state {
 	case "pending":
 		rec.Test.Outcome, rec.Test.Expected = model.E2ESkipped, model.E2EAttemptSkipped
 	case "skipped":
@@ -149,12 +225,62 @@ func cypressRecord(t cypressTest, spec, project string) model.E2ETestRecord {
 	default:
 		rec.Test.Outcome = outcomeOf(rec.Attempts, model.E2EAttemptPassed)
 	}
-	return rec
+	if t.took != nil {
+		rec.Test.DurationMS = *t.took
+	}
+	d.out.Tests = append(d.out.Tests, rec)
+	d.stems = append(d.stems, stemOf(strings.Join(t.titles, "")))
 }
 
-type shots struct {
-	paths []string
-	taken []bool
+func (d *cypressDecoder) add(first int, s cypressSpec) {
+	tests, stems := d.out.Tests[first:], d.stems
+	d.stems = nil
+	if !d.room.take(sizeSpec+textSize(s.path, s.video), forTests) {
+		d.out.note(model.SkipTruncated, 1)
+		d.out.cut(first)
+		return
+	}
+	s.path = slashed(s.path)
+	for i := range tests {
+		t := &tests[i].Test
+		t.Spec = s.path
+		id := TestID("", "", s.path, t.TitlePath)
+		if d.seen[id]++; d.seen[id] > 1 && len(t.TitlePath) > 0 {
+			t.TitlePath[len(t.TitlePath)-1] += " #" + strconv.Itoa(d.seen[id])
+		}
+	}
+	if s.video != "" {
+		s.media = append(s.media, newMedia("video", "video/mp4", s.video, false))
+	}
+	d.share(tests, stems, &s)
+	s.shots = nil
+	d.specs = append(d.specs, s)
+}
+
+func (d *cypressDecoder) share(tests []model.E2ETestRecord, stems []stem, s *cypressSpec) {
+	if len(s.shots) == 0 {
+		return
+	}
+	owner := map[shotKey]*model.E2EAttempt{}
+	for i := range tests {
+		for j := range tests[i].Attempts {
+			if key := (shotKey{stems[i], j + 1}); stems[i] != (stem{}) && owner[key] == nil {
+				owner[key] = &tests[i].Attempts[j]
+			}
+		}
+	}
+	for _, p := range s.shots {
+		base := p[strings.LastIndexByte(p, '/')+1:]
+		list, name := &s.media, ""
+		if a := owner[keyOf(base)]; a != nil {
+			list, name = &a.Media, base
+		}
+		if len(*list) >= maxMedia || !d.room.take(sizeMedia+textSize(name, p), forErrors) {
+			d.out.note(model.SkipTruncated, 1)
+			continue
+		}
+		*list = append(*list, newMedia(name, "", p, false))
+	}
 }
 
 var (
@@ -162,36 +288,48 @@ var (
 	attemptSuffix = regexp.MustCompile(` \(attempt (\d{1,3})\)$`)
 )
 
-func (s *shots) give(attempts []model.E2EAttempt, title []string) {
-	want := unsafeName.ReplaceAllString(strings.Join(title, ""), "")
-	if want == "" {
-		return
-	}
-	for i, p := range s.paths {
-		if s.taken[i] {
-			continue
-		}
-		base := p[strings.LastIndexByte(p, '/')+1:]
-		stem, n := strings.TrimSuffix(base, ".png"), 1
-		if m := attemptSuffix.FindStringSubmatch(stem); m != nil {
-			n, _ = strconv.Atoi(m[1])
-			stem = strings.TrimSuffix(stem, m[0])
-		}
-		stem = strings.TrimSuffix(stem, " (failed)")
-		if unsafeName.ReplaceAllString(stem, "") != want || n < 1 || n > len(attempts) {
-			continue
-		}
-		s.taken[i] = true
-		attempts[n-1].Media = append(attempts[n-1].Media, newMedia(base, "", p, false))
-	}
-}
-
-func (s *shots) rest() []model.E2EMedia {
-	var out []model.E2EMedia
-	for i, p := range s.paths {
-		if !s.taken[i] && len(out) < maxMedia {
-			out = append(out, newMedia("", "", p, false))
-		}
+func stemOf(s string) (out stem) {
+	if s = unsafeName.ReplaceAllString(s, ""); s != "" {
+		sum := sha256.Sum256([]byte(s))
+		copy(out[:], sum[:])
 	}
 	return out
+}
+
+func keyOf(base string) shotKey {
+	name, n := strings.TrimSuffix(base, ".png"), 1
+	if m := attemptSuffix.FindStringSubmatch(name); m != nil {
+		n, _ = strconv.Atoi(m[1])
+		name = strings.TrimSuffix(name, m[0])
+	}
+	return shotKey{stemOf(strings.TrimSuffix(name, " (failed)")), n}
+}
+
+func (d *cypressDecoder) finish() {
+	if d.out.Version = line(d.version); d.project != "" {
+		d.browser(d.project, d.project)
+		d.project = line(d.project)
+	}
+	for i := range d.out.Tests {
+		d.out.Tests[i].Test.Project = d.project
+	}
+	for _, s := range d.specs {
+		key := SpecKey(d.project, s.path)
+		if s.failed {
+			d.out.GlobalErrors++
+		}
+		if s.start != nil && s.end != nil && !s.end.Before(*s.start) {
+			if d.out.SpecTimes == nil {
+				d.out.SpecTimes = map[string]SpecTime{}
+			}
+			d.out.SpecTimes[key] = SpecTime{StartedAt: s.start, DurationMS: s.end.Sub(*s.start).Milliseconds()}
+		}
+		if len(s.media) > 0 {
+			if d.out.SpecMedia == nil {
+				d.out.SpecMedia = map[string][]model.E2EMedia{}
+			}
+			d.out.SpecMedia[key] = append(d.out.SpecMedia[key], s.media...)
+		}
+	}
+	d.out.place(d.room, 0)
 }

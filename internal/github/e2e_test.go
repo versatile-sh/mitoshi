@@ -8,7 +8,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -80,10 +82,16 @@ func TestE2EReportMergesShardsOfOneAttempt(t *testing.T) {
 	d := NewDiagSource(nopSource{}, c, nil)
 	start := time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 	run := model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 7, Attempt: 2}, StartedAt: &start}
+	var fresh model.E2ERecord
 	for pass := range 2 {
 		got, err := d.E2EReport(context.Background(), run, []string{"*playwright*"})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if pass == 0 {
+			fresh = got
+		} else if !reflect.DeepEqual(got, fresh) {
+			t.Errorf("a cached artifact gives another record: %+v, want %+v", got, fresh)
 		}
 		if len(got.Runs) != 1 || got.Runs[0].Run.Totals.Tests != 2 || *got.Runs[0].Run.Totals.Flaky != 2 || len(got.Runs[0].Run.Shards.Missing) != 0 {
 			t.Fatalf("pass %d: runs = %+v", pass, got.Runs)
@@ -108,6 +116,53 @@ func TestE2EReportMergesShardsOfOneAttempt(t *testing.T) {
 	}
 	if !tests.Cases[0].Flaky || tests.Cases[0].Project != "chromium" {
 		t.Errorf("case = %+v", tests.Cases[0])
+	}
+}
+
+func TestTheWholeServerReadsAFewArtifactsAtATime(t *testing.T) {
+	const runs, shards = 5, 7
+	var reading, most atomic.Int32
+	report := zipOf(t, map[string]string{"r.json": fmt.Sprintf(e2eJSON, 1, 1)})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/zip") {
+			n := reading.Add(1)
+			defer reading.Add(-1)
+			for old := most.Load(); n > old && !most.CompareAndSwap(old, n); old = most.Load() {
+			}
+			time.Sleep(5 * time.Millisecond)
+			_, _ = w.Write(report)
+			return
+		}
+		run := strings.Split(strings.TrimPrefix(r.URL.Path, "/repos/o/r/actions/runs/"), "/")[0]
+		var list []string
+		for i := range shards {
+			list = append(list, fmt.Sprintf(`{"id":%s%d,"name":"playwright-%d","size_in_bytes":900}`, run, i, i))
+		}
+		_, _ = fmt.Fprintf(w, `{"total_count":%d,"artifacts":[%s]}`, shards, strings.Join(list, ","))
+	}))
+	t.Cleanup(srv.Close)
+	d := NewDiagSource(nopSource{}, NewClient("tok", srv.URL), nil)
+	got := make([]model.E2ERecord, runs)
+	var wg sync.WaitGroup
+	for i := range got {
+		wg.Go(func() {
+			var err error
+			if got[i], err = d.E2EReport(t.Context(), model.Run{RunRef: model.RunRef{Repo: "o/r", ID: int64(i + 1), Attempt: 1}}, []string{"playwright-*"}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	for i, rec := range got {
+		if len(rec.Runs) != 1 || len(rec.Runs[0].Tests) != 1 || len(rec.Runs[0].Tests[0].Attempts) != 2*shards {
+			t.Errorf("run %d = %+v, notes %+v", i+1, rec.Runs, rec.Coverage)
+		}
+	}
+	if n := most.Load(); n > e2eReaders || n < 2 {
+		t.Errorf("%d artifacts were read at the same time", n)
+	}
+	if len(e2eSlots) != 0 {
+		t.Errorf("%d slots were never given back", len(e2eSlots))
 	}
 }
 

@@ -3,7 +3,6 @@ package e2ereport
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
 	"errors"
 	"io"
 	"path"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/bounded"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/zipfetch"
 )
@@ -20,6 +20,7 @@ const (
 	maxNestedSize = 1 << 30
 	maxReports    = 2000
 	maxUnpacked   = 4 << 30
+	maxLog        = 512 << 20
 	sniffBytes    = 4 << 10
 )
 
@@ -43,14 +44,20 @@ type Artifact struct {
 	Locs []model.E2EMediaLoc `json:"locs,omitempty"`
 }
 
-func (a *Artifact) note(reason string) {
-	a.Notes = append(a.Notes, model.CoverageNote{Reason: reason, Count: 1})
+func (a *Artifact) note(reason string, n int) {
+	for i := range a.Notes {
+		if a.Notes[i].Reason == reason {
+			a.Notes[i].Count += n
+			return
+		}
+	}
+	a.Notes = append(a.Notes, model.CoverageNote{Reason: reason, Count: n})
 }
 
 // Reason names the coverage reason of a read error.
 func Reason(err error) string {
 	switch {
-	case errors.Is(err, ErrTooLarge), errors.Is(err, zipfetch.ErrTooLarge):
+	case errors.Is(err, bounded.ErrTooLarge), errors.Is(err, zipfetch.ErrTooLarge):
 		return model.SkipTooLarge
 	case errors.Is(err, zipfetch.ErrTooManyEntries):
 		return model.SkipTooManyEntries
@@ -63,19 +70,27 @@ func Reason(err error) string {
 type collector struct {
 	out  *Artifact
 	left int64
+	room *room
+}
+
+func newCollector(out *Artifact) *collector {
+	return &collector{out: out, left: maxUnpacked, room: newRoom()}
 }
 
 // Collect finds and decodes every browser test report of one artifact, which may be a zip archive or a single file uploaded as it is.
 // Problems with single files become notes; an error means the artifact itself could not be read.
 func Collect(f zipfetch.File, out *Artifact) error {
+	return newCollector(out).read(f)
+}
+
+func (c *collector) read(f zipfetch.File) error {
 	head := make([]byte, 4)
 	n, err := f.ReadAt(head, 0)
 	if err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
-	c := collector{out: out, left: maxUnpacked}
 	if !zipfetch.IsZip(head[:n]) {
-		c.file(io.NewSectionReader(f, 0, f.Size()), strings.ToLower(path.Ext(out.Name)), "")
+		c.file(io.NewSectionReader(f, 0, f.Size()), strings.ToLower(path.Ext(c.out.Name)), "")
 		return nil
 	}
 	x, err := zipfetch.NewIndex(f)
@@ -93,25 +108,29 @@ func Collect(f zipfetch.File, out *Artifact) error {
 		switch {
 		case ext == ".zip" && c.mayBeBlob(name):
 			if nested++; nested > maxNestedZips {
-				c.out.note(model.SkipTruncated)
+				c.out.note(model.SkipTruncated, 1)
 				continue
 			}
 			c.nested(x, e.Name, size)
 			continue
 		case ext == ".json" || ext == ".xml":
 			if reports++; reports > maxReports {
-				c.out.note(model.SkipTruncated)
+				c.out.note(model.SkipTruncated, 1)
 				continue
 			}
 			rc, err := x.Open(e.Name, max(c.left, 0))
 			if err != nil {
-				c.out.note(model.SkipFailed)
+				c.out.note(model.SkipFailed, 1)
 				continue
 			}
 			c.file(rc, ext, path.Dir(e.Name))
 			_ = rc.Close()
 		}
-		out.Files = append(out.Files, Entry{Name: e.Name, Size: size})
+		if !c.room.take(sizeFile+len(e.Name), forErrors) {
+			c.out.note(model.SkipTruncated, 1)
+			continue
+		}
+		c.out.Files = append(c.out.Files, Entry{Name: e.Name, Size: size})
 	}
 	return nil
 }
@@ -127,7 +146,7 @@ type counted struct {
 
 func (c counted) Read(p []byte) (int, error) {
 	if *c.left <= 0 {
-		return 0, ErrTooLarge
+		return 0, bounded.ErrTooLarge
 	}
 	n, err := c.Reader.Read(p)
 	*c.left -= int64(n)
@@ -136,24 +155,24 @@ func (c counted) Read(p []byte) (int, error) {
 
 func (c *collector) nested(x *zipfetch.Index, name string, size int64) {
 	if size > maxNestedSize || size > c.left {
-		c.out.note(model.SkipTooLarge)
+		c.out.note(model.SkipTooLarge, 1)
 		return
 	}
 	rc, err := x.Open(name, maxNestedSize)
 	if err != nil {
-		c.out.note(Reason(err))
+		c.out.note(Reason(err), 1)
 		return
 	}
 	defer func() { _ = rc.Close() }()
 	f, err := zipfetch.Spool(counted{rc, &c.left}, maxNestedSize)
 	if err != nil {
-		c.out.note(Reason(err))
+		c.out.note(Reason(err), 1)
 		return
 	}
 	defer func() { _ = f.Close() }()
 	inner, err := zipfetch.NewIndex(f)
 	if err != nil {
-		c.out.note(Reason(err))
+		c.out.note(Reason(err), 1)
 		return
 	}
 	if _, ok := inner.Lookup(BlobEntry); ok {
@@ -162,15 +181,17 @@ func (c *collector) nested(x *zipfetch.Index, name string, size int64) {
 }
 
 func (c *collector) blob(x *zipfetch.Index, outer string) {
-	rc, err := x.Open(BlobEntry, maxRaw)
+	rc, err := x.Open(BlobEntry, maxLog)
 	if err != nil {
-		c.out.note(Reason(err))
+		c.out.note(Reason(err), 1)
 		return
 	}
 	defer func() { _ = rc.Close() }()
-	r, err := DecodeBlob(counted{rc, &c.left})
+	used := c.room.kept
+	r, err := decodeBlob(counted{rc, &c.left}, c.room)
 	if err != nil {
-		c.out.note(Reason(err))
+		c.room.kept = used
+		c.out.note(Reason(err), 1)
 		return
 	}
 	eachMedia(r, func(m *model.E2EMedia) {
@@ -192,7 +213,9 @@ func (c *collector) blob(x *zipfetch.Index, outer string) {
 }
 
 func (c *collector) add(r *Report) {
-	c.out.Notes = append(c.out.Notes, r.Notes...)
+	for _, n := range r.Notes {
+		c.out.note(n.Reason, n.Count)
+	}
 	r.Notes = nil
 	if len(r.Tests) > 0 || r.Status != "" || r.GlobalErrors > 0 || r.Shard > 0 || len(r.SpecMedia) > 0 {
 		c.out.Reports = append(c.out.Reports, r)
@@ -205,35 +228,34 @@ func (c *collector) file(r io.Reader, ext, dir string) {
 	br := bufio.NewReaderSize(counted{r, &c.left}, sniffBytes)
 	head, err := br.Peek(sniffBytes)
 	if err != nil && !errors.Is(err, io.EOF) {
-		c.out.note(Reason(err))
+		c.out.note(Reason(err), 1)
 		return
 	}
 	head = bytes.TrimPrefix(head, []byte("\xef\xbb\xbf"))
 	var got *Report
+	used, xml := c.room.kept, false
 	switch {
 	case bytes.HasPrefix(bytes.TrimSpace(head), []byte("<")):
-		got, err = DecodeJUnit(br)
-		if err != nil {
-			return
-		}
+		xml = true
+		got, err = decodeJUnit(br, c.room)
 	case ext == ".xml":
 		return
 	case bytes.Contains(head, []byte(`"mitoshi.cypress/`)):
-		got, err = DecodeCypress(br)
+		got, err = decodeCypress(br, c.room)
 	case vtcHead.Match(head):
-		got, err = DecodeVTC(br, dir)
+		got, err = decodeVTC(br, c.room, dir)
 	case playwrightHead.Match(head):
-		got, err = DecodePlaywrightJSON(br)
+		got, err = decodePlaywrightJSON(br, c.room)
 	case bytes.HasPrefix(head, []byte(`{"method":"onBlobReportMetadata"`)):
-		got, err = DecodeBlob(br)
+		got, err = decodeBlob(br, c.room)
 	default:
 		return
 	}
-	if errors.Is(err, ErrNotAReport) {
-		return
-	}
 	if err != nil {
-		c.out.note(Reason(err))
+		c.room.kept = used
+		if errors.Is(err, bounded.ErrTooLarge) || (!xml && !errors.Is(err, ErrNotAReport)) {
+			c.out.note(Reason(err), 1)
+		}
 		return
 	}
 	c.add(got)
@@ -255,23 +277,16 @@ func eachMedia(r *Report, visit func(*model.E2EMedia)) {
 	}
 }
 
-// Encode serialises an artifact with the media locations its public types leave out.
-func (a *Artifact) Encode() ([]byte, error) {
+// Pack lists the media locations, which the JSON of the public types leaves out, so that Unpack restores them after a round trip.
+func (a *Artifact) Pack() {
 	a.Locs = nil
 	for _, r := range a.Reports {
 		eachMedia(r, func(m *model.E2EMedia) { a.Locs = append(a.Locs, m.Loc) })
 	}
-	raw, err := json.Marshal(a)
-	a.Locs = nil
-	return raw, err
 }
 
-// DecodeArtifact reverses Encode.
-func DecodeArtifact(raw []byte) (*Artifact, error) {
-	var a Artifact
-	if err := json.Unmarshal(raw, &a); err != nil {
-		return nil, err
-	}
+// Unpack reverses Pack.
+func (a *Artifact) Unpack() error {
 	i := 0
 	for _, r := range a.Reports {
 		eachMedia(r, func(m *model.E2EMedia) {
@@ -282,8 +297,8 @@ func DecodeArtifact(raw []byte) (*Artifact, error) {
 		})
 	}
 	if i != len(a.Locs) {
-		return nil, errors.New("e2ereport: media locations do not match")
+		return errors.New("e2ereport: media locations do not match")
 	}
 	a.Locs = nil
-	return &a, nil
+	return nil
 }

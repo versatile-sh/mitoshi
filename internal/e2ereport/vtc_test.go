@@ -34,7 +34,7 @@ const snippetFile = `{"schema":"mitoshi.cypress/1","cypress":"16.6.0","browser":
 func TestVTCResultsCountOnceAndKeepWhatTheyTell(t *testing.T) {
 	t.Parallel()
 	a := &Artifact{ID: 7, Name: "cypress-shard-1", Size: 100}
-	c := collector{out: a, left: maxUnpacked}
+	c := newCollector(a)
 	c.file(strings.NewReader(vtcJUnit), ".xml", "1")
 	c.file(strings.NewReader(snippetFile), ".json", "1")
 	c.file(strings.NewReader(vtcShard), ".json", "1")
@@ -86,7 +86,7 @@ func TestVTCResultsOfAnotherRunnerOrVersion(t *testing.T) {
 		"empty shard":   {`{"schema": 1, "runner": "cypress", "shard": 2, "of": 3, "specs": []}`, 1, ""},
 	} {
 		a := &Artifact{Name: "cypress"}
-		(&collector{out: a, left: maxUnpacked}).file(strings.NewReader(c.in), ".json", ".")
+		newCollector(a).file(strings.NewReader(c.in), ".json", ".")
 		got := ""
 		if len(a.Notes) > 0 {
 			got = a.Notes[0].Reason
