@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vite-plus/test'
+import { absentText, cutText, errorLines, missedText, type Told } from './evidence'
+import { attempt, e2eRun, e2eTest, media } from './testData'
+import type { E2EAttempt, E2EError } from './types'
+
+const error: E2EError = { message: 'got 2\nwant 3', stack: '', snippet: '> 1 | x', file: '', line: 0 }
+
+const cypressAttempt = (over: Partial<E2EAttempt> = {}): E2EAttempt =>
+  attempt({ status: 'failed', started_at: null, duration_ms: null, worker: null, ...over })
+
+const cypress = (over: Partial<Told> = {}): Told => ({
+  run: e2eRun({ framework: 'cypress', unavailable: ['steps', 'workers', 'attempt_durations'] }),
+  test: e2eTest({ retries: 1 }),
+  attempts: [cypressAttempt(), cypressAttempt({ errors: [error] })],
+  specMedia: [media({ kind: 'video' })],
+  ...over,
+})
+
+describe('errorLines', () => {
+  it('counts the message and the code, not the stack', () => {
+    expect(errorLines([error])).toBe(3)
+    expect(errorLines([{ ...error, message: 'got 2\n    at a (b.js:1:2)' }])).toBe(2)
+    expect(errorLines([])).toBe(0)
+  })
+})
+
+describe('absentText', () => {
+  it('says once what the tool never reports', () => {
+    expect(absentText(cypress())).toBe(
+      'Cypress does not report the steps, start, time or worker of an attempt.',
+    )
+  })
+
+  it('leaves out a fact that one of the attempts has', () => {
+    const attempts = [cypressAttempt({ duration_ms: 20 }), cypressAttempt({ worker: 0 })]
+    expect(absentText(cypress({ attempts }))).toBe(
+      'Cypress does not report the steps or start of an attempt.',
+    )
+  })
+
+  it('names the JUnit file and the way to a full report for a test read from one', () => {
+    const run = e2eRun({ limited: true, unavailable: ['media', 'steps'] })
+    const told: Told = {
+      run,
+      test: e2eTest({ retries: null }),
+      attempts: [attempt({ worker: null })],
+      specMedia: [],
+    }
+    expect(absentText(told)).toMatch(
+      /^The JUnit file of Playwright does not carry the steps, worker, screenshots or video of an attempt\. .*blob report/,
+    )
+  })
+
+  it('never calls the pictures of a test unavailable', () => {
+    const run = e2eRun({ framework: 'cypress', limited: true, unavailable: ['media', 'steps'] })
+    expect(absentText(cypress({ run, specMedia: [], attempts: [attempt({ media: [media()] })] }))).toBe(
+      'Cypress does not report the steps of an attempt.',
+    )
+  })
+
+  it('is empty when the report has every fact', () => {
+    expect(absentText({ run: e2eRun(), test: e2eTest(), attempts: [attempt()], specMedia: [] })).toBe('')
+  })
+})
+
+describe('missedText', () => {
+  it('points at the attempt that has the error', () => {
+    const told = cypress()
+    expect(missedText(told, told.attempts[0]!)).toEqual(['Cypress gives the error of attempt 2 only.'])
+    expect(missedText(told, told.attempts[1]!)).toEqual([])
+  })
+
+  it('says how to keep pictures of a failure, and that no step was recorded', () => {
+    const a = attempt({ status: 'failed', errors: [error] })
+    const texts = missedText({ run: e2eRun(), test: e2eTest(), attempts: [a], specMedia: [] }, a)
+    expect(texts).toEqual([
+      'No step was recorded for this attempt.',
+      expect.stringMatching(/screenshot and video options/),
+    ])
+  })
+})
+
+describe('cutText', () => {
+  it('counts one and many', () => {
+    expect(cutText(1)).toBe('1 more step was left out.')
+    expect(cutText(20)).toBe('20 more steps were left out.')
+  })
+})

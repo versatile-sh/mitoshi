@@ -221,7 +221,7 @@ export const marksOf = (t: Marked): Mark[] => [
         {
           label: 'Ran twice',
           tone: 'neutral' as const,
-          tip: 'More than one shard ran this test. That is a split problem, not a flaky test.',
+          tip: 'It ran on more than one machine of this run, and the worst result counts. That is a split problem, not a flaky test.',
         },
       ]
     : []),
@@ -281,7 +281,7 @@ export const setUpReports = docsAction('guide/27-end-to-end-tests.md', 'Read how
 
 /** Why a fact of a run is absent and how to get it: a JUnit file never carries it, another report left it out. */
 export const fullReportFor = ({ framework, limited }: Pick<E2ERun, 'framework' | 'limited'>): string =>
-  `${limited ? 'A JUnit report does not carry this.' : `${frameworkLabel[framework]} did not report this.`} ${fullReport[framework]}`
+  `${limited ? `The JUnit file of ${frameworkLabel[framework]} does not carry this.` : `${frameworkLabel[framework]} did not report this.`} ${fullReport[framework]}`
 
 /** Text written by a test: colour codes become styled text nodes, and nothing in it can become markup. */
 export const TermText = ({ children }: { children: string }) => (

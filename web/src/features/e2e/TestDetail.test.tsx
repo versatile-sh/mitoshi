@@ -2,9 +2,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
-import { Evidence, openingAttempt, TestDetail } from './TestDetail'
+import { Evidence } from './Evidence'
+import { openingAttempt, TestDetail } from './TestDetail'
 import { attempt, e2eRun, e2eTest, media } from './testData'
-import type { E2EAttempt, E2ERun } from './types'
+import type { E2EAttempt, E2EMedia, E2ERun, E2EStep } from './types'
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
@@ -37,26 +38,34 @@ const draw = (canRead: boolean, test = failed): string =>
     </Provider>,
   )
 
-const panels = (attempts: E2EAttempt[], report: Partial<E2ERun> = {}, test = failed): string[] => {
-  const out = renderToStaticMarkup(
+type Drawn = { report?: Partial<E2ERun>; test?: typeof failed; specMedia?: E2EMedia[] }
+
+const evidence = (attempts: E2EAttempt[], { report, test = failed, specMedia = [] }: Drawn = {}): string =>
+  renderToStaticMarkup(
     <Provider store={createStore()}>
       <Evidence
         run={{ repo: 'o/r', id: 9, attempt: 1 }}
         report={e2eRun(report)}
         test={test}
         attempts={attempts}
-        specMedia={[]}
+        specMedia={specMedia}
         at={0}
         onAttempt={() => {}}
       />
     </Provider>,
   )
-  return [...out.matchAll(/<div class="fill-grid e2e-row">|<section id="(e2e-[a-z]+)"/g)].map(
-    (m) => m[1] ?? 'row',
+
+const panels = (attempts: E2EAttempt[], drawn?: Drawn): string[] =>
+  [...evidence(attempts, drawn).matchAll(/<div class="e2e-side">|<section id="(e2e-[a-z]+)"/g)].map(
+    (m) => m[1] ?? 'column',
   )
-}
 
 const errors = [{ message: 'got 2', stack: '', snippet: '', file: 'a.spec.ts', line: 3 }]
+const long = [{ ...errors[0]!, message: Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n') }]
+const steps: E2EStep[] = [
+  { title: 'Open', category: '', depth: 0, offset_ms: 0, duration_ms: 5, failed: false, error: '' },
+]
+const bare = { unavailable: ['steps', 'media'] }
 
 describe('openingAttempt', () => {
   it('is the last failure, where the evidence is', () => {
@@ -91,29 +100,75 @@ describe('the head of an open test', () => {
 })
 
 describe('the panels of an attempt', () => {
-  it('put the error beside what the browser showed, then the steps beside the details', () => {
-    expect(panels([attempt({ status: 'failed', errors, media: [media()] })])).toEqual([
-      'row',
+  it('put the error over the steps, beside what the browser showed over the details', () => {
+    expect(panels([attempt({ status: 'failed', errors, steps, media: [media()] })])).toEqual([
+      'column',
       'e2e-error',
-      'e2e-media',
-      'row',
       'e2e-steps',
+      'column',
+      'e2e-media',
       'e2e-facts',
     ])
   })
 
-  it('put the details beside the error when the report can not carry media', () => {
-    expect(
-      panels([attempt({ status: 'failed', errors })], { limited: true, unavailable: ['media'] }),
-    ).toEqual(['row', 'e2e-error', 'e2e-facts', 'row', 'e2e-steps'])
+  it('have no steps panel when the attempt has none, and the pictures come beside the error', () => {
+    expect(panels([attempt({ status: 'failed', errors, media: [media()] })], { report: bare })).toEqual([
+      'e2e-error',
+      'e2e-media',
+      'e2e-facts',
+    ])
   })
 
-  it('are one row for a pass that kept nothing', () => {
-    expect(panels([attempt()])).toEqual(['row', 'e2e-steps', 'e2e-facts'])
+  it('give a long error, or one without pictures, the whole width', () => {
+    expect(panels([attempt({ status: 'failed', errors: long, steps, media: [media()] })])).toEqual([
+      'e2e-error',
+      'column',
+      'e2e-steps',
+      'column',
+      'e2e-media',
+      'e2e-facts',
+    ])
+    expect(panels([attempt({ status: 'failed', errors })], { report: bare })).toEqual([
+      'e2e-error',
+      'e2e-facts',
+    ])
   })
 
-  it('are one panel for a test that never ran', () => {
-    expect(panels([], {}, e2eTest({ outcome: 'not_run' }))).toEqual(['row', 'e2e-facts'])
+  it('are the details alone for a pass that kept nothing', () => {
+    expect(panels([attempt()])).toEqual(['e2e-facts'])
+  })
+
+  it('say why a test never ran, beside the video of its spec', () => {
+    const test = e2eTest({ outcome: 'not_run' })
+    expect(panels([], { test })).toEqual(['e2e-facts'])
+    expect(panels([attempt({ status: 'skipped' })], { test, specMedia: [media()] })).toEqual([
+      'e2e-facts',
+      'e2e-media',
+    ])
+    expect(evidence([], { test })).toContain('planned but never ran')
+  })
+})
+
+const keys = (out: string): string[] =>
+  [...out.matchAll(/<dt[^>]*><span[^>]*>(.*?)<\/span>/g)].map((m) => m[1] ?? '')
+
+describe('the details of an attempt', () => {
+  it('leave out the facts that no attempt has', () => {
+    const out = evidence([attempt({ started_at: null, duration_ms: null, worker: null })])
+    expect(keys(out)).toEqual(['Spec', 'Project', 'Time, all attempts'])
+    expect(out).toContain('Playwright does not report the start, time or worker of an attempt.')
+  })
+
+  it('mark a fact that only another attempt has', () => {
+    const out = evidence([attempt({ worker: null }), attempt({ worker: 3 })])
+    expect(keys(out)).toEqual(['Spec', 'Project', 'Started', 'Time', 'Worker'])
+    expect(out.match(/>n\/a</g)).toHaveLength(1)
+  })
+
+  it('call a trace by its kind and give the command for the file as it is saved', () => {
+    const out = evidence([attempt({ media: [media({ kind: 'trace', name: 'trace', inline: false })] })])
+    expect(out).toContain('npx playwright show-trace trace.zip')
+    expect(out).toMatch(/e2e-file-head"><span class="clip">Trace<\/span>/)
   })
 })
 

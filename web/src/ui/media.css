@@ -1,7 +1,6 @@
 .attempts {
   display: flex;
   gap: var(--space-2);
-  padding: var(--space-0);
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -25,6 +24,9 @@
 }
 .attempt:hover {
   border-color: var(--line-strong);
+}
+.attempt:focus-visible {
+  outline-offset: -2px;
 }
 .attempt[aria-selected='true'] {
   border-color: var(--accent-line);
@@ -78,18 +80,13 @@
   text-align: center;
   text-wrap: pretty;
 }
-.media-grid {
-  display: flex;
-  flex-wrap: wrap;
+.media-set {
+  display: grid;
   gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.media-item {
-  flex: 1 1 min(100%, 12rem);
-  min-inline-size: 0;
-  max-inline-size: 26rem;
+  grid-template-columns: minmax(0, 1fr);
 }
 .media-open {
   display: grid;
@@ -103,6 +100,22 @@
   font-size: var(--text-label);
   text-align: start;
   grid-template-columns: minmax(0, 1fr);
+}
+.media-open.is-row {
+  grid-template-columns: 6rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
+.media-open.is-off {
+  gap: var(--space-1);
+  padding: var(--space-3);
+}
+.media-open > .media-off {
+  max-inline-size: none;
+  text-align: start;
+}
+.media-more {
+  margin-block-start: var(--space-2);
 }
 button.media-open {
   cursor: pointer;
