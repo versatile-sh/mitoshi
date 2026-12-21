@@ -151,6 +151,7 @@ export type Span = {
   spec: string
   project: string
   title: string
+  attempt: number
   retry: number
   status: AttemptStatus
   offset_ms: number

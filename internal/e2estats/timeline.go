@@ -65,7 +65,7 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 	out := model.E2ETimeline{Unit: "test", Lanes: []model.E2ELane{}, MissingShards: []int{}}
 	lanes, timed := map[laneKey][]placed{}, map[string]bool{}
 	for _, d := range details {
-		for _, a := range d.Attempts {
+		for i, a := range d.Attempts {
 			if a.StartedAt == nil || a.DurationMS == nil || a.Parallel == nil {
 				continue
 			}
@@ -73,7 +73,7 @@ func Timeline(report model.E2ERunReport, details []model.E2ETestDetail) model.E2
 			timed[d.Framework] = true
 			lanes[k] = append(lanes[k], placed{start: *a.StartedAt, span: model.E2ESpan{
 				Test: d.Test.ID, Spec: d.Test.Spec, Project: d.Test.Project, Title: strings.Join(d.Test.TitlePath, " › "),
-				Retry: a.Retry, Status: a.Status, DurationMS: *a.DurationMS,
+				Attempt: i, Retry: a.Retry, Status: a.Status, DurationMS: *a.DurationMS,
 			}})
 		}
 	}

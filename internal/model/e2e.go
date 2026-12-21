@@ -312,12 +312,14 @@ type E2ERunReport struct {
 	CanReadDetail bool           `json:"can_read_detail"`
 }
 
-// E2ESpan is one bar of the timeline: an attempt of a test, or a whole spec when the report times specs only.
+// E2ESpan is one bar of the timeline: a whole spec when the report times specs only, else an attempt of a test.
+// Attempt is its place, from 0, among the attempts of that test.
 type E2ESpan struct {
 	Test       string `json:"test,omitempty"`
 	Spec       string `json:"spec"`
 	Project    string `json:"project"`
 	Title      string `json:"title"`
+	Attempt    int    `json:"attempt"`
 	Retry      int    `json:"retry"`
 	Status     string `json:"status"`
 	OffsetMS   int64  `json:"offset_ms"`

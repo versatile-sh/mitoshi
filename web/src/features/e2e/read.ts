@@ -212,6 +212,7 @@ export const readTimeline = (body: unknown): E2ETimeline => {
         spec: str(s['spec']),
         project: str(s['project']),
         title: str(s['title']),
+        attempt: num(s['attempt']),
         retry: num(s['retry']),
         status: known(attemptStatuses, s['status']) ?? 'interrupted',
         offset_ms: num(s['offset_ms']),

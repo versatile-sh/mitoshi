@@ -250,8 +250,8 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
   const tests = tool.tests.filter((t) => matches(t, focus))
   const kept = new Set(tests.map((t) => t.id))
   const link = (f: TestsFocus): string => runHref(route, { tab: 'tests', tests: f })
-  const open = (id: string, retry?: number): string =>
-    link({ ...focus, test: id, ...(retry === undefined ? {} : { retry }) })
+  const open = (id: string, attempt?: number): string =>
+    link({ ...focus, test: id, ...(attempt === undefined ? {} : { retry: attempt }) })
   const toTest = (t: E2ETest): string => open(t.id)
   const causes = causesOf(tool.failure_groups, tests)
   const specs = specRows(

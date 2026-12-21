@@ -35,7 +35,7 @@ type LaneProps = {
   lane: Lane
   axis: Axis
   ranks: ReadonlyMap<string, number>
-  to: (test: string, retry: number) => string
+  to: (test: string, attempt: number) => string
   dimmed: (s: Span) => boolean
 }
 
@@ -111,7 +111,7 @@ const LaneRow = ({ machine, lane, axis, ranks, to, dimmed }: LaneProps) => (
           span={s}
           axis={axis}
           rank={ranks.get(spanKey(s))}
-          to={s.test ? to(s.test, s.retry) : null}
+          to={s.test ? to(s.test, s.attempt) : null}
           dim={dimmed(s)}
         />
       ))}

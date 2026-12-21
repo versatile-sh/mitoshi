@@ -140,6 +140,11 @@ func TestTimelineLanes(t *testing.T) {
 	details := []model.E2ETestDetail{{Framework: "playwright", Attempts: []model.E2EAttempt{attempt(2, 0, time.Second), attempt(1, 1, 0), attempt(1, 0, time.Second), {Status: "skipped"}}}}
 	report := model.E2ERunReport{Runs: []model.E2ERun{{Framework: "playwright", Shards: &model.E2EShards{Missing: []int{3}}}}}
 	got := Timeline(report, details)
+	for i, want := range []int{2, 1, 0} {
+		if s := got.Lanes[i].Spans[0]; s.Attempt != want || s.Retry != 0 {
+			t.Errorf("bar of lane %q = attempt %d, retry %d; want attempt %d", got.Lanes[i].ID, s.Attempt, s.Retry, want)
+		}
+	}
 	if len(got.Lanes) != 3 || got.Lanes[0].ID != "playwright-1--0" || got.Lanes[0].Spans[0].OffsetMS != 1000 || got.DurationMS != 1500 || !slices.Equal(got.MissingShards, []int{3}) || got.Unit != "test" {
 		t.Errorf("timeline = %+v", got)
 	}

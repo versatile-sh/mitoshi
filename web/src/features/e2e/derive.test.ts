@@ -379,6 +379,7 @@ const span = (over: Partial<Span>): Span => ({
   spec: 's',
   project: 'p',
   title: 't',
+  attempt: 0,
   retry: 0,
   status: 'passed',
   offset_ms: 0,
