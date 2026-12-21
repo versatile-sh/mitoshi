@@ -1,4 +1,4 @@
-import type { TestFilter, TestView } from '../../app/route'
+import type { TestFilter, TestsFocus, TestView } from '../../app/route'
 import { duration } from '../../lib/format'
 import { own } from '../../lib/own'
 import type { Tone } from '../../ui'
@@ -99,6 +99,13 @@ export const notableText = (t: Totals): string =>
 /** The view the Tests tab opens on: the causes when something failed, else the specs. */
 export const viewOf = (run: E2ERun, asked: TestView | undefined): TestView =>
   asked ?? (run.totals.failed > 0 ? 'causes' : 'specs')
+
+/** The tool an address opens: the one it names, else the one whose tests hold the test it names; undefined leaves the choice to the page. */
+export const toolOf = (
+  runs: readonly E2ERun[],
+  { tool, test }: Pick<TestsFocus, 'tool' | 'test'>,
+): string | undefined =>
+  tool ?? (test ? runs.find((r) => r.tests.some((t) => t.id === test))?.framework : undefined)
 
 const picked = (want: string[] | undefined, has: readonly string[]): boolean =>
   !want?.length || has.some((v) => want.includes(v))
