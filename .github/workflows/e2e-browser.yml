@@ -59,7 +59,7 @@ jobs:
         env:
           CYPRESS_INSTALL_BINARY: "0"
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test --reporter=line --update-snapshots tests/look.spec.ts
+      - run: npx playwright test tests/look.spec.ts --reporter=line --update-snapshots=all
       - run: npx playwright test --shard="$SHARD/3"
         env:
           BOX: crimson
