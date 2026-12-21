@@ -149,10 +149,10 @@ describe('the panels of an attempt', () => {
   })
 })
 
-describe('the details of an attempt', () => {
-  const keys = (out: string): string[] =>
-    [...out.matchAll(/<dt[^>]*><span[^>]*>(.*?)<\/span>/g)].map((m) => m[1] ?? '')
+const keys = (out: string): string[] =>
+  [...out.matchAll(/<dt[^>]*><span[^>]*>(.*?)<\/span>/g)].map((m) => m[1] ?? '')
 
+describe('the details of an attempt', () => {
   it('leave out the facts that no attempt has', () => {
     const out = evidence([attempt({ started_at: null, duration_ms: null, worker: null })])
     expect(keys(out)).toEqual(['Spec', 'Project', 'Time, all attempts'])

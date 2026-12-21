@@ -42,6 +42,19 @@ describe('MediaBox', () => {
   })
 })
 
+const shot = (id: string, name: string) => ({ id, kind: 'image' as const, name, src: `${id}.webp` })
+const words = (items: Parameters<typeof MediaViewer>[0]['items']): string[] =>
+  [
+    ...html(<MediaViewer label="Files" items={items} />).matchAll(
+      /class="media-name">(.*?)<\/span><\/button>/g,
+    ),
+  ].map((m) =>
+    (m[1] ?? '')
+      .replace(/<svg.*?<\/svg>/g, '')
+      .replace(/<[^>]*>/g, ' ')
+      .trim(),
+  )
+
 describe('MediaViewer', () => {
   const out = html(
     <MediaViewer
@@ -61,19 +74,6 @@ describe('MediaViewer', () => {
     expect(out).toContain('GitHub has deleted this artifact.')
     expect(out).not.toContain('b.webm')
   })
-
-  const shot = (id: string, name: string) => ({ id, kind: 'image' as const, name, src: `${id}.webp` })
-  const words = (items: Parameters<typeof MediaViewer>[0]['items']): string[] =>
-    [
-      ...html(<MediaViewer label="Files" items={items} />).matchAll(
-        /class="media-name">(.*?)<\/span><\/button>/g,
-      ),
-    ].map((m) =>
-      (m[1] ?? '')
-        .replace(/<svg.*?<\/svg>/g, '')
-        .replace(/<[^>]*>/g, ' ')
-        .trim(),
-    )
 
   it('starts with the first screenshot and keeps the order of the rest', () => {
     const video = { id: 'v', kind: 'video' as const, name: 'cart.webm', src: 'v.webm' }
