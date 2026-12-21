@@ -4,7 +4,6 @@ import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { isNotFound } from '../../lib/problem'
 import { runIdLabel } from '../../lib/runName'
 import {
-  Badge,
   Cell,
   ClipLink,
   ErrorState,
@@ -225,13 +224,14 @@ const Figures = ({ data }: { data: E2EHistory }) => {
         <Stat
           id="e2e-first-failing"
           title="Failing since"
-          info="The first failing commit: the oldest result of the failures the test is in now. Look at this commit or the ones just before it."
+          info="The first failing commit: the oldest result of the failures the test is in now. Look at this commit or the ones just before it. A test is broken when at least the last two runs on the default branch failed after a pass."
           value={first ? relative(first.at, now) : 'Not failing'}
           tone={first ? 'danger' : 'neutral'}
           sub={
             first ? (
               <>
-                Commit <span className="mono">{shortSha(first.sha)}</span> on {first.branch}
+                {t.broken ? 'Broken, first seen at commit' : 'Commit'}{' '}
+                <span className="mono">{shortSha(first.sha)}</span> on {first.branch}
               </>
             ) : (
               'the newest result did not fail'
@@ -313,16 +313,6 @@ export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
           size="s"
           title="Results over time"
           info="One column a run: its height is the duration, its icon and colour the result. The dashed line is the median and the flag marks the first of the present failures."
-          actions={
-            t.broken ? (
-              <Badge
-                tone="danger"
-                title="At least the last two runs on the default branch failed after a pass."
-              >
-                Broken
-              </Badge>
-            ) : undefined
-          }
         >
           <PastStrip {...past} median={t.p50_ms} />
         </Cell>
