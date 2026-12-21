@@ -110,6 +110,38 @@ func TestIndexLeavesHostileEntriesOut(t *testing.T) {
 	}
 }
 
+func TestEqualRepeatsOfANameAreKeptOnce(t *testing.T) {
+	t.Parallel()
+	image, crypt := []byte("the same image"), func(h *zip.FileHeader) { h.Flags |= encryptedFlag }
+	raw := build(t,
+		entry{name: "expected.png", body: image}, entry{name: "one.txt", body: []byte("1")}, entry{name: "expected.png", body: image}, entry{name: "expected.png", body: image},
+		entry{name: "size.png", body: []byte("a")}, entry{name: "size.png", body: []byte("ab")},
+		entry{name: "bytes.png", body: []byte("ab")}, entry{name: "bytes.png", body: []byte("ba")}, entry{name: "bytes.png", body: []byte("ab")},
+		entry{name: "method.png", body: nil}, entry{name: "method.png", edit: func(h *zip.FileHeader) { h.Method = zip.Store }},
+		entry{name: "locked.png"}, entry{name: "locked.png", edit: crypt},
+	)
+	n := 0
+	x, err := NewIndex(remoteOf(raw, &n))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(x.Entries) != 2 || x.Entries[0].Name != "expected.png" || x.Entries[1].Name != "one.txt" || x.Skipped != 9 {
+		t.Fatalf("%d entries, %d skipped", len(x.Entries), x.Skipped)
+	}
+	rc, err := x.Open("expected.png", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := io.ReadAll(rc); err != nil || !bytes.Equal(got, image) {
+		t.Errorf("got %q, %v", got, err)
+	}
+	for _, name := range []string{"size.png", "bytes.png", "method.png", "locked.png"} {
+		if _, err := x.Open(name, 100); !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+}
+
 func TestOpenCountsUnpackedBytesInsteadOfTrustingTheHeader(t *testing.T) {
 	t.Parallel()
 	raw := build(t, entry{name: "bomb", body: make([]byte, 4<<20)})

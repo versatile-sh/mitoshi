@@ -100,7 +100,7 @@ func TestTheLargestDirectoryAllowedIsStillRead(t *testing.T) {
 	var x *Index
 	var err error
 	used := allocated(func() { x, err = NewIndex(c.archive()) })
-	if err != nil || x.Skipped != MaxEntries || used > 32<<20 {
+	if err != nil || len(x.Entries) != 1 || x.Skipped != 0 || used > 32<<20 {
 		t.Fatalf("%d MB allocated, err = %v", used>>20, err)
 	}
 }

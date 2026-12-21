@@ -21,7 +21,8 @@ var (
 	ErrNotFound = errors.New("zipfetch: no such entry")
 )
 
-// Index is the list of safe entries of an archive; unsafe, encrypted, linked and duplicated names are left out and counted.
+// Index is the list of safe entries of an archive; unsafe, encrypted and linked names are left out and counted.
+// A name listed more than once keeps its first entry when all of them hold the same content, and is left out when they differ.
 type Index struct {
 	Entries []*zip.File
 	Skipped int
@@ -49,9 +50,13 @@ func NewIndex(f File) (*Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	seen := map[string]int{}
+	first, differ := map[string]*zip.File{}, map[string]bool{}
 	for _, e := range zr.File {
-		seen[e.Name]++
+		if first[e.Name] == nil {
+			first[e.Name] = e
+		} else if !sameContent(first[e.Name], e) {
+			differ[e.Name] = true
+		}
 	}
 	x := &Index{byName: map[string]*zip.File{}}
 	for _, e := range zr.File {
@@ -59,14 +64,21 @@ func NewIndex(f File) (*Index, error) {
 		if mode.IsDir() {
 			continue
 		}
-		if !mode.IsRegular() || e.Flags&encryptedFlag != 0 || seen[e.Name] > 1 || !SafeName(e.Name) {
+		if !mode.IsRegular() || e.Flags&encryptedFlag != 0 || differ[e.Name] || !SafeName(e.Name) {
 			x.Skipped++
 			continue
 		}
-		x.Entries = append(x.Entries, e)
-		x.byName[e.Name] = e
+		if first[e.Name] == e {
+			x.Entries = append(x.Entries, e)
+			x.byName[e.Name] = e
+		}
 	}
 	return x, nil
+}
+
+func sameContent(a, b *zip.File) bool {
+	return a.Method == b.Method && a.CRC32 == b.CRC32 && a.CompressedSize64 == b.CompressedSize64 && a.UncompressedSize64 == b.UncompressedSize64 &&
+		a.Mode() == b.Mode() && a.Flags&encryptedFlag == b.Flags&encryptedFlag
 }
 
 // Lookup returns the entry called name.
