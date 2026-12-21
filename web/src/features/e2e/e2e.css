@@ -262,13 +262,23 @@
     display: none;
   }
 }
+.e2e-title-name {
+  display: flex;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  font-size: var(--text-heading);
+  line-height: var(--leading-tight);
+}
+.e2e-title-name > .status-icon {
+  align-items: center;
+  block-size: 1lh;
+}
 .e2e-title {
   margin: 0;
   overflow-wrap: anywhere;
   font-family: var(--font-display);
-  font-size: var(--text-heading);
+  font-size: inherit;
   font-weight: 600;
-  line-height: var(--leading-tight);
 }
 .e2e-sub {
   margin: 0;

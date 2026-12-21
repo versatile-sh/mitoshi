@@ -96,8 +96,10 @@ const Head = ({ run, report, test: t, back, link }: HeadProps) => {
         ) : null}
       </div>
       <div className="e2e-title-row">
-        <OutcomeIcon outcome={t.outcome} size={20} />
-        <h2 className="e2e-title">{titleOf(t)}</h2>
+        <span className="e2e-title-name">
+          <OutcomeIcon outcome={t.outcome} size={20} />
+          <h2 className="e2e-title">{titleOf(t)}</h2>
+        </span>
         <Badge tone={outcomeTone[t.outcome]}>{outcomeLabel[t.outcome]}</Badge>
         <TestMarks test={t} />
       </div>
