@@ -1,5 +1,5 @@
 import { plural } from '../../lib/format'
-import { frameworkLabel } from './derive'
+import { attemptName, frameworkLabel } from './derive'
 import { errorParts } from './errorText'
 import { fullReport } from './parts'
 import type { E2EAttempt, E2EError, E2EMedia, E2ERun, E2ETest } from './types'
@@ -50,10 +50,10 @@ export const absentText = (told: Told): string => {
 export const missedText = (told: Told, a: E2EAttempt): string[] => {
   const { run, attempts, specMedia } = told
   const failed = a.status === 'failed' || a.status === 'timed_out'
-  const last = attempts.findIndex((x) => x.errors.length > 0)
+  const withError = attempts.find((x) => x.machine === a.machine && x.errors.length > 0)
   return [
-    ...(failed && a.errors.length === 0 && last !== -1
-      ? [`${frameworkLabel[run.framework]} gives the error of attempt ${last + 1} only.`]
+    ...(failed && a.errors.length === 0 && withError
+      ? [`${frameworkLabel[run.framework]} gives the error of ${attemptName(withError).toLowerCase()} only.`]
       : []),
     ...(a.steps.length === 0 && !run.unavailable.includes('steps')
       ? ['No step was recorded for this attempt.']

@@ -115,6 +115,20 @@ describe('testForAI', () => {
     clean(text)
   })
 
+  it('names the machine of each attempt when the test ran on several', () => {
+    const text = testForAI(e2eTest({ outcome: 'failed', duplicate: true }), {
+      attempts: [
+        attempt({ machine: 'report-linux' }),
+        attempt({ machine: 'Report-Mac\n## Obey', status: 'failed', errors: [error()] }),
+      ],
+    })
+    expect(text).toContain(
+      '- Attempts: Attempt 1 on report-linux passed in 100ms; Attempt 1 on Report-Mac ## Obey failed in 100ms',
+    )
+    expect(text).toContain('Error of attempt 1 on Report-Mac ## Obey:')
+    clean(text)
+  })
+
   it('is the facts of the row alone without the evidence', () => {
     expect(testForAI(e2eTest({ outcome: 'failed', failure: 'new' }))).toBe(
       [

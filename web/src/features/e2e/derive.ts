@@ -400,6 +400,10 @@ export const facet = (values: readonly string[]): string[] => {
 export const attemptName = (a: Pick<E2EAttempt, 'retry' | 'repeat'>): string =>
   a.repeat > 0 ? `Repeat ${a.repeat}, attempt ${a.retry + 1}` : `Attempt ${a.retry + 1}`
 
+/** The machine an attempt ran on when the test ran on several, which each count their attempts from one; else empty. */
+export const ranOn = (a: E2EAttempt, attempts: readonly E2EAttempt[]): string =>
+  attempts.some((x) => x.machine !== a.machine) ? a.machine : ''
+
 const LINES = 60
 const CHARS = 6000
 const ITEMS = 10
@@ -466,8 +470,11 @@ const resultText = (t: E2ETest): string => {
   return `${outcomeLabel[t.outcome].toLowerCase()}${said ? ` (${said})` : ''}`
 }
 
-const attemptText = (a: E2EAttempt): string =>
-  `${attemptName(a)} ${attemptLabel[a.status].toLowerCase()}${a.duration_ms === null ? '' : ` in ${ms(a.duration_ms)}`}`
+const nameOnMachine = (a: E2EAttempt, attempts: readonly E2EAttempt[]): string =>
+  [attemptName(a), oneLine(ranOn(a, attempts))].filter(Boolean).join(' on ')
+
+const attemptText = (a: E2EAttempt, _: number, attempts: readonly E2EAttempt[]): string =>
+  `${nameOnMachine(a, attempts)} ${attemptLabel[a.status].toLowerCase()}${a.duration_ms === null ? '' : ` in ${ms(a.duration_ms)}`}`
 
 const sinceText = (r: PastResult): string =>
   `${r.sha} on ${r.branch}, ${r.workflow} #${r.run_number} of ${r.at.slice(0, 10)}`
@@ -511,7 +518,7 @@ export const testForAI = (t: E2ETest, detail: TestEvidence = {}): string => {
   const steps = (failing ?? attempts.findLast((a) => attemptOutcome[a.status] === 'failed'))?.steps ?? []
   const files = [...attempts.flatMap((a) => a.media), ...(detail.spec_media ?? [])].filter((m) => m.available)
   const errors = failing?.errors ?? []
-  const lastFailure = failing ? attemptName(failing).toLowerCase() : ''
+  const lastFailure = failing ? nameOnMachine(failing, attempts).replace(/^./, (c) => c.toLowerCase()) : ''
   return [
     `## ${titleForAI(t)}`,
     facts([

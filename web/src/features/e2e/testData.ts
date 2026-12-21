@@ -59,6 +59,7 @@ export const attempt = (over: Partial<E2EAttempt> = {}): E2EAttempt => ({
   worker: 0,
   parallel: 0,
   shard: 0,
+  machine: '',
   repeat: 0,
   job_id: 0,
   errors: [],

@@ -158,6 +158,33 @@ describe('the panels of an attempt', () => {
 const keys = (out: string): string[] =>
   [...out.matchAll(/<dt[^>]*><span[^>]*>(.*?)<\/span>/g)].map((m) => m[1] ?? '')
 
+const tabs = (out: string): string[] =>
+  [...out.matchAll(/attempt-label">(.*?)<.*?attempt-detail">(.*?)</g)].map((m) => `${m[1]}: ${m[2]}`)
+
+describe('the attempts of a test', () => {
+  it('are counted from one', () => {
+    const out = evidence([
+      attempt({ machine: 'linux', status: 'failed' }),
+      attempt({ machine: 'linux', retry: 1 }),
+    ])
+    expect(tabs(out)).toEqual(['Attempt 1: Failed, 100ms', 'Attempt 2: Passed, 100ms'])
+    expect(keys(out)).not.toContain('Machine')
+  })
+
+  it('are named after their machine when the test ran on several, with a number where one retried', () => {
+    const out = evidence([
+      attempt({ machine: 'linux', status: 'failed' }),
+      attempt({ machine: 'linux', retry: 1, duration_ms: null }),
+      attempt({ machine: 'mac' }),
+    ])
+    expect(tabs(out)).toEqual([
+      'linux: Attempt 1, failed, 100ms',
+      'linux: Attempt 2, passed',
+      'mac: Passed, 100ms',
+    ])
+  })
+})
+
 describe('the details of an attempt', () => {
   it('leave out the facts that no attempt has', () => {
     const out = evidence([attempt({ started_at: null, duration_ms: null, worker: null })])
@@ -169,6 +196,19 @@ describe('the details of an attempt', () => {
     const out = evidence([attempt({ worker: null }), attempt({ worker: 3 })])
     expect(keys(out)).toEqual(['Spec', 'Project', 'Started', 'Time', 'Worker'])
     expect(out.match(/>n\/a</g)).toHaveLength(1)
+  })
+
+  it('claim for an attempt on one of several machines only what holds for that machine', () => {
+    const test = e2eTest({ duplicate: true, shards: [2] })
+    const none = { started_at: null, duration_ms: null, worker: null }
+    const out = evidence(
+      [attempt({ ...none, machine: 'whole' }), attempt({ ...none, machine: 'part', shard: 2 })],
+      { test },
+    )
+    expect(keys(out)).toEqual(['Spec', 'Machine', 'Project', 'Time, slowest machine'])
+    expect(keys(evidence([attempt({ machine: 'part' })], { test: e2eTest({ shards: [2] }) }))).toContain(
+      'Shard',
+    )
   })
 
   it('call a trace by its kind and give the command for the file as it is saved', () => {

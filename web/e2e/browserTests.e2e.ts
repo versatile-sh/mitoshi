@@ -96,6 +96,18 @@ test.describe('browser tests', () => {
     expect(text).toContain('> 27 |   await expect(status)')
   })
 
+  test('show the whole name of a failed step on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await open(page, CARD)
+    const name = page.locator('#e2e-steps .is-failed > .e2e-step-row .clip', {
+      hasText: 'Check the payment status',
+    })
+    await expect(name).toBeVisible()
+    expect(
+      await name.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight),
+    ).toBe(true)
+  })
+
   test('fold the steps that passed and open the way to the one that failed', async ({ page }) => {
     await page.route('**/demo/run/e2e/test/ea9c3f6d*.json', async (route) => {
       const response = await route.fetch()

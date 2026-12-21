@@ -128,6 +128,13 @@ const actualOnly = {
   ],
 }
 
+const onMachines = [
+  { machine: 'blob-report-ubuntu-latest-1', retry: 0, status: 'passed' },
+  { machine: 'blob-report-windows-latest-1', retry: 0, status: 'timed_out' },
+  { machine: 'blob-report-windows-latest-1', retry: 1, status: 'failed' },
+  { machine: 'blob-report-macos-latest-1', retry: 0, status: 'passed' },
+].map((a) => ({ ...actualOnly, media: [], ...a, ...(a.status === 'passed' ? { errors: [] } : {}) }))
+
 const runTests: PageCase[] = [
   ...['specs', 'tests', 'timeline'].map((view) => ({
     id: `run-tests-${view}`,
@@ -168,6 +175,11 @@ const runTests: PageCase[] = [
     mock: patched('run/e2e', { can_read_detail: false }),
   },
   { id: 'run-test-gone', hash: `${RUN_TESTS}&test=${'f'.repeat(32)}` },
+  {
+    id: 'run-test-machines',
+    hash: `${RUN_TESTS}&test=${testIds.flaky}`,
+    mock: patched(`run/e2e/test/${testIds.flaky}`, { attempts: onMachines }),
+  },
   {
     id: 'run-test-one-image',
     hash: `${RUN_TESTS}&test=${testIds.visual}`,
