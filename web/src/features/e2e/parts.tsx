@@ -71,12 +71,13 @@ type RowNameProps = {
   children: ReactNode
 }
 
-/** The name of a row, which opens it: `lead`, the name and `trail` on one line, and on a narrow page the name alone with `sub` under it, for all that does not fit there. A fleet row names its `repo` under it while the Repository column is hidden. */
+/** The name of a row, which opens it: `lead`, the name and `trail` on one line, where the lead is cut before the name, and on a narrow page the name alone with `sub` under it, for all that does not fit there. A fleet row names its `repo` under it while the Repository column is hidden. */
 export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNameProps) => (
   <span className="e2e-name">
     <ClipLink className="ln-name row-link" to={to} tip={tip}>
-      {lead ? <span className="e2e-name-lead">{lead} </span> : null}
-      {children}
+      {lead ? <span className="e2e-name-lead">{lead}</span> : null}
+      {lead ? <span className="e2e-name-sep"> › </span> : null}
+      <span className="e2e-name-own">{children}</span>
       {trail ? <span className="e2e-name-trail ln-quiet"> {trail}</span> : null}
     </ClipLink>
     <span className="e2e-name-sub ln-quiet">
@@ -126,7 +127,7 @@ export const TestName = ({ test, to, meta, signs = '', repo }: TestNameProps) =>
           <span className="ln-tip-meta">{meta}</span>
         </span>
       }
-      {...(suite ? { lead: `${suite} ›` } : {})}
+      {...(suite ? { lead: suite } : {})}
       repo={repo}
       sub={[signs, suite, test.project].filter(Boolean).join(' · ')}
     >
