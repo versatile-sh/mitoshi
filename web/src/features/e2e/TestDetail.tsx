@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
 import type { RunKey } from '../../api/api'
 import { go } from '../../app/navigate'
+import { href } from '../../app/route'
 import { dateTime, plural } from '../../lib/format'
 import { parseAnsi } from '../../lib/ansi'
 import { useHighlighter } from '../../lib/highlight'
@@ -22,6 +23,7 @@ import {
   LinkButton,
   MediaViewer,
   Note,
+  RouteLink,
   Skeleton,
   Tooltip,
   tabIds,
@@ -279,13 +281,14 @@ const stripItem = (a: E2EAttempt, i: number): AttemptItem => {
 }
 
 type HeadProps = {
+  run: RunKey
   report: E2ERun
   test: E2ETest
   back: string
   link: (id: string) => string
 }
 
-const Head = ({ report, test: t, back, link }: HeadProps) => {
+const Head = ({ run, report, test: t, back, link }: HeadProps) => {
   const step = failureStep(report.tests, report.failure_groups, t.id)
   const prev = step.prev ? link(step.prev) : null
   const next = step.next ? link(step.next) : null
@@ -296,6 +299,9 @@ const Head = ({ report, test: t, back, link }: HeadProps) => {
         <div className="e2e-head-actions">
           <LinkButton href={back} icon="arrow-left">
             All tests
+          </LinkButton>
+          <LinkButton href={href({ name: 'e2e', repo: run.repo, test: t.id })} icon="clock">
+            Test history
           </LinkButton>
         </div>
         {step.total > 0 ? (
@@ -481,14 +487,17 @@ export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAt
   const at = retry !== undefined && retry < attempts.length ? retry : openingAttempt(attempts)
   return (
     <div className="pane pane-tests fill-host" key={test.id}>
-      <Head report={report} test={test} back={back} link={link} />
+      <Head run={run} report={report} test={test} back={back} link={link} />
       {!canRead ? (
         <Panels
           main={
             <Cell id="e2e-facts" title="Details are not open to you" size="m">
               <Empty title="You can see the result, not the evidence">
                 Errors, steps, screenshots and traces need the export permission. Ask an admin of this
-                workspace for it.
+                workspace for it.{' '}
+                <RouteLink to={href({ name: 'e2e', repo: run.repo, test: test.id })}>
+                  Open the test history
+                </RouteLink>
               </Empty>
             </Cell>
           }

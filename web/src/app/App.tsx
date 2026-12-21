@@ -10,6 +10,7 @@ import { ConfigProvider } from './config'
 import {
   AlertingPage,
   CostPage,
+  E2EPage,
   FlakyPage,
   ProfilePage,
   FleetPrsPage,
@@ -46,6 +47,8 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return <FlakyPage {...(route.repo ? { repo: route.repo } : {})} />
     case 'profile':
       return <ProfilePage {...(route.repo ? { repo: route.repo } : {})} />
+    case 'e2e':
+      return <E2EPage route={route} />
     case 'queue':
       return <FleetQueuePage {...(route.only ? { only: route.only } : {})} />
     case 'failures':

@@ -109,6 +109,10 @@ export const pickTabs = ['insights', 'logs', 'trends'] as const
 /** A page that works on one repository and asks for it first; it never opens one on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
+export const e2eTabs = ['runs', 'specs', 'tests', 'flaky', 'slowest'] as const
+/** The sections of the end-to-end page; the runs are the default and are not written. */
+export type E2ETab = (typeof e2eTabs)[number]
+
 export type Route =
   | { name: 'overview' }
   | { name: 'repos' }
@@ -126,6 +130,7 @@ export type Route =
   | { name: 'prs'; repo?: string }
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
+  | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; test?: string }
   | { name: 'queue'; only?: string }
   | { name: 'failures' }
   | { name: 'pick'; tab: PickTab }
@@ -244,6 +249,29 @@ const testsQuery = (f: TestsFocus, q: URLSearchParams): void => {
   if (f.test && f.retry !== undefined) q.set('retry', String(f.retry))
 }
 
+const e2eRoute = (parts: string[], query: URLSearchParams): Route => {
+  const repo = parts.length >= 3 ? { repo: `${parts[1]}/${parts[2]}` } : {}
+  if (parts.length === 5 && parts[3] === 'test' && parts[4]) return { name: 'e2e', ...repo, test: parts[4] }
+  if (parts.length === 2 || parts.length > 3) return { name: 'notfound', path: `/${parts.join('/')}` }
+  const tab = oneOf(e2eTabs, query.get('tab'))
+  const spec = tab === 'tests' ? query.get('spec') : null
+  return {
+    name: 'e2e',
+    ...repo,
+    ...(tab === null || tab === 'runs' ? {} : { tab }),
+    ...(spec ? { spec } : {}),
+  }
+}
+
+const e2eHref = (r: Extract<Route, { name: 'e2e' }>): string => {
+  if (r.repo && r.test) return `#/e2e/${r.repo}/test/${encodeURIComponent(r.test)}`
+  const q = new URLSearchParams()
+  if (r.tab && r.tab !== 'runs') q.set('tab', r.tab)
+  if (r.tab === 'tests' && r.spec) q.set('spec', r.spec)
+  const rest = q.toString()
+  return `#/e2e${r.repo ? `/${r.repo}` : ''}${rest ? `?${rest}` : ''}`
+}
+
 const tabAliases: Record<string, RepoTab> = {
   pulls: 'prs',
   runs: 'runs',
@@ -313,6 +341,7 @@ const parseHash = (hash: string): Route => {
   if ((head === 'prs' || head === 'pulls') && parts.length < 3) return { name: 'prs' }
   if (head === 'flaky')
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
+  if (head === 'e2e') return e2eRoute(parts, query)
   if (head === 'profile')
     return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
   if ((head === 'pipelines' || head === 'runs') && parts.length < 3) return { name: 'runs', ...runsView(query) }
@@ -427,6 +456,8 @@ export const href = (r: Route): string => {
       return r.repo ? `#/flaky/${r.repo}` : '#/flaky'
     case 'profile':
       return r.repo ? `#/profile/${r.repo}` : '#/profile'
+    case 'e2e':
+      return e2eHref(r)
     case 'queue':
       return r.only ? `#/queue?repo=${encodeURIComponent(r.only)}` : '#/queue'
     case 'failures':

@@ -11,6 +11,7 @@ export type NavId =
   | 'failures'
   | 'flaky'
   | 'profile'
+  | 'e2e'
   | 'logs'
   | 'trends'
   | 'queue'
@@ -101,6 +102,13 @@ export const navSections: NavSection[] = [
         label: 'Test profile',
         description: 'Slowest, most variable, regressed and failing tests, and the time each package takes.',
         icon: 'cpu',
+      },
+      {
+        id: 'e2e',
+        label: 'End-to-end tests',
+        description:
+          'Browser tests of every followed repository: runs, specs, flaky and slow tests, with their history.',
+        icon: 'browser',
       },
       {
         id: 'logs',

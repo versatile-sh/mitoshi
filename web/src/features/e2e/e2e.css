@@ -137,6 +137,14 @@
     display: table-cell;
   }
 }
+.e2e-history-lists .e2e-table .e2e-opt-project {
+  display: none;
+}
+@container page (min-width: 72rem) {
+  .e2e-history-lists .e2e-table .e2e-opt-project {
+    display: table-cell;
+  }
+}
 .e2e-signs {
   display: flex;
   gap: var(--space-1);
@@ -189,6 +197,11 @@
   font-family: var(--font-body);
   text-decoration: underline dotted;
   text-underline-offset: 3px;
+}
+.e2e-here {
+  color: var(--fg);
+  font-size: var(--text-label);
+  font-weight: 600;
 }
 .e2e-more {
   margin: 0;
@@ -581,6 +594,88 @@
   }
 }
 
+.e2e-strip {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.e2e-strip-key {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  font-size: var(--text-meta);
+}
+.e2e-strip-scroll {
+  display: flex;
+  flex-direction: row-reverse;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.e2e-strip-bars {
+  position: relative;
+  display: flex;
+  flex-direction: row-reverse;
+  gap: var(--space-0);
+  flex: 1 0 max-content;
+}
+.e2e-result-bar {
+  position: relative;
+  display: grid;
+  flex: 1 1 1rem;
+  grid-template-rows: 0.875rem 5rem auto;
+  justify-items: center;
+  gap: var(--space-1);
+  min-inline-size: 1rem;
+  padding-block-end: var(--space-1);
+  border-radius: var(--radius-bar);
+  color: var(--success);
+  text-decoration: none;
+}
+.e2e-result-bar:hover {
+  background: var(--wash);
+}
+.e2e-result-bar.is-failed {
+  color: var(--failure);
+}
+.e2e-result-bar.is-flaky {
+  color: var(--queued);
+}
+.e2e-result-bar:is(.is-skipped, .is-not_run) {
+  color: var(--skipped);
+}
+.e2e-result-flag {
+  block-size: 0.875rem;
+  color: var(--failure);
+}
+.e2e-result-plot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  inline-size: 100%;
+  block-size: 5rem;
+  background: linear-gradient(var(--line-strong), var(--line-strong)) 0 calc(100% - var(--median)) / 100% 1px
+    no-repeat;
+}
+.e2e-result-plot > span {
+  inline-size: 100%;
+  max-inline-size: 2rem;
+  border-radius: var(--radius-bar) var(--radius-bar) 0 0;
+  background: currentColor;
+}
+.e2e-history-lists > #e2e-results {
+  --fill-min: 30rem;
+}
+.e2e-history-lists > #e2e-projects {
+  --fill-min: 24rem;
+}
+.e2e-trend .stat {
+  min-block-size: 5.5rem;
+}
+.e2e-trend .spark {
+  margin-block-start: var(--space-1);
+}
 .e2e-flag {
   display: inline-flex;
   flex: none;

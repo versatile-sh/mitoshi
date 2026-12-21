@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   canonicalHash,
+  e2eTabs,
   href,
   parseRoute,
   repoOf,
@@ -197,6 +198,42 @@ describe('repository scope', () => {
   it('never lands a sidebar page on a repository when the hash has none', () => {
     for (const hash of ['#/insights', '#/failures', '#/logs', '#/trends', '#/pipelines', '#/prs', '#/runs'])
       expect(repoOf(parseRoute(hash))).toBeNull()
+  })
+})
+
+describe('the end-to-end tests page', () => {
+  it('opens the fleet for the bare address and never a repository, whatever tab it asks for', () => {
+    expect(parseRoute('#/e2e')).toEqual({ name: 'e2e' })
+    expect(href({ name: 'e2e' })).toBe('#/e2e')
+    for (const hash of ['#/e2e', '#/e2e?', '#/e2e/', ...e2eTabs.map((t) => `#/e2e?tab=${t}`)])
+      expect(repoOf(parseRoute(hash)), hash).toBeNull()
+  })
+
+  it('round-trips each section, for the fleet and for a repository, and writes nothing for the runs', () => {
+    expect(href({ name: 'e2e', repo: 'o/r', tab: 'runs' })).toBe('#/e2e/o/r')
+    for (const tab of e2eTabs.filter((t) => t !== 'runs'))
+      for (const scope of [{}, { repo: 'o/r' }]) {
+        const route: Route = { name: 'e2e', ...scope, tab }
+        expect(parseRoute(href(route))).toEqual(route)
+      }
+  })
+
+  it('keeps the spec filter of the tests section only', () => {
+    const route: Route = { name: 'e2e', repo: 'o/r', tab: 'tests', spec: 'tests/a b&c.spec.ts' }
+    expect(parseRoute(href(route))).toEqual(route)
+    expect(parseRoute('#/e2e/o/r?tab=flaky&spec=a.ts')).toEqual({ name: 'e2e', repo: 'o/r', tab: 'flaky' })
+  })
+
+  it('round-trips the history of one test', () => {
+    const route: Route = { name: 'e2e', repo: 'o/r', test: 'ab12' }
+    expect(href(route)).toBe('#/e2e/o/r/test/ab12')
+    expect(parseRoute(href(route))).toEqual(route)
+  })
+
+  it('ignores a section it does not know and refuses an address that names no page', () => {
+    expect(parseRoute('#/e2e?tab=nope')).toEqual({ name: 'e2e' })
+    for (const hash of ['#/e2e/o', '#/e2e/o/r/nope', '#/e2e/o/r/test', '#/e2e/o/r/test/a/b'])
+      expect(parseRoute(hash).name, hash).toBe('notfound')
   })
 })
 

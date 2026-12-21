@@ -53,10 +53,11 @@ describe('openingAttempt', () => {
 })
 
 describe('the head of an open test', () => {
-  it('names the test and its result, and links to the list', () => {
+  it('names the test and its result, and links to the list and to its history', () => {
     const out = draw(true)
     expect(out).toContain('>pays</h2>')
     expect(out).toContain('href="#/back"')
+    expect(out).toContain('href="#/e2e/o/r/test/f1"')
   })
 
   it('counts its place among the failures and tells the keys that step through them', () => {
