@@ -113,7 +113,7 @@ module.exports = defineConfig({
 
 A JUnit file of either tool works, with less in it. It has no retries, so Mitoshi says that flakiness is **not available** instead of showing zero, and there are no steps or attempts. Name the artifact with `junit` in it. The JUnit file of Cypress holds the full title as one text, so a test read from it is not the same row as the test read from the file above: change format once, not back and forth.
 
-If one run has several formats, each test is counted once and the richest one wins: Playwright blob, Playwright JSON, Cypress results, JUnit.
+If one run has several formats, each test is counted once and the richest one wins: Playwright blob, Playwright JSON, Cypress results, JUnit. A JUnit file next to a richer report takes nothing away from it. A test that only the JUnit file has is still counted, and Mitoshi says how many tests that is.
 
 ## Shards and matrices
 

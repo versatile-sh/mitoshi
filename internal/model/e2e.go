@@ -83,6 +83,7 @@ const (
 	SkipMissingShard     = "missing_shard"
 	SkipTruncated        = "truncated"
 	SkipDuplicateTest    = "duplicate_test"
+	SkipJUnitOnly        = "junit_only"
 	SkipOtherAttempt     = "other_attempt"
 	SkipUnknownVersion   = "unknown_version"
 	SkipOnlyFailures     = "only_failures"

@@ -159,8 +159,8 @@ func TestATestFoundInTwoFormatsCountsOnceFromTheRichest(t *testing.T) {
 	if r.Run.Totals.Tests != 4 || r.Run.Source != model.E2ESourcePlaywrightJSON || hasNote(notes, model.SkipDuplicateTest, 0) {
 		t.Errorf("tests %d source %s notes %v", r.Run.Totals.Tests, r.Run.Source, notes)
 	}
-	if r.Run.Totals.Flaky != nil || !r.Run.Limited {
-		t.Error("a run that needs JUnit for one test cannot count flaky tests")
+	if *r.Run.Totals.Flaky != 1 || r.Run.Limited || !hasNote(notes, model.SkipJUnitOnly, 0) || find(t, r, "chromium", "only here").Test.Retries != nil {
+		t.Errorf("one test that only the JUnit file has: run = %+v, notes = %+v", r.Run, notes)
 	}
 	if got := find(t, r, "chromium", "adds"); got.Test.Outcome != model.E2EFlaky || got.Test.Duplicate {
 		t.Errorf("test = %+v", got.Test)

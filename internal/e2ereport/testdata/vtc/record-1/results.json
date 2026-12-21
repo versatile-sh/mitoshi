@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "runner": "cypress",
+  "runner_version": "16.6.0",
+  "browser": {
+    "name": "electron",
+    "version": "150.0.7871.250"
+  },
+  "shard": 1,
+  "of": 2,
+  "pattern": {
+    "include": [
+      "broken/*.cy.js"
+    ],
+    "exclude": [
+      "*.hot-update.js"
+    ]
+  },
+  "specs": [
+    {
+      "path": "broken/compile.cy.js",
+      "ms": 0,
+      "started_at": "2026-12-21T21:58:33.878Z",
+      "ended_at": "2026-12-21T21:58:33.878Z",
+      "error": "Oops...we found an error preparing this test file:\n\n  > broken/compile.cy.js\n\nThe error was:\n\nError: Webpack Compilation Error\nModule build failed (from ../../../../.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/babel-loader/lib/index.js):\nSyntaxError: /home/runner/work/_temp/work/cypress/broken/compile.cy.js: Unexpected token (2:0)\n\n  1 | it('never compiles', () => {\n> 2 |\n    | ^\n    at handle (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/@packages/server/node_modules/@cypress/webpack-preprocessor/dist/index.js:302:23)\n    at finalCallback (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Compiler.js:500:32)\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Compiler.js:578:17\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/HookWebpackError.js:67:2\n    at Hook.eval [as callAsync] (eval at create (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/tapable/lib/HookCodeFactory.js:33:10), <anonymous>:6:1)\n    at Hook.CALL_ASYNC_DELEGATE [as _callAsync] (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/tapable/lib/Hook.js:18:14)\n    at Cache.storeBuildDependencies (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Cache.js:126:37)\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Compiler.js:574:19\n    at Hook.eval [as callAsync] (eval at create (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/tapable/lib/HookCodeFactory.js:33:10), <anonymous>:6:1)\n    at Hook.CALL_ASYNC_DELEGATE [as _callAsync] (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/tapable/lib/Hook.js:18:14)\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Compiler.js:570:23\n    at Compiler.emitRecords (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Compiler.js:1046:4)\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Compiler.js:560:11\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Compiler.js:1009:14\n    at Hook.eval [as callAsync] (eval at create (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/tapable/lib/HookCodeFactory.js:33:10), <anonymous>:6:1)\n    at Hook.CALL_ASYNC_DELEGATE [as _callAsync] (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/tapable/lib/Hook.js:18:14)\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Compiler.js:1006:27\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/neo-async/async.js:2818:7\n    at done (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/neo-async/async.js:3522:9)\n    at Hook.eval [as callAsync] (eval at create (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/tapable/lib/HookCodeFactory.js:33:10), <anonymous>:6:1)\n    at Hook.CALL_ASYNC_DELEGATE [as _callAsync] (/home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/tapable/lib/Hook.js:18:14)\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/webpack/lib/Compiler.js:835:33\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/graceful-fs/graceful-fs.js:143:16\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/@packages/server/node_modules/graceful-fs/graceful-fs.js:143:16\n    at /home/runner/.cache/Cypress/16.6.0/Cypress/resources/app/node_modules/@packages/server/node_modules/graceful-fs/graceful-fs.js:61:14\n    at FSReqCallback.oncomplete (node:fs:186:23)\n\nThis occurred while Cypress was compiling and bundling your test code. This is usually caused by:\n\n- A missing file or dependency\n- A syntax error in the file or one of its dependencies\n\nFix the error in your code and re-run your tests.",
+      "video": "results-files/videos/compile.cy.js.mp4",
+      "tests": []
+    },
+    {
+      "path": "broken/fail.cy.js",
+      "ms": 284,
+      "started_at": "2026-12-21T21:58:34.432Z",
+      "ended_at": "2026-12-21T21:58:34.716Z",
+      "video": "results-files/videos/fail.cy.js.mp4",
+      "screenshots": [
+        {
+          "path": "results-files/screenshots/fail.cy.js/fails on every attempt (failed).png",
+          "taken_at": "2026-12-21T21:58:34.475Z",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "path": "results-files/screenshots/fail.cy.js/fails on every attempt (failed) (attempt 2).png",
+          "taken_at": "2026-12-21T21:58:34.595Z",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "tests": [
+        {
+          "name": "fails on every attempt",
+          "title": [
+            "fails on every attempt"
+          ],
+          "result": "fail",
+          "state": "failed",
+          "ms": 235,
+          "attempts": [
+            "failed",
+            "failed"
+          ],
+          "message": "AssertionError: Timed out retrying after 10ms: expected 'left' to equal 'right'\n    at Context.eval (webpack:///./broken/fail.cy.js:2:35)"
+        },
+        {
+          "name": "passes after it",
+          "title": [
+            "passes after it"
+          ],
+          "result": "pass",
+          "state": "passed",
+          "ms": 18,
+          "attempts": [
+            "passed"
+          ]
+        }
+      ]
+    }
+  ]
+}
