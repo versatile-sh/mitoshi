@@ -1,0 +1,157 @@
+import { useState } from 'react'
+import { api, currentTransport, poll, type RunKey } from '../../api/api'
+import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
+import { toProblem } from '../../lib/problem'
+import { useActiveOrg } from '../workspace/org'
+import {
+  readFleet,
+  readHistory,
+  readReport,
+  readSpecs,
+  readTestDetail,
+  readTests,
+  readTimeline,
+} from './read'
+import type {
+  E2EFleet,
+  E2EHistory,
+  E2EMedia,
+  E2EReport,
+  E2ESpecs,
+  E2ETestDetail,
+  E2ETests,
+  E2ETimeline,
+} from './types'
+
+type ScopeArg = TimeQuery & { repo: string; org: string }
+export type TestSort = 'failing' | 'flaky' | 'slowest'
+
+/** How many rows one page of a list holds. */
+export const PAGE_ROWS = 50
+
+const byCursor = {
+  initialPageParam: '',
+  getNextPageParam: (last: { next: string }): string | undefined => last.next || undefined,
+}
+
+type PageOf<A> = { queryArg: A; pageParam: string }
+
+const pageOf = <A extends ScopeArg>({ queryArg, pageParam }: PageOf<A>) => ({
+  ...queryArg,
+  limit: PAGE_ROWS,
+  cursor: pageParam,
+})
+
+const e2eApi = api.injectEndpoints({
+  endpoints: (b) => ({
+    e2eReport: b.query<E2EReport, RunKey>({
+      query: ({ repo, id, attempt }) => ({ path: 'run/e2e', params: { repo, id, attempt } }),
+      transformResponse: (body: unknown) => readReport(body),
+      providesTags: ['Live'],
+    }),
+    e2eTest: b.query<E2ETestDetail, RunKey & { test: string }>({
+      query: ({ repo, id, attempt, test }) => ({ path: 'run/e2e/test', params: { repo, id, attempt, test } }),
+      transformResponse: (body: unknown) => readTestDetail(body),
+    }),
+    e2eTimeline: b.query<E2ETimeline, RunKey>({
+      query: ({ repo, id, attempt }) => ({ path: 'run/e2e/timeline', params: { repo, id, attempt } }),
+      transformResponse: (body: unknown) => readTimeline(body),
+      providesTags: ['Live'],
+    }),
+    e2eFleet: b.infiniteQuery<E2EFleet, ScopeArg, string>({
+      infiniteQueryOptions: byCursor,
+      query: (page) => ({ path: 'e2e', params: pageOf(page) }),
+      transformResponse: (body: unknown) => readFleet(body),
+      providesTags: ['Live'],
+    }),
+    e2eSpecs: b.infiniteQuery<E2ESpecs, ScopeArg, string>({
+      infiniteQueryOptions: byCursor,
+      query: (page) => ({ path: 'e2e/specs', params: pageOf(page) }),
+      transformResponse: (body: unknown) => readSpecs(body),
+      providesTags: ['Live'],
+    }),
+    e2eTests: b.infiniteQuery<E2ETests, ScopeArg & { sort: TestSort; spec?: string | undefined }, string>({
+      infiniteQueryOptions: byCursor,
+      query: (page) => ({ path: 'e2e/tests', params: pageOf(page) }),
+      transformResponse: (body: unknown) => readTests(body),
+      providesTags: ['Live'],
+    }),
+    e2eHistory: b.query<E2EHistory, { repo: string; test: string }>({
+      query: (params) => ({ path: 'e2e/history', params }),
+      transformResponse: (body: unknown) => readHistory(body),
+      providesTags: ['Live'],
+    }),
+  }),
+})
+
+const { useE2eReportQuery, useE2eTestQuery, useE2eTimelineQuery } = e2eApi
+
+export const {
+  useE2eFleetInfiniteQuery,
+  useE2eSpecsInfiniteQuery,
+  useE2eTestsInfiniteQuery,
+  useE2eHistoryQuery,
+} = e2eApi
+
+/** How often a run is asked again while the server still reads its reports. */
+const READING_POLL_MS = 5000
+
+type Answer = { currentData?: unknown; error?: unknown }
+
+/** True while the server still reads the reports of a run from its artifacts, which is a wait and not a failure. */
+export const isReading = ({ currentData, error }: Answer): boolean =>
+  currentData === undefined && error !== undefined && toProblem(error).code === 'not_ready'
+
+const useReading = () => {
+  const [waiting, setWaiting] = useState(false)
+  return {
+    options: waiting ? poll(READING_POLL_MS) : {},
+    settle: <R extends Answer>(result: R): R & { reading: boolean } => {
+      const reading = isReading(result)
+      if (reading !== waiting) setWaiting(reading)
+      return { ...result, reading }
+    },
+  }
+}
+
+/** The browser tests of one run, asked again by itself while the server is `reading` its artifacts. */
+export const useE2EReport = (run: RunKey) => {
+  const { options, settle } = useReading()
+  return settle(useE2eReportQuery(run, options))
+}
+
+/** One test of a run with its attempts; `skip` leaves it unasked for a reader who may not see it. */
+export const useE2ETest = (arg: RunKey & { test: string }, skip: boolean) => {
+  const { options, settle } = useReading()
+  return settle(useE2eTestQuery(arg, { ...options, skip }))
+}
+
+/** The lanes of a run; `skip` leaves them unasked when its report has no times. */
+export const useE2ETimeline = (run: RunKey, skip: boolean) => {
+  const { options, settle } = useReading()
+  return settle(useE2eTimelineQuery(run, { ...options, skip }))
+}
+
+/** The time range and the organization a list is asked for; an empty repository means every followed one. */
+export const useE2EScope = (repo: string): ScopeArg => {
+  const time = useTimeRange()
+  const org = useActiveOrg()
+  return { repo, org: repo ? '' : org, ...timeQuery(time) }
+}
+
+const DEMO_FILE: Record<E2EMedia['kind'], string> = {
+  image: 'screen.webp',
+  video: 'recording.webm',
+  trace: 'trace.zip',
+  other: 'trace.zip',
+}
+
+/** Where the bytes of one media item are served; sample data has one invented file per kind and role. */
+export const mediaUrl = (run: RunKey, m: E2EMedia): string => {
+  const transport = currentTransport()
+  if (transport.mode === 'demo') return `demo/media/${m.role ? `${m.role}.webp` : DEMO_FILE[m.kind]}`
+  return transport.url({
+    path: 'run/e2e/media',
+    params: { repo: run.repo, id: run.id, attempt: run.attempt, media: m.id },
+  })
+}

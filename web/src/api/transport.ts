@@ -15,6 +15,11 @@ const query = (params: Route['params']): string => {
 const demoVariant = (): string =>
   new URLSearchParams(location.search).get('run') === 'small' ? '-small' : ''
 
+const e2eVariant = (): string => {
+  const tool = new URLSearchParams(location.search).get('e2e')
+  return tool === 'cypress' || tool === 'junit' ? `-${tool}` : ''
+}
+
 const demoPath = ({ path, params }: Route): string => {
   switch (path) {
     case 'runs':
@@ -34,6 +39,15 @@ const demoPath = ({ path, params }: Route): string => {
     case 'pr/files':
     case 'pr/context':
       return `demo/${path}-${params?.number ?? 0}.json`
+    case 'run/e2e':
+    case 'run/e2e/timeline':
+      return `demo/${path}${e2eVariant()}.json`
+    case 'run/e2e/test':
+      return `demo/run/e2e/test/${encodeURIComponent(params?.test ?? '')}.json`
+    case 'e2e/tests':
+      return `demo/e2e/tests-${params?.sort ?? 'failing'}.json`
+    case 'e2e/history':
+      return `demo/e2e/history/${encodeURIComponent(params?.test ?? '')}.json`
     case 'trends':
       return `demo/trends${demoVariant()}.json`
     default:
