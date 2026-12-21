@@ -9,6 +9,7 @@
    "framework": "playwright",
    "label": "Shard 1, worker slot 0",
    "shard": 1,
+   "machine": "blob-report-1",
    "parallel": 0,
    "busy_ms": 17137,
    "spans": [
@@ -89,6 +90,7 @@
    "framework": "playwright",
    "label": "Shard 1, worker slot 1",
    "shard": 1,
+   "machine": "blob-report-1",
    "parallel": 1,
    "busy_ms": 16002,
    "spans": [
@@ -159,6 +161,7 @@
    "framework": "playwright",
    "label": "Shard 2, worker slot 0",
    "shard": 2,
+   "machine": "blob-report-2",
    "parallel": 0,
    "busy_ms": 32411,
    "spans": [
@@ -239,6 +242,7 @@
    "framework": "playwright",
    "label": "Shard 2, worker slot 1",
    "shard": 2,
+   "machine": "blob-report-2",
    "parallel": 1,
    "busy_ms": 31326,
    "spans": [

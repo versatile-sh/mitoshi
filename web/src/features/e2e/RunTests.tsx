@@ -25,7 +25,6 @@ import {
   Tip,
 } from '../../ui'
 import '../bounded.css'
-import { GuidedEmpty } from '../onboarding/empty'
 import type { RunRoute } from '../run/tabs'
 import {
   causesOf,
@@ -33,18 +32,22 @@ import {
   facet,
   frameworkLabel,
   isFiltered,
+  lanesOf,
+  machinesOf,
   matches,
   missingText,
-  ms,
+  notesFor,
   outcomeLabel,
   specRows,
   toolOf,
   viewOf,
+  workText,
   worstTests,
 } from './derive'
-import { useE2EReport } from './e2eApi'
+import { useE2EReport, useE2ETimeline } from './e2eApi'
 import './e2e.css'
-import { fullReport, fullReportFor, setUpReports, Waiting } from './parts'
+import { NoReport } from './NoReport'
+import { fullReport, fullReportFor, Waiting } from './parts'
 import { TestDetail } from './TestDetail'
 import { CauseRows, SpecRows, TestRows } from './TestRows'
 import { Timeline } from './Timeline'
@@ -74,7 +77,7 @@ const viewInfo: Record<TestView, string> = {
     'Each spec file with the results of its tests over every project, worst first. Open one to see its tests.',
   tests: 'Every test of this run, worst result first and then the slowest.',
   timeline:
-    'One lane per worker of each machine. A bar is one attempt, or one spec file when the report times specs only; the hatched part is time the worker had nothing to run.',
+    'One lane per worker of each machine. A bar is one attempt, or one spec file when the report times specs only. The hatched part is time the worker had nothing to run; outside of it the machine had not started or was done. An even split is what each machine would take if all had the same work.',
 }
 
 const share = (n: number, of: number): number => (of > 0 ? (100 * n) / of : 0)
@@ -142,11 +145,11 @@ const NOTED = 2
 const Notes = ({ run, report }: { run: E2ERun; report: E2EReport }) => {
   const said = [
     missingText(run.shards),
-    run.limited ? `A JUnit report has no attempts, steps or media. ${fullReport[run.framework]}` : null,
+    run.limited ? `A JUnit file has no attempts, steps or media. ${fullReport[run.framework]}` : null,
     run.global_errors > 0
       ? `${plural(run.global_errors, 'error')} happened outside of any test, such as in a setup file: read the job log.`
       : null,
-    ...report.coverage.map(coverageText),
+    ...notesFor(report.coverage, run.framework).map(coverageText),
   ].filter((t) => t !== null)
   const rest = said.slice(NOTED)
   if (said.length === 0) return null
@@ -240,6 +243,8 @@ type BrowserProps = {
 
 const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => {
   const view = viewOf(tool, focus.view)
+  const absent = tool.unavailable.includes('start_times') ? fullReportFor(tool) : null
+  const work = useE2ETimeline(run, view !== 'timeline' || absent !== null).currentData
   const tests = tool.tests.filter((t) => matches(t, focus))
   const kept = new Set(tests.map((t) => t.id))
   const link = (f: TestsFocus): string => runHref(route, { tab: 'tests', tests: f })
@@ -285,7 +290,7 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
           <Timeline
             run={run}
             tool={tool}
-            absent={tool.unavailable.includes('start_times') ? fullReportFor(tool) : null}
+            absent={absent}
             to={open}
             dimmed={(s) =>
               isFiltered(focus) && (s.test ? !kept.has(s.test) : !specs.some((x) => x.path === s.spec))
@@ -296,11 +301,12 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
         return tests.length ? <TestRows tests={worstTests(tests)} to={toTest} run={tool} /> : none
     }
   })()
+  const drawn = work && lanesOf(work, tool.framework)
   const meta: Record<TestView, string> = {
     causes: plural(causes.length, 'cause'),
     specs: plural(specs.length, 'spec'),
     tests: isFiltered(focus) ? `${tests.length} of ${tool.tests.length}` : plural(tests.length, 'test'),
-    timeline: tool.duration_ms === null ? '' : `${ms(tool.duration_ms)} in all`,
+    timeline: drawn?.lanes.length ? workText(drawn.axis, machinesOf(drawn.lanes), tool.shards) : '',
   }
   return (
     <>
@@ -332,16 +338,6 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
     </>
   )
 }
-
-const NoTests = () => (
-  <Cell id="e2e-none" title="Tests" size="fill">
-    <GuidedEmpty
-      title="No test report in this run"
-      why="Upload a Playwright blob report, Cypress results or a JUnit file as an artifact of the run, and its tests, failures and screenshots show up here."
-      action={setUpReports}
-    />
-  </Cell>
-)
 
 /** The Tests tab of a run: what broke and if it is new, then the specs, the tests and the work of each machine, with one test opened in place; unit tests reported by the jobs are a source beside the browser tests. */
 export const RunTests = ({
@@ -447,7 +443,7 @@ export const RunTests = ({
           onJob={(job) => go(runHref(route, { tab: 'tests', job, tests: { tool: UNIT } }))}
         />
       ) : (
-        <NoTests />
+        <NoReport repo={run.repo} notes={data?.coverage ?? []} />
       )}
     </div>
   )

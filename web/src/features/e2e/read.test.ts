@@ -65,6 +65,20 @@ describe('readTestRow', () => {
   })
 })
 
+describe('the notes of a report', () => {
+  it('belong to one tool only when the server says so', () => {
+    const notes = readReport({
+      coverage: [
+        { reason: 'expired' },
+        { reason: 'duplicate_test', framework: 'cypress', count: 2 },
+        { reason: 'other_names', count: 1, names: ['record'], patterns: ['*junit*'] },
+      ],
+    }).coverage
+    expect(notes.map((c) => c.framework)).toEqual([null, 'cypress', null])
+    expect(notes[2]).toMatchObject({ names: ['record'], patterns: ['*junit*'] })
+  })
+})
+
 describe('readTestDetail', () => {
   it('reads each attempt with its error, steps and media', () => {
     const detail = readTestDetail(card)
@@ -91,6 +105,11 @@ describe('readTimeline', () => {
     expect(t.lanes).toHaveLength(timeline.lanes.length)
     expect(t.lanes.every((l) => l.spans.length > 0 && l.label !== '')).toBe(true)
     expect(t.unit).toBe('test')
+    expect(t.lanes.every((l) => l.machine !== '' && l.parallel !== null)).toBe(true)
+  })
+
+  it('leaves the worker slot of a report without one unknown', () => {
+    expect(readTimeline({ lanes: [{ id: 'a', parallel: null }] }).lanes[0]?.parallel).toBeNull()
   })
 })
 

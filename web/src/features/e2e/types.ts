@@ -25,7 +25,16 @@ export type Totals = {
   not_run: number | null
 }
 
-export type CoverageNote = { reason: string; artifact: string; shard: number; count: number }
+/** Something the scan left out: `framework` is null when it concerns every tool; `names` and `patterns` come only with `other_names`. */
+export type CoverageNote = {
+  reason: string
+  artifact: string
+  framework: Framework | null
+  shard: number
+  count: number
+  names: string[]
+  patterns: string[]
+}
 
 export type Shards = { total: number; reported: number[]; missing: number[] }
 
@@ -153,6 +162,8 @@ export type Lane = {
   framework: Framework
   label: string
   shard: number
+  machine: string
+  parallel: number | null
   job_id: number
   busy_ms: number
   spans: Span[]

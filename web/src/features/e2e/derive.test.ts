@@ -5,13 +5,18 @@ import {
   coverageText,
   facet,
   failureStep,
+  globOf,
+  globsText,
   idleMs,
   isFiltered,
+  laneName,
   lanesOf,
+  machinesOf,
   matches,
   missingText,
   ms,
   notableText,
+  notesFor,
   share,
   slowest,
   spanKey,
@@ -24,18 +29,22 @@ import {
   verdict,
   viewOf,
   whyUnavailable,
+  workText,
   worstTests,
 } from './derive'
 import { e2eRun, e2eTest, media, totals } from './testData'
-import type { E2ESpec, FailureGroup, Lane, Span } from './types'
+import type { CoverageNote, E2ESpec, FailureGroup, Lane, Span } from './types'
 
 const group = (id: string, tests: string[]): FailureGroup => ({ id, message: `cause ${id}`, count: 1, tests })
 
-const note = (reason: string, over: { artifact?: string; shard?: number; count?: number } = {}) => ({
+const note = (reason: string, over: Partial<CoverageNote> = {}): CoverageNote => ({
   reason,
   artifact: '',
+  framework: null,
   shard: 0,
   count: 0,
+  names: [],
+  patterns: [],
   ...over,
 })
 
@@ -295,13 +304,45 @@ describe('splitMedia', () => {
   })
 })
 
+describe('the configuration for an artifact with another name', () => {
+  it('reads the artifact and the ones of the other shards', () => {
+    expect(globOf('record')).toBe('record')
+    expect(globOf('shard-1-of-12')).toBe('shard-*-of-*')
+    expect(globOf('web-1.2.3')).toBe('web-*')
+  })
+
+  it('never becomes a pattern that reads everything or that is not valid', () => {
+    expect(globOf('42')).toBe('42')
+    expect(globOf('ui [chrome]')).toBe('ui \\[chrome]')
+  })
+
+  it('keeps the patterns in effect', () => {
+    expect(globsText(['*junit*', '*cypress*'], 'record-3')).toBe(
+      'tests:\n  artifact_globs:\n    - "*junit*"\n    - "*cypress*"\n    - "record-*"',
+    )
+  })
+})
+
 describe('what was left out of a report', () => {
   it('is said in words, with the artifact when it is known', () => {
     expect(coverageText(note('too_large', { artifact: 'videos' }))).toBe(
       'videos is over the size limit and was not read.',
     )
     expect(coverageText(note('expired'))).toMatch(/^An artifact expired/)
-    expect(coverageText(note('truncated', { count: 40 }))).toContain('40 more')
+    expect(coverageText(note('truncated', { count: 40 }))).toContain('40 more were')
+  })
+
+  it('counts one as one', () => {
+    expect(coverageText(note('truncated', { count: 1 }))).toContain('1 more was')
+    expect(coverageText(note('duplicate_test', { count: 1 }))).toMatch(/^1 test ran on more than one machine/)
+    expect(coverageText(note('duplicate_test', { count: 119 }))).toMatch(/^119 tests ran on/)
+  })
+
+  it('is told beside the tool it concerns, or beside each one when it concerns the run', () => {
+    const own = note('duplicate_test', { framework: 'cypress' })
+    const all = note('expired')
+    expect(notesFor([own, all], 'cypress')).toEqual([own, all])
+    expect(notesFor([own, all], 'playwright')).toEqual([all])
   })
 
   it('passes over a missing shard, which has a note of its own, and a reason it does not know', () => {
@@ -349,15 +390,79 @@ const lane = (busy_ms: number, spans: Span[]): Lane => ({
   framework: 'playwright',
   label: 'L',
   shard: 0,
+  machine: '',
+  parallel: 0,
   job_id: 0,
   busy_ms,
   spans,
 })
+const names = (lanes: Lane[]) => machinesOf(lanes).flatMap((m) => m.lanes.map((l) => laneName(m, l)))
+const onMachine = (over: Partial<Lane>, from: number, length: number): Lane => ({
+  ...lane(length, [span({ offset_ms: from, duration_ms: length })]),
+  ...over,
+})
 
 describe('the timeline of a run', () => {
-  it('counts as idle what a lane did not work of the whole run', () => {
-    expect(idleMs(lane(300, []), 1000)).toBe(700)
-    expect(idleMs(lane(1200, []), 1000)).toBe(0)
+  it('counts as idle what a lane did not work while its machine was up', () => {
+    expect(idleMs(lane(300, []), { from: 5000, total: 1000 })).toBe(700)
+    expect(idleMs(lane(1200, []), { from: 0, total: 1000 })).toBe(0)
+  })
+
+  it('never counts the wait before a machine starts as idle', () => {
+    const [first, late] = machinesOf([
+      onMachine({ shard: 1, machine: 'a-1' }, 0, 6000),
+      onMachine({ shard: 2, machine: 'a-2' }, 14_000, 6000),
+    ])
+    expect(first?.up).toEqual({ from: 0, total: 6000 })
+    expect(late?.up).toEqual({ from: 14_000, total: 6000 })
+  })
+
+  it('puts the workers of one machine together, from its first start to its last end', () => {
+    const slots = [
+      onMachine({ shard: 1, machine: 'a-1', parallel: 0 }, 100, 300),
+      onMachine({ shard: 1, machine: 'a-1', parallel: 1 }, 200, 500),
+    ]
+    const [m, ...rest] = machinesOf(slots)
+    expect(rest).toEqual([])
+    expect(m?.up).toEqual({ from: 100, total: 600 })
+    expect(m && slots.map((l) => laneName(m, l))).toEqual([
+      'Shard 1, worker slot 0',
+      'Shard 1, worker slot 1',
+    ])
+  })
+
+  it('names a machine by its shard, and by its report when that does not tell it apart', () => {
+    expect(
+      names([
+        onMachine({ machine: 'blob-report-setup' }, 0, 1),
+        onMachine({ shard: 1, machine: 'blob-report-chromium-1' }, 0, 1),
+        onMachine({ shard: 1, machine: 'blob-report-firefox-1' }, 0, 1),
+        onMachine({ shard: 2, machine: 'blob-report-chromium-2' }, 0, 1),
+      ]),
+    ).toEqual([
+      'blob-report-setup',
+      'Shard 1, blob-report-chromium-1',
+      'Shard 1, blob-report-firefox-1',
+      'Shard 2',
+    ])
+    const packed = { shard: 1, machine: 'cypress-1', parallel: null }
+    expect(names([onMachine(packed, 0, 1), onMachine(packed, 0, 1)])).toEqual([
+      'Shard 1, lane 1',
+      'Shard 1, lane 2',
+    ])
+  })
+
+  it('compares the longest machine with an even split, only when every machine reported', () => {
+    const axis = { from: 0, total: 20_000 }
+    const machines = machinesOf([
+      onMachine({ shard: 1, machine: 'a-1' }, 0, 8000),
+      onMachine({ shard: 2, machine: 'a-2' }, 12_000, 4000),
+    ])
+    expect(workText(axis, machines, { total: 2, reported: [1, 2], missing: [] })).toBe(
+      '20s in all, longest machine 8.0s, even split 6.0s',
+    )
+    expect(workText(axis, machines, { total: 3, reported: [1, 2], missing: [3] })).toBe('20s in all')
+    expect(workText(axis, machines.slice(0, 1), null)).toBe('20s in all')
   })
 
   it('ranks the slowest bars over all lanes and tells the attempts of one test apart', () => {

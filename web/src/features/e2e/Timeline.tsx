@@ -2,7 +2,19 @@ import type { RunKey } from '../../api/api'
 import { plural } from '../../lib/format'
 import { Empty, ErrorState, Icon, Note, RouteLink, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { attemptLabel, attemptOutcome, idleMs, lanesOf, ms, slowest, spanKey, type Axis } from './derive'
+import {
+  attemptLabel,
+  attemptOutcome,
+  idleMs,
+  laneName,
+  lanesOf,
+  machinesOf,
+  ms,
+  slowest,
+  spanKey,
+  type Axis,
+  type Machine,
+} from './derive'
 import { useE2ETimeline } from './e2eApi'
 import { Waiting } from './parts'
 import type { E2ERun, Lane, Span } from './types'
@@ -12,7 +24,13 @@ const TICKS = [0, 0.25, 0.5, 0.75, 1]
 const pctOf = (part: number, total: number): string =>
   `${total > 0 ? Math.min(100, (100 * part) / total) : 0}%`
 
+const at = (from: number, length: number, axis: Axis) => ({
+  insetInlineStart: pctOf(from - axis.from, axis.total),
+  inlineSize: pctOf(length, axis.total),
+})
+
 type LaneProps = {
+  machine: Machine
   lane: Lane
   axis: Axis
   ranks: ReadonlyMap<string, number>
@@ -34,11 +52,10 @@ const Bar = ({
   dim: boolean
 }) => {
   const outcome = attemptOutcome[s.status]
-  const at = s.offset_ms - axis.from
   const name = `${s.title || s.spec}, ${s.project ? `${s.project}, ` : ''}${s.retry > 0 ? `retry ${s.retry}, ` : ''}${attemptLabel[s.status].toLowerCase()}, ${ms(s.duration_ms)}${rank ? `, number ${rank} of the slowest` : ''}`
   const shared = {
     className: `tlx-bar is-${outcome}${s.retry > 0 ? ' is-retry' : ''}${rank ? ' is-slow' : ''}${dim ? ' is-dim' : ''}`,
-    style: { insetInlineStart: pctOf(at, axis.total), inlineSize: pctOf(s.duration_ms, axis.total) },
+    style: at(s.offset_ms, s.duration_ms, axis),
     'aria-label': name,
   }
   const mark = rank ? (
@@ -49,7 +66,7 @@ const Bar = ({
   return (
     <Tooltip
       title={s.title || s.spec}
-      description={`${s.spec}${s.project ? ` · ${s.project}` : ''} · ${attemptLabel[s.status]}${s.retry > 0 ? ` on retry ${s.retry}` : ''} · ${ms(s.duration_ms)}, from ${ms(at)}`}
+      description={`${s.spec}${s.project ? ` · ${s.project}` : ''} · ${attemptLabel[s.status]}${s.retry > 0 ? ` on retry ${s.retry}` : ''} · ${ms(s.duration_ms)}, from ${ms(s.offset_ms - axis.from)}`}
     >
       {(bind) =>
         to ? (
@@ -76,16 +93,17 @@ const LostLane = ({ shard, partly }: { shard: number; partly: boolean }) => (
   </li>
 )
 
-const LaneRow = ({ lane, axis, ranks, to, dimmed }: LaneProps) => (
+const LaneRow = ({ machine, lane, axis, ranks, to, dimmed }: LaneProps) => (
   <li className="tlx-lane">
     <span className="tlx-name">
-      <ClipText>{lane.label}</ClipText>
+      <ClipText>{laneName(machine, lane)}</ClipText>
       <span className="tlx-idle mono">
-        {Math.round((100 * lane.busy_ms) / Math.max(1, axis.total))}% busy, {ms(idleMs(lane, axis.total))}{' '}
-        idle
+        {Math.min(100, Math.round((100 * lane.busy_ms) / Math.max(1, machine.up.total)))}% busy,{' '}
+        {ms(idleMs(lane, machine.up))} idle
       </span>
     </span>
     <span className="tlx-track">
+      <span className="tlx-up" style={at(machine.up.from, machine.up.total, axis)} aria-hidden />
       {lane.spans.map((s) => (
         <Bar
           key={spanKey(s)}
@@ -100,7 +118,7 @@ const LaneRow = ({ lane, axis, ranks, to, dimmed }: LaneProps) => (
   </li>
 )
 
-/** What each machine or worker did over the run: one lane each, a bar per attempt or spec, and the hatched rest is idle time. */
+/** What each machine or worker did over the run: one lane each, a bar per attempt or spec, hatched where the machine was up with nothing to run. */
 export const Timeline = ({
   run,
   tool,
@@ -160,18 +178,18 @@ export const Timeline = ({
           </span>
         </div>
         <ul className="tlx-lanes" aria-label="Lanes by worker">
-          {lanes.map((l) => (
-            <LaneRow key={l.id} lane={l} axis={axis} ranks={ranks} to={to} dimmed={dimmed} />
-          ))}
+          {machinesOf(lanes).flatMap((m) =>
+            m.lanes.map((l) => (
+              <LaneRow key={l.id} machine={m} lane={l} axis={axis} ranks={ranks} to={to} dimmed={dimmed} />
+            )),
+          )}
           {tool.shards?.missing.map((n) => (
             <LostLane key={n} shard={n} partly={tool.shards?.reported.includes(n) ?? false} />
           ))}
         </ul>
       </div>
       {data.truncated > 0 ? (
-        <Note icon="info">
-          {plural(data.truncated, 'bar')} more were left out to keep the drawing readable.
-        </Note>
+        <Note icon="info">{plural(data.truncated, 'more bar')} left out to keep the drawing readable.</Note>
       ) : null}
     </div>
   )

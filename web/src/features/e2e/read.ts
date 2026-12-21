@@ -120,8 +120,11 @@ export const readReport = (body: unknown): E2EReport => {
     coverage: list(o['coverage']).map((c) => ({
       reason: str(c['reason']),
       artifact: str(c['artifact']),
+      framework: c['framework'] ? framework(c['framework']) : null,
       shard: num(c['shard']),
       count: num(c['count']),
+      names: texts(c['names']),
+      patterns: texts(c['patterns']),
     })),
     can_read_detail: o['can_read_detail'] === true,
   }
@@ -200,6 +203,8 @@ export const readTimeline = (body: unknown): E2ETimeline => {
       framework: framework(l['framework']),
       label: str(l['label']),
       shard: num(l['shard']),
+      machine: str(l['machine']),
+      parallel: numOrNull(l['parallel']),
       job_id: num(l['job_id']),
       busy_ms: num(l['busy_ms']),
       spans: list(l['spans']).map((s) => ({

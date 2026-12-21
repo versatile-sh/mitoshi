@@ -119,7 +119,9 @@ const runTests: PageCase[] = [
     mock: patched('run/tests', { jobs: [unitJob] }),
     prepare: choose('Source of the tests', 'Unit'),
   },
-  { id: 'run-tests-none', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [] }) },
+  { id: 'run-tests-none', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [], coverage: [] }) },
+  { id: 'run-tests-unread', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [] }) },
+  { id: 'run-tests-names', hash: RUN_TESTS, query: 'e2e=names' },
   ...Object.entries(testIds).map(([name, id]) => ({
     id: `run-test-${name}`,
     hash: `${RUN_TESTS}&test=${id}`,

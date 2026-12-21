@@ -1,5 +1,5 @@
 import type { TestFilter, TestsFocus, TestView } from '../../app/route'
-import { duration } from '../../lib/format'
+import { duration, plural } from '../../lib/format'
 import { own } from '../../lib/own'
 import type { Tone } from '../../ui'
 import {
@@ -263,8 +263,10 @@ const noteText: Record<string, (c: CoverageNote) => string> = {
   unknown_format: (c) => `${c.artifact || 'An artifact'} has a report format that is not known.`,
   unknown_version: (c) => `${c.artifact || 'A report'} comes from a version that is not known yet.`,
   failed: (c) => `${c.artifact || 'An artifact'} could not be read.`,
-  truncated: (c) => `The list was cut${c.count ? `: ${c.count} more were left out` : ''}.`,
-  duplicate_test: (c) => `${c.count || 'Some'} tests ran in more than one shard; the worst result counts.`,
+  truncated: (c) =>
+    `The list was cut${c.count ? `: ${c.count} more ${c.count === 1 ? 'was' : 'were'} left out` : ''}.`,
+  duplicate_test: (c) =>
+    `${c.count ? plural(c.count, 'test') : 'Some tests'} ran on more than one machine; the worst result counts.`,
   other_attempt: () => 'Reports from another attempt of this run were left out.',
   only_failures: () => 'The report lists failures only, so passed tests are not counted.',
 }
@@ -272,6 +274,24 @@ const noteText: Record<string, (c: CoverageNote) => string> = {
 /** What the scan left out, in words; a missing shard is told by `missingText`. */
 export const coverageText = (c: CoverageNote): string | null =>
   c.reason === 'missing_shard' ? null : (own(noteText, c.reason)?.(c) ?? null)
+
+/** The notes to show beside one tool: its own and those of the whole run. */
+export const notesFor = (notes: readonly CoverageNote[], framework: Framework): CoverageNote[] =>
+  notes.filter((c) => c.framework === null || c.framework === framework)
+
+/** The pattern that reads an artifact and the ones beside it: each number in its name becomes a star. */
+export const globOf = (name: string): string => {
+  const glob = name.replace(/\[/g, '\\[').replace(/\d+(?:[.-]\d+)*/g, '*')
+  return /[^*]/.test(glob) ? glob : name
+}
+
+/** The configuration that reads one more artifact name beside the patterns in effect. */
+export const globsText = (patterns: readonly string[], name: string): string =>
+  [
+    'tests:',
+    '  artifact_globs:',
+    ...[...patterns, globOf(name)].map((p) => `    - ${JSON.stringify(p)}`),
+  ].join('\n')
 
 const shardList = (shards: number[], total: number, what: string): string =>
   shards.length ? `${shards.length === 1 ? 'Shard' : 'Shards'} ${shards.join(', ')} of ${total} ${what}` : ''
@@ -292,6 +312,13 @@ export const missingText = (shards: Shards | null): string | null => {
 /** The part of a run a timeline draws: where it starts, in milliseconds from the first attempt of any tool, and how long it is. */
 export type Axis = { from: number; total: number }
 
+const extent = (lanes: readonly Lane[]): Axis => {
+  const spans = lanes.flatMap((l) => l.spans)
+  const from = spans.reduce((at, s) => Math.min(at, s.offset_ms), spans[0]?.offset_ms ?? 0)
+  const to = spans.reduce((at, s) => Math.max(at, s.offset_ms + s.duration_ms), from)
+  return { from, total: to - from }
+}
+
 /** The lanes of one tool, on an axis from its first bar to its last when the run has another tool beside it. */
 export const lanesOf = (
   timeline: Pick<E2ETimeline, 'lanes' | 'duration_ms'>,
@@ -299,14 +326,49 @@ export const lanesOf = (
 ): { lanes: Lane[]; axis: Axis } => {
   const lanes = timeline.lanes.filter((l) => l.framework === framework)
   if (lanes.length === timeline.lanes.length) return { lanes, axis: { from: 0, total: timeline.duration_ms } }
-  const spans = lanes.flatMap((l) => l.spans)
-  const from = spans.reduce((at, s) => Math.min(at, s.offset_ms), spans[0]?.offset_ms ?? 0)
-  const to = spans.reduce((at, s) => Math.max(at, s.offset_ms + s.duration_ms), from)
-  return { lanes, axis: { from, total: to - from } }
+  return { lanes, axis: extent(lanes) }
 }
 
-/** The sum of the idle time of a lane over the whole run. */
-export const idleMs = (lane: Lane, total: number): number => Math.max(0, total - lane.busy_ms)
+/** One machine of a run: the lanes of its workers, drawn from its first start to its last end. */
+export type Machine = { id: string; name: string; lanes: Lane[]; up: Axis }
+
+/** The machines of one tool in the order of their lanes; one without a shard number, or that shares it with another browser, is told by its report. */
+export const machinesOf = (lanes: readonly Lane[]): Machine[] => {
+  const groups = new Map<string, [Lane, ...Lane[]]>()
+  for (const l of lanes) {
+    const id = `${l.shard}|${l.machine}`
+    const group = groups.get(id)
+    if (group) group.push(l)
+    else groups.set(id, [l])
+  }
+  const heads = [...groups.values()].map(([head]) => head)
+  return [...groups].map(([id, group]) => {
+    const [{ shard, machine, label }] = group
+    const shared = heads.filter((h) => h.shard === shard).length > 1
+    const name = shard === 0 ? machine || label : shared ? `Shard ${shard}, ${machine}` : `Shard ${shard}`
+    return { id, name, lanes: group, up: extent(group) }
+  })
+}
+
+/** The name of one lane: its machine, with the worker slot when the machine ran several at once. */
+export const laneName = (m: Machine, lane: Lane): string => {
+  if (m.lanes.length < 2) return m.name
+  return lane.parallel === null
+    ? `${m.name}, lane ${m.lanes.indexOf(lane) + 1}`
+    : `${m.name}, worker slot ${lane.parallel}`
+}
+
+/** The time a lane had nothing to run while its machine was up; the wait before the machine starts is not idle time. */
+export const idleMs = (lane: Lane, up: Axis): number => Math.max(0, up.total - lane.busy_ms)
+
+/** The head of the timeline: its length and, when every machine reported, the longest one beside an even split of the same work. */
+export const workText = (axis: Axis, machines: readonly Machine[], shards: Shards | null): string => {
+  const all = `${ms(axis.total)} in all`
+  if (machines.length < 2 || shards?.missing.length) return all
+  const times = machines.map((m) => m.up.total)
+  const even = times.reduce((sum, t) => sum + t, 0) / times.length
+  return `${all}, longest machine ${ms(Math.max(...times))}, even split ${ms(even)}`
+}
 
 export const spanKey = (s: Span): string => `${s.test}|${s.spec}|${s.project}|${s.retry}|${s.offset_ms}`
 

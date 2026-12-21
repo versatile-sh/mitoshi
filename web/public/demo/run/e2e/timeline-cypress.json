@@ -8,6 +8,7 @@
    "id": "cypress-0",
    "framework": "cypress",
    "label": "Machine 1",
+   "machine": "cypress-results",
    "parallel": null,
    "busy_ms": 20850,
    "spans": [
