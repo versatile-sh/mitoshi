@@ -39,7 +39,7 @@ func profileRows(in []model.TestStat, limit int) []profileRow {
 		}
 		rows = append(rows, profileRow{
 			Runs: t.Runs, Failed: t.Failed, Skipped: t.Skipped, Flaky: t.Flaky, P50S: t.P50S, P95S: t.P95S, Cached: t.Cached, Retries: t.Retries, FromVTC: t.VTC,
-			Untrusted: map[string]string{"suite": clipText(t.Suite, clipLine), "name": clipText(t.Name, clipLine), "file": clipText(t.File, clipLine), "workflow": clipText(t.Workflow, clipLine)},
+			Untrusted: map[string]string{"suite": clipText(t.Suite, clipLine), "name": clipText(t.Name, clipLine), "project": clipText(t.Project, clipLine), "file": clipText(t.File, clipLine), "workflow": clipText(t.Workflow, clipLine)},
 		})
 	}
 	return rows

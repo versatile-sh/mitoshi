@@ -84,6 +84,10 @@ func TestInsightToolsKeepCIOnlyUnderUntrustedAndCapResults(t *testing.T) {
 		"get_test_profile": `{"repo":"o/r"}`,
 		"get_queue":        `{}`,
 		"get_cost":         `{}`,
+		"list_e2e_runs":    `{}`,
+		"get_e2e_run":      `{"repo":"o/r","run_id":1}`,
+		"get_e2e_test":     `{"repo":"o/r","run_id":1,"test":"0123456789abcdef0123456789abcdef"}`,
+		"get_e2e_history":  `{"repo":"o/r","test":"0123456789abcdef0123456789abcdef"}`,
 	}
 	for name, args := range calls {
 		res, ok := c.Call(context.Background(), name, json.RawMessage(args))
@@ -165,6 +169,10 @@ func TestInsightToolsRejectBadArguments(t *testing.T) {
 		"get_diagnosis":    `{}`,
 		"get_queue":        `{"repo":"nope"}`,
 		"get_cost":         `{"limit":101}`,
+		"list_e2e_runs":    `{"limit":51}`,
+		"get_e2e_run":      `{"repo":"o/r","run_id":0}`,
+		"get_e2e_test":     `{"repo":"o/r","run_id":1,"test":"../x"}`,
+		"get_e2e_history":  `{"repo":"nope","test":"0123456789abcdef0123456789abcdef"}`,
 	} {
 		if res, _ := c.Call(context.Background(), name, json.RawMessage(args)); !res.IsError {
 			t.Errorf("%s %s accepted", name, args)
