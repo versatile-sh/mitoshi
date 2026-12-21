@@ -11,6 +11,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
+const realResult = "cypress/1-2-2818-0821f933929c7c6f.json"
+
 func golden(t testing.TB, name string) string {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", filepath.FromSlash(name)))
