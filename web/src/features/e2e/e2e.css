@@ -33,6 +33,11 @@
     opacity: 0;
   }
 }
+.e2e-wait {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
 .pane-tests > .note {
   margin: 0;
   padding-inline-end: var(--space-3);

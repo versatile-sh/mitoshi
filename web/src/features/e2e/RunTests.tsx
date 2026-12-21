@@ -20,7 +20,6 @@ import {
   Note,
   SearchField,
   Segmented,
-  Skeleton,
   Stat,
   StatGrid,
   Tip,
@@ -44,7 +43,7 @@ import {
 } from './derive'
 import { useE2EReport } from './e2eApi'
 import './e2e.css'
-import { fullReport, fullReportFor, setUpReports } from './parts'
+import { fullReport, fullReportFor, setUpReports, Waiting } from './parts'
 import { TestDetail } from './TestDetail'
 import { CauseRows, SpecRows, TestRows } from './TestRows'
 import { Timeline } from './Timeline'
@@ -364,21 +363,17 @@ export const RunTests = ({
     return (
       <div className="pane pane-tests fill-host">
         <Cell title="Tests" size="fill" body="list">
-          {report.reading ? (
-            <Note
-              icon="clock"
-              action={
-                unitJobs.length > 0 ? (
-                  <Button variant="secondary" onClick={() => onFocus({ tool: UNIT })}>
-                    Unit tests
-                  </Button>
-                ) : undefined
-              }
-            >
-              Reading the test reports of this run from its artifacts. This page checks again by itself.
-            </Note>
-          ) : null}
-          <Skeleton lines={8} />
+          <Waiting
+            reading={report.reading}
+            lines={8}
+            action={
+              unitJobs.length > 0 ? (
+                <Button variant="secondary" onClick={() => onFocus({ tool: UNIT })}>
+                  Unit tests
+                </Button>
+              ) : undefined
+            }
+          />
         </Cell>
       </div>
     )

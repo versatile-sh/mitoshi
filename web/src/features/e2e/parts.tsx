@@ -7,8 +7,10 @@ import {
   Button,
   ClipLink,
   Icon,
+  Note,
   RepoName,
   RollupBar,
+  Skeleton,
   Tip,
   Tooltip,
   type IconName,
@@ -86,6 +88,26 @@ export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNamePr
       <span className="e2e-name-rest">{repo && sub ? ` · ${sub}` : sub}</span>
     </span>
   </span>
+)
+
+/** The skeleton of a panel; while the server still reads the reports of the run it says so, and that the page asks again. */
+export const Waiting = ({
+  reading,
+  lines,
+  action,
+}: {
+  reading: boolean
+  lines: number
+  action?: ReactNode
+}) => (
+  <div className="e2e-wait">
+    {reading ? (
+      <Note icon="clock" action={action}>
+        Reading the test reports of this run from its artifacts. This page checks again by itself.
+      </Note>
+    ) : null}
+    <Skeleton lines={lines} />
+  </div>
 )
 
 type Named = Pick<E2ETest, 'title_path' | 'project'>

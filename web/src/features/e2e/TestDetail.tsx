@@ -24,7 +24,6 @@ import {
   MediaViewer,
   Note,
   RouteLink,
-  Skeleton,
   Tooltip,
   tabIds,
   type AttemptItem,
@@ -47,7 +46,7 @@ import {
   type Comparison,
 } from './derive'
 import { mediaUrl, useE2ETest } from './e2eApi'
-import { fullReportFor, Missing, OutcomeIcon, outcomeIcon, TermText, TestMarks } from './parts'
+import { fullReportFor, Missing, OutcomeIcon, outcomeIcon, TermText, TestMarks, Waiting } from './parts'
 import type { E2EAttempt, E2EError, E2EMedia, E2ERun, E2EStep, E2ETest } from './types'
 
 const BASE = 'attempt'
@@ -343,6 +342,20 @@ const Head = ({ run, report, test: t, back, link }: HeadProps) => {
 
 const Row = ({ children }: { children: ReactNode }) => <div className="fill-grid e2e-row">{children}</div>
 
+const whyNoAttempt = (test: E2ETest, report: E2ERun): { title: string; text: string } => {
+  if (test.outcome === 'not_run')
+    return {
+      title: 'This test was planned but never ran',
+      text: 'The run stopped before it: a failure limit, a timeout or a shard that ended early.',
+    }
+  if (test.outcome === 'skipped')
+    return {
+      title: 'This test was skipped',
+      text: 'The report marks it as skipped, so there is no attempt to show.',
+    }
+  return { title: 'No attempt was reported', text: fullReportFor(report) }
+}
+
 type EvidenceProps = {
   run: RunKey
   report: E2ERun
@@ -356,22 +369,16 @@ type EvidenceProps = {
 /** The attempts of a test and the one on screen in rows of two panels: the error beside what the browser showed, then the steps and the details. */
 export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt }: EvidenceProps) => {
   const attempt = attempts[at]
-  if (!attempt)
+  if (!attempt) {
+    const why = whyNoAttempt(test, report)
     return (
       <Row>
         <Cell id="e2e-facts" title="Attempts" size="fill">
-          <Empty
-            title={
-              test.outcome === 'not_run' ? 'This test was planned but never ran' : 'No attempt was reported'
-            }
-          >
-            {test.outcome === 'not_run'
-              ? 'The run stopped before it: a failure limit, a timeout or a shard that ended early.'
-              : fullReportFor(report)}
-          </Empty>
+          <Empty title={why.title}>{why.text}</Empty>
         </Cell>
       </Row>
     )
+  }
   const { comparisons, views, files } = splitMedia(attempt.media)
   const items = viewerItems(run, [...views, ...specMedia])
   const ids = tabIds(BASE, String(at))
@@ -511,11 +518,15 @@ export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAt
           </Cell>
         </Row>
       ) : isError && !currentData && !reading ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
+        <Row>
+          <Cell id="e2e-facts" title="Attempts" size="fill">
+            <ErrorState error={error} onRetry={() => void refetch()} />
+          </Cell>
+        </Row>
       ) : !currentData ? (
         <Row>
-          <Cell title="Loading attempts" size="fill" body="list">
-            <Skeleton lines={8} />
+          <Cell title="Attempts" size="fill" body="list">
+            <Waiting reading={reading} lines={8} />
           </Cell>
         </Row>
       ) : (

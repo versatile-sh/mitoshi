@@ -1,9 +1,10 @@
 import type { RunKey } from '../../api/api'
 import { plural } from '../../lib/format'
-import { Empty, ErrorState, Icon, Note, RouteLink, Skeleton, Tooltip } from '../../ui'
+import { Empty, ErrorState, Icon, Note, RouteLink, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { attemptLabel, attemptOutcome, idleMs, lanesOf, ms, slowest, spanKey, type Axis } from './derive'
 import { useE2ETimeline } from './e2eApi'
+import { Waiting } from './parts'
 import type { E2ERun, Lane, Span } from './types'
 
 const TICKS = [0, 0.25, 0.5, 0.75, 1]
@@ -121,7 +122,7 @@ export const Timeline = ({
       </Empty>
     )
   if (isError && !data && !reading) return <ErrorState error={error} onRetry={() => void refetch()} />
-  if (!data) return <Skeleton lines={6} />
+  if (!data) return <Waiting reading={reading} lines={6} />
   const { lanes, axis } = lanesOf(data, tool.framework)
   if (lanes.length === 0) return <Empty title="No worker reported a time" />
   const ranks = slowest(lanes)
