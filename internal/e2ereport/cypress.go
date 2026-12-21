@@ -74,7 +74,6 @@ func DecodeCypress(r io.Reader) (*Report, error) {
 	return out, nil
 }
 
-// cypressSpec adds the tests, the times and the media of one spec; seen holds the ids of the tests the report already has.
 func (r *Report) cypressSpec(in cypressFile, spec, project string, seen map[string]bool) {
 	key, start := SpecKey(project, spec), parseTime(in.Start)
 	if end := parseTime(in.End); end != nil && start != nil && !end.Before(*start) {
@@ -163,7 +162,6 @@ var (
 	attemptSuffix = regexp.MustCompile(` \(attempt (\d{1,3})\)$`)
 )
 
-// give hands each screenshot named after the test to the attempt its suffix names; letters and digits alone are compared.
 func (s *shots) give(attempts []model.E2EAttempt, title []string) {
 	want := unsafeName.ReplaceAllString(strings.Join(title, ""), "")
 	if want == "" {

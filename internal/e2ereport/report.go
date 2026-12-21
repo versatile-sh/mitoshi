@@ -101,7 +101,6 @@ func unexpected(status, expected string) bool {
 	return status != model.E2EAttemptInterrupted && status != model.E2EAttemptSkipped && status != expected
 }
 
-// outcomeOf judges a test from its attempts against the status it was expected to have; interrupted attempts are no evidence.
 func outcomeOf(attempts []model.E2EAttempt, expected string) model.E2EOutcome {
 	good, bad, skipped := 0, 0, 0
 	for _, a := range attempts {
@@ -130,7 +129,6 @@ func outcomeOf(attempts []model.E2EAttempt, expected string) model.E2EOutcome {
 	return model.E2EFlaky
 }
 
-// seal fills everything of a record that follows from its attempts and keeps it inside the limits.
 func (r *Report) seal(rec *model.E2ETestRecord) {
 	if cut := len(rec.Attempts) - maxAttempts; cut > 0 {
 		rec.Attempts = append(rec.Attempts[:maxAttempts-1:maxAttempts-1], rec.Attempts[len(rec.Attempts)-1])
@@ -183,7 +181,6 @@ type rawStep struct {
 	parent int
 }
 
-// pickSteps keeps at most maxSteps steps in reading order: every failed one with its ancestors first, then the shallowest.
 func pickSteps(in []rawStep) ([]model.E2EStep, int) {
 	if len(in) > maxSteps {
 		keep := make([]bool, len(in))

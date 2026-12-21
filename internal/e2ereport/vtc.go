@@ -113,7 +113,6 @@ func DecodeVTC(r io.Reader, dir string) (*Report, error) {
 	return out, nil
 }
 
-// span sets the time of the report from its first spec to its last one, only when every spec tells its own.
 func (r *Report) span(specs int) {
 	if specs == 0 || len(r.SpecTimes) != specs {
 		return

@@ -17,7 +17,6 @@ var mediaTypes = map[string]struct{ kind, mime string }{
 	".mp4":  {model.E2EMediaVideo, "video/mp4"},
 }
 
-// newMedia describes an attachment from its reported name, type and path; the type only picks a kind here, the bytes decide it when served.
 func newMedia(name, contentType, file string, embedded bool) model.E2EMedia {
 	file = strings.ReplaceAll(file, `\`, "/")
 	ext := strings.ToLower(path.Ext(file))

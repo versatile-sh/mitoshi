@@ -30,9 +30,12 @@ on['after:spec']({ relative: 'cypress/e2e/a.cy.js' }, {
 
 func TestTheGuideSnippetWritesWhatTheDecoderReads(t *testing.T) {
 	t.Parallel()
+	if os.Getenv("MITOSHI_SKIP_NODE") != "" {
+		t.Skip("MITOSHI_SKIP_NODE is set")
+	}
 	node, err := exec.LookPath("node")
 	if err != nil {
-		t.Skip("node is not installed")
+		t.Fatalf("this test runs the snippet of the guide: install node or set MITOSHI_SKIP_NODE=1: %v", err)
 	}
 	guide, err := os.ReadFile("../../docs/guide/27-end-to-end-tests.md")
 	if err != nil {

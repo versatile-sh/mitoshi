@@ -215,7 +215,6 @@ func testStat(repo string, facts []model.E2ETestFact) model.E2ETestStat {
 	return s
 }
 
-// broken reports whether the newest two or more default-branch results failed after an earlier one passed.
 func broken(facts []model.E2ETestFact) bool {
 	streak := 0
 	for _, f := range facts {

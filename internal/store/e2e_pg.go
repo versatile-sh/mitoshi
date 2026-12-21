@@ -114,7 +114,6 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 
 const insertBatch = 500
 
-// insertRows writes rows with plain INSERTs, because COPY refuses a table with row-level security.
 func insertRows(ctx context.Context, tx pgx.Tx, table string, cols []string, rows [][]any) error {
 	query := "INSERT INTO " + table + " ("
 	values := ") VALUES ("
@@ -165,7 +164,6 @@ func scanE2ERun(rows pgx.Rows) (model.E2ERecord, model.E2ERunRecord, int, error)
 
 const e2eRunCols = "SELECT provider, repo, run_id, attempt, at, run_number, workflow, branch, sha, ref_class, tests, report, spec_media, coverage FROM e2e_runs"
 
-// e2eRecord loads one run attempt; an empty test id loads every test, and attempts adds their details.
 func (p *postgres) e2eRecord(ctx context.Context, ref model.RunRef, testID string, attempts bool) (model.E2ERecord, bool, error) {
 	if err := validRef(ref); err != nil {
 		return model.E2ERecord{}, false, err

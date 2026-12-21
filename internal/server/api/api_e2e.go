@@ -220,7 +220,6 @@ func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request) (e2eScan, boo
 	return out, true
 }
 
-// e2eOfRepo is what the list pages need of one repository, kept for a short time so sorting and paging do not read the store again.
 type e2eOfRepo struct {
 	runs  []model.E2ERunSummary
 	specs []model.E2ESpecStat
@@ -402,7 +401,6 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, model.E2ETests{Tests: page, Total: len(tests), Sort: sort, Coverage: scan.coverage(all.runs, all.more), Next: next})
 }
 
-// markE2EQuarantined matches the quarantine by spec file and full title, the names a JUnit report of the same test carries.
 func (s *Handlers) markE2EQuarantined(ctx context.Context, repos []string, tests []model.E2ETestStat) {
 	listed := s.quarantinedTests(ctx, repos)
 	if listed == nil {

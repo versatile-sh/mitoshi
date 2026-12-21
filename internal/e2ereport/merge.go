@@ -18,7 +18,6 @@ var richness = map[string]int{
 	model.E2ESourcePlaywrightBlob: 4, model.E2ESourcePlaywrightJSON: 3, model.E2ESourceCypress: 2, model.E2ESourceJUnit: 1,
 }
 
-// rank orders the reports that may hold the same test; of two files with Cypress results the one that names its shard wins.
 func (r *Report) rank() int {
 	n := 2 * richness[r.Source]
 	if r.Source == model.E2ESourceCypress && r.Shard > 0 {
@@ -92,7 +91,6 @@ func (m *merger) note(reason string, shard int) {
 
 func looseKey(t model.E2ETest) string { return t.Spec + "\x00" + strings.Join(t.TitlePath, " ") }
 
-// covered reports whether a richer format already gave this test; a report without projects matches the test under any project.
 func (m *merger) covered(t model.E2ETest, r *Report) bool {
 	for _, i := range m.loose[looseKey(t)] {
 		h := &m.tests[i]
@@ -182,8 +180,6 @@ func indexFiles(artifacts []*Artifact) fileIndex {
 	return x
 }
 
-// find matches the path a report wrote on its runner with an uploaded file: the longest entry that is a whole suffix of it.
-// The artifact of the report wins; otherwise only one artifact may hold such a file, because two would be a guess.
 func (x fileIndex) find(p string, own *Artifact) (fileRef, string) {
 	p = "/" + strings.TrimPrefix(path.Clean(p), "/")
 	var best, other []fileRef
@@ -406,7 +402,6 @@ func (m *merger) facts(run *model.E2ERun) {
 	run.Status = m.status(status && len(shards.Missing) == 0)
 }
 
-// status is the worst status the reports gave; passed needs every report and every shard to have said so.
 func (m *merger) status(complete bool) string {
 	order := []string{model.E2EAttemptFailed, model.E2EAttemptTimedOut, model.E2EAttemptInterrupted}
 	for _, want := range order {

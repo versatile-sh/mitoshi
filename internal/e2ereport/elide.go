@@ -11,8 +11,6 @@ const (
 	maxRaw    = 512 << 20
 )
 
-// elider copies JSON and cuts every string at maxString bytes, so an inline base64 attachment never reaches memory.
-// It fails with ErrTooLarge after maxRaw input bytes or when one line (JSON Lines) or the whole document keeps more than maxValue bytes.
 type elider struct {
 	in    *bufio.Reader
 	lines bool

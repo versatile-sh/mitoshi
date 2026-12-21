@@ -21,7 +21,6 @@ var errArtifactPanic = errors.New("github: reading an artifact failed")
 
 var _ model.E2ESource = (*DiagSource)(nil)
 
-// inAttempt reports whether an artifact was uploaded while the given run attempt ran; a rerun keeps the artifacts of earlier attempts.
 func inAttempt(run model.Run, at *time.Time) bool {
 	if at == nil {
 		return true

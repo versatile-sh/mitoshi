@@ -201,7 +201,6 @@ func (c *collector) add(r *Report) {
 
 var playwrightHead = regexp.MustCompile(`^\s*\{\s*"config"\s*:\s*\{`)
 
-// file decodes one loose file of the folder dir when its first bytes look like a report of a browser test tool, else ignores it.
 func (c *collector) file(r io.Reader, ext, dir string) {
 	br := bufio.NewReaderSize(counted{r, &c.left}, sniffBytes)
 	head, err := br.Peek(sniffBytes)

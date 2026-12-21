@@ -24,7 +24,6 @@ var (
 	_ model.E2EStore = (*postgres)(nil)
 )
 
-// e2eBlob is one run attempt split in two: the head answers every list and ranking, the detail holds attempts, steps and media.
 type e2eBlob struct {
 	head, detail []byte
 }
@@ -70,7 +69,6 @@ func decodeE2EDetail(raw []byte) (model.E2ERecord, error) {
 	return d.Record, nil
 }
 
-// e2eLocal is what the memory and the file store supply; every query is answered on top of it. heads visits newest first until visit returns false.
 type e2eLocal interface {
 	e2eHeads(repo string, visit func(model.E2ERecord) bool) error
 	e2eBlob(ref model.RunRef) (e2eBlob, bool, error)

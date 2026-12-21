@@ -50,7 +50,6 @@ type signedURL struct {
 	at  time.Time
 }
 
-// storage reads artifact bytes from the short-lived URL GitHub redirects to; that URL stays in memory and never reaches an error or a log.
 type storage struct {
 	c  *Client
 	hc *http.Client
@@ -189,7 +188,6 @@ func (s *storage) fetch(path string, size int64) zipfetch.Fetch {
 	}
 }
 
-// open returns an artifact for random reads: over byte ranges when the storage honours them, else from one full download of at most MaxE2EArtifact bytes.
 func (s *storage) open(ctx context.Context, path string, size int64) (zipfetch.File, error) {
 	if size > MaxE2EArtifact {
 		return nil, zipfetch.ErrTooLarge

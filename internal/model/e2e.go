@@ -131,9 +131,8 @@ type E2ESpec struct {
 	Totals     E2ETotals  `json:"totals"`
 }
 
-// E2ETest is one test of one project in one run attempt, without errors, steps or media.
-// Retries is nil when the report cannot tell; Duplicate says several shards ran the same test, which is not flakiness.
-// Failure is new, known or unknown for a failed test; Broken says its last two or more default-branch runs failed after a pass.
+// E2ETest is one test of one project in one run attempt. Retries is nil when the report cannot tell, Duplicate marks a test that several
+// shards ran, Failure is new, known or unknown, and Broken says its last two or more default-branch runs failed after a pass.
 type E2ETest struct {
 	ID         string     `json:"id"`
 	Spec       string     `json:"spec"`

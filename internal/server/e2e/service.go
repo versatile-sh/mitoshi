@@ -106,7 +106,6 @@ func unread(notes []model.CoverageNote) bool {
 	return slices.ContainsFunc(notes, func(n model.CoverageNote) bool { return n.Reason == model.SkipFailed })
 }
 
-// load returns the record of run when it is only in memory, or nil when the store has it.
 func (s *Service) load(ctx context.Context, run model.Run) (*model.E2ERecord, error) {
 	key := keyOf(run.RunRef)
 	if rec, ok := s.settled.Get(key); ok {

@@ -123,7 +123,6 @@ func (s *Service) Media(ctx context.Context, run model.Run, id string) (MediaFil
 	return out, nil
 }
 
-// sniff names the type of the few formats that may be shown in the page, empty for everything else.
 func sniff(head []byte) string {
 	is := func(off int, magic string) bool {
 		return len(head) >= off+len(magic) && bytes.Equal(head[off:off+len(magic)], []byte(magic))
@@ -151,7 +150,6 @@ type mediaItem struct {
 	size int64
 }
 
-// mediaCache keeps extracted files in a private directory, least recently used first out; names are hashes, never names from an artifact.
 type mediaCache struct {
 	parent string
 	budget int64
@@ -223,7 +221,6 @@ func (c *mediaCache) temp() (*os.File, error) {
 	return os.CreateTemp(c.dir, "part-")
 }
 
-// sweep removes what a process that did not end cleanly left in the directory this cache owns.
 func (c *mediaCache) sweep() {
 	entries, err := os.ReadDir(c.parent)
 	if err != nil {
@@ -237,7 +234,6 @@ func (c *mediaCache) sweep() {
 	}
 }
 
-// save writes at most limit bytes of r under key and makes room by dropping the least recently used files.
 func (c *mediaCache) save(key string, r io.Reader, limit int64) error {
 	f, err := c.temp()
 	if err != nil {
