@@ -10,6 +10,7 @@ export type PageCase = {
   id: string
   hash: string
   query?: string
+  mock?: (page: Page) => Promise<void>
   prepare?: (page: Page) => Promise<void>
 }
 
@@ -93,12 +94,6 @@ const patched = (path: string, over: Record<string, unknown>) => async (page: Pa
     const response = await route.fetch()
     await route.fulfill({ response, json: { ...((await response.json()) as object), ...over } })
   })
-  await page.reload()
-}
-
-const withUnitTests = async (page: Page) => {
-  await patched('run/tests', { jobs: [unitJob] })(page)
-  await choose('Source of the tests', 'Unit')(page)
 }
 
 const noRuns = { runs: [], run_count: 0, pass_rate: null, flaky_rate: null, p50_ms: null, trend: [] }
@@ -118,8 +113,13 @@ const runTests: PageCase[] = [
       query: `e2e=${tool}`,
     })),
   ),
-  { id: 'run-tests-unit', hash: RUN_TESTS, prepare: withUnitTests },
-  { id: 'run-tests-none', hash: RUN_TESTS, prepare: patched('run/e2e', { runs: [] }) },
+  {
+    id: 'run-tests-unit',
+    hash: RUN_TESTS,
+    mock: patched('run/tests', { jobs: [unitJob] }),
+    prepare: choose('Source of the tests', 'Unit'),
+  },
+  { id: 'run-tests-none', hash: RUN_TESTS, mock: patched('run/e2e', { runs: [] }) },
   ...Object.entries(testIds).map(([name, id]) => ({
     id: `run-test-${name}`,
     hash: `${RUN_TESTS}&test=${id}`,
@@ -133,14 +133,14 @@ const runTests: PageCase[] = [
   {
     id: 'run-test-closed',
     hash: `${RUN_TESTS}&test=${testIds.failed}`,
-    prepare: patched('run/e2e', { can_read_detail: false }),
+    mock: patched('run/e2e', { can_read_detail: false }),
   },
   { id: 'run-test-gone', hash: `${RUN_TESTS}&test=${'f'.repeat(32)}` },
 ]
 
 const e2ePages: PageCase[] = [
   { id: 'fleet-e2e-specs', hash: '#/e2e?tab=specs' },
-  { id: 'fleet-e2e-none', hash: '#/e2e', prepare: patched('e2e', noRuns) },
+  { id: 'fleet-e2e-none', hash: '#/e2e', mock: patched('e2e', noRuns) },
   { id: 'repo-e2e', hash: `#/e2e/${REPO}` },
   ...['specs', 'tests', 'flaky', 'slowest'].map((tab) => ({
     id: `repo-e2e-${tab}`,

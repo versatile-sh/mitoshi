@@ -73,6 +73,7 @@ for (const theme of themes) {
       test(c.id, async ({ page }: { page: Page }) => {
         const errors = track(page)
         await seed(page, theme)
+        if (c.mock) await c.mock(page)
         await open(page, c.hash, c.query)
         if (c.prepare) {
           await c.prepare(page)
