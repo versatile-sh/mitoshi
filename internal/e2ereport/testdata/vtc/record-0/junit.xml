@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="broken" tests="2" failures="1" errors="0" skipped="1" time="0.119">
+  <testsuite name="broken/empty.cy.js" file="broken/empty.cy.js" tests="0" failures="0" errors="0" skipped="0" time="0.000"></testsuite>
+  <testsuite name="broken/hook.cy.js" file="broken/hook.cy.js" tests="2" failures="1" errors="0" skipped="1" time="0.119">
+    <testcase name="a broken hook › never starts" classname="broken/hook.cy.js" file="broken/hook.cy.js" time="0.098">
+      <failure message="Error: no fixture">Error: no fixture&#xA;&#xA;Because this error occurred during a `before all` hook we are skipping the remaining tests in the current suite: `a broken hook`&#xA;&#xA;Although you have test retries enabled, we do not retry tests when `before all` or `after all` hooks fail&#xA;    at Context.eval (webpack:///./broken/hook.cy.js:3:10)&#xA;    at runnable.fn (http://localhost:38621/__cypress/runner/cypress_runner.js:134514:19)&#xA;    at callFn (http://localhost:38621/__cypress/runner/cypress_runner.js:154152:21)&#xA;    at Runnable.run (http://localhost:38621/__cypress/runner/cypress_runner.js:154139:7)&#xA;    at Hook.runFreshAttempt (http://localhost:38621/__cypress/runner/cypress_runner.js:143902:22)&#xA;    at &lt;unknown&gt; (http://localhost:38621/__cypress/runner/cypress_runner.js:160260:30)&#xA;    at PassThroughHandlerContext.finallyHandler (http://localhost:38621/__cypress/runner/cypress_runner.js:3629:23)&#xA;    at PassThroughHandlerContext.tryCatcher (http://localhost:38621/__cypress/runner/cypress_runner.js:1364:23)&#xA;    at Promise._settlePromiseFromHandler (http://localhost:38621/__cypress/runner/cypress_runner.js:1076:31)</failure>
+    </testcase>
+    <testcase name="a broken hook › never starts either" classname="broken/hook.cy.js" file="broken/hook.cy.js" time="0.000">
+      <skipped message=""></skipped>
+    </testcase>
+  </testsuite>
+</testsuites>

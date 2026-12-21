@@ -193,7 +193,7 @@ func (d *junitDecoder) add(c junitCase) {
 		rec.Test.Spec, rec.Test.Project, rec.Test.TitlePath = slashed(c.class), project, titlesOf(strings.Split(name, titleSep))
 	} else {
 		d.out.Framework = model.E2ECypress
-		rec.Test.Spec, rec.Test.TitlePath = slashed(d.file), titlesOf([]string{c.name})
+		rec.Test.Spec, rec.Test.TitlePath = slashed(d.file), titlesOf(strings.Split(c.name, titleSep))
 	}
 	for i := range rec.Attempts {
 		d.out.settle(d.room, &rec.Attempts[i], found[i])

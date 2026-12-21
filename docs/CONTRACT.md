@@ -223,6 +223,10 @@ A matrix can run each shard, or the whole suite, on several machines. For each t
 
 `machine` on an attempt, a spec run and a lane is the name of the artifact its report came from. When one artifact holds the reports of several machines, which different shard numbers or overlapping times show, a slash and the folder or file that tells them apart follow. It is untrusted text of at most 200 characters, and two machines of a run never share it.
 
+### One browser suite in several formats
+
+Each test counts once, from the richest report that has it: Playwright blob, Playwright JSON, Cypress results, JUnit. When a richer report gave tests of a tool, a JUnit file of that tool changes none of `limited`, `unavailable`, `shards`, `started_at` and `duration_ms`. A test that only a JUnit file has stays in `tests` and in `totals`, with `retries` null, and one `junit_only` note carries in `count` how many there are. If one of them failed, a `status` that would be `passed` is `failed`.
+
 ### Failures of a browser suite
 
 A Cypress spec file that never ran, because it does not compile or the browser stopped before its first test, is one failed test: the path of the spec is its only title and the error of the tool is its error. An error next to tests that did run is counted in `global_errors` of the tool.

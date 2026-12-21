@@ -147,7 +147,8 @@ func (m *merger) note(reason string, shard int) {
 }
 
 func looseKey(t model.E2ETest, project string) string {
-	return hash(32, t.Spec, strings.Join(t.TitlePath, " "), project)
+	name := strings.ReplaceAll(strings.Join(t.TitlePath, " "), titleSep, " ")
+	return hash(32, t.Spec, strings.Join(strings.Fields(name), " "), project)
 }
 
 func (m *merger) covered(t model.E2ETest, r *Report) bool {
@@ -453,12 +454,27 @@ func (r *Report) idle() bool {
 	return len(r.Tests) == 0 && len(r.SpecMedia) == 0 && r.StartedAt == nil && r.Status == "" && r.GlobalErrors == 0
 }
 
+func (m *merger) onlyInJUnit() (tests int, failed bool) {
+	for _, h := range m.tests {
+		if h.parts[0].report.Source == model.E2ESourceJUnit {
+			tests++
+			failed = failed || h.Test.Outcome == model.E2EFailed
+		}
+	}
+	return tests, failed
+}
+
 func (m *merger) facts(run *model.E2ERun) {
 	var from, to time.Time
 	timed, status := true, true
 	best := 0
+	plain, failed := m.onlyInJUnit()
+	rich := plain < len(m.tests)
 	for _, s := range m.used {
 		r := s.report
+		if rich && r.Source == model.E2ESourceJUnit {
+			continue
+		}
 		if n := richness[r.Source]*1e6 + len(r.Tests); run.Source == "" || (len(r.Tests) > 0 && n > best) {
 			run.Source, best = r.Source, n
 		}
@@ -491,6 +507,13 @@ func (m *merger) facts(run *model.E2ERun) {
 	}
 	run.Shards = m.shards()
 	run.Status = m.status(status && (run.Shards == nil || len(run.Shards.Missing) == 0))
+	if !rich || plain == 0 {
+		return
+	}
+	m.notes = append(m.notes, model.CoverageNote{Reason: model.SkipJUnitOnly, Count: plain})
+	if failed && run.Status == model.E2EAttemptPassed {
+		run.Status = model.E2EAttemptFailed
+	}
 }
 
 type execution struct{ start, took int64 }

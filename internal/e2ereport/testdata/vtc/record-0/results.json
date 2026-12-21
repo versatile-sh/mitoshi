@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "runner": "cypress",
+  "runner_version": "16.6.0",
+  "browser": {
+    "name": "electron",
+    "version": "150.0.7871.250"
+  },
+  "shard": 0,
+  "of": 2,
+  "pattern": {
+    "include": [
+      "broken/*.cy.js"
+    ],
+    "exclude": [
+      "*.hot-update.js"
+    ]
+  },
+  "specs": [
+    {
+      "path": "broken/empty.cy.js",
+      "ms": 0,
+      "started_at": "2026-12-21T21:58:30.834Z",
+      "ended_at": "2026-12-21T21:58:30.834Z",
+      "video": "results-files/videos/empty.cy.js.mp4",
+      "tests": []
+    },
+    {
+      "path": "broken/hook.cy.js",
+      "ms": 119,
+      "started_at": "2026-12-21T21:58:31.42Z",
+      "ended_at": "2026-12-21T21:58:31.539Z",
+      "video": "results-files/videos/hook.cy.js.mp4",
+      "screenshots": [
+        {
+          "path": "results-files/screenshots/hook.cy.js/a broken hook -- never starts -- before all hook (failed).png",
+          "taken_at": "2026-12-21T21:58:31.439Z",
+          "width": 1280,
+          "height": 720
+        }
+      ],
+      "tests": [
+        {
+          "name": "a broken hook › never starts",
+          "title": [
+            "a broken hook",
+            "never starts"
+          ],
+          "result": "fail",
+          "state": "failed",
+          "ms": 98,
+          "attempts": [
+            "failed"
+          ],
+          "message": "Error: no fixture\n\nBecause this error occurred during a `before all` hook we are skipping the remaining tests in the current suite: `a broken hook`\n\nAlthough you have test retries enabled, we do not retry tests when `before all` or `after all` hooks fail\n    at Context.eval (webpack:///./broken/hook.cy.js:3:10)\n    at runnable.fn (http://localhost:38621/__cypress/runner/cypress_runner.js:134514:19)\n    at callFn (http://localhost:38621/__cypress/runner/cypress_runner.js:154152:21)\n    at Runnable.run (http://localhost:38621/__cypress/runner/cypress_runner.js:154139:7)\n    at Hook.runFreshAttempt (http://localhost:38621/__cypress/runner/cypress_runner.js:143902:22)\n    at <unknown> (http://localhost:38621/__cypress/runner/cypress_runner.js:160260:30)\n    at PassThroughHandlerContext.finallyHandler (http://localhost:38621/__cypress/runner/cypress_runner.js:3629:23)\n    at PassThroughHandlerContext.tryCatcher (http://localhost:38621/__cypress/runner/cypress_runner.js:1364:23)\n    at Promise._settlePromiseFromHandler (http://localhost:38621/__cypress/runner/cypress_runner.js:1076:31)"
+        },
+        {
+          "name": "a broken hook › never starts either",
+          "title": [
+            "a broken hook",
+            "never starts either"
+          ],
+          "result": "skip",
+          "state": "skipped",
+          "ms": 0,
+          "attempts": [
+            "skipped"
+          ]
+        }
+      ]
+    }
+  ]
+}
