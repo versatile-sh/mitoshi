@@ -28,7 +28,18 @@ const track = (page: Page): string[] => {
   return errors
 }
 
+const AVATAR =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="gray"/></svg>'
+
+/** The demo asks GitHub for avatars; answering here keeps the network of the machine out of the results. */
+const answerAvatars = (page: Page) =>
+  page.route(
+    (url) => url.hostname === 'github.com' || url.hostname === 'avatars.githubusercontent.com',
+    (route) => route.fulfill({ contentType: 'image/svg+xml', body: AVATAR }),
+  )
+
 const seed = async (page: Page, theme: Theme, extra: Record<string, string> = {}) => {
+  await answerAvatars(page)
   await page.addInitScript(
     ({ t, kv }) => {
       localStorage.setItem('mitoshi-theme', t)
