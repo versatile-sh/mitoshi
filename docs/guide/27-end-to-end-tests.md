@@ -116,7 +116,7 @@ If one run has several formats, each test is counted once and the richest one wi
 
 ## Which artifacts are read
 
-Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by default a name with `junit`, `test-results`, `playwright`, `blob-report` or `cypress` in it. An artifact uploaded with `archive: false` works too. Mitoshi asks GitHub for byte ranges, so a large artifact is not downloaded in full to read a report inside it; when the storage does not honour ranges, it is downloaded once, up to 1 GiB. Everything left out (too large, expired, another run attempt, an unknown version, a missing shard) is listed with the results.
+Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by default a name with `junit`, `test-results`, `playwright`, `blob-report` or `cypress` in it. When a run has artifacts and no name matches, its Tests tab lists the names and gives the lines to add. An artifact uploaded with `archive: false` works too. Mitoshi asks GitHub for byte ranges, so a large artifact is not downloaded in full to read a report inside it; when the storage does not honour ranges, it is downloaded once, up to 1 GiB. Everything left out (too large, expired, another run attempt, an unknown version, a missing shard) is listed with the results.
 
 A completed run is read once in the background and stored, so its results stay after the artifact expires. The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
 
