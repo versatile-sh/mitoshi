@@ -33,7 +33,7 @@ func damage(r *rand.Rand, in string) string {
 
 func TestDecodersSurviveDamagedReports(t *testing.T) {
 	t.Parallel()
-	seeds := []string{strings.ReplaceAll(sampleBlob(t), strings.Repeat("A", 300000), "AA"), playwrightJSON, playwrightJUnit, cypressResult, vtcShard}
+	seeds := []string{strings.ReplaceAll(sampleBlob(t), strings.Repeat("A", 300000), "AA"), playwrightJSON, playwrightJUnit, cypressResult, vtcShard, golden(t, realResult)}
 	r := rand.New(rand.NewPCG(1, 1))
 	for n := range 2000 {
 		s := damage(r, seeds[n%len(seeds)])

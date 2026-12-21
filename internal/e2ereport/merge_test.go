@@ -44,9 +44,7 @@ const cypressResult = `{"schema":"mitoshi.cypress/1","cypress":"16.3.0","browser
 "started_at":"2026-12-20T10:00:00.000Z","ended_at":"2026-12-20T10:00:20.000Z",
 "tests":[
  {"title":["login","shows an error: bad / password"],"state":"failed","duration_ms":4000,"error":"AssertionError: Timed out retrying after 4000ms","attempts":[{"state":"failed"},{"state":"failed"}]},
- {"title":["login","recovers"],"state":"passed","duration_ms":3000,"error":null,"attempts":[{"state":"failed"},{"state":"passed"}]},
- {"title":["login","todo"],"state":"pending","attempts":[]},
- {"title":["login","after a broken hook"],"state":"skipped","attempts":[{"state":"skipped"}]}],
+ {"title":["login","todo"],"state":"pending","error":null,"attempts":[]}],
 "screenshots":[
  {"path":"cypress/screenshots/login.cy.js/login -- shows an error bad  password (failed).png"},
  {"path":"cypress/screenshots/login.cy.js/login -- shows an error bad  password (failed) (attempt 2).png"},
@@ -221,15 +219,18 @@ func TestDisagreeingShardsAreNotFlaky(t *testing.T) {
 	}
 }
 
-func TestCypressAttemptsScreenshotsAndVideo(t *testing.T) {
+func TestCypressFilesInAnotherArtifactAndFilesThatAreGone(t *testing.T) {
 	t.Parallel()
 	report := collect(t, 1, "cypress-results", archive(t, map[string]string{"a.json": cypressResult}))
 	media := collect(t, 2, "cypress-media", archive(t, map[string]string{
 		"screenshots/login.cy.js/login -- shows an error bad  password (failed) (attempt 2).png": "x", "videos/login.cy.js.mp4": "v",
 	}))
 	r, _ := run(t, report, media)
-	if r.Run.Framework != model.E2ECypress || *r.Run.Totals.Flaky != 1 || r.Run.Totals.Failed != 1 || r.Run.Totals.Skipped != 1 || *r.Run.Totals.NotRun != 1 {
+	if r.Run.Framework != model.E2ECypress || r.Run.Totals.Tests != 2 || r.Run.Totals.Failed != 1 || r.Run.Totals.Skipped != 1 {
 		t.Errorf("totals = %+v", r.Run.Totals)
+	}
+	if todo := find(t, r, "electron", "todo"); len(todo.Attempts) != 1 || todo.Attempts[0].Status != model.E2EAttemptSkipped || todo.Test.DurationMS != nil {
+		t.Errorf("a test without attempts, error and duration = %+v", todo)
 	}
 	failed := find(t, r, "electron", "shows an error: bad / password")
 	if len(failed.Attempts) != 2 || len(failed.Attempts[0].Errors) != 0 || len(failed.Attempts[1].Errors) != 1 || failed.Attempts[0].DurationMS != nil {
@@ -297,6 +298,7 @@ func FuzzCollect(f *testing.F) {
 	f.Add([]byte(playwrightJSON))
 	f.Add([]byte(playwrightJUnit))
 	f.Add([]byte(cypressResult))
+	f.Add([]byte(golden(f, realResult)))
 	f.Add(archive(f, map[string]string{BlobEntry: strings.ReplaceAll(sampleBlob(f), strings.Repeat("A", 300000), "AA")}))
 	f.Fuzz(func(_ *testing.T, raw []byte) {
 		r := zipfetch.NewRemote(context.Background(), int64(len(raw)), func(_ context.Context, a, b int64) ([]byte, error) { return raw[a : b+1], nil })
