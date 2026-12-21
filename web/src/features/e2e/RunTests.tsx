@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { useRunTestsQuery, type RunKey } from '../../api/api'
+import { useRunQuery, useRunTestsQuery, type RunKey } from '../../api/api'
 import { go } from '../../app/navigate'
 import {
   href,
@@ -14,6 +14,7 @@ import { plural } from '../../lib/format'
 import {
   Button,
   Cell,
+  CopyButton,
   Empty,
   ErrorState,
   MultiSelect,
@@ -27,6 +28,7 @@ import {
 import '../bounded.css'
 import type { RunRoute } from '../run/tabs'
 import {
+  causesForAI,
   causesOf,
   coverageText,
   facet,
@@ -245,6 +247,7 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
   const view = viewOf(tool, focus.view)
   const absent = tool.unavailable.includes('start_times') ? fullReportFor(tool) : null
   const work = useE2ETimeline(run, view !== 'timeline' || absent !== null).currentData
+  const facts = useRunQuery(run).currentData?.run ?? run
   const tests = tool.tests.filter((t) => matches(t, focus))
   const kept = new Set(tests.map((t) => t.id))
   const link = (f: TestsFocus): string => runHref(route, { tab: 'tests', tests: f })
@@ -322,15 +325,24 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
         meta={meta[view]}
         info={viewInfo[view]}
         actions={
-          <Segmented<TestView>
-            label="View of the tests"
-            value={view}
-            options={testViews.map((v) => ({ value: v, label: viewLabel[v] }))}
-            onChange={(v) => {
-              document.querySelector('#e2e-view > .cell-body')?.scrollTo({ top: 0 })
-              onFocus({ ...focus, view: v })
-            }}
-          />
+          <>
+            <Segmented<TestView>
+              label="View of the tests"
+              value={view}
+              options={testViews.map((v) => ({ value: v, label: viewLabel[v] }))}
+              onChange={(v) => {
+                document.querySelector('#e2e-view > .cell-body')?.scrollTo({ top: 0 })
+                onFocus({ ...focus, view: v })
+              }}
+            />
+            <CopyButton
+              className="e2e-copy"
+              text={() => causesForAI(causes, tool, facts, location.href)}
+              subject="failures for AI"
+              label="Copy failures for AI"
+              disabled={causes.length === 0}
+            />
+          </>
         }
       >
         <Fragment key={view}>{body}</Fragment>

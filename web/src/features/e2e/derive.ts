@@ -494,6 +494,10 @@ const errorForAI = (e: E2EError, name: string): string => {
     .join('\n\n')
 }
 
+const titleForAI = (t: E2ETest): string => t.title_path.map(oneLine).join(' › ') || 'Untitled test'
+
+const placeForAI = (t: E2ETest): string => `${t.spec}${t.line ? `:${t.line}` : ''}`
+
 /** What is known of a test beside its row; each part can be absent. */
 export type TestEvidence = {
   attempts?: readonly E2EAttempt[]
@@ -510,10 +514,10 @@ export const testForAI = (t: E2ETest, detail: TestEvidence = {}): string => {
   const errors = failing?.errors ?? []
   const lastFailure = failing ? attemptName(failing).toLowerCase() : ''
   return [
-    `## ${t.title_path.map(oneLine).join(' › ') || 'Untitled test'}`,
+    `## ${titleForAI(t)}`,
     facts([
       ['Result', resultText(t)],
-      ['Spec', `${t.spec}${t.line ? `:${t.line}` : ''}`],
+      ['Spec', placeForAI(t)],
       ['Project', t.project],
       ['Tags', listed(t.tags)],
       ['First failing commit', detail.first_failing ? sinceText(detail.first_failing) : ''],
@@ -533,4 +537,40 @@ export const testForAI = (t: E2ETest, detail: TestEvidence = {}): string => {
   ]
     .filter(Boolean)
     .join('\n\n')
+}
+
+const CAUSES = 20
+
+const causeForAI = (c: Cause, name: string): string => {
+  const left = c.tests.length - ITEMS
+  return [
+    `## ${name}, ${plural(c.tests.length, 'test')}`,
+    c.message ? fencedForAI(c.message) : 'The report has no error text for these tests.',
+    [
+      ...c.tests
+        .slice(0, ITEMS)
+        .map(
+          (t) =>
+            `- ${titleForAI(t)} (${[placeForAI(t), t.project].filter(Boolean).map(oneLine).join(', ')}): ${resultText(t)}`,
+        ),
+      ...(left > 0 ? [`- ${plural(left, 'more test')} with this error`] : []),
+    ].join('\n'),
+  ].join('\n\n')
+}
+
+/** The causes of a run as one prompt for an AI agent: the task and the run, then each error once with the tests it broke; past 20 causes it says how many it left out. */
+export const causesForAI = (
+  causes: readonly Cause[],
+  report: Pick<E2ERun, 'framework' | 'version'>,
+  run: RunForAI,
+  page: string,
+): string => {
+  const left = causes.length - CAUSES
+  return [
+    headForAI(new Set(causes.flatMap((c) => c.tests.map((t) => t.id))).size, report, run, page),
+    ...causes
+      .slice(0, CAUSES)
+      .map((c, i) => causeForAI(c, causes.length > 1 ? `Cause ${i + 1} of ${causes.length}` : 'Cause')),
+    ...(left > 0 ? [`${plural(left, 'more cause')} left out.`] : []),
+  ].join('\n\n---\n\n')
 }

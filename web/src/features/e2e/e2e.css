@@ -23,6 +23,18 @@
   .e2e-filters .search-field {
     max-inline-size: none;
   }
+  .e2e-copy {
+    margin-inline-start: auto;
+  }
+}
+@container page (max-width: 34rem) {
+  .e2e-copy {
+    inline-size: var(--control-height);
+    padding: 0;
+  }
+  .e2e-copy .btn-label {
+    display: none;
+  }
 }
 #e2e-view > .cell-body > *,
 .e2e-attempt {
