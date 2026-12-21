@@ -58,3 +58,27 @@ func TestEraseRemovesTestResults(t *testing.T) {
 	}
 	t.Run("postgres", func(t *testing.T) { testErasesResults(t, openAppRoleStore(t)) })
 }
+
+func TestEraseRemovesTheCachedReadingOfArtifacts(t *testing.T) {
+	st, ctx := openAppRoleStore(t), context.Background()
+	tenant := freshOwner()
+	key := func(repo string) string { return "https://api.github.com/" + tenant + "/" + repo + "#9" }
+	for _, repo := range []string{"a", "b"} {
+		must(t, st.PutCache(ctx, "artifact-tests-4", key(repo), model.CacheEntry{Immutable: true, Body: []byte("private")}))
+	}
+	has := func(repo string) bool {
+		_, ok, err := st.GetCache(ctx, "artifact-tests-4", key(repo))
+		must(t, err)
+		return ok
+	}
+	_, err := st.EraseRepo(ctx, tenant+"/a", false)
+	must(t, err)
+	if has("a") || !has("b") {
+		t.Errorf("after erasing one repository: a %v, b %v", has("a"), has("b"))
+	}
+	_, err = st.EraseTenant(ctx, tenant, false)
+	must(t, err)
+	if has("b") {
+		t.Error("erasing a tenant leaves the cached reading of its artifacts")
+	}
+}

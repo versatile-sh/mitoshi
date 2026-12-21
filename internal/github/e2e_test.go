@@ -174,3 +174,11 @@ func TestOpenArtifactRefusesUnsafeStorage(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+func TestCachedArtifactKeysCanBeErasedByRepository(t *testing.T) {
+	t.Parallel()
+	d := NewDiagSource(NewSource(NewClient("t", "")), NewClient("t", ""), nil)
+	if got := d.testsKey("Acme/web", 9); got != "https://api.github.com/Acme/web#9" {
+		t.Errorf("key = %q; erasure finds a repository by /owner/name", got)
+	}
+}

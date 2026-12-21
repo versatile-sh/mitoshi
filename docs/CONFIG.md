@@ -177,11 +177,16 @@ exports:
 
 ## tests
 
-`tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON; the format is told from the content) for the per-test ranking on Insights. The default is `["*junit*", "*test-results*"]`. Only artifacts that match, are not expired and are at most 20 MiB are downloaded, and only for runs inside the window the page asks for.
+`tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON, Playwright blob and JSON reports, the [Cypress result files](guide/27-end-to-end-tests.md#cypress); the format is told from the content). The default is `["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]`. Only artifacts that match and are not expired are read. Artifacts over 20 MiB are read over byte ranges, so only the reports inside them are transferred; one that was not read before is left out of the per-test ranking over 128 MiB and of the end-to-end pages over 1 GiB, and the coverage of the page says so.
+
+Each completed run costs one GitHub request for its artifact list, plus one per matching artifact, to store its end-to-end results in the background; on the pages of one run the stored results are used.
+
+`tests.media` is `on_demand` (default) or `off`. On demand, a screenshot, video or trace of an end-to-end test is fetched from its artifact when a person who has the `export` permission opens it, and kept in a private directory of at most 256 MiB (in the state directory of `mitoshi serve`, else in the temporary directory). `off` serves none.
 
 ```yaml
 tests:
-  artifact_globs: ["*junit*", "*test-results*"]
+  artifact_globs: ["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]
+  media: on_demand
 ```
 
 ## github actions
