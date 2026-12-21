@@ -13,7 +13,7 @@ import {
   share,
 } from '../features/e2e/derive'
 import '../features/e2e/e2e.css'
-import { OutcomeIcon, outcomeIcon, TermText, TestMarks } from '../features/e2e/parts'
+import { OutcomeIcon, outcomeIcon, TermText, TestMarks, Took } from '../features/e2e/parts'
 import { readPast, readRunRow, readTestRow } from '../features/e2e/read'
 import { RunRows } from '../features/e2e/StatRows'
 import { PastResults, PastStrip } from '../features/e2e/TestHistory'
@@ -213,7 +213,9 @@ export const E2EHistoryView = ({ data }: { data: E2EHistoryResult }) => {
               <tr key={p.id}>
                 <td className="genui-cell-name">{p.project || 'No project name'}</td>
                 <td className="col-num mono">{failedOf(p)}</td>
-                <td className="col-num mono">{ms(p.p50_ms)}</td>
+                <td className="col-num mono">
+                  <Took value={p.p50_ms} />
+                </td>
               </tr>
             ))}
           </tbody>

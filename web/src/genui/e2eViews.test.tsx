@@ -141,6 +141,19 @@ describe('the browser test tools', () => {
       expect(resolveResult(kind, normalizeResult(kind, data)).status, kind).toBe('ok')
   })
 
+  it('take a test that has no time, as a spec file that never ran', () => {
+    const untimed = { ...testRow, duration_ms: null }
+    const never = { ...stat, p50_ms: null, p95_ms: null }
+    const results = [{ ...past, duration_ms: null }]
+    const bare = {
+      e2e_run: { ...run, runs: [{ ...run.runs[0], tests: [untimed] }] },
+      e2e_test: { ...test, test: untimed },
+      e2e_history: { ...history, test: never, results, first_failing: results[0], projects: [never] },
+    }
+    for (const [kind, data] of Object.entries(bare))
+      expect(resolveResult(kind, normalizeResult(kind, data)).status, kind).toBe('ok')
+  })
+
   it('fall back on a payload of the wrong shape instead of drawing half of it', () => {
     expect(isE2ERunsResult({ ...runs, runs: [{ repo: 'o/r' }] })).toBe(false)
     expect(isE2ERunResult({ ...run, runs: [{ ...run.runs[0], totals: {} }] })).toBe(false)
@@ -209,5 +222,21 @@ describe('E2EHistoryView', () => {
 
   it('says that a retry count no report could tell is not available', () => {
     expect(out).toContain('not available')
+  })
+
+  it('draws no height and no median for results nothing timed', () => {
+    const untimed = { ...past, duration_ms: null }
+    const none = normalizeResult('e2e_history', {
+      ...history,
+      test: { ...stat, p50_ms: null },
+      results: [untimed],
+      first_failing: untimed,
+    })
+    const strip = isE2EHistoryResult(none) ? html(<E2EHistoryView data={none} />) : ''
+    expect(strip).toContain('None has a duration.')
+    expect(strip).not.toContain('Highest')
+    expect(strip).not.toContain('--median')
+    expect(out).toContain('Highest 7.4s')
+    expect(out).toContain('--median')
   })
 })

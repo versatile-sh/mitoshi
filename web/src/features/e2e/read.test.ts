@@ -11,6 +11,7 @@ import timeline from '../../../public/demo/run/e2e/timeline.json'
 import {
   readFleet,
   readHistory,
+  readPast,
   readReport,
   readSpecs,
   readTestDetail,
@@ -126,6 +127,14 @@ describe('the lists over time', () => {
     expect(readTests(flakyTests).tests).toHaveLength(flakyTests.tests.length)
     expect(readFleet({ next: 'abc' }).next).toBe('abc')
     expect(readFleet({}).next).toBe('')
+  })
+
+  it('keep a time nothing measured unknown', () => {
+    expect(readTestRow({ duration_ms: null }).duration_ms).toBeNull()
+    expect(readPast({ duration_ms: null }).duration_ms).toBeNull()
+    const untimed = { p50_ms: null, p95_ms: null }
+    expect(readTests({ tests: [untimed] }).tests[0]).toMatchObject(untimed)
+    expect(readSpecs({ specs: [untimed] }).specs[0]).toMatchObject(untimed)
   })
 
   it('keep a rate no run could tell unknown', () => {

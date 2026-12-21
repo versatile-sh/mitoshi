@@ -254,7 +254,11 @@ export const isPrChecksResult = (v: unknown): v is PrChecksResult =>
   v['checks'].every(isPrCheck)
 
 type E2ENamed = { id: string; spec: string; project: string; title: string }
-export type E2ETestLine = E2ENamed & { outcome: Outcome; duration_ms: number; retries: number | null }
+export type E2ETestLine = E2ENamed & {
+  outcome: Outcome
+  duration_ms: number | null
+  retries: number | null
+}
 export type E2ERunLine = {
   repo: string
   run_id: number
@@ -291,14 +295,19 @@ export type E2EAttemptLine = {
   steps?: string
 }
 export type E2ETestResult = { test: E2ETestLine; attempts: E2EAttemptLine[]; attempts_total: number }
-export type E2EStatLine = E2ENamed & { runs: number; failed: number; flaky: number | null; p50_ms: number }
+export type E2EStatLine = E2ENamed & {
+  runs: number
+  failed: number
+  flaky: number | null
+  p50_ms: number | null
+}
 export type E2EPastLine = {
   run_id: number
   run_attempt: number
   sha: string
   at: string
   outcome: Outcome
-  duration_ms: number
+  duration_ms: number | null
   retries: number | null
 }
 export type E2EHistoryResult = {
@@ -336,7 +345,7 @@ const isE2ETestLine = (v: unknown): v is E2ETestLine =>
   isRecord(v) &&
   isE2ENamed(v) &&
   isOutcome(v['outcome']) &&
-  isNumber(v['duration_ms']) &&
+  isNullableNumber(v['duration_ms']) &&
   isNullableNumber(v['retries'])
 
 const isE2ERunLine = (v: unknown): v is E2ERunLine =>
@@ -391,13 +400,18 @@ export const isE2ETestResult = (v: unknown): v is E2ETestResult =>
   isNumber(v['attempts_total'])
 
 const isE2EStatLine = (v: unknown): v is E2EStatLine =>
-  isRecord(v) && isE2ENamed(v) && allNumbers(v, ['runs', 'failed', 'p50_ms']) && isNullableNumber(v['flaky'])
+  isRecord(v) &&
+  isE2ENamed(v) &&
+  allNumbers(v, ['runs', 'failed']) &&
+  isNullableNumber(v['flaky']) &&
+  isNullableNumber(v['p50_ms'])
 
 const isE2EPastLine = (v: unknown): v is E2EPastLine =>
   isRecord(v) &&
-  allNumbers(v, ['run_id', 'run_attempt', 'duration_ms']) &&
+  allNumbers(v, ['run_id', 'run_attempt']) &&
   allTexts(v, ['sha', 'at']) &&
   isOutcome(v['outcome']) &&
+  isNullableNumber(v['duration_ms']) &&
   isNullableNumber(v['retries'])
 
 export const isE2EHistoryResult = (v: unknown): v is E2EHistoryResult =>

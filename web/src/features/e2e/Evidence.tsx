@@ -124,7 +124,7 @@ const factsOf = (t: E2ETest, a: E2EAttempt, all: readonly E2EAttempt[]): KeyValu
       a.started_at ? dateTime(Date.parse(a.started_at)) : null,
       all.some((x) => x.started_at !== null),
     ),
-    ...(timed || t.duration_ms === 0
+    ...(timed || t.duration_ms === null
       ? known('Time', a.duration_ms === null ? null : ms(a.duration_ms), timed)
       : [{ key: machine ? 'Time, slowest machine' : 'Time, all attempts', value: ms(t.duration_ms) }]),
     ...known(

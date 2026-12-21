@@ -10,6 +10,7 @@ import {
   RowName,
   TestMarks,
   TestName,
+  Took,
   fullReportFor,
   marksOf,
   usePaged,
@@ -53,7 +54,7 @@ const TestRow = ({ test: t, cause, to, run }: RowProps) => {
         </Td>
       )}
       <Td label="Duration" className="col-num mono">
-        {ran(t) ? ms(t.duration_ms) : '–'}
+        {ran(t) ? <Took value={t.duration_ms} /> : '–'}
       </Td>
     </tr>
   )

@@ -78,7 +78,7 @@ export const readTestRow = (o: Json): E2ETest => ({
   tags: texts(o['tags']),
   outcome: known(outcomes, o['outcome']) ?? 'not_run',
   expected: str(o['expected']),
-  duration_ms: num(o['duration_ms']),
+  duration_ms: numOrNull(o['duration_ms']),
   retries: numOrNull(o['retries']),
   shards: nums(o['shards']),
   media_count: num(o['media_count']),
@@ -284,8 +284,8 @@ const stat = (o: Json) => ({
   flaky: numOrNull(o['flaky']),
   failure_rate: num(o['failure_rate']),
   flaky_rate: numOrNull(o['flaky_rate']),
-  p50_ms: num(o['p50_ms']),
-  p95_ms: num(o['p95_ms']),
+  p50_ms: numOrNull(o['p50_ms']),
+  p95_ms: numOrNull(o['p95_ms']),
   last_outcome: known(outcomes, o['last_outcome']) ?? ('not_run' as const),
   last_at: str(o['last_at']),
 })
@@ -341,7 +341,7 @@ export const readPast = (o: Json): PastResult => ({
   sha: str(o['sha']),
   at: str(o['at']),
   outcome: known(outcomes, o['outcome']) ?? 'not_run',
-  duration_ms: num(o['duration_ms']),
+  duration_ms: numOrNull(o['duration_ms']),
   retries: numOrNull(o['retries']),
 })
 

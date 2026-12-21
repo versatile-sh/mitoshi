@@ -5,7 +5,7 @@ import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { ClipLink, RepoName, RelativeTime, ShareBar, Table, Td, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { count, frameworkLabel, missingText, ms, notableText, share, verdict } from './derive'
-import { fullReport, Missing, OutcomeIcon, ResultBar, RowFlag, RowName, TestName } from './parts'
+import { fullReport, Missing, OutcomeIcon, ResultBar, RowFlag, RowName, TestName, Took } from './parts'
 import type { Framework, RunRow, SpecStat, TestStat } from './types'
 
 const When = ({ at, now }: { at: string; now: number }) => (at ? <RelativeTime at={at} now={now} /> : <>–</>)
@@ -157,10 +157,10 @@ export const SpecStatRows = ({ specs, fleet }: { specs: readonly SpecStat[]; fle
           </Td>
           {fleet ? <RepoCell repo={s.repo} /> : null}
           <Td label="Median" className="col-num mono">
-            {ms(s.p50_ms)}
+            <Took value={s.p50_ms} />
           </Td>
           <Td label="p95" className="col-num mono e2e-opt-attempts">
-            {ms(s.p95_ms)}
+            <Took value={s.p95_ms} />
           </Td>
           <Td label="Failed" className="col-num mono e2e-opt-attempts">
             {share(s.failure_rate)}
@@ -179,13 +179,13 @@ type Column = { head: string; tip: string; opt?: string; size?: string; cell: (t
 const median: Column = {
   head: 'Median',
   tip: 'The middle time of the test over its runs.',
-  cell: (t) => ms(t.p50_ms),
+  cell: (t) => <Took value={t.p50_ms} />,
 }
 const p95: Column = {
   head: 'p95',
   tip: 'Nineteen of twenty runs were faster.',
   opt: 'e2e-opt-attempts',
-  cell: (t) => ms(t.p95_ms),
+  cell: (t) => <Took value={t.p95_ms} />,
 }
 const failure: Column = {
   head: 'Failed',
