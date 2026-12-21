@@ -2,22 +2,15 @@ package e2ereport
 
 import (
 	"io"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
 // CypressSchema names the per-spec file the documented after:spec snippet writes.
 const CypressSchema = "mitoshi.cypress/1"
-
-type shotKey struct {
-	stem    digest
-	attempt int
-}
 
 type cypressSpec struct {
 	path, video, fault string
@@ -267,57 +260,6 @@ func (d *cypressDecoder) add(first int, s cypressSpec) {
 	}
 	d.share(tests, stems, s.shots, &ran)
 	d.specs = append(d.specs, ran)
-}
-
-func (d *cypressDecoder) share(tests []model.E2ETestRecord, stems []digest, shots []string, spec *ranSpec) {
-	if len(shots) == 0 {
-		return
-	}
-	owner := map[shotKey]*model.E2EAttempt{}
-	for i := range tests {
-		for j := range tests[i].Attempts {
-			if key := (shotKey{stems[i], j + 1}); stems[i] != (digest{}) && owner[key] == nil {
-				owner[key] = &tests[i].Attempts[j]
-			}
-		}
-	}
-	for _, p := range shots {
-		base := p[strings.LastIndexByte(p, '/')+1:]
-		list, name := &spec.media, ""
-		if a := owner[keyOf(base)]; a != nil {
-			list, name = &a.Media, base
-		}
-		if len(*list) >= maxMedia || !d.room.take(sizeMedia+textSize(name, p), forErrors) {
-			d.out.note(model.SkipTruncated, 1)
-			continue
-		}
-		*list = append(*list, newMedia(name, "", p, false))
-	}
-}
-
-var attemptSuffix = regexp.MustCompile(` \(attempt (\d{1,3})\)$`)
-
-func lettersOnly(r rune) rune {
-	if unicode.IsLetter(r) || unicode.IsNumber(r) {
-		return r
-	}
-	return -1
-}
-
-func stemOf(s string) digest {
-	if s = strings.Map(lettersOnly, s); s == "" {
-		return digest{}
-	}
-	return digestOf(s)
-}
-
-func keyOf(base string) shotKey {
-	name, n := strings.TrimSuffix(base, ".png"), 1
-	if m := attemptSuffix.FindStringSubmatch(name); m != nil {
-		n, _ = strconv.Atoi(m[1])
-		name = strings.TrimSuffix(name, m[0])
-	}
-	return shotKey{stemOf(strings.TrimSuffix(name, " (failed)")), n}
 }
 
 func (d *cypressDecoder) finish() {
