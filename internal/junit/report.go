@@ -7,6 +7,7 @@ import (
 	"io"
 	"math"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -162,18 +163,26 @@ func (c *collector) results() []Result {
 
 func outputLines(last bool, texts ...string) []string {
 	var lines []string
+	n := 0
 	for _, t := range texts {
-		for _, l := range strings.Split(ansiCodes.ReplaceAllString(t, ""), "\n") {
-			if l = strings.TrimRight(l, " \t\r"); l != "" {
-				lines = append(lines, clipLine(l))
+		for l := range strings.SplitSeq(ansiCodes.ReplaceAllString(t, ""), "\n") {
+			if l = strings.TrimRight(l, " \t\r"); l == "" {
+				continue
 			}
+			switch {
+			case n < model.MaxResultOutput:
+				lines = append(lines, clipLine(l))
+			case last:
+				lines[n%model.MaxResultOutput] = clipLine(l)
+			default:
+				return lines
+			}
+			n++
 		}
 	}
-	if len(lines) > model.MaxResultOutput {
-		if last {
-			return lines[len(lines)-model.MaxResultOutput:]
-		}
-		return lines[:model.MaxResultOutput]
+	if n > model.MaxResultOutput {
+		at := n % model.MaxResultOutput
+		return slices.Concat(lines[at:], lines[:at])
 	}
 	return lines
 }
@@ -182,7 +191,7 @@ func clipLine(s string) string {
 	if len(s) > model.MaxOutputLine {
 		s = strings.ToValidUTF8(s[:model.MaxOutputLine], "")
 	}
-	return s
+	return strings.Clone(s)
 }
 
 func nonNegative(f float64) float64 {

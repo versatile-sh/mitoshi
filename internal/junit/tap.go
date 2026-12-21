@@ -117,20 +117,26 @@ func (t *tap) point(indent int, ok bool, number, desc string) {
 	if desc == "" {
 		desc = "test " + number
 	}
-	var names []string
+	suite := ""
 	parent, hasParent := 0, false
 	for _, s := range t.scope {
-		if s.indent < indent {
-			names = append(names, s.name)
-			parent, hasParent = s.indent, true
+		if s.indent >= indent {
+			continue
 		}
+		if hasParent && len(suite) <= maxText {
+			suite += "/"
+		}
+		if len(suite) <= maxText {
+			suite += s.name
+		}
+		parent, hasParent = s.indent, true
 	}
-	p := &tapPending{top: len(names) == 0, parent: parent, hasParent: hasParent}
+	p := &tapPending{top: !hasParent, parent: parent, hasParent: hasParent}
 	if k := t.kids[indent]; k != nil {
 		p.kids = *k
 		delete(t.kids, indent)
 	}
-	p.res.Case = model.TestCase{Suite: clip(strings.Join(names, "/")), Name: clip(desc), Status: status}
+	p.res.Case = model.TestCase{Suite: clip(suite), Name: clip(desc), Status: status}
 	t.closeScope(indent)
 	t.pending = p
 }
