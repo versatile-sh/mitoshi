@@ -82,7 +82,9 @@
    "errors": [
     {
      "message": "AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'",
-     "stack": "    at Context.eval (cypress/e2e/profile.cy.ts:31:22)"
+     "stack": "    at Context.eval (cypress/e2e/profile.cy.ts:31:22)",
+     "file": "cypress/e2e/profile.cy.ts",
+     "line": 31
     }
    ],
    "steps": [],
