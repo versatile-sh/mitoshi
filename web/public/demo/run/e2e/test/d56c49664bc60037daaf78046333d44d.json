@@ -1,0 +1,67 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "d56c49664bc60037daaf78046333d44d",
+  "spec": "tests/cart.spec.ts",
+  "project": "firefox",
+  "title_path": [
+   "Cart",
+   "keeps the items after sign in"
+  ],
+  "line": 52,
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 3681,
+  "retries": 0,
+  "shards": [
+   1
+  ],
+  "media_count": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": "2026-12-18T15:08:14.359Z",
+   "duration_ms": 3681,
+   "worker": 0,
+   "parallel": 0,
+   "shard": 1,
+   "errors": [],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 1104
+    },
+    {
+     "title": "Do the action",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 1169,
+     "duration_ms": 1840
+    },
+    {
+     "title": "Check the result",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 3014,
+     "duration_ms": 552
+    }
+   ],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

@@ -1,0 +1,70 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "89404d79672818c1b97354cec667ebb9",
+  "spec": "tests/sign-in.spec.ts",
+  "project": "firefox",
+  "title_path": [
+   "Sign in",
+   "accepts a valid account"
+  ],
+  "line": 12,
+  "tags": [
+   "smoke"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 2171,
+  "retries": 0,
+  "shards": [
+   1
+  ],
+  "media_count": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": "2026-12-18T15:08:06.520Z",
+   "duration_ms": 2171,
+   "worker": 0,
+   "parallel": 0,
+   "shard": 1,
+   "errors": [],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 651
+    },
+    {
+     "title": "Do the action",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 716,
+     "duration_ms": 1085
+    },
+    {
+     "title": "Check the result",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 1806,
+     "duration_ms": 325
+    }
+   ],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

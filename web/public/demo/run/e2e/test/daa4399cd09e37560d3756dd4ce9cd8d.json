@@ -1,0 +1,25 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "daa4399cd09e37560d3756dd4ce9cd8d",
+  "spec": "tests/orders.spec.ts",
+  "project": "firefox",
+  "title_path": [
+   "Orders",
+   "cancels an order"
+  ],
+  "line": 44,
+  "outcome": "not_run",
+  "expected": "passed",
+  "duration_ms": 0,
+  "retries": 0,
+  "shards": [
+   2
+  ],
+  "media_count": 0
+ },
+ "attempts": [],
+ "spec_media": []
+}

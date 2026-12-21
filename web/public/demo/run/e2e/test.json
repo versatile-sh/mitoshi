@@ -1,0 +1,323 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "ea9c3f6d3e0c34f917334f1b7ab7a895",
+  "spec": "tests/checkout.spec.ts",
+  "project": "chromium",
+  "title_path": [
+   "Checkout",
+   "pays with a saved card"
+  ],
+  "line": 14,
+  "tags": [
+   "smoke",
+   "payments"
+  ],
+  "outcome": "failed",
+  "expected": "passed",
+  "duration_ms": 22350,
+  "retries": 2,
+  "shards": [
+   2
+  ],
+  "media_count": 9,
+  "failure": "known",
+  "broken": true
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": "2026-12-18T15:08:00.400Z",
+   "duration_ms": 7360,
+   "worker": 0,
+   "parallel": 0,
+   "shard": 2,
+   "errors": [
+    {
+     "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
+     "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:42",
+     "snippet": "  25 |   await page.getByRole('button', { name: 'Pay' }).click()\n  26 |   const status = page.getByRole('status')\n> 27 |   await expect(status).toHaveText('Payment accepted')\n     |                        ^\n  28 | })",
+     "file": "tests/checkout.spec.ts",
+     "line": 27
+    }
+   ],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the cart",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 820
+    },
+    {
+     "title": "Fill the payment form",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 885,
+     "duration_ms": 1460
+    },
+    {
+     "title": "Choose the saved card",
+     "category": "test.step",
+     "depth": 1,
+     "offset_ms": 1739,
+     "duration_ms": 610
+    },
+    {
+     "title": "Confirm the address",
+     "category": "test.step",
+     "depth": 1,
+     "offset_ms": 1809,
+     "duration_ms": 540
+    },
+    {
+     "title": "Check the payment status",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 2350,
+     "duration_ms": 5004,
+     "failed": true,
+     "error": "expect(locator).toHaveText(expected) failed"
+    }
+   ],
+   "media": [
+    {
+     "id": "6c8adeef4df32e95d8e1a00d0f14ae20",
+     "kind": "image",
+     "name": "test-failed-1.png",
+     "content_type": "image/png",
+     "size_bytes": 48211,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "67cff4cd54dd1ed66b5400932a650062",
+     "kind": "video",
+     "name": "video.webm",
+     "content_type": "video/webm",
+     "size_bytes": 412880,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "0ef939e04599f4ddb32434e9b72bf79e",
+     "kind": "trace",
+     "name": "trace.zip",
+     "content_type": "application/zip",
+     "size_bytes": 1834022,
+     "inline": false,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "f2208db89b375681"
+  },
+  {
+   "retry": 1,
+   "status": "failed",
+   "started_at": "2026-12-18T15:08:00.400Z",
+   "duration_ms": 7450,
+   "worker": 1,
+   "parallel": 1,
+   "shard": 2,
+   "errors": [
+    {
+     "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
+     "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:42",
+     "snippet": "  25 |   await page.getByRole('button', { name: 'Pay' }).click()\n  26 |   const status = page.getByRole('status')\n> 27 |   await expect(status).toHaveText('Payment accepted')\n     |                        ^\n  28 | })",
+     "file": "tests/checkout.spec.ts",
+     "line": 27
+    }
+   ],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the cart",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 820
+    },
+    {
+     "title": "Fill the payment form",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 885,
+     "duration_ms": 1460
+    },
+    {
+     "title": "Choose the saved card",
+     "category": "test.step",
+     "depth": 1,
+     "offset_ms": 1739,
+     "duration_ms": 610
+    },
+    {
+     "title": "Confirm the address",
+     "category": "test.step",
+     "depth": 1,
+     "offset_ms": 1809,
+     "duration_ms": 540
+    },
+    {
+     "title": "Check the payment status",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 2350,
+     "duration_ms": 5004,
+     "failed": true,
+     "error": "expect(locator).toHaveText(expected) failed"
+    }
+   ],
+   "media": [
+    {
+     "id": "4ac1ab02d216e55326d645e36ddbce24",
+     "kind": "image",
+     "name": "test-failed-1.png",
+     "content_type": "image/png",
+     "size_bytes": 48211,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "e3c2ef201943d8849cd24b60fc84eb00",
+     "kind": "video",
+     "name": "video.webm",
+     "content_type": "video/webm",
+     "size_bytes": 412880,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "a8128d6fd686637c8f714456efe6f66b",
+     "kind": "trace",
+     "name": "trace.zip",
+     "content_type": "application/zip",
+     "size_bytes": 1834022,
+     "inline": false,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "f2208db89b375681"
+  },
+  {
+   "retry": 2,
+   "status": "failed",
+   "started_at": "2026-12-18T15:08:07.905Z",
+   "duration_ms": 7540,
+   "worker": 2,
+   "parallel": 0,
+   "shard": 2,
+   "errors": [
+    {
+     "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
+     "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:42",
+     "snippet": "  25 |   await page.getByRole('button', { name: 'Pay' }).click()\n  26 |   const status = page.getByRole('status')\n> 27 |   await expect(status).toHaveText('Payment accepted')\n     |                        ^\n  28 | })",
+     "file": "tests/checkout.spec.ts",
+     "line": 27
+    }
+   ],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the cart",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 820
+    },
+    {
+     "title": "Fill the payment form",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 885,
+     "duration_ms": 1460
+    },
+    {
+     "title": "Choose the saved card",
+     "category": "test.step",
+     "depth": 1,
+     "offset_ms": 1739,
+     "duration_ms": 610
+    },
+    {
+     "title": "Confirm the address",
+     "category": "test.step",
+     "depth": 1,
+     "offset_ms": 1809,
+     "duration_ms": 540
+    },
+    {
+     "title": "Check the payment status",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 2350,
+     "duration_ms": 5004,
+     "failed": true,
+     "error": "expect(locator).toHaveText(expected) failed"
+    }
+   ],
+   "media": [
+    {
+     "id": "0f8331505550c813c9423835eac6de97",
+     "kind": "image",
+     "name": "test-failed-1.png",
+     "content_type": "image/png",
+     "size_bytes": 48211,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "f2970fea5cbc64ed5b4cd071ef69bcfd",
+     "kind": "video",
+     "name": "video.webm",
+     "content_type": "video/webm",
+     "size_bytes": 412880,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    },
+    {
+     "id": "44db60526874461f2d9192e519062157",
+     "kind": "trace",
+     "name": "trace.zip",
+     "content_type": "application/zip",
+     "size_bytes": 1834022,
+     "inline": false,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "f2208db89b375681"
+  }
+ ],
+ "spec_media": []
+}

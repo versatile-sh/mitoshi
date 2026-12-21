@@ -1,0 +1,341 @@
+{
+ "started_at": "2026-12-18T15:08:00.000Z",
+ "duration_ms": 33250,
+ "unit": "test",
+ "unavailable": false,
+ "lanes": [
+  {
+   "id": "playwright-1-0",
+   "framework": "playwright",
+   "label": "Shard 1, worker slot 0",
+   "shard": 1,
+   "parallel": 0,
+   "busy_ms": 17137,
+   "spans": [
+    {
+     "test": "46b7810b886b3ddf1ef75d46194f9894",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title": "Sign in › accepts a valid account",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 400,
+     "duration_ms": 1840
+    },
+    {
+     "test": "549b81da1be92e4b9e627e9313e46970",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title": "Cart › adds a product",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 2321,
+     "duration_ms": 1650
+    },
+    {
+     "test": "b0e0e015639b9209a06e57e807589c76",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title": "Cart › applies a discount code",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 4094,
+     "duration_ms": 2380
+    },
+    {
+     "test": "89404d79672818c1b97354cec667ebb9",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "firefox",
+     "title": "Sign in › accepts a valid account",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 6520,
+     "duration_ms": 2171
+    },
+    {
+     "test": "8028ff9be05fbbdd7676c82cde7e0a0d",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "firefox",
+     "title": "Sign in › keeps the session after a reload",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 8786,
+     "duration_ms": 2607
+    },
+    {
+     "test": "9dfa2ec86c9f9c35a6307b106fa2df0d",
+     "spec": "tests/cart.spec.ts",
+     "project": "firefox",
+     "title": "Cart › applies a discount code",
+     "retry": 1,
+     "status": "passed",
+     "offset_ms": 11441,
+     "duration_ms": 2808
+    },
+    {
+     "test": "d56c49664bc60037daaf78046333d44d",
+     "spec": "tests/cart.spec.ts",
+     "project": "firefox",
+     "title": "Cart › keeps the items after sign in",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 14359,
+     "duration_ms": 3681
+    }
+   ]
+  },
+  {
+   "id": "playwright-1-1",
+   "framework": "playwright",
+   "label": "Shard 1, worker slot 1",
+   "shard": 1,
+   "parallel": 1,
+   "busy_ms": 16002,
+   "spans": [
+    {
+     "test": "8b1fd3428a68704bc8f87b8fc4e5f682",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title": "Sign in › rejects a wrong password",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 400,
+     "duration_ms": 1420
+    },
+    {
+     "test": "03c9f2358c7d915b1c5d5a2d7a96eb50",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title": "Sign in › keeps the session after a reload",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 1879,
+     "duration_ms": 2210
+    },
+    {
+     "test": "aaa1924d6627fa866625c774842c18fa",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title": "Cart › keeps the items after sign in",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 4179,
+     "duration_ms": 3120
+    },
+    {
+     "test": "dd5d4830f4968c945d86e544f43c2846",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "firefox",
+     "title": "Sign in › rejects a wrong password",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 7348,
+     "duration_ms": 1675
+    },
+    {
+     "test": "b0137c3a8c4627fd1d7f952432270555",
+     "spec": "tests/cart.spec.ts",
+     "project": "firefox",
+     "title": "Cart › adds a product",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 9116,
+     "duration_ms": 1947
+    },
+    {
+     "test": "9dfa2ec86c9f9c35a6307b106fa2df0d",
+     "spec": "tests/cart.spec.ts",
+     "project": "firefox",
+     "title": "Cart › applies a discount code",
+     "retry": 0,
+     "status": "timed_out",
+     "offset_ms": 11133,
+     "duration_ms": 5630
+    }
+   ]
+  },
+  {
+   "id": "playwright-2-0",
+   "framework": "playwright",
+   "label": "Shard 2, worker slot 0",
+   "shard": 2,
+   "parallel": 0,
+   "busy_ms": 32411,
+   "spans": [
+    {
+     "test": "ea9c3f6d3e0c34f917334f1b7ab7a895",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › pays with a saved card",
+     "retry": 0,
+     "status": "failed",
+     "offset_ms": 400,
+     "duration_ms": 7360
+    },
+    {
+     "test": "ea9c3f6d3e0c34f917334f1b7ab7a895",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › pays with a saved card",
+     "retry": 2,
+     "status": "failed",
+     "offset_ms": 7905,
+     "duration_ms": 7540
+    },
+    {
+     "test": "bd72db8b21e8680f5b11d4b7d41d5fb7",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › lists the newest order first",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 15497,
+     "duration_ms": 1980
+    },
+    {
+     "test": "1eb3d73c46c5b1f576e64cb86920c25e",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › cancels an order",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 17524,
+     "duration_ms": 2100
+    },
+    {
+     "test": "3894cdafc802da9e7090e580471f10a5",
+     "spec": "tests/home.visual.spec.ts",
+     "project": "chromium",
+     "title": "Home page › matches the reference image",
+     "retry": 1,
+     "status": "failed",
+     "offset_ms": 19728,
+     "duration_ms": 2340
+    },
+    {
+     "test": "73e01f0ecd3a682530c511500987d346",
+     "spec": "tests/checkout.spec.ts",
+     "project": "firefox",
+     "title": "Checkout › pays with a saved card",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 22112,
+     "duration_ms": 5026
+    },
+    {
+     "test": "2d543a551e691b0f9c10bf9ad89cd84d",
+     "spec": "tests/checkout.spec.ts",
+     "project": "firefox",
+     "title": "Checkout › guest › creates an account at the end",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 27185,
+     "duration_ms": 6065
+    }
+   ]
+  },
+  {
+   "id": "playwright-2-1",
+   "framework": "playwright",
+   "label": "Shard 2, worker slot 1",
+   "shard": 2,
+   "parallel": 1,
+   "busy_ms": 31326,
+   "spans": [
+    {
+     "test": "ea9c3f6d3e0c34f917334f1b7ab7a895",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › pays with a saved card",
+     "retry": 1,
+     "status": "failed",
+     "offset_ms": 400,
+     "duration_ms": 7450
+    },
+    {
+     "test": "a06231e0d8a356e5c9caa66dbc5ed1b1",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › shows an error when the card is declined",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 7958,
+     "duration_ms": 3010
+    },
+    {
+     "test": "382323040d8f82d6444175a24c0fe431",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › guest › creates an account at the end",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 11054,
+     "duration_ms": 5140
+    },
+    {
+     "test": "fc5c9bdaefde11513a43ef97fad19616",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › downloads the invoice",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 16308,
+     "duration_ms": 2740
+    },
+    {
+     "test": "3894cdafc802da9e7090e580471f10a5",
+     "spec": "tests/home.visual.spec.ts",
+     "project": "chromium",
+     "title": "Home page › matches the reference image",
+     "retry": 0,
+     "status": "failed",
+     "offset_ms": 19204,
+     "duration_ms": 2300
+    },
+    {
+     "test": "3894cdafc802da9e7090e580471f10a5",
+     "spec": "tests/home.visual.spec.ts",
+     "project": "chromium",
+     "title": "Home page › matches the reference image",
+     "retry": 2,
+     "status": "failed",
+     "offset_ms": 21571,
+     "duration_ms": 2380
+    },
+    {
+     "test": "b8495d9dc388f97f613fbe533cefc4f1",
+     "spec": "tests/checkout.spec.ts",
+     "project": "firefox",
+     "title": "Checkout › shows an error when the card is declined",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 24002,
+     "duration_ms": 3551
+    },
+    {
+     "test": "505be73085663a8464b7070fda7d1686",
+     "spec": "tests/orders.spec.ts",
+     "project": "firefox",
+     "title": "Orders › lists the newest order first",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 27698,
+     "duration_ms": 2336
+    },
+    {
+     "test": "9af62171011002e372658e276785e2c5",
+     "spec": "tests/home.visual.spec.ts",
+     "project": "firefox",
+     "title": "Home page › matches the reference image",
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 30089,
+     "duration_ms": 2419
+    }
+   ]
+  }
+ ],
+ "missing_shards": [
+  3
+ ]
+}

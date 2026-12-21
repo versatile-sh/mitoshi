@@ -1,0 +1,70 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "9af62171011002e372658e276785e2c5",
+  "spec": "tests/home.visual.spec.ts",
+  "project": "firefox",
+  "title_path": [
+   "Home page",
+   "matches the reference image"
+  ],
+  "line": 8,
+  "tags": [
+   "visual"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 2419,
+  "retries": 0,
+  "shards": [
+   2
+  ],
+  "media_count": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": "2026-12-18T15:08:30.089Z",
+   "duration_ms": 2419,
+   "worker": 7,
+   "parallel": 1,
+   "shard": 2,
+   "errors": [],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 725
+    },
+    {
+     "title": "Do the action",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 790,
+     "duration_ms": 1209
+    },
+    {
+     "title": "Check the result",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 2004,
+     "duration_ms": 362
+    }
+   ],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

@@ -1,0 +1,76 @@
+{
+ "framework": "cypress",
+ "source": "cypress-results",
+ "unavailable": [
+  "attempt_errors",
+  "attempt_durations",
+  "steps",
+  "step_times",
+  "workers",
+  "run_status",
+  "not_run"
+ ],
+ "test": {
+  "id": "0131f2a639693e4f9487e88b70dee2e8",
+  "spec": "cypress/e2e/profile.cy.ts",
+  "project": "chrome",
+  "title_path": [
+   "Profile",
+   "changes the display name"
+  ],
+  "outcome": "flaky",
+  "duration_ms": 6120,
+  "retries": 1,
+  "media_count": 1,
+  "flaky_reasons": [
+   "retry_in_run"
+  ]
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": [
+    {
+     "id": "7ae26838bd65dfdbe0c02acbfe9b455b",
+     "kind": "image",
+     "name": "Profile -- changes the display name (failed).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ]
+  },
+  {
+   "retry": 1,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": [
+  {
+   "id": "24eea220c8642dc8b7d2e4c2ddde2c47",
+   "kind": "video",
+   "name": "profile.cy.ts.mp4",
+   "content_type": "video/mp4",
+   "size_bytes": 2204110,
+   "inline": true,
+   "available": true,
+   "expires_at": "2027-03-18T15:20:00Z"
+  }
+ ]
+}

@@ -1,0 +1,67 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "bd72db8b21e8680f5b11d4b7d41d5fb7",
+  "spec": "tests/orders.spec.ts",
+  "project": "chromium",
+  "title_path": [
+   "Orders",
+   "lists the newest order first"
+  ],
+  "line": 11,
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 1980,
+  "retries": 0,
+  "shards": [
+   2
+  ],
+  "media_count": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": "2026-12-18T15:08:15.497Z",
+   "duration_ms": 1980,
+   "worker": 4,
+   "parallel": 0,
+   "shard": 2,
+   "errors": [],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 594
+    },
+    {
+     "title": "Do the action",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 659,
+     "duration_ms": 990
+    },
+    {
+     "title": "Check the result",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 1654,
+     "duration_ms": 297
+    }
+   ],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

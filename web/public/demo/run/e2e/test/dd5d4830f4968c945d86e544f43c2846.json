@@ -1,0 +1,67 @@
+{
+ "framework": "playwright",
+ "source": "playwright-blob",
+ "unavailable": [],
+ "test": {
+  "id": "dd5d4830f4968c945d86e544f43c2846",
+  "spec": "tests/sign-in.spec.ts",
+  "project": "firefox",
+  "title_path": [
+   "Sign in",
+   "rejects a wrong password"
+  ],
+  "line": 24,
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 1675,
+  "retries": 0,
+  "shards": [
+   1
+  ],
+  "media_count": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": "2026-12-18T15:08:07.348Z",
+   "duration_ms": 1675,
+   "worker": 1,
+   "parallel": 1,
+   "shard": 1,
+   "errors": [],
+   "steps": [
+    {
+     "title": "Before hooks",
+     "category": "hook",
+     "depth": 0,
+     "offset_ms": 0,
+     "duration_ms": 55
+    },
+    {
+     "title": "Open the page",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 60,
+     "duration_ms": 502
+    },
+    {
+     "title": "Do the action",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 567,
+     "duration_ms": 837
+    },
+    {
+     "title": "Check the result",
+     "category": "test.step",
+     "depth": 0,
+     "offset_ms": 1409,
+     "duration_ms": 251
+    }
+   ],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

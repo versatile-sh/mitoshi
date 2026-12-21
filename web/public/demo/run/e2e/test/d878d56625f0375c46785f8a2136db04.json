@@ -1,0 +1,113 @@
+{
+ "framework": "cypress",
+ "source": "cypress-results",
+ "unavailable": [
+  "attempt_errors",
+  "attempt_durations",
+  "steps",
+  "step_times",
+  "workers",
+  "run_status",
+  "not_run"
+ ],
+ "test": {
+  "id": "d878d56625f0375c46785f8a2136db04",
+  "spec": "cypress/e2e/profile.cy.ts",
+  "project": "chrome",
+  "title_path": [
+   "Profile",
+   "uploads a picture"
+  ],
+  "outcome": "failed",
+  "duration_ms": 11840,
+  "retries": 2,
+  "media_count": 3,
+  "failure": "unknown"
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": [
+    {
+     "id": "2fd473003f31d4449fd288af96eb1b1f",
+     "kind": "image",
+     "name": "Profile -- uploads a picture (failed).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ]
+  },
+  {
+   "retry": 1,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": [
+    {
+     "id": "1bba1b7f24eee705506cbf5f1dd641e8",
+     "kind": "image",
+     "name": "Profile -- uploads a picture (failed) (attempt 2).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ]
+  },
+  {
+   "retry": 2,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "errors": [
+    {
+     "message": "AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'",
+     "stack": "    at Context.eval (cypress/e2e/profile.cy.ts:31:22)"
+    }
+   ],
+   "steps": [],
+   "media": [
+    {
+     "id": "453d2f8292b8d6fa6b01599ee9512b94",
+     "kind": "image",
+     "name": "Profile -- uploads a picture (failed) (attempt 3).png",
+     "content_type": "image/png",
+     "size_bytes": 61240,
+     "inline": true,
+     "available": true,
+     "expires_at": "2027-03-18T15:20:00Z"
+    }
+   ],
+   "fingerprint": "b36ddf68f2d57a72"
+  }
+ ],
+ "spec_media": [
+  {
+   "id": "24eea220c8642dc8b7d2e4c2ddde2c47",
+   "kind": "video",
+   "name": "profile.cy.ts.mp4",
+   "content_type": "video/mp4",
+   "size_bytes": 2204110,
+   "inline": true,
+   "available": true,
+   "expires_at": "2027-03-18T15:20:00Z"
+  }
+ ]
+}

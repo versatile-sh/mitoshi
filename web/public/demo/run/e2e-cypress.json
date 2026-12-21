@@ -1,0 +1,162 @@
+{
+ "repo": "versatile-sh/vtc",
+ "run_id": 50322554218,
+ "run_attempt": 1,
+ "runs": [
+  {
+   "framework": "cypress",
+   "version": "16.6.0",
+   "source": "cypress-results",
+   "limited": false,
+   "unavailable": [
+    "attempt_errors",
+    "attempt_durations",
+    "steps",
+    "step_times",
+    "workers",
+    "run_status",
+    "not_run"
+   ],
+   "started_at": "2026-12-18T15:08:00.000Z",
+   "duration_ms": 21750,
+   "totals": {
+    "tests": 5,
+    "passed": 2,
+    "failed": 1,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   },
+   "projects": [
+    {
+     "name": "chrome",
+     "browser": "chrome 143",
+     "duration_ms": 20250,
+     "totals": {
+      "tests": 5,
+      "passed": 2,
+      "failed": 1,
+      "flaky": 1,
+      "skipped": 1,
+      "not_run": 0
+     }
+    }
+   ],
+   "shards": null,
+   "specs": [
+    {
+     "path": "cypress/e2e/search.cy.ts",
+     "project": "chrome",
+     "started_at": "2026-12-18T15:08:00.000Z",
+     "duration_ms": 2530,
+     "totals": {
+      "tests": 2,
+      "passed": 2,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "cypress/e2e/profile.cy.ts",
+     "project": "chrome",
+     "started_at": "2026-12-18T15:08:03.430Z",
+     "duration_ms": 18320,
+     "totals": {
+      "tests": 3,
+      "passed": 0,
+      "failed": 1,
+      "flaky": 1,
+      "skipped": 1,
+      "not_run": 0
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "7adc8e9764d9ed630ac7d8d556d4f1ac",
+     "spec": "cypress/e2e/search.cy.ts",
+     "project": "chrome",
+     "title_path": [
+      "Search",
+      "finds a product by name"
+     ],
+     "outcome": "passed",
+     "duration_ms": 1310,
+     "retries": 0,
+     "media_count": 0
+    },
+    {
+     "id": "2c48a40ba39e227e67b54e241c64f627",
+     "spec": "cypress/e2e/search.cy.ts",
+     "project": "chrome",
+     "title_path": [
+      "Search",
+      "shows an empty state"
+     ],
+     "outcome": "passed",
+     "duration_ms": 980,
+     "retries": 0,
+     "media_count": 0
+    },
+    {
+     "id": "0131f2a639693e4f9487e88b70dee2e8",
+     "spec": "cypress/e2e/profile.cy.ts",
+     "project": "chrome",
+     "title_path": [
+      "Profile",
+      "changes the display name"
+     ],
+     "outcome": "flaky",
+     "duration_ms": 6120,
+     "retries": 1,
+     "media_count": 1,
+     "flaky_reasons": [
+      "retry_in_run"
+     ]
+    },
+    {
+     "id": "d878d56625f0375c46785f8a2136db04",
+     "spec": "cypress/e2e/profile.cy.ts",
+     "project": "chrome",
+     "title_path": [
+      "Profile",
+      "uploads a picture"
+     ],
+     "outcome": "failed",
+     "duration_ms": 11840,
+     "retries": 2,
+     "media_count": 3,
+     "failure": "unknown"
+    },
+    {
+     "id": "cbbbe0f6535fa3de385c21f797b28181",
+     "spec": "cypress/e2e/profile.cy.ts",
+     "project": "chrome",
+     "title_path": [
+      "Profile",
+      "deletes the account"
+     ],
+     "outcome": "skipped",
+     "duration_ms": 0,
+     "retries": 0,
+     "media_count": 0
+    }
+   ],
+   "failure_groups": [
+    {
+     "id": "b36ddf68f2d57a72",
+     "rule": 1,
+     "message": "AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'",
+     "count": 1,
+     "tests": [
+      "d878d56625f0375c46785f8a2136db04"
+     ]
+    }
+   ]
+  }
+ ],
+ "coverage": [],
+ "can_read_detail": true
+}
