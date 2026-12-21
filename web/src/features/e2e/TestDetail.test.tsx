@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vite-plus/test'
 import { createStore } from '../../app/store'
 import { Evidence } from './Evidence'
 import { openingAttempt, TestDetail } from './TestDetail'
-import { attempt, e2eRun, e2eTest, media } from './testData'
-import type { E2EAttempt, E2EMedia, E2ERun, E2EStep } from './types'
+import { attempt, e2eRun, e2eStep, e2eTest, media } from './testData'
+import type { E2EAttempt, E2EMedia, E2ERun } from './types'
 
 vi.mock('../../app/route', async (original) => ({
   ...(await original<typeof import('../../app/route')>()),
@@ -62,9 +62,7 @@ const panels = (attempts: E2EAttempt[], drawn?: Drawn): string[] =>
 
 const errors = [{ message: 'got 2', stack: '', snippet: '', file: 'a.spec.ts', line: 3 }]
 const long = [{ ...errors[0]!, message: Array.from({ length: 50 }, (_, i) => `line ${i}`).join('\n') }]
-const steps: E2EStep[] = [
-  { title: 'Open', category: '', depth: 0, offset_ms: 0, duration_ms: 5, failed: false, error: '' },
-]
+const steps = [e2eStep('Open')]
 const bare = { unavailable: ['steps', 'media'] }
 
 describe('openingAttempt', () => {

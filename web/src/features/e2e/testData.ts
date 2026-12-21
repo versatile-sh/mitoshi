@@ -1,4 +1,4 @@
-import type { E2EAttempt, E2EMedia, E2ERun, E2ETest, Totals } from './types'
+import type { E2EAttempt, E2EMedia, E2ERun, E2EStep, E2ETest, Totals } from './types'
 
 /** Totals for a test of the views, all zero but for `over`. */
 export const totals = (over: Partial<Totals> = {}): Totals => ({
@@ -67,6 +67,17 @@ export const attempt = (over: Partial<E2EAttempt> = {}): E2EAttempt => ({
   fingerprint: '',
   media: [],
   ...over,
+})
+
+/** One step of an attempt; a step is part of the nearest one before it that is less deep. */
+export const e2eStep = (title: string, depth = 0, failed = false): E2EStep => ({
+  title,
+  category: '',
+  depth,
+  offset_ms: 0,
+  duration_ms: 5,
+  failed,
+  error: '',
 })
 
 /** One screenshot that can be shown, changed by `over`. */

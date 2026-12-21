@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { fencedForAI, headForAI, testForAI } from './derive'
-import { attempt, e2eTest, media } from './testData'
-import type { E2EError, E2EStep, PastResult } from './types'
+import { attempt, e2eStep as step, e2eTest, media } from './testData'
+import type { E2EError, PastResult } from './types'
 
 const error = (over: Partial<E2EError> = {}): E2EError => ({
   message: 'Error: got 2',
@@ -10,16 +10,6 @@ const error = (over: Partial<E2EError> = {}): E2EError => ({
   file: '',
   line: 0,
   ...over,
-})
-
-const step = (title: string, depth: number, failed = false): E2EStep => ({
-  title,
-  category: '',
-  depth,
-  offset_ms: 0,
-  duration_ms: 5,
-  failed,
-  error: '',
 })
 
 const since: PastResult = {
