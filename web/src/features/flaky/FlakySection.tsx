@@ -4,6 +4,7 @@ import { timeQuery, useTimeRange } from '../../app/range'
 import { href, runHref } from '../../app/route'
 import { runIdLabel } from '../../lib/runName'
 import { plural, shortSha } from '../../lib/format'
+import { skippedText } from '../../model/skipped'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import {
   Badge,
@@ -30,7 +31,7 @@ import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 import { FlakyShares } from './FlakyShares'
 import { useFlakyHistoryQuery, useFlaky, useQuarantineMutation, useUnquarantineMutation } from './api'
-import { flipPct, flipTone, historyPoints, impactOf, testKey } from './derive'
+import { flipPct, flipTone, historyPoints, impactOf, observationsOf, testKey } from './derive'
 import type { PanelSizing } from '../../ui'
 import type { FlakyCoverage, FlakyTest } from './types'
 import '../bounded.css'
@@ -39,22 +40,30 @@ import './flaky.css'
 const coverageNote = (c: FlakyCoverage): string =>
   `${c.runs_with_reports} of ${c.runs_scanned} runs had a report` +
   (c.runs_failed > 0 ? `, ${c.runs_failed} could not be read` : '') +
+  (c.skipped.length > 0 ? `, reports left out: ${skippedText(c.skipped)}` : '') +
   (c.pending ? `, ${c.pending} still loading` : '') +
   (c.truncated ? ', newest runs only' : '')
 
-const NoReports = ({ globs }: { globs: string[] }) => (
-  <GuidedEmpty
-    title="No JUnit reports found"
-    why={
-      <>
-        Flaky tests are found in the JUnit reports of the runs. Upload one with{' '}
-        <span className="mono">actions/upload-artifact</span> under a name that matches{' '}
-        <span className="mono">{globs.join(', ') || '*junit*'}</span>.
-      </>
-    }
-    action={docsAction('CONFIG.md', 'Configure the artifact names', '#tests')}
-  />
-)
+const NoReports = ({ coverage: { globs, skipped } }: { coverage: FlakyCoverage }) =>
+  skipped.length > 0 ? (
+    <GuidedEmpty
+      title="No test report could be used"
+      why={`The runs have test reports, but each one was left out: ${skippedText(skipped)}.`}
+      action={docsAction('CONFIG.md', 'Configure the test reports', '#tests')}
+    />
+  ) : (
+    <GuidedEmpty
+      title="No JUnit reports found"
+      why={
+        <>
+          Flaky tests are found in the JUnit reports of the runs. Upload one with{' '}
+          <span className="mono">actions/upload-artifact</span> under a name that matches{' '}
+          <span className="mono">{globs.join(', ') || '*junit*'}</span>.
+        </>
+      }
+      action={docsAction('CONFIG.md', 'Configure the artifact names', '#tests')}
+    />
+  )
 
 type Quarantining = { allowed: true } | { allowed: false; reason: string }
 
@@ -102,16 +111,15 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
     name: test.name,
     ...timeQuery(time),
   })
-  const impact = data ? impactOf(data.observations) : null
+  const seen = data ? observationsOf(test, data.observations) : []
+  const impact = data ? impactOf(seen) : null
   return (
     <Drawer open onClose={onClose} label={`History of ${test.name}`} side="end" className="fk-drawer">
       <div className="fk-history">
         <div className="fk-history-head">
           <div className="fk-history-id">
             <h2 className="fk-history-title">{test.name}</h2>
-            <p className="muted mono">
-              {test.repo} · {test.suite}
-            </p>
+            <p className="muted mono">{[test.repo, test.suite, test.project].filter(Boolean).join(' · ')}</p>
           </div>
           <Button variant="ghost" icon="x" aria-label="Close history" onClick={onClose} />
         </div>
@@ -131,12 +139,12 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
           {isLoading ? <Skeleton lines={6} /> : null}
           {isError && data === undefined ? <ErrorState error={error} onRetry={() => void refetch()} /> : null}
           {data ? (
-            data.observations.length === 0 ? (
+            seen.length === 0 ? (
               <Empty title="No observation in this range" />
             ) : (
               <>
                 <Sparkline
-                  points={historyPoints(data.observations)}
+                  points={historyPoints(seen)}
                   label={`Outcomes of ${test.name}, oldest first`}
                 />
                 <Table className="fk-obs" label={`Observations of ${test.name}`}>
@@ -149,8 +157,8 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.observations.map((o) => (
-                      <tr key={`${o.run_id}-${o.attempt}`}>
+                    {seen.map((o) => (
+                      <tr key={`${o.run_id}-${o.attempt}-${o.project ?? ''}`}>
                         <Td>
                           <RouteLink
                             className="row-link"
@@ -158,7 +166,10 @@ const History = ({ test, onClose, ...actions }: HistoryProps) => {
                           >
                             {runIdLabel(o.run_id)}
                           </RouteLink>
-                          <span className="muted"> {o.workflow}</span>
+                          <span className="muted">
+                            {' '}
+                            {[o.workflow, test.project ? '' : o.project].filter(Boolean).join(' · ')}
+                          </span>
                         </Td>
                         <Td className="mono">{shortSha(o.sha) || '–'}</Td>
                         <Td>
@@ -251,19 +262,22 @@ const Row = ({ test: t, showRepo, now, onHistory }: RowProps) => (
     {...(t.runs > 0 ? { onClick: (e: MouseEvent) => opensHistory(e.target) && onHistory(t) } : {})}
   >
     <Td label="Test">
-      <ClipText
-        className="fk-name"
-        tip={
-          <span className="ln-tip">
-            <span>{t.name}</span>
-            <span className="ln-tip-meta">
-              {[t.suite, t.file, t.quarantine?.reason].filter(Boolean).join(' · ')}
+      <span className="dt-cell">
+        <ClipText
+          className="fk-name"
+          tip={
+            <span className="ln-tip">
+              <span>{t.name}</span>
+              <span className="ln-tip-meta">
+                {[t.suite, t.project, t.file, t.quarantine?.reason].filter(Boolean).join(' · ')}
+              </span>
             </span>
-          </span>
-        }
-      >
-        {t.name}
-      </ClipText>
+          }
+        >
+          {t.name}
+        </ClipText>
+        {t.project ? <Badge tone="neutral">{t.project}</Badge> : null}
+      </span>
     </Td>
     {showRepo ? (
       <Td label="Repository" className="fk-col-repo">
@@ -407,7 +421,7 @@ export function FlakySection({ repo = '' }: { repo?: string }) {
   if (data.coverage.runs_with_reports === 0 && data.quarantined.length === 0)
     return (
       <Cell id="flaky" size="s" title="Flaky tests" meta={meta} data={[]}>
-        <NoReports globs={data.coverage.globs} />
+        <NoReports coverage={data.coverage} />
       </Cell>
     )
   const common = {

@@ -30,8 +30,15 @@ export const impactOf = (obs: readonly Observation[]): Impact => ({
   total: obs.length,
 })
 
-export const testKey = (t: Pick<FlakyTest, 'repo' | 'suite' | 'name'>): string =>
-  `${t.repo}\u0000${t.suite}\u0000${t.name}`
+/** One row per test and browser project: the same test under two projects is two rows. */
+export const testKey = (t: Pick<FlakyTest, 'repo' | 'suite' | 'name' | 'project'>): string =>
+  `${t.repo}\u0000${t.suite}\u0000${t.name}\u0000${t.project ?? ''}`
+
+/** The observations of the browser project a row is about, or every one when the row names no project. */
+export const observationsOf = (
+  test: Pick<FlakyTest, 'project'>,
+  obs: readonly Observation[],
+): Observation[] => obs.filter((o) => !test.project || o.project === test.project)
 
 export type FlakyShares = { bands: ShareDatum[]; states: ShareDatum[] }
 

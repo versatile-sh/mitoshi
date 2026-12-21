@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { flakyShares, flipPct, flipTone, historyPoints, impactOf } from './derive'
+import {
+  flakyShares,
+  flipPct,
+  flipTone,
+  historyPoints,
+  impactOf,
+  observationsOf,
+  testKey,
+} from './derive'
 import type { FlakyTest, Observation } from './types'
 
 const obs = (run_id: number, status: Observation['status'], flip = false): Observation => ({
@@ -41,6 +49,23 @@ describe('historyPoints', () => {
       expect(pts[1]?.label).toContain('flipped')
       expect(pts[1]?.value).toBeGreaterThan(pts[2]?.value ?? 0)
     })
+  })
+})
+
+const inProject = (run_id: number, project: string): Observation => ({ ...obs(run_id, 'passed'), project })
+
+describe('the same test under two browser projects', () => {
+  const row = { repo: 'o/r', suite: 's', name: 'n' }
+
+  it('is two rows', () => {
+    expect(testKey({ ...row, project: 'chromium' })).not.toBe(testKey({ ...row, project: 'firefox' }))
+    expect(testKey(row)).toBe(testKey({ ...row }))
+  })
+
+  it('shows the observations of its own project, and every one when it names none', () => {
+    const all = [inProject(1, 'chromium'), inProject(2, 'firefox'), obs(3, 'failed')]
+    expect(observationsOf({ project: 'firefox' }, all).map((o) => o.run_id)).toEqual([2])
+    expect(observationsOf({}, all)).toHaveLength(3)
   })
 })
 
