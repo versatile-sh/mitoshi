@@ -24,8 +24,8 @@ describe('marksOf', () => {
     expect(labels({ outcome: 'passed', flaky_reasons: ['mixed_on_commit'] })).toEqual(['Mixed'])
   })
 
-  it('does not call a test that ran in two shards flaky', () => {
-    expect(labels({ duplicate: true })).toEqual(['Ran twice'])
+  it('does not call a test that ran on several machines flaky', () => {
+    expect(labels({ duplicate: true })).toEqual(['2+ machines'])
   })
 
   it('marks a pass that was expected to fail, and nothing on a plain pass', () => {

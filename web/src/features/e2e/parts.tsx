@@ -203,7 +203,7 @@ const signMark: Record<FlakySign, Mark> = {
 
 type Marked = Pick<E2ETest, 'broken' | 'failure' | 'flaky_reasons' | 'duplicate' | 'expected' | 'outcome'>
 
-/** The marks of a test beside its result, most urgent first: the age of a failure, broken, each flaky sign on its own, a duplicate run and an expected failure. */
+/** The marks of a test beside its result, most urgent first: the age of a failure, broken, each flaky sign on its own, a run on several machines and an expected failure. */
 export const marksOf = (t: Marked): Mark[] => [
   ...(t.failure ? [ageMark[t.failure]] : []),
   ...(t.broken
@@ -219,9 +219,9 @@ export const marksOf = (t: Marked): Mark[] => [
   ...(t.duplicate
     ? [
         {
-          label: 'Ran twice',
+          label: '2+ machines',
           tone: 'neutral' as const,
-          tip: 'It ran on more than one machine of this run, and the worst result counts. That is a split problem, not a flaky test.',
+          tip: 'It ran on more than one machine of this run, and the worst result counts. A matrix of systems does that on purpose; the shards of one suite should not.',
         },
       ]
     : []),
