@@ -43,6 +43,14 @@ func (m *memory) eraseRefs(match func(model.RunRef) bool, dry bool) ErasureRepor
 			}
 		}
 	}
+	for k := range m.results {
+		if match(k.ref) {
+			rep.add("test_results", 1)
+			if !dry {
+				delete(m.results, k)
+			}
+		}
+	}
 	return rep
 }
 
