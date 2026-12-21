@@ -37,6 +37,7 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
       <thead>
         <tr>
           <Th>Run</Th>
+          <Th className="e2e-w-num e2e-opt-project">Tool</Th>
           {fleet ? <RepoHead /> : null}
           <Th className="e2e-w-result e2e-opt-project">Result</Th>
           <Th num className="e2e-w-num e2e-opt-attempts">
@@ -60,7 +61,9 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
                   )}
                   trail={r.branch}
                   repo={fleet ? r.repo : undefined}
-                  sub={[notableText(r.totals), r.branch].filter(Boolean).join(' · ')}
+                  sub={[frameworkLabel[r.framework], notableText(r.totals), r.branch]
+                    .filter(Boolean)
+                    .join(' · ')}
                   tip={
                     <span className="ln-tip">
                       <span>
@@ -78,6 +81,9 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
                 </RowName>
                 <LostShards shards={r.shards} />
               </span>
+            </Td>
+            <Td label="Tool" className="e2e-opt-project">
+              {frameworkLabel[r.framework]}
             </Td>
             {fleet ? <RepoCell repo={r.repo} /> : null}
             <Td label="Result" className="e2e-opt-project">

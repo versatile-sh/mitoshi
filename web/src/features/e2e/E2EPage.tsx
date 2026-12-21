@@ -55,7 +55,7 @@ const sortOf: Record<'tests' | 'flaky' | 'slowest', TestSort> = {
 const listText: Record<E2ETab, { title: string; info: string }> = {
   runs: {
     title: 'Runs with browser tests',
-    info: 'The workflow runs that uploaded a browser test report, newest first. Open one to see what broke in it.',
+    info: 'The workflow runs that uploaded a browser test report, newest first, with one row for each tool. Open one to see what broke in it.',
   },
   specs: {
     title: 'Slowest spec files',
@@ -102,7 +102,7 @@ const Overall = ({ repo }: { repo: string }) => {
       <StatGrid compact>
         <Stat
           id="e2e-pass-rate"
-          title="Runs without a failure"
+          title="Clean runs"
           info="The share of runs where no test failed after its retries, by day in the line."
           {...(data && data.pass_rate === null
             ? { off: none }
@@ -110,13 +110,13 @@ const Overall = ({ repo }: { repo: string }) => {
                 value: data ? share(data.pass_rate) : '–',
                 spark: spark(
                   days.map((d) => d.pass_rate),
-                  'Runs without a failure by day',
+                  'Clean runs by day',
                 ),
               })}
         />
         <Stat
           id="e2e-flaky-rate"
-          title="Runs with a flaky test"
+          title="Flaky runs"
           info="The share of runs where a test passed on a retry, among the runs whose report can tell."
           {...(data && data.flaky_rate === null
             ? { off: none }
@@ -124,7 +124,7 @@ const Overall = ({ repo }: { repo: string }) => {
                 value: data ? share(data.flaky_rate) : '–',
                 spark: spark(
                   days.map((d) => d.flaky_rate),
-                  'Runs with a flaky test by day',
+                  'Flaky runs by day',
                 ),
               })}
         />
@@ -145,7 +145,7 @@ const Overall = ({ repo }: { repo: string }) => {
         <Stat
           id="e2e-runs"
           title="Runs"
-          info="Runs with a browser test report in the time range, one column a day."
+          info="Runs with a browser test report in the time range, one column a day. A workflow run with both tools counts once for each."
           value={data ? String(data.run_count) : '–'}
           spark={spark(
             days.map((d) => d.runs),

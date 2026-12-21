@@ -46,8 +46,8 @@ export const E2ERunsView = ({ data }: { data: E2ERunsResult }) =>
   ) : (
     <div className="genui-stack genui-e2e">
       <dl className="genui-facts">
-        <Fact label="Runs without a failure" value={share(data.pass_rate)} />
-        <Fact label="Runs with a flaky test" value={share(data.flaky_rate)} />
+        <Fact label="Clean runs" value={share(data.pass_rate)} />
+        <Fact label="Flaky runs" value={share(data.flaky_rate)} />
         <Fact label="Median duration" value={ms(data.p50_ms)} />
       </dl>
       <RunRows

@@ -222,7 +222,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
     ],
     reading:
-      'A figure marked n/a or not available is one the report cannot tell; it is never a zero. A JUnit file has no attempts, steps or media: upload the Playwright blob report or the Cypress results for them.',
+      'A figure marked n/a or not available is one the report cannot tell; it is never a zero. The JUnit file of either tool has no attempts, steps or media: upload the Playwright blob report or the Cypress results for them.',
   },
   'repo-prs': {
     title: 'Pull requests',
