@@ -79,13 +79,13 @@ export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNamePr
       {children}
       {trail ? <span className="e2e-name-trail ln-quiet"> {trail}</span> : null}
     </ClipLink>
-    <span className="e2e-name-sub ln-quiet clip">
+    <span className="e2e-name-sub ln-quiet">
       {repo ? (
-        <span className="e2e-name-repo">
+        <span className="e2e-name-repo clip">
           <RepoName repo={repo} />
         </span>
       ) : null}
-      <span className="e2e-name-rest">{repo && sub ? ` · ${sub}` : sub}</span>
+      <span className="e2e-name-rest clip">{repo && sub ? ` · ${sub}` : sub}</span>
     </span>
   </span>
 )
