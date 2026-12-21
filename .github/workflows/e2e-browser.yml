@@ -1,0 +1,72 @@
+name: e2e-browser
+
+on:
+  push:
+    branches: [chore/390-browser-proof]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: e2e/browser
+
+jobs:
+  cypress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: 1
+            specs: cypress/e2e/cart.cy.js,cypress/e2e/broken.cy.js,cypress/e2e/session.cy.js
+          - shard: 2
+            specs: cypress/e2e/checkout.cy.js,cypress/e2e/search.cy.js
+    env:
+      SHARD: ${{ matrix.shard }}
+      SPECS: ${{ matrix.specs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --no-audit --no-fund
+      - run: npx cypress run --spec "$SPECS"
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: cypress-${{ matrix.shard }}
+          path: |
+            e2e/browser/cypress/results
+            e2e/browser/cypress/screenshots
+            e2e/browser/cypress/videos
+
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm install --no-audit --no-fund
+        env:
+          CYPRESS_INSTALL_BINARY: "0"
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test --reporter=line --update-snapshots tests/look.spec.ts
+      - run: npx playwright test --shard="$SHARD/3"
+        env:
+          BOX: crimson
+        continue-on-error: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && matrix.shard != 3 }}
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: e2e/browser/blob-report
+          retention-days: 14

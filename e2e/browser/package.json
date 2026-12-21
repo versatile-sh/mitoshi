@@ -1,0 +1,8 @@
+{
+  "name": "browser-proof",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "cypress": "16.6.0"
+  }
+}

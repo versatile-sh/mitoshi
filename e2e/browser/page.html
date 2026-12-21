@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Shop</title>
+    <style>
+      body { font: 16px sans-serif; margin: 40px; }
+      .box { width: 240px; height: 120px; background: var(--box, #3366cc); }
+    </style>
+  </head>
+  <body>
+    <h1>Shop</h1>
+    <button id="add" onclick="count.textContent = Number(count.textContent) + 1">Add</button>
+    <p>Items: <span id="count">0</span></p>
+    <p>Total: <span id="total">41</span></p>
+    <div class="box"></div>
+    <script>
+      const box = new URLSearchParams(location.search).get('box')
+      if (box) document.body.style.setProperty('--box', box)
+    </script>
+  </body>
+</html>
