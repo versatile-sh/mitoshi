@@ -80,6 +80,7 @@ func hostileReports() map[string]hostile {
 		"vtc tests":        inVTC(`{"path":"a","tests":[`, `{},`, `{}]}`),
 		"vtc attempts":     inVTC(`{"path":"a","tests":[{"attempts":[`, `"",`, `""]}]}`),
 		"vtc title":        inVTC(`{"path":"a","tests":[{"title":[`, `"",`, `""]}]}`),
+		"vtc hook tests":   inVTC(`{"path":"a","screenshots":[{"path":"b -- before all hook.png"}],"tests":[`, `{"title":["a","b"]},`, `{}]}`),
 		"vtc screenshots":  inVTC(`{"path":"a","screenshots":[`, `{"path":"a"},`, `{}]}`),
 		"vtc problems":     {"a.json", `{"schema":1,"runner":"cypress","problems":[`, `{},`, `{}]}`},
 
