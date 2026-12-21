@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"math"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -31,6 +32,34 @@ var reportExt = map[string]bool{".xml": true, ".trx": true, ".json": true, ".jso
 
 // ErrTooLarge reports an archive or report that is over a limit.
 var ErrTooLarge = errors.New("junit: input too large")
+
+// ErrTooManyEntries reports an archive with more files than are read.
+var ErrTooManyEntries = errors.New("junit: too many entries")
+
+type suiteFrame struct{ name, host string }
+
+var specFile = regexp.MustCompile(`\.[cm]?[jt]sx?$`)
+
+func attrs(t xml.StartElement) (name, host string, hasID bool) {
+	for _, a := range t.Attr {
+		switch a.Name.Local {
+		case "name":
+			name = a.Value
+		case "hostname":
+			host = a.Value
+		case "id":
+			hasID = true
+		}
+	}
+	return name, host, hasID
+}
+
+func projectOf(root bool, class string, suites []suiteFrame) string {
+	if !root || len(suites) != 1 || class != suites[0].name || !specFile.MatchString(class) {
+		return ""
+	}
+	return clip(suites[0].host)
+}
 
 type caseElem struct {
 	Name      string     `xml:"name,attr"`
@@ -56,11 +85,13 @@ func (e caseElem) status() model.TestStatus {
 	return model.TestPassed
 }
 
-// Parse streams one JUnit XML report and returns its test cases; repeated cases of the same suite and name are merged, failed then passed marking the case flaky.
+// Parse streams one JUnit XML report and returns its test cases; repeated cases of the same suite, project and name are merged, failed then passed marking the case flaky.
+// The hostname of a suite is the browser project in a Playwright report only; in any other it names a machine and is ignored.
 func Parse(r io.Reader) ([]model.TestCase, error) {
 	lr := &io.LimitedReader{R: r, N: maxReportBytes + 1}
 	dec := xml.NewDecoder(lr)
-	var suites []string
+	var suites []suiteFrame
+	root := false
 	var out []model.TestCase
 	index := map[string]int{}
 	for {
@@ -77,20 +108,19 @@ func Parse(r io.Reader) ([]model.TestCase, error) {
 		switch t := tok.(type) {
 		case xml.StartElement:
 			switch t.Name.Local {
+			case "testsuites":
+				_, _, root = attrs(t)
 			case "testsuite":
-				name := ""
-				for _, a := range t.Attr {
-					if a.Name.Local == "name" {
-						name = a.Value
-					}
-				}
-				suites = append(suites, name)
+				name, host, _ := attrs(t)
+				suites = append(suites, suiteFrame{name, host})
 			case "testcase":
 				var e caseElem
 				if err := dec.DecodeElement(&e, &t); err != nil {
 					return nil, err
 				}
-				out = merge(out, index, build(e, suites))
+				c := build(e, suites)
+				c.Project = projectOf(root, e.ClassName, suites)
+				out = merge(out, index, c)
 				if len(out) > MaxCases {
 					return nil, ErrTooLarge
 				}
@@ -107,10 +137,10 @@ func Parse(r io.Reader) ([]model.TestCase, error) {
 	return out, nil
 }
 
-func build(e caseElem, suites []string) model.TestCase {
+func build(e caseElem, suites []suiteFrame) model.TestCase {
 	suite := e.ClassName
 	if suite == "" && len(suites) > 0 {
-		suite = suites[len(suites)-1]
+		suite = suites[len(suites)-1].name
 	}
 	c := model.TestCase{Suite: clip(suite), Name: clip(e.Name), File: clip(e.File), Status: e.status()}
 	c.DurationS = seconds(e.Time)
@@ -118,8 +148,12 @@ func build(e caseElem, suites []string) model.TestCase {
 	return c
 }
 
+func caseKey(c model.TestCase) string {
+	return c.Suite + "\x00" + c.Project + "\x00" + c.Name + "\x00" + c.File
+}
+
 func merge(out []model.TestCase, index map[string]int, c model.TestCase) []model.TestCase {
-	k := c.Suite + "\x00" + c.Name + "\x00" + c.File
+	k := caseKey(c)
 	i, seen := index[k]
 	if !seen {
 		index[k] = len(out)
@@ -153,18 +187,19 @@ func clip(s string) string {
 	return s
 }
 
-// ParseZip reads every report entry of a zip archive (.xml, .trx, .json, .jsonl, .tap), told apart by content; unsafe names, over-limit entries, unknown content and malformed reports are skipped.
-func ParseZip(raw []byte) ([]model.TestCase, error) {
+// ParseZip reads every report entry of a zip archive (.xml, .trx, .json, .jsonl, .tap), told apart by content; unsafe names, over-limit entries, unknown content and malformed reports are skipped and counted in the notes.
+func ParseZip(raw []byte) ([]model.TestCase, []model.CoverageNote, error) {
 	if len(raw) > MaxArtifactBytes {
-		return nil, ErrTooLarge
+		return nil, nil, ErrTooLarge
 	}
 	zr, err := zip.NewReader(bytes.NewReader(raw), int64(len(raw)))
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if len(zr.File) > maxEntries {
-		return nil, ErrTooLarge
+		return nil, nil, ErrTooManyEntries
 	}
+	unknown, bad := 0, 0
 	var out []model.TestCase
 	var unpacked uint64
 	for _, f := range zr.File {
@@ -173,23 +208,36 @@ func ParseZip(raw []byte) ([]model.TestCase, error) {
 		}
 		unpacked += f.UncompressedSize64
 		if unpacked > maxUnpackedSize {
-			return nil, ErrTooLarge
+			return nil, nil, ErrTooLarge
 		}
 		rc, err := f.Open()
 		if err != nil {
+			bad++
 			continue
 		}
 		cases, err := ParseReport(rc)
 		_ = rc.Close()
+		if errors.Is(err, ErrUnknownFormat) {
+			unknown++
+			continue
+		}
 		if err != nil {
+			bad++
 			continue
 		}
 		out = append(out, cases...)
 		if len(out) > MaxCases {
-			return nil, ErrTooLarge
+			return nil, nil, ErrTooLarge
 		}
 	}
-	return out, nil
+	var notes []model.CoverageNote
+	if bad > 0 {
+		notes = append(notes, model.CoverageNote{Reason: model.SkipFailed, Count: bad})
+	}
+	if unknown > 0 && len(out) == 0 {
+		notes = append(notes, model.CoverageNote{Reason: model.SkipUnknownFormat, Count: unknown})
+	}
+	return out, notes, nil
 }
 
 func safeName(name string) bool {

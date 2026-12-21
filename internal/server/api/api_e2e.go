@@ -1,0 +1,467 @@
+package api
+
+import (
+	"cmp"
+	"context"
+	"encoding/base64"
+	"errors"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/e2ereport"
+	"github.com/versatile-sh/mitoshi/internal/e2estats"
+	"github.com/versatile-sh/mitoshi/internal/github"
+	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/e2e"
+	"github.com/versatile-sh/mitoshi/internal/server/httpx"
+	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+)
+
+const (
+	e2eWait          = 20 * time.Second
+	e2eRetryAfter    = 5
+	e2eMediaDeadline = 10 * time.Minute
+	e2eMediaRate     = 10
+	e2eMediaBurst    = 120
+	e2eRunsPerRepo   = 200
+	e2eHistoryRuns   = 1000
+	e2eHistoryLimit  = 200
+	e2ePage          = 50
+	e2eMaxPage       = 200
+	e2eMaxProjects   = 50
+	e2eMediaCSP      = "default-src 'none'; sandbox"
+)
+
+func (s *Handlers) e2eProblem(w http.ResponseWriter, r *http.Request, run model.Run, err error) {
+	if errors.Is(err, e2e.ErrReading) {
+		httpx.DiagProblem(w, r, http.StatusServiceUnavailable, "not_ready", "Still reading", "the reports of this run are still being read from its artifacts", e2eRetryAfter)
+		return
+	}
+	s.log.WarnContext(r.Context(), "browser test results failed", "repo", run.Repo, "run", run.ID, "err", err.Error())
+	httpx.UpstreamProblem(s.now, w, r, err, "browser test results unavailable")
+}
+
+// RunE2E serves the browser tests of one run attempt; the text of errors stays out without the export permission.
+func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.view(w, r, rbac.ActionReadRuns)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), e2eWait)
+	defer cancel()
+	rep, err := s.e2e.Report(ctx, v.Run)
+	if err != nil {
+		s.e2eProblem(w, r, v.Run, err)
+		return
+	}
+	rep.CanReadDetail = s.CanDo(r, v.Run.Repo, rbac.ActionReadRuns, rbac.ActionExport)
+	if !rep.CanReadDetail {
+		for i := range rep.Runs {
+			for j := range rep.Runs[i].FailureGroups {
+				rep.Runs[i].FailureGroups[j].Message = ""
+			}
+		}
+	}
+	httpx.WriteJSON(w, http.StatusOK, rep)
+}
+
+func validE2EID(id string) bool {
+	return len(id) == 32 && strings.Trim(id, "0123456789abcdef") == ""
+}
+
+// RunE2ETest serves one test with its attempts, errors, steps and media metadata.
+func (s *Handlers) RunE2ETest(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("test")
+	if !validE2EID(id) {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "test must be a test id")
+		return
+	}
+	v, ok := s.view(w, r, rbac.ActionReadRuns, rbac.ActionExport)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), e2eWait)
+	defer cancel()
+	d, found, err := s.e2e.Test(ctx, v.Run, id)
+	switch {
+	case err != nil:
+		s.e2eProblem(w, r, v.Run, err)
+	case !found:
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+	default:
+		httpx.WriteJSON(w, http.StatusOK, d)
+	}
+}
+
+// RunE2ETimeline serves the lanes of one run attempt.
+func (s *Handlers) RunE2ETimeline(w http.ResponseWriter, r *http.Request) {
+	v, ok := s.view(w, r, rbac.ActionReadRuns)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), e2eWait)
+	defer cancel()
+	t, err := s.e2e.Timeline(ctx, v.Run)
+	if err != nil {
+		s.e2eProblem(w, r, v.Run, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, t)
+}
+
+// RunE2EMedia serves the bytes of one media item: inline only for the image and video types its bytes prove, a download otherwise.
+func (s *Handlers) RunE2EMedia(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("media")
+	if !validE2EID(id) {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "media must be a media id")
+		return
+	}
+	v, ok := s.view(w, r, rbac.ActionReadRuns, rbac.ActionExport)
+	if !ok {
+		return
+	}
+	actor := s.G.RequestActor(r)
+	if !s.media.Allow(actor) {
+		httpx.DiagProblem(w, r, http.StatusTooManyRequests, "rate_limited", "Too many media requests", "wait a moment before opening more media", 1)
+		return
+	}
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Now().Add(e2eMediaDeadline))
+	m, err := s.e2e.Media(r.Context(), v.Run, id)
+	if err != nil {
+		s.mediaProblem(w, r, v.Run, err)
+		return
+	}
+	defer func() { _ = m.File.Close() }()
+	h := w.Header()
+	h.Set("Content-Type", m.ContentType)
+	h.Set("Content-Security-Policy", e2eMediaCSP)
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Cross-Origin-Resource-Policy", "same-origin")
+	h.Set("Cache-Control", "private, max-age=300")
+	h.Set("ETag", `"`+id+`"`)
+	if !m.Inline {
+		name := "attachment.bin"
+		if m.Kind == model.E2EMediaTrace {
+			name = "trace.zip"
+		}
+		h.Set("Content-Disposition", `attachment; filename="`+name+`"`)
+		s.G.Audit(r.Context(), actor, "e2e.download", v.Run.Repo, "run="+strconv.FormatInt(v.Run.ID, 10)+" kind="+m.Kind)
+	}
+	http.ServeContent(w, r, "", time.Time{}, m.File)
+}
+
+func (s *Handlers) mediaProblem(w http.ResponseWriter, r *http.Request, run model.Run, err error) {
+	var api *github.APIError
+	gone := errors.As(err, &api) && api.Status == http.StatusGone
+	switch {
+	case errors.Is(err, e2e.ErrNoMedia):
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+	case errors.Is(err, e2e.ErrMediaDisabled):
+		httpx.DiagProblem(w, r, http.StatusNotFound, "disabled", "Media is turned off", "tests.media is off on this server", 0)
+	case errors.Is(err, e2e.ErrMediaExpired), gone:
+		httpx.DiagProblem(w, r, http.StatusGone, "expired", "Media expired", "the artifact that held this media is gone", 0)
+	case errors.Is(err, e2e.ErrMediaTooLarge):
+		httpx.DiagProblem(w, r, http.StatusRequestEntityTooLarge, "too_large", "Media too large", "the media is over the size this server opens", 0)
+	default:
+		s.e2eProblem(w, r, run, err)
+	}
+}
+
+type e2eScan struct {
+	repos    []string
+	window   model.E2EWindow
+	page     int
+	cursor   string
+	coverage func(runs []model.E2ERunSummary, more bool) model.E2ECoverage
+}
+
+func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request) (e2eScan, bool) {
+	if !s.requireLinked(w, r) {
+		return e2eScan{}, false
+	}
+	since, until, ok := timeRange(w, r, s.now())
+	if !ok {
+		return e2eScan{}, false
+	}
+	org, ok := orgParam(w, r)
+	if !ok {
+		return e2eScan{}, false
+	}
+	q := r.URL.Query()
+	ref := q.Get("ref")
+	if ref != "" && !model.ValidRefClass(ref) {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "ref must be default, pr or other")
+		return e2eScan{}, false
+	}
+	page, ok := httpx.IntParam(r, "limit", e2ePage, 1, e2eMaxPage)
+	if !ok {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid limit")
+		return e2eScan{}, false
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(q.Get("cursor"))
+	if err != nil || len(raw) > 512 {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
+		return e2eScan{}, false
+	}
+	repos, ok := s.readableRepos(w, r, org, rbac.ActionReadRuns)
+	if !ok {
+		return e2eScan{}, false
+	}
+	out := e2eScan{repos: repos, page: page, cursor: string(raw), window: model.E2EWindow{
+		Since: since.Truncate(time.Minute), Until: until.Truncate(time.Minute), Workflow: q.Get("workflow"), RefClass: ref, Runs: e2eRunsPerRepo,
+	}}
+	out.coverage = func(runs []model.E2ERunSummary, more bool) model.E2ECoverage {
+		return e2estats.Cover(len(repos), runs, more, e2eRunsPerRepo, s.e2e.Stored())
+	}
+	return out, true
+}
+
+type e2eOfRepo struct {
+	runs  []model.E2ERunSummary
+	specs []model.E2ESpecStat
+	tests []model.E2ETestStat
+	more  bool
+}
+
+func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, ranked bool) (e2eOfRepo, error) {
+	key := strings.Join([]string{
+		strings.ToLower(repo), strconv.FormatInt(win.Since.Unix(), 10), strconv.FormatInt(win.Until.Unix(), 10), win.Workflow, win.RefClass, strconv.FormatBool(ranked),
+	}, "\x00")
+	if got, ok := s.e2eCache.Get(key); ok {
+		return got, nil
+	}
+	var out e2eOfRepo
+	var err error
+	if out.runs, out.more, err = s.e2e.Runs(ctx, repo, win); err != nil {
+		return e2eOfRepo{}, err
+	}
+	if ranked && len(out.runs) > 0 {
+		facts, more, err := s.e2e.Facts(ctx, repo, win)
+		if err != nil {
+			return e2eOfRepo{}, err
+		}
+		out.more = out.more || more
+		out.specs, out.tests = e2estats.Specs(repo, facts), e2estats.Tests(repo, facts, nil)
+	}
+	s.e2eCache.Put(key, out)
+	return out, nil
+}
+
+func (s *Handlers) e2eAll(w http.ResponseWriter, r *http.Request, scan e2eScan, ranked bool) (e2eOfRepo, bool) {
+	var all e2eOfRepo
+	for _, repo := range scan.repos {
+		one, err := s.e2eOf(r.Context(), repo, scan.window, ranked)
+		if err != nil {
+			s.log.WarnContext(r.Context(), "browser test history failed", "repo", repo, "err", err.Error())
+			httpx.WriteProblem(w, r, http.StatusInternalServerError, "the stored results could not be read")
+			return e2eOfRepo{}, false
+		}
+		all.runs = append(all.runs, one.runs...)
+		all.specs = append(all.specs, one.specs...)
+		all.tests = append(all.tests, one.tests...)
+		all.more = all.more || one.more
+	}
+	return all, true
+}
+
+func encodeCursor(v string) string { return base64.RawURLEncoding.EncodeToString([]byte(v)) }
+
+func compareE2ERuns(a, b model.E2ERunSummary) int {
+	return cmp.Or(b.At.Compare(a.At), cmp.Compare(a.Repo, b.Repo), cmp.Compare(b.RunID, a.RunID), cmp.Compare(b.RunAttempt, a.RunAttempt), cmp.Compare(a.Framework, b.Framework))
+}
+
+func runCursor(r model.E2ERunSummary) string {
+	return strings.Join([]string{strconv.FormatInt(r.At.UnixNano(), 10), r.Repo, strconv.FormatInt(r.RunID, 10), strconv.Itoa(r.RunAttempt), r.Framework}, "|")
+}
+
+func parseRunCursor(raw string) (model.E2ERunSummary, bool) {
+	p := strings.Split(raw, "|")
+	if len(p) != 5 {
+		return model.E2ERunSummary{}, false
+	}
+	at, err1 := strconv.ParseInt(p[0], 10, 64)
+	id, err2 := strconv.ParseInt(p[2], 10, 64)
+	attempt, err3 := strconv.Atoi(p[3])
+	return model.E2ERunSummary{At: time.Unix(0, at), Repo: p[1], RunID: id, RunAttempt: attempt, Framework: p[4]}, errors.Join(err1, err2, err3) == nil
+}
+
+// E2E serves the stored runs with browser tests, their totals and the daily trend.
+func (s *Handlers) E2E(w http.ResponseWriter, r *http.Request) {
+	scan, ok := s.e2eScan(w, r)
+	if !ok {
+		return
+	}
+	var after model.E2ERunSummary
+	if scan.cursor != "" {
+		if after, ok = parseRunCursor(scan.cursor); !ok {
+			httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
+			return
+		}
+	}
+	all, ok := s.e2eAll(w, r, scan, false)
+	if !ok {
+		return
+	}
+	slices.SortFunc(all.runs, compareE2ERuns)
+	rep := e2estats.Fleet(all.runs)
+	rep.Coverage = scan.coverage(all.runs, all.more)
+	if scan.cursor != "" {
+		i, _ := slices.BinarySearchFunc(rep.Runs, after, func(row, target model.E2ERunSummary) int {
+			if compareE2ERuns(row, target) <= 0 {
+				return -1
+			}
+			return 1
+		})
+		rep.Runs = rep.Runs[i:]
+	}
+	if len(rep.Runs) > scan.page {
+		rep.Runs = rep.Runs[:scan.page]
+		rep.Next = encodeCursor(runCursor(rep.Runs[scan.page-1]))
+	}
+	httpx.WriteJSON(w, http.StatusOK, rep)
+}
+
+func pageOf[T any](list []T, scan e2eScan) (page []T, next string, ok bool) {
+	from := 0
+	if scan.cursor != "" {
+		var err error
+		if from, err = strconv.Atoi(scan.cursor); err != nil || from < 0 {
+			return nil, "", false
+		}
+	}
+	from = min(from, len(list))
+	to := min(from+scan.page, len(list))
+	if to < len(list) {
+		next = encodeCursor(strconv.Itoa(to))
+	}
+	return append([]T{}, list[from:to]...), next, true
+}
+
+func e2eSort(w http.ResponseWriter, r *http.Request, def string) (string, bool) {
+	sort := cmp.Or(r.URL.Query().Get("sort"), def)
+	if !e2estats.ValidSort(sort) {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "sort must be slowest, failing or flaky")
+		return "", false
+	}
+	return sort, true
+}
+
+// E2ESpecs serves the spec files ranked over the window.
+func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
+	sort, ok := e2eSort(w, r, e2estats.SortSlowest)
+	if !ok {
+		return
+	}
+	scan, ok := s.e2eScan(w, r)
+	if !ok {
+		return
+	}
+	all, ok := s.e2eAll(w, r, scan, true)
+	if !ok {
+		return
+	}
+	e2estats.SortSpecs(all.specs, sort)
+	page, next, ok := pageOf(all.specs, scan)
+	if !ok {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, model.E2ESpecs{Specs: page, Total: len(all.specs), Coverage: scan.coverage(all.runs, all.more), Next: next})
+}
+
+// E2ETests serves the tests ranked over the window, optionally of one spec file.
+func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
+	sort, ok := e2eSort(w, r, e2estats.SortFailing)
+	if !ok {
+		return
+	}
+	scan, ok := s.e2eScan(w, r)
+	if !ok {
+		return
+	}
+	all, ok := s.e2eAll(w, r, scan, true)
+	if !ok {
+		return
+	}
+	tests := all.tests
+	if spec := r.URL.Query().Get("spec"); spec != "" {
+		tests = slices.DeleteFunc(tests, func(t model.E2ETestStat) bool { return t.Spec != spec })
+	}
+	s.markE2EQuarantined(r.Context(), scan.repos, tests)
+	e2estats.SortTests(tests, sort)
+	page, next, ok := pageOf(tests, scan)
+	if !ok {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, model.E2ETests{Tests: page, Total: len(tests), Sort: sort, Coverage: scan.coverage(all.runs, all.more), Next: next})
+}
+
+func (s *Handlers) markE2EQuarantined(ctx context.Context, repos []string, tests []model.E2ETestStat) {
+	listed := s.quarantinedTests(ctx, repos)
+	if listed == nil {
+		return
+	}
+	for i, t := range tests {
+		tests[i].Quarantined = listed(model.TestStat{Repo: t.Repo, Suite: t.Spec, Name: strings.Join(t.TitlePath, " › ")})
+	}
+}
+
+// E2EHistory serves the past results of one test and the same test under every project.
+func (s *Handlers) E2EHistory(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	repo, id := q.Get("repo"), q.Get("test")
+	if !validE2EID(id) {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "test must be a test id")
+		return
+	}
+	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
+		return
+	}
+	h, found, err := s.e2eHistory(r.Context(), repo, id)
+	switch {
+	case err != nil:
+		s.log.WarnContext(r.Context(), "browser test history failed", "repo", repo, "err", err.Error())
+		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the stored results could not be read")
+	case !found:
+		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
+	default:
+		s.markE2EQuarantined(r.Context(), []string{repo}, h.Projects)
+		if i := slices.IndexFunc(h.Projects, func(t model.E2ETestStat) bool { return t.ID == id }); i >= 0 {
+			h.Test = h.Projects[i]
+		}
+		httpx.WriteJSON(w, http.StatusOK, h)
+	}
+}
+
+func (s *Handlers) e2eHistory(ctx context.Context, repo, id string) (model.E2EHistory, bool, error) {
+	facts, more, err := s.e2e.Facts(ctx, repo, model.E2EWindow{Tests: []string{id}, Runs: e2eHistoryRuns})
+	if err != nil || len(facts) == 0 {
+		return model.E2EHistory{}, false, err
+	}
+	runs, _, err := s.e2e.Runs(ctx, repo, model.E2EWindow{Runs: e2eRunsPerRepo})
+	if err != nil {
+		return model.E2EHistory{}, false, err
+	}
+	ids, last := []string{id}, facts[0]
+	for _, run := range runs {
+		for _, project := range run.Projects {
+			sibling := e2ereport.TestID(last.Framework, project, last.Test.Spec, last.Test.TitlePath)
+			if run.Framework == last.Framework && !slices.Contains(ids, sibling) && len(ids) < e2eMaxProjects {
+				ids = append(ids, sibling)
+			}
+		}
+	}
+	if len(ids) > 1 {
+		if facts, more, err = s.e2e.Facts(ctx, repo, model.E2EWindow{Tests: ids, Runs: e2eHistoryRuns}); err != nil {
+			return model.E2EHistory{}, false, err
+		}
+	}
+	h, found := e2estats.History(repo, id, facts, e2eHistoryLimit)
+	h.Truncated = h.Truncated || more
+	return h, found, nil
+}

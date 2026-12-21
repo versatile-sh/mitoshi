@@ -55,6 +55,7 @@ type memory struct {
 	tokens     *tokenBook
 	logs       map[logKey]string
 	results    map[resultKey]model.TestResult
+	e2e        map[model.RunRef]memE2E
 }
 
 type logKey struct {

@@ -14,7 +14,7 @@ import (
 func TestRetentionDefaultsAndLegacyFallback(t *testing.T) {
 	t.Parallel()
 	got := Retention{}.WithDefaults(0, 0)
-	if got != (Retention{RunsDays: 365, SamplesDays: 30, LogsDays: 7, AuditDays: 365}) {
+	if got != (Retention{RunsDays: 365, SamplesDays: 30, LogsDays: 7, AuditDays: 365, E2EDays: 90}) {
 		t.Fatalf("defaults = %+v", got)
 	}
 	got = Retention{AuditDays: 90}.WithDefaults(20, 10)
@@ -25,17 +25,18 @@ func TestRetentionDefaultsAndLegacyFallback(t *testing.T) {
 
 func TestRetentionValidateBoundaries(t *testing.T) {
 	t.Parallel()
-	ok := Retention{RunsDays: 1, SamplesDays: 1, LogsDays: 1, AuditDays: 30}
+	ok := Retention{RunsDays: 1, SamplesDays: 1, LogsDays: 1, AuditDays: 30, E2EDays: 1}
 	if err := ok.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if err := (Retention{RunsDays: -1, SamplesDays: -1, LogsDays: -1, AuditDays: -1}).Validate(); err != nil {
+	if err := (Retention{RunsDays: -1, SamplesDays: -1, LogsDays: -1, AuditDays: -1, E2EDays: -1}).Validate(); err != nil {
 		t.Fatalf("keep forever: %v", err)
 	}
 	for name, mutate := range map[string]func(*Retention){
 		"audit under 30": func(r *Retention) { r.AuditDays = 29 },
 		"runs below -1":  func(r *Retention) { r.RunsDays = -2 },
 		"logs below -1":  func(r *Retention) { r.LogsDays = -5 },
+		"e2e below -1":   func(r *Retention) { r.E2EDays = -2 },
 	} {
 		r := ok
 		mutate(&r)

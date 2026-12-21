@@ -3,6 +3,8 @@ package model
 import (
 	"context"
 	"io"
+	"maps"
+	"slices"
 	"time"
 )
 
@@ -129,9 +131,8 @@ type E2ESpec struct {
 	Totals     E2ETotals  `json:"totals"`
 }
 
-// E2ETest is one test of one project in one run attempt, without errors, steps or media.
-// Retries is nil when the report cannot tell; Duplicate says several shards ran the same test, which is not flakiness.
-// Failure is new, known or unknown for a failed test; Broken says its last two or more default-branch runs failed after a pass.
+// E2ETest is one test of one project in one run attempt. Retries is nil when the report cannot tell, Duplicate marks a test that several
+// shards ran, Failure is new, known or unknown, and Broken says its last two or more default-branch runs failed after a pass.
 type E2ETest struct {
 	ID         string     `json:"id"`
 	Spec       string     `json:"spec"`
@@ -483,6 +484,15 @@ type E2ERunRecord struct {
 	SpecMedia map[string][]E2EMedia
 }
 
+// Detail returns one test as the API shows it.
+func (r E2ERunRecord) Detail(t E2ETestRecord) E2ETestDetail {
+	media := r.SpecMedia[t.Test.Project+"\x00"+t.Test.Spec]
+	if media == nil {
+		media = []E2EMedia{}
+	}
+	return E2ETestDetail{Framework: r.Run.Framework, Source: r.Run.Source, Unavailable: r.Run.Unavailable, Test: t.Test, Attempts: t.Attempts, SpecMedia: media}
+}
+
 // E2ERecord is everything read for one run attempt, with the run facts the history pages need.
 type E2ERecord struct {
 	Ref       RunRef
@@ -496,24 +506,114 @@ type E2ERecord struct {
 	Coverage  []CoverageNote
 }
 
+// Details returns every test of the record with its attempts.
+func (r E2ERecord) Details() []E2ETestDetail {
+	var out []E2ETestDetail
+	for _, run := range r.Runs {
+		for _, t := range run.Tests {
+			out = append(out, run.Detail(t))
+		}
+	}
+	return out
+}
+
+// FindTest returns the test with the given id.
+func (r E2ERecord) FindTest(id string) (E2ETestDetail, bool) {
+	for _, run := range r.Runs {
+		for _, t := range run.Tests {
+			if t.Test.ID == id {
+				return run.Detail(t), true
+			}
+		}
+	}
+	return E2ETestDetail{}, false
+}
+
+// FindMedia returns the media item with the given id, with its location.
+func (r E2ERecord) FindMedia(id string) (E2EMedia, bool) {
+	var out E2EMedia
+	found := false
+	r.EachMedia(func(m *E2EMedia) {
+		if m.ID == id && !found {
+			out, found = *m, true
+		}
+	})
+	return out, found
+}
+
+// EachMedia visits every media item in a fixed order; the pointer is into the record.
+func (r E2ERecord) EachMedia(visit func(*E2EMedia)) {
+	for _, run := range r.Runs {
+		for _, t := range run.Tests {
+			for _, a := range t.Attempts {
+				for i := range a.Media {
+					visit(&a.Media[i])
+				}
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(run.SpecMedia)) {
+			for i := range run.SpecMedia[key] {
+				visit(&run.SpecMedia[key][i])
+			}
+		}
+	}
+}
+
+// Report returns the record as the run page shows it, without the details of each test.
+func (r E2ERecord) Report() E2ERunReport {
+	out := E2ERunReport{Repo: r.Ref.Repo, RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, Runs: []E2ERun{}, Coverage: r.Coverage}
+	for _, run := range r.Runs {
+		out.Runs = append(out.Runs, run.Run)
+	}
+	if out.Coverage == nil {
+		out.Coverage = []CoverageNote{}
+	}
+	return out
+}
+
+// Summary returns the row of one tool on the list pages.
+func (r E2ERecord) Summary(run E2ERun) E2ERunSummary {
+	s := E2ERunSummary{
+		Repo: r.Ref.Repo, RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, RunNumber: r.RunNumber, Workflow: r.Workflow, Branch: r.Branch, SHA: r.SHA,
+		RefClass: r.RefClass, At: r.At, Framework: run.Framework, Version: run.Version, Source: run.Source, Limited: run.Limited,
+		DurationMS: run.DurationMS, Projects: []string{}, Shards: run.Shards, Totals: run.Totals,
+	}
+	for _, p := range run.Projects {
+		s.Projects = append(s.Projects, p.Name)
+	}
+	return s
+}
+
+// Result returns one test as a point of its history.
+func (r E2ERecord) Result(t E2ETest) E2EResult {
+	return E2EResult{
+		RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, RunNumber: r.RunNumber, Workflow: r.Workflow, Branch: r.Branch, SHA: r.SHA, At: r.At,
+		Outcome: t.Outcome, DurationMS: t.DurationMS, Retries: t.Retries,
+	}
+}
+
 // E2ETestFact is one stored test result joined with its run, the row every ranking is computed from.
 type E2ETestFact struct {
 	Framework string
+	RefClass  string
 	Test      E2ETest
 	Result    E2EResult
 }
 
-// E2EWindow selects stored runs of one repository, newest first; zero times and empty strings do not filter.
+// E2EWindow selects stored runs of one repository, newest first; zero times and empty strings or lists do not filter.
+// Runs caps the run attempts, and Tests keeps only these test ids in E2EFacts.
 type E2EWindow struct {
 	Since    time.Time
 	Until    time.Time
 	Workflow string
 	RefClass string
-	TestID   string
+	SHA      string
+	Tests    []string
 	Runs     int
 }
 
 // E2EStore keeps end-to-end results; PutE2E replaces everything stored for the run attempt, so a repeated read is idempotent.
+// The flag of E2ERuns and E2EFacts says that older runs of the window were left out.
 type E2EStore interface {
 	PutE2E(ctx context.Context, rec E2ERecord) error
 	E2ERun(ctx context.Context, ref RunRef) (E2ERunReport, bool, error)
@@ -522,10 +622,18 @@ type E2EStore interface {
 	E2EMedia(ctx context.Context, ref RunRef, mediaID string) (E2EMedia, bool, error)
 	E2ERuns(ctx context.Context, repo string, w E2EWindow) ([]E2ERunSummary, bool, error)
 	E2EFacts(ctx context.Context, repo string, w E2EWindow) ([]E2ETestFact, bool, error)
+	PruneE2E(ctx context.Context, before time.Time) (int, error)
+}
+
+// ArtifactFile is an artifact opened for random reads; Close frees what backs it.
+type ArtifactFile interface {
+	io.ReaderAt
+	io.Closer
+	Size() int64
 }
 
 // E2ESource reads the end-to-end reports of a run attempt from its artifacts and opens an artifact for ranged reads.
 type E2ESource interface {
 	E2EReport(ctx context.Context, run Run, globs []string) (E2ERecord, error)
-	OpenArtifact(ctx context.Context, repo string, artifactID, size int64) (io.ReaderAt, error)
+	OpenArtifact(ctx context.Context, repo string, artifactID, size int64) (ArtifactFile, error)
 }

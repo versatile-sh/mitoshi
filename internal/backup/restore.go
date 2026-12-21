@@ -14,7 +14,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
-var countedTables = []string{"runs", "audit", "settings_versions", "test_quarantine"}
+var countedTables = []string{"runs", "audit", "settings_versions", "test_quarantine", "e2e_runs"}
 
 // RestoreOptions selects what Restore reads and which databases it writes.
 type RestoreOptions struct {

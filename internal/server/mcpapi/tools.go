@@ -70,6 +70,9 @@ func (b *mcpBackend) dispatch(h http.HandlerFunc, path string, q url.Values, out
 	case rec.status == http.StatusTooManyRequests:
 		return mcp.Public("rate limited, retry later")
 	}
+	if rec.status == http.StatusServiceUnavailable {
+		return mcp.Public("still reading the reports of this run, retry in a few seconds")
+	}
 	return mcp.Public("unavailable")
 }
 

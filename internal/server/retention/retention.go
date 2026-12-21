@@ -17,6 +17,7 @@ const (
 	defaultRunsDays     = 365
 	defaultSamplesDays  = 30
 	defaultLogsDays     = 7
+	defaultE2EDays      = 90
 	defaultAuditDays    = 365
 	minAuditDays        = 30
 	retentionSweepEvery = 24 * time.Hour
@@ -28,6 +29,7 @@ type Retention struct {
 	SamplesDays int `json:"samples_days"`
 	LogsDays    int `json:"logs_days"`
 	AuditDays   int `json:"audit_days"`
+	E2EDays     int `json:"e2e_days"`
 }
 
 func orDefault(v, def int) int {
@@ -43,12 +45,13 @@ func (r Retention) WithDefaults(legacyRuns, legacySamples int) Retention {
 	r.SamplesDays = orDefault(r.SamplesDays, orDefault(legacySamples, defaultSamplesDays))
 	r.LogsDays = orDefault(r.LogsDays, defaultLogsDays)
 	r.AuditDays = orDefault(r.AuditDays, defaultAuditDays)
+	r.E2EDays = orDefault(r.E2EDays, defaultE2EDays)
 	return r
 }
 
 // Validate reports a kind below one day, or an audit window shorter than 30 days, unless it is -1.
 func (r Retention) Validate() error {
-	for name, v := range map[string]int{"runs_days": r.RunsDays, "samples_days": r.SamplesDays, "logs_days": r.LogsDays, "audit_days": r.AuditDays} {
+	for name, v := range map[string]int{"runs_days": r.RunsDays, "samples_days": r.SamplesDays, "logs_days": r.LogsDays, "audit_days": r.AuditDays, "e2e_days": r.E2EDays} {
 		if v != keepForever && v < 1 {
 			return errors.New("config: retention." + name + " must be at least 1, or -1 to keep forever")
 		}
@@ -69,7 +72,7 @@ func Days(n int) time.Duration {
 
 // Store converts the settings to the durations the store sweeps with; a kept-forever kind is zero.
 func (r Retention) Store() store.Retention {
-	return store.Retention{Samples: Days(r.SamplesDays), Analyses: Days(r.RunsDays), Audit: Days(r.AuditDays), Logs: Days(r.LogsDays)}
+	return store.Retention{Samples: Days(r.SamplesDays), Analyses: Days(r.RunsDays), Audit: Days(r.AuditDays), Logs: Days(r.LogsDays), E2E: Days(r.E2EDays)}
 }
 
 // SweepStatus is the outcome of the latest retention sweep.

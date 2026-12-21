@@ -144,7 +144,7 @@ func (c *collector) add(r Result) error {
 	if len(c.cases) > n {
 		c.outs = append(c.outs, r.Output)
 	} else if len(r.Output) > 0 && r.Case.Failing() {
-		c.outs[c.index[r.Case.Suite+"\x00"+r.Case.Name+"\x00"+r.Case.File]] = r.Output
+		c.outs[c.index[caseKey(r.Case)]] = r.Output
 	}
 	if len(c.cases) > MaxCases {
 		return ErrTooLarge

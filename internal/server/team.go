@@ -558,12 +558,14 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
-	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, OnCompleted: platform.Completed(act.completed(eng)), Shared: shared}, act.cfg.Polling))
+	browser := act.browserTests(runSrc, st, "", log)
+	defer browser.Close()
+	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, OnCompleted: platform.Completed(browser.Completed(act.completed(eng))), Shared: shared}, act.cfg.Polling))
 	hub := fleet.New(poller, repos, func(repo string) fleet.PollerHub {
 		e := engine.New(runSrc, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, OnCompleted: platform.Completed(act.completed(e)), Shared: shared})
+		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, OnCompleted: platform.Completed(browser.Completed(act.completed(e))), Shared: shared})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	authn := &auth.Auth{
@@ -672,7 +674,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		}
 	}
 	srv := New(Deps{
-		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos,
+		Hub: hub, Store: st, Source: runSrc, Samples: src, RateRemaining: src.rate, Export: act.x, Branches: act.branches, Logger: log, ExtraRepos: hub.Repos, E2E: browser,
 		PRs: src, Workflows: src, Settings: hooks, Identity: identity, Platform: platform, PlatformMetrics: rt.WriteMetrics, Discover: teamFind, HookClient: src.apiClient,
 		UserClient: func(token string) *github.Client { return github.NewClient(token, cfg.GitHub.APIURL) },
 	}, opt)
@@ -709,6 +711,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		go func() { _ = poller.Run(ctx) }()
 		go hub.Run(ctx)
 	}
+	go browser.Work(ctx)
 	go srv.LearnDefaultBranches(ctx)
 	fleet.Follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
 		c, err := src.apiClient(ctx)
@@ -802,6 +805,27 @@ func openSharedRuns(cfg srvconfig.Config, st model.Store, rt *platform.Runtime, 
 	shared := live.NewShared(runs, rt.Bus, func() bool { return rt.Elector.Leading(leader.Poller) })
 	return shared, sharedRotating{rotating: src, runs: shared.Source(src, store.NewSource(runs, src.Provider())), counter: counter}, nil
 }
+
+func (r *rotating) E2EReport(ctx context.Context, run model.Run, globs []string) (model.E2ERecord, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return model.E2ERecord{}, err
+	}
+	return src.E2EReport(ctx, run, globs)
+}
+
+func (r *rotating) OpenArtifact(ctx context.Context, repo string, artifactID, size int64) (model.ArtifactFile, error) {
+	src, _, err := r.get(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return src.OpenArtifact(ctx, repo, artifactID, size)
+}
+
+var (
+	_ model.E2ESource = (*rotating)(nil)
+	_ model.E2ESource = sharedRotating{}
+)
 
 func (r *rotating) RunTests(ctx context.Context, repo string, runID int64, globs []string) (model.RunTests, error) {
 	src, _, err := r.get(ctx)
