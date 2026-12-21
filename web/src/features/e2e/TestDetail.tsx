@@ -494,6 +494,9 @@ export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAt
   const at = retry !== undefined && retry < attempts.length ? retry : openingAttempt(attempts)
   return (
     <div className="pane pane-tests fill-host" key={test.id}>
+      <span className="visually-hidden" role="status">
+        {frameworkLabel[report.framework]} test {titleOf(test)}, {outcomeLabel[test.outcome].toLowerCase()}
+      </span>
       <Head run={run} report={report} test={test} back={back} link={link} />
       {!canRead ? (
         <Row>
@@ -526,9 +529,6 @@ export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAt
           onAttempt={onAttempt}
         />
       )}
-      <span className="visually-hidden" role="status">
-        {frameworkLabel[report.framework]} test {titleOf(test)}, {outcomeLabel[test.outcome].toLowerCase()}
-      </span>
     </div>
   )
 }
