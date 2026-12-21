@@ -8,9 +8,6 @@
   .pane-graph.has-detail > .cell-full {
     grid-column: 1;
   }
-  .pane-graph.has-detail > .job-detail > .cell {
-    --panel-max: calc(var(--run-tl-max) + 7rem);
-  }
 }
 .detail-body {
   display: grid;

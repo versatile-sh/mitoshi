@@ -12,30 +12,9 @@ export const allowlist: Allow[] = [
   {
     file: 'src/ui/kit.css',
     rule: 'viewport-unit',
-    selector: ":is(.fill-host, .fill-last) .cell[data-panel-size='fill']",
+    selector: ":is(.page, .fill-host, .fill-last) .cell[data-panel-size='fill']",
     reason:
-      'On a page of several panels that scrolls, a fill panel is capped at the screen so its head and body stay in view together.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'min-height-zero',
-    selector: '.run-page:has(> .run-panel > .pane-summary)',
-    reason:
-      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'min-height-zero',
-    selector: '.run-panel:has(> .pane-summary)',
-    reason:
-      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
-  },
-  {
-    file: 'src/features/run/run.css',
-    rule: 'min-height-zero',
-    selector: '.pane-summary',
-    reason:
-      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
+      'A fill panel takes the height its page gives it and is never taller than the screen, so its head and body stay in view together when the page scrolls.',
   },
   {
     file: 'src/features/run/run.css',
@@ -73,34 +52,6 @@ export const allowlist: Allow[] = [
       'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
   },
   {
-    file: 'src/features/run/run.css',
-    rule: 'unbounded-panel',
-    selector: '.pane-summary .overview > .cell > .cell-body',
-    reason:
-      'On a wide run summary the page is the screen tall: Jobs and Top insights sit side by side in the height left under the stats and each scrolls inside.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.run-page:has(> .run-panel > .pane-graph)',
-    reason:
-      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.run-panel:has(> .pane-graph)',
-    reason:
-      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.run-panel:has(> .pane-graph) > .pane-graph',
-    reason:
-      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
-  },
-  {
     file: 'src/features/run/timeline.css',
     rule: 'row-squeeze',
     selector: '.run-panel:has(> .pane-graph) > .pane-graph',
@@ -119,26 +70,6 @@ export const allowlist: Allow[] = [
     rule: 'min-height-zero',
     selector: '.pane-graph > .job-detail > .cell > .cell-body',
     reason: 'The job detail body is the scroller of the detail panel.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'unbounded-panel',
-    selector: '.pane-graph > .job-detail > .cell > .cell-body',
-    reason: 'The detail panel is bounded by the graph pane, which the page bounds to the screen.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.pane-graph > #timeline > .cell-body',
-    reason:
-      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.pane-graph .tl-frame',
-    reason:
-      'The page with one filling panel is exactly the screen tall: each box of the chain shrinks to what is left so the panel scrolls inside and the page never scrolls.',
   },
   {
     file: 'src/features/prs/files.css',

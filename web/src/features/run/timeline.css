@@ -538,48 +538,40 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  min-block-size: 0;
 }
-.run-panel:has(> .pane-graph) {
-  flex: 1 1 0;
-  min-block-size: 0;
-}
+.run-panel:has(> .pane-graph),
 .run-panel:has(> .pane-graph) > .pane-graph {
   flex: 1 1 0;
-  min-block-size: 0;
-  grid-template-rows: minmax(0, 1fr);
 }
-.pane-graph > .cell,
-.pane-graph > .job-detail,
-.pane-graph > .job-detail > .cell {
-  min-block-size: 0;
-  max-block-size: 100%;
+@container run (min-width: 54rem) {
+  .run-panel:has(> .pane-graph) > .pane-graph {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .pane-graph > .cell,
+  .pane-graph > .job-detail,
+  .pane-graph > .job-detail > .cell {
+    min-block-size: 0;
+    max-block-size: 100%;
+  }
+  .pane-graph > .job-detail {
+    display: flex;
+    flex-direction: column;
+  }
+  .pane-graph > .job-detail > .cell {
+    --panel-max: var(--run-panel-max);
+    flex: 1 1 0;
+  }
+  .pane-graph > .job-detail > .cell > .cell-body {
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
 }
-.pane-graph > .job-detail {
-  display: flex;
-  flex-direction: column;
-}
-.pane-graph > .job-detail > .cell {
-  --panel-max: none;
-  flex: 1 1 0;
-}
-.pane-graph > .job-detail > .cell > .cell-body {
-  flex: 1 1 0;
-  min-block-size: 0;
-  max-block-size: none;
-  overflow-y: auto;
-}
-.pane-graph > #timeline > .cell-body {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-block-size: 0;
-}
+.pane-graph > #timeline > .cell-body,
 .pane-graph .tl-frame {
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  min-block-size: 0;
+  min-block-size: auto;
 }
 .pane-graph .tl-scroll {
   flex: 1 1 0;
