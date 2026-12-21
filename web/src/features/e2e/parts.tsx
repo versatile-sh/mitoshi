@@ -2,7 +2,18 @@ import { useState, type ReactNode } from 'react'
 import { parseAnsi } from '../../lib/ansi'
 import { ClipText } from '../fleet/ClipText'
 import { docsAction } from '../onboarding/empty'
-import { Badge, Button, ClipLink, Icon, RollupBar, Tip, Tooltip, type IconName, type Tone } from '../../ui'
+import {
+  Badge,
+  Button,
+  ClipLink,
+  Icon,
+  RepoName,
+  RollupBar,
+  Tip,
+  Tooltip,
+  type IconName,
+  type Tone,
+} from '../../ui'
 import {
   frameworkLabel,
   notableText,
@@ -48,25 +59,41 @@ export const OutcomeIcon = ({ outcome, size = 16 }: { outcome: Outcome; size?: n
   </Tooltip>
 )
 
-type RowNameProps = { to: string; tip: ReactNode; lead?: string; sub: string; children: ReactNode }
+type RowNameProps = {
+  to: string
+  tip: ReactNode
+  lead?: string
+  trail?: string
+  repo?: string | undefined
+  sub: string
+  children: ReactNode
+}
 
-/** The name of a row, which opens it: `lead` and the name on one line, and on a phone the name alone with `sub` under it, for the columns that do not fit there. */
-export const RowName = ({ to, tip, lead, sub, children }: RowNameProps) => (
+/** The name of a row, which opens it: `lead`, the name and `trail` on one line, and on a narrow page the name alone with `sub` under it, for all that does not fit there. A fleet row names its `repo` under it while the Repository column is hidden. */
+export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNameProps) => (
   <span className="e2e-name">
     <ClipLink className="ln-name row-link" to={to} tip={tip}>
       {lead ? <span className="e2e-name-lead">{lead} </span> : null}
       {children}
+      {trail ? <span className="e2e-name-trail ln-quiet"> {trail}</span> : null}
     </ClipLink>
-    <span className="e2e-name-sub ln-quiet clip">{sub}</span>
+    <span className="e2e-name-sub ln-quiet clip">
+      {repo ? (
+        <span className="e2e-name-repo">
+          <RepoName repo={repo} />
+        </span>
+      ) : null}
+      <span className="e2e-name-rest">{repo && sub ? ` · ${sub}` : sub}</span>
+    </span>
   </span>
 )
 
 type Named = Pick<E2ETest, 'title_path' | 'project'>
 
-type TestNameProps = { test: Named; to: string; meta: string; signs?: string }
+type TestNameProps = { test: Named; to: string; meta: string; signs?: string; repo?: string | undefined }
 
 /** The name of a test in a row, after the suites it is in; `meta` closes its tooltip and `signs` the line under it on a phone. */
-export const TestName = ({ test, to, meta, signs = '' }: TestNameProps) => {
+export const TestName = ({ test, to, meta, signs = '', repo }: TestNameProps) => {
   const suite = suiteOf(test)
   return (
     <RowName
@@ -78,6 +105,7 @@ export const TestName = ({ test, to, meta, signs = '' }: TestNameProps) => {
         </span>
       }
       {...(suite ? { lead: `${suite} ›` } : {})}
+      repo={repo}
       sub={[signs, suite, test.project].filter(Boolean).join(' · ')}
     >
       {titleOf(test)}

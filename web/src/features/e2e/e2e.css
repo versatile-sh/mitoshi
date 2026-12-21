@@ -109,14 +109,28 @@
 .e2e-name-sub {
   display: none;
 }
-@container page (max-width: 36rem) {
+@container page (max-width: 48rem) {
   .e2e-name {
     padding-block: var(--space-2);
   }
-  .e2e-name-lead {
+  .e2e-name-lead,
+  .e2e-name-trail {
     display: none;
   }
   .e2e-name-sub {
+    display: block;
+  }
+}
+@container page (min-width: 48rem) {
+  .e2e-name-rest {
+    display: none;
+  }
+}
+@container page (max-width: 58rem) {
+  .e2e-name:has(.e2e-name-repo) {
+    padding-block: var(--space-2);
+  }
+  .e2e-name-sub:has(.e2e-name-repo) {
     display: block;
   }
 }
@@ -247,34 +261,19 @@
   overflow-wrap: anywhere;
   font-size: var(--text-label);
 }
-.e2e-attempt {
-  display: flex;
-  flex-direction: column;
-  flex-grow: 1;
-  gap: var(--gutter-card);
+.e2e-row > .cell {
+  --fill-min: 28rem;
 }
-.e2e-panels {
-  display: grid;
-  flex-grow: 1;
-  gap: var(--gutter-card);
-  grid-template-columns: minmax(0, 1fr);
+.e2e-row > .cell + .cell {
+  --fill-min: 20rem;
 }
-.e2e-panels:has(> :nth-child(2)) {
-  grid-template-rows: auto 1fr;
+:is(.e2e-row, .e2e-history-lists) > .cell[data-panel-size='fill'] > .cell-body {
+  flex-basis: auto;
 }
-.e2e-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--gutter-card);
-  min-inline-size: 0;
-}
-.e2e-column > :last-child {
-  flex-grow: 1;
-}
-@container page (min-width: 52rem) {
-  .e2e-panels:has(> :nth-child(2)) {
-    grid-template-rows: 1fr;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+@container page (max-width: 48rem) {
+  :is(.e2e-tab, .pane-tests) > .cell[data-panel-size='fill'],
+  :is(.e2e-tab, .pane-tests) > .cell[data-panel-size='fill'] > .cell-body {
+    flex-basis: auto;
   }
 }
 .e2e-errors,
@@ -283,6 +282,22 @@
   display: grid;
   gap: var(--space-4);
   grid-template-columns: minmax(0, 1fr);
+}
+.e2e-facts {
+  container: facts / inline-size;
+}
+@container facts (max-width: 24rem) {
+  .e2e-facts > .kv {
+    column-gap: var(--space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .e2e-facts > .kv > :first-child {
+    grid-column: 1 / -1;
+  }
+  .e2e-facts > .kv > :nth-child(even):nth-last-child(2) {
+    padding-block-end: 0;
+    border-block-end: 0;
+  }
 }
 .e2e-error {
   display: grid;

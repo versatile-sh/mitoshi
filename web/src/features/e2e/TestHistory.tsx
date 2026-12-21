@@ -27,7 +27,7 @@ import { GuidedEmpty, routeAction } from '../onboarding/empty'
 import { ms, outcomeLabel, share, suiteOf, titleOf } from './derive'
 import { useE2eHistoryQuery } from './e2eApi'
 import './e2e.css'
-import { fullReport, Missing, OutcomeIcon, outcomeIcon, RowFlag } from './parts'
+import { fullReport, Missing, OutcomeIcon, outcomeIcon, RowFlag, RowName } from './parts'
 import type { E2EHistory, PastResult, TestStat } from './types'
 
 const SHOWN = 60
@@ -181,13 +181,14 @@ export const PastResults = ({ repo, test, results, first, how }: PastProps & { h
             <Td label="Run">
               <span className="dt-cell">
                 <OutcomeIcon outcome={r.outcome} />
-                <ClipLink
-                  className="ln-name row-link"
+                <RowName
                   to={runOf(repo, r, test)}
                   tip={`${runName(r)}, ${outcomeLabel[r.outcome].toLowerCase()}${r.branch ? ` on ${r.branch}` : ''}`}
+                  trail={r.branch}
+                  sub={[r.branch, shortSha(r.sha)].filter(Boolean).join(' · ')}
                 >
-                  {runName(r)} <span className="ln-quiet">{r.branch}</span>
-                </ClipLink>
+                  {runName(r)}
+                </RowName>
                 {same(r, first) ? (
                   <RowFlag icon="flag" tone="danger">
                     First failure: the oldest result of the failures the test is in now.

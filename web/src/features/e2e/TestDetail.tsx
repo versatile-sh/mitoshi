@@ -341,14 +341,9 @@ const Head = ({ run, report, test: t, back, link }: HeadProps) => {
   )
 }
 
-const Panels = ({ main, side }: { main: ReactNode; side?: ReactNode }) => (
-  <div className="e2e-panels">
-    <div className="e2e-column">{main}</div>
-    {side ? <div className="e2e-column">{side}</div> : null}
-  </div>
-)
+const Row = ({ children }: { children: ReactNode }) => <div className="fill-grid e2e-row">{children}</div>
 
-type BodyProps = {
+type EvidenceProps = {
   run: RunKey
   report: E2ERun
   test: E2ETest
@@ -358,32 +353,79 @@ type BodyProps = {
   onAttempt: (i: number) => void
 }
 
-const Body = ({ run, report, test, attempts, specMedia, at, onAttempt }: BodyProps) => {
+/** The attempts of a test and the one on screen in rows of two panels: the error beside what the browser showed, then the steps and the details. */
+export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt }: EvidenceProps) => {
   const attempt = attempts[at]
   if (!attempt)
     return (
-      <Panels
-        main={
-          <Cell id="e2e-facts" title="Attempts" size="m">
-            <Empty
-              title={
-                test.outcome === 'not_run' ? 'This test was planned but never ran' : 'No attempt was reported'
-              }
-            >
-              {test.outcome === 'not_run'
-                ? 'The run stopped before it: a failure limit, a timeout or a shard that ended early.'
-                : fullReportFor(report)}
-            </Empty>
-          </Cell>
-        }
-      />
+      <Row>
+        <Cell id="e2e-facts" title="Attempts" size="fill">
+          <Empty
+            title={
+              test.outcome === 'not_run' ? 'This test was planned but never ran' : 'No attempt was reported'
+            }
+          >
+            {test.outcome === 'not_run'
+              ? 'The run stopped before it: a failure limit, a timeout or a shard that ended early.'
+              : fullReportFor(report)}
+          </Empty>
+        </Cell>
+      </Row>
     )
   const { comparisons, views, files } = splitMedia(attempt.media)
   const items = viewerItems(run, [...views, ...specMedia])
   const ids = tabIds(BASE, String(at))
   const lacksMedia = report.unavailable.includes('media')
   const hasError = attempt.errors.length > 0
-  const asksForMedia = hasError && !lacksMedia && comparisons.length === 0
+  const hasMedia = items.length > 0 || (hasError && !lacksMedia && comparisons.length === 0)
+  const errors = (
+    <Cell
+      id="e2e-error"
+      size="l"
+      title="Error"
+      {...(attempt.errors.length > 1 ? { meta: plural(attempt.errors.length, 'error') } : {})}
+    >
+      <div className="e2e-errors">
+        {attempt.errors.map((e, i) => (
+          <ErrorBlock key={i} error={e} />
+        ))}
+      </div>
+    </Cell>
+  )
+  const media = (
+    <Cell id="e2e-media" size="l" title="Screenshots and video">
+      {items.length > 0 ? (
+        <MediaViewer label="Screenshots and video" items={items} />
+      ) : (
+        <Empty title="This attempt kept no screenshot or video">
+          Set the screenshot and video options of the test tool to keep them on a failure.
+        </Empty>
+      )}
+    </Cell>
+  )
+  const steps = (
+    <Cell
+      id="e2e-steps"
+      size="fill"
+      body="list"
+      title="Steps"
+      {...(attempt.steps.length ? { meta: plural(attempt.steps.length, 'step') } : {})}
+      info="The steps of this attempt in order, with the time each one took and when it began. A nested step is part of the one above it."
+    >
+      <Steps attempt={attempt} run={report} />
+    </Cell>
+  )
+  const facts = (
+    <Cell id="e2e-facts" size={hasError === hasMedia ? 'fill' : 'l'} title="Attempt details">
+      <div className="e2e-facts">
+        <KeyValueList items={factsOf(test, attempt, report)} />
+        {files.map((f) => (
+          <FileRow key={f.id} run={run} file={f} />
+        ))}
+        {lacksMedia ? <Note icon="info">Screenshots, video and trace: {fullReportFor(report)}</Note> : null}
+      </div>
+    </Cell>
+  )
   return (
     <>
       <AttemptStrip
@@ -393,7 +435,13 @@ const Body = ({ run, report, test, attempts, specMedia, at, onAttempt }: BodyPro
         attempts={attempts.map(stripItem)}
         onChange={(v) => onAttempt(Number(v))}
       />
-      <div className="e2e-attempt" role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} key={at}>
+      <div
+        className="e2e-attempt fill-host"
+        role="tabpanel"
+        id={ids.panel}
+        aria-labelledby={ids.tab}
+        key={at}
+      >
         {comparisons.length > 0 ? (
           <Cell
             id="e2e-compare"
@@ -408,62 +456,21 @@ const Body = ({ run, report, test, attempts, specMedia, at, onAttempt }: BodyPro
             </div>
           </Cell>
         ) : null}
-        <Panels
-          main={
-            <>
-              {hasError ? (
-                <Cell
-                  id="e2e-error"
-                  size="l"
-                  title="Error"
-                  {...(attempt.errors.length > 1 ? { meta: plural(attempt.errors.length, 'error') } : {})}
-                >
-                  <div className="e2e-errors">
-                    {attempt.errors.map((e, i) => (
-                      <ErrorBlock key={i} error={e} />
-                    ))}
-                  </div>
-                </Cell>
-              ) : null}
-              <Cell
-                id="e2e-steps"
-                size="l"
-                body="list"
-                title="Steps"
-                {...(attempt.steps.length ? { meta: plural(attempt.steps.length, 'step') } : {})}
-                info="The steps of this attempt in order, with the time each one took and when it began. A nested step is part of the one above it."
-              >
-                <Steps attempt={attempt} run={report} />
-              </Cell>
-            </>
-          }
-          side={
-            <>
-              {items.length > 0 || asksForMedia ? (
-                <Cell id="e2e-media" size="l" title="Screenshots and video">
-                  {items.length > 0 ? (
-                    <MediaViewer label="Screenshots and video" items={items} />
-                  ) : (
-                    <Empty title="This attempt kept no screenshot or video">
-                      Set the screenshot and video options of the test tool to keep them on a failure.
-                    </Empty>
-                  )}
-                </Cell>
-              ) : null}
-              <Cell id="e2e-facts" size="l" title="Attempt details">
-                <div className="e2e-facts">
-                  <KeyValueList items={factsOf(test, attempt, report)} />
-                  {files.map((f) => (
-                    <FileRow key={f.id} run={run} file={f} />
-                  ))}
-                  {lacksMedia ? (
-                    <Note icon="info">Screenshots, video and trace: {fullReportFor(report)}</Note>
-                  ) : null}
-                </div>
-              </Cell>
-            </>
-          }
-        />
+        {hasError && hasMedia ? (
+          <Row>
+            {errors}
+            {media}
+          </Row>
+        ) : hasError || hasMedia ? (
+          <Row>
+            {hasError ? errors : media}
+            {facts}
+          </Row>
+        ) : null}
+        <Row>
+          {steps}
+          {hasError === hasMedia ? facts : null}
+        </Row>
       </div>
     </>
   )
@@ -489,31 +496,27 @@ export const TestDetail = ({ run, report, test, canRead, retry, back, link, onAt
     <div className="pane pane-tests fill-host" key={test.id}>
       <Head run={run} report={report} test={test} back={back} link={link} />
       {!canRead ? (
-        <Panels
-          main={
-            <Cell id="e2e-facts" title="Details are not open to you" size="m">
-              <Empty title="You can see the result, not the evidence">
-                Errors, steps, screenshots and traces need the export permission. Ask an admin of this
-                workspace for it.{' '}
-                <RouteLink to={href({ name: 'e2e', repo: run.repo, test: test.id })}>
-                  Open the test history
-                </RouteLink>
-              </Empty>
-            </Cell>
-          }
-        />
+        <Row>
+          <Cell id="e2e-facts" title="Details are not open to you" size="fill">
+            <Empty title="You can see the result, not the evidence">
+              Errors, steps, screenshots and traces need the export permission. Ask an admin of this workspace
+              for it.{' '}
+              <RouteLink to={href({ name: 'e2e', repo: run.repo, test: test.id })}>
+                Open the test history
+              </RouteLink>
+            </Empty>
+          </Cell>
+        </Row>
       ) : isError && !currentData && !reading ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : !currentData ? (
-        <Panels
-          main={
-            <Cell title="Loading attempts" size="m" body="list">
-              <Skeleton lines={8} />
-            </Cell>
-          }
-        />
+        <Row>
+          <Cell title="Loading attempts" size="fill" body="list">
+            <Skeleton lines={8} />
+          </Cell>
+        </Row>
       ) : (
-        <Body
+        <Evidence
           run={run}
           report={report}
           test={test}

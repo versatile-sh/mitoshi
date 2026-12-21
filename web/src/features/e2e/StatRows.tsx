@@ -58,7 +58,9 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
                     { repo: r.repo, id: r.run_id, attempt: r.run_attempt },
                     { tab: 'tests', tests: { tool: r.framework } },
                   )}
-                  sub={notableText(r.totals)}
+                  trail={r.branch}
+                  repo={fleet ? r.repo : undefined}
+                  sub={[notableText(r.totals), r.branch].filter(Boolean).join(' · ')}
                   tip={
                     <span className="ln-tip">
                       <span>
@@ -72,8 +74,7 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
                     </span>
                   }
                 >
-                  {r.workflow} {r.run_number ? `#${r.run_number}` : ''}{' '}
-                  <span className="ln-quiet">{r.branch}</span>
+                  {r.workflow} {r.run_number ? `#${r.run_number}` : ''}
                 </RowName>
                 <LostShards shards={r.shards} />
               </span>
@@ -131,6 +132,7 @@ export const SpecStatRows = ({ specs, fleet }: { specs: readonly SpecStat[]; fle
               <OutcomeIcon outcome={s.last_outcome} />
               <RowName
                 to={href({ name: 'e2e', repo: s.repo, tab: 'tests', spec: s.path })}
+                repo={fleet ? s.repo : undefined}
                 sub={`${plural(s.tests, 'test')}, ${share(s.failure_rate)} of runs failed`}
                 tip={
                   <span className="ln-tip">
@@ -244,6 +246,7 @@ export const TestStatRows = ({
               <TestName
                 test={t}
                 to={href({ name: 'e2e', repo: t.repo, test: t.id })}
+                repo={fleet ? t.repo : undefined}
                 meta={[t.spec, t.project, plural(t.runs, 'run')].filter(Boolean).join(' · ')}
               />
               {t.broken ? (
