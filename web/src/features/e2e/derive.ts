@@ -369,13 +369,12 @@ export const laneName = (m: Machine, lane: Lane): string => {
 /** The time a lane had nothing to run while its machine was up; the wait before the machine starts is not idle time. */
 export const idleMs = (lane: Lane, up: Axis): number => Math.max(0, up.total - lane.busy_ms)
 
-/** The head of the timeline: its length and, when every machine reported, the longest one beside an even split of the same work. */
-export const workText = (axis: Axis, machines: readonly Machine[], shards: Shards | null): string => {
-  const all = `${ms(axis.total)} in all`
-  if (machines.length < 2 || shards?.missing.length) return all
+/** The longest machine beside an even split of the same work, or null when there is one machine or a report is missing. */
+export const balanceText = (machines: readonly Machine[], shards: Shards | null): string | null => {
+  if (machines.length < 2 || shards?.missing.length) return null
   const times = machines.map((m) => m.up.total)
   const even = times.reduce((sum, t) => sum + t, 0) / times.length
-  return `${all}, longest machine ${ms(Math.max(...times))}, even split ${ms(even)}`
+  return `Longest machine ${ms(Math.max(...times))}, even split ${ms(even)}`
 }
 
 export const spanKey = (s: Span): string => `${s.test}|${s.spec}|${s.project}|${s.retry}|${s.offset_ms}`

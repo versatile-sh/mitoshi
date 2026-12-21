@@ -35,15 +35,14 @@ import {
   frameworkLabel,
   isFiltered,
   lanesOf,
-  machinesOf,
   matches,
   missingText,
+  ms,
   notesFor,
   outcomeLabel,
   specRows,
   toolOf,
   viewOf,
-  workText,
   worstTests,
 } from './derive'
 import { useE2EReport, useE2ETimeline } from './e2eApi'
@@ -309,7 +308,7 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
     causes: plural(causes.length, 'cause'),
     specs: plural(specs.length, 'spec'),
     tests: isFiltered(focus) ? `${tests.length} of ${tool.tests.length}` : plural(tests.length, 'test'),
-    timeline: drawn?.lanes.length ? workText(drawn.axis, machinesOf(drawn.lanes), tool.shards) : '',
+    timeline: drawn?.lanes.length ? `${ms(drawn.axis.total)} in all` : '',
   }
   return (
     <>

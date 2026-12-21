@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
+  balanceText,
   causesOf,
   count,
   coverageText,
@@ -29,7 +30,6 @@ import {
   verdict,
   viewOf,
   whyUnavailable,
-  workText,
   worstTests,
 } from './derive'
 import { e2eRun, e2eTest, media, totals } from './testData'
@@ -453,16 +453,15 @@ describe('the timeline of a run', () => {
   })
 
   it('compares the longest machine with an even split, only when every machine reported', () => {
-    const axis = { from: 0, total: 20_000 }
     const machines = machinesOf([
       onMachine({ shard: 1, machine: 'a-1' }, 0, 8000),
       onMachine({ shard: 2, machine: 'a-2' }, 12_000, 4000),
     ])
-    expect(workText(axis, machines, { total: 2, reported: [1, 2], missing: [] })).toBe(
-      '20s in all, longest machine 8.0s, even split 6.0s',
+    expect(balanceText(machines, { total: 2, reported: [1, 2], missing: [] })).toBe(
+      'Longest machine 8.0s, even split 6.0s',
     )
-    expect(workText(axis, machines, { total: 3, reported: [1, 2], missing: [3] })).toBe('20s in all')
-    expect(workText(axis, machines.slice(0, 1), null)).toBe('20s in all')
+    expect(balanceText(machines, { total: 3, reported: [1, 2], missing: [3] })).toBeNull()
+    expect(balanceText(machines.slice(0, 1), null)).toBeNull()
   })
 
   it('ranks the slowest bars over all lanes and tells the attempts of one test apart', () => {

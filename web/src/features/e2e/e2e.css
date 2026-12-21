@@ -599,6 +599,10 @@
   align-items: center;
   gap: var(--space-2);
 }
+.tlx-balance {
+  margin-inline-start: auto;
+  font-size: var(--text-micro);
+}
 .tlx-swatch {
   display: inline-grid;
   place-items: center;
@@ -727,6 +731,10 @@
   outline-offset: 2px;
 }
 @container page (max-width: 48rem) {
+  .tlx-balance {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
   .tlx-plot,
   .tlx-lane {
     grid-template-columns: minmax(0, 1fr);

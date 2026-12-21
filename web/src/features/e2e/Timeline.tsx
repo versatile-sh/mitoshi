@@ -5,6 +5,7 @@ import { ClipText } from '../fleet/ClipText'
 import {
   attemptLabel,
   attemptOutcome,
+  balanceText,
   idleMs,
   laneName,
   lanesOf,
@@ -144,6 +145,8 @@ export const Timeline = ({
   const { lanes, axis } = lanesOf(data, tool.framework)
   if (lanes.length === 0) return <Empty title="No worker reported a time" />
   const ranks = slowest(lanes)
+  const machines = machinesOf(lanes)
+  const balance = balanceText(machines, tool.shards)
   return (
     <div className="tlx">
       <p className="tlx-key">
@@ -165,6 +168,7 @@ export const Timeline = ({
         <span className="tlx-key-item">
           <i className="tlx-swatch is-idle" aria-hidden /> Idle
         </span>
+        {balance ? <span className="tlx-balance mono">{balance}</span> : null}
       </p>
       <div className="tlx-plot">
         <div className="tlx-axis mono" aria-hidden>
@@ -178,7 +182,7 @@ export const Timeline = ({
           </span>
         </div>
         <ul className="tlx-lanes" aria-label="Lanes by worker">
-          {machinesOf(lanes).flatMap((m) =>
+          {machines.flatMap((m) =>
             m.lanes.map((l) => (
               <LaneRow key={l.id} machine={m} lane={l} axis={axis} ranks={ranks} to={to} dimmed={dimmed} />
             )),
