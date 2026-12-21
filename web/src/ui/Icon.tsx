@@ -70,6 +70,9 @@ export type IconName =
   | 'spark'
   | 'dollar'
   | 'stop'
+  | 'browser'
+  | 'play'
+  | 'image'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -241,6 +244,14 @@ const paths: Record<IconName, ReactNode> = {
   ),
   spark: (
     <path d="M7 2.5l1.2 3.3 3.3 1.2-3.3 1.2L7 11.5 5.8 8.2 2.5 7l3.3-1.2zM12.5 10.5l.5 1.5 1.5.5-1.5.5-.5 1.5-.5-1.5-1.5-.5 1.5-.5z" />
+  ),
+  browser: <path d="M2.5 3h11v10h-11zM2.5 6h11M4.5 4.5h.01M6.5 4.5h.01M6 9.5l1.4 1.4 2.6-2.8" />,
+  play: <path d="M5 3.5l7 4.5-7 4.5z" />,
+  image: (
+    <>
+      <rect x="2.5" y="3" width="11" height="10" rx="1.5" />
+      <path d="M3 11l3-3 2.5 2.5L10.5 8.5 13 11M10.5 5.8h.01" />
+    </>
   ),
   stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
   folder: <path d="M2 4.5A1.5 1.5 0 013.5 3h2.75L8 4.75h4.5A1.5 1.5 0 0114 6.25v5.25a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5z" />,
