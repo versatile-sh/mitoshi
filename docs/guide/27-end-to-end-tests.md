@@ -10,11 +10,12 @@ Use the blob reporter on CI. It is the only report that carries the shard number
 
 ```ts
 // playwright.config.ts
+import { env } from 'node:process'
 import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
-  retries: process.env.CI ? 2 : 0,
-  reporter: process.env.CI ? [['blob'], ['line']] : 'list',
+  retries: env.CI ? 2 : 0,
+  reporter: env.CI ? [['blob'], ['line']] : 'list',
   use: { screenshot: 'only-on-failure', video: 'retain-on-failure', trace: 'retain-on-failure' },
 })
 ```
@@ -49,14 +50,14 @@ const { defineConfig } = require('cypress')
 const { createHash } = require('node:crypto')
 const { mkdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
+const { env, pid } = require('node:process')
 
 let launched = {}
 
 function writeResults(spec, results) {
   if (!results || !results.stats) return
-  const env = process.env
   const id = createHash('sha256').update(spec.relative).digest('hex').slice(0, 16)
-  const name = [env.GITHUB_RUN_ATTEMPT || 1, env.SHARD || 0, process.pid, id].join('-') + '.json'
+  const name = [env.GITHUB_RUN_ATTEMPT || 1, env.SHARD || 0, pid, id].join('-') + '.json'
   mkdirSync('cypress/results', { recursive: true })
   writeFileSync(join('cypress/results', name), JSON.stringify({
     schema: 'mitoshi.cypress/1',
