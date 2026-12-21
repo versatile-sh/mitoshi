@@ -131,7 +131,7 @@ func printRestoreSummary(w io.Writer, sum backup.Summary) {
 	} else {
 		say(w, "  migrations applied after restore:", strings.Join(sum.Applied, ", "))
 	}
-	say(w, "  rows: runs", sum.Rows["runs"], "audit", sum.Rows["audit"], "settings_versions", sum.Rows["settings_versions"], "test_quarantine", sum.Rows["test_quarantine"])
+	say(w, "  rows: runs", sum.Rows["runs"], "audit", sum.Rows["audit"], "settings_versions", sum.Rows["settings_versions"], "test_quarantine", sum.Rows["test_quarantine"], "e2e_runs", sum.Rows["e2e_runs"])
 	for _, c := range sum.Chains {
 		say(w, "  audit chain", c.Tenant+":", c.Entries, "entries, ok, anchored head", shortHash(c.Head))
 	}

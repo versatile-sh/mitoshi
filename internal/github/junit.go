@@ -214,7 +214,7 @@ func samplesJob(raw []byte) int64 {
 }
 
 func (d *DiagSource) testsKey(repo string, id int64) string {
-	return d.c.base + "|" + repo + "#" + strconv.FormatInt(id, 10)
+	return d.c.base + "/" + repo + "#" + strconv.FormatInt(id, 10)
 }
 
 func (d *DiagSource) savedTests(ctx context.Context, repo string, id int64) (artifactRead, bool) {

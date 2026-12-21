@@ -483,6 +483,15 @@ type E2ERunRecord struct {
 	SpecMedia map[string][]E2EMedia
 }
 
+// Detail returns one test as the API shows it.
+func (r E2ERunRecord) Detail(t E2ETestRecord) E2ETestDetail {
+	media := r.SpecMedia[t.Test.Project+"\x00"+t.Test.Spec]
+	if media == nil {
+		media = []E2EMedia{}
+	}
+	return E2ETestDetail{Framework: r.Run.Framework, Source: r.Run.Source, Unavailable: r.Run.Unavailable, Test: t.Test, Attempts: t.Attempts, SpecMedia: media}
+}
+
 // E2ERecord is everything read for one run attempt, with the run facts the history pages need.
 type E2ERecord struct {
 	Ref       RunRef
@@ -496,24 +505,61 @@ type E2ERecord struct {
 	Coverage  []CoverageNote
 }
 
+// Report returns the record as the run page shows it, without the details of each test.
+func (r E2ERecord) Report() E2ERunReport {
+	out := E2ERunReport{Repo: r.Ref.Repo, RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, Runs: []E2ERun{}, Coverage: r.Coverage}
+	for _, run := range r.Runs {
+		out.Runs = append(out.Runs, run.Run)
+	}
+	if out.Coverage == nil {
+		out.Coverage = []CoverageNote{}
+	}
+	return out
+}
+
+// Summary returns the row of one tool on the list pages.
+func (r E2ERecord) Summary(run E2ERun) E2ERunSummary {
+	s := E2ERunSummary{
+		Repo: r.Ref.Repo, RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, RunNumber: r.RunNumber, Workflow: r.Workflow, Branch: r.Branch, SHA: r.SHA,
+		RefClass: r.RefClass, At: r.At, Framework: run.Framework, Version: run.Version, Source: run.Source, Limited: run.Limited,
+		DurationMS: run.DurationMS, Projects: []string{}, Shards: run.Shards, Totals: run.Totals,
+	}
+	for _, p := range run.Projects {
+		s.Projects = append(s.Projects, p.Name)
+	}
+	return s
+}
+
+// Result returns one test as a point of its history.
+func (r E2ERecord) Result(t E2ETest) E2EResult {
+	return E2EResult{
+		RunID: r.Ref.ID, RunAttempt: r.Ref.Attempt, RunNumber: r.RunNumber, Workflow: r.Workflow, Branch: r.Branch, SHA: r.SHA, At: r.At,
+		Outcome: t.Outcome, DurationMS: t.DurationMS, Retries: t.Retries,
+	}
+}
+
 // E2ETestFact is one stored test result joined with its run, the row every ranking is computed from.
 type E2ETestFact struct {
 	Framework string
+	RefClass  string
 	Test      E2ETest
 	Result    E2EResult
 }
 
-// E2EWindow selects stored runs of one repository, newest first; zero times and empty strings do not filter.
+// E2EWindow selects stored runs of one repository, newest first; zero times and empty strings or lists do not filter.
+// Runs caps the run attempts, and Tests keeps only these test ids in E2EFacts.
 type E2EWindow struct {
 	Since    time.Time
 	Until    time.Time
 	Workflow string
 	RefClass string
-	TestID   string
+	SHA      string
+	Tests    []string
 	Runs     int
 }
 
 // E2EStore keeps end-to-end results; PutE2E replaces everything stored for the run attempt, so a repeated read is idempotent.
+// The flag of E2ERuns and E2EFacts says that older runs of the window were left out.
 type E2EStore interface {
 	PutE2E(ctx context.Context, rec E2ERecord) error
 	E2ERun(ctx context.Context, ref RunRef) (E2ERunReport, bool, error)
@@ -522,6 +568,7 @@ type E2EStore interface {
 	E2EMedia(ctx context.Context, ref RunRef, mediaID string) (E2EMedia, bool, error)
 	E2ERuns(ctx context.Context, repo string, w E2EWindow) ([]E2ERunSummary, bool, error)
 	E2EFacts(ctx context.Context, repo string, w E2EWindow) ([]E2ETestFact, bool, error)
+	PruneE2E(ctx context.Context, before time.Time) (int, error)
 }
 
 // ArtifactFile is an artifact opened for random reads; Close frees what backs it.

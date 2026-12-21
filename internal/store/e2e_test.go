@@ -1,0 +1,180 @@
+package store
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+func e2eRecord(repo string, id int64, sha string, outcome model.E2EOutcome) model.E2ERecord {
+	at := base.Add(time.Duration(id) * time.Hour).UTC()
+	zero := 0
+	test := func(id, title string, o model.E2EOutcome) model.E2ETestRecord {
+		media := model.E2EMedia{
+			ID: "media-" + id, Kind: model.E2EMediaImage, Name: "shot.png", Available: true,
+			Loc: model.E2EMediaLoc{ArtifactID: 9, ArtifactSize: 100, Entry: "report-1.zip", Inner: "resources/" + id + ".png"},
+		}
+		return model.E2ETestRecord{
+			Test: model.E2ETest{ID: id, Spec: "a.spec.ts", Project: "chromium", TitlePath: []string{title}, Outcome: o, DurationMS: 10, Retries: &zero, MediaCount: 1},
+			Attempts: []model.E2EAttempt{{
+				Status: model.E2EAttemptFailed, Errors: []model.E2EError{{Message: "private text"}},
+				Steps: []model.E2EStep{}, Media: []model.E2EMedia{media},
+			}},
+		}
+	}
+	tests := []model.E2ETestRecord{test("t1", "adds", outcome), test("t2", "removes", model.E2EPassed)}
+	run := model.E2ERun{
+		Framework: model.E2EPlaywright, Source: model.E2ESourcePlaywrightBlob, Unavailable: []string{}, Totals: model.E2ETotals{Tests: 2, Passed: 1, Failed: 1, Flaky: &zero},
+		Projects: []model.E2EProject{{Name: "chromium"}}, Specs: []model.E2ESpec{{Path: "a.spec.ts", Project: "chromium"}},
+		Tests: []model.E2ETest{tests[0].Test, tests[1].Test}, FailureGroups: []model.E2EFailureGroup{},
+	}
+	spec := model.E2EMedia{ID: "video", Kind: model.E2EMediaVideo, Name: "video", Available: true, Loc: model.E2EMediaLoc{ArtifactID: 9, Entry: "video.webm"}}
+	return model.E2ERecord{
+		Ref: model.RunRef{Provider: "github", Repo: repo, ID: id, Attempt: 1}, RunNumber: int(id), Workflow: "E2E", Branch: "main", SHA: sha, RefClass: "default", At: at,
+		Runs: []model.E2ERunRecord{{
+			Run: run, Tests: tests, SpecMedia: map[string][]model.E2EMedia{"chromium\x00a.spec.ts": {spec}},
+		}},
+		Coverage: []model.CoverageNote{{Reason: model.SkipExpired, Artifact: "old"}},
+	}
+}
+
+func eachStore(t *testing.T, run func(t *testing.T, st model.Store)) {
+	t.Helper()
+	for name, dsn := range map[string]string{"memory": "memory", "file": "file:" + t.TempDir()} {
+		t.Run(name, func(t *testing.T) { run(t, mustOpen(t, dsn)) })
+	}
+	t.Run("postgres", func(t *testing.T) { run(t, openAppRoleStore(t)) })
+}
+
+func TestE2EStoreRoundTrip(t *testing.T) {
+	eachStore(t, func(t *testing.T, st model.Store) {
+		ctx, es, repo := context.Background(), st.(model.E2EStore), freshOwner()+"/App"
+		one, two := e2eRecord(repo, 1, "aaa", model.E2EFailed), e2eRecord(repo, 2, "bbb", model.E2EPassed)
+		must(t, es.PutE2E(ctx, one))
+		must(t, es.PutE2E(ctx, two))
+		must(t, es.PutE2E(ctx, one))
+		report, ok, err := es.E2ERun(ctx, one.Ref)
+		must(t, err)
+		if want := one.Report(); !ok || !reflect.DeepEqual(report, want) {
+			t.Errorf("report = %+v\nwant     %+v", report, want)
+		}
+		if _, ok, err := es.E2ERun(ctx, model.RunRef{Provider: "github", Repo: repo, ID: 77, Attempt: 1}); ok || err != nil {
+			t.Errorf("unknown run: %v %v", ok, err)
+		}
+		detail, ok, err := es.E2ETest(ctx, one.Ref, "t1")
+		must(t, err)
+		if !ok || len(detail.Attempts) != 1 || detail.Attempts[0].Errors[0].Message != "private text" || len(detail.SpecMedia) != 1 || detail.Source != model.E2ESourcePlaywrightBlob {
+			t.Errorf("detail = %+v", detail)
+		}
+		if _, ok, _ := es.E2ETest(ctx, one.Ref, "nope"); ok {
+			t.Error("an unknown test was found")
+		}
+		all, err := es.E2EAttempts(ctx, one.Ref)
+		must(t, err)
+		if len(all) != 2 {
+			t.Errorf("%d tests with attempts", len(all))
+		}
+		for id, entry := range map[string]string{"media-t1": "resources/t1.png", "video": ""} {
+			m, ok, err := es.E2EMedia(ctx, one.Ref, id)
+			must(t, err)
+			if !ok || m.Loc.ArtifactID != 9 || m.Loc.Inner != entry {
+				t.Errorf("%s = %+v, %v", id, m, ok)
+			}
+		}
+		if _, ok, _ := es.E2EMedia(ctx, model.RunRef{Provider: "github", Repo: repo, ID: 77, Attempt: 1}, "video"); ok {
+			t.Error("media of one run was served for another")
+		}
+	})
+}
+
+func TestE2EStoreWindows(t *testing.T) {
+	eachStore(t, func(t *testing.T, st model.Store) {
+		ctx, es, repo := context.Background(), st.(model.E2EStore), freshOwner()+"/app"
+		for id, sha := range []string{"", "aaa", "aaa", "bbb"} {
+			if id > 0 {
+				must(t, es.PutE2E(ctx, e2eRecord(repo, int64(id), sha, model.E2EFailed)))
+			}
+		}
+		for name, c := range map[string]struct {
+			w    model.E2EWindow
+			ids  []int64
+			more bool
+		}{
+			"all":         {model.E2EWindow{}, []int64{3, 2, 1}, false},
+			"capped":      {model.E2EWindow{Runs: 2}, []int64{3, 2}, true},
+			"sha":         {model.E2EWindow{SHA: "aaa"}, []int64{2, 1}, false},
+			"since":       {model.E2EWindow{Since: base.Add(2 * time.Hour)}, []int64{3, 2}, false},
+			"until":       {model.E2EWindow{Until: base.Add(2 * time.Hour)}, []int64{1}, false},
+			"workflow":    {model.E2EWindow{Workflow: "e2e"}, []int64{3, 2, 1}, false},
+			"no workflow": {model.E2EWindow{Workflow: "lint"}, nil, false},
+			"ref":         {model.E2EWindow{RefClass: "pr"}, nil, false},
+		} {
+			runs, more, err := es.E2ERuns(ctx, strings.ToUpper(repo[:1])+repo[1:], c.w)
+			must(t, err)
+			var ids []int64
+			for _, r := range runs {
+				ids = append(ids, r.RunID)
+			}
+			if !reflect.DeepEqual(ids, c.ids) || more != c.more {
+				t.Errorf("%s: runs %v more %v", name, ids, more)
+			}
+			facts, _, err := es.E2EFacts(ctx, repo, c.w)
+			must(t, err)
+			if len(facts) != 2*len(c.ids) || (len(facts) > 0 && facts[0].Result.RunID != c.ids[0]) {
+				t.Errorf("%s: %d facts", name, len(facts))
+			}
+		}
+		facts, _, err := es.E2EFacts(ctx, repo, model.E2EWindow{Tests: []string{"t2"}})
+		must(t, err)
+		if len(facts) != 3 || facts[0].Test.ID != "t2" || facts[0].RefClass != "default" || facts[0].Result.SHA != "bbb" {
+			t.Errorf("facts = %+v", facts)
+		}
+	})
+}
+
+func TestE2EStoreForgets(t *testing.T) {
+	eachStore(t, func(t *testing.T, st model.Store) {
+		ctx, es, er := context.Background(), st.(model.E2EStore), st.(Eraser)
+		tenant, foreign := freshOwner(), freshOwner()
+		put := func(repo string, id int64) model.RunRef {
+			rec := e2eRecord(repo, id, "aaa", model.E2EFailed)
+			must(t, es.PutE2E(ctx, rec))
+			return rec.Ref
+		}
+		has := func(ref model.RunRef) bool {
+			_, run, err := es.E2ERun(ctx, ref)
+			must(t, err)
+			_, media, err := es.E2EMedia(ctx, ref, "media-t1")
+			must(t, err)
+			if run != media {
+				t.Errorf("run %v but media %v", run, media)
+			}
+			return run
+		}
+		old, a, b, f := put(tenant+"/a", 1), put(tenant+"/a", 40), put(tenant+"/b", 40), put(foreign+"/a", 40)
+		n, err := es.PruneE2E(ctx, base.Add(20*time.Hour))
+		must(t, err)
+		if n == 0 || has(old) || !has(a) {
+			t.Error("retention must remove old runs only")
+		}
+		_, err = er.EraseRepo(ctx, a.Repo, true)
+		must(t, err)
+		if !has(a) {
+			t.Error("a dry run deleted browser results")
+		}
+		_, err = er.EraseRepo(ctx, a.Repo, false)
+		must(t, err)
+		if has(a) || !has(b) || !has(f) {
+			t.Error("erasing a repository must remove its browser results only")
+		}
+		_, err = er.EraseTenant(ctx, tenant, false)
+		must(t, err)
+		if has(b) || !has(f) {
+			t.Error("erasing a tenant must remove its browser results only")
+		}
+	})
+}
