@@ -32,9 +32,16 @@ func TestID(framework, project, spec string, titles []string) string {
 	return hash(32, append([]string{framework, project, spec}, titles...)...)
 }
 
-func hash(n int, parts ...string) string {
+type digest [16]byte
+
+func digestOf(parts ...string) digest {
 	sum := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
-	return hex.EncodeToString(sum[:])[:n]
+	return digest(sum[:16])
+}
+
+func hash(n int, parts ...string) string {
+	d := digestOf(parts...)
+	return hex.EncodeToString(d[:n/2])
 }
 
 func clean(s string, limit int, multiline bool) string {

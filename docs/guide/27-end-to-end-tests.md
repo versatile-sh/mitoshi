@@ -106,6 +106,7 @@ module.exports = defineConfig({
 - **Your own handlers.** Before Cypress 16.3.0 a second `on('after:spec')` or `on('before:run')` replaces the first one. If you already have a handler, call `writeResults(spec, results)` from it instead of adding another.
 - The file never holds the Cypress `config` or an environment value. Do not add them: they can contain secrets.
 - Several `cypress run` commands on one machine: set `trashAssetsBeforeRuns: false`, or each run deletes the screenshots and videos of the one before.
+- A spec file that does not compile has no tests, so it is shown as one failed test named after the file, with the error of the compiler.
 - What Cypress does not report stays "not available": the error and the duration of each single attempt, the steps, and the worker. The run keeps the state of each attempt, so flaky tests are exact.
 
 ## Only JUnit

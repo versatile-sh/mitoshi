@@ -47,7 +47,7 @@ func TestVTCResultsCountOnceAndKeepWhatTheyTell(t *testing.T) {
 	}
 	runs, notes := Build("k", []*Artifact{a})
 	run := runs[0].Run
-	if run.Totals.Tests != 3 || *run.Totals.Flaky != 1 || run.Totals.Failed != 1 || run.Totals.Skipped != 1 || run.Errors != 1 {
+	if run.Totals.Tests != 4 || *run.Totals.Flaky != 1 || run.Totals.Failed != 2 || run.Totals.Skipped != 1 || run.Errors != 0 {
 		t.Errorf("totals = %+v, errors %d", run.Totals, run.Errors)
 	}
 	if run.Shards == nil || run.Shards.Total != 3 || !slices.Equal(run.Shards.Reported, []int{2}) || !slices.Equal(run.Shards.Missing, []int{1, 3}) {
@@ -63,13 +63,43 @@ func TestVTCResultsCountOnceAndKeepWhatTheyTell(t *testing.T) {
 		if x.Test.Duplicate || !slices.Equal(x.Test.Shards, []int{2}) {
 			t.Errorf("%v: duplicate %v, shards %v", x.Test.TitlePath, x.Test.Duplicate, x.Test.Shards)
 		}
-		if x.Test.Outcome == model.E2EFailed && (len(x.Attempts[0].Media) != 1 || !x.Attempts[0].Media[0].Available) {
+		if x.Test.TitlePath[len(x.Test.TitlePath)-1] == "pays" && (len(x.Attempts[0].Media) != 1 || !x.Attempts[0].Media[0].Available) {
 			t.Errorf("screenshot = %+v", x.Attempts[0].Media)
 		}
 	}
 	video := runs[0].SpecMedia[SpecKey("electron", "cypress/e2e/cart.cy.js")]
 	if len(video) != 1 || video[0].Loc.Entry != "1/results-files/videos/cart.cy.js.mp4" {
 		t.Errorf("video = %+v", video)
+	}
+}
+
+func TestASpecThatNeverRanIsOneFailedTest(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		in            string
+		tests, errors int
+		outcome       model.E2EOutcome
+		title, text   string
+	}{
+		"vtc":            {`{"schema":1,"runner":"cypress","specs":[{"path":"e2e/a.cy.js","error":"it does not compile","tests":[]}]}`, 1, 0, model.E2EFailed, "e2e/a.cy.js", "it does not compile"},
+		"the snippet":    {`{"schema":"mitoshi.cypress/1","error":"it does not compile","tests":[],"spec":"e2e/a.cy.js"}`, 1, 0, model.E2EFailed, "e2e/a.cy.js", "it does not compile"},
+		"after its test": {`{"schema":1,"runner":"cypress","specs":[{"path":"e2e/a.cy.js","tests":[{"title":["a"],"state":"passed"}],"error":"the browser died"}]}`, 1, 1, model.E2EPassed, "a", ""},
+		"an empty spec":  {`{"schema":1,"runner":"cypress","shard":0,"of":1,"specs":[{"path":"e2e/a.cy.js","tests":[]}]}`, 0, 0, "", "", ""},
+	} {
+		r, _ := run(t, collect(t, 1, "cypress", archive(t, map[string]string{"results.json": c.in})))
+		if r.Run.Totals.Tests != c.tests || r.Run.Errors != c.errors {
+			t.Errorf("%s: totals %+v, errors %d", name, r.Run.Totals, r.Run.Errors)
+		}
+		if c.tests == 0 {
+			continue
+		}
+		got, text := r.Tests[0], ""
+		if errs := got.Attempts[0].Errors; len(errs) > 0 {
+			text = errs[0].Message
+		}
+		if got.Test.Outcome != c.outcome || got.Test.Spec != "e2e/a.cy.js" || !slices.Equal(got.Test.TitlePath, []string{c.title}) || text != c.text {
+			t.Errorf("%s: %+v with the text %q", name, got.Test, text)
+		}
 	}
 }
 

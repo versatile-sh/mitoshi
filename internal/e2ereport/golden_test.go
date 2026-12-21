@@ -1,9 +1,11 @@
 package e2ereport
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -51,5 +53,91 @@ func TestARealPlaywrightRunKeepsItsComparisons(t *testing.T) {
 		if wrong.Test.Outcome != model.E2EPassed || wrong.Test.Expected != model.E2EAttemptFailed || wrong.Attempts[0].Status != model.E2EAttemptFailed {
 			t.Errorf("%s: an expected failure is %+v", project, wrong.Test)
 		}
+	}
+}
+
+func realCypress(t testing.TB) []*Artifact {
+	t.Helper()
+	var out []*Artifact
+	for i, held := range [][]string{
+		{
+			"results/1-1-3358-2177a9b0406ba4e8.json", "results/1-1-3358-d69a984c28ac9d3e.json", "results/1-1-3358-e10c8352353981ef.json",
+			"screenshots/session.cy.js/session -- opens -- before all hook (failed).png",
+			"videos/broken.cy.js.mp4", "videos/cart.cy.js.mp4", "videos/session.cy.js.mp4",
+		},
+		{
+			"results/1-2-2818-0821f933929c7c6f.json", "results/1-2-2818-ac16e564ce9afb5c.json",
+			"screenshots/checkout.cy.js/checkout -- shows the total (failed).png",
+			"screenshots/checkout.cy.js/checkout -- shows the total (failed) (attempt 2).png",
+			"screenshots/checkout.cy.js/checkout -- shows the total (failed) (attempt 3).png",
+			"screenshots/search.cy.js/search -- finds the item on a retry (failed).png",
+			"videos/checkout.cy.js.mp4", "videos/search.cy.js.mp4",
+		},
+	} {
+		files := map[string]string{}
+		for _, name := range held {
+			files[name] = "media"
+			if result, ok := strings.CutPrefix(name, "results/"); ok {
+				files[name] = golden(t, "cypress/"+result)
+			}
+		}
+		out = append(out, collect(t, int64(i+1), fmt.Sprintf("cypress-%d", i+1), archive(t, files)))
+	}
+	return out
+}
+
+func TestARealCypressRunKeepsEveryTestAndFile(t *testing.T) {
+	t.Parallel()
+	got, notes := run(t, realCypress(t)...)
+	totals := got.Run.Totals
+	if totals.Tests != 8 || totals.Passed != 2 || totals.Failed != 3 || *totals.Flaky != 1 || totals.Skipped != 1 || *totals.NotRun != 1 || got.Run.Errors != 0 || len(notes) != 0 {
+		t.Errorf("totals = %+v, errors = %d, notes = %+v", totals, got.Run.Errors, notes)
+	}
+	for _, want := range []struct {
+		spec, title string
+		outcome     model.E2EOutcome
+		attempts    []string
+		message     string
+	}{
+		{"broken.cy.js", "cypress/e2e/broken.cy.js", model.E2EFailed, []string{"failed"}, "Oops...we found an error preparing this test file:\n\n  > cypress/e2e/broken.cy.js\n"},
+		{"cart.cy.js", "adds an item", model.E2EPassed, []string{"passed"}, ""},
+		{"cart.cy.js", "removes an item", model.E2ESkipped, []string{"skipped"}, ""},
+		{"checkout.cy.js", "shows the total", model.E2EFailed, []string{"failed", "failed", "failed"}, "AssertionError: Timed out retrying after 500ms: expected"},
+		{"checkout.cy.js", "shows the title", model.E2EPassed, []string{"passed"}, ""},
+		{"search.cy.js", "finds the item on a retry", model.E2EFlaky, []string{"failed", "passed"}, ""},
+		{"session.cy.js", "opens", model.E2EFailed, []string{"failed"}, "Error: no session\n\nBecause this error occurred during a `before all` hook"},
+		{"session.cy.js", "closes", model.E2ENotRun, []string{"skipped"}, ""},
+	} {
+		x := find(t, got, "electron", want.title)
+		var states []string
+		text := ""
+		for _, a := range x.Attempts {
+			states = append(states, a.Status)
+			for _, e := range a.Errors {
+				text += e.Message
+			}
+		}
+		if x.Test.Spec != "cypress/e2e/"+want.spec || x.Test.Outcome != want.outcome || !slices.Equal(states, want.attempts) || !strings.HasPrefix(text, want.message) || (want.message == "") != (text == "") {
+			t.Errorf("%s, %s: %+v, attempts %v, error %q", want.spec, want.title, x.Test, states, text)
+		}
+	}
+	files := 0
+	count := func(list []model.E2EMedia) {
+		for _, m := range list {
+			if files++; !m.Available {
+				t.Errorf("%s is not available: %s", m.Name, m.Reason)
+			}
+		}
+	}
+	for _, x := range got.Tests {
+		for _, a := range x.Attempts {
+			count(a.Media)
+		}
+	}
+	for _, list := range got.SpecMedia {
+		count(list)
+	}
+	if files != 10 {
+		t.Errorf("%d screenshots and videos", files)
 	}
 }
