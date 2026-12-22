@@ -148,8 +148,8 @@ describe('rowHeight', () => {
         100,
         Array.from({ length: 50 }, () => 0),
       ),
-    ).toBe(26)
-    expect(rowHeight(0, [0])).toBe(26)
+    ).toBe(24)
+    expect(rowHeight(0, [0])).toBe(24)
   })
 })
 

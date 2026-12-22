@@ -4,7 +4,7 @@ import { groupSpan, orderedLanes, type Chart, type JobRow, type StepBar } from '
 import type { Lane } from './derive'
 import { groupOpen, type Groups } from './groups'
 
-const ROW_LEAST = 26
+const ROW_LEAST = 24
 
 const ROW_MOST = 40
 
