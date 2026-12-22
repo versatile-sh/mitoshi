@@ -23,6 +23,9 @@ const LONGEST_MS = 320
 /** The longest movement and some frames to spare. */
 const OVER_MS = 400
 
+/** A slow machine, where a page change that does not wait for the page shows. */
+const SLOW = 4
+
 /** What changes without a new layout. */
 const PAINT = new Set(['transform', 'opacity', 'fill', 'stroke', 'visibility', 'boxShadow', 'd'])
 
@@ -73,6 +76,44 @@ const moving = (page: Page) =>
   )
 
 const ghosts = (page: Page) => page.locator('[data-ghost]')
+
+type Frame = { fading: boolean; title: string; rolling: number; faint: string[] }
+
+/** Records every frame of a page change: which page has the title, whether the change still runs, and the figures that are not there whole. */
+const watchOpening = (page: Page) =>
+  page.evaluate(() => {
+    const frames: Frame[] = []
+    Object.assign(window, { frames })
+    const whole = (el: Element | null): boolean =>
+      el === null ||
+      el.id === 'content' ||
+      (Number(getComputedStyle(el).opacity) === 1 && whole(el.parentElement))
+    const look = () => {
+      frames.push({
+        fading: document.documentElement.hasAttribute('data-vt'),
+        title: document.querySelector('#content h1')?.textContent ?? '',
+        rolling: document.querySelectorAll('.roll-copy').length,
+        faint: Array.from(document.querySelectorAll('#content .stat-figure'))
+          .filter((f) => !whole(f))
+          .map((f) => f.textContent),
+      })
+      requestAnimationFrame(look)
+    }
+    look()
+  })
+
+const framesOf = (page: Page) => page.evaluate(() => (window as unknown as { frames: Frame[] }).frames)
+
+const slowDown = async (page: Page, rate: number) => {
+  const session = await page.context().newCDPSession(page)
+  await session.send('Emulation.setCPUThrottlingRate', { rate })
+}
+
+const menuItem = (page: Page, name: string): Locator =>
+  page
+    .getByRole('navigation')
+    .first()
+    .getByRole('link', { name: new RegExp(`^${name}`) })
 
 const rest = async (page: Page) => {
   await page.waitForTimeout(OVER_MS)
@@ -190,6 +231,67 @@ test.describe('movement', () => {
       expect(properties).toContain('opacity')
       expect(properties.filter((p) => !PAINT.has(p) && !/color$/i.test(p))).toEqual([])
     })
+
+  test('opens a page whole: its title comes with the fade, and its figures stand from the first frame', async ({
+    page,
+  }) => {
+    await open(page, REPOS)
+    await rest(page)
+    await slowDown(page, SLOW)
+    await watchOpening(page)
+    await menuItem(page, 'Home').click()
+    await expect(page.locator('#content .stat-figure').first()).toBeVisible()
+    await page.waitForTimeout(2 * OVER_MS)
+    await rest(page)
+    const frames = await framesOf(page)
+    const opened = frames.findIndex((f) => f.title === 'Home')
+    expect(frames[opened]?.fading).toBe(true)
+    expect(frames.slice(opened).map((f) => f.title)).not.toContain('Repositories')
+    expect(frames.filter((f) => f.rolling > 0)).toEqual([])
+    expect(frames.flatMap((f) => f.faint)).toEqual([])
+  })
+
+  test('lets the old page leave in half of the time the new one takes', async ({ page }) => {
+    await open(page, REPOS)
+    await rest(page)
+    await page.evaluate(() => {
+      const times: Record<string, number> = {}
+      Object.assign(window, { times })
+      const look = () => {
+        for (const { effect } of document.getAnimations())
+          if (effect instanceof KeyframeEffect && effect.pseudoElement?.endsWith('(content)'))
+            times[effect.pseudoElement] = Number(effect.getComputedTiming().endTime)
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    await menuItem(page, 'Runs').click()
+    await expect(page.getByRole('heading', { name: 'Runs', exact: true })).toBeVisible()
+    await rest(page)
+    const times = await page.evaluate(() => (window as unknown as { times: Record<string, number> }).times)
+    const leaves = times['::view-transition-old(content)'] ?? 0
+    expect(leaves).toBeGreaterThan(0)
+    expect(leaves * 2).toBeLessThanOrEqual(times['::view-transition-new(content)'] ?? 0)
+  })
+
+  test('names the page that opens while its code is on the way', async ({ page }) => {
+    let arrive: () => void = () => undefined
+    const held = new Promise<void>((done) => {
+      arrive = done
+    })
+    await page.route(/AlertingPage-[^/]+\.js$/, async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.goto('/?demo#/alerting')
+    const title = page.locator('#content h1')
+    await expect(title).toHaveText('Alerting')
+    await expect(page.locator('#content .skeleton').first()).toBeVisible()
+    await expect(page.locator('#content .cell-title')).toHaveCount(0)
+    arrive()
+    await expect(page.locator('#content .cell-title').first()).toBeVisible()
+    await expect(title).toHaveText('Alerting')
+  })
 
   test('shows the new tab at once and ends with nothing of the old one', async ({ page }) => {
     await open(page, `#/r/${REPO}`)

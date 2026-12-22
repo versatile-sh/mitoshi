@@ -40,7 +40,7 @@ export const RunPanelMenu = ({
   return (
     <span className="panel-menu">
       <Menu onAction={act} defaultOpen={openOnMount}>
-        <MenuTrigger className="btn btn-ghost btn-icon panel-menu-btn" aria-label={`Panel menu: ${title}`}>
+        <MenuTrigger className="btn btn-ghost btn-icon" aria-label={`Panel menu: ${title}`}>
           <Icon name={copied ? 'check' : 'more'} />
         </MenuTrigger>
         <MenuContent aria-label={`${title} actions`} align="end">

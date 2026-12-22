@@ -54,18 +54,19 @@ Nothing on a page is swapped without a movement, and no movement is something to
 
 | What changes | What moves | Part of the kit |
 | --- | --- | --- |
-| The page | The content fades over: 10 px sideways into a thing or back out of it, 8 px up between pages of one level | `go` (`src/app/navigate.ts`) |
+| The page | The content fades over: 10 px sideways into a thing or back out of it, 8 px up between pages of one level. The new page is whole in its first frame, because it moves as one piece and nothing in it moves by itself | `go` (`src/app/navigate.ts`) |
+| The code of a page that is still on the way | The title the page will have, over the place of its first panel; the title stays when the page comes | `RouteFallback` |
 | A tab, a view, an attempt, a filter | What was swapped fades over, old and new at once, 10 px toward the side the reader went to; the mark of the strip slides to the new choice | `Tabs`, `Segmented`, `AttemptStrip` |
 | The item of the menu | The active mark slides to it | `useSlide` |
 | Something that opens, closes or grows | Its content fades, and the blocks under it glide to their new place | `Collapse`, `PageMotion` (mounted once, in `App`) |
 | The order or the rows of a list | A row that stays glides, a new one fades in, one that left fades out | `Table`, and `useFlip` for any other list |
-| A figure | Its digits roll, up for more and down for less | `Stat` |
+| A figure | Its digits roll, up for more and down for less, when it changes on a page that stands. On a page that opens, and for a first value, it is just there | `Stat` |
 | The data of a chart | The marks grow in once, then go from the old value to the new one | the chart forms, `Donut`, `Trendline`, `ShareStack`, `Meter` |
 | A placeholder that becomes content | The placeholder fades out over it | `Skeleton` |
 | Any other content with a name of its own | The old content fades out over the new one, and the height is kept | `Swap` |
 | A dialog, a drawer, a menu, a hint | It fades in and out where it was called, and keeps its content until it is gone | the overlays |
 
-- **Time.** `--duration-out` (150 ms) for what leaves, `--duration-in` (160 ms) for what answers the pointer, `--duration-settle` (220 ms) for what comes or glides, `--duration-morph` (300 ms) for the marks of a chart. Nothing takes more than 320 ms. `MOTION` and `EASE` of `src/lib/motion.ts` are the same values for a movement that code starts. Only a mark that means "this is under way" runs longer, in a loop, and it goes when the thing ends: a spinner, the dot and the bar of a live run, the line of a fetch.
+- **Time.** `--duration-leave` (110 ms) for what makes room for something else, half of the time of what comes, so two texts are never readable one over the other and the place is never empty; `--duration-out` (150 ms) for what closes, `--duration-in` (160 ms) for what answers the pointer, `--duration-settle` (220 ms) for what comes or glides, `--duration-morph` (300 ms) for the marks of a chart. Nothing takes more than 320 ms. `MOTION` and `EASE` of `src/lib/motion.ts` are the same values for a movement that code starts. Only a mark that means "this is under way" runs longer, in a loop, and it goes when the thing ends: a spinner, the dot and the bar of a live run, the line of a fetch.
 - **Only `transform` and `opacity`** move, and colors change in place. The layout takes its final size at once and the movement starts from where things stood. So the new content can be read and clicked from the first frame, nothing waits for a movement, and a click in the middle of one starts the next from what is on screen.
 - **No layout shift.** `e2e/motion.e2e.ts` changes a tab, a view, a filter, a range, a search and more, records every `layout-shift` the browser reports, also the ones right after a click that it would forgive, and expects none. It also holds the longest movement, the properties that move, that nothing still moves at rest, and that a table of 300 rows moves only the rows on screen.
 - **Nothing moves for a reader who asked for less** (`prefers-reduced-motion`). The rule in `base.css` stops every movement of a stylesheet, and code asks `prefersReducedMotion()` first.
@@ -111,6 +112,7 @@ Bounded is not light: every row a panel scrolls past is still in the page. The d
 - The body scrolls with `overflow-y: auto` and no reserved gutter: a panel that fits looks as before. `scroll` keeps the old `scrollbar-gutter: stable both-edges` with the head padded by `--scrollbar`, for a panel whose content flips between short and long. Sticky table headers stick to the body scroller of a panel, and to the page in a `flow` panel. The thumb of a panel body is always painted (`base.css`), so a list that is cut reads as cut.
 - A panel in fullscreen has no cap. A feature may cap a panel more tightly with its own `max-block-size` on `.cell`; a cap on the section is read by the guard like the body cap.
 - A list shows `LIST_ROWS` (6) rows by default: `capped(items, limit)` returns `{ rows, hidden }`. The way to the rest is the one `seeAll={{ to, label }}` link in the head actions, after `actions` and before the menu, outside the scroller. It is set only when `hidden > 0`. There is no footer link.
+- The menu of a panel stands at the right padding of its head, on the line of the title. It is always there: in the muted ink at rest and in the full one under the pointer, with the focus and while it is open, so a touch screen and a keyboard get the same button as a mouse. The head keeps its width free (`.cell-head:has(> .panel-menu)`), so it never takes a line of its own: the title gives way first.
 - A chart keeps its height from `--chart-plot` (11rem by default, set on `:root`), never from the panel. A feature that needs another plot height sets `--chart-plot` on its own element, which wins over the root value. The plot rows are fixed, so a stretched panel leaves room under the chart instead of stretching it.
 
 ### One scroll on a screen

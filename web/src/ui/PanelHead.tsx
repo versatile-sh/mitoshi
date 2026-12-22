@@ -70,13 +70,13 @@ export const PanelHead = ({
           <Badge tone="warn">stale</Badge>
         </Tip>
       ) : null}
-      {actions || seeAll || menu ? (
+      {actions || seeAll ? (
         <span className="cell-actions">
           {actions}
           {seeAll ? <RouteLink to={seeAll.to}>{seeAll.label}</RouteLink> : null}
-          {menu}
         </span>
       ) : null}
+      {menu}
     </header>
   )
 }

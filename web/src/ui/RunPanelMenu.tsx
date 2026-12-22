@@ -19,7 +19,6 @@ const RunPanelMenuStatic = ({ title, gate }: RunPanelMenuProps & { gate: Gate })
       aria-label={`Panel menu: ${title}`}
       aria-haspopup="menu"
       aria-expanded={false}
-      className="panel-menu-btn"
       onClick={gate.open}
     />
   </span>

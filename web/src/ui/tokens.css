@@ -116,6 +116,7 @@
   --radius-bar: 2px;
   --radius-round: 9999px;
 
+  --duration-leave: 110ms;
   --duration-out: 150ms;
   --duration-in: 160ms;
   --duration-fast: var(--duration-in);

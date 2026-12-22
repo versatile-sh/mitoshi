@@ -11,6 +11,16 @@ export const Skeleton = ({ lines = 3 }: { lines?: number }) => (
   </span>
 )
 
+/** The place of a panel of a page that still loads: its frame and its lines, without a name. */
+export const PanelSkeleton = () => (
+  <section className="cell" data-panel-size="fill">
+    <div className="cell-head" />
+    <div className="cell-body">
+      <Skeleton lines={5} />
+    </div>
+  </section>
+)
+
 export type EmptyProps = { title: string; size?: 'block' | 'inline'; children?: ReactNode }
 
 /** The state of a list or panel with nothing to show: `block` is a centred title with an optional body, `inline` one muted line that sits in the flow of a panel. */
