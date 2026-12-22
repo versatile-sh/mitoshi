@@ -17,6 +17,18 @@ const scrollTo = async (page: Page, y: number) => {
   await expect.poll(() => offset(page)).toBeGreaterThan(0)
 }
 
+/** Scrolls until the page is at exactly `y`: a page that still loads is too short to get there at first. */
+const scrollToExactly = (page: Page, y: number) =>
+  expect
+    .poll(() =>
+      page.evaluate((top) => {
+        const content = document.getElementById('content')
+        content?.scrollTo({ top, behavior: 'instant' })
+        return content?.scrollTop
+      }, y),
+    )
+    .toBe(y)
+
 const topOf = async (control: Locator) => (await control.boundingBox())?.y ?? Number.NaN
 
 /** Scrolls until `control` is near the top of the page and returns where it is on the screen. */
@@ -67,7 +79,7 @@ test.describe('the scroll of the page', () => {
 
   test('starts at the top of another tab and returns to its place on back', async ({ page }) => {
     await open(page, INSIGHTS)
-    await scrollTo(page, 400)
+    await scrollToExactly(page, 400)
     await page.evaluate((hash) => (location.hash = hash), `#/run/${RUN}?tab=artifacts`)
     await expect.poll(() => offset(page)).toBe(0)
     await page.goBack()
