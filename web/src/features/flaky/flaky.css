@@ -91,6 +91,35 @@
 .fk-table .fk-col-actions {
   inline-size: var(--ln-actions);
 }
+.fk-id {
+  display: grid;
+  min-inline-size: 0;
+}
+.fk-where {
+  display: none;
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+@container page (max-width: 40rem) {
+  .fk-table {
+    --ln-actions: calc(var(--control-height) + var(--space-2) * 2);
+  }
+  .fk-table .fk-col-repo,
+  .fk-table .fk-actions .btn-label {
+    display: none;
+  }
+  .fk-table .fk-id {
+    padding-block: var(--space-2);
+  }
+  .fk-table .fk-where {
+    display: block;
+  }
+}
+@container page (max-width: 30rem) {
+  .fk-table .fk-opt-seen {
+    display: none;
+  }
+}
 .fk-shares {
   display: grid;
   gap: var(--space-4);
