@@ -18,6 +18,27 @@ const partlyRead = (page: Page) =>
     coverage: { ...body.coverage, runs_unread: 120, repos: [] },
   }))
 
+type FailuresBody = { runs: object[]; coverage: Record<string, unknown> }
+
+const noFailureRead = (page: Page) =>
+  demoAnswer<FailuresBody>(page, 'failures.json', (body) => ({
+    causes: [],
+    runs: body.runs.map((r) => ({ ...r, read: false, jobs: [], hits: [] })),
+    coverage: { ...body.coverage, read: 0 },
+  }))
+
+const someFailuresRead = (page: Page) =>
+  demoAnswer<FailuresBody>(page, 'failures.json', (body) => ({
+    ...body,
+    runs: body.runs.map((r, i) => (i % 3 ? r : { ...r, read: false, jobs: [], hits: [] })),
+    coverage: { ...body.coverage, read: 46 },
+  }))
+
+const openRow = async (page: Page) => {
+  await page.locator('.ins-toggle').first().click()
+  await page.locator('.ins-rows').first().waitFor()
+}
+
 /** The fleet pages of the menu in the states a person meets: narrowed, with a row open, partly read and with nothing read. */
 export const fleetPages: PageCase[] = [
   { id: 'insights-new', hash: '#/insights?new=1' },
@@ -30,11 +51,15 @@ export const fleetPages: PageCase[] = [
   {
     id: 'insights-open-row',
     hash: '#/insights',
-    prepare: async (page) => {
-      await page.locator('.ins-toggle').first().click()
-      await page.locator('.ins-rows').first().waitFor()
-    },
+    prepare: openRow,
   },
   { id: 'insights-partly-read', hash: '#/insights', mock: partlyRead },
   { id: 'insights-nothing-read', hash: '#/insights', mock: nothingRead },
+  { id: 'failures-by-hour', hash: '#/failures?over=hours&by=steps' },
+  { id: 'failures-runs', hash: '#/failures?view=runs&by=tests' },
+  { id: 'failures-red-now', hash: '#/failures?red=1' },
+  { id: 'failures-no-match', hash: '#/failures?kind=lint&slot=6-3', query: 'var-repo=versatile-sh/vtc' },
+  { id: 'failures-open-cause', hash: '#/failures', prepare: openRow },
+  { id: 'failures-partly-read', hash: '#/failures', mock: someFailuresRead },
+  { id: 'failures-nothing-read', hash: '#/failures', mock: noFailureRead },
 ]

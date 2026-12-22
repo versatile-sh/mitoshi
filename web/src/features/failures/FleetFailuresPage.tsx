@@ -1,148 +1,179 @@
-import { href } from '../../app/route'
-import { relative } from '../../lib/format'
+import { useMemo, type ReactNode } from 'react'
+import { duration, pct, plural, relative } from '../../lib/format'
+import { useRoomForLists } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { usePrefs } from '../../lib/prefs'
+import { nameOf } from '../../lib/repo'
 import type { RunSummary } from '../../model/types'
+import { Button, Cell, ErrorState, Page, Stat, StatGrid, useFirstLoad } from '../../ui'
+import { saveCsv } from '../fleet/csv'
+import { totalsOf } from '../fleet/derive'
+import { useHashQuery } from '../fleet/useHashQuery'
+import { NoFollowedRepos } from '../onboarding/empty'
+import { greenReading, redEpisodes, timeToGreen } from '../trends/ci'
+import { Most, OverTime } from './FailureCharts'
+import { useFleetFailures } from './fleetApi'
 import {
-  Cell,
-  Chip,
-  ClipLink,
-  ErrorState,
-  Page,
-  RepoName,
-  RouteLink,
-  SeverityBadge,
-  Skeleton,
-  StatusIcon,
-  Table,
-  Td,
-  Th,
-  useFirstLoad,
-} from '../../ui'
-import { useFleetRuns } from '../fleet/api'
-import { ClipText } from '../fleet/ClipText'
-import { RepoMark } from '../fleet/RepoMark'
-import { NoFollowedRepos, NothingInRange } from '../onboarding/empty'
-import { failedRuns, failedAt } from './fleetDerive'
+  causesCsv,
+  causesOf,
+  failedRunsCsv,
+  filterRows,
+  isFailFiltered,
+  readFailFilter,
+  writeFailFilter,
+  type FailedRow,
+  type FailFilter,
+} from './fleetCauses'
+import { WhyPanel } from './WhyPanel'
 import '../run/parts.css'
-import './failures.css'
+import '../fleet/fleetPage.css'
+import '../insights/insights.css'
+import '../insights/fleetInsights.css'
+import './fleetFailures.css'
 
-const FailureRows = ({ runs }: { runs: RunSummary[] }) => {
+type FiguresProps = { runs: RunSummary[]; rows: FailedRow[]; loading: boolean }
+
+const Figures = ({ runs, rows, loading }: FiguresProps) => {
   const now = useNow(RELATIVE_TICK_MS)
+  const totals = useMemo(() => totalsOf(runs), [runs])
+  const red = useMemo(() => redEpisodes(runs).filter((e) => e.endedAt === null), [runs])
+  const green = useMemo(() => timeToGreen(runs), [runs])
+  const read = rows.filter((r) => r.read)
+  const flaky = read.filter((r) => r.kind === 'flaky').length
+  const done = runs.filter((r) => r.status === 'completed').length
+  const first = red[0]
   return (
-    <Table className="fail-table" label="Failed runs" density="default" sticky stack>
-      <thead>
-        <tr>
-          <Th tip="Title, workflow and run number of the failed run" className="col-main">
-            Run
-          </Th>
-          <Th tip="The repository the run belongs to">Repository</Th>
-          <Th tip="Branch the run was built from">Branch</Th>
-          <Th tip="Who triggered the run">Actor</Th>
-          <Th tip="When the run finished failing" num>
-            Failed
-          </Th>
-          <Th tip="Findings of the run and the most severe one" num>
-            Findings
-          </Th>
-        </tr>
-      </thead>
-      <tbody>
-        {runs.map((r) => (
-          <tr key={`${r.repo}-${r.id}-${r.attempt}`}>
-            <Td className="col-run col-main">
-              <StatusIcon status={r.status} conclusion={r.conclusion} />
-              <div className="row-text">
-                <ClipLink
-                  className="row-title row-link"
-                  tip={r.title || r.workflow}
-                  to={href({
-                    name: 'run',
-                    repo: r.repo,
-                    id: r.id,
-                    attempt: r.attempt,
-                    tab: 'failures',
-                  })}
-                >
-                  {r.title || r.workflow}
-                </ClipLink>
-                <span className="row-meta">
-                  <span className="truncate" title={r.workflow}>
-                    {r.number ? `${r.workflow} #${r.number}` : r.workflow}
-                  </span>
-                </span>
-              </div>
-            </Td>
-            <Td label="Repository">
-              <span className="dt-name fail-repo">
-                <RepoMark repo={r.repo} size="sm" />
-                <RouteLink to={href({ name: 'repo', repo: r.repo, tab: 'failures' })}>
-                  <RepoName repo={r.repo} />
-                </RouteLink>
-              </span>
-            </Td>
-            <Td label="Branch">
-              {r.branch ? <Chip icon="branch">{r.branch}</Chip> : <span className="muted">–</span>}
-            </Td>
-            <Td label="Actor">
-              {r.actor ? <ClipText>{r.actor}</ClipText> : <span className="muted">–</span>}
-            </Td>
-            <Td label="Failed" className="col-num mono muted">
-              {relative(failedAt(r), now)}
-            </Td>
-            <Td label="Findings" className="col-num">
-              {r.findings > 0 ? (
-                <span className="findings">
-                  <span className="mono">{r.findings}</span>
-                  {r.top_severity ? <SeverityBadge severity={r.top_severity} /> : null}
-                </span>
-              ) : (
-                <span className="muted">–</span>
-              )}
-            </Td>
-          </tr>
-        ))}
-      </tbody>
-    </Table>
+    <StatGrid>
+      <Stat
+        id="failures-count"
+        title="Failed runs"
+        info="Finished runs that failed or timed out, out of every finished run in the range."
+        {...(loading ? {} : { value: String(rows.length) })}
+        {...(rows.length > 0 ? { drill: { to: '#/failures?view=runs', label: 'List the failed runs' } } : {})}
+        sub={
+          totals.failureRate === null
+            ? 'No finished run'
+            : `${pct(totals.failureRate)} of ${plural(done, 'finished run')}`
+        }
+      />
+      <Stat
+        id="failures-red"
+        title="Red now"
+        info="Workflows whose newest finished run on the default branch failed. Scheduled runs count; pull requests do not."
+        {...(loading ? {} : { value: String(red.length) })}
+        tone={red.length > 0 ? 'danger' : 'ok'}
+        sub={
+          first
+            ? `${nameOf(first.repo)} ${first.workflow} broke ${relative(new Date(first.startedAt).toISOString(), now)}`
+            : 'Every default branch is green'
+        }
+        {...(first ? { drill: { to: '#/failures?red=1', label: 'Show what is red now' } } : {})}
+      />
+      <Stat
+        id="failures-green"
+        title="Time to green"
+        info="How long the default branches stay red: from the first failed run of a workflow to its next successful one. The median of the red spells that closed in the range."
+        {...(loading ? {} : { value: green.enough ? duration(green.medianS) : '–' })}
+        sub={greenReading(green)}
+      />
+      <Stat
+        id="failures-flaky"
+        title="Flaky failures"
+        info="Failed runs whose every cause also passed on the same commit: a rerun turns them green, the code is not to blame."
+        {...(loading ? {} : { value: read.length > 0 ? String(flaky) : '–' })}
+        {...(flaky > 0 ? { drill: { to: '#/failures?kind=flaky', label: 'Show only these' } } : {})}
+        sub={
+          read.length > 0
+            ? `${pct((100 * flaky) / read.length)} of ${plural(read.length, 'failed run')} read`
+            : 'No failed run read yet'
+        }
+      />
+    </StatGrid>
   )
 }
 
-/** Failed and timed-out runs of every followed repository in one list, newest first; the Repository and Workflow variables narrow it. */
+const Shell = ({ actions, children }: { actions?: ReactNode; children: ReactNode }) => (
+  <Page
+    title="Failures"
+    subtitle="Why runs fail across the followed repositories, and what is red now."
+    width="wide"
+    {...(actions ? { actions } : {})}
+  >
+    {children}
+  </Page>
+)
+
+/** Why the followed repositories fail: what is red now, the causes that fail most runs, when they happen and which jobs, steps and tests they are. */
 export const FleetFailuresPage = () => {
-  const { data, runs, repos, isLoading, isError, error, refetch } = useFleetRuns()
+  const { data, repos, runs, rows, reading, why, isLoading, isError, error, refetch } = useFleetFailures()
   const first = useFirstLoad(isLoading, data !== undefined)
-  const failed = failedRuns(runs)
-  const body = () => {
-    if (repos.length === 0) return <NoFollowedRepos />
-    if (first) return <Skeleton lines={8} />
-    if (isError && data === undefined) return <ErrorState error={error} onRetry={() => void refetch()} />
-    if (failed.length === 0)
-      return (
-        <NothingInRange
-          title="No failures in this range"
-          why="No run failed or timed out for these repositories and filters in this time range. A failure lands here as it happens."
-        />
-      )
-    return <FailureRows runs={failed} />
-  }
+  const loading = first || (why.isLoading && rows.length > 0)
+  const room = useRoomForLists()
+  const now = useNow(null)
+  const { timezone } = usePrefs()
+  const [query, change] = useHashQuery()
+  const filter = useMemo(() => readFailFilter(query), [query])
+  const shown = useMemo(() => filterRows(rows, filter, timezone), [rows, filter, timezone])
+  const causes = useMemo(() => causesOf(shown), [shown])
+  const finished = useMemo(() => runs.filter((r) => r.status === 'completed').length, [runs])
+  const onFilter = (next: Partial<FailFilter>): void => change((q) => writeFailFilter(q, next))
+
+  if (repos.length === 0 || (isError && data === undefined))
+    return (
+      <Shell>
+        <div className="page-body fill-grid">
+          <Cell id="fleet-failures" size="fill" title="Causes">
+            {repos.length === 0 ? (
+              <NoFollowedRepos />
+            ) : (
+              <ErrorState error={error} onRetry={() => void refetch()} />
+            )}
+          </Cell>
+        </div>
+      </Shell>
+    )
+  const asRuns = filter.view === 'runs'
+  const chart = { runs, rows, filter, loading, room, onFilter }
   return (
-    <Page
-      title="Failures"
-      subtitle="Failed and timed-out runs across the followed repositories, newest first."
-      width="wide"
-    >
-      <div className="page-body fill-grid">
-        <Cell
-          id="fleet-failures"
-          size="fill"
-          title="Failed runs"
-          info="Failed or timed-out runs of every followed repository in the selected time range, narrowed by the Repository and Workflow filters. Open a run to read its diagnosed failures."
-          meta={`${failed.length} ${failed.length === 1 ? 'run' : 'runs'}`}
-          metaReserve="000 runs"
-          stale={isError && data !== undefined}
+    <Shell
+      actions={
+        <Button
+          variant="ghost"
+          icon="download"
+          disabled={loading || (asRuns ? shown.length : causes.length) === 0}
+          aria-label={`Save the ${asRuns ? 'failed runs' : 'causes'} ${isFailFiltered(filter) ? 'shown ' : ''}as CSV`}
+          onClick={() =>
+            saveCsv(
+              `mitoshi-${asRuns ? 'failed-runs' : 'causes'}-${new Date(now).toISOString().slice(0, 10)}.csv`,
+              asRuns ? failedRunsCsv(shown) : causesCsv(causes),
+            )
+          }
         >
-          {body()}
-        </Cell>
+          CSV
+        </Button>
+      }
+    >
+      <div className="page-body fill-host">
+        <Figures runs={runs} rows={rows} loading={loading} />
+        <div className={`panel-frame fail-frame${room ? '' : ' is-whole'}`}>
+          <WhyPanel
+            rows={rows}
+            shown={shown}
+            causes={causes}
+            reading={reading}
+            filter={filter}
+            loading={loading}
+            room={room}
+            finished={finished}
+            why={why}
+            onFilter={onFilter}
+          />
+          <div className="fleet-side">
+            <OverTime {...chart} />
+            <Most {...chart} />
+          </div>
+        </div>
       </div>
-    </Page>
+    </Shell>
   )
 }

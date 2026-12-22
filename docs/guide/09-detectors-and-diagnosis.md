@@ -66,4 +66,6 @@ Read it from the API:
 curl -s "http://127.0.0.1:7788/api/run/diagnosis?repo=owner/name&id=123&attempt=1"
 ```
 
-The portal shows it on the run's **Failures** tab. Parser table, limits and error codes: [DIAGNOSIS.md](../DIAGNOSIS.md).
+The **Failures** page of the menu groups the same diagnosis over every followed repository. A cause is counted once per run; causes that belong to nobody's code (`infra`, `dependency`, `permission`, `timeout`) are one line across repositories, the others stay with theirs. A run is filed under the cause that broke most of its jobs, never under the gate job that repeats another failure, and under **flaky** when each of its causes also passed on the same commit. The page uses only the runs Mitoshi has read already and says how many of the failed ones that is; **Read** reads the next ten. The filters stay in the address: `#/failures?view=runs&kind=test&red=1`.
+
+The portal shows the diagnosis of one run on its **Failures** tab. Parser table, limits and error codes: [DIAGNOSIS.md](../DIAGNOSIS.md).

@@ -78,17 +78,31 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   failures: {
     title: 'Failures',
-    summary: 'The failed and timed-out runs of every followed repository, newest first.',
+    summary: 'Why runs fail across the followed repositories, and what is red now.',
     panels: [
       {
-        name: 'Failed runs',
-        text: 'Run, repository, branch, actor and when it failed. Click a run to open its diagnosed failures.',
+        name: 'Tiles',
+        text: 'Failed runs, the workflows whose default branch is red now, how long a red default branch takes to turn green, and the failed runs that only a flaky cause broke. Choose a tile to see its runs.',
       },
       {
-        name: 'Filters',
-        text: 'The Repository and Workflow chips narrow the list and are kept in the address.',
+        name: 'Causes',
+        text: 'Each cause cut out of the logs, once, with the runs, branches and pull requests it hits. Open one for the message, how to reproduce it and its newest runs. Switch to Runs for the list of failed runs.',
+      },
+      {
+        name: 'Over time',
+        text: 'Failed runs by day and kind, or by the weekday and the hour they happen at. Choose an hour to see its runs.',
+      },
+      {
+        name: 'What fails most',
+        text: 'The jobs, the steps and the tests behind most failed runs. Choose a bar to narrow the page to it, choose it again to undo.',
+      },
+      {
+        name: 'Runs read',
+        text: 'Reading the logs of a failed run costs a few GitHub requests, so runs nobody opened are read only when you ask, ten at a time.',
       },
     ],
+    reading:
+      'A run counts once, under its main cause. It counts as flaky when each of its causes also passed on the same commit.',
   },
   insights: {
     title: 'Insights',

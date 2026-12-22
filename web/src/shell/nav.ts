@@ -78,7 +78,7 @@ export const navGroups: NavGroup[] = [
       {
         id: 'failures',
         label: 'Failures',
-        description: 'Failed runs and what went wrong, ready to diagnose.',
+        description: 'Why runs fail across every followed repository, and what is red now.',
         icon: 'x-circle',
       },
       {

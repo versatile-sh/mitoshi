@@ -191,12 +191,17 @@ Insights, Failures, Logs, Repositories and Pull requests answer for every follow
 - **Filters of one page live in its address** after the hash (`useHashQuery`): `#/insights?severity=high&new=1`. A link, a saved bookmark and the back button keep them, and a change replaces the address without moving the page.
 - **A chart is a filter.** A bar of `RankBars` with `onPick` narrows the page and shows itself as pressed; the others go pale and keep their value, so the reader can still compare. A chart is not narrowed by the filter it sets.
 - **Coverage is said, never hidden** (`ReadMore`): how many runs of the window were read, and a button for the next ones. Reading costs GitHub requests, so it never starts on its own; when GitHub holds them the button is off and the sentence says until when.
+- **A tile is a filter too.** Failed runs, Red now and Flaky failures link to the page with that filter set. A filter that no control in the panel head shows stands as a chip over the list, with a button to remove it.
+- **The kinds of failure keep one colour each** (`failKindColor`), the ones a job of that kind has elsewhere: tests, build and lint as in the timeline of a run. Neutral grey is for what nobody can blame on a kind: other causes and runs not read yet.
 - **CSV** (`saveCsv`) and **Copy all for AI** take the list as it is filtered.
 
 | Page: panel | Size | Behaviour |
 |---|---|---|
 | Insights: By impact | `fill`; `grow` without room | the ranked list, 50 rows at a time in a frame and 14 without room; the row of a list of several repositories names its repository and mounts its details when it is first opened |
 | Insights: Savings by detector, Savings by repository | `fill` | two halves of the side column, at most eight bars each and a line for the rest; without room `m` and `grow` |
+| Failures: Causes, Failed runs | `fill`; `grow` without room | one panel with a switch, so the rows of both have the same columns: kind, repository, what failed, how often or when. 50 rows at a time in a frame, 14 without room, 300 at most |
+| Failures: Over time | `fill`; `m` without room | failed runs stacked by kind and day, or a grid of weekday by hour whose cells filter the page |
+| Failures: What fails most | `fill`; `grow` without room | at most eight bars for jobs, steps or tests; the panel's table has the rest |
 
 ## The menu and the tabs
 
