@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
@@ -39,5 +40,24 @@ func TestTrimResultsDropsTheOldestAndKeepsWhatMatters(t *testing.T) {
 				t.Fatalf("%q, %d dropped; want %q, %d", s, dropped, tc.want, tc.dropped)
 			}
 		})
+	}
+}
+
+func TestAReportTellsARunThatGoesFromOneThatEnded(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		machines []E2EMachine
+		want     bool
+	}{
+		"going, and no machine reported yet": {[]E2EMachine{}, true},
+		"ended":                              {nil, false},
+	} {
+		body, err := json.Marshal(E2ERunReport{Machines: tc.machines})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(body), `"machines":[]`); got != tc.want || strings.Contains(string(body), "machines") != tc.want {
+			t.Errorf("%s: %s", name, body)
+		}
 	}
 }
