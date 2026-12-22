@@ -1,6 +1,10 @@
 package model
 
-import "time"
+import (
+	"cmp"
+	"slices"
+	"time"
+)
 
 // E2ERunFailures is the short form of one stored run of one tool: its summary, the causes of its failures and the names of the tests they hit.
 type E2ERunFailures struct {
@@ -66,19 +70,55 @@ type E2EErrorTests struct {
 	Next     string         `json:"next,omitempty"`
 }
 
-// Failures returns the short form of one run of the record.
-func (r E2ERecord) Failures(run E2ERun) E2ERunFailures {
-	out := E2ERunFailures{Run: r.Summary(run), Groups: run.FailureGroups, Tests: []E2ETestName{}}
+// Failures returns the short form of one run of the record, with the failures of this attempt of the run only.
+func (r E2ERecord) Failures(run E2ERunRecord) E2ERunFailures {
+	out := E2ERunFailures{Run: r.Summary(run.Run), Groups: run.ownFailures(), Tests: []E2ETestName{}}
 	hit := map[string]bool{}
-	for _, g := range run.FailureGroups {
+	for _, g := range out.Groups {
 		for _, id := range g.Tests {
 			hit[id] = true
 		}
 	}
-	for _, t := range run.Tests {
+	for _, t := range run.Run.Tests {
 		if hit[t.ID] {
 			out.Tests = append(out.Tests, E2ETestName{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath})
 		}
 	}
+	return out
+}
+
+func (r E2ERunRecord) ownFailures() []E2EFailureGroup {
+	if len(r.Run.Carried) == 0 {
+		return r.Run.FailureGroups
+	}
+	own := map[string]*E2EFailureGroup{}
+	for _, g := range r.Run.FailureGroups {
+		own[g.ID] = &E2EFailureGroup{ID: g.ID, Rule: g.Rule, Message: g.Message}
+	}
+	for _, t := range r.Tests {
+		for _, a := range t.Attempts {
+			g := own[a.Fingerprint]
+			if g == nil || a.FromAttempt > 0 {
+				continue
+			}
+			g.Count++
+			if a.DurationMS != nil {
+				if g.DurationMS == nil {
+					g.DurationMS = new(int64)
+				}
+				*g.DurationMS += *a.DurationMS
+			}
+			if n := len(g.Tests); n == 0 || g.Tests[n-1] != t.Test.ID {
+				g.Tests = append(g.Tests, t.Test.ID)
+			}
+		}
+	}
+	out := []E2EFailureGroup{}
+	for _, g := range r.Run.FailureGroups {
+		if g := own[g.ID]; g.Count > 0 {
+			out = append(out, *g)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b E2EFailureGroup) int { return cmp.Compare(b.Count, a.Count) })
 	return out
 }

@@ -24,8 +24,8 @@ const (
 // ErrNotAReport reports content that is no known browser test report.
 var ErrNotAReport = errors.New("e2ereport: unknown format")
 
-// Report is one decoded file: the results of one tool from one machine or shard. Shard and Shards are zero when the report names none.
-// Part is where the artifact held it, and Whole says that a Cypress report covers a whole machine and not one spec.
+// Report is one decoded file: the results of one tool from one machine or shard, with Shard and Shards zero when it names none. Part is where the artifact
+// held it, Whole says that a Cypress report covers a machine and not one spec, and Attempt and Split are from the vtc record beside it.
 type Report struct {
 	Framework    string
 	Version      string
@@ -46,12 +46,24 @@ type Report struct {
 
 	Part  string
 	Whole bool
+
+	Attempt int
+	Split   string
+
+	NotStarted NotStarted
 }
 
-// SpecTime is when a spec ran, for tools that time specs and not attempts.
+// NotStarted is what a machine was given and never started: the specs as keys of SpecKey, and the reason its report gives.
+type NotStarted struct {
+	Reason string
+	Specs  []string
+}
+
+// SpecTime is when a spec ran, for tools that time specs and not attempts; FromAttempt is as the report has it, zero for a spec that ran.
 type SpecTime struct {
-	StartedAt  *time.Time
-	DurationMS int64
+	StartedAt   *time.Time
+	DurationMS  int64
+	FromAttempt int
 }
 
 // SpecKey names a spec under one project in SpecMedia and SpecTimes.

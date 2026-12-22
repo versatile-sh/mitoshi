@@ -34,7 +34,7 @@ type e2eBrief struct {
 	causes func() ([]e2eCauses, error)
 }
 
-func shortE2E(rec model.E2ERecord, run model.E2ERun) (e2eShort, e2eCauses) {
+func shortE2E(rec model.E2ERecord, run model.E2ERunRecord) (e2eShort, e2eCauses) {
 	f := rec.Failures(run)
 	groups := make([]model.E2EFailureGroup, len(f.Groups))
 	for i, g := range f.Groups {
@@ -56,7 +56,7 @@ func shortE2E(rec model.E2ERecord, run model.E2ERun) (e2eShort, e2eCauses) {
 func briefE2E(rec model.E2ERecord) e2eBrief {
 	b, causes := e2eBrief{At: rec.At, Runs: []e2eShort{}}, []e2eCauses{}
 	for _, r := range rec.Runs {
-		short, c := shortE2E(rec, r.Run)
+		short, c := shortE2E(rec, r)
 		b.Runs, causes = append(b.Runs, short), append(causes, c)
 	}
 	b.causes = func() ([]e2eCauses, error) { return causes, nil }
@@ -151,7 +151,9 @@ func localE2ERuns(ctx context.Context, l e2eLocal, repo string, w model.E2EWindo
 	var out []model.E2ERunSummary
 	more, err := eachE2EBrief(ctx, l, repo, w, func(b e2eBrief) (bool, error) {
 		for _, r := range b.Runs {
-			out = append(out, r.E2ERunSummary)
+			if !r.OnlyKept() {
+				out = append(out, r.E2ERunSummary)
+			}
 		}
 		return true, nil
 	})
@@ -169,7 +171,7 @@ func localE2EFailures(ctx context.Context, l e2eLocal, repo string, w model.E2EW
 			return true, err
 		}
 		for i, r := range b.Runs {
-			if i < len(causes) {
+			if i < len(causes) && !r.OnlyKept() {
 				list.add(r.E2ERunSummary, causes[i])
 			}
 		}

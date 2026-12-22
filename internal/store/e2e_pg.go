@@ -76,7 +76,7 @@ func e2eRunRows(rec model.E2ERecord) iter.Seq2[[]any, error] {
 			for key, list := range r.SpecMedia {
 				media = append(media, specMediaRow{key, list})
 			}
-			short, causes := shortE2E(rec, r.Run)
+			short, causes := shortE2E(rec, r)
 			n := len(r.Run.Tests)
 			r.Run.Tests = nil
 			raw, err := asPlainJSON(r.Run, media, rec.Report().Coverage, short, causes)

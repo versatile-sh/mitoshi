@@ -1,0 +1,68 @@
+{
+ "framework": "cypress",
+ "source": "cypress-results",
+ "unavailable": [
+  "attempt_durations",
+  "attempt_errors",
+  "run_status",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "606e1633bc702d571734b03fc532b8fc",
+  "spec": "once/steady.cy.js",
+  "project": "electron",
+  "title_path": [
+   "passes in every attempt"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 342,
+  "retries": 0,
+  "shards": [
+   2
+  ],
+  "media_count": 0,
+  "pictures": 0,
+  "from_attempt": 1
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 342,
+   "worker": null,
+   "parallel": null,
+   "shard": 2,
+   "machine": "rerun-shard-1",
+   "errors": [],
+   "steps": [],
+   "from_attempt": 1,
+   "media": []
+  }
+ ],
+ "spec_media": [
+  {
+   "id": "dcaca05d45b0c13e55aedae5b8ba84da",
+   "kind": "video",
+   "name": "steady.cy.js.mp4",
+   "content_type": "video/mp4",
+   "size_bytes": 79209,
+   "inline": true,
+   "available": true,
+   "expires_at": "2027-03-22T02:12:46Z"
+  },
+  {
+   "id": "d33040224f684c3823f90ab795c9cf3b",
+   "kind": "image",
+   "name": "steady.png",
+   "content_type": "image/png",
+   "size_bytes": 6711,
+   "inline": true,
+   "available": true,
+   "expires_at": "2027-03-22T02:12:46Z"
+  }
+ ]
+}

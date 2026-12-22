@@ -119,6 +119,7 @@ const factsOf = (t: E2ETest, a: E2EAttempt, all: readonly E2EAttempt[]): KeyValu
   return [
     { key: 'Spec', value: <span className="mono e2e-wrap">{`${t.spec}${t.line ? `:${t.line}` : ''}`}</span> },
     ...(machine ? [{ key: 'Machine', value: <span className="mono e2e-wrap">{machine}</span> }] : []),
+    ...known('Ran in', a.from_attempt ? `Attempt ${a.from_attempt} of this run` : null, false),
     ...known('Project', t.project || null, false),
     ...known(
       'Started',

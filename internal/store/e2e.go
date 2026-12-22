@@ -203,6 +203,12 @@ type e2eFacts struct {
 }
 
 func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
+	own, ran := t.Own()
+	if !ran {
+		return
+	}
+	keptFailure := t.Outcome == model.E2EFailed && own.Outcome != model.E2EFailed
+	t.Outcome, t.DurationMS, t.Retries = own.Outcome, own.DurationMS, own.Retries
 	size := e2eNameSize(t.ID, t.Spec, t.Project, t.TitlePath)
 	name := f.tests[t.ID]
 	if name == nil {
@@ -214,7 +220,7 @@ func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
 		f.names += size
 	}
 	f.read += size
-	f.list = append(f.list, model.E2ETestFact{Framework: framework, RefClass: rec.RefClass, Test: name, Result: rec.Result(t)})
+	f.list = append(f.list, model.E2ETestFact{Framework: framework, RefClass: rec.RefClass, Test: name, Result: rec.Result(t), KeptFailure: keptFailure})
 }
 
 func e2eNameSize(id, spec, project string, titles []string) int {

@@ -2,7 +2,7 @@
   "docs/AUTH.md": "2026-12-19",
   "docs/AUTHZ.md": "2026-12-21",
   "docs/CONFIG.md": "2026-12-21",
-  "docs/CONTRACT.md": "2026-12-21",
+  "docs/CONTRACT.md": "2026-12-22",
   "docs/DEPENDENCIES.md": "2026-12-18",
   "docs/DEPLOY.md": "2026-12-21",
   "docs/DIAGNOSIS.md": "2026-12-20",
@@ -29,7 +29,7 @@
   "docs/guide/12-security-and-verification.md": "2026-12-18",
   "docs/guide/13-troubleshooting.md": "2026-12-19",
   "docs/guide/14-concepts.md": "2026-12-21",
-  "docs/guide/15-agents.md": "2026-12-21",
+  "docs/guide/15-agents.md": "2026-12-22",
   "docs/guide/16-releases.md": "2026-12-18",
   "docs/guide/17-agent-task-guides.md": "2026-12-18",
   "docs/guide/18-ai-assistant.md": "2026-12-19",
@@ -41,5 +41,5 @@
   "docs/guide/24-faq.md": "2026-12-19",
   "docs/guide/25-ci-cost.md": "2026-12-19",
   "docs/guide/26-vtc.md": "2026-12-19",
-  "docs/guide/27-end-to-end-tests.md": "2026-12-21"
+  "docs/guide/27-end-to-end-tests.md": "2026-12-22"
 }

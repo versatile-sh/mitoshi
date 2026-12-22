@@ -40,12 +40,18 @@ export type CoverageNote = {
 
 export type Shards = { total: number; reported: number[]; missing: number[] }
 
+/** What a tool keeps of one earlier attempt of the run: the shards without a newer report, and how many spec files and tests in all. */
+export type Carried = { from_attempt: number; shards: number[]; specs: number; tests: number }
+
+/** One spec file under one project; `not_run_reason` is why no machine started it, empty for one that ran. `from_attempt`, here and below, is the earlier attempt of the run a result is from, 0 for one of this attempt. */
 export type E2ESpec = {
   path: string
   project: string
   shards: number[]
   duration_ms: number
   totals: Totals
+  not_run_reason: string
+  from_attempt: number
 }
 
 export type E2ETest = {
@@ -66,6 +72,7 @@ export type E2ETest = {
   flaky_reasons: FlakySign[]
   failure: FailureAge | null
   broken: boolean
+  from_attempt: number
 }
 
 export type FailureGroup = { id: string; message: string; count: number; tests: string[] }
@@ -84,6 +91,7 @@ export type E2ERun = {
   tests: E2ETest[]
   global_errors: number
   failure_groups: FailureGroup[]
+  carried: Carried[]
 }
 
 export type E2EReport = {
@@ -139,6 +147,7 @@ export type E2EAttempt = {
   steps_cut: number
   fingerprint: string
   media: E2EMedia[]
+  from_attempt: number
 }
 
 export type E2ETestDetail = {
@@ -162,6 +171,7 @@ export type Span = {
   duration_ms: number
 }
 
+/** One worker of one machine; `from_attempt` is the earlier attempt of the run that did its work, 0 for the one on screen. */
 export type Lane = {
   id: string
   framework: Framework
@@ -171,6 +181,7 @@ export type Lane = {
   parallel: number | null
   job_id: number
   busy_ms: number
+  from_attempt: number
   spans: Span[]
 }
 
@@ -193,6 +204,7 @@ export type Coverage = {
   stored_history: boolean
 }
 
+/** What one tool did in one attempt of a run; `carried` counts the tests that kept an earlier result, and `totals` leaves them out. */
 export type RunRow = {
   repo: string
   run_id: number
@@ -208,6 +220,7 @@ export type RunRow = {
   projects: string[]
   shards: Shards | null
   totals: Totals
+  carried: number
 }
 
 /** The runs of one UTC day; `tests` and `specs` are the median size of a run, null when every run of the day misses a part. */

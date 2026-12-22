@@ -30,9 +30,9 @@ import {
 import '../bounded.css'
 import type { RunRoute } from '../run/tabs'
 import {
+  carriedText,
   causesForAI,
   causesOf,
-  coverageText,
   facet,
   frameworkLabel,
   isFiltered,
@@ -41,6 +41,7 @@ import {
   missingText,
   ms,
   notesFor,
+  notesText,
   outcomeLabel,
   specRows,
   toolOf,
@@ -81,7 +82,7 @@ const viewInfo: Record<TestView, string> = {
     'Each spec file with the results of its tests over every project, worst first. Open one to see its tests.',
   tests: 'Every test of this run, worst result first and then the slowest.',
   timeline:
-    'One lane per worker of each machine. A bar is one attempt, or one spec file when the report times specs only. The hatched part is time the worker had nothing to run; outside of it the machine had not started or was done. An even split is what each machine would take if all had the same work.',
+    'One lane per worker of each machine. A bar is one attempt, or one spec file when the report times specs only. The hatched part is time the worker had nothing to run; outside of it the machine had not started or was done. An even split is what each machine would take if all had the same work. Work that names an earlier attempt of the run was done in that attempt and is drawn from its start.',
 }
 
 const share = (n: number, of: number): number => (of > 0 ? (100 * n) / of : 0)
@@ -93,6 +94,7 @@ const Totals = ({ run }: { run: E2ERun }) => {
   const known = failed.filter((x) => x.failure === 'known').length
   const ages = [fresh ? `${fresh} new` : '', known ? `${known} known` : ''].filter(Boolean).join(', ')
   const broken = failed.filter((x) => x.broken).length
+  const never = run.specs.filter((s) => s.not_run_reason).length
   return (
     <div className="e2e-tiles">
       <StatGrid compact>
@@ -134,9 +136,10 @@ const Totals = ({ run }: { run: E2ERun }) => {
           info="Skipped tests are left out on purpose. A test that was not run was planned, but the run ended before it."
           value={t.not_run === null ? String(t.skipped) : String(t.skipped + t.not_run)}
           sub={
-            t.not_run === null
+            (t.not_run === null
               ? 'skipped; not run is not available'
-              : `${t.skipped} skipped, ${t.not_run} not run`
+              : `${t.skipped} skipped, ${t.not_run} not run`) +
+            (never ? `; ${plural(never, 'spec file')} never started` : '')
           }
         />
       </StatGrid>
@@ -153,19 +156,24 @@ const Notes = ({ run, report }: { run: E2ERun; report: E2EReport }) => {
     run.global_errors > 0
       ? `${plural(run.global_errors, 'error')} happened outside of any test, such as in a setup file: read the job log.`
       : null,
-    ...notesFor(report.coverage, run.framework).map(coverageText),
+    ...notesText(notesFor(report.coverage, run.framework)),
   ].filter((t) => t !== null)
   const rest = said.slice(NOTED)
-  if (said.length === 0) return null
+  const carried = carriedText(run)
   return (
-    <Note icon="alert" tone="warn">
-      {said.slice(0, NOTED).join(' ')}{' '}
-      {rest.length > 0 ? (
-        <Tip tip={<span className="e2e-tip-text">{rest.join('\n')}</span>}>
-          <span className="e2e-na">{plural(rest.length, 'more note')}</span>
-        </Tip>
+    <>
+      {said.length > 0 ? (
+        <Note icon="alert" tone="warn">
+          {said.slice(0, NOTED).join(' ')}{' '}
+          {rest.length > 0 ? (
+            <Tip tip={<span className="e2e-tip-text">{rest.join('\n')}</span>}>
+              <span className="e2e-na">{plural(rest.length, 'more note')}</span>
+            </Tip>
+          ) : null}
+        </Note>
       ) : null}
-    </Note>
+      {carried ? <Note icon="info">{carried}</Note> : null}
+    </>
   )
 }
 
@@ -312,7 +320,7 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
     causes: plural(causes.length, 'cause'),
     specs: plural(specs.length, 'spec'),
     tests: isFiltered(focus) ? `${tests.length} of ${tool.tests.length}` : plural(tests.length, 'test'),
-    timeline: drawn?.lanes.length ? `${ms(drawn.axis.total)} in all` : '',
+    timeline: drawn && drawn.took !== null ? `${ms(drawn.took)} in all` : '',
   }
   return (
     <>

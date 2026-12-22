@@ -4,7 +4,7 @@ import { plural } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
 import { Cell, CodeBlock, Empty, Picker, RouteLink } from '../../ui'
 import { GuidedEmpty } from '../onboarding/empty'
-import { coverageText, globsText } from './derive'
+import { globsText, notesText } from './derive'
 import { setUpReports } from './parts'
 import type { CoverageNote } from './types'
 
@@ -72,7 +72,7 @@ const OtherNames = ({ note, end }: { note: CoverageNote; end: string }) => {
 /** The Tests tab of a run without a browser test: how to upload a report, why the ones it has could not be read, or that no artifact is named like one. */
 export const NoReport = ({ run, notes }: { run: RunState; notes: readonly CoverageNote[] }) => {
   const other = notes.find((n) => n.reason === 'other_names')
-  const said = notes.map(coverageText).filter((t) => t !== null)
+  const said = notesText(notes)
   const end = endText(run)
   return (
     <Cell id="e2e-none" title="Tests" size="fill">

@@ -125,9 +125,17 @@ Mitoshi joins the reports of every machine of the run.
 - **One test on several machines**, such as the same project on Linux, macOS and Windows, is one row: the worst result counts, and its duration is that of the slowest machine. The same test in two browsers is two rows.
 - **The timeline** has one lane per worker of each machine, named after the artifact the report came from. Give each job of the matrix its own artifact name, for example `blob-report-${{ matrix.project }}-${{ matrix.shard }}`. When one artifact holds the reports of several machines, the folder or file inside it is added.
 
+## A run with several attempts
+
+After "Re-run failed jobs", GitHub shows the jobs that did not run again as part of the new attempt, and the Tests tab of that attempt shows their results too: it holds the whole suite, not only the shards that ran again. A line above the results tells how many tests are from an earlier attempt and which shards have no newer report, and each of these tests and spec files names its attempt. When the job of a shard ran again and left no report, the old report does not take its place, and the page says so. "Re-run all jobs" deletes the artifacts of the earlier attempts, so their pages keep only what Mitoshi has stored.
+
+When vtc runs a shard again with `--earlier`, it runs only the specs that failed and keeps the results of the others. The page of that attempt shows the whole shard, and says of each kept result which attempt it is from. The start and the duration of the run are those of what ran again, and the timeline draws the work of an earlier attempt on lanes of its own, from the start of that attempt.
+
+Lists, rates, rankings and histories count each result once, under the attempt that ran it. The list of runs shows a new attempt with the tests it ran, and says how many results are from before.
+
 ## Which artifacts are read
 
-Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by default a name with `junit`, `test-results`, `playwright`, `blob-report` or `cypress` in it. When a run has artifacts and no name matches, its Tests tab names some of them and gives the lines to add. An artifact uploaded with `archive: false` works too; GitHub gives it the name of its file, so choose one that matches, for example with `PLAYWRIGHT_BLOB_OUTPUT_NAME: blob-report-1.zip`. Mitoshi asks GitHub for byte ranges, so a large artifact is not downloaded in full to read a report inside it; when the storage does not honour ranges, it is downloaded once, up to 1 GiB. Everything left out (too large, expired, another run attempt, an unknown version, a missing shard) is listed with the results.
+Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by default a name with `junit`, `test-results`, `playwright`, `blob-report` or `cypress` in it. When a run has artifacts and no name matches, its Tests tab names some of them and gives the lines to add. An artifact uploaded with `archive: false` works too; GitHub gives it the name of its file, so choose one that matches, for example with `PLAYWRIGHT_BLOB_OUTPUT_NAME: blob-report-1.zip`. Mitoshi asks GitHub for byte ranges, so a large artifact is not downloaded in full to read a report inside it; when the storage does not honour ranges, it is downloaded once, up to 1 GiB. Everything left out (too large, expired, made by another run attempt, an unknown version, a missing shard) is listed with the results.
 
 A completed run is read once in the background and stored, so its results stay after the artifact expires. The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
 
@@ -140,8 +148,8 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Failed | The last attempt did not end as the test expects. A test marked as expected to fail that failed is passed |
 | Flaky | It failed and then passed in the same run. The same test in two shards or two browsers is never flaky for that |
 | Mixed | It failed and passed in different runs, or run attempts, of one commit. A separate sign from flaky |
-| Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped |
-| New, known, unknown | The newest earlier result of this test on the default branch passed, failed, or does not exist |
+| Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped. A spec file that a shard never started, because vtc stopped after `max-failures`, is listed as not run with that reason; its tests are not known, so they are in no total |
+| New, known, unknown | The newest result of this test in an earlier run of the default branch passed, failed, or does not exist |
 | Broken | At least the last two runs on the default branch failed after one that passed |
 
 A browser test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the browser tests that did, with a link to their causes.
@@ -173,7 +181,7 @@ Over the Timeline of a finished run stands what another number of machines would
 - **The best number** is the smallest one whose time is within 10% of the shortest. More machines cost their start-up time and win little.
 - **What sets the limit.** When one file is longer than the share of a machine, more machines do not help, and the sentence names the file. Divide it, or let its tests run in parallel. The limit can also be one test, tests that wait for each other, or a job that runs beside the shards.
 - **How far to trust it.** The last line of the comparison gives the same arithmetic for the run as it was, next to the time it really took. Past 10% of difference there is no forecast.
-- **When it is not available.** The report has no start times (Cypress without its result file, JUnit), a shard left no report, the machines ran different lists of tests, or the job of a machine was not found in the run. The page says which.
+- **When it is not available.** The report has no start times (Cypress without its result file, JUnit), a shard left no report or stopped early, the attempt kept results of an earlier one, the machines ran different lists of tests, or the job of a machine was not found in the run. The page says which.
 
 ## Who can see what
 

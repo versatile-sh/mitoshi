@@ -62,7 +62,9 @@ func (p *postgres) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) 
 		runs, cut, err := e2eShorts(ctx, tx, repo, w)
 		for _, r := range runs {
 			for _, tool := range r.tools {
-				out = append(out, tool.E2ERunSummary)
+				if !tool.OnlyKept() {
+					out = append(out, tool.E2ERunSummary)
+				}
 			}
 		}
 		more = cut
@@ -134,7 +136,9 @@ func readE2ECauses(ctx context.Context, tx pgx.Tx, runs []e2eShortRun, size int,
 			}
 		}
 		for _, tool := range r.tools {
-			list.add(tool.E2ERunSummary, causes[tool.Framework])
+			if !tool.OnlyKept() {
+				list.add(tool.E2ERunSummary, causes[tool.Framework])
+			}
 		}
 		read++
 	}

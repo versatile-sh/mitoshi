@@ -115,17 +115,25 @@ func TestAnOpenRunIsNeverStoredAndIsReadAgain(t *testing.T) {
 
 func TestAPartlyFailedReadIsTriedAgainForADay(t *testing.T) {
 	t.Parallel()
-	start := time.Now()
-	now := start
-	src := &source{rec: oneTest(model.CoverageNote{Reason: model.SkipFailed})}
-	s, _ := setup(t, src, func() time.Time { return now })
-	for _, step := range []struct {
-		after time.Duration
-		want  int32
-	}{{0, 1}, {time.Minute, 1}, {time.Hour, 2}, {48 * time.Hour, 2}} {
-		now = start.Add(step.after)
-		if _, err := s.Report(context.Background(), run(model.StatusCompleted, start)); err != nil || src.calls.Load() != step.want {
-			t.Errorf("after %s: %d reads, want %d, %v", step.after, src.calls.Load(), step.want, err)
+	again, once := [4]int32{1, 1, 2, 2}, [4]int32{1, 1, 1, 1}
+	for name, tc := range map[string]struct {
+		note model.CoverageNote
+		want [4]int32
+	}{
+		"a read that failed": {model.CoverageNote{Reason: model.SkipFailed}, again},
+		"a record that left the uploads of other attempts out by name": {model.CoverageNote{Reason: model.SkipOtherAttempt, Artifact: "shard-1"}, again},
+		"a record that counts them":                                    {model.CoverageNote{Reason: model.SkipOtherAttempt, Count: 1}, once},
+		"a job that ran again":                                         {model.CoverageNote{Reason: model.SkipRanAgain, Artifact: "shard-1"}, once},
+	} {
+		start := time.Now()
+		now := start
+		src := &source{rec: oneTest(tc.note)}
+		s, _ := setup(t, src, func() time.Time { return now })
+		for i, after := range []time.Duration{0, time.Minute, time.Hour, 48 * time.Hour} {
+			now = start.Add(after)
+			if _, err := s.Report(context.Background(), run(model.StatusCompleted, start)); err != nil || src.calls.Load() != tc.want[i] {
+				t.Errorf("%s, after %s: %d reads, want %d, %v", name, after, src.calls.Load(), tc.want[i], err)
+			}
 		}
 	}
 }

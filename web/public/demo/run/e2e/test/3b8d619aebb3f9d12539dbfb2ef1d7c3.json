@@ -1,0 +1,56 @@
+{
+ "framework": "cypress",
+ "source": "cypress-results",
+ "unavailable": [
+  "attempt_durations",
+  "attempt_errors",
+  "run_status",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "3b8d619aebb3f9d12539dbfb2ef1d7c3",
+  "spec": "once/once.cy.js",
+  "project": "electron",
+  "title_path": [
+   "fails in the first attempt of its job"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 114,
+  "retries": 0,
+  "shards": [
+   2
+  ],
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 114,
+   "worker": null,
+   "parallel": null,
+   "shard": 2,
+   "machine": "rerun-shard-1",
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": [
+  {
+   "id": "9188d27ebcbeb4ba5b5fb22c993a0b71",
+   "kind": "video",
+   "name": "once.cy.js.mp4",
+   "content_type": "video/mp4",
+   "size_bytes": 82102,
+   "inline": true,
+   "available": true,
+   "expires_at": "2027-03-22T02:12:46Z"
+  }
+ ]
+}

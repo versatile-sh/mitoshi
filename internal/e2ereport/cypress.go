@@ -15,15 +15,16 @@ const CypressSchema = "mitoshi.cypress/1"
 type cypressSpec struct {
 	path, video, fault string
 	start, end         *time.Time
-	tests              int
+	tests, fromAttempt int
 	shots              []string
 }
 
 type ranSpec struct {
-	path       string
-	start, end *time.Time
-	failed     bool
-	media      []model.E2EMedia
+	path        string
+	start, end  *time.Time
+	fromAttempt int
+	failed      bool
+	media       []model.E2EMedia
 }
 
 const maxShots = 2000
@@ -241,12 +242,12 @@ func (d *cypressDecoder) add(first int, s cypressSpec) {
 	if s.fault != "" && s.tests == 0 {
 		d.keep(cypressTest{titles: []string{s.path}, state: "failed", states: []string{"failed"}, runs: 1, fault: buildFault(s.fault, s.path)})
 	}
-	ran := ranSpec{path: s.path, start: s.start, end: s.end, failed: s.fault != "" && s.tests > 0}
+	ran := ranSpec{path: s.path, start: s.start, end: s.end, fromAttempt: s.fromAttempt, failed: s.fault != "" && s.tests > 0}
 	tests, stems := d.out.Tests[first:], d.stems
 	d.stems = nil
 	for i := range tests {
 		t := &tests[i].Test
-		t.Spec = s.path
+		t.Spec, t.FromAttempt = s.path, s.fromAttempt
 		for _, a := range tests[i].Attempts {
 			locate(a.Errors, s.path)
 		}
@@ -279,7 +280,7 @@ func (d *cypressDecoder) finish() {
 			if d.out.SpecTimes == nil {
 				d.out.SpecTimes = map[string]SpecTime{}
 			}
-			d.out.SpecTimes[key] = SpecTime{StartedAt: s.start, DurationMS: s.end.Sub(*s.start).Milliseconds()}
+			d.out.SpecTimes[key] = SpecTime{StartedAt: s.start, DurationMS: s.end.Sub(*s.start).Milliseconds(), FromAttempt: s.fromAttempt}
 		}
 		if len(s.media) > 0 {
 			if d.out.SpecMedia == nil {
@@ -287,6 +288,9 @@ func (d *cypressDecoder) finish() {
 			}
 			d.out.SpecMedia[key] = append(d.out.SpecMedia[key], s.media...)
 		}
+	}
+	for i, p := range d.out.NotStarted.Specs {
+		d.out.NotStarted.Specs[i] = SpecKey(d.project, p)
 	}
 	d.out.place(d.room, 0)
 }

@@ -4,6 +4,7 @@ package model
 const (
 	E2EMachinesNoTimes  = "no_times"
 	E2EMachinesPartial  = "partial"
+	E2EMachinesRerun    = "rerun"
 	E2EMachinesUnclear  = "unclear"
 	E2EMachinesNoJobs   = "no_jobs"
 	E2EMachinesOffTruth = "off_truth"

@@ -90,6 +90,12 @@ func forecast(r model.E2ERun, lanes map[laneKey][]placed, jobs []model.Job) (*mo
 	if len(all) == 0 {
 		return nil, model.E2EMachinesNoTimes
 	}
+	if len(r.Carried) > 0 {
+		return nil, model.E2EMachinesRerun
+	}
+	if slices.ContainsFunc(r.Specs, func(s model.E2ESpec) bool { return s.NotRunReason != "" }) {
+		return nil, model.E2EMachinesPartial
+	}
 	fleet, others, shards := all, []*host(nil), 0
 	if r.Shards != nil {
 		if i := slices.IndexFunc(all, func(m *host) bool { return m.shard == 0 }); i >= 0 {

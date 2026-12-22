@@ -77,7 +77,8 @@ export const readForecast = (framework: Framework, o: Json): ForecastAnswer => {
 
 const reasons: Record<string, string> = {
   no_times: 'its report has no start times',
-  partial: 'a shard left no report',
+  partial: 'a shard left no report or stopped early',
+  rerun: 'this attempt kept results of an earlier one',
   unclear: 'its machines did not share one list of tests',
   no_jobs: 'the job of each machine was not found in the run',
   off_truth: 'its test and start-up times do not add up to the time it took',

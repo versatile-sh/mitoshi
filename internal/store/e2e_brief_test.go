@@ -274,7 +274,7 @@ func TestTheFileStoreReadsResultsWithoutAShortRecord(t *testing.T) {
 	}
 	list, _, err := es.E2EFailures(ctx, repo, model.E2EWindow{})
 	must(t, err)
-	if !reflect.DeepEqual(runIDs(list), []int64{3, 2, 1}) || !reflect.DeepEqual(list[2], one.Failures(one.Runs[0].Run)) || !reflect.DeepEqual(list[0], newer.Failures(newer.Runs[0].Run)) {
+	if !reflect.DeepEqual(runIDs(list), []int64{3, 2, 1}) || !reflect.DeepEqual(list[2], one.Failures(one.Runs[0])) || !reflect.DeepEqual(list[0], newer.Failures(newer.Runs[0])) {
 		t.Errorf("list = %+v", list)
 	}
 	for _, rec := range []model.E2ERecord{one, newer} {
@@ -304,7 +304,7 @@ func TestPostgresListsRunsStoredWithoutAShortRecord(t *testing.T) {
 	}))
 	list, _, err := p.E2EFailures(ctx, repo, model.E2EWindow{})
 	must(t, err)
-	if !reflect.DeepEqual(runIDs(list), []int64{2, 1}) || !reflect.DeepEqual(list[1], one.Failures(one.Runs[0].Run)) {
+	if !reflect.DeepEqual(runIDs(list), []int64{2, 1}) || !reflect.DeepEqual(list[1], one.Failures(one.Runs[0])) {
 		t.Errorf("list = %+v", list)
 	}
 	runs, _, err := p.E2ERuns(ctx, repo, model.E2EWindow{})

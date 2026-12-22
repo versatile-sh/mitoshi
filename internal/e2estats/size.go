@@ -37,7 +37,7 @@ func sizes(runs []model.E2ERunSummary) map[string]size {
 			w = &whole{day: r.At.UTC().Format(time.DateOnly)}
 			index[k] = w
 		}
-		w.tests, w.specs, w.partial = w.tests+r.Totals.Tests, w.specs+r.Specs, w.partial || r.Partial
+		w.tests, w.specs, w.partial = w.tests+r.Totals.Tests+r.Carried, w.specs+r.Specs, w.partial || r.Partial
 	}
 	out := map[string]size{}
 	for _, w := range index {

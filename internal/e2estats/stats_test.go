@@ -92,6 +92,44 @@ func TestAnnotateSaysNewKnownOrUnknown(t *testing.T) {
 	}
 }
 
+func TestNoAttemptOfARunIsAnEarlierResultOfIt(t *testing.T) {
+	t.Parallel()
+	first, second := fact(9, "", "default", "a", "", model.E2EFailed, nil), fact(9, "", "default", "a", "", model.E2EPassed, nil)
+	second.Result.RunAttempt = 2
+	base := []model.E2ETestFact{second, first, fact(8, "", "default", "a", "", model.E2EPassed, nil), fact(7, "", "default", "a", "", model.E2EFailed, nil)}
+	for name, x := range map[string]struct {
+		attempt int
+		test    model.E2ETest
+		base    []model.E2ETestFact
+		want    string
+	}{
+		"a kept failure":        {2, model.E2ETest{FromAttempt: 1}, base[1:], model.E2EFailureNew},
+		"failed again":          {3, model.E2ETest{}, base, model.E2EFailureNew},
+		"failed before the run": {2, model.E2ETest{FromAttempt: 1}, []model.E2ETestFact{first, base[3]}, model.E2EFailureKnown},
+		"the only run":          {2, model.E2ETest{}, base[1:2], model.E2EFailureUnknown},
+	} {
+		x.test.ID, x.test.Outcome = "a", model.E2EFailed
+		if Annotate(model.RunRef{ID: 9, Attempt: x.attempt}, []*model.E2ETest{&x.test}, x.base, nil); x.test.Failure != x.want || x.test.Broken {
+			t.Errorf("%s = %q, broken %v, want %q", name, x.test.Failure, x.test.Broken, x.want)
+		}
+	}
+}
+
+func TestAPassOnOneMachineIsNoSignAgainstAFailureKeptByAnother(t *testing.T) {
+	t.Parallel()
+	for _, kept := range []bool{true, false} {
+		failed, again := fact(9, "x", "pr", "a", "", model.E2EFailed, nil), fact(9, "x", "pr", "a", "", model.E2EPassed, nil)
+		again.Result.RunAttempt, again.KeptFailure = 2, kept
+		if s := Tests("o/r", []model.E2ETestFact{again, failed}, nil)[0]; (s.MixedCommits == 0) != kept || s.Runs != 2 || s.Failed != 1 {
+			t.Errorf("kept %v: %+v", kept, s)
+		}
+		first := &model.E2ETest{ID: "a", Outcome: model.E2EFailed}
+		if Annotate(model.RunRef{ID: 9, Attempt: 1}, []*model.E2ETest{first}, nil, []model.E2ETestFact{again, failed}); (len(first.FlakyReasons) == 0) != kept {
+			t.Errorf("kept %v: reasons on the page of the first attempt = %v", kept, first.FlakyReasons)
+		}
+	}
+}
+
 func TestSpecsAndHistory(t *testing.T) {
 	t.Parallel()
 	zero := 0

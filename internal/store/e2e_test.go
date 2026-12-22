@@ -6,6 +6,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -161,6 +162,70 @@ func TestE2EStoreWindows(t *testing.T) {
 		must(t, err)
 		if len(facts) != 3 || facts[0].Test.ID != "t2" || facts[0].RefClass != "default" || facts[0].Result.SHA != "bbb" {
 			t.Errorf("facts = %+v", facts)
+		}
+	})
+}
+
+func TestAResultCountsOnceOverTheAttemptsOfARun(t *testing.T) {
+	eachStore(t, func(t *testing.T, st model.Store) {
+		ctx, es, repo := context.Background(), st.(model.E2EStore), freshOwner()+"/app"
+		took, once := int64(7), 1
+		attempt := func(n int, ran *model.E2ETotals, tests ...model.E2ETest) {
+			rec := e2eRecord(repo, 5, "aaa", model.E2EPassed)
+			rec.Ref.Attempt, rec.At = n, rec.At.Add(time.Duration(n)*time.Minute)
+			r := &rec.Runs[0]
+			r.Run.Tests, r.Tests, r.Run.Totals, r.Run.Ran = tests, nil, model.E2ETotals{Tests: len(tests), Passed: len(tests)}, ran
+			for _, x := range tests {
+				r.Tests = append(r.Tests, model.E2ETestRecord{Test: x})
+			}
+			must(t, es.PutE2E(ctx, rec))
+		}
+		test := func(id string, o model.E2EOutcome, from int, ran *model.E2ERan) model.E2ETest {
+			return model.E2ETest{ID: id, Spec: id + ".spec.ts", Project: "chromium", TitlePath: []string{id}, Outcome: o, FromAttempt: from, Ran: ran}
+		}
+		attempt(1, nil, test("again", model.E2EFailed, 0, nil), test("kept", model.E2EPassed, 0, nil), test("one machine", model.E2EFailed, 0, nil))
+		attempt(2, &model.E2ETotals{Tests: 2, Passed: 2}, test("again", model.E2EPassed, 0, nil), test("kept", model.E2EPassed, 1, nil),
+			test("one machine", model.E2EFailed, 0, &model.E2ERan{Outcome: model.E2EPassed, DurationMS: &took, Retries: &once}))
+		attempt(3, &model.E2ETotals{}, test("again", model.E2EPassed, 2, nil), test("kept", model.E2EPassed, 1, nil), test("one machine", model.E2EFailed, 2, nil))
+
+		facts, more, err := es.E2EFacts(ctx, repo, model.E2EWindow{SHA: "aaa"})
+		must(t, err)
+		got, keptFailures := map[string]model.E2EResult{}, []string{}
+		for _, f := range facts {
+			key := strconv.Itoa(f.Result.RunAttempt) + " " + f.Test.ID
+			if got[key] = f.Result; f.KeptFailure {
+				keptFailures = append(keptFailures, key)
+			}
+		}
+		want := map[string]model.E2EOutcome{
+			"1 again": model.E2EFailed, "1 kept": model.E2EPassed, "1 one machine": model.E2EFailed, "2 again": model.E2EPassed, "2 one machine": model.E2EPassed,
+		}
+		if more || len(facts) != len(want) {
+			t.Errorf("%d facts, more %v, want %d: %+v", len(facts), more, len(want), got)
+		}
+		for key, outcome := range want {
+			if got[key].Outcome != outcome {
+				t.Errorf("%s = %+v, want %s", key, got[key], outcome)
+			}
+		}
+		if r := got["2 one machine"]; r.DurationMS == nil || *r.DurationMS != took || r.Retries == nil || *r.Retries != once {
+			t.Errorf("the result of the machine that ran again = %+v", r)
+		}
+		if !slices.Equal(keptFailures, []string{"2 one machine"}) {
+			t.Errorf("failures of machines that did not run again = %v", keptFailures)
+		}
+
+		runs, more, err := es.E2ERuns(ctx, repo, model.E2EWindow{})
+		must(t, err)
+		if more || len(runs) != 2 || runs[0].RunAttempt != 2 || runs[0].Totals.Tests != 2 || runs[0].Carried != 1 || runs[1].RunAttempt != 1 || runs[1].Totals.Tests != 3 || runs[1].Carried != 0 {
+			t.Errorf("runs = %+v, more %v", runs, more)
+		}
+		if runs, more, err = es.E2ERuns(ctx, repo, model.E2EWindow{Runs: 2}); err != nil || !more || len(runs) != 1 {
+			t.Errorf("two attempts = %+v, more %v, %v", runs, more, err)
+		}
+		whole, ok, err := es.E2ERun(ctx, model.RunRef{Provider: "github", Repo: repo, ID: 5, Attempt: 3})
+		if err != nil || !ok || len(whole.Runs[0].Tests) != 3 || whole.Runs[0].Totals.Tests != 3 {
+			t.Errorf("the page of the third attempt = %+v, %v, %v", whole, ok, err)
 		}
 	})
 }

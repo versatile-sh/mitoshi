@@ -134,7 +134,10 @@ describe('a run without a forecast', () => {
     const [answer] = readTimeline(partial).machines
     expect(answer).toEqual({ framework: 'playwright', reason: 'partial', forecast: null })
     expect(noForecastText('partial')).toBe(
-      'What another number of machines would change is not available: a shard left no report.',
+      'What another number of machines would change is not available: a shard left no report or stopped early.',
+    )
+    expect(noForecastText('rerun')).toBe(
+      'What another number of machines would change is not available: this attempt kept results of an earlier one.',
     )
   })
 

@@ -23,7 +23,7 @@ describe('the demo transport', () => {
     expect(t.url({ path: 'repo/workflows', params: { repo: 'o/r' } })).toBe('demo/repo/workflows.json')
   })
 
-  it('serves the browser tests of the demo run, and those of another tool when the address asks', () => {
+  it('serves the browser tests of the demo run, and those of another run when the address asks', () => {
     const t = createTransport('demo')
     const run = { repo: 'o/r', id: 1, attempt: 1 }
     stubLocation('?demo')
@@ -34,6 +34,8 @@ describe('the demo transport', () => {
     )
     stubLocation('?demo&e2e=cypress')
     expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e-cypress.json')
+    stubLocation('?demo&e2e=rerun')
+    expect(t.url({ path: 'run/e2e/timeline', params: run })).toBe('demo/run/e2e/timeline-rerun.json')
     stubLocation('?demo&e2e=../../secret')
     expect(t.url({ path: 'run/e2e', params: run })).toBe('demo/run/e2e.json')
   })

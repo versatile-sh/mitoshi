@@ -217,7 +217,7 @@ func testStat(repo string, facts []*model.E2ETestFact) model.E2ETestStat {
 			if commits[f.Result.SHA] == nil {
 				commits[f.Result.SHA] = &flaky.Tally{}
 			}
-			commits[f.Result.SHA].Add(f.Result.RunID<<8|int64(f.Result.RunAttempt&0xff), "", 0, failed)
+			commits[f.Result.SHA].Add(f.Result.RunID<<8|int64(f.Result.RunAttempt&0xff), "", 0, failed || f.KeptFailure)
 		}
 	}
 	for _, c := range commits {
@@ -428,12 +428,12 @@ func History(repo, testID string, facts []model.E2ETestFact, limit int) (model.E
 }
 
 // Annotate compares the tests of one run with earlier default-branch results and with other runs of the same commit, both newest first.
-// It fills Failure and Broken of failed tests and adds the mixed-commit sign, which never changes the outcome.
+// It fills Failure and Broken of failed tests and adds the mixed-commit sign, which never changes the outcome. No attempt of the run is an earlier result.
 func Annotate(ref model.RunRef, tests []*model.E2ETest, base, commit []model.E2ETestFact) {
 	self := runKey{ref.ID, ref.Attempt}
 	earlier := map[string][]*model.E2ETestFact{}
 	for i := range base {
-		if f := &base[i]; keyOf(*f) != self {
+		if f := &base[i]; f.Result.RunID != ref.ID {
 			earlier[f.Test.ID] = append(earlier[f.Test.ID], f)
 		}
 	}
@@ -442,8 +442,8 @@ func Annotate(ref model.RunRef, tests []*model.E2ETest, base, commit []model.E2E
 		if keyOf(f) == self || !ran(f.Result.Outcome) {
 			continue
 		}
-		o := other[f.Test.ID]
-		o.failed, o.passed = o.failed || f.Result.Outcome == model.E2EFailed, o.passed || f.Result.Outcome != model.E2EFailed
+		o, failed := other[f.Test.ID], f.KeptFailure || f.Result.Outcome == model.E2EFailed
+		o.failed, o.passed = o.failed || failed, o.passed || !failed
 		other[f.Test.ID] = o
 	}
 	for _, t := range tests {
