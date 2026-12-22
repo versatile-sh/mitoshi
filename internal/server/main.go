@@ -27,6 +27,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/sampler"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
+	"github.com/versatile-sh/mitoshi/internal/server/e2e"
 	"github.com/versatile-sh/mitoshi/internal/server/fleet"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/intake"
@@ -294,7 +295,7 @@ func runLocal(ctx context.Context, f *localFlags, fragment string, stdout, stder
 	if pr, ok := st.(model.CachePruner); ok {
 		go settingsapi.PruneCache(ctx, pr, log, settingsapi.CachePruneEvery, settingsapi.CacheBudget)
 	}
-	browser := act.browserTests(src, st, filepath.Join(stateDir, "media"), log)
+	browser := act.browserTests(e2e.Config{Source: src, Store: st, MediaDir: filepath.Join(stateDir, "media"), Log: log}, dsn)
 	defer browser.Close()
 	remoteOnDemand := func(repo string) bool { return onDemand && !sources.IsLocalRepo(repo) }
 	poller := live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, Budget: pacer(gov), Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: browser.Completed(nil), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil}, act.cfg.Polling))

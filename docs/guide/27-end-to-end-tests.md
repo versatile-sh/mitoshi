@@ -142,6 +142,8 @@ A completed run is read once in the background and stored, whether or not somebo
 | New, known, unknown | The newest earlier result of this test on the default branch passed, failed, or does not exist |
 | Broken | At least the last two runs on the default branch failed after one that passed |
 
+A [sink](21-alerting.md#browser-tests-that-broke) can tell your team when a test becomes broken, or when the flaky rate of the default branch goes above a number you choose.
+
 Failures with the same cause are grouped: the first error is compared without its numbers, times, addresses and generated ids.
 
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.

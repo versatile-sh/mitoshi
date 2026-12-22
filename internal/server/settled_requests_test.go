@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log/slog"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +23,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/sampler"
+	"github.com/versatile-sh/mitoshi/internal/server/e2e"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -183,7 +183,7 @@ func oneCompletedRun(t *testing.T, actionsYAML, conclusion string) map[string]in
 	if err := act.configure(eng); err != nil {
 		t.Fatal(err)
 	}
-	browser := act.browserTests(src, st, t.TempDir(), slog.New(slog.DiscardHandler))
+	browser := act.browserTests(e2e.Config{Source: src, Store: st, MediaDir: t.TempDir()}, "memory")
 	poller := live.New(live.Options{
 		Repos: []string{"o/r"}, Source: src, Engine: eng, Fast: 5 * time.Millisecond, Slow: 5 * time.Millisecond, MinGap: time.Millisecond,
 		Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: browser.Completed(nil),
@@ -217,6 +217,7 @@ func TestWhatOneCompletedRunCostsInGitHubRequests(t *testing.T) {
 		{"nothing configured", "", "failure", 4},
 		{"a failure sink, green run", sink("failure"), "success", 4},
 		{"a failure sink, failed run", sink("failure"), "failure", 10},
+		{"a sink on browser tests, failed run", sink(`broken_test, "flaky_rate:20"`), "failure", 4},
 		{"a regression sink, green run", sink("regression"), "success", 7},
 		{"an export, green run", exports, "success", 7},
 		{"an export, failed run", exports, "failure", 10},

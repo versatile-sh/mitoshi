@@ -185,7 +185,7 @@ ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Heade
 - One run sends at most one message per event and sink. It names up to ten tests, for `flaky_rate` the ones that were flaky in most runs, and says how many more there are.
 - A test in quarantine is never reported as broken.
 - What was sent follows from the stored results, so a restart repeats nothing. The runs that a server catches up after it was off do count here, unlike for the other events. Without a store that lasts (`--store memory`), the runs that ended before the start are only the history of the next ones.
-- A run whose results are read more than 24 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
+- A run whose results are read more than 6 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
 - Neither event costs a GitHub request: the results are read and stored anyway.
 
 ## exports
@@ -253,7 +253,7 @@ Every completed run of a repository that is read in the background is reported o
 
 | Configured | Requests |
 | --- | --- |
-| Nothing | 4: the run list, the run, its jobs and its artifact list. One more per artifact that matches `tests.artifact_globs` |
+| Nothing, or a sink with `broken_test` or `flaky_rate` | 4: the run list, the run, its jobs and its artifact list. One more per artifact that matches `tests.artifact_globs` |
 | A sink with `failure` | The same 4 for a run that did not fail. 10 for a failed run, which is read in full: also the workflow file, the earlier green runs, the check runs, the newest attempt, and the log and the annotations of the failed job (2 per failed job, at most 12 jobs) |
 | A sink with `regression` or `finding:<severity>` that takes the run, or an export | 7 for a run that did not fail, 10 for a failed one |
 
@@ -264,7 +264,7 @@ These requests are background work and use the same share. Runs are read one at 
 After a start, or when a repository is read again after a long pause, Mitoshi does not catch up on everything it missed. A run that ended before the process started, or more than 20 minutes before it was seen, is late: late runs are taken newest first, at most 20 an hour for the whole server, and only when they ended in the last 6 hours. The log says when runs are left out.
 
 - A run that ended more than 6 hours before the server came back gets no alert and no export, now or later. Its browser results are stored when somebody opens it.
-- After a restart the sinks and the exports take no run that ended before the start, however recent. Of a run that ended while the server was off, only the browser results are caught up.
+- After a restart the sinks and the exports take no run that ended before the start, however recent. Of a run that ended while the server was off, only the browser results are caught up, and with them `broken_test` and `flaky_rate`.
 
 ## repos and polling
 

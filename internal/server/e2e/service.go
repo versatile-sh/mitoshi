@@ -32,6 +32,7 @@ const (
 var ErrReading = errors.New("e2e: the reports are still being read")
 
 // Config carries the collaborators of a Service; Store may lack a browser result store, and then nothing outlives the process.
+// Alerts hears of no run that ended before AlertsSince, which is set when the store forgets at a restart; PublicURL is where a message links to.
 type Config struct {
 	Source   model.Source
 	Store    model.Store
@@ -41,6 +42,10 @@ type Config struct {
 	MediaDir string
 	Log      *slog.Logger
 	Now      func() time.Time
+
+	Alerts      Alerts
+	AlertsSince time.Time
+	PublicURL   string
 }
 
 // Service answers browser test questions from the store, reading the artifacts of a run once when it has nothing stored.
@@ -170,7 +175,7 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 		return
 	}
 	if len(rec.Runs) > 0 && s.store != nil {
-		err := s.store.PutE2E(ctx, rec)
+		err := s.keep(ctx, run, rec)
 		if err == nil {
 			if unread(rec.Coverage) {
 				s.recent.put(key, nil, settledTTL)
