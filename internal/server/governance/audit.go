@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/server/auditstream"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
@@ -231,6 +232,7 @@ func (s *Handlers) auditAccess(w http.ResponseWriter, r *http.Request, actions .
 		}
 		if granted {
 			allowed = append(allowed, t)
+			reach.AddTenant(r.Context(), t)
 		}
 	}
 	if len(allowed) == 0 {
@@ -307,6 +309,7 @@ func (s *Handlers) handleAdminAuditStreams(w http.ResponseWriter, r *http.Reques
 	if _, ok := s.adminGate(w, r, rbac.ActionAdminAudit); !ok {
 		return
 	}
+	reach.AddAll(r.Context())
 	list, err := s.streams.Look(r.Context())
 	if err != nil {
 		httpx.WriteProblem(w, r, http.StatusBadGateway, "audit unavailable")

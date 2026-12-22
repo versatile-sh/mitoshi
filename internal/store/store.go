@@ -11,6 +11,7 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/pg"
+	"github.com/versatile-sh/mitoshi/internal/reach"
 )
 
 var (
@@ -28,7 +29,7 @@ const (
 
 type tenantKey struct{}
 
-// WithTenant binds the tenant (the repository owner) every store call of ctx must stay within.
+// WithTenant binds the tenant (the repository owner) every store call of ctx must stay within, for a job of the server; a request is bound by package reach.
 func WithTenant(ctx context.Context, tenant string) context.Context {
 	return context.WithValue(ctx, tenantKey{}, strings.ToLower(strings.TrimSpace(tenant)))
 }
@@ -207,11 +208,44 @@ func scopedTenant(ctx context.Context) (string, bool) {
 	return t, ok
 }
 
-func guardTenant(ctx context.Context, tenant string) error {
+func boundTo(ctx context.Context, tenant string) error {
 	if t, ok := scopedTenant(ctx); ok && t != tenant {
 		return ErrTenantMismatch
 	}
 	return nil
+}
+
+func guardTenant(ctx context.Context, tenant string) error {
+	if err := boundTo(ctx, tenant); err != nil {
+		return err
+	}
+	return reach.Tenant(ctx, tenant)
+}
+
+func guardPart(ctx context.Context, tenant string) error {
+	if err := boundTo(ctx, tenant); err != nil {
+		return err
+	}
+	return reach.Part(ctx, tenant)
+}
+
+func guardRepos(ctx context.Context, tenant string, repos []string) error {
+	if err := boundTo(ctx, tenant); err != nil {
+		return err
+	}
+	for _, repo := range repos {
+		if err := reach.Repo(ctx, repo); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func requireMaintenance(ctx context.Context) error {
+	if _, ok := scopedTenant(ctx); ok {
+		return ErrNeedsMaintenanceScope
+	}
+	return reach.All(ctx)
 }
 
 func tenantForRepo(ctx context.Context, repo string) (string, error) {
@@ -227,7 +261,7 @@ func tenantForRepo(ctx context.Context, repo string) (string, error) {
 			return "", ErrTenantMismatch
 		}
 	}
-	return owner, nil
+	return owner, reach.Repo(ctx, repo)
 }
 
 func tenantForAudit(ctx context.Context, e model.AuditEntry) (string, error) {

@@ -339,7 +339,7 @@ func (c *cluster) launch(name string) *replica {
 	c.t.Cleanup(func() {
 		_ = r.cmd.Process.Kill()
 		<-r.gone
-		if strings.Contains(r.logs.String(), "DATA RACE") || c.t.Failed() {
+		if strings.Contains(r.logs.String(), "DATA RACE") || strings.Contains(r.logs.String(), "no check had allowed") || c.t.Failed() {
 			c.t.Errorf("replica %s:\n%s", name, tailOf(r.logs.String(), 6000))
 		}
 	})

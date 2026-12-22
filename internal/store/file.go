@@ -622,6 +622,9 @@ func window(rows []ChainedEntry, after int64, desc bool, limit int) []ChainedEnt
 }
 
 func (f *fileStore) PruneAudit(ctx context.Context, before time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return filterLines(filepath.Join(f.dir, "audit.jsonl"), func(line []byte) bool {
@@ -672,6 +675,9 @@ func (f *fileStore) eachRepo(fn func(repo, dir string) error) error {
 }
 
 func (f *fileStore) Prune(ctx context.Context, before time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	cutoff := before.UnixNano()
@@ -719,6 +725,9 @@ func pruneLogs(dir string, before time.Time) {
 }
 
 func (f *fileStore) PruneAnalyses(ctx context.Context, before time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	total := 0

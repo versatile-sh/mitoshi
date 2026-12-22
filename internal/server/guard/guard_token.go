@@ -59,8 +59,8 @@ func (g *Guard) TokenAuth(next http.Handler) http.Handler {
 			return
 		}
 		ctx := auth.WithTokenIdentity(r.Context(), id)
-		ctx = context.WithValue(ctx, httpx.ViaKey{}, id.Via())
-		next.ServeHTTP(w, r.WithContext(ctx))
+		*r = *r.WithContext(context.WithValue(ctx, httpx.ViaKey{}, id.Via()))
+		next.ServeHTTP(w, r)
 	})
 }
 

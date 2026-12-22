@@ -35,6 +35,7 @@ type Metrics struct {
 	Samples      atomic.Uint64
 	AuditDropped atomic.Uint64
 	AuditFailed  atomic.Uint64
+	OutOfReach   atomic.Uint64
 }
 
 // NewMetrics returns a Metrics with no samples recorded.
@@ -99,6 +100,9 @@ func (m *Metrics) Write(w io.Writer, rate int) {
 	fmt.Fprintln(bw, "# HELP mitoshi_audit_write_failures_total Admin and policy changes refused because the audit write failed.")
 	fmt.Fprintln(bw, "# TYPE mitoshi_audit_write_failures_total counter")
 	fmt.Fprintf(bw, "mitoshi_audit_write_failures_total %d\n", m.AuditFailed.Load())
+	fmt.Fprintln(bw, "# HELP mitoshi_out_of_reach_total Reads and writes of a request that were stopped because no check had allowed the repository or tenant; anything above 0 is a defect.")
+	fmt.Fprintln(bw, "# TYPE mitoshi_out_of_reach_total counter")
+	fmt.Fprintf(bw, "mitoshi_out_of_reach_total %d\n", m.OutOfReach.Load())
 	fmt.Fprintln(bw, "# HELP mitoshi_github_rate_remaining Last seen GitHub API rate limit remaining, -1 when unknown.")
 	fmt.Fprintln(bw, "# TYPE mitoshi_github_rate_remaining gauge")
 	fmt.Fprintf(bw, "mitoshi_github_rate_remaining %d\n", rate)

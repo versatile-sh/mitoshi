@@ -17,6 +17,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/ai/policy"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
+	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -119,11 +120,12 @@ func (s *Handlers) assistantSession(w http.ResponseWriter, r *http.Request) (aut
 	return s.G.UserOf(sess), true
 }
 
-func (s *Handlers) assistantTenants(u auth.User) []string {
+func (s *Handlers) assistantTenants(ctx context.Context, u auth.User) []string {
 	var out []string
 	for _, t := range s.G.AuditTenants() {
 		if t != rbac.SystemTenant && s.opt.Policy.Decide(guard.SubjectOf(u), rbac.Resource{Owner: t, Complete: true}, rbac.ActionUseAI).Allow {
 			out = append(out, t)
+			reach.AddTenant(ctx, t)
 		}
 	}
 	return out
@@ -190,7 +192,7 @@ func (s *Handlers) handleChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	tenants := s.assistantTenants(user)
+	tenants := s.assistantTenants(ctx, user)
 	c, existing, ok := s.chatTarget(w, r, body, tenants, actor, msg)
 	if !ok {
 		return
@@ -440,7 +442,7 @@ func (s *Handlers) handleChatList(w http.ResponseWriter, r *http.Request) {
 	}
 	actor := auth.ActorOf(user)
 	out := []conv.Conversation{}
-	for _, t := range s.assistantTenants(user) {
+	for _, t := range s.assistantTenants(r.Context(), user) {
 		list, err := s.opt.AI.Chats.List(r.Context(), t, actor, chatListMax)
 		if err != nil {
 			httpx.WriteProblem(w, r, http.StatusInternalServerError, "the conversations could not be listed")
@@ -461,7 +463,7 @@ func (s *Handlers) handleChatGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor := auth.ActorOf(user)
-	c, found := s.findChat(r.Context(), s.assistantTenants(user), actor, r.PathValue("id"))
+	c, found := s.findChat(r.Context(), s.assistantTenants(r.Context(), user), actor, r.PathValue("id"))
 	if !found {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
@@ -489,7 +491,7 @@ func (s *Handlers) handleChatDelete(w http.ResponseWriter, r *http.Request) {
 	}
 	actor := auth.ActorOf(user)
 	ctx := context.WithoutCancel(r.Context())
-	c, found := s.findChat(ctx, s.assistantTenants(user), actor, r.PathValue("id"))
+	c, found := s.findChat(ctx, s.assistantTenants(ctx, user), actor, r.PathValue("id"))
 	if !found {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return

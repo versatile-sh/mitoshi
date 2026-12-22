@@ -2,7 +2,7 @@
 
 What mitoshi stores, who can read it, what can go wrong and which control answers each risk. To report a vulnerability, follow [SECURITY.md](../SECURITY.md).
 
-The storage controls (row-level security, tenant guard, append-only audit, retention) live in `internal/store`. The HTTP-layer controls (sessions, webhook and OIDC checks, limits, audit events) are requirements `internal/server` must meet and are tested there.
+The storage controls (row-level security, the reach of a request, append-only audit, retention) live in `internal/store` and `internal/reach`. The HTTP-layer controls (sessions, webhook and OIDC checks, limits, audit events) live in `internal/server` and are tested there.
 
 ## Data inventory
 
@@ -36,11 +36,20 @@ There are no dedicated telemetry fields for workflow logs, credentials, process 
 
 ## Tenant isolation
 
-The tenant is the repository owner. Runs, samples and analyses check the tenant against the owner in the repository name. Postgres forces row-level security on these tables and audit. Store transactions set `app.tenant` locally. A maintenance wildcard permits cross-tenant reads and deletes on the three non-audit tables. This design relies on the application selecting the correct scope.
+The tenant is the repository owner. Four layers keep one apart from another, and each of them has to fail for data to cross:
+
+1. **The decision.** Every route asks the guard for one action on one repository, one tenant or the whole server ([the route matrix](AUTHZ.md#route-authorization-matrix)).
+2. **The reach of the request** (`internal/reach`). In team mode a request starts with an empty reach, and only a decision adds to it: an allowed action on a repository adds that repository, a verified run token adds the repository of its run, an allowed audit action adds the rows of that tenant, and an allowed action on the whole server adds everything. Each method of each store that takes a repository or a tenant, and each read with the token of the GitHub App, asks the reach first. So a route that forgets its check, or checks one repository and reads another, gets an error and no data. That is a defect and never a normal answer: it is counted in `mitoshi_out_of_reach_total` and logged with the name of the route, and the tests fail when any of their requests causes one.
+3. **The scope of the statement.** Store transactions set `app.tenant` locally, from the owner in the repository name, and refuse a repository of another owner. Work of the server itself has no request: the poller and the sweepers reach every tenant, and a job of the queue is bound to one with `store.WithTenant`.
+4. **Forced row-level security** in Postgres on every table that holds data of a tenant, for the role `mitoshi_app`, which owns no table and cannot bypass a policy. A maintenance wildcard permits cross-tenant reads and deletes for the sweepers; a request that was not allowed on the whole server cannot use it.
+
+`audit` and `audit_head` have no wildcard policy: the only way to read the chain of a tenant is to name it.
+
+Local mode is not bound to a reach: one person owns the machine, the token and the files.
 
 `samples` is a partitioned table: the parent, `samples_default` and every daily partition force row-level security with the tenant policy, so a direct read of any partition is isolated too. The app role has privileges on the parent only. It creates and drops partitions through two `SECURITY DEFINER` functions (`samples_ensure_partition(date)`, `samples_drop_partitions_before(timestamptz)`) owned by the schema owner, with a fixed `search_path`, `EXECUTE` revoked from `PUBLIC` and granted to `mitoshi_app`; they take dates and timestamps only and build names from them with `%I`. Pods can therefore run as a login role with no DDL (see [runtime login role](DEPLOY.md#runtime-login-role)).
 
-Configure `mitoshi_role=mitoshi_app` to switch roles after migration. The server checks at start that the effective role has neither superuser nor BYPASSRLS and refuses to run otherwise (`MITOSHI_ALLOW_PRIVILEGED_DB=1` overrides it for development). The Go guard checks contexts bound by `store.WithTenant`, but the team server does not bind incoming requests. See [the approval checklist](SECURITY-HOMOLOGATION.md) for the remaining isolation work.
+Configure `mitoshi_role=mitoshi_app` to switch roles after migration. The server checks at start that the effective role has neither superuser nor BYPASSRLS and refuses to run otherwise (`MITOSHI_ALLOW_PRIVILEGED_DB=1` overrides it for development).
 
 ## Blob store, logs and sealed samples
 

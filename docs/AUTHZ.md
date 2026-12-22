@@ -211,6 +211,8 @@ Every route the team server registers, what it requires and who gets through. "S
 | `admin_ai` | `admin` |
 | `admin_erasure` | `admin` |
 
+**A check is also what opens the data.** A request of team mode starts able to read nothing. Each check in this table that allows it adds that repository, that tenant or the whole server to what the request can reach, and the store and the reader of the GitHub App answer for nothing else ([Tenant isolation](SECURITY-MODEL.md#tenant-isolation)).
+
 **Repository scope** is the intersection of four checks, all on every request: the server allowlist (`repos`), the person's own GitHub read permission, the policy rules (owners, repository globs, topics, visibility, groups) and the repository globs of the person's binding grants. Any failure answers `404`. Audit routes check `admin_audit` against each tenant (repository owner and `_system`) and list only the tenants that allow it. Global admin routes (bindings, revoke, settings, ingest token, cache, metrics, policy check, compliance) check the action against `_system` only, so an admin whose grants are scoped to one organization's repositories never reaches them; grant the role with no `repos` globs, or write a rule whose resource covers `_system`.
 
 | Route | Authentication | Action | Repository scope | Audited |

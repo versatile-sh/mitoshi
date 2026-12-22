@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -81,6 +82,7 @@ func (h *Handlers) admin(w http.ResponseWriter, r *http.Request) (*auth.Session,
 	user := h.g.UserOf(sess)
 	d := h.g.SystemDecision(user, rbac.ActionAdminErasure)
 	if d.Allow {
+		reach.AddAll(r.Context())
 		return sess, true
 	}
 	h.g.AuditDecision(r.Context(), user, rbac.ActionAdminErasure, r.URL.Path, d)

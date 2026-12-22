@@ -73,7 +73,10 @@ func backlogOf(rows []ChainedEntry) AuditBacklog {
 	return AuditBacklog{Rows: len(rows), Oldest: rows[0].T}
 }
 
-func (m *memory) AuditHeads(context.Context) (map[string]AuditHead, error) {
+func (m *memory) AuditHeads(ctx context.Context) (map[string]AuditHead, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return nil, err
+	}
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	return headsOf(m.heads), nil
@@ -99,7 +102,10 @@ func (m *memory) MarkAudit(_ context.Context, stream, tenant string, was int64, 
 	return m.marks.set(stream, tenant, was, mark), nil
 }
 
-func (f *fileStore) AuditHeads(context.Context) (map[string]AuditHead, error) {
+func (f *fileStore) AuditHeads(ctx context.Context) (map[string]AuditHead, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return nil, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.heads == nil {
@@ -159,6 +165,9 @@ func (f *fileStore) MarkAudit(_ context.Context, stream, tenant string, was int6
 }
 
 func (p *postgres) AuditHeads(ctx context.Context) (map[string]AuditHead, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return nil, err
+	}
 	rows, err := p.pool.Query(ctx, "SELECT tenant, seq, hash, pruned_seq FROM audit_tails()")
 	if err != nil {
 		return nil, err

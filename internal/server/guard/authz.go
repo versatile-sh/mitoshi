@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/versatile-sh/mitoshi/internal/reach"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -133,6 +134,7 @@ func (g *Guard) CheckWith(r *http.Request, repo string, audit bool, actions ...r
 		if err != nil || !allowed {
 			return http.StatusNotFound, "not found"
 		}
+		reach.AddRepo(r.Context(), repo)
 		return 0, ""
 	}
 	if len(actions) == 0 {
@@ -153,6 +155,7 @@ func (g *Guard) CheckWith(r *http.Request, repo string, audit bool, actions ...r
 			return http.StatusNotFound, "not found"
 		}
 	}
+	reach.AddRepo(r.Context(), repo)
 	return 0, ""
 }
 

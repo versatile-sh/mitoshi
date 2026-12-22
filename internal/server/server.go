@@ -357,6 +357,7 @@ func (s *Server) Handler() http.Handler {
 	h = s.guard.CSRFGuard(h)
 	h = s.guard.LimitAuth(h)
 	h = s.instrument(h)
+	h = s.guard.BindReach(h)
 	h = httpx.WithCookieSlot(h)
 	return httpx.WithRequestID(s.guard.WithRequestMeta(s.guard.SecureHeaders(h)))
 }

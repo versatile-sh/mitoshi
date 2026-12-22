@@ -53,6 +53,21 @@ func TestTwoReplicas(t *testing.T) {
 		})
 	})
 
+	t.Run("no page reads what its check did not allow", func(t *testing.T) {
+		const more = "&id=1&run=1&attempt=1&job=10&number=1&sha=0000000000000000000000000000000000000001&q=error&suite=s&name=n&test=t&spec=s&limit=5"
+		for _, route := range teamReads(t) {
+			if resp, body := alice.ask(follow, http.MethodGet, route+"?repo="+replicaRepo+more, ""); resp.StatusCode >= http.StatusInternalServerError && resp.StatusCode != http.StatusBadGateway && resp.StatusCode != http.StatusServiceUnavailable {
+				t.Errorf("%s: %d %s", route, resp.StatusCode, tailOf(body, 200))
+			}
+			if resp, body := alice.ask(follow, http.MethodGet, route+"?repo=acme/closed"+more, ""); resp.StatusCode == http.StatusOK && strings.Contains(body, "acme/closed") && !strings.HasPrefix(route, "/api/admin/audit") {
+				t.Errorf("%s answers for a repository outside the configuration: %s", route, tailOf(body, 200))
+			}
+		}
+		if _, text := alice.ask(follow, http.MethodGet, "/metrics", ""); !strings.Contains(text, "mitoshi_out_of_reach_total 0\n") {
+			t.Errorf("a page asked for something that no check had allowed: %s", follow.logs)
+		}
+	})
+
 	t.Run("a session and its end", func(t *testing.T) {
 		bob := c.signIn(t, "bob", b, a)
 		status := func(r *replica) int {
@@ -191,6 +206,28 @@ func TestTwoReplicas(t *testing.T) {
 	})
 
 	t.Run("no audit row was lost on the way", func(t *testing.T) { c.assertAuditArrived(t) })
+}
+
+func teamReads(t *testing.T) []string {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/routes.golden")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, team, _ := strings.Cut(string(raw), "# server-auth-idp\n")
+	var out []string
+	for line := range strings.Lines(team) {
+		path, read := strings.CutPrefix(strings.TrimSpace(line), "GET ")
+		if !read || path == "/" || path == "/api/stream" || strings.HasPrefix(path, "/auth/") {
+			continue
+		}
+		path = strings.NewReplacer("{owner}/{file}", replicaRepo+".svg", "{id}", "nobody").Replace(path)
+		out = append(out, path)
+	}
+	if len(out) < 50 {
+		t.Fatalf("only %d routes", len(out))
+	}
+	return out
 }
 
 func (c *cluster) assertAuditArrived(t *testing.T) {

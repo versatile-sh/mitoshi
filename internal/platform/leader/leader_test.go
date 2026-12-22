@@ -225,8 +225,16 @@ func TestPostgresKillingTheLeaderConnectionHandsTheRoleOver(t *testing.T) {
 	pool := postgresPool(t)
 	role := uniqueRole(t)
 	duty := func(ctx context.Context) error { <-ctx.Done(); return nil }
+	stopped := make(chan struct{}, 1)
 	a, b := NewPostgres(pool, retry, nil), NewPostgres(pool, retry, nil)
-	spawn(t, a, role, duty)
+	spawn(t, a, role, func(ctx context.Context) error {
+		<-ctx.Done()
+		select {
+		case stopped <- struct{}{}:
+		default:
+		}
+		return nil
+	})
 	eventually(t, "a leads", func() bool { return a.Leading(role) })
 	spawn(t, b, role, duty)
 	pid, ok := holderPID(t, pool, role)
@@ -236,8 +244,15 @@ func TestPostgresKillingTheLeaderConnectionHandsTheRoleOver(t *testing.T) {
 	if _, err := pool.Raw().Exec(context.Background(), "SELECT pg_terminate_backend($1)", pid); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, "b takes over", func() bool { return b.Leading(role) })
-	eventually(t, "a notices the loss", func() bool { return !a.Leading(role) })
+	select {
+	case <-stopped:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the duty of the leader that lost its connection goes on")
+	}
+	eventually(t, "one of the two leads on another session", func() bool {
+		now, held := holderPID(t, pool, role)
+		return held && now != pid && a.Leading(role) != b.Leading(role)
+	})
 }
 
 func TestPostgresReleasingFreesTheRole(t *testing.T) {

@@ -47,7 +47,7 @@ func putBlobRefTx(ctx context.Context, tx pgx.Tx, r blob.Ref) error {
 
 // Put records ref after its object was written; a second call for the same key extends the expiry and never shortens it.
 func (t *BlobRefTable) Put(ctx context.Context, r blob.Ref) error {
-	if err := guardTenant(ctx, r.Tenant); err != nil {
+	if err := guardPart(ctx, r.Tenant); err != nil {
 		return err
 	}
 	return t.p.withTenant(ctx, r.Tenant, func(tx pgx.Tx) error { return putBlobRefTx(ctx, tx, r) })
@@ -55,7 +55,7 @@ func (t *BlobRefTable) Put(ctx context.Context, r blob.Ref) error {
 
 // Get returns the reference of key, if any.
 func (t *BlobRefTable) Get(ctx context.Context, tenant, key string) (blob.Ref, bool, error) {
-	if err := guardTenant(ctx, tenant); err != nil {
+	if err := guardPart(ctx, tenant); err != nil {
 		return blob.Ref{}, false, err
 	}
 	r := blob.Ref{Tenant: tenant, Key: key}
@@ -74,13 +74,6 @@ func (t *BlobRefTable) Get(ctx context.Context, tenant, key string) (blob.Ref, b
 		r.ExpiresAt = *exp
 	}
 	return r, true, nil
-}
-
-func requireMaintenance(ctx context.Context) error {
-	if _, ok := scopedTenant(ctx); ok {
-		return ErrNeedsMaintenanceScope
-	}
-	return nil
 }
 
 // Referenced reports which of keys have a reference row, across tenants.
