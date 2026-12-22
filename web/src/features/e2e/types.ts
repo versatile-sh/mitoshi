@@ -38,12 +38,14 @@ export type CoverageNote = {
 
 export type Shards = { total: number; reported: number[]; missing: number[] }
 
+/** One spec file under one project; `not_run_reason` is why no machine started it, empty for one that ran. */
 export type E2ESpec = {
   path: string
   project: string
   shards: number[]
   duration_ms: number
   totals: Totals
+  not_run_reason: string
 }
 
 export type E2ETest = {

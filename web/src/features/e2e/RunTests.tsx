@@ -92,6 +92,7 @@ const Totals = ({ run }: { run: E2ERun }) => {
   const known = failed.filter((x) => x.failure === 'known').length
   const ages = [fresh ? `${fresh} new` : '', known ? `${known} known` : ''].filter(Boolean).join(', ')
   const broken = failed.filter((x) => x.broken).length
+  const never = run.specs.filter((s) => s.not_run_reason).length
   return (
     <div className="e2e-tiles">
       <StatGrid compact>
@@ -133,9 +134,10 @@ const Totals = ({ run }: { run: E2ERun }) => {
           info="Skipped tests are left out on purpose. A test that was not run was planned, but the run ended before it."
           value={t.not_run === null ? String(t.skipped) : String(t.skipped + t.not_run)}
           sub={
-            t.not_run === null
+            (t.not_run === null
               ? 'skipped; not run is not available'
-              : `${t.skipped} skipped, ${t.not_run} not run`
+              : `${t.skipped} skipped, ${t.not_run} not run`) +
+            (never ? `; ${plural(never, 'spec file')} never started` : '')
           }
         />
       </StatGrid>

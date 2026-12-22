@@ -289,5 +289,8 @@ func (d *cypressDecoder) finish() {
 			d.out.SpecMedia[key] = append(d.out.SpecMedia[key], s.media...)
 		}
 	}
+	for i, p := range d.out.NotStarted.Specs {
+		d.out.NotStarted.Specs[i] = SpecKey(d.project, p)
+	}
 	d.out.place(d.room, 0)
 }

@@ -144,7 +144,7 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Failed | The last attempt did not end as the test expects. A test marked as expected to fail that failed is passed |
 | Flaky | It failed and then passed in the same run. The same test in two shards or two browsers is never flaky for that |
 | Mixed | It failed and passed in different runs, or run attempts, of one commit. A separate sign from flaky |
-| Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped |
+| Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped. A spec file that a shard never started, because vtc stopped after `max-failures`, is listed as not run with that reason; its tests are not known, so they are in no total |
 | New, known, unknown | The newest earlier result of this test on the default branch passed, failed, or does not exist |
 | Broken | At least the last two runs on the default branch failed after one that passed |
 

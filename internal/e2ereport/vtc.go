@@ -39,6 +39,8 @@ func decodeVTC(r io.Reader, m *room, dir string) (*Report, error) {
 			of = d.Integer()
 		case "problems":
 			d.List(func() { d.out.GlobalErrors++ })
+		case "not_run":
+			d.notRun()
 		case "specs":
 			d.List(func() {
 				if d.spec() == 0 {
@@ -83,6 +85,27 @@ func (d *cypressDecoder) spec() (fromAttempt int) {
 	}
 	d.add(first, s)
 	return s.fromAttempt
+}
+
+func (d *cypressDecoder) notRun() {
+	left := &d.out.NotStarted
+	d.Object(func(name []byte) {
+		switch string(name) {
+		case "reason":
+			left.Reason = line(d.Text(maxTitle))
+		case "specs":
+			d.List(func() {
+				p := slashed(d.Text(maxPath))
+				switch {
+				case p == "":
+				case d.room.take(sizeSpec+textSize(p), forTests):
+					left.Specs = append(left.Specs, p)
+				default:
+					d.out.note(model.SkipTruncated, 1)
+				}
+			})
+		}
+	})
 }
 
 func (r *Report) span(ran int) bool {

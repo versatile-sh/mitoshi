@@ -1,7 +1,7 @@
 import { Badge, Icon, Table, Td, Th, Tip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { plural } from '../../lib/format'
-import { ms, totalsText, verdict, type Cause, type SpecRow } from './derive'
+import { ms, notRunText, specVerdict, totalsText, type Cause, type SpecRow } from './derive'
 import {
   AgeBadge,
   Missing,
@@ -142,7 +142,48 @@ export const CauseRows = ({ causes, ...link }: { causes: readonly Cause[] } & Li
   )
 }
 
-/** The spec files of a run, worst first; a row opens the tests of that spec. */
+type SpecRowProps = { spec: SpecRow; to: (path: string) => string }
+
+const SpecFile = ({ spec: s, to }: SpecRowProps) => {
+  const why = notRunText(s)
+  const empty = why !== null && s.totals.tests === 0
+  const said = [empty ? '' : totalsText(s.totals), why].filter(Boolean).join('. ')
+  return (
+    <tr>
+      <Td label="Spec">
+        <span className="dt-cell">
+          <OutcomeIcon outcome={specVerdict(s)} />
+          <RowName
+            to={empty ? null : to(s.path)}
+            sub={said}
+            tip={
+              <span className="ln-tip">
+                <span>{s.path}</span>
+                <span className="ln-tip-meta">{said}</span>
+              </span>
+            }
+          >
+            {s.path}
+          </RowName>
+        </span>
+      </Td>
+      <Td label="Result" className="e2e-opt-project">
+        {empty ? <ClipText className="ln-quiet">{why}</ClipText> : <ResultBar totals={s.totals} />}
+      </Td>
+      <Td label="Projects" className="e2e-opt-signs">
+        <ClipText className="ln-quiet">{s.projects.filter(Boolean).join(', ') || '–'}</ClipText>
+      </Td>
+      <Td label="Tests" className="col-num mono e2e-opt-attempts">
+        {empty ? '–' : s.totals.tests}
+      </Td>
+      <Td label="Duration" className="col-num mono">
+        {empty ? '–' : ms(s.duration_ms)}
+      </Td>
+    </tr>
+  )
+}
+
+/** The spec files of a run, worst first; a row opens the tests of that spec, and one that never started says why. */
 export const SpecRows = ({ specs, to }: { specs: readonly SpecRow[]; to: (path: string) => string }) => {
   const { shown, more } = usePaged(specs)
   return (
@@ -167,37 +208,7 @@ export const SpecRows = ({ specs, to }: { specs: readonly SpecRow[]; to: (path: 
         </thead>
         <tbody>
           {shown.map((s) => (
-            <tr key={s.path}>
-              <Td label="Spec">
-                <span className="dt-cell">
-                  <OutcomeIcon outcome={verdict(s.totals)} />
-                  <RowName
-                    to={to(s.path)}
-                    sub={totalsText(s.totals)}
-                    tip={
-                      <span className="ln-tip">
-                        <span>{s.path}</span>
-                        <span className="ln-tip-meta">{totalsText(s.totals)}</span>
-                      </span>
-                    }
-                  >
-                    {s.path}
-                  </RowName>
-                </span>
-              </Td>
-              <Td label="Result" className="e2e-opt-project">
-                <ResultBar totals={s.totals} />
-              </Td>
-              <Td label="Projects" className="e2e-opt-signs">
-                <ClipText className="ln-quiet">{s.projects.filter(Boolean).join(', ') || '–'}</ClipText>
-              </Td>
-              <Td label="Tests" className="col-num mono e2e-opt-attempts">
-                {s.totals.tests}
-              </Td>
-              <Td label="Duration" className="col-num mono">
-                {ms(s.duration_ms)}
-              </Td>
-            </tr>
+            <SpecFile key={s.path} spec={s} to={to} />
           ))}
         </tbody>
       </Table>

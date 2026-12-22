@@ -173,7 +173,27 @@ export const causesOf = (groups: readonly FailureGroup[], tests: readonly E2ETes
   return rest.length ? [...causes, { id: '', message: '', age: ageOf(rest), tests: rest }] : causes
 }
 
-export type SpecRow = { path: string; projects: string[]; duration_ms: number; totals: Totals }
+/** A spec file over its projects; `not_run` has the projects no machine started it for, with the reason of the report. */
+export type SpecRow = {
+  path: string
+  projects: string[]
+  duration_ms: number
+  totals: Totals
+  not_run: { project: string; reason: string }[]
+}
+
+/** Why a spec file has no result, in the words of the report, or null when it ran; the projects are named when it ran for others. */
+export const notRunText = ({ not_run, projects }: SpecRow): string | null => {
+  const [first] = not_run
+  if (!first) return null
+  const names = not_run.map((n) => n.project).filter(Boolean)
+  const where = not_run.length < projects.length && names.length ? ` in ${names.join(', ')}` : ''
+  return `Not run${where}: ${first.reason}`
+}
+
+/** The result of a spec file: that of its tests, or not run when no machine started it. */
+export const specVerdict = (s: SpecRow): Outcome =>
+  s.totals.tests === 0 && s.not_run.length > 0 ? 'not_run' : verdict(s.totals)
 
 const plus = (a: number | null, b: number | null): number | null => (a === null || b === null ? null : a + b)
 
@@ -197,12 +217,17 @@ export const specRows = (specs: readonly E2ESpec[], f: TestFilter): SpecRow[] =>
             not_run: plus(row.totals.not_run, s.totals.not_run),
           }
         : s.totals,
+      not_run: [
+        ...(row?.not_run ?? []),
+        ...(s.not_run_reason ? [{ project: s.project, reason: s.not_run_reason }] : []),
+      ],
     })
   }
   return [...rows.values()].toSorted(
     (a, b) =>
       b.totals.failed - a.totals.failed ||
       (b.totals.flaky ?? 0) - (a.totals.flaky ?? 0) ||
+      b.not_run.length - a.not_run.length ||
       b.duration_ms - a.duration_ms,
   )
 }
@@ -279,6 +304,8 @@ const noteText: Record<string, (c: CoverageNote) => string> = {
     `The list was cut${c.count ? `: ${c.count} more ${c.count === 1 ? 'was' : 'were'} left out` : ''}.`,
   duplicate_test: (c) =>
     `${c.count ? plural(c.count, 'test') : 'Some tests'} ran on more than one machine; the worst result counts.`,
+  never_started: (c) =>
+    `${c.shard ? `Shard ${c.shard}` : 'A machine'} never started ${c.count ? plural(c.count, 'spec file') : 'some spec files'}, so their tests are not in the totals.`,
   other_attempt: () => 'Reports from another attempt of this run were left out.',
   only_failures: () => 'The report lists failures only, so passed tests are not counted.',
   junit_only: (c) =>

@@ -67,6 +67,18 @@ func TestE2ERunListsWhatNeedsAttention(t *testing.T) {
 	}
 }
 
+func TestE2ERunNamesTheSpecsThatNeverStarted(t *testing.T) {
+	t.Parallel()
+	specs := []model.E2ESpec{{Path: "ran.cy.js"}}
+	for range 4 {
+		specs = append(specs, model.E2ESpec{Path: "never.cy.js", Project: "electron", Shards: []int{2}, NotRunReason: "stopped after 2 failed specs, as max-failures says"})
+	}
+	rows, total := neverStarted(specs, 3)
+	if total != 4 || len(rows) != 3 || rows[0].Shards[0] != 2 || rows[0].Untrusted["spec"] != "never.cy.js" || !strings.HasPrefix(rows[0].Untrusted["reason"], "stopped after") {
+		t.Errorf("rows = %+v of %d", rows, total)
+	}
+}
+
 func TestE2ETestShowsTheStepsUpToTheFailure(t *testing.T) {
 	t.Parallel()
 	at := model.E2EAttempt{}

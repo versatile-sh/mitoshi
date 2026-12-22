@@ -62,6 +62,25 @@ func e2eTestRowOf(t model.E2ETest) e2eTestRow {
 	}
 }
 
+type e2eSpecRow struct {
+	Shards    []int             `json:"shards,omitempty"`
+	Untrusted map[string]string `json:"untrusted"`
+}
+
+func neverStarted(specs []model.E2ESpec, limit int) (rows []e2eSpecRow, total int) {
+	for _, s := range specs {
+		if s.NotRunReason == "" {
+			continue
+		}
+		if total++; total <= limit {
+			rows = append(rows, e2eSpecRow{Shards: s.Shards, Untrusted: map[string]string{
+				"spec": clipText(s.Path, clipLine), "project": clipText(s.Project, clipLine), "reason": clipText(s.NotRunReason, clipLine),
+			}})
+		}
+	}
+	return rows, total
+}
+
 type noteRow struct {
 	Reason    string            `json:"reason"`
 	Framework string            `json:"framework,omitempty"`
@@ -179,10 +198,14 @@ func getE2ERun(ctx context.Context, b E2EReader, args json.RawMessage) (any, err
 				tests = append(tests, e2eTestRowOf(t))
 			}
 		}
-		runs = append(runs, map[string]any{
+		row := map[string]any{
 			"framework": r.Framework, "source": r.Source, "status": r.Status, "limited": r.Limited, "unavailable": r.Unavailable, "duration_ms": r.DurationMS,
 			"totals": r.Totals, "shards": r.Shards, "failure_groups": len(r.FailureGroups), "tests": tests, "matched": matched, "truncated": matched > len(tests),
-		})
+		}
+		if specs, total := neverStarted(r.Specs, limit); total > 0 {
+			row["never_started"], row["never_started_total"] = specs, total
+		}
+		runs = append(runs, row)
 	}
 	return map[string]any{
 		"repo": rep.Repo, "run_id": rep.RunID, "run_attempt": rep.RunAttempt, "runs": runs, "coverage": noteRows(rep.Coverage), "notice": UntrustedNotice,
@@ -352,7 +375,7 @@ func init() {
 	}, listE2ERuns)
 	Register(Spec{
 		Name:        "get_e2e_run",
-		Description: "Get the browser tests of one run: totals, shards that left no report, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the default branch. Set outcome to list other tests.",
+		Description: "Get the browser tests of one run: totals, shards that left no report, spec files that no machine started with the reason, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the default branch. Set outcome to list other tests.",
 		Schema: objectSchema([]string{"repo", "run_id"}, run(map[string]any{
 			"outcome": map[string]any{"type": "string", "description": "Only tests with this outcome.", "enum": []string{"passed", "failed", "flaky", "skipped", "not_run"}},
 			"limit":   prop("integer", "Maximum tests per tool, 1 to 50. Default 20."),

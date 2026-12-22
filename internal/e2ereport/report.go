@@ -49,6 +49,14 @@ type Report struct {
 
 	Attempt int
 	Split   string
+
+	NotStarted NotStarted
+}
+
+// NotStarted is what a machine was given and never started: the specs as keys of SpecKey, and the reason its report gives.
+type NotStarted struct {
+	Reason string
+	Specs  []string
 }
 
 // SpecTime is when a spec ran, for tools that time specs and not attempts; FromAttempt is as the report has it, zero for a spec that ran.

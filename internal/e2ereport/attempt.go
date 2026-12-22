@@ -102,7 +102,7 @@ func (m *merger) carried(run model.E2ERun, tests []model.E2ETestRecord) []model.
 		}
 	}
 	for _, s := range run.Specs {
-		if s.FromAttempt > 0 {
+		if s.FromAttempt > 0 && s.NotRunReason == "" {
 			at(s.FromAttempt).Specs++
 		}
 	}

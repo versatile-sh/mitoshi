@@ -66,6 +66,7 @@ const spec = (o: Json): E2ESpec => ({
   shards: nums(o['shards']),
   duration_ms: num(o['duration_ms']),
   totals: totals(o['totals']),
+  not_run_reason: str(o['not_run_reason']),
 })
 
 /** Reads one test row; a missing fact gets its empty value and an unknown number stays null. */

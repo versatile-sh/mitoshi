@@ -23,7 +23,9 @@ import {
   share,
   slowest,
   spanKey,
+  notRunText,
   specRows,
+  specVerdict,
   splitMedia,
   suiteOf,
   titleOf,
@@ -226,8 +228,12 @@ const spec = (over: Partial<E2ESpec>): E2ESpec => ({
   shards: [],
   duration_ms: 10,
   totals: totals({ tests: 2, passed: 2 }),
+  not_run_reason: '',
   ...over,
 })
+const stopped = 'stopped after 2 failed specs, as max-failures says'
+const idle = (over: Partial<E2ESpec> = {}) =>
+  spec({ totals: totals(), duration_ms: 0, not_run_reason: stopped, ...over })
 
 describe('specRows', () => {
   it('adds up one file over its projects, worst first', () => {
@@ -259,6 +265,20 @@ describe('specRows', () => {
     const all = [spec({}), spec({ project: 'firefox' }), spec({ path: 'b.spec.ts' })]
     expect(specRows(all, { project: ['firefox'] })).toHaveLength(1)
     expect(specRows(all, { spec: ['b.spec.ts'] }).map((r) => r.path)).toEqual(['b.spec.ts'])
+  })
+
+  it('lists a file no machine started after the ones that failed, as not run and with the reason', () => {
+    const failed = spec({ path: 'z.spec.ts', totals: totals({ tests: 1, failed: 1 }) })
+    const rows = specRows([spec({}), idle({ path: 'b.spec.ts' }), failed], {})
+    expect(rows.map((r) => r.path)).toEqual(['z.spec.ts', 'b.spec.ts', 'a.spec.ts'])
+    expect(rows.map(specVerdict)).toEqual(['failed', 'not_run', 'passed'])
+    expect(rows.map(notRunText)).toEqual([null, `Not run: ${stopped}`, null])
+  })
+
+  it('names the projects a file never started for when it ran for others', () => {
+    const [row] = specRows([spec({}), idle({ project: 'firefox' })], {})
+    expect(row && specVerdict(row)).toBe('passed')
+    expect(row && notRunText(row)).toBe(`Not run in firefox: ${stopped}`)
   })
 })
 
@@ -347,6 +367,13 @@ describe('what was left out of a report', () => {
     expect(reasons.length).toBeGreaterThan(12)
     const silent = reasons.filter((r) => coverageText(note(r)) === null)
     expect(silent).toEqual(['missing_shard', 'other_names'])
+  })
+
+  it('counts the spec files a shard never started', () => {
+    expect(coverageText(note('never_started', { shard: 2, count: 3 }))).toBe(
+      'Shard 2 never started 3 spec files, so their tests are not in the totals.',
+    )
+    expect(coverageText(note('never_started', { count: 1 }))).toMatch(/^A machine never started 1 spec file,/)
   })
 
   it('counts one as one', () => {

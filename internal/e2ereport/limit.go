@@ -82,6 +82,11 @@ func Weight(rec model.E2ERecord) int {
 	n := 0
 	for _, run := range rec.Runs {
 		n += sizeSpec*len(run.Run.Specs) + specMediaSize(run.SpecMedia)
+		for _, s := range run.Run.Specs {
+			if s.NotRunReason != "" {
+				n += len(s.Path)
+			}
+		}
 		for i := range run.Tests {
 			t := &run.Tests[i]
 			n += sizeTest + testSize(t)
@@ -112,6 +117,14 @@ func (r *Report) fit(left *budget) (cut int) {
 	if !left.take(sizeSpec*(len(r.Browsers)+len(r.SpecTimes)) + specMediaSize(r.SpecMedia)) {
 		cut += len(r.Browsers) + len(r.SpecTimes) + len(r.SpecMedia)
 		r.Browsers, r.SpecTimes, r.SpecMedia = nil, nil, nil
+	}
+	idle := 0
+	for _, key := range r.NotStarted.Specs {
+		idle += sizeSpec + len(key)
+	}
+	if !left.take(idle) {
+		cut += len(r.NotStarted.Specs)
+		r.NotStarted.Specs = nil
 	}
 	over := slices.IndexFunc(r.Tests, func(t model.E2ETestRecord) bool { return !left.take(testSize(&t)) })
 	if over >= 0 {

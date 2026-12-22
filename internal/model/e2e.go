@@ -88,6 +88,7 @@ const (
 	SkipUnknownVersion   = "unknown_version"
 	SkipOnlyFailures     = "only_failures"
 	SkipOtherNames       = "other_names"
+	SkipNeverStarted     = "never_started"
 )
 
 // CoverageNote is one thing a report scan left out and why; Artifact and Names are untrusted text, Count is how many items the note stands for.
@@ -138,6 +139,7 @@ type E2ECarried struct {
 }
 
 // E2ESpec is one spec file under one project; DurationMS sums its tests and StartedAt is nil when the report has no times.
+// NotRunReason is why no machine started the spec, so it has no result; empty for a spec that ran.
 // Runs is set for a tool that times specs and not attempts; DurationMS is then the longest of them.
 type E2ESpec struct {
 	Path       string       `json:"path"`
@@ -148,7 +150,8 @@ type E2ESpec struct {
 	Totals     E2ETotals    `json:"totals"`
 	Runs       []E2ESpecRun `json:"runs,omitempty"`
 
-	FromAttempt int `json:"from_attempt,omitempty"`
+	FromAttempt  int    `json:"from_attempt,omitempty"`
+	NotRunReason string `json:"not_run_reason,omitempty"`
 }
 
 // E2ESpecRun is one spec on one machine; Machine is named as in E2EAttempt.

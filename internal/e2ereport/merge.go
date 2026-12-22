@@ -15,6 +15,7 @@ import (
 const (
 	maxRunSteps = 100000
 	maxSpecRuns = 200
+	noReason    = "the report gives no reason"
 )
 
 var richness = map[string]int{
@@ -394,6 +395,7 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 			}
 		}
 	}
+	m.neverStarted(specs, totals)
 	for _, name := range sortedKeys(projects) {
 		run.Projects = append(run.Projects, *projects[name])
 	}
@@ -422,6 +424,38 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 		run.Ran = &ran
 	}
 	return model.E2ERunRecord{Run: run, Tests: records, SpecMedia: m.media}
+}
+
+func (m *merger) neverStarted(specs map[string]*model.E2ESpec, totals func() model.E2ETotals) {
+	ran := map[string]bool{}
+	for _, s := range specs {
+		ran[s.Path] = true
+	}
+	for _, s := range m.used {
+		r, seen := s.report, map[string]bool{}
+		for _, key := range r.NotStarted.Specs {
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			m.note(model.SkipNeverStarted, r.Shard)
+			project, file, _ := strings.Cut(key, "\x00")
+			spec := specs[key]
+			switch {
+			case spec == nil && project == "" && ran[file]:
+				continue
+			case spec == nil:
+				spec = &model.E2ESpec{Path: file, Project: project, Totals: totals(), FromAttempt: s.origin(0), NotRunReason: cmp.Or(r.NotStarted.Reason, noReason)}
+				specs[key] = spec
+			case spec.NotRunReason == "":
+				continue
+			}
+			if r.Shard > 0 && !slices.Contains(spec.Shards, r.Shard) {
+				spec.Shards = append(spec.Shards, r.Shard)
+			}
+			spec.FromAttempt = bothFrom(spec.FromAttempt, s.origin(0))
+		}
+	}
 }
 
 func (m *merger) specRuns() map[string][]model.E2ESpecRun {
