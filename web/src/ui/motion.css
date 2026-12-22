@@ -158,3 +158,38 @@ html[data-vt] [role='tabpanel'] {
     transform: scaleX(1);
   }
 }
+.swap {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
+}
+.swap-now {
+  min-inline-size: 0;
+}
+.swap-ghost {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  pointer-events: none;
+}
+.stat-figure {
+  display: inline-block;
+}
+.roll-copy {
+  position: absolute;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.roll {
+  position: relative;
+  display: inline-block;
+  clip-path: inset(0 -0.1em);
+}
+.roll > span {
+  display: inline-block;
+}
+.roll > .roll-was {
+  position: absolute;
+  inset: 0;
+}
