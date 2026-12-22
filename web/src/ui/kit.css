@@ -39,13 +39,22 @@
   color: var(--fg);
 }
 .btn-secondary:hover {
-  background: color-mix(in srgb, var(--fg) 8%, var(--control));
+  background: var(--control-hover);
 }
 .btn-ghost {
   color: var(--muted);
 }
 .btn-ghost:hover {
   background: var(--accent-soft);
+  color: var(--fg);
+}
+.btn-ghost:not(.btn-icon) {
+  border-color: var(--control-edge);
+  background: var(--control);
+  color: var(--fg-soft);
+}
+.btn-ghost:not(.btn-icon):hover {
+  background: var(--control-hover);
   color: var(--fg);
 }
 .btn:disabled {
@@ -357,12 +366,26 @@ button.segmented-item {
   margin-inline-start: auto;
 }
 .cell-actions > :is(a:not(.btn), .route-link) {
-  color: var(--muted);
   font-size: var(--text-label);
   white-space: nowrap;
 }
+.goes,
+.cell-actions > :is(a:not(.btn), .route-link) {
+  color: var(--fg-soft);
+}
+:is(.goes, .goes .chip-text, a.crumb > .crumb-text),
+.cell-actions > :is(a:not(.btn), .route-link) {
+  text-decoration: underline 1px var(--line-strong);
+  text-underline-offset: 0.28em;
+}
+:is(.goes, a.crumb):hover,
 .cell-actions > :is(a:not(.btn), .route-link):hover {
   color: var(--fg);
+}
+:is(.goes, .goes .chip-text, a.crumb > .crumb-text):hover,
+:is(.goes:hover .chip-text, a.crumb:hover > .crumb-text),
+.cell-actions > :is(a:not(.btn), .route-link):hover {
+  text-decoration-color: currentColor;
 }
 .cell-actions > .segmented-host {
   flex: 0 1 auto;

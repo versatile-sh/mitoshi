@@ -1089,9 +1089,9 @@ h1.page-title {
   max-inline-size: 100%;
   block-size: var(--control-height);
   padding-inline: var(--space-2);
-  border: 0;
+  border: 1px solid var(--control-edge);
   border-radius: var(--radius-key);
-  background: transparent;
+  background: var(--control);
   color: var(--fg-soft);
   font-size: var(--text-label);
   white-space: nowrap;
@@ -1099,7 +1099,7 @@ h1.page-title {
 }
 .popover-trigger:hover,
 .popover-trigger[aria-expanded='true'] {
-  background: var(--accent-soft);
+  background: var(--control-hover);
 }
 .popover-trigger > .icon:last-child {
   color: var(--muted);
@@ -1118,6 +1118,7 @@ h1.page-title {
   text-overflow: ellipsis;
 }
 .chip-btn.is-set {
+  border-color: var(--accent-line);
   background: var(--accent-soft);
 }
 .banner {

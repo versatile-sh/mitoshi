@@ -779,8 +779,10 @@
   font-size: var(--text-label);
   text-decoration: none;
 }
+a.crumb {
+  color: var(--fg-soft);
+}
 a.crumb:hover {
-  background: var(--wash);
   color: var(--fg);
   text-decoration: none;
 }
@@ -804,6 +806,16 @@ a.crumb:hover {
   align-items: center;
   gap: var(--space-2);
   min-inline-size: 0;
+  margin-inline-start: auto;
+}
+.topbar .btn-ghost {
+  border-color: var(--control-edge);
+  background: var(--control);
+  color: var(--fg-soft);
+}
+.topbar .btn-ghost:hover {
+  background: var(--control-hover);
+  color: var(--fg);
 }
 .topbar-tools > * {
   flex: none;
@@ -816,10 +828,19 @@ a.crumb:hover {
 .refresh {
   display: flex;
   align-items: center;
-  gap: var(--space-1);
+}
+.refresh > .btn {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+.refresh > .popover > .popover-trigger {
+  margin-inline-start: -1px;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
 }
 .refresh-age {
   min-inline-size: 14ch;
+  margin-inline-end: var(--space-2);
   font-size: var(--text-meta);
   text-align: end;
   white-space: nowrap;
