@@ -16,17 +16,27 @@ const (
 	blockOpen    = "<!-- va:samples "
 	blockClose   = " -->"
 	maxTextChars = 60000
+	suiteShare   = 4
 	maxDecoded   = 64 << 20
 )
 
 // EncodeText packs samples into a check-run text block of at most limit characters, halving the point count until it fits.
+// The newest sample always stays when it says where a browser suite stands, which may take a quarter of the text.
 func EncodeText(samples []model.Sample, limit int) (string, error) {
 	if limit <= 0 {
 		limit = maxTextChars
 	}
+	var newest []model.Sample
+	if last := len(samples) - 1; last >= 0 && samples[last].Progress != nil && samples[last].Progress.Suite != nil {
+		s, err := light(samples[last], limit/suiteShare)
+		if err != nil {
+			return "", err
+		}
+		samples, newest = samples[:last], []model.Sample{s}
+	}
 	points := len(samples)
 	for {
-		text, err := encodeBlock(Downsample(samples, points))
+		text, err := encodeBlock(append(Downsample(samples, points), newest...))
 		if err != nil {
 			return "", err
 		}
@@ -37,6 +47,20 @@ func EncodeText(samples []model.Sample, limit int) (string, error) {
 			return "", errors.New("sampler: one sample exceeds the text limit")
 		}
 		points /= 2
+	}
+}
+
+func light(s model.Sample, limit int) (model.Sample, error) {
+	for {
+		text, err := encodeBlock([]model.Sample{s})
+		suite := *s.Progress.Suite
+		rows, running := len(suite.Trouble), len(suite.Running)
+		if err != nil || len(text) <= limit || rows+running == 0 {
+			return s, err
+		}
+		suite.Trouble, suite.TroubleMore = suite.Trouble[:rows/2], suite.TroubleMore+rows-rows/2
+		suite.Running = suite.Running[:running/2]
+		s = suited(s, &suite)
 	}
 }
 

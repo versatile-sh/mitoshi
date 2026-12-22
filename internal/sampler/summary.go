@@ -156,7 +156,11 @@ func (f Footprint) Markdown(job string) string {
 		fmt.Fprintf(&b, "| OOM kills | | %d |\n", f.OOMKills)
 	}
 	if f.Test != nil {
-		fmt.Fprintf(&b, "\nTests (%s): %d done of %d, %d failed.\n", f.Test.Runner, f.Test.Done, f.Test.Total, f.Test.Failed)
+		what := "Tests"
+		if model.CountsSpecs(f.Test.Runner) {
+			what = "Specs"
+		}
+		fmt.Fprintf(&b, "\n%s (%s): %d done of %d, %d failed.\n", what, f.Test.Runner, f.Test.Done, f.Test.Total, f.Test.Failed)
 	}
 	return b.String()
 }
