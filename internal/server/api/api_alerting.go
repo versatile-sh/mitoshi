@@ -82,6 +82,7 @@ type AlertingView struct {
 var sinkSummary = map[string]string{
 	notify.TypeWebhook: "Posts signed JSON to your endpoint when a run matches.",
 	notify.TypeSlack:   "Posts a message to a Slack incoming webhook when a run matches.",
+	notify.TypeTeams:   "Posts a card to a Microsoft Teams channel through a Workflows webhook when a run matches.",
 	notify.TypeGeneric: "Posts unsigned JSON to your endpoint when a run matches.",
 
 	notify.TypeIncidentIO: "Fires an incident.io alert when a run matches and resolves it when the workflow goes green.",

@@ -124,7 +124,7 @@ detectors:
 
 | Key | Meaning |
 | --- | --- |
-| `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`), `generic` (unsigned JSON), or the incident sinks `incident_io`, `pagerduty` and `opsgenie` (see [EXPORT.md](EXPORT.md#alert-sinks)) |
+| `type` | `webhook` (signed JSON), `slack` (incoming webhook, `{"text": ...}`), `teams` (a card, see [Microsoft Teams](#microsoft-teams)), `generic` (unsigned JSON), or the incident sinks `incident_io`, `pagerduty` and `opsgenie` (see [EXPORT.md](EXPORT.md#alert-sinks)) |
 | `url_env` | name of the environment variable that holds the URL. The URL is a secret and cannot be written in the file. It must be `https` (`http` only for loopback). Optional for `pagerduty` and `opsgenie`, which have a default endpoint |
 | `token_env` | `incident_io` and `opsgenie`: variable with the API token, required |
 | `routing_key_env` | `pagerduty`: variable with the Events v2 routing key, required |
@@ -187,6 +187,20 @@ ok := notify.Verify(secret, r.Header.Get("X-Versatile-Timestamp"), body, r.Heade
 - What was sent follows from the stored results, so a restart repeats nothing. The runs that a server catches up after it was off do count here, unlike for the other events. Without a store that lasts (`--store memory`), the runs that ended before the start are only the history of the next ones.
 - A run whose results are read more than 6 hours after it ended is stored and sends nothing. While the GitHub budget is low the results of a run are not read, and that run counts for nothing here.
 - Neither event costs a GitHub request: the results are read and stored anyway.
+
+### Microsoft Teams
+
+`teams` posts an [Adaptive Card](https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/connectors-using) to a webhook of the Workflows app. In Teams, open the menu of the channel, choose **Workflows**, take the template **Send webhook alerts to a channel**, save it and copy the webhook URL into the variable that `url_env` names. The template must be the one that accepts a request from anyone who has the URL: Mitoshi signs in to nothing.
+
+```yaml
+sinks:
+  - { type: teams, url_env: MITOSHI_TEAMS_URL, on: [failure, broken_test, "flaky_rate:20"] }
+```
+
+- The URL holds its own key, so treat it as a password. The address of an Office 365 connector (`*.webhook.office.com`) stops start-up with a message, because Microsoft retired them in May 2026.
+- A message is at most 28 KB. A card that would be larger names fewer tests and counts the rest.
+- The names of tests, workflows and branches are plain text in the card: Markdown in them is not read. A link is made only from an `https` address.
+- An answer of 2xx means that the workflow took the message. What the workflow does with it is in its run history in Power Automate.
 
 ## exports
 

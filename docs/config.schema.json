@@ -162,7 +162,7 @@
         "required": ["type"],
         "description": "url_env is required except for pagerduty and opsgenie.",
         "properties": {
-          "type": { "enum": ["webhook", "slack", "generic", "incident_io", "pagerduty", "opsgenie"] },
+          "type": { "enum": ["webhook", "slack", "teams", "generic", "incident_io", "pagerduty", "opsgenie"] },
           "name": { "type": "string" },
           "url_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
           "secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$", "description": "Webhook only; defaults to <url_env>_SECRET." },

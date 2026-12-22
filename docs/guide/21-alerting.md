@@ -12,7 +12,7 @@ A row carries the YAML to tune or disable it. **Your rules** lists the rules you
 
 ## Sinks
 
-The notification sinks of the file, grouped by kind: **Webhook** (signed JSON), **Slack**, **Generic JSON** (unsigned) and the incident tools. Each shows the events it sends and the host it posts to; the full URL is never shown. A sink whose URL variable is not set says so, because nothing is delivered in that case.
+The notification sinks of the file, grouped by kind: **Webhook** (signed JSON), **Slack**, **Microsoft Teams**, **Generic JSON** (unsigned) and the incident tools. Each shows the events it sends and the host it posts to; the full URL is never shown. A sink whose URL variable is not set says so, because nothing is delivered in that case.
 
 ```yaml
 sinks:
@@ -34,10 +34,10 @@ Two events look at the [end-to-end tests](27-end-to-end-tests.md) of the default
 
 ```yaml
 sinks:
-  - { type: slack, url_env: SLACK_WEBHOOK_URL, on: [broken_test, "flaky_rate:20"] }
+  - { type: teams, url_env: MITOSHI_TEAMS_URL, on: [broken_test, "flaky_rate:20"] }
 ```
 
-A run sends one message per event, with up to ten tests and a link to each when the server has a public address. The message waits for the results of the run, and a restart does not send it again. A test in [quarantine](14-concepts.md#flaky-tests-and-quarantine) is left out. The exact rules are in [CONFIG.md](../CONFIG.md#browser-tests).
+A run sends one message per event, with up to ten tests and a link to each when the server has a public address. The message waits for the results of the run, and a restart does not send it again. A test in [quarantine](14-concepts.md#flaky-tests-and-quarantine) is left out. The exact rules are in [CONFIG.md](../CONFIG.md#browser-tests), and so are the steps to make a [webhook in Microsoft Teams](../CONFIG.md#microsoft-teams).
 
 ## Thresholds
 

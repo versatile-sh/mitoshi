@@ -149,7 +149,7 @@ Tested shapes: the payloads are pinned by golden files in `internal/export/testd
 
 ## Alert sinks
 
-Sinks sit next to `webhook`, `slack` and `generic`, with the same `on` events and the same delivery rules (bounded queue, 4 attempts, no redirects, never log the URL or a secret).
+Sinks sit next to `webhook`, `slack`, `teams` and `generic`, with the same `on` events and the same delivery rules (bounded queue, 4 attempts, no redirects, never log the URL or a secret).
 
 | `type` | Keys | Opens | Resolves |
 | --- | --- | --- | --- |

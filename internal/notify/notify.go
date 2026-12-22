@@ -1,4 +1,4 @@
-// Package notify delivers run notifications to webhooks and Slack without ever blocking the analysis that raised them.
+// Package notify delivers run notifications to webhooks, Slack and Microsoft Teams without ever blocking the analysis that raised them.
 // Sink URLs and secrets are read from environment variables only and never appear in errors or logs.
 package notify
 
@@ -33,6 +33,7 @@ import (
 const (
 	TypeWebhook = "webhook"
 	TypeSlack   = "slack"
+	TypeTeams   = "teams"
 	TypeGeneric = "generic"
 
 	TypeIncidentIO = "incident_io"
@@ -75,9 +76,9 @@ type Spec struct {
 // Validate checks the shape of s without reading the environment.
 func (s Spec) Validate() error {
 	switch s.Type {
-	case TypeWebhook, TypeSlack, TypeGeneric, TypeIncidentIO, TypePagerDuty, TypeOpsgenie:
+	case TypeWebhook, TypeSlack, TypeTeams, TypeGeneric, TypeIncidentIO, TypePagerDuty, TypeOpsgenie:
 	default:
-		return fmt.Errorf("type %q must be webhook, slack, generic, incident_io, pagerduty or opsgenie", s.Type)
+		return fmt.Errorf("type %q must be webhook, slack, teams, generic, incident_io, pagerduty or opsgenie", s.Type)
 	}
 	if (s.URLEnv != "" || !s.urlOptional()) && !envName.MatchString(s.URLEnv) {
 		return errors.New("url_env must name an environment variable such as MITOSHI_HOOK_URL")
@@ -320,7 +321,7 @@ func newSink(i int, sp Spec, o Options) (*sink, error) {
 		if raw == "" {
 			return nil, fmt.Errorf("sink %s: environment variable %s is empty", name, sp.URLEnv)
 		}
-		if err := CheckURL(raw); err != nil {
+		if err := sp.checkURL(raw); err != nil {
 			return nil, fmt.Errorf("sink %s: %s: %w", name, sp.URLEnv, err)
 		}
 	}
@@ -594,6 +595,8 @@ func deliveryBody(s *sink, j job) ([]byte, error) {
 		return incidentBody(s, j), nil
 	case s.spec.Type == TypeSlack:
 		return json.Marshal(map[string]string{"text": slackText(j.payload)})
+	case s.spec.Type == TypeTeams:
+		return teamsBody(j.payload)
 	}
 	return json.Marshal(j.payload)
 }
