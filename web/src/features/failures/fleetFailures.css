@@ -21,8 +21,14 @@
 .fail-red > :last-child {
   flex: none;
 }
+.cause:hover {
+  background: none;
+}
 .is-fleet .cause .ins-toggle {
   grid-template-columns: auto 7.25rem minmax(0, 8rem) minmax(0, 1fr);
+}
+.is-one .cause .ins-toggle {
+  grid-template-columns: auto 7.25rem minmax(0, 1fr);
 }
 .cause-reach {
   display: grid;
@@ -65,6 +71,7 @@
 }
 .fail-log-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   min-inline-size: 0;
@@ -99,45 +106,37 @@
 }
 .fail-runs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
 }
-.fail-runs > h4 {
+.fail-runs > p {
   margin: 0;
   color: var(--muted);
-  font-size: inherit;
-  font-weight: 400;
 }
 .fail-runs > ul {
   display: grid;
   margin: 0;
   padding: 0;
-  border: 1px solid var(--control-edge);
-  border-radius: var(--radius-key);
-  background: var(--control);
+  border-block-start: 1px solid var(--line);
   list-style: none;
 }
-.fail-runs > ul > li + li {
-  border-block-start: 1px solid var(--control-edge);
+.fail-runs > ul > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 2rem;
+  border-block-end: 1px solid var(--line);
+}
+.fail-runs > ul > li:hover {
+  background: none;
+}
+.fail-runs > ul > li > .muted {
+  font-size: var(--text-meta);
+  white-space: nowrap;
 }
 .fail-runs > .btn {
   justify-self: start;
-}
-.fail-runs .list-option {
-  min-block-size: 2rem;
-  padding-inline: var(--space-3);
-}
-.fail-runs .list-option.is-selected {
-  border-radius: 0;
-  background: color-mix(in srgb, var(--fg) 12%, var(--control));
-  color: var(--fg);
-}
-.fail-runs li:first-child > .list-option {
-  border-start-start-radius: var(--radius-inner);
-  border-start-end-radius: var(--radius-inner);
-}
-.fail-runs li:last-child > .list-option {
-  border-end-start-radius: var(--radius-inner);
-  border-end-end-radius: var(--radius-inner);
 }
 @container fleet-insights (max-width: 44rem) {
   .is-fleet .cause .ins-toggle {
@@ -164,5 +163,28 @@
     margin-block: 0 var(--space-2);
     padding-block-start: 0;
     padding-inline-start: calc(var(--icon-status) + var(--space-2));
+  }
+}
+@container fleet-insights (max-width: 44rem) {
+  .is-one .cause .ins-toggle {
+    grid-area: 1 / 1 / 2 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    padding-block: var(--space-2);
+  }
+  .is-one .cause .ins-toggle > :is(.ins-name, .fail-run-text) {
+    grid-area: 1 / 2;
+    padding: 0;
+  }
+  .is-one .cause .ins-toggle > .badge {
+    grid-area: 2 / 2;
+  }
+  .is-one .cause .cause-reach {
+    display: flex;
+    grid-area: 1 / 1 / 2 / -1;
+    align-self: end;
+    justify-self: end;
+    gap: var(--space-2);
+    margin: 0 0 var(--space-2);
+    padding: 0;
   }
 }

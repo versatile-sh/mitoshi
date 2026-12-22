@@ -4,7 +4,7 @@ import { useTimeRange } from '../../app/range'
 import { useScopeRepo } from '../../app/route'
 import { useVariables } from '../../app/variables'
 import { isRunSummaries } from '../../model/guards'
-import { newestFirst, scopeRuns } from './derive'
+import { joinLists, scopeRuns } from './derive'
 import type { Answer } from './firstRead'
 import type { FleetData } from './types'
 import { useMemo } from 'react'
@@ -20,12 +20,10 @@ const fleetApi = api.injectEndpoints({
     fleet: b.query<FleetData, { repos: string[] }>({
       queryFn: async ({ repos }, _api, _extra, baseQuery) => {
         const lists = await mapLimit(repos, FLEET_CONCURRENCY, async (repo) => {
-          const res = await baseQuery({ path: 'runs', params: { repo, limit: 50 } })
-          return { repo, runs: isRunSummaries(res.data) ? res.data.filter((r) => r.repo === repo) : null }
+          const { data, error } = await baseQuery({ path: 'runs', params: { repo, limit: 50 } })
+          return { repo, runs: isRunSummaries(data) ? data.filter((r) => r.repo === repo) : null, error }
         })
-        const runs = newestFirst(lists.flatMap((l) => l.runs ?? []))
-        const unreachable = lists.filter((l) => l.runs === null).map((l) => l.repo)
-        return { data: { runs, unreachable } }
+        return joinLists(lists)
       },
       providesTags: ['Live'],
     }),

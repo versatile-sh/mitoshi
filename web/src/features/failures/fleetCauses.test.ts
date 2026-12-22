@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test'
 import { DAY, HOUR } from '../../lib/chart/chartKit'
 import type { RunSummary } from '../../model/types'
 import {
+  fileInRepo,
   causesCsv,
   causesOf,
   failedRunsCsv,
@@ -140,6 +141,19 @@ describe('causesOf', () => {
 
   it('puts the gate that repeats other failures last', () => {
     expect(causes.at(-1)?.cause.kind).toBe('gate')
+  })
+})
+
+describe('fileInRepo', () => {
+  it('leaves out the folder a runner checks the code out to', () => {
+    expect(fileInRepo('/home/runner/work/shop/shop/src/total.ts')).toBe('src/total.ts')
+    expect(fileInRepo('D:\\a\\shop\\shop\\src\\total.ts')).toBe('src\\total.ts')
+    expect(fileInRepo('/__w/shop/shop/src/total.ts')).toBe('src/total.ts')
+  })
+
+  it('leaves every other path alone', () => {
+    expect(fileInRepo('src/total.ts')).toBe('src/total.ts')
+    expect(fileInRepo('/usr/lib/go/src/testing/testing.go')).toBe('/usr/lib/go/src/testing/testing.go')
   })
 })
 

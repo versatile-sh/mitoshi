@@ -59,29 +59,42 @@ const quiet = (card: RepoCardData): string => {
   return card.running + card.queued > 0 ? 'No run has finished yet' : 'No run passed or failed'
 }
 
-/** Why a repository has the health it has, in words. */
-export const reasonText = (card: RepoCardData, now: number): string => {
+const told = (what: string) => ({ who: '', what })
+
+/** Why a repository has the health it has, in two parts: the workflow that broke, whose name a narrow column may cut, and what happened. */
+export const reasonParts = (card: RepoCardData, now: number): { who: string; what: string } => {
   const r = card.reason
-  if (card.health === 'unknown') return quiet(card)
-  if (!r) return healthText[card.health].tip
+  if (card.health === 'unknown') return told(quiet(card))
+  if (!r) return told(healthText[card.health].tip)
   switch (r.rule) {
     case 'red':
-      return [
-        `${r.workflow ?? 'A workflow'} broke ${r.since ? relative(r.since, now) : 'and is still red'}`,
-        r.runs > 1 ? `, ${r.runs} red runs` : '',
-        r.more ? `, ${plural(r.more, 'more workflow')} red` : '',
-      ].join('')
+      return {
+        who: r.workflow ?? 'A workflow',
+        what: [
+          `broke ${r.since ? relative(r.since, now) : 'and is still red'}`,
+          r.runs > 1 ? `, ${r.runs} red runs` : '',
+          r.more ? `, ${plural(r.more, 'more workflow')} red` : '',
+        ].join(''),
+      }
     case 'failed_24h':
-      return `${plural(r.runs, 'run')} failed in the last 24 h`
+      return told(`${plural(r.runs, 'run')} failed in the last 24 h`)
     case 'success_rate':
-      return `${r.runs} of ${plural(r.of ?? r.runs, 'run')} failed in 7 days`
+      return told(`${r.runs} of ${plural(r.of ?? r.runs, 'run')} failed in 7 days`)
     default:
-      return r.runs === 1
-        ? 'The last run passed'
-        : r.runs === r.of
-          ? `All ${r.runs} runs passed`
-          : `The last ${r.runs} runs passed`
+      return told(
+        r.runs === 1
+          ? 'The last run passed'
+          : r.runs === r.of
+            ? `All ${r.runs} runs passed`
+            : `The last ${r.runs} runs passed`,
+      )
   }
+}
+
+/** Why a repository has the health it has, in words. */
+export const reasonText = (card: RepoCardData, now: number): string => {
+  const { who, what } = reasonParts(card, now)
+  return who ? `${who} ${what}` : what
 }
 
 /** Which runs the health was judged by, for the reader who wonders why a red run does not count. */

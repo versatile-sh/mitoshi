@@ -18,7 +18,6 @@ import '../runs/runs.css'
 import { defaultPanels, readPanels } from './panelConfig'
 import { Tiles } from './Tiles'
 import type { PanelSpec } from './types'
-import '../scope/fit.css'
 import './overview.css'
 
 export type HomeView = 'overview' | HomeTab
@@ -63,7 +62,6 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
     <Page
       title="Home"
       subtitle={`Up to 50 recent runs per repository · ${timeLabel(time).toLowerCase()}`}
-      className="fit"
       views={
         <Tabs
           label="Home sections"
@@ -80,18 +78,18 @@ export const OverviewPage = ({ tab }: { tab: HomeView }) => {
     >
       <div
         key={shown}
-        className="page-body fit-body home"
+        className="page-body fill-host"
         role="tabpanel"
         id={ids.panel}
         aria-labelledby={ids.tab}
       >
         {shown === 'overview' && !first ? (
-          <div className="home-top">
+          <>
             <SetupGuide />
             <OrgScopePrompt />
             <FleetExports />
             <Tiles />
-          </div>
+          </>
         ) : null}
         {shown === 'overview' && first ? (
           <FirstSetup />

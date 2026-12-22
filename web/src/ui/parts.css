@@ -573,6 +573,16 @@
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
   }
+  .head-name.is-short + .head-bar {
+    justify-content: start;
+    gap: var(--space-1) var(--space-3);
+  }
+  .head-name.is-short + .head-bar > :is(.head-facts, .head-actions) {
+    display: contents;
+  }
+  .head-name.is-short + .head-bar > .head-actions > :first-child {
+    margin-inline-start: auto;
+  }
 }
 .page-titles {
   display: flex;

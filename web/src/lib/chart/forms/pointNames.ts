@@ -14,7 +14,8 @@ type Box = { x0: number; x1: number; y0: number; y1: number }
 
 const boxOf = (n: PointName): Box => ({ x0: n.x, x1: n.x + n.w, y0: n.y - TALL / 2, y1: n.y + TALL / 2 })
 
-const meets = (a: Box, b: Box): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
+const meets = (a: Box, b: Box): boolean =>
+  a.x0 < b.x1 + GAP && b.x0 < a.x1 + GAP && a.y0 < b.y1 && b.y0 < a.y1
 
 const covers = (p: NamedPoint, b: Box): boolean => {
   const dx = Math.max(b.x0 - p.x, 0, p.x - b.x1)

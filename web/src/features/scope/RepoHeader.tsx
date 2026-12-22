@@ -1,6 +1,7 @@
 import { useConfig } from '../../app/config'
 import { runLink } from '../../app/runLink'
 import { repoWeb } from '../../lib/githubWeb'
+import { useMedia } from '../../lib/media'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { nameOf } from '../../lib/repo'
 import {
@@ -32,6 +33,7 @@ export const RepoHeader = ({ repo }: { repo: string }) => {
   const followed = card !== undefined || config.repos.includes(repo)
   const health = card?.health ?? 'unknown'
   const last = card?.last_run
+  const roomy = useMedia('(min-width: 48.01rem)')
   return (
     <HeadBar
       short
@@ -44,7 +46,7 @@ export const RepoHeader = ({ repo }: { repo: string }) => {
           >
             {healthText[health].label}
           </HeadState>
-          {card ? <Chip icon="branch">{card.default_branch}</Chip> : null}
+          {card && roomy ? <Chip icon="branch">{card.default_branch}</Chip> : null}
           {last ? (
             <span className="head-fact">
               <StatusIcon status={last.status} conclusion={last.conclusion} size={14} />
@@ -65,8 +67,13 @@ export const RepoHeader = ({ repo }: { repo: string }) => {
         <>
           <ExtensionLinks on="repository" values={repoValues(repo)} />
           {isLocalRepo(repo) ? null : (
-            <LinkButton href={repoWeb({ repo, url: last?.url })} icon="external" external>
-              Open on GitHub
+            <LinkButton
+              href={repoWeb({ repo, url: last?.url })}
+              icon="external"
+              label="Open on GitHub"
+              external
+            >
+              {roomy ? 'Open on GitHub' : 'GitHub'}
             </LinkButton>
           )}
         </>
