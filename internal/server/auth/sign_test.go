@@ -3,13 +3,15 @@ package auth
 import (
 	"strings"
 	"testing"
+
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
 const b64url = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
 
 func TestUnsignRejectsEveryAlteredLastCharacter(t *testing.T) {
 	t.Parallel()
-	a := &Auth{Key: []byte("0123456789abcdef0123456789abcdef")}
+	a := &Auth{Keys: secrets.FixedRing([]byte("0123456789abcdef0123456789abcdef"))}
 	for _, payload := range []string{"alice", "bob|1735000000", "x"} {
 		v := a.sign(payload)
 		if got, ok := a.Unsign(v); !ok || got != payload {

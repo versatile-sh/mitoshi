@@ -122,6 +122,14 @@ func (g *Guard) CheckWith(r *http.Request, repo string, audit bool, actions ...r
 // MsgLinkRequired is the problem detail for a session without a linked account.
 const MsgLinkRequired = "account link required"
 
+func oneOf(got string, want []string) bool {
+	hit := 0
+	for _, w := range want {
+		hit |= subtle.ConstantTimeCompare([]byte(got), []byte(w))
+	}
+	return got != "" && hit == 1
+}
+
 // SCIMAuthorize rate limits the caller and checks the SCIM bearer token; on failure it has already answered and returns false.
 func (g *Guard) SCIMAuthorize(w http.ResponseWriter, r *http.Request, problem func(http.ResponseWriter, *http.Request, int, string)) bool {
 	if !g.cfg.Limiter.Allow(httpx.ClientIP(r, g.cfg.TrustedProxies)) {
@@ -129,8 +137,7 @@ func (g *Guard) SCIMAuthorize(w http.ResponseWriter, r *http.Request, problem fu
 		problem(w, r, http.StatusTooManyRequests, "rate limited")
 		return false
 	}
-	tok := httpx.Bearer(r)
-	if g.cfg.SCIMToken == "" || tok == "" || subtle.ConstantTimeCompare([]byte(tok), []byte(g.cfg.SCIMToken)) != 1 {
+	if !oneOf(httpx.Bearer(r), g.cfg.SCIMToken.Lines()) {
 		g.Denied(r, "anonymous", "scim.denied", "", "reason=invalid_token")
 		problem(w, r, http.StatusUnauthorized, "invalid token")
 		return false

@@ -11,9 +11,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -25,6 +27,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 	"github.com/versatile-sh/mitoshi/internal/store"
 )
 
@@ -85,18 +88,54 @@ type idpServer struct {
 	codes  map[string]idpCode
 	seq    int
 	issuer string
+	secret string
+	extra  map[string]any
+	asked  map[string]int
+}
+
+func (s *idpServer) set(field string, v any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.extra[field] = v
+}
+
+func (s *idpServer) times(path string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.asked[path]
+}
+
+func (s *idpServer) client(r *http.Request) (id, secret string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if methods, _ := s.extra["token_endpoint_auth_methods_supported"].([]string); slices.Contains(methods, "client_secret_post") {
+		if r.Header.Get("Authorization") != "" {
+			return "", ""
+		}
+		return r.PostForm.Get("client_id"), r.PostForm.Get("client_secret")
+	}
+	if r.PostForm.Has("client_secret") {
+		return "", ""
+	}
+	id, secret, _ = r.BasicAuth()
+	return id, secret
 }
 
 func newIDPServer(t *testing.T) *idpServer {
 	t.Helper()
 	rk, _ := testKeys(t)
-	s := &idpServer{rsaKey: rk, codes: map[string]idpCode{}}
+	s := &idpServer{rsaKey: rk, codes: map[string]idpCode{}, secret: ssoClientSecret, extra: map[string]any{}, asked: map[string]int{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]string{
+		doc := map[string]any{
 			"issuer": s.issuer, "authorization_endpoint": s.URL + "/authorize",
 			"token_endpoint": s.URL + "/token", "jwks_uri": s.URL + "/jwks",
-		})
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.asked[r.URL.Path]++
+		maps.Copy(doc, s.extra)
+		_ = json.NewEncoder(w).Encode(doc)
 	})
 	mux.HandleFunc("GET /jwks", func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{jwk("rsa-1", &s.rsaKey.PublicKey), ecJWK("ec-1", &testECKey().PublicKey)}})
@@ -107,7 +146,12 @@ func newIDPServer(t *testing.T) *idpServer {
 		c, ok := s.codes[r.PostForm.Get("code")]
 		delete(s.codes, r.PostForm.Get("code"))
 		s.mu.Unlock()
-		if !ok || r.PostForm.Get("client_secret") != ssoClientSecret || r.PostForm.Get("client_id") != ssoClientID ||
+		if id, secret := s.client(r); id != ssoClientID || secret != s.secret {
+			w.WriteHeader(http.StatusUnauthorized)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_client"})
+			return
+		}
+		if !ok ||
 			r.PostForm.Get("redirect_uri") != ssoPublicURL+"/auth/callback" || auth.PKCEChallenge(r.PostForm.Get("code_verifier")) != c.challenge {
 			w.WriteHeader(http.StatusBadRequest)
 			_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant"})
@@ -256,11 +300,11 @@ func newSSOFixtureTweaked(t *testing.T, policyJSON string, tweak func(*auth.Auth
 	}
 	now := func() time.Time { return f.now }
 	f.auth = &auth.Auth{
-		Key: testKey, ClientID: "cid", ClientSecret: "csecret", PublicURL: ssoPublicURL, WebBase: f.gh.URL,
+		Keys: secrets.FixedRing(testKey), ClientID: "cid", ClientSecret: secrets.Fixed("csecret"), PublicURL: ssoPublicURL, WebBase: f.gh.URL,
 		Secure: true, Now: now, StaticLinks: f.policy.Links,
 		NewClient: func(token string) core.RepoReader { return ghClient{f: f, token: token} },
 		IDP: &oidc.IDP{
-			Issuer: f.idp.URL, ClientID: ssoClientID, ClientSecret: ssoClientSecret, PublicURL: ssoPublicURL,
+			Issuer: f.idp.URL, ClientID: ssoClientID, ClientSecret: secrets.Fixed(ssoClientSecret), PublicURL: ssoPublicURL,
 			GroupsClaim: "groups", Scopes: []string{"openid", "email", "profile"}, Now: now,
 		},
 	}
@@ -271,7 +315,7 @@ func newSSOFixtureTweaked(t *testing.T, policyJSON string, tweak func(*auth.Auth
 	f.hub = newFakeHub()
 	opt := Options{
 		Mode: core.ModeServer, Auth: f.auth, Authz: &guard.PolicyAuthorizer{Auth: f.auth, Policy: f.policy}, Policy: f.policy,
-		Repos: []string{"o/*"}, SecureCookies: true, SCIMToken: ssoScimToken,
+		Repos: []string{"o/*"}, SecureCookies: true, SCIMToken: secrets.Fixed(ssoScimToken),
 	}
 	if tweak != nil {
 		tweak(f.auth, &opt)

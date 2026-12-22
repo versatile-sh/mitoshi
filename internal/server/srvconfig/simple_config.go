@@ -6,12 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
 // OrgList is the organizations of simple mode; the file may hold one name or a list.
@@ -167,21 +167,22 @@ func checkSecretRef(field, env, file string) error {
 	return fmt.Errorf("config: %s_env must name an environment variable, never hold the secret (or set %s_file)", field, field)
 }
 
-func readSecret(getenv func(string) string, field, env, file string) (string, error) {
+func readSecret(getenv func(string) string, field, env, file string, check func(string) error) (*secrets.Value, error) {
 	if file != "" {
-		b, err := os.ReadFile(file)
+		v, err := secrets.File(file, check)
 		if err != nil {
-			return "", fmt.Errorf("config: %s_file: %w", field, errors.Unwrap(err))
-		}
-		v := strings.TrimRight(string(b), "\r\n")
-		if v == "" {
-			return "", fmt.Errorf("config: %s_file is empty", field)
+			return nil, fmt.Errorf("config: %s_file: %w", field, err)
 		}
 		return v, nil
 	}
-	v := getenv(env)
-	if v == "" {
-		return "", fmt.Errorf("config: environment variable %s is empty", env)
+	text := getenv(env)
+	if text == "" {
+		return nil, fmt.Errorf("config: environment variable %s is empty", env)
 	}
-	return v, nil
+	if check != nil {
+		if err := check(text); err != nil {
+			return nil, fmt.Errorf("config: %s: %w", env, err)
+		}
+	}
+	return secrets.Fixed(text), nil
 }

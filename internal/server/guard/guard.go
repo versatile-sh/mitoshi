@@ -11,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/obs"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
 // Config carries what a Guard needs; every field is shared with the root, never copied state.
@@ -24,12 +25,13 @@ type Config struct {
 	RepoPatterns   []string
 	TrustedProxies []netip.Prefix
 	SecureCookies  bool
-	SCIMToken      string
+	SCIMToken      *secrets.Value
 	IngestToken    string
 	Tokens         auth.TokenAuthority
 	Metrics        *obs.Metrics
 	Limiter        *httpx.Limiter
 	AuthLimit      *httpx.Limiter
+	LogoutLimit    *httpx.Limiter
 	DenyLimit      *httpx.Limiter
 	Log            *slog.Logger
 }

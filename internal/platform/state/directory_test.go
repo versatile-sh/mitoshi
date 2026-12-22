@@ -224,3 +224,56 @@ func TestRevocationsClear(t *testing.T) {
 		})
 	}
 }
+
+func TestDirectoryMarkMovesWithEveryWrite(t *testing.T) {
+	for _, b := range backends() {
+		t.Run(b.name, func(t *testing.T) {
+			d, ctx := b.mk(t).Directory, context.Background()
+			var last uint64
+			moved := func(step string, want bool) {
+				t.Helper()
+				got, err := d.Mark(ctx)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if (got != last) != want {
+					t.Fatalf("%s: moved = %v, want %v", step, got != last, want)
+				}
+				last = got
+			}
+			last, _ = d.Mark(ctx)
+			u, err := d.CreateUser(ctx, dirUser(uid("mark")+"@corp.example"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			moved("a new person", true)
+			g, err := d.CreateGroup(ctx, state.DirGroup{ID: uid("g"), DisplayName: uid("ops"), Created: epoch, Modified: epoch})
+			if err != nil {
+				t.Fatal(err)
+			}
+			moved("a new group", true)
+			if _, _, err := d.ListUsers(ctx, nil, 0, 10); err != nil {
+				t.Fatal(err)
+			}
+			moved("a read", false)
+			g.Members = []string{u.ID}
+			if g, err = d.UpdateGroup(ctx, g); err != nil {
+				t.Fatal(err)
+			}
+			moved("a member", true)
+			u.Active = false
+			if _, err = d.UpdateUser(ctx, u); err != nil {
+				t.Fatal(err)
+			}
+			moved("a disabled person", true)
+			if _, err := d.DeleteGroup(ctx, g.ID); err != nil {
+				t.Fatal(err)
+			}
+			moved("a group taken away", true)
+			if _, err := d.DeleteUser(ctx, u.ID); err != nil {
+				t.Fatal(err)
+			}
+			moved("a person taken away", true)
+		})
+	}
+}

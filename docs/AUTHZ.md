@@ -31,23 +31,26 @@ Without a policy file, inline policy or bindings, a GitHub-only server runs in s
 | --- | --- |
 | `identity.provider` | `github` (default) or `oidc` |
 | `identity.issuer` | HTTPS issuer; discovery runs at `<issuer>/.well-known/openid-configuration` and its `issuer` must equal this value exactly. Use a tenant-specific issuer (Entra ID: `https://login.microsoftonline.com/<tenant>/v2.0`), never a multi-tenant `common` one |
-| `identity.client_id`, `client_secret_env` | The confidential client registered at the provider; the secret is read from the named environment variable |
+| `identity.client_id`, `client_secret_env` or `client_secret_file` | The confidential client registered at the provider; the secret is read from the named environment variable, or from the file and again when it changes |
 | `identity.groups_claim` | Name of the ID token claim that holds the groups, a list or a single string (default `groups`). At most 500 groups are read |
 | `identity.scopes` | Must contain `openid` |
-| `identity.scim_token_env` | Optional. Names the variable holding a bearer token of at least 32 bytes; turns on the SCIM 2.0 endpoint under `/scim/v2` |
-| `identity.scim_group_roles` | Optional list of `{"group", "role", "repos"}`. Everyone in the SCIM group with that `displayName` (case-insensitive) gets the role, limited to the `repos` globs when set. Needs `scim_token_env` and `auth.bindings` or `auth.bindings_file` |
+| `identity.require`, `identity.logout` | The sign-in level that is demanded, and whether a sign-out also ends the session at the provider ([AUTH.md](AUTH.md#a-second-factor)) |
+| `identity.scim_token_env` or `identity.scim_token_file` | Optional. The bearer token of at least 32 bytes, in a variable or in a file with one token on each line; turns on the SCIM 2.0 endpoint under `/scim/v2` |
+| `identity.scim_group_roles` | Optional list of `{"group", "role", "repos"}`. Everyone in the SCIM group with that `displayName` (case-insensitive) gets the role, limited to the `repos` globs when set. Needs the token and `auth.bindings` or `auth.bindings_file` |
 | `policy_file` | Path of `policy.json`. Required with `oidc`; with `github` it adds the same rules on top of the GitHub permission check |
+
+This is the short form for one provider. With `auth.providers` ([AUTH.md](AUTH.md#providers)) the provisioning is under `auth.scim` instead: `provider`, `token_env` or `token_file`, and `group_roles`. `provider` is the id of the provider whose people the directory holds, and may be left out when there is only one.
 
 Register two redirect URIs: the provider gets `<public_url>/auth/callback`; the GitHub OAuth App gets `<public_url>/auth/link/callback` when the provider is `oidc`, or `<public_url>/auth/callback` when it is `github`. The policy file is read at start; restart to change it.
 
 ## Sign-in and link
 
 1. `GET /auth/login` redirects to the provider with the authorization code flow, PKCE `S256`, a random `state` bound to a signed cookie, a random `nonce`, and `max_age=43200`.
-2. `GET /auth/callback` exchanges the code (client secret and PKCE verifier) and verifies the ID token: signature (RS256 or ES256 with the keys of `jwks_uri`, rotation supported), `iss`, `aud` (and `azp` when several audiences), `exp`, `nbf`, `iat`, the `nonce`, a present `sub`, and `auth_time` not older than 12 h. The result is a **pre-link session** that lasts 10 minutes and reads nothing.
+2. `GET /auth/callback` exchanges the code (client secret and PKCE verifier) and verifies the ID token: signature (RS256 or ES256 with the keys of `jwks_uri`, rotation supported, no key under 2048 bits), `iss`, `aud` (and `azp` when several audiences), `exp`, `nbf`, `iat`, the `nonce`, a present `sub`, `auth_time` not older than 12 h, and the level of `require` when the provider has one ([AUTH.md](AUTH.md#a-second-factor)). The result is a **pre-link session** that lasts 10 minutes and reads nothing.
 3. `GET /auth/link` starts a GitHub OAuth step bound to that pre-link session; `GET /auth/link/callback` finishes it. The server records the pair (IdP subject, GitHub login) and issues a new **linked session** with a new id. A subject can never be linked to a second login and a login can never be claimed by a second subject until the process restarts. `links` in the policy file pins pairs ahead of time (key: IdP subject or verified email; value: GitHub login).
 4. Until the link exists every repository endpoint answers `403 account link required`, before the repository is looked at. `/api/config` reports `"linked": false`.
 
-The session lives at most 12 h (`session.ttl_minutes` changes it) and never beyond the IdP authentication time plus 12 h (`min(now + 12 h, auth_time + 12 h)`); after that the person signs in again. Logout drops the session and purges that user's permission cache.
+The session lives at most 12 h (`session.ttl_minutes` changes it) and never beyond the IdP authentication time plus 12 h (`min(now + 12 h, auth_time + 12 h)`); after that the person signs in again. `require.max_age_minutes` makes both shorter. A sign-out, here or at the provider ([AUTH.md](AUTH.md#sign-out)), drops the session and purges that user's permission cache.
 
 Email is used by the policy only when the token carries `email_verified: true`. Entra ID does not send that claim for most tenants, so write Entra rules on groups or on a claim you control, not on `email_domains`.
 
@@ -223,6 +226,8 @@ Every route the team server registers, what it requires and who gets through. "S
 | `GET`, `POST /scim/v2/Groups`, `GET`, `PUT`, `PATCH`, `DELETE /scim/v2/Groups/{id}` | SCIM bearer token | none | none | every write |
 | `GET /auth/login`, `/auth/callback`, `/auth/link`, `/auth/link/callback` | none (the flow is bound to a signed state cookie) | none | none | yes |
 | `POST /auth/logout` | session, same-origin or bearer | none | none | yes |
+| `GET /auth/logout/continue` | none (a single-use ticket of `POST /auth/logout`, 2 minutes) | none | none | no |
+| `POST /auth/backchannel-logout/{provider}` | a logout token signed by the provider | none | none | yes, `logout.provider`; `logout.refused` for a token that does not verify |
 | `POST /auth/device/start`, `/auth/device/poll` | none (GitHub device flow, rate limited) | none | none | yes |
 | `GET /` and assets | none | none | none | no |
 
@@ -236,7 +241,7 @@ Every repository read decision (allow and deny) is written to the audit store wi
 
 ## SCIM provisioning (optional)
 
-`identity.scim_token_env` turns on a SCIM 2.0 server (RFC 7643, RFC 7644) at `/scim/v2`, usable as an Okta or Entra ID provisioning app. Every request carries `Authorization: Bearer <token from scim_token_env>`; it is compared in constant time, rate limited per client address, and the whole surface does not exist when no token is configured. Answers use `application/scim+json` and the SCIM error body (`schemas`, `status`, `scimType`, `detail`).
+`identity.scim_token_env`, `identity.scim_token_file` or `auth.scim` turns on a SCIM 2.0 server (RFC 7643, RFC 7644) at `/scim/v2`, usable as an Okta or Entra ID provisioning app. Every request carries `Authorization: Bearer <the token>`; it is compared in constant time with every token in use, rate limited per client address, and the whole surface does not exist when no token is configured. Answers use `application/scim+json` and the SCIM error body (`schemas`, `status`, `scimType`, `detail`).
 
 | Endpoint | Behaviour |
 | --- | --- |
@@ -251,7 +256,7 @@ Filters support `eq` on `userName`, `externalId`, `id`, `displayName` and `email
 
 **Deactivation.** A user turned inactive (`active: false` by `PATCH` or `PUT`, or created inactive) loses every session, and the sign-in of their user name, emails, external id and IdP subjects stays blocked for 30 days or until the user is activated again, which lifts the block. `DELETE` blocks the same way and cannot be undone; use deactivation for offboarding that may be reversed.
 
-**Groups to roles.** With `identity.scim_group_roles`, a person whose verified sign-in email equals the `userName` or an email of an active SCIM user in a mapped group gets that role as a grant with source `scim: group=<name>`, next to the grants of `auth.bindings`. A change to a user or group takes effect on the next request of every session on the replica that took the write, and on other replicas within 5 minutes; a person who no longer has any grant is signed out.
+**Groups to roles.** With `identity.scim_group_roles`, a person whose verified sign-in email equals the `userName` or an email of an active SCIM user in a mapped group gets that role as a grant with source `scim: group=<name>`, next to the grants of `auth.bindings`. The directory counts only for people who signed in at the provider that fills it (`auth.scim.provider`), so somebody with the same email at another provider gets nothing from it. A change to a user or group takes effect on the next request of every session, at once on every replica and within 5 seconds when the notification between them is lost; a person who no longer has any grant is signed out.
 
 ```json
 {
@@ -276,7 +281,7 @@ Every write is audited with the actor `scim`: `scim.user.create`, `scim.user.upd
 | Forged `repo` parameter: other owner, other case, `..`, extra path, NUL, glob characters | The value must match a strict owner/name pattern (`.` and `..` refused, `400`); the allowlist and the policy compare lower case; a repository outside `repos` is `404`; GitHub is asked with the user's own token and refuses what that user cannot read; the policy runs on attributes GitHub returned, never on parameters |
 | Reading with the App installation token | User requests never use it. A request without a valid session is `401` whatever `Authorization` header it carries (installation token, SCIM token, Basic) |
 | Stale permission cache | Entries live at most 60 s; they are purged on `member`, `membership`, `repository` and `installation_repositories` webhooks, on logout, and on SCIM deprovisioning. Negative answers are cached for the same 60 s only |
-| IdP group spoofing | Groups come only from the verified ID token (signature, issuer, audience, nonce), never from a request parameter, header or cookie. The session cookie holds an opaque id and a signature, not groups; the groups stay on the server. A user removed from a group at the provider keeps the old groups until the session ends (at most 12 h) or SCIM deprovisions them; shorten the provider's token lifetimes and use SCIM to bound this |
+| IdP group spoofing | Groups come only from the verified ID token (signature, issuer, audience, nonce), never from a request parameter, header or cookie. The session cookie holds an opaque id and a signature, not groups; the groups stay on the server. A user removed from a group at the provider keeps the old groups until the session ends (at most 12 h, or `require.max_age_minutes`), the provider signs them out, or SCIM takes the group away |
 | Unverified email claims | The email enters the policy only with `email_verified: true` and is never exposed as a plain claim |
 | Algorithm confusion | Only `RS256` and `ES256` are accepted; the key type must match the algorithm; `none` and `HS256` are refused |
 | Session fixation | Every sign-in and every link creates a new random session id and never adopts one presented by the browser, and a sign-in destroys the session the browser presented; the link step is bound to the pre-link session that started it, so a link callback finished from another browser session is refused |
@@ -285,10 +290,14 @@ Every write is audited with the actor `scim`: `scim.user.create`, `scim.user.upd
 | Skipping the link | Every repository endpoint returns `403` for a pre-link session before touching the repository, and GitHub is not contacted |
 | Open redirect or discovery downgrade | The redirect targets come from the discovery document, which must repeat the configured issuer and keep its scheme on every endpoint |
 | Replay of a stolen session after logout or deprovisioning | The session is deleted server side; the signed cookie alone is useless |
+| A sign-in without the second factor that the company demands | `require` is checked on the signed claims, not on what the provider was asked for; a session that is weaker than the rule of today ends on its next request |
+| Forged or replayed logout token | Signature, issuer, audience, event and age are verified; a replay ends only sessions that started before it, and those are already over |
+| Signing somebody out from another page | `POST /auth/logout` needs the server's own origin; the ticket of `GET /auth/logout/continue` is random, single use and only leads to the provider that the session came from |
 | Missing repository attributes | Fail closed: a `deny` rule that depends on topics or visibility matches, an `allow` rule does not |
 
 ## Known limits
 
 - With `platform.mode: single` (the default) links, sessions, MCP sessions, device flows and webhook de-duplication are in memory: a restart signs everyone out and forgets the link table, so pin important pairs with `links` in the policy file. With `platform.mode: ha` they live in Postgres and survive restarts; see [AUTH.md](AUTH.md#shared-state-platformmode-ha).
-- Group changes at the provider take effect at the next sign-in, not live. There is no refresh token and no back-channel logout.
+- Group changes at the provider take effect at the next sign-in, not live, unless SCIM sends them. There is no refresh token.
+- A provider that has no back-channel logout (Google, GitLab, JumpCloud, AD FS and GitHub have none) cannot end a session of Mitoshi. Bound it with `require.max_age_minutes`, or use SCIM.
 - Audit writes are best effort; use the Postgres store for the append-only guarantees described in `SECURITY-MODEL.md`.

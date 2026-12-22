@@ -20,6 +20,8 @@ const (
 	MaxRequestBody    = 1 << 20
 	AuthRate          = 2.0
 	AuthBurst         = 60.0
+	LogoutRate        = 50.0
+	LogoutBurst       = 1000.0
 	DenyAuditRate     = 1.0
 	DenyAuditBurst    = 30.0
 )
@@ -71,7 +73,11 @@ func (g *Guard) LimitAuth(next http.Handler) http.Handler {
 			r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBody)
 		}
 		if strings.HasPrefix(p, "/auth/") || (strings.HasPrefix(p, "/api/admin/") && unsafeMethod(r.Method)) {
-			if !g.cfg.AuthLimit.Allow(httpx.ClientIP(r, g.cfg.TrustedProxies)) {
+			limit := g.cfg.AuthLimit
+			if strings.HasPrefix(p, "/auth/backchannel-logout/") && g.cfg.LogoutLimit != nil {
+				limit = g.cfg.LogoutLimit
+			}
+			if !limit.Allow(httpx.ClientIP(r, g.cfg.TrustedProxies)) {
 				w.Header().Set("Retry-After", "1")
 				g.Denied(r, "anonymous", "ratelimit.auth", p, "")
 				httpx.WriteProblem(w, r, http.StatusTooManyRequests, "rate limited")

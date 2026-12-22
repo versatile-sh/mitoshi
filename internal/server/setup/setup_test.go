@@ -268,7 +268,7 @@ func TestCallbackStoresSecretsAndUpdatesConfig(t *testing.T) {
 		t.Fatalf("config github = %+v", cfg.GitHub)
 	}
 	s, err := cfg.Resolve(func(string) string { return "" })
-	if err != nil || s.ClientSecret != clientValue || string(s.Webhook) != hookValue {
+	if err != nil || s.ClientSecret.Get() != clientValue || string(s.Webhook) != hookValue {
 		t.Fatalf("secrets do not resolve from the files: %v", err)
 	}
 	logs := f.logs.String()

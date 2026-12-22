@@ -15,13 +15,14 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
 func newIDPUnderTest(t *testing.T, groupsClaim string) (*oidc.IDP, *idpServer) {
 	t.Helper()
 	srv := newIDPServer(t)
 	p := &oidc.IDP{
-		Issuer: srv.URL, ClientID: ssoClientID, ClientSecret: ssoClientSecret, PublicURL: ssoPublicURL,
+		Issuer: srv.URL, ClientID: ssoClientID, ClientSecret: secrets.Fixed(ssoClientSecret), PublicURL: ssoPublicURL,
 		GroupsClaim: groupsClaim, Scopes: []string{"openid"}, Now: func() time.Time { return oidcNow },
 	}
 	return p, srv

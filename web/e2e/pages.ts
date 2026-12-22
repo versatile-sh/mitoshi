@@ -464,6 +464,10 @@ export const pages: PageCase[] = [
   { id: 'compliance', hash: '#/settings/compliance' },
   { id: 'login', hash: '#/login' },
   { id: 'login-error', hash: '#/login?error=denied' },
+  {
+    id: 'login-reason',
+    hash: '#/login?error=login_failed&reason=auth_time_missing&provider=okta&request=8f2c1b7a9d3e4f60',
+  },
   { id: 'setup', hash: '#/setup?token=demo' },
 ]
 

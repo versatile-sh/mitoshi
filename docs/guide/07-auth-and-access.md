@@ -7,7 +7,11 @@ This applies to `mitoshi server`. In local mode (`serve`, `watch`, `tui`) there 
 | Capability | How |
 |---|---|
 | Sign in with GitHub OAuth | `github.client_id`, `client_secret_env` and `session_key_env`; PKCE on the browser flow |
-| Several providers at once | `auth.providers`: `github`, any `oidc` issuer, or the presets `okta`, `keycloak`, `entra` and `google`. The login page lists one button each |
+| Several providers at once | `auth.providers`: `github`, any `oidc` issuer, or a preset (Okta, Keycloak, Entra ID, Google, Auth0, PingOne, OneLogin, JumpCloud, authentik, ZITADEL, GitLab, Amazon Cognito, AD FS). The login page lists one button each |
+| A check before anybody signs in | `mitoshi auth check --config <file>` tests each provider and says what to fix |
+| A second factor | `require` on a provider refuses a sign-in without the `acr` or `amr` that you name, or one that is too old |
+| Sign-out at the provider | `logout: provider` ends both sessions; a sign-out at the provider ends the session here ([AUTH.md](../AUTH.md#sign-out)) |
+| Keys and secrets from files | `session_key_file`, `client_secret_file` and the SCIM token file are read again when they change ([AUTH.md](../AUTH.md#keys-that-rotate)) |
 | Roles from bindings | `auth.bindings` maps an IdP group, a GitHub team, a GitHub organization or a verified email domain to `viewer`, `maintainer`, `admin` or `auditor`, optionally per repository glob. No match means no access |
 | Roles and rules from a policy file | `policy_file`; an allow and deny engine on top of the roles |
 | Access page | **Settings, Access** lists providers, bindings and signed-in people, edits bindings (with `auth.bindings_file` they survive a restart) and runs a dry run for any identity |
@@ -43,14 +47,7 @@ Any OpenID Connect issuer works. The single-provider form below uses the `identi
 
 To also give roles through SCIM groups, add `"scim_group_roles": [{"group": "Platform Admins", "role": "admin"}]` to the `identity` block; it needs `auth.bindings` or `auth.bindings_file`. The endpoint is `<public_url>/scim/v2`, see [AUTHZ.md](../AUTHZ.md#scim-provisioning-optional).
 
-| Provider | Issuer | Notes |
-|---|---|---|
-| Okta | `https://<org>.okta.com` | Add a `groups` claim to the ID token |
-| Keycloak | `https://<host>/realms/<realm>` | Add a groups mapper to the client |
-| Entra ID | `https://login.microsoftonline.com/<tenant>/v2.0` | Tenant-specific issuer, never `common`. It sends no `email_verified`, so write rules on groups |
-| Google Workspace | `https://accounts.google.com` | No groups claim; write rules on `logins` or verified `email_domains` |
-
-The issuer values are the providers' usual forms; confirm yours in the provider's console.
+The exact fields to fill at Okta, Keycloak, Entra ID, Google and ten more are in [AUTH-PROVIDERS.md](../AUTH-PROVIDERS.md). No provider is required: a team server works with GitHub alone, and `mitoshi serve` has no sign-in.
 
 Register two redirect URIs. The provider gets `<public_url>/auth/callback`. The GitHub OAuth App gets `<public_url>/auth/link/callback` with `oidc`, or `<public_url>/auth/callback` with `github`. With an IdP the person must also link one GitHub login before any repository answers; until then the answer is `403 account link required`.
 

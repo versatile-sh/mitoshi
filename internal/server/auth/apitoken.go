@@ -115,10 +115,11 @@ func TokenIdentityFrom(ctx context.Context) (TokenIdentity, bool) {
 func (s *Session) APIToken() *TokenIdentity { return s.api }
 
 // IssueTokenSession stores a copy of from, keyed by secret, that lives until exp and is refreshed like any session.
-// The copy carries the owner's own GitHub token and grants, so a user token never outlives the owner's access.
+// The copy carries the owner's own GitHub token and grants, so a user token never outlives the owner's access; a sign-out at the provider does not end it.
 func (a *Auth) IssueTokenSession(ctx context.Context, from *Session, secret string, exp time.Time) error {
 	s := *from
 	s.sid, s.exp, s.cap, s.api = secret, exp, time.Time{}, nil
+	s.idpSID, s.hint, s.authAt, s.attached = "", "", time.Time{}, false
 	_, _, err := a.persist(ctx, &s)
 	return err
 }

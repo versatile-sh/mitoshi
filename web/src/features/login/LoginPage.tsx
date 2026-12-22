@@ -2,7 +2,7 @@ import { useConfig } from '../../app/config'
 import { Logo, Wordmark } from '../../shell/Logo'
 import { Banner, ErrorState, Icon, Skeleton, RouteLink, type IconName } from '../../ui'
 import { useProvidersQuery } from './api'
-import { loginErrorText, type AuthProvider } from './read'
+import { loginProblem, type AuthProvider, type LoginSaid } from './read'
 import './login.css'
 import { GuidedEmpty, docsAction } from '../onboarding/empty'
 
@@ -50,10 +50,25 @@ const Body = ({ linkPending }: { linkPending: boolean }) => {
   return <Providers providers={data} />
 }
 
-/** Full-page sign-in: the product mark, one button per configured identity provider and the reason of a failed attempt. */
-export const LoginPage = ({ error }: { error?: string }) => {
+const Problem = ({ said }: { said: LoginSaid }) => {
+  const { data } = useProvidersQuery()
+  const problem = loginProblem(said, data ?? [])
+  if (!problem) return null
+  return (
+    <>
+      <Banner tone="danger">{problem.text}</Banner>
+      {problem.request ? (
+        <p className="lg-note muted">
+          For your administrator, this attempt is <code className="mono">{problem.request}</code> in the log.
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+/** Full-page sign-in: the product mark, one button per configured identity provider and why an attempt did not work. */
+export const LoginPage = ({ said }: { said: LoginSaid }) => {
   const config = useConfig()
-  const reason = loginErrorText(error)
   const signedIn = Boolean(config.user) && config.user !== 'sso'
   return (
     <main className="lg-page">
@@ -65,7 +80,7 @@ export const LoginPage = ({ error }: { error?: string }) => {
         <h1 id="lg-title" className="lg-title">
           {signedIn ? `Signed in as ${config.user}` : 'Sign in'}
         </h1>
-        {reason ? <Banner tone="danger">{reason}</Banner> : null}
+        <Problem said={said} />
         {signedIn ? (
           <RouteLink className="btn btn-primary lg-provider" to="#/">
             <Icon name="arrow-right" />

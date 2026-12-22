@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://versatile.sh/schemas/mitoshi-server-config.json",
   "title": "mitoshi server configuration",
-  "description": "The file given to mitoshi server --config, as JSON or as YAML in the mitoshi.yaml subset. Secrets are environment variable names, never values.",
+  "description": "The file given to mitoshi server --config, as JSON or as YAML in the mitoshi.yaml subset. Secrets are names of environment variables or of files, never values.",
   "type": "object",
   "additionalProperties": false,
   "required": ["public_url"],
@@ -33,6 +33,17 @@
     "trusted_proxies": { "type": "array", "items": { "type": "string" } },
     "store": { "type": "string", "description": "memory, file:<dir> or a postgres:// URL without a password; mitoshi_role=<role> selects the runtime role." },
     "repos": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "discover": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Lets each person see every allowed repository that their own GitHub token can read. On unless enabled is false.",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "orgs": { "type": "array", "items": { "type": "string" } },
+        "max_repos": { "type": "integer", "minimum": 0 },
+        "api_budget": { "type": "integer", "minimum": 0, "description": "GitHub REST requests an hour that discovery may use." }
+      }
+    },
     "retention_days": {
       "type": "object",
       "additionalProperties": false,
@@ -66,6 +77,7 @@
         "client_id": { "type": "string" },
         "client_secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
         "client_secret_file": { "type": "string" },
+        "budget_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Share of the GitHub request limit that background reads may use; 0 selects the default." },
         "actions": {
           "type": "object",
           "additionalProperties": false,
@@ -99,10 +111,263 @@
         "audience": { "type": "string" }
       }
     },
-    "identity": { "type": "object" },
-    "auth": { "type": "object" },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One provider, the short form. Use auth.providers for more than one.",
+      "properties": {
+        "provider": { "enum": ["github", "oidc"], "default": "github" },
+        "issuer": { "type": "string", "format": "uri" },
+        "client_id": { "type": "string" },
+        "client_secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+        "client_secret_file": { "type": "string", "description": "Read again when it changes." },
+        "groups_claim": { "type": "string", "default": "groups" },
+        "scopes": { "type": "array", "items": { "type": "string" } },
+        "require": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The sign-in level this server demands; a weaker sign-in is refused.",
+          "properties": {
+            "acr": { "type": "array", "items": { "type": "string" }, "description": "One of these authentication levels must be in the token." },
+            "amr": { "type": "array", "items": { "type": "string" }, "description": "One of these methods must be in the token, for example mfa." },
+            "max_age_minutes": { "type": "integer", "minimum": 0, "maximum": 720 }
+          }
+        },
+        "logout": { "enum": ["mitoshi", "provider"], "default": "mitoshi", "description": "provider ends the session at the provider too." },
+        "scim_token_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+        "scim_token_file": { "type": "string", "description": "One token on each line, 32 bytes or more; read again when it changes." },
+        "scim_group_roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["group", "role"],
+            "properties": {
+              "group": { "type": "string" },
+              "role": { "enum": ["viewer", "maintainer", "admin", "auditor"] },
+              "repos": { "description": "One repository glob or a list; empty covers every repository.", "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
+            }
+          }
+        }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "providers": {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "id": { "type": "string", "description": "Names the provider in bindings and addresses; the kind when empty." },
+              "kind": { "enum": ["github", "oidc", "okta", "keycloak", "entra", "google", "auth0", "ping", "onelogin", "jumpcloud", "authentik", "zitadel", "gitlab", "cognito", "adfs"] },
+              "display_name": { "type": "string" },
+              "issuer": { "type": "string", "format": "uri", "description": "Only for the kind oidc." },
+              "tenant": { "type": "string", "description": "What the preset of the kind asks for, see docs/AUTH-PROVIDERS.md." },
+              "client_id": { "type": "string" },
+              "client_secret_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+              "client_secret_file": { "type": "string", "description": "Read again when it changes." },
+              "scopes": { "type": "array", "items": { "type": "string" } },
+              "groups_claim": { "type": "string", "description": "The name of the claim, or a path with dots." },
+              "require": {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "The sign-in level this server demands; a weaker sign-in is refused.",
+                "properties": {
+                  "acr": { "type": "array", "items": { "type": "string" }, "description": "One of these authentication levels must be in the token." },
+                  "amr": { "type": "array", "items": { "type": "string" }, "description": "One of these methods must be in the token, for example mfa." },
+                  "max_age_minutes": { "type": "integer", "minimum": 0, "maximum": 720 }
+                }
+              },
+              "logout": { "enum": ["mitoshi", "provider"], "default": "mitoshi", "description": "provider ends the session at the provider too." }
+            }
+          }
+        },
+        "bindings": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["provider", "role"],
+            "properties": {
+              "provider": { "type": "string" },
+              "group": { "type": "string" },
+              "github_team": { "type": "string", "description": "org/team-slug" },
+              "github_org": { "type": "string" },
+              "email_domain": { "type": "string" },
+              "role": { "enum": ["viewer", "maintainer", "admin", "auditor"] },
+              "repos": { "description": "One repository glob or a list; empty covers every repository.", "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
+            }
+          }
+        },
+        "bindings_file": { "type": "string", "description": "A JSON file that the Access page may write." },
+        "scim": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Provisioning of people and groups under /scim/v2, next to auth.providers.",
+          "properties": {
+            "provider": { "type": "string", "description": "The id of the provider whose people this directory holds." },
+            "token_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]*$" },
+            "token_file": { "type": "string", "description": "One token on each line, 32 bytes or more; read again when it changes." },
+            "group_roles": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["group", "role"],
+                "properties": {
+                  "group": { "type": "string" },
+                  "role": { "enum": ["viewer", "maintainer", "admin", "auditor"] },
+                  "repos": { "description": "One repository glob or a list; empty covers every repository.", "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "policy_file": { "type": "string" },
-    "policy": { "type": "object" },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "rules"],
+      "description": "The rules of policy_file, written here. See docs/AUTHZ.md.",
+      "properties": {
+        "version": { "const": 1 },
+        "roles": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+        "rules": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "effect"],
+            "properties": {
+              "id": { "type": "string", "maxLength": 100 },
+              "effect": { "enum": ["allow", "deny"] },
+              "subject": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "roles": { "type": "array", "items": { "type": "string" } },
+                  "groups": { "type": "array", "items": { "type": "string" } },
+                  "not_groups": { "type": "array", "items": { "type": "string" } },
+                  "email_domains": { "type": "array", "items": { "type": "string" } },
+                  "claims": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } },
+                  "logins": { "type": "array", "items": { "type": "string" } }
+                }
+              },
+              "resource": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "owners": { "type": "array", "items": { "type": "string" } },
+                  "repos": { "type": "array", "items": { "type": "string" } },
+                  "topics": { "type": "array", "items": { "type": "string" } },
+                  "visibility": { "type": "array", "items": { "enum": ["public", "private", "internal"] } }
+                }
+              },
+              "actions": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        },
+        "links": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "ai": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The assistant, off unless enabled is true. See docs/CONFIG.md.",
+      "properties": {
+        "enabled": { "type": "boolean", "default": false },
+        "providers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "kind"],
+            "properties": {
+              "id": { "type": "string" },
+              "kind": { "enum": ["anthropic", "openai_compat"] },
+              "locality": { "enum": ["local", "external"] },
+              "base_url": { "type": "string", "format": "uri" },
+              "api_key_env": { "type": "string" },
+              "models": { "type": "array", "items": { "type": "string" } },
+              "fallbacks": { "enum": ["", "default"] },
+              "api_version": { "type": "string" },
+              "dimensions": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "default": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "provider": { "type": "string" },
+            "model": { "type": "string" },
+            "fast_model": { "type": "string" },
+            "effort": { "enum": ["", "low", "medium", "high", "xhigh", "max"] }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_tool_calls": { "type": "integer", "minimum": 0 },
+            "turn_seconds": { "type": "integer", "minimum": 0 },
+            "max_turn_tokens": { "type": "integer", "minimum": 0 },
+            "requests_per_minute": { "type": "integer", "minimum": 0 },
+            "active_turns": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "budgets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "user_day_micro_usd": { "type": "integer", "minimum": 0 },
+            "tenant_day_micro_usd": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "prices": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "input_micro_usd": { "type": "integer", "minimum": 0 },
+              "output_micro_usd": { "type": "integer", "minimum": 0 },
+              "cache_read_micro_usd": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "egress": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "allowed_hosts": { "type": "array", "items": { "type": "string" } } }
+        },
+        "retrieval": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "embeddings": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean", "default": false },
+                "provider": { "type": "string" },
+                "model": { "type": "string" },
+                "dimensions": { "type": "integer", "minimum": 0, "maximum": 2000 }
+              }
+            }
+          }
+        }
+      }
+    },
     "actions_config": { "type": "string" },
     "platform": {
       "type": "object",

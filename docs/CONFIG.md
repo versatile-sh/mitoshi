@@ -466,7 +466,7 @@ platform:
 | --- | --- |
 | `mode` | `single` keeps sessions, links, MCP sessions, device flows and webhook de-duplication in memory. `ha` stores them in Postgres so replicas share them and a restart keeps them. `ha` needs a `postgres://` store and `platform.bus.enabled: true`, implies `settings: database` and refuses `auth.bindings_file` and `settings: file` at start |
 | `settings` | `database` keeps bindings and the `detectors`, `polling` and `dashboard` sections in `settings_versions` with a version check, history and audit; sections the file already sets stay read only. See [GOVERNANCE.md](GOVERNANCE.md#versioned-settings) |
-| `session_key_previous_env` | Optional name of an environment variable holding the previous session key (32 bytes at least); sealed tokens written under it still open while the key rotates |
+| `session_key_previous_env` | Optional name of an environment variable holding the previous session key (32 bytes at least); cookies signed and tokens sealed under it still work while the key rotates. With `session_key_file` the old key is a second line of the file instead |
 
 Keys are checked strictly: an unknown key, a `direct_dsn` with a password, or any `platform.postgres` key with a non-Postgres `store` fails start-up. `queue`, `leader` and `bus` work with every store, and all three are off unless `enabled: true`.
 
@@ -524,8 +524,11 @@ tokens:
 
 | Key | Meaning |
 | --- | --- |
-| `identity.scim_token_env` | Name of the variable holding the SCIM bearer token (at least 32 bytes); turns on `/scim/v2` |
-| `identity.scim_group_roles` | List of `{"group", "role", "repos"}`: members of the SCIM group get the role, limited to the `repos` globs. Needs `scim_token_env` and `auth.bindings` or `auth.bindings_file`. See [AUTHZ.md](AUTHZ.md#scim-provisioning-optional) |
+| `auth.providers` | The sign-in methods: `id`, `kind`, `tenant` or `issuer`, `client_id`, `client_secret_env` or `client_secret_file`, `scopes`, `groups_claim`, `display_name`, `require` (`acr`, `amr`, `max_age_minutes`) and `logout`. See [AUTH.md](AUTH.md#providers) and, for the fields of each provider, [AUTH-PROVIDERS.md](AUTH-PROVIDERS.md) |
+| `auth.bindings`, `auth.bindings_file` | Who gets which role. See [AUTH.md](AUTH.md#bindings) |
+| `auth.scim` | `provider`, `token_env` or `token_file` (at least 32 bytes, one token on each line) and `group_roles`: opens `/scim/v2` for the people of one provider. See [AUTHZ.md](AUTHZ.md#scim-provisioning-optional) |
+| `identity.*` | The short form for one provider: the same fields, with `scim_token_env`, `scim_token_file` and `scim_group_roles` for the provisioning. It cannot be combined with `auth.providers` |
+| `session_key_env` or `session_key_file` | The key that signs sessions, 32 bytes at least. The file holds one key on each line, the first signs, and it is read again when it changes. See [AUTH.md](AUTH.md#keys-that-rotate) |
 
 ## Extending in Go
 

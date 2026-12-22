@@ -9,6 +9,8 @@ const (
 	TopicPermissions = "permissions"
 	// TopicSettings carries "scope/key" of a settings document that changed.
 	TopicSettings = "settings"
+	// TopicDirectory says that the provisioned people or groups changed; its id is always "*".
+	TopicDirectory = "directory"
 )
 
 // AllIDs is the notification id that means "everything under this topic".

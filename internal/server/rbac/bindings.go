@@ -368,9 +368,13 @@ func (s *BindingStore) Version() int {
 }
 
 // Gen changes whenever the bindings change; sessions resolved under an older value are re-resolved.
+// Replicas that share the bindings also share the value, because they share the sessions that carry it.
 func (s *BindingStore) Gen() uint64 {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	if s.backend != nil && !s.file {
+		return uint64(s.version)
+	}
 	return s.gen
 }
 

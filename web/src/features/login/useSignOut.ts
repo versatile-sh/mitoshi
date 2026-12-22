@@ -1,13 +1,17 @@
 import { href } from '../../app/route'
 import { useLogoutMutation } from './api'
 
-/** Ends the session on the server, then opens the sign-in page on a fresh load so the app reads the session again. */
+const openLogin = () => {
+  location.replace(href({ name: 'login' }))
+  location.reload()
+}
+
+/** Ends the session on the server, then goes on to the sign-out of the provider, or opens the sign-in page on a fresh load. */
 export const useSignOut = (): (() => void) => {
   const [logout] = useLogoutMutation()
   return () => {
-    void logout().finally(() => {
-      location.replace(href({ name: 'login' }))
-      location.reload()
-    })
+    void logout()
+      .unwrap()
+      .then((next) => (next ? location.assign(next) : openLogin()), openLogin)
   }
 }

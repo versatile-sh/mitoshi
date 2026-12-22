@@ -573,4 +573,6 @@ POST /api/admin/erasure/repo
 POST /api/admin/erasure/org
 GET /auth/link
 GET /auth/link/callback
+GET /auth/logout/continue
+POST /auth/backchannel-logout/{provider}
 GET /

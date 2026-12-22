@@ -77,6 +77,7 @@ const (
 )
 
 // Directory stores the users and groups provisioned through SCIM. Create sets Version 1; Update needs the Version the caller read and returns ErrDirStale when it moved.
+// Mark is the same number on every replica until a write changes the directory.
 type Directory interface {
 	CreateUser(ctx context.Context, u DirUser) (DirUser, error)
 	UpdateUser(ctx context.Context, u DirUser) (DirUser, error)
@@ -89,4 +90,5 @@ type Directory interface {
 	ListGroups(ctx context.Context, f []DirFilter, offset, limit int) ([]DirGroup, int, error)
 	DeleteGroup(ctx context.Context, id string) (bool, error)
 	GroupNamesOf(ctx context.Context, identities []string) ([]string, error)
+	Mark(ctx context.Context) (uint64, error)
 }

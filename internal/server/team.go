@@ -328,10 +328,7 @@ const allowPrivilegedDBEnv = "MITOSHI_ALLOW_PRIVILEGED_DB"
 
 func newIdentity(ctx context.Context, cfg srvconfig.Config, secrets srvconfig.Secrets, policy *rbac.Policy, authn *auth.Auth, bindings settings.Store) error {
 	if cfg.Identity.Provider == "oidc" {
-		authn.IDP = &oidc.IDP{
-			Issuer: cfg.Identity.Issuer, ClientID: cfg.Identity.ClientID, ClientSecret: secrets.IDPSecret,
-			PublicURL: cfg.PublicURL, GroupsClaim: cfg.Identity.GroupsClaim, Scopes: cfg.Identity.Scopes,
-		}
+		authn.IDP = oidc.New(cfg.IdentityProvider(), secrets.IDPSecret, cfg.PublicURL)
 		if policy != nil {
 			authn.StaticLinks = policy.Links
 		}
@@ -344,10 +341,7 @@ func newIdentity(ctx context.Context, cfg srvconfig.Config, secrets srvconfig.Se
 				authn.Scope = strings.Join(p.Scopes, " ")
 				continue
 			}
-			authn.IDPs[p.ID] = &oidc.IDP{
-				Issuer: p.Issuer, ClientID: p.ClientID, ClientSecret: secrets.Providers[p.ID],
-				PublicURL: cfg.PublicURL, GroupsClaim: p.GroupsClaim, Scopes: p.Scopes, CallbackPath: "/auth/callback/" + p.ID,
-			}
+			authn.IDPs[p.ID] = oidc.New(p, secrets.Providers[p.ID], cfg.PublicURL)
 		}
 	}
 	stored, err := storedBindings(ctx, bindings)
@@ -402,15 +396,7 @@ func openPlatformState(ctx context.Context, cfg srvconfig.Config, secrets srvcon
 		if !isPostgres {
 			return out, errors.New("platform.mode ha needs a postgres:// store")
 		}
-		var previous [][]byte
-		if env := cfg.Platform.SessionKeyPreviousEnv; env != "" {
-			prev := os.Getenv(env)
-			if len(prev) < 32 {
-				return out, fmt.Errorf("%s must hold at least 32 bytes", env)
-			}
-			previous = append(previous, []byte(prev))
-		}
-		sealer, err := state.NewSealer(secrets.Session, previous...)
+		sealer, err := state.NewRingSealer(secrets.Session.Keys)
 		if err != nil {
 			return out, err
 		}
@@ -458,6 +444,9 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	proxies, _ := cfg.Prefixes()
 	log := newLogger(stderr)
+	secrets.OnError(func(err error) {
+		log.Warn("a changed secret file could not be used; the last good value stays", "err", err.Error())
+	})
 	var aiProviders *provider.Set
 	if cfg.AI.Enabled {
 		set, err := srvconfig.BuildAIProviders(cfg.AI, os.Getenv, log)
@@ -569,7 +558,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	authn := &auth.Auth{
-		Key: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
+		Keys: secrets.Session, ClientID: cfg.GitHub.ClientID, ClientSecret: secrets.ClientSecret,
 		PublicURL: cfg.PublicURL, WebBase: srvconfig.WebBase(cfg.GitHub.APIURL), Secure: secure,
 		SessionTTL: cfg.Session.TTL(), IdleTimeout: cfg.Session.Idle(), State: ps.stores, Log: log,
 		NewClient: func(token string) core.RepoReader {
@@ -596,7 +585,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	opt := Options{
 		Mode: core.ModeServer, Repos: cfg.Repos, WebhookSecret: secrets.Webhook, PublicURL: cfg.PublicURL, Auth: authn,
 		OIDC:           &oidc.OIDCVerifier{Issuer: cfg.OIDC.Issuer, Audience: cfg.OIDC.Audience},
-		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.Identity.SCIMGroupRoles, Actions: act.cfg, Retention: sweeper,
+		TrustedProxies: proxies, SecureCookies: secure, Policy: policy, SCIMToken: secrets.SCIMToken, SCIMRoles: cfg.SCIM().GroupRoles, SCIMProvider: cfg.SCIM().Provider, Actions: act.cfg, Retention: sweeper,
 		AI: core.AIOptions{Operator: cfg.AI, Providers: aiProviders, Chats: aiChats}, State: ps.stores, Org: strings.Join(cfg.Org, ","), TokenDefaultTTL: cfg.Tokens.Default(), TokenMaxTTL: cfg.Tokens.Max(), GitHubWrite: cfg.GitHub.Actions.Write, GitHubApprove: cfg.GitHub.Actions.Approve, GitHubApp: cfg.GitHub.AppID != 0,
 	}
 	if ps.settings != nil {

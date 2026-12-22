@@ -41,6 +41,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 	"github.com/versatile-sh/mitoshi/internal/server/retention"
 	"github.com/versatile-sh/mitoshi/internal/server/scim"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
 	"github.com/versatile-sh/mitoshi/internal/server/stream"
@@ -93,7 +94,8 @@ type Options struct {
 	Authz           auth.Authorizer
 	OIDC            *oidc.OIDCVerifier
 	Policy          *rbac.Policy
-	SCIMToken       string
+	SCIMToken       *secrets.Value
+	SCIMProvider    string
 	SCIMRoles       []rbac.GroupRole
 	TrustedProxies  []netip.Prefix
 	SecureCookies   bool
@@ -190,13 +192,14 @@ func New(deps Deps, opt Options) *Server {
 	limiter := httpx.NewLimiter(10, 20, deps.Now)
 	authLimit := httpx.NewLimiter(guard.AuthRate, guard.AuthBurst, deps.Now)
 	denyLimiter := httpx.NewLimiter(guard.DenyAuditRate, guard.DenyAuditBurst, deps.Now)
+	logoutLimit := httpx.NewLimiter(guard.LogoutRate, guard.LogoutBurst, deps.Now)
 	s.auditW = &auditlog.Writer{Store: deps.Store, Log: deps.Logger, Now: deps.Now, Metrics: s.metrics, DenyLimiter: denyLimiter, TrustedProxies: opt.TrustedProxies}
 	s.authH = &auth.Handlers{Auth: opt.Auth, Audit: s.auditW, Log: s.log, Limiter: limiter, TrustedProxies: opt.TrustedProxies}
 	var tokenAuthority auth.TokenAuthority
 	if s.tokenSvc = s.newTokens(); s.tokenSvc != nil {
 		tokenAuthority = s.tokenSvc
 	}
-	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, DenyLimit: denyLimiter, Log: s.log})
+	s.guard = guard.New(guard.Config{Tokens: tokenAuthority, Auth: opt.Auth, Sessions: s.authH, Authz: opt.Authz, Policy: opt.Policy, Audit: s.auditW, Repos: s.repos, RepoPatterns: opt.Repos, TrustedProxies: opt.TrustedProxies, SecureCookies: opt.SecureCookies, SCIMToken: opt.SCIMToken, IngestToken: opt.IngestToken, Metrics: s.metrics, Limiter: limiter, AuthLimit: authLimit, LogoutLimit: logoutLimit, DenyLimit: denyLimiter, Log: s.log})
 	if s.tokenSvc != nil && opt.Auth != nil {
 		s.tokenH = tokenapi.New(tokenapi.Config{Guard: s.guard, Sessions: s.authH, Auth: opt.Auth, Tokens: s.tokenSvc, Log: s.log, Now: s.now})
 		opt.Auth.OnLoginEnded = s.revokeTokensOf
@@ -293,14 +296,14 @@ func (s *Server) newStream() *stream.Handlers {
 
 func (s *Server) newSCIM() *scim.Handlers {
 	a := s.opt.Auth
-	if s.opt.SCIMToken == "" || a == nil {
+	if s.opt.SCIMToken.Get() == "" || a == nil {
 		return nil
 	}
 	a.Init()
 	if a.State.Directory == nil {
 		a.State.Directory = state.NewMemoryDirectory()
 	}
-	grants := scim.NewGrants(a.State.Directory, s.opt.SCIMRoles)
+	grants := scim.NewGrants(a.State.Directory, s.opt.SCIMRoles, s.opt.SCIMProvider, a.State.Notify)
 	if len(s.opt.SCIMRoles) > 0 {
 		a.Directory = grants
 	}
@@ -390,9 +393,11 @@ func (s *Server) routes(mux httpx.Router) {
 		if s.opt.Auth.HasIDP() {
 			mux.HandleFunc("GET /auth/link", s.authH.Link)
 			mux.HandleFunc("GET /auth/link/callback", s.authH.LinkCallback)
+			mux.HandleFunc("GET /auth/logout/continue", s.authH.LogoutContinue)
+			mux.HandleFunc("POST /auth/backchannel-logout/{provider}", s.authH.BackchannelLogout)
 		}
 	}
-	if s.opt.SCIMToken != "" && s.opt.Auth != nil {
+	if s.opt.SCIMToken.Get() != "" && s.opt.Auth != nil {
 		s.scimH.Mount(mux)
 	}
 	mux.Handle("GET /", s.ui)
