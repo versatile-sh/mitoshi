@@ -167,14 +167,14 @@ export const CopyCause = ({ c, base }: { c: CauseRow; base: string }) => (
   />
 )
 
-/** What is known of a cause: the log lines of the newest run it failed, its facts and the runs it failed; `children` stand between the two. */
+/** What is known of a cause: the log lines of the newest run it failed on the whole width, under them its facts and the runs it failed; `children` stand under the facts. */
 export const CauseBody = ({ c, now, children }: { c: CauseRow; now: number; children?: ReactNode }) => {
   const { cause, rows } = c
   const [newest] = rows
   if (!newest) return null
   const { run, at } = newest
   return (
-    <div className="open-row">
+    <div className="open-row is-log">
       <section className="fail-log" aria-label={`Log lines of ${runLabel(run)}`}>
         <header className="fail-log-head">
           <b>{runName(run)}</b>
@@ -189,8 +189,10 @@ export const CauseBody = ({ c, now, children }: { c: CauseRow; now: number; chil
         <FailureLog run={run} cause={cause} />
       </section>
       <div className="open-side">
-        <Facts c={c} now={now} />
-        {children}
+        <div className="open-about">
+          <Facts c={c} now={now} />
+          {children}
+        </div>
         {rows.length > 1 ? <RunRows c={c} now={now} /> : null}
       </div>
     </div>
