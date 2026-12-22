@@ -67,7 +67,7 @@ func (s *Handlers) CostWindow(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	prices, version, ok := s.prices(w, r)
+	prices, version, ok := s.askedPrices(w, r)
 	if !ok {
 		return
 	}
@@ -162,7 +162,7 @@ func (s *Handlers) CostMonth(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	prices, _, ok := s.prices(w, r)
+	prices, _, ok := s.askedPrices(w, r)
 	if !ok {
 		return
 	}

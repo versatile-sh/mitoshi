@@ -160,7 +160,7 @@ func (s *Handlers) Tuning(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	prices, _, ok := s.prices(w, r)
+	prices, _, ok := s.askedPrices(w, r)
 	if !ok {
 		return
 	}
@@ -218,7 +218,7 @@ func (s *Handlers) WhatIf(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	prices, _, ok := s.prices(w, r)
+	prices, _, ok := s.askedPrices(w, r)
 	if !ok {
 		return
 	}
@@ -267,7 +267,7 @@ func (s *Handlers) Runners(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	prices, _, ok := s.prices(w, r)
+	prices, _, ok := s.askedPrices(w, r)
 	if !ok {
 		return
 	}

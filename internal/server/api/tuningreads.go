@@ -158,7 +158,7 @@ func (s *Handlers) tuningAsk(w http.ResponseWriter, r *http.Request, table bool)
 	return ask, ok
 }
 
-func (s *Handlers) prices(w http.ResponseWriter, r *http.Request) (cost.Prices, int, bool) {
+func (s *Handlers) askedPrices(w http.ResponseWriter, r *http.Request) (cost.Prices, int, bool) {
 	if s.deps.Prices == nil {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return cost.Prices{}, 0, false
