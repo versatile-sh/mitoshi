@@ -1,6 +1,9 @@
 import { useConfig } from '../../app/config'
-import { useNow } from '../../lib/now'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 
-/** The time a live view goes by, each second while its run goes; it stands still for the sample run and for a run that is over. */
-export const useLiveClock = (over: boolean): number =>
-  useNow(useConfig().mode === 'demo' || over ? null : 1000)
+/** The time a live view goes by: each second while its run goes and each minute once it is over, so that it never goes back. It stands still for the sample run. */
+export const useLiveClock = (over: boolean): number => {
+  const demo = useConfig().mode === 'demo'
+  const tick = over ? RELATIVE_TICK_MS : 1000
+  return useNow(demo ? null : tick)
+}
