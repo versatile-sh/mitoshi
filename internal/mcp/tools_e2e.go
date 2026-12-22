@@ -35,7 +35,19 @@ type e2eRunRow struct {
 	DurationMS *int64            `json:"duration_ms"`
 	Shards     *model.E2EShards  `json:"shards"`
 	Totals     model.E2ETotals   `json:"totals"`
+	Carried    int               `json:"carried,omitempty"`
 	Untrusted  map[string]string `json:"untrusted"`
+}
+
+func e2eRunRows(runs []model.E2ERunSummary) []e2eRunRow {
+	rows := make([]e2eRunRow, 0, len(runs))
+	for _, r := range runs {
+		rows = append(rows, e2eRunRow{
+			Repo: r.Repo, RunID: r.RunID, RunAttempt: r.RunAttempt, At: r.At, Framework: r.Framework, Source: r.Source, Limited: r.Limited, DurationMS: r.DurationMS, Shards: r.Shards, Totals: r.Totals, Carried: r.Carried,
+			Untrusted: map[string]string{"workflow": clipText(r.Workflow, clipLine), "branch": clipText(r.Branch, clipLine), "projects": clipText(strings.Join(r.Projects, ", "), clipLine)},
+		})
+	}
+	return rows
 }
 
 type e2eTestRow struct {
@@ -129,13 +141,7 @@ func listE2ERuns(ctx context.Context, b E2EReader, args json.RawMessage) (any, e
 	if err != nil {
 		return nil, err
 	}
-	rows := make([]e2eRunRow, 0, min(len(rep.Runs), limit))
-	for _, r := range rep.Runs[:min(len(rep.Runs), limit)] {
-		rows = append(rows, e2eRunRow{
-			Repo: r.Repo, RunID: r.RunID, RunAttempt: r.RunAttempt, At: r.At, Framework: r.Framework, Source: r.Source, Limited: r.Limited, DurationMS: r.DurationMS, Shards: r.Shards, Totals: r.Totals,
-			Untrusted: map[string]string{"workflow": clipText(r.Workflow, clipLine), "branch": clipText(r.Branch, clipLine), "projects": clipText(strings.Join(r.Projects, ", "), clipLine)},
-		})
-	}
+	rows := e2eRunRows(rep.Runs[:min(len(rep.Runs), limit)])
 	return map[string]any{
 		"runs": rows, "total": rep.RunCount, "truncated": rep.RunCount > len(rows), "pass_rate": rep.PassRate, "flaky_rate": rep.FlakyRate, "p50_ms": rep.P50MS,
 		"coverage": rep.Coverage, "notice": UntrustedNotice,
@@ -365,7 +371,7 @@ func init() {
 	}
 	Register(Spec{
 		Name:        "list_e2e_runs",
-		Description: "List the runs that had browser tests (Playwright or Cypress), newest first, with totals, missing shards, pass rate and flaky rate. Reads stored results only. A null number means the report cannot tell, not zero.",
+		Description: "List the runs that had browser tests (Playwright or Cypress), newest first, with totals, missing shards, pass rate and flaky rate. A run attempt counts only what it ran: carried is how many tests kept an earlier result. Reads stored results only. A null number means the report cannot tell, not zero.",
 		Schema: objectSchema(nil, withWindow(map[string]any{
 			"repo":     prop("string", "Repository as owner/name. Default: every repository you can read."),
 			"workflow": prop("string", "Only runs of this workflow."),

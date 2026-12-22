@@ -255,6 +255,7 @@ export const readRunRow = (o: Json): RunRow => ({
   projects: texts(o['projects']),
   shards: shards(o['shards']),
   totals: totals(o['totals']),
+  carried: num(o['carried']),
 })
 
 /** Reads the browser test runs of the fleet or of one repository. */

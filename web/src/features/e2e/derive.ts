@@ -108,6 +108,10 @@ export const totalsText = (t: Totals): string => spell(t, outcomes) || 'no test'
 export const notableText = (t: Totals): string =>
   spell(t, ['failed', 'flaky', 'not_run']) || spell(t, ['passed', 'skipped']) || 'no test'
 
+/** `counts` of what an attempt of a run ran, and how many tests keep the result of an earlier one. */
+export const withCarried = (counts: string, carried: number, from = 'before'): string =>
+  carried > 0 ? `${counts}, ${carried} from ${from}` : counts
+
 /** The view the Tests tab opens on: the causes when something failed, else the specs. */
 export const viewOf = (run: E2ERun, asked: TestView | undefined): TestView =>
   asked ?? (run.totals.failed > 0 ? 'causes' : 'specs')

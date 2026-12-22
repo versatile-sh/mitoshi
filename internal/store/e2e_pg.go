@@ -357,7 +357,9 @@ func (p *postgres) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) 
 		var err error
 		more, err = e2eWindow(ctx, tx, repo, w, "report", &report, func(rec model.E2ERecord) error {
 			run, err := listedE2E(report)
-			out = append(out, rec.Summary(run))
+			if s := rec.Summary(run); !s.OnlyKept() {
+				out = append(out, s)
+			}
 			return err
 		})
 		return err

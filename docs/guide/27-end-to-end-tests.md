@@ -131,6 +131,8 @@ After "Re-run failed jobs", GitHub shows the jobs that did not run again as part
 
 When vtc runs a shard again with `--earlier`, it runs only the specs that failed and keeps the results of the others. The page of that attempt shows the whole shard, and says of each kept result which attempt it is from. The start and the duration of the run are those of what ran again.
 
+Lists, rates, rankings and histories count each result once, under the attempt that ran it. The list of runs shows a new attempt with the tests it ran, and says how many results are from before.
+
 ## Which artifacts are read
 
 Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by default a name with `junit`, `test-results`, `playwright`, `blob-report` or `cypress` in it. When a run has artifacts and no name matches, its Tests tab names some of them and gives the lines to add. An artifact uploaded with `archive: false` works too; GitHub gives it the name of its file, so choose one that matches, for example with `PLAYWRIGHT_BLOB_OUTPUT_NAME: blob-report-1.zip`. Mitoshi asks GitHub for byte ranges, so a large artifact is not downloaded in full to read a report inside it; when the storage does not honour ranges, it is downloaded once, up to 1 GiB. Everything left out (too large, expired, made by another run attempt, an unknown version, a missing shard) is listed with the results.
@@ -147,7 +149,7 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Flaky | It failed and then passed in the same run. The same test in two shards or two browsers is never flaky for that |
 | Mixed | It failed and passed in different runs, or run attempts, of one commit. A separate sign from flaky |
 | Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped. A spec file that a shard never started, because vtc stopped after `max-failures`, is listed as not run with that reason; its tests are not known, so they are in no total |
-| New, known, unknown | The newest earlier result of this test on the default branch passed, failed, or does not exist |
+| New, known, unknown | The newest result of this test in an earlier run of the default branch passed, failed, or does not exist |
 | Broken | At least the last two runs on the default branch failed after one that passed |
 
 A browser test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the browser tests that did, with a link to their causes.

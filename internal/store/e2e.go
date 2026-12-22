@@ -173,7 +173,9 @@ func localE2ERuns(ctx context.Context, l e2eLocal, repo string, w model.E2EWindo
 			return false
 		}
 		for _, r := range rec.Runs {
-			out = append(out, rec.Summary(r.Run))
+			if s := rec.Summary(r.Run); !s.OnlyKept() {
+				out = append(out, s)
+			}
 		}
 		return true
 	})
@@ -220,6 +222,12 @@ type e2eFacts struct {
 }
 
 func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
+	own, ran := t.Own()
+	if !ran {
+		return
+	}
+	keptFailure := t.Outcome == model.E2EFailed && own.Outcome != model.E2EFailed
+	t.Outcome, t.DurationMS, t.Retries = own.Outcome, own.DurationMS, own.Retries
 	size := len(t.ID) + len(t.Spec) + len(t.Project)
 	for _, title := range t.TitlePath {
 		size += stringHead + len(title)
@@ -234,7 +242,7 @@ func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
 		f.names += size
 	}
 	f.read += size
-	f.list = append(f.list, model.E2ETestFact{Framework: framework, RefClass: rec.RefClass, Test: name, Result: rec.Result(t)})
+	f.list = append(f.list, model.E2ETestFact{Framework: framework, RefClass: rec.RefClass, Test: name, Result: rec.Result(t), KeptFailure: keptFailure})
 }
 
 func (f *e2eFacts) full() bool { return f.names > maxE2ENames || f.read > maxE2ERead }

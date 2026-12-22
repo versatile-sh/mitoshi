@@ -4,7 +4,7 @@ import { plural, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { ClipLink, RepoName, RelativeTime, ShareBar, Table, Td, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { count, frameworkLabel, missingText, ms, notableText, share, verdict } from './derive'
+import { count, frameworkLabel, missingText, ms, notableText, share, verdict, withCarried } from './derive'
 import { fullReport, Missing, OutcomeIcon, ResultBar, RowFlag, RowName, TestName, Took } from './parts'
 import type { Framework, RunRow, SpecStat, TestStat } from './types'
 
@@ -61,7 +61,7 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
                   )}
                   trail={r.branch}
                   repo={fleet ? r.repo : undefined}
-                  sub={[frameworkLabel[r.framework], notableText(r.totals), r.branch]
+                  sub={[frameworkLabel[r.framework], withCarried(notableText(r.totals), r.carried), r.branch]
                     .filter(Boolean)
                     .join(' · ')}
                   tip={
@@ -89,7 +89,7 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
             </Td>
             {fleet ? <RepoCell repo={r.repo} /> : null}
             <Td label="Result" className="e2e-opt-project">
-              <ResultBar totals={r.totals} />
+              <ResultBar totals={r.totals} carried={r.carried} />
             </Td>
             <Td label="Duration" className="col-num mono e2e-opt-attempts">
               {r.duration_ms === null ? (

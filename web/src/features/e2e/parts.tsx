@@ -25,6 +25,7 @@ import {
   suiteOf,
   titleOf,
   totalsText,
+  withCarried,
 } from './derive'
 import {
   outcomes,
@@ -175,21 +176,24 @@ export const RowFlag = ({ icon, tone, word, children }: FlagProps) => (
 )
 
 /** The results of many tests as one bar and the counts that matter; the tooltip has every count. */
-export const ResultBar = ({ totals }: { totals: Totals }) => (
-  <span className="e2e-result">
-    <RollupBar
-      label={totalsText(totals)}
-      segments={outcomes.map((o) => ({
-        tone: outcomeTone[o],
-        count: totals[o] ?? 0,
-        label: outcomeLabel[o],
-      }))}
-    />
-    <ClipText className="ln-quiet" tip={totalsText(totals)}>
-      {notableText(totals)}
-    </ClipText>
-  </span>
-)
+export const ResultBar = ({ totals, carried = 0 }: { totals: Totals; carried?: number }) => {
+  const every = withCarried(totalsText(totals), carried, 'an earlier attempt')
+  return (
+    <span className="e2e-result">
+      <RollupBar
+        label={every}
+        segments={outcomes.map((o) => ({
+          tone: outcomeTone[o],
+          count: totals[o] ?? 0,
+          label: outcomeLabel[o],
+        }))}
+      />
+      <ClipText className="ln-quiet" tip={every}>
+        {withCarried(notableText(totals), carried)}
+      </ClipText>
+    </span>
+  )
+}
 
 type Mark = { label: string; tone: Tone; tip: string }
 

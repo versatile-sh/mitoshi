@@ -67,6 +67,15 @@ func TestE2ERunListsWhatNeedsAttention(t *testing.T) {
 	}
 }
 
+func TestE2ERunsSayHowManyTestsAnAttemptKept(t *testing.T) {
+	t.Parallel()
+	rows := e2eRunRows([]model.E2ERunSummary{{RunAttempt: 2, Totals: model.E2ETotals{Tests: 2}, Carried: 3}, {RunAttempt: 1}})
+	raw, err := json.Marshal(rows)
+	if err != nil || rows[0].Carried != 3 || rows[0].Totals.Tests != 2 || strings.Count(string(raw), `"carried"`) != 1 {
+		t.Errorf("rows = %s, %v", raw, err)
+	}
+}
+
 func TestE2ERunNamesTheSpecsThatNeverStarted(t *testing.T) {
 	t.Parallel()
 	specs := []model.E2ESpec{{Path: "ran.cy.js"}}

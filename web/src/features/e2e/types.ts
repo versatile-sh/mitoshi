@@ -192,6 +192,7 @@ export type Coverage = {
   stored_history: boolean
 }
 
+/** What one tool did in one attempt of a run; `carried` counts the tests that kept an earlier result, and `totals` leaves them out. */
 export type RunRow = {
   repo: string
   run_id: number
@@ -207,6 +208,7 @@ export type RunRow = {
   projects: string[]
   shards: Shards | null
   totals: Totals
+  carried: number
 }
 
 export type TrendDay = {
