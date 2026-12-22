@@ -181,15 +181,15 @@ func New(cfg Config) *Handlers {
 	if h.e2e == nil {
 		h.e2e = e2e.New(e2e.Config{Source: cfg.Source, Store: cfg.Store, Branches: cfg.Branches, Globs: cfg.Actions.TestArtifactGlobs, Media: cfg.Actions.TestMedia, Log: cfg.Log, Now: cfg.Now})
 	}
-	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now)
+	h.e2eCache = memo.NewCache[e2eOfRepo](memo.APICacheTTL, cfg.Now).Within(keptBytes, sizeOfRepoE2E)
 	h.badges = newBadgeReads(cfg.Now)
 	h.runnerCache = memo.NewCache[runnerList](runnersTTL, cfg.Now)
-	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now)
+	h.testCache = memo.NewCache[model.RunTests](testsTTL, cfg.Now).Within(keptBytes, sizeOfRunTests)
 	h.loader = newLoader(cfg.Now, h.fetchRun, runViewTTL)
 	h.viewLoader = newLoader(cfg.Now, func(ctx context.Context, ref scanRef) (model.RunView, error) {
 		return cfg.Hub.View(ctx, ref.repo, ref.rs.ID, ref.rs.Attempt)
 	}, runViewTTL)
-	h.testLoader = newLoader(cfg.Now, h.scanOne, func(runTests) time.Duration { return testsTTL })
+	h.testLoader = newLoader(cfg.Now, h.scanOne, func(runTests) time.Duration { return testsTTL }).within(keptBytes, func(r runTests) int { return sizeOfRunTests(r.Tests) })
 	return h
 }
 

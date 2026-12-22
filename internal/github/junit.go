@@ -198,6 +198,10 @@ type turn struct {
 	held  bool
 }
 
+func (t *turn) ask(ctx context.Context, _ int64) error { return t.take(ctx) }
+
+func (t *turn) decode(ctx context.Context) error { return t.take(ctx) }
+
 func (t *turn) take(ctx context.Context) error {
 	if t.held {
 		return nil
@@ -256,7 +260,7 @@ func samplesJob(raw []byte) int64 {
 	return 0
 }
 
-func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, a wireRunArtifact, t *turn) (got artifactRead, err error) {
+func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, a wireRunArtifact, may permit) (got artifactRead, err error) {
 	if model.CachedLogsOnly(ctx) {
 		return artifactRead{}, model.ErrLogNotCached
 	}
@@ -265,14 +269,14 @@ func (d *DiagSource) artifactTests(ctx context.Context, repo, base string, a wir
 			got, err = artifactRead{}, errArtifactPanic
 		}
 	}()
-	if err := t.take(ctx); err != nil {
+	if err := may.ask(ctx, a.Size); err != nil {
 		return artifactRead{}, err
 	}
 	got = artifactRead{Cases: []model.TestCase{}, E2E: &e2ereport.Artifact{ID: a.ID, Name: a.Name, Size: a.Size}}
 	if a.Size > junit.MaxArtifactBytes {
 		err = d.largeArtifact(ctx, base, a, got.E2E)
 	} else {
-		err = d.smallArtifact(ctx, base, a.ID, &got)
+		err = d.smallArtifact(ctx, base, a.ID, may, &got)
 	}
 	if err != nil {
 		return artifactRead{}, err
@@ -299,7 +303,7 @@ func (d *DiagSource) largeArtifact(ctx context.Context, base string, a wireRunAr
 	return nil
 }
 
-func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, got *artifactRead) error {
+func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, may permit, got *artifactRead) error {
 	resp, err := d.c.Get(ctx, artifactPath(base, id))
 	if err != nil {
 		return err
@@ -312,6 +316,9 @@ func (d *DiagSource) smallArtifact(ctx context.Context, base string, id int64, g
 	raw := body.Bytes()
 	if len(raw) > junit.MaxArtifactBytes {
 		return junit.ErrTooLarge
+	}
+	if err := may.decode(ctx); err != nil {
+		return err
 	}
 	if err := e2ereport.Collect(zipfetch.Bytes(raw), got.E2E); err != nil {
 		return err

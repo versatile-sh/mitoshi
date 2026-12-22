@@ -3,18 +3,96 @@ package github
 import (
 	"context"
 	"errors"
+	"sync/atomic"
 
 	"github.com/versatile-sh/mitoshi/internal/e2ereport"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-const maxShared = 8 << 20
+const (
+	maxShared     = 8 << 20
+	e2eDecoders   = 4
+	maxWaiting    = 16 << 20
+	maxWaitingOne = 1 << 20
+	heavyArtifact = 4 << 20
+)
 
 var (
 	errCrowded = errors.New("github: another large run is being read")
 
-	e2eLarge = make(chan struct{}, 1)
+	e2eLarge   = make(chan struct{}, 1)
+	e2eSeats   = make(chan struct{}, e2eDecoders)
+	e2eWaiting atomic.Int64
 )
+
+type permit interface {
+	ask(ctx context.Context, size int64) error
+	decode(ctx context.Context) error
+}
+
+type e2eRead struct {
+	a       upload
+	got     artifactRead
+	err     error
+	slot    turn
+	seat    turn
+	waiting int64
+	first   chan struct{}
+	done    chan struct{}
+}
+
+func newE2ERead(a upload) *e2eRead {
+	return &e2eRead{a: a, slot: turn{slots: e2eSlots}, seat: turn{slots: e2eSeats}, first: make(chan struct{}), done: make(chan struct{})}
+}
+
+func (j *e2eRead) ask(ctx context.Context, size int64) error {
+	if size > heavyArtifact {
+		return j.decode(ctx)
+	}
+	return ctx.Err()
+}
+
+func (j *e2eRead) decode(ctx context.Context) error {
+	if j.seat.held {
+		return nil
+	}
+	select {
+	case j.seat.slots <- struct{}{}:
+		j.seat.held = true
+	case <-j.first:
+	case <-ctx.Done():
+	}
+	return ctx.Err()
+}
+
+func (j *e2eRead) decoded() {
+	size := int64(0)
+	if j.got.E2E != nil {
+		size = int64(j.got.E2E.Weight())
+	}
+	j.got.Cases, j.got.VTC = nil, nil
+	if size <= maxWaitingOne {
+		if e2eWaiting.Add(size) <= maxWaiting {
+			j.waiting = size
+			j.seat.free()
+		} else {
+			e2eWaiting.Add(-size)
+		}
+	}
+	j.slot.free()
+	close(j.done)
+}
+
+func (j *e2eRead) wait() {
+	close(j.first)
+	<-j.done
+}
+
+func (j *e2eRead) free() {
+	e2eWaiting.Add(-j.waiting)
+	j.waiting = 0
+	j.seat.free()
+}
 
 func (d *DiagSource) gather(ctx context.Context, repo, base string, wanted []upload, large *turn) (*e2ereport.Run, []model.CoverageNote, error) {
 	held, notes, err := d.gatherOnce(ctx, repo, base, wanted, large)
@@ -34,7 +112,7 @@ func (d *DiagSource) gatherOnce(ctx context.Context, repo, base string, wanted [
 	held, after, crowded := e2ereport.NewRun(), len(wanted), false
 	for j := range d.readInOrder(reading, repo, base, wanted) {
 		after--
-		<-j.done
+		j.wait()
 		switch {
 		case crowded:
 		case errors.Is(j.err, errTooManyReads):
@@ -49,7 +127,7 @@ func (d *DiagSource) gatherOnce(ctx context.Context, repo, base string, wanted [
 				stop()
 			}
 		}
-		j.turn.free()
+		j.free()
 	}
 	switch {
 	case ctx.Err() != nil:

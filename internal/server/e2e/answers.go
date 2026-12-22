@@ -17,6 +17,9 @@ const (
 	listTTL       = time.Minute
 	lookupTimeout = 5 * time.Second
 	listTimeout   = 20 * time.Second
+
+	answerBytes = 8 << 20
+	sizeRun     = 600
 )
 
 type answer[T any] struct {
@@ -70,14 +73,33 @@ type answers struct {
 	files    *answer[e2estats.Changes]
 }
 
+func sizeOfRuns(list []model.Run) int {
+	n := 0
+	for i := range list {
+		n += sizeRun * (1 + len(list[i].Jobs))
+	}
+	return n
+}
+
+func sizeOfChanges(c e2estats.Changes) int {
+	n := sizeRun
+	for _, p := range c.Paths {
+		n += 16 + len(p)
+	}
+	return n
+}
+
 func newAnswers(now func() time.Time) answers {
-	return answers{
+	a := answers{
 		branches: newAnswer[string](settledTTL, lookupTimeout, now),
 		targets:  newAnswer[e2ebase.Target](settledTTL, lookupTimeout, now),
 		runs:     newAnswer[[]model.Run](listTTL, listTimeout, now),
 		jobs:     newAnswer[model.Run](settledTTL, listTimeout, now),
 		files:    newAnswer[e2estats.Changes](listTTL, listTimeout, now),
 	}
+	a.runs.kept.Within(answerBytes, sizeOfRuns)
+	a.files.kept.Within(answerBytes, sizeOfChanges)
+	return a
 }
 
 type rememberedBase struct {

@@ -83,6 +83,22 @@ func filesSize(files []Entry) int {
 	return n
 }
 
+// Weight estimates the bytes the artifact takes in memory.
+func (a *Artifact) Weight() int {
+	n := filesSize(a.Files)
+	for _, r := range a.Reports {
+		n += sizeSpec*(len(r.Browsers)+len(r.SpecTimes)+len(r.NotStarted.Specs)) + specMediaSize(r.SpecMedia)
+		for i := range r.Tests {
+			t := &r.Tests[i]
+			n += testSize(t)
+			for j := range t.Attempts {
+				n += attemptSize(&t.Attempts[j])
+			}
+		}
+	}
+	return n
+}
+
 // Weight estimates the bytes a record takes in memory.
 func Weight(rec model.E2ERecord) int {
 	n := 0

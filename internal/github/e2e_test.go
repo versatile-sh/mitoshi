@@ -258,8 +258,8 @@ func TestTheWholeServerReadsAFewArtifactsAtATime(t *testing.T) {
 	if n := most.Load(); n > e2eReaders || n < 2 {
 		t.Errorf("%d artifacts were read at the same time", n)
 	}
-	if len(e2eSlots) != 0 {
-		t.Errorf("%d slots were never given back", len(e2eSlots))
+	if len(e2eSlots)+len(e2eSeats) != 0 || e2eWaiting.Load() != 0 {
+		t.Errorf("%d slots, %d seats and %d bytes were never given back", len(e2eSlots), len(e2eSeats), e2eWaiting.Load())
 	}
 }
 

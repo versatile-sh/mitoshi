@@ -276,6 +276,14 @@ A unit test that passed or was skipped at once is kept without attempts: `GET /a
 
 The message of a failure ends before the first call of its stack, whatever the language: `at `, `File "`, `#0 `, `self = `, `stack backtrace:`. A Go failure is its first line of output with a file and a line; a package that does not compile, or that stopped, is one failed test with a name in brackets, `(build failed)`. A file of tests that could not be loaded is one failed test, `(suite failed to run)`.
 
+### How the reports of a run are read
+
+An artifact costs one request, and one more when it is over 20 MiB and read by ranges. The whole server has ten artifacts under way, as many as the client has requests in flight, so a run of nine reports waits for GitHub about once and not three times. Reading faster spends nothing more: the number of requests is the same.
+
+Four artifacts are decoded at a time. One that is small once decoded (1 MiB) gives its place back at once and waits for its turn, up to 16 MiB of them; a larger one keeps its place until the run took it, and the artifact a run waits for never needs a place. One run that holds more than 8 MiB is read at a time.
+
+What a page needs is kept for a short time under a limit in bytes: 64 MiB of rankings and lists, 64 MiB of the tests of runs, 64 MiB of whole runs. The oldest go first, and an answer larger than its limit is given and not kept.
+
 ### One suite in several formats
 
 Each test counts once, from the richest report that has it: Playwright blob, Playwright JSON, Cypress results, JUnit. For the other stacks the order is vtc, then TRX, Jest JSON and `go test -json`, then libtest, JUnit and TAP. Two formats of one tool do not write a name alike, so a unit test is found by its words: class, file and title without the marks each format puts between them. A failure that only the poorer report has is never hidden. The same file uploaded twice counts once, and so does a file that says nothing the richer one lacks.

@@ -22,9 +22,9 @@ func (d *DiagSource) testsKey(repo string, id int64) string {
 	return d.c.base + "/" + repo + "#" + strconv.FormatInt(id, 10)
 }
 
-func (d *DiagSource) savedTests(ctx context.Context, repo string, id int64, t *turn) (got artifactRead, ok bool) {
+func (d *DiagSource) savedTests(ctx context.Context, repo string, id int64, may permit) (got artifactRead, ok bool) {
 	raw, ok := d.c.Saved(ctx, cacheKindTests, d.testsKey(repo, id))
-	if !ok || t.take(ctx) != nil {
+	if !ok || may.decode(ctx) != nil {
 		return artifactRead{}, false
 	}
 	zr, err := gzip.NewReader(bytes.NewReader(raw))

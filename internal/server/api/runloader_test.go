@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -190,5 +192,45 @@ func TestLightRunsCountsARateLimitedReadAsPendingAndRetriesIt(t *testing.T) {
 	h.status = model.StatusCompleted
 	if views, failed, pending := s.lightRuns(context.Background(), lightRefs(2)); len(views) != 2 || failed != 0 || pending != 0 {
 		t.Fatalf("after the limit lifted: views=%d failed=%d pending=%d", len(views), failed, pending)
+	}
+}
+
+func TestALoaderWithinALimitAnswersMoreThanItKeeps(t *testing.T) {
+	t.Parallel()
+	var reads atomic.Int32
+	l := newLoader(time.Now, func(_ context.Context, ref scanRef) (int, error) {
+		reads.Add(1)
+		return int(ref.rs.ID), nil
+	}, func(int) time.Duration { return time.Hour }).within(9, func(v int) int { return v })
+	for range 2 {
+		if vals, failed, pending := l.gather(t.Context(), lightRefs(6), time.Minute); len(vals) != 6 || failed != 0 || pending != 0 {
+			t.Fatalf("%v, %d failed, %d pending", vals, failed, pending)
+		}
+		l.mu.Lock()
+		held := 0
+		for _, e := range l.done {
+			held += e.val
+		}
+		if held > 9 || held != l.held || len(l.done) != len(l.order) || len(l.inflight) != 0 {
+			t.Errorf("%d kept, %d counted, %d values and %d keys", held, l.held, len(l.done), len(l.order))
+		}
+		l.mu.Unlock()
+	}
+	if n := reads.Load(); n <= 6 || n > 12 {
+		t.Errorf("%d reads for two pages of six", n)
+	}
+}
+
+func TestTheSizeOfAKeptPageGrowsWithItsText(t *testing.T) {
+	t.Parallel()
+	many := func(n int, name string) model.RunTests {
+		return model.RunTests{Cases: slices.Repeat([]model.TestCase{{Suite: "shop", Name: name}}, n)}
+	}
+	if small, large := sizeOfRunTests(many(10, "a")), sizeOfRunTests(many(50_000, "adds the item to the cart")); small > 4<<10 || large < 8<<20 || large > keptBytes {
+		t.Errorf("sizes are %d and %d bytes", small, large)
+	}
+	page := e2eOfRepo{tests: make([]model.E2ETestStat, 1000), errors: []model.E2EErrorStat{{Message: strings.Repeat("e", 1<<20)}}}
+	if n := sizeOfRepoE2E(page); n < 1<<20+1000*sizeKeptRow {
+		t.Errorf("a page of a repository is %d bytes", n)
 	}
 }
