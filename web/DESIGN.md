@@ -305,6 +305,7 @@ Two views of the Tests tab, the map of one view of the application, the page `#/
 - **A control opens on its tests**: those that used it or, when none did, those that open the view and could use it. A test that the run lists is a link, and Back returns to the open control.
 - **No score.** The figures are counts and one share, and each says of what. Only what the base can tell is called new; without a base the figures read `Not available` with the reason. What the tool leaves for a person to judge is in no figure and has its own list.
 - **The fleet page opens no repository by itself.** The chart has one line for each workflow, at most eight, coloured in the order of their names, so a new number never changes a colour. The table beside it carries the swatch of each line and is its legend.
+- **In a pull request** the interface follows the comparison of the browser tests, in the same panel: one sentence with what needs a look, then how the whole stands, with the links to both views. A count of zero is left out, unless all are zero.
 
 ## Flaky, queue, cost and webhook panels
 

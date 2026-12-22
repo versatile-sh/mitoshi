@@ -24,6 +24,7 @@ import { baseDelta, openToGreen } from './baseline'
 import { rollupParts, rollupSummary, rollupText, statCells, workflowTree } from './derive'
 import { PrActions } from '../actions/PrActions'
 import { usePullTests } from '../e2e/compareApi'
+import { usePullInterface } from '../interface/interfaceApi'
 import { canParseHtml, HtmlBody } from './HtmlBody'
 import { PrBody } from './PrBody'
 import { PrFindings } from './PrAside'
@@ -186,17 +187,18 @@ type OverviewProps = {
   data: PrDetail
   context: PrContext | undefined
   tests: PrTestsProps['answer']
+  ui: PrTestsProps['ui']
   now: number
 }
 
-const Overview = ({ data, context, tests, now }: OverviewProps) => {
+const Overview = ({ data, context, tests, ui, now }: OverviewProps) => {
   const { pr } = data
   const runs = useRunsQuery({ repo: pr.repo })
   const delta = runs.data ? baseDelta(data, runs.data) : null
   const deltas = new Map((delta?.workflows ?? []).map((w) => [w.workflow.toLowerCase(), w]))
   const nodes = workflowTree(data)
   const jobCount = nodes.reduce((n, w) => n + w.jobsTotal, 0)
-  const placed = tests.currentData !== undefined || tests.isError
+  const placed = (tests.currentData !== undefined || tests.isError) && ui !== undefined
   return (
     <>
       <PrVerdict verdict={verdictOf(pr, context)} detail={data} />
@@ -216,7 +218,7 @@ const Overview = ({ data, context, tests, now }: OverviewProps) => {
             >
               <PrWorkflows nodes={nodes} repo={pr.repo} base={pr.base} deltas={deltas} />
             </Cell>
-            <PrTests answer={tests} now={now} />
+            <PrTests answer={tests} ui={ui} now={now} />
             <Description key={String(placed)} pr={pr} context={placed ? context : undefined} />
           </>
         }
@@ -251,6 +253,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const { data, isLoading, isError, error, refetch } = usePrQuery({ repo: route.repo, number: route.number })
   const ctx = usePrContextQuery({ repo: route.repo, number: route.number })
   const tests = usePullTests({ repo: route.repo, number: route.number })
+  const ui = usePullInterface({ repo: route.repo, number: route.number })
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
   const view: PrView = route.tab ?? 'overview'
   const ids = tabIds(BASE, view)
@@ -310,7 +313,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
         {view === 'files' ? (
           <PrFiles pr={pr} />
         ) : (
-          <Overview data={data} context={context} tests={tests} now={now} />
+          <Overview data={data} context={context} tests={tests} ui={ui} now={now} />
         )}
       </div>
     </Page>

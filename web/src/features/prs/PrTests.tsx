@@ -36,6 +36,8 @@ import type { ComparedTest, PullTests, RunComparison, ToolComparison } from '../
 import { frameworkLabel, ms, suiteOf, titleOf } from '../e2e/derive'
 import { OutcomeIcon } from '../e2e/parts'
 import type { Outcome } from '../e2e/types'
+import { PrInterface } from '../interface/PrInterface'
+import type { PullInterface, PullRunInterface } from '../interface/types'
 import './prTests.css'
 
 const SHOWN = 6
@@ -244,7 +246,7 @@ const SilentRun = ({ c }: { c: RunComparison }) => (
   </section>
 )
 
-const Body = ({ pull, now }: { pull: PullTests; now: number }) => (
+const Body = ({ pull, now, ui }: { pull: PullTests; now: number; ui: readonly PullRunInterface[] }) => (
   <div className="pr-wfs">
     {pull.runs.map((c) =>
       c.runs.length > 0 ? (
@@ -255,6 +257,7 @@ const Body = ({ pull, now }: { pull: PullTests; now: number }) => (
         <SilentRun key={c.run_id} c={c} />
       ),
     )}
+    <PrInterface repo={pull.repo} runs={ui} />
     {pull.reading > 0 ? (
       <div className="pr-test-wait">
         <Note icon="clock">
@@ -281,14 +284,17 @@ export type PrTestsProps = {
     reading: boolean
     refetch: () => unknown
   }
+  ui?: PullInterface | null | undefined
   now: number
 }
 
-/** What a pull request did to the browser tests: each run of its latest commit against the base, new failures first, every row opening its test. Absent while nothing says that there are browser tests. */
-export const PrTests = ({ answer, now }: PrTestsProps) => {
+/** What a pull request did to the browser tests: each run of its latest commit against the base, new failures first, every row opening its test, and then what it did to the interface. Absent while nothing says that there are browser tests. */
+export const PrTests = ({ answer, ui, now }: PrTestsProps) => {
   const { currentData: pull, isError, error, reading, refetch } = answer
   const failed = !pull && isError && !reading
-  if (!failed && (!pull || (pull.runs.length === 0 && pull.reading === 0))) return null
+  const surfaces = ui?.runs ?? []
+  if (!failed && (!pull || (pull.runs.length === 0 && pull.reading === 0 && surfaces.length === 0)))
+    return null
   const tools = pull?.runs.flatMap((c) => c.runs) ?? []
   return (
     <Cell
@@ -308,7 +314,11 @@ export const PrTests = ({ answer, now }: PrTestsProps) => {
         ) : undefined
       }
     >
-      {pull ? <Body pull={pull} now={now} /> : <ErrorState error={error} onRetry={() => void refetch()} />}
+      {pull ? (
+        <Body pull={pull} now={now} ui={surfaces} />
+      ) : (
+        <ErrorState error={error} onRetry={() => void refetch()} />
+      )}
     </Cell>
   )
 }
