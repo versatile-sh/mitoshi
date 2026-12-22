@@ -318,13 +318,16 @@ export type E2EHistoryResult = {
   projects: E2EStatLine[]
 }
 
-const allNumbers = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
+/** Whether each of these keys holds a finite number. */
+export const allNumbers = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
   keys.every((k) => isNumber(o[k]))
 
-const allTexts = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
+/** Whether each of these keys holds a text. */
+export const allTexts = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
   keys.every((k) => typeof o[k] === 'string')
 
-const isFramework = (v: unknown): v is Framework => v === 'playwright' || v === 'cypress'
+/** Whether a value names a tool the pages know. */
+export const isFramework = (v: unknown): v is Framework => v === 'playwright' || v === 'cypress'
 
 const isOutcome = (v: unknown): v is Outcome => outcomes.some((o) => o === v)
 

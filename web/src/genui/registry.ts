@@ -1,4 +1,5 @@
 import { createElement, lazy, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react'
+import { isE2EErrorsResult } from './e2eErrorsGuard'
 import {
   isAnalysisResult,
   isCompareResult,
@@ -59,6 +60,7 @@ export const registry = {
   e2e_run: kind(isE2ERunResult, e2eView('E2ERunView')),
   e2e_test: kind(isE2ETestResult, e2eView('E2ETestView')),
   e2e_history: kind(isE2EHistoryResult, e2eView('E2EHistoryView')),
+  e2e_errors: kind(isE2EErrorsResult, from(() => import('./e2eErrorsView'))('E2EErrorsView')),
 } as const satisfies Record<string, ResultKind>
 
 export type ResultKindName = keyof typeof registry
@@ -81,6 +83,7 @@ export const toolKinds: Readonly<Record<string, ResultKindName>> = {
   get_e2e_run: 'e2e_run',
   get_e2e_test: 'e2e_test',
   get_e2e_history: 'e2e_history',
+  list_e2e_errors: 'e2e_errors',
 }
 
 export const kindOfTool = (tool: string): ResultKindName | null =>

@@ -22,6 +22,7 @@ type E2EReader interface {
 	E2ERun(ctx context.Context, repo string, id int64, attempt int) (model.E2ERunReport, error)
 	E2ETest(ctx context.Context, repo string, id int64, attempt int, test string) (model.E2ETestDetail, error)
 	E2EHistory(ctx context.Context, repo, test string) (model.E2EHistory, error)
+	E2EReportReader
 }
 
 type e2eRunRow struct {
