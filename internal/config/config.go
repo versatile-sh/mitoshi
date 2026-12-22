@@ -144,6 +144,7 @@ const (
 type Tests struct {
 	ArtifactGlobs []string
 	Media         string
+	Limits        TestLimits
 }
 
 // TestMedia reports whether the media of browser tests may be opened; it is on unless the file turns it off.
@@ -441,7 +442,10 @@ func (d *decoder) top(root *node, c *Config) {
 }
 
 func (d *decoder) tests(p pair, c *Config) {
-	f := d.fields(p.val, "tests", "artifact_globs", "media")
+	f := d.fields(p.val, "tests", "artifact_globs", "media", "limits")
+	if lp, ok := f["limits"]; ok {
+		d.testLimits(lp, c)
+	}
 	if mp, ok := f["media"]; ok {
 		if c.Tests.Media, ok = d.text(mp, "tests.media"); ok && c.Tests.Media != MediaOff && c.Tests.Media != MediaOnDemand {
 			d.fail(mp.line, "tests.media must be %s or %s", MediaOff, MediaOnDemand)

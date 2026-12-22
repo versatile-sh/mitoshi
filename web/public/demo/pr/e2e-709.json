@@ -1,0 +1,184 @@
+{
+ "repo": "versatile-sh/vtc",
+ "number": 709,
+ "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5",
+ "runs": [
+  {
+   "repo": "versatile-sh/vtc",
+   "run_id": 50322550471,
+   "run_attempt": 1,
+   "run_number": 1113,
+   "workflow": "ci",
+   "running": false,
+   "base_branch": "main",
+   "pull_request": 709,
+   "runs": [
+    {
+     "framework": "playwright",
+     "base": {
+      "run_id": 50322548598,
+      "run_attempt": 1,
+      "run_number": 1112,
+      "sha": "7d793037a0760186574b0282f2f435e7ab4c9f10",
+      "at": "2026-12-18T05:48:04Z",
+      "duration_ms": 32410,
+      "totals": {
+       "tests": 24,
+       "passed": 20,
+       "failed": 2,
+       "flaky": 1,
+       "skipped": 1,
+       "not_run": 0
+      },
+      "gaps": []
+     },
+     "gaps": [],
+     "duration_ms": 29870,
+     "totals": {
+      "tests": 25,
+      "passed": 24,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 1,
+      "not_run": 0
+     },
+     "failed": {
+      "new": {
+       "count": 0,
+       "tests": []
+      },
+      "known": {
+       "count": 0,
+       "tests": []
+      },
+      "unknown": {
+       "count": 0,
+       "tests": []
+      },
+      "fixed": {
+       "count": 2,
+       "tests": [
+        {
+         "id": "ea9c3f6d3e0c34f917334f1b7ab7a895",
+         "spec": "tests/checkout.spec.ts",
+         "project": "chromium",
+         "title_path": [
+          "Checkout",
+          "pays with a saved card"
+         ],
+         "outcome": "passed",
+         "base_outcome": "failed",
+         "duration_ms": 22192,
+         "base_duration_ms": 22104
+        },
+        {
+         "id": "8028ff9be05fbbdd7676c82cde7e0a0d",
+         "spec": "tests/sign-in.spec.ts",
+         "project": "firefox",
+         "title_path": [
+          "Sign in",
+          "keeps the session after a reload"
+         ],
+         "outcome": "passed",
+         "base_outcome": "failed",
+         "duration_ms": 2482,
+         "base_duration_ms": 9120
+        }
+       ]
+      }
+     },
+     "flaky": {
+      "new": {
+       "count": 0,
+       "tests": []
+      },
+      "known": {
+       "count": 0,
+       "tests": []
+      },
+      "unknown": {
+       "count": 0,
+       "tests": []
+      },
+      "gone": {
+       "count": 1,
+       "tests": [
+        {
+         "id": "2d543a551e691b0f9c10bf9ad89cd84d",
+         "spec": "tests/checkout.spec.ts",
+         "project": "firefox",
+         "title_path": [
+          "Checkout",
+          "guest",
+          "creates an account at the end"
+         ],
+         "outcome": "passed",
+         "base_outcome": "flaky",
+         "duration_ms": 5962,
+         "base_duration_ms": 12310
+        }
+       ]
+      }
+     },
+     "added": {
+      "count": 2,
+      "tests": [
+       {
+        "id": "3894cdafc802da9e7090e580471f10a5",
+        "spec": "tests/home.visual.spec.ts",
+        "project": "chromium",
+        "title_path": [
+         "Home page",
+         "matches the reference image"
+        ],
+        "outcome": "passed",
+        "duration_ms": 6884,
+        "base_duration_ms": null,
+        "added": true
+       },
+       {
+        "id": "9af62171011002e372658e276785e2c5",
+        "spec": "tests/home.visual.spec.ts",
+        "project": "firefox",
+        "title_path": [
+         "Home page",
+         "matches the reference image"
+        ],
+        "outcome": "passed",
+        "duration_ms": 2464,
+        "base_duration_ms": null,
+        "added": true
+       }
+      ]
+     },
+     "removed": {
+      "count": 1,
+      "tests": [
+       {
+        "id": "e2caa3f405d6172899c8d7e6f5a41323",
+        "spec": "tests/orders.spec.ts",
+        "project": "chromium",
+        "title_path": [
+         "Orders",
+         "cancels the order"
+        ],
+        "base_outcome": "passed",
+        "duration_ms": null,
+        "base_duration_ms": 2730
+       }
+      ]
+     },
+     "changed": {
+      "count": 0,
+      "tests": []
+     }
+    }
+   ],
+   "coverage": [],
+   "can_read_detail": true
+  }
+ ],
+ "reading": 0,
+ "looking": 0,
+ "not_read": 0
+}

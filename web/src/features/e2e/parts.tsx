@@ -199,16 +199,16 @@ export const ResultBar = ({ totals, carried = 0 }: { totals: Totals; carried?: n
 type Mark = { label: string; tone: Tone; tip: string }
 
 const ageMark: Record<FailureAge, Mark> = {
-  new: { label: 'New', tone: 'danger', tip: 'The newest earlier result on the default branch passed.' },
+  new: { label: 'New', tone: 'danger', tip: 'The newest earlier result on the base branch passed.' },
   known: {
     label: 'Known',
     tone: 'neutral',
-    tip: 'It already failed in the newest earlier result on the default branch.',
+    tip: 'It already failed in the newest earlier result on the base branch.',
   },
   unknown: {
     label: 'No history',
     tone: 'neutral',
-    tip: 'The newest runs of the default branch have no result of this test.',
+    tip: 'The newest runs of the base branch have no result of this test.',
   },
 }
 
@@ -238,7 +238,7 @@ export const marksOf = (t: Marked): Mark[] => [
         {
           label: 'Broken',
           tone: 'danger' as const,
-          tip: 'At least the last two runs on the default branch failed after a pass.',
+          tip: 'At least the last two runs on the base branch failed after a pass.',
         },
       ]
     : []),

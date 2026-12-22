@@ -39,8 +39,10 @@ const demoPath = ({ path, params }: Route): string => {
       return `demo/pr/${params?.number ?? 0}.json`
     case 'pr/files':
     case 'pr/context':
+    case 'pr/e2e':
       return `demo/${path}-${params?.number ?? 0}.json`
     case 'run/e2e':
+    case 'run/e2e/compare':
     case 'run/e2e/timeline':
       return `demo/${path}${e2eVariant()}.json`
     case 'run/e2e/test':

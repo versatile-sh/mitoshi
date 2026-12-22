@@ -306,7 +306,8 @@ func (p *postgres) E2EMedia(ctx context.Context, ref model.RunRef, mediaID strin
 }
 
 const e2eWindowWhere = ` WHERE lower(repo) = lower($1) AND ($2::timestamptz IS NULL OR at >= $2) AND ($3::timestamptz IS NULL OR at < $3)
-	AND ($4 = '' OR lower(workflow) = lower($4)) AND ($5 = '' OR ref_class = $5) AND ($6 = '' OR sha = $6)`
+	AND ($4 = '' OR lower(workflow) = lower($4)) AND ($5 = '' OR ref_class = $5) AND ($6 = '' OR sha = $6)
+	AND ($7 = '' OR branch = $7)`
 
 func e2eWindowArgs(repo string, w model.E2EWindow) []any {
 	at := func(t time.Time) any {
@@ -315,12 +316,12 @@ func e2eWindowArgs(repo string, w model.E2EWindow) []any {
 		}
 		return t
 	}
-	return []any{repo, at(w.Since), at(w.Until), w.Workflow, w.RefClass, w.SHA}
+	return []any{repo, at(w.Since), at(w.Until), w.Workflow, w.RefClass, w.SHA, w.Branch}
 }
 
 func e2eWindow(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow, most int, columns string, visit func(rec model.E2ERecord) error, values ...any) (more bool, err error) {
 	limit := e2eLimit(w, most)
-	rows, err := tx.Query(ctx, e2eRunCols+", "+columns+" FROM e2e_runs"+e2eWindowWhere+" ORDER BY at DESC, run_id DESC, attempt DESC, framework LIMIT $7",
+	rows, err := tx.Query(ctx, e2eRunCols+", "+columns+" FROM e2e_runs"+e2eWindowWhere+" ORDER BY at DESC, run_id DESC, attempt DESC, framework LIMIT $8",
 		append(e2eWindowArgs(repo, w), 2*limit+1)...)
 	if err != nil {
 		return false, err
@@ -356,7 +357,7 @@ func (p *postgres) E2EFacts(ctx context.Context, repo string, w model.E2EWindow)
 	if err != nil {
 		return nil, false, err
 	}
-	var facts e2eFacts
+	facts := e2eFacts{whole: w.Whole}
 	more := false
 	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
 		var runs []e2eRunTests

@@ -332,7 +332,8 @@ export const isFramework = (v: unknown): v is Framework => v === 'playwright' ||
 
 const isOutcome = (v: unknown): v is Outcome => outcomes.some((o) => o === v)
 
-const isTotals = (v: unknown): v is Totals =>
+/** Whether a value has the counts of a suite. */
+export const isTotals = (v: unknown): v is Totals =>
   isRecord(v) &&
   allNumbers(v, ['tests', 'passed', 'failed', 'skipped']) &&
   isNullableNumber(v['flaky']) &&

@@ -149,15 +149,6 @@
   :is(.e2e-name-rest, .e2e-name-dot) {
     display: none;
   }
-  .e2e-name > .ln-name {
-    display: flex;
-    gap: var(--space-1);
-  }
-  .e2e-name > .ln-name > span {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
   .e2e-name-lead {
     flex: 1 0 4rem;
     max-inline-size: max-content;
@@ -167,6 +158,17 @@
   }
   .e2e-name-trail {
     flex: 1 1 0;
+  }
+}
+@container page (min-width: 36rem) {
+  .e2e-name > .ln-name {
+    display: flex;
+    gap: var(--space-1);
+  }
+  .e2e-name > .ln-name > span {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }
 @container page (max-width: 58rem) {

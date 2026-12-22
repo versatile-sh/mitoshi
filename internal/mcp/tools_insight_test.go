@@ -75,6 +75,8 @@ func TestInsightToolsKeepCIOnlyUnderUntrustedAndCapResults(t *testing.T) {
 	t.Parallel()
 	c := NewCore(insightBackend{newBackend()}, "test")
 	calls := map[string]string{
+		"get_e2e_comparison": `{"repo":"o/r","number":7}`,
+
 		"get_diagnosis":    `{"url":"https://github.com/o/r/actions/runs/1"}`,
 		"get_insights":     `{}`,
 		"get_trend":        `{"repo":"o/r"}`,

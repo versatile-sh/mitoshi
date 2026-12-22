@@ -191,6 +191,16 @@
           "enum": ["on_demand", "off"],
           "default": "on_demand",
           "description": "Whether the screenshots, videos and traces of end-to-end tests can be opened from their artifacts."
+        },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "failed": { "type": "integer", "minimum": 0, "description": "Failed tests that are allowed, new or known." },
+            "new_failed": { "type": "integer", "minimum": 0, "description": "Allowed failures that the base branch does not have, those with nothing to compare with included." },
+            "flaky": { "type": "integer", "minimum": 0, "description": "Flaky tests that are allowed." }
+          },
+          "description": "What the commit status of mitoshi analyze --status allows. Without failed and new_failed, any failed test makes it red."
         }
       }
     },

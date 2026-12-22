@@ -1,0 +1,93 @@
+.e2e-vs,
+.e2e-vs-top,
+.e2e-vs-name {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.e2e-vs,
+.e2e-vs-top {
+  gap: var(--space-3);
+}
+.e2e-vs-top > .note {
+  margin: 0;
+}
+.e2e-vs-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+  font-size: var(--text-label);
+}
+.e2e-vs-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+.e2e-vs-facts dt {
+  color: var(--muted);
+}
+.e2e-vs-facts dd {
+  margin: 0;
+}
+.e2e-vs-fold {
+  display: flex;
+  gap: var(--space-2);
+  inline-size: 100%;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--text-label);
+  text-align: start;
+  cursor: pointer;
+}
+.e2e-vs-fold > svg {
+  flex: none;
+  block-size: 1lh;
+}
+.e2e-vs-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
+}
+.e2e-vs-name:has(.e2e-vs-error) {
+  padding-block: var(--space-2);
+}
+.e2e-vs-name:has(.e2e-vs-error) > .e2e-name {
+  padding-block: 0;
+}
+.e2e-vs-info {
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+.e2e-vs-error {
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 400;
+}
+.e2e-vs-before {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.e2e-vs-cut td {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.e2e-vs-rest {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding-block: var(--space-1);
+  padding-inline-start: var(--space-3);
+}
+.e2e-vs-rest > span {
+  padding-inline-start: var(--space-3);
+}

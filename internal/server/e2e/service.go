@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/e2ebase"
 	"github.com/versatile-sh/mitoshi/internal/e2estats"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/sources"
@@ -48,6 +49,7 @@ type Service struct {
 	cfg    Config
 	store  model.E2EStore
 	recent *recent
+	asked  answers
 	queue  chan model.Run
 	slots  chan struct{}
 	media  *mediaCache
@@ -72,7 +74,7 @@ func New(cfg Config) *Service {
 	}
 	st, _ := cfg.Store.(model.E2EStore)
 	return &Service{
-		cfg: cfg, store: st, recent: newRecent(cfg.Now), queue: make(chan model.Run, backlog), slots: make(chan struct{}, readSlots),
+		cfg: cfg, store: st, recent: newRecent(cfg.Now), asked: newAnswers(cfg.Now), queue: make(chan model.Run, backlog), slots: make(chan struct{}, readSlots),
 		media: newMediaCache(cfg.MediaDir), reading: map[string]*reading{},
 	}
 }
@@ -185,6 +187,14 @@ func (s *Service) read(ctx context.Context, key string, run model.Run, r *readin
 
 // Report returns the browser tests of a run with their failure states filled in from the history.
 func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
+	rep, err := s.raw(ctx, run)
+	if err != nil {
+		return model.E2ERunReport{}, err
+	}
+	return rep, s.annotate(ctx, run, nil, e2ebase.TestsOf(rep))
+}
+
+func (s *Service) raw(ctx context.Context, run model.Run) (model.E2ERunReport, error) {
 	rec, err := s.load(ctx, run)
 	if err != nil {
 		return model.E2ERunReport{}, err
@@ -206,16 +216,10 @@ func (s *Service) Report(ctx context.Context, run model.Run) (model.E2ERunReport
 	if rep.Coverage == nil {
 		rep.Coverage = []model.CoverageNote{}
 	}
-	var tests []*model.E2ETest
-	for i := range rep.Runs {
-		for j := range rep.Runs[i].Tests {
-			tests = append(tests, &rep.Runs[i].Tests[j])
-		}
-	}
-	return rep, s.annotate(ctx, run, tests)
+	return rep, nil
 }
 
-func (s *Service) annotate(ctx context.Context, run model.Run, tests []*model.E2ETest) error {
+func (s *Service) annotate(ctx context.Context, run model.Run, to *e2ebase.Target, tests []*model.E2ETest) error {
 	var failed, all []string
 	for _, t := range tests {
 		all = append(all, t.ID)
@@ -226,8 +230,7 @@ func (s *Service) annotate(ctx context.Context, run model.Run, tests []*model.E2
 	var base, commit []model.E2ETestFact
 	var err error
 	if s.store != nil && len(failed) > 0 {
-		w := model.E2EWindow{Until: startOf(run), RefClass: model.RefDefault, Tests: failed, Runs: compareRuns}
-		if base, _, err = s.store.E2EFacts(ctx, run.Repo, w); err != nil {
+		if base, err = s.earlier(ctx, run, to, failed); err != nil {
 			return err
 		}
 	}
@@ -260,7 +263,7 @@ func (s *Service) Test(ctx context.Context, run model.Run, id string) (model.E2E
 	if err != nil || !ok {
 		return model.E2ETestDetail{}, false, err
 	}
-	if err := s.annotate(ctx, run, []*model.E2ETest{&d.Test}); err != nil {
+	if err := s.annotate(ctx, run, nil, []*model.E2ETest{&d.Test}); err != nil {
 		return model.E2ETestDetail{}, false, err
 	}
 	d.Attempts, d.SpecMedia = slices.Clone(d.Attempts), s.present(d.SpecMedia)

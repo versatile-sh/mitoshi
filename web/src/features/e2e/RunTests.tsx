@@ -29,6 +29,10 @@ import {
 } from '../../ui'
 import '../bounded.css'
 import type { RunRoute } from '../run/tabs'
+import { useE2EComparison } from './compareApi'
+import { comparedWith } from './compareDerive'
+import { comparisonForAI } from './compareForAI'
+import { CompareView } from './CompareView'
 import {
   carriedText,
   causesForAI,
@@ -63,6 +67,7 @@ const UNIT = 'unit'
 
 const viewLabel: Record<TestView, string> = {
   causes: 'Causes',
+  compare: 'Compare',
   specs: 'Specs',
   tests: 'Tests',
   timeline: 'Timeline',
@@ -70,6 +75,7 @@ const viewLabel: Record<TestView, string> = {
 
 const viewTitle: Record<TestView, string> = {
   causes: 'What broke',
+  compare: 'Against the base',
   specs: 'Spec files',
   tests: 'All tests',
   timeline: 'Work by machine',
@@ -77,7 +83,9 @@ const viewTitle: Record<TestView, string> = {
 
 const viewInfo: Record<TestView, string> = {
   causes:
-    'Failed attempts with the same error are one cause, with every test it broke under it. New means the newest earlier result on the default branch passed; known means it already failed there.',
+    'Failed attempts with the same error are one cause, with every test it broke under it. New means the newest earlier result on the base branch passed; known means it already failed there.',
+  compare:
+    'What this run did to the tests against its base: the newest earlier run of the same workflow with test reports on the branch the pull request goes into, or on the default branch. The states of the failures come from the same results, so they are the ones of the other views.',
   specs:
     'Each spec file with the results of its tests over every project, worst first. Open one to see its tests.',
   tests: 'Every test of this run, worst result first and then the slowest.',
@@ -101,7 +109,7 @@ const Totals = ({ run }: { run: E2ERun }) => {
         <Stat
           id="e2e-failed"
           title="Failed"
-          info="Tests that failed on their last attempt. New means the newest earlier result on the default branch passed."
+          info="Tests that failed on their last attempt. New means the newest earlier result on the base branch passed."
           value={String(t.failed)}
           tone={t.failed > 0 ? 'danger' : 'neutral'}
           sub={
@@ -258,6 +266,7 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
   const view = viewOf(tool, focus.view)
   const absent = tool.unavailable.includes('start_times') ? fullReportFor(tool) : null
   const work = useE2ETimeline(run, view !== 'timeline' || absent !== null).currentData
+  const comparison = useE2EComparison(run, view !== 'compare')
   const facts = useRunQuery(run).currentData?.run ?? run
   const tests = tool.tests.filter((t) => matches(t, focus))
   const kept = new Set(tests.map((t) => t.id))
@@ -293,6 +302,10 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
               : 'No test failed or needed a retry.'}
           </Empty>
         )
+      case 'compare':
+        return (
+          <CompareView report={tool} answer={comparison} focus={focus} to={(id) => open(id)} none={none} />
+        )
       case 'specs':
         return specs.length ? (
           <SpecRows specs={specs} to={(path) => link({ ...focus, view: 'tests', spec: [path] })} />
@@ -318,6 +331,7 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
   const drawn = work && lanesOf(work, tool.framework)
   const meta: Record<TestView, string> = {
     causes: plural(causes.length, 'cause'),
+    compare: comparedWith(comparison.currentData, tool.framework),
     specs: plural(specs.length, 'spec'),
     tests: isFiltered(focus) ? `${tests.length} of ${tool.tests.length}` : plural(tests.length, 'test'),
     timeline: drawn && drawn.took !== null ? `${ms(drawn.took)} in all` : '',
@@ -348,7 +362,14 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
             />
             <CopyButton
               className="e2e-copy"
-              text={() => causesForAI(causes, tool, facts, location.href)}
+              text={() =>
+                [
+                  causesForAI(causes, tool, facts, location.href),
+                  comparisonForAI(comparison.currentData, tool.framework),
+                ]
+                  .filter(Boolean)
+                  .join('\n\n---\n\n')
+              }
               subject="failures for AI"
               label="Copy failures for AI"
               disabled={causes.length === 0}

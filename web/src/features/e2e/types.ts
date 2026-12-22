@@ -8,7 +8,7 @@ export const attemptStatuses = ['passed', 'failed', 'timed_out', 'interrupted', 
 export type AttemptStatus = (typeof attemptStatuses)[number]
 
 export const failureAges = ['new', 'known', 'unknown'] as const
-/** How a failure compares with the newest earlier result of the same test on the default branch. */
+/** How a failure compares with the newest earlier result of the same test on the base branch. */
 export type FailureAge = (typeof failureAges)[number]
 
 export const flakySigns = ['retry_in_run', 'mixed_on_commit'] as const

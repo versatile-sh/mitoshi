@@ -39,7 +39,7 @@ Ten entries, in three groups. Pages that answer the same question share one entr
 |---|---|
 | **Home** | Tiles for runs, failure rate, median duration, queue time and cost in the time range, and for the default branch (success rate and green or red now), time to green and runs in flight; a note on how far Grafana and OTLP export reaches when exports are on; an attention list; panels you configure under `dashboard.panels` ([config](08-configuration.md#dashboard-and-features)) |
 | **Repositories** | Followed repositories, worst health first: success rate over 7 days, median duration and how it moved against the week before |
-| **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, top findings and failing checks. Disabled by `features.prs: false` |
+| **Pull requests** | Pull requests with the state of their checks, wall time and resources. A pull request page lists its workflows, what the change did to the [browser tests](27-end-to-end-tests.md#what-a-change-did), top findings and failing checks. Disabled by `features.prs: false` |
 | **Runs**, CI | Workflow runs of every followed repository, or of one repository from its Runs tab, live, newest first, with duration and a trend against earlier runs, jobs done and findings |
 | **Runs**, Local | Commands recorded with [`mitoshi run`](05-local-runs.md) |
 | **Failures** | Failed runs and what went wrong, ready to diagnose |
@@ -77,7 +77,7 @@ A finding states what happened and what it is compared with. Examples: the slowe
 
 ### Tests of a run
 
-The tab opens on **Causes** when something failed: one entry per distinct error, with the tests it broke and whether each failure is new (the newest earlier result on the default branch passed) or known. **Specs** and **Tests** list everything, worst first, and **Timeline** draws one lane per worker with the idle time, the failures and the three slowest bars marked. Result, project, spec, tag and text filters stay in the address, so a copied link reopens the same list.
+The tab opens on **Causes** when something failed: one entry per distinct error, with the tests it broke and whether each failure is new (the newest earlier result on the base branch passed) or known. **Specs** and **Tests** list everything, worst first, and **Timeline** draws one lane per worker with the idle time, the failures and the three slowest bars marked. **Compare** says [what the change did](27-end-to-end-tests.md#what-a-change-did): the tests it broke, fixed, added and removed against the base branch. Result, project, spec, tag and text filters stay in the address, so a copied link reopens the same list.
 
 Open a test to see each attempt with its error and code, the steps with their times, screenshots and video, and the trace with the command that opens it. A visual check compares the expected and the actual image side by side, with a slider, or as the difference. `j` and `k` go to the next and the previous failure, and **Test history** opens every past result of that test.
 

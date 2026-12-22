@@ -34,7 +34,8 @@ const (
 	E2ENotRun  E2EOutcome = "not_run"
 )
 
-// How a failure compares with the newest earlier result of the same test on the default branch; unknown means there is none.
+// How a failure compares with the newest earlier result of the same test on the base branch, which is the one its pull request goes into or
+// else the default branch. A result of the same workflow comes before one of another workflow, and unknown means there is none.
 const (
 	E2EFailureNew     = "new"
 	E2EFailureKnown   = "known"
@@ -174,7 +175,7 @@ type E2ERan struct {
 }
 
 // E2ETest is one test of one project in one run attempt. DurationMS and Retries are nil when the report cannot tell, Duplicate marks a test
-// that several shards ran, Failure is new, known or unknown, and Broken says its last two or more default-branch runs failed after a pass.
+// that several shards ran, Failure is new, known or unknown, and Broken says its last two or more base-branch runs failed after a pass.
 type E2ETest struct {
 	ID         string     `json:"id"`
 	Spec       string     `json:"spec"`
@@ -718,15 +719,17 @@ type E2ETestFact struct {
 }
 
 // E2EWindow selects stored runs of one repository, newest first; zero times and empty strings or lists do not filter.
-// Runs caps the run attempts, and Tests keeps only these test ids in E2EFacts.
+// Runs caps the run attempts, Tests keeps only these test ids in E2EFacts, and Whole gives there the result of the whole suite, also what an attempt kept.
 type E2EWindow struct {
 	Since    time.Time
 	Until    time.Time
 	Workflow string
 	RefClass string
+	Branch   string
 	SHA      string
 	Tests    []string
 	Runs     int
+	Whole    bool
 }
 
 // E2EStore keeps end-to-end results; PutE2E replaces everything stored for the run attempt, so a repeated read is idempotent.

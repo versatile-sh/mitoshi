@@ -97,7 +97,7 @@ type e2eLocal interface {
 func inE2EWindow(rec model.E2ERecord, w model.E2EWindow) bool {
 	return (w.Since.IsZero() || !rec.At.Before(w.Since)) && (w.Until.IsZero() || rec.At.Before(w.Until)) &&
 		(w.Workflow == "" || strings.EqualFold(w.Workflow, rec.Workflow)) && (w.RefClass == "" || w.RefClass == rec.RefClass) &&
-		(w.SHA == "" || w.SHA == rec.SHA)
+		(w.Branch == "" || w.Branch == rec.Branch) && (w.SHA == "" || w.SHA == rec.SHA)
 }
 
 func e2eLimit(w model.E2EWindow, most int) int {
@@ -171,7 +171,7 @@ func localE2EFacts(ctx context.Context, l e2eLocal, repo string, w model.E2EWind
 	for _, id := range w.Tests {
 		wanted[id] = true
 	}
-	var facts e2eFacts
+	facts := e2eFacts{whole: w.Whole}
 	runs, tests, more := 0, 0, false
 	err := l.e2eHeads(repo, func(rec model.E2ERecord) bool {
 		if !inE2EWindow(rec, w) {
@@ -200,15 +200,19 @@ type e2eFacts struct {
 	list        []model.E2ETestFact
 	tests       map[string]*model.E2ETestName
 	names, read int
+	whole       bool
 }
 
 func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
-	own, ran := t.Own()
-	if !ran {
-		return
+	keptFailure := false
+	if !f.whole {
+		own, ran := t.Own()
+		if !ran {
+			return
+		}
+		keptFailure = t.Outcome == model.E2EFailed && own.Outcome != model.E2EFailed
+		t.Outcome, t.DurationMS, t.Retries = own.Outcome, own.DurationMS, own.Retries
 	}
-	keptFailure := t.Outcome == model.E2EFailed && own.Outcome != model.E2EFailed
-	t.Outcome, t.DurationMS, t.Retries = own.Outcome, own.DurationMS, own.Retries
 	size := e2eNameSize(t.ID, t.Spec, t.Project, t.TitlePath)
 	name := f.tests[t.ID]
 	if name == nil {

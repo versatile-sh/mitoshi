@@ -58,7 +58,7 @@ describe('testForAI', () => {
       [
         '## Checkout › pays',
         '',
-        '- Result: failed (known, it already failed on the default branch)',
+        '- Result: failed (known, it already failed on the base branch)',
         '- Spec: tests/pay.spec.ts:14',
         '- Project: chromium',
         '- Tags: smoke',
@@ -153,7 +153,7 @@ describe('testForAI', () => {
       [
         '## Cart › adds an item',
         '',
-        '- Result: failed (new, the newest earlier result on the default branch passed)',
+        '- Result: failed (new, the newest earlier result on the base branch passed)',
         '- Spec: tests/cart.spec.ts:4',
         '- Project: chromium',
       ].join('\n'),

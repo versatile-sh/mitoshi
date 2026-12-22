@@ -38,6 +38,8 @@ A registry that turns the typed result of a tool (a tool of the MCP registry) in
 | `e2e_history`  | `{ repo; test; results; first_failing; projects }`                          | the first failing commit, the past results and the projects    | MCP `get_e2e_history` |
 | `e2e_errors`   | `{ errors; total; can_read_text; tests?; tests_total? }`                    | the errors of a time range, or one error with its tests        | MCP `list_e2e_errors` |
 
+`e2e_comparison` is what MCP `get_e2e_comparison` answers: `{ repo; runs: [{ tools: [{ base; gaps; failed; flaky; tests; matched }] }] }`. It shows the base with its totals, what may be missing and the tests of each list, per tool, with the table of the Compare view of a run. Its guard is in `comparisonGuard.ts` and its view in `comparisonView.tsx`, a chunk of its own.
+
 Payload types are our model types (`model/types`, `features/*/types`). Guards in `guards.ts` check the fields the views read, with no schema library: a payload that fails its guard becomes the fallback, never a half-rendered card.
 
 ## Tool payloads and `normalizeResult`

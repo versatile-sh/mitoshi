@@ -21,7 +21,7 @@ export type RunTab = (typeof runTabs)[number]
 export const jobPanes = ['steps', 'logs', 'tests'] as const
 export type JobPane = (typeof jobPanes)[number]
 
-export const testViews = ['causes', 'specs', 'tests', 'timeline'] as const
+export const testViews = ['causes', 'compare', 'specs', 'tests', 'timeline'] as const
 /** What the Tests tab of a run shows; without one it opens on the failure causes when something failed, else on the specs. */
 export type TestView = (typeof testViews)[number]
 

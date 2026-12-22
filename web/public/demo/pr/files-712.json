@@ -10,6 +10,14 @@
    "patch": "@@ -5,6 +5,10 @@ export default defineConfig({\n   testDir: './tests',\n-  workers: 1,\n+  workers: process.env.CI ? 4 : 1,\n+  shard: process.env.SHARD\n+    ? { current: Number(process.env.SHARD), total: 4 }\n+    : undefined,\n   use: { baseURL: 'http://127.0.0.1:7788' },\n })"
   },
   {
+   "filename": "e2e/tests/cart.spec.ts",
+   "status": "modified",
+   "additions": 2,
+   "deletions": 1,
+   "changes": 3,
+   "patch": "@@ -31,7 +31,8 @@ test.describe('Cart', () => {\n   test('applies a discount code', async ({ page }) => {\n     await page.getByLabel('Discount code').fill('SPRING')\n-    await page.getByRole('button', { name: 'Apply' }).click()\n+    const apply = page.getByRole('button', { name: 'Apply' })\n+    await apply.click()\n     await expect(page.getByTestId('total')).toHaveText('$36.00')\n   })"
+  },
+  {
    "filename": "jest.config.js",
    "status": "modified",
    "additions": 2,

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -14,6 +15,8 @@ func TestE2EDemoFilesFollowTheContract(t *testing.T) {
 	cases := map[string]func() any{
 		"run/e2e.json":           func() any { return new(E2ERunReport) },
 		"run/e2e-*.json":         func() any { return new(E2ERunReport) },
+		"run/e2e/compare*.json":  func() any { return new(E2EComparison) },
+		"pr/e2e-*.json":          func() any { return new(E2EPullReport) },
 		"run/e2e/test.json":      func() any { return new(E2ETestDetail) },
 		"run/e2e/test/*.json":    func() any { return new(E2ETestDetail) },
 		"run/e2e/timeline*.json": func() any { return new(E2ETimeline) },
@@ -52,6 +55,56 @@ func TestE2EDemoFilesFollowTheContract(t *testing.T) {
 			_ = json.Unmarshal(out, &got)
 			sameKeys(t, strings.TrimPrefix(f, root), want, got)
 		}
+	}
+}
+
+func demoFile(t *testing.T, name string, v any) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "web", "public", "demo", filepath.FromSlash(name)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(raw, v); err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+}
+
+func TestE2EDemoComparisonAgreesWithTheDemoReport(t *testing.T) {
+	for _, tool := range []string{"", "-cypress", "-junit"} {
+		var report E2ERunReport
+		var got E2EComparison
+		demoFile(t, "run/e2e"+tool+".json", &report)
+		demoFile(t, "run/e2e/compare"+tool+".json", &got)
+		if got.RunID != report.RunID || got.RunAttempt != report.RunAttempt || len(got.Runs) != len(report.Runs) {
+			t.Fatalf("compare%s.json is about run %d/%d, the report about %d/%d", tool, got.RunID, got.RunAttempt, report.RunID, report.RunAttempt)
+		}
+		for i, c := range got.Runs {
+			r := report.Runs[i]
+			if !reflect.DeepEqual(c.Totals, r.Totals) || !reflect.DeepEqual(c.DurationMS, r.DurationMS) {
+				t.Errorf("compare%s.json: totals or time of %s differ from the report", tool, c.Framework)
+			}
+			listed := map[string]string{}
+			for mark, list := range map[string]*E2EDelta{E2EFailureNew: c.Failed.New, E2EFailureKnown: c.Failed.Known, E2EFailureUnknown: c.Failed.Unknown} {
+				if list == nil {
+					continue
+				}
+				for _, x := range list.Tests {
+					listed[x.ID] = mark
+				}
+			}
+			for _, x := range r.Tests {
+				if listed[x.ID] != x.Failure {
+					t.Errorf("compare%s.json: test %s is %q in the report and %q in the comparison", tool, x.ID, x.Failure, listed[x.ID])
+				}
+			}
+		}
+	}
+	var run E2EComparison
+	var pull E2EPullReport
+	demoFile(t, "run/e2e/compare.json", &run)
+	demoFile(t, "pr/e2e-712.json", &pull)
+	if pull.Number != run.PullRequest || len(pull.Runs) != 1 || !reflect.DeepEqual(pull.Runs[0], run) {
+		t.Error("pull request 712 and its run do not tell the same comparison")
 	}
 }
 

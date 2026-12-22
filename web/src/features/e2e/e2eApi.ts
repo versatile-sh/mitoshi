@@ -44,7 +44,7 @@ export const pageOf = <A extends ScopeArg>({ queryArg, pageParam }: PageOf<A>) =
   cursor: pageParam,
 })
 
-const e2eApi = api.injectEndpoints({
+export const e2eApi = api.injectEndpoints({
   endpoints: (b) => ({
     e2eReport: b.query<E2EReport, RunKey>({
       query: ({ repo, id, attempt }) => ({ path: 'run/e2e', params: { repo, id, attempt } }),
@@ -96,7 +96,7 @@ export const {
 } = e2eApi
 
 /** How often a run is asked again while the server still reads its reports. */
-const READING_POLL_MS = 5000
+export const READING_POLL_MS = 5000
 
 type Answer = { currentData?: unknown; error?: unknown }
 

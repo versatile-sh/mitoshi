@@ -189,7 +189,7 @@ func testStat(repo string, facts []*model.E2ETestFact) model.E2ETestStat {
 	s := model.E2ETestStat{
 		Repo: repo, Framework: last.Framework, ID: last.Test.ID, Spec: last.Test.Spec, Project: last.Test.Project, TitlePath: last.Test.TitlePath,
 		Runs: len(facts), LastOutcome: last.Result.Outcome, LastAt: last.Result.At, LastRunID: last.Result.RunID, LastAttempt: last.Result.RunAttempt,
-		Broken: broken(facts),
+		Broken: broken(facts, model.RefDefault),
 	}
 	counted, telling, flakyRuns := 0, 0, 0
 	var durations []int64
@@ -233,11 +233,11 @@ func testStat(repo string, facts []*model.E2ETestFact) model.E2ETestStat {
 	return s
 }
 
-func broken(facts []*model.E2ETestFact) bool {
+func broken(facts []*model.E2ETestFact, class string) bool {
 	streak := 0
 	for _, f := range facts {
 		switch {
-		case f.RefClass != model.RefDefault || !ran(f.Result.Outcome):
+		case (class != "" && f.RefClass != class) || !ran(f.Result.Outcome):
 		case f.Result.Outcome == model.E2EFailed:
 			streak++
 		default:
@@ -427,14 +427,24 @@ func History(repo, testID string, facts []model.E2ETestFact, limit int) (model.E
 	return out, true
 }
 
-// Annotate compares the tests of one run with earlier default-branch results and with other runs of the same commit, both newest first.
+// Unjudged returns the tests that never ran in facts.
+func Unjudged(tests []string, facts []model.E2ETestFact) []string {
+	judged := map[string]bool{}
+	for _, f := range facts {
+		judged[f.Test.ID] = judged[f.Test.ID] || ran(f.Result.Outcome)
+	}
+	return slices.DeleteFunc(slices.Clone(tests), func(id string) bool { return judged[id] })
+}
+
+// Annotate compares the tests of one run with earlier results on its base branch and with other runs of the same commit, both newest first.
 // It fills Failure and Broken of failed tests and adds the mixed-commit sign, which never changes the outcome. No attempt of the run is an earlier result.
 func Annotate(ref model.RunRef, tests []*model.E2ETest, base, commit []model.E2ETestFact) {
 	self := runKey{ref.ID, ref.Attempt}
 	earlier := map[string][]*model.E2ETestFact{}
 	for i := range base {
-		if f := &base[i]; f.Result.RunID != ref.ID {
-			earlier[f.Test.ID] = append(earlier[f.Test.ID], f)
+		f := &base[i]
+		if l := earlier[f.Test.ID]; f.Result.RunID != ref.ID && (len(l) == 0 || l[len(l)-1].Result.RunID != f.Result.RunID) {
+			earlier[f.Test.ID] = append(l, f)
 		}
 	}
 	other := map[string]struct{ failed, passed bool }{}
@@ -465,6 +475,6 @@ func Annotate(ref model.RunRef, tests []*model.E2ETest, base, commit []model.E2E
 			}
 			break
 		}
-		t.Broken = broken(earlier[t.ID])
+		t.Broken = broken(earlier[t.ID], "")
 	}
 }

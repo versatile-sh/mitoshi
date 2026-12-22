@@ -24,7 +24,7 @@ There are no dedicated telemetry fields for workflow logs, credentials, process 
 | `serve` and `watch` | The user's own token (`GH_TOKEN`, `gh auth token`) | What that token can read | Nothing |
 | `server` | GitHub App installation (read-only permissions) and the visitor's OAuth identity | Repositories where the App is installed **and** the visitor has access | Nothing by default; opt-in per feature |
 | `sample` in a job | The job's OIDC token, audience-bound | Nothing | Pushes its own samples to the server |
-| `analyze`, `mcp` | The caller's token | Same as `serve` | `analyze --comment` only when asked |
+| `analyze`, `mcp` | The caller's token | Same as `serve` | A pull request comment with `analyze --comment` and a commit status with `analyze --status`, only when asked |
 
 ## Token handling
 
