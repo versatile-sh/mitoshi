@@ -37,6 +37,18 @@ describe('tooltipStore', () => {
     expect(isTooltipOpen('a')).toBe(false)
   })
 
+  it('never opens over what a press opened before the delay', () => {
+    const presses: (() => void)[] = []
+    vi.stubGlobal('addEventListener', (type: string, listener: () => void) => {
+      if (type === 'pointerdown') presses.push(listener)
+    })
+    requestOpen('a')
+    vi.advanceTimersByTime(OPEN_DELAY_MS - 100)
+    presses.forEach((press) => press())
+    vi.advanceTimersByTime(OPEN_DELAY_MS)
+    expect(isTooltipOpen('a')).toBe(false)
+  })
+
   it('closes after the close delay', () => {
     requestOpen('a')
     vi.advanceTimersByTime(OPEN_DELAY_MS)

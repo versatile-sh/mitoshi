@@ -67,6 +67,7 @@ export type LogViewProps = {
   focus: LogFocus
   link: LogLink
   running: boolean
+  compact?: boolean
 }
 
 export const LogView = ({
@@ -79,6 +80,7 @@ export const LogView = ({
   focus,
   link,
   running,
+  compact = false,
 }: LogViewProps) => {
   const scroller = useRef<HTMLDivElement>(null)
   const [, setTick] = useState(0)
@@ -348,7 +350,7 @@ export const LogView = ({
   }
 
   return (
-    <div className="logs">
+    <div className={compact ? 'logs is-compact' : 'logs'}>
       <div className="log-toolbar" role="toolbar" aria-label="Log tools">
         <div className="log-find" role="search" onKeyDown={onSearchKey}>
           <SearchField
@@ -397,17 +399,21 @@ export const LogView = ({
               Follow
             </Button>
           ) : null}
-          <Button
-            variant="ghost"
-            className={wrap ? 'is-on' : ''}
-            aria-pressed={wrap}
-            onClick={() => setWrap((w) => !w)}
-          >
-            Wrap lines
-          </Button>
-          <Button variant="ghost" onClick={toggleAll}>
-            {allOpen ? 'Collapse all' : 'Expand all'}
-          </Button>
+          {compact ? null : (
+            <>
+              <Button
+                variant="ghost"
+                className={wrap ? 'is-on' : ''}
+                aria-pressed={wrap}
+                onClick={() => setWrap((w) => !w)}
+              >
+                Wrap lines
+              </Button>
+              <Button variant="ghost" onClick={toggleAll}>
+                {allOpen ? 'Collapse all' : 'Expand all'}
+              </Button>
+            </>
+          )}
         </span>
       </div>
       {loose.length ? (

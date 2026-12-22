@@ -11,7 +11,7 @@
   background: var(--code-surface);
   scrollbar-width: thin;
 }
-.wf-scroll:focus-visible {
+.wf-scroll[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }

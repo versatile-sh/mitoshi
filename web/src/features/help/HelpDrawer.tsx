@@ -1,7 +1,7 @@
 import { useAppDispatch, useCurrentRoute } from '../../app/hooks'
 import { setHelp } from '../../app/uiSlice'
 import { Button, Drawer, Tabs, tabIds, type TabItem } from '../../ui'
-import { showSetupGuide } from '../onboarding/setupState'
+import { openSetup } from '../onboarding/setupState'
 import { GLOSSARY } from './glossary'
 import { GuideView } from './GuideView'
 import { guideForRoute } from './guides'
@@ -56,9 +56,9 @@ const GlossaryView = () => (
   </dl>
 )
 
-const openSetup = (): void => {
+const startSetup = (): void => {
   closeHelp()
-  showSetupGuide()
+  openSetup()
 }
 
 const Content = () => {
@@ -85,7 +85,7 @@ const Content = () => {
         <Button variant="ghost" icon="x" aria-label="Close help" onClick={closeHelp} />
       </header>
       <div className="help-actions">
-        <Button icon="list" onClick={openSetup}>
+        <Button icon="list" onClick={startSetup}>
           Setup guide
         </Button>
         <Button icon="flag" disabled={!page.tour} onClick={takeTour}>

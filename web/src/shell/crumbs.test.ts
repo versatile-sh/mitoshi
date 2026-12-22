@@ -46,6 +46,12 @@ describe('crumbsOf', () => {
     expect(label({})).toBe('Run')
   })
 
+  it('says the same with a job open as without, so opening one never moves the bar', () => {
+    const route: Route = { name: 'run', repo: 'o/r', id: 9, attempt: 0 }
+    const run = { runName: 'Fix the cache key' }
+    expect(crumbsOf({ ...route, tab: 'jobs', job: 3 }, run)).toEqual(crumbsOf(route, run))
+  })
+
   it('leaves the workspace crumb of Home without a link, because it would open the page already open', () => {
     const crumbs = crumbsOf({ name: 'overview' }, ctx)
     expect(crumbs.map((c) => c.label)).toEqual(['Demo workspace', 'Home'])

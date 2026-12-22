@@ -72,9 +72,16 @@
 .run-facts > * {
   flex: none;
 }
-.run-facts > .chip {
+.run-facts > :is(.run-fact, .run-branch) {
   flex: 0 1 auto;
-  min-inline-size: 3rem;
+  min-inline-size: 0;
+}
+.run-fact {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.run-branch {
+  display: flex;
 }
 .state {
   font-weight: 600;
@@ -152,18 +159,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 @media (max-width: 48rem) {
-  .run-h1 {
-    position: static;
-    inline-size: auto;
-    block-size: auto;
-    padding: var(--space-3) var(--gutter-page) 0;
-    clip-path: none;
-    font-size: var(--text-heading);
-    font-weight: 600;
-    line-height: var(--leading-tight);
-    text-wrap: balance;
-    white-space: normal;
-  }
   .run-head > .run-bar {
     flex-wrap: wrap;
     padding-block: var(--space-2);
@@ -171,6 +166,9 @@
   .run-facts {
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
+  }
+  .run-actions {
+    margin-inline-start: calc(var(--space-3) * -1);
   }
 }
 

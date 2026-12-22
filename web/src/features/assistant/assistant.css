@@ -352,8 +352,8 @@
   resize: none;
   field-sizing: content;
 }
-.as-input:focus-visible {
-  border-color: var(--accent-line);
+.as-input:focus {
+  border-color: var(--line-strong);
   outline-offset: 0;
 }
 .as-input[aria-invalid='true'] {

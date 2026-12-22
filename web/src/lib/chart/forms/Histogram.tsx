@@ -12,6 +12,7 @@ import { namedEdges } from './grid'
 import { histogramSource } from './sources'
 import type { HistogramBin, HistogramProps } from './types'
 import { Vacant } from './Vacant'
+import { focusedByKeyboard } from '../../keyboardFocus'
 import './forms.css'
 
 const GAP = 2
@@ -103,7 +104,7 @@ export const Histogram = (props: HistogramProps) => {
     onPointerLeave: () => setAt(null),
     onKeyDown: keys,
     onFocus: (e: FocusEvent<HTMLDivElement>) => {
-      if (e.currentTarget.matches(':focus-visible')) setAt(fullest())
+      if (focusedByKeyboard(e.currentTarget)) setAt(fullest())
     },
     onBlur: () => setAt(null),
   }

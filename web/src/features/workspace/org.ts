@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useConfig } from '../../app/config'
 import { useAppDispatch, useAppSelector, useCurrentRoute } from '../../app/hooks'
 import { go } from '../../app/navigate'
@@ -45,10 +45,13 @@ export const useSwitchOrg = (): ((org: string) => void) => {
   const dispatch = useAppDispatch()
   const all = useAllRepos()
   const route = useCurrentRoute()
-  return (org) => {
-    dispatch(setOrg(org))
-    dispatch(setRepo(firstRepoOf(all, org)))
-    if (sameOrg(org, LOCAL_ORG)) go(href({ name: 'local' }))
-    else if (repoOf(route) !== null || route.name === 'local') go(href({ name: 'overview' }))
-  }
+  return useCallback(
+    (org: string) => {
+      dispatch(setOrg(org))
+      dispatch(setRepo(firstRepoOf(all, org)))
+      if (sameOrg(org, LOCAL_ORG)) go(href({ name: 'local' }))
+      else if (repoOf(route) !== null || route.name === 'local') go(href({ name: 'overview' }))
+    },
+    [dispatch, all, route],
+  )
 }

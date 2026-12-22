@@ -39,6 +39,7 @@ import { BAND, bucketsOf, scaleOf, sceneOf, slotOf, zeroBuckets } from './series
 import { marksIn, seriesSource } from './sources'
 import type { Series, SeriesForm, TimeSeriesProps } from './types'
 import { Vacant } from './Vacant'
+import { focusedByKeyboard } from '../../keyboardFocus'
 import './forms.css'
 
 type Part = 'band' | 'wash' | 'line' | 'dots' | 'bars' | 'before'
@@ -275,7 +276,7 @@ export const TimeSeries = (props: TimeSeriesProps) => {
     onClick: () => pick(readingOn(onAxis)),
     onKeyDown: keys,
     onFocus: (e: FocusEvent<HTMLDivElement>) => {
-      if (e.currentTarget.matches(':focus-visible')) pointAt(onAxis, latest(), owner)
+      if (focusedByKeyboard(e.currentTarget)) pointAt(onAxis, latest(), owner)
     },
     onBlur: () => release(owner),
   }
