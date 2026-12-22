@@ -2,12 +2,13 @@ import type { Page, Route } from '@playwright/test'
 
 export type Reading = 'waiting' | 'listed' | 'read' | 'refused'
 
-/** A local server with a scripted GitHub behind it, for what no sample data shows: a repository answers when the test says so. */
+/** A local server with a scripted GitHub behind it, for what no sample data shows: a repository answers when the test says so, and runs and overviews take `slowMs`. */
 export type GithubServer = {
   repos: Map<string, Reading>
   refreshed: string[][]
   added: string[]
   connected: boolean
+  slowMs: number
 }
 
 const AT = new Date().toISOString()
@@ -159,9 +160,17 @@ export const startGithubServer = async (
   repos: Record<string, Reading>,
   connected = true,
 ): Promise<GithubServer> => {
-  const server: GithubServer = { repos: new Map(Object.entries(repos)), refreshed: [], added: [], connected }
-  await page.route('**/api/**', (route) => {
+  const server: GithubServer = {
+    repos: new Map(Object.entries(repos)),
+    refreshed: [],
+    added: [],
+    connected,
+    slowMs: 0,
+  }
+  await page.route('**/api/**', async (route) => {
     const json = answer(server, route)
+    if (server.slowMs > 0 && /\/api\/(overview|runs)\?/.test(route.request().url()))
+      await new Promise((done) => setTimeout(done, server.slowMs))
     return json === undefined
       ? route.fulfill({ status: 404, json: { title: 'Not Found', status: 404 } })
       : route.fulfill({ json })

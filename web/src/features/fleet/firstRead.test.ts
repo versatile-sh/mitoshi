@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { RepoSync } from '../../model/types'
 import {
-  catchingUp,
   firstReadOf,
   firstReadShort,
   firstReadText,
   isConnectionProblem,
+  pageRead,
   refusalLines,
   stepsOf,
   toldNext,
-  type Told,
+  toldNothing,
 } from './firstRead'
 
 const waiting = (repo: string): RepoSync => ({ repo, synced_at: null, syncing: true, stored: 0 })
@@ -103,42 +103,77 @@ describe('stepsOf', () => {
   })
 })
 
+const settled = (started: number) => ({ started, fetching: false })
+
 describe('toldNext', () => {
   const listed: RepoSync = { ...read('o/a'), syncing: true }
-  const nothing: Told = { org: 'o', answered: 0, steps: 0, again: false, after: null }
+  const nothing = toldNothing('o')
 
   it('asks nothing again for the first answer about an organization', () => {
-    expect(toldNext(null, 'o', [read('o/a')], 7).again).toBe(false)
-    expect(toldNext({ ...nothing, org: 'other' }, 'o', [read('o/a')], 7).again).toBe(false)
+    expect(toldNext(null, 'o', [read('o/a')], settled(7)).again).toBe(false)
+    expect(toldNext(toldNothing('other'), 'o', [read('o/a')], settled(7)).again).toBe(false)
   })
 
   it('has the pages ask again when the runs of a repository arrive, and remembers the overview that lacks them', () => {
-    expect(toldNext(nothing, 'o', [listed], 7)).toMatchObject({ again: true, after: 7 })
+    expect(toldNext(nothing, 'o', [listed], settled(7))).toMatchObject({ again: true, after: 7, blank: true })
   })
 
   it('has them ask again for its jobs, with the overview on screen still true', () => {
-    const told = toldNext(nothing, 'o', [listed], 7)
-    expect(toldNext(told, 'o', [read('o/a')], 9)).toMatchObject({ again: true, after: null })
+    const told = toldNext(nothing, 'o', [listed], settled(7))
+    expect(toldNext(told, 'o', [read('o/a')], settled(9))).toMatchObject({
+      again: true,
+      after: null,
+      blank: false,
+    })
+  })
+
+  it('keeps waiting for the runs when their jobs arrive first', () => {
+    const told = toldNext(nothing, 'o', [listed], settled(7))
+    expect(toldNext(told, 'o', [read('o/a')], settled(7))).toMatchObject({ after: 7, blank: true })
+  })
+
+  it('calls the page blank only until it shows a first repository', () => {
+    const one = toldNext(nothing, 'o', [read('o/a'), waiting('o/b')], settled(7))
+    expect(one.blank).toBe(true)
+    expect(toldNext(one, 'o', [read('o/a'), read('o/b')], settled(9)).blank).toBe(false)
+    expect(toldNext(nothing, 'o', [refused('o/a'), waiting('o/b')], settled(7)).blank).toBe(false)
   })
 
   it('stays the same object while nothing moved on', () => {
-    const told = toldNext(nothing, 'o', [listed], 7)
-    expect(toldNext(told, 'o', [{ ...listed }], 9)).toBe(told)
+    const told = toldNext(nothing, 'o', [listed], settled(7))
+    expect(toldNext(told, 'o', [{ ...listed }], settled(7))).toBe(told)
+    expect(toldNext(told, 'o', [listed], { started: 9, fetching: true })).toBe(told)
+  })
+
+  it('has nothing left to wait for, nor to ask, once a newer overview is on screen', () => {
+    const told = toldNext(nothing, 'o', [listed], settled(7))
+    const caught = toldNext(told, 'o', [listed], settled(9))
+    expect(caught).toMatchObject({ again: false, after: null, blank: false })
+    expect(toldNext(caught, 'o', [listed], { started: 11, fetching: true })).toBe(caught)
   })
 })
 
-describe('catchingUp', () => {
-  const told: Told = { org: 'o', answered: 1, steps: 1, again: true, after: 7 }
+describe('pageRead', () => {
+  const syncs = [read('o/a')]
+  const told = toldNext(toldNothing('o'), 'o', syncs, settled(7))
 
-  it('goes on until an overview asked for after the last reading is on screen', () => {
-    expect(catchingUp(told, [read('o/a')], { started: 7, fetching: false })).toMatchObject({ blank: false })
-    expect(catchingUp(told, [read('o/a')], { started: 9, fetching: true })).not.toBeNull()
-    expect(catchingUp(told, [read('o/a')], { started: 9, fetching: false })).toBeNull()
+  it('stays on the reading, and blank, until an overview asked for after it is on screen', () => {
+    expect(pageRead(null, told, syncs, settled(7))).toMatchObject({ state: 'reading', blank: true })
+    expect(pageRead(null, told, syncs, { started: 9, fetching: true })).toMatchObject({ blank: true })
+    expect(pageRead(null, told, syncs, settled(9))).toBeNull()
   })
 
-  it('has nothing to wait for when no repository was read since', () => {
-    expect(catchingUp({ ...told, after: null }, [read('o/a')], { started: 7, fetching: true })).toBeNull()
-    expect(catchingUp(null, [read('o/a')], { started: 0, fetching: true })).toBeNull()
+  it('keeps the page blank while the first repository is on its way and others are still read', () => {
+    const more = [read('o/a'), waiting('o/b')]
+    const first = toldNext(toldNothing('o'), 'o', more, settled(7))
+    expect(pageRead(at(more), first, more, settled(7))).toMatchObject({ done: 1, total: 2, blank: true })
+    expect(pageRead(at(more), first, more, settled(9))).toMatchObject({ done: 1, total: 2, blank: false })
+  })
+
+  it('never hides a page again when it is refreshed later', () => {
+    const caught = toldNext(told, 'o', syncs, settled(9))
+    expect(pageRead(null, caught, syncs, { started: 11, fetching: true })).toBeNull()
+    expect(pageRead(null, null, syncs, { started: 0, fetching: true })).toBeNull()
   })
 })
 

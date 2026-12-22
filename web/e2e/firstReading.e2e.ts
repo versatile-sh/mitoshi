@@ -31,6 +31,27 @@ test.describe('the first opening', () => {
     await expect(tile('Median queue wait')).toContainText('12')
   })
 
+  test('goes from the reading straight to the numbers, with no zero in between', async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen = new Set<string>()
+      Object.assign(window, { seen })
+      new MutationObserver(() => {
+        const text = document.querySelector('#tile-runs .stat-sub')?.textContent
+        if (text) seen.add(text)
+      }).observe(document, { childList: true, subtree: true, characterData: true })
+    })
+    const github = await startGithubServer(page, { [ONE]: 'waiting', [TWO]: 'waiting' })
+    await page.goto('/#/')
+    await expect(page.getByText('Reading 0 of 2')).toHaveCount(1)
+    github.slowMs = 300
+    github.repos.set(ONE, 'listed')
+    await expect(page.locator('#tile-runs')).toContainText('3 completed')
+    github.repos.set(TWO, 'read')
+    await expect(page.locator('#tile-runs')).toContainText('6 completed')
+    const seen = await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])
+    expect(seen).toEqual(['3 completed · 0 active', '6 completed · 0 active'])
+  })
+
   test('never calls a repository empty before it was read', async ({ page }) => {
     const github = await startGithubServer(page, { [ONE]: 'read', [TWO]: 'waiting' })
     await page.goto('/#/repos')

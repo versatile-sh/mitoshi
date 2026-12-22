@@ -66,9 +66,9 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const nav = navModeOf(viewport, collapsed)
   const views = useMemo(() => switchBeside(route), [route])
   const org = useActiveOrg()
-  const { read, pages, refusals } = useFirstRead(repoOf(route))
+  const { pages, refusals } = useFirstRead(repoOf(route))
   const followed = showsFollowed(route)
-  const hold = followed && read?.blank ? <FirstReadPanel read={read} /> : null
+  const hold = followed && pages?.blank ? <FirstReadPanel read={pages} /> : null
 
   useRefreshTimer()
   useInputModality()
@@ -112,7 +112,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         )}
         <div className="shell-main">
           <ShellTop>
-            <TopBar menu={viewport === 'narrow'} read={read} />
+            <TopBar menu={viewport === 'narrow'} read={pages} />
             <ConnectionBanner />
             <HaltNotice />
             {hold ? null : <RefusalNotice refusals={refusals} />}
