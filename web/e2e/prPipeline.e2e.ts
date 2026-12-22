@@ -26,7 +26,11 @@ test.describe('the CI of a pull request', () => {
 
   test('leads to the last run when nothing ran on the latest commit', async ({ page }) => {
     await open(page, `#/pr/${REPO}/701`)
-    await expect(page.getByText('No CI run on this commit · 1 other check passed')).toBeVisible()
+    await expect(page.locator('.pr-cond-text').first()).toHaveText(
+      'No CI run on this commit · 1 other check passed',
+    )
+    await expect(page.locator('.pr-sub-rollup')).toHaveText('no CI run')
+    await expect(page.locator('.pr-sub-bar, .pr-cond-bar')).toHaveCount(0)
     await expect(page.getByText(/^The branch conflicts with main, and GitHub starts no/)).toBeVisible()
     await page.getByRole('link', { name: 'Open last pipeline' }).click()
     await expect(page.locator('.pr-run[aria-current="true"]')).toContainText('#1811')
@@ -34,6 +38,13 @@ test.describe('the CI of a pull request', () => {
 
     await page.goBack()
     await expect(page.getByRole('link', { name: 'Open last pipeline' })).toBeVisible()
+  })
+
+  test('has its number whole in the top bar', async ({ page }) => {
+    await open(page, `#/pr/${REPO}/701`)
+    const name = page.locator('.crumb[aria-current] .crumb-text')
+    await expect(name).toHaveText('#701')
+    expect(await name.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
   })
 
   test('opens the commit of a run from its row and keeps the choice of the reader', async ({ page }) => {

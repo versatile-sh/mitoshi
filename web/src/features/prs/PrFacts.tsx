@@ -39,9 +39,7 @@ const dot = (color: string): CSSProperties => ({ ['--label-color' as string]: `#
 
 const Label = ({ label }: { label: PrLabel }) => (
   <span className="pr-label">
-    {label.color ? (
-      <span className="pr-label-dot" style={dot(label.color)} aria-hidden />
-    ) : null}
+    {label.color ? <span className="pr-label-dot" style={dot(label.color)} aria-hidden /> : null}
     {label.name}
   </span>
 )
@@ -53,11 +51,14 @@ export const PrFacts = ({
   detail,
   context,
   greenIn,
+  silent = false,
   now,
 }: {
   detail: PrDetail
   context: PrContext | undefined
   greenIn: number | null
+  /** No workflow ran on the latest commit, so the checks that passed there do not make it green. */
+  silent?: boolean
   now: number
 }) => {
   const { pr } = detail
@@ -129,7 +130,7 @@ export const PrFacts = ({
             </Tip>
           ) : (
             <span className="muted">
-              {pr.state === 'open' && pr.checks.state !== 'success' ? 'Not green yet' : '–'}
+              {pr.state === 'open' && (silent || pr.checks.state !== 'success') ? 'Not green yet' : '–'}
             </span>
           )}
         </Line>

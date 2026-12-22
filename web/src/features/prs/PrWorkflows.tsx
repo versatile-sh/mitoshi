@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { href } from '../../app/route'
 import { duration, pct, plural, shortSha } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
-import type { RunSummary } from '../../model/types'
 import {
   Badge,
   Button,
@@ -20,6 +19,7 @@ import {
 import { ClipText } from '../fleet/ClipText'
 import type { WorkflowDelta } from './baseline'
 import { capPassing, isFailingState, type JobNode, type WorkflowNode } from './derive'
+import type { SilentHead } from './head'
 import { GuidedEmpty } from '../onboarding/empty'
 import { branchRunsUrl } from './pipeline'
 import type { PrSummary } from './types'
@@ -157,9 +157,6 @@ const WorkflowSection = ({ node, pr, delta }: SectionProps) => {
     </section>
   )
 }
-
-/** Why nothing ran on the latest commit, and the newest run the branch has: undefined while it is being read, null when there is none. */
-export type SilentHead = { reason: string; last: RunSummary | null | undefined }
 
 const NoRun = ({ pr, silent, now }: { pr: PrSummary; silent: SilentHead; now: number }) => {
   const { reason, last } = silent

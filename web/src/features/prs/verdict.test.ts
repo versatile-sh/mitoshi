@@ -79,6 +79,10 @@ describe('checksCondition of a commit without CI', () => {
     expect(c).toMatchObject({ state: 'warn', blocking: false })
     expect(c.text).toBe('No CI run on this commit · 1 other check passed')
   })
+  it('has no bar, which would be full and green', () => {
+    expect(checksCondition(rollup({ total: 1, success: 1 }), true).rollup).toBeUndefined()
+    expect(checksCondition(rollup({ total: 1, success: 1 })).rollup).toMatchObject({ success: 1 })
+  })
   it('counts the other checks that did not pass', () => {
     expect(checksCondition(rollup({ total: 3, success: 2, failure: 1 }), true).text).toBe(
       'No CI run on this commit · 2 of 3 other checks passed',

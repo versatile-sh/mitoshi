@@ -34,7 +34,9 @@ const detail: PrDetail = {
 
 const context = (over: Partial<PrContext> = {}): PrContext => ({
   available: true,
-  closing: [{ number: 12, title: 'Crash <b>on</b> save', state: 'OPEN', url: 'https://github.com/o/r/issues/12' }],
+  closing: [
+    { number: 12, title: 'Crash <b>on</b> save', state: 'OPEN', url: 'https://github.com/o/r/issues/12' },
+  ],
   reviews: [{ author: 'bob', state: 'CHANGES_REQUESTED' }],
   labels: [{ name: 'perf', color: 'a2eeef' }],
   commits: 7,
@@ -45,8 +47,16 @@ const context = (over: Partial<PrContext> = {}): PrContext => ({
   ...over,
 })
 
-const html = (c: PrContext | undefined, greenIn: number | null = null) =>
-  renderToStaticMarkup(<PrFacts detail={detail} context={c} greenIn={greenIn} now={Date.parse('2026-12-18T12:00:00Z')} />)
+const html = (c: PrContext | undefined, greenIn: number | null = null, silent = false) =>
+  renderToStaticMarkup(
+    <PrFacts
+      detail={detail}
+      context={c}
+      greenIn={greenIn}
+      silent={silent}
+      now={Date.parse('2026-12-18T12:00:00Z')}
+    />,
+  )
 
 describe('diffBlocks', () => {
   it('splits five blocks by share and keeps one block for a small side', () => {
@@ -67,8 +77,14 @@ describe('PrFacts', () => {
     expect(out).toContain('#12 Crash &lt;b&gt;on&lt;/b&gt; save')
     expect(out).toContain('href="https://github.com/o/r/issues/12"')
   })
+  it('is not green yet while no workflow ran on the latest commit', () => {
+    expect(html(context(), null, true)).toContain('Not green yet')
+    expect(html(context(), null)).not.toContain('Not green yet')
+  })
   it('refuses a closing issue link that is not http', () => {
-    const out = html(context({ closing: [{ number: 1, title: 't', state: 'CLOSED', url: 'javascript:alert(1)' }] }))
+    const out = html(
+      context({ closing: [{ number: 1, title: 't', state: 'CLOSED', url: 'javascript:alert(1)' }] }),
+    )
     expect(out).not.toContain('javascript:')
     expect(out).toContain('>closed<')
   })

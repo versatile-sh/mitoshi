@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
 import { workflowTree } from './derive'
-import { PrWorkflows, type SilentHead } from './PrWorkflows'
+import type { SilentHead } from './head'
+import { PrWorkflows } from './PrWorkflows'
 import { listedRun, prCheck, prDetail, prSummary } from './testData'
 import type { PrDetail } from './types'
 

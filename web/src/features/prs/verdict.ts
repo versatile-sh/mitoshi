@@ -13,6 +13,8 @@ export type Condition = {
   state: ConditionState
   text: string
   blocking: boolean
+  /** The checks behind the condition, for its bar; absent when a bar would say more than is known. */
+  rollup?: CheckRollup
 }
 
 export type VerdictKind = 'ready' | 'blocked' | 'waiting' | 'attention' | 'draft' | 'merged' | 'closed'
@@ -45,10 +47,11 @@ export const checksCondition = (r: CheckRollup, silent = false): Condition => {
   if (silent && r.required_failing.length === 0)
     return { ...base, state: 'warn', text: `No CI run on this commit${others(r)}`, blocking: false }
   if (r.total === 0) return { ...base, state: 'wait', text: 'No checks reported yet', blocking: false }
+  const counted = { ...base, rollup: r }
   const required = r.required_failing.length
   if (required > 0)
     return {
-      ...base,
+      ...counted,
       state: 'fail',
       text: [`${n(required, 'required check')} failing`, pending > 0 ? `${pending} pending` : null, passed]
         .filter(Boolean)
@@ -57,7 +60,7 @@ export const checksCondition = (r: CheckRollup, silent = false): Condition => {
     }
   if (r.failure > 0)
     return {
-      ...base,
+      ...counted,
       state: 'warn',
       text: [
         `${n(r.failure, 'check')} failing, none required`,
@@ -68,10 +71,11 @@ export const checksCondition = (r: CheckRollup, silent = false): Condition => {
         .join(' · '),
       blocking: false,
     }
-  if (pending > 0) return { ...base, state: 'wait', text: `${pending} pending · ${passed}`, blocking: false }
+  if (pending > 0)
+    return { ...counted, state: 'wait', text: `${pending} pending · ${passed}`, blocking: false }
   const skipped = r.skipped + r.cancelled
   return {
-    ...base,
+    ...counted,
     state: 'ok',
     text: skipped > 0 ? `All ${r.success} passed · ${skipped} skipped` : `All ${n(r.total, 'check')} passed`,
     blocking: false,

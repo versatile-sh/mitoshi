@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { useRunsQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
 import { href, type Route } from '../../app/route'
+import type { RunSummary } from '../../model/types'
 import { relative, shortSha } from '../../lib/format'
 import { safeHref } from '../../lib/safeHref'
 import { useNow } from '../../lib/now'
@@ -19,24 +19,24 @@ import {
   Tip,
 } from '../../ui'
 import { tabIds } from '../../ui/Tabs'
-import { usePrContextQuery, usePrQuery, usePrRunsQuery } from './api'
+import { usePrContextQuery, usePrQuery } from './api'
 import { baseDelta, openToGreen } from './baseline'
 import { rollupParts, rollupSummary, rollupText, statCells, treeSummary, workflowTree } from './derive'
 import { PrActions } from '../actions/PrActions'
 import { usePullTests } from '../e2e/compareApi'
+import { type SilentHead, useHead } from './head'
 import { canParseHtml, HtmlBody } from './HtmlBody'
 import { PrBody } from './PrBody'
 import { PrFindings } from './PrAside'
 import { PrFacts } from './PrFacts'
 import { PrFiles } from './PrFiles'
-import { commitRuns, inConflict, noRunReason, pickRun, ranOnHead, withHeadRuns } from './pipeline'
 import { PrStateBadge } from './PrBits'
 import { PrStats, PrStatsSkeleton } from './PrStats'
 import { PrTests, type PrTestsProps } from './PrTests'
 import { PrVerdict, PrVerdictSkeleton } from './PrVerdict'
-import { PrWorkflows, type SilentHead } from './PrWorkflows'
-import type { PrContext, PrDetail, PrRuns, PrSummary } from './types'
-import { verdictOf } from './verdict'
+import { PrWorkflows } from './PrWorkflows'
+import type { PrContext, PrDetail, PrSummary } from './types'
+import { checksCondition, verdictOf } from './verdict'
 import '../run/parts.css'
 import './prs.css'
 
@@ -46,7 +46,28 @@ type PrRoute = Extract<Route, { name: 'pr' }>
 
 const UNAVAILABLE: PrContext = { available: false, closing: [], reviews: [], labels: [] }
 
-const Subtitle = ({ pr, now }: { pr: PrSummary; now: number }) => (
+type HeadProps = { pr: PrSummary; silent: SilentHead | null | undefined }
+
+const HeadChecks = ({ pr, silent }: HeadProps) => {
+  const { checks } = pr
+  const none = checks.total === 0
+  return (
+    <Tip tip={silent ? checksCondition(checks, true).text : rollupSummary(checks)}>
+      <span className="pr-sub-rollup">
+        <span className="mono">
+          {silent ? 'no CI run' : none ? 'no checks' : `${rollupText(checks)} checks`}
+        </span>
+        {none || silent !== null ? null : (
+          <span className="pr-sub-bar">
+            <RollupBar segments={rollupParts(checks)} label={rollupSummary(checks)} />
+          </span>
+        )}
+      </span>
+    </Tip>
+  )
+}
+
+const Subtitle = ({ pr, silent, now }: HeadProps & { now: number }) => (
   <span className="row-meta">
     <PrStateBadge pr={pr} />
     <span className="mono">#{pr.number}</span>
@@ -58,18 +79,7 @@ const Subtitle = ({ pr, now }: { pr: PrSummary; now: number }) => (
     </Chip>
     <Chip icon="commit">{shortSha(pr.head_sha)}</Chip>
     <span>updated {relative(pr.updated_at, now)}</span>
-    <Tip tip={rollupSummary(pr.checks)}>
-      <span className="pr-sub-rollup">
-        <span className="mono">
-          {pr.checks.total === 0 ? 'no checks' : `${rollupText(pr.checks)} checks`}
-        </span>
-        {pr.checks.total === 0 ? null : (
-          <span className="pr-sub-bar">
-            <RollupBar segments={rollupParts(pr.checks)} label={rollupSummary(pr.checks)} />
-          </span>
-        )}
-      </span>
-    </Tip>
+    <HeadChecks pr={pr} silent={silent} />
   </span>
 )
 
@@ -189,40 +199,18 @@ const Description = ({ pr, context }: { pr: PrSummary; context: PrContext | unde
   )
 }
 
-/** What the page says about a latest commit without CI, or null when a workflow ran there or this repository runs none. */
-const silentHead = (
-  data: PrDetail,
-  context: PrContext | undefined,
-  branch: { runs: PrRuns | undefined; failed: boolean; hasActions: boolean },
-): SilentHead | null => {
-  if (ranOnHead(data)) return null
-  const last = branch.runs
-    ? (pickRun(branch.runs.commits.map(commitRuns)) ?? null)
-    : branch.failed
-      ? null
-      : undefined
-  const known = Boolean(last) || (branch.hasActions && data.pr.state === 'open' && inConflict(context))
-  return known ? { reason: noRunReason(data.pr, context), last } : null
-}
-
 type OverviewProps = {
   data: PrDetail
+  silent: SilentHead | null
+  followed: RunSummary[] | undefined
   context: PrContext | undefined
   tests: PrTestsProps['answer']
   now: number
 }
 
-const Overview = ({ data: read, context, tests, now }: OverviewProps) => {
-  const { pr } = read
-  const runs = useRunsQuery({ repo: pr.repo })
-  const branch = usePrRunsQuery({ repo: pr.repo, number: pr.number }, { skip: ranOnHead(read) })
-  const data = withHeadRuns(read, branch.currentData)
-  const silent = silentHead(data, context, {
-    runs: branch.currentData,
-    failed: branch.isError,
-    hasActions: (runs.data?.length ?? 0) > 0,
-  })
-  const delta = runs.data ? baseDelta(data, runs.data) : null
+const Overview = ({ data, silent, followed, context, tests, now }: OverviewProps) => {
+  const { pr } = data
+  const delta = followed ? baseDelta(data, followed) : null
   const deltas = new Map((delta?.workflows ?? []).map((w) => [w.workflow.toLowerCase(), w]))
   const nodes = workflowTree(data)
   const placed = tests.currentData !== undefined || tests.isError
@@ -258,7 +246,8 @@ const Overview = ({ data: read, context, tests, now }: OverviewProps) => {
               <PrFacts
                 detail={data}
                 context={context}
-                greenIn={openToGreen(data, context?.created_at)}
+                greenIn={silent ? null : openToGreen(data, context?.created_at)}
+                silent={silent !== null}
                 now={now}
               />
             </Cell>
@@ -279,6 +268,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   const ctx = usePrContextQuery({ repo: route.repo, number: route.number })
   const tests = usePullTests({ repo: route.repo, number: route.number })
   const context: PrContext | undefined = ctx.data ?? (ctx.isError ? UNAVAILABLE : undefined)
+  const head = useHead({ repo: route.repo, number: route.number }, data, context)
   const view: PrView = route.tab ?? 'overview'
   const ids = tabIds(BASE, view)
   const onTab = (v: PrView) =>
@@ -300,7 +290,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
     />
   )
 
-  if (isLoading || !data)
+  if (isLoading || !data || !head)
     return (
       <Page
         title={`Pull request #${route.number}`}
@@ -328,7 +318,7 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
   return (
     <Page
       title={pr.title}
-      subtitle={<Subtitle pr={pr} now={now} />}
+      subtitle={<Subtitle pr={pr} silent={head.silent} now={now} />}
       actions={
         <PrHeaderActions pr={pr}>
           <PrActions pr={pr} />
@@ -351,7 +341,14 @@ export const PrPage = ({ route }: { route: PrRoute }) => {
             <PrPipeline pr={pr} context={context} wanted={route.run} now={now} />
           </Suspense>
         ) : (
-          <Overview data={data} context={context} tests={tests} now={now} />
+          <Overview
+            data={head.detail}
+            silent={head.silent ?? null}
+            followed={head.followed}
+            context={context}
+            tests={tests}
+            now={now}
+          />
         )}
       </div>
     </Page>

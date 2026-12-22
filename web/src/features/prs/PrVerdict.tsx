@@ -38,14 +38,14 @@ const stateTone: Record<ConditionState, string> = {
 const SHOWN = 4
 const EXCERPT_LINES = 6
 
-const ConditionRow = ({ c, detail }: { c: Condition; detail: PrDetail }) => (
+const ConditionRow = ({ c }: { c: Condition }) => (
   <li className={`pr-cond tone-${stateTone[c.state]}`}>
     <Icon name={stateIcon[c.state]} size={16} label={c.state === 'ok' ? 'passing' : c.state} />
     <span className="pr-cond-label">{c.label}</span>
     <span className="pr-cond-text">{c.text}</span>
-    {c.key === 'checks' && detail.pr.checks.total > 0 ? (
+    {c.rollup ? (
       <span className="pr-cond-bar">
-        <RollupBar segments={rollupParts(detail.pr.checks)} label={rollupSummary(detail.pr.checks)} />
+        <RollupBar segments={rollupParts(c.rollup)} label={rollupSummary(c.rollup)} />
       </span>
     ) : null}
   </li>
@@ -159,7 +159,7 @@ export const PrVerdict = ({ verdict, detail }: { verdict: Verdict; detail: PrDet
         </div>
         <ul className="pr-conds" aria-label="Merge conditions">
           {verdict.conditions.map((c) => (
-            <ConditionRow key={c.key} c={c} detail={detail} />
+            <ConditionRow key={c.key} c={c} />
           ))}
         </ul>
       </div>
