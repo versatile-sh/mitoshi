@@ -118,6 +118,23 @@ func run(id int64, workflow, event, branch, sha string, hour float64, c model.Co
 	return model.Run{RunRef: model.RunRef{Repo: "o/r", ID: id, Attempt: 1}, Workflow: workflow, Event: event, Branch: branch, SHA: sha, Status: model.StatusCompleted, Conclusion: c, CreatedAt: at(hour), CompletedAt: &end}
 }
 
+func TestAVersionTagIsNotOfferedAsABranch(t *testing.T) {
+	t.Parallel()
+	runs := model.RunHistory{Runs: []model.Run{
+		run(4, "Release", "push", "v1.24.0", "d", 30, model.ConclusionSuccess),
+		run(3, "Release", "push", "2.0.0-rc.1", "c", 20, model.ConclusionSuccess),
+		run(2, "Release", "push", "release/2.0", "b", 15, model.ConclusionSuccess),
+		run(1, "Release", "push", "v2", "a", 10, model.ConclusionSuccess),
+	}}
+	var got []string
+	for _, o := range Build(Input{Repo: "o/r", Runs: runs, Since: t0, Until: at(72)}).Options {
+		got = append(got, o.Kind+":"+o.Name)
+	}
+	if want := "workflow:Release branch:release/2.0 branch:v2"; strings.Join(got, " ") != want {
+		t.Errorf("options = %q, want %q", got, want)
+	}
+}
+
 func TestAWorkflowOrABranchCanBeTheDeploy(t *testing.T) {
 	t.Parallel()
 	runs := model.RunHistory{Runs: []model.Run{

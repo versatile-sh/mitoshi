@@ -1,0 +1,24 @@
+{
+ "repo": "versatile-sh/docs-site",
+ "workflow": "pages",
+ "newest": {"provider":"github","repo":"versatile-sh/docs-site","id":50319491769,"attempt":1},
+ "check": {"considered":7,"runs":6,"wall_s":180.5,"replay_pct":0.2717391304347826,"worst_pct":0.5813953488372093,"typical_pct":1.3850415512465375,"spread_pct":2.21606648199446,"error_pct":1.3850415512465375},
+ "jobs": [
+  {"id":"build","name":"build","needs":[],"guessed":true,"class":"linux","machines":1,"wait_s":14.5,"duration_s":79,"ceiling_s":93.5,"critical":true,"steps":[{"name":"Set up job","kind":"other","s":0.9937106918238994},{"name":"Run actions/checkout@v5","kind":"checkout","s":2.981132075471698},{"name":"Run actions/setup-node@v6","kind":"setup","s":7.949685534591195},{"name":"Run npm ci","kind":"install","s":25.836477987421382},{"name":"Run npm run build","kind":"build","s":41.23899371069182}],"shardable":false,"cache_gain_s":0,"runners":[{"class":"linux","cores":2,"mem_gb":8,"rate_micros":6000},{"class":"linux-4-cores","cores":4,"mem_gb":16,"rate_micros":12000},{"class":"linux-8-cores","cores":8,"mem_gb":32,"rate_micros":22000},{"class":"linux-16-cores","cores":16,"mem_gb":64,"rate_micros":42000},{"class":"linux-32-cores","cores":32,"mem_gb":128,"rate_micros":82000},{"class":"linux-64-cores","cores":64,"mem_gb":256,"rate_micros":162000},{"class":"linux-96-cores","cores":96,"mem_gb":384,"rate_micros":252000}],"usage":null},
+  {"id":"links","name":"links","needs":["build"],"guessed":true,"class":"linux","machines":1,"wait_s":16.5,"duration_s":66,"ceiling_s":82.5,"critical":true,"steps":[{"name":"Set up job","kind":"other","s":1},{"name":"Run actions/checkout@v5","kind":"checkout","s":3},{"name":"Run actions/setup-node@v6","kind":"setup","s":7},{"name":"Run npm ci","kind":"install","s":26},{"name":"Run npm run check:links","kind":"other","s":29}],"shardable":false,"cache_gain_s":0,"runners":[{"class":"linux","cores":2,"mem_gb":8,"rate_micros":6000},{"class":"linux-4-cores","cores":4,"mem_gb":16,"rate_micros":12000},{"class":"linux-8-cores","cores":8,"mem_gb":32,"rate_micros":22000},{"class":"linux-16-cores","cores":16,"mem_gb":64,"rate_micros":42000},{"class":"linux-32-cores","cores":32,"mem_gb":128,"rate_micros":82000},{"class":"linux-64-cores","cores":64,"mem_gb":256,"rate_micros":162000},{"class":"linux-96-cores","cores":96,"mem_gb":384,"rate_micros":252000}],"usage":null}
+ ],
+ "today": {"wall_s":178,"runner_s":145,"minutes":4,"cost_micros":24000,"machines_max":1,"critical":["build","links"],"legs":[{"job":"build","name":"build","class":"linux","ready_s":2,"start_s":16.5,"end_s":95.5,"critical":true},{"job":"links","name":"links","class":"linux","ready_s":95.5,"start_s":112,"end_s":178,"critical":true}]},
+ "after": null,
+ "edits": [],
+ "assumptions": [],
+ "ideas": [
+  {"kind":"undep","job":"links","arg":"build","edits":["undep:links:build"],"wall_s":82.5,"runner_s":0,"cost_micros":0}
+ ],
+ "micros_per_unit": 1000000,
+ "rate": {"runs":7,"days":9.3,"per_month":22.6},
+ "coverage": {"runs_considered":7,"runs_analysed":7,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "recorded": [
+  {"edits":["undep:links:build"],"after":{"wall_s":95.5,"runner_s":145,"minutes":4,"cost_micros":24000,"machines_max":2,"critical":["build"],"legs":[{"job":"build","name":"build","class":"linux","ready_s":2,"start_s":16.5,"end_s":95.5,"critical":true},{"job":"links","name":"links","class":"linux","ready_s":2,"start_s":18.5,"end_s":84.5,"critical":false}]},"assumptions":["A job that stops waiting for another one uses nothing that the other makes.","Every job waits for its runner as long as it does today: more machines at once can wait longer when the runners are at their limit.","Prices are the ones set in Mitoshi, with every job rounded up to a full minute."]}
+ ]
+}

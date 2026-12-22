@@ -191,6 +191,7 @@ var (
 	likelyEnvironment = regexp.MustCompile(`(?i)^(prod|production|live)\b`)
 	likelyWorkflow    = regexp.MustCompile(`(?i)\b(deploy|release|publish|ship|rollout|promote)`)
 	likelyBranch      = regexp.MustCompile(`(?i)^(prod|production|release|live|stable)\b`)
+	versionTag        = regexp.MustCompile(`^v?\d+(\.\d+)+`)
 	revertTitle       = regexp.MustCompile(`^Revert "(.+)"$`)
 	revertNumber      = regexp.MustCompile(`#(\d+)\)?"?$`)
 )
@@ -267,7 +268,7 @@ func options(in Input) []Option {
 		if r.Workflow != "" {
 			count[key{ByWorkflow, r.Workflow}]++
 		}
-		if r.Event == "push" && r.Branch != "" {
+		if r.Event == "push" && r.Branch != "" && !versionTag.MatchString(r.Branch) {
 			count[key{ByBranch, r.Branch}]++
 		}
 	}

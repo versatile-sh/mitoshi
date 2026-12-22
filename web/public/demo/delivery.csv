@@ -1,0 +1,10 @@
+repo,deploy,reason,deploys,deploys_per_day,changes,lead_p50_s,lead_p90_s,failures,failure_pct,restore_p50_s,not_restored
+versatile-sh/web-shop,environment:production,,5,0.36,9,155130,1.212848e+06,1,16.7,,1
+versatile-sh/docs-site,environment:github-pages,,3,0.21,3,114609,127217,0,0,,0
+versatile-sh/orders-api,workflow:release,,2,0.14,9,331634,752016,1,33.3,179006,0
+versatile-sh/mobile-app,workflow:release,,1,0.07,4,674349,1.038659e+06,1,50,,1
+versatile-sh/design-kit,,no_definition,0,,0,,,0,,,0
+versatile-sh/mitoshi,,no_definition,0,,0,,,0,,,0
+versatile-sh/shinsoku,,no_definition,0,,0,,,0,,,0
+versatile-sh/vtc,,no_definition,0,,0,,,0,,,0
+versatile-sh/vxc,,no_definition,0,,0,,,0,,,0

@@ -1,0 +1,13 @@
+{
+ "usage": [],
+ "usage_reads": {"repositories":0,"read":0,"pending":0,"unavailable":0,"skipped":0},
+ "repo": "versatile-sh/vxc",
+ "caches": {"count":10,"size_bytes":4079484928,"limit_bytes":10737418240,"limit_known":false,"used_pct":38,"listed":10,"whole":true,"never_used":2,"never_used_bytes":829030400,"copies":0,"copies_bytes":0,"per_day_bytes":1223845478,"life_days":7,"families":[{"name":"setup-go-Linux-x64-go-1.27.5-*","entries":4,"refs":2,"size_bytes":1628176384,"never_used":1,"never_used_bytes":407240704,"last_used_at":"2026-12-18T14:57:40Z"},{"name":"setup-go-Windows-x64-go-1.27.5-*","entries":3,"refs":2,"size_bytes":1264975872,"never_used":1,"never_used_bytes":421789696,"last_used_at":"2026-12-18T14:57:40Z"},{"name":"setup-go-macOS-arm64-go-1.27.5-*","entries":3,"refs":1,"size_bytes":1186332672,"never_used":0,"never_used_bytes":0,"last_used_at":"2026-12-18T14:57:40Z"}]},
+ "artifacts": {"count":37,"listed":37,"whole":true,"size_bytes":116391936,"days":13.9,"families":[{"name":"golden-diff","entries":37,"size_bytes":116391936,"largest_bytes":3145728,"retention_days":30,"per_day_bytes":8373520,"kept_bytes":251205600}]},
+ "pays": [],
+ "suggestions": [
+  {"id":"d9eb69f47f64","kind":"retention","repo":"versatile-sh/vxc","subject":"golden-diff","title":"Keep this artifact for 7 days","saving":{"wall_s":0,"runner_s":0,"cost_micros":0,"month_wall_s":null,"month_runner_s":null,"month_cost_micros":null,"storage_bytes":192590960},"method":"37 artifacts of the last 13.9 days are kept for 30 days. At that pace they settle at the size shown, and a shorter life keeps a part of it.","confidence":"high","yaml":"      - uses: actions/upload-artifact@v4\n        with:\n          name: golden-diff\n          retention-days: 7\n","edits":[]},
+  {"id":"a1b5c6d6a635","kind":"cache_scope","repo":"versatile-sh/vxc","title":"Save caches on the default branch only","saving":{"wall_s":0,"runner_s":0,"cost_micros":0,"month_wall_s":null,"month_runner_s":null,"month_cost_micros":null,"storage_bytes":829030400},"method":"2 of the 10 caches listed are more than a day old and were never restored. A cache that a pull request saves can be read by that pull request only.","confidence":"medium","yaml":"    steps:\n      - uses: actions/cache/restore@v4 # every run reads\n        with:\n          path: ~/.npm\n          key: ${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}\n          restore-keys: ${{ runner.os }}-\n      # Your steps, then only the default branch writes:\n      - uses: actions/cache/save@v4\n        if: github.ref_name == github.event.repository.default_branch\n        with:\n          path: ~/.npm\n          key: ${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}\n","edits":[]}
+ ],
+ "pending": 0
+}

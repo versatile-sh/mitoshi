@@ -1,0 +1,12 @@
+{
+ "usage": [],
+ "usage_reads": {"repositories":0,"read":0,"pending":0,"unavailable":0,"skipped":0},
+ "repo": "versatile-sh/shinsoku",
+ "caches": {"count":2,"size_bytes":442630144,"limit_bytes":10737418240,"limit_known":false,"used_pct":4.1,"listed":2,"whole":true,"never_used":0,"never_used_bytes":0,"copies":0,"copies_bytes":0,"per_day_bytes":132789043,"life_days":7,"families":[{"name":"setup-go-Linux-x64-go-1.27.5-*","entries":2,"refs":1,"size_bytes":442630144,"never_used":0,"never_used_bytes":0,"last_used_at":"2026-12-18T14:57:40Z"}]},
+ "artifacts": {"count":27,"listed":27,"whole":true,"size_bytes":28311552,"days":13.5,"families":[{"name":"bench","entries":27,"size_bytes":28311552,"largest_bytes":1048576,"retention_days":90,"per_day_bytes":2097152,"kept_bytes":188743680}]},
+ "pays": [],
+ "suggestions": [
+  {"id":"7bf7fe34c8e1","kind":"retention","repo":"versatile-sh/shinsoku","subject":"bench","title":"Keep this artifact for 7 days","saving":{"wall_s":0,"runner_s":0,"cost_micros":0,"month_wall_s":null,"month_runner_s":null,"month_cost_micros":null,"storage_bytes":174063616},"method":"27 artifacts of the last 13.5 days are kept for 90 days. At that pace they settle at the size shown, and a shorter life keeps a part of it.","confidence":"high","yaml":"      - uses: actions/upload-artifact@v4\n        with:\n          name: bench\n          retention-days: 7\n","edits":[]}
+ ],
+ "pending": 0
+}
