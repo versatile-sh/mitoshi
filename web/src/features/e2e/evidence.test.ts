@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { absentText, cutText, errorLines, missedText, type Told } from './evidence'
-import { attempt, e2eRun, e2eTest, media } from './testData'
-import type { E2EAttempt, E2EError } from './types'
+import { attempt, e2eRun, e2eStep, e2eTest, media } from './testData'
+import type { E2EAttempt, E2EError, E2EMedia } from './types'
 
 const error: E2EError = { message: 'got 2\nwant 3', stack: '', snippet: '> 1 | x', file: '', line: 0 }
 
@@ -63,6 +63,11 @@ describe('absentText', () => {
   })
 })
 
+const picture = (list: E2EMedia[], specMedia: E2EMedia[] = []): number => {
+  const a = attempt({ steps: [e2eStep('Open')], media: list })
+  return missedText({ run: e2eRun(), test: e2eTest(), attempts: [a], specMedia }, a).length
+}
+
 describe('missedText', () => {
   it('points at the attempt that has the error', () => {
     const told = cypress()
@@ -94,8 +99,23 @@ describe('missedText', () => {
     const texts = missedText({ run: e2eRun(), test: e2eTest(), attempts: [a], specMedia: [] }, a)
     expect(texts).toEqual([
       'No step was recorded for this attempt.',
-      expect.stringMatching(/screenshot and video options/),
+      expect.stringContaining("screenshot: 'only-on-failure'"),
     ])
+  })
+
+  it('says why a test that passed has no picture, by the tool that ran it', () => {
+    const a = attempt({ steps: [e2eStep('Open')] })
+    const none = { test: e2eTest(), attempts: [a], specMedia: [] }
+    expect(missedText({ ...none, run: e2eRun() }, a)).toEqual([expect.stringContaining("screenshot: 'on'")])
+    expect(missedText({ ...none, run: e2eRun({ framework: 'cypress' }) }, a)).toEqual([
+      expect.stringContaining('cy.screenshot()'),
+    ])
+  })
+
+  it('is silent about pictures when there is one, a video of the spec counts, and a trace does not', () => {
+    expect(picture([media()])).toBe(0)
+    expect(picture([], [media({ kind: 'video' })])).toBe(0)
+    expect(picture([media({ kind: 'trace' })])).toBe(1)
   })
 })
 

@@ -149,9 +149,18 @@ func outcomeOf(attempts []model.E2EAttempt, expected string) model.E2EOutcome {
 	return model.E2EFlaky
 }
 
+func pictures(media []model.E2EMedia) (n int) {
+	for _, m := range media {
+		if m.Kind == model.E2EMediaImage || m.Kind == model.E2EMediaVideo {
+			n++
+		}
+	}
+	return n
+}
+
 func (r *Report) seal(rec *model.E2ETestRecord) {
 	t := &rec.Test
-	t.MediaCount = 0
+	t.MediaCount, t.Pictures = 0, 0
 	retries, took := 0, (*int64)(nil)
 	for i := range rec.Attempts {
 		a := &rec.Attempts[i]
@@ -163,6 +172,7 @@ func (r *Report) seal(rec *model.E2ETestRecord) {
 		}
 		retries = max(retries, a.Retry)
 		t.MediaCount += len(a.Media)
+		t.Pictures += pictures(a.Media)
 	}
 	t.DurationMS = cmp.Or(took, t.DurationMS)
 	if r.has(model.E2ELacksAttempts) {

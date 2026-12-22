@@ -151,6 +151,8 @@ sudo chown 65532:65532 github-app.pem && chmod 400 github-app.pem
 docker compose -f docker-compose.yml -f docker-compose.app-key.yml up -d
 ```
 
+`/tmp` of the server is the volume `tmp`, on the disk of the host and not in its memory: the archives of end-to-end reports are unpacked there, up to 12 GB at once (see [Memory and scratch space](#memory-and-scratch-space)). Compose sets no limit on it.
+
 The compose file binds the port to `127.0.0.1`: put a TLS proxy in front. Both containers drop all capabilities, forbid privilege escalation, and the server has a read-only root filesystem. The official `postgres` image creates `POSTGRES_USER` as a superuser; that is fine here because the server switches to `mitoshi_app`, but a managed Postgres with a non-superuser owner is better.
 
 The image is built by `deploy/Dockerfile` (distroless, non-root). Both base images are pinned by digest (Dependabot's docker ecosystem proposes the bumps). `--build-arg VERSION=X.Y.Z` stamps the binary. To reuse a prebuilt linux binary instead of compiling, build `--target prebuilt --build-arg BINARY=<path inside the build context>`.
@@ -165,7 +167,7 @@ cp .env.example .env                   # also fill MITOSHI_S3_ACCESS_KEY and MIT
 docker compose -f docker-compose.ha.yml up -d
 ```
 
-Start order is `depends_on` on readiness: Postgres and MinIO must be healthy (`pg_isready`, `mc ready local`), and `minio-init` and `migrate` must complete before any replica starts. The `edge` healthcheck polls `/readyz` through the balancer. The runtime image is distroless and has no shell or HTTP client, so the `server` containers have no healthcheck of their own; readiness is the Kubernetes probe's job there. The single-host `docker-compose.yml` is unchanged. The MinIO root login doubles as the S3 key here; use a dedicated key outside a trial.
+Start order is `depends_on` on readiness: Postgres and MinIO must be healthy (`pg_isready`, `mc ready local`), and `minio-init` and `migrate` must complete before any replica starts. The `edge` healthcheck polls `/readyz` through the balancer. The runtime image is distroless and has no shell or HTTP client, so the `server` containers have no healthcheck of their own; readiness is the Kubernetes probe's job there. The single-host `docker-compose.yml` is unchanged. Both replicas share the volume `tmp` for `/tmp`, each with its own files, so it can take twice as much. The MinIO root login doubles as the S3 key here; use a dedicated key outside a trial.
 
 ## Kubernetes
 
@@ -190,6 +192,12 @@ On SIGTERM the server stops accepting, cancels the context every request inherit
 `autoscaling.enabled: true` renders an `autoscaling/v2` HorizontalPodAutoscaler on CPU and memory utilization (`targetCPUUtilizationPercentage`, `targetMemoryUtilizationPercentage`; 0 drops a metric; `behavior` is passed through) and removes `spec.replicas` from the Deployment so Helm does not fight the autoscaler. It is off by default and follows the same guard as `replicaCount`: a `minReplicas` or `maxReplicas` above 1 needs `ha.enabled`, a Postgres store and `ha.leaderElection`. Spread, anti-affinity and the PodDisruptionBudget use the larger of the two bounds. Both metrics are utilization of the pod `resources.requests`, so keep the requests set.
 
 With `networkPolicy.enabled`, two optional egress rules open only what a feature needs, each off by default and each refused when enabled without peers: `networkPolicy.s3` for the `platform.blobs` endpoint and `networkPolicy.ai` for the `ai.providers` hosts. Both take `peers` (NetworkPolicyPeer objects: an `ipBlock` for a cloud endpoint, a `podSelector` or `namespaceSelector` for MinIO or a model server in the cluster) and `ports` (default 443). A NetworkPolicy matches addresses, not host names, so keep `ai.egress.allowed_hosts` as the server-side allow-list and list the provider address ranges here. Postgres has its own rule (`networkPolicy.postgres`). Every key is checked by `values.schema.json`, so a misspelled key fails `helm lint` and `helm template`.
+
+### Memory and scratch space
+
+The pod may use 512Mi (`resources.limits.memory`), and `goMemLimit` sets `GOMEMLIMIT` for the server to 384MiB, three quarters of it. Change both together: with a runtime limit close to the limit of the pod or above it, Kubernetes can kill the server while it reads several large test reports.
+
+`/tmp` of the pod is a volume on the disk of the node, capped by `tmp.sizeLimit` (16Gi). The server unpacks the archives of [end-to-end reports](guide/27-end-to-end-tests.md) there while it reads them, and keeps up to 256 MB of opened screenshots and videos. With github.com it takes 12Gi at most: eight archives being read, three being opened for a screenshot or video and one kept, each of 1Gi. Kubernetes evicts a pod that goes over the limit, so keep `tmp.sizeLimit` above that.
 
 ### Scraping /metrics
 

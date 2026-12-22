@@ -27,10 +27,21 @@ export const innerCount = (node: StepNode<Nested>): number =>
 const holdsFailure = (node: StepNode<Nested>): boolean =>
   node.inner.some((i) => i.step.failed || holdsFailure(i))
 
+const nextIn = (nodes: readonly StepNode<Nested>[]): StepNode<Nested> | undefined =>
+  nodes.find((n) => n.step.failed) ?? nodes.find(holdsFailure)
+
 const pathIn = (nodes: readonly StepNode<Nested>[]): number[] => {
-  const next = nodes.find((n) => n.step.failed) ?? nodes.find(holdsFailure)
+  const next = nextIn(nodes)
   return next ? [next.at, ...pathIn(next.inner)] : []
+}
+
+const rowsIn = (nodes: readonly StepNode<Nested>[]): number => {
+  const next = nextIn(nodes)
+  return next ? nodes.indexOf(next) + (holdsFailure(next) ? 1 + rowsIn(next.inner) : 0) : 0
 }
 
 /** The places in the list of the steps that lead to the first one that failed by itself, outermost first; empty when none failed. */
 export const failedPath = (steps: readonly Nested[]): number[] => pathIn(stepTree(steps))
+
+/** How many rows stand above the first step that failed by itself while only the way to it is open. */
+export const rowsAboveFailure = (steps: readonly Nested[]): number => rowsIn(stepTree(steps))

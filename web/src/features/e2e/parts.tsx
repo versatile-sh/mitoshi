@@ -186,7 +186,7 @@ const ageMark: Record<FailureAge, Mark> = {
   unknown: {
     label: 'No history',
     tone: 'neutral',
-    tip: 'No earlier result on the base branch to compare with.',
+    tip: 'The newest runs of the base branch have no result of this test.',
   },
 }
 

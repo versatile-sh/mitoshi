@@ -124,6 +124,20 @@ func Fleet(runs []model.E2ERunSummary) model.E2EFleet {
 	return out
 }
 
+// Read drops the runs older than the oldest one that gave facts, so that a ranking counts only the runs it was computed from; both are newest first.
+func Read(runs []model.E2ERunSummary, facts []model.E2ETestFact) []model.E2ERunSummary {
+	if len(facts) == 0 {
+		return nil
+	}
+	oldest := facts[len(facts)-1].Result
+	for i := len(runs) - 1; i >= 0; i-- {
+		if runs[i].RunID == oldest.RunID && runs[i].RunAttempt == oldest.RunAttempt {
+			return runs[:i+1]
+		}
+	}
+	return runs
+}
+
 // Cover counts what the runs of a window could not tell.
 func Cover(repos int, runs []model.E2ERunSummary, truncated bool, perRepo int, stored bool) model.E2ECoverage {
 	c := model.E2ECoverage{Repos: repos, Runs: len(runs), Truncated: truncated, RunsPerRepo: perRepo, StoredHistory: stored}
@@ -148,10 +162,11 @@ type runKey struct {
 func keyOf(f model.E2ETestFact) runKey { return runKey{f.Result.RunID, f.Result.RunAttempt} }
 
 // Tests ranks each test of each project. Facts of one repository must be newest first; quarantined may be nil.
-func Tests(repo string, facts []model.E2ETestFact, quarantined func(model.E2ETest) bool) []model.E2ETestStat {
-	index := map[string][]model.E2ETestFact{}
+func Tests(repo string, facts []model.E2ETestFact, quarantined func(model.E2ETestName) bool) []model.E2ETestStat {
+	index := map[string][]*model.E2ETestFact{}
 	var order []string
-	for _, f := range facts {
+	for i := range facts {
+		f := &facts[i]
 		if _, seen := index[f.Test.ID]; !seen {
 			order = append(order, f.Test.ID)
 		}
@@ -160,38 +175,38 @@ func Tests(repo string, facts []model.E2ETestFact, quarantined func(model.E2ETes
 	out := make([]model.E2ETestStat, 0, len(order))
 	for _, id := range order {
 		s := testStat(repo, index[id])
-		s.Quarantined = quarantined != nil && quarantined(index[id][0].Test)
+		s.Quarantined = quarantined != nil && quarantined(*index[id][0].Test)
 		out = append(out, s)
 	}
 	return out
 }
 
-func testStat(repo string, facts []model.E2ETestFact) model.E2ETestStat {
+func testStat(repo string, facts []*model.E2ETestFact) model.E2ETestStat {
 	last := facts[0]
 	s := model.E2ETestStat{
 		Repo: repo, Framework: last.Framework, ID: last.Test.ID, Spec: last.Test.Spec, Project: last.Test.Project, TitlePath: last.Test.TitlePath,
-		Runs: len(facts), LastOutcome: last.Test.Outcome, LastAt: last.Result.At, LastRunID: last.Result.RunID, LastAttempt: last.Result.RunAttempt,
+		Runs: len(facts), LastOutcome: last.Result.Outcome, LastAt: last.Result.At, LastRunID: last.Result.RunID, LastAttempt: last.Result.RunAttempt,
 		Broken: broken(facts),
 	}
 	counted, telling, flakyRuns := 0, 0, 0
 	var durations []int64
 	commits := map[string]*flaky.Tally{}
 	for _, f := range facts {
-		if !ran(f.Test.Outcome) {
+		if !ran(f.Result.Outcome) {
 			s.Skipped++
 			continue
 		}
 		counted++
-		if f.Test.DurationMS != nil {
-			durations = append(durations, *f.Test.DurationMS)
+		if f.Result.DurationMS != nil {
+			durations = append(durations, *f.Result.DurationMS)
 		}
-		failed := f.Test.Outcome == model.E2EFailed
+		failed := f.Result.Outcome == model.E2EFailed
 		if failed {
 			s.Failed++
 		}
-		if f.Test.Retries != nil {
+		if f.Result.Retries != nil {
 			telling++
-			if f.Test.Outcome == model.E2EFlaky {
+			if f.Result.Outcome == model.E2EFlaky {
 				flakyRuns++
 			}
 		}
@@ -215,12 +230,12 @@ func testStat(repo string, facts []model.E2ETestFact) model.E2ETestStat {
 	return s
 }
 
-func broken(facts []model.E2ETestFact) bool {
+func broken(facts []*model.E2ETestFact) bool {
 	streak := 0
 	for _, f := range facts {
 		switch {
-		case f.RefClass != model.RefDefault || !ran(f.Test.Outcome):
-		case f.Test.Outcome == model.E2EFailed:
+		case f.RefClass != model.RefDefault || !ran(f.Result.Outcome):
+		case f.Result.Outcome == model.E2EFailed:
 			streak++
 		default:
 			return streak >= 2
@@ -320,12 +335,12 @@ func Specs(repo string, facts []model.E2ETestFact) []model.E2ESpecStat {
 				a.stat.LastAt = f.Result.At
 			}
 		}
-		r.duration += orZero(f.Test.DurationMS)
-		r.timed = r.timed || f.Test.DurationMS != nil
-		r.ran = r.ran || ran(f.Test.Outcome)
-		r.failed = r.failed || f.Test.Outcome == model.E2EFailed
-		r.flaky = r.flaky || f.Test.Outcome == model.E2EFlaky
-		r.telling = r.telling || f.Test.Retries != nil
+		r.duration += orZero(f.Result.DurationMS)
+		r.timed = r.timed || f.Result.DurationMS != nil
+		r.ran = r.ran || ran(f.Result.Outcome)
+		r.failed = r.failed || f.Result.Outcome == model.E2EFailed
+		r.flaky = r.flaky || f.Result.Outcome == model.E2EFlaky
+		r.telling = r.telling || f.Result.Retries != nil
 	}
 	out := make([]model.E2ESpecStat, 0, len(order))
 	for _, k := range order {
@@ -393,8 +408,8 @@ func History(repo, testID string, facts []model.E2ETestFact, limit int) (model.E
 		if f.Test.ID != testID {
 			continue
 		}
-		if ran(f.Test.Outcome) {
-			streak = streak && f.Test.Outcome == model.E2EFailed
+		if ran(f.Result.Outcome) {
+			streak = streak && f.Result.Outcome == model.E2EFailed
 			if streak {
 				first := f.Result
 				out.FirstFailing = &first
@@ -413,7 +428,7 @@ func History(repo, testID string, facts []model.E2ETestFact, limit int) (model.E
 func Unjudged(tests []string, facts []model.E2ETestFact) []string {
 	judged := map[string]bool{}
 	for _, f := range facts {
-		judged[f.Test.ID] = judged[f.Test.ID] || ran(f.Test.Outcome)
+		judged[f.Test.ID] = judged[f.Test.ID] || ran(f.Result.Outcome)
 	}
 	return slices.DeleteFunc(slices.Clone(tests), func(id string) bool { return judged[id] })
 }
@@ -422,19 +437,19 @@ func Unjudged(tests []string, facts []model.E2ETestFact) []string {
 // It fills Failure and Broken of failed tests and adds the mixed-commit sign, which never changes the outcome. No attempt of the run is an earlier result.
 func Annotate(ref model.RunRef, tests []*model.E2ETest, base, commit []model.E2ETestFact) {
 	self := runKey{ref.ID, ref.Attempt}
-	earlier := map[string][]model.E2ETestFact{}
-	for _, f := range base {
-		if f.Result.RunID != ref.ID {
+	earlier := map[string][]*model.E2ETestFact{}
+	for i := range base {
+		if f := &base[i]; f.Result.RunID != ref.ID {
 			earlier[f.Test.ID] = append(earlier[f.Test.ID], f)
 		}
 	}
 	other := map[string]struct{ failed, passed bool }{}
 	for _, f := range commit {
-		if keyOf(f) == self || !ran(f.Test.Outcome) {
+		if keyOf(f) == self || !ran(f.Result.Outcome) {
 			continue
 		}
 		o := other[f.Test.ID]
-		o.failed, o.passed = o.failed || f.Test.Outcome == model.E2EFailed, o.passed || f.Test.Outcome != model.E2EFailed
+		o.failed, o.passed = o.failed || f.Result.Outcome == model.E2EFailed, o.passed || f.Result.Outcome != model.E2EFailed
 		other[f.Test.ID] = o
 	}
 	for _, t := range tests {
@@ -447,11 +462,11 @@ func Annotate(ref model.RunRef, tests []*model.E2ETest, base, commit []model.E2E
 		}
 		t.Failure = model.E2EFailureUnknown
 		for _, f := range earlier[t.ID] {
-			if !ran(f.Test.Outcome) {
+			if !ran(f.Result.Outcome) {
 				continue
 			}
 			t.Failure = model.E2EFailureNew
-			if f.Test.Outcome == model.E2EFailed {
+			if f.Result.Outcome == model.E2EFailed {
 				t.Failure = model.E2EFailureKnown
 			}
 			break

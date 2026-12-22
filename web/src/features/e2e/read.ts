@@ -84,6 +84,7 @@ export const readTestRow = (o: Json): E2ETest => ({
   retries: numOrNull(o['retries']),
   shards: nums(o['shards']),
   media_count: num(o['media_count']),
+  pictures: num(o['pictures']),
   duplicate: o['duplicate'] === true,
   flaky_reasons: flakySigns.filter((s) => texts(o['flaky_reasons']).includes(s)),
   failure: known(failureAges, o['failure']),

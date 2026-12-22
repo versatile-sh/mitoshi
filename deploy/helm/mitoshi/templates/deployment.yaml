@@ -45,9 +45,15 @@ spec:
           envFrom:
             - secretRef:
                 name: {{ .Values.secrets.envSecretName }}
-          {{- with .Values.extraEnv }}
+          {{- if or .Values.goMemLimit .Values.extraEnv }}
           env:
+            {{- with .Values.goMemLimit }}
+            - name: GOMEMLIMIT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}
+            {{- end }}
           {{- end }}
           securityContext:
             allowPrivilegeEscalation: false
@@ -106,8 +112,7 @@ spec:
             defaultMode: 0400
         - name: tmp
           emptyDir:
-            medium: Memory
-            sizeLimit: 64Mi
+            sizeLimit: {{ .Values.tmp.sizeLimit }}
         {{- with .Values.extraVolumes }}
         {{- toYaml . | nindent 8 }}
         {{- end }}

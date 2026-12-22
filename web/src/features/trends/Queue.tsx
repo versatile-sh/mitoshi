@@ -181,22 +181,22 @@ export const Queue = ({ repo, runs = noRuns }: { repo: string; runs?: RunSummary
   const skipped = data ? skippedLine(data.skipped) : ''
 
   const jobMix = (
-        <Cell
-          id="queue-job-mix"
-          title="Job mix by runner label"
-          span="narrow"
-          size="s"
-          info="Job counts by runner label explain workload distribution; they do not measure queue wait."
-          data={data?.labels ?? []}
-        >
-          {first ? (
-            <Skeleton lines={3} />
-          ) : labels.length > 0 ? (
-            <Donut data={jobsByLabel(data?.labels ?? [])} label="Jobs by runner label" unit="jobs" />
-          ) : (
-            <p className="muted">No started jobs in this range.</p>
-          )}
-        </Cell>
+    <Cell
+      id="queue-job-mix"
+      title="Job mix by runner label"
+      span="narrow"
+      size="s"
+      info="Job counts by runner label explain workload distribution; they do not measure queue wait."
+      data={data?.labels ?? []}
+    >
+      {first ? (
+        <Skeleton lines={3} />
+      ) : labels.length > 0 ? (
+        <Donut data={jobsByLabel(data?.labels ?? [])} label="Jobs by runner label" unit="jobs" />
+      ) : (
+        <p className="muted">No started jobs in this range.</p>
+      )}
+    </Cell>
   )
 
   if (isError && data === undefined)
@@ -314,7 +314,7 @@ export const Queue = ({ repo, runs = noRuns }: { repo: string; runs?: RunSummary
           id="trends-saturation"
           title="Concurrency and runner capacity"
           span={fleet ? 'full' : 'narrow'}
-          size="fill"
+          size="grow"
           info="Peak concurrent jobs per interval of the range, per runner label. Jobs waiting while others run mean the pool is full."
           meta={
             first || !data || data.saturation.series.length === 0

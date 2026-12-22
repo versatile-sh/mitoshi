@@ -2,7 +2,7 @@ import { plural } from '../../lib/format'
 import { attemptName, frameworkLabel } from './derive'
 import { errorParts } from './errorText'
 import { fullReport } from './parts'
-import type { E2EAttempt, E2EError, E2EMedia, E2ERun, E2ETest } from './types'
+import type { E2EAttempt, E2EError, E2EMedia, E2ERun, E2ETest, Framework } from './types'
 
 export type Told = {
   run: Pick<E2ERun, 'framework' | 'limited' | 'unavailable'>
@@ -46,6 +46,28 @@ export const absentText = (told: Told): string => {
   return `${who} the ${listOf(words)} of an attempt.${how}`
 }
 
+const isPicture = (m: E2EMedia): boolean => m.kind === 'image' || m.kind === 'video'
+
+const noPicture: Record<'failed' | 'passed', Record<Framework, string>> = {
+  failed: {
+    playwright:
+      "No screenshot or video: set screenshot: 'only-on-failure' in the Playwright configuration to save one when a test fails.",
+    cypress:
+      'No screenshot or video: upload cypress/screenshots, and cypress/videos with video: true, in the artifact of the results.',
+  },
+  passed: {
+    playwright:
+      "No screenshot or video: Playwright saves one of a test that passes only with screenshot: 'on' or video: 'on'.",
+    cypress:
+      'No screenshot or video: Cypress saves one of a test that passes only with cy.screenshot() or video: true.',
+  },
+}
+
+const noPictureText = (tool: Framework, status: E2EAttempt['status']): string[] => {
+  if (status === 'skipped') return []
+  return [noPicture[status === 'passed' ? 'passed' : 'failed'][tool]]
+}
+
 /** What the open attempt lacks although its tool can give it, or gives for another attempt. */
 export const missedText = (told: Told, a: E2EAttempt): string[] => {
   const { run, attempts, specMedia } = told
@@ -59,13 +81,8 @@ export const missedText = (told: Told, a: E2EAttempt): string[] => {
     ...(a.steps.length === 0 && !run.unavailable.includes('steps')
       ? ['No step was recorded for this attempt.']
       : []),
-    ...(a.errors.length > 0 &&
-    a.media.length === 0 &&
-    specMedia.length === 0 &&
-    !run.unavailable.includes('media')
-      ? [
-          'It kept no screenshot or video: set the screenshot and video options of the test tool to keep them on a failure.',
-        ]
+    ...(!run.unavailable.includes('media') && ![...a.media, ...specMedia].some(isPicture)
+      ? noPictureText(run.framework, a.status)
       : []),
   ]
 }

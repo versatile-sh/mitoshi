@@ -131,18 +131,22 @@ Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by de
 
 A completed run is read once in the background and stored, so its results stay after the artifact expires. The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
 
+A test has pictures only when the test tool saved them, and the lists mark each test that does. Both tools save them for a failure with the configuration above. For the tests that pass too, set `screenshot: 'on'` in Playwright, or call `cy.screenshot()` in Cypress; the artifact grows with every image.
+
 ## How to read the results
 
 | Word | Meaning |
 | --- | --- |
 | Failed | The last attempt did not end as the test expects. A test marked as expected to fail that failed is passed |
 | Flaky | It failed and then passed in the same run. The same test in two shards or two browsers is never flaky for that |
-| Mixed on commit | It failed and passed in different runs, or run attempts, of one commit. A separate sign from flaky |
-| Did not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped |
+| Mixed | It failed and passed in different runs, or run attempts, of one commit. A separate sign from flaky |
+| Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped |
 | New, known, unknown | The newest earlier result of this test on the default branch passed, failed, or does not exist |
 | Broken | At least the last two runs on the default branch failed after one that passed |
 
 Failures with the same cause are grouped: the first error is compared without its numbers, times, addresses and generated ids.
+
+A ranking of tests or spec files reads the newest 200 runs of each repository in the time range. It stops earlier after 200000 results, which a suite of 2000 tests has in 100 runs, or after 8 MB of different test names; those of a normal suite take less than 1 MB. The page then says that older runs were left out and counts only the runs it read. New, known and unknown compare with the newest 50 runs of the default branch.
 
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
 

@@ -102,7 +102,8 @@ func (b Base) facts(class string) []model.E2ETestFact {
 	rec := model.E2ERecord{Ref: b.Run.RunRef, RunNumber: b.Run.Number, Workflow: b.Run.Workflow, Branch: b.Run.Branch, SHA: b.Run.SHA, At: startOf(b.Run)}
 	out := make([]model.E2ETestFact, 0, len(b.Tool.Tests))
 	for _, t := range b.Tool.Tests {
-		out = append(out, model.E2ETestFact{Framework: b.Tool.Framework, RefClass: class, Test: t, Result: rec.Result(t)})
+		name := &model.E2ETestName{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath}
+		out = append(out, model.E2ETestFact{Framework: b.Tool.Framework, RefClass: class, Test: name, Result: rec.Result(t)})
 	}
 	return out
 }

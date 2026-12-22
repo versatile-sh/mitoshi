@@ -11,9 +11,9 @@ import (
 var at = time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
 
 func fact(run int64, sha, ref, id, project string, o model.E2EOutcome, retries *int) model.E2ETestFact {
-	t := model.E2ETest{ID: id, Spec: "a.spec.ts", Project: project, TitlePath: []string{"adds"}, Outcome: o, DurationMS: ptr(run * 100), Retries: retries}
+	t := &model.E2ETestName{ID: id, Spec: "a.spec.ts", Project: project, TitlePath: []string{"adds"}}
 	return model.E2ETestFact{Framework: "playwright", RefClass: ref, Test: t, Result: model.E2EResult{
-		RunID: run, RunAttempt: 1, SHA: sha, At: at.Add(time.Duration(run) * time.Hour), Outcome: o, DurationMS: t.DurationMS, Retries: retries,
+		RunID: run, RunAttempt: 1, SHA: sha, At: at.Add(time.Duration(run) * time.Hour), Outcome: o, DurationMS: ptr(run * 100), Retries: retries,
 	}}
 }
 
@@ -29,7 +29,7 @@ func TestRankingKeepsTheTwoFlakySignsAndUnknownsApart(t *testing.T) {
 		fact(5, "e", "default", "b", "firefox", model.E2EPassed, nil),
 	}
 	facts[2].Result.RunAttempt = 2
-	got := Tests("o/r", facts, func(t model.E2ETest) bool { return t.Project == "firefox" })
+	got := Tests("o/r", facts, func(t model.E2ETestName) bool { return t.Project == "firefox" })
 	a, b := got[0], got[1]
 	if a.Runs != 5 || a.Failed != 2 || a.Skipped != 1 || *a.Flaky != 1 || a.MixedCommits != 1 || a.FailureRate != 0.5 || *a.FlakyRate != 0.25 {
 		t.Errorf("a = %+v", a)
@@ -135,7 +135,7 @@ func TestAnUnknownDurationIsInNoMedian(t *testing.T) {
 		fact(4, "d", "default", "never timed", "", model.E2EFailed, nil), fact(3, "c", "default", "a", "", model.E2EFailed, nil),
 		fact(2, "b", "default", "a", "", model.E2EPassed, nil), fact(1, "a", "default", "a", "", model.E2EPassed, nil),
 	}
-	facts[0].Test.DurationMS, facts[1].Test.DurationMS = nil, nil
+	facts[0].Result.DurationMS, facts[1].Result.DurationMS = nil, nil
 	tests, specs := Tests("o/r", facts, nil), Specs("o/r", facts)
 	if s := tests[0]; s.P50MS != nil || s.P95MS != nil || s.Runs != 1 || s.FailureRate != 1 {
 		t.Errorf("never timed = %+v", s)
