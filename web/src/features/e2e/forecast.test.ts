@@ -124,8 +124,8 @@ describe('the numbers in the list', () => {
   })
 
   it('stay a table that can be read when the reader asks for more of them', () => {
-    expect(someChoices(forecast({ machines: 100, choices: upTo(200) }), 200)).toHaveLength(200)
-    expect(someChoices(forecast({ machines: 500, best: 500, choices: upTo(1000) }), 200)).toHaveLength(201)
+    expect(someChoices(forecast({ machines: 80, choices: upTo(160) }), 100)).toHaveLength(160)
+    expect(someChoices(forecast({ machines: 500, best: 500, choices: upTo(1000) }), 100)).toHaveLength(101)
   })
 })
 

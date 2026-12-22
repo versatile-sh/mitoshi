@@ -62,7 +62,7 @@ const Choice = ({
   </tr>
 )
 
-const MOST = 200
+const MOST = 100
 
 const Choices = ({ forecast: f }: { forecast: Forecast }) => {
   const [all, setAll] = useState(false)
