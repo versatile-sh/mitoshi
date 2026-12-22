@@ -8,9 +8,9 @@ import (
 	"testing"
 )
 
-func chartFile(t *testing.T, name string) string {
+func deployFile(t *testing.T, name string) string {
 	t.Helper()
-	raw, err := os.ReadFile("../../../deploy/helm/mitoshi/" + name)
+	raw, err := os.ReadFile("../../../deploy/" + name)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +19,7 @@ func chartFile(t *testing.T, name string) string {
 
 func chartNumber(t *testing.T, pattern string) int {
 	t.Helper()
-	m := regexp.MustCompile(pattern).FindStringSubmatch(chartFile(t, "values.yaml"))
+	m := regexp.MustCompile(pattern).FindStringSubmatch(deployFile(t, "helm/mitoshi/values.yaml"))
 	if m == nil {
 		t.Fatalf("values.yaml has no %s", pattern)
 	}
@@ -45,7 +45,16 @@ func TestTheChartHasDiskForTheScratchFiles(t *testing.T) {
 	if got := chartNumber(t, `(?m)^tmp:\n  sizeLimit: (\d+)Gi$`); got <= need {
 		t.Errorf("/tmp has %d GiB, the server can use %d", got, need)
 	}
-	if strings.Contains(chartFile(t, "templates/deployment.yaml"), "medium: Memory") {
+	if strings.Contains(deployFile(t, "helm/mitoshi/templates/deployment.yaml"), "medium: Memory") {
 		t.Error("a volume of the pod is in memory, which counts in the memory limit")
+	}
+}
+
+func TestComposeHasDiskForTheScratchFiles(t *testing.T) {
+	t.Parallel()
+	for _, name := range []string{"docker-compose.yml", "docker-compose.ha.yml"} {
+		if file := deployFile(t, "compose/"+name); strings.Contains(file, "tmpfs") || !strings.Contains(file, "\n      - tmp:/tmp\n") {
+			t.Errorf("%s: /tmp of the server is not a volume on disk", name)
+		}
 	}
 }

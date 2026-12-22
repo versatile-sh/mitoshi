@@ -146,6 +146,8 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 
 Failures with the same cause are grouped: the first error is compared without its numbers, times, addresses and generated ids.
 
+A ranking of tests or spec files reads the newest 200 runs of each repository in the time range. It stops earlier after 200000 results, which a suite of 2000 tests has in 100 runs, or after 8 MB of different test names; those of a normal suite take less than 1 MB. The page then says that older runs were left out and counts only the runs it read. New, known and unknown compare with the newest 50 runs of the default branch.
+
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
 
 ## Who can see what

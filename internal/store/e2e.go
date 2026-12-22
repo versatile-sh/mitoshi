@@ -17,6 +17,9 @@ import (
 const (
 	maxE2ERuns     = 1000
 	maxE2EFacts    = 200000
+	maxE2ENames    = 8 << 20
+	maxE2ERead     = 128 << 20
+	stringHead     = 16
 	maxMemoryE2E   = 200
 	maxMemoryBytes = 64 << 20
 )
@@ -62,6 +65,23 @@ func (d e2eDetail) record() (model.E2ERecord, error) {
 		return model.E2ERecord{}, errors.New("store: end-to-end media do not match their locations")
 	}
 	return d.Record, nil
+}
+
+type skipped struct{}
+
+func (*skipped) UnmarshalJSONFrom(d *jsontext.Decoder) error { return d.SkipValue() }
+
+type e2eListed struct {
+	model.E2ERun
+	Specs         skipped `json:"specs"`
+	Tests         skipped `json:"tests"`
+	FailureGroups skipped `json:"failure_groups"`
+}
+
+func listedE2E(report []byte) (model.E2ERun, error) {
+	var run e2eListed
+	err := jsonv2.Unmarshal(report, &run, json.DefaultOptionsV1())
+	return run.E2ERun, err
 }
 
 type e2eLocal interface {
@@ -164,7 +184,11 @@ func localE2EFacts(ctx context.Context, l e2eLocal, repo string, w model.E2EWind
 	if _, err := tenantForRepo(ctx, repo); err != nil {
 		return nil, false, err
 	}
-	var out []model.E2ETestFact
+	wanted := map[string]bool{}
+	for _, id := range w.Tests {
+		wanted[id] = true
+	}
+	var facts e2eFacts
 	runs, tests, more := 0, 0, false
 	err := l.e2eHeads(repo, func(rec model.E2ERecord) bool {
 		if !inE2EWindow(rec, w) {
@@ -173,28 +197,50 @@ func localE2EFacts(ctx context.Context, l e2eLocal, repo string, w model.E2EWind
 		for _, r := range rec.Runs {
 			tests += len(r.Run.Tests)
 		}
-		if runs++; runs > e2eLimit(w) || (runs > 1 && tests > maxE2EFacts) {
+		if runs++; runs > e2eLimit(w) || (runs > 1 && tests > maxE2EFacts) || facts.full() {
 			more = true
 			return false
 		}
 		for _, r := range rec.Runs {
 			for _, t := range r.Run.Tests {
-				if len(w.Tests) == 0 || slices.Contains(w.Tests, t.ID) {
-					out = append(out, model.E2ETestFact{Framework: r.Run.Framework, RefClass: rec.RefClass, Test: t, Result: rec.Result(t)})
+				if len(wanted) == 0 || wanted[t.ID] {
+					facts.add(rec, r.Run.Framework, t)
 				}
 			}
 		}
 		return true
 	})
-	return out, more, err
+	return facts.list, more, err
 }
+
+type e2eFacts struct {
+	list        []model.E2ETestFact
+	tests       map[string]*model.E2ETestName
+	names, read int
+}
+
+func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
+	size := len(t.ID) + len(t.Spec) + len(t.Project)
+	for _, title := range t.TitlePath {
+		size += stringHead + len(title)
+	}
+	name := f.tests[t.ID]
+	if name == nil {
+		if f.tests == nil {
+			f.tests = map[string]*model.E2ETestName{}
+		}
+		name = &model.E2ETestName{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath}
+		f.tests[t.ID] = name
+		f.names += size
+	}
+	f.read += size
+	f.list = append(f.list, model.E2ETestFact{Framework: framework, RefClass: rec.RefClass, Test: name, Result: rec.Result(t)})
+}
+
+func (f *e2eFacts) full() bool { return f.names > maxE2ENames || f.read > maxE2ERead }
 
 func compareE2ETests(a, b model.E2ETest) int {
 	return cmp.Or(cmp.Compare(a.Spec, b.Spec), cmp.Compare(a.Project, b.Project), cmp.Compare(a.Line, b.Line), slices.Compare(a.TitlePath, b.TitlePath))
-}
-
-func newestFirst(a, b model.E2ERecord) int {
-	return cmp.Or(b.At.Compare(a.At), cmp.Compare(b.Ref.ID, a.Ref.ID), cmp.Compare(b.Ref.Attempt, a.Ref.Attempt))
 }
 
 func (m *memory) PutE2E(ctx context.Context, rec model.E2ERecord) error {
@@ -258,22 +304,26 @@ func (m *memory) e2eRead(ref model.RunRef, detail bool, out any) (bool, error) {
 }
 
 func (m *memory) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {
+	type stored struct {
+		ref model.RunRef
+		memE2E
+	}
+	var list []stored
 	m.mu.RLock()
-	var raws [][]byte
 	for ref, e := range m.e2e {
 		if strings.EqualFold(ref.Repo, repo) {
-			raws = append(raws, e.head)
+			list = append(list, stored{ref, e})
 		}
 	}
 	m.mu.RUnlock()
-	list := make([]model.E2ERecord, len(raws))
-	for i, raw := range raws {
-		if err := json.Unmarshal(raw, &list[i]); err != nil {
+	slices.SortFunc(list, func(a, b stored) int {
+		return cmp.Or(b.at.Compare(a.at), cmp.Compare(b.ref.ID, a.ref.ID), cmp.Compare(b.ref.Attempt, a.ref.Attempt))
+	})
+	for _, e := range list {
+		var rec model.E2ERecord
+		if err := json.Unmarshal(e.head, &rec); err != nil {
 			return err
 		}
-	}
-	slices.SortFunc(list, newestFirst)
-	for _, rec := range list {
 		if !visit(rec) {
 			break
 		}

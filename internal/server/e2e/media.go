@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"bytes"
+	"cmp"
 	"container/list"
 	"context"
 	"crypto/sha256"
@@ -9,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -167,7 +169,7 @@ type mediaCache struct {
 }
 
 func newMediaCache(parent string) *mediaCache {
-	return &mediaCache{parent: parent, budget: cacheBytes, slots: make(chan struct{}, mediaSlots), order: list.New(), items: map[string]*list.Element{}}
+	return &mediaCache{parent: cmp.Or(parent, os.TempDir()), budget: cacheBytes, slots: make(chan struct{}, mediaSlots), order: list.New(), items: map[string]*list.Element{}}
 }
 
 func (c *mediaCache) close() {
@@ -208,19 +210,20 @@ func (c *mediaCache) drop(e *list.Element) {
 func (c *mediaCache) temp() (*os.File, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.dir == "" {
-		if c.parent != "" {
-			if err := os.MkdirAll(c.parent, 0o700); err != nil {
-				return nil, err
-			}
-			c.sweep()
+	if c.dir != "" {
+		if f, err := os.CreateTemp(c.dir, "part-"); !errors.Is(err, fs.ErrNotExist) {
+			return f, err
 		}
-		dir, err := os.MkdirTemp(c.parent, dirPrefix)
-		if err != nil {
-			return nil, err
-		}
-		c.dir = dir
 	}
+	if err := os.MkdirAll(c.parent, 0o700); err != nil {
+		return nil, err
+	}
+	c.sweep()
+	dir, err := os.MkdirTemp(c.parent, dirPrefix)
+	if err != nil {
+		return nil, err
+	}
+	c.dir = dir
 	return os.CreateTemp(c.dir, "part-")
 }
 
@@ -230,8 +233,10 @@ func (c *mediaCache) sweep() {
 		return
 	}
 	for _, e := range entries {
-		info, err := e.Info()
-		if err == nil && e.IsDir() && strings.HasPrefix(e.Name(), dirPrefix) && time.Since(info.ModTime()) > staleDir {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), dirPrefix) {
+			continue
+		}
+		if info, err := e.Info(); err == nil && time.Since(info.ModTime()) > staleDir {
 			_ = os.RemoveAll(filepath.Join(c.parent, e.Name()))
 		}
 	}

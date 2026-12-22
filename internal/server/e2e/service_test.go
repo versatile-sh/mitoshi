@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -184,6 +185,45 @@ func TestMediaCacheStaysUnderItsBudget(t *testing.T) {
 	if left, _ := os.ReadDir(dir); len(left) != 0 {
 		t.Errorf("left on disk: %v", left)
 	}
+}
+
+func TestTheMediaOfAKilledServerIsRemoved(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		t.Setenv(name, dir)
+	}
+	for name, age := range map[string]time.Duration{"killed": 2 * staleDir, "another-server": time.Hour} {
+		path := filepath.Join(dir, dirPrefix+name)
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, time.Time{}, time.Now().Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := newMediaCache("")
+	t.Cleanup(c.close)
+	read := func(key string) {
+		t.Helper()
+		f, err := c.fetch(t.Context(), key, func(context.Context) error { return c.save(key, strings.NewReader(key), 10) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = f.Close() }()
+		if got, err := io.ReadAll(f); err != nil || string(got) != key {
+			t.Errorf("read %q, %v", got, err)
+		}
+	}
+	read("a")
+	dirs, err := filepath.Glob(filepath.Join(dir, dirPrefix+"*"))
+	if err != nil || len(dirs) != 2 || slices.Contains(dirs, filepath.Join(dir, dirPrefix+"killed")) {
+		t.Errorf("directories left: %v, %v", dirs, err)
+	}
+	if err := os.RemoveAll(c.dir); err != nil {
+		t.Fatal(err)
+	}
+	read("a")
+	read("b")
 }
 
 func TestAFullDiskDropsTheOldestMedia(t *testing.T) {

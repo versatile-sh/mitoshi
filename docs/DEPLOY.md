@@ -151,6 +151,8 @@ sudo chown 65532:65532 github-app.pem && chmod 400 github-app.pem
 docker compose -f docker-compose.yml -f docker-compose.app-key.yml up -d
 ```
 
+`/tmp` of the server is the volume `tmp`, on the disk of the host and not in its memory: the archives of end-to-end reports are unpacked there, up to 12 GB at once (see [Memory and scratch space](#memory-and-scratch-space)). Compose sets no limit on it.
+
 The compose file binds the port to `127.0.0.1`: put a TLS proxy in front. Both containers drop all capabilities, forbid privilege escalation, and the server has a read-only root filesystem. The official `postgres` image creates `POSTGRES_USER` as a superuser; that is fine here because the server switches to `mitoshi_app`, but a managed Postgres with a non-superuser owner is better.
 
 The image is built by `deploy/Dockerfile` (distroless, non-root). Both base images are pinned by digest (Dependabot's docker ecosystem proposes the bumps). `--build-arg VERSION=X.Y.Z` stamps the binary. To reuse a prebuilt linux binary instead of compiling, build `--target prebuilt --build-arg BINARY=<path inside the build context>`.
@@ -165,7 +167,7 @@ cp .env.example .env                   # also fill MITOSHI_S3_ACCESS_KEY and MIT
 docker compose -f docker-compose.ha.yml up -d
 ```
 
-Start order is `depends_on` on readiness: Postgres and MinIO must be healthy (`pg_isready`, `mc ready local`), and `minio-init` and `migrate` must complete before any replica starts. The `edge` healthcheck polls `/readyz` through the balancer. The runtime image is distroless and has no shell or HTTP client, so the `server` containers have no healthcheck of their own; readiness is the Kubernetes probe's job there. The single-host `docker-compose.yml` is unchanged. The MinIO root login doubles as the S3 key here; use a dedicated key outside a trial.
+Start order is `depends_on` on readiness: Postgres and MinIO must be healthy (`pg_isready`, `mc ready local`), and `minio-init` and `migrate` must complete before any replica starts. The `edge` healthcheck polls `/readyz` through the balancer. The runtime image is distroless and has no shell or HTTP client, so the `server` containers have no healthcheck of their own; readiness is the Kubernetes probe's job there. The single-host `docker-compose.yml` is unchanged. Both replicas share the volume `tmp` for `/tmp`, each with its own files, so it can take twice as much. The MinIO root login doubles as the S3 key here; use a dedicated key outside a trial.
 
 ## Kubernetes
 
