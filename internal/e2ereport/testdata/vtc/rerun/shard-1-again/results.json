@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "runner": "cypress",
+  "runner_version": "16.6.0",
+  "browser": {
+    "name": "electron",
+    "version": "150.0.7871.250"
+  },
+  "shard": 1,
+  "of": 2,
+  "pattern": {
+    "include": [
+      "once/*.cy.js"
+    ],
+    "exclude": [
+      "*.hot-update.js"
+    ]
+  },
+  "specs": [
+    {
+      "path": "once/once.cy.js",
+      "ms": 121,
+      "started_at": "2026-12-22T02:13:23.037Z",
+      "ended_at": "2026-12-22T02:13:23.158Z",
+      "video": "results-files/videos/once.cy.js.mp4",
+      "tests": [
+        {
+          "name": "fails in the first attempt of its job",
+          "title": [
+            "fails in the first attempt of its job"
+          ],
+          "result": "pass",
+          "state": "passed",
+          "ms": 114,
+          "attempts": [
+            "passed"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "once/steady.cy.js",
+      "from_attempt": 1,
+      "ms": 348,
+      "started_at": "2026-12-22T02:10:10.361Z",
+      "ended_at": "2026-12-22T02:10:10.709Z",
+      "video": "results-files/attempt-1/videos/steady.cy.js.mp4",
+      "screenshots": [
+        {
+          "path": "results-files/attempt-1/screenshots/steady.cy.js/steady.png",
+          "name": "steady",
+          "taken_at": "2026-12-22T02:10:10.415Z",
+          "width": 1000,
+          "height": 660
+        }
+      ],
+      "tests": [
+        {
+          "name": "passes in every attempt",
+          "title": [
+            "passes in every attempt"
+          ],
+          "result": "pass",
+          "state": "passed",
+          "ms": 342,
+          "attempts": [
+            "passed"
+          ]
+        }
+      ]
+    }
+  ]
+}

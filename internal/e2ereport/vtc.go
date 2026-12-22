@@ -16,7 +16,7 @@ var vtcHead = regexp.MustCompile(`^\s*\{\s*"schema"\s*:\s*\d+\s*,\s*"runner"\s*:
 
 func decodeVTC(r io.Reader, m *room, dir string) (*Report, error) {
 	d := newCypress(r, m, dir)
-	schema, runner, shard, of, specs := 0, "", 0, 0, 0
+	schema, runner, shard, of, ran := 0, "", 0, 0, 0
 	d.Object(func(name []byte) {
 		switch string(name) {
 		case "schema":
@@ -41,8 +41,9 @@ func decodeVTC(r io.Reader, m *room, dir string) (*Report, error) {
 			d.List(func() { d.out.GlobalErrors++ })
 		case "specs":
 			d.List(func() {
-				specs++
-				d.spec()
+				if d.spec() == 0 {
+					ran++
+				}
 			})
 		}
 	})
@@ -59,30 +60,38 @@ func decodeVTC(r io.Reader, m *room, dir string) (*Report, error) {
 		d.out.Unavailable = append(d.out.Unavailable, model.E2ELacksShards)
 	}
 	d.finish()
-	d.out.span(specs)
+	d.out.span(ran)
 	d.out.Whole = true
 	return d.out, nil
 }
 
-func (d *cypressDecoder) spec() {
+func (d *cypressDecoder) spec() (fromAttempt int) {
 	first := len(d.out.Tests)
 	var s cypressSpec
-	d.Object(func(name []byte) { d.field(name, &s) })
+	d.Object(func(name []byte) {
+		if string(name) == "from_attempt" {
+			s.fromAttempt = max(d.Integer(), 0)
+			return
+		}
+		d.field(name, &s)
+	})
 	if s.path == "" {
 		clear(d.out.Tests[first:])
 		d.out.Tests, d.stems = d.out.Tests[:first], nil
 		d.out.note(model.SkipFailed, 1)
-		return
+		return 0
 	}
 	d.add(first, s)
+	return s.fromAttempt
 }
 
-func (r *Report) span(specs int) bool {
-	if specs == 0 || len(r.SpecTimes) != specs {
-		return false
-	}
+func (r *Report) span(ran int) bool {
 	var from, to time.Time
 	for _, t := range r.SpecTimes {
+		if t.FromAttempt > 0 {
+			continue
+		}
+		ran--
 		end := t.StartedAt.Add(time.Duration(t.DurationMS) * time.Millisecond)
 		if from.IsZero() || t.StartedAt.Before(from) {
 			from = *t.StartedAt
@@ -90,6 +99,9 @@ func (r *Report) span(specs int) bool {
 		if end.After(to) {
 			to = end
 		}
+	}
+	if from.IsZero() || ran != 0 {
+		return false
 	}
 	r.StartedAt, r.DurationMS = &from, ptr(to.Sub(from).Milliseconds())
 	return true

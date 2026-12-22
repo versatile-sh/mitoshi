@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "runner": "cypress",
+  "runner_version": "16.6.0",
+  "browser": {
+    "name": "electron",
+    "version": "150.0.7871.250"
+  },
+  "shard": 0,
+  "of": 2,
+  "pattern": {
+    "include": [
+      "once/*.cy.js"
+    ],
+    "exclude": [
+      "*.hot-update.js"
+    ]
+  },
+  "specs": [
+    {
+      "path": "once/other.cy.js",
+      "ms": 64,
+      "started_at": "2026-12-22T02:10:07.475Z",
+      "ended_at": "2026-12-22T02:10:07.539Z",
+      "video": "results-files/videos/other.cy.js.mp4",
+      "tests": [
+        {
+          "name": "the shard that passes in the first attempt › is not run again",
+          "title": [
+            "the shard that passes in the first attempt",
+            "is not run again"
+          ],
+          "result": "pass",
+          "state": "passed",
+          "ms": 34,
+          "attempts": [
+            "passed"
+          ]
+        },
+        {
+          "name": "the shard that passes in the first attempt › leaves its record for the check",
+          "title": [
+            "the shard that passes in the first attempt",
+            "leaves its record for the check"
+          ],
+          "result": "pass",
+          "state": "passed",
+          "ms": 21,
+          "attempts": [
+            "passed"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -128,6 +128,15 @@ type E2EShards struct {
 	Missing  []int `json:"missing"`
 }
 
+// E2ECarried counts what an earlier attempt of the run left in the report: the Shards whose job did not run again, and all Specs and Tests.
+// A part of a report with FromAttempt keeps its result from that attempt and did not run in this one; a part without it did.
+type E2ECarried struct {
+	FromAttempt int   `json:"from_attempt"`
+	Shards      []int `json:"shards"`
+	Specs       int   `json:"specs"`
+	Tests       int   `json:"tests"`
+}
+
 // E2ESpec is one spec file under one project; DurationMS sums its tests and StartedAt is nil when the report has no times.
 // Runs is set for a tool that times specs and not attempts; DurationMS is then the longest of them.
 type E2ESpec struct {
@@ -138,6 +147,8 @@ type E2ESpec struct {
 	DurationMS int64        `json:"duration_ms"`
 	Totals     E2ETotals    `json:"totals"`
 	Runs       []E2ESpecRun `json:"runs,omitempty"`
+
+	FromAttempt int `json:"from_attempt,omitempty"`
 }
 
 // E2ESpecRun is one spec on one machine; Machine is named as in E2EAttempt.
@@ -147,6 +158,15 @@ type E2ESpecRun struct {
 	StartedAt  time.Time `json:"started_at"`
 	DurationMS int64     `json:"duration_ms"`
 	Failed     bool      `json:"failed,omitempty"`
+
+	FromAttempt int `json:"from_attempt,omitempty"`
+}
+
+// E2ERan is what this attempt of the run did for a test that some machines kept from an earlier one; the test itself has the worst of both.
+type E2ERan struct {
+	Outcome    E2EOutcome `json:"outcome"`
+	DurationMS *int64     `json:"duration_ms"`
+	Retries    *int       `json:"retries"`
 }
 
 // E2ETest is one test of one project in one run attempt. DurationMS and Retries are nil when the report cannot tell, Duplicate marks a test
@@ -170,6 +190,20 @@ type E2ETest struct {
 	FlakyReasons []string `json:"flaky_reasons,omitempty"`
 	Failure      string   `json:"failure,omitempty"`
 	Broken       bool     `json:"broken,omitempty"`
+
+	FromAttempt int     `json:"from_attempt,omitempty"`
+	Ran         *E2ERan `json:"ran,omitempty"`
+}
+
+// Own returns what this attempt of the run did for the test; false when the test only kept its result from an earlier attempt.
+func (t *E2ETest) Own() (E2ERan, bool) {
+	switch {
+	case t.FromAttempt > 0:
+		return E2ERan{}, false
+	case t.Ran != nil:
+		return *t.Ran, true
+	}
+	return E2ERan{Outcome: t.Outcome, DurationMS: t.DurationMS, Retries: t.Retries}, true
 }
 
 // E2EError is one failure message; every field is untrusted text already stripped of control codes and capped.
@@ -258,6 +292,7 @@ type E2EAttempt struct {
 	StepsCut   int        `json:"steps_cut,omitempty"`
 
 	Fingerprint string `json:"fingerprint,omitempty"`
+	FromAttempt int    `json:"from_attempt,omitempty"`
 
 	Media []E2EMedia `json:"media"`
 }
@@ -282,8 +317,8 @@ type E2EFailureGroup struct {
 	Tests   []string `json:"tests"`
 }
 
-// E2ERun is the merged report of one tool in one run attempt. Limited says the source cannot show attempts, steps or media; Unavailable names each missing fact.
-// Status is passed, failed, timed_out or interrupted as the tool reported it, empty when it did not; FailureGroups is largest first.
+// E2ERun is the merged report of one tool in one run attempt: the whole suite, of which StartedAt, DurationMS and Ran tell only what this attempt ran.
+// Limited says the source cannot show attempts, steps or media; Status is passed, failed, timed_out or interrupted, empty when the tool reported none.
 type E2ERun struct {
 	Framework   string       `json:"framework"`
 	Version     string       `json:"version,omitempty"`
@@ -301,6 +336,9 @@ type E2ERun struct {
 	Errors      int          `json:"global_errors,omitempty"`
 
 	FailureGroups []E2EFailureGroup `json:"failure_groups"`
+
+	Ran     *E2ETotals   `json:"ran,omitempty"`
+	Carried []E2ECarried `json:"carried,omitempty"`
 }
 
 // E2ERunReport is the answer of GET /api/run/e2e: one entry per tool, empty when the run has no browser test report.

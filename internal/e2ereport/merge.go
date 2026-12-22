@@ -38,10 +38,11 @@ type source struct {
 }
 
 // Build merges the reports of one run attempt into one record per tool. A test found in several formats counts once, from the richest;
-// one that several machines ran is marked as a duplicate and takes its worst result, which is not flakiness.
+// one that several machines ran is marked as a duplicate and takes its worst result, and what an earlier attempt ran says so.
 func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.CoverageNote) {
 	var notes []model.CoverageNote
 	byTool, named := map[string][]source{}, map[string]int{}
+	last := lastAttempts(artifacts)
 	for _, a := range artifacts {
 		named[a.Name]++
 	}
@@ -56,7 +57,9 @@ func Build(runKey string, artifacts []*Artifact) ([]model.E2ERunRecord, []model.
 		}
 		names := machines(name, a.Reports)
 		for _, r := range a.Reports {
-			byTool[r.Framework] = append(byTool[r.Framework], source{r, a, names[r]})
+			if r.Attempt == last[r.Split] || r.Split == "" {
+				byTool[r.Framework] = append(byTool[r.Framework], source{r, a, names[r]})
+			}
 		}
 	}
 	files := indexFiles(artifacts)
@@ -93,6 +96,10 @@ type part struct {
 	report   *Report
 	from, to int
 	took     *int64
+
+	attempt int
+	outcome model.E2EOutcome
+	retries *int
 }
 
 type held struct {
@@ -113,10 +120,10 @@ func (h *held) has(t model.E2ETestRecord, r *Report) bool {
 	})
 }
 
-func (h *held) longest() (most *int64) {
+func longest(parts []part) (most *int64) {
 	var sum *int64
-	for i, p := range h.parts {
-		if i > 0 && p.report != h.parts[i-1].report {
+	for i, p := range parts {
+		if i > 0 && p.report != parts[i-1].report {
 			sum = nil
 		}
 		if sum = plus(sum, p.took); most == nil || known(sum) > *most {
@@ -164,10 +171,11 @@ func (m *merger) add(s source) {
 			continue
 		}
 		used = true
+		t.Test.FromAttempt = s.origin(t.Test.FromAttempt)
 		t.Attempts = slices.Clone(t.Attempts)
 		for i := range t.Attempts {
 			a := &t.Attempts[i]
-			a.Machine = s.machine
+			a.Machine, a.FromAttempt = s.machine, t.Test.FromAttempt
 			a.Media = m.resolve(a.Media, s.from, t.Test.ID+"\x00"+strconv.Itoa(a.Repeat)+"\x00"+strconv.Itoa(a.Retry))
 		}
 		if !seen {
@@ -176,7 +184,7 @@ func (m *merger) add(s source) {
 				key := looseKey(t.Test, project)
 				m.best[key] = max(m.best[key], r.rank())
 			}
-			m.tests = append(m.tests, held{t, []part{{r, 0, len(t.Attempts), t.Test.DurationMS}}})
+			m.tests = append(m.tests, held{t, []part{partFrom(r, t.Test, 0, len(t.Attempts))}})
 			continue
 		}
 		m.join(i, t, r)
@@ -203,18 +211,14 @@ func (m *merger) join(i int, t model.E2ETestRecord, r *Report) {
 	}
 	h.Test.MediaCount += t.Test.MediaCount
 	h.Test.Pictures += t.Test.Pictures
-	if h.Test.Retries == nil || t.Test.Retries == nil {
-		h.Test.Retries = nil
-	} else {
-		h.Test.Retries = ptr(max(*h.Test.Retries, *t.Test.Retries))
-	}
+	h.Test.Retries = mostRetries(h.Test.Retries, t.Test.Retries)
 	for _, s := range t.Test.Shards {
 		if !slices.Contains(h.Test.Shards, s) {
 			h.Test.Shards = append(slices.Clone(h.Test.Shards), s)
 		}
 	}
 	slices.Sort(h.Test.Shards)
-	p := part{r, len(h.Attempts), len(h.Attempts), t.Test.DurationMS}
+	p := partFrom(r, t.Test, len(h.Attempts), len(h.Attempts))
 	if len(h.Attempts)+len(t.Attempts) <= maxAttempts*4 {
 		h.Attempts = append(h.Attempts, t.Attempts...)
 		p.to = len(h.Attempts)
@@ -222,7 +226,7 @@ func (m *merger) join(i int, t model.E2ETestRecord, r *Report) {
 		m.note(model.SkipTruncated, 0)
 	}
 	if last := &h.parts[len(h.parts)-1]; last.report == r && len(h.parts) >= maxAttempts*4 {
-		last.took = plus(last.took, p.took)
+		last.took, last.outcome, last.retries = plus(last.took, p.took), worse(last.outcome, p.outcome), mostRetries(last.retries, p.retries)
 		return
 	}
 	h.parts = append(h.parts, p)
@@ -327,7 +331,8 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 	records := make([]model.E2ETestRecord, len(m.tests))
 	for i, h := range m.tests {
 		records[i] = h.E2ETestRecord
-		records[i].Test.DurationMS = h.longest()
+		records[i].Test.DurationMS = longest(h.parts)
+		records[i].Test.FromAttempt, records[i].Test.Ran = h.origin()
 	}
 	sortTests(records)
 	m.trimSteps(records)
@@ -350,11 +355,16 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 		maps.Copy(browsers, s.report.Browsers)
 	}
 	run.Totals = totals()
+	ran := totals()
 	projects, specs := map[string]*model.E2EProject{}, map[string]*model.E2ESpec{}
+	began := map[string]*time.Time{}
 	for i := range records {
 		t := &records[i].Test
 		run.Tests = append(run.Tests, *t)
 		addOutcome(&run.Totals, t.Outcome)
+		if own, ok := t.Own(); ok {
+			addOutcome(&ran, own.Outcome)
+		}
 		p := projects[t.Project]
 		if p == nil {
 			p = &model.E2EProject{Name: t.Project, Browser: browsers[t.Project], Totals: totals()}
@@ -365,9 +375,10 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 		key := SpecKey(t.Project, t.Spec)
 		s := specs[key]
 		if s == nil {
-			s = &model.E2ESpec{Path: t.Spec, Project: t.Project, Totals: totals()}
+			s = &model.E2ESpec{Path: t.Spec, Project: t.Project, Totals: totals(), FromAttempt: t.FromAttempt}
 			specs[key] = s
 		}
+		s.FromAttempt = bothFrom(s.FromAttempt, t.FromAttempt)
 		s.DurationMS += known(t.DurationMS)
 		addOutcome(&s.Totals, t.Outcome)
 		for _, n := range t.Shards {
@@ -376,18 +387,27 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 			}
 		}
 		for _, a := range records[i].Attempts {
-			if a.StartedAt != nil && (s.StartedAt == nil || a.StartedAt.Before(*s.StartedAt)) {
-				s.StartedAt = a.StartedAt
+			if a.FromAttempt > 0 {
+				began[key] = earlier(began[key], a.StartedAt)
+			} else {
+				s.StartedAt = earlier(s.StartedAt, a.StartedAt)
 			}
 		}
 	}
 	for _, name := range sortedKeys(projects) {
 		run.Projects = append(run.Projects, *projects[name])
 	}
-	for _, s := range specs {
-		if list := runs[SpecKey(s.Project, s.Path)]; len(list) > 0 && s.StartedAt == nil {
-			s.Runs, s.StartedAt, s.DurationMS = list, ptr(list[0].StartedAt), 0
+	for key, s := range specs {
+		s.StartedAt = cmp.Or(s.StartedAt, began[key])
+		if list := runs[key]; len(list) > 0 && s.StartedAt == nil {
+			s.Runs = list
 			for _, r := range list {
+				if (r.FromAttempt > 0) != (s.FromAttempt > 0) {
+					continue
+				}
+				if s.StartedAt == nil {
+					s.StartedAt, s.DurationMS = ptr(r.StartedAt), 0
+				}
 				s.DurationMS = max(s.DurationMS, r.DurationMS)
 			}
 		}
@@ -398,6 +418,9 @@ func (m *merger) finish(tool string) model.E2ERunRecord {
 		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Project, b.Project))
 	})
 	run.FailureGroups = groups(records)
+	if run.Carried = m.carried(run, records); run.Carried != nil {
+		run.Ran = &ran
+	}
 	return model.E2ERunRecord{Run: run, Tests: records, SpecMedia: m.media}
 }
 
@@ -416,7 +439,9 @@ func (m *merger) specRuns() map[string][]model.E2ESpecRun {
 		}
 		for _, key := range sortedKeys(r.SpecTimes) {
 			at := r.SpecTimes[key]
-			run := model.E2ESpecRun{Machine: s.machine, Shard: r.Shard, StartedAt: *at.StartedAt, DurationMS: at.DurationMS, Failed: failed[key]}
+			run := model.E2ESpecRun{
+				Machine: s.machine, Shard: r.Shard, StartedAt: *at.StartedAt, DurationMS: at.DurationMS, Failed: failed[key], FromAttempt: s.origin(at.FromAttempt),
+			}
 			switch {
 			case slices.ContainsFunc(out[key], func(o model.E2ESpecRun) bool {
 				return o.StartedAt.Equal(run.StartedAt) && o.DurationMS == run.DurationMS
@@ -491,6 +516,9 @@ func (m *merger) facts(run *model.E2ERun) {
 			}
 		}
 		status = status && r.Status != ""
+		if !s.ran() {
+			continue
+		}
 		if r.StartedAt == nil || r.DurationMS == nil {
 			timed = false
 		} else {
@@ -620,8 +648,8 @@ func groups(records []model.E2ETestRecord) []model.E2EFailureGroup {
 	return out
 }
 
-// Cases projects the tests of one artifact onto the plain test model, so a run without JUnit still feeds the test and flaky rankings.
-// Tests known only from JUnit are left to the JUnit reader, which already gives them.
+// Cases projects the tests that one artifact ran onto the plain test model, so a run without JUnit still feeds the test and flaky rankings.
+// Tests known only from JUnit are left to the JUnit reader, and those of an earlier attempt to the artifact of that attempt.
 func Cases(a *Artifact) []model.TestCase {
 	rich := *a
 	rich.Reports = nil
@@ -634,11 +662,15 @@ func Cases(a *Artifact) []model.TestCase {
 	var out []model.TestCase
 	for _, r := range runs {
 		for _, t := range r.Run.Tests {
-			c := model.TestCase{
-				Suite: t.Spec, Project: t.Project, Name: strings.Join(t.TitlePath, titleSep), DurationS: float64(known(t.DurationMS)) / 1000,
-				Status: model.TestPassed, Flaky: t.Outcome == model.E2EFlaky,
+			own, ran := t.Own()
+			if !ran {
+				continue
 			}
-			switch t.Outcome {
+			c := model.TestCase{
+				Suite: t.Spec, Project: t.Project, Name: strings.Join(t.TitlePath, titleSep), DurationS: float64(known(own.DurationMS)) / 1000,
+				Status: model.TestPassed, Flaky: own.Outcome == model.E2EFlaky,
+			}
+			switch own.Outcome {
 			case model.E2EFailed:
 				c.Status = model.TestFailed
 			case model.E2ESkipped, model.E2ENotRun:
