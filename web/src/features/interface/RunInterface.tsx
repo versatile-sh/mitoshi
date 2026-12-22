@@ -220,13 +220,15 @@ const Lists = ({ data, run, report, focus, onFocus, link }: SurfaceProps & { dat
           q: focus.q,
           onSearch: (q) => onFocus({ ...focus, q }),
         }}
-        filters={list === 'views' ? [] : filtersOf(facetsOf(data.controls), focus, onFocus)}
+        filters={list === 'views' ? [] : filtersOf(facetsOf(data.controls), focus)}
+        onFilter={(key, value) => onFocus({ ...focus, [key]: value })}
         left={
           list === 'views'
             ? `${views.length} of ${plural(data.views.length, 'view')}`
             : `${controls.length} of ${plural(data.controls.length, 'control')}`
         }
-        onClear={isNarrowed(focus) ? () => onFocus(cleared(focus)) : null}
+        narrowed={isNarrowed(focus)}
+        onClear={() => onFocus(cleared(focus))}
         more="More about the interface of this run"
         menu={(shut) => (
           <>

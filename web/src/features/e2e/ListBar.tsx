@@ -1,7 +1,21 @@
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode, type Ref } from 'react'
+import { flushSync } from 'react-dom'
 import { useAddressShown } from '../../app/route'
 import { useClipboard } from '../../lib/clipboard'
-import { Button, Icon, Menu, MenuItem, MultiSelect, Popover, SearchField, Segmented, Tip } from '../../ui'
+import { useMedia } from '../../lib/media'
+import {
+  Button,
+  Filters,
+  Icon,
+  Menu,
+  MenuItem,
+  MultiSelect,
+  Popover,
+  SearchField,
+  Segmented,
+  Tip,
+  type FilterField,
+} from '../../ui'
 import { saveCsv, type CsvList } from './csv'
 import './opened.css'
 
@@ -15,18 +29,9 @@ export type Switcher<V extends string> = {
   about: string
 }
 
-/** One filter of a list; an absent value lets everything pass. */
-export type ListFilter = {
-  name: string
-  options: readonly string[]
-  labels?: Readonly<Record<string, string>> | undefined
-  value: readonly string[] | undefined
-  onChange: (value: string[]) => void
-}
-
 type SearchProps = { label: string; q: string | undefined; onSearch: (q: string) => void }
 
-const Search = ({ label, q = '', onSearch }: SearchProps) => {
+const Search = ({ label, q = '', onSearch, inputRef }: SearchProps & { inputRef: Ref<HTMLInputElement> }) => {
   const shown = useAddressShown()
   const [text, setText] = useState(q)
   if (shown && q !== text) setText(q)
@@ -34,6 +39,7 @@ const Search = ({ label, q = '', onSearch }: SearchProps) => {
     <SearchField
       label={label}
       placeholder="Search"
+      inputRef={inputRef}
       value={text}
       onChange={(next) => {
         setText(next)
@@ -79,31 +85,70 @@ export const SaveItem = ({
   </MenuItem>
 )
 
+/** What a list can be filtered by, before the address says which options are on. */
+export type FilterChoice = Omit<FilterField, 'value'>
+
+/** A filter with the options that are on; none lets everything pass. */
+export const filterOf = (choice: FilterChoice, value: readonly string[] = []): FilterField => ({
+  ...choice,
+  value: [...value],
+})
+
+type SetFilter = (key: string, value: string[]) => void
+
+const ROOM = '(min-width: 96rem)'
+
+const isOn = (f: FilterField): boolean => f.value.length > 0
+
+type NarrowProps = { filters: FilterField[]; onFilter: SetFilter; onClear: () => void }
+
+const Narrow = ({ filters, onFilter, onClear }: NarrowProps) => {
+  const roomy = useMedia(ROOM)
+  const folds = filters.length > (roomy ? 2 : 1)
+  const chips = folds ? filters.filter((f) => roomy && isOn(f)) : filters
+  return (
+    <>
+      {folds ? <Filters fields={filters} counted={!roomy} onChange={onFilter} onClear={onClear} /> : null}
+      {chips.length > 0 ? (
+        <span className="e2e-chips">
+          {chips.map(({ key, ...f }) => (
+            <MultiSelect key={key} {...f} onChange={(value) => onFilter(key, value)} />
+          ))}
+        </span>
+      ) : null}
+    </>
+  )
+}
+
 export type ListBarProps<V extends string> = {
   switcher?: Switcher<V> | undefined
   search: SearchProps
-  filters: readonly ListFilter[]
+  filters: FilterField[]
+  onFilter: SetFilter
   left: string
-  onClear: (() => void) | null
+  narrowed: boolean
+  onClear: () => void
   more: string
   menu: (close: () => void) => ReactNode
 }
 
-/** The one row over a list: the ways to read it, the search and the filters with what they leave, and a menu named by `more` with the rest. */
+/** The one row over a list: the ways to read it, the search and the filters with what they leave, and a menu named by `more` with the rest. A phone has the search behind a button. */
 export const ListBar = <V extends string>({
   switcher,
   search,
   filters,
+  onFilter,
   left,
+  narrowed,
   onClear,
   more,
   menu,
 }: ListBarProps<V>) => {
-  const [unfolded, setUnfolded] = useState(false)
-  const chosen = filters.filter((f) => f.value?.length).length
+  const [finding, setFinding] = useState(Boolean(search.q))
+  const field = useRef<HTMLInputElement>(null)
   return (
     <div
-      className={unfolded ? 'e2e-filters e2e-bar is-open' : 'e2e-filters e2e-bar'}
+      className={finding ? 'e2e-filters e2e-bar is-finding' : 'e2e-filters e2e-bar'}
       role="group"
       aria-label="Filters"
     >
@@ -120,34 +165,21 @@ export const ListBar = <V extends string>({
           </Tip>
         </span>
       ) : null}
-      <Search {...search} />
-      {filters.length > 0 ? (
-        <>
-          <span className="e2e-fold">
-            <Button
-              variant="secondary"
-              icon="filter"
-              aria-expanded={unfolded}
-              onClick={() => setUnfolded(!unfolded)}
-            >
-              Filters{chosen > 0 ? <span className="mono muted"> {chosen}</span> : null}
-            </Button>
-          </span>
-          <span className="e2e-chips">
-            {filters.map((f) => (
-              <MultiSelect
-                key={f.name}
-                label={f.name}
-                options={[...f.options]}
-                {...(f.labels ? { labels: f.labels } : {})}
-                value={[...(f.value ?? [])]}
-                onChange={f.onChange}
-              />
-            ))}
-          </span>
-        </>
-      ) : null}
-      {onClear ? (
+      <Search {...search} inputRef={field} />
+      <span className="e2e-find">
+        <Button
+          variant="secondary"
+          icon="search"
+          aria-label={search.label}
+          aria-expanded={finding}
+          onClick={() => {
+            flushSync(() => setFinding(!finding))
+            field.current?.focus()
+          }}
+        />
+      </span>
+      {filters.length > 0 ? <Narrow filters={filters} onFilter={onFilter} onClear={onClear} /> : null}
+      {narrowed ? (
         <span className="e2e-left">
           {left ? <span className="muted">{left}</span> : null}
           <Button variant="ghost" icon="x" onClick={onClear}>

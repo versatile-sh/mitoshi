@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import type { TestsFocus, TestView } from '../../app/route'
-import { MenuItem } from '../../ui'
+import { MenuItem, type FilterField } from '../../ui'
 import { facet, isFiltered, outcomeLabel } from './derive'
-import { ListBar, type ListFilter } from './ListBar'
+import { filterOf, ListBar, type FilterChoice } from './ListBar'
 import { capital, unitsText } from './stacks'
 import { outcomes, type E2ERun, type Framework } from './types'
 
@@ -55,26 +55,22 @@ type FilterProps = {
   onChange: (next: TestsFocus) => void
 }
 
-const filtersOf = ({ run, words, focus, onChange }: FilterProps): ListFilter[] => {
+type FilterKey = 'outcome' | 'project' | 'spec' | 'tag'
+
+const filtersOf = ({ run, words, focus }: Omit<FilterProps, 'onChange'>): FilterField[] => {
   const have = outcomes.filter((o) => (run.totals[o] ?? 0) > 0)
   const projects = facet(run.tests.map((t) => t.project))
   const specs = facet(run.tests_cut > 0 ? run.specs.map((s) => s.path) : run.tests.map((t) => t.spec))
   const tags = facet(run.tests.flatMap((t) => t.tags))
-  const every = [
-    { key: 'outcome', name: 'Result', options: have, shown: have.length > 1, labels: outcomeLabel },
-    { key: 'project', name: 'Project', options: projects, shown: projects.length > 1 },
-    { key: 'spec', name: capital(words.unit), options: specs, shown: specs.length > 1 },
-    { key: 'tag', name: 'Tag', options: tags, shown: tags.length > 0 },
-  ] as const
+  const every: [least: number, field: FilterChoice & { key: FilterKey }][] = [
+    [2, { key: 'outcome', label: 'Result', options: have, labels: outcomeLabel }],
+    [2, { key: 'project', label: 'Project', options: projects }],
+    [2, { key: 'spec', label: capital(words.unit), options: specs }],
+    [1, { key: 'tag', label: 'Tag', options: tags }],
+  ]
   return every
-    .filter((f) => f.shown)
-    .map(({ key, name, options, ...f }) => ({
-      name,
-      options,
-      labels: 'labels' in f ? f.labels : undefined,
-      value: focus[key],
-      onChange: (value) => onChange({ ...focus, [key]: value }),
-    }))
+    .filter(([least, { options }]) => options.length >= least)
+    .map(([, choice]) => filterOf(choice, focus[choice.key]))
 }
 
 export type TestsBarProps = FilterProps & {
@@ -100,8 +96,10 @@ export const TestsBar = ({ view, onView, count, menu, ...filter }: TestsBarProps
       }}
       search={{ label: 'Search tests', q: focus.q, onSearch: (q) => onChange({ ...focus, q }) }}
       filters={view === 'timeline' ? [] : filtersOf(filter)}
+      onFilter={(key, value) => onChange({ ...focus, [key]: value })}
       left={count}
-      onClear={isFiltered(focus) ? () => onChange(unfiltered(focus)) : null}
+      narrowed={isFiltered(focus)}
+      onClear={() => onChange(unfiltered(focus))}
       more={MORE}
       menu={(close) => (
         <>

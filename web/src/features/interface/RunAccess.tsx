@@ -238,9 +238,11 @@ const Lists = ({ data, run, focus, onFocus, link }: SurfaceProps & { data: Known
           q: focus.q,
           onSearch: (q) => onFocus({ ...focus, q }),
         }}
-        filters={filtersOf(facetsOf(all, textsOf), focus, onFocus)}
+        filters={filtersOf(facetsOf(all, textsOf), focus)}
+        onFilter={(key, value) => onFocus({ ...focus, [key]: value })}
         left={`${rows.length} of ${plural(count, 'problem')}`}
-        onClear={isNarrowed(focus) ? () => onFocus(cleared(focus)) : null}
+        narrowed={isNarrowed(focus)}
+        onClear={() => onFocus(cleared(focus))}
         more="More about the accessibility of this run"
         menu={(shut) => (
           <>

@@ -3,8 +3,20 @@ import type { RunKey } from '../../api/api'
 import type { TestsFocus } from '../../app/route'
 import { plural } from '../../lib/format'
 import { MOTION } from '../../lib/motion'
-import { Badge, Button, Cell, Collapse, ErrorState, Note, Skeleton, Tip, Tooltip, useLinger } from '../../ui'
-import type { ListFilter } from '../e2e/ListBar'
+import {
+  Badge,
+  Button,
+  Cell,
+  Collapse,
+  ErrorState,
+  Note,
+  Skeleton,
+  Tip,
+  Tooltip,
+  useLinger,
+  type FilterField,
+} from '../../ui'
+import { filterOf, type FilterChoice } from '../e2e/ListBar'
 import type { E2EReport } from '../e2e/types'
 import { docsAction, GuidedEmpty } from '../onboarding/empty'
 import { Caret } from '../run/Caret'
@@ -150,12 +162,7 @@ export const NothingLeft = ({ title, why, headline }: { title: string; headline:
 
 export type FacetKey = 'state' | 'kind' | 'place' | 'severity' | 'rule'
 
-export type Facet = {
-  key: FacetKey
-  label: string
-  options: readonly string[]
-  labels?: Readonly<Record<string, string>>
-}
+export type Facet = FilterChoice & { key: FacetKey }
 
 /** The focus without its filters. */
 export const cleared = ({
@@ -172,20 +179,8 @@ export const isNarrowed = (f: TestsFocus): boolean =>
   Boolean(f.q || f.state?.length || f.kind?.length || f.place?.length || f.severity?.length || f.rule?.length)
 
 /** The filters of a list for its bar, each kept in the address; one with a single choice is left out unless it is set. */
-export const filtersOf = (
-  facets: readonly Facet[],
-  focus: TestsFocus,
-  onFocus: (next: TestsFocus) => void,
-): ListFilter[] =>
-  facets
-    .filter((f) => f.options.length > 1 || focus[f.key]?.length)
-    .map(({ key, label, options, labels }) => ({
-      name: label,
-      options,
-      labels,
-      value: focus[key],
-      onChange: (value) => onFocus({ ...focus, [key]: value }),
-    }))
+export const filtersOf = (facets: readonly Facet[], focus: TestsFocus): FilterField[] =>
+  facets.filter((f) => f.options.length > 1 || focus[f.key]?.length).map((f) => filterOf(f, focus[f.key]))
 
 /** What a list says when its filters leave nothing, with the way back. */
 export const NoMatch = ({
