@@ -43,6 +43,8 @@ type Report struct {
 	Results     []SampleResults `json:"results,omitempty"`
 	Messages    []SampleMessage `json:"messages,omitempty"`
 	Links       []SampleLink    `json:"links,omitempty"`
+	Panels      []SamplePanel   `json:"panels,omitempty"`
+	Prices      []SamplePrice   `json:"prices,omitempty"`
 }
 
 // SampleResults is what one test reader found in one file.
@@ -67,6 +69,19 @@ type SampleLink struct {
 	Link string `json:"link"`
 	On   string `json:"on"`
 	URL  string `json:"url"`
+}
+
+// SamplePanel says in words what a panel draws.
+type SamplePanel struct {
+	Panel string   `json:"panel"`
+	On    []string `json:"on"`
+	Draws string   `json:"draws"`
+}
+
+// SamplePrice is what a minute on one kind of runner costs, in dollars.
+type SamplePrice struct {
+	Runner string  `json:"runner"`
+	Minute float64 `json:"minute"`
 }
 
 // Check reads the extension in dir as a server does and, when o.Run is set, runs each part of it once. Nothing is sent, and nothing stays behind.
@@ -110,6 +125,7 @@ func Check(ctx context.Context, dir string, o CheckOptions) Report {
 		return fail(err)
 	}
 	out.write(v)
+	out.describe(v)
 	return out
 }
 
@@ -206,6 +222,33 @@ func (r *Report) write(v *version) {
 			r.Links = append(r.Links, SampleLink{Link: strings.TrimPrefix(l.ID, v.name+":"), On: on, URL: l.Fill(samplePlaces())})
 		}
 	}
+}
+
+func (r *Report) describe(v *version) {
+	for _, p := range v.manifest.Panels {
+		text := p.Measure + " of " + p.From
+		if len(p.By) > 0 {
+			text += " by " + strings.Join(p.By, " and ")
+		}
+		if !slices.Contains(p.On, OnRun) {
+			text += " over " + spanWords(p.Since)
+		}
+		r.Panels = append(r.Panels, SamplePanel{Panel: p.ID, On: p.On, Draws: text + ", as " + p.Chart})
+	}
+	for _, name := range sortedKeys(v.manifest.Prices) {
+		r.Prices = append(r.Prices, SamplePrice{Runner: name, Minute: v.manifest.Prices[name]})
+	}
+}
+
+func spanWords(d time.Duration) string {
+	n, unit := int(d.Hours()), "hour"
+	if d%day == 0 {
+		n, unit = n/24, "day"
+	}
+	if n != 1 {
+		unit += "s"
+	}
+	return fmt.Sprintf("%d %s", n, unit)
 }
 
 func headerText(h notify.Header) string {
