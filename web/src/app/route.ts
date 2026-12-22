@@ -22,7 +22,7 @@ export const runTabs = [
 ] as const
 export type RunTab = (typeof runTabs)[number]
 
-export const jobPanes = ['steps', 'logs', 'tests'] as const
+export const jobPanes = ['steps', 'logs', 'findings', 'tests'] as const
 export type JobPane = (typeof jobPanes)[number]
 
 export const testViews = ['causes', 'compare', 'specs', 'tests', 'timeline'] as const
