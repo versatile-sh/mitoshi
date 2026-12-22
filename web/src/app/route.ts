@@ -133,6 +133,7 @@ export type Route =
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
   | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; error?: string; test?: string }
+  | { name: 'interface'; repo?: string }
   | { name: 'queue'; only?: string }
   | { name: 'failures' }
   | { name: 'pick'; tab: PickTab }
@@ -349,6 +350,8 @@ const parseHash = (hash: string): Route => {
   if (head === 'flaky')
     return parts.length >= 3 ? { name: 'flaky', repo: `${parts[1]}/${parts[2]}` } : { name: 'flaky' }
   if (head === 'e2e') return e2eRoute(parts, query)
+  if (head === 'interface')
+    return parts.length >= 3 ? { name: 'interface', repo: `${parts[1]}/${parts[2]}` } : { name: 'interface' }
   if (head === 'profile')
     return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
   if ((head === 'pipelines' || head === 'runs') && parts.length < 3)
@@ -466,6 +469,8 @@ export const href = (r: Route): string => {
       return r.repo ? `#/profile/${r.repo}` : '#/profile'
     case 'e2e':
       return e2eHref(r)
+    case 'interface':
+      return r.repo ? `#/interface/${r.repo}` : '#/interface'
     case 'queue':
       return r.only ? `#/queue?repo=${encodeURIComponent(r.only)}` : '#/queue'
     case 'failures':
@@ -530,6 +535,7 @@ const followedPages: ReadonlySet<Route['name']> = new Set([
   'flaky',
   'profile',
   'e2e',
+  'interface',
   'queue',
   'failures',
   'pick',

@@ -68,6 +68,7 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
     case 'runs':
     case 'flaky':
     case 'profile':
+    case 'interface':
     case 'prs':
       return [ws, ...(route.repo ? [repoCrumb(route.repo)] : []), pageCrumb(route)]
     case 'e2e': {

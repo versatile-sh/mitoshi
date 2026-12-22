@@ -231,6 +231,31 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
     reading:
       'A figure marked n/a or not available is one the report cannot tell; it is never a zero. The JUnit file of either tool has no attempts, steps or media: upload the Playwright blob report or the Cypress results for them.',
   },
+  interface: {
+    title: 'Interface',
+    summary:
+      'Which controls of the interface the browser tests use and which accessibility problems the pages have, over the time range and read from files that the tests leave as artifacts.',
+    panels: [
+      {
+        name: 'Controls in use',
+        text: 'The share of the links, buttons and fields in front of the tests that at least one test used, one line for each workflow.',
+      },
+      {
+        name: 'Newest runs',
+        text: 'The share of the newest run of each workflow and how it moved since the first run of the time range. A row opens that run.',
+      },
+      {
+        name: 'Least covered views',
+        text: 'The views of the newest runs whose controls the tests use least. A row opens the map of the view.',
+      },
+      {
+        name: 'Recurring problems',
+        text: 'Accessibility rules by the share of the runs in which they found something.',
+      },
+    ],
+    reading:
+      'A workflow is listed when its tests leave an interface file or the result of axe or pa11y. A run that misses a part is used only on a day without a whole one.',
+  },
   'repo-prs': {
     title: 'Pull requests',
     summary: 'Pull requests of one repository with the state of their checks.',

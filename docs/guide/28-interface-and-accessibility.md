@@ -242,6 +242,12 @@ A view opens on its map, where each control stands in its place and is as large 
 
 **Copy controls for AI** copies the controls without a test, and **Copy problems for AI** the problems with their rule and place, as a task for an agent. **CSV** saves the whole list.
 
+## Over time
+
+The view **Interface** of Tests in the menu shows the followed repositories over the time range: the share of controls in use by workflow and day, the newest run of each workflow, the views with the least coverage, and the accessibility rules that come back. Each row leads into a run.
+
+It counts runs on the default branch. When a day has several, the last one that lacks no part stands for it. Mitoshi stores the counts of a run when it reads the files, so they stay after the artifact expires ([which runs are read](27-end-to-end-tests.md#which-artifacts-are-read)).
+
 ## What a change did
 
 A run is compared with the newest earlier run of the same workflow on its base branch that has such files: the branch that the pull request goes into, or the default branch. It is the rule of the [browser tests](27-end-to-end-tests.md#what-a-change-did).
