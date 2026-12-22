@@ -2,6 +2,8 @@ package e2ereport
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/binary"
 	"maps"
 	"slices"
 	"strconv"
@@ -56,6 +58,8 @@ type unit struct {
 	out    *Report
 	room   *room
 	index  map[digest]int
+	given  map[digest]int
+	form   []byte
 	specs  map[string]string
 	clocks map[string]*clock
 	whole  clock
@@ -65,7 +69,7 @@ type unit struct {
 }
 
 func newUnit(out *Report, m *room) *unit {
-	return &unit{out: out, room: m, index: map[digest]int{}, specs: map[string]string{}, clocks: map[string]*clock{}}
+	return &unit{out: out, room: m, index: map[digest]int{}, given: map[digest]int{}, specs: map[string]string{}, clocks: map[string]*clock{}}
 }
 
 func (u *unit) within(use func(*room)) {
@@ -104,15 +108,31 @@ func (u *unit) spec(raw string) (string, bool) {
 	return s, true
 }
 
+func (u *unit) asGiven(c unitCase) digest {
+	u.form = u.form[:0]
+	for _, part := range slices.Concat([]string{c.project, c.spec}, c.titles) {
+		u.form = append(binary.AppendUvarint(u.form, uint64(len(part))), part...)
+	}
+	sum := sha256.Sum256(u.form)
+	return digest(sum[:16])
+}
+
 func (u *unit) add(c unitCase) {
 	spec, ok := u.spec(c.spec)
 	if !ok {
 		return
 	}
-	titles, project, tags := titlesOf(c.titles), line(c.project), tagsOf(c.tags)
 	light := len(c.before)+len(c.faults)+len(c.media) == 0 && quiet(c.status)
-	key := digestOf(append([]string{project, spec}, titles...)...)
-	at, seen := u.index[key]
+	var titles, tags []string
+	var project string
+	var key digest
+	given := u.asGiven(c)
+	at, seen := u.given[given]
+	if !seen {
+		titles, project, tags = titlesOf(c.titles), line(c.project), tagsOf(c.tags)
+		key = digestOf(append([]string{project, spec}, titles...)...)
+		at, seen = u.index[key]
+	}
 	if !seen && !u.out.admits(c.status, len(u.out.Tests)) {
 		return
 	}
@@ -129,7 +149,7 @@ func (u *unit) add(c unitCase) {
 	}
 	if !seen {
 		at = len(u.out.Tests)
-		u.index[key] = at
+		u.index[key], u.given[given] = at, at
 		u.out.Tests = append(u.out.Tests, model.E2ETestRecord{Test: model.E2ETest{
 			Spec: spec, Project: project, TitlePath: titles, Tags: tags, Line: max(c.line, 0), Expected: model.E2EAttemptPassed,
 		}})

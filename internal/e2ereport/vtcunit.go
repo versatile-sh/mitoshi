@@ -89,7 +89,7 @@ func specStack(spec, name string) string {
 		}
 	}
 	switch {
-	case scriptFile.MatchString(spec) && capabilities.MatchString(name):
+	case isScript(spec) && capabilities.MatchString(name):
 		return model.StackWebdriverIO
 	case jvmClass.MatchString(spec), strings.HasSuffix(name, "()"):
 		return model.StackJava

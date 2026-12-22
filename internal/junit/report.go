@@ -31,10 +31,7 @@ const (
 	maxFailure = 40 << 10
 )
 
-var (
-	tapHead   = regexp.MustCompile(`^(TAP version \d+|1\.\.\d+|(not )?ok \d+)`)
-	ansiCodes = regexp.MustCompile(`\x1b\[[0-9;]*[A-Za-z]`)
-)
+var tapHead = regexp.MustCompile(`^(TAP version \d+|1\.\.\d+|(not )?ok \d+)`)
 
 // Result is one test case with the last lines of its failure message, when the format carries one.
 // A LineParser also gives the whole failure text, bounded, and Above, the subtests that a TAP test is in.
@@ -169,7 +166,7 @@ func outputLines(last bool, texts ...string) []string {
 	var lines []string
 	n := 0
 	for _, t := range texts {
-		for l := range strings.SplitSeq(ansiCodes.ReplaceAllString(t, ""), "\n") {
+		for l := range strings.SplitSeq(withoutColour(t), "\n") {
 			if l = strings.TrimRight(l, " \t\r"); l == "" {
 				continue
 			}
