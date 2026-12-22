@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -14,11 +15,12 @@ import (
 func TestWatchDefaultsToBackgroundSyncAndServeDoesNot(t *testing.T) {
 	t.Parallel()
 	parse := func(args ...string) *localFlags {
-		fs, f := newLocalFlags("watch", true, io.Discard)
-		if _, err := parseMixed(fs, args); err != nil {
-			t.Fatal(err)
+		f := &localFlags{}
+		c := f.define(cli.New("watch", "", ""), true)
+		if _, _, ok := c.Read(args, io.Discard, io.Discard); !ok {
+			t.Fatal("wrong flags")
 		}
-		f.markSet(fs)
+		f.markSet(c)
 		return f
 	}
 	f := parse()

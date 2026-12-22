@@ -2,12 +2,12 @@ package mcp
 
 import (
 	"context"
-	"flag"
 	"fmt"
 	"io"
 	"os"
 	"sync"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/local"
@@ -22,13 +22,12 @@ func ServerVersion() string { return version }
 
 // Main runs the mcp command and returns the process exit code.
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	apiURL := fs.String("api-url", "", "GitHub API base URL, for GitHub Enterprise Server")
-	server := fs.String("server", "", "loopback mitoshi server that lists this connection (default $MITOSHI_SERVER or "+local.DefaultServer+")")
+	fs := cli.New("mcp", "", "Answers an AI agent about runs over the Model Context Protocol on stdin and stdout. The agent starts it; it is not for a person.")
+	apiURL := fs.String("api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
+	server := fs.String("server", "", "`URL` of the server on this machine that lists this connection (default $MITOSHI_SERVER, else "+local.DefaultServer+")")
 	noReport := fs.Bool("no-report", false, "do not tell the local server about this connection")
-	if err := fs.Parse(args); err != nil {
-		return 2
+	if _, code, ok := fs.Read(args, stdout, stderr); !ok {
+		return code
 	}
 	var rep Reporter
 	if !*noReport {

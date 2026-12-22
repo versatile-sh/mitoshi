@@ -7,8 +7,11 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
+	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/mcp"
 	"github.com/versatile-sh/mitoshi/internal/report"
@@ -25,24 +28,35 @@ type command struct {
 	run     func(ctx context.Context, args []string, stdout, stderr io.Writer) int
 }
 
-func commands() []command {
-	return []command{
-		{"serve", "local live dashboard for one or more repositories", server.MainServe},
-		{"watch", "local live dashboard opened on one run URL", server.MainWatch},
-		{"backup", "write a backup directory: Postgres dump, file blobs and a manifest", server.MainBackup},
-		{"restore", "restore a backup into an empty database, migrate and verify the audit chain", server.MainRestore},
-		{"migrate", "apply pending Postgres migrations with the schema-owner credential", server.MainMigrate},
-		{"server", "team server: webhooks, GitHub App, storage, access control", server.MainServer},
-		{"access", "explain why a person can or cannot read a repository on a team server", server.MainAccess},
-		{"app", "create a GitHub App for serve to use instead of your gh token", server.MainApp},
-		{"login", "sign in to a team server with GitHub (device flow)", server.MainLogin},
-		{"logout", "sign out of a team server and delete the saved session", server.MainLogout},
-		{"token", "print the bearer token of the local server or of a team server session", server.MainToken},
-		{"analyze", "analyze one run and print JSON or Markdown", report.Main},
-		{"sample", "sample the runner inside a job and relay it live", sampler.Main},
-		{"run", "run commands or a workflow job locally and record them", local.Main},
-		{"mcp", "MCP server on stdio for agents", mcp.Main},
-		{"tui", "terminal dashboard for one or more repositories or one run, locally or from a team server", tui.Main},
+type group struct {
+	title    string
+	commands []command
+}
+
+func groups() []group {
+	return []group{
+		{"On this machine", []command{
+			{"serve", "the dashboard of your repositories", server.MainServe},
+			{"watch", "the dashboard, opened on one run", server.MainWatch},
+			{"tui", "the same runs in the terminal", tui.Main},
+			{"analyze", "one run as data, a report or a prompt", report.Main},
+			{"mcp", "the same answers for an AI agent", mcp.Main},
+			{"run", "run commands or a workflow job here, recorded", local.Main},
+			{"token", "the token to send data to a server", server.MainToken},
+			{"app", "a GitHub App for serve, instead of your token", server.MainApp},
+		}},
+		{"In a job of GitHub Actions", []command{
+			{"sample", "record CPU, memory, disk and tests while it runs", sampler.Main},
+		}},
+		{"For a team", []command{
+			{"server", "the server of a team", server.MainServer},
+			{"login", "sign in to it", server.MainLogin},
+			{"logout", "sign out of it", server.MainLogout},
+			{"access", "why somebody can or cannot read a repository", server.MainAccess},
+			{"migrate", "apply the pending migrations of its database", server.MainMigrate},
+			{"backup", "write a backup", server.MainBackup},
+			{"restore", "restore one into an empty database", server.MainRestore},
+		}},
 	}
 }
 
@@ -53,29 +67,51 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+	if len(args) > 1 && args[0] == "help" {
+		args = append(args[1:len(args):len(args)], "--help")
+	}
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
 		usage(stdout)
 		return 0
 	}
 	if args[0] == "version" || args[0] == "--version" {
-		fmt.Fprintln(stdout, "mitoshi", version)
+		_, _ = fmt.Fprintln(stdout, "mitoshi", version)
 		return 0
 	}
-	for _, c := range commands() {
-		if c.name == args[0] {
-			return c.run(ctx, args[1:], stdout, stderr)
+	known := []string{"help", "version"}
+	for _, g := range groups() {
+		for _, c := range g.commands {
+			if c.name == args[0] {
+				return c.run(ctx, args[1:], stdout, stderr)
+			}
+			known = append(known, c.name)
 		}
 	}
-	fmt.Fprintf(stderr, "mitoshi: unknown command %q\n", args[0])
-	usage(stderr)
+	_, _ = fmt.Fprintf(stderr, "mitoshi: %s\nRun mitoshi to see the commands.\n", unknown(args[0], known))
 	return 2
 }
 
-func usage(w io.Writer) {
-	fmt.Fprintln(w, "usage: mitoshi <command> [flags]")
-	fmt.Fprintln(w)
-	for _, c := range commands() {
-		fmt.Fprintf(w, "  %-8s %s\n", c.name, c.summary)
+func unknown(word string, known []string) string {
+	if _, _, _, err := github.ParseRunURL(word); err == nil {
+		return "to open one run, use mitoshi watch " + word
 	}
-	fmt.Fprintf(w, "  %-8s %s\n", "version", "print the version")
+	if strings.HasPrefix(word, "-") {
+		return "a command comes before its flags, for example mitoshi serve " + word
+	}
+	text := fmt.Sprintf("there is no command %q.", word)
+	if near := cli.Closest(word, known); near != "" {
+		text += " Did you mean " + near + "?"
+	}
+	return text
+}
+
+func usage(w io.Writer) {
+	_, _ = fmt.Fprint(w, "Mitoshi shows the runs of GitHub Actions live, and finds what is slow, broken or flaky.\n\nStart here:\n  mitoshi serve --open\n")
+	for _, g := range groups() {
+		_, _ = fmt.Fprintf(w, "\n%s:\n", g.title)
+		for _, c := range g.commands {
+			_, _ = fmt.Fprintf(w, "  %-9s %s\n", c.name, c.summary)
+		}
+	}
+	_, _ = fmt.Fprint(w, "\nmitoshi <command> --help shows its flags. mitoshi version prints the version.\n")
 }

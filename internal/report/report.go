@@ -5,14 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log/slog"
 	"os"
-	"strings"
 	"time"
 
+	"github.com/versatile-sh/mitoshi/internal/cli"
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/engine"
 	"github.com/versatile-sh/mitoshi/internal/github"
@@ -86,35 +85,24 @@ func (e engineViewer) RunView(ctx context.Context, repo string, id int64, attemp
 func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	var o options
 	var apiURL, configPath, serverURL string
-	fs := flag.NewFlagSet("analyze", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.StringVar(&o.format, "format", "json", "output format: json, md or prompt")
-	fs.BoolVar(&o.summary, "summary", false, "append the Markdown to $GITHUB_STEP_SUMMARY")
-	fs.BoolVar(&o.comment, "comment", false, "upsert one pull request comment (needs pull-requests: write)")
+	fs := cli.New("analyze", "<run-url>", "Reads one run and prints what is slow, broken or flaky in it, for a person, a script or an AI agent.").First("format", "fail-on")
+	fs.StringVar(&o.format, "format", "json", "`json|md|prompt`: data, a report, or a prompt that asks an AI agent for the fix")
+	fs.BoolVar(&o.summary, "summary", false, "append the report to the summary of the job, $GITHUB_STEP_SUMMARY")
+	fs.BoolVar(&o.comment, "comment", false, "keep one comment on the pull request up to date (needs pull-requests: write)")
 	fs.BoolVar(&o.status, "status", false, "post the browser tests of the run as a commit status that a branch rule can require (needs statuses: write)")
-	fs.StringVar(&o.statusName, "status-name", defaultStatusName, "name of that commit status, one for each workflow that posts it")
-	fs.StringVar(&o.failOn, "fail-on", "", "exit 3 when a finding at or above this severity exists (1 is a runtime failure, 2 a usage error)")
-	fs.StringVar(&apiURL, "api-url", "", "GitHub API base URL, for GitHub Enterprise Server")
-	fs.StringVar(&serverURL, "server", "", "read the run from a team server with the session saved by mitoshi login")
-	fs.StringVar(&configPath, "config", "", "mitoshi.yaml or .json (default: the file in the working directory, if any)")
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		o.url, args = args[0], args[1:]
+	fs.StringVar(&o.statusName, "status-name", defaultStatusName, "`name` of that commit status, one for each workflow that posts it")
+	fs.StringVar(&o.failOn, "fail-on", "", "exit 3 when there is a finding of this `severity` or a higher one: critical, high, medium, low or info. Exit 1 is a failure at run time and 2 a wrong command")
+	fs.StringVar(&apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
+	fs.StringVar(&serverURL, "server", "", "read the run from the team server at this `URL`, with the session of mitoshi login")
+	fs.StringVar(&configPath, "config", "", "configuration `file` (default: mitoshi.yaml or .json here, if there is one)")
+	words, code, ok := fs.Read(args, stdout, stderr)
+	if !ok {
+		return code
 	}
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
+	if len(words) != 1 {
+		return fs.Misuse(stderr, "give it the address of one run, https://github.com/owner/name/actions/runs/123.")
 	}
-	extra := fs.NArg()
-	if o.url == "" && extra > 0 {
-		o.url = fs.Arg(0)
-		extra--
-	}
-	if o.url == "" || extra > 0 {
-		_, _ = fmt.Fprintln(stderr, "usage: mitoshi analyze <run-url> [--format json|md|prompt] [--summary] [--comment] [--status [--status-name name]] [--fail-on severity] [--api-url url] [--config file] [--server url]")
-		return 2
-	}
+	o.url = words[0]
 	if err := o.validate(); err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)
 		return 2
