@@ -2,7 +2,10 @@ package store
 
 import (
 	"context"
+	"os"
 	"reflect"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -202,4 +205,65 @@ func TestE2EStoreForgets(t *testing.T) {
 			t.Error("erasing a tenant must remove its browser results only")
 		}
 	})
+}
+
+func largeE2E(repo string, id int64, tests int, text string) model.E2ERecord {
+	rec := e2eRecord(repo, id, "aaa", model.E2EFailed)
+	run := &rec.Runs[0]
+	one := run.Tests[0]
+	one.Attempts = []model.E2EAttempt{{Status: model.E2EAttemptFailed, Errors: []model.E2EError{{Message: text}}, Steps: []model.E2EStep{}, Media: []model.E2EMedia{}}}
+	run.Tests, run.Run.Tests = nil, nil
+	for i := range tests {
+		one.Test.ID = "t" + strconv.Itoa(i)
+		run.Tests, run.Run.Tests = append(run.Tests, one), append(run.Run.Tests, one.Test)
+	}
+	return rec
+}
+
+func TestStoringALargeRunTakesLittleMemoryAndSpace(t *testing.T) {
+	const tests, size = 2000, 8000
+	eachStore(t, func(t *testing.T, st model.Store) {
+		rec := largeE2E(freshOwner()+"/App", 1, tests, strings.Repeat("<", size))
+		var before, after runtime.MemStats
+		runtime.GC()
+		runtime.ReadMemStats(&before)
+		must(t, st.(model.E2EStore).PutE2E(t.Context(), rec))
+		runtime.ReadMemStats(&after)
+		if used := after.TotalAlloc - before.TotalAlloc; used > 12*tests*size {
+			t.Errorf("%d MB allocated to store %d MB of text", used>>20, tests*size>>20)
+		}
+		if f, ok := st.(*fileStore); ok {
+			path, err := f.e2ePath(rec.Ref, e2eRest)
+			must(t, err)
+			info, err := os.Stat(path)
+			must(t, err)
+			if info.Size() > 2*tests*size {
+				t.Errorf("%d MB on disk for %d MB of text", info.Size()>>20, tests*size>>20)
+			}
+		}
+	})
+}
+
+func TestTheMemoryStoreKeepsTheNewestRunsThatFit(t *testing.T) {
+	es := mustOpen(t, "memory").(model.E2EStore)
+	text := strings.Repeat("e", 1<<20)
+	put := func(id int64) { must(t, es.PutE2E(t.Context(), largeE2E("acme/app", id, 20, text))) }
+	kept := func() (ids []int64) {
+		runs, _, err := es.E2ERuns(t.Context(), "acme/app", model.E2EWindow{})
+		must(t, err)
+		for _, r := range runs {
+			ids = append(ids, r.RunID)
+		}
+		return ids
+	}
+	for id := range int64(5) {
+		put(id + 2)
+	}
+	if got := kept(); !reflect.DeepEqual(got, []int64{6, 5, 4}) {
+		t.Errorf("kept %v of five runs of 20 MB", got)
+	}
+	put(1)
+	if got := kept(); !reflect.DeepEqual(got, []int64{6, 5, 1}) {
+		t.Errorf("kept %v after an old run was read", got)
+	}
 }

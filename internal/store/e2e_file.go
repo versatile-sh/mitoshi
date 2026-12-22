@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,44 +38,47 @@ func (f *fileStore) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 	if err := authorizeE2E(ctx, rec.Ref); err != nil {
 		return err
 	}
-	b, err := encodeE2E(rec)
+	headPath, err := f.e2ePath(rec.Ref, e2eHead)
 	if err != nil {
 		return err
 	}
-	head, err := f.e2ePath(rec.Ref, e2eHead)
+	detailPath, err := f.e2ePath(rec.Ref, e2eRest)
 	if err != nil {
 		return err
 	}
-	detail, err := f.e2ePath(rec.Ref, e2eRest)
-	if err != nil {
-		return err
-	}
+	head, detail := splitE2E(rec)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(head), dirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(headPath), dirMode); err != nil {
 		return err
 	}
-	if err := writeAtomic(detail, [][]byte{b.detail}); err != nil {
+	if err := replaceFile(detailPath, func(w io.Writer) error { return jsonv2.MarshalWrite(w, detail, plainJSON) }); err != nil {
 		return err
 	}
-	return writeAtomic(head, [][]byte{b.head})
+	return replaceFile(headPath, func(w io.Writer) error { return jsonv2.MarshalWrite(w, head, plainJSON) })
 }
 
-func (f *fileStore) e2eBlob(ref model.RunRef) (e2eBlob, bool, error) {
-	head, err := f.e2ePath(ref, e2eHead)
+func (f *fileStore) e2eRead(ref model.RunRef, detail bool, out any) (bool, error) {
+	suffix := e2eHead
+	if detail {
+		suffix = e2eRest
+	}
+	path, err := f.e2ePath(ref, suffix)
 	if err != nil {
-		return e2eBlob{}, false, err
+		return false, err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var b e2eBlob
-	if b.head, err = os.ReadFile(head); errors.Is(err, os.ErrNotExist) {
-		return e2eBlob{}, false, nil
+	file, err := os.Open(filepath.Clean(path))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
 	}
-	if err == nil {
-		b.detail, err = os.ReadFile(strings.TrimSuffix(head, e2eHead) + e2eRest)
+	if err != nil {
+		return false, err
 	}
-	return b, err == nil, err
+	defer func() { _ = file.Close() }()
+	err = jsonv2.UnmarshalRead(file, out, json.DefaultOptionsV1())
+	return err == nil, err
 }
 
 type e2eFile struct {
