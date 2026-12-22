@@ -22,6 +22,14 @@ func toolRun(tool, results string, tweak ...func(*model.E2ERun)) model.E2ERun {
 	return run
 }
 
+func judge(attempts []model.E2ERunReport) Verdict {
+	var j Judge
+	for _, a := range attempts {
+		j.Add(a)
+	}
+	return j.Verdict()
+}
+
 func attempt(runs ...model.E2ERun) model.E2ERunReport { return model.E2ERunReport{Runs: runs} }
 
 func status(s string) func(*model.E2ERun) { return func(r *model.E2ERun) { r.Status = s } }
@@ -71,17 +79,17 @@ func TestAVerdictIsPassedOnlyWhenEveryPlannedTestIsKnownToPass(t *testing.T) {
 		"a missing shard":             {[]model.E2ERunReport{attempt(pw("PP", shards(3)))}, unknown},
 		"one tool of two is in doubt": {[]model.E2ERunReport{attempt(pw("PP"), toolRun(model.E2ECypress, "PN"))}, unknown},
 	} {
-		if got := Judge(c.attempts); got != c.want {
+		if got := judge(c.attempts); got != c.want {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
 		}
 	}
 	lost := []string{model.SkipTooLarge, model.SkipTooManyEntries, model.SkipTooManyArtifacts, model.SkipExpired, model.SkipUnknownVersion, model.SkipFailed}
 	for _, reason := range slices.Concat(lost, []string{model.SkipOtherAttempt, model.SkipDuplicateTest, model.SkipJUnitOnly, model.SkipTruncated, model.SkipUnknownFormat}) {
-		if got := Judge([]model.E2ERunReport{noted(reason, pw("PP"))}); got.Passed == slices.Contains(lost, reason) {
+		if got := judge([]model.E2ERunReport{noted(reason, pw("PP"))}); got.Passed == slices.Contains(lost, reason) {
 			t.Errorf("a report left out as %s: %+v", reason, got)
 		}
 	}
-	if got := Judge([]model.E2ERunReport{noted(model.SkipTruncated, pw("PP", status("")))}); got != unknown {
+	if got := judge([]model.E2ERunReport{noted(model.SkipTruncated, pw("PP", status("")))}); got != unknown {
 		t.Errorf("a report that was cut and does not say how it ended: %+v", got)
 	}
 }
@@ -114,12 +122,29 @@ func TestAVerdictJoinsTheAttemptsOfARun(t *testing.T) {
 		"a report an earlier attempt left out":         {[]model.E2ERunReport{attempt(pw("PP")), noted(model.SkipFailed, pw("P.", red))}, unknown},
 		"a rerun of which no report could be read":     {[]model.E2ERunReport{noted(model.SkipTooLarge), attempt(pw("PP"))}, unknown},
 	} {
-		if got := Judge(c.attempts); got != c.want {
+		if got := judge(c.attempts); got != c.want {
 			t.Errorf("%s: %+v, want %+v", name, got, c.want)
 		}
 	}
+	second := func(notes ...string) model.E2ERunReport {
+		a := attempt(pw("PP"))
+		a.RunAttempt = 2
+		for _, reason := range notes {
+			a.Coverage = append(a.Coverage, model.CoverageNote{Reason: reason, Count: 1})
+		}
+		return a
+	}
+	if got := judge([]model.E2ERunReport{second()}); got != passed {
+		t.Errorf("a first attempt without a report: %+v", got)
+	}
+	if got := judge([]model.E2ERunReport{second(model.SkipOtherAttempt)}); got != unknown {
+		t.Errorf("a first attempt whose report is not here: %+v", got)
+	}
+	if got := judge([]model.E2ERunReport{second(model.SkipOtherAttempt), attempt(pw("PF", red))}); got != passed {
+		t.Errorf("a first attempt whose report is here: %+v", got)
+	}
 	first := attempt(pw("PF", shards(2, 3), red))
-	Judge([]model.E2ERunReport{first, attempt(pw("PP", shards(3)))})
+	judge([]model.E2ERunReport{first, attempt(pw("PP", shards(3)))})
 	if !slices.Equal(first.Runs[0].Shards.Missing, []int{2, 3}) {
 		t.Errorf("the report was changed: %v", first.Runs[0].Shards.Missing)
 	}
