@@ -6,7 +6,7 @@ import { notableText } from './derive'
 import { useE2EReport } from './e2eApi'
 import { stackName } from './stacks'
 
-/** The browser tests that failed in a run whose jobs may all have passed, each tool with a link to its causes; nothing when none failed. */
+/** The tests that failed in a run whose jobs may all have passed, each tool with a link to its causes; nothing when none failed. */
 export const BrowserFailures = ({ run }: { run: RunKey }) => {
   const tools = (useE2EReport(run).currentData?.runs ?? [])
     .filter((r) => r.totals.failed > 0)
@@ -14,8 +14,8 @@ export const BrowserFailures = ({ run }: { run: RunKey }) => {
   if (tools.length === 0) return null
   const failed = tools.reduce((sum, t) => sum + t.totals.failed, 0)
   return (
-    <section className="run-browser" aria-label="Browser tests that failed">
-      <h3>{plural(failed, 'browser test')} failed</h3>
+    <section className="run-browser" aria-label="Tests that failed">
+      <h3>{plural(failed, 'test')} failed</h3>
       <ul>
         {tools.map((t) => (
           <li key={t.framework}>

@@ -1,8 +1,7 @@
 import { useState } from 'react'
-import { href } from '../../app/route'
 import { plural } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
-import { Cell, CodeBlock, Empty, Picker, RouteLink } from '../../ui'
+import { Cell, CodeBlock, Empty, Picker } from '../../ui'
 import { GuidedEmpty } from '../onboarding/empty'
 import { globsText, notesText } from './derive'
 import { setUpReports } from './parts'
@@ -13,8 +12,8 @@ const NAMED = 3
 type RunState = Pick<RunSummary, 'repo' | 'status' | 'conclusion'>
 
 const titleText = (status: RunState['status'], sent: boolean): string => {
-  if (!sent) return 'No browser tests in this run'
-  return status === 'completed' ? 'No report of these browser tests' : 'No report has arrived yet'
+  if (!sent) return 'No test report in this run'
+  return status === 'completed' ? 'No report of these tests' : 'No report has arrived yet'
 }
 
 const namesText = (n: CoverageNote): string => {
@@ -28,7 +27,7 @@ const endText = ({ status, conclusion }: RunState, sent: boolean): string => {
   if (conclusion !== 'cancelled') return ''
   return sent
     ? 'The run was cancelled, so its jobs may not have uploaded a report. '
-    : 'The run was cancelled, so its browser tests may never have started. '
+    : 'The run was cancelled, so its tests may never have started. '
 }
 
 const OtherNames = ({ note, title, end }: { note: CoverageNote; title: string; end: string }) => {
@@ -39,12 +38,12 @@ const OtherNames = ({ note, title, end }: { note: CoverageNote; title: string; e
       <Empty title={title}>
         {end}
         {note.count === 1
-          ? `Its artifact ${namesText(note)} is not named like a Playwright or Cypress report, so it was not opened.`
-          : `Its ${plural(note.count, 'artifact')} (${namesText(note)}) are not named like a Playwright or Cypress report, so they were not opened.`}
+          ? `Its artifact ${namesText(note)} is not named like a test report, so it was not opened.`
+          : `Its ${plural(note.count, 'artifact')} (${namesText(note)}) are not named like a test report, so they were not opened.`}
       </Empty>
       <div className="ge-action">
         <Picker
-          label="Artifact that is a browser test report"
+          label="Artifact that is a test report"
           triggerClassName="chip-btn"
           trigger={
             name ? (
@@ -63,8 +62,8 @@ const OtherNames = ({ note, title, end }: { note: CoverageNote; title: string; e
         {name ? (
           <>
             <p className="ge-how">
-              Add its name to the configuration of Mitoshi, or upload it with playwright or cypress in the
-              name.
+              Add its name to the configuration of Mitoshi, or upload it with test-results, junit, playwright
+              or cypress in the name.
             </p>
             <CodeBlock code={globsText(note.patterns, name)} label="artifact names to read" />
           </>
@@ -74,7 +73,7 @@ const OtherNames = ({ note, title, end }: { note: CoverageNote; title: string; e
   )
 }
 
-/** The Tests tab of a run without a browser test: how to upload a report, why the ones it has could not be read, or that no artifact is named like one. `sent` says that its jobs sent results of browser tests while they ran. */
+/** The Tests tab of a run without a report: how to upload one, why the ones it has could not be read, or that no artifact is named like one. `sent` says that its jobs sent results of tests while they ran. */
 export const NoReport = ({
   run,
   notes,
@@ -98,16 +97,9 @@ export const NoReport = ({
         <GuidedEmpty
           title={title}
           why={
-            sent ? (
-              `${end}The results that came while it ran have no errors, steps or screenshots. Upload the Playwright blob report or the Cypress results of the run, and they show up here.`
-            ) : (
-              <>
-                {end}
-                Upload the Playwright blob report or the Cypress results of the run, and its tests, failures
-                and screenshots show up here. Tests of other tools are ranked in{' '}
-                <RouteLink to={href({ name: 'repo', repo: run.repo, tab: 'insights' })}>Insights</RouteLink>.
-              </>
-            )
+            sent
+              ? `${end}The results that came while it ran have no errors, steps or screenshots. Upload the report of the tests as an artifact, and they show up here.`
+              : `${end}Upload the report of the tests as an artifact, whatever tool wrote it, and its tests and failures show up here. Those of Playwright and Cypress have steps and screenshots too.`
           }
           action={setUpReports}
         />

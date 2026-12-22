@@ -27,7 +27,7 @@ const tool = (framework: E2ERun['framework'], failed: number, over: Partial<E2ER
 
 const list = (): string => renderToStaticMarkup(<BrowserFailures run={run} />)
 
-describe('the browser tests on the Failures tab', () => {
+describe('the failed tests on the Failures tab', () => {
   beforeEach(() => {
     answer.runs = undefined
   })
@@ -35,7 +35,7 @@ describe('the browser tests on the Failures tab', () => {
   it('adds every failed test up and leads to the causes of each tool, the worst first', () => {
     answer.runs = [tool('cypress', 3, { flaky: 1 }), tool('playwright', 4)]
     const out = list()
-    expect(out).toContain('7 browser tests failed')
+    expect(out).toContain('7 tests failed')
     expect(out).toContain('3 failed, 1 flaky of 8 tests')
     expect(out.indexOf('Playwright')).toBeLessThan(out.indexOf('Cypress'))
     expect(out).toContain('href="#/run/o/r/9/1?tab=tests&amp;tool=cypress"')
@@ -43,14 +43,14 @@ describe('the browser tests on the Failures tab', () => {
 
   it('leaves out a tool whose tests passed', () => {
     answer.runs = [tool('cypress', 1), tool('playwright', 0)]
-    expect(list()).toContain('1 browser test failed')
+    expect(list()).toContain('1 test failed')
     expect(list()).not.toContain('Playwright')
   })
 
   it.each([
     ['the report is not read yet', undefined],
-    ['the run has no browser test', []],
-    ['every browser test passed', [tool('cypress', 0)]],
+    ['the run has no test', []],
+    ['every test passed', [tool('cypress', 0)]],
   ])('says nothing when %s', (_, runs) => {
     answer.runs = runs
     expect(list()).toBe('')

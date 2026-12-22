@@ -19,8 +19,8 @@ export const BadgeSnippet = ({ badge }: { badge: OpenBadge }) => {
   return (
     <div className="e2e-badge">
       <p>
-        Shows how the browser tests of the newest completed run ended. Anybody who has the address sees it,
-        without a login.
+        Shows how the tests of the newest completed run ended. Anybody who has the address sees it, without a
+        login.
       </p>
       {branches.length + workflows.length > 0 ? (
         <div className="e2e-badge-pick">
@@ -61,8 +61,8 @@ export const BadgeClosed = ({ repo }: { repo: string }) => (
   <div className="e2e-badge">
     <p>
       {repo} has no badge yet. Whoever runs this server can open it: add these lines to the configuration file
-      and start the server again. From then on anybody who has the address sees how its browser tests ended,
-      without a login.
+      and start the server again. From then on anybody who has the address sees how its tests ended, without a
+      login.
     </p>
     <CodeBlock code={badgeYaml(repo)} label="configuration of the badge" />
   </div>

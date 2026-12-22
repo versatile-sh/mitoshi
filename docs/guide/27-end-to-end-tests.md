@@ -359,7 +359,7 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Broken | At least the last two runs on the base branch failed after one that passed |
 | Quarantined | It failed, and somebody took it out of the verdict: the failure is shown and counted, and turns nothing red. **Quarantine ended** marks one whose last day is over, so its failure counts again |
 
-A browser test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the browser tests that did, with a link to their causes.
+A test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the tests that did, with a link to their causes.
 
 A [sink](21-alerting.md#browser-tests-that-broke) can tell your team when a test becomes broken, or when the flaky rate of the default branch goes above a number you choose.
 
@@ -409,10 +409,10 @@ Over the Timeline of a finished run stands what another number of machines would
 
 ## A badge for a README
 
-A badge shows how the browser tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Results** view of **Tests** and press **Badge** over its **Runs**: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
+A badge shows how the tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Results** view of **Tests** and press **Badge** over its **Runs**: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:
 
 ```md
-[![Browser tests](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/tests/results/acme/shop)
+[![Test results](https://mitoshi.example.com/badge/acme/shop.svg)](https://mitoshi.example.com/#/tests/results/acme/shop)
 ```
 
 | It says | When |
@@ -435,7 +435,7 @@ Open a downloaded trace with `npx playwright show-trace trace.zip`.
 
 ## What a change did
 
-**Compare** in the Tests tab of a run, and **Browser tests** on the page of a pull request, say what a change did to each suite. A run is compared with its base: the newest run before it of the same workflow that has test reports, on the branch the pull request goes into. A run of no pull request is compared with the default branch.
+**Compare** in the Tests tab of a run, and **Tests** on the page of a pull request, say what a change did to each suite. A run is compared with its base: the newest run before it of the same workflow that has test reports, on the branch the pull request goes into. A run of no pull request is compared with the default branch.
 
 | List | The tests |
 | --- | --- |

@@ -6,7 +6,7 @@ const newest = { branch: '', workflow: '' }
 const site = { origin: 'https://ci.example.com', pathname: '/mitoshi/' }
 
 const targets = (markdown: string): string[] => {
-  const whole = /^\[!\[Browser tests\]\(([^\s()<>]+)\)\]\(([^\s()<>]+)\)$/.exec(markdown)
+  const whole = /^\[!\[Test results\]\(([^\s()<>]+)\)\]\(([^\s()<>]+)\)$/.exec(markdown)
   return whole ? whole.slice(1) : []
 }
 
