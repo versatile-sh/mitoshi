@@ -123,17 +123,17 @@ func listedRun(rs model.RunSummary) model.Run {
 	return r
 }
 
-type pastRun struct {
+type finishedRun struct {
 	model.Run
 	seconds float64
 	class   string
 }
 
-func (r pastRun) summary() model.RunSummary {
+func (r finishedRun) summary() model.RunSummary {
 	return model.RunSummary{RunRef: r.RunRef, Number: r.Number, Workflow: r.Workflow, Branch: r.Branch, SHA: r.SHA, Event: r.Event, Status: r.Status, Conclusion: r.Conclusion, CreatedAt: r.CreatedAt, DurationS: r.seconds}
 }
 
-type past struct {
+type runHistory struct {
 	of    map[string]history
 	repos []string
 	state model.ReadState
@@ -141,7 +141,7 @@ type past struct {
 
 func dayFloor(t time.Time) time.Time { return t.UTC().Truncate(24 * time.Hour) }
 
-func (s *Handlers) past(ctx context.Context, repos []string, since time.Time) past {
+func (s *Handlers) past(ctx context.Context, repos []string, since time.Time) runHistory {
 	newest := map[string]time.Time{}
 	hub := map[string][]model.RunSummary{}
 	for _, repo := range repos {
@@ -156,7 +156,7 @@ func (s *Handlers) past(ctx context.Context, repos []string, since time.Time) pa
 	slices.SortStableFunc(busy, func(a, b string) int { return cmp.Or(newest[b].Compare(newest[a]), strings.Compare(a, b)) })
 	read := busy[:min(len(busy), historyRepos)]
 	got := s.tuning.runs.gather(ctx, read, dayFloor(since))
-	out := past{of: map[string]history{}, state: stateOf(read, got, runsWhat, runsNeeds)}
+	out := runHistory{of: map[string]history{}, state: stateOf(read, got, runsWhat, runsNeeds)}
 	out.state.Repositories, out.state.Skipped = len(repos), len(repos)-len(read)
 	for _, repo := range read {
 		if e, ok := got[repo]; ok && e.err == nil {
@@ -200,7 +200,7 @@ func (h history) live(now []model.RunSummary) history {
 
 func (h history) cut() bool { return !h.From.IsZero() }
 
-func (p past) reach() map[string]time.Time {
+func (p runHistory) reach() map[string]time.Time {
 	out := map[string]time.Time{}
 	for repo, h := range p.of {
 		if h.cut() {
@@ -212,8 +212,8 @@ func (p past) reach() map[string]time.Time {
 
 type runFilter struct{ ref, workflow string }
 
-func (s *Handlers) finished(p past, f runFilter, since, until time.Time) []pastRun {
-	var out []pastRun
+func (s *Handlers) finished(p runHistory, f runFilter, since, until time.Time) []finishedRun {
+	var out []finishedRun
 	now := s.now()
 	for _, repo := range p.repos {
 		def := s.deps.Branches.Get(repo)
@@ -222,7 +222,7 @@ func (s *Handlers) finished(p past, f runFilter, since, until time.Time) []pastR
 			if r.Status != model.StatusCompleted || !within(r.CreatedAt, since, until) || (f.workflow != "" && !strings.EqualFold(r.Workflow, f.workflow)) || (f.ref != "" && f.ref != class) {
 				continue
 			}
-			out = append(out, pastRun{Run: r, class: class, seconds: math.Max(0, detect.RunEnd(r, now).Sub(detect.RunStart(r)).Seconds())})
+			out = append(out, finishedRun{Run: r, class: class, seconds: math.Max(0, detect.RunEnd(r, now).Sub(detect.RunStart(r)).Seconds())})
 		}
 	}
 	return out
@@ -230,9 +230,9 @@ func (s *Handlers) finished(p past, f runFilter, since, until time.Time) []pastR
 
 type flowKey struct{ repo, workflow string }
 
-func sampleRuns(runs []pastRun, perFlow, total int) []scanRef {
+func sampleRuns(runs []finishedRun, perFlow, total int) []scanRef {
 	at := map[flowKey]int{}
-	var flows [][]pastRun
+	var flows [][]finishedRun
 	for _, r := range runs {
 		k := flowKey{r.Repo, r.Workflow}
 		i, ok := at[k]
@@ -245,7 +245,7 @@ func sampleRuns(runs []pastRun, perFlow, total int) []scanRef {
 			flows[i] = append(flows[i], r)
 		}
 	}
-	slices.SortStableFunc(flows, func(a, b []pastRun) int { return b[0].CreatedAt.Compare(a[0].CreatedAt) })
+	slices.SortStableFunc(flows, func(a, b []finishedRun) int { return b[0].CreatedAt.Compare(a[0].CreatedAt) })
 	var out []scanRef
 	for round := 0; round < perFlow && len(out) < total; round++ {
 		for _, f := range flows {
@@ -262,7 +262,7 @@ type sampled struct {
 	coverage model.StatsCoverage
 }
 
-func (s *Handlers) sample(ctx context.Context, runs []pastRun) sampled {
+func (s *Handlers) sample(ctx context.Context, runs []finishedRun) sampled {
 	refs := sampleRuns(runs, samplePerFlow, sampleTotal)
 	views, failed, pending := s.lightRuns(ctx, refs)
 	return sampled{views: views, coverage: model.StatsCoverage{RunsConsidered: len(runs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: len(refs) < len(runs), Pending: pending}}
@@ -325,7 +325,7 @@ type gaps struct {
 	pending int
 }
 
-func (s *Handlers) gapsIn(ctx context.Context, p past, listed []pastRun, read []model.Run, whole bool, since, until time.Time) gaps {
+func (s *Handlers) gapsIn(ctx context.Context, p runHistory, listed []finishedRun, read []model.Run, whole bool, since, until time.Time) gaps {
 	have := make(map[model.RunRef]bool, len(read))
 	for _, r := range read {
 		have[r.RunRef] = true

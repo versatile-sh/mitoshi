@@ -130,10 +130,10 @@ func TestOnlySoManyReadsAreKept(t *testing.T) {
 	}
 }
 
-func pastOf(workflow string, n int, every time.Duration) []pastRun {
-	out := make([]pastRun, n)
+func pastOf(workflow string, n int, every time.Duration) []finishedRun {
+	out := make([]finishedRun, n)
 	for i := range out {
-		out[i] = pastRun{Run: model.Run{RunRef: model.RunRef{Repo: "o/r", ID: int64(i + 1)}, Workflow: workflow, CreatedAt: readsAt.Add(-time.Duration(i) * every)}}
+		out[i] = finishedRun{Run: model.Run{RunRef: model.RunRef{Repo: "o/r", ID: int64(i + 1)}, Workflow: workflow, CreatedAt: readsAt.Add(-time.Duration(i) * every)}}
 	}
 	return out
 }

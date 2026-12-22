@@ -32,7 +32,7 @@ const (
 type tuned struct {
 	flows    []tuning.Flow
 	coverage model.StatsCoverage
-	past     past
+	past     runHistory
 }
 
 func (s *Handlers) tuned(ctx context.Context, ask tuningAsk) tuned {
@@ -226,7 +226,7 @@ func (s *Handlers) WhatIf(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	p := s.past(ctx, ask.repos, ask.since)
 	listed := s.finished(p, ask.filter, ask.since, ask.until)
-	var good []pastRun
+	var good []finishedRun
 	var created []time.Time
 	for _, l := range listed {
 		created = append(created, l.CreatedAt)

@@ -37,7 +37,7 @@ func (s *Handlers) spending(ctx context.Context, repos []string, filter runFilte
 	return out
 }
 
-func weights(listed []pastRun, read []model.Run) cost.Weight {
+func weights(listed []finishedRun, read []model.Run) cost.Weight {
 	all, seen := map[flowKey]float64{}, map[flowKey]float64{}
 	for _, r := range listed {
 		all[flowKey{r.Repo, r.Workflow}]++

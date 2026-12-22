@@ -18,9 +18,9 @@ const (
 	maxOffsetMin = 14 * 60
 )
 
-func planRuns(runs []pastRun) (picked []pastRun, whole int) {
+func planRuns(runs []finishedRun) (picked []finishedRun, whole int) {
 	runs = slices.Clone(runs)
-	slices.SortStableFunc(runs, func(a, b pastRun) int { return b.CreatedAt.Compare(a.CreatedAt) })
+	slices.SortStableFunc(runs, func(a, b finishedRun) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	if len(runs) <= replayRuns+spreadRuns {
 		return runs, len(runs)
 	}
