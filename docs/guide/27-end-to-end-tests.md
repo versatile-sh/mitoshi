@@ -141,12 +141,12 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Flaky | It failed and then passed in the same run. The same test in two shards or two browsers is never flaky for that |
 | Mixed | It failed and passed in different runs, or run attempts, of one commit. A separate sign from flaky |
 | Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped |
-| New, known, unknown | The newest earlier result of this test on the default branch passed, failed, or does not exist |
-| Broken | At least the last two runs on the default branch failed after one that passed |
+| New, known, unknown | The newest earlier result of this test on the base branch passed, failed, or does not exist |
+| Broken | At least the last two runs on the base branch failed after one that passed |
 
 Failures with the same cause are grouped: the first error is compared without its numbers, times, addresses and generated ids.
 
-A ranking of tests or spec files reads the newest 200 runs of each repository in the time range. It stops earlier after 200000 results, which a suite of 2000 tests has in 100 runs, or after 8 MB of different test names; those of a normal suite take less than 1 MB. The page then says that older runs were left out and counts only the runs it read. New, known and unknown compare with the newest 50 runs of the default branch.
+A ranking of tests or spec files reads the newest 200 runs of each repository in the time range. It stops earlier after 200000 results, which a suite of 2000 tests has in 100 runs, or after 8 MB of different test names; those of a normal suite take less than 1 MB. The page then says that older runs were left out and counts only the runs it read. New, known and unknown compare with the newest 50 runs of the base branch: the one the pull request goes into, or the default branch for a run of no pull request.
 
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
 
@@ -156,6 +156,111 @@ Results need `read_runs`. Error text, steps and media need `export` as well, lik
 
 Open a downloaded trace with `npx playwright show-trace trace.zip`.
 
+## What a change did
+
+**Compare** in the Tests tab of a run, and **Browser tests** on the page of a pull request, say what a change did to each suite. A run is compared with its base: the newest run before it of the same workflow that has test reports, on the branch the pull request goes into. A run of no pull request is compared with the default branch.
+
+| List | The tests |
+| --- | --- |
+| New failures | failed here, and passed in their newest earlier result on the base branch |
+| Failures with nothing to compare with | failed here and have no result on the base branch |
+| Known failures | failed here and on the base branch |
+| Fixed | failed in the base and passed here. A test that is gone, skipped or flaky here is not fixed |
+| Newly flaky, Flaky before too, No longer flaky | needed a retry only here, in both runs, or only in the base |
+| Added, Removed | are only here, or only in the base. A renamed test is one of each |
+| In changed spec files | are in a spec file that the pull request changes |
+
+- **Run the suite on the base branch too**, on each push or once a day. A suite that runs only for pull requests has no base, and then nobody can tell a new failure from a known one.
+- **What is not known is not a zero.** When a shard or an artifact is missing, or the run is still going, a list says "at least 3", and the removed tests are left out because they may only be late or lost. The page names what is missing.
+- A JUnit file does not tell retries, so flaky tests cannot be compared with one.
+
+## In the pull request
+
+[`mitoshi analyze`](10-cli-tui-mcp.md#analyze) brings the comparison to GitHub: `--comment` keeps one comment on the pull request up to date, and `--status` sets a commit status that a branch rule can require. It needs no server. Add one last job to the workflow that runs the suite:
+
+```yaml
+  browser-tests:
+    if: ${{ always() }}
+    needs: [e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+      - run: go install github.com/versatile-sh/mitoshi/cmd/mitoshi@<commit-sha>
+      - run: mitoshi analyze "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --format md --comment --status
+        env:
+          GH_TOKEN: ${{ github.token }}
+```
+
+- **`needs` names every other job of the workflow**, also those without browser tests. The run counts as complete when only this job is open. With another one open, the status stays pending and the comment says that the run is still going.
+- **`if: ${{ always() }}`** starts the job after a failed or cancelled one too, which is when it matters.
+- **Permissions.** `actions: read` is for the runs and their artifacts, `contents: read` for the checkout, which brings your `mitoshi.yaml`, `pull-requests: write` for the comment and `statuses: write` for the status. Leave out the ones you do not use; without the comment, `pull-requests: read` is enough to find the base branch.
+- **The comment** has the figures of both runs, the new failures with the first line of each error, and the known, fixed and flaky tests, folded. After it come the findings of the run. Names and errors stand inside code, so a test cannot mention a person or load an image there.
+- Add `--summary` to have the same text in the summary of the run.
+- **Two workflows with browser tests** need two names for their statuses, such as `--status-name 'mitoshi / nightly'`. A pull request has one comment, so use `--comment` in one of them only.
+
+### A status that a branch rule can require
+
+Add `mitoshi / browser tests` to the required checks of the branch. Require the status, not the job: the job is green when it could send the status, also a red one.
+
+| Status | When |
+| --- | --- |
+| Green | Every report is there, and no more tests failed than you allow |
+| Red, with the numbers | More tests failed, or were flaky, than you allow. Without limits that is any failed test |
+| Red, with the reason | A report, a shard or an artifact is missing, or tests did not run. Missing results are never green |
+| Pending | Another job of the run is still going |
+
+The limits are [`tests.limits`](../CONFIG.md#tests) in `mitoshi.yaml`. This one lets the failures pass that the base branch already has, and no new one:
+
+```yaml
+tests:
+  limits: { new_failed: 0 }
+```
+
+- A failure with nothing to compare with counts as new.
+- In the run of a pull request the limits come from the files of that pull request, so it can change them. The second workflow below takes them from the default branch.
+- A job that dies before it uploads its report leaves a missing shard, or a project or tool that only the base has. A suite that is split by hand, or has no base yet, can lose a job without a trace, so require its jobs too.
+
+### Pull requests from forks
+
+GitHub gives the run of a fork a token that can only read, so the last job cannot send the comment or the status, and fails. Use a workflow of its own in place of the last job. It starts when the other one is over, and works for every pull request:
+
+```yaml
+name: browser test report
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+permissions: {}
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+      - run: go install github.com/versatile-sh/mitoshi/cmd/mitoshi@<commit-sha>
+      - run: mitoshi analyze "$RUN_URL" --format md --comment --status
+        env:
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          GH_TOKEN: ${{ github.token }}
+```
+
+`workflows` holds the `name` of the workflow that runs the suite. GitHub takes this file, and the checkout, from the default branch, so a pull request can change neither the job nor the limits. Never check out or run the code of the pull request here: this job has a token that can write.
+
 ## API and agents
 
-The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)). Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test` and `get_e2e_history` ([agents](15-agents.md)).
+The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/compare`, `/api/run/e2e/media`, `/api/pr/e2e`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)). Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history` and `get_e2e_comparison` ([agents](15-agents.md)).

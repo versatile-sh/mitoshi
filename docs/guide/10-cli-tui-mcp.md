@@ -63,6 +63,8 @@ usage: mitoshi <command> [flags]
 | `--format` | `json` | `json`, `md` or `prompt` (a Markdown fix prompt for an AI agent) |
 | `--summary` | `false` | Append the Markdown to `$GITHUB_STEP_SUMMARY` |
 | `--comment` | `false` | Keep one pull request comment up to date (needs `pull-requests: write`) |
+| `--status` | `false` | Post the browser tests of the run as a commit status that a branch rule can require (needs `statuses: write`) |
+| `--status-name` | `mitoshi / browser tests` | Name of that status, at most 100 characters; give each workflow its own |
 | `--fail-on` | | Exit 3 when a finding at or above `critical`, `high`, `medium`, `low` or `info` exists |
 | `--api-url` | | GitHub API URL |
 | `--config` | | Configuration file |
@@ -71,7 +73,27 @@ usage: mitoshi <command> [flags]
 mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --format md
 ```
 
-Exit status: `0` success (also `-h`), `1` runtime failure (no token, API or comment error), `2` usage error, `3` a finding reached the `--fail-on` severity.
+Exit status: `0` success (also `-h`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity. Failed browser tests do not change it: the status carries them.
+
+With `--format md`, `--summary`, `--comment` or `--status` the command also reads the Playwright, Cypress and browser JUnit reports of the run and of the run it is [compared with](27-end-to-end-tests.md#what-a-change-did), from their artifacts, and puts a section on them first. The JSON does not have it. The colour of the status follows [`tests.limits`](../CONFIG.md#tests).
+
+### In the last job of a workflow
+
+One job after all others keeps the comment and the status of a pull request up to date:
+
+```yaml
+  browser-tests:
+    if: ${{ always() }}
+    needs: [e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+      statuses: write
+```
+
+`needs` names every other job of the workflow. The steps, the rules of the status and a second workflow for pull requests from forks are in [End-to-end tests](27-end-to-end-tests.md#in-the-pull-request).
 
 ## sample
 
@@ -100,7 +122,7 @@ Exit status: `0` success (also `-h`), `1` runtime failure (no token, API or comm
 
 `mitoshi tui [--repo owner/name ...] [--api-url url] [--server url] [<run-url>]` shows the live data inside the terminal. It needs at least one `--repo` or a run URL (or `--server`), and a terminal on stdout.
 
-With `--server https://mitoshi.example.com` the TUI reads a team server instead of GitHub, with the session that `mitoshi login --server` saved. Without `--repo` it lists the repositories the server shows to your account. Runs refresh every few seconds. If the server rejects the session, the error line says to run `mitoshi login --server URL` again. `mitoshi analyze <run-url> --server URL` reads the run from the server the same way (`--comment` still needs GitHub and cannot be combined). `mitoshi logout --server URL` asks the server to end the session and deletes the saved file.
+With `--server https://mitoshi.example.com` the TUI reads a team server instead of GitHub, with the session that `mitoshi login --server` saved. Without `--repo` it lists the repositories the server shows to your account. Runs refresh every few seconds. If the server rejects the session, the error line says to run `mitoshi login --server URL` again. `mitoshi analyze <run-url> --server URL` reads the run from the server the same way (`--comment` and `--status` need GitHub and cannot be combined with it, and the text has no browser tests). `mitoshi logout --server URL` asks the server to end the session and deletes the saved file.
 
 | Key | Runs list | Run |
 |---|---|---|

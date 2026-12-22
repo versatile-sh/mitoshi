@@ -183,10 +183,21 @@ Each completed run costs one GitHub request for its artifact list, plus one per 
 
 `tests.media` is `on_demand` (default) or `off`. On demand, a screenshot, video or trace of an end-to-end test is fetched from its artifact when a person who has the `export` permission opens it, and kept in a private directory of at most 256 MiB (in the state directory of `mitoshi serve`, else in the temporary directory). `off` serves none.
 
+`tests.limits` says how many browser tests may fail before the [commit status](guide/27-end-to-end-tests.md#a-status-that-a-branch-rule-can-require) of `mitoshi analyze --status` turns red. Each key is optional and is a whole number of 0 or more; the status stays green up to that number.
+
+| Key | Counts |
+| --- | --- |
+| `failed` | every failed test |
+| `new_failed` | failed tests that did not fail on the base branch, and those that nobody can compare |
+| `flaky` | tests that needed a retry |
+
+Without limits, or with `flaky` alone, any failed test turns it red. `new_failed: 0` alone lets the failures pass that the base branch already has. A limit never excuses missing data: without a report, a shard or an artifact the status is red whatever the numbers are.
+
 ```yaml
 tests:
   artifact_globs: ["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]
   media: on_demand
+  limits: { failed: 5, new_failed: 0, flaky: 10 }
 ```
 
 ## github actions
