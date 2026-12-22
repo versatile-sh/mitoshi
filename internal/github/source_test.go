@@ -6,6 +6,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -13,7 +16,6 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
-	"reflect"
 )
 
 type recorder struct {
@@ -100,6 +102,58 @@ func TestSourceGetRunExplicitAttemptAndJobPages(t *testing.T) {
 	}
 	if len(run.Jobs) != 2 || run.Jobs[1].ID != 2 || run.Status != model.StatusInProgress || run.CompletedAt != nil {
 		t.Fatalf("run = %+v", run)
+	}
+}
+
+func TestSourceAsksForSmallerPagesOfJobsWhenGitHubGivesUpOnAWholeOne(t *testing.T) {
+	t.Parallel()
+	const jobs = 70
+	rec := &recorder{}
+	status := http.StatusBadGateway
+	s, _ := newSource(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasSuffix(r.URL.Path, "/jobs") {
+			_, _ = fmt.Fprint(w, `{"id":9,"run_attempt":2,"status":"in_progress","name":"ci"}`)
+			return
+		}
+		rec.add(r.URL.RawQuery)
+		size, _ := strconv.Atoi(r.URL.Query().Get("per_page"))
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		if size > 30 {
+			w.WriteHeader(status)
+			return
+		}
+		var list []string
+		for id := max(page-1, 0)*size + 1; id <= min(max(page, 1)*size, jobs); id++ {
+			list = append(list, fmt.Sprintf(`{"id":%d,"name":"job %d","status":"queued"}`, id, id))
+		}
+		_, _ = fmt.Fprintf(w, `{"total_count":%d,"jobs":[%s]}`, jobs, strings.Join(list, ","))
+	}))
+	for read, asks := range [][]string{
+		{"per_page=100", "per_page=30", "per_page=30&page=2", "per_page=30&page=3"},
+		{"per_page=30", "per_page=30&page=2", "per_page=30&page=3"},
+	} {
+		rec.urls = nil
+		run, err := s.GetRun(context.Background(), "o/r", 9, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := make([]int64, len(run.Jobs))
+		for i, j := range run.Jobs {
+			ids[i] = j.ID
+		}
+		if len(ids) != jobs || !slices.IsSorted(ids) {
+			t.Errorf("read %d: jobs %v, want 1 to %d in order", read, ids, jobs)
+		}
+		slices.Sort(rec.urls)
+		slices.Sort(asks)
+		if !slices.Equal(rec.urls, asks) {
+			t.Errorf("read %d asked for %v, want %v", read, rec.urls, asks)
+		}
+	}
+	status = http.StatusForbidden
+	rec.urls = nil
+	if _, err := s.GetRun(context.Background(), "o/other", 9, 2); err == nil || len(rec.urls) != 1 {
+		t.Errorf("err %v after %v, want the refusal after one question", err, rec.urls)
 	}
 }
 
