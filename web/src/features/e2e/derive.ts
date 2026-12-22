@@ -4,6 +4,7 @@ import { own } from '../../lib/own'
 import type { Run } from '../../model/types'
 import type { Tone } from '../../ui'
 import { errorParts, plain } from './errorText'
+import { ALL_TOOLS, capital, stackName, stackOf } from './stacks'
 import { failedPath } from './stepPath'
 import {
   outcomes,
@@ -62,8 +63,6 @@ export const attemptOutcome: Record<AttemptStatus, Outcome> = {
   skipped: 'skipped',
 }
 
-export const frameworkLabel = { playwright: 'Playwright', cypress: 'Cypress' } as const
-
 /** The words for a fact no report could tell; it is never a zero. */
 export const UNKNOWN = 'not available'
 
@@ -87,6 +86,10 @@ export const suiteOf = (t: { title_path: string[] }): string => t.title_path.sli
 /** The line under the title of a test: suite, file and project, without the file when it is the title, as for a spec that never ran. */
 export const placeOf = (t: { title_path: string[]; spec: string; project: string }): string[] =>
   [suiteOf(t), t.spec === titleOf(t) ? '' : t.spec, t.project].filter(Boolean)
+
+/** Whether a failure of this test counts for nothing now: somebody set it aside and the end has not passed. */
+export const isAside = (t: Pick<E2ETest, 'quarantine'>): boolean =>
+  t.quarantine !== null && t.quarantine.expired !== true
 
 /** The one result that stands for many tests: a failure first, then a flaky one, then passed; skipped tests never hide the ones that passed. */
 export const verdict = (t: Totals): Outcome => {
@@ -117,12 +120,15 @@ export const withCarried = (counts: string, carried: number, from = 'before'): s
 export const viewOf = (run: E2ERun, asked: TestView | undefined): TestView =>
   asked ?? (run.totals.failed > 0 ? 'causes' : 'specs')
 
-/** The tool an address opens: the one it names, else the one whose tests hold the test it names; undefined leaves the choice to the page. */
+/** What an address opens: the tool it names, else the one that has the test it names, or all of them when there are several; undefined leaves the choice to the page. */
 export const toolOf = (
   runs: readonly E2ERun[],
   { tool, test }: Pick<TestsFocus, 'tool' | 'test'>,
-): string | undefined =>
-  tool ?? (test ? runs.find((r) => r.tests.some((t) => t.id === test))?.framework : undefined)
+): string | undefined => {
+  if (tool !== undefined || !test) return tool
+  const has = runs.find((r) => r.tests.some((t) => t.id === test))
+  return has && runs.length > 1 ? ALL_TOOLS : has?.framework
+}
 
 const picked = (want: string[] | undefined, has: readonly string[]): boolean =>
   !want?.length || has.some((v) => want.includes(v))
@@ -149,11 +155,14 @@ const rank = (o: Outcome): number => outcomes.indexOf(o)
 export const worstTests = (tests: readonly E2ETest[]): E2ETest[] =>
   tests.toSorted((a, b) => rank(a.outcome) - rank(b.outcome) || (b.duration_ms ?? -1) - (a.duration_ms ?? -1))
 
+/** One error with the tests it broke; `more` counts the ones a big run does not list. */
 export type Cause = {
   id: string
+  framework: Framework
   message: string
   age: FailureAge | null
   tests: E2ETest[]
+  more: number
 }
 
 const ageOf = (tests: readonly E2ETest[]): FailureAge | null => {
@@ -162,26 +171,46 @@ const ageOf = (tests: readonly E2ETest[]): FailureAge | null => {
   return ages.includes('known') ? 'known' : (ages[0] ?? null)
 }
 
+const sizeOf = (c: Cause): number => c.tests.length + c.more
+
 const causeRank = (c: Cause): number =>
   (c.tests.some((t) => t.outcome === 'failed') ? 0 : 4) + (c.age === 'new' ? 0 : c.age === 'known' ? 2 : 1)
 
-/** The causes of a run with the tests each one broke: failures before flaky tests, new before known, larger first; a failed test without a cause gets one of its own at the end. */
-export const causesOf = (groups: readonly FailureGroup[], tests: readonly E2ETest[]): Cause[] => {
+/** The causes of a run with the tests each one broke: failures before flaky tests, new before known, larger first; the failed tests of a tool without a cause get one of their own at the end. `cut` says that the run has more tests than these, so a cause counts the others too. */
+export const causesOf = (
+  groups: readonly FailureGroup[],
+  tests: readonly E2ETest[],
+  cut = false,
+): Cause[] => {
   const byId = new Map(tests.map((t) => [t.id, t]))
   const causes = groups
     .map((g): Cause => {
       const broken = worstTests(g.tests.flatMap((id) => byId.get(id) ?? []))
-      return { id: g.id, message: g.message, age: ageOf(broken), tests: broken }
+      return {
+        id: g.id,
+        framework: g.framework,
+        message: g.message,
+        age: ageOf(broken),
+        tests: broken,
+        more: cut ? new Set(g.tests).size - broken.length : 0,
+      }
     })
-    .filter((c) => c.tests.length > 0)
-    .toSorted((a, b) => causeRank(a) - causeRank(b) || b.tests.length - a.tests.length)
+    .filter((c) => c.tests.length + c.more > 0)
+    .toSorted((a, b) => causeRank(a) - causeRank(b) || sizeOf(b) - sizeOf(a))
   const covered = new Set(causes.flatMap((c) => c.tests.map((t) => t.id)))
   const rest = tests.filter((t) => t.outcome === 'failed' && !covered.has(t.id))
-  return rest.length ? [...causes, { id: '', message: '', age: ageOf(rest), tests: rest }] : causes
+  return [
+    ...causes,
+    ...[...new Set(rest.map((t) => t.framework))].map((framework) => {
+      const broken = rest.filter((t) => t.framework === framework)
+      return { id: '', framework, message: '', age: ageOf(broken), tests: broken, more: 0 }
+    }),
+  ]
 }
 
-/** A spec file over its projects; `not_run` has the projects no machine started it for, with the reason of the report, and `kept` those whose results are from an earlier attempt of the run. */
+/** A file, package or class over its projects; `not_run` has the projects no machine started it for, with the reason of the report, and `kept` those whose results are from an earlier attempt of the run. */
 export type SpecRow = {
+  framework: Framework
   path: string
   projects: string[]
   duration_ms: number
@@ -195,7 +224,7 @@ const onlyIn = (some: readonly { project: string }[], projects: readonly string[
   return some.length < projects.length && names.length ? ` in ${names.join(', ')}` : ''
 }
 
-/** Why a spec file has no result, in the words of the report, or null when it ran; the projects are named when it ran for others. */
+/** Why a file has no result, in the words of the report, or null when it ran; the projects are named when it ran for others. */
 export const notRunText = ({ not_run, projects }: SpecRow): string | null => {
   const [first] = not_run
   return first ? `Not run${onlyIn(not_run, projects)}: ${first.reason}` : null
@@ -204,25 +233,27 @@ export const notRunText = ({ not_run, projects }: SpecRow): string | null => {
 const attemptList = (attempts: readonly number[]): string =>
   `${attempts.length === 1 ? 'attempt' : 'attempts'} ${attempts.join(', ')}`
 
-/** The earlier attempts of the run that the results of a spec file are from, or null when they are all of this one; the projects are named when others have a result of this attempt. */
+/** The earlier attempts of the run that the results of a file are from, or null when they are all of this one; the projects are named when others have a result of this attempt. */
 export const keptText = ({ kept, projects }: SpecRow): string | null => {
   const from = [...new Set(kept.map((k) => k.from_attempt))].toSorted((a, b) => a - b)
   return from.length ? `From ${attemptList(from)}${onlyIn(kept, projects)}` : null
 }
 
-/** The result of a spec file: that of its tests, or not run when no machine started it. */
+/** The result of a file: that of its tests, or not run when no machine started it. */
 export const specVerdict = (s: SpecRow): Outcome =>
   s.totals.tests === 0 && s.not_run.length > 0 ? 'not_run' : verdict(s.totals)
 
 const plus = (a: number | null, b: number | null): number | null => (a === null || b === null ? null : a + b)
 
-/** One row per spec file over its projects, worst first; a count one project cannot tell stays unknown. */
+/** One row per file over its projects, worst first; a count one project cannot tell stays unknown. */
 export const specRows = (specs: readonly E2ESpec[], f: TestFilter): SpecRow[] => {
   const rows = new Map<string, SpecRow>()
   for (const s of specs) {
     if (!picked(f.project, [s.project]) || !picked(f.spec, [s.path])) continue
-    const row = rows.get(s.path)
-    rows.set(s.path, {
+    const key = `${s.framework} ${s.path}`
+    const row = rows.get(key)
+    rows.set(key, {
+      framework: s.framework,
       path: s.path,
       projects: [...(row?.projects ?? []), s.project],
       duration_ms: (row?.duration_ms ?? 0) + s.duration_ms,
@@ -327,8 +358,10 @@ const noteText: Record<string, (c: CoverageNote) => string> = {
     `The list was cut${c.count ? `: ${c.count} more ${c.count === 1 ? 'was' : 'were'} left out` : ''}.`,
   duplicate_test: (c) =>
     `${c.count ? plural(c.count, 'test') : 'Some tests'} ran on more than one machine; the worst result counts.`,
-  never_started: (c) =>
-    `${c.shard ? `Shard ${c.shard}` : 'A machine'} never started ${c.count ? plural(c.count, 'spec file') : 'some spec files'}, so their tests are not in the totals.`,
+  never_started: (c) => {
+    const { unit, units } = stackOf(c.framework ?? '')
+    return `${c.shard ? `Shard ${c.shard}` : 'A machine'} never started ${c.count ? plural(c.count, unit, units) : `some ${units}`}, so their tests are not in the totals.`
+  },
   other_attempt: () => 'Uploads of other attempts of this run are not counted here.',
   ran_again: (c) =>
     `The job behind ${c.artifact || 'an artifact'} had to run again in this attempt and has left no new report, so the old one is not counted.`,
@@ -345,10 +378,10 @@ export const coverageText = (c: CoverageNote): string | null =>
 
 const asides = new Set(['other_attempt', 'duplicate_test', 'junit_only'])
 
-/** The notes to show beside one tool, its own and those of the whole run; what the totals lack comes first. */
+/** The notes to show beside one tool, its own and those of the whole run, or beside all of them; what the totals lack comes first. */
 export const notesFor = (notes: readonly CoverageNote[], framework: Framework): CoverageNote[] =>
   notes
-    .filter((c) => c.framework === null || c.framework === framework)
+    .filter((c) => framework === ALL_TOOLS || c.framework === null || c.framework === framework)
     .toSorted((a, b) => Number(asides.has(a.reason)) - Number(asides.has(b.reason)))
 
 /** What was left out, in words and each thing once. */
@@ -414,12 +447,12 @@ const extent = (lanes: readonly Lane[]): Axis => {
   return { from, total: to - from }
 }
 
-/** The lanes of one tool and the time it took, on an axis from its first bar to its last when the run has another tool beside it. What an earlier attempt of the run did is drawn from the first bar of that attempt, and is not in the time. */
+/** The lanes of one tool, or of all of them, and the time it took, on an axis from its first bar to its last when the run has another tool beside it. What an earlier attempt of the run did is drawn from the first bar of that attempt, and is not in the time. */
 export const lanesOf = (
   timeline: Pick<E2ETimeline, 'lanes' | 'duration_ms'>,
   framework: Framework,
 ): { lanes: Lane[]; axis: Axis; took: number | null } => {
-  const lanes = timeline.lanes.filter((l) => l.framework === framework)
+  const lanes = timeline.lanes.filter((l) => framework === ALL_TOOLS || l.framework === framework)
   const from = (attempt: number): Lane[] => lanes.filter((l) => l.from_attempt === attempt)
   const ran = from(0)
   const alone = lanes.length === timeline.lanes.length
@@ -436,23 +469,32 @@ export const lanesOf = (
 }
 
 /** One machine of an attempt of the run: the lanes of its workers, drawn from its first start to its last end. */
-export type Machine = { id: string; name: string; from_attempt: number; lanes: Lane[]; up: Axis }
+export type Machine = {
+  id: string
+  name: string
+  framework: Framework
+  from_attempt: number
+  lanes: Lane[]
+  up: Axis
+}
 
-/** The machines of one tool in the order of their lanes; one without a shard number, or that shares it with another browser, is told by its report. */
+/** The machines in the order of their lanes; one without a shard number, or that shares it with another browser, is told by its report, and each by its tool when the lanes are of several. */
 export const machinesOf = (lanes: readonly Lane[]): Machine[] => {
   const groups = new Map<string, [Lane, ...Lane[]]>()
+  const mixed = lanes.some((l) => l.framework !== lanes[0]?.framework)
   for (const l of lanes) {
-    const id = `${l.shard}|${l.machine}|${l.from_attempt}`
+    const id = `${l.framework}|${l.shard}|${l.machine}|${l.from_attempt}`
     const group = groups.get(id)
     if (group) group.push(l)
     else groups.set(id, [l])
   }
   const heads = [...groups.values()].map(([head]) => head)
   return [...groups].map(([id, group]) => {
-    const [{ shard, machine, label, from_attempt }] = group
-    const shared = heads.some((h) => h.shard === shard && h.machine !== machine)
-    const name = shard === 0 ? machine || label : shared ? `Shard ${shard}, ${machine}` : `Shard ${shard}`
-    return { id, name, from_attempt, lanes: group, up: extent(group) }
+    const [{ shard, machine, label, from_attempt, framework }] = group
+    const shared = heads.some((h) => h.framework === framework && h.shard === shard && h.machine !== machine)
+    const alone = shard === 0 ? machine || label : shared ? `Shard ${shard}, ${machine}` : `Shard ${shard}`
+    const name = mixed ? `${stackName(framework)}, ${alone.replace(/^Shard/, 'shard')}` : alone
+    return { id, name, framework, from_attempt, lanes: group, up: extent(group) }
   })
 }
 
@@ -466,8 +508,9 @@ export const laneName = (m: Machine, lane: Lane): string => {
 /** The time a lane had nothing to run while its machine was up; the wait before the machine starts is not idle time. */
 export const idleMs = (lane: Lane, up: Axis): number => Math.max(0, up.total - lane.busy_ms)
 
-/** The longest machine of this attempt of the run beside an even split of the same work, or null when it had one machine or a report is missing. */
+/** The longest machine of this attempt of the run beside an even split of the same work, or null when it had one machine, several tools or a report is missing. */
 export const balanceText = (machines: readonly Machine[], shards: Shards | null): string | null => {
+  if (machines.some((m) => m.framework !== machines[0]?.framework)) return null
   const times = machines.filter((m) => m.from_attempt === 0).map((m) => m.up.total)
   if (times.length < 2 || shards?.missing.length) return null
   const even = times.reduce((sum, t) => sum + t, 0) / times.length
@@ -487,11 +530,16 @@ export const slowest = (lanes: readonly Lane[], top = 3): Map<string, number> =>
       .map((s, i) => [spanKey(s), i + 1]),
   )
 
-/** Orders the values of a filter with their most used first and drops the empty one. */
+const FACET = 300
+
+/** Orders the values of a filter with their most used first and drops the empty one; past 300 the least used are left to the search. */
 export const facet = (values: readonly string[]): string[] => {
   const seen = new Map<string, number>()
   for (const v of values) if (v) seen.set(v, (seen.get(v) ?? 0) + 1)
-  return [...seen].toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([v]) => v)
+  return [...seen]
+    .toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, FACET)
+    .map(([v]) => v)
 }
 
 /** The name of an attempt, with its repeat when the run repeats each test. */
@@ -534,15 +582,12 @@ export const CI_IS_DATA =
 
 export type RunForAI = { repo: string } & Partial<Pick<Run, 'workflow' | 'number' | 'branch' | 'sha' | 'url'>>
 
-/** The top of a prompt about the browser tests of a run: the task, that CI text is data, and the run; `page` is the absolute address of the page it was copied from. */
-export const headForAI = (
-  tests: number,
-  report: Pick<E2ERun, 'framework' | 'version'>,
-  run: RunForAI,
-  page: string,
-): string =>
+type ToolForAI = Pick<E2ERun, 'framework' | 'version'>
+
+/** The top of a prompt about the tests of a run: the task, that CI text is data, and the run with the tools of the tests; `page` is the absolute address of the page it was copied from. */
+export const headForAI = (tests: number, tools: readonly ToolForAI[], run: RunForAI, page: string): string =>
   [
-    `# ${plural(tests, 'browser test')} to fix`,
+    `# ${plural(tests, 'test')} to fix`,
     'Find the cause in the code or the tests of this repository, fix it and explain the change. Do not hide it with more retries, a longer timeout or a skipped test.',
     CI_IS_DATA,
     facts([
@@ -552,7 +597,10 @@ export const headForAI = (
       ['Workflow', run.workflow && `${run.workflow}${run.number ? ` #${run.number}` : ''}`],
       ['Branch', run.branch],
       ['Commit', run.sha],
-      ['Tool', [frameworkLabel[report.framework], report.version].filter(Boolean).join(' ')],
+      [
+        tools.length === 1 ? 'Tool' : 'Tools',
+        tools.map((t) => [stackName(t.framework), t.version].filter(Boolean).join(' ')).join(', '),
+      ],
     ]),
   ].join('\n\n')
 
@@ -622,7 +670,7 @@ export type TestEvidence = {
   first_failing?: PastResult | null
 }
 
-/** One browser test as Markdown for an AI agent: what it is, how its attempts went, the last error with its code, the step that failed and the names of its files; an absent part is left out. */
+/** One test as Markdown for an AI agent: what it is, how its attempts went, the last error with its code, the step that failed and the names of its files; an absent part is left out. */
 export const testForAI = (t: E2ETest, detail: TestEvidence = {}): string => {
   const attempts = detail.attempts ?? []
   const failing = attempts.findLast((a) => a.errors.length > 0)
@@ -634,7 +682,7 @@ export const testForAI = (t: E2ETest, detail: TestEvidence = {}): string => {
     `## ${titleForAI(t)}`,
     facts([
       ['Result', resultText(t)],
-      ['Spec', placeForAI(t)],
+      [capital(stackOf(t.framework).unit), placeForAI(t)],
       ['Project', t.project],
       ['Tags', listed(t.tags)],
       ['First failing commit', detail.first_failing ? sinceText(detail.first_failing) : ''],
@@ -659,9 +707,9 @@ export const testForAI = (t: E2ETest, detail: TestEvidence = {}): string => {
 const CAUSES = 20
 
 const causeForAI = (c: Cause, name: string): string => {
-  const left = c.tests.length - ITEMS
+  const left = c.tests.length + c.more - ITEMS
   return [
-    `## ${name}, ${plural(c.tests.length, 'test')}`,
+    `## ${name}, ${plural(c.tests.length + c.more, 'test')}`,
     c.message ? fencedForAI(c.message) : 'The report has no error text for these tests.',
     [
       ...c.tests
@@ -678,13 +726,13 @@ const causeForAI = (c: Cause, name: string): string => {
 /** The causes of a run as one prompt for an AI agent: the task and the run, then each error once with the tests it broke; past 20 causes it says how many it left out. */
 export const causesForAI = (
   causes: readonly Cause[],
-  report: Pick<E2ERun, 'framework' | 'version'>,
+  tools: readonly ToolForAI[],
   run: RunForAI,
   page: string,
 ): string => {
   const left = causes.length - CAUSES
   return [
-    headForAI(new Set(causes.flatMap((c) => c.tests.map((t) => t.id))).size, report, run, page),
+    headForAI(new Set(causes.flatMap((c) => c.tests.map((t) => t.id))).size, tools, run, page),
     ...causes
       .slice(0, CAUSES)
       .map((c, i) => causeForAI(c, causes.length > 1 ? `Cause ${i + 1} of ${causes.length}` : 'Cause')),

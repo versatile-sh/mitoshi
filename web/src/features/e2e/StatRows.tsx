@@ -4,9 +4,10 @@ import { plural, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { ClipLink, RepoName, RelativeTime, ShareBar, Table, Td, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { count, frameworkLabel, missingText, ms, notableText, share, verdict, withCarried } from './derive'
-import { fullReport, Missing, OutcomeIcon, ResultBar, RowFlag, RowName, TestName, Took } from './parts'
+import { count, missingText, ms, notableText, share, verdict, withCarried } from './derive'
+import { Missing, OutcomeIcon, ResultBar, RowFlag, RowName, TestName, Took } from './parts'
 import type { Framework, RunRow, SpecStat, TestStat } from './types'
+import { fullReport, sentences, stackName } from './stacks'
 
 const When = ({ at, now }: { at: string; now: number }) => (at ? <RelativeTime at={at} now={now} /> : <>–</>)
 
@@ -63,7 +64,7 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
                   )}
                   trail={r.branch}
                   repo={fleet ? r.repo : undefined}
-                  sub={[frameworkLabel[r.framework], withCarried(notableText(r.totals), r.carried), r.branch]
+                  sub={[stackName(r.framework), withCarried(notableText(r.totals), r.carried), r.branch]
                     .filter(Boolean)
                     .join(' · ')}
                   tip={
@@ -72,7 +73,7 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
                         {r.workflow} {r.run_number ? `#${r.run_number}` : ''}
                       </span>
                       <span className="ln-tip-meta">
-                        {[frameworkLabel[r.framework], r.branch, shortSha(r.sha), ...r.projects]
+                        {[stackName(r.framework), r.branch, shortSha(r.sha), ...r.projects]
                           .filter(Boolean)
                           .join(' · ')}
                       </span>
@@ -87,7 +88,7 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
               </span>
             </Td>
             <Td label="Tool" className="e2e-opt-project">
-              <ClipText className="ln-quiet">{frameworkLabel[r.framework]}</ClipText>
+              <ClipText className="ln-quiet">{stackName(r.framework)}</ClipText>
             </Td>
             {fleet ? <RepoCell repo={r.repo} /> : null}
             <Td label="Result" className="e2e-opt-project">
@@ -95,7 +96,7 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
             </Td>
             <Td label="Duration" className="col-num mono e2e-opt-attempts">
               {r.duration_ms === null ? (
-                <Missing how={`The report has no start and end. ${fullReport[r.framework]}`} />
+                <Missing how={sentences('The report has no start and end.', fullReport(r.framework))} />
               ) : (
                 ms(r.duration_ms)
               )}
@@ -111,7 +112,11 @@ export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boole
 }
 
 const Rate = ({ value, framework }: { value: number | null; framework: Framework }) =>
-  value === null ? <Missing how={`No run could tell. ${fullReport[framework]}`} /> : <>{share(value)}</>
+  value === null ? (
+    <Missing how={sentences('No run could tell.', fullReport(framework))} />
+  ) : (
+    <>{share(value)}</>
+  )
 
 /** Spec files ranked over the time range; a row opens the tests of that spec in its repository. */
 export const SpecStatRows = ({ specs, fleet }: { specs: readonly SpecStat[]; fleet: boolean }) => (
@@ -204,7 +209,11 @@ const retried: Column = {
   head: 'On retry',
   tip: 'Runs where the test failed and then passed on a retry.',
   cell: (t) =>
-    t.flaky === null ? <Missing how={`No run could tell. ${fullReport[t.framework]}`} /> : count(t.flaky),
+    t.flaky === null ? (
+      <Missing how={sentences('No run could tell.', fullReport(t.framework))} />
+    ) : (
+      count(t.flaky)
+    ),
 }
 const mixed: Column = {
   head: 'Mixed',

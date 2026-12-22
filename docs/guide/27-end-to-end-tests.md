@@ -1,6 +1,6 @@
-# Browser tests
+# Test results
 
-Browser tests are the end-to-end and component tests that Playwright or Cypress runs in a real browser. Mitoshi reads their results from the artifacts your workflow already uploads: every test with its retries, the error, the steps, screenshots, videos and traces, one lane per worker, and the history of each test across runs. Nothing is recorded by a third party and no key is needed. The bytes stay in GitHub artifacts; Mitoshi opens them when a person asks for one.
+Mitoshi reads the results of your tests from the artifacts your workflow already uploads, for every stack. The unit and integration tests of Go, pytest, Jest, Vitest, Java, .NET, Rust and [the others](#every-other-stack) come from the report their tool writes. Playwright and Cypress also bring the retries, the steps, screenshots, videos and traces of each test. A run says what broke and if that is new, a pull request says what the change did to the tests, and each test has its history across runs. Nothing is recorded by a third party and no key is needed. The bytes stay in GitHub artifacts; Mitoshi opens them when a person asks for one.
 
 Mitoshi is an independent project. It is not affiliated with, endorsed by or sponsored by Cypress.io, Inc. or Microsoft; "Cypress" and "Playwright" name the tools the data comes from.
 
@@ -187,7 +187,8 @@ The unit and integration tests of any stack have the same pages. Write a report 
 - **The same tests in two formats** count once, and the report that tells more wins. Upload both when you need both.
 - **What a format cannot tell** is said to be not available, never zero. A plain JUnit file has no attempts, so it cannot tell a flaky test from one that passed; run the failed tests again with the tool (`--rerun-fails` of gotestsum, `rerunFailingTestsCount` of Surefire, `retries` of nextest) and the report has both tries.
 - **The page uses the words of the tool**: packages for Go, classes for Java and .NET, files for pytest and Jest, specs only where the tool has specs.
-- **A run with several stacks** has them side by side: pick one, or see all of them together.
+- **A run with several stacks** opens on all of them together, with the stack of each test beside it. The switch above the figures shows one alone.
+- **A run of tens of thousands of tests** opens with the 5,000 that tell most, failures first. The figures count all, the filters of the Tests view search all, and the CSV has every one.
 
 ## Only JUnit
 
@@ -356,6 +357,7 @@ A test has pictures only when the test tool saved them, and the lists mark each 
 | Not run | It was planned and never executed, for example because a hook failed or the run stopped. Not the same as skipped. A spec file that a shard never started, because vtc stopped after `max-failures`, is listed as not run with that reason; its tests are not known, so they are in no total |
 | New, known, unknown | The newest earlier result of this test on the base branch passed, failed, or does not exist |
 | Broken | At least the last two runs on the base branch failed after one that passed |
+| Quarantined | It failed, and somebody took it out of the verdict: the failure is shown and counted, and turns nothing red. **Quarantine ended** marks one whose last day is over, so its failure counts again |
 
 A browser test can fail while its job passes, for example with `continue-on-error`. The Failures tab of such a run says that no job failed and lists the browser tests that did, with a link to their causes.
 

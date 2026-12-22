@@ -33,9 +33,10 @@ import {
 } from '../e2e/compareDerive'
 import { pullForAI } from '../e2e/compareForAI'
 import type { ComparedTest, PullTests, RunComparison, ToolComparison } from '../e2e/compareTypes'
-import { frameworkLabel, ms, suiteOf, titleOf } from '../e2e/derive'
+import { ms, suiteOf, titleOf } from '../e2e/derive'
 import { OutcomeIcon } from '../e2e/parts'
 import type { Outcome } from '../e2e/types'
+import { stackName } from '../e2e/stacks'
 import './prTests.css'
 
 const SHOWN = 6
@@ -107,7 +108,7 @@ const Head = ({ c, tool, state }: { c: RunComparison; tool?: ToolComparison; sta
       <Icon name={state.icon} />
     </span>
     <h3 className="pr-wf-name">{c.workflow || 'Workflow'}</h3>
-    {tool ? <span className="pr-test-line">{frameworkLabel[tool.framework]}</span> : null}
+    {tool ? <span className="pr-test-line">{stackName(tool.framework)}</span> : null}
     <RouteLink
       className="mono muted"
       to={runHref({ repo: c.repo, id: c.run_id, attempt: c.run_attempt }, { tab: 'tests' })}
@@ -223,7 +224,7 @@ const Tests = ({ c, tool }: { c: RunComparison; tool: ToolComparison }) => {
 const ToolSection = ({ c, tool, now }: { c: RunComparison; tool: ToolComparison; now: number }) => {
   const closed = closedText(c, tool)
   return (
-    <section className="pr-wf" aria-label={`${c.workflow}, ${frameworkLabel[tool.framework]}`}>
+    <section className="pr-wf" aria-label={`${c.workflow}, ${stackName(tool.framework)}`}>
       <Head c={c} tool={tool} state={stateOf(c, tool)} />
       {isLost(tool) ? null : <Against c={c} tool={tool} now={now} />}
       {doubtsOf({ ...c, runs: [tool] }, tool.framework).map((text) => (

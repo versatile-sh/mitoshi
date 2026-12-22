@@ -1,5 +1,6 @@
 import { safeHref } from '../../lib/safeHref'
 import { asRecord, list, num, numOrNull, str, texts, type Json } from '../../model/read'
+import { readQuarantine } from '../flaky/types'
 import { readForecast } from './forecast'
 import { readMachines } from './machines'
 import {
@@ -16,6 +17,7 @@ import {
   type E2EMedia,
   type E2EReport,
   type E2ERun,
+  type E2ERunTests,
   type E2ESpec,
   type E2ESpecs,
   type E2EStep,
@@ -46,7 +48,7 @@ const nums = (v: unknown): number[] =>
   Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)) : []
 
 /** Reads the tool of a report. */
-export const framework = (v: unknown): Framework => (v === 'cypress' ? 'cypress' : 'playwright')
+export const framework = (v: unknown): Framework => str(v)
 
 const totals = (v: unknown): Totals => {
   const o = asRecord(v)
@@ -68,7 +70,8 @@ const shards = (v: unknown): Shards | null => {
   return { total: num(o['total']), reported: nums(o['reported']), missing: nums(o['missing']) }
 }
 
-const spec = (o: Json): E2ESpec => ({
+const spec = (o: Json, tool: Framework): E2ESpec => ({
+  framework: tool,
   path: str(o['path']),
   project: str(o['project']),
   shards: nums(o['shards']),
@@ -84,9 +87,10 @@ const jira = (v: unknown): JiraProject | null => {
   return site ? { site, project: num(o['project']), issue_type: num(o['issue_type']) } : null
 }
 
-/** Reads one test row; a missing fact gets its empty value and an unknown number stays null. */
-export const readTestRow = (o: Json): E2ETest => ({
+/** Reads one test row of `tool`; a missing fact gets its empty value and an unknown number stays null. */
+export const readTestRow = (o: Json, tool = framework(o['framework'])): E2ETest => ({
   id: str(o['id']),
+  framework: tool,
   spec: str(o['spec']),
   project: str(o['project']),
   title_path: texts(o['title_path']),
@@ -104,6 +108,7 @@ export const readTestRow = (o: Json): E2ETest => ({
   failure: known(failureAges, o['failure']),
   broken: o['broken'] === true,
   from_attempt: num(o['from_attempt']),
+  quarantine: readQuarantine(o['quarantine']) ?? null,
 })
 
 /** Reads what a report keeps of each earlier attempt of the run. */
@@ -125,19 +130,28 @@ const run = (o: Json): E2ERun => ({
   duration_ms: numOrNull(o['duration_ms']),
   totals: totals(o['totals']),
   shards: shards(o['shards']),
-  specs: list(o['specs']).map(spec),
-  tests: list(o['tests']).map(readTestRow),
+  specs: list(o['specs']).map((s) => spec(s, framework(o['framework']))),
+  tests: list(o['tests']).map((t) => readTestRow(t, framework(o['framework']))),
   global_errors: num(o['global_errors']),
   failure_groups: list(o['failure_groups']).map((g) => ({
     id: str(g['id']),
     message: str(g['message']),
     count: num(g['count']),
     tests: texts(g['tests']),
+    framework: framework(o['framework']),
   })),
   carried: readCarried(o['carried']),
+  tests_cut: num(o['tests_cut']),
+  specs_cut: num(o['specs_cut']),
 })
 
-/** Reads the browser tests of one run; anything malformed is dropped and an unknown number stays null. */
+/** Reads the tests of a run that a filter takes, each with its own tool. */
+export const readRunTests = (body: unknown): E2ERunTests => {
+  const o = asRecord(body)
+  return { tests: list(o['tests']).map((t) => readTestRow(t)), total: num(o['total']) }
+}
+
+/** Reads the tests of one run; anything malformed is dropped and an unknown number stays null. */
 export const readReport = (body: unknown): E2EReport => {
   const o = asRecord(body)
   const machines = readMachines(o['machines'], totals)

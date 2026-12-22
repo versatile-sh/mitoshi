@@ -1,3 +1,4 @@
+import type { Quarantine } from '../flaky/types'
 import type { ForecastAnswer } from './forecast'
 import type { MachineReport } from './machines'
 
@@ -16,7 +17,8 @@ export const flakySigns = ['retry_in_run', 'mixed_on_commit'] as const
 /** The two separate signs of a flaky test: it passed on a retry, or one commit both failed and passed it. */
 export type FlakySign = (typeof flakySigns)[number]
 
-export type Framework = 'playwright' | 'cypress'
+/** The id of the tool that ran the tests: `playwright`, `go`, `pytest` and so on, or a name this page does not know. */
+export type Framework = string
 
 /** Counts of tests by outcome; `flaky` and `not_run` are null when the report cannot tell. */
 export type Totals = {
@@ -53,10 +55,12 @@ export type E2ESpec = {
   totals: Totals
   not_run_reason: string
   from_attempt: number
+  framework: Framework
 }
 
 export type E2ETest = {
   id: string
+  framework: Framework
   spec: string
   project: string
   title_path: string[]
@@ -74,10 +78,21 @@ export type E2ETest = {
   failure: FailureAge | null
   broken: boolean
   from_attempt: number
+  quarantine: Quarantine | null
 }
 
-export type FailureGroup = { id: string; message: string; count: number; tests: string[] }
+export type FailureGroup = {
+  id: string
+  message: string
+  count: number
+  tests: string[]
+  framework: Framework
+}
 
+/** The first tests of a run that a filter takes, and how many it takes in all. */
+export type E2ERunTests = { tests: E2ETest[]; total: number }
+
+/** What one tool did in a run; `tests_cut` and `specs_cut` count what a big run has besides the lists. */
 export type E2ERun = {
   framework: Framework
   version: string
@@ -93,6 +108,8 @@ export type E2ERun = {
   global_errors: number
   failure_groups: FailureGroup[]
   carried: Carried[]
+  tests_cut: number
+  specs_cut: number
 }
 
 /** A Jira project an issue can be opened in: the address of its site and the numbers of the project and the issue type. */

@@ -327,7 +327,12 @@ export type E2EAttemptLine = {
   error?: string
   steps?: string
 }
-export type E2ETestResult = { test: E2ETestLine; attempts: E2EAttemptLine[]; attempts_total: number }
+export type E2ETestResult = {
+  framework?: Framework
+  test: E2ETestLine
+  attempts: E2EAttemptLine[]
+  attempts_total: number
+}
 export type E2EStatLine = E2ENamed & {
   runs: number
   failed: number
@@ -359,8 +364,8 @@ export const allNumbers = (o: Record<string, unknown>, keys: readonly string[]):
 export const allTexts = (o: Record<string, unknown>, keys: readonly string[]): boolean =>
   keys.every((k) => typeof o[k] === 'string')
 
-/** Whether a value names a tool the pages know. */
-export const isFramework = (v: unknown): v is Framework => v === 'playwright' || v === 'cypress'
+/** Whether a value names a tool; one the pages do not know is shown by its id. */
+export const isFramework = (v: unknown): v is Framework => typeof v === 'string' && v !== ''
 
 const isOutcome = (v: unknown): v is Outcome => outcomes.some((o) => o === v)
 

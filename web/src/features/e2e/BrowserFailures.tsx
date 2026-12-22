@@ -2,8 +2,9 @@ import type { RunKey } from '../../api/api'
 import { runHref } from '../../app/route'
 import { plural } from '../../lib/format'
 import { RouteLink } from '../../ui'
-import { frameworkLabel, notableText } from './derive'
+import { notableText } from './derive'
 import { useE2EReport } from './e2eApi'
+import { stackName } from './stacks'
 
 /** The browser tests that failed in a run whose jobs may all have passed, each tool with a link to its causes; nothing when none failed. */
 export const BrowserFailures = ({ run }: { run: RunKey }) => {
@@ -19,7 +20,7 @@ export const BrowserFailures = ({ run }: { run: RunKey }) => {
         {tools.map((t) => (
           <li key={t.framework}>
             <RouteLink className="row-link" to={runHref(run, { tab: 'tests', tests: { tool: t.framework } })}>
-              {frameworkLabel[t.framework]}
+              {stackName(t.framework)}
             </RouteLink>
             <span>
               {notableText(t.totals)} of {plural(t.totals.tests, 'test')}

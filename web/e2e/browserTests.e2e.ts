@@ -90,7 +90,7 @@ test.describe('browser tests', () => {
     await open(page, CARD)
     await page.getByRole('button', { name: 'Copy this test for AI' }).click()
     const text = await page.evaluate(() => navigator.clipboard.readText())
-    expect(text).toMatch(/^# 1 browser test to fix\n/)
+    expect(text).toMatch(/^# 1 test to fix\n/)
     expect(text).toContain(`- Repository: ${REPO}`)
     expect(text).toMatch(/- Branch: \S+\n- Commit: [0-9a-f]{7,40}\n/)
     expect(text).toContain('## Checkout › pays with a saved card')

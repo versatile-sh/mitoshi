@@ -11,9 +11,10 @@ export const totals = (over: Partial<Totals> = {}): Totals => ({
   ...over,
 })
 
-/** One passed browser test, changed by `over`. */
+/** One passed test, changed by `over`. */
 export const e2eTest = (over: Partial<E2ETest> = {}): E2ETest => ({
   id: 'a',
+  framework: 'playwright',
   spec: 'tests/cart.spec.ts',
   project: 'chromium',
   title_path: ['Cart', 'adds an item'],
@@ -31,10 +32,11 @@ export const e2eTest = (over: Partial<E2ETest> = {}): E2ETest => ({
   failure: null,
   broken: false,
   from_attempt: 0,
+  quarantine: null,
   ...over,
 })
 
-/** The browser tests of one tool with full detail, changed by `over`. */
+/** The tests of one tool with full detail, changed by `over`. */
 export const e2eRun = (over: Partial<E2ERun> = {}): E2ERun => ({
   framework: 'playwright',
   version: '1.66.1',
@@ -50,6 +52,8 @@ export const e2eRun = (over: Partial<E2ERun> = {}): E2ERun => ({
   global_errors: 0,
   failure_groups: [],
   carried: [],
+  tests_cut: 0,
+  specs_cut: 0,
   ...over,
 })
 

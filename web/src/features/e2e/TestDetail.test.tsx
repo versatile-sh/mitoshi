@@ -27,7 +27,8 @@ const draw = (canRead: boolean, test = failed): string =>
     <Provider store={createStore()}>
       <TestDetail
         run={{ repo: 'o/r', id: 9, attempt: 1 }}
-        report={e2eRun({ tests: [failed, other, e2eTest({ id: 'ok' })] })}
+        report={e2eRun()}
+        among={{ tests: [failed, other, e2eTest({ id: 'ok' })], failure_groups: [] }}
         test={test}
         canRead={canRead}
         jira={null}

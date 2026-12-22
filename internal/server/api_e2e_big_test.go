@@ -68,6 +68,12 @@ func TestARunOfFiftyThousandTestsIsShownInParts(t *testing.T) {
 	if page.Total != 11 || len(page.Tests) != 5 || *page.Tests[0].DurationMS < *page.Tests[4].DurationMS || page.Tests[0].Framework != model.StackGo {
 		t.Errorf("page = %+v", page)
 	}
+	two := browserJSON[model.E2ERunTests](t, h, "/api/run/e2e/tests?repo=o/r&id=1&outcome=failed&outcome=skipped&outcome=&limit=1")
+	broken := browserJSON[model.E2ERunTests](t, h, "/api/run/e2e/tests?repo=o/r&id=1&outcome=failed&limit=1")
+	skipped := browserJSON[model.E2ERunTests](t, h, "/api/run/e2e/tests?repo=o/r&id=1&outcome=skipped&limit=1")
+	if two.Total == 0 || two.Total != broken.Total+skipped.Total {
+		t.Fatalf("%d tests failed or were skipped, want %d and %d", two.Total, broken.Total, skipped.Total)
+	}
 	last := browserJSON[model.E2ERunTests](t, h, "/api/run/e2e/tests?repo=o/r&id=1&limit=1000&from=49990")
 	if last.Total != 50_000 || last.From != 49_990 || len(last.Tests) != 10 {
 		t.Errorf("last page: %d of %d from %d", len(last.Tests), last.Total, last.From)

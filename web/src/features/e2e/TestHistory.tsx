@@ -28,7 +28,8 @@ import { CsvButton } from './csv'
 import { ms, outcomeLabel, placeOf, share, titleOf } from './derive'
 import { useE2eHistoryQuery } from './e2eApi'
 import './e2e.css'
-import { fullReport, Missing, OutcomeIcon, outcomeIcon, RowFlag, RowName, Took } from './parts'
+import { Missing, OutcomeIcon, outcomeIcon, RowFlag, RowName, Took } from './parts'
+import { fullReport, sentences } from './stacks'
 import type { E2EHistory, PastResult, TestStat } from './types'
 
 const SHOWN = 60
@@ -151,7 +152,11 @@ const Projects = ({ rows, current }: { rows: readonly TestStat[]; current: strin
             {share(p.failure_rate)}
           </Td>
           <Td label="Flaky" className="col-num mono e2e-opt-attempts">
-            {p.flaky_rate === null ? <Missing how={fullReport[p.framework]} /> : share(p.flaky_rate)}
+            {p.flaky_rate === null ? (
+              <Missing how={sentences('No report could tell.', fullReport(p.framework))} />
+            ) : (
+              share(p.flaky_rate)
+            )}
           </Td>
           <Td label="Median" className="col-num mono">
             <Took value={p.p50_ms} />
@@ -261,7 +266,7 @@ const Figures = ({ data }: { data: E2EHistory }) => {
           title="Passed on retry"
           info="Runs where the test failed and then passed on a retry. A commit that separate runs both failed and passed is a second sign, counted apart."
           {...(t.flaky === null
-            ? { off: `Not available. ${fullReport[t.framework]}` }
+            ? { off: sentences('Not available.', fullReport(t.framework)) }
             : { value: String(t.flaky), sub: `${plural(t.mixed_commits, 'commit')} with mixed results` })}
         />
         <Stat
@@ -333,7 +338,7 @@ export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
             }
             actions={<CsvButton path="e2e/history" params={{ repo, test }} name="the results of this test" />}
           >
-            <PastResults {...past} how={fullReport[t.framework]} />
+            <PastResults {...past} how={sentences('No report could tell.', fullReport(t.framework))} />
           </Cell>
           <Cell
             id="e2e-projects"

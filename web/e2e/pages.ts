@@ -51,6 +51,12 @@ const runTabs = [
 
 const RUN_TESTS = `#/run/${RUN}?tab=tests`
 
+/** A run of the sample data with the reports of a browser suite and of three unit stacks. */
+export const STACKS_RUN = 'versatile-sh/vtc/50322550471/1'
+
+const STACKS_TESTS = `#/run/${STACKS_RUN}?tab=tests`
+const JAVA_TESTS = '#/run/acme/api-gateway/50322550099/1?tab=tests'
+
 const testIds = {
   failed: 'ea9c3f6d3e0c34f917334f1b7ab7a895',
   visual: '3894cdafc802da9e7090e580471f10a5',
@@ -307,8 +313,20 @@ const runTests: PageCase[] = [
     id: 'run-tests-unit',
     hash: RUN_TESTS,
     mock: patched('run/tests', { jobs: [unitJob] }),
-    prepare: choose('Source of the tests', 'Unit'),
+    prepare: choose('Source of the tests', 'By job'),
   },
+  ...['causes', 'compare', 'specs', 'tests', 'timeline'].map((view) => ({
+    id: `run-tests-stacks-${view}`,
+    hash: `${STACKS_TESTS}&view=${view}`,
+  })),
+  ...['causes', 'compare', 'specs', 'tests'].map((view) => ({
+    id: `run-tests-go-${view}`,
+    hash: `${STACKS_TESTS}&tool=go&view=${view}`,
+  })),
+  ...['causes', 'tests', 'timeline'].map((view) => ({
+    id: `run-tests-java-${view}`,
+    hash: `${JAVA_TESTS}&view=${view}`,
+  })),
   { id: 'run-tests-live', hash: RUN_TESTS, query: 'run=live' },
   { id: 'run-tests-live-all', hash: `${RUN_TESTS}&view=specs`, query: 'run=live' },
   { id: 'run-tests-live-start', hash: RUN_TESTS, query: 'run=live', mock: noSpecYet },

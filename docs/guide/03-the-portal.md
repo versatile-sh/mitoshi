@@ -68,7 +68,7 @@ Open a run from Runs. The header shows title, workflow, branch, elapsed time and
 | **Jobs**, Workflow file | The YAML of the workflow at the commit the run used |
 | **Failures** | Failures cut out of the job logs with a hint each, delivery problems, and the raw log of the failed job; selecting a failure jumps to its log line |
 | **Insights** | Findings grouped as Fix first (critical, high), Worth a look (medium) and Good to know (low, info) |
-| **Tests** | The browser tests of the run, from its Playwright or Cypress report, and the unit tests its jobs reported. See [Tests of a run](#tests-of-a-run) |
+| **Tests** | The tests of the run, from the reports of any stack it uploaded, and what its jobs told of their tests. See [Tests of a run](#tests-of-a-run) |
 | **Artifacts** | The artifacts the run uploaded, with their size and when they expire |
 
 ### Insights: now versus ideal
@@ -77,7 +77,9 @@ A finding states what happened and what it is compared with. Examples: the slowe
 
 ### Tests of a run
 
-The tab opens on **Causes** when something failed: one entry per distinct error, with the tests it broke and whether each failure is new (the newest earlier result on the base branch passed) or known. **Specs** and **Tests** list everything, worst first, and **Timeline** draws one lane per worker with the idle time, the failures and the three slowest bars marked. **Compare** says [what the change did](27-end-to-end-tests.md#what-a-change-did): the tests it broke, fixed, added and removed against the base branch. Result, project, spec, tag and text filters stay in the address, so a copied link reopens the same list.
+The tab opens on **Causes** when something failed: one entry per distinct error, with the tests it broke and whether each failure is new (the newest earlier result on the base branch passed) or known. **Specs** and **Tests** list everything, worst first; the first is called Packages, Classes or Files where the tool has those. **Timeline** draws one lane per worker with the idle time, the failures and the three slowest bars marked. **Compare** says [what the change did](27-end-to-end-tests.md#what-a-change-did): the tests it broke, fixed, added and removed against the base branch. Result, project, spec, tag and text filters stay in the address, so a copied link reopens the same list.
+
+A run with several stacks, such as Playwright, Go and pytest, opens on all of them together; the switch above the figures shows one alone, in its own words.
 
 Open a test to see each attempt with its error and code, the steps with their times, screenshots and video, and the trace with the command that opens it. A visual check compares the expected and the actual image side by side, with a slider, or as the difference. `j` and `k` go to the next and the previous failure, and **Test history** opens every past result of that test.
 

@@ -1,17 +1,7 @@
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vite-plus/test'
-import {
-  fullReportFor,
-  marksOf,
-  Missing,
-  OutcomeIcon,
-  ResultBar,
-  RowFlag,
-  TermText,
-  TestName,
-  Took,
-} from './parts'
+import { marksOf, Missing, OutcomeIcon, ResultBar, RowFlag, TermText, TestName, Took } from './parts'
 import { e2eTest, totals } from './testData'
 import { outcomes } from './types'
 
@@ -78,13 +68,6 @@ describe('a fact the report does not carry', () => {
   it('is a time nothing measured, and a time of zero is still a time', () => {
     expect(html(<Took value={null} />)).toContain('n/a')
     expect(html(<Took value={0} />)).toBe('0ms')
-  })
-
-  it('names the reason and the way to a full report', () => {
-    expect(fullReportFor({ framework: 'playwright', limited: true })).toMatch(/JUnit.*blob report/)
-    expect(fullReportFor({ framework: 'cypress', limited: false })).toMatch(
-      /Cypress did not.*cypress\.config\.js/,
-    )
   })
 })
 

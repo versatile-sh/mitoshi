@@ -32,7 +32,8 @@ import {
 import { mediaUrl } from './e2eApi'
 import { ErrorBlock } from './ErrorBlock'
 import { absentText, errorLines, missedText } from './evidence'
-import { fullReportFor, Missing, outcomeIcon } from './parts'
+import { Missing, outcomeIcon } from './parts'
+import { fullReportFor, unitHead } from './stacks'
 import { rowsAboveFailure } from './stepPath'
 import { Steps } from './Steps'
 import type { E2EAttempt, E2EMedia, E2ERun, E2ETest } from './types'
@@ -117,7 +118,10 @@ const factsOf = (t: E2ETest, a: E2EAttempt, all: readonly E2EAttempt[]): KeyValu
   const shard = a.shard || (machine ? 0 : t.shards[0])
   const timed = all.some((x) => x.duration_ms !== null)
   return [
-    { key: 'Spec', value: <span className="mono e2e-wrap">{`${t.spec}${t.line ? `:${t.line}` : ''}`}</span> },
+    {
+      key: unitHead([t.framework]),
+      value: <span className="mono e2e-wrap">{`${t.spec}${t.line ? `:${t.line}` : ''}`}</span>,
+    },
     ...(machine ? [{ key: 'Machine', value: <span className="mono e2e-wrap">{machine}</span> }] : []),
     ...known('Ran in', a.from_attempt ? `Attempt ${a.from_attempt} of this run` : null, false),
     ...known('Project', t.project || null, false),

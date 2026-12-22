@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { api, currentTransport, poll, type RunKey } from '../../api/api'
 import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
+import type { TestFilter } from '../../app/route'
 import { toProblem } from '../../lib/problem'
 import { useActiveOrg } from '../workspace/org'
 import {
   readFleet,
   readHistory,
   readReport,
+  readRunTests,
   readSpecs,
   readTestDetail,
   readTests,
@@ -17,14 +19,19 @@ import type {
   E2EHistory,
   E2EMedia,
   E2EReport,
+  E2ERunTests,
   E2ESpecs,
   E2ETestDetail,
   E2ETests,
   E2ETimeline,
+  Framework,
 } from './types'
 
 export type ScopeArg = TimeQuery & { repo: string; org: string }
 export type TestSort = 'failing' | 'flaky' | 'slowest'
+
+/** Which tests of a run are asked for: of one tool or of all, narrowed by the filters of the page. */
+export type RunTestsArg = RunKey & TestFilter & { framework?: Framework | undefined; limit: number }
 
 /** How many rows one page of a list holds. */
 export const PAGE_ROWS = 50
@@ -49,6 +56,11 @@ export const e2eApi = api.injectEndpoints({
     e2eReport: b.query<E2EReport, RunKey>({
       query: ({ repo, id, attempt }) => ({ path: 'run/e2e', params: { repo, id, attempt } }),
       transformResponse: (body: unknown) => readReport(body),
+      providesTags: ['Live'],
+    }),
+    e2eRunTests: b.query<E2ERunTests, RunTestsArg>({
+      query: (params) => ({ path: 'run/e2e/tests', params: { ...params, sort: 'worst' } }),
+      transformResponse: (body: unknown) => readRunTests(body),
       providesTags: ['Live'],
     }),
     e2eTest: b.query<E2ETestDetail, RunKey & { test: string }>({
@@ -93,6 +105,7 @@ export const {
   useE2eSpecsInfiniteQuery,
   useE2eTestsInfiniteQuery,
   useE2eHistoryQuery,
+  useE2eRunTestsQuery,
 } = e2eApi
 
 /** How often a run is asked again while the server still reads its reports. */
@@ -117,7 +130,7 @@ const useReading = () => {
   }
 }
 
-/** The browser tests of one run, asked again by itself while the server is `reading` its artifacts, and after an answer as soon as `again` wants it, in milliseconds; 0 waits for the refresh of the page. */
+/** The tests of one run, asked again by itself while the server is `reading` its artifacts, and after an answer as soon as `again` wants it, in milliseconds; 0 waits for the refresh of the page. */
 export const useE2EReport = (run: RunKey, again: (report: E2EReport) => number = () => 0) => {
   const { options, settle } = useReading()
   const result = useE2eReportQuery(run, options)

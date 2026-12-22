@@ -8,17 +8,28 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// SortReport is the order of the reports themselves, for the tests of one run; the other one is SortSlowest.
-const SortReport = "report"
+// The orders of the tests of one run besides SortSlowest: that of the reports themselves, and the worst result first and then the slowest.
+const (
+	SortReport = "report"
+	SortWorst  = "worst"
+)
 
-// RunFilter picks tests of one run; empty fields do not filter, and Text is looked for in the file and the title, whatever its case.
+var worstFirst = []model.E2EOutcome{model.E2EFailed, model.E2EFlaky, model.E2ENotRun, model.E2ESkipped, model.E2EPassed}
+
+// RunFilter picks tests of one run; empty fields do not filter, one value of a list is enough, and Text is looked for in the file and the title,
+// whatever its case.
 type RunFilter struct {
-	Framework, Outcome, Project, Spec, Tag, Text, Sort string
+	Framework, Text, Sort       string
+	Outcome, Project, Spec, Tag []string
+}
+
+func among(want []string, has ...string) bool {
+	return len(want) == 0 || slices.ContainsFunc(has, func(v string) bool { return slices.Contains(want, v) })
 }
 
 func (f RunFilter) takes(t model.E2ETest) bool {
-	return (f.Outcome == "" || string(t.Outcome) == f.Outcome) && (f.Project == "" || t.Project == f.Project) && (f.Spec == "" || t.Spec == f.Spec) &&
-		(f.Tag == "" || slices.Contains(t.Tags, f.Tag)) && (f.Text == "" || strings.Contains(strings.ToLower(t.Spec+" "+strings.Join(t.TitlePath, " ")), f.Text))
+	return among(f.Outcome, string(t.Outcome)) && among(f.Project, t.Project) && among(f.Spec, t.Spec) && among(f.Tag, t.Tags...) &&
+		(f.Text == "" || strings.Contains(strings.ToLower(t.Spec+" "+strings.Join(t.TitlePath, " ")), f.Text))
 }
 
 // Pick returns the tests of a run that the filter takes, over every tool.
@@ -35,8 +46,14 @@ func Pick(runs []model.E2ERun, f RunFilter) []model.E2ERunTest {
 			}
 		}
 	}
-	if f.Sort == SortSlowest {
-		slices.SortStableFunc(out, func(a, b model.E2ERunTest) int { return cmp.Compare(orZero(b.DurationMS), orZero(a.DurationMS)) })
+	if f.Sort == SortSlowest || f.Sort == SortWorst {
+		slices.SortStableFunc(out, func(a, b model.E2ERunTest) int {
+			slower := cmp.Compare(orZero(b.DurationMS), orZero(a.DurationMS))
+			if f.Sort == SortSlowest {
+				return slower
+			}
+			return cmp.Or(cmp.Compare(slices.Index(worstFirst, a.Outcome), slices.Index(worstFirst, b.Outcome)), slower)
+		})
 	}
 	return out
 }

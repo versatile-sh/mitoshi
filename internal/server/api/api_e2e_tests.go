@@ -55,16 +55,21 @@ func (s *Handlers) wholeE2E(ctx context.Context, run model.Run) (model.E2ERunRep
 	return rep, nil
 }
 
+func filled(values []string) []string {
+	return slices.DeleteFunc(values, func(v string) bool { return v == "" })
+}
+
 // RunE2ETests serves the tests of one run attempt a page at a time, picked on the server: a run can have more than its report lists.
 func (s *Handlers) RunE2ETests(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	pick := e2estats.RunFilter{
-		Framework: q.Get("framework"), Outcome: q.Get("outcome"), Project: q.Get("project"), Spec: q.Get("spec"), Tag: q.Get("tag"), Text: q.Get("q"),
-		Sort: cmp.Or(q.Get("sort"), e2estats.SortReport),
+		Framework: q.Get("framework"), Outcome: filled(q["outcome"]), Project: filled(q["project"]), Spec: filled(q["spec"]), Tag: filled(q["tag"]),
+		Text: q.Get("q"), Sort: cmp.Or(q.Get("sort"), e2estats.SortReport),
 	}
-	outcomes := []string{"", string(model.E2EPassed), string(model.E2EFailed), string(model.E2EFlaky), string(model.E2ESkipped), string(model.E2ENotRun)}
-	if !slices.Contains(outcomes, pick.Outcome) || pick.Sort != e2estats.SortReport && pick.Sort != e2estats.SortSlowest {
-		httpx.WriteProblem(w, r, http.StatusBadRequest, "outcome must be passed, failed, flaky, skipped or not_run, and sort report or slowest")
+	outcomes := []string{string(model.E2EPassed), string(model.E2EFailed), string(model.E2EFlaky), string(model.E2ESkipped), string(model.E2ENotRun)}
+	unknown := slices.ContainsFunc(pick.Outcome, func(o string) bool { return !slices.Contains(outcomes, o) })
+	if unknown || !slices.Contains([]string{e2estats.SortReport, e2estats.SortWorst, e2estats.SortSlowest}, pick.Sort) {
+		httpx.WriteProblem(w, r, http.StatusBadRequest, "outcome must be passed, failed, flaky, skipped or not_run, and sort report, worst or slowest")
 		return
 	}
 	page, ok := httpx.IntParam(r, "limit", e2eRunPage, 1, e2eMaxRunPage)

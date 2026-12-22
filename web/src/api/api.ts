@@ -4,7 +4,7 @@ import { isRepoSyncs, isRunSummaries, isRunView, isSamples, isTrendPoints } from
 import { redirectToLogin } from '../features/login/redirect'
 import { readRunTests, type RunTests } from '../features/livetests/types'
 import { readRunAttempts, type RunAttempts } from '../features/run/attempts'
-import { createTransport, type Transport } from './transport'
+import { createTransport, type Params, type Transport } from './transport'
 
 let transport: Transport = createTransport('demo')
 
@@ -16,7 +16,7 @@ export const currentTransport = (): Transport => transport
 
 type Arg = {
   path: string
-  params?: Record<string, string | number | undefined>
+  params?: Params
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
   body?: unknown
 }
@@ -43,7 +43,8 @@ export const poll = (ms: number) => ({ pollingInterval: ms, skipPollingIfUnfocus
 export const PENDING_POLL_MS = 2000
 
 /** The polling option of a report whose `pending` count says the server is still loading runs in the background: every `PENDING_POLL_MS` while it is above zero, else off. */
-export const pendingPoll = (pending: number | undefined) => (pending && pending > 0 ? poll(PENDING_POLL_MS) : {})
+export const pendingPoll = (pending: number | undefined) =>
+  pending && pending > 0 ? poll(PENDING_POLL_MS) : {}
 
 export const narrow =
   <T>(guard: (v: unknown) => v is T, what: string, empty?: () => T) =>
@@ -112,7 +113,12 @@ export const api = createApi({
   }),
 })
 
-export const { useRunsQuery, useRunQuery, useSamplesQuery, useSyncQuery, useTrendsQuery,
+export const {
+  useRunsQuery,
+  useRunQuery,
+  useSamplesQuery,
+  useSyncQuery,
+  useTrendsQuery,
   useRunTestsQuery,
   useRunAttemptsQuery,
 } = api

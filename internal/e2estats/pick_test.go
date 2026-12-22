@@ -88,9 +88,10 @@ func TestPickFiltersTheTestsOfARun(t *testing.T) {
 		total int
 		first string
 	}{
-		"all": {RunFilter{}, 23, "go0"}, "tool": {RunFilter{Framework: "rust"}, 3, "rust0"}, "outcome": {RunFilter{Outcome: "skipped"}, 4, "go0"},
-		"tag": {RunFilter{Tag: "slow"}, 1, "go4"}, "project": {RunFilter{Project: "arm"}, 1, "go4"}, "file": {RunFilter{Spec: "pkg2"}, 3, "go2"},
-		"text": {RunFilter{Text: "TEST1"}, 12, "go1"}, "slowest": {RunFilter{Framework: "go", Sort: SortSlowest}, 20, "go19"}, "nothing": {RunFilter{Text: "none"}, 0, ""},
+		"all": {RunFilter{}, 23, "go0"}, "tool": {RunFilter{Framework: "rust"}, 3, "rust0"}, "outcome": {RunFilter{Outcome: []string{"skipped"}}, 4, "go0"},
+		"tag": {RunFilter{Tag: []string{"slow"}}, 1, "go4"}, "project": {RunFilter{Project: []string{"arm"}}, 1, "go4"}, "file": {RunFilter{Spec: []string{"pkg2"}}, 3, "go2"},
+		"two files": {RunFilter{Spec: []string{"pkg2", "pkg3"}}, 5, "go2"},
+		"text":      {RunFilter{Text: "TEST1"}, 12, "go1"}, "slowest": {RunFilter{Framework: "go", Sort: SortSlowest}, 20, "go19"}, "worst": {RunFilter{Sort: SortWorst}, 23, "rust2"}, "nothing": {RunFilter{Text: "none"}, 0, ""},
 	} {
 		got := Pick(runs, c.f)
 		if len(got) != c.total || got == nil || c.total > 0 && got[0].ID != c.first {

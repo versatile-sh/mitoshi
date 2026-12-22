@@ -11,6 +11,7 @@ import { totals } from './testData'
 /** One test that passed in both runs, changed by `over`; made for tests of the comparison. */
 export const comparedTest = (over: Partial<ComparedTest> = {}): ComparedTest => ({
   id: 'a',
+  framework: 'playwright',
   spec: 'tests/cart.spec.ts',
   project: 'chromium',
   title_path: ['Cart', 'adds an item'],
@@ -25,6 +26,7 @@ export const comparedTest = (over: Partial<ComparedTest> = {}): ComparedTest => 
   spec_changed: false,
   from_attempt: 0,
   error: '',
+  quarantine: null,
   ...over,
 })
 
@@ -85,7 +87,7 @@ export const runComparison = (
   ...over,
 })
 
-/** The browser tests of pull request 7 with nothing left to read, changed by `over`. */
+/** The tests of pull request 7 with nothing left to read, changed by `over`. */
 export const pullTests = (runs: RunComparison[] = [], over: Partial<PullTests> = {}): PullTests => ({
   repo: 'o/r',
   number: 7,
