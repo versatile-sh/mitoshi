@@ -412,7 +412,7 @@ func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, model.E2ESpecs{Specs: page, Total: len(all.specs), Coverage: scan.coverage(all.runs, all.more), Next: next})
 }
 
-// E2ETests serves the tests ranked over the window, optionally of one spec file.
+// E2ETests serves the tests ranked over the window, optionally of one spec file; the flaky ranking holds only tests with a flaky sign.
 func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 	asCSV, ok := csvFormat(w, r)
 	if !ok {
@@ -430,10 +430,10 @@ func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	tests := all.tests
-	if spec := r.URL.Query().Get("spec"); spec != "" {
-		tests = slices.DeleteFunc(tests, func(t model.E2ETestStat) bool { return t.Spec != spec })
-	}
+	spec := r.URL.Query().Get("spec")
+	tests := slices.DeleteFunc(all.tests, func(t model.E2ETestStat) bool {
+		return spec != "" && t.Spec != spec || sort == e2estats.SortFlaky && !e2estats.IsFlaky(t)
+	})
 	s.markE2EQuarantined(r.Context(), scan.repos, tests)
 	e2estats.SortTests(tests, sort)
 	if asCSV {

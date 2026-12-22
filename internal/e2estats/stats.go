@@ -277,6 +277,9 @@ func SortTests(list []model.E2ETestStat, sort string) {
 	})
 }
 
+// IsFlaky reports whether a test has one of the two flaky signs in the window.
+func IsFlaky(t model.E2ETestStat) bool { return orZero(t.Flaky) > 0 || t.MixedCommits > 0 }
+
 // SortSpecs orders a ranking of spec files.
 func SortSpecs(list []model.E2ESpecStat, sort string) {
 	slices.SortFunc(list, less(sort, func(s model.E2ESpecStat) int64 { return orZero(s.P95MS) },

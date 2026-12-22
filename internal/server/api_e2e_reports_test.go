@@ -138,6 +138,9 @@ func TestEveryBrowserListIsSavedWhole(t *testing.T) {
 		tests := rec.Runs[0].Run.Tests
 		tests[1].Spec, tests[1].TitlePath, tests[1].Project, tests[1].DurationMS, tests[1].Retries = "+a.spec.ts", []string{evil, "a, \"b\""}, "@all", nil, nil
 		rec.Runs[0].Run.Totals.Flaky = nil
+		if i == 0 {
+			tests[1].Outcome = model.E2EFailed
+		}
 		list = append(list, rec)
 	}
 	putAll(t, st, list...)
@@ -152,7 +155,7 @@ func TestEveryBrowserListIsSavedWhole(t *testing.T) {
 		{"/api/e2e/specs?limit=1", "e2e-specs", 2, "'+a.spec.ts"},
 		{"/api/e2e/tests?limit=1", "e2e-tests", 2, "'@all"},
 		{"/api/e2e/tests?spec=e2e/pay.spec.ts", "e2e-tests", 1, payID},
-		{"/api/e2e/tests?sort=flaky&limit=1", "e2e-flaky", 2, "'" + evil + " > a, \"b\""},
+		{"/api/e2e/tests?sort=flaky&limit=1", "e2e-flaky", 1, "'" + evil + " > a, \"b\""},
 		{"/api/e2e/tests?sort=slowest&limit=1", "e2e-slowest", 2, "'+a.spec.ts"},
 		{"/api/e2e/errors?limit=1", "e2e-errors", 4, "'\n=1+1"},
 		{"/api/e2e/errors?since=1h", "e2e-errors", 0, ""},
@@ -198,6 +201,26 @@ func TestEveryBrowserListIsSavedWhole(t *testing.T) {
 		if code := do(h, http.MethodGet, target, nil).Code; code != http.StatusBadRequest {
 			t.Errorf("%s: %d", target, code)
 		}
+	}
+}
+
+func TestTheFlakyListHoldsOnlyTestsWithASign(t *testing.T) {
+	t.Parallel()
+	st, use := withMemory(t)
+	putAll(t, st, failedRun("o/r", 100, 3*time.Hour), failedRun("o/r", 101, 2*time.Hour))
+	h := browserServer(t, newBrowserFake(t), use)
+	if got := browserJSON[model.E2ETests](t, h, "/api/e2e/tests?sort=flaky"); got.Total != 0 || got.Tests == nil || got.Coverage.Runs != 2 {
+		t.Errorf("a test that always fails is not flaky: %+v", got)
+	}
+	passed := failedRun("o/r", 102, time.Hour)
+	passed.Runs[0].Run.Tests[0].Outcome = model.E2EPassed
+	putAll(t, st, passed)
+	h = browserServer(t, newBrowserFake(t), use)
+	if got := browserJSON[model.E2ETests](t, h, "/api/e2e/tests?sort=flaky"); got.Total != 1 || got.Tests[0].ID != payID || got.Tests[0].MixedCommits != 1 {
+		t.Errorf("flaky = %+v", got)
+	}
+	if got := browserJSON[model.E2ETests](t, h, "/api/e2e/tests"); got.Total != 2 {
+		t.Errorf("the other rankings keep every test: %+v", got)
 	}
 }
 
