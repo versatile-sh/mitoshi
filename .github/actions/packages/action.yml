@@ -1,0 +1,40 @@
+name: packages
+description: System packages from a cache of the files they install, so that a job does not ask the package servers
+
+inputs:
+  name:
+    description: Name of the group of packages
+    required: true
+  install:
+    description: Commands that install the packages
+    required: true
+  needs:
+    description: Commands and files that the group must leave on the machine
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Name the content
+      id: content
+      shell: bash
+      env:
+        NAME: ${{ inputs.name }}
+        INSTALL: ${{ inputs.install }}
+      run: |
+        system=$(. /etc/os-release && echo "$ID-$VERSION_ID-$(uname -m)")
+        echo "key=packages-$NAME-$system-$(printf '%s' "$INSTALL" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        echo "file=$HOME/.cache/packages/$NAME.tar.zst" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: ./.github/actions/cache
+      with:
+        path: ${{ steps.content.outputs.file }}
+        key: ${{ steps.content.outputs.key }}
+    - name: Install ${{ inputs.name }}
+      shell: bash
+      env:
+        FILE: ${{ steps.content.outputs.file }}
+        HIT: ${{ steps.cache.outputs.hit }}
+        INSTALL: ${{ inputs.install }}
+        NEEDS: ${{ inputs.needs }}
+      run: bash "$GITHUB_ACTION_PATH/packages.sh"

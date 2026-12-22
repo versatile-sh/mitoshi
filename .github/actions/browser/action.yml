@@ -1,0 +1,24 @@
+name: browser
+description: The browser of Playwright and the fonts it draws with, after web-setup
+
+runs:
+  using: composite
+  steps:
+    - name: Find the version of Playwright
+      id: playwright
+      shell: bash
+      working-directory: web
+      run: echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+    - uses: ./.github/actions/cache
+      with:
+        path: ~/.cache/ms-playwright
+        key: browser-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+    - name: Install the browser
+      shell: bash
+      working-directory: web
+      run: pnpm exec playwright install chromium
+    - uses: ./.github/actions/packages
+      with:
+        name: browser-${{ steps.playwright.outputs.version }}
+        install: cd web && pnpm exec playwright install-deps chromium
+        needs: ~/.cache/ms-playwright/chromium_headless_shell-*/*/*headless*shell /usr/share/fonts/truetype/wqy/wqy-zenhei.ttc
