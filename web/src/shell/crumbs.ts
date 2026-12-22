@@ -19,7 +19,6 @@ export type Crumb = {
 }
 
 export type CrumbContext = {
-  jobName?: string | undefined
   runName?: string | undefined
   runState?: CrumbState | undefined
 }
@@ -61,12 +60,7 @@ const buildCrumbs = (route: Route, ctx: CrumbContext): Crumb[] => {
           { key: 'replay', label: 'Replay', icon: 'play' },
         ]
       }
-      const job: Crumb[] = ctx.jobName ? [{ key: 'job', label: ctx.jobName, icon: 'cpu' }] : []
-      const linked =
-        job.length > 0
-          ? { ...run, href: href({ name: 'run', repo: route.repo, id: route.id, attempt: route.attempt }) }
-          : run
-      return [repoCrumb(route.repo), linked, ...job]
+      return [repoCrumb(route.repo), run]
     }
     case 'pr':
       return [

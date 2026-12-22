@@ -731,7 +731,8 @@
 }
 .topbar-page {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 0 auto;
+  max-inline-size: calc(100% - 34rem);
   align-items: center;
   gap: var(--space-3);
   min-inline-size: 0;
@@ -945,12 +946,19 @@ a.crumb:hover {
   .crumb-list > li:not(:nth-last-child(-n + 3)) {
     display: none;
   }
-  .crumb-item:not(:last-child) {
-    flex-shrink: 99;
-    min-inline-size: var(--space-6);
+  .topbar-page:empty {
+    display: none;
   }
-  .crumb-item:last-child {
-    flex: 0 1 auto;
+  .crumbs {
+    flex: 1 1 0;
+  }
+  .crumb[aria-current] .crumb-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: var(--leading-tight);
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 @media (max-width: 30rem) {
