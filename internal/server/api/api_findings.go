@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"maps"
 	"math"
 	"net/http"
 	"slices"
@@ -11,7 +10,6 @@ import (
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
-	"github.com/versatile-sh/mitoshi/internal/server/rbac"
 )
 
 // FindingsRunsPerRepo caps the runs scanned for findings per repository.
@@ -47,46 +45,55 @@ func savedS(f model.Finding) float64 {
 
 // FindingTargets picks the runs to scan for findings and reports whether the cap truncated them.
 func (s *Handlers) FindingTargets(repos []string, since, until time.Time) (refs []scanRef, truncated bool, starts map[string]time.Time) {
+	refs, cut := s.unheldTargets(repos, since, until, nil)
+	return refs, len(cut) > 0, observedFrom(repos, since, []observed{{refs, cut}})
+}
+
+func (s *Handlers) unheldTargets(repos []string, since, until time.Time, held map[string]bool) (refs []scanRef, cut map[string]bool) {
 	scan := s.scan.or(Scan{PerRepo: FindingsRunsPerRepo, Total: findingsRunsTotal})
-	capped := map[string]bool{}
-	for _, repo := range repos {
-		var picked []model.RunSummary
-		for _, rs := range inRange(s.deps.Hub.Runs(repo), since, until) {
-			if rs.Status == model.StatusCompleted && rs.Findings > 0 {
-				picked = append(picked, rs)
-			}
-		}
-		if len(picked) > scan.PerRepo {
-			picked, capped[repo] = picked[:scan.PerRepo], true
-		}
-		for _, rs := range picked {
-			refs = append(refs, scanRef{repo: repo, rs: rs})
-		}
-	}
-	refs, cut := shareRefs(refs, scan.Total)
-	maps.Copy(cut, capped)
-	truncated = len(cut) > 0
-	oldest := map[string]time.Time{}
-	for _, r := range refs {
-		if t, ok := oldest[r.repo]; !ok || r.rs.CreatedAt.Before(t) {
-			oldest[r.repo] = r.rs.CreatedAt
-		}
-	}
-	starts = make(map[string]time.Time, len(repos))
+	return s.finishedRuns(repos, since, until, scan, func(ref scanRef) bool { return ref.rs.Findings > 0 && !held[refKey(ref)] })
+}
+
+type observed struct {
+	refs []scanRef
+	cut  map[string]bool
+}
+
+func observedFrom(repos []string, since time.Time, scans []observed) map[string]time.Time {
+	starts := make(map[string]time.Time, len(repos))
 	for _, repo := range repos {
 		starts[repo] = since
-		if t, ok := oldest[repo]; ok && cut[repo] {
-			starts[repo] = t
+	}
+	for _, sc := range scans {
+		oldest := map[string]time.Time{}
+		for _, r := range sc.refs {
+			if t, ok := oldest[r.repo]; !ok || r.rs.CreatedAt.Before(t) {
+				oldest[r.repo] = r.rs.CreatedAt
+			}
+		}
+		for repo, t := range oldest {
+			if sc.cut[repo] && t.After(starts[repo]) {
+				starts[repo] = t
+			}
 		}
 	}
-	return refs, truncated, starts
+	return starts
 }
 
-func (s *Handlers) analysedRuns(ctx context.Context, refs []scanRef) (views []model.RunView, failed, pending int) {
-	return s.viewLoader.gather(ctx, refs, s.lightWait)
+func recurringTarget(f model.Finding) string {
+	job, _, failure := strings.Cut(f.Target, "/f:")
+	switch {
+	case !failure:
+		return f.Target
+	case f.Untrusted["file"] != "":
+		return f.Untrusted["file"] + ": " + f.Title
+	case f.Untrusted["test"] != "":
+		return f.Title
+	}
+	return job + ": " + f.Title
 }
 
-// AggregateFindings groups the findings of several runs by detector and target.
+// AggregateFindings groups the findings of several runs by detector and target; a failure that repeats is one group, though its target is new in every run.
 func AggregateFindings(views []model.RunView) []model.FindingGroup {
 	accs := map[findingKey]*findingAcc{}
 	var order []findingKey
@@ -100,11 +107,12 @@ func AggregateFindings(views []model.RunView) []model.FindingGroup {
 			hi = run.CreatedAt
 		}
 		for _, f := range v.Analysis.Findings {
-			k := findingKey{run.Repo, run.Workflow, f.Detector, f.Target}
+			target := recurringTarget(f)
+			k := findingKey{run.Repo, run.Workflow, f.Detector, target}
 			a := accs[k]
 			if a == nil {
 				a = &findingAcc{
-					group:  model.FindingGroup{Detector: f.Detector, Target: f.Target, Repo: run.Repo, Workflow: run.Workflow, Confidence: f.Confidence, FirstSeen: run.CreatedAt, LastSeen: run.CreatedAt},
+					group:  model.FindingGroup{Detector: f.Detector, Target: target, Repo: run.Repo, Workflow: run.Workflow, Confidence: f.Confidence, FirstSeen: run.CreatedAt, LastSeen: run.CreatedAt},
 					runSet: map[model.RunRef]time.Time{},
 				}
 				accs[k] = a
@@ -221,45 +229,18 @@ func TrendOf(early, late int) string {
 	return model.TrendSteady
 }
 
-// Findings serves the findings aggregated over recent runs.
+// Findings serves the findings aggregated over the finished runs of the window that were analysed.
 func (s *Handlers) Findings(w http.ResponseWriter, r *http.Request) {
-	if !s.requireLinked(w, r) {
-		return
-	}
-	since, until, ok := timeRange(w, r, s.now())
+	repos, since, until, ok := s.fleetWindow(w, r)
 	if !ok {
 		return
 	}
-	org, ok := orgParam(w, r)
-	if !ok {
-		return
-	}
-	var repos []string
-	if one := r.URL.Query().Get("repo"); one != "" {
-		if !s.CanDo(r, one, rbac.ActionReadRuns, rbac.ActionReadAnalysis) {
-			httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
-			return
-		}
-		repos = []string{one}
-	} else {
-		for _, repo := range s.ConfigReposIn(org) {
-			if s.CanDo(r, repo, rbac.ActionReadRuns, rbac.ActionReadAnalysis) {
-				repos = append(repos, repo)
-			}
-		}
-	}
-	refs, truncated, starts := s.FindingTargets(repos, since, until)
 	actx, cancel := context.WithTimeout(r.Context(), logSearchBudget)
 	defer cancel()
-	views, failed, pending := s.analysedRuns(actx, refs)
+	views, coverage, starts := s.analysedRuns(actx, repos, since, until)
 	groups := AggregateFindings(views)
 	RateGroups(groups, starts, until, s.now())
-	rep := model.FindingsReport{
-		Groups: groups,
-		Coverage: model.FindingsCoverage{
-			RunsConsidered: len(refs), RunsAnalysed: len(views), RunsFailed: failed, Truncated: truncated, Pending: pending,
-		},
-	}
+	rep := model.FindingsReport{Groups: groups, Coverage: coverage}
 	rep.Totals.Groups = len(groups)
 	for _, g := range groups {
 		rep.Totals.Findings += g.Count
@@ -267,4 +248,82 @@ func (s *Handlers) Findings(w http.ResponseWriter, r *http.Request) {
 		rep.Totals.SavingUSD += g.SavingUSD
 	}
 	httpx.WriteJSON(w, http.StatusOK, rep)
+}
+
+func (s *Handlers) analysedRuns(ctx context.Context, repos []string, since, until time.Time) ([]model.RunView, model.FindingsCoverage, map[string]time.Time) {
+	scan := s.scan.or(Scan{PerRepo: failedRunsPerRepo, Total: readableRunsTotal})
+	finished, cut := s.finishedRuns(repos, since, until, scan, func(scanRef) bool { return true })
+	cov := newCoverage(repos)
+	held := map[string]bool{}
+	facts := s.heldFacts(ctx, finished)
+	for i, o := range facts {
+		if o.val.analysed {
+			held[refKey(finished[i])] = true
+		}
+	}
+	refs, more := s.unheldTargets(repos, since, until, held)
+	starts := observedFrom(repos, since, []observed{{finished, cut}, {refs, more}})
+	asked := map[string]bool{}
+	var views []model.RunView
+	for i, o := range s.viewLoader.each(ctx, refs, s.lightWait) {
+		asked[refKey(refs[i])] = true
+		c := cov.of(refs[i].repo)
+		switch {
+		case o.pending:
+			c.Pending++
+		case o.err != nil:
+			c.Failed++
+		default:
+			c.Analysed++
+			views = append(views, o.val)
+		}
+	}
+	for i, o := range facts {
+		ref := finished[i]
+		c := cov.of(ref.repo)
+		switch {
+		case asked[refKey(ref)]:
+		case o.val.analysed && ref.rs.CreatedAt.Before(starts[ref.repo]):
+		case o.val.analysed:
+			c.Analysed++
+			views = append(views, model.RunView{Run: o.val.run, Analysis: model.Analysis{Findings: o.val.findings}})
+		case o.pending, s.viewLoader.busy(refKey(ref)):
+			c.Pending++
+		default:
+			c.Unread++
+		}
+	}
+	return views, cov.total(len(cut) > 0 || len(more) > 0), starts
+}
+
+type coverageBook struct {
+	order []string
+	repos map[string]*model.RepoCoverage
+}
+
+func newCoverage(repos []string) *coverageBook {
+	b := &coverageBook{order: repos, repos: make(map[string]*model.RepoCoverage, len(repos))}
+	for _, repo := range repos {
+		b.repos[repo] = &model.RepoCoverage{Repo: repo}
+	}
+	return b
+}
+
+func (b *coverageBook) of(repo string) *model.RepoCoverage { return b.repos[repo] }
+
+func (b *coverageBook) total(truncated bool) model.FindingsCoverage {
+	out := model.FindingsCoverage{Truncated: truncated, Repos: []model.RepoCoverage{}}
+	for _, repo := range b.order {
+		c := *b.repos[repo]
+		if c == (model.RepoCoverage{Repo: repo}) {
+			continue
+		}
+		out.Repos = append(out.Repos, c)
+		out.RunsConsidered += c.Analysed + c.Failed + c.Pending
+		out.RunsAnalysed += c.Analysed
+		out.RunsFailed += c.Failed
+		out.Pending += c.Pending
+		out.RunsUnread += c.Unread
+	}
+	return out
 }

@@ -18,6 +18,20 @@ func (syncingHub) RunJobs(_ context.Context, repo string, id int64, attempt int)
 	return model.Run{RunRef: model.RunRef{Repo: repo, ID: id, Attempt: attempt}}, nil
 }
 
+func (syncingHub) Held(repo string, id int64, attempt int) (model.RunView, bool) {
+	return model.RunView{Run: model.Run{RunRef: model.RunRef{Repo: repo, ID: id, Attempt: attempt}}}, true
+}
+
+func TestFleetForwardsHeldViewsToTheHubThatFollowsTheRepository(t *testing.T) {
+	t.Parallel()
+	if v, ok := New(syncingHub{newFakeHub()}, []string{"o/a"}, nil).Held("o/a", 7, 1); !ok || v.Run.ID != 7 {
+		t.Errorf("held = %+v, %v", v.Run.RunRef, ok)
+	}
+	if _, ok := New(newFakeHub(), []string{"o/a"}, nil).Held("o/a", 7, 1); ok {
+		t.Error("a hub that keeps no views held one")
+	}
+}
+
 func TestFleetForwardsSyncAndLightRunsToTheHubThatFollowsTheRepository(t *testing.T) {
 	t.Parallel()
 	f := New(syncingHub{newFakeHub()}, []string{"o/a"}, nil)

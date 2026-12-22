@@ -74,6 +74,11 @@ func (w *world) View(_ context.Context, repo string, id int64, _ int) (model.Run
 	return v, nil
 }
 
+func (w *world) Held(repo string, id int64, attempt int) (model.RunView, bool) {
+	v, err := w.View(context.Background(), repo, id, attempt)
+	return v, err == nil && v.Run.Status == model.StatusCompleted
+}
+
 func (w *world) RunJobs(ctx context.Context, repo string, id int64, attempt int) (model.Run, error) {
 	return w.GetRun(ctx, repo, id, attempt)
 }

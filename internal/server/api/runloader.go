@@ -122,7 +122,13 @@ func (l *loader[V]) result(key string) (loaded[V], bool) {
 	return l.cached(key)
 }
 
-func (l *loader[V]) gather(ctx context.Context, refs []scanRef, wait time.Duration) (vals []V, failed, pending int) {
+type outcome[V any] struct {
+	val     V
+	err     error
+	pending bool
+}
+
+func (l *loader[V]) each(ctx context.Context, refs []scanRef, wait time.Duration) []outcome[V] {
 	chans := make([]chan struct{}, len(refs))
 	for i, ref := range refs {
 		chans[i] = l.start(ctx, ref)
@@ -142,18 +148,39 @@ wait:
 			break wait
 		}
 	}
-	for _, ref := range refs {
+	out := make([]outcome[V], len(refs))
+	for i, ref := range refs {
 		e, ok := l.result(refKey(ref))
+		out[i] = outcome[V]{val: e.val, err: e.err, pending: !ok}
+	}
+	return out
+}
+
+func (l *loader[V]) gather(ctx context.Context, refs []scanRef, wait time.Duration) (vals []V, failed, pending int) {
+	for _, o := range l.each(ctx, refs, wait) {
 		switch {
-		case !ok:
+		case o.pending:
 			pending++
-		case e.err != nil:
+		case o.err != nil:
 			failed++
 		default:
-			vals = append(vals, e.val)
+			vals = append(vals, o.val)
 		}
 	}
 	return vals, failed, pending
+}
+
+func (l *loader[V]) busy(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	_, ok := l.inflight[key]
+	return ok
+}
+
+func (l *loader[V]) keep(key string, val V) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.store(key, loaded[V]{val: val})
 }
 
 func (l *loader[V]) one(ctx context.Context, ref scanRef) (V, error) {

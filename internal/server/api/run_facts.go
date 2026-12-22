@@ -1,0 +1,238 @@
+package api
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/versatile-sh/mitoshi/internal/model"
+)
+
+const (
+	maxFailedJobs   = 25
+	maxRunCauses    = 12
+	maxCauseMessage = 200
+)
+
+var errNotHeld = errors.New("nobody read this run yet")
+
+type foundCause struct {
+	model.FailureCause
+	jobs  []string
+	flaky bool
+}
+
+type runFacts struct {
+	run      model.Run
+	analysed bool
+	findings []model.Finding
+	jobs     []model.FailedJob
+	causes   []foundCause
+}
+
+type heldReader interface {
+	Held(repo string, id int64, attempt int) (model.RunView, bool)
+}
+
+func factsTTL(f runFacts) time.Duration {
+	if f.analysed {
+		return 0
+	}
+	return loaderFailTTL
+}
+
+func (s *Handlers) readFacts(_ context.Context, ref scanRef) (runFacts, error) {
+	if hub, ok := s.deps.Hub.(heldReader); ok {
+		if v, held := hub.Held(ref.repo, ref.rs.ID, ref.rs.Attempt); held && !v.Analysis.Unread() {
+			return factsOf(v), nil
+		}
+	}
+	if e, ok := s.loader.result(refKey(ref)); ok && e.err == nil {
+		return runFacts{run: e.val.Run, jobs: failedJobsOf(e.val.Run)}, nil
+	}
+	return runFacts{}, errNotHeld
+}
+
+func (s *Handlers) heldFacts(ctx context.Context, refs []scanRef) []outcome[runFacts] {
+	for _, ref := range refs {
+		key := refKey(ref)
+		if known, ok := s.facts.result(key); ok && known.val.analysed {
+			continue
+		}
+		if e, ok := s.viewLoader.result(key); ok && e.err == nil && !e.val.Analysis.Unread() {
+			s.facts.keep(key, factsOf(e.val))
+		}
+	}
+	return s.facts.each(ctx, refs, s.lightWait)
+}
+
+func factsOf(v model.RunView) runFacts {
+	f := runFacts{run: v.Run, analysed: true, findings: v.Analysis.Findings}
+	f.run.Jobs = nil
+	if isFailure(v.Run.Conclusion) {
+		f.jobs = failedJobsOf(v.Run)
+		f.causes = causesOf(v)
+	}
+	return f
+}
+
+func failedJobsOf(run model.Run) []model.FailedJob {
+	var out []model.FailedJob
+	for _, j := range run.Jobs {
+		if !isFailure(j.Conclusion) || len(out) == maxFailedJobs {
+			continue
+		}
+		job := model.FailedJob{Name: j.Name, TimedOut: j.Conclusion == model.ConclusionTimedOut}
+		for _, st := range j.Steps {
+			if isFailure(st.Conclusion) {
+				job.Step = st.Name
+				break
+			}
+		}
+		out = append(out, job)
+	}
+	return out
+}
+
+func jobNames(run model.Run) map[int64]string {
+	names := make(map[int64]string, len(run.Jobs))
+	for _, j := range run.Jobs {
+		names[j.ID] = j.Name
+	}
+	return names
+}
+
+func causesOf(v model.RunView) []foundCause {
+	var out []foundCause
+	if v.Diagnosis != nil {
+		out = diagnosedCauses(v.Run, v.Diagnosis.Failures)
+	} else {
+		out = findingCauses(v.Run, v.Analysis.Findings)
+	}
+	out = append(out, unexplainedJobs(v.Run, out)...)
+	merged := mergeCauses(out)
+	return merged[:min(len(merged), maxRunCauses)]
+}
+
+func diagnosedCauses(run model.Run, failures []model.Failure) []foundCause {
+	names := jobNames(run)
+	var real, echoes []foundCause
+	for _, f := range failures {
+		c := foundCause{
+			FailureCause: model.FailureCause{Kind: f.Kind, Tool: f.Tool, Title: f.Title, Test: f.Test, File: f.File, Message: f.Message, Hint: f.Hint},
+			flaky:        f.Flaky || f.Quarantined,
+		}
+		ids := f.JobIDs
+		if len(ids) == 0 {
+			ids = []int64{f.JobID}
+		}
+		for _, id := range ids {
+			if name := names[id]; name != "" {
+				c.jobs = append(c.jobs, name)
+			}
+		}
+		if f.Kind == model.FailGate || f.Kind == model.FailCancelled {
+			echoes = append(echoes, c)
+		} else {
+			real = append(real, c)
+		}
+	}
+	if len(real) == 0 {
+		return echoes
+	}
+	return real
+}
+
+var findingKinds = map[string]string{
+	"FAIL001": model.FailTest, "FAIL002": model.FailLint, "FAIL003": model.FailBuild, "FAIL004": model.FailInfra,
+	"FAIL005": model.FailDependency, "FAIL006": model.FailPermission, "FAIL007": model.FailTest,
+}
+
+const flakyDetector = "FAIL007"
+
+func findingCauses(run model.Run, findings []model.Finding) []foundCause {
+	names := jobNames(run)
+	var out []foundCause
+	for _, f := range findings {
+		kind, ok := findingKinds[f.Detector]
+		if !ok {
+			continue
+		}
+		c := foundCause{
+			FailureCause: model.FailureCause{Kind: kind, Title: f.Title, Test: f.Untrusted["test"], File: f.Untrusted["file"], Message: f.Untrusted["message"], Hint: f.Action.Text},
+			flaky:        f.Detector == flakyDetector,
+		}
+		c.Tool, _ = f.Action.Params["tool"].(string)
+		if name := cmp.Or(names[f.JobID], f.Untrusted["job"]); name != "" {
+			c.jobs = []string{name}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+func unexplainedJobs(run model.Run, known []foundCause) []foundCause {
+	var out []foundCause
+	for _, j := range failedJobsOf(run) {
+		explained := slices.ContainsFunc(known, func(c foundCause) bool { return slices.Contains(c.jobs, j.Name) })
+		switch {
+		case explained:
+		case j.TimedOut:
+			out = append(out, foundCause{FailureCause: model.FailureCause{Kind: model.FailTimeout, Title: "Job timed out"}, jobs: []string{j.Name}})
+		case len(known) == 0 && j.Step != "":
+			out = append(out, foundCause{FailureCause: model.FailureCause{Kind: model.FailUnknown, Title: "Step \"" + j.Step + "\" failed"}, jobs: []string{j.Name}})
+		case len(known) == 0:
+			out = append(out, foundCause{FailureCause: model.FailureCause{Kind: model.FailUnknown, Title: "Job " + j.Name + " failed"}, jobs: []string{j.Name}})
+		}
+	}
+	return out
+}
+
+func mergeCauses(found []foundCause) []foundCause {
+	at := map[string]int{}
+	var out []foundCause
+	for _, c := range found {
+		c.Message = clipText(c.Message, maxCauseMessage)
+		key := causeKey(c.FailureCause)
+		i, seen := at[key]
+		if !seen {
+			at[key] = len(out)
+			out = append(out, c)
+			continue
+		}
+		for _, j := range c.jobs {
+			if !slices.Contains(out[i].jobs, j) {
+				out[i].jobs = append(out[i].jobs, j)
+			}
+		}
+		out[i].flaky = out[i].flaky && c.flaky
+	}
+	return out
+}
+
+func causeKey(c model.FailureCause) string {
+	return strings.Join([]string{c.Kind, c.Repo, c.Tool, cmp.Or(c.Test, c.File), c.Title}, "\x00")
+}
+
+func sharedCause(kind string) bool {
+	switch kind {
+	case model.FailInfra, model.FailDependency, model.FailPermission, model.FailTimeout:
+		return true
+	}
+	return false
+}
+
+func clipText(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	cut := limit
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return strings.TrimSpace(s[:cut]) + "…"
+}

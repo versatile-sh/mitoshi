@@ -249,7 +249,7 @@ func (g *writer) value(name string, v any) {
 }
 
 func (g *writer) fleet() {
-	for _, path := range []string{"overview", "findings", "cost", "queue", "stats"} {
+	for _, path := range []string{"overview", "findings", "failures", "cost", "queue", "stats"} {
 		g.json(path+".json", g.get(path, "since", window))
 	}
 	g.json("sync.json", g.get("sync"))

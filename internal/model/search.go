@@ -124,13 +124,24 @@ type FindingsTotals struct {
 	SavingUSD float64 `json:"saving_usd"`
 }
 
-// FindingsCoverage says how many runs fed a findings report, whether the scan was cut and how many runs are still loading (Pending).
+// RepoCoverage counts the finished runs of one repository in a findings report: analysed, still loading, failed to load, and Unread, which nobody analysed.
+type RepoCoverage struct {
+	Repo     string `json:"repo"`
+	Analysed int    `json:"analysed"`
+	Unread   int    `json:"unread,omitempty"`
+	Failed   int    `json:"failed,omitempty"`
+	Pending  int    `json:"pending,omitempty"`
+}
+
+// FindingsCoverage says how many runs fed a findings report, whether the scan was cut, how many runs are still loading (Pending) and how many nobody analysed (RunsUnread).
 type FindingsCoverage struct {
-	RunsConsidered int  `json:"runs_considered"`
-	RunsAnalysed   int  `json:"runs_analysed"`
-	RunsFailed     int  `json:"runs_failed"`
-	Truncated      bool `json:"truncated"`
-	Pending        int  `json:"pending,omitempty"`
+	RunsConsidered int            `json:"runs_considered"`
+	RunsAnalysed   int            `json:"runs_analysed"`
+	RunsFailed     int            `json:"runs_failed"`
+	RunsUnread     int            `json:"runs_unread"`
+	Truncated      bool           `json:"truncated"`
+	Pending        int            `json:"pending,omitempty"`
+	Repos          []RepoCoverage `json:"repos"`
 }
 
 // FindingsReport is the answer of GET /api/findings, biggest savings first.
