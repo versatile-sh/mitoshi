@@ -251,6 +251,7 @@ The [guide](docs/README.md) walks through every feature, task by task:
 | [Sampler action](docs/guide/04-sampler-action.md) | CPU, memory and disk per step |
 | [vtc](docs/guide/26-vtc.md) | Read vtc run records, cache and flaky data, and give timings back to vtc |
 | [Browser tests](docs/guide/27-end-to-end-tests.md) | Playwright and Cypress results: retries, errors, screenshots, videos and history |
+| [Interface and accessibility](docs/guide/28-interface-and-accessibility.md) | Controls that no browser test uses, and accessibility problems of the tested pages |
 | [Team server](docs/guide/06-team-server.md) | One shared instance |
 | [Detectors and diagnosis](docs/guide/09-detectors-and-diagnosis.md) | Every finding |
 | [CLI, TUI and MCP](docs/guide/10-cli-tui-mcp.md) | Every command and flag |

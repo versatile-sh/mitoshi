@@ -12,6 +12,8 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/e2ereport` | Decoders of the Playwright blob and JSON, Cypress and browser JUnit reports, test identity, error fingerprints and the merge of the shards of a run | `model`, `zipfetch` |
 | `internal/e2estats` | Rankings, history, errors, failure states and timeline of stored end-to-end results, the comparison of a run with its base, and the forecast of another number of machines; pure, no I/O | `model`, `flaky` |
 | `internal/e2ebase` | The search for the run that browser tests are compared with, one rule for the server and for `analyze` | `model`, `e2estats` |
+| `internal/uicover` | The [interface file](#the-interface-of-a-run): which controls the tests of a run used, joined over machines and tests, compared with another run and answered by run, by view and over time; the search for that run; bounded in memory, no network | `model`, `a11y`, `e2ereport`, `e2ebase`, `zipfetch` |
+| `internal/a11y` | Decoders of the JSON results of axe and of `pa11y-ci`, one problem for each rule, view and element, the WCAG criteria, and the comparison with another run; pure | `model`, `e2ereport` |
 | `internal/live` | The adaptive poller, the per-run state with a monotonic revision and the event fan-out used by SSE | `model`, `engine` |
 | `internal/detect` | Every detector and `detect.All()`; the default `model.Config` and the price table | `model` |
 | `internal/diag` | `diag.Diagnose`: the log text and the job and step metadata of a failed job in, `[]model.Failure` out; step splitting, one parser per tool, flaky detection, inferred delivery issues; pure, no network | `model` |
@@ -323,6 +325,30 @@ A result counts once, under the attempt that ran it, and only when that attempt 
 - **Flaky.** `new` was not flaky in the base, `known` was, and `unknown` has no result there that can tell. `gone` was flaky in the base and passed here at the first try, which proves nothing about the next run.
 - **Added, removed, changed.** A test is known by its tool, project, file and title, so a renamed test is one `removed` and one `added`. `changed` are the tests of the spec files that the pull request changes, `partial` when it changes more than 300 files, and `null` for a run of no pull request or when its files could not be read.
 - **Gaps.** `still_running`, `stopped` (a job or the tool was cancelled or ran out of time), `global_errors`, `missing_project` and `no_report` (a project, or the whole tool, that the base has left nothing here, and a job failed), and every reason of `coverage` that is not known to be harmless: all but `duplicate_test`, `junit_only`, `other_names` and `other_attempt`. With a gap in this run `removed` is `null` and every other list is `partial`: there may be more. With a gap in the base `added` is `null`, and `fixed`, `gone` and `removed` are `partial`. Without a base `fixed`, `gone`, `added` and `removed` are `null`. When there is no whole base and none of the failed tests has an earlier result, `new` and `known` are `null` too. A JUnit file cannot tell a flaky test, so the lists of `flaky` that need it are `null`. A tool with `no_report` has no list, and its `totals` count nothing.
+
+### The interface of a run
+
+Tests leave two kinds of files as artifacts, and Mitoshi reads both without a dependency or a service: an interface file, written by the two collectors of the [guide](guide/28-interface-and-accessibility.md), and the JSON results of an accessibility tool. They are found by their content in the artifacts that `tests.artifact_globs` reads and in those with `interface`, `a11y`, `accessib`, `axe` or `pa11y` in their name, also as an attachment of a Playwright blob report. An artifact is downloaded once for its test reports and these files together.
+
+**The interface file, `mitoshi.interface/1`.** One JSON object a line, one line for each view that a test had open:
+
+| Field | Meaning |
+| --- | --- |
+| `format` | `mitoshi.interface/1`. A line of another version is left out and noted |
+| `tool`, `spec`, `project`, `title` | The test: `playwright` or `cypress`, its file, its project or browser, and its titles from the outside in. They give the test the same id as in the browser test report |
+| `shard` | `[current, total]`, optional: a machine that left no file is then known |
+| `view` | The address of the page without its host, where what changes has a name: `/orders/:id` |
+| `viewport`, `size` | Width and height of the window and of the whole page, in CSS pixels |
+| `elements` | The controls: `role`, `name` (the accessible name, without numbers and values), `to` (the view a link leads to), `test_id`, `at` (a short selector, only when it has none of the three), `in` (`navigation`, `banner`, `contentinfo`, `complementary`, or the kind and name of the open dialog, menu or popover), `box` `[x, y, width, height]`, absent when it cannot be seen without scrolling a panel, `count` when several are alike, `off` when it is disabled, `used` when an action of this test reached it |
+
+A line has at most 1 MiB and 5000 elements, a control at most 12 screen sizes, and a run about 24 MiB of controls. What does not fit is counted in `notes`.
+
+- **A control** is its view and its `in` layer, role, name, `to` and `test_id`, or `at` when it has nothing else. The same control in the frame of two or more views (`navigation`, `banner`, `contentinfo`, `complementary`) counts once, as a shared one. `total.used` divided by `total.controls` is the share.
+- **An unopened view** is one that a link leads to and no test had open. An address is matched with the views that have a name for its variable parts first; a link to a file is none.
+- **Accessibility.** `axe` results as `@axe-core/playwright`, `cypress-axe` and similar save or attach them, a list of them, a list of violations or `{url, violations}`; and `pa11y-ci --json`. A problem is one rule about one element: the same rule and element on several views is one problem with several `places`. The element is known by its role and name, or by its selector without positions and ids that a framework made up. `severity` is that of the tool (`critical`, `serious`, `moderate`, `minor` of axe; `error`, `warning`, `notice` of HTML CodeSniffer). There is no score. `help_url` is kept only when it is on `https://dequeuniversity.com/rules/`, where the rules of axe are documented.
+- **Base.** The rule of [a browser suite and its base](#a-browser-suite-and-its-base), once for the interface files and once for the accessibility results. At most 4 earlier runs that were not read before are looked at, and one is read only when it has an artifact with the same name. A control is `new` when the base does not have it on that view, `untested` when it is new and no test used it, `lost` when a test used it in the base and none does here. A problem is `new` when the base checked that view with that tool and did not find it, `known` when it did, `unknown` when that view was not checked there, and `fixed` when the base has it and this run checked the view and did not find it. Without a base nothing is called new, and `change` is `null`.
+- **Gaps.** `still_running`, `missing_shard`, `failed_tests` (a test that failed may have stopped before it used a control) and the reason of every note. A run with a gap is `partial` in the lists over time, which prefer a whole run of the same day.
+- **Text.** Everything in these files is untrusted. A collector never writes the value of a field, replaces numbers, e-mail addresses and what a person typed, and Mitoshi does the same to the HTML that an accessibility tool quotes: it keeps the role and the name of the element, never the HTML.
 
 ### Browser tests as a commit status
 

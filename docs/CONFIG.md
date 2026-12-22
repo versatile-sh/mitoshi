@@ -227,6 +227,8 @@ exports:
 
 `tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON, Playwright blob and JSON reports, the [Cypress result files](guide/27-end-to-end-tests.md#cypress), the `vtc.spec.results` of a Cypress shard; the format is told from the content). The default is `["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]`. Only artifacts that match and are not expired are read. Artifacts over 20 MiB are read over byte ranges, so only the reports inside them are transferred; one that was not read before is left out of the per-test ranking over 128 MiB and of the end-to-end pages over 1 GiB, and the coverage of the page says so.
 
+The files about the [interface and its accessibility](guide/28-interface-and-accessibility.md) are read from the same artifacts, and also from those with `interface`, `a11y`, `accessib`, `axe` or `pa11y` in their name, which need no pattern.
+
 Each completed run costs one GitHub request for its artifact list, plus one per matching artifact, to store its end-to-end results in the background, whether or not somebody opens it; on the pages of one run the stored results are used. See [a completed run](#a-completed-run) for the runs that are left out.
 
 `tests.media` is `on_demand` (default) or `off`. On demand, a screenshot, video or trace of an end-to-end test is fetched from its artifact when a person who has the `export` permission opens it, and kept in a private directory of at most 256 MiB (in the state directory of `mitoshi serve`, else in the temporary directory). `off` serves none.
@@ -321,7 +323,7 @@ Every completed run of a repository that is read in the background is reported o
 
 | Configured | Requests |
 | --- | --- |
-| Nothing, or a sink with `broken_test` or `flaky_rate` | 3: the run list, its jobs and its artifact list. One more per artifact that matches `tests.artifact_globs` |
+| Nothing, or a sink with `broken_test` or `flaky_rate` | 3: the run list, its jobs and its artifact list. One more per artifact that matches `tests.artifact_globs` or is named after the [interface or its accessibility](#tests) |
 | A sink with `failure` | The same 3 for a run that did not fail. 10 for a failed run, which is read in full: also the workflow file, the earlier green runs, the check runs, the newest attempt, and the log and the annotations of the failed job (2 per failed job, at most 12 jobs) |
 | A sink with `regression` or `finding:<severity>` that takes the run, or an export | 7 for a run that did not fail, 10 for a failed one |
 
