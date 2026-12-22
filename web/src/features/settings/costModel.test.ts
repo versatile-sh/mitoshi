@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
+  changedPrices,
   dollarsOf,
   draftOf,
-  isDirty,
   isStale,
   microsOf,
   readCostDoc,
@@ -66,14 +66,17 @@ describe('toPut', () => {
   })
 })
 
-describe('isDirty', () => {
-  it('is false for the saved draft and true after any edit', () => {
+describe('changedPrices', () => {
+  it('counts the rows that differ from the saved table, whatever changed in them', () => {
     const d = draftOf(prices)
-    expect(isDirty(prices, d)).toBe(false)
-    expect(isDirty(prices, { ...d, self: '0.001' })).toBe(true)
+    expect(changedPrices(prices, d)).toBe(0)
+    expect(changedPrices(prices, { ...d, self: '0.001' })).toBe(1)
     expect(
-      isDirty(prices, { ...d, classes: { ...d.classes, macos: { multiplier: '10', rate: '0.063' } } }),
-    ).toBe(true)
+      changedPrices(prices, {
+        self: '0.001',
+        classes: { ...d.classes, macos: { multiplier: '9', rate: '0.063' } },
+      }),
+    ).toBe(2)
   })
 })
 

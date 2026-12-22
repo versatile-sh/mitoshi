@@ -115,18 +115,18 @@ export const toPut = (version: number, currency: string, d: CostDraft): Built =>
   return { put: { version, prices: { currency, classes, self_hosted_rate_micros: self } }, errors }
 }
 
-/** True when the draft differs from the saved prices. */
-export const isDirty = (saved: CostPrices, d: CostDraft): boolean => {
+/** How many rows of the draft differ from the saved prices, the self-hosted one included. */
+export const changedPrices = (saved: CostPrices, d: CostDraft): number => {
   const base = draftOf(saved)
-  if (base.self !== d.self.trim()) return true
   const keys = new Set([...Object.keys(base.classes), ...Object.keys(d.classes)])
-  return [...keys].some((k) => {
+  const rows = [...keys].filter((k) => {
     const a = base.classes[k]
     const b = d.classes[k]
     return (
       a === undefined || b === undefined || a.multiplier !== b.multiplier.trim() || a.rate !== b.rate.trim()
     )
-  })
+  }).length
+  return rows + (base.self === d.self.trim() ? 0 : 1)
 }
 
 /** True when a 409 says the table changed since it was loaded. */
