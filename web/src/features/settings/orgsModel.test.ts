@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { countLabel, everyOwner, isTicked, needsChoice, readOrgsDoc, toggled } from './orgsModel'
+import {
+  changedOwners,
+  countLabel,
+  everyOwner,
+  isTicked,
+  needsChoice,
+  readOrgsDoc,
+  toggled,
+} from './orgsModel'
 
 const body = {
   owners: [
@@ -17,7 +25,10 @@ const body = {
 describe('readOrgsDoc', () => {
   it('reads the owners and the scope', () => {
     expect(readOrgsDoc({ ...body, pinned: true, pinned_reason: 'the --org flag' })).toMatchObject({
-      owners: [{ login: 'acme', repos: 12 }, { login: 'ana', repos: 1 }],
+      owners: [
+        { login: 'acme', repos: 12 },
+        { login: 'ana', repos: 1 },
+      ],
       pinned: true,
       pinnedReason: 'the --org flag',
       chosen: false,
@@ -47,6 +58,18 @@ describe('the choice', () => {
   it('marks a partial count with a plus sign', () => {
     expect(countLabel(3, false)).toBe('3')
     expect(countLabel(3, true)).toBe('3+')
+  })
+})
+
+describe('changedOwners', () => {
+  it.each([
+    ['nothing', ['acme'], ['Acme'], 0],
+    ['one more and one less', ['acme'], ['ana'], 2],
+    ['every organization to some', [], ['acme', 'ana'], 1],
+    ['some to every organization', ['acme'], [], 1],
+    ['every organization, still', [], [], 0],
+  ])('counts what a choice changes: %s', (_name, saved, next, want) => {
+    expect(changedOwners(saved, next)).toBe(want)
   })
 })
 

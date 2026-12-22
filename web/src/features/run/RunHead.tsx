@@ -8,6 +8,7 @@ import type { RunView } from '../../model/types'
 import { Button, Chip, HeadBar, HeadState, Picker, statusLook } from '../../ui'
 import { attemptOptions, AttemptPickerView } from './AttemptPicker'
 import { RunActions } from '../actions/RunActions'
+import { FollowButton } from '../follow/FollowButton'
 import { CopyForAI } from './CopyForAI'
 import { overallPct } from './derive'
 
@@ -105,6 +106,7 @@ export const RunHead = (props: RunHeadProps) => {
       }
       actions={
         <>
+          <FollowButton view={props.view} />
           <RunActions run={run} />
           <ExtensionLinks on="run" values={runValues(run)} />
           <CopyForAI analysis={analysis} />

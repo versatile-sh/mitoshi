@@ -10,6 +10,7 @@ import { slotEdges, type HistoryWindow, type RepoHistory } from './history'
 import { healthText } from './RepoHealth'
 
 const FEW = 3
+const MOST = 60
 const MARK = { least: 4, most: 14 }
 
 const inkOf: Record<Health, string> = {
@@ -29,6 +30,20 @@ export const knownRepos = (cards: readonly RepoCardData[]): Known[] =>
     const { history } = card
     return history ? [{ card, history, finished: sum(history.finished), failed: sum(history.failed) }] : []
   })
+
+const failedShare = ({ failed, finished }: Known): number => failed / Math.max(1, finished)
+
+/** The repositories the chart draws: every one of a small fleet, and of a large one the sixty where slow and fragile meet the most. */
+export const drawnRepos = (known: readonly Known[]): readonly Known[] =>
+  known.length <= MOST
+    ? known
+    : known
+        .toSorted(
+          (a, b) =>
+            b.history.main.p50_s * failedShare(b) - a.history.main.p50_s * failedShare(a) ||
+            b.history.main.p50_s - a.history.main.p50_s,
+        )
+        .slice(0, MOST)
 
 type ChartProps = {
   cards: readonly RepoCardData[]
@@ -55,20 +70,21 @@ const markOf = (runs: number, most: number): number =>
 export const SlowAndFragile = ({ cards, window, loading }: ChartProps) => {
   const known = useMemo(() => knownRepos(cards), [cards])
   const few = cards.length < FEW
+  const drawn = useMemo(() => drawnRepos(known), [known])
   const points = useMemo(() => {
-    const most = Math.max(0, ...known.map((k) => k.finished))
-    return known.map(({ card, history, finished, failed }) => ({
-      id: card.repo,
-      x: history.main.p50_s,
-      y: (100 * failed) / Math.max(1, finished),
-      r: markOf(finished, most),
-      color: inkOf[card.health],
-      label: nameOf(card.repo),
-      to: href({ name: 'repo', repo: card.repo, tab: 'overview' }),
+    const most = Math.max(0, ...drawn.map((k) => k.finished))
+    return drawn.map((k) => ({
+      id: k.card.repo,
+      x: k.history.main.p50_s,
+      y: 100 * failedShare(k),
+      r: markOf(k.finished, most),
+      color: inkOf[k.card.health],
+      label: nameOf(k.card.repo),
+      to: href({ name: 'repo', repo: k.card.repo, tab: 'overview' }),
     }))
-  }, [known])
+  }, [drawn])
   const seen = (['failing', 'warn', 'ok', 'unknown'] as const).filter((h) =>
-    known.some((k) => k.card.health === h),
+    drawn.some((k) => k.card.health === h),
   )
   const body = () => {
     if (loading) return <Skeleton lines={5} />
@@ -89,22 +105,22 @@ export const SlowAndFragile = ({ cards, window, loading }: ChartProps) => {
         />
       )
     return (
-      <>
-        <Scatter
-          label="Repositories by duration and failed runs"
-          x={{ kind: 'seconds', label: 'Median duration' }}
-          y={{ kind: 'percent', label: 'Failed runs' }}
-          points={points}
-          named
-        />
-        <p className="rl-legend">
-          {seen.map((h) => (
-            <span key={h}>
-              <span className={`health-dot is-${h}`} aria-hidden /> {healthText[h].label}
-            </span>
-          ))}
-        </p>
-      </>
+      <Scatter
+        label="Repositories by duration and failed runs"
+        x={{ kind: 'seconds', label: 'Median duration' }}
+        y={{ kind: 'percent', label: 'Failed runs' }}
+        points={points}
+        named
+        legend={
+          <span className="rl-legend">
+            {seen.map((h) => (
+              <span key={h}>
+                <span className={`health-dot is-${h}`} aria-hidden /> {healthText[h].label}
+              </span>
+            ))}
+          </span>
+        }
+      />
     )
   }
   return (
@@ -112,10 +128,11 @@ export const SlowAndFragile = ({ cards, window, loading }: ChartProps) => {
       id="home-fragile"
       size="fill"
       title={few ? 'Duration over time' : 'Slow and fragile'}
+      meta={drawn.length < known.length ? `${drawn.length} of ${known.length}` : undefined}
       info={
         few
           ? 'The median duration of the workflow that takes most of the run time of each repository.'
-          : 'Each mark is a repository: the further right, the longer its main workflow takes; the higher, the more of its runs fail; the larger, the more it ran. Start with the ones at the top right.'
+          : 'Each mark is a repository: the further right, the longer its main workflow takes; the higher, the more of its runs fail; the larger, the more it ran. Start with the ones at the top right. Of a large fleet the sixty that are both slow and fragile the most are drawn.'
       }
       data={known.map((k) => ({
         repository: k.card.repo,

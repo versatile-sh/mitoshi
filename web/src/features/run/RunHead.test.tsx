@@ -5,6 +5,7 @@ import { RunHead } from './RunHead'
 import { job, view } from './testViews'
 
 vi.mock('../actions/RunActions', () => ({ RunActions: () => <button type="button">Run again</button> }))
+vi.mock('../follow/FollowButton', () => ({ FollowButton: () => <button type="button">Follow</button> }))
 vi.mock('../extensions/ExtensionLinks', () => ({ ExtensionLinks: () => null }))
 vi.mock('./CopyForAI', () => ({ CopyForAI: () => null }))
 
@@ -46,6 +47,7 @@ describe('RunHead', () => {
       'ci #1117',
       'fix/674-playwright-jest-batch',
       '86271be',
+      'Follow',
       'Run again',
     ].map((text) => html.indexOf(text))
     expect(at).toEqual(at.toSorted((a, b) => a - b))

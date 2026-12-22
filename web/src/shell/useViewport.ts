@@ -16,4 +16,4 @@ const subscribe = (cb: () => void) => {
 const snapshot = (): Viewport =>
   matchMedia(WIDE).matches ? 'wide' : matchMedia(MID).matches ? 'mid' : 'narrow'
 
-export const useViewport = (): Viewport => useSyncExternalStore(subscribe, snapshot)
+export const useViewport = (): Viewport => useSyncExternalStore(subscribe, snapshot, () => 'wide')

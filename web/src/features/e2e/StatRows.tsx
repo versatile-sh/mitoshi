@@ -15,10 +15,9 @@ import {
   Th,
   type Tone,
 } from '../../ui'
-import { quarantineText } from '../flaky/quarantine'
 import { ClipText } from '../fleet/ClipText'
-import { count, isAside, missingText, ms, notableText, share, verdict, withCarried } from './derive'
-import { Missing, OutcomeIcon, ResultBar, RowFlag, RowName, TestName, Took } from './parts'
+import { count, missingText, ms, notableText, share, verdict, withCarried } from './derive'
+import { Missing, OutcomeIcon, ResultBar, RowFlag, RowName, StatMarks, TestName, Took } from './parts'
 import type { Framework, RunRow, SpecStat, SuiteStat, TestStat } from './types'
 import { capital, fullReport, sentences, stackName } from './stacks'
 
@@ -416,20 +415,7 @@ export const TestStatRows = ({
                     .join(' · ')}
                   place={t.project || stackName(t.framework)}
                 />
-                {t.broken ? (
-                  <RowFlag icon="x-circle" tone="danger" word="Broken">
-                    At least the last two runs on the default branch failed after a pass.
-                  </RowFlag>
-                ) : null}
-                {t.quarantine ? (
-                  <RowFlag
-                    icon="shield"
-                    tone={isAside(t) ? 'neutral' : 'warn'}
-                    word={isAside(t) ? 'Quarantined' : 'Quarantine ended'}
-                  >
-                    {quarantineText(t.quarantine)}
-                  </RowFlag>
-                ) : null}
+                <StatMarks test={t} />
               </span>
             </Td>
             {fleet ? <RepoCell repo={t.repo} /> : null}

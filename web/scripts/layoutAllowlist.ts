@@ -51,13 +51,6 @@ export const allowlist: Allow[] = [
       'The log viewer is the body of its panel: it shrinks to what the panel was given so its rows scroll and the toolbar stays in view.',
   },
   {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.tl-frame',
-    reason:
-      'The timeline is the body of its panel: its rows scroll and the ruler, the legend and the keys stay in view.',
-  },
-  {
     file: 'src/features/run/workflow.css',
     rule: 'min-height-zero',
     selector: '.wf-scroll',
@@ -209,20 +202,6 @@ export const allowlist: Allow[] = [
     selector: '.finding-list',
     reason:
       'The rows carry their own inset for the highlight; taking it back puts their text under the text around them.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'clip-fixed-size',
-    selector: '.bar-read',
-    reason:
-      'A one-line readout pill over a timeline bar; its text ends in an ellipsis instead of growing the row.',
-  },
-  {
-    file: 'src/features/run/timeline.css',
-    rule: 'min-height-zero',
-    selector: '.tl-pick',
-    reason:
-      'In the stacked timeline row the label sits above its bar and takes the height of its text, not a control height.',
   },
   {
     file: 'src/shell/shell.css',

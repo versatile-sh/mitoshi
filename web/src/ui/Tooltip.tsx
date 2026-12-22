@@ -31,6 +31,7 @@ export type TooltipProps = {
   placement?: TooltipPlacement
   align?: TooltipAlign
   disabled?: boolean
+  whenCut?: boolean
   children: (bind: TooltipBind) => ReactNode
 }
 
@@ -93,13 +94,27 @@ const Bubble = ({
   )
 }
 
-/** The one tooltip primitive: opens after 600 ms, closes after 100 ms, one at a time, never on touch. */
+type Room = { scrollWidth: number; clientWidth: number }
+
+type Clipped = Room & {
+  matches: (selector: string) => boolean
+  querySelector: (selector: string) => Room | null
+}
+
+/** Whether an element, or the `.clip` inside of it, had to cut its text. */
+export const isCut = (el: Clipped): boolean => {
+  const text = el.matches('.clip') ? el : (el.querySelector('.clip') ?? el)
+  return text.scrollWidth > text.clientWidth
+}
+
+/** The one tooltip primitive: opens after 600 ms, closes after 100 ms, one at a time, never on touch. With `whenCut` it only speaks when its text did not fit. */
 export const Tooltip = ({
   title,
   description,
   placement = 'above',
   align = 'center',
   disabled = false,
+  whenCut = false,
   children,
 }: TooltipProps) => {
   const id = useId()
@@ -112,6 +127,7 @@ export const Tooltip = ({
   )
   const shown = useLinger(open && !disabled, MOTION.out)
   const arm = (el: HTMLElement) => {
+    if (whenCut && !isCut(el)) return
     target.current = el
     setSpot(spotOf(el, placement, align))
     requestOpen(id)

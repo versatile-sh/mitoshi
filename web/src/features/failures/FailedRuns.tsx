@@ -1,14 +1,15 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { duration, plural, shortSha } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { runName, runWorkflowLine } from '../../lib/runName'
 import { Badge, Button, Collapse, Icon, RelativeTime, RepoName, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
-import { FailureLog, OpenRun, ReadingLog, Said, useRunLog } from './FailureLog'
-import { causeName, failKindLabel, failKindTone, reasonOf, type FailedRow } from './fleetCauses'
+import { Fact } from '../fleet/Fact'
+import { Said } from '../fleet/Said'
+import { FailureLog, OpenRun, ReadingLog, useRunLog } from './FailureLog'
+import { causeName, failKindLabel, failKindTone, reasonOf, runKey, type FailedRow } from './fleetCauses'
 import { causeOf } from './logLines'
 import type { Cause } from './report'
-import '../fleet/openRow.css'
 
 const LOGS = 3
 
@@ -59,7 +60,7 @@ const Whys = ({ row }: { row: FailedRow }) => {
   )
 }
 
-const Facts = ({ row }: { row: FailedRow }) => {
+const Facts = ({ row, children }: { row: FailedRow; children?: ReactNode }) => {
   const { run, jobs } = row
   const facts = [
     ['Branch', run.branch],
@@ -72,39 +73,58 @@ const Facts = ({ row }: { row: FailedRow }) => {
     <div className="open-side">
       <dl className="open-facts">
         {facts.map(([key, value]) => (
-          <div key={key} className="open-fact">
-            <dt>{key}</dt>
-            <dd>{value}</dd>
-          </div>
+          <Fact key={key} name={key}>
+            {value}
+          </Fact>
         ))}
         {jobs.length > 0 ? (
-          <div className="open-fact">
-            <dt>{jobs.length === 1 ? 'Job' : 'Jobs'}</dt>
-            <dd>
-              {jobs.map((j) => (
-                <span key={j.name} className="fail-job">
-                  {j.name}
-                  {j.step ? <span className="muted">{j.step}</span> : null}
-                </span>
-              ))}
-            </dd>
-          </div>
+          <Fact name={jobs.length === 1 ? 'Job' : 'Jobs'}>
+            {jobs.map((j) => (
+              <span key={j.name} className="fail-job">
+                {j.name}
+                {j.step ? <span className="muted">{j.step}</span> : null}
+              </span>
+            ))}
+          </Fact>
         ) : null}
       </dl>
-      <OpenRun run={run} cause={reasonOf(row) ?? undefined} />
+      {children}
     </div>
   )
 }
 
+/** The way to a failed run, at the line of its main cause. */
+export const OpenFailedRun = ({ row }: { row: FailedRow }) => (
+  <OpenRun run={row.run} cause={reasonOf(row) ?? undefined} />
+)
+
+/** Why one run failed: the log lines of each cause and the facts of the run; `children` stand under those. */
+export const RunBody = ({ row, children }: { row: FailedRow; children?: ReactNode }) => (
+  <div className="open-row">
+    <div className="open-main">
+      <Whys row={row} />
+    </div>
+    <Facts row={row}>{children}</Facts>
+  </div>
+)
+
+/** What to say of why a run failed in one line: its main cause, or that nobody read its logs. */
+export const saidOf = (row: FailedRow): string => {
+  const why = reasonOf(row)
+  return why ? causeName(why) : row.read ? 'The logs named no cause' : 'Its logs were not read yet'
+}
+
+/** `one` is for a list of one repository, whose rows do not name it. */
+export type FailedRunItemProps = { row: FailedRow; one?: boolean; defaultOpen?: boolean }
+
 /** One failed run as a line of the shape of a cause, which opens in place to the log lines of each reason and the facts of the run. */
-export const FailedRunItem = ({ row, defaultOpen = false }: { row: FailedRow; defaultOpen?: boolean }) => {
+export const FailedRunItem = ({ row, one = false, defaultOpen = false }: FailedRunItemProps) => {
   const now = useNow(RELATIVE_TICK_MS)
   const [open, setOpen] = useState(defaultOpen)
   const [opened, setOpened] = useState(defaultOpen)
   const bodyId = useId()
   const { run } = row
-  const why = reasonOf(row)
-  const said = why ? causeName(why) : row.read ? 'The logs named no cause' : 'Its logs were not read yet'
+  const said = saidOf(row)
   const toggle = (): void => {
     setOpened(true)
     setOpen((o) => !o)
@@ -124,9 +144,11 @@ export const FailedRunItem = ({ row, defaultOpen = false }: { row: FailedRow; de
             >
               <Icon name="chevron-down" className={open ? 'row-caret' : 'row-caret is-closed'} />
               <Badge tone={failKindTone[row.kind]}>{failKindLabel[row.kind]}</Badge>
-              <span className="ins-repo clip">
-                <RepoName repo={run.repo} />
-              </span>
+              {one ? null : (
+                <span className="ins-repo clip">
+                  <RepoName repo={run.repo} />
+                </span>
+              )}
               <span className="fail-run-text">
                 <span className="clip">{runName(run)}</span>
                 <span className="fail-run-why muted clip">{said}</span>
@@ -141,12 +163,9 @@ export const FailedRunItem = ({ row, defaultOpen = false }: { row: FailedRow; de
       </h3>
       <Collapse open={open} id={bodyId}>
         {opened ? (
-          <div className="open-row">
-            <div className="open-main">
-              <Whys row={row} />
-            </div>
-            <Facts row={row} />
-          </div>
+          <RunBody row={row}>
+            <OpenFailedRun row={row} />
+          </RunBody>
         ) : null}
       </Collapse>
     </li>
@@ -154,10 +173,10 @@ export const FailedRunItem = ({ row, defaultOpen = false }: { row: FailedRow; de
 }
 
 /** Failed runs as rows of the same shape as the causes: kind, repository, what was built and why it failed, workflow and age. */
-export const FailedRuns = ({ rows }: { rows: FailedRow[] }) => (
-  <ol className="ins-list is-fleet" aria-label="Failed runs">
+export const FailedRuns = ({ rows, one = false }: { rows: FailedRow[]; one?: boolean }) => (
+  <ol className={one ? 'ins-list is-fleet is-one' : 'ins-list is-fleet'} aria-label="Failed runs">
     {rows.map((row) => (
-      <FailedRunItem key={`${row.run.repo}/${row.run.id}/${row.run.attempt}`} row={row} />
+      <FailedRunItem key={runKey(row)} row={row} one={one} />
     ))}
   </ol>
 )

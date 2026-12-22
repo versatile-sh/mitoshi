@@ -22,6 +22,7 @@ import {
   OutcomeIcon,
   PicturesMark,
   ResultBar,
+  RowGo,
   RowTip,
   TestLine,
   TestMarks,
@@ -97,6 +98,7 @@ const TestRow = ({ test: t, places, error, age = null, to, tools, open }: RowPro
             </span>
             <PicturesMark count={t.pictures} />
           </TestLine>
+          <RowGo />
         </span>
       </Td>
       <Td label="Duration" className="col-num mono">
