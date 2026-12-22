@@ -47,6 +47,7 @@ import {
   viewOf,
   worstTests,
 } from './derive'
+import { CsvButton } from './csv'
 import { useE2EReport, useE2ETimeline } from './e2eApi'
 import './e2e.css'
 import { NoReport } from './NoReport'
@@ -343,6 +344,11 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
               subject="failures for AI"
               label="Copy failures for AI"
               disabled={causes.length === 0}
+            />
+            <CsvButton
+              path="run/e2e"
+              params={{ repo: run.repo, id: run.id, attempt: run.attempt }}
+              name="the tests of this run"
             />
           </>
         }

@@ -33,7 +33,8 @@ import './genui.css'
 
 const testOf = (line: E2ETestLine): E2ETest => readTestRow({ ...line, title_path: line.title.split(' › ') })
 
-const Showing = ({ shown, of, noun }: { shown: number; of: number; noun: string }) =>
+/** Says how many rows a tool left out, when it did. */
+export const Showing = ({ shown, of, noun }: { shown: number; of: number; noun: string }) =>
   of > shown ? (
     <p className="muted genui-caption">
       Showing {shown} of {plural(of, noun)}.

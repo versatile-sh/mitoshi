@@ -24,6 +24,7 @@ import {
 import '../bounded.css'
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, routeAction } from '../onboarding/empty'
+import { CsvButton } from './csv'
 import { ms, outcomeLabel, placeOf, share, titleOf } from './derive'
 import { useE2eHistoryQuery } from './e2eApi'
 import './e2e.css'
@@ -35,7 +36,8 @@ const SHOWN = 60
 const runOf = (repo: string, r: PastResult, test: string): string =>
   runHref({ repo, id: r.run_id, attempt: r.run_attempt }, { tab: 'tests', tests: { test } })
 
-const runName = (r: PastResult): string =>
+/** The workflow and number of a run, or its id when it has no number. */
+export const runName = (r: Pick<PastResult, 'workflow' | 'run_number' | 'run_id'>): string =>
   [r.workflow, r.run_number ? `#${r.run_number}` : runIdLabel(r.run_id)].filter(Boolean).join(' ')
 
 const same = (a: PastResult, b: PastResult | null): boolean =>
@@ -329,6 +331,7 @@ export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
             meta={
               shown.truncated ? `the newest ${shown.results.length}` : plural(shown.results.length, 'result')
             }
+            actions={<CsvButton path="e2e/history" params={{ repo, test }} name="the results of this test" />}
           >
             <PastResults {...past} how={fullReport[t.framework]} />
           </Cell>

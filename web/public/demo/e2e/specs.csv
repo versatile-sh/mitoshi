@@ -1,0 +1,8 @@
+repo,framework,spec,projects,tests,runs,failed,flaky,failure_rate,flaky_rate,p50_ms,p95_ms,last_outcome,last_at
+versatile-sh/vtc,playwright,tests/checkout.spec.ts,"chromium, firefox",6,20,7,5,0.35,0.25,31348,49786,failed,2026-12-18T15:08:00Z
+versatile-sh/vtc,playwright,tests/cart.spec.ts,"chromium, firefox",6,20,2,5,0.1,0.25,17245,23719,flaky,2026-12-18T15:08:00Z
+versatile-sh/shinsoku,cypress,cypress/e2e/profile.cy.ts,chrome,3,20,7,5,0.35,0.25,7550,18895,failed,2026-12-18T15:08:00Z
+versatile-sh/vtc,playwright,tests/sign-in.spec.ts,"chromium, firefox",6,20,2,5,0.1,0.25,11956,13422,passed,2026-12-18T15:08:00Z
+versatile-sh/vtc,playwright,tests/orders.spec.ts,"chromium, firefox",6,20,2,5,0.1,0.25,9224,10341,passed,2026-12-18T15:08:00Z
+versatile-sh/vtc,playwright,tests/home.visual.spec.ts,"chromium, firefox",2,20,7,5,0.35,0.25,4957,9793,failed,2026-12-18T15:08:00Z
+versatile-sh/shinsoku,cypress,cypress/e2e/search.cy.ts,chrome,2,20,2,0,0.1,0,2303,2591,passed,2026-12-18T15:08:00Z

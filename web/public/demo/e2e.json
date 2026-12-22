@@ -36,35 +36,9 @@
     "flaky": 1,
     "skipped": 1,
     "not_run": 1
-   }
-  },
-  {
-   "repo": "versatile-sh/shinsoku",
-   "run_id": 50322554218,
-   "run_attempt": 1,
-   "run_number": 412,
-   "workflow": "browser tests",
-   "branch": "feat/profile",
-   "sha": "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4",
-   "ref_class": "pr",
-   "at": "2026-12-18T13:08:00.000Z",
-   "framework": "cypress",
-   "version": "16.6.0",
-   "source": "cypress-results",
-   "limited": false,
-   "duration_ms": 21750,
-   "projects": [
-    "chrome"
-   ],
-   "shards": null,
-   "totals": {
-    "tests": 5,
-    "passed": 2,
-    "failed": 1,
-    "flaky": 1,
-    "skipped": 1,
-    "not_run": 0
-   }
+   },
+   "specs": 5,
+   "partial": true
   },
   {
    "repo": "versatile-sh/vtc",
@@ -92,7 +66,37 @@
     "flaky": null,
     "skipped": 2,
     "not_run": null
-   }
+   },
+   "specs": 5
+  },
+  {
+   "repo": "versatile-sh/shinsoku",
+   "run_id": 50322554218,
+   "run_attempt": 1,
+   "run_number": 412,
+   "workflow": "browser tests",
+   "branch": "feat/profile",
+   "sha": "84a516841ba77a5b4648de2cd0dfcb30ea46dbb4",
+   "ref_class": "pr",
+   "at": "2026-12-17T20:08:00.000Z",
+   "framework": "cypress",
+   "version": "16.6.0",
+   "source": "cypress-results",
+   "limited": false,
+   "duration_ms": 21750,
+   "projects": [
+    "chrome"
+   ],
+   "shards": null,
+   "totals": {
+    "tests": 5,
+    "passed": 2,
+    "failed": 1,
+    "flaky": 1,
+    "skipped": 1,
+    "not_run": 0
+   },
+   "specs": 2
   },
   {
    "repo": "versatile-sh/vtc",
@@ -129,7 +133,8 @@
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 5
   },
   {
    "repo": "versatile-sh/vtc",
@@ -166,7 +171,8 @@
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 5
   },
   {
    "repo": "versatile-sh/vtc",
@@ -203,7 +209,8 @@
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 5
   },
   {
    "repo": "versatile-sh/vtc",
@@ -234,13 +241,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 25,
+    "tests": 24,
+    "passed": 23,
     "failed": 0,
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 5
   },
   {
    "repo": "versatile-sh/vtc",
@@ -271,13 +279,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 24,
+    "tests": 24,
+    "passed": 22,
     "failed": 0,
     "flaky": 1,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 5
   },
   {
    "repo": "versatile-sh/vtc",
@@ -308,13 +317,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 23,
+    "tests": 24,
+    "passed": 21,
     "failed": 2,
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 5
   },
   {
    "repo": "versatile-sh/vtc",
@@ -345,13 +355,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 25,
+    "tests": 24,
+    "passed": 23,
     "failed": 0,
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 5
   },
   {
    "repo": "versatile-sh/vtc",
@@ -382,13 +393,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 22,
+    "tests": 22,
+    "passed": 18,
     "failed": 2,
     "flaky": 1,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -419,13 +431,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 25,
+    "tests": 22,
+    "passed": 21,
     "failed": 0,
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -456,13 +469,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 24,
+    "tests": 22,
+    "passed": 20,
     "failed": 0,
     "flaky": 1,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -493,13 +507,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 23,
+    "tests": 22,
+    "passed": 19,
     "failed": 2,
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -530,13 +545,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 23,
+    "tests": 22,
+    "passed": 19,
     "failed": 2,
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -567,13 +583,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 23,
+    "tests": 22,
+    "passed": 19,
     "failed": 1,
     "flaky": 1,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -604,13 +621,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 25,
+    "tests": 20,
+    "passed": 19,
     "failed": 0,
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -641,13 +659,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 24,
+    "tests": 20,
+    "passed": 18,
     "failed": 0,
     "flaky": 1,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -678,13 +697,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 24,
+    "tests": 20,
+    "passed": 18,
     "failed": 0,
     "flaky": 1,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -715,13 +735,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 23,
+    "tests": 20,
+    "passed": 17,
     "failed": 2,
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   },
   {
    "repo": "versatile-sh/vtc",
@@ -752,13 +773,14 @@
     "missing": []
    },
    "totals": {
-    "tests": 26,
-    "passed": 24,
+    "tests": 20,
+    "passed": 18,
     "failed": 1,
     "flaky": 0,
     "skipped": 1,
     "not_run": 0
-   }
+   },
+   "specs": 4
   }
  ],
  "run_count": 21,
@@ -766,8 +788,8 @@
  "flaky_rate": 0.4,
  "p50_ms": 42146,
  "totals": {
-  "tests": 525,
-  "passed": 473,
+  "tests": 463,
+  "passed": 411,
   "failed": 21,
   "flaky": null,
   "skipped": 22,
@@ -777,51 +799,65 @@
   {
    "day": "2026-12-12",
    "runs": 1,
-   "pass_rate": 0.0,
-   "flaky_rate": 0.0,
-   "p50_ms": 46977
+   "pass_rate": 0,
+   "flaky_rate": 0,
+   "p50_ms": 46977,
+   "tests": 20,
+   "specs": 4
   },
   {
    "day": "2026-12-13",
    "runs": 4,
    "pass_rate": 0.75,
    "flaky_rate": 0.5,
-   "p50_ms": 41070
+   "p50_ms": 41070,
+   "tests": 20,
+   "specs": 4
   },
   {
    "day": "2026-12-14",
    "runs": 3,
-   "pass_rate": 0.0,
+   "pass_rate": 0,
    "flaky_rate": 0.3333,
-   "p50_ms": 44424
+   "p50_ms": 44424,
+   "tests": 22,
+   "specs": 4
   },
   {
    "day": "2026-12-15",
    "runs": 3,
    "pass_rate": 0.6667,
    "flaky_rate": 0.6667,
-   "p50_ms": 40078
+   "p50_ms": 40078,
+   "tests": 22,
+   "specs": 4
   },
   {
    "day": "2026-12-16",
    "runs": 4,
    "pass_rate": 0.75,
    "flaky_rate": 0.25,
-   "p50_ms": 43867
+   "p50_ms": 43867,
+   "tests": 24,
+   "specs": 5
   },
   {
    "day": "2026-12-17",
-   "runs": 3,
-   "pass_rate": 0.3333,
-   "flaky_rate": 0.0,
-   "p50_ms": 46120
+   "runs": 4,
+   "pass_rate": 0.25,
+   "flaky_rate": 0.25,
+   "p50_ms": 37812,
+   "tests": 26,
+   "specs": 5
   },
   {
    "day": "2026-12-18",
-   "runs": 3,
-   "pass_rate": 0.0,
-   "flaky_rate": 1.0,
-   "p50_ms": 21750
+   "runs": 2,
+   "pass_rate": 0,
+   "flaky_rate": 1,
+   "p50_ms": 33870,
+   "tests": 26,
+   "specs": 5
   }
  ],
  "coverage": {
@@ -830,7 +866,7 @@
   "runs_limited": 1,
   "runs_missing_shards": 1,
   "truncated": false,
-  "runs_per_repo": 200,
+  "runs_per_repo": 5000,
   "stored_history": true
  }
 }

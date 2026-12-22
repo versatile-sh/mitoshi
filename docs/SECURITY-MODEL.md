@@ -61,6 +61,7 @@ Optional (`platform.blobs`, `platform.logs`, see [CONFIG.md](CONFIG.md#blob-stor
 - **Storage requests.** The short-lived URL GitHub signs for an artifact stays in memory and never reaches a log, an error or the browser. The GitHub token is not sent to it, only HTTPS is followed, and with github.com a private or loopback address is refused.
 - **Media.** A client sends an opaque media id, which only the stored index of the authorised run resolves; it can name no path, artifact or URL. PNG, JPEG, WebP, GIF, WebM and MP4, recognised by their bytes, are shown; anything else is an attachment. Every answer has `Content-Security-Policy: default-src 'none'; sandbox`, `nosniff` and a same-origin resource policy. No report page and no trace viewer is served. Requests are limited per person, and a download is audited as `e2e.download`.
 - **Permission.** Results need `read_runs`; error text, steps and media need `export` too, because a screen can show data that GitHub does not mask.
+- **CSV.** The name of a test or a branch can be a spreadsheet formula. A cell that starts like one has an apostrophe in front of it, in every CSV file of these results.
 - **At rest.** `e2e_runs`, `e2e_tests` and `e2e_media` force row-level security with the tenant policy and are part of the erasure of a repository and of an organisation, together with the cached reading of each artifact. `tests.media: off` serves no media.
 
 ## Assistant retrieval

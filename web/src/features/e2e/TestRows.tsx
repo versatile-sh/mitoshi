@@ -1,6 +1,9 @@
-import { Badge, Icon, Table, Td, Th, Tip } from '../../ui'
+import { useState } from 'react'
+import { Badge, Button, Icon, Table, Td, Th, Tip, Tooltip } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { plural } from '../../lib/format'
+import { causesInPage, firstRows } from './causesInPage'
+import { causeParts } from './causeText'
 import { ms, totalsText, verdict, type Cause, type SpecRow } from './derive'
 import {
   AgeBadge,
@@ -14,10 +17,13 @@ import {
   fullReportFor,
   marksOf,
   usePaged,
+  useRowLimit,
 } from './parts'
 import type { E2ERun, E2ETest, FailureAge } from './types'
 
 type Linked = { to: (t: E2ETest) => string; run: Pick<E2ERun, 'framework' | 'limited'> }
+
+const REST = 'Filter the list, or save all of it as CSV.'
 
 const ran = (t: E2ETest): boolean => t.outcome !== 'not_run' && t.outcome !== 'skipped'
 
@@ -86,7 +92,7 @@ const Head = ({ brief = false }: { brief?: boolean }) => (
 
 /** Tests as one-line rows, worst first; the whole row opens the test. */
 export const TestRows = ({ tests, ...link }: { tests: readonly E2ETest[] } & Linked) => {
-  const { shown, more } = usePaged(tests)
+  const { shown, more } = usePaged(tests, REST)
   return (
     <>
       <Table className="ln-table e2e-table" label="Tests of this run" sticky>
@@ -102,26 +108,35 @@ export const TestRows = ({ tests, ...link }: { tests: readonly E2ETest[] } & Lin
   )
 }
 
-const causeTitle = (c: Cause): string => c.message || 'Failed without an error message'
+const CauseName = ({ message }: { message: string }) => {
+  const { name, about } = causeParts(message)
+  return (
+    <Tooltip title={<span className="e2e-tip-text">{message}</span>}>
+      {(bind) => (
+        <span {...bind} tabIndex={0} className="clip e2e-cause-text mono">
+          <span>{name}</span>
+          {about ? <span className="e2e-cause-about ln-quiet"> {about}</span> : null}
+        </span>
+      )}
+    </Tooltip>
+  )
+}
 
-/** The causes of a run, each with the tests it broke under it, so one mistake reads as one entry. */
+/** The causes of a run, each with the tests it broke under it, so one mistake reads as one entry; a cause with many tests shows the first ones. */
 export const CauseRows = ({ causes, ...link }: { causes: readonly Cause[] } & Linked) => {
-  const { shown, more } = usePaged(causes)
+  const [whole, setWhole] = useState<ReadonlySet<string>>(new Set())
+  const { parts, rows } = causesInPage(causes, whole)
+  const { limit, more } = useRowLimit(rows, REST)
   return (
     <>
       <Table className="ln-table e2e-table" label="Failure causes and the tests they broke" sticky>
         <Head brief />
-        {shown.map((c) => (
+        {firstRows(parts, limit).map(({ cause: c, tests, left }) => (
           <tbody key={c.id || 'none'}>
             <tr className="dt-group">
               <td colSpan={2}>
                 <span className="e2e-cause">
-                  <ClipText
-                    className="e2e-cause-text mono"
-                    tip={<span className="e2e-tip-text">{causeTitle(c)}</span>}
-                  >
-                    {causeTitle(c).split('\n')[0] ?? ''}
-                  </ClipText>
+                  <CauseName message={c.message || 'Failed without an error message'} />
                   <span className="e2e-signs">
                     {c.age ? <AgeBadge age={c.age} /> : null}
                     <Badge tone="neutral">{plural(c.tests.length, 'test')}</Badge>
@@ -131,9 +146,20 @@ export const CauseRows = ({ causes, ...link }: { causes: readonly Cause[] } & Li
               <td className="e2e-opt-signs" />
               <td className="e2e-opt-project" />
             </tr>
-            {c.tests.map((t) => (
+            {tests.map((t) => (
               <TestRow key={t.id} test={t} cause={c} {...link} />
             ))}
+            {left > 0 ? (
+              <tr>
+                <td colSpan={2}>
+                  <Button variant="ghost" onClick={() => setWhole(new Set([...whole, c.id]))}>
+                    Show {left} more tests
+                  </Button>
+                </td>
+                <td className="e2e-opt-signs" />
+                <td className="e2e-opt-project" />
+              </tr>
+            ) : null}
           </tbody>
         ))}
       </Table>
@@ -144,7 +170,7 @@ export const CauseRows = ({ causes, ...link }: { causes: readonly Cause[] } & Li
 
 /** The spec files of a run, worst first; a row opens the tests of that spec. */
 export const SpecRows = ({ specs, to }: { specs: readonly SpecRow[]; to: (path: string) => string }) => {
-  const { shown, more } = usePaged(specs)
+  const { shown, more } = usePaged(specs, REST)
   return (
     <>
       <Table className="ln-table e2e-table" label="Spec files of this run" sticky>

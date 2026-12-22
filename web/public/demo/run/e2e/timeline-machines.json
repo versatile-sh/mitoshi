@@ -1,0 +1,952 @@
+{
+ "started_at": "2026-12-18T15:08:00Z",
+ "duration_ms": 342651,
+ "unit": "test",
+ "unavailable": false,
+ "lanes": [
+  {
+   "id": "playwright-1-blob-report-1-0",
+   "framework": "playwright",
+   "label": "Shard 1, worker slot 0",
+   "shard": 1,
+   "machine": "blob-report-1",
+   "parallel": 0,
+   "busy_ms": 339111,
+   "spans": [
+    {
+     "test": "295fe2c4c69688fe43ddc9ece48c1a41",
+     "spec": "tests/addresses.spec.ts",
+     "project": "chromium",
+     "title": "Addresses › adds a second address",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 0,
+     "duration_ms": 9007
+    },
+    {
+     "test": "565383ee8247d1c55e527766e2390398",
+     "spec": "tests/addresses.spec.ts",
+     "project": "chromium",
+     "title": "Addresses › keeps the default address",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 9047,
+     "duration_ms": 18055
+    },
+    {
+     "test": "1566a31add237180b42beb0bf3ab606d",
+     "spec": "tests/addresses.spec.ts",
+     "project": "chromium",
+     "title": "Addresses › removes an address",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 27142,
+     "duration_ms": 10817
+    },
+    {
+     "test": "591ae2b7b9ed7582d4cc54f7dbe93c59",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders for the shop › lists the orders of today",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 38899,
+     "duration_ms": 20170
+    },
+    {
+     "test": "c4d7505ea89971b04678fbb868f3763c",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders for the shop › filters by status",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 59109,
+     "duration_ms": 13433
+    },
+    {
+     "test": "fc8eb831422161507c51388a24d3e2c3",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders for the shop › marks an order as sent",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 72582,
+     "duration_ms": 21854
+    },
+    {
+     "test": "548a4edca7609eb7644bf39e7414f65b",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders for the shop › prints the packing list",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 94476,
+     "duration_ms": 15117
+    },
+    {
+     "test": "f27643f06bf599fbfebb564a2b49844d",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders for the shop › refunds one item",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 109633,
+     "duration_ms": 8381
+    },
+    {
+     "test": "67b7992b8cc368f3aefbb9748b4b1e1f",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders for the shop › shows who changed an order",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 118054,
+     "duration_ms": 16802
+    },
+    {
+     "test": "6d114b83bf93fbabb447ccaa742815f6",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title": "Cart › adds an item",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 135796,
+     "duration_ms": 12568
+    },
+    {
+     "test": "596d3250fba4e33c515b4adad6f1fdc3",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title": "Cart › changes the quantity",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 148404,
+     "duration_ms": 7525
+    },
+    {
+     "test": "f0646a79c60e0a67dd2695c9a4a0357d",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title": "Cart › removes an item",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 155969,
+     "duration_ms": 13829
+    },
+    {
+     "test": "aaa1924d6627fa866625c774842c18fa",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title": "Cart › keeps the items after sign in",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 169838,
+     "duration_ms": 8786
+    },
+    {
+     "test": "cb0a92be0be7ab4d3936aa24b622c3d5",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title": "Cart › shows the total with tax",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 178664,
+     "duration_ms": 15090
+    },
+    {
+     "test": "8c8d2e6ead7acc042d1718fe4cb2e58a",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › pays with a card",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 194694,
+     "duration_ms": 17119
+    },
+    {
+     "test": "3bac60ec67af75e57a342bddfe2ac289",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › pays with a bank slip",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 211853,
+     "duration_ms": 27844
+    },
+    {
+     "test": "d1dcf2afd69e4e6b31a86d7ba44f824a",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › asks for a new card when one is refused",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 239737,
+     "duration_ms": 19264
+    },
+    {
+     "test": "7bad1710827fa6ae4562d4cbbb67ace9",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › keeps the address of the last order",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 259041,
+     "duration_ms": 10684
+    },
+    {
+     "test": "93b1e43525958556d329c090f73ae0a1",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › applies a coupon",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 269765,
+     "duration_ms": 21409
+    },
+    {
+     "test": "fb49975b958c2b2efe00c5c7af08fbc1",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › applies a gift card",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 291214,
+     "duration_ms": 12829
+    },
+    {
+     "test": "7d5b7ded91781e05f58c1b575e891aea",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › sends the receipt",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 304083,
+     "duration_ms": 23554
+    },
+    {
+     "test": "bbb72ec641aa2077aac3aab6a2b86c67",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title": "Checkout › goes back to the cart",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 327677,
+     "duration_ms": 14974
+    }
+   ]
+  },
+  {
+   "id": "playwright-2-blob-report-2-0",
+   "framework": "playwright",
+   "label": "Shard 2, worker slot 0",
+   "shard": 2,
+   "machine": "blob-report-2",
+   "parallel": 0,
+   "busy_ms": 267155,
+   "spans": [
+    {
+     "test": "b3fc618e1430af916aa5268a3daa4f99",
+     "spec": "tests/coupons.spec.ts",
+     "project": "chromium",
+     "title": "Coupons › accepts a valid coupon",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 3100,
+     "duration_ms": 6960
+    },
+    {
+     "test": "3fbd93e3c233c673b6f0b64e12d49ffe",
+     "spec": "tests/coupons.spec.ts",
+     "project": "chromium",
+     "title": "Coupons › refuses an old coupon",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 10100,
+     "duration_ms": 12793
+    },
+    {
+     "test": "c4a788d507afa1a94712b417d8ff8d1d",
+     "spec": "tests/coupons.spec.ts",
+     "project": "chromium",
+     "title": "Coupons › refuses a second coupon",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 22933,
+     "duration_ms": 8126
+    },
+    {
+     "test": "41b8b6672c481206d18ea2819f05021e",
+     "spec": "tests/coupons.spec.ts",
+     "project": "chromium",
+     "title": "Coupons › shows the discount",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 31099,
+     "duration_ms": 13960
+    },
+    {
+     "test": "8b4999357ea7b3024ae964afa74b8598",
+     "spec": "tests/footer.spec.ts",
+     "project": "chromium",
+     "title": "Footer › links to the terms",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 45999,
+     "duration_ms": 5737
+    },
+    {
+     "test": "e119e08850295b6c6db587b1ca166b49",
+     "spec": "tests/footer.spec.ts",
+     "project": "chromium",
+     "title": "Footer › links to the help page",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 51776,
+     "duration_ms": 3960
+    },
+    {
+     "test": "ff4923d9d3c9a2a3d378409ee69ad35d",
+     "spec": "tests/footer.spec.ts",
+     "project": "chromium",
+     "title": "Footer › changes the language",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 55776,
+     "duration_ms": 2182
+    },
+    {
+     "test": "0c4b528e33b15a2b9663cf91db022be7",
+     "spec": "tests/gift-cards.spec.ts",
+     "project": "chromium",
+     "title": "Gift cards › buys a gift card",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 58898,
+     "duration_ms": 10960
+    },
+    {
+     "test": "d72ed26537e6fb42baa9c75a5f62911f",
+     "spec": "tests/gift-cards.spec.ts",
+     "project": "chromium",
+     "title": "Gift cards › shows the balance",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 69898,
+     "duration_ms": 6960
+    },
+    {
+     "test": "2a93f89add3dcc1aa358f59fbb5ba3d3",
+     "spec": "tests/gift-cards.spec.ts",
+     "project": "chromium",
+     "title": "Gift cards › refuses an empty card",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 76898,
+     "duration_ms": 11960
+    },
+    {
+     "test": "d806a4e69fafe375c88351cc3fc5a110",
+     "spec": "tests/invoices.spec.ts",
+     "project": "chromium",
+     "title": "Invoices › downloads an invoice",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 89798,
+     "duration_ms": 19760
+    },
+    {
+     "test": "dbe1ac0e48de764850c899bfa4752c2d",
+     "spec": "tests/invoices.spec.ts",
+     "project": "chromium",
+     "title": "Invoices › sends an invoice again",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 109598,
+     "duration_ms": 10960
+    },
+    {
+     "test": "14327911436bf12383368f59d54e5212",
+     "spec": "tests/invoices.spec.ts",
+     "project": "chromium",
+     "title": "Invoices › changes the tax number",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 120598,
+     "duration_ms": 21960
+    },
+    {
+     "test": "054097efd48939ada21c7ea98bd9dee3",
+     "spec": "tests/invoices.spec.ts",
+     "project": "chromium",
+     "title": "Invoices › lists the invoices of a year",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 142598,
+     "duration_ms": 13160
+    },
+    {
+     "test": "8d90ebf53fe4262e649ee8d97803b40e",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › shows the last order",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 156698,
+     "duration_ms": 12866
+    },
+    {
+     "test": "e9e3d4aa91127769869d4b847937325f",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › follows a parcel",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 169604,
+     "duration_ms": 22085
+    },
+    {
+     "test": "1eb3d73c46c5b1f576e64cb86920c25e",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › cancels an order",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 191729,
+     "duration_ms": 14710
+    },
+    {
+     "test": "52d200f2ba115f44c84085608ccb9106",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › orders the same items again",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 206479,
+     "duration_ms": 23928
+    },
+    {
+     "test": "37c1e6ac03b042b605a3519f8431bc22",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › filters by year",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 230447,
+     "duration_ms": 16553
+    },
+    {
+     "test": "75057665b0473b36ddaf24b4c63851cd",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › opens an order from the mail",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 247040,
+     "duration_ms": 9178
+    },
+    {
+     "test": "e5258312eb08dd0cf0c23c2eacaa6358",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title": "Orders › shows a late order",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 256258,
+     "duration_ms": 18397
+    }
+   ]
+  },
+  {
+   "id": "playwright-3-blob-report-3-0",
+   "framework": "playwright",
+   "label": "Shard 3, worker slot 0",
+   "shard": 3,
+   "machine": "blob-report-3",
+   "parallel": 0,
+   "busy_ms": 275232,
+   "spans": [
+    {
+     "test": "bf603e2718307990bae1e2b840cb7f8c",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title": "Payments › saves a card",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 1400,
+     "duration_ms": 11146
+    },
+    {
+     "test": "90e366ec7bcf2607dc273a2321eb177f",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title": "Payments › removes a card",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 12586,
+     "duration_ms": 22332
+    },
+    {
+     "test": "e0bdc18ac7c9ecfed36ad40a6a8b1cd7",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title": "Payments › chooses the default card",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 34958,
+     "duration_ms": 13383
+    },
+    {
+     "test": "9f41e71f53e703e9633a23ddbeac6b4d",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title": "Payments › pays in three parts",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 48381,
+     "duration_ms": 24570
+    },
+    {
+     "test": "55d03b6627f0f0b85188b142cb917b98",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title": "Payments › shows a refused payment",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 72991,
+     "duration_ms": 15621
+    },
+    {
+     "test": "e44cda894d57db841447e841a1a998ec",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title": "Payments › tries a payment again",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 88652,
+     "duration_ms": 26807
+    },
+    {
+     "test": "9284fbe07f244df2c95e25395d5120ce",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title": "Payments › shows a refund",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 115499,
+     "duration_ms": 17858
+    },
+    {
+     "test": "7a2341a3a128d35707ab29a0cd5d046d",
+     "spec": "tests/profile.spec.ts",
+     "project": "chromium",
+     "title": "Profile › changes the name",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 134297,
+     "duration_ms": 13102
+    },
+    {
+     "test": "5d2b9c91fbb9d333f6cbe6fa944e7b21",
+     "spec": "tests/profile.spec.ts",
+     "project": "chromium",
+     "title": "Profile › changes the password",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 147439,
+     "duration_ms": 8721
+    },
+    {
+     "test": "a4dca8131bed5efe850e84f91f1d3156",
+     "spec": "tests/profile.spec.ts",
+     "project": "chromium",
+     "title": "Profile › adds a picture",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 156200,
+     "duration_ms": 14198
+    },
+    {
+     "test": "fb652ada0ddbe60f36a51da10abb0095",
+     "spec": "tests/profile.spec.ts",
+     "project": "chromium",
+     "title": "Profile › deletes the account",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 170438,
+     "duration_ms": 9817
+    },
+    {
+     "test": "a6ce3e49d3e6464713bb5d47622eb531",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title": "Returns › returns one item",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 181195,
+     "duration_ms": 15612
+    },
+    {
+     "test": "90f352f5f6c7d2bc7b9be7712763137b",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title": "Returns › returns a whole order",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 196847,
+     "duration_ms": 9351
+    },
+    {
+     "test": "9cf123fcaafbfcff2a75c06e4dc32c74",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title": "Returns › prints the label",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 206238,
+     "duration_ms": 17177
+    },
+    {
+     "test": "02f6e872ebd30c3587f5ee317a39f392",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title": "Returns › shows the refund",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 223455,
+     "duration_ms": 10916
+    },
+    {
+     "test": "b8262b09172516840e961b413d9bf565",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title": "Returns › refuses a late return",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 234411,
+     "duration_ms": 18742
+    },
+    {
+     "test": "94cd012e443b2018095db306ae2a9fe2",
+     "spec": "tests/reviews.spec.ts",
+     "project": "chromium",
+     "title": "Reviews › writes a review",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 254093,
+     "duration_ms": 6893
+    },
+    {
+     "test": "ae9a469a5970abeee1f06fcc84356557",
+     "spec": "tests/reviews.spec.ts",
+     "project": "chromium",
+     "title": "Reviews › edits a review",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 261026,
+     "duration_ms": 11226
+    },
+    {
+     "test": "8f8fae5c801860b80f7e4c5b6607bf67",
+     "spec": "tests/reviews.spec.ts",
+     "project": "chromium",
+     "title": "Reviews › reports a review",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 272292,
+     "duration_ms": 7760
+    }
+   ]
+  },
+  {
+   "id": "playwright-4-blob-report-4-0",
+   "framework": "playwright",
+   "label": "Shard 4, worker slot 0",
+   "shard": 4,
+   "machine": "blob-report-4",
+   "parallel": 0,
+   "busy_ms": 139434,
+   "spans": [
+    {
+     "test": "5ba849a67a99c7c0ac77c905d310b686",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title": "Search › finds a product by name",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 5200,
+     "duration_ms": 8802
+    },
+    {
+     "test": "fd596216339852e31b31d8e8cdf4ec2c",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title": "Search › finds a product by code",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 14042,
+     "duration_ms": 16170
+    },
+    {
+     "test": "837eabe27593d5ec1d0502cbb16e3c49",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title": "Search › filters by price",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 30252,
+     "duration_ms": 10275
+    },
+    {
+     "test": "e8546caa63dfe243b9e3895eea1a8dcb",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title": "Search › sorts by price",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 40567,
+     "duration_ms": 17644
+    },
+    {
+     "test": "d87f7eb0abd30c0c7c4352ea02f01ae5",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title": "Search › says when nothing matches",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 58251,
+     "duration_ms": 11749
+    },
+    {
+     "test": "691230d5770736aa12f4758c6f52dd8f",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title": "Search › keeps the last search",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 70040,
+     "duration_ms": 19117
+    },
+    {
+     "test": "46b7810b886b3ddf1ef75d46194f9894",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title": "Sign in › accepts a valid account",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 90097,
+     "duration_ms": 10239
+    },
+    {
+     "test": "3a8e758d2a4a9d1adc3c77442bc3db76",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title": "Sign in › refuses a wrong password",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 100376,
+     "duration_ms": 7076
+    },
+    {
+     "test": "32f9bfcd0c58a9c91b81c64b9c1f5586",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title": "Sign in › sends a new password",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 107492,
+     "duration_ms": 3913
+    },
+    {
+     "test": "183bfbc60831cfc728c2c685a8a0ec63",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title": "Sign in › signs out",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 111445,
+     "duration_ms": 7866
+    },
+    {
+     "test": "473b11a3d5fc7ad84832c39bea0a8ee2",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title": "Sign in › asks for a second step",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 119351,
+     "duration_ms": 4704
+    },
+    {
+     "test": "68df129e510e5b9149fd824884c8978b",
+     "spec": "tests/wishlist.spec.ts",
+     "project": "chromium",
+     "title": "Wishlist › adds a product",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 124995,
+     "duration_ms": 8026
+    },
+    {
+     "test": "720fb0f4574c7fb0c7168b6d1e42566a",
+     "spec": "tests/wishlist.spec.ts",
+     "project": "chromium",
+     "title": "Wishlist › moves a product to the cart",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 133061,
+     "duration_ms": 5093
+    },
+    {
+     "test": "e49601d160ef60f93a0f980655f33a9d",
+     "spec": "tests/wishlist.spec.ts",
+     "project": "chromium",
+     "title": "Wishlist › shares the list",
+     "attempt": 0,
+     "retry": 0,
+     "status": "passed",
+     "offset_ms": 138194,
+     "duration_ms": 8760
+    }
+   ]
+  }
+ ],
+ "missing_shards": [],
+ "machines": [
+  {
+   "framework": "playwright",
+   "forecast": {
+    "machines": 4,
+    "workers": 1,
+    "duration_ms": 409000,
+    "machine_ms": 1297000,
+    "overhead_ms": 65597,
+    "model_ms": 410998,
+    "best": 7,
+    "limit": {
+     "machines": 7,
+     "duration_ms": 147677,
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "tests": 8
+    },
+    "choices": [
+     {
+      "machines": 1,
+      "duration_ms": 1100961,
+      "machine_ms": 1100209
+     },
+     {
+      "machines": 2,
+      "duration_ms": 586717,
+      "machine_ms": 1165806
+     },
+     {
+      "machines": 3,
+      "duration_ms": 418918,
+      "machine_ms": 1231403
+     },
+     {
+      "machines": 4,
+      "duration_ms": 327002,
+      "machine_ms": 1297000
+     },
+     {
+      "machines": 5,
+      "duration_ms": 280104,
+      "machine_ms": 1362597
+     },
+     {
+      "machines": 6,
+      "duration_ms": 241045,
+      "machine_ms": 1428194
+     },
+     {
+      "machines": 7,
+      "duration_ms": 220144,
+      "machine_ms": 1493791
+     },
+     {
+      "machines": 8,
+      "duration_ms": 215246,
+      "machine_ms": 1559388
+     }
+    ]
+   }
+  }
+ ]
+}

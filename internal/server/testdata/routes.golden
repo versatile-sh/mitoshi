@@ -31,6 +31,8 @@ GET /api/e2e
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history
+GET /api/e2e/errors
+GET /api/e2e/errors/tests
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -119,6 +121,8 @@ GET /api/e2e
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history
+GET /api/e2e/errors
+GET /api/e2e/errors/tests
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -228,6 +232,8 @@ GET /api/e2e
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history
+GET /api/e2e/errors
+GET /api/e2e/errors/tests
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -354,6 +360,8 @@ GET /api/e2e
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history
+GET /api/e2e/errors
+GET /api/e2e/errors/tests
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine
@@ -465,6 +473,8 @@ GET /api/e2e
 GET /api/e2e/specs
 GET /api/e2e/tests
 GET /api/e2e/history
+GET /api/e2e/errors
+GET /api/e2e/errors/tests
 GET /api/flaky
 GET /api/flaky/history
 GET /api/flaky/quarantine

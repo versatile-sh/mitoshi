@@ -1,3 +1,5 @@
+import type { ForecastAnswer } from './forecast'
+
 export const outcomes = ['failed', 'flaky', 'not_run', 'skipped', 'passed'] as const
 /** The final result of one test after its retries, worst first. */
 export type Outcome = (typeof outcomes)[number]
@@ -178,6 +180,7 @@ export type E2ETimeline = {
   unavailable: boolean
   lanes: Lane[]
   truncated: number
+  machines: ForecastAnswer[]
 }
 
 export type Coverage = {
@@ -207,12 +210,15 @@ export type RunRow = {
   totals: Totals
 }
 
+/** The runs of one UTC day; `tests` and `specs` are the median size of a run, null when every run of the day misses a part. */
 export type TrendDay = {
   day: string
   runs: number
   pass_rate: number | null
   flaky_rate: number | null
   p50_ms: number | null
+  tests: number | null
+  specs: number | null
 }
 
 export type E2EFleet = {

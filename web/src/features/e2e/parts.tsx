@@ -87,7 +87,8 @@ export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNamePr
           <RepoName repo={repo} />
         </span>
       ) : null}
-      <span className="e2e-name-rest clip">{repo && sub ? ` · ${sub}` : sub}</span>
+      {repo && sub ? <span className="e2e-name-dot">{' · '}</span> : null}
+      <span className="e2e-name-rest clip">{sub}</span>
     </span>
   </span>
 )
@@ -307,19 +308,33 @@ export const TermText = ({ children }: { children: string }) => (
 
 const PAGE = 100
 
-/** Shows a long list a page at a time; `more` is the button for the next page, or null at the end. */
-export const usePaged = <T,>(rows: readonly T[]): { shown: readonly T[]; more: ReactNode } => {
-  const [size, setSize] = useState(PAGE)
-  const left = rows.length - size
+/** The most rows a list puts in the page, so that a list of thousands never makes it slow. */
+export const MOST_ROWS = 300
+
+/** How many of the `total` rows of a list are in the page. `more` ends the list: a button for the next ones, or from `MOST_ROWS` on what is not shown, with `rest` for where to find it. */
+export const useRowLimit = (total: number, rest = ''): { limit: number; more: ReactNode } => {
+  const [limit, setLimit] = useState(PAGE)
+  const left = total - limit
+  if (left <= 0) return { limit, more: null }
   return {
-    shown: rows.slice(0, size),
+    limit,
     more:
-      left > 0 ? (
+      limit >= MOST_ROWS ? (
+        <p className="e2e-more muted">
+          The first {limit} of {total} rows are shown. {rest}
+        </p>
+      ) : (
         <p className="e2e-more">
-          <Button variant="ghost" onClick={() => setSize(size + PAGE)}>
+          <Button variant="ghost" onClick={() => setLimit(limit + PAGE)}>
             Show {Math.min(PAGE, left)} more of {left}
           </Button>
         </p>
-      ) : null,
+      ),
   }
+}
+
+/** Shows a long list a page at a time; `more` ends it, or is null when every row is there. */
+export const usePaged = <T,>(rows: readonly T[], rest = ''): { shown: readonly T[]; more: ReactNode } => {
+  const { limit, more } = useRowLimit(rows.length, rest)
+  return { shown: rows.slice(0, limit), more }
 }

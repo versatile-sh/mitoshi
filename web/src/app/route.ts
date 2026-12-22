@@ -109,7 +109,7 @@ export const pickTabs = ['insights', 'logs', 'trends'] as const
 /** A page that works on one repository and asks for it first; it never opens one on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
-export const e2eTabs = ['runs', 'specs', 'tests', 'flaky', 'slowest'] as const
+export const e2eTabs = ['runs', 'specs', 'tests', 'errors', 'flaky', 'slowest'] as const
 /** The sections of the end-to-end page; the runs are the default and are not written. */
 export type E2ETab = (typeof e2eTabs)[number]
 
@@ -130,7 +130,7 @@ export type Route =
   | { name: 'prs'; repo?: string }
   | { name: 'flaky'; repo?: string }
   | { name: 'profile'; repo?: string }
-  | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; test?: string }
+  | { name: 'e2e'; repo?: string; tab?: E2ETab; spec?: string; error?: string; test?: string }
   | { name: 'queue'; only?: string }
   | { name: 'failures' }
   | { name: 'pick'; tab: PickTab }
@@ -255,11 +255,13 @@ const e2eRoute = (parts: string[], query: URLSearchParams): Route => {
   if (parts.length === 2 || parts.length > 3) return { name: 'notfound', path: `/${parts.join('/')}` }
   const tab = oneOf(e2eTabs, query.get('tab'))
   const spec = tab === 'tests' ? query.get('spec') : null
+  const error = tab === 'errors' && 'repo' in repo ? query.get('error') : null
   return {
     name: 'e2e',
     ...repo,
     ...(tab === null || tab === 'runs' ? {} : { tab }),
     ...(spec ? { spec } : {}),
+    ...(error ? { error } : {}),
   }
 }
 
@@ -268,6 +270,7 @@ const e2eHref = (r: Extract<Route, { name: 'e2e' }>): string => {
   const q = new URLSearchParams()
   if (r.tab && r.tab !== 'runs') q.set('tab', r.tab)
   if (r.tab === 'tests' && r.spec) q.set('spec', r.spec)
+  if (r.tab === 'errors' && r.repo && r.error) q.set('error', r.error)
   const rest = q.toString()
   return `#/e2e${r.repo ? `/${r.repo}` : ''}${rest ? `?${rest}` : ''}`
 }

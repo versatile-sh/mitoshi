@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
@@ -30,7 +31,10 @@ var (
 	_ model.E2EStore = (*postgres)(nil)
 )
 
-var plainJSON = jsonv2.JoinOptions(json.DefaultOptionsV1(), jsontext.EscapeForHTML(false), jsontext.EscapeForJS(false))
+var (
+	plainJSON  = jsonv2.JoinOptions(json.DefaultOptionsV1(), jsontext.EscapeForHTML(false), jsontext.EscapeForJS(false))
+	streamJSON = jsonv2.JoinOptions(json.DefaultOptionsV1(), json.ReportErrorsWithLegacySemantics(false))
+)
 
 type e2eBlob struct {
 	head, detail []byte
@@ -86,6 +90,7 @@ func listedE2E(report []byte) (model.E2ERun, error) {
 
 type e2eLocal interface {
 	e2eHeads(repo string, visit func(model.E2ERecord) bool) error
+	e2eBriefs(repo string, visit func(e2eBrief) (bool, error)) error
 	e2eRead(ref model.RunRef, detail bool, out any) (bool, error)
 }
 
@@ -95,9 +100,9 @@ func inE2EWindow(rec model.E2ERecord, w model.E2EWindow) bool {
 		(w.SHA == "" || w.SHA == rec.SHA)
 }
 
-func e2eLimit(w model.E2EWindow) int {
-	if w.Runs <= 0 || w.Runs > maxE2ERuns {
-		return maxE2ERuns
+func e2eLimit(w model.E2EWindow, most int) int {
+	if w.Runs <= 0 || w.Runs > most {
+		return most
 	}
 	return w.Runs
 }
@@ -158,28 +163,6 @@ func localE2EMedia(ctx context.Context, l e2eLocal, ref model.RunRef, mediaID st
 	return m, found, err
 }
 
-func localE2ERuns(ctx context.Context, l e2eLocal, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
-	if _, err := tenantForRepo(ctx, repo); err != nil {
-		return nil, false, err
-	}
-	var out []model.E2ERunSummary
-	runs, more := 0, false
-	err := l.e2eHeads(repo, func(rec model.E2ERecord) bool {
-		if !inE2EWindow(rec, w) {
-			return true
-		}
-		if runs++; runs > e2eLimit(w) {
-			more = true
-			return false
-		}
-		for _, r := range rec.Runs {
-			out = append(out, rec.Summary(r.Run))
-		}
-		return true
-	})
-	return out, more, err
-}
-
 func localE2EFacts(ctx context.Context, l e2eLocal, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {
 	if _, err := tenantForRepo(ctx, repo); err != nil {
 		return nil, false, err
@@ -197,7 +180,7 @@ func localE2EFacts(ctx context.Context, l e2eLocal, repo string, w model.E2EWind
 		for _, r := range rec.Runs {
 			tests += len(r.Run.Tests)
 		}
-		if runs++; runs > e2eLimit(w) || (runs > 1 && tests > maxE2EFacts) || facts.full() {
+		if runs++; runs > e2eLimit(w, maxE2ERuns) || (runs > 1 && tests > maxE2EFacts) || facts.full() {
 			more = true
 			return false
 		}
@@ -220,10 +203,7 @@ type e2eFacts struct {
 }
 
 func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
-	size := len(t.ID) + len(t.Spec) + len(t.Project)
-	for _, title := range t.TitlePath {
-		size += stringHead + len(title)
-	}
+	size := e2eNameSize(t.ID, t.Spec, t.Project, t.TitlePath)
 	name := f.tests[t.ID]
 	if name == nil {
 		if f.tests == nil {
@@ -237,6 +217,14 @@ func (f *e2eFacts) add(rec model.E2ERecord, framework string, t model.E2ETest) {
 	f.list = append(f.list, model.E2ETestFact{Framework: framework, RefClass: rec.RefClass, Test: name, Result: rec.Result(t)})
 }
 
+func e2eNameSize(id, spec, project string, titles []string) int {
+	size := len(id) + len(spec) + len(project)
+	for _, title := range titles {
+		size += stringHead + len(title)
+	}
+	return size
+}
+
 func (f *e2eFacts) full() bool { return f.names > maxE2ENames || f.read > maxE2ERead }
 
 func compareE2ETests(a, b model.E2ETest) int {
@@ -247,12 +235,13 @@ func (m *memory) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 	if err := authorizeE2E(ctx, rec.Ref); err != nil {
 		return err
 	}
-	var b e2eBlob
-	var err error
 	head, detail := splitE2E(rec)
-	if b.head, err = jsonv2.Marshal(head, plainJSON); err != nil {
+	var stream bytes.Buffer
+	if err := writeE2EHead(&stream, rec, head); err != nil {
 		return err
 	}
+	b := e2eBlob{head: bytes.Clone(stream.Bytes())}
+	var err error
 	if b.detail, err = jsonv2.Marshal(detail, plainJSON); err != nil {
 		return err
 	}
@@ -300,10 +289,10 @@ func (m *memory) e2eRead(ref model.RunRef, detail bool, out any) (bool, error) {
 	if detail {
 		return true, json.Unmarshal(e.detail, out)
 	}
-	return true, json.Unmarshal(e.head, out)
+	return true, readE2EHead(bytes.NewReader(e.head), out)
 }
 
-func (m *memory) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {
+func (m *memory) e2eNewest(repo string) []memE2E {
 	type stored struct {
 		ref model.RunRef
 		memE2E
@@ -319,13 +308,34 @@ func (m *memory) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {
 	slices.SortFunc(list, func(a, b stored) int {
 		return cmp.Or(b.at.Compare(a.at), cmp.Compare(b.ref.ID, a.ref.ID), cmp.Compare(b.ref.Attempt, a.ref.Attempt))
 	})
-	for _, e := range list {
+	out := make([]memE2E, len(list))
+	for i, e := range list {
+		out[i] = e.memE2E
+	}
+	return out
+}
+
+func (m *memory) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {
+	for _, e := range m.e2eNewest(repo) {
 		var rec model.E2ERecord
-		if err := json.Unmarshal(e.head, &rec); err != nil {
+		if err := readE2EHead(bytes.NewReader(e.head), &rec); err != nil {
 			return err
 		}
 		if !visit(rec) {
 			break
+		}
+	}
+	return nil
+}
+
+func (m *memory) e2eBriefs(repo string, visit func(e2eBrief) (bool, error)) error {
+	for _, e := range m.e2eNewest(repo) {
+		b, err := readE2EBrief(bytes.NewReader(e.head))
+		if err != nil {
+			return err
+		}
+		if next, err := visit(b); err != nil || !next {
+			return err
 		}
 	}
 	return nil
@@ -362,6 +372,10 @@ func (m *memory) E2EMedia(ctx context.Context, ref model.RunRef, mediaID string)
 
 func (m *memory) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
 	return localE2ERuns(ctx, m, repo, w)
+}
+
+func (m *memory) E2EFailures(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunFailures, bool, error) {
+	return localE2EFailures(ctx, m, repo, w)
 }
 
 func (m *memory) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {

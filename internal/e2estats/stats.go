@@ -116,9 +116,11 @@ func Fleet(runs []model.E2ERunSummary) model.E2EFleet {
 		days[day].add(r)
 	}
 	out.PassRate, out.FlakyRate, out.P50MS = all.values()
+	size := sizes(runs)
 	for day, d := range days {
 		p := model.E2ETrendPoint{Day: day, Runs: d.runs}
 		p.PassRate, p.FlakyRate, p.P50MS = d.values()
+		p.Tests, p.Specs = size[day].medians()
 		out.Trend = append(out.Trend, p)
 	}
 	slices.SortFunc(out.Trend, func(a, b model.E2ETrendPoint) int { return cmp.Compare(a.Day, b.Day) })
@@ -290,6 +292,9 @@ func SortTests(list []model.E2ETestStat, sort string) {
 		return by(a, b)
 	})
 }
+
+// IsFlaky reports whether a test has one of the two flaky signs in the window.
+func IsFlaky(t model.E2ETestStat) bool { return orZero(t.Flaky) > 0 || t.MixedCommits > 0 }
 
 // SortSpecs orders a ranking of spec files.
 func SortSpecs(list []model.E2ESpecStat, sort string) {

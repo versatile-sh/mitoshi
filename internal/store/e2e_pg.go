@@ -45,7 +45,7 @@ func (p *postgres) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 			cols []string
 			rows iter.Seq2[[]any, error]
 		}{
-			{"e2e_runs", []string{"framework", "at", "run_number", "workflow", "branch", "sha", "ref_class", "tests", "report", "spec_media", "coverage"}, e2eRunRows(rec)},
+			{"e2e_runs", []string{"framework", "at", "run_number", "workflow", "branch", "sha", "ref_class", "tests", "report", "spec_media", "coverage", "summary", "failures"}, e2eRunRows(rec)},
 			{"e2e_tests", []string{"test_id", "framework", "at", "test", "attempts"}, e2eTestRows(rec)},
 			{"e2e_media", []string{"media_id", "at", "media", "location"}, e2eMediaRows(rec)},
 		} {
@@ -76,9 +76,10 @@ func e2eRunRows(rec model.E2ERecord) iter.Seq2[[]any, error] {
 			for key, list := range r.SpecMedia {
 				media = append(media, specMediaRow{key, list})
 			}
+			short, causes := shortE2E(rec, r.Run)
 			n := len(r.Run.Tests)
 			r.Run.Tests = nil
-			raw, err := asPlainJSON(r.Run, media, rec.Report().Coverage)
+			raw, err := asPlainJSON(r.Run, media, rec.Report().Coverage, short, causes)
 			if !yield(append([]any{r.Run.Framework, rec.At, rec.RunNumber, rec.Workflow, rec.Branch, rec.SHA, rec.RefClass, n}, raw...), err) {
 				return
 			}
@@ -317,9 +318,9 @@ func e2eWindowArgs(repo string, w model.E2EWindow) []any {
 	return []any{repo, at(w.Since), at(w.Until), w.Workflow, w.RefClass, w.SHA}
 }
 
-func e2eWindow(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow, column string, value any, visit func(rec model.E2ERecord) error) (more bool, err error) {
-	limit := e2eLimit(w)
-	rows, err := tx.Query(ctx, e2eRunCols+", "+column+" FROM e2e_runs"+e2eWindowWhere+" ORDER BY at DESC, run_id DESC, attempt DESC, framework LIMIT $7",
+func e2eWindow(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow, most int, columns string, visit func(rec model.E2ERecord) error, values ...any) (more bool, err error) {
+	limit := e2eLimit(w, most)
+	rows, err := tx.Query(ctx, e2eRunCols+", "+columns+" FROM e2e_runs"+e2eWindowWhere+" ORDER BY at DESC, run_id DESC, attempt DESC, framework LIMIT $7",
 		append(e2eWindowArgs(repo, w), 2*limit+1)...)
 	if err != nil {
 		return false, err
@@ -328,7 +329,7 @@ func e2eWindow(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow, c
 	var last model.RunRef
 	runs := 0
 	for rows.Next() {
-		rec, err := scanE2EHead(rows, value)
+		rec, err := scanE2EHead(rows, values...)
 		if err != nil {
 			return false, err
 		}
@@ -343,26 +344,6 @@ func e2eWindow(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow, c
 		}
 	}
 	return false, rows.Err()
-}
-
-func (p *postgres) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
-	tenant, err := tenantForRepo(ctx, repo)
-	if err != nil {
-		return nil, false, err
-	}
-	var out []model.E2ERunSummary
-	more := false
-	err = p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
-		var report []byte
-		var err error
-		more, err = e2eWindow(ctx, tx, repo, w, "report", &report, func(rec model.E2ERecord) error {
-			run, err := listedE2E(report)
-			out = append(out, rec.Summary(run))
-			return err
-		})
-		return err
-	})
-	return out, more, err
 }
 
 type e2eRunTests struct {
@@ -381,13 +362,13 @@ func (p *postgres) E2EFacts(ctx context.Context, repo string, w model.E2EWindow)
 		var runs []e2eRunTests
 		var err error
 		n := 0
-		more, err = e2eWindow(ctx, tx, repo, w, "tests", &n, func(rec model.E2ERecord) error {
+		more, err = e2eWindow(ctx, tx, repo, w, maxE2ERuns, "tests", func(rec model.E2ERecord) error {
 			if len(runs) == 0 || runs[len(runs)-1].rec.Ref != rec.Ref {
 				runs = append(runs, e2eRunTests{rec: rec})
 			}
 			runs[len(runs)-1].tests += n
 			return nil
-		})
+		}, &n)
 		if err != nil {
 			return err
 		}

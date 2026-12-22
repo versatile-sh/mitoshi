@@ -1,0 +1,1772 @@
+{
+ "repo": "versatile-sh/vtc",
+ "run_id": 50322554217,
+ "run_attempt": 1,
+ "runs": [
+  {
+   "framework": "playwright",
+   "version": "1.66.1",
+   "source": "playwright-blob",
+   "status": "passed",
+   "limited": false,
+   "unavailable": [],
+   "started_at": "2026-12-18T15:08:00Z",
+   "duration_ms": 343051,
+   "totals": {
+    "tests": 76,
+    "passed": 76,
+    "failed": 0,
+    "flaky": 0,
+    "skipped": 0,
+    "not_run": 0
+   },
+   "projects": [
+    {
+     "name": "chromium",
+     "duration_ms": 1020932,
+     "totals": {
+      "tests": 76,
+      "passed": 76,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    }
+   ],
+   "shards": {
+    "total": 4,
+    "reported": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "missing": []
+   },
+   "specs": [
+    {
+     "path": "tests/addresses.spec.ts",
+     "project": "chromium",
+     "shards": [
+      1
+     ],
+     "started_at": "2026-12-18T15:08:00Z",
+     "duration_ms": 37879,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "shards": [
+      1
+     ],
+     "started_at": "2026-12-18T15:08:38.899Z",
+     "duration_ms": 95757,
+     "totals": {
+      "tests": 6,
+      "passed": 6,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/cart.spec.ts",
+     "project": "chromium",
+     "shards": [
+      1
+     ],
+     "started_at": "2026-12-18T15:10:15.796Z",
+     "duration_ms": 57798,
+     "totals": {
+      "tests": 5,
+      "passed": 5,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "shards": [
+      1
+     ],
+     "started_at": "2026-12-18T15:11:14.694Z",
+     "duration_ms": 147677,
+     "totals": {
+      "tests": 8,
+      "passed": 8,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/coupons.spec.ts",
+     "project": "chromium",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:08:03.1Z",
+     "duration_ms": 41839,
+     "totals": {
+      "tests": 4,
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/footer.spec.ts",
+     "project": "chromium",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:08:45.999Z",
+     "duration_ms": 11879,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/gift-cards.spec.ts",
+     "project": "chromium",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:08:58.898Z",
+     "duration_ms": 29880,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/invoices.spec.ts",
+     "project": "chromium",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:09:29.798Z",
+     "duration_ms": 65840,
+     "totals": {
+      "tests": 4,
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/orders.spec.ts",
+     "project": "chromium",
+     "shards": [
+      2
+     ],
+     "started_at": "2026-12-18T15:10:36.698Z",
+     "duration_ms": 117717,
+     "totals": {
+      "tests": 7,
+      "passed": 7,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/payments.spec.ts",
+     "project": "chromium",
+     "shards": [
+      3
+     ],
+     "started_at": "2026-12-18T15:08:01.4Z",
+     "duration_ms": 131717,
+     "totals": {
+      "tests": 7,
+      "passed": 7,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/profile.spec.ts",
+     "project": "chromium",
+     "shards": [
+      3
+     ],
+     "started_at": "2026-12-18T15:10:14.297Z",
+     "duration_ms": 45838,
+     "totals": {
+      "tests": 4,
+      "passed": 4,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/returns.spec.ts",
+     "project": "chromium",
+     "shards": [
+      3
+     ],
+     "started_at": "2026-12-18T15:11:01.195Z",
+     "duration_ms": 71798,
+     "totals": {
+      "tests": 5,
+      "passed": 5,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/reviews.spec.ts",
+     "project": "chromium",
+     "shards": [
+      3
+     ],
+     "started_at": "2026-12-18T15:12:14.093Z",
+     "duration_ms": 25879,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/search.spec.ts",
+     "project": "chromium",
+     "shards": [
+      4
+     ],
+     "started_at": "2026-12-18T15:08:05.2Z",
+     "duration_ms": 83757,
+     "totals": {
+      "tests": 6,
+      "passed": 6,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "shards": [
+      4
+     ],
+     "started_at": "2026-12-18T15:09:30.097Z",
+     "duration_ms": 33798,
+     "totals": {
+      "tests": 5,
+      "passed": 5,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    },
+    {
+     "path": "tests/wishlist.spec.ts",
+     "project": "chromium",
+     "shards": [
+      4
+     ],
+     "started_at": "2026-12-18T15:10:04.995Z",
+     "duration_ms": 21879,
+     "totals": {
+      "tests": 3,
+      "passed": 3,
+      "failed": 0,
+      "flaky": 0,
+      "skipped": 0,
+      "not_run": 0
+     }
+    }
+   ],
+   "tests": [
+    {
+     "id": "295fe2c4c69688fe43ddc9ece48c1a41",
+     "spec": "tests/addresses.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Addresses",
+      "adds a second address"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 9007,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "565383ee8247d1c55e527766e2390398",
+     "spec": "tests/addresses.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Addresses",
+      "keeps the default address"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 18055,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "1566a31add237180b42beb0bf3ab606d",
+     "spec": "tests/addresses.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Addresses",
+      "removes an address"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 10817,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "591ae2b7b9ed7582d4cc54f7dbe93c59",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders for the shop",
+      "lists the orders of today"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 20170,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "c4d7505ea89971b04678fbb868f3763c",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders for the shop",
+      "filters by status"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 13433,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "fc8eb831422161507c51388a24d3e2c3",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders for the shop",
+      "marks an order as sent"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 21854,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "548a4edca7609eb7644bf39e7414f65b",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders for the shop",
+      "prints the packing list"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 15117,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "f27643f06bf599fbfebb564a2b49844d",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders for the shop",
+      "refunds one item"
+     ],
+     "line": 65,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 8381,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "67b7992b8cc368f3aefbb9748b4b1e1f",
+     "spec": "tests/admin-orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders for the shop",
+      "shows who changed an order"
+     ],
+     "line": 79,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 16802,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "6d114b83bf93fbabb447ccaa742815f6",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Cart",
+      "adds an item"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 12568,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "596d3250fba4e33c515b4adad6f1fdc3",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Cart",
+      "changes the quantity"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 7525,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "f0646a79c60e0a67dd2695c9a4a0357d",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Cart",
+      "removes an item"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 13829,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "aaa1924d6627fa866625c774842c18fa",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Cart",
+      "keeps the items after sign in"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 8786,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "cb0a92be0be7ab4d3936aa24b622c3d5",
+     "spec": "tests/cart.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Cart",
+      "shows the total with tax"
+     ],
+     "line": 65,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 15090,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "8c8d2e6ead7acc042d1718fe4cb2e58a",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "pays with a card"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 17119,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "3bac60ec67af75e57a342bddfe2ac289",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "pays with a bank slip"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 27844,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "d1dcf2afd69e4e6b31a86d7ba44f824a",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "asks for a new card when one is refused"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 19264,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "7bad1710827fa6ae4562d4cbbb67ace9",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "keeps the address of the last order"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 10684,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "93b1e43525958556d329c090f73ae0a1",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "applies a coupon"
+     ],
+     "line": 65,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 21409,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "fb49975b958c2b2efe00c5c7af08fbc1",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "applies a gift card"
+     ],
+     "line": 79,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 12829,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "7d5b7ded91781e05f58c1b575e891aea",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "sends the receipt"
+     ],
+     "line": 93,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 23554,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "bbb72ec641aa2077aac3aab6a2b86c67",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "goes back to the cart"
+     ],
+     "line": 107,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 14974,
+     "retries": 0,
+     "shards": [
+      1
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "b3fc618e1430af916aa5268a3daa4f99",
+     "spec": "tests/coupons.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Coupons",
+      "accepts a valid coupon"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 6960,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "3fbd93e3c233c673b6f0b64e12d49ffe",
+     "spec": "tests/coupons.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Coupons",
+      "refuses an old coupon"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 12793,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "c4a788d507afa1a94712b417d8ff8d1d",
+     "spec": "tests/coupons.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Coupons",
+      "refuses a second coupon"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 8126,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "41b8b6672c481206d18ea2819f05021e",
+     "spec": "tests/coupons.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Coupons",
+      "shows the discount"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 13960,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "8b4999357ea7b3024ae964afa74b8598",
+     "spec": "tests/footer.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Footer",
+      "links to the terms"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 5737,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "e119e08850295b6c6db587b1ca166b49",
+     "spec": "tests/footer.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Footer",
+      "links to the help page"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 3960,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "ff4923d9d3c9a2a3d378409ee69ad35d",
+     "spec": "tests/footer.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Footer",
+      "changes the language"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 2182,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "0c4b528e33b15a2b9663cf91db022be7",
+     "spec": "tests/gift-cards.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Gift cards",
+      "buys a gift card"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 10960,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "d72ed26537e6fb42baa9c75a5f62911f",
+     "spec": "tests/gift-cards.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Gift cards",
+      "shows the balance"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 6960,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "2a93f89add3dcc1aa358f59fbb5ba3d3",
+     "spec": "tests/gift-cards.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Gift cards",
+      "refuses an empty card"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 11960,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "d806a4e69fafe375c88351cc3fc5a110",
+     "spec": "tests/invoices.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Invoices",
+      "downloads an invoice"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 19760,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "dbe1ac0e48de764850c899bfa4752c2d",
+     "spec": "tests/invoices.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Invoices",
+      "sends an invoice again"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 10960,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "14327911436bf12383368f59d54e5212",
+     "spec": "tests/invoices.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Invoices",
+      "changes the tax number"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 21960,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "054097efd48939ada21c7ea98bd9dee3",
+     "spec": "tests/invoices.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Invoices",
+      "lists the invoices of a year"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 13160,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "8d90ebf53fe4262e649ee8d97803b40e",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "shows the last order"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 12866,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "e9e3d4aa91127769869d4b847937325f",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "follows a parcel"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 22085,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "1eb3d73c46c5b1f576e64cb86920c25e",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "cancels an order"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 14710,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "52d200f2ba115f44c84085608ccb9106",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "orders the same items again"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 23928,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "37c1e6ac03b042b605a3519f8431bc22",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "filters by year"
+     ],
+     "line": 65,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 16553,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "75057665b0473b36ddaf24b4c63851cd",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "opens an order from the mail"
+     ],
+     "line": 79,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 9178,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "e5258312eb08dd0cf0c23c2eacaa6358",
+     "spec": "tests/orders.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Orders",
+      "shows a late order"
+     ],
+     "line": 93,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 18397,
+     "retries": 0,
+     "shards": [
+      2
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "bf603e2718307990bae1e2b840cb7f8c",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Payments",
+      "saves a card"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 11146,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "90e366ec7bcf2607dc273a2321eb177f",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Payments",
+      "removes a card"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 22332,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "e0bdc18ac7c9ecfed36ad40a6a8b1cd7",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Payments",
+      "chooses the default card"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 13383,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "9f41e71f53e703e9633a23ddbeac6b4d",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Payments",
+      "pays in three parts"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 24570,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "55d03b6627f0f0b85188b142cb917b98",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Payments",
+      "shows a refused payment"
+     ],
+     "line": 65,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 15621,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "e44cda894d57db841447e841a1a998ec",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Payments",
+      "tries a payment again"
+     ],
+     "line": 79,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 26807,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "9284fbe07f244df2c95e25395d5120ce",
+     "spec": "tests/payments.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Payments",
+      "shows a refund"
+     ],
+     "line": 93,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 17858,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "7a2341a3a128d35707ab29a0cd5d046d",
+     "spec": "tests/profile.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Profile",
+      "changes the name"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 13102,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "5d2b9c91fbb9d333f6cbe6fa944e7b21",
+     "spec": "tests/profile.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Profile",
+      "changes the password"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 8721,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "a4dca8131bed5efe850e84f91f1d3156",
+     "spec": "tests/profile.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Profile",
+      "adds a picture"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 14198,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "fb652ada0ddbe60f36a51da10abb0095",
+     "spec": "tests/profile.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Profile",
+      "deletes the account"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 9817,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "a6ce3e49d3e6464713bb5d47622eb531",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Returns",
+      "returns one item"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 15612,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "90f352f5f6c7d2bc7b9be7712763137b",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Returns",
+      "returns a whole order"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 9351,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "9cf123fcaafbfcff2a75c06e4dc32c74",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Returns",
+      "prints the label"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 17177,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "02f6e872ebd30c3587f5ee317a39f392",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Returns",
+      "shows the refund"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 10916,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "b8262b09172516840e961b413d9bf565",
+     "spec": "tests/returns.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Returns",
+      "refuses a late return"
+     ],
+     "line": 65,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 18742,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "94cd012e443b2018095db306ae2a9fe2",
+     "spec": "tests/reviews.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Reviews",
+      "writes a review"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 6893,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "ae9a469a5970abeee1f06fcc84356557",
+     "spec": "tests/reviews.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Reviews",
+      "edits a review"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 11226,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "8f8fae5c801860b80f7e4c5b6607bf67",
+     "spec": "tests/reviews.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Reviews",
+      "reports a review"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 7760,
+     "retries": 0,
+     "shards": [
+      3
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "5ba849a67a99c7c0ac77c905d310b686",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Search",
+      "finds a product by name"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 8802,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "fd596216339852e31b31d8e8cdf4ec2c",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Search",
+      "finds a product by code"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 16170,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "837eabe27593d5ec1d0502cbb16e3c49",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Search",
+      "filters by price"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 10275,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "e8546caa63dfe243b9e3895eea1a8dcb",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Search",
+      "sorts by price"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 17644,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "d87f7eb0abd30c0c7c4352ea02f01ae5",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Search",
+      "says when nothing matches"
+     ],
+     "line": 65,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 11749,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "691230d5770736aa12f4758c6f52dd8f",
+     "spec": "tests/search.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Search",
+      "keeps the last search"
+     ],
+     "line": 79,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 19117,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "46b7810b886b3ddf1ef75d46194f9894",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Sign in",
+      "accepts a valid account"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 10239,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "3a8e758d2a4a9d1adc3c77442bc3db76",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Sign in",
+      "refuses a wrong password"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 7076,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "32f9bfcd0c58a9c91b81c64b9c1f5586",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Sign in",
+      "sends a new password"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 3913,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "183bfbc60831cfc728c2c685a8a0ec63",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Sign in",
+      "signs out"
+     ],
+     "line": 51,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 7866,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "473b11a3d5fc7ad84832c39bea0a8ee2",
+     "spec": "tests/sign-in.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Sign in",
+      "asks for a second step"
+     ],
+     "line": 65,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 4704,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "68df129e510e5b9149fd824884c8978b",
+     "spec": "tests/wishlist.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Wishlist",
+      "adds a product"
+     ],
+     "line": 9,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 8026,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "720fb0f4574c7fb0c7168b6d1e42566a",
+     "spec": "tests/wishlist.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Wishlist",
+      "moves a product to the cart"
+     ],
+     "line": 23,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 5093,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    },
+    {
+     "id": "e49601d160ef60f93a0f980655f33a9d",
+     "spec": "tests/wishlist.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Wishlist",
+      "shares the list"
+     ],
+     "line": 37,
+     "outcome": "passed",
+     "expected": "passed",
+     "duration_ms": 8760,
+     "retries": 0,
+     "shards": [
+      4
+     ],
+     "media_count": 0,
+     "pictures": 0
+    }
+   ],
+   "failure_groups": []
+  }
+ ],
+ "coverage": [],
+ "can_read_detail": true
+}

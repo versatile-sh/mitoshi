@@ -111,6 +111,46 @@ const patched = (path: string, over: Record<string, unknown>) => async (page: Pa
   })
 }
 
+const MACHINES = { hash: `${RUN_TESTS}&view=timeline`, query: 'e2e=machines' }
+
+const compareMachines = async (page: Page) => {
+  await page.getByRole('button', { name: /^Compare 1 to/ }).click()
+  await page.getByRole('dialog').waitFor()
+}
+
+const manyMachines = {
+  framework: 'playwright',
+  forecast: {
+    machines: 40,
+    workers: 4,
+    others: 1,
+    duration_ms: 1_260_000,
+    machine_ms: 46_800_000,
+    overhead_ms: 154_000,
+    model_ms: 1_241_000,
+    best: 26,
+    limit: { machines: 26, duration_ms: 1_198_000, job: 'Install, build and test the packaged application' },
+    choices: Array.from({ length: 80 }, (_, i) => ({
+      machines: i + 1,
+      duration_ms: Math.max(1_198_000, 154_000 + 27_000_000 / (i + 1)),
+      machine_ms: 40_640_000 + 154_000 * (i + 1),
+    })),
+  },
+}
+
+const noErrors = { errors: [], total: 0, failures: 0 }
+
+type SampleErrors = { can_read_text?: boolean; error?: { message?: string }; errors?: { message?: string }[] }
+
+const withoutErrorText = (path: string) => async (page: Page) => {
+  await page.route(`**/demo/${path}.json`, async (route) => {
+    const response = await route.fetch()
+    const body = (await response.json()) as SampleErrors
+    for (const e of [body.error, ...(body.errors ?? [])]) delete e?.message
+    await route.fulfill({ response, json: { ...body, can_read_text: false } })
+  })
+}
+
 const noRuns = { runs: [], run_count: 0, pass_rate: null, flaky_rate: null, p50_ms: null, trend: [] }
 
 const actualOnly = {
@@ -157,6 +197,14 @@ const runTests: PageCase[] = [
   { id: 'run-tests-filtered', hash: `${RUN_TESTS}&view=tests&outcome=failed&outcome=flaky&project=chromium` },
   { id: 'run-tests-no-match', hash: `${RUN_TESTS}&view=tests&q=zzzz` },
   { id: 'run-tests-timeline-filtered', hash: `${RUN_TESTS}&view=timeline&project=firefox` },
+  { id: 'run-tests-machines', ...MACHINES },
+  { id: 'run-tests-machines-open', ...MACHINES, prepare: compareMachines },
+  {
+    id: 'run-tests-machines-many',
+    ...MACHINES,
+    mock: patched('run/e2e/timeline-machines', { machines: [manyMachines] }),
+    prepare: compareMachines,
+  },
   ...['cypress', 'junit'].flatMap((tool) =>
     ['causes', 'timeline'].map((view) => ({
       id: `run-tests-${tool}-${view}`,
@@ -202,11 +250,23 @@ const runTests: PageCase[] = [
   },
 ]
 
+const ERROR = `#/e2e/${REPO}?tab=errors&error=bb8253d5d158fe64`
+
 const e2ePages: PageCase[] = [
   { id: 'fleet-e2e-specs', hash: '#/e2e?tab=specs' },
+  { id: 'fleet-e2e-errors', hash: '#/e2e?tab=errors' },
+  { id: 'fleet-e2e-errors-no-text', hash: '#/e2e?tab=errors', mock: withoutErrorText('e2e/errors') },
+  { id: 'fleet-e2e-errors-none', hash: '#/e2e?tab=errors', mock: patched('e2e/errors', noErrors) },
+  { id: 'repo-e2e-error', hash: ERROR },
+  { id: 'repo-e2e-error-no-text', hash: ERROR, mock: withoutErrorText('e2e/errors/bb8253d5d158fe64') },
+  {
+    id: 'repo-e2e-error-gone',
+    hash: ERROR,
+    mock: patched('e2e/errors/bb8253d5d158fe64', { error: null, tests: [], total: 0 }),
+  },
   { id: 'fleet-e2e-none', hash: '#/e2e', mock: patched('e2e', noRuns) },
   { id: 'repo-e2e', hash: `#/e2e/${REPO}` },
-  ...['specs', 'tests', 'flaky', 'slowest'].map((tab) => ({
+  ...['specs', 'tests', 'errors', 'flaky', 'slowest'].map((tab) => ({
     id: `repo-e2e-${tab}`,
     hash: `#/e2e/${REPO}?tab=${tab}`,
   })),

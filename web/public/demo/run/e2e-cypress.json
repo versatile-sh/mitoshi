@@ -166,13 +166,14 @@
    ],
    "failure_groups": [
     {
-     "id": "b36ddf68f2d57a72",
-     "rule": 1,
-     "message": "AssertionError: Timed out retrying after 4000ms: expected '<img.avatar>' to have attribute 'src'",
+     "id": "6ca223b12faca12d",
+     "rule": 2,
+     "message": "AssertionError: Timed out retrying after <duration>: expected '<img.avatar>' to have attribute 'src'",
      "count": 1,
      "tests": [
       "d878d56625f0375c46785f8a2136db04"
-     ]
+     ],
+     "duration_ms": null
     }
    ]
   }

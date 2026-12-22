@@ -273,13 +273,15 @@ type E2ETestDetail struct {
 }
 
 // E2EFailureGroup is one cause shared by failed attempts: ID hashes the normalised first error under rule version Rule.
-// Message is that normalised text, untrusted, and empty when the caller may not read errors; Count is failed attempts, Tests the affected test ids.
+// Message is that normalised text, untrusted, and empty when the caller may not read errors; Count is failed attempts, DurationMS their time, nil without times, Tests the affected test ids.
 type E2EFailureGroup struct {
 	ID      string   `json:"id"`
 	Rule    int      `json:"rule"`
 	Message string   `json:"message,omitempty"`
 	Count   int      `json:"count"`
 	Tests   []string `json:"tests"`
+
+	DurationMS *int64 `json:"duration_ms"`
 }
 
 // E2ERun is the merged report of one tool in one run attempt. Limited says the source cannot show attempts, steps or media; Unavailable names each missing fact.
@@ -350,12 +352,15 @@ type E2ETimeline struct {
 	Lanes         []E2ELane  `json:"lanes"`
 	MissingShards []int      `json:"missing_shards"`
 	Truncated     int        `json:"truncated,omitempty"`
+
+	Machines []E2EMachines `json:"machines"`
 }
 
 // MaxListedProjects is how many project names a list page shows for one run.
 const MaxListedProjects = 100
 
-// E2ERunSummary is one tool's result in one run attempt, as the list pages show it; Projects has at most MaxListedProjects names.
+// E2ERunSummary is one tool's result in one run attempt, as the list pages show it, with at most MaxListedProjects names in Projects. Specs counts
+// the spec files of the report, and Partial says tests are missing from it: a shard left no report, or the report lists failures only.
 type E2ERunSummary struct {
 	Repo       string     `json:"repo"`
 	RunID      int64      `json:"run_id"`
@@ -374,6 +379,8 @@ type E2ERunSummary struct {
 	Projects   []string   `json:"projects"`
 	Shards     *E2EShards `json:"shards"`
 	Totals     E2ETotals  `json:"totals"`
+	Specs      int        `json:"specs"`
+	Partial    bool       `json:"partial,omitempty"`
 }
 
 // E2ECoverage says what a list was computed over; Truncated means older runs of the window were left out and are not in Runs.
@@ -388,12 +395,15 @@ type E2ECoverage struct {
 }
 
 // E2ETrendPoint totals the runs of one UTC day; rates are nil when nothing could be measured.
+// Tests and Specs are the median size of a run attempt with all its tools, nil when every run of the day was partial.
 type E2ETrendPoint struct {
 	Day       string   `json:"day"`
 	Runs      int      `json:"runs"`
 	PassRate  *float64 `json:"pass_rate"`
 	FlakyRate *float64 `json:"flaky_rate"`
 	P50MS     *int64   `json:"p50_ms"`
+	Tests     *int     `json:"tests"`
+	Specs     *int     `json:"specs"`
 }
 
 // E2EFleet is the answer of GET /api/e2e: the runs newest first, their totals and the daily trend.
@@ -607,6 +617,14 @@ func (r E2ERecord) Summary(run E2ERun) E2ERunSummary {
 	for _, p := range run.Projects[:min(len(run.Projects), MaxListedProjects)] {
 		s.Projects = append(s.Projects, p.Name)
 	}
+	files := map[string]bool{}
+	for _, spec := range run.Specs {
+		files[spec.Path] = true
+	}
+	s.Specs = len(files)
+	s.Partial = run.Shards != nil && len(run.Shards.Missing) > 0 || slices.ContainsFunc(r.Coverage, func(n CoverageNote) bool {
+		return n.Reason == SkipOnlyFailures && (n.Framework == "" || n.Framework == run.Framework)
+	})
 	return s
 }
 
@@ -618,12 +636,12 @@ func (r E2ERecord) Result(t E2ETest) E2EResult {
 	}
 }
 
-// E2ETestName is what tells one test from another; ID is computed from the rest.
+// E2ETestName is what tells one test from another; ID is computed from the rest, which is untrusted text.
 type E2ETestName struct {
-	ID        string
-	Spec      string
-	Project   string
-	TitlePath []string
+	ID        string   `json:"id"`
+	Spec      string   `json:"spec"`
+	Project   string   `json:"project"`
+	TitlePath []string `json:"title_path"`
 }
 
 // E2ETestFact is one stored test result joined with its run, the row every ranking is computed from; the facts of one test share Test.
@@ -655,6 +673,7 @@ type E2EStore interface {
 	E2EAttempts(ctx context.Context, ref RunRef) ([]E2ETestDetail, error)
 	E2EMedia(ctx context.Context, ref RunRef, mediaID string) (E2EMedia, bool, error)
 	E2ERuns(ctx context.Context, repo string, w E2EWindow) ([]E2ERunSummary, bool, error)
+	E2EFailures(ctx context.Context, repo string, w E2EWindow) ([]E2ERunFailures, bool, error)
 	E2EFacts(ctx context.Context, repo string, w E2EWindow) ([]E2ETestFact, bool, error)
 	PruneE2E(ctx context.Context, before time.Time) (int, error)
 }

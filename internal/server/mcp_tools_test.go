@@ -29,6 +29,8 @@ var newToolCalls = map[string]string{
 	"get_e2e_run":        `{"repo":"x/y","run_id":5}`,
 	"get_e2e_test":       `{"repo":"x/y","run_id":5,"test":"00000000000000000000000000000000"}`,
 	"get_e2e_history":    `{"repo":"x/y","test":"00000000000000000000000000000000"}`,
+	"list_e2e_errors":    `{"repo":"x/y"}`,
+	"get_e2e_machines":   `{"repo":"x/y","run_id":5}`,
 }
 
 func TestMCPHTTPListsTheReadTools(t *testing.T) {
@@ -39,7 +41,7 @@ func TestMCPHTTPListsTheReadTools(t *testing.T) {
 	for _, raw := range rpcResult(t, rec)["result"].(map[string]any)["tools"].([]any) {
 		names[raw.(map[string]any)["name"].(string)] = true
 	}
-	if len(names) != 20 {
+	if len(names) != 22 {
 		t.Fatalf("tools = %v", names)
 	}
 	for name := range newToolCalls {

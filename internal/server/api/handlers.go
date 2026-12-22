@@ -227,6 +227,8 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/e2e/specs", s.E2ESpecs)
 	mux.HandleFunc("GET /api/e2e/tests", s.E2ETests)
 	mux.HandleFunc("GET /api/e2e/history", s.E2EHistory)
+	mux.HandleFunc("GET /api/e2e/errors", s.E2EErrors)
+	mux.HandleFunc("GET /api/e2e/errors/tests", s.E2EErrorTests)
 	mux.HandleFunc("GET /api/flaky", s.Flaky)
 	mux.HandleFunc("GET /api/flaky/history", s.FlakyHistory)
 	mux.HandleFunc("GET /api/flaky/quarantine", s.QuarantineList)

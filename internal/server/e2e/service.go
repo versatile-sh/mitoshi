@@ -280,14 +280,14 @@ func (s *Service) present(list []model.E2EMedia) []model.E2EMedia {
 	return out
 }
 
-// Timeline returns the lanes of a run.
+// Timeline returns the lanes of a run and, once it is over, what another number of machines would change.
 func (s *Service) Timeline(ctx context.Context, run model.Run) (model.E2ETimeline, error) {
 	rec, err := s.load(ctx, run)
 	if err != nil {
 		return model.E2ETimeline{}, err
 	}
 	if rec != nil {
-		return e2estats.Timeline(rec.Report(), rec.Details()), nil
+		return timeline(run, rec.Report(), rec.Details()), nil
 	}
 	rep, _, err := s.store.E2ERun(ctx, run.RunRef)
 	if err != nil {
@@ -297,7 +297,15 @@ func (s *Service) Timeline(ctx context.Context, run model.Run) (model.E2ETimelin
 	if err != nil {
 		return model.E2ETimeline{}, err
 	}
-	return e2estats.Timeline(rep, details), nil
+	return timeline(run, rep, details), nil
+}
+
+func timeline(run model.Run, rep model.E2ERunReport, details []model.E2ETestDetail) model.E2ETimeline {
+	t := e2estats.Timeline(rep, details)
+	if t.Machines = []model.E2EMachines{}; run.Status == model.StatusCompleted {
+		t.Machines = e2estats.Forecasts(rep, details, run.Jobs)
+	}
+	return t
 }
 
 // Runs lists the stored results of one repository.

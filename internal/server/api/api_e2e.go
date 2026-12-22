@@ -27,6 +27,7 @@ const (
 	e2eMediaRate     = 10
 	e2eMediaBurst    = 120
 	e2eRunsPerRepo   = 200
+	e2eRangeRuns     = 5000
 	e2eHistoryRuns   = 1000
 	e2eHistoryLimit  = 200
 	e2ePage          = 50
@@ -46,6 +47,10 @@ func (s *Handlers) e2eProblem(w http.ResponseWriter, r *http.Request, run model.
 
 // RunE2E serves the browser tests of one run attempt; the text of errors stays out without the export permission.
 func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	v, ok := s.view(w, r, rbac.ActionReadRuns)
 	if !ok {
 		return
@@ -64,6 +69,10 @@ func (s *Handlers) RunE2E(w http.ResponseWriter, r *http.Request) {
 				rep.Runs[i].FailureGroups[j].Message = ""
 			}
 		}
+	}
+	if asCSV {
+		writeCSV(w, "e2e-run-"+csvID(v.Run.ID), e2eRunTestCSV(v.Run.RunRef), e2eRunTests(rep))
+		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, rep)
 }
@@ -179,7 +188,7 @@ type e2eScan struct {
 	coverage func(runs []model.E2ERunSummary, more bool) model.E2ECoverage
 }
 
-func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request) (e2eScan, bool) {
+func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request, perRepo int) (e2eScan, bool) {
 	if !s.requireLinked(w, r) {
 		return e2eScan{}, false
 	}
@@ -212,34 +221,48 @@ func (s *Handlers) e2eScan(w http.ResponseWriter, r *http.Request) (e2eScan, boo
 		return e2eScan{}, false
 	}
 	out := e2eScan{repos: repos, page: page, cursor: string(raw), window: model.E2EWindow{
-		Since: since.Truncate(time.Minute), Until: until.Truncate(time.Minute), Workflow: q.Get("workflow"), RefClass: ref, Runs: e2eRunsPerRepo,
+		Since: since.Truncate(time.Minute), Until: until.Truncate(time.Minute), Workflow: q.Get("workflow"), RefClass: ref, Runs: perRepo,
 	}}
 	out.coverage = func(runs []model.E2ERunSummary, more bool) model.E2ECoverage {
-		return e2estats.Cover(len(repos), runs, more, e2eRunsPerRepo, s.e2e.Stored())
+		return e2estats.Cover(len(repos), runs, more, perRepo, s.e2e.Stored())
 	}
 	return out, true
 }
 
 type e2eOfRepo struct {
-	runs  []model.E2ERunSummary
-	specs []model.E2ESpecStat
-	tests []model.E2ETestStat
-	more  bool
+	runs   []model.E2ERunSummary
+	specs  []model.E2ESpecStat
+	tests  []model.E2ETestStat
+	errors []model.E2EErrorStat
+	more   bool
 }
 
-func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, ranked bool) (e2eOfRepo, error) {
+type e2eRead string
+
+const (
+	e2eReadRuns   e2eRead = "runs"
+	e2eReadRanks  e2eRead = "ranks"
+	e2eReadErrors e2eRead = "errors"
+)
+
+func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, read e2eRead) (e2eOfRepo, error) {
 	key := strings.Join([]string{
-		strings.ToLower(repo), strconv.FormatInt(win.Since.Unix(), 10), strconv.FormatInt(win.Until.Unix(), 10), win.Workflow, win.RefClass, strconv.FormatBool(ranked),
+		strings.ToLower(repo), strconv.FormatInt(win.Since.Unix(), 10), strconv.FormatInt(win.Until.Unix(), 10), win.Workflow, win.RefClass, string(read),
 	}, "\x00")
 	if got, ok := s.e2eCache.Get(key); ok {
 		return got, nil
 	}
 	var out e2eOfRepo
 	var err error
-	if out.runs, out.more, err = s.e2e.Runs(ctx, repo, win); err != nil {
+	if read == e2eReadErrors {
+		out.runs, out.errors, out.more, err = s.e2eErrors(ctx, repo, win)
+	} else {
+		out.runs, out.more, err = s.e2e.Runs(ctx, repo, win)
+	}
+	if err != nil {
 		return e2eOfRepo{}, err
 	}
-	if ranked && len(out.runs) > 0 {
+	if read == e2eReadRanks && len(out.runs) > 0 {
 		facts, more, err := s.e2e.Facts(ctx, repo, win)
 		if err != nil {
 			return e2eOfRepo{}, err
@@ -253,18 +276,18 @@ func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, 
 	return out, nil
 }
 
-func (s *Handlers) e2eAll(w http.ResponseWriter, r *http.Request, scan e2eScan, ranked bool) (e2eOfRepo, bool) {
+func (s *Handlers) e2eAll(w http.ResponseWriter, r *http.Request, scan e2eScan, read e2eRead) (e2eOfRepo, bool) {
 	var all e2eOfRepo
 	for _, repo := range scan.repos {
-		one, err := s.e2eOf(r.Context(), repo, scan.window, ranked)
+		one, err := s.e2eOf(r.Context(), repo, scan.window, read)
 		if err != nil {
-			s.log.WarnContext(r.Context(), "browser test history failed", "repo", repo, "err", err.Error())
-			httpx.WriteProblem(w, r, http.StatusInternalServerError, "the stored results could not be read")
+			s.e2eHistoryProblem(w, r, repo, err)
 			return e2eOfRepo{}, false
 		}
 		all.runs = append(all.runs, one.runs...)
 		all.specs = append(all.specs, one.specs...)
 		all.tests = append(all.tests, one.tests...)
+		all.errors = append(all.errors, one.errors...)
 		all.more = all.more || one.more
 	}
 	return all, true
@@ -293,7 +316,11 @@ func parseRunCursor(raw string) (model.E2ERunSummary, bool) {
 
 // E2E serves the stored runs with browser tests, their totals and the daily trend.
 func (s *Handlers) E2E(w http.ResponseWriter, r *http.Request) {
-	scan, ok := s.e2eScan(w, r)
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
+	scan, ok := s.e2eScan(w, r, e2eRangeRuns)
 	if !ok {
 		return
 	}
@@ -304,11 +331,15 @@ func (s *Handlers) E2E(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	all, ok := s.e2eAll(w, r, scan, false)
+	all, ok := s.e2eAll(w, r, scan, e2eReadRuns)
 	if !ok {
 		return
 	}
 	slices.SortFunc(all.runs, compareE2ERuns)
+	if asCSV {
+		writeCSV(w, "e2e-runs", e2eRunCSV, all.runs)
+		return
+	}
 	rep := e2estats.Fleet(all.runs)
 	rep.Coverage = scan.coverage(all.runs, all.more)
 	if scan.cursor != "" {
@@ -354,19 +385,27 @@ func e2eSort(w http.ResponseWriter, r *http.Request, def string) (string, bool) 
 
 // E2ESpecs serves the spec files ranked over the window.
 func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	sort, ok := e2eSort(w, r, e2estats.SortSlowest)
 	if !ok {
 		return
 	}
-	scan, ok := s.e2eScan(w, r)
+	scan, ok := s.e2eScan(w, r, e2eRunsPerRepo)
 	if !ok {
 		return
 	}
-	all, ok := s.e2eAll(w, r, scan, true)
+	all, ok := s.e2eAll(w, r, scan, e2eReadRanks)
 	if !ok {
 		return
 	}
 	e2estats.SortSpecs(all.specs, sort)
+	if asCSV {
+		writeCSV(w, "e2e-specs", e2eSpecCSV, all.specs)
+		return
+	}
 	page, next, ok := pageOf(all.specs, scan)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
@@ -375,26 +414,34 @@ func (s *Handlers) E2ESpecs(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusOK, model.E2ESpecs{Specs: page, Total: len(all.specs), Coverage: scan.coverage(all.runs, all.more), Next: next})
 }
 
-// E2ETests serves the tests ranked over the window, optionally of one spec file.
+// E2ETests serves the tests ranked over the window, optionally of one spec file; the flaky ranking holds only tests with a flaky sign.
 func (s *Handlers) E2ETests(w http.ResponseWriter, r *http.Request) {
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	sort, ok := e2eSort(w, r, e2estats.SortFailing)
 	if !ok {
 		return
 	}
-	scan, ok := s.e2eScan(w, r)
+	scan, ok := s.e2eScan(w, r, e2eRunsPerRepo)
 	if !ok {
 		return
 	}
-	all, ok := s.e2eAll(w, r, scan, true)
+	all, ok := s.e2eAll(w, r, scan, e2eReadRanks)
 	if !ok {
 		return
 	}
-	tests := all.tests
-	if spec := r.URL.Query().Get("spec"); spec != "" {
-		tests = slices.DeleteFunc(tests, func(t model.E2ETestStat) bool { return t.Spec != spec })
-	}
+	spec := r.URL.Query().Get("spec")
+	tests := slices.DeleteFunc(all.tests, func(t model.E2ETestStat) bool {
+		return spec != "" && t.Spec != spec || sort == e2estats.SortFlaky && !e2estats.IsFlaky(t)
+	})
 	s.markE2EQuarantined(r.Context(), scan.repos, tests)
 	e2estats.SortTests(tests, sort)
+	if asCSV {
+		writeCSV(w, e2eTestCSVName[sort], e2eTestCSV, tests)
+		return
+	}
 	page, next, ok := pageOf(tests, scan)
 	if !ok {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "invalid cursor")
@@ -421,14 +468,21 @@ func (s *Handlers) E2EHistory(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusBadRequest, "test must be a test id")
 		return
 	}
+	asCSV, ok := csvFormat(w, r)
+	if !ok {
+		return
+	}
 	if !s.Authorize(w, r, repo, rbac.ActionReadRuns) {
 		return
 	}
-	h, found, err := s.e2eHistory(r.Context(), repo, id)
+	limit := e2eHistoryLimit
+	if asCSV {
+		limit = e2eHistoryRuns
+	}
+	h, found, err := s.e2eHistory(r.Context(), repo, id, limit)
 	switch {
 	case err != nil:
-		s.log.WarnContext(r.Context(), "browser test history failed", "repo", repo, "err", err.Error())
-		httpx.WriteProblem(w, r, http.StatusInternalServerError, "the stored results could not be read")
+		s.e2eHistoryProblem(w, r, repo, err)
 	case !found:
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 	default:
@@ -436,11 +490,15 @@ func (s *Handlers) E2EHistory(w http.ResponseWriter, r *http.Request) {
 		if i := slices.IndexFunc(h.Projects, func(t model.E2ETestStat) bool { return t.ID == id }); i >= 0 {
 			h.Test = h.Projects[i]
 		}
+		if asCSV {
+			writeCSV(w, "e2e-history", e2eHistoryCSV(h.Test), h.Results)
+			return
+		}
 		httpx.WriteJSON(w, http.StatusOK, h)
 	}
 }
 
-func (s *Handlers) e2eHistory(ctx context.Context, repo, id string) (model.E2EHistory, bool, error) {
+func (s *Handlers) e2eHistory(ctx context.Context, repo, id string, limit int) (model.E2EHistory, bool, error) {
 	facts, more, err := s.e2e.Facts(ctx, repo, model.E2EWindow{Tests: []string{id}, Runs: e2eHistoryRuns})
 	if err != nil || len(facts) == 0 {
 		return model.E2EHistory{}, false, err
@@ -463,7 +521,7 @@ func (s *Handlers) e2eHistory(ctx context.Context, repo, id string) (model.E2EHi
 			return model.E2EHistory{}, false, err
 		}
 	}
-	h, found := e2estats.History(repo, id, facts, e2eHistoryLimit)
+	h, found := e2estats.History(repo, id, facts, limit)
 	h.Truncated = h.Truncated || more
 	return h, found, nil
 }

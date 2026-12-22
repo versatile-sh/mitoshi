@@ -1,0 +1,17 @@
+dimension,day,repo,workflow,runner,jobs,minutes,billable_minutes,cost_usd,self_hosted_minutes,self_hosted_cost_usd
+total,,,,,56,180,350,1.742000,40,0.040000
+repository,,versatile-sh/vtc,,,35,106,276,1.298000,40,0.040000
+repository,,versatile-sh/mitoshi,,,21,74,74,0.444000,0,0.000000
+workflow,,versatile-sh/vtc,ci,,27,100,270,1.262000,0,0.000000
+workflow,,versatile-sh/mitoshi,ci,,21,74,74,0.444000,0,0.000000
+workflow,,versatile-sh/vtc,release,,8,6,6,0.036000,40,0.040000
+runner,,,,linux,41,154,154,0.924000,0,0.000000
+runner,,,,macos,6,18,180,0.738000,0,0.000000
+runner,,,,windows,3,8,16,0.080000,0,0.000000
+runner,,,,self-hosted,6,0,0,0.000000,40,0.040000
+day,2026-12-13,,,,10,33,63,0.315000,7,0.007000
+day,2026-12-14,,,,10,33,63,0.315000,7,0.007000
+day,2026-12-15,,,,9,28,57,0.281000,7,0.007000
+day,2026-12-16,,,,9,30,57,0.285000,6,0.006000
+day,2026-12-17,,,,9,28,55,0.273000,6,0.006000
+day,2026-12-18,,,,9,28,55,0.273000,7,0.007000

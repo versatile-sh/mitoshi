@@ -1,4 +1,5 @@
 import { asRecord, list, num, numOrNull, str, texts, type Json } from '../../model/read'
+import { readForecast } from './forecast'
 import {
   attemptStatuses,
   failureAges,
@@ -40,7 +41,8 @@ const strOrNull = (v: unknown): string | null => (typeof v === 'string' && v ? v
 const nums = (v: unknown): number[] =>
   Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)) : []
 
-const framework = (v: unknown): Framework => (v === 'cypress' ? 'cypress' : 'playwright')
+/** Reads the tool of a report. */
+export const framework = (v: unknown): Framework => (v === 'cypress' ? 'cypress' : 'playwright')
 
 const totals = (v: unknown): Totals => {
   const o = asRecord(v)
@@ -222,10 +224,12 @@ export const readTimeline = (body: unknown): E2ETimeline => {
       })),
     })),
     truncated: num(o['truncated']),
+    machines: list(o['machines']).map((m) => readForecast(framework(m['framework']), m)),
   }
 }
 
-const coverage = (v: unknown): Coverage => {
+/** Reads how many runs fed a list over time. */
+export const coverage = (v: unknown): Coverage => {
   const o = asRecord(v)
   return {
     repos: num(o['repos']),
@@ -271,6 +275,8 @@ export const readFleet = (body: unknown): E2EFleet => {
       pass_rate: numOrNull(d['pass_rate']),
       flaky_rate: numOrNull(d['flaky_rate']),
       p50_ms: numOrNull(d['p50_ms']),
+      tests: numOrNull(d['tests']),
+      specs: numOrNull(d['specs']),
     })),
     coverage: coverage(o['coverage']),
     next: str(o['next']),

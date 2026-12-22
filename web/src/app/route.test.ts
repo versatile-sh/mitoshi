@@ -224,6 +224,14 @@ describe('the end-to-end tests page', () => {
     expect(parseRoute('#/e2e/o/r?tab=flaky&spec=a.ts')).toEqual({ name: 'e2e', repo: 'o/r', tab: 'flaky' })
   })
 
+  it('keeps the open error of a repository only, because each repository has errors of its own', () => {
+    const route: Route = { name: 'e2e', repo: 'o/r', tab: 'errors', error: 'ab12' }
+    expect(href(route)).toBe('#/e2e/o/r?tab=errors&error=ab12')
+    expect(parseRoute(href(route))).toEqual(route)
+    expect(parseRoute('#/e2e?tab=errors&error=ab12')).toEqual({ name: 'e2e', tab: 'errors' })
+    expect(parseRoute('#/e2e/o/r?tab=tests&error=ab12')).toEqual({ name: 'e2e', repo: 'o/r', tab: 'tests' })
+  })
+
   it('round-trips the history of one test', () => {
     const route: Route = { name: 'e2e', repo: 'o/r', test: 'ab12' }
     expect(href(route)).toBe('#/e2e/o/r/test/ab12')

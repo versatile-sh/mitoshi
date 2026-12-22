@@ -10,7 +10,8 @@ import type { Framework, RunRow, SpecStat, TestStat } from './types'
 
 const When = ({ at, now }: { at: string; now: number }) => (at ? <RelativeTime at={at} now={now} /> : <>–</>)
 
-const RepoCell = ({ repo }: { repo: string }) => (
+/** The repository of a fleet row, which opens its end-to-end tests. */
+export const RepoCell = ({ repo }: { repo: string }) => (
   <Td label="Repository" className="e2e-opt-signs">
     <ClipLink to={href({ name: 'e2e', repo })} tip={repo} className="ln-quiet">
       <RepoName repo={repo} />
@@ -27,7 +28,8 @@ const LostShards = ({ shards }: Pick<RunRow, 'shards'>) => {
   ) : null
 }
 
-const RepoHead = () => <Th className="e2e-w-repo e2e-opt-signs">Repository</Th>
+/** The head of `RepoCell`. */
+export const RepoHead = () => <Th className="e2e-w-repo e2e-opt-signs">Repository</Th>
 
 /** The browser test runs, newest first; a row opens the Tests tab of that run. */
 export const RunRows = ({ runs, fleet }: { runs: readonly RunRow[]; fleet: boolean }) => {
