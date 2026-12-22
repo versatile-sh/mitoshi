@@ -111,7 +111,7 @@ export const alertingTabs = ['rules', 'sinks', 'lately'] as const
 export type AlertingTab = (typeof alertingTabs)[number]
 
 export const pickTabs = ['insights', 'logs'] as const
-/** A page that works on one repository and asks for it first; it never opens one on its own. */
+/** A page of every repository whose name is also a tab of one; its address never opens a repository on its own. */
 export type PickTab = (typeof pickTabs)[number]
 
 export const e2eTabs = ['overview', 'suites', 'runs', 'specs', 'tests', 'flaky', 'slowest', 'errors'] as const

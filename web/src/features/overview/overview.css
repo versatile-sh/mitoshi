@@ -19,8 +19,7 @@
 .repo-grid {
   --fill-min: 22rem;
 }
-.repo-card,
-.rp-table {
+.repo-card {
   --spark-height: var(--control-height);
 }
 .repo-card {

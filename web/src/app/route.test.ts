@@ -200,7 +200,7 @@ describe('repository scope', () => {
     expect(parseRoute('#/r/o/r/runs')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs' })
     expect(parseRoute('#/r/o/r/pipelines')).toEqual({ name: 'repo', repo: 'o/r', tab: 'runs' })
   })
-  it('opens the repository picker for a page that needs one repository, never a repository', () => {
+  it('opens Insights and Logs for every repository, never one repository', () => {
     expect(parseRoute('#/failures')).toEqual({ name: 'failures' })
     expect(href({ name: 'failures' })).toBe('#/failures')
     for (const tab of ['insights', 'logs'] as const) {
