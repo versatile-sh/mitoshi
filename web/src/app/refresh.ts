@@ -5,6 +5,7 @@ import { api, type RunKey } from '../api/api'
 import { useRepoList } from '../features/fleet/api'
 import { isLocalRepo } from '../features/fleet/derive'
 import { getPrefs } from '../lib/prefs'
+import { whileSeen } from '../lib/whileSeen'
 import type { AppConfig } from '../model/types'
 import { useConfig } from './config'
 import { useAppDispatch, useAppStore, useCurrentRoute } from './hooks'
@@ -156,11 +157,22 @@ export const useLivePollMs = (base: number): number => {
   return isOnDemand(config) ? refreshMs[interval] : base
 }
 
-/** True while a running view would go stale: the server reads GitHub on demand and auto refresh is off. */
-export const useNeedsRefresh = (): boolean => {
+/** How often an open run that goes on is read where GitHub is read on demand; most of those reads come back unchanged and cost nothing. */
+const OPEN_RUN_MS = 15_000
+
+/** Keeps an open run that goes on current on a server that reads GitHub on demand: that run alone, while its tab is on screen, unless the person picked an interval for the whole page. */
+export const useOpenRun = ({ repo, id, attempt }: RunKey, goesOn: boolean): void => {
+  const dispatch = useAppDispatch()
   const config = useConfig()
-  const interval = useRefresh(defaultRefresh(config))
-  return isOnDemand(config) && interval === 'off'
+  const alone = useRefresh(defaultRefresh(config)) === 'off'
+  const wanted = goesOn && alone && isOnDemand(config) && !isLocalRepo(repo)
+  useEffect(
+    () =>
+      wanted
+        ? whileSeen(() => void syncAndRefetch(dispatch, config, [{ repo, id, attempt }]), OPEN_RUN_MS)
+        : undefined,
+    [wanted, dispatch, config, repo, id, attempt],
+  )
 }
 
 const pendingKeys = (s: RootState): ReadonlySet<string> =>
