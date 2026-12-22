@@ -247,7 +247,7 @@ export const Evidence = ({ run, report, test, attempts, specMedia, at, onAttempt
     const why = whyNoAttempt(test, report)
     return (
       <div className="e2e-panels">
-        <Cell id="e2e-facts" title="Attempts" size="fill">
+        <Cell id="e2e-facts" title="Attempts" size="grow">
           <Empty title={why.title}>{why.text}</Empty>
         </Cell>
         <Pictures run={run} media={specMedia} />

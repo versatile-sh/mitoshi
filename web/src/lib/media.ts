@@ -17,5 +17,6 @@ export const useMedia = (query: string): boolean => {
   )
 }
 
-/** Whether a window has room for lists that scroll in their panels under a page's figures. Without it the panels are whole and the page scrolls. */
-export const useRoomForLists = (): boolean => useMedia('(min-width: 64rem) and (min-height: 58rem)')
+/** Whether a window, `rows` rem tall or more, has room for lists that scroll in their panels under what a page shows above them. Without it the panels are whole and the page scrolls. */
+export const useRoomForLists = (rows = 58): boolean =>
+  useMedia(`(min-width: 64rem) and (min-height: ${rows}rem)`)

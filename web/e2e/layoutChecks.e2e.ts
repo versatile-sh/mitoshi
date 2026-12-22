@@ -96,26 +96,50 @@ test.describe('layoutChecks', () => {
     expect(gaps(result.violations)).toEqual([])
   })
 
+  const doubles = (violations: { check: string }[]) => violations.filter((v) => v.check === 'double-scroll')
+  const list =
+    '<div style="block-size:300px;overflow-y:auto"><p style="margin:0;block-size:900px">rows</p></div>'
+  const wideStage = (body: string) =>
+    `${gapCss}<style>html{font-size:10px}</style><div id="content" class="shell-content">${body}</div>`
+
+  test('a panel that scrolls on a page that scrolls is reported', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const result = await run(page, wideStage(`<section class="cell">${list}</section>${tall}`))
+    expect(doubles(result.violations)).toHaveLength(1)
+  })
+
+  test('one scroll is not reported: a panel on a page that fits, or a page whose panels are whole', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const short = list.replace('300px', '120px')
+    const fits = await run(page, wideStage(`<section class="cell">${short}</section>`))
+    expect(doubles(fits.violations)).toEqual([])
+    const whole = await run(page, wideStage(`<section class="cell">${tall}</section>`))
+    expect(doubles(whole.violations)).toEqual([])
+  })
+
+  test('a phone may scroll a list inside a page that scrolls', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    const result = await run(page, wideStage(`<section class="cell">${list}</section>${tall}`))
+    expect(doubles(result.violations)).toEqual([])
+  })
+
   const grid = (columns: string, items: string, style = '') =>
     `<style>.cell{border:1px solid #888;display:block}</style><div id="content" class="shell-content"><div style="display:grid;grid-template-columns:${columns};gap:16px;${style}">${items}</div></div>`
-  const cell = (style = '') => `<section class="cell" style="${style}"><p style="margin:0">panel</p></section>`
+  const cell = (style = '') =>
+    `<section class="cell" style="${style}"><p style="margin:0">panel</p></section>`
   const bands = (violations: { check: string }[]) => violations.filter((v) => v.check === 'empty-band')
   const heights = (violations: { check: string }[]) =>
     violations.filter((v) => v.check === 'row-height-mismatch')
 
   test('a panel on its own row that leaves a band beside it is reported', async ({ page }) => {
-    const result = await run(
-      page,
-      grid('1fr 1fr', `${cell('grid-column:1/-1')}${cell('grid-column:1')}`),
-    )
+    const result = await run(page, grid('1fr 1fr', `${cell('grid-column:1/-1')}${cell('grid-column:1')}`))
     expect(bands(result.violations)).toHaveLength(1)
   })
 
   test('panels that fill every row are not reported', async ({ page }) => {
-    const filled = await run(
-      page,
-      grid('1fr 1fr', `${cell()}${cell()}${cell('grid-column:1/-1')}`),
-    )
+    const filled = await run(page, grid('1fr 1fr', `${cell()}${cell()}${cell('grid-column:1/-1')}`))
     expect(bands(filled.violations)).toEqual([])
   })
 
@@ -127,7 +151,10 @@ test.describe('layoutChecks', () => {
   test('panels in one row of different heights are reported', async ({ page }) => {
     const result = await run(
       page,
-      grid('1fr 1fr', `${cell('align-self:start;block-size:80px')}${cell('align-self:start;block-size:160px')}`),
+      grid(
+        '1fr 1fr',
+        `${cell('align-self:start;block-size:80px')}${cell('align-self:start;block-size:160px')}`,
+      ),
     )
     expect(heights(result.violations)).toHaveLength(1)
     const even = await run(page, grid('1fr 1fr', `${cell('block-size:80px')}${cell()}`))

@@ -2,6 +2,7 @@
   scroll-margin-block-start: var(--header-height);
 }
 .delivery-strip {
+  container: delivery / inline-size;
   display: grid;
   gap: var(--space-1);
   margin: 0 0 var(--space-4);
@@ -34,6 +35,12 @@
 .delivery-at {
   margin-inline-start: auto;
   font-size: var(--text-meta);
+}
+@container delivery (max-width: 44rem) {
+  .delivery-detail {
+    order: 1;
+    flex-basis: 100%;
+  }
 }
 .fail-groups {
   display: grid;
