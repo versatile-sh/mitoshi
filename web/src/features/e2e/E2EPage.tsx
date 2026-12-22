@@ -40,6 +40,12 @@ const sortOf: Record<'tests' | 'flaky' | 'slowest', TestSort> = {
   slowest: 'slowest',
 }
 
+const csvName: Record<keyof typeof sortOf, string> = {
+  tests: 'the tests',
+  flaky: 'the flaky tests',
+  slowest: 'the slowest tests',
+}
+
 const listText: Record<Exclude<E2ETab, 'errors'>, { title: string; info: string }> = {
   runs: {
     title: 'Runs with browser tests',
@@ -174,12 +180,14 @@ const Overall = ({ repo }: { repo: string }) => {
 }
 
 const RunsList = ({ repo }: { repo: string }) => {
-  const query = useE2eFleetInfiniteQuery(useE2EScope(repo))
+  const scope = useE2EScope(repo)
+  const query = useE2eFleetInfiniteQuery(scope)
   const data = query.data?.pages[0]
   const runs = query.data?.pages.flatMap((p) => p.runs) ?? []
   return (
     <StatList
       {...listText.runs}
+      csv={{ path: 'e2e', params: scope, name: 'the runs' }}
       meta={data ? coverageOf(data.coverage) : undefined}
       query={query}
       loaded={data !== undefined}
@@ -192,12 +200,14 @@ const RunsList = ({ repo }: { repo: string }) => {
 }
 
 const SpecsList = ({ repo }: { repo: string }) => {
-  const query = useE2eSpecsInfiniteQuery(useE2EScope(repo))
+  const scope = useE2EScope(repo)
+  const query = useE2eSpecsInfiniteQuery(scope)
   const data = query.data?.pages[0]
   const specs = query.data?.pages.flatMap((p) => p.specs) ?? []
   return (
     <StatList
       {...listText.specs}
+      csv={{ path: 'e2e/specs', params: scope, name: 'the specs' }}
       meta={data ? rankedOver(plural(data.total, 'spec'), data.coverage) : undefined}
       query={query}
       loaded={data !== undefined}
@@ -218,7 +228,8 @@ const TestsList = ({
   tab: 'tests' | 'flaky' | 'slowest'
   spec: string | undefined
 }) => {
-  const query = useE2eTestsInfiniteQuery({ ...useE2EScope(repo), sort: sortOf[tab], spec })
+  const arg = { ...useE2EScope(repo), sort: sortOf[tab], spec }
+  const query = useE2eTestsInfiniteQuery(arg)
   const data = query.data?.pages[0]
   const rows = (query.data?.pages.flatMap((p) => p.tests) ?? []).filter(
     (t) => spec === undefined || t.spec === spec,
@@ -226,6 +237,7 @@ const TestsList = ({
   return (
     <StatList
       {...listText[tab]}
+      csv={{ path: 'e2e/tests', params: arg, name: csvName[tab] }}
       meta={data ? rankedOver(plural(spec ? rows.length : data.total, 'test'), data.coverage) : undefined}
       query={query}
       loaded={data !== undefined}

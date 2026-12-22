@@ -23,11 +23,11 @@
   }
 }
 @container page (max-width: 34rem) {
-  .e2e-copy {
+  :is(.e2e-copy, #e2e-view .cell-actions > a[download]) {
     inline-size: var(--control-height);
     padding: 0;
   }
-  .e2e-copy .btn-label {
+  :is(.e2e-copy, #e2e-view .cell-actions > a[download]) .btn-label {
     display: none;
   }
 }

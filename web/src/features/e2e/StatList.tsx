@@ -3,6 +3,7 @@ import { plural } from '../../lib/format'
 import { Button, Cell, ErrorState, Skeleton } from '../../ui'
 import { GuidedEmpty, useWidenAction } from '../onboarding/empty'
 import { KEEP_HISTORY_COMMAND } from '../onboarding/snippets'
+import { CsvButton, type CsvList } from './csv'
 import { PAGE_ROWS } from './e2eApi'
 import { setUpReports } from './parts'
 import type { Coverage } from './types'
@@ -20,7 +21,7 @@ type ListQuery = {
   fetchNextPage: () => unknown
 }
 
-/** One list over the time range with its paging, waiting, failed and empty states. */
+/** One list over the time range with its paging, waiting, failed and empty states; `csv` saves all of its rows. */
 export const StatList = ({
   title,
   info,
@@ -30,6 +31,7 @@ export const StatList = ({
   rows,
   empty,
   actions,
+  csv,
   children,
 }: {
   title: string
@@ -40,6 +42,7 @@ export const StatList = ({
   rows: number
   empty: ReactNode
   actions?: ReactNode
+  csv: CsvList
   children: ReactNode
 }) => (
   <Cell
@@ -50,7 +53,12 @@ export const StatList = ({
     title={title}
     info={info}
     meta={meta}
-    actions={actions}
+    actions={
+      <>
+        {actions}
+        {loaded && rows === 0 ? null : <CsvButton {...csv} />}
+      </>
+    }
     stale={query.isError && loaded}
   >
     {query.isError && !loaded ? (

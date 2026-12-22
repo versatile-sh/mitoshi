@@ -17,12 +17,14 @@ const common = {
 
 /** The errors of the followed repositories or of one of them over the time range. */
 export const ErrorsList = ({ repo }: { repo: string }) => {
-  const query = useE2eErrorsInfiniteQuery(useE2EScope(repo))
+  const scope = useE2EScope(repo)
+  const query = useE2eErrorsInfiniteQuery(scope)
   const data = query.data?.pages[0]
   const errors = query.data?.pages.flatMap((p) => p.errors) ?? []
   return (
     <StatList
       {...common}
+      csv={{ path: 'e2e/errors', params: scope, name: 'the errors' }}
       meta={data ? rankedOver(plural(data.total, 'error'), data.coverage) : undefined}
       query={query}
       loaded={data !== undefined}
@@ -69,13 +71,15 @@ const Said = ({ error: e }: { error: ErrorStat }) => {
 
 /** One error of a repository: what it says, how often and since when, and the tests that had it. */
 export const ErrorTests = ({ repo, error }: { repo: string; error: string }) => {
-  const query = useE2eErrorTestsInfiniteQuery({ ...useE2EScope(repo), error })
+  const arg = { ...useE2EScope(repo), error }
+  const query = useE2eErrorTestsInfiniteQuery(arg)
   const data = query.data?.pages[0]
   const tests = query.data?.pages.flatMap((p) => p.tests) ?? []
   const all = href({ name: 'e2e', repo, tab: 'errors' })
   return (
     <StatList
       title="Tests with this error"
+      csv={{ path: 'e2e/errors/tests', params: arg, name: 'the tests with this error' }}
       info="Each test that had the error in the time range, the one with most runs first. Open one to see it in the newest run where it had the error."
       meta={data ? plural(data.total, 'test') : undefined}
       query={query}
