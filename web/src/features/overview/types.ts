@@ -4,6 +4,7 @@ export type Health = 'ok' | 'warn' | 'failing' | 'unknown'
 
 export type SparkRun = { run_id: number; duration_s: number; conclusion: string }
 
+/** `unread` says why a card with no run tells nothing about its repository: Mitoshi has not read it yet, or GitHub refused. */
 export type RepoCardData = {
   repo: string
   provider: string
@@ -19,6 +20,7 @@ export type RepoCardData = {
   open_prs: number
   last_run?: RunSummary
   sparkline: SparkRun[]
+  unread?: 'pending' | 'refused'
 }
 
 export type OverviewSummary = { queue_p50_s: number | null; cost_usd: number | null; runs?: number }

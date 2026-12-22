@@ -606,7 +606,9 @@ a.crumb:hover {
   gap: var(--space-1);
 }
 .refresh-age {
+  min-inline-size: 14ch;
   font-size: var(--text-meta);
+  text-align: end;
   white-space: nowrap;
 }
 @media (max-width: 900px) {
@@ -741,4 +743,25 @@ a.crumb:hover {
   .shortcut-row {
     grid-template-columns: max-content 1fr;
   }
+}
+.first-read {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--space-4);
+  block-size: 100%;
+  min-block-size: 16rem;
+  padding-block-end: var(--space-8);
+}
+.first-read .empty {
+  padding-block-end: 0;
+}
+.first-read .meter {
+  inline-size: min(100%, 16rem);
+}
+.first-read-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
 }

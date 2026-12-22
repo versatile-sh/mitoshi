@@ -3,16 +3,19 @@ import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector, useCurrentRoute } from '../app/hooks'
 import { go } from '../app/navigate'
 import { useRefreshTimer } from '../app/refresh'
-import { href, scopeRepoOf, type Route } from '../app/route'
+import { href, repoOf, scopeRepoOf, showsFollowed, type Route } from '../app/route'
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
+import { FirstReadScope } from '../features/fleet/firstRead'
+import { useFirstRead } from '../features/fleet/useFirstRead'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
-import { Drawer, OrgScope, PageTools, PageViews, Segmented } from '../ui'
+import { Drawer, OrgScope, PageHold, PageTools, PageViews, Segmented } from '../ui'
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
 import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
+import { FirstReadPanel, RefusalNotice } from './FirstReadPanel'
 import { HaltNotice } from './HaltNotice'
 import { frameOf, navModeOf } from './layout'
 import { navRoute, navSwitchOf } from './nav'
@@ -63,6 +66,9 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const nav = navModeOf(viewport, collapsed)
   const views = useMemo(() => switchBeside(route), [route])
   const org = useActiveOrg()
+  const { read, pages, refusals } = useFirstRead(repoOf(route))
+  const followed = showsFollowed(route)
+  const hold = followed && read?.blank ? <FirstReadPanel read={read} /> : null
 
   useRefreshTimer()
   useInputModality()
@@ -106,9 +112,10 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         )}
         <div className="shell-main">
           <ShellTop>
-            <TopBar menu={viewport === 'narrow'} />
+            <TopBar menu={viewport === 'narrow'} read={read} />
             <ConnectionBanner />
             <HaltNotice />
+            {hold ? null : <RefusalNotice refusals={refusals} />}
           </ShellTop>
           <div id="content" tabIndex={-1} className="shell-content fade-end">
             <PageTools
@@ -118,7 +125,11 @@ export const Shell = ({ children }: { children: ReactNode }) => {
                 ) : null
               }
             >
-              <PageViews value={views}>{children}</PageViews>
+              <PageViews value={views}>
+                <PageHold value={hold}>
+                  <FirstReadScope value={followed ? pages : null}>{children}</FirstReadScope>
+                </PageHold>
+              </PageViews>
             </PageTools>
             <span id="content-floor" className="shell-floor" aria-hidden="true" />
           </div>

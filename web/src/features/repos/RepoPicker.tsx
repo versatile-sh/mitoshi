@@ -26,7 +26,7 @@ import { useOverview } from '../overview/api'
 import { filterRepos } from '../overview/derive'
 import type { RepoCardData } from '../overview/types'
 import { SparkBars } from './RepoSummary'
-import { HealthDot } from './RepoHealth'
+import { HealthDot, noRuns } from './RepoHealth'
 import './repos.css'
 
 const focus = {
@@ -141,7 +141,7 @@ export const RepoPicker = ({ tab }: { tab: PickTab }) => {
                 {pct(card.success_rate_7d)}
               </Td>
               <Td label="Last run" className="col-num muted mono">
-                {card.last_run ? <RelativeTime at={card.last_run.created_at} now={now} /> : 'No runs yet'}
+                {card.last_run ? <RelativeTime at={card.last_run.created_at} now={now} /> : noRuns(card)}
               </Td>
             </tr>
           ))}

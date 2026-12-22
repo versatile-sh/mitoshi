@@ -15,6 +15,7 @@ export type PageProps = {
 const Nested = createContext(false)
 const Tools = createContext<ReactNode>(null)
 const Views = createContext<{ title: string; switcher: ReactNode } | null>(null)
+const Hold = createContext<ReactNode>(null)
 
 /** Marks the pages mounted inside it as sections of a page that already has its own heading: each renders as a section with a second-level title. */
 export const NestedPages = Nested.Provider
@@ -24,6 +25,9 @@ export const PageTools = Tools.Provider
 
 /** The switch between the pages that share a menu entry, beside the title; the title is then the name of the entry, so it stays still. */
 export const PageViews = Views.Provider
+
+/** What the top-level page shows under its title in place of its own content, while there is nothing true to show yet. */
+export const PageHold = Hold.Provider
 
 export const Page = ({
   title,
@@ -37,6 +41,7 @@ export const Page = ({
   const nested = useContext(Nested)
   const tools = useContext(Tools)
   const shared = useContext(Views)
+  const hold = useContext(Hold)
   const group = nested ? null : shared
   const shown = group?.title ?? title
   const views = own ?? group?.switcher
@@ -61,7 +66,7 @@ export const Page = ({
         </div>
         {actions ? <div className="page-actions">{actions}</div> : null}
       </header>
-      {children}
+      {hold && !nested ? hold : children}
     </Root>
   )
 }

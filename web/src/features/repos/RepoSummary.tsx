@@ -27,7 +27,7 @@ import { RepoMark } from '../fleet/RepoMark'
 import { Age } from '../overview/Age'
 import { sparkLabel, sparkTone } from '../overview/derive'
 import type { RepoCardData } from '../overview/types'
-import { HealthDot, healthText, healthTone } from './RepoHealth'
+import { HealthDot, healthText, healthTone, noRuns } from './RepoHealth'
 
 export type RepoSummaryProps = { card: RepoCardData; layout: 'card' | 'row' | 'compact' }
 
@@ -48,7 +48,7 @@ export const SparkBars = ({ card, label }: { card: RepoCardData; label: string }
 const LastRun = ({ card }: { card: RepoCardData }) => {
   const now = useNow(60_000)
   const last = card.last_run
-  if (!last) return <span className="muted">No runs yet</span>
+  if (!last) return <span className="muted">{noRuns(card)}</span>
   return (
     <span className="repo-run">
       <StatusIcon status={last.status} conclusion={last.conclusion} />
@@ -59,19 +59,24 @@ const LastRun = ({ card }: { card: RepoCardData }) => {
       >
         {last.title || last.workflow}
       </ClipLink>
-      <span className="muted mono repo-last-time"><RelativeTime at={last.created_at} now={now} /></span>
+      <span className="muted mono repo-last-time">
+        <RelativeTime at={last.created_at} now={now} />
+      </span>
     </span>
   )
 }
 
-const OpenPrs = ({ card }: { card: RepoCardData }) => (
-  <RouteLink
-    to={href({ name: 'repo', repo: card.repo, tab: 'prs' })}
-    aria-label={`${card.open_prs} open pull requests of ${card.repo}`}
-  >
-    {card.open_prs}
-  </RouteLink>
-)
+const OpenPrs = ({ card }: { card: RepoCardData }) =>
+  card.unread ? (
+    <span className="muted">–</span>
+  ) : (
+    <RouteLink
+      to={href({ name: 'repo', repo: card.repo, tab: 'prs' })}
+      aria-label={`${card.open_prs} open pull requests of ${card.repo}`}
+    >
+      {card.open_prs}
+    </RouteLink>
+  )
 
 const CardStat = ({
   label,
@@ -114,6 +119,7 @@ const FavouriteToggle = ({ repo }: { repo: string }) => {
 }
 
 const activity = (card: RepoCardData): string => {
+  if (card.unread) return '–'
   const parts = [
     card.running > 0 ? `${card.running} running` : '',
     card.queued > 0 ? `${card.queued} queued` : '',
@@ -183,7 +189,7 @@ const Card = ({ card }: { card: RepoCardData }) => {
             label={`Last ${card.sparkline.length} runs: ${passed} passed, ${failed} failed`}
           />
         ) : (
-          <span className="muted repo-spark-empty">No runs yet</span>
+          <span className="muted repo-spark-empty">{noRuns(card)}</span>
         )}
         <span className="repo-spark-caption muted">
           <Tip tip="One bar per run, oldest to newest. Height is duration, colour is the outcome.">
@@ -195,7 +201,9 @@ const Card = ({ card }: { card: RepoCardData }) => {
         {card.last_run ? (
           <LastRun card={card} />
         ) : (
-          <span className="muted">Runs will show here once a workflow starts.</span>
+          <span className="muted">
+            {card.unread ? noRuns(card) : 'Runs will show here once a workflow starts.'}
+          </span>
         )}
       </footer>
     </article>
@@ -252,11 +260,7 @@ const Row = ({ card }: { card: RepoCardData }) => (
 const LastRunAge = ({ run }: { run: RunSummary }) => (
   <Tooltip title={runName(run)}>
     {(bind) => (
-      <RouteLink
-        {...bind}
-        className="hm-age"
-        to={runLink(run)}
-      >
+      <RouteLink {...bind} className="hm-age" to={runLink(run)}>
         <Age at={run.created_at} />
       </RouteLink>
     )}
@@ -283,10 +287,10 @@ const CompactRow = ({ card }: { card: RepoCardData }) => {
         </span>
       </Td>
       <Td label="Runs" className="col-num mono hm-runs">
-        {card.runs ?? '–'}
+        {card.unread ? '–' : (card.runs ?? '–')}
       </Td>
       <Td label="Failed 24 h" className={`col-num mono ${card.failed_24h > 0 ? 'is-bad' : 'muted'}`}>
-        {card.failed_24h}
+        {card.unread ? '–' : card.failed_24h}
       </Td>
       <Td label="Success 7 d" className={`col-num mono ${rateTone(card.success_rate_7d)}`}>
         {pct(card.success_rate_7d)}
@@ -305,7 +309,11 @@ const CompactRow = ({ card }: { card: RepoCardData }) => {
         )}
       </Td>
       <Td label="Last run" className="col-num mono">
-        {card.last_run ? <LastRunAge run={card.last_run} /> : <span className="muted">–</span>}
+        {card.last_run ? (
+          <LastRunAge run={card.last_run} />
+        ) : (
+          <span className="muted">{card.unread ? noRuns(card) : '–'}</span>
+        )}
       </Td>
     </tr>
   )

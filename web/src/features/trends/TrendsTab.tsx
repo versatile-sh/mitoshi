@@ -7,6 +7,7 @@ import type { RunSummary } from '../../model/types'
 import { Cell, Delta, ErrorState, Meter, Segmented, Skeleton, Table, useFirstLoad } from '../../ui'
 import { ExportsBanner } from '../exports/ExportsBanner'
 import { ClipText } from '../fleet/ClipText'
+import { useJobsPending } from '../fleet/useJobsPending'
 import { RUN_LIMIT, useRepoRuns } from './api'
 import { FEW_RUNS } from '../../lib/chart/chartKit'
 import { Chart, ChartKey, type Key, type Series } from './charts'
@@ -411,6 +412,7 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
   const now = useNow(60_000)
   const [view, setView] = useState<View>('charts')
   const { data, runs, held, isLoading, isError, error, refetch } = useRepoRuns(repo)
+  const jobsPending = useJobsPending(repo)
   const first = useFirstLoad(isLoading, data !== undefined)
   const summary = useMemo(() => summarize(runs), [runs])
   const cutOff = held >= RUN_LIMIT
@@ -437,6 +439,7 @@ export const TrendsTab = ({ repo }: { repo: string }) => {
       <ExportsBanner runs={runs} repo={repo} />
       <TrendTiles
         frame={frame}
+        jobsPending={jobsPending}
         runs={runs}
         summary={summary}
         previous={comparison.state === 'ready' ? comparison.summary : null}

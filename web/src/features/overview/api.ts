@@ -44,6 +44,17 @@ export const useOverview = () => {
   return { ...result, data: result.data ? scoped(result.data, org) : result.data }
 }
 
+/** When the overview on screen was asked for and whether a newer one is on its way. */
+export const useOverviewProgress = (): { started: number; fetching: boolean } => {
+  const org = useActiveOrg()
+  return useOverviewQuery(
+    { ...timeQuery(useTimeRange()), org },
+    {
+      selectFromResult: (r) => ({ started: r.startedTimeStamp ?? 0, fetching: r.isFetching }),
+    },
+  )
+}
+
 /** Only the overview data: a reader that never shows the fetch state does not render again when a refetch starts or ends. */
 export const useOverviewData = (): Overview | undefined => {
   const org = useActiveOrg()

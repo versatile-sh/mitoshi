@@ -3,6 +3,7 @@ import { setDrawer } from '../app/uiSlice'
 import { Button } from '../ui'
 import { useConfig } from '../app/config'
 import { AssistantButton } from '../features/assistant/AssistantButton'
+import type { FirstRead } from '../features/fleet/firstRead'
 import { HelpButton } from '../features/help/HelpButton'
 import { Breadcrumbs } from './Breadcrumbs'
 import { PaletteTrigger } from './PaletteTrigger'
@@ -10,7 +11,7 @@ import { RefreshControl } from './RefreshControl'
 import { sessionOf } from './session'
 import { TimeRangePicker } from './TimeRangePicker'
 
-export const TopBar = ({ menu }: { menu: boolean }) => {
+export const TopBar = ({ menu, read }: { menu: boolean; read: FirstRead | null }) => {
   const dispatch = useAppDispatch()
   const { ai } = sessionOf(useConfig())
   return (
@@ -27,7 +28,7 @@ export const TopBar = ({ menu }: { menu: boolean }) => {
       <div className="topbar-tools">
         <PaletteTrigger />
         <TimeRangePicker />
-        <RefreshControl />
+        <RefreshControl read={read} />
         {ai ? <AssistantButton /> : null}
         <HelpButton />
       </div>

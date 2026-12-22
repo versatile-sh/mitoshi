@@ -8,6 +8,7 @@ import { Note, useFirstLoad } from '../../ui'
 import { useCost } from '../cost/api'
 import { reportUsd } from '../cost/derive'
 import { useFleetRuns } from '../fleet/api'
+import { useJobsPending } from '../fleet/useJobsPending'
 import { bucketsFor, summarize, windowOf } from '../trends/derive'
 import { TrendTiles } from '../trends/TrendTiles'
 import { useOverview } from './api'
@@ -28,6 +29,7 @@ export const Tiles = () => {
   const { all, repos, runs, unreachable, ...fleet } = useFleetRuns()
   const { data, isLoading, isError } = useOverview()
   const { data: cost } = useCost()
+  const jobsPending = useJobsPending()
   const totals = activeCount(vars) === 0 ? data?.summary : undefined
   const summary = useMemo(() => summarize(runs), [runs])
   const costUsd = cost ? reportUsd(cost) : null
@@ -51,6 +53,7 @@ export const Tiles = () => {
         }
         previous={previous}
         loading={first}
+        jobsPending={jobsPending}
         stale={isError || fleet.isError}
         fleetTotals={Boolean(totals)}
         drill={drill}

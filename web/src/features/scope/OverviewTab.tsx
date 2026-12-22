@@ -21,6 +21,7 @@ import {
   useFirstLoad,
 } from '../../ui'
 import { isFailed, newestFirst } from '../fleet/derive'
+import { useJobsPending } from '../fleet/useJobsPending'
 import { DurationDistribution } from '../overview/DurationDistribution'
 import { Age } from '../overview/Age'
 import { RunLines } from '../runs/RunLines'
@@ -123,6 +124,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
   const time = useTimeRange()
   const { data, runs, isLoading, isError, error, refetch } = useRepoRuns(repo, false)
   const first = useFirstLoad(isLoading, data !== undefined)
+  const jobsPending = useJobsPending(repo)
   const { mode } = useConfig()
   const now = useNow(60_000)
   const frame = useMemo(
@@ -147,6 +149,7 @@ export const OverviewTab = ({ repo }: { repo: string }) => {
         summary={s}
         frame={frame}
         loading={first}
+        jobsPending={jobsPending}
         stale={isError}
         previous={comparison.state === 'ready' ? comparison.summary : null}
       />

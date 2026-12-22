@@ -3,6 +3,7 @@ import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { ConfigProvider } from '../app/config'
 import { createStore } from '../app/store'
+import type { FirstRead } from '../features/fleet/firstRead'
 import type { AppConfig } from '../model/types'
 import { RefreshControl } from './RefreshControl'
 
@@ -20,11 +21,11 @@ vi.mock('../features/workspace/org', async (original) => ({
   useActiveOrg: () => '',
 }))
 
-const render = (config: AppConfig): string =>
+const render = (config: AppConfig, read: FirstRead | null = null): string =>
   renderToStaticMarkup(
     <Provider store={createStore()}>
       <ConfigProvider value={config}>
-        <RefreshControl />
+        <RefreshControl read={read} />
       </ConfigProvider>
     </Provider>,
   )

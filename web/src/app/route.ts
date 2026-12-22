@@ -344,7 +344,8 @@ const parseHash = (hash: string): Route => {
   if (head === 'e2e') return e2eRoute(parts, query)
   if (head === 'profile')
     return parts.length >= 3 ? { name: 'profile', repo: `${parts[1]}/${parts[2]}` } : { name: 'profile' }
-  if ((head === 'pipelines' || head === 'runs') && parts.length < 3) return { name: 'runs', ...runsView(query) }
+  if ((head === 'pipelines' || head === 'runs') && parts.length < 3)
+    return { name: 'runs', ...runsView(query) }
   if (alias && parts.length >= 3) return scoped(`${parts[1]}/${parts[2]}`, alias)
   if (isPickTab(head)) return { name: 'pick', tab: head }
   if (head === 'pr' && parts.length >= 4) {
@@ -512,6 +513,24 @@ export const pageKey = (r: Route): string | undefined => {
 }
 
 export const scopeRepoOf = (r: Route): string | null => (r.name === 'repo' && r.repo ? r.repo : null)
+
+const followedPages: ReadonlySet<Route['name']> = new Set([
+  'overview',
+  'repos',
+  'repo',
+  'runs',
+  'prs',
+  'flaky',
+  'profile',
+  'e2e',
+  'queue',
+  'failures',
+  'pick',
+  'cost',
+])
+
+/** Whether a page lists what the followed repositories did, so it has nothing true to say before they were read. */
+export const showsFollowed = (r: Route): boolean => followedPages.has(r.name)
 
 const legacyHeads = new Set([...Object.keys(tabAliases), 'admin', 'integrations', 'audit'])
 

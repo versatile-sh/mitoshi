@@ -12,6 +12,7 @@ export type TrendTilesProps = {
   frame: Frame
   scope?: 'tile' | 'repo' | 'trends'
   loading?: boolean
+  jobsPending?: boolean
   stale?: boolean
   fleetTotals?: boolean
   drill?: Partial<Record<'runs' | 'failure' | 'cost' | 'flight', SeeAll>>
@@ -25,7 +26,7 @@ const rateTone = (rate: number | null): StatTone =>
 const deltaOf = (move: Move | null) =>
   move === null ? {} : { delta: { text: move.text, tone: move.tone, ...(move.dir ? { dir: move.dir } : {}) } }
 
-/** Run outcomes, timing and health for a single time range and optional equal-length baseline. */
+/** Run outcomes, timing and health for a single time range and optional equal-length baseline. `jobsPending` says that a missing wait or cost is still being read. */
 export const TrendTiles = ({
   runs,
   summary: s,
@@ -33,12 +34,14 @@ export const TrendTiles = ({
   frame,
   scope = 'trends',
   loading = false,
+  jobsPending = false,
   stale = false,
   fleetTotals = false,
   drill = NO_DRILL,
 }: TrendTilesProps) => {
   const prefix = scope === 'trends' ? 'trends-tile' : scope
   const { buckets } = frame
+  const missing = (text: string) => (jobsPending ? 'Reading the jobs…' : text)
   const common = (
     title: string,
     value: string,
@@ -51,7 +54,9 @@ export const TrendTiles = ({
     sub: loading ? 'Loading…' : sub,
     stale,
     menu: { data: { title, value, detail: sub } },
-    ...(!loading && series ? { spark: { values: series, kind, label: `${title} by interval, oldest first` } } : {}),
+    ...(!loading && series
+      ? { spark: { values: series, kind, label: `${title} by interval, oldest first` } }
+      : {}),
   })
   const prev = loading ? null : previous
   const baseline = prev ? ' Changes compare with the preceding period of equal length.' : ''
@@ -107,7 +112,7 @@ export const TrendTiles = ({
             'Median queue wait',
             duration(s.queueP50),
             s.queueP50 === null
-              ? 'No wait samples'
+              ? missing('No wait samples')
               : fleetTotals
                 ? 'Across the fleet'
                 : 'Runs with a recorded wait',
@@ -124,7 +129,11 @@ export const TrendTiles = ({
           {...common(
             'Estimated cost',
             usd(s.costUsd),
-            s.costUsd === null ? 'No billing data' : fleetTotals ? 'Fleet total · USD' : 'Priced runs · USD',
+            s.costUsd === null
+              ? missing('No billing data')
+              : fleetTotals
+                ? 'Fleet total · USD'
+                : 'Priced runs · USD',
           )}
           {...deltaOf(fleetTotals ? null : moveOf(s.costUsd, prev?.costUsd ?? null, 'lower'))}
         />
