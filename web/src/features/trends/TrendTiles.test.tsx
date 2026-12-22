@@ -23,6 +23,11 @@ const render = (summary: Summary, jobsPending: boolean): string =>
   )
 
 describe('TrendTiles', () => {
+  it('gives the four figures of the first row one shape, measured or not', () => {
+    const quiet = render(empty, true).match(/class="spark is-quiet"/g)
+    expect(quiet).toHaveLength(4)
+  })
+
   describe('when no run has a wait or a cost', () => {
     it('says so once the jobs were read', () => {
       const html = render(empty, false)

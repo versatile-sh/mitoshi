@@ -1,53 +1,55 @@
-import { pct, plural } from '../../lib/format'
+import { useMemo } from 'react'
+import { Histogram } from '../../lib/chart'
+import { plural } from '../../lib/format'
 import type { RunSummary } from '../../model/types'
-import { Cell, Meter, Skeleton } from '../../ui'
+import { Cell, ErrorState, Skeleton } from '../../ui'
 import { NothingInRange } from '../onboarding/empty'
-import { durationBands } from './metrics'
-import './distribution.css'
+import { durationBins } from './metrics'
 
-/** Share of finished runs in each duration band, with absolute counts. */
+export type DurationDistributionProps = {
+  id: string
+  runs: readonly RunSummary[]
+  loading: boolean
+  stale: boolean
+  error?: { error: unknown; retry: () => void } | null
+  size?: 's' | 'grow'
+}
+
+/** How many finished runs took how long, in spans of one width: whether they gather around one duration or several, and how far the slow ones reach. */
 export const DurationDistribution = ({
+  id,
   runs,
   loading,
   stale,
-  id,
-}: {
-  runs: RunSummary[]
-  loading: boolean
-  stale: boolean
-  id: string
-}) => {
-  const bands = durationBands(runs)
-  const total = bands.reduce((sum, band) => sum + band.count, 0)
+  error = null,
+  size = 's',
+}: DurationDistributionProps) => {
+  const bins = useMemo(() => durationBins(runs), [runs])
+  const total = bins.reduce((sum, b) => sum + b.count, 0)
   return (
     <Cell
       id={id}
       title="Run duration distribution"
-      size="s"
+      size={size}
       body="chart"
       stale={stale}
-      info="Share of finished runs in each duration range. Exact boundary values count in the longer range. Cancelled and skipped runs are excluded."
-      meta={loading ? undefined : plural(total, 'finished run')}
-      data={bands}
+      info="Finished runs counted by how long they took. A run that took exactly a boundary counts in the longer span, and the last span holds everything above it. Cancelled and skipped runs are excluded."
+      meta={loading || !total ? undefined : plural(total, 'run')}
+      data={bins}
     >
       {loading ? (
         <Skeleton lines={5} />
+      ) : error ? (
+        <ErrorState error={error.error} onRetry={error.retry} />
       ) : !total ? (
         <NothingInRange
           title="No finished runs"
           why="Choose a wider time range or wait for a workflow to finish."
         />
       ) : (
-        <ul className="duration-bands">
-          {bands.map(({ label, count, share }) => (
-            <li key={label}>
-              <span>{label}</span>
-              <Meter value={share} label={`Runs lasting ${label.toLowerCase()}`} />
-              <span className="mono">{count}</span>
-              <span className="mono muted">{pct(share, 1)}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="hm-chart">
+          <Histogram label="Finished runs by duration" kind="seconds" bins={bins} />
+        </div>
       )}
     </Cell>
   )

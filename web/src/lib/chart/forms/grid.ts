@@ -14,6 +14,22 @@ export const strideOf = (labels: readonly string[], slotPx: number): number => {
   return STRIDES.find((s) => s * slotPx >= need) ?? STRIDES[STRIDES.length - 1]!
 }
 
+/** Which edges of a row of spans are named: one step all the way from the first, and the last one too when it is open, where a name that would touch it gives way. */
+export const namedEdges = (labels: readonly string[], slotPx: number, open: boolean): number[] => {
+  const stride = strideOf(labels, slotPx)
+  const last = labels.length - 1
+  return labels.flatMap((_, i) =>
+    (open && i === last) || (i % stride === 0 && (!open || last - i >= stride)) ? [i] : [],
+  )
+}
+
+/** Where the name of a column starts: centred under its cell while it fits there, else at the edge of the cell so two names never touch, and never past the plot. */
+export const labelLeft = (index: number, label: string, slotPx: number, widthPx: number): number => {
+  const own = label.length * CHAR_PX
+  const left = own <= slotPx ? (index + 0.5) * slotPx - own / 2 : index * slotPx
+  return Math.min(Math.max(0, left), Math.max(0, widthPx - own))
+}
+
 /** The largest measured value of a grid, zero when there is none. */
 export const peakOf = (values: readonly (readonly (number | null)[])[]): number =>
   values.reduce((m, row) => row.reduce<number>((n, v) => (measured(v) ? Math.max(n, v) : n), m), 0)

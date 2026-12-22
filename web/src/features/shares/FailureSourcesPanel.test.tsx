@@ -29,10 +29,15 @@ const html = (runs: RunSummary[], loading = false): string =>
 
 describe('FailureSourcesPanel', () => {
   it('splits the failures by repository and links each to its failures tab', () => {
-    const out = html([run('o/a', 'failure'), run('o/a', 'failure'), run('o/b', 'timed_out'), run('o/b', 'success')])
+    const out = html([
+      run('o/a', 'failure'),
+      run('o/a', 'failure'),
+      run('o/b', 'timed_out'),
+      run('o/b', 'success'),
+    ])
     expect(out).toContain('Failed runs by repository: o/a 2 failed (67%), o/b 1 failed (33%)')
     expect(out).toContain('href="#/r/o/a/failures"')
-    expect(out).toContain('3 failed runs')
+    expect(out).toContain('<span class="donut-big mono">3</span><span class="donut-cap">failed</span>')
   })
 
   it('says so when nothing failed', () => {

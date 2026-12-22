@@ -1,21 +1,21 @@
 import { useMemo } from 'react'
-import { useConfig } from '../../app/config'
-import { useTimeRange } from '../../app/range'
 import { href } from '../../app/route'
 import { useVariables, matchesRepo } from '../../app/variables'
 import { duration, plural } from '../../lib/format'
-import { useNow } from '../../lib/now'
 import { Cell, ErrorState, RouteLink, Skeleton, Table, Th, useFirstLoad } from '../../ui'
 import { OutcomesPanel } from '../shares/OutcomesPanel'
-import { useFleetRuns } from '../fleet/api'
 import { FailureSourcesPanel } from '../shares/FailureSourcesPanel'
-import { bucketsFor, summarize } from '../trends/derive'
 import { DurationDistribution } from './DurationDistribution'
-import { DurationChart, FailureRateChart } from '../trends/parts'
+import { DurationChart, FailureRateChart, RunsChart } from '../trends/parts'
 import { useOverview } from './api'
 import { RepoSummary } from '../repos/RepoSummary'
 import type { RepoCardData } from './types'
 import { NoFollowedRepos, NothingInRange } from '../onboarding/empty'
+import { Held } from './Held'
+import { NeedsAttention } from './NeedsAttention'
+import { SlowestWorkflows } from './SlowestWorkflows'
+import { useFleetView, type FleetView } from './useFleetView'
+import { WhenRunsStart } from './WhenRunsStart'
 
 const rank: Record<RepoCardData['health'], number> = { failing: 0, warn: 1, unknown: 2, ok: 3 }
 
@@ -51,6 +51,7 @@ export const HealthByRepo = () => {
     <Cell
       id="home-health"
       body="list"
+      size="grow"
       stale={isError && data !== undefined}
       title="Health by repository"
       info="The six repositories that need a look: worst health first, then the busiest and most recent. Repositories that never ran come last. All of them are on the Repositories page. Failed counts the last 24 hours; success the last 7 days."
@@ -109,85 +110,133 @@ export const HealthByRepo = () => {
   )
 }
 
-const FleetHistory = ({ timing }: { timing: boolean }) => {
-  const { mode } = useConfig()
-  const time = useTimeRange()
-  const now = useNow(60_000)
-  const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
-  const first = useFirstLoad(isLoading, data !== undefined)
-  const summary = useMemo(() => summarize(runs), [runs])
-  const frame = useMemo(() => bucketsFor(runs, time, mode !== 'demo', now), [runs, time, mode, now])
-  return (
-    <Cell
-      id={timing ? 'home-duration' : 'home-failure-rate'}
-      body="chart"
-      stale={isError && data !== undefined}
-      title={timing ? 'Run duration' : 'Failure rate'}
-      meta={
-        first || !summary.finished
-          ? undefined
-          : timing
-            ? `p50 ${duration(summary.p50)} · p95 ${duration(summary.p95)}`
-            : `${summary.failed} of ${summary.finished} finished runs failed`
-      }
-      info={
-        timing
-          ? 'Elapsed time by start interval: the line is the median and the band reaches up to the 95th percentile. With fewer than 20 finished runs the 95th percentile is the slowest run.'
-          : 'Failed and timed-out runs as a share of finished runs per interval. Cancelled and skipped runs are excluded.'
-      }
-      data={frame.buckets}
-    >
-      {first ? (
-        <Skeleton lines={5} />
-      ) : isError && data === undefined ? (
-        <ErrorState error={error} onRetry={() => void refetch()} />
-      ) : summary.finished === 0 ? (
+const noneFinished = (
+  <NothingInRange
+    title="No finished runs"
+    why="Choose a wider time range or wait for a workflow to finish."
+  />
+)
+
+/** Every run of the range by the interval it started in and how it ended. */
+const FleetRuns = ({ fleet }: { fleet: FleetView }) => (
+  <Cell
+    id="home-runs"
+    body="chart"
+    size="grow"
+    stale={fleet.stale}
+    title="Runs by result"
+    meta={fleet.first || fleet.runs.length === 0 ? undefined : plural(fleet.runs.length, 'run')}
+    info="Runs by the interval they started in, stacked by how they ended. Failures stand on the baseline, so their heights compare. Failed includes timed-out runs."
+    data={fleet.frame.buckets}
+  >
+    <Held fleet={fleet}>
+      {fleet.runs.length === 0 ? (
         <NothingInRange
-          title="No finished runs"
-          why="Choose a wider time range or wait for a workflow to finish."
+          title="No runs in this range"
+          why="Runs appear here as soon as a workflow starts inside the selected time range."
         />
       ) : (
         <div className="hm-chart">
-          {timing ? (
-            <DurationChart frame={frame} summary={summary} />
-          ) : (
-            <FailureRateChart frame={frame} summary={summary} />
-          )}
+          <RunsChart frame={fleet.frame} runs={fleet.runs} />
         </div>
       )}
-    </Cell>
-  )
-}
+    </Held>
+  </Cell>
+)
 
-export const FleetTiming = () => <FleetHistory timing />
-export const FleetFailureRate = () => <FleetHistory timing={false} />
+/** The median duration per interval with its band up to the p95. */
+const FleetTiming = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (
+  <Cell
+    id="home-duration"
+    body="chart"
+    size="grow"
+    stale={fleet.stale}
+    title="Run duration"
+    meta={
+      fleet.first || !summary.finished
+        ? undefined
+        : `p50 ${duration(summary.p50)} · p95 ${duration(summary.p95)}`
+    }
+    info="Elapsed time by start interval: the line is the median and the band reaches up to the 95th percentile. With fewer than 20 finished runs the 95th percentile is the slowest run."
+    data={frame.buckets}
+  >
+    <Held fleet={fleet}>
+      {summary.finished === 0 ? (
+        noneFinished
+      ) : (
+        <div className="hm-chart">
+          <DurationChart frame={frame} summary={summary} />
+        </div>
+      )}
+    </Held>
+  </Cell>
+)
 
-export const FleetDistribution = () => {
-  const { data, runs, isLoading, isError } = useFleetRuns()
-  const first = useFirstLoad(isLoading, data !== undefined)
-  return <DurationDistribution id="home-duration-bands" runs={runs} loading={first} stale={isError} />
-}
+/** The share of finished runs that failed, per interval. */
+const FleetFailureRate = ({ fleet: { summary, frame, ...fleet } }: { fleet: FleetView }) => (
+  <Cell
+    id="home-failure-rate"
+    body="chart"
+    size="grow"
+    stale={fleet.stale}
+    title="Failure rate"
+    meta={
+      fleet.first || !summary.finished
+        ? undefined
+        : `${summary.failed} of ${plural(summary.finished, 'finished run')} failed`
+    }
+    info="Failed and timed-out runs as a share of finished runs per interval. Cancelled and skipped runs are excluded."
+    data={frame.buckets}
+  >
+    <Held fleet={fleet}>
+      {summary.finished === 0 ? (
+        noneFinished
+      ) : (
+        <div className="hm-chart">
+          <FailureRateChart frame={frame} summary={summary} />
+        </div>
+      )}
+    </Held>
+  </Cell>
+)
 
-/** How the runs of every followed repository ended, as a donut. */
-export const FleetOutcomes = () => {
-  const { data, runs, isLoading, isError } = useFleetRuns()
-  const first = useFirstLoad(isLoading, data !== undefined)
+/** The panels of the fleet, most urgent first: what needs attention, how runs went over time, which repository and workflow to open, when runs start, and how they split. */
+export const FleetPanels = () => {
+  const fleet = useFleetView()
+  const { runs, first, stale, failure } = fleet
   return (
-    <OutcomesPanel id="home-outcomes" runs={runs} loading={first} stale={isError && data !== undefined} />
-  )
-}
-
-/** Where the failed runs of the range come from, repository by repository. */
-export const FleetFailureSources = () => {
-  const { data, runs, isLoading, isError, error, refetch } = useFleetRuns()
-  const first = useFirstLoad(isLoading, data !== undefined)
-  return (
-    <FailureSourcesPanel
-      id="home-failure-sources"
-      runs={runs}
-      loading={first}
-      stale={isError && data !== undefined}
-      error={isError && data === undefined ? { error, retry: () => void refetch() } : null}
-    />
+    <div className="home-grid">
+      <NeedsAttention fleet={fleet} />
+      <FleetRuns fleet={fleet} />
+      <FleetFailureRate fleet={fleet} />
+      <FleetTiming fleet={fleet} />
+      <HealthByRepo />
+      <SlowestWorkflows fleet={fleet} />
+      <WhenRunsStart fleet={fleet} />
+      <OutcomesPanel
+        id="home-outcomes"
+        size="grow"
+        runs={runs}
+        loading={first}
+        stale={stale}
+        error={failure}
+      />
+      <FailureSourcesPanel
+        id="home-failure-sources"
+        size="grow"
+        runs={runs}
+        loading={first}
+        stale={stale}
+        error={failure}
+      />
+      <DurationDistribution
+        id="home-duration-bands"
+        size="grow"
+        runs={runs}
+        loading={first}
+        stale={stale}
+        error={failure}
+      />
+    </div>
   )
 }

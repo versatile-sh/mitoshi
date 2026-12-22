@@ -71,19 +71,19 @@
   max-inline-size: 100%;
   block-size: var(--spark-height);
 }
-.spark-bar {
+.sparkline > .spark-bar {
   fill: var(--skipped);
 }
-.spark-bar.tone-ok {
-  fill: var(--success);
+.sparkline > .spark-bar.tone-ok {
+  fill: var(--chart-passed);
 }
-.spark-bar.tone-danger {
+.sparkline > .spark-bar.tone-danger {
   fill: var(--failure);
 }
-.spark-bar.tone-accent {
+.sparkline > .spark-bar.tone-accent {
   fill: var(--running);
 }
-.spark-bar.tone-warn {
+.sparkline > .spark-bar.tone-warn {
   fill: var(--warn);
 }
 .rollup {

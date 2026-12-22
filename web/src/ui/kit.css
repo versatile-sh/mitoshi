@@ -790,6 +790,7 @@ button.segmented-item {
   text-align: end;
 }
 .spark {
+  --spark: var(--accent);
   display: block;
   inline-size: 100%;
   block-size: var(--spark-height);
@@ -797,14 +798,15 @@ button.segmented-item {
 }
 .spark-line {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--spark);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 .spark-area {
-  fill: var(--accent-soft);
+  fill: var(--spark);
+  opacity: 0.12;
 }
 .spark-mark {
   stroke: var(--fg);
@@ -816,36 +818,21 @@ button.segmented-item {
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
-.spark-bar {
-  fill: var(--accent);
+.spark > .spark-bar {
+  fill: var(--spark);
   opacity: 0.85;
 }
-.spark.tone-ok .spark-bar {
-  fill: var(--success);
+.spark.tone-ok {
+  --spark: var(--success);
 }
-.spark.tone-warn .spark-bar {
-  fill: var(--warn);
+.spark.tone-warn {
+  --spark: var(--warn);
 }
-.spark.tone-danger .spark-bar {
-  fill: var(--failure);
+.spark.tone-danger {
+  --spark: var(--failure);
 }
-.spark.tone-ok .spark-line {
-  stroke: var(--success);
-}
-.spark.tone-warn .spark-line {
-  stroke: var(--warn);
-}
-.spark.tone-danger .spark-line {
-  stroke: var(--failure);
-}
-.spark.tone-ok .spark-area {
-  fill: var(--ok-soft);
-}
-.spark.tone-warn .spark-area {
-  fill: var(--warn-soft);
-}
-.spark.tone-danger .spark-area {
-  fill: var(--danger-soft);
+.spark.is-quiet {
+  border-block-end: 1px solid var(--line);
 }
 .stat {
   position: relative;

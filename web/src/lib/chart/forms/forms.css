@@ -388,7 +388,7 @@
 }
 .ch-rank li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) fit-content(40%) auto;
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   padding-block: var(--space-1);
@@ -416,11 +416,13 @@ button.ch-rank-name {
   opacity: 0.35;
 }
 .ch-rank-value {
+  grid-column: 3;
   font-size: var(--text-label);
   text-align: end;
 }
 .ch-rank-note {
-  grid-column: 1 / -1;
+  grid-column: 2;
+  grid-row: 1;
   color: var(--muted);
   font-size: var(--text-micro);
 }
@@ -466,9 +468,6 @@ button.ch-rank-name {
   }
   .ch-rank-bar {
     border-radius: 0 4px 4px 0;
-  }
-  .ch-rank-value {
-    grid-column: 3;
   }
   .ch-rank-note {
     grid-column: 4;

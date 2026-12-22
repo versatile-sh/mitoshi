@@ -223,13 +223,14 @@
 .home {
   --fit-body-rows: auto auto;
   --fit-body-align: start;
+  --hm-panel: 19.5rem;
+  --hm-share: 16rem;
   --hm-count: 3.25rem;
   --hm-fail: 5.5rem;
   --hm-rate: 4.5rem;
   --hm-time: 4.5rem;
   --hm-spark: 4.5rem;
   --hm-age: 4rem;
-  --hm-repo: 7rem;
 }
 .home-top {
   display: grid;
@@ -238,18 +239,117 @@
 }
 .home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   align-items: stretch;
   gap: var(--gutter-card);
 }
+.home-grid > .cell {
+  --span: 12;
+  grid-column: span var(--span);
+  min-block-size: var(--hm-panel);
+}
+.home-grid > :is(#home-hours, #home-outcomes, #home-failure-sources, #home-duration-bands) {
+  min-block-size: var(--hm-share);
+}
+.home-grid > .cell > .cell-body {
+  container: hm-body / inline-size;
+}
+@container main (width < 60rem) {
+  .home-grid > #slowest-workflows {
+    min-block-size: var(--hm-share);
+  }
+}
+@container main (min-width: 60rem) {
+  .home-grid > .cell {
+    --span: 6;
+  }
+  .home-grid > :is(#home-hours, #home-duration-bands) {
+    --span: 12;
+  }
+}
 @container main (min-width: 68.75rem) {
-  .home-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .home-grid > :is(#home-attention, #home-failure-rate, #slowest-workflows) {
+    --span: 5;
+  }
+  .home-grid > :is(#home-runs, #home-duration, #home-health) {
+    --span: 7;
+  }
+  .home-grid > :is(#home-outcomes, #home-failure-sources, #home-duration-bands) {
+    --span: 4;
+  }
+}
+@container main (width < 26rem) {
+  #home-health > .cell-head > .cell-meta {
+    flex: 1 1 40%;
+  }
+  #home-health > .cell-head > .cell-actions {
+    order: 2;
+  }
+}
+.home-grid .donut {
+  min-block-size: 100%;
+}
+@container main (68.75rem <= width < 80rem) {
+  .home-grid .donut {
+    --donut-size: 7.5rem;
   }
 }
 .hm-chart {
   --chart-plot: 11rem;
   min-inline-size: 0;
+  block-size: 100%;
+}
+.cell-body:has(> .hm-list) {
+  padding: 0;
+}
+.hm-list {
+  display: grid;
+  grid-auto-rows: minmax(calc(var(--row-height) + var(--space-4)), auto);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hm-list:has(> li:nth-child(5)) {
+  grid-auto-rows: minmax(calc(var(--row-height) + var(--space-4)), 1fr);
+  block-size: 100%;
+}
+.hm-list:has(> li:nth-child(5)) > li:last-child {
+  border-block-end: 0;
+}
+.hm-list > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-1) var(--pad-card);
+  border-block-end: 1px solid var(--line);
+}
+.hm-what,
+.hm-state {
+  display: grid;
+  gap: var(--space-0);
+  min-inline-size: 0;
+}
+.hm-what {
+  grid-template-columns: minmax(0, 1fr);
+}
+.hm-where,
+.hm-state {
+  color: var(--muted);
+  font-size: var(--text-meta);
+}
+.hm-state {
+  justify-items: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hm-state-now {
+  color: var(--danger);
+  font-weight: 600;
+}
+.hm-list > .is-past > .status-icon {
+  color: var(--muted);
 }
 .dt.hm-table {
   --dt-pad: var(--space-2);
@@ -281,9 +381,6 @@
 }
 .hm-w-age {
   inline-size: var(--hm-age);
-}
-.hm-w-repo {
-  inline-size: var(--hm-repo);
 }
 .hm-name {
   font-size: var(--text-label);
@@ -325,23 +422,21 @@
 .hm-table .hm-runs {
   display: none;
 }
-@container main (min-width: 44rem) {
+@container hm-body (min-width: 35rem) {
   .hm-table .hm-opt {
     display: table-cell;
   }
 }
-@container main (44rem <= width < 68.75rem) {
+@container hm-body (min-width: 44rem) {
   .hm-table .hm-runs {
     display: table-cell;
   }
 }
-@container main (width >= 90rem) {
-  .hm-table .hm-runs {
-    display: table-cell;
-  }
-}
-@container main (max-width: 44rem) {
+@container hm-body (max-width: 26rem) {
   .hm-mark {
     display: none;
+  }
+  .hm-list .hm-name {
+    white-space: normal;
   }
 }

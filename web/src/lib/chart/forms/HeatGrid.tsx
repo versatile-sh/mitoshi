@@ -1,10 +1,10 @@
 import { useMemo, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
-import { axisLabel, CHAR_PX } from '../chartKit'
+import { axisLabel } from '../chartKit'
 import { useChartSource } from '../source'
 import { useElementSize } from '../useElementSize'
 import { ChartTip } from './ChartTip'
 import { exact, measured } from './exact'
-import { cellStep, HEAT_MAX, hottest, peakOf, shade, strideOf, type Cell } from './grid'
+import { cellStep, HEAT_MAX, hottest, labelLeft, peakOf, shade, strideOf, type Cell } from './grid'
 import { gridSource } from './sources'
 import type { HeatGridProps } from './types'
 import { Vacant } from './Vacant'
@@ -140,9 +140,7 @@ export const HeatGrid = (props: HeatGridProps) => {
                   <span
                     key={i}
                     className="chart-xtick mono"
-                    style={{
-                      insetInlineStart: `${Math.min(Math.max(0, (i + 0.5) * w - (c.length * CHAR_PX) / 2), plot.w - c.length * CHAR_PX)}px`,
-                    }}
+                    style={{ insetInlineStart: `${labelLeft(i, c, w, plot.w)}px` }}
                   >
                     {c}
                   </span>

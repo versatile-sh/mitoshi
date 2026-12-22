@@ -8,6 +8,7 @@ import { useElementSize } from '../useElementSize'
 import { useMorph } from '../useMorph'
 import { ChartTip } from './ChartTip'
 import { exact } from './exact'
+import { namedEdges } from './grid'
 import { histogramSource } from './sources'
 import type { HistogramBin, HistogramProps } from './types'
 import { Vacant } from './Vacant'
@@ -53,9 +54,11 @@ export const Histogram = (props: HistogramProps) => {
     return { scale: top, scene: drawn }
   }, [bins, plot])
   const ticks = useMemo(() => {
-    const edges = [...bins.map((b) => b.from), ...(count > 0 ? [bins[count - 1]!.to] : [])]
+    const end = bins[count - 1]?.to
+    const edges = [...bins.map((b) => b.from), ...(end === undefined ? [] : [end])]
+    const labels = edges.map((v) => (Number.isFinite(v) ? axisLabel(kind, v) : 'more'))
     return placeTicks(
-      edges.map((v, i) => ({ t: i, label: Number.isFinite(v) ? axisLabel(kind, v) : 'more', major: false })),
+      namedEdges(labels, slot, end === Infinity).map((i) => ({ t: i, label: labels[i]!, major: false })),
       (i) => PAD_X + i * slot,
       plot.w,
     )
