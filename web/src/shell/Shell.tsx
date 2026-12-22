@@ -7,6 +7,7 @@ import { href, repoOf, scopeRepoOf, showsFollowed, type Route } from '../app/rou
 import { setDrawer, setHelp, setPalette, toggleSidebar } from '../app/uiSlice'
 import { FirstReadScope } from '../features/fleet/firstRead'
 import { useFirstRead } from '../features/fleet/useFirstRead'
+import { FollowLayer } from '../features/follow/FollowLayer'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
 import { Drawer, OrgScope, PageHold, PageTools, PageTop, PageViews, Segmented, useFold } from '../ui'
@@ -149,6 +150,7 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
         <SetupLayer />
+        <FollowLayer />
         {ai ? <AssistantLayer /> : null}
       </div>
     </OrgScope.Provider>
