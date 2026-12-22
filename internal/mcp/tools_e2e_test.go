@@ -13,7 +13,7 @@ func injectedTest(o model.E2EOutcome) model.E2ETest {
 	return model.E2ETest{ID: "a", Spec: injected, Project: injected, TitlePath: []string{injected, strings.Repeat(injected, 50)}, Outcome: o}
 }
 
-func (insightBackend) E2ERuns(context.Context, string, string, string, string, int) (model.E2EFleet, error) {
+func (insightBackend) E2ERuns(context.Context, E2EFilter) (model.E2EFleet, error) {
 	return model.E2EFleet{RunCount: 1, Runs: []model.E2ERunSummary{{Repo: "o/r", RunID: 1, Workflow: injected, Branch: injected, Projects: []string{injected}, Version: injected}}}, nil
 }
 

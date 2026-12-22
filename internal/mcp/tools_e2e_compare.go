@@ -8,7 +8,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// E2EComparer tells what a run, or the runs on the head commit of a pull request, did to the browser tests against the base branch.
+// E2EComparer tells what a run, or the runs on the head commit of a pull request, did to the tests against the base branch.
 type E2EComparer interface {
 	E2EComparison(ctx context.Context, repo string, id int64, attempt int) (model.E2EComparison, error)
 	E2EPull(ctx context.Context, repo string, number int) (model.E2EPullReport, error)
@@ -188,7 +188,7 @@ func getE2EComparison(ctx context.Context, b E2EComparer, args json.RawMessage) 
 func init() {
 	Register(Spec{
 		Name: "get_e2e_comparison",
-		Description: "Compare the browser tests of a run, or of the runs on the head commit of a pull request, with the newest earlier run on the base branch: which tests fail now and did not before, failed already, are fixed, became flaky, were removed or added. " +
+		Description: "Compare the tests of a run, of any stack, or of the runs on the head commit of a pull request, with the newest earlier run on the base branch: which tests fail now and did not before, failed already, are fixed, became flaky, were removed or added. " +
 			"A null list means that nobody can tell, partial that there may be more; gaps and no_base say why. While reading or looking is above zero, runs are still being read: ask again.",
 		Schema: objectSchema([]string{"repo"}, map[string]any{
 			"repo":        prop("string", "Repository as owner/name."),
