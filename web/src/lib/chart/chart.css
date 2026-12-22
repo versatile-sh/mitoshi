@@ -11,12 +11,12 @@
 }
 .chart-ytick {
   position: absolute;
+  inset-block-start: 0;
   inset-inline-end: var(--space-2);
   color: var(--muted);
   font-size: var(--text-micro);
   line-height: 1;
   white-space: nowrap;
-  transform: translateY(-50%);
 }
 .chart-plot {
   position: relative;
@@ -63,7 +63,15 @@
 }
 .chart-grid {
   stroke: var(--chart-grid);
-  stroke-dasharray: 3 4;
+}
+.chart-grid,
+.chart-base,
+.chart-ytick {
+  transition: transform var(--duration-morph) var(--ease-settle);
+}
+.chart-grid,
+.chart-ytick {
+  animation: chart-in var(--duration-settle) var(--ease-settle);
 }
 .chart-base,
 .chart-tick {
@@ -95,6 +103,11 @@
 .chart-readout-figure {
   color: var(--fg);
   font-weight: 600;
+}
+@keyframes chart-in {
+  from {
+    opacity: 0;
+  }
 }
 @keyframes chart-rise {
   from {

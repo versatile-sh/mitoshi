@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { href } from '../../app/route'
 import { runLink } from '../../app/runLink'
 import { duration, plural, shortSha } from '../../lib/format'
@@ -20,6 +21,7 @@ import {
   Td,
   Th,
   RelativeTime,
+  useFlip,
 } from '../../ui'
 import { outcomeShares, progressTone } from '../shares/outcomes'
 import { RepoMark } from '../fleet/RepoMark'
@@ -42,10 +44,15 @@ export const RunsTable = ({
       : run.duration_s
   const longest = runs.reduce((max, run) => Math.max(max, elapsedOf(run)), 1)
   const outcomes = outcomeShares(runs).filter((o) => o.value > 0)
+  const mix = useRef<HTMLDivElement>(null)
+  useFlip(
+    mix,
+    outcomes.map((o) => o.key),
+  )
   const classes = ['runs-table', showRepo ? 'has-repo' : null, className ?? null].filter(Boolean).join(' ')
   return (
     <>
-      <div className="runs-mix">
+      <div className="runs-mix" ref={mix}>
         <span className="mono">{plural(runs.length, 'visible run')}</span>
         <ShareStack data={outcomes} label="Visible run outcomes" legend={false} />
         {outcomes.map((o) => (

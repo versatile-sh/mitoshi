@@ -12,7 +12,7 @@ export type ChartFrameProps = {
   y: (v: number) => number
   yLabel: (v: number) => string
   ticks: Placed[]
-  live: string
+  live?: string
   plotProps: HTMLAttributes<HTMLDivElement>
   overlay?: ReactNode
   children?: ReactNode
@@ -38,7 +38,11 @@ export const ChartFrame = ({
       <div className="chart-y" aria-hidden>
         {ready
           ? scale.ticks.map((t) => (
-              <span key={t} className="chart-ytick mono" style={{ insetBlockStart: `${y(t)}px` }}>
+              <span
+                key={t}
+                className="chart-ytick mono"
+                style={{ transform: `translateY(calc(${y(t)}px - 50%))` }}
+              >
                 {yLabel(t)}
               </span>
             ))
@@ -59,8 +63,9 @@ export const ChartFrame = ({
                 className={t === 0 ? 'chart-base' : 'chart-grid'}
                 x1={0}
                 x2={size.w}
-                y1={crisp(y(t))}
-                y2={crisp(y(t))}
+                y1={0}
+                y2={0}
+                style={{ transform: `translateY(${crisp(y(t))}px)` }}
               />
             ))}
             {ticks.map((t) => (
@@ -77,9 +82,11 @@ export const ChartFrame = ({
           </svg>
         ) : null}
         {ready ? overlay : null}
-        <span className="visually-hidden" aria-live="polite">
-          {live}
-        </span>
+        {live === undefined ? null : (
+          <span className="visually-hidden" aria-live="polite">
+            {live}
+          </span>
+        )}
       </div>
       <div className="chart-x" aria-hidden>
         {ready

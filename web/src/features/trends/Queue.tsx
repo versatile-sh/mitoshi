@@ -21,8 +21,8 @@ import {
 import { ClipText } from '../fleet/ClipText'
 import { NothingInRange } from '../onboarding/empty'
 import { useQueue } from './api'
-import { Chart } from './charts'
 import { bucketsFor } from './derive'
+import { WaitChart } from './parts'
 import { jobsByLabel } from './shares'
 import { headcount, kindLabel, runnersLine, skippedLine, waitTone } from './queue'
 
@@ -231,23 +231,7 @@ export const Queue = ({ repo, runs = noRuns }: { repo: string; runs?: RunSummary
             data={frame.buckets}
           >
             <div className="tr-metric">
-              <Chart
-                label="Median positive reported run wait over time"
-                frame={frame}
-                axis="seconds"
-                series={[
-                  {
-                    id: 'wait',
-                    kind: 'line',
-                    tone: 'queue',
-                    label: 'Run wait p50',
-                    values: frame.buckets.map((bucket) => bucket.queueP50),
-                    format: duration,
-                  },
-                ]}
-                detail={(bucket) => plural(bucket.runs, 'sampled run')}
-                vacant={() => 'No positive run wait reported in this interval'}
-              />
+              <WaitChart frame={frame} />
             </div>
           </Cell>
         ) : null}

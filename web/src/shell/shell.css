@@ -178,6 +178,7 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   grid-template-columns: minmax(0, 1fr);
+  isolation: isolate;
 }
 .sidebar[data-nav='rail'] .side-scroll {
   padding-inline-end: var(--space-2);
@@ -272,8 +273,16 @@
   color: var(--brand);
 }
 .nav-item.is-active {
-  background: var(--accent-soft);
+  background: transparent;
   color: var(--accent);
+}
+.nav-item.is-active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-soft);
 }
 .nav-item > .icon {
   flex: none;
@@ -597,6 +606,8 @@ a.crumb:hover {
   min-inline-size: var(--control-height);
 }
 .topbar-btn-text {
+  min-inline-size: 3.5ch;
+  text-align: start;
   font-family: var(--font-mono);
   font-size: var(--text-meta);
 }

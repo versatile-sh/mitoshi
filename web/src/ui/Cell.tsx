@@ -55,7 +55,7 @@ export const Cell = ({
     menu ? (
       <RunPanelMenu id={id} title={title} target={ref} tools={menu} />
     ) : (
-      <PanelMenu id={id} title={title} data={data}>
+      <PanelMenu id={id} title={title} target={ref} data={data}>
         {children}
       </PanelMenu>
     )

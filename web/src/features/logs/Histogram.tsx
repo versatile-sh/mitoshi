@@ -14,6 +14,7 @@ import {
 } from '../../lib/chart/chartKit'
 import { ChartFrame } from '../../lib/chart/ChartFrame'
 import { lastIndexWith, stepTarget } from '../../lib/chart/keys'
+import { useChartSource } from '../../lib/chart/source'
 import { useElementSize } from '../../lib/chart/useElementSize'
 import {
   bucketRange,
@@ -92,6 +93,17 @@ export const Histogram = ({ buckets }: { buckets: Bucket[] }) => {
     setHover(next)
   }
 
+  const figure = useChartSource(() => ({
+    label: 'Matching lines over time',
+    columns: [
+      { label: 'From', kind: 'time' },
+      { label: 'To', kind: 'time' },
+      { label: 'Lines', kind: 'count' },
+      { label: 'Errors', kind: 'count' },
+    ],
+    rows: buckets.map((b) => [b.start, b.start + size, b.total, b.errors]),
+  }))
+
   const barW = barWidth(slot)
   const plotProps = {
     'aria-label': `${linesLabel(lines)} matching over time. Arrow keys read each bar.`,
@@ -107,7 +119,7 @@ export const Histogram = ({ buckets }: { buckets: Bucket[] }) => {
     onBlur: () => setHover(null),
   }
   return (
-    <figure className="lh">
+    <figure ref={figure} className="lh">
       <Readout active={active} size={size} zone={zone} />
       <ChartFrame
         size={plot}

@@ -1,14 +1,16 @@
+import { useRef } from 'react'
 import { useAppDispatch } from '../app/hooks'
 import { href, useRoute } from '../app/route'
 import { openRepoPalette } from '../app/uiSlice'
 import { toggleFavourite } from '../app/workspaceSlice'
 import { useFavouriteRepos } from '../features/workspace/org'
 import type { RepoCardData } from '../features/overview/types'
-import { Badge, Button, Icon, RepoName, RouteLink, Tooltip } from '../ui'
+import { Badge, Button, Icon, RepoName, RouteLink, Tooltip, useSlide } from '../ui'
 import { navCounts, type NavCount } from './counts'
 import { navGroups, navIdOf, navRoute, type NavItem } from './nav'
 
 const FAVOURITE_ROWS = 8
+const MARKS = ['::before', '::after'] as const
 
 type Props = {
   expanded: boolean
@@ -152,9 +154,11 @@ export const SidebarNav = ({ expanded, repos, onNavigate }: Props) => {
   const counts = navCounts(repos)
   const active = navIdOf(route)
   const cards = new Map(repos.map((r) => [r.repo, r]))
+  const list = useRef<HTMLElement>(null)
+  useSlide(list, '.nav-item.is-active', MARKS, active)
 
   return (
-    <nav className="side-scroll fade-end" aria-label="Primary">
+    <nav className="side-scroll fade-end" aria-label="Primary" ref={list}>
       {favourites.length > 0 ? (
         <FavouritesSection
           expanded={expanded}

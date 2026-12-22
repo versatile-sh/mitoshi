@@ -74,6 +74,7 @@ export type IconName =
   | 'flask'
   | 'play'
   | 'image'
+  | 'table'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -249,6 +250,7 @@ const paths: Record<IconName, ReactNode> = {
   browser: <path d="M2.5 3h11v10h-11zM2.5 6h11M4.5 4.5h.01M6.5 4.5h.01M6 9.5l1.4 1.4 2.6-2.8" />,
   flask: <path d="M6.5 2.5v4L3.2 12a1.3 1.3 0 001.1 2h7.4a1.3 1.3 0 001.1-2L9.5 6.5v-4M5.5 2.5h5M5 10h6" />,
   play: <path d="M5 3.5l7 4.5-7 4.5z" />,
+  table: <path d="M2.5 3.5h11v9h-11zM2.5 6.5h11M2.5 9.5h11M6.5 6.5v6" />,
   image: (
     <>
       <rect x="2.5" y="3" width="11" height="10" rx="1.5" />

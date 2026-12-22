@@ -1,4 +1,5 @@
 import { usd } from '../format'
+import { getPrefs, localeOf } from '../prefs'
 import { tickLabel } from './tickLabel'
 
 export const MINUTE = 60_000
@@ -54,11 +55,16 @@ export const niceScale = (peak: number, kind: AxisKind, floor = 0): Scale => {
   return { top: ticks[ticks.length - 1] ?? step, ticks }
 }
 
+const LONG_COUNT = 10_000
+
+const SHORT = { notation: 'compact', maximumFractionDigits: 1 } as const
+
+/** A gridline value as its axis writes it; a count from ten thousand up is short (12.5K), so the labels keep their gutter. */
 export const axisLabel = (kind: AxisKind, v: number): string => {
   if (kind === 'seconds') return v === 0 ? '0' : tickLabel(Math.round(v))
   if (kind === 'percent') return `${v}%`
   if (kind === 'usd') return v === 0 ? '$0' : usd(v)
-  return String(v)
+  return v.toLocaleString(localeOf(getPrefs()), v < LONG_COUNT ? {} : SHORT)
 }
 
 const BUCKET_STEPS = [
@@ -81,11 +87,22 @@ const BUCKET_STEPS = [
 export const bucketSize = (spanMs: number): number =>
   BUCKET_STEPS.find((s) => spanMs / s <= MAX_BUCKETS) ?? 7 * DAY
 
-export const zoneOffset = (ms: number, zone: string): number => {
-  if (zone === 'local') return -new Date(ms).getTimezoneOffset() * MINUTE
-  const parts = new Map(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: zone,
+const zoneOption = (zone: string): string | undefined => (zone === 'local' ? undefined : zone)
+
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+type Written = 'day' | 'clock' | 'full' | 'parts'
+
+const WRITTEN: Record<Written, { language: string; options: Intl.DateTimeFormatOptions }> = {
+  day: { language: 'en-US', options: { month: 'short', day: 'numeric' } },
+  clock: { language: 'en-GB', options: { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } },
+  full: {
+    language: 'en-US',
+    options: { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' },
+  },
+  parts: {
+    language: 'en-US',
+    options: {
       hourCycle: 'h23',
       year: 'numeric',
       month: 'numeric',
@@ -93,7 +110,25 @@ export const zoneOffset = (ms: number, zone: string): number => {
       hour: 'numeric',
       minute: 'numeric',
       second: 'numeric',
-    })
+    },
+  },
+}
+
+const formatter = (kind: Written, zone: string): Intl.DateTimeFormat => {
+  const key = `${kind}|${zone}`
+  const hit = formatters.get(key)
+  if (hit) return hit
+  const timeZone = zoneOption(zone)
+  const { language, options } = WRITTEN[kind]
+  const made = new Intl.DateTimeFormat(language, timeZone ? { ...options, timeZone } : options)
+  formatters.set(key, made)
+  return made
+}
+
+export const zoneOffset = (ms: number, zone: string): number => {
+  if (zone === 'local') return -new Date(ms).getTimezoneOffset() * MINUTE
+  const parts = new Map(
+    formatter('parts', zone)
       .formatToParts(new Date(ms))
       .map((p) => [p.type, Number(p.value)]),
   )
@@ -113,6 +148,9 @@ export const floorTo = (ms: number, size: number, zone: string): number => {
   const off = zoneOffset(ms, zone)
   return Math.floor((ms + off) / size) * size - off
 }
+
+/** Whether an instant starts a day on the wall clock of `zone`. */
+export const isMidnight = (ms: number, zone: string): boolean => (ms + zoneOffset(ms, zone)) % DAY === 0
 
 export type Axis = { from: number; to: number }
 
@@ -139,50 +177,20 @@ const TICK_STEPS = [
 export const CHAR_PX = 6.6
 export const TICK_GAP = 14
 
-const zoneOption = (zone: string): string | undefined => (zone === 'local' ? undefined : zone)
-
-const formatters = new Map<string, Intl.DateTimeFormat>()
-
-const formatter = (kind: 'day' | 'clock' | 'full', zone: string): Intl.DateTimeFormat => {
-  const key = `${kind}|${zone}`
-  const hit = formatters.get(key)
-  if (hit) return hit
-  const timeZone = zoneOption(zone)
-  const made =
-    kind === 'day'
-      ? new Intl.DateTimeFormat('en-US', {
-          month: 'short',
-          day: 'numeric',
-          ...(timeZone ? { timeZone } : {}),
-        })
-      : kind === 'clock'
-        ? new Intl.DateTimeFormat('en-GB', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hourCycle: 'h23',
-            ...(timeZone ? { timeZone } : {}),
-          })
-        : new Intl.DateTimeFormat('en-US', {
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            hourCycle: 'h23',
-            ...(timeZone ? { timeZone } : {}),
-          })
-  formatters.set(key, made)
-  return made
-}
-
 export const dayLabel = (ms: number, zone: string): string => formatter('day', zone).format(ms)
 
 export const clockLabel = (ms: number, zone: string): string => formatter('clock', zone).format(ms)
 
+const LATEST = 8.64e15
+
+/** Whether a number is a time a date can hold. */
+export const isInstant = (ms: number): boolean => Math.abs(ms) <= LATEST
+
+export const momentLabel = (ms: number, zone: string): string => formatter('full', zone).format(ms)
+
 /** The title of a bucket in a tooltip: a day for day buckets, otherwise the day and the clock span. */
 export const bucketTitle = (start: number, end: number, size: number, zone: string): string =>
-  size >= DAY ? dayLabel(start, zone) : `${formatter('full', zone).format(start)} to ${clockLabel(end, zone)}`
-
-const isMidnight = (ms: number, zone: string): boolean => (ms + zoneOffset(ms, zone)) % DAY === 0
+  size >= DAY ? dayLabel(start, zone) : `${momentLabel(start, zone)} to ${clockLabel(end, zone)}`
 
 const boundaries = (from: number, to: number, unit: number, zone: string): number[] => {
   const out: number[] = []
@@ -298,7 +306,6 @@ export const strokeOf = (points: (Point | null)[]): Stroke => {
 }
 
 export const BAR_RADIUS = 4
-
 
 /** A column from the baseline `base` up to `y`, square at the baseline and rounded at its data end. */
 export const barPath = (x: number, y: number, w: number, base: number): string => {

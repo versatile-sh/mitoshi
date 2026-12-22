@@ -170,6 +170,8 @@
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
   max-inline-size: 100%;
+}
+.segmented-host.is-compact {
   overflow: clip;
   overflow-clip-margin: var(--space-2);
 }
@@ -326,6 +328,7 @@ button.segmented-item {
   background: var(--raised);
 }
 .cell-head {
+  position: relative;
   display: flex;
   flex: none;
   flex-wrap: wrap;
@@ -547,26 +550,25 @@ button.segmented-item {
   max-block-size: none;
   overflow: auto;
 }
+.cell-head {
+  --menu-edge: max(0px, calc(var(--pad-card) - (var(--control-height) - 1rem) / 2));
+}
+.stat-head {
+  --menu-edge: calc(var(--space-2) - (var(--control-height) - 1rem) / 2);
+}
+:is(.cell-head, .stat-head):has(> .panel-menu) {
+  padding-inline-end: calc(var(--menu-edge) + var(--control-height) + var(--space-1));
+}
 .panel-menu {
-  position: relative;
-  display: inline-flex;
+  position: absolute;
+  inset-block-start: var(--space-2);
+  inset-inline-end: var(--menu-edge);
 }
-.panel-menu-btn {
-  opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-settle);
+.stat-head > .panel-menu {
+  inset-block-start: 0;
 }
-.cell:hover .panel-menu-btn,
-.stat:hover .panel-menu-btn,
-.panel-menu-btn:focus-visible,
-.panel-menu-btn[aria-expanded='true'],
-.cell-head:focus-within .panel-menu-btn,
-.stat-head:focus-within .panel-menu-btn {
-  opacity: 1;
-}
-@media (hover: none) {
-  .panel-menu-btn {
-    opacity: 1;
-  }
+.panel-menu > .btn:is(:hover, :focus-visible, [aria-expanded='true']) {
+  color: var(--fg);
 }
 .row-count {
   padding-inline: var(--space-2);
@@ -627,6 +629,7 @@ button.segmented-item {
   }
 }
 .tab {
+  position: relative;
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -650,8 +653,16 @@ button.segmented-item {
   outline-offset: -2px;
 }
 .tab.is-active {
-  border-block-end-color: var(--accent);
   color: var(--accent);
+}
+.tab.is-active::after {
+  content: '';
+  position: absolute;
+  inset-block-end: -2px;
+  inset-inline: 0;
+  block-size: 2px;
+  background: var(--accent);
+  pointer-events: none;
 }
 .tab-count {
   padding-inline: var(--space-1);
@@ -763,6 +774,9 @@ button.segmented-item {
   block-size: 100%;
   border-radius: var(--radius-bar);
   background: var(--accent);
+  transform: scaleX(var(--fill, 1));
+  transform-origin: left center;
+  transition: transform var(--duration-morph) var(--ease-settle);
 }
 .share-fill.tone-danger {
   background: var(--failure);
@@ -776,6 +790,7 @@ button.segmented-item {
   text-align: end;
 }
 .spark {
+  --spark: var(--accent);
   display: block;
   inline-size: 100%;
   block-size: var(--spark-height);
@@ -783,14 +798,15 @@ button.segmented-item {
 }
 .spark-line {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--spark);
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 .spark-area {
-  fill: var(--accent-soft);
+  fill: var(--spark);
+  opacity: 0.12;
 }
 .spark-mark {
   stroke: var(--fg);
@@ -802,36 +818,21 @@ button.segmented-item {
   stroke-width: 1;
   vector-effect: non-scaling-stroke;
 }
-.spark-bar {
-  fill: var(--accent);
+.spark > .spark-bar {
+  fill: var(--spark);
   opacity: 0.85;
 }
-.spark.tone-ok .spark-bar {
-  fill: var(--success);
+.spark.tone-ok {
+  --spark: var(--success);
 }
-.spark.tone-warn .spark-bar {
-  fill: var(--warn);
+.spark.tone-warn {
+  --spark: var(--warn);
 }
-.spark.tone-danger .spark-bar {
-  fill: var(--failure);
+.spark.tone-danger {
+  --spark: var(--failure);
 }
-.spark.tone-ok .spark-line {
-  stroke: var(--success);
-}
-.spark.tone-warn .spark-line {
-  stroke: var(--warn);
-}
-.spark.tone-danger .spark-line {
-  stroke: var(--failure);
-}
-.spark.tone-ok .spark-area {
-  fill: var(--ok-soft);
-}
-.spark.tone-warn .spark-area {
-  fill: var(--warn-soft);
-}
-.spark.tone-danger .spark-area {
-  fill: var(--danger-soft);
+.spark.is-quiet {
+  border-block-end: 1px solid var(--line);
 }
 .stat {
   position: relative;
@@ -853,6 +854,7 @@ button.segmented-item {
   background: transparent;
 }
 .stat-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-1);

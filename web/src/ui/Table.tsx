@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Icon } from './Icon'
+import { useRows } from './rows'
 import { Tip } from './Tip'
 
 export type TableProps = {
@@ -13,7 +14,7 @@ export type TableProps = {
 }
 
 /**
- * The one data table, scrolling sideways inside its own wrapper; `stack` lays rows on `--dt-cols` and folds each into a labelled card when narrow.
+ * The one data table: its rows glide to their new place when it is sorted, filtered or refreshed. It scrolls sideways inside its own wrapper; `stack` lays rows on `--dt-cols` and folds each into a labelled card when narrow.
  * `sticky` pins the head and lets the table overflow, so it must fit; `sticky="wide"` pins it above a 56rem page and scrolls sideways below.
  */
 export const Table = ({
@@ -25,6 +26,8 @@ export const Table = ({
   stack = false,
   children,
 }: TableProps) => {
+  const table = useRef<HTMLTableElement>(null)
+  useRows(() => table.current, children)
   const cls = [
     'dt',
     density === 'default' ? '' : `is-${density}`,
@@ -46,7 +49,7 @@ export const Table = ({
         .filter(Boolean)
         .join(' ')}
     >
-      <table className={cls} {...(label ? { 'aria-label': label } : {})}>
+      <table ref={table} className={cls} {...(label ? { 'aria-label': label } : {})}>
         {children}
       </table>
     </div>
