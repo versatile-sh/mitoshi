@@ -432,7 +432,15 @@ export const pages: PageCase[] = [
   ...comparePages(RUN_TESTS, `#/pr/${REPO}/712`),
   { id: 'run-small', hash: `#/run/${RUN}`, query: 'run=small' },
   { id: 'run-small-failures', hash: `#/run/${RUN}?tab=failures`, query: 'run=small' },
-  ...['704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
+  ...['701', '704', '709', '712'].map((n) => ({ id: `pr-${n}`, hash: `#/pr/${REPO}/${n}` })),
+  ...['701', '712'].map((n) => ({ id: `pr-${n}-pipeline`, hash: `#/pr/${REPO}/${n}?tab=pipeline` })),
+  {
+    id: 'pr-701-folded-runs',
+    hash: `#/pr/${REPO}/701?tab=pipeline`,
+    prepare: async (page) => {
+      await page.getByRole('button', { name: 'Show 2 other runs' }).click()
+    },
+  },
   { id: 'pr-709-files', hash: `#/pr/${REPO}/709?tab=files` },
   { id: 'pr-709-no-samples', hash: `#/pr/${REPO}/709`, prepare: withoutSamples },
   { id: 'pr-712-no-summary', hash: `#/pr/${REPO}/712`, prepare: withoutSummary },
