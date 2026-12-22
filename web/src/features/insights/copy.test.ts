@@ -122,7 +122,7 @@ describe('insightMarkdown', () => {
     )
 
     it('states the weekly savings and the per-occurrence cost', () => {
-      expect(text).toContain('Estimated savings: about 60 min per week')
+      expect(text).toContain('Estimated savings: about 1h 00m per week')
       expect(text).toContain('Each occurrence costs about')
     })
 

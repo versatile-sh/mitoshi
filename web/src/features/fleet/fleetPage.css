@@ -1,5 +1,16 @@
 .fleet-frame {
-  --frame-cols: minmax(0, 1fr) minmax(18rem, 27%);
+  --frame-cols: repeat(4, minmax(0, 1fr));
+}
+.fleet-frame > * {
+  grid-column: span 2;
+}
+@container page (min-width: 84rem) {
+  .fleet-frame > :first-child {
+    grid-column: span 3;
+  }
+  .fleet-frame > .fleet-side {
+    grid-column: span 1;
+  }
 }
 .fleet-side {
   gap: var(--gutter-card);

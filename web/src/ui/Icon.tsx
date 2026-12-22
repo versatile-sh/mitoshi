@@ -77,6 +77,9 @@ export type IconName =
   | 'image'
   | 'table'
   | 'pointer'
+  | 'minus'
+  | 'fit'
+  | 'bolt'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -239,6 +242,9 @@ const paths: Record<IconName, ReactNode> = {
   trend: <path d="M2.5 11.5l3.5-4 2.5 2.5 5-6M10 4h3.5v3.5" />,
   refresh: <path d="M13 8a5 5 0 10-1.6 3.7M13 3.5V8H8.5" />,
   plus: <path d="M8 3v10M3 8h10" />,
+  minus: <path d="M3 8h10" />,
+  fit: <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />,
+  bolt: <path d="M8.8 1.8L3.8 9h3.6l-.4 5.2L12.2 7H8.4z" />,
   filter: <path d="M2.5 3.5h11l-4.2 5v4l-2.6 1v-5z" />,
   commit: (
     <>

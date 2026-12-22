@@ -1,5 +1,5 @@
 .pane-graph.has-detail {
-  --frame-cols: minmax(0, 1fr) minmax(18rem, 24rem);
+  --frame-cols: minmax(0, 1fr) clamp(22rem, 36%, 42rem);
 }
 .detail-body {
   display: grid;
@@ -41,11 +41,6 @@
   font-size: var(--text-title);
   overflow-wrap: anywhere;
 }
-.detail-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
 .detail-section {
   display: grid;
   min-inline-size: 0;
@@ -70,13 +65,17 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-0) var(--space-2);
+  inline-size: 100%;
   min-block-size: var(--touch);
   padding-block: var(--space-2);
   padding-inline: var(--space-1);
+  border: 0;
   border-radius: var(--radius-key);
+  background: transparent;
   color: inherit;
   font-size: var(--text-label);
-  text-decoration: none;
+  text-align: start;
+  cursor: pointer;
 }
 .detail-step:hover {
   background: var(--sunken);
@@ -144,6 +143,41 @@
 .detail-evidence dd {
   margin: 0;
   font-size: var(--text-meta);
+}
+.cell-body:has(> .detail-log) {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.detail-log {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  animation: fade-up var(--duration-in) var(--ease-settle) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .detail-log {
+    animation: none;
+  }
+}
+.detail-log-head {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: calc(var(--control-height) + var(--space-3));
+  padding-inline: var(--space-2) var(--pad-card);
+  border-block-end: 1px solid var(--line);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.detail-log > :is(.skeleton, .empty, .error-state) {
+  margin: var(--pad-card);
 }
 .job-detail .cell-head {
   flex-wrap: nowrap;

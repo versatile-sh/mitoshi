@@ -5,9 +5,10 @@ import {
   failureLogJob,
   paneOf,
   resolveTab,
+  withFinding,
   withJob,
   withPane,
-  withGraphJob,
+  withPipelineJob,
   withTab,
   type RunRoute,
 } from './tabs'
@@ -50,6 +51,14 @@ describe('the Tests tab', () => {
   it('is there for every run, so a run without a report says how to add one', () => {
     expect(resolveTab(run({ tab: 'tests' }), false)).toBe('tests')
     expect(resolveTab(run({ tab: 'tests' }), false, true)).toBe('tests')
+  })
+})
+
+describe('withFinding', () => {
+  it('keeps the open finding in the address, and closes it without leaving the tab', () => {
+    const open = withFinding(run({ tab: 'insights', job: 7 }), 'PAR001:9f2a')
+    expect(roundTrip(open)).toEqual(run({ tab: 'insights', job: 7, open: ['PAR001:9f2a'] }))
+    expect(withFinding(open)).toEqual(run({ tab: 'insights', job: 7 }))
   })
 })
 
@@ -181,21 +190,28 @@ describe('run routes in the url', () => {
   })
 })
 
-describe('withGraphJob', () => {
-  it('picks a job and stays on the timeline', () => {
-    expect(withGraphJob(run({ tab: 'graph' }), 7)).toEqual(run({ tab: 'graph', job: 7 }))
-    expect(resolveTab(withGraphJob(run(), 7), false)).toBe('graph')
+describe('withPipelineJob', () => {
+  it('picks a job and stays on the view the reader is on', () => {
+    expect(withPipelineJob(run({ tab: 'graph' }), 7)).toEqual(run({ tab: 'graph', job: 7 }))
+    expect(withPipelineJob(run({ tab: 'canvas' }), 7)).toEqual(run({ tab: 'canvas', job: 7 }))
+    expect(resolveTab(withPipelineJob(run(), 7), false)).toBe('canvas')
   })
-  it('clears the pick with no job', () => {
-    expect(withGraphJob(run({ tab: 'graph', job: 7 }), undefined)).toEqual(run({ tab: 'graph' }))
+  it('points at one step of the job', () => {
+    expect(withPipelineJob(run({ tab: 'canvas', job: 7, step: 2 }), 7, 4)).toEqual(
+      run({ tab: 'canvas', job: 7, step: 4 }),
+    )
+  })
+  it('clears the pick with no job, and its step with it', () => {
+    expect(withPipelineJob(run({ tab: 'graph', job: 7, step: 3 }), undefined)).toEqual(run({ tab: 'graph' }))
+    expect(withPipelineJob(run({ tab: 'graph', job: 7 }), undefined, 3)).toEqual(run({ tab: 'graph' }))
   })
   it('keeps the matrix groups the reader opened or shut, and drops the log position', () => {
-    const next = withGraphJob(run({ tab: 'graph', open: ['a'], shut: ['b'], step: 2, line: 4 }), 7)
+    const next = withPipelineJob(run({ tab: 'graph', open: ['a'], shut: ['b'], step: 2, line: 4 }), 7)
     expect(next).toEqual(run({ tab: 'graph', job: 7, open: ['a'], shut: ['b'] }))
   })
   it('survives the address round trip', () => {
-    expect(roundTrip(withGraphJob(run({ open: ['a'] }), 7))).toEqual(
-      run({ tab: 'graph', job: 7, open: ['a'] }),
+    expect(roundTrip(withPipelineJob(run({ tab: 'graph', open: ['a'] }), 7, 3))).toEqual(
+      run({ tab: 'graph', job: 7, step: 3, open: ['a'] }),
     )
   })
 })

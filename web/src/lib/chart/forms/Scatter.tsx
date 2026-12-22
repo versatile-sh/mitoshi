@@ -21,6 +21,7 @@ import { pointNames } from './pointNames'
 import { scatterSource } from './sources'
 import type { ScatterPoint, ScatterProps } from './types'
 import { Vacant } from './Vacant'
+import { focusedByKeyboard } from '../../keyboardFocus'
 import './forms.css'
 
 /** The most points drawn; past it the largest stay and the rest is counted beside the chart. */
@@ -137,7 +138,7 @@ export const Scatter = (props: ScatterProps) => {
     onClick: open,
     onKeyDown: keys,
     onFocus: (e: FocusEvent<HTMLDivElement>) => {
-      if (e.currentTarget.matches(':focus-visible')) setAt(placed[0]?.point.id ?? null)
+      if (focusedByKeyboard(e.currentTarget)) setAt(placed[0]?.point.id ?? null)
     },
     onBlur: () => setAt(null),
   }

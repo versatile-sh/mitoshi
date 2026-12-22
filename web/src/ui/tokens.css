@@ -246,8 +246,12 @@
   --syn-comment: var(--muted);
   --diff-add: var(--ok-soft);
   --diff-del: var(--danger-soft);
-  --menu-bg: #f9f9fa;
+  --menu-bg: #f6f6f8;
+  --menu-line: #dfdfe5;
+  --menu-control: #ffffff;
+  --menu-edge: #d9d9e0;
   --control: #f7f7f8;
+  --control-hover: color-mix(in srgb, var(--fg) 8%, var(--control));
   --control-edge: #dcdce2;
   --shadow-side: 0 1px 2px rgb(20 20 28 / 0.05);
 }
@@ -336,8 +340,12 @@
   --syn-comment: var(--muted);
   --diff-add: var(--ok-soft);
   --diff-del: var(--danger-soft);
-  --menu-bg: #0a0a0b;
+  --menu-bg: #151517;
+  --menu-line: #2d2d32;
+  --menu-control: #1e1e21;
+  --menu-edge: #38383e;
   --control: #131314;
+  --control-hover: color-mix(in srgb, var(--fg) 8%, var(--control));
   --control-edge: #27272a;
-  --shadow-side: none;
+  --shadow-side: 0 0 #0000;
 }

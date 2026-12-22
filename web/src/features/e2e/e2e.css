@@ -831,7 +831,7 @@
   z-index: var(--z-raise);
   filter: brightness(1.08);
 }
-.tlx-bar:focus-visible {
+.tlx-bar[data-keyboard-focus]:focus-visible {
   z-index: var(--z-float);
   outline: 2px solid var(--focus);
   outline-offset: 2px;

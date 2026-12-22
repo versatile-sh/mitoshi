@@ -63,14 +63,14 @@ func githubExchange(apiURL string) appExchange {
 }
 
 var formPage = template.Must(template.New("form").Parse(`<!doctype html>
-<meta charset="utf-8"><title>mitoshi: create GitHub App</title>
+<meta charset="utf-8"><title>&gt; ~/mitoshi</title>
 <body onload="document.forms[0].submit()">
 <form method="post" action="{{.Action}}"><input type="hidden" name="manifest" value="{{.Manifest}}">
 <noscript><button type="submit">Continue to GitHub</button></noscript></form>
 <p>Sending you to GitHub to approve the app.</p>`))
 
 var donePage = template.Must(template.New("done").Parse(`<!doctype html>
-<meta charset="utf-8"><title>mitoshi: app created</title>
+<meta charset="utf-8"><title>&gt; ~/mitoshi</title>
 <h1>App created</h1>
 <p>The key is stored on this machine. Install the app on each organization to follow:</p>
 <p><a href="{{.InstallURL}}">{{.InstallURL}}</a></p>
