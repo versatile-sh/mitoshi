@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { href, runHref, type TestsFocus } from '../../app/route'
 import { plural } from '../../lib/format'
-import { useRoomForLists } from '../../lib/media'
+import { useMedia, useRoomForLists } from '../../lib/media'
 import { Cell, Empty, Segmented, Stat, StatGrid } from '../../ui'
 import { withPane, type RunRoute } from '../run/tabs'
 import { LiveMachines } from './LiveMachines'
@@ -13,48 +13,51 @@ type Kept = 'specs' | 'causes'
 
 const sum = (values: readonly number[]): number => values.reduce((a, b) => a + b, 0)
 
-const specsText = (machines: readonly LiveMachine[]): { value: string; sub: string } => {
+const specsText = (machines: readonly LiveMachine[], over: boolean): { value: string; sub: string } => {
   const of = (pick: (m: LiveMachine) => number): number => sum(machines.map(pick))
   const ended = of((m) => m.specs.passed + m.specs.failed)
   const heard = machines.filter((m) => m.heard_at !== null || m.reported)
-  const unheard = machines.length - heard.length
   const known = heard.length > 0 && heard.every((m) => m.planned !== null)
+  const more = heard.length < machines.length ? '+' : ''
   const facts: [number, string][] = [
     [of((m) => m.specs.running), 'running now'],
     [of((m) => m.specs.not_run), 'not run'],
+    [over ? of((m) => m.specs.left) : 0, 'did not end'],
     [of((m) => m.carried), 'by an earlier attempt'],
-    [unheard, `${unheard === 1 ? 'machine' : 'machines'} not heard from`],
   ]
   const said = facts.filter(([n]) => n > 0).map(([n, what]) => `${n} ${what}`)
   return {
-    value: known ? `${ended} of ${of((m) => m.planned ?? 0)}${unheard > 0 ? '+' : ''}` : String(ended),
-    sub: said.slice(0, 2).join(', ') || 'no spec runs now',
+    value: known ? `${ended} of ${of((m) => m.planned ?? 0)}${more}` : String(ended),
+    sub: said.slice(0, 2).join(', ') || (over ? 'every one it was given' : 'no spec runs now'),
   }
 }
 
+const NONE_YET = 'no test has ended yet'
+
 const failedText = (t: LiveTotals): string => {
-  if (t.whole === 0) return `of ${plural(t.tests, 'test')}`
+  if (t.whole === 0) return t.tests > 0 ? `of ${plural(t.tests, 'test')}` : NONE_YET
   const files = plural(t.whole, 'whole spec file')
   return t.failed === 0 ? files : `${plural(t.failed, 'test')} and ${files}`
 }
 
-const passedText = (t: LiveTotals): string =>
-  t.blind > 0
-    ? `${plural(t.blind, 'spec')} came without its tests`
-    : `of ${plural(t.tests, 'test')}, ${t.tests > 0 ? Math.round((100 * t.passed) / t.tests) : 0}%`
+const passedText = (t: LiveTotals): string => {
+  if (t.blind > 0) return `${plural(t.blind, 'spec')} came without ${t.blind === 1 ? 'its' : 'their'} tests`
+  return t.tests > 0 ? `of ${plural(t.tests, 'test')}, ${Math.round((100 * t.passed) / t.tests)}%` : NONE_YET
+}
 
 const flakyText = (t: LiveTotals): string => {
   if (t.unsure > 0) return `${plural(t.unsure, 'machine')} cannot tell`
+  if (t.tests === 0) return NONE_YET
   return t.flaky > 0 ? 'passed on a retry' : 'no test needed a retry to pass'
 }
 
 const NO_TESTS = 'Not available: its specs came without a list of their tests.'
 
-const Totals = ({ view, when }: { view: LiveView; when: string }) => {
+const Totals = ({ view, over, when }: { view: LiveView; over: boolean; when: string }) => {
   const t = view.totals
   const untold = t.tests === 0 && t.blind > 0
   const deaf = view.machines.length > 0 && view.machines.every((m) => m.flaky === null)
-  const specs = specsText(view.machines)
+  const specs = specsText(view.machines, over)
   return (
     <div className="e2e-tiles">
       <StatGrid compact>
@@ -143,24 +146,24 @@ export const LiveSuite = ({
   focus: TestsFocus
   onFocus: (next: TestsFocus) => void
 }) => {
-  const room = useRoomForLists()
+  const room = useRoomForLists(44)
+  const narrow = useMedia('(max-width: 60rem)')
   const bad = view.specs.filter((s) => s.outcome === 'failed' || s.tests.length > 0)
   const [first] = useState<Kept>(bad.length > 0 ? 'causes' : 'specs')
   const kept: Kept = focus.view === 'causes' || focus.view === 'specs' ? focus.view : first
   const shown = kept === 'causes' ? bad : view.specs
   const when = over ? 'while it ran' : 'so far'
   const hidden = hiddenText(kept === 'causes' ? { specs: 0, tests: view.hidden.tests } : view.hidden)
-  const size = room ? 'fill' : 'grow'
   return (
     <>
-      <Totals view={view} when={when} />
+      <Totals view={view} over={over} when={when} />
       <p className="visually-hidden" role="status">
         {`${plural(view.totals.failed + view.totals.whole, 'failure')} ${when}`}
       </p>
       <div className={`panel-frame${room ? '' : ' is-whole'} live-frame`}>
         <Cell
           id="live-specs"
-          size={size}
+          size={room || narrow ? 'fill' : 'grow'}
           body="list"
           scroll
           title={`Specs ${when}`}
@@ -184,6 +187,7 @@ export const LiveSuite = ({
           {shown.length > 0 ? (
             <LiveSpecs
               specs={shown}
+              newest={view.specs[0]?.at ?? 0}
               to={{
                 test: (id) => runHref(route, { tab: 'tests', tests: { ...focus, test: id } }),
                 log: (job) => href(withPane(route, job, 'logs')),
@@ -199,8 +203,9 @@ export const LiveSuite = ({
         </Cell>
         <Cell
           id="live-machines"
-          size={size}
+          size={room ? 'fill' : 'grow'}
           body="list"
+          scroll
           title="Machines"
           meta={machinesText(view.machines)}
           info="One row for each job that runs a part of the suite. Its bar has the spec files that failed, passed, were not run, run now and are left. When the report of a machine arrives it takes the place of what came live."

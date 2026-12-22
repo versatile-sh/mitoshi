@@ -6,7 +6,7 @@ import type { E2EReport, E2ETest, Outcome } from './types'
 /** The live tests of a job that runs a browser suite. */
 export type SuiteJob = JobTests & { suite: Suite }
 
-/** A failed or flaky test under its spec; `test` is its id once the report of its machine has it. */
+/** A failed or flaky test under its spec; `test` is its id once the report of its machine has it, and `pictures` is null until then, because only a report knows them. */
 export type LiveTrouble = {
   key: string
   title_path: string[]
@@ -14,6 +14,7 @@ export type LiveTrouble = {
   outcome: 'failed' | 'flaky'
   duration_ms: number | null
   retries: number | null
+  pictures: number | null
   test: string | null
 }
 
@@ -96,6 +97,7 @@ const reportedTest = (t: E2ETest): LiveTrouble => ({
   outcome: t.outcome === 'flaky' ? 'flaky' : 'failed',
   duration_ms: t.duration_ms,
   retries: t.retries,
+  pictures: t.pictures,
   test: t.id,
 })
 
@@ -106,6 +108,7 @@ const liveTest = (t: SuiteTest): LiveTrouble => ({
   outcome: t.outcome,
   duration_ms: t.duration_ms,
   retries: t.retries,
+  pictures: null,
   test: null,
 })
 

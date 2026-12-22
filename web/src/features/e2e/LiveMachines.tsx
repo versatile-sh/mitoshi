@@ -1,5 +1,5 @@
 import { useConfig } from '../../app/config'
-import { duration, relative } from '../../lib/format'
+import { duration, plural, relative } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import { Icon, StatusIcon, Tooltip, type IconName, type Tone } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
@@ -128,7 +128,7 @@ const placeOf = (m: LiveMachine): string =>
   [
     m.name,
     m.shard > 0 && m.shards > 0 ? `shard ${m.shard} of ${m.shards}` : '',
-    m.carried > 0 ? `${m.carried} specs ran in an earlier attempt` : '',
+    m.carried > 0 ? `${plural(m.carried, 'spec')} ran in an earlier attempt` : '',
   ]
     .filter(Boolean)
     .join(', ')
@@ -136,14 +136,19 @@ const placeOf = (m: LiveMachine): string =>
 const Row = ({ machine: m, now, over }: { machine: LiveMachine; now: number; over: boolean }) => {
   const ended = m.specs.passed + m.specs.failed
   const unheard = m.heard_at === null && !m.reported
+  const shard = `${m.name} of ${m.shards}`
   return (
     <li className="live-machine">
       <span className="live-line">
-        <ClipText className="live-name" tip={placeOf(m)}>
-          {unheard && m.shards > 0 ? `${m.name} of ${m.shards}` : m.name}
+        <ClipText className="live-name" tip={unheard ? shard : placeOf(m)}>
+          {unheard ? shard : m.name}
         </ClipText>
         <span className="live-count mono">
-          {unheard ? '–' : m.planned === null ? `${ended} specs` : `${ended} of ${m.planned} specs`}
+          {unheard
+            ? '–'
+            : m.planned === null
+              ? plural(ended, 'spec')
+              : `${ended} of ${plural(m.planned, 'spec')}`}
         </span>
       </span>
       <SpecBar counts={m.specs} />

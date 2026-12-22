@@ -158,6 +158,13 @@ describe('liveView', () => {
       expect(machines[0]).toMatchObject({ name: 'e2e (1)', reported: true, failed: 1 })
     })
 
+    it('tells its pictures only then, never that it has none', () => {
+      const [before] = view([job(1)]).specs
+      const [after] = view([job(1)], [machine()], [pay({ pictures: 2 })]).specs
+      expect(before?.tests.map((t) => t.pictures)).toEqual([null])
+      expect(after?.tests.map((t) => t.pictures)).toEqual([2])
+    })
+
     it('keeps the row in its place and opens the test of the report', () => {
       const before = view([job(1)]).specs
       expect(specs.map((s) => [s.key, s.at])).toEqual(before.map((s) => [s.key, s.at]))

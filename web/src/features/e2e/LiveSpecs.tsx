@@ -1,10 +1,11 @@
+import { useConfig } from '../../app/config'
 import { plural } from '../../lib/format'
 import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import { RelativeTime, Table, Td, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { suiteOf, titleOf } from './derive'
 import type { LiveSpec, LiveTrouble } from './liveResults'
-import { OutcomeIcon, RowName, Took, usePaged } from './parts'
+import { OutcomeIcon, PicturesMark, RowName, Took, usePaged } from './parts'
 
 type Links = { test: (id: string) => string; log: (job: number) => string; pending: string }
 
@@ -32,6 +33,7 @@ const TestRow = ({ test: t, to }: { test: LiveTrouble; to: Links }) => {
           >
             {titleOf(t)}
           </RowName>
+          <PicturesMark count={t.pictures ?? 0} />
         </span>
       </Td>
       <Td label="Machine" className="live-opt-machine" />
@@ -96,13 +98,23 @@ const SpecGroup = ({ spec: s, now, to }: { spec: LiveSpec; now: number; to: Link
   </tbody>
 )
 
-/** The spec files that ended, newest first, each with its failed and flaky tests under it; a test opens once a report has it. */
-export const LiveSpecs = ({ specs, to }: { specs: readonly LiveSpec[]; to: Links }) => {
-  const now = useNow(RELATIVE_TICK_MS)
+/** The spec files that ended, newest first, each with its failed and flaky tests under it; a test opens once a report has it. The sample run is always as old as `newest`, the moment its last spec ended. */
+export const LiveSpecs = ({
+  specs,
+  newest,
+  to,
+}: {
+  specs: readonly LiveSpec[]
+  newest: number
+  to: Links
+}) => {
+  const demo = useConfig().mode === 'demo'
+  const tick = useNow(demo ? null : RELATIVE_TICK_MS)
+  const now = demo ? newest + RELATIVE_TICK_MS : tick
   const { shown, more } = usePaged(specs)
   return (
     <>
-      <Table className="ln-table e2e-table" label="Spec files that ended, newest first" sticky>
+      <Table className="ln-table e2e-table live-specs" label="Spec files that ended, newest first" sticky>
         <thead>
           <tr>
             <Th>Spec</Th>
