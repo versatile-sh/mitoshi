@@ -226,3 +226,15 @@ func (o *orgSource) change(i int, f func(*model.Run)) {
 	f(&r)
 	o.runs["o/r"][i] = r
 }
+
+func (o *orgSource) sampled(i, cores int, cpu float64, usedGB uint64) {
+	r := o.runs["o/r"][i]
+	total := uint64(4*cores) << 30
+	jobs := map[int64][]model.Sample{}
+	for _, j := range r.Jobs {
+		for k := range 30 {
+			jobs[j.ID] = append(jobs[j.ID], model.Sample{JobID: j.ID, Seq: int64(k + 1), T: j.StartedAt.Add(time.Duration(k*10) * time.Second), Cores: cores, CPUPct: cpu, MemTotal: total, MemUsed: usedGB << 30, MemAvailable: total - usedGB<<30})
+		}
+	}
+	o.samples[r.ID] = jobs
+}

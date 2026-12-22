@@ -17,13 +17,14 @@ const (
 	otherLabel = "Other"
 )
 
-// RunCost is what one run cost, per runner class. Measured is false when its jobs were not read and the cost is the mean of its workflow.
+// RunCost is what one run cost and the minutes it was billed for, per runner class. Measured is false when its jobs were not read and both are the mean of its workflow.
 type RunCost struct {
 	Repo     string
 	Workflow string
 	At       time.Time
 	Measured bool
 	Classes  map[string]int64
+	Minutes  map[string]int64
 }
 
 func (r RunCost) total() (micros int64) {
@@ -31,6 +32,13 @@ func (r RunCost) total() (micros int64) {
 		micros += v
 	}
 	return micros
+}
+
+func (r RunCost) minutes() (billed int64) {
+	for _, v := range r.Minutes {
+		billed += v
+	}
+	return billed
 }
 
 // Unread is a finished run whose jobs were not read; one without a workflow was counted but not listed.
@@ -42,27 +50,37 @@ type Unread struct {
 
 // OfRun prices the finished jobs of a run at p.
 func (p Prices) OfRun(r model.Run) RunCost {
-	out := RunCost{Repo: r.Repo, Workflow: r.Workflow, At: r.CreatedAt, Measured: true, Classes: map[string]int64{}}
+	out := RunCost{Repo: r.Repo, Workflow: r.Workflow, At: r.CreatedAt, Measured: true, Classes: map[string]int64{}, Minutes: map[string]int64{}}
 	for _, j := range r.Jobs {
 		if j.Status != model.StatusCompleted {
 			continue
 		}
-		if c := p.Charge(j, time.Time{}); c.Minutes > 0 {
-			out.Classes[c.Class] += c.CostMicros
+		c := p.Charge(j, time.Time{})
+		if c.Minutes == 0 {
+			continue
 		}
+		billed := c.Billable
+		if c.SelfHosted {
+			billed = c.Minutes
+		}
+		out.Classes[c.Class] += c.CostMicros
+		out.Minutes[c.Class] += int64(billed)
 	}
 	return out
 }
 
 type meanCost struct {
-	runs    int64
-	classes map[string]int64
+	runs             int64
+	classes, minutes map[string]int64
 }
 
 func (m *meanCost) add(r RunCost) {
 	m.runs++
 	for class, v := range r.Classes {
 		m.classes[class] += v
+	}
+	for class, v := range r.Minutes {
+		m.minutes[class] += v
 	}
 }
 
@@ -73,7 +91,7 @@ func Estimate(measured []RunCost, unread []Unread) (all []RunCost, left int) {
 	for _, r := range measured {
 		for _, k := range []workflowKey{{r.Repo, r.Workflow}, {r.Repo, ""}} {
 			if means[k] == nil {
-				means[k] = &meanCost{classes: map[string]int64{}}
+				means[k] = &meanCost{classes: map[string]int64{}, minutes: map[string]int64{}}
 			}
 			means[k].add(r)
 		}
@@ -85,9 +103,12 @@ func Estimate(measured []RunCost, unread []Unread) (all []RunCost, left int) {
 			left++
 			continue
 		}
-		r := RunCost{Repo: u.Repo, Workflow: u.Workflow, At: u.At, Classes: map[string]int64{}}
+		r := RunCost{Repo: u.Repo, Workflow: u.Workflow, At: u.At, Classes: map[string]int64{}, Minutes: map[string]int64{}}
 		for class, v := range m.classes {
 			r.Classes[class] = v / m.runs
+		}
+		for class, v := range m.minutes {
+			r.Minutes[class] = v / m.runs
 		}
 		all = append(all, r)
 	}
@@ -95,6 +116,7 @@ func Estimate(measured []RunCost, unread []Unread) (all []RunCost, left int) {
 }
 
 // Share is what one repository, workflow or runner class cost in the whole window; Estimated is the part of runs whose jobs were not read.
+// Minutes are the billed ones: each job rounded up to a whole minute, times the multiplier of its runner class.
 type Share struct {
 	Repo          string `json:"repo,omitempty"`
 	Workflow      string `json:"workflow,omitempty"`
@@ -103,6 +125,7 @@ type Share struct {
 	EstimatedRuns int    `json:"estimated_runs"`
 	Micros        int64  `json:"cost_micros"`
 	Estimated     int64  `json:"estimated_micros"`
+	Minutes       int64  `json:"billed_minutes"`
 }
 
 // Tables are the shares of the window, largest first, one table for each way to split it.
@@ -125,7 +148,7 @@ type Band struct {
 type slice struct {
 	Band
 	runs, estimatedRuns int
-	estimated           int64
+	estimated, minutes  int64
 }
 
 // Daily is the cost per UTC day, stacked three ways that add up to the same totals. Estimated is the part of runs whose jobs were not read.
@@ -137,6 +160,7 @@ type Daily struct {
 	EstimatedRuns   int      `json:"estimated_runs"`
 	TotalMicros     int64    `json:"total_micros"`
 	EstimatedMicros int64    `json:"estimated_total_micros"`
+	Minutes         int64    `json:"billed_minutes"`
 	Repositories    []Band   `json:"repositories"`
 	Workflows       []Band   `json:"workflows"`
 	Runners         []Band   `json:"runners"`
@@ -157,8 +181,9 @@ func ByDay(runs []RunCost, since, until time.Time) Daily {
 		if r.At.Before(since) || r.At.After(until) || day >= count {
 			continue
 		}
-		total := r.total()
+		total, minutes := r.total(), r.minutes()
 		out.Runs++
+		out.Minutes += minutes
 		out.TotalMicros += total
 		if r.Measured {
 			out.Measured[day] += total
@@ -167,10 +192,10 @@ func ByDay(runs []RunCost, since, until time.Time) Daily {
 			out.EstimatedMicros += total
 			out.Estimated[day] += total
 		}
-		band(repos, r.Repo, Band{Repo: r.Repo}, count).add(day, total, r.Measured)
-		band(flows, workflowKey{r.Repo, r.Workflow}, Band{Repo: r.Repo, Workflow: r.Workflow}, count).add(day, total, r.Measured)
+		band(repos, r.Repo, Band{Repo: r.Repo}, count).add(day, total, minutes, r.Measured)
+		band(flows, workflowKey{r.Repo, r.Workflow}, Band{Repo: r.Repo, Workflow: r.Workflow}, count).add(day, total, minutes, r.Measured)
 		for class, v := range r.Classes {
-			band(runners, class, Band{Runner: class}, count).add(day, v, r.Measured)
+			band(runners, class, Band{Runner: class}, count).add(day, v, r.Minutes[class], r.Measured)
 		}
 	}
 	out.Repositories, out.Tables.Repositories = largest(repos, count)
@@ -179,9 +204,10 @@ func ByDay(runs []RunCost, since, until time.Time) Daily {
 	return out
 }
 
-func (b *slice) add(day int, micros int64, measured bool) {
+func (b *slice) add(day int, micros, minutes int64, measured bool) {
 	b.Micros[day] += micros
 	b.Total += micros
+	b.minutes += minutes
 	b.runs++
 	if !measured {
 		b.estimatedRuns++
@@ -211,7 +237,7 @@ func largest[K comparable](m map[K]*slice, days int) ([]Band, []Share) {
 	rest := Band{Other: len(list) - maxBands + 1, Micros: make([]int64, days)}
 	for i, b := range list {
 		if i < maxShares {
-			table = append(table, Share{Repo: b.Repo, Workflow: b.Workflow, Runner: b.Runner, Runs: b.runs, EstimatedRuns: b.estimatedRuns, Micros: b.Total, Estimated: b.estimated})
+			table = append(table, Share{Repo: b.Repo, Workflow: b.Workflow, Runner: b.Runner, Runs: b.runs, EstimatedRuns: b.estimatedRuns, Micros: b.Total, Estimated: b.estimated, Minutes: b.minutes})
 		}
 		if len(list) <= maxBands || i < maxBands-1 {
 			bands = append(bands, b.Band)

@@ -118,10 +118,13 @@ func (g *writer) all() {
 	}
 	for _, repo := range g.w.names {
 		name := strings.TrimPrefix(repo, owner)
-		g.json("tuning/storage/"+name+".json", g.get("tuning/storage", "since", window, "repo", repo))
+		for _, path := range []string{"tuning/storage", "trends/fleet", "queue/plan"} {
+			g.json(path+"/"+name+".json", g.get(path, "since", window, "repo", repo))
+		}
 		g.deliveries(repo, name)
 	}
 	for _, f := range append(flows(), flowSpec{repo: rootRepo, name: "ci"}) {
+		g.json("trends/fleet/"+f.repo+"-"+f.name+".json", g.get("trends/fleet", "since", window, "repo", owner+f.repo, "workflow", f.name))
 		g.whatIf(f)
 	}
 }

@@ -82,7 +82,7 @@ func (m Model) Ideas(p cost.Prices) []Idea {
 				keep(i, ok && i.faster(today))
 			}
 		}
-		if s := Judge(j.Usage, j.Class(), j.slowest().DurationS(), p); s.Class != "" && s.Verdict != VerdictMemory {
+		if s := Judge(j.Usage, j.Class(), j.typicalS(), p); s.Class != "" && s.Verdict != VerdictMemory {
 			i, ok := m.try(p, today, Edit{Kind: EditRunner, Job: j.ID, Arg: s.Class})
 			i.BestCase = s.BestCase
 			keep(i, ok)

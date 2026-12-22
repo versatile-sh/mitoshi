@@ -340,11 +340,13 @@ func osOf(labels []string) string {
 func (w *world) facts(repo string) model.DeliveryFacts {
 	out := model.DeliveryFacts{DefaultBranch: "main"}
 	runs := w.runs[repo]
+	merged := map[string]bool{}
 	for _, r := range runs {
 		m := mergeTitle.FindStringSubmatch(r.Title)
-		if m == nil || r.Event != "push" || r.Workflow == "release" || r.Workflow == "lint" {
+		if m == nil || r.Event != "push" || r.Workflow == "release" || r.Workflow == "lint" || merged[m[2]] {
 			continue
 		}
+		merged[m[2]] = true
 		n, _ := strconv.Atoi(m[2])
 		rng := rngOf(repo, r.SHA)
 		began := r.CreatedAt.Add(-seconds(3600 * (3 + 40*rng.Float64())))

@@ -80,9 +80,7 @@ func (s *Handlers) Delivery(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !one {
-		for i := range out.Repositories {
-			out.Repositories[i] = out.Repositories[i].Brief()
-		}
+		out = out.Together()
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	httpx.WriteJSON(w, http.StatusOK, out)

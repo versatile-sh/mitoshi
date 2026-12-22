@@ -83,7 +83,7 @@ func flows() []flowSpec {
 			job("test", "go test ./...", 205, golang(14)).needing("build").split("1 2 3 4", 1.02, 0.94, 1.05, 0.98),
 			job("golden", "go test ./internal/golden", 164, golang(14)).needing("build"),
 		}},
-		{repo: "mitoshi", name: "ci", jobs: []jobSpec{
+		{repo: "mitoshi", name: "ci", misses: 2, jobs: []jobSpec{
 			job("go", "go test -race ./...", 412, golang(18)).sampled(4, 93, 61),
 			job("web", "npx vp test run", 96, node(38, stepSpec{"Run npx tsc --noEmit", 31}, stepSpec{"Run npx vp lint", 22})...),
 			job("security", "govulncheck ./...", 44, golang(18)),
@@ -98,7 +98,7 @@ func flows() []flowSpec {
 			job("install", "npm run build:icons", 6, node(74)...), job("lint", "npm run lint", 58, node(74)...), job("typecheck", "npx tsc --noEmit", 66, node(74)...),
 			job("unit", "npm test", 148, node(74)...).needing("install").split("1/3 2/3 3/3", 0.94, 1.08, 0.98),
 			job("build", "npm run build", 162, node(74)...).needing("install").sampled(4, 71, 58),
-			job("browser", "npm run test:browser", 300, node(74, browsers)...).needing("build").on(large).split("1/4 2/4 3/4 4/4", 0.66, 0.7, 1.98, 0.66).sampled(8, 17, 34),
+			job("browser", "npm run test:browser", 300, node(74, browsers)...).needing("build").on(large).split("1/4 2/4 3/4 4/4", 0.66, 0.7, 1.98, 0.66).sampled(8, 17, 29),
 			job("preview", "npm run deploy:preview", 52, node(74)...).needing("build"),
 		}},
 		{repo: "orders-api", name: "ci", since: 4.2, factor: 1.34, jobs: []jobSpec{
@@ -112,7 +112,7 @@ func flows() []flowSpec {
 			job("visual", "npm run test:visual", 187, node(41, browsers)...).needing("test"), job("bundle-size", "npm run size", 26, node(41)...).needing("test"),
 		}},
 		{repo: "design-kit", name: "release", jobs: []jobSpec{job("publish", "npm publish", 14, node(41)...)}},
-		{repo: "mobile-app", name: "ci", jobs: []jobSpec{
+		{repo: "mobile-app", name: "ci", misses: 2, jobs: []jobSpec{
 			job("lint", "npm run lint", 44, node(62)...), job("unit", "npm test", 104, node(62)...),
 			job("build-android", "./gradlew assembleRelease", 512, node(62, stepSpec{"Set up JDK 21", 24}, stepSpec{"Restore the Gradle cache", 71})...).needing("unit").sampled(4, 88, 95),
 			job("build-ios", "xcodebuild build", 604, node(74, pods)...).needing("unit").on(macos),

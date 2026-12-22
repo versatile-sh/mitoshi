@@ -119,12 +119,21 @@ func docsOf(facts map[string]readOf[model.DeliveryFacts]) tuning.Docs {
 	return out
 }
 
+func measured(f tuning.Flow) []model.Run {
+	runs := succeeded(f.Runs)
+	if len(runs) == 0 {
+		runs = f.Runs
+	}
+	return runs[:min(len(runs), sampledRuns)]
+}
+
 func (s *Handlers) readings(ctx context.Context, flows []tuning.Flow) (tuning.Readings, int) {
 	first, more := []model.RunRef{}, []model.RunRef{}
 	busiest := slices.Clone(flows)
 	slices.SortStableFunc(busiest, func(a, b tuning.Flow) int { return cmp.Compare(b.Rate.Runs, a.Rate.Runs) })
-	for _, f := range busiest[:min(len(busiest), sampledFlows)] {
-		first = append(first, f.Runs[0].RunRef)
+	busiest = busiest[:min(len(busiest), sampledFlows)]
+	for _, f := range busiest {
+		first = append(first, measured(f)[0].RunRef)
 	}
 	out := tuning.Readings{}
 	got := s.tuning.samples.gather(ctx, first, time.Time{})
@@ -134,7 +143,7 @@ func (s *Handlers) readings(ctx context.Context, flows []tuning.Flow) (tuning.Re
 			continue
 		}
 		out[ref] = got[ref].val
-		for _, r := range busiest[i].Runs[1:min(len(busiest[i].Runs), sampledRuns)] {
+		for _, r := range measured(busiest[i])[1:] {
 			more = append(more, r.RunRef)
 		}
 	}

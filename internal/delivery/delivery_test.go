@@ -209,3 +209,28 @@ func TestSeveralRepositoriesAreMeasuredAsOne(t *testing.T) {
 		t.Errorf("brief = %+v", b)
 	}
 }
+
+func TestTheListsOfSeveralRepositoriesBecomeOne(t *testing.T) {
+	t.Parallel()
+	one := measured(facts(), Definition{})
+	other := Build(Input{Repo: "o/s", Facts: facts(), Definition: Definition{Kind: ByEnvironment, Name: "preview"}, Since: t0, Until: at(72)})
+	f := FleetOf([]Report{one, other, {Repo: "o/none", Reason: NoDefinition}}, t0, at(72)).Together()
+	if len(f.Deploys) != f.Now.Finished || len(f.Changes) != f.Now.Changes {
+		t.Fatalf("lists hold %d deploys and %d changes, the figures were counted from %d and %d", len(f.Deploys), len(f.Changes), f.Now.Finished, f.Now.Changes)
+	}
+	if !slices.IsSortedFunc(f.Deploys, func(a, b RepoDeploy) int { return b.DoneAt.Compare(a.DoneAt) }) {
+		t.Fatalf("deploys are not newest first: %+v", f.Deploys)
+	}
+	if !slices.ContainsFunc(f.Deploys, func(d RepoDeploy) bool { return d.Repo == "o/s" && d.ID == "7" }) {
+		t.Fatalf("the deploy of the other repository is missing: %+v", f.Deploys)
+	}
+	for _, r := range f.Repositories {
+		if len(r.Deploys)+len(r.Changes) != 0 {
+			t.Fatalf("%s still carries its lists", r.Repo)
+		}
+	}
+	many := Report{Repo: "o/r", Deploys: make([]Deploy, maxTogether), Changes: make([]Change, maxTogether)}
+	if f := (Fleet{Repositories: []Report{many, many}}).Together(); len(f.Deploys) != maxTogether || len(f.Changes) != maxTogether {
+		t.Fatalf("an answer lists %d deploys and %d changes, the limit is %d", len(f.Deploys), len(f.Changes), maxTogether)
+	}
+}

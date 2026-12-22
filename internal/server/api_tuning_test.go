@@ -290,14 +290,8 @@ func TestRunnersAreJudgedOnlyBySamples(t *testing.T) {
 	if none.Sampled != 0 || len(none.Jobs) != 2 || none.Jobs[0].Sizing.Verdict != tuning.VerdictNoSamples || none.Jobs[0].Usage != nil {
 		t.Fatalf("without samples = %+v", none)
 	}
-	for _, r := range o.runs["o/r"][:3] {
-		jobs := map[int64][]model.Sample{}
-		for _, j := range r.Jobs {
-			for k := range 30 {
-				jobs[j.ID] = append(jobs[j.ID], model.Sample{JobID: j.ID, Seq: int64(k + 1), T: j.StartedAt.Add(time.Duration(k*10) * time.Second), Cores: 4, CPUPct: 15, MemTotal: 16 << 30, MemUsed: 3 << 30, MemAvailable: 13 << 30})
-			}
-		}
-		o.samples[r.ID] = jobs
+	for i := range 3 {
+		o.sampled(i, 4, 15, 3)
 	}
 	s := o.server(t, Options{})
 	got := ask[tuning.RunnerReport](t, s, "/api/tuning/runners?since=7d")
@@ -306,6 +300,40 @@ func TestRunnersAreJudgedOnlyBySamples(t *testing.T) {
 	}
 	if rows := csvOf(t, s, "/api/tuning/runners?since=7d&format=csv"); len(rows) != 3 || rows[1][6] == "" {
 		t.Errorf("rows = %v", rows)
+	}
+}
+
+func TestRunnerSizesAndWhatIfJudgeAJobByTheSameRuns(t *testing.T) {
+	t.Parallel()
+	o := newOrg(10, 2*time.Hour, evenly(240))
+	for i := range 10 {
+		used := uint64(3)
+		o.change(i, func(r *model.Run) {
+			for k := range r.Jobs {
+				r.Jobs[k].Labels = []string{"ubuntu-latest-8-cores"}
+			}
+			if i == 0 {
+				r.Conclusion, used = model.ConclusionFailure, 31
+			}
+		})
+		o.sampled(i, 8, 15, used)
+	}
+	s := o.server(t, Options{})
+	sizes := ask[tuning.RunnerReport](t, s, "/api/tuning/runners?since=7d")
+	answer := ask[tuning.WhatIf](t, s, "/api/tuning/whatif?since=7d&repo=o/r&workflow=ci")
+	if len(sizes.Jobs) != 2 || len(answer.Jobs) != 2 {
+		t.Fatalf("jobs = %+v and %+v", sizes.Jobs, answer.Jobs)
+	}
+	for _, m := range sizes.Jobs {
+		i := slices.IndexFunc(answer.Jobs, func(j tuning.JobView) bool { return j.ID == m.Job })
+		if i < 0 || m.Usage == nil || answer.Jobs[i].Usage == nil || m.Usage.MemPeak != answer.Jobs[i].Usage.MemPeak || m.Usage.Runs != answer.Jobs[i].Usage.Runs {
+			t.Fatalf("%s used %+v, and in the model %+v", m.Job, m.Usage, answer.Jobs)
+		}
+		if m.Sizing.Verdict != tuning.VerdictSmaller || !slices.ContainsFunc(answer.Ideas, func(i tuning.Idea) bool {
+			return i.Kind == tuning.EditRunner && i.Job == m.Job && i.Arg == m.Sizing.Class
+		}) {
+			t.Errorf("%s: sizes say %+v, the model offers %+v", m.Job, m.Sizing, answer.Ideas)
+		}
 	}
 }
 

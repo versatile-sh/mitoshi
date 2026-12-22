@@ -31,9 +31,9 @@ func shapeOf(name string) any {
 		return &cost.Window{}
 	case name == "cost/month.json":
 		return &cost.MonthReport{}
-	case name == "queue/plan.json":
+	case strings.HasPrefix(name, "queue/plan"):
 		return &model.QueuePlan{}
-	case name == "trends/fleet.json":
+	case strings.HasPrefix(name, "trends/fleet"):
 		return &trend.Report{}
 	case name == "tuning.json":
 		return &tuning.Report{}

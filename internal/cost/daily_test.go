@@ -8,7 +8,7 @@ import (
 )
 
 func runCost(repo, workflow string, day int, micros int64) RunCost {
-	return RunCost{Repo: repo, Workflow: workflow, At: time.Date(2026, 12, day, 9, 0, 0, 0, time.UTC), Measured: true, Classes: map[string]int64{"linux": micros}}
+	return RunCost{Repo: repo, Workflow: workflow, At: time.Date(2026, 12, day, 9, 0, 0, 0, time.UTC), Measured: true, Classes: map[string]int64{"linux": micros}, Minutes: map[string]int64{"linux": 2}}
 }
 
 func TestEveryWayToStackTheDaysAddsUp(t *testing.T) {
@@ -52,6 +52,9 @@ func TestEveryWayToStackTheDaysAddsUp(t *testing.T) {
 		if total != d.TotalMicros {
 			t.Errorf("table of %s = %d, want %d", name, total, d.TotalMicros)
 		}
+	}
+	if d.Minutes != 80 || d.Tables.Runners[0].Minutes != 80 || d.Tables.Repositories[0].Minutes != 8 {
+		t.Errorf("billed minutes = %d of %+v", d.Minutes, d.Tables.Runners)
 	}
 	if len(d.Tables.Repositories) != 10 || d.Tables.Runners[0].Runs != 40 {
 		t.Errorf("tables = %+v", d.Tables)

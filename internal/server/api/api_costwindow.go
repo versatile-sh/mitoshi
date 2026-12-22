@@ -119,7 +119,7 @@ type costWindowRow struct {
 }
 
 func costWindowRows(d cost.Daily) []costWindowRow {
-	rows := []costWindowRow{{dimension: "total", Share: cost.Share{Runs: d.Runs, EstimatedRuns: d.EstimatedRuns, Micros: d.TotalMicros, Estimated: d.EstimatedMicros}}}
+	rows := []costWindowRow{{dimension: "total", Share: cost.Share{Runs: d.Runs, EstimatedRuns: d.EstimatedRuns, Micros: d.TotalMicros, Estimated: d.EstimatedMicros, Minutes: d.Minutes}}}
 	for _, t := range []struct {
 		name string
 		rows []cost.Share
@@ -142,8 +142,16 @@ var costWindowCSV = []csvColumn[costWindowRow]{
 	{"runner", func(r costWindowRow) string { return r.Runner }},
 	{"runs", func(r costWindowRow) string { return csvNumber(r.Runs) }},
 	{"estimated_runs", func(r costWindowRow) string { return csvNumber(r.EstimatedRuns) }},
+	{"billed_minutes", func(r costWindowRow) string { return minutesCell(r) }},
 	{"cost_usd", func(r costWindowRow) string { return UsdOf(r.Micros) }},
 	{"estimated_usd", func(r costWindowRow) string { return UsdOf(r.Estimated) }},
+}
+
+func minutesCell(r costWindowRow) string {
+	if r.dimension == "day" {
+		return ""
+	}
+	return strconv.FormatInt(r.Minutes, 10)
 }
 
 const learnDays = 28

@@ -88,6 +88,14 @@ func (j Job) slowest() Leg {
 	return slices.MaxFunc(j.Legs, func(a, b Leg) int { return cmpFloat(a.DurationS(), b.DurationS()) })
 }
 
+func (j Job) typicalS() float64 {
+	spans := make([]float64, len(j.Legs))
+	for i, l := range j.Legs {
+		spans[i] = l.DurationS()
+	}
+	return detect.Median(spans)
+}
+
 // Model is a workflow as its recent runs measured it. HoldS is the time from the creation of a run to its first job.
 type Model struct {
 	Repo     string
