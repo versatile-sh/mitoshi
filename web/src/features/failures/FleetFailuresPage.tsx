@@ -6,8 +6,10 @@ import { usePrefs } from '../../lib/prefs'
 import { nameOf } from '../../lib/repo'
 import type { RunSummary } from '../../model/types'
 import { Button, Cell, ErrorState, Page, Stat, StatGrid, useFirstLoad } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
 import { saveCsv } from '../fleet/csv'
 import { totalsOf } from '../fleet/derive'
+import { ROOM_ROWS } from '../fleet/room'
 import { useHashQuery } from '../fleet/useHashQuery'
 import { NoFollowedRepos } from '../onboarding/empty'
 import { greenReading, redEpisodes, timeToGreen } from '../trends/ci'
@@ -63,9 +65,14 @@ const Figures = ({ runs, rows, loading }: FiguresProps) => {
         {...(loading ? {} : { value: String(red.length) })}
         tone={red.length > 0 ? 'danger' : 'ok'}
         sub={
-          first
-            ? `${nameOf(first.repo)} ${first.workflow} broke ${relative(new Date(first.startedAt).toISOString(), now)}`
-            : 'Every default branch is green'
+          first ? (
+            <span className="fail-red">
+              <ClipText>{`${nameOf(first.repo)} ${first.workflow}`}</ClipText>
+              <span>{`broke ${relative(new Date(first.startedAt).toISOString(), now)}`}</span>
+            </span>
+          ) : (
+            'Every default branch is green'
+          )
         }
         {...(first ? { drill: { to: '#/failures?red=1', label: 'Show what is red now' } } : {})}
       />
@@ -108,7 +115,7 @@ export const FleetFailuresPage = () => {
   const { data, repos, runs, rows, reading, why, isLoading, isError, error, refetch } = useFleetFailures()
   const first = useFirstLoad(isLoading, data !== undefined)
   const loading = first || (why.isLoading && rows.length > 0)
-  const room = useRoomForLists()
+  const room = useRoomForLists(ROOM_ROWS)
   const now = useNow(null)
   const { timezone } = usePrefs()
   const [query, change] = useHashQuery()
@@ -155,7 +162,7 @@ export const FleetFailuresPage = () => {
     >
       <div className="page-body fill-host">
         <Figures runs={runs} rows={rows} loading={loading} />
-        <div className={`panel-frame fail-frame${room ? '' : ' is-whole'}`}>
+        <div className={`panel-frame fleet-frame fail-frame${room ? '' : ' is-whole'}`}>
           <WhyPanel
             rows={rows}
             shown={shown}

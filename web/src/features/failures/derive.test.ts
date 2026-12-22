@@ -50,7 +50,14 @@ describe('groupCauses', () => {
 describe('causeShares', () => {
   it('adds the occurrences of each kind and keeps flaky causes apart', () => {
     const causes = groupCauses([
-      { run: run(1), failures: [failure({}), failure({ kind: 'lint', title: 'a' }), failure({ kind: 'lint', title: 'b', count: 2 })] },
+      {
+        run: run(1),
+        failures: [
+          failure({}),
+          failure({ kind: 'lint', title: 'a' }),
+          failure({ kind: 'lint', title: 'b', count: 2 }),
+        ],
+      },
       { run: run(2), failures: [failure({ title: 'other', flaky: true })] },
     ])
     const shares = causeShares(causes)

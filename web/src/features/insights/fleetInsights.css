@@ -1,6 +1,14 @@
 .is-fleet {
   container: fleet-insights / inline-size;
 }
+@container page (min-width: 56.01rem) {
+  .ins-frame > :first-child {
+    grid-column: span 3;
+  }
+  .ins-frame > .fleet-side {
+    grid-column: span 1;
+  }
+}
 .is-fleet .ins-title {
   grid-template-columns: minmax(0, 1fr) auto 9rem;
 }

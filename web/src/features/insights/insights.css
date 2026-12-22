@@ -66,8 +66,7 @@
   color: var(--fg);
 }
 .ins-toggle[data-keyboard-focus]:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .ins-id {
   font-size: var(--text-meta);
