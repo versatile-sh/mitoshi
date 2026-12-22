@@ -1,21 +1,10 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { meta, siteUrl } from '../src/site';
+import { socialCard } from './social-card';
 
-const paper = '#f5f5f2';
 const ink = '#0e1116';
-const violet = '#6234ce';
-const mist = '#e9e4fe';
 const iconViolet = '#8b5cf6';
-
-function wrap(text: string, limit: number): string[] {
-  return text.split(' ').reduce<string[]>((lines, word) => {
-    const last = lines.at(-1);
-    if (last && last.length + word.length + 1 <= limit) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-    return lines;
-  }, []);
-}
 
 /** Generates the favicon family and section social cards with the site's bundled fonts. */
 export function generateBrandAssets(site: string) {
@@ -47,21 +36,21 @@ export function generateBrandAssets(site: string) {
   run(['-background', ink, 'svg:-', '-resize', '180x180', '-alpha', 'remove', '-depth', '8', '-strip', join(out, 'apple-touch-icon.png')], icon);
   run([join(out, 'favicon-16.png'), join(out, 'favicon-32.png'), join(out, 'favicon-48.png'), '-strip', join(out, 'favicon.ico')]);
 
-  const displayFont = join(site, 'node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-700-normal.woff');
-  const bodyFont = join(site, 'node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff');
+  const fonts = {
+    title: join(site, 'node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff'),
+    body: join(site, 'node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff'),
+  };
+  const word = /<path\b[^>]*\bd="([^"]+)"/.exec(readFileSync(join(site, '../assets/brand/wordmark.svg'), 'utf8'))?.[1];
+  if (!word) throw new Error('Wordmark has no path: docs/assets/brand/wordmark.svg');
   const cards = [
-    { name: 'home', label: 'GitHub Actions observability', title: meta.ogTitle, description: meta.ogDescription },
-    { name: 'docs', label: 'Documentation', title: 'What do you want to see first?', description: 'Pick a starting point and follow it to a result you can check on your own runs.' },
-    { name: 'blog', label: 'Blog', title: 'Notes from the Mitoshi team', description: 'CI observability, governance and audit, and using Mitoshi from a coding agent.' },
+    { name: 'home', corner: new URL(siteUrl).host, title: meta.ogTitle, description: 'An open source dashboard for GitHub Actions, on your own machine or server.' },
+    { name: 'docs', corner: 'Documentation', title: 'What do you want to see first?', description: 'Pick a starting point and follow it to a result you can check on your own runs.' },
+    { name: 'blog', corner: 'Blog', title: 'Notes from the Mitoshi team', description: 'CI observability, governance and audit, and using Mitoshi from a coding agent.' },
   ];
-  const background = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630"><rect width="1200" height="630" fill="${paper}"/><path d="M910 0H1200V630H1110Z" fill="${mist}"/><path d="M1090 0H1200V630H1170Z" fill="#baa1ff"/><rect x="72" y="558" width="1056" height="2" fill="${mist}"/><g transform="translate(74 67) scale(3.5)"><path fill="${violet}" d="${bars}"/></g></svg>`;
-  for (const card of cards) {
-    const args = ['svg:-', '-font', displayFont, '-fill', ink, '-pointsize', '64', '-annotate', '+153+120', 'mitoshi', '-font', bodyFont, '-fill', violet, '-pointsize', '21', '-annotate', '+76+205', card.label, '-font', displayFont, '-fill', ink, '-pointsize', '58'];
-    for (const [index, line] of wrap(card.title, 30).entries()) args.push('-annotate', `+72+${288 + index * 68}`, line);
-    args.push('-font', bodyFont, '-fill', '#525a6c', '-pointsize', '25');
-    for (const [index, line] of wrap(card.description, 67).entries()) args.push('-annotate', `+76+${448 + index * 36}`, line);
-    args.push('-fill', violet, '-pointsize', '18', '-annotate', '+76+597', new URL(siteUrl).host, '-depth', '8', '-strip', join(out, `og-${card.name}.png`));
-    run(args, background);
+  for (const { name, ...card } of cards) {
+    const { ground, texts } = socialCard(site, { mark: bars, word }, card);
+    const written = texts.flatMap(({ font, size, fill, under = 'none', x, y, words }) => ['-font', fonts[font], '-undercolor', under, '-kerning', font === 'title' ? String(size * -0.035) : '0', '-fill', fill, '-pointsize', String(size), '-annotate', `+${x}+${y}`, words]);
+    run(['svg:-', ...written, '-depth', '8', '-strip', join(out, `og-${name}.png`)], ground);
   }
   copyFileSync(join(out, 'og-home.png'), join(out, 'og.png'));
   console.log('brand: SVG, ICO, 5 PNG sizes, apple-touch icon and 3 section Open Graph images');

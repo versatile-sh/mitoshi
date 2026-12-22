@@ -31,6 +31,11 @@ export const aloneFor = jobs[slowest]!.end - aloneFrom;
 /** Whether the job is one of the three that set when the run ended. */
 export const onPath = (job: Job): boolean => chain.includes(job.name);
 
+const prep = /^(Set up job|Complete job|Post |actions\/|jdx\/|\.\/action\/)/;
+
+/** What a step is drawn as: on the chain that set the end of the run, preparation, or work. */
+export const toneOf = (job: Job, step: Step): 'path' | 'prep' | 'work' => (onPath(job) ? 'path' : prep.test(step.name) ? 'prep' : 'work');
+
 /** Seconds as the product writes them: 31m 27s, 7s. */
 export function clock(seconds: number): string {
   const whole = Math.round(seconds);

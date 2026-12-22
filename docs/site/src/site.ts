@@ -11,6 +11,6 @@ export const org = { name: 'Versatile', url: 'https://versatile.sh', github: 'ht
 export const meta = {
   title: 'Mitoshi | Self-hosted CI observability for GitHub Actions',
   description: 'Follow GitHub Actions runs live, inspect CPU and memory by step, and trace failures to logs. Run Mitoshi locally or host it for your team. MIT licensed.',
-  ogTitle: 'Which step is holding up your pull request?',
-  ogDescription: 'Follow a GitHub Actions check from the pipeline to the test, process or log line behind it with Mitoshi.',
+  ogTitle: 'See what your pipeline is doing.',
+  ogDescription: 'An open source dashboard for GitHub Actions, on your own machine or server. See where the time goes, what broke and what to change first.',
 };

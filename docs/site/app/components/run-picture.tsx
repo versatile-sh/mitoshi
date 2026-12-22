@@ -1,19 +1,19 @@
-import { aloneFor, aloneFrom, clock, jobs, onPath, slowest, wall, type Job, type Step } from '../../src/run';
+import { aloneFor, aloneFrom, clock, jobs, slowest, toneOf, wall, type Job } from '../../src/run';
 
-const prep = /^(Set up job|Complete job|Post |actions\/|jdx\/|\.\/action\/)/;
 const row = (index: number) => jobs.length - index - 0.5;
 const line = (index: number, from: number, to: number) => `M${from} ${row(index)}h${+Math.max(to - from - 1, 0.6).toFixed(1)}`;
 
-function draw(keep: (job: Job, step: Step) => boolean): string {
-  return jobs.map((job, index) => job.steps.map((step) => (keep(job, step) ? line(index, step.start, step.end) : '')).join('')).join('');
+const failed = (job: Job) => job.result === 'failure';
+
+function draw(tone: ReturnType<typeof toneOf>): string {
+  return jobs.map((job, index) => job.steps.map((step) => (!failed(job) && toneOf(job, step) === tone ? line(index, step.start, step.end) : '')).join('')).join('');
 }
 
-const failed = (job: Job) => job.result === 'failure';
 const shapes = {
   wait: jobs.map((job, index) => (job.start > job.queued ? line(index, job.queued, job.start) : '')).join(''),
-  prep: draw((job, step) => !onPath(job) && !failed(job) && prep.test(step.name)),
-  work: draw((job, step) => !onPath(job) && !failed(job) && !prep.test(step.name)),
-  path: draw((job) => onPath(job) && !failed(job)),
+  prep: draw('prep'),
+  work: draw('work'),
+  path: draw('path'),
   bad: jobs.map((job, index) => (failed(job) ? line(index, job.start, job.end) : '')).join(''),
 };
 const box = `0 0 ${wall} ${jobs.length}`;
