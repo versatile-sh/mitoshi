@@ -14,16 +14,7 @@ export { Meter } from './Meter'
 export { Donut, DonutSkeleton, type DonutDatum, type DonutProps } from './Donut'
 export { ShareStack, type ShareStackProps } from './ShareStack'
 export { layoutShares, shareText, type ShareDatum } from './donutMath'
-export {
-  InTopBar,
-  NestedPages,
-  Page,
-  PageHold,
-  PageTools,
-  PageTop,
-  PageViews,
-  type PageWidth,
-} from './Page'
+export { InTopBar, NestedPages, Page, PageHold, PageTools, PageTop, PageViews, type PageWidth } from './Page'
 export { Note } from './Note'
 export { Row } from './Row'
 export { Segmented } from './Segmented'
@@ -105,6 +96,7 @@ export { Popover } from './Popover'
 export { Tooltip, type TooltipBind, type TooltipPlacement } from './Tooltip'
 export { Palette, type PaletteItem, type PalettePlacement } from './Palette'
 export type { PanelTools } from './RunPanelMenu'
+export type { PanelAction } from './PanelMenu'
 export { Trendline } from './Trendline'
 export { SectionNav, type SectionNavItem, type SectionNavProps } from './SectionNav'
 export { AttemptStrip, type AttemptItem, type AttemptStripProps } from './AttemptStrip'

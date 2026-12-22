@@ -1,13 +1,21 @@
 import type { ReactNode, RefObject } from 'react'
 import { useSearch } from '../app/urlState'
 import { Button } from './Button'
+import type { IconName } from './Icon'
 import { lazyTrigger, type Gate } from './lazy'
+
+/** An action a page adds to the menu of a panel, such as those of its own head that have no room on a phone: something to do, or a text to copy. */
+export type PanelAction = { label: string; icon: IconName; disabled?: boolean } & (
+  | { run: () => void; copy?: undefined }
+  | { copy: () => string; run?: undefined }
+)
 
 export type PanelMenuProps = {
   id: string
   title: string
   target: RefObject<HTMLElement | null>
   data?: unknown
+  more?: readonly PanelAction[] | undefined
   children: ReactNode
 }
 
