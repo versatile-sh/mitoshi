@@ -5,9 +5,27 @@
   padding: 0;
   list-style: none;
 }
+.finding-group {
+  margin-block: var(--space-4) var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-meta);
+  font-weight: 500;
+}
+.cell-body > :first-child > .finding-group {
+  margin-block-start: 0;
+}
+.finding-group + .finding-list {
+  margin-block-start: 0;
+}
+.finding-group:is(.is-critical, .is-high) {
+  color: var(--danger);
+}
+.finding-group.is-medium {
+  color: var(--warn);
+}
 .finding-row {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-0) var(--space-3);
   inline-size: 100%;
@@ -27,9 +45,6 @@
 }
 .finding-row[data-keyboard-focus]:focus-visible {
   outline-offset: -2px;
-}
-.finding-row > .badge {
-  justify-self: start;
 }
 .finding-name {
   display: grid;
@@ -165,11 +180,7 @@
 }
 @container (max-width: 26rem) {
   .finding-row {
-    grid-template-columns: 4rem minmax(0, 1fr);
-    align-items: start;
-  }
-  .finding-save {
-    grid-column: 2;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 @container finding (max-width: 34rem) {
