@@ -1,0 +1,172 @@
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from 'react'
+import { useAppDispatch, useAppSelector } from '../app/hooks'
+import type { AppDispatch, RootState } from '../app/store'
+import { gather } from '../lib/gather'
+import { askersOf, readAs, type ReadMode } from '../lib/reads'
+import { isRecord } from '../lib/record'
+import type { LiveEvent } from '../model/types'
+import { api, currentTransport } from './api'
+import { openStream } from './stream'
+
+/** What the server says of an answer it gave: the checks behind it are done at `at`, and `changed` asks to read it again. */
+export type Told = { address: string; at: string | null; changed: boolean }
+
+type Thunk<T> = (dispatch: AppDispatch, getState: () => RootState) => T
+type ByName = {
+  endpoints: Readonly<
+    Record<
+      string,
+      | { initiate: (arg: unknown, how: { subscribe: false; forceRefetch: true }) => Thunk<unknown> }
+      | undefined
+    >
+  >
+  util: {
+    getRunningQueryThunk: (name: string, arg: unknown) => Thunk<PromiseLike<unknown> | undefined>
+    updateQueryData: (name: string, arg: unknown, change: (draft: unknown) => void) => Thunk<unknown>
+  }
+}
+
+const TOLD_MS = 300
+const OPEN_AFTER_MS = 300
+const AWAY_MS = 45_000
+
+/** The answer whose `at` is the clock its times are counted from, and not the age of what was read. */
+const OWN_CLOCK = 'run'
+
+const isByName = (a: unknown): a is ByName => isRecord(a) && isRecord(a['endpoints']) && isRecord(a['util'])
+
+const untyped: unknown = api
+const byName = isByName(untyped) ? untyped : null
+
+/** Reads the data of an `answer` event; null for anything else. */
+export const readTold = (e: LiveEvent): Told | null => {
+  if (e.type !== 'answer' || !isRecord(e.data) || typeof e.data['path'] !== 'string') return null
+  const { path, at, changed } = e.data
+  return { address: path, at: typeof at === 'string' ? at : null, changed: changed === true }
+}
+
+type Asked = { name: string; arg: unknown; data: unknown }
+
+const askedOf = (state: RootState, key: string): Asked | null => {
+  const q = state.api.queries[key]
+  return q?.endpointName ? { name: q.endpointName, arg: q.originalArgs, data: q.data } : null
+}
+
+const landed =
+  (key: string): Thunk<Promise<Asked | null>> =>
+  async (dispatch, getState) => {
+    const q = askedOf(getState(), key)
+    if (q && byName) await dispatch(byName.util.getRunningQueryThunk(q.name, q.arg))
+    return askedOf(getState(), key)
+  }
+
+const askAgain =
+  (key: string, how: ReadMode | null): Thunk<Promise<void>> =>
+  async (dispatch) => {
+    const q = await dispatch(landed(key))
+    const endpoint = q ? byName?.endpoints[q.name] : undefined
+    if (q && endpoint)
+      readAs(how, () => dispatch(endpoint.initiate(q.arg, { subscribe: false, forceRefetch: true })))
+  }
+
+const confirm =
+  (key: string, at: string | null): Thunk<Promise<void>> =>
+  async (dispatch) => {
+    const q = await dispatch(landed(key))
+    if (!byName || !q || !isRecord(q.data) || !q.data['reading']) return
+    dispatch(
+      byName.util.updateQueryData(q.name, q.arg, (draft) => {
+        if (!isRecord(draft)) return
+        delete draft['reading']
+        if (at !== null && q.name !== OWN_CLOCK) draft['at'] = at
+      }),
+    )
+  }
+
+/** Reads again the answers that changed, from what the server holds by now, and gives those that did not their new age. */
+export const takeTold =
+  (all: readonly Told[]): Thunk<void> =>
+  (dispatch) => {
+    const changed = new Set<string>()
+    const same = new Map<string, string | null>()
+    for (const told of all)
+      for (const key of askersOf(told.address))
+        if (told.changed) changed.add(key)
+        else same.set(key, told.at)
+    for (const key of changed) void dispatch(askAgain(key, 'held'))
+    for (const [key, at] of same) if (!changed.has(key)) void dispatch(confirm(key, at))
+  }
+
+/** Reads again what is on screen: with `fresh` from GitHub, else from the server, which then also forgets the live data of the pages before. */
+export const readAgain =
+  (how: 'fresh' | null = null): Thunk<void> =>
+  (dispatch, getState) => {
+    const seen = dispatch(api.util.getMiddlewareState())
+    const state = getState()
+    const live = new Set<string>(
+      how ? [] : api.util.selectInvalidatedBy(state, ['Live']).map((q) => q.queryCacheKey),
+    )
+    if (!how) dispatch(api.util.invalidateTags(['Live']))
+    for (const key of Object.keys(state.api.queries))
+      if (!live.has(key) && (seen?.getSubscriptionCount(key) ?? 0) > 0) void dispatch(askAgain(key, how))
+  }
+
+/** Takes what every stream tells besides the data of its page: a change of the followed runs, and the answers that were checked, a few times a second at most. `take` is false for anything else. */
+export const hearNews = (dispatch: AppDispatch): { take: (e: LiveEvent) => boolean; stop: () => void } => {
+  const told = gather<Told>(TOLD_MS, (all) => dispatch(takeTold(all)))
+  const take = (e: LiveEvent): boolean => {
+    if (e.type === 'follows') {
+      dispatch(api.util.invalidateTags(['Follows']))
+      return true
+    }
+    const one = readTold(e)
+    if (one) told.add(one)
+    return one !== null
+  }
+  return { take, stop: () => told.stop() }
+}
+
+const onVisibility = (listen: () => void): (() => void) => {
+  document.addEventListener('visibilitychange', listen)
+  return () => document.removeEventListener('visibilitychange', listen)
+}
+
+const isVisible = (): boolean => !document.hidden
+
+/** Hears what the server says of the answers this page got, on a stream of its own where the page follows neither the runs of a repository nor one run. */
+export const useAnswers = (): void => {
+  const dispatch = useAppDispatch()
+  const visible = useSyncExternalStore(onVisibility, isVisible)
+  const follows = useAppSelector((s) => s.ui.live.at !== null && s.ui.live.state !== 'static')
+  const url = currentTransport().stream({ answers: 'true' })
+  const deafSince = useRef<number | null>(null)
+  const catchUp = useEffectEvent(() => {
+    const since = deafSince.current
+    deafSince.current = null
+    if (since !== null && Date.now() - since > AWAY_MS) dispatch(readAgain())
+  })
+  useEffect(
+    function hearOfAnswers() {
+      if (url === null || follows) return undefined
+      if (!visible) {
+        deafSince.current ??= Date.now()
+        return undefined
+      }
+      catchUp()
+      const news = hearNews(dispatch)
+      let close = () => {}
+      const timer = setTimeout(() => {
+        close = openStream(url, {
+          onEvent: (e) => void news.take(e),
+          onReconnect: () => dispatch(readAgain()),
+        })
+      }, OPEN_AFTER_MS)
+      return () => {
+        clearTimeout(timer)
+        close()
+        news.stop()
+      }
+    },
+    [dispatch, url, follows, visible],
+  )
+}

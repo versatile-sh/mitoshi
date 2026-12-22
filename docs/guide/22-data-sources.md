@@ -1,6 +1,6 @@
 # Data sources and integrations
 
-A local `serve` reads GitHub only when you ask (a view that is not stored yet, the refresh button, an auto-refresh interval) and never on a timer, unless you start it with `--sync=background`. The team server is the opposite: webhooks first, plus a reconcile poll. The states below describe the two timer-driven paths, the team server and a local `--sync=background`.
+A local `serve` reads GitHub for the page you open, for the refresh button and for an auto-refresh interval, and never on a timer, unless you start it with `--sync=background`. A page that was read before is shown from the store at once and checked behind. The team server is the opposite: webhooks first, plus a reconcile poll. The states below describe the two timer-driven paths, the team server and a local `--sync=background`.
 
 Mitoshi reads a run either by polling the GitHub API or from a webhook delivery. The view is the same; the cost to your GitHub quota is not. **Settings, Integrations** (`#/settings/integrations`) shows which source each repository uses right now.
 

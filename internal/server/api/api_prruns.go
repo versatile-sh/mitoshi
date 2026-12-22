@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/detect"
-	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
@@ -24,19 +23,21 @@ func (s *Handlers) PRRuns(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	branch, err := src.PullRequestBranch(github.WithStale(r.Context()), repo, number)
+	branch, err := src.PullRequestBranch(r.Context(), repo, number)
 	if err != nil {
 		s.log.Warn("pull request runs failed", "repo", repo, "number", number, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request runs unavailable")
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, model.PRRuns{Branch: branch.Name, Commits: s.byCommit(repo, branch), More: branch.More})
+	out := model.PRRuns{Branch: branch.Name, Commits: s.byCommit(r.Context(), repo, branch), More: branch.More}
+	out.Freshness = freshness(r.Context())
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-func (s *Handlers) byCommit(repo string, b model.PRBranch) []model.PRCommit {
+func (s *Handlers) byCommit(ctx context.Context, repo string, b model.PRBranch) []model.PRCommit {
 	out := []model.PRCommit{{SHA: b.HeadSHA, Subject: b.Subjects[b.HeadSHA], Head: true, Runs: []model.RunSummary{}}}
 	at := map[string]int{b.HeadSHA: 0}
-	for _, rs := range s.rowsOf(repo, b.Runs) {
+	for _, rs := range s.rowsOf(ctx, repo, b.Runs) {
 		i, ok := at[rs.SHA]
 		if !ok {
 			i = len(out)
@@ -57,9 +58,9 @@ func listedRow(run model.Run, now time.Time) model.RunSummary {
 }
 
 // rowsOf turns listed runs into rows; a run that is already followed keeps its own row, with its jobs, unless the listing knows a later state.
-func (s *Handlers) rowsOf(repo string, runs []model.Run) []model.RunSummary {
+func (s *Handlers) rowsOf(ctx context.Context, repo string, runs []model.Run) []model.RunSummary {
 	followed := map[int64]model.RunSummary{}
-	for _, rs := range s.deps.Hub.Runs(repo) {
+	for _, rs := range s.runs(ctx, repo) {
 		if prev, ok := followed[rs.ID]; !ok || rs.Attempt > prev.Attempt {
 			followed[rs.ID] = rs
 		}
@@ -83,7 +84,7 @@ func tellsNothing(run model.Run) bool {
 
 // runsOfHead lists the runs of the latest commit: the followed ones, or, when a check names another, all of that commit in one request.
 func (s *Handlers) runsOfHead(ctx context.Context, src model.PRSource, pr model.PRSummary, checks []model.Check) []model.RunSummary {
-	known := s.runsOfChecks(pr.Repo, checks)
+	known := s.runsOfChecks(ctx, pr.Repo, checks)
 	missing := slices.ContainsFunc(checks, func(c model.Check) bool {
 		return c.RunID != 0 && !slices.ContainsFunc(known, func(rs model.RunSummary) bool { return rs.ID == c.RunID })
 	})
@@ -101,7 +102,7 @@ func (s *Handlers) runsOfHead(ctx context.Context, src model.PRSource, pr model.
 		named[c.RunID] = struct{}{}
 	}
 	listed = slices.DeleteFunc(listed, func(run model.Run) bool { _, ok := named[run.ID]; return !ok && tellsNothing(run) })
-	out := s.rowsOf(pr.Repo, listed)
+	out := s.rowsOf(ctx, pr.Repo, listed)
 	for _, rs := range known {
 		if !slices.ContainsFunc(out, func(o model.RunSummary) bool { return o.ID == rs.ID }) {
 			out = append(out, rs)

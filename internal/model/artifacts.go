@@ -20,6 +20,7 @@ type RunArtifacts struct {
 	URL       string     `json:"url,omitempty"`
 	Artifacts []Artifact `json:"artifacts"`
 	Truncated bool       `json:"truncated"`
+	Freshness
 }
 
 // JobAnnotations holds the annotations read for one job of a run.
@@ -33,6 +34,7 @@ type JobAnnotations struct {
 type RunAnnotations struct {
 	Jobs      []JobAnnotations `json:"jobs"`
 	Truncated bool             `json:"truncated"`
+	Freshness
 }
 
 // ArtifactSource lists the artifacts of a run.

@@ -196,6 +196,9 @@ export type Analysis = {
   at: string
 }
 
+/** When GitHub last confirmed the oldest piece of an answer, absent when none of it can change, and how many of its pieces are being checked right now. */
+export type Freshness = { at?: string; reading?: number }
+
 export type RunView = {
   run: Run
   jobs: JobView[] | null
@@ -207,6 +210,7 @@ export type RunView = {
   has_samples: boolean
   rev: number
   at: string
+  reading?: number
 }
 
 export type RefClass = 'default' | 'pr' | 'other'
@@ -286,6 +290,7 @@ export type RepoSync = {
   stale?: string
   paused_until?: string
   problem?: string
+  reading?: number
 }
 
 export type StatsReport = { jobs: JobStat[]; runners: RunnerStat[]; coverage: StatsCoverage }

@@ -297,7 +297,7 @@ func (p *Poller) fullView(ctx context.Context, r *repoState, light model.RunView
 	if err != nil {
 		return light
 	}
-	p.persist(kindView, viewKey(r.name, watchKey{run.ID, run.Attempt}), v)
+	p.storeView(r.name, v)
 	return v
 }
 

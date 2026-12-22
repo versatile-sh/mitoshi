@@ -1,3 +1,5 @@
+import type { Freshness } from '../../model/types'
+
 export type FailureKind =
   | 'test'
   | 'lint'
@@ -60,7 +62,7 @@ export type DeliveryIssue = {
   delivery_id?: string
 }
 
-export type Diagnosis = {
+export type Diagnosis = Freshness & {
   failures: Failure[] | null
   annotations: Annotation[] | null
   delivery: DeliveryIssue[] | null

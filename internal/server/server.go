@@ -21,6 +21,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/platform/state"
 	"github.com/versatile-sh/mitoshi/internal/server/accessapi"
 	"github.com/versatile-sh/mitoshi/internal/server/aiapi"
+	"github.com/versatile-sh/mitoshi/internal/server/answers"
 	"github.com/versatile-sh/mitoshi/internal/server/api"
 	"github.com/versatile-sh/mitoshi/internal/server/auditlog"
 	"github.com/versatile-sh/mitoshi/internal/server/auditstream"
@@ -51,6 +52,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/tokenapi"
 	"github.com/versatile-sh/mitoshi/internal/server/tokens"
 	"github.com/versatile-sh/mitoshi/internal/settings"
+	"github.com/versatile-sh/mitoshi/internal/trail"
 	"github.com/versatile-sh/mitoshi/web"
 )
 
@@ -81,6 +83,8 @@ type Deps struct {
 	Rediscover    func()
 	Listing       func() bool
 	UserClient    func(token string) *github.Client
+	Answers       *trail.Board
+	Outdated      func(repo string)
 
 	PlatformMetrics func(w io.Writer)
 	AuditStreams    *auditstream.Streamer
@@ -140,6 +144,7 @@ type Server struct {
 	authH         *auth.Handlers
 	now           func() time.Time
 	cache         *memo.Set
+	answers       *answers.Service
 	settings      *settingsapi.Ctl
 	settingsH     *settingsapi.Handlers
 	intakeH       *intake.Handlers
@@ -178,6 +183,9 @@ func New(deps Deps, opt Options) *Server {
 	if deps.UI == nil {
 		deps.UI = web.FS()
 	}
+	if deps.Answers == nil {
+		deps.Answers = trail.New(deps.Now)
+	}
 	if opt.Mode == "" {
 		opt.Mode = core.ModeLocal
 	}
@@ -204,6 +212,8 @@ func New(deps Deps, opt Options) *Server {
 		now:     deps.Now,
 		cache:   memo.NewSet(deps.Now),
 	}
+	s.cache.Outdated = deps.Outdated
+	s.answers = answers.New(deps.Answers, s.readerOf)
 	limiter := httpx.NewLimiter(10, 20, deps.Now)
 	authLimit := httpx.NewLimiter(guard.AuthRate, guard.AuthBurst, deps.Now)
 	denyLimiter := httpx.NewLimiter(guard.DenyAuditRate, guard.DenyAuditBurst, deps.Now)
@@ -306,7 +316,21 @@ func (s *Server) newMCP() *mcpapi.Handlers {
 }
 
 func (s *Server) newStream() *stream.Handlers {
-	return stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: s.deps.Hub, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: s.opt.Auth != nil, MaxStreams: s.opt.MaxStreams, PingEvery: s.opt.PingEvery})
+	return stream.New(stream.Config{G: s.guard, Authz: s.api, Hub: s.deps.Hub, Answers: s.answers, Metrics: s.metrics, Log: s.log, Now: s.now, AuthOn: s.opt.Auth != nil, MaxStreams: s.opt.MaxStreams, PingEvery: s.opt.PingEvery})
+}
+
+func (s *Server) readerOf(r *http.Request) (string, bool) {
+	if s.opt.Auth == nil {
+		return "", true
+	}
+	if _, viaToken := auth.TokenIdentityFrom(r.Context()); viaToken {
+		return "", false
+	}
+	sess, ok := s.authH.LiveSession(r)
+	if !ok {
+		return "", false
+	}
+	return auth.ActorOf(sess.User()), true
 }
 
 func (s *Server) newSCIM() *scim.Handlers {
@@ -377,10 +401,11 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) routes(mux httpx.Router) {
-	s.api.Mount(mux)
+	pages := s.answers.Router(mux)
+	s.api.Mount(pages)
 	mux.HandleFunc("GET /api/retention", s.settingsH.Retention)
 	s.streamH.Mount(mux)
-	s.ghActionsH.Mount(mux)
+	s.ghActionsH.Mount(pages)
 	s.intakeH.Mount(mux)
 	s.settingsH.Mount(mux)
 	mux.HandleFunc("GET /api/integrations", s.integrationsH.Handle)
@@ -391,7 +416,7 @@ func (s *Server) routes(mux httpx.Router) {
 	s.settingsH.MountPreferences(mux)
 	s.mcpH.Mount(mux)
 	s.aiH.MountAssistant(mux)
-	mux.HandleFunc("GET /api/github/budget", s.handleBudget)
+	pages.HandleFunc("GET /api/github/budget", s.handleBudget)
 	mux.HandleFunc("GET /healthz", s.handleHealth)
 	mux.HandleFunc("GET /readyz", s.handleReady)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)

@@ -165,6 +165,19 @@ func (d *DiagSource) Runners(ctx context.Context, repo string) ([]model.RunnerIn
 	return r.Runners(ctx, repo)
 }
 
+func (d *DiagSource) askLog(ctx context.Context, path string) (*http.Response, error) {
+	u, err := d.c.resolve(path)
+	if err != nil {
+		return nil, err
+	}
+	if err := d.c.refusedLog(ctx, u); err != nil {
+		return nil, err
+	}
+	resp, err := d.c.Get(ctx, path)
+	d.c.refuseLog(ctx, u, err)
+	return resp, err
+}
+
 // JobLog returns a job log; it fails with model.ErrLogNotReady while the job runs and model.ErrLogGone when GitHub dropped it.
 // Under model.WithCachedLogsOnly it never fetches and returns model.ErrLogNotCached on a miss.
 func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
@@ -191,7 +204,7 @@ func (d *DiagSource) JobLog(ctx context.Context, repo string, jobID int64, compl
 	if err != nil {
 		return model.JobLog{}, err
 	}
-	resp, err := d.c.Get(ctx, base+"/actions/jobs/"+strconv.FormatInt(jobID, 10)+"/logs")
+	resp, err := d.askLog(ctx, base+"/actions/jobs/"+strconv.FormatInt(jobID, 10)+"/logs")
 	if err != nil {
 		var ae *APIError
 		if errors.As(err, &ae) {
