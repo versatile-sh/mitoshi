@@ -2978,9 +2978,9 @@
   "tests": 1105,
   "passed": 950,
   "failed": 61,
-  "flaky": null,
+  "flaky": 16,
   "skipped": 75,
-  "not_run": null
+  "not_run": 3
  },
  "trend": [
   {
@@ -2998,7 +2998,7 @@
     "tests": 38,
     "passed": 35,
     "failed": 0,
-    "flaky": null,
+    "flaky": 0,
     "skipped": 3,
     "not_run": null
    }
@@ -3018,7 +3018,7 @@
     "tests": 69,
     "passed": 60,
     "failed": 1,
-    "flaky": null,
+    "flaky": 2,
     "skipped": 6,
     "not_run": null
    }
@@ -3038,7 +3038,7 @@
     "tests": 31,
     "passed": 28,
     "failed": 0,
-    "flaky": null,
+    "flaky": 0,
     "skipped": 3,
     "not_run": null
    }
@@ -3058,7 +3058,7 @@
     "tests": 38,
     "passed": 34,
     "failed": 1,
-    "flaky": null,
+    "flaky": 0,
     "skipped": 3,
     "not_run": null
    }
@@ -3078,7 +3078,7 @@
     "tests": 31,
     "passed": 27,
     "failed": 1,
-    "flaky": null,
+    "flaky": 0,
     "skipped": 3,
     "not_run": null
    }
@@ -3098,7 +3098,7 @@
     "tests": 69,
     "passed": 58,
     "failed": 4,
-    "flaky": null,
+    "flaky": 1,
     "skipped": 6,
     "not_run": null
    }
@@ -3118,7 +3118,7 @@
     "tests": 38,
     "passed": 32,
     "failed": 3,
-    "flaky": null,
+    "flaky": 0,
     "skipped": 3,
     "not_run": null
    }
@@ -3138,9 +3138,9 @@
     "tests": 51,
     "passed": 45,
     "failed": 2,
-    "flaky": null,
+    "flaky": 0,
     "skipped": 4,
-    "not_run": null
+    "not_run": 0
    }
   },
   {
@@ -3158,9 +3158,9 @@
     "tests": 118,
     "passed": 104,
     "failed": 5,
-    "flaky": null,
+    "flaky": 2,
     "skipped": 7,
-    "not_run": null
+    "not_run": 0
    }
   },
   {
@@ -3178,9 +3178,9 @@
     "tests": 135,
     "passed": 113,
     "failed": 11,
-    "flaky": null,
+    "flaky": 2,
     "skipped": 9,
-    "not_run": null
+    "not_run": 0
    }
   },
   {
@@ -3198,9 +3198,9 @@
     "tests": 97,
     "passed": 84,
     "failed": 5,
-    "flaky": null,
+    "flaky": 2,
     "skipped": 6,
-    "not_run": null
+    "not_run": 0
    }
   },
   {
@@ -3218,9 +3218,9 @@
     "tests": 160,
     "passed": 141,
     "failed": 8,
-    "flaky": null,
+    "flaky": 2,
     "skipped": 8,
-    "not_run": null
+    "not_run": 1
    }
   },
   {
@@ -3238,9 +3238,9 @@
     "tests": 114,
     "passed": 98,
     "failed": 7,
-    "flaky": null,
+    "flaky": 2,
     "skipped": 7,
-    "not_run": null
+    "not_run": 0
    }
   },
   {
@@ -3258,9 +3258,9 @@
     "tests": 116,
     "passed": 91,
     "failed": 13,
-    "flaky": null,
+    "flaky": 3,
     "skipped": 7,
-    "not_run": null
+    "not_run": 2
    }
   }
  ],

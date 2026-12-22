@@ -281,11 +281,13 @@ func TestBrowserDetailNeedsExport(t *testing.T) {
 	alice, carol := f.signIn(t, "alice", []string{"platform"}, "alice"), f.signIn(t, "carol", []string{"contractors"}, "carol")
 	f.allow("alice", "o/web")
 	f.allow("carol", "o/web")
-	routes := []string{
-		"/api/run/e2e?repo=%s&id=1", "/api/run/e2e/timeline?repo=%s&id=1", "/api/e2e/history?repo=%s&test=" + payID, "/api/e2e?repo=%s", "/api/e2e/specs?repo=%s", "/api/e2e/tests?repo=%s",
+	open := []string{
+		"/api/run/e2e?repo=%s&id=1", "/api/run/e2e/timeline?repo=%s&id=1", "/api/e2e/history?repo=%s&test=" + payID, "/api/e2e?repo=%s", "/api/e2e/suites?repo=%s", "/api/e2e/specs?repo=%s", "/api/e2e/tests?repo=%s",
+	}
+	detail := []string{
 		"/api/run/e2e/test?repo=%s&id=1&test=" + payID, "/api/run/e2e/causes?repo=%s&id=1", "/api/run/e2e/media?repo=%s&id=1&media=" + mediaID(3),
 	}
-	for i, p := range routes {
+	for i, p := range append(open, detail...) {
 		target := strings.Replace(p, "%s", "o/web", 1)
 		if code := do(f.h, http.MethodGet, target, nil).Code; code != http.StatusUnauthorized {
 			t.Errorf("anonymous %s: %d", target, code)
@@ -293,7 +295,7 @@ func TestBrowserDetailNeedsExport(t *testing.T) {
 		if code := f.get(strings.Replace(p, "%s", "o/secret", 1), carol).Code; code != http.StatusNotFound {
 			t.Errorf("foreign %s: %d", target, code)
 		}
-		if code := f.get(target, carol).Code; i >= 6 && code != http.StatusNotFound {
+		if code := f.get(target, carol).Code; i >= len(open) && code != http.StatusNotFound {
 			t.Errorf("without export %s: %d", target, code)
 		}
 	}

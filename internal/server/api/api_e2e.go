@@ -29,6 +29,7 @@ const (
 	e2eRunsPerRepo   = 200
 	e2eRangeRuns     = 5000
 	e2eHistoryRuns   = 1000
+	e2eReadLimit     = 30 * time.Second
 	e2eHistoryLimit  = 200
 	e2ePage          = 50
 	e2eMaxPage       = 200
@@ -292,6 +293,21 @@ func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, 
 	if got, ok := s.e2eCache.Get(key); ok {
 		return got, nil
 	}
+	return s.e2eReads.Do(ctx, key, func() (e2eOfRepo, error) {
+		if got, ok := s.e2eCache.Get(key); ok {
+			return got, nil
+		}
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), e2eReadLimit)
+		defer cancel()
+		got, err := s.readE2E(ctx, repo, win, read)
+		if err == nil {
+			s.e2eCache.Put(key, got)
+		}
+		return got, err
+	})
+}
+
+func (s *Handlers) readE2E(ctx context.Context, repo string, win model.E2EWindow, read e2eRead) (e2eOfRepo, error) {
 	var out e2eOfRepo
 	var err error
 	if read == e2eReadErrors {
@@ -317,7 +333,6 @@ func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, 
 			out.specs, out.tests = e2estats.Specs(repo, facts), e2estats.Tests(repo, facts, model.Quarantine{})
 		}
 	}
-	s.e2eCache.Put(key, out)
 	return out, nil
 }
 

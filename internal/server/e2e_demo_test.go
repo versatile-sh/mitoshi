@@ -238,6 +238,10 @@ func (d demoFiles) lists(h http.Handler) {
 	fleet.Facets, fleet.Coverage = e2estats.Facets(runs), cover
 	d.write("e2e.json", fleet)
 
+	suites := e2estats.Suites(runs)
+	e2estats.SortSuites(suites, e2estats.SortFailing)
+	d.write("e2e/suites.json", model.E2ESuites{Suites: suites, Total: len(suites), Coverage: cover})
+
 	var specs model.E2ESpecs
 	d.read("e2e/specs.json", &specs)
 	specs.Specs = keepBrowser(specs.Specs, browserJSON[model.E2ESpecs](d.t, h, "/api/e2e/specs?"+window).Specs, func(s model.E2ESpecStat) string { return s.Framework })

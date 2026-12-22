@@ -49,29 +49,23 @@ func addTotals(sum *model.E2ETotals, t model.E2ETotals) {
 	sum.Passed += t.Passed
 	sum.Failed += t.Failed
 	sum.Skipped += t.Skipped
-	for _, n := range []struct {
-		sum **int
-		v   *int
-	}{{&sum.Flaky, t.Flaky}, {&sum.NotRun, t.NotRun}} {
-		if *n.sum == nil {
-			continue
-		}
-		if n.v == nil {
-			*n.sum = nil
-			continue
-		}
-		**n.sum += *n.v
+	sum.Flaky, sum.NotRun = addKnown(sum.Flaky, t.Flaky), addKnown(sum.NotRun, t.NotRun)
+}
+
+func addKnown(sum, v *int) *int {
+	switch {
+	case v == nil:
+		return sum
+	case sum == nil:
+		return ptr(*v)
 	}
+	return ptr(*sum + *v)
 }
 
 type rates struct {
 	runs, clean, telling, flaky int
 	durations                   []int64
 	totals                      model.E2ETotals
-}
-
-func newRates() *rates {
-	return &rates{totals: model.E2ETotals{Flaky: new(int), NotRun: new(int)}}
 }
 
 func (r *rates) add(run model.E2ERunSummary) {
@@ -116,12 +110,12 @@ func Fleet(runs []model.E2ERunSummary, step time.Duration) model.E2EFleet {
 	if out.Runs == nil {
 		out.Runs = []model.E2ERunSummary{}
 	}
-	all, steps := newRates(), map[time.Time]*rates{}
+	all, steps := &rates{}, map[time.Time]*rates{}
 	for _, r := range runs {
 		all.add(r)
 		at := r.At.UTC().Truncate(step)
 		if steps[at] == nil {
-			steps[at] = newRates()
+			steps[at] = &rates{}
 		}
 		steps[at].add(r)
 	}

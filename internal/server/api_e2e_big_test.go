@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -90,6 +91,35 @@ func TestARunOfFiftyThousandTestsIsShownInParts(t *testing.T) {
 		if code := do(h, http.MethodGet, "/api/run/e2e/tests?repo=o/r&id=1&"+bad, nil).Code; code != http.StatusBadRequest {
 			t.Errorf("%s: %d", bad, code)
 		}
+	}
+}
+
+func TestTheRankingsOfOnePageReadTheStoreOnce(t *testing.T) {
+	t.Parallel()
+	st, _ := withMemory(t)
+	run := diagView("o/r").Run
+	if err := st.(model.E2EStore).PutE2E(context.Background(), suiteOf(run, model.StackGo, 40, func(i int) model.E2EOutcome { return model.E2EPassed })); err != nil {
+		t.Fatal(err)
+	}
+	gate := make(chan struct{})
+	counted := &countedStore{Store: st, E2EStore: st.(model.E2EStore), before: func() { <-gate }}
+	h := browserServer(t, newBrowserFake(t), func(s *Server) { s.deps.Store = counted })
+	var wg sync.WaitGroup
+	for _, sort := range []string{"failing", "flaky", "slowest"} {
+		wg.Go(func() {
+			if rec := do(h, http.MethodGet, "/api/e2e/tests?repo=o/r&since=720h&sort="+sort, nil); rec.Code != http.StatusOK {
+				t.Errorf("%s: %d %s", sort, rec.Code, rec.Body.String())
+			}
+		})
+	}
+	for counted.lists.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(gate)
+	wg.Wait()
+	if n := counted.lists.Load(); n != 1 {
+		t.Errorf("the store was read %d times for three lists of one page", n)
 	}
 }
 

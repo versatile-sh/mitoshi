@@ -11,6 +11,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/config"
 	"github.com/versatile-sh/mitoshi/internal/cost"
 	"github.com/versatile-sh/mitoshi/internal/export"
+	"github.com/versatile-sh/mitoshi/internal/flight"
 	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/logs"
@@ -137,6 +138,7 @@ type Handlers struct {
 	media       *httpx.Limiter
 	e2e         *e2e.Service
 	e2eCache    *memo.Cache[e2eOfRepo]
+	e2eReads    flight.Group[e2eOfRepo]
 	e2eRuns     *memo.Cache[model.E2ERunReport]
 	badges      *badgeReads
 	loader      *loader[model.RunView]
@@ -231,6 +233,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/tests/profile", s.TestProfile)
 	mux.HandleFunc("GET /api/tests/history", s.TestHistory)
 	mux.HandleFunc("GET /api/e2e", s.E2E)
+	mux.HandleFunc("GET /api/e2e/suites", s.E2ESuites)
 	mux.HandleFunc("GET /api/e2e/specs", s.E2ESpecs)
 	mux.HandleFunc("GET /api/e2e/tests", s.E2ETests)
 	mux.HandleFunc("GET /api/e2e/history", s.E2EHistory)

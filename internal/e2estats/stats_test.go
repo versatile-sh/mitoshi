@@ -201,8 +201,11 @@ func TestFleetNeverTurnsUnknownIntoZero(t *testing.T) {
 		{At: at.Add(24 * time.Hour), Totals: model.E2ETotals{Tests: 1, Failed: 1}, Limited: true},
 	}
 	f := Fleet(runs, Daily)
-	if f.Totals.Flaky != nil || f.Totals.NotRun != nil || *f.PassRate != 0.5 || *f.FlakyRate != 1 || *f.P50MS != 1000 || one != 1 {
+	if *f.Totals.Flaky != 1 || *f.Totals.NotRun != 1 || *f.PassRate != 0.5 || *f.FlakyRate != 1 || *f.P50MS != 1000 || one != 1 {
 		t.Errorf("fleet = %+v", f)
+	}
+	if none := Fleet(runs[1:], Daily).Totals; none.Flaky != nil || none.NotRun != nil {
+		t.Errorf("no run could tell, and the sum is %+v", none)
 	}
 	if len(f.Trend) != 2 || f.Trend[1].FlakyRate != nil || f.Trend[1].P50MS != nil || !f.Runs[0].Limited {
 		t.Errorf("trend = %+v", f.Trend)

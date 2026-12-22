@@ -491,7 +491,7 @@ type E2ECoverage struct {
 	StoredHistory bool `json:"stored_history"`
 }
 
-// E2ETrendPoint totals the runs of one UTC day, or of one hour from At; rates are nil when nothing could be measured. Totals adds the tests of every run.
+// E2ETrendPoint totals the runs of one UTC day, or of one hour from At, nil where nothing could be measured; Totals adds the tests of every run, and what only some reports tell of those.
 // Tests and Specs are the median size of a run attempt with all its tools, nil when every run of the day was partial.
 type E2ETrendPoint struct {
 	Day        string    `json:"day"`
