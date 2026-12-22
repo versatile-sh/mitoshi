@@ -54,6 +54,8 @@ const totals = (v: unknown): Totals => {
   }
 }
 
+export { framework as readFramework, totals as readTotals }
+
 const shards = (v: unknown): Shards | null => {
   if (v === null || v === undefined) return null
   const o = asRecord(v)
