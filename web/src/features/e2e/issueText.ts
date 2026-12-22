@@ -1,6 +1,7 @@
 import type { RunKey } from '../../api/api'
 import { runHref } from '../../app/route'
 import { plural } from '../../lib/format'
+import { isLoopback } from '../../lib/loopback'
 import { safeHref } from '../../lib/safeHref'
 import { titleOf, type RunForAI } from './derive'
 import { errorParts, plain } from './errorText'
@@ -217,15 +218,13 @@ export const jiraIssue = (f: IssueFacts, jira: JiraProject): string => {
   })
 }
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
-
 /** The address of a test of a run that others can open too; empty for a server that only this machine reaches. */
 export const sharedPage = (
   run: RunKey,
   test: string,
   at: Pick<Location, 'origin' | 'pathname' | 'hostname'>,
 ): string =>
-  LOOPBACK.has(at.hostname)
+  isLoopback(at.hostname)
     ? ''
     : `${at.origin}${at.pathname}${runHref(run, { tab: 'tests', tests: { test } })}`
 
