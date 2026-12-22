@@ -1,9 +1,10 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useAppDispatch } from '../app/hooks'
 import { setLive } from '../app/uiSlice'
 import { isLiveEvent, isRunSummaries, isRunView } from '../model/guards'
 import { applyEvent } from '../features/livetests/derive'
-import { readBatch } from '../features/livetests/types'
+import { readBatch, type TestBatch } from '../features/livetests/types'
+import { gather, type Gather } from '../lib/gather'
 import type { LiveEvent } from '../model/types'
 import { api, currentTransport, type RunKey } from './api'
 
@@ -90,26 +91,50 @@ export const useLiveRuns = (repo: string): LiveState => {
 export const viewOfAttempt = (view: { run: { attempt: number } }, attempt: number): boolean =>
   attempt === 0 || view.run.attempt === attempt
 
+type SentTests = { batch: TestBatch; of: number; now: number }
+
+const TESTS_MS = 1000
+
+/** Puts the live test batches of a run into its cache, at most once a second however many machines send them. */
+const useLiveTests = ({ repo, id, attempt }: RunKey): ((sent: SentTests) => void) => {
+  const dispatch = useAppDispatch()
+  const held = useRef<Gather<SentTests> | null>(null)
+  useEffect(
+    function takeBatches() {
+      const run = { repo, id, attempt }
+      const batches = gather<SentTests>(TESTS_MS, (all) => {
+        let stale = false
+        dispatch(
+          api.util.updateQueryData('runTests', run, (cached) =>
+            all.reduce((tests, { batch, of, now }) => {
+              const next = applyEvent(tests, batch, { of, asked: attempt, now })
+              stale ||= next.stale
+              return next.tests
+            }, cached),
+          ),
+        )
+        if (stale)
+          void dispatch(api.endpoints.runTests.initiate(run, { forceRefetch: true, subscribe: false }))
+      })
+      held.current = batches
+      return () => {
+        held.current = null
+        batches.stop()
+      }
+    },
+    [dispatch, repo, id, attempt],
+  )
+  return (sent) => held.current?.add(sent)
+}
+
 export const useLiveRun = (key: RunKey): LiveState => {
   const dispatch = useAppDispatch()
   const { repo, id, attempt } = key
+  const take = useLiveTests(key)
   return useStream(currentTransport().stream({ repo, id, attempt }), (e) => {
     if (e.type === 'run.tests') {
       const batch = readBatch(e.data)
-      if (!batch) return
-      const from = { of: e.run?.attempt ?? 0, asked: attempt, now: Date.now() }
-      let stale = false
-      dispatch(
-        api.util.updateQueryData('runTests', { repo, id, attempt }, (cached) => {
-          const next = applyEvent(cached, batch, from)
-          stale = next.stale
-          return next.tests
-        }),
-      )
-      if (stale)
-        void dispatch(
-          api.endpoints.runTests.initiate({ repo, id, attempt }, { forceRefetch: true, subscribe: false }),
-        )
+      if (batch) take({ batch, of: e.run?.attempt ?? 0, now: Date.now() })
       return
     }
     if (e.type !== 'run.view' && e.type !== 'run.completed') return
