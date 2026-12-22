@@ -62,6 +62,20 @@ const changed = (over: Partial<ToolComparison> = {}): ToolComparison =>
 
 const one = (tool: ToolComparison, over = {}): PullTests => pullTests([runComparison([tool], over)])
 
+const stateOf = (tool: Partial<ToolComparison>, running: boolean) =>
+  /status-icon [^"]*" role="img" aria-label="([^"]*)"/.exec(draw(one(toolComparison(tool), { running })))?.[1]
+
+const incomplete = (known: boolean): Partial<ToolComparison> => ({
+  failed: {
+    new: delta([failure('a', 'new')], { partial: true }),
+    known: delta([failure('b', 'known')], { partial: known }),
+    unknown: null,
+    fixed: null,
+  },
+  flaky: { new: null, known: null, unknown: null, gone: delta([comparedTest()], { partial: known }) },
+  added: delta([comparedTest(), comparedTest()], { partial: true }),
+})
+
 describe('the browser tests of a pull request', () => {
   it('are not there while nothing says that there are any', () => {
     expect(draw(undefined)).toBe('')
@@ -75,6 +89,7 @@ describe('the browser tests of a pull request', () => {
     const at = ['new a', 'unknown c', 'flaky e', 'known b', 'fixed d'].map((name) => html.indexOf(name))
     expect(at).not.toContain(-1)
     expect(at).toEqual(at.toSorted((a, b) => a - b))
+    expect(html.match(/<li class="pr-test is-failed"/g)).toHaveLength(1)
     expect(words(html)).toContain('6 of 9 passed · 34s')
     expect(html).not.toContain('calm f')
     expect(words(html)).toContain('1 no longer flaky.')
@@ -153,6 +168,24 @@ describe('the browser tests of a pull request', () => {
     )
     expect(text).not.toContain('0 of 0')
     expect(text).not.toContain('Compared with')
+    expect(text).not.toContain('Open the comparison')
+  })
+
+  it('call a run failed as soon as one test failed, and going before it is called incomplete', () => {
+    const gaps = ['still_running' as const]
+    expect(stateOf({ gaps, totals: totals({ failed: 1 }) }, true)).toBe('Tests failed')
+    expect(stateOf({ gaps }, true)).toBe('Still going')
+    expect(stateOf({ gaps: ['missing_shard'] }, false)).toBe('Results are missing')
+    expect(stateOf({}, false)).toBe('No test failed')
+  })
+
+  it('say once that all the counts may be higher, or beside each one that may', () => {
+    const all = words(draw(one(changed(incomplete(true)))))
+    expect(all).toContain('at least 1 new failure 1 known failure')
+    expect(all).toContain('At least 1 no longer flaky, 2 added.')
+    const some = words(draw(one(changed(incomplete(false)))))
+    expect(some).toContain('at least 1 new failure 1 known failure')
+    expect(some).toContain('1 no longer flaky, at least 2 added.')
   })
 
   it('tell a run that is still going from one that failed without a report', () => {
@@ -161,6 +194,7 @@ describe('the browser tests of a pull request', () => {
     expect(going).toContain('aria-label="Still going"')
     const failed = draw(pullTests([runComparison([])]))
     expect(words(failed)).toContain('This run failed and left no test report.')
+    expect(failed).toContain('aria-label="Results are missing"')
     expect(failed).not.toContain('Copy for AI')
   })
 
