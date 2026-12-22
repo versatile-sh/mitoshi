@@ -7,7 +7,7 @@ import { splitByWorkflow, type WorkflowSplit } from '../shares/byWorkflow'
 import { resultShares } from '../shares/results'
 import { Held } from './Held'
 import { MoreLine } from './MoreLine'
-import { fitRows, useRowRoom } from './rowRoom'
+import { fitRows, isShort, useRowRoom } from './rowRoom'
 import type { FleetView } from './useFleetView'
 
 const USUAL = 8
@@ -54,14 +54,15 @@ export const RunsByWorkflow = ({ fleet }: { fleet: FleetView }) => {
   const { runs } = fleet
   const all = useMemo(() => splitByWorkflow(runs), [runs])
   const whole = useMemo(() => resultShares(runs), [runs])
+  const short = !fleet.first && isShort(all.length)
   const [room, list] = useRowRoom(USUAL)
-  const { rows, hidden } = fitRows(all, room)
+  const { rows, hidden } = fitRows(all, short ? all.length : room)
   const page = href({ name: 'runs' })
   return (
     <Cell
       id="home-workflows"
       body="list"
-      size="fill"
+      size={short ? 'grow' : 'fill'}
       stale={fleet.stale}
       title="Runs by workflow"
       info="How the runs that started in the range ended: every run in the bar at the top, then each workflow, the one with most failures first. Failed includes timed-out runs. A name opens the runs of its workflow."

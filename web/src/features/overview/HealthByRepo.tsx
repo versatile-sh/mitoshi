@@ -6,10 +6,11 @@ import { Cell, ErrorState, Skeleton, useFirstLoad } from '../../ui'
 import { NoFollowedRepos } from '../onboarding/empty'
 import { WORST_FIRST } from '../repos/fleetRepos'
 import { DEFAULT_REPO_SORT, sortRepos } from '../repos/sort'
+import { useRepoList } from '../fleet/api'
 import { useOverview } from './api'
 import { HealthTable } from './HealthTable'
 import { MoreLine } from './MoreLine'
-import { fitRows, useRowRoom } from './rowRoom'
+import { fitRows, isShort, useRowRoom } from './rowRoom'
 import type { RepoCardData } from './types'
 
 const USUAL = 8
@@ -25,7 +26,7 @@ export const homeHealth = (repos: readonly RepoCardData[]): RepoCardData[] => [
   ),
 ]
 
-/** The repositories that need a look, worst first and as many as the panel has room for; the last line leads to the rest. */
+/** The repositories that need a look, worst first and as many as the panel has room for; the last line leads to the rest. A few repositories take the whole width over the charts. */
 export const HealthByRepo = () => {
   const { data, isLoading, isError, error, refetch } = useOverview()
   const first = useFirstLoad(isLoading, data !== undefined)
@@ -34,14 +35,16 @@ export const HealthByRepo = () => {
     () => homeHealth((data?.repos ?? []).filter((r) => matchesRepo(r.repo, vars))),
     [data, vars],
   )
+  const followed = useRepoList().length
+  const short = isShort(data ? all.length : followed)
   const [room, list] = useRowRoom(USUAL)
-  const { rows, hidden } = fitRows(all, room)
+  const { rows, hidden } = fitRows(all, short ? all.length : room)
   const page = href({ name: 'repos' })
   return (
     <Cell
       id="home-health"
       body="list"
-      size="fill"
+      size={short ? 'grow' : 'fill'}
       stale={isError && data !== undefined}
       title="Health by repository"
       info="The repositories that need a look: what is failing first, the longest red one at the top, then what needs attention, then the ones that ran last. As many as fit are shown; all of them are on the Repositories page."

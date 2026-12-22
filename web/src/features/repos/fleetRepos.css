@@ -9,9 +9,14 @@
   flex-direction: column;
 }
 #home-fragile .ch {
-  --chart-plot: 5rem;
+  --chart-plot: 9rem;
   flex: 1 1 auto;
   block-size: auto;
+}
+@container page (min-width: 52rem) {
+  #home-fragile .ch {
+    --chart-plot: 4.5rem;
+  }
 }
 .rl-table {
   --dt-cols: minmax(9rem, 1.1fr) minmax(12rem, 1.8fr) 3rem 9rem 5rem 6rem 6rem minmax(12rem, 3fr);

@@ -225,6 +225,9 @@
 .hm-frame > .cell > .cell-body {
   container: hm-body / inline-size;
 }
+.hm-frame > [data-panel-size='grow'] > .cell-body {
+  min-block-size: auto;
+}
 @container page (min-width: 52rem) {
   .page .panel-frame.hm-frame:is(.is-quad, .is-list):not(.is-whole) {
     min-block-size: calc(var(--panel-floor) * 2 + var(--gutter-card));
@@ -233,6 +236,14 @@
   }
   .hm-frame.is-list > .cell:is(:first-child, :nth-child(2):last-child) {
     grid-row: span 2;
+  }
+  .page .panel-frame.hm-frame.is-list:has(> [data-panel-size='grow']:first-child) {
+    --frame-cols: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto;
+  }
+  .hm-frame.is-list:has(> [data-panel-size='grow']:first-child)
+    > .cell:is(:first-child, :nth-child(2):last-child) {
+    grid-area: auto / 1 / auto / -1;
   }
   .hm-frame .hm-chart {
     --chart-plot: 4.5rem;

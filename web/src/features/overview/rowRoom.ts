@@ -6,6 +6,11 @@ import { capped } from '../../ui'
 export const fitRows = <T>(items: readonly T[], room: number): { rows: T[]; hidden: number } =>
   capped(items, items.length <= room ? items.length : Math.max(1, room - 1))
 
+const FEW = 6
+
+/** Whether a list is so short that it stands over the charts of its tab in the whole width: beside them it would leave its column empty. */
+export const isShort = (rows: number): boolean => rows <= FEW
+
 const roomIn = (list: HTMLElement): number | null => {
   const body = list.closest<HTMLElement>('.cell-body')
   const row = list.querySelector<HTMLElement>('tbody > tr')
