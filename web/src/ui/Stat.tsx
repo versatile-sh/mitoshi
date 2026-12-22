@@ -80,11 +80,17 @@ export const Stat = ({
         <>
           <p className="stat-value mono">
             {drill ? (
-              <RouteLink to={drill.to} className="row-link" aria-label={`${drill.label}: ${title} ${value ?? ''}`.trim()}>
+              <RouteLink
+                to={drill.to}
+                className="row-link"
+                aria-label={`${drill.label}: ${title} ${value ?? ''}`.trim()}
+              >
                 <Figure text={value ?? '–'} />
               </RouteLink>
             ) : (
-              <Figure text={value ?? '–'} />
+              <span>
+                <Figure text={value ?? '–'} />
+              </span>
             )}
             {delta ? (
               <span className={`stat-delta tone-${delta.tone}`}>
