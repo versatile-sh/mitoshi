@@ -14,16 +14,8 @@ export { Meter } from './Meter'
 export { Donut, DonutSkeleton, type DonutDatum, type DonutProps } from './Donut'
 export { ShareStack, type ShareStackProps } from './ShareStack'
 export { layoutShares, shareText, type ShareDatum } from './donutMath'
-export {
-  InTopBar,
-  NestedPages,
-  Page,
-  PageHold,
-  PageTools,
-  PageTop,
-  PageViews,
-  type PageWidth,
-} from './Page'
+export { InTopBar, NestedPages, Page, PageHold, PageTools, PageTop, PageViews, type PageWidth } from './Page'
+export { HeadBar, HeadState, PageBars, type HeadBarProps, type HeadTone } from './HeadBar'
 export { Note } from './Note'
 export { Row } from './Row'
 export { Segmented } from './Segmented'
