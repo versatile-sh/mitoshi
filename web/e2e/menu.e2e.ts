@@ -73,6 +73,7 @@ test.describe('the tabs of a run', () => {
   test('hold their place when a tab has views and when it has none', async ({ page }) => {
     await open(page, `#/run/${RUN}`)
     const strip = '.section-tabs [role="tablist"]'
+    await expect(page.locator(strip)).toBeVisible()
     const before = await boxesOf(page, strip)
     for (const name of [/^Jobs/, /^Failures/, /^Insights/]) {
       const tab = page.getByRole('tab', { name })

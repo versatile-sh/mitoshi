@@ -407,6 +407,10 @@ Over the Timeline of a finished run stands what another number of machines would
 - Without the `export` permission the text has no error, and the menu says so.
 - The address of the test is in the text only when Mitoshi has an address that others can open, so not on `127.0.0.1`.
 
+## Set a test aside
+
+**Quarantine** on the page of a failed or flaky test, and on the history of a test, takes its failures out of every verdict for 7, 30 or 90 days, or without an end. It asks for a reason and keeps who did it. The failure stays on the page with its mark, and once the day comes it counts again by itself. In a team only an admin can do it. [What a quarantine changes](14-concepts.md#flaky-tests-and-quarantine).
+
 ## A badge for a README
 
 A badge shows how the tests of the newest completed run ended, to anybody and without a login. There is none until the configuration [lists the repository](../CONFIG.md#badges). Pick the repository on the **Results** view of **Tests** and press **Badge** over its **Runs**: it gives the lines for the configuration, and once they are there the picture and the Markdown to paste:

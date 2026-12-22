@@ -29,6 +29,8 @@ import { useE2ETest, useE2eHistoryQuery } from './e2eApi'
 import { Evidence } from './Evidence'
 import { IssueMenu } from './IssueMenu'
 import { OutcomeIcon, TestMarks, Waiting } from './parts'
+import { quarantineTarget } from '../flaky/quarantine'
+import { QuarantineButton } from '../flaky/Quarantining'
 import type { E2EAttempt, E2ERun, E2ETest, E2ETestDetail, JiraProject } from './types'
 import { stackName } from './stacks'
 
@@ -179,6 +181,7 @@ export const TestDetail = ({
           jira={jira}
           evidence={!canRead ? 'closed' : currentData ? 'read' : unread ? 'unread' : 'waiting'}
         />
+        <QuarantineButton target={quarantineTarget(run.repo, test)} held={test.quarantine} />
       </div>
     ) : null
   return (

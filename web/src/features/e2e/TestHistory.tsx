@@ -25,6 +25,8 @@ import '../bounded.css'
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, routeAction } from '../onboarding/empty'
 import { CsvButton } from './csv'
+import { quarantineTarget } from '../flaky/quarantine'
+import { QuarantineButton } from '../flaky/Quarantining'
 import { ms, outcomeLabel, placeOf, share, titleOf } from './derive'
 import { useE2eHistoryQuery } from './e2eApi'
 import './e2e.css'
@@ -315,7 +317,17 @@ export const TestHistory = ({ repo, test }: { repo: string; test: string }) => {
   const t = shown.test
   const past = { repo, test: t.id, results: shown.results, first: shown.first_failing }
   return (
-    <Page title={titleOf(t)} subtitle={[...placeOf(t), repo].join(' · ')} width="wide" actions={back}>
+    <Page
+      title={titleOf(t)}
+      subtitle={[...placeOf(t), repo].join(' · ')}
+      width="wide"
+      actions={
+        <>
+          {back}
+          <QuarantineButton target={quarantineTarget(repo, t)} held={t.quarantine} />
+        </>
+      }
+    >
       <div className="page-body fill-host">
         <Figures data={shown} />
         <Cell
