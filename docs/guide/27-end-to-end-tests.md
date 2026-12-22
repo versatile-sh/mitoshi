@@ -150,6 +150,8 @@ Two limits to know. An assertion that names nothing, such as `expect(received).t
 
 A ranking of tests or spec files reads the newest 200 runs of each repository in the time range. It stops earlier after 200000 results, which a suite of 2000 tests has in 100 runs, or after 8 MB of different test names; those of a normal suite take less than 1 MB. The page then says that older runs were left out and counts only the runs it read. New, known and unknown compare with the newest 50 runs of the default branch.
 
+The list of runs, the figures above the lists and the errors read more: the newest 5000 run attempts of each repository. The errors stop earlier after 8 MB of different error texts and test names. Of one run Mitoshi keeps 1 MB of names for its errors; a test past that is listed by its id and still opens.
+
 A test is identified by its repository, tool, project, file and full title. Renaming a test, or moving it to another file, starts a new history; moving it to another line does not.
 
 ## Over time
@@ -157,6 +159,19 @@ A test is identified by its repository, tool, project, file and full title. Rena
 **End-to-end tests** in the sidebar shows every followed repository, or the one you pick, over the time range of the page.
 
 - **Tests in a run** says if the suite grows: the tests and the spec files of the middle run of each day, with the change since the first day of the range. Two tools of one run count together. A run that misses a shard, or whose report lists failures only, does not count, so a lost shard never looks like deleted tests. With several repositories on the page the middle run mixes their suites; pick one to read its growth.
+- **Errors** says which error costs the most: how many attempts failed with it, retries included, in how many tests and runs, how much time those attempts took, and when it was first and last seen. A row opens the tests that had it, and each test opens in the newest run where it did. The errors of two repositories are never added up. The grouping, and what it cannot tell apart, is the one [above](#how-to-read-the-results).
+- **CSV** saves the list on the screen with every row of the time range, not only the ones shown: runs, spec files, tests, flaky and slowest tests, errors, the tests with one error, the history of a test and, in a run, its tests. A fact that is not available is an empty cell. A cell that starts with `=`, `+`, `-`, `@`, a tab or a line break gets an apostrophe, so a spreadsheet does not run it as a formula. The text of an error is in the file only for a person who has `export`.
+
+## How many machines
+
+Over the Timeline of a finished run stands what another number of machines would change, for example: *7 machines instead of 4, files divided by time: 3m 40s, 3m 09s less, 3 more machine minutes.* The button beside it compares every number from one to twice the present one: how long the run would take, and the time of all machines together, which is the part that costs money.
+
+- **How it is counted.** The files are divided by the times they had in this run: the longest first, each to the machine with the least work. Tests that ran at the same time can be on different machines, tests that waited for each other cannot. A machine also costs what the machines of this run spent outside their tests: checkout, installation, upload.
+- **Files divided by time.** The `--shard` option of Playwright divides by the number of tests or files, not by their time, so a run can also gain without another machine: the sentence then says that the present number is enough and how much time the division would save. To get these times, whatever divides the suite must know how long each file takes.
+- **The best number** is the smallest one whose time is within 10% of the shortest. More machines cost their start-up time and win little.
+- **What sets the limit.** When one file is longer than the share of a machine, more machines do not help, and the sentence names the file. Divide it, or let its tests run in parallel. The limit can also be one test, tests that wait for each other, or a job that runs beside the shards.
+- **How far to trust it.** The last line of the comparison gives the same arithmetic for the run as it was, next to the time it really took. Past 10% of difference there is no forecast.
+- **When it is not available.** The report has no start times (Cypress without its result file, JUnit), a shard left no report, the machines ran different lists of tests, or the job of a machine was not found in the run. The page says which.
 
 ## Who can see what
 
@@ -166,4 +181,4 @@ Open a downloaded trace with `npx playwright show-trace trace.zip`.
 
 ## API and agents
 
-The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)). Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test` and `get_e2e_history` ([agents](15-agents.md)).
+The routes are `GET /api/run/e2e`, `/api/run/e2e/test`, `/api/run/e2e/timeline`, `/api/run/e2e/media`, `/api/e2e`, `/api/e2e/specs`, `/api/e2e/tests`, `/api/e2e/errors`, `/api/e2e/errors/tests` and `/api/e2e/history` ([contract](../CONTRACT.md)); the lists take `format=csv`. Agents have `list_e2e_runs`, `get_e2e_run`, `get_e2e_test`, `get_e2e_history`, `list_e2e_errors` and `get_e2e_machines` ([agents](15-agents.md)).
