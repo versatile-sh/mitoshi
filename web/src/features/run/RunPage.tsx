@@ -16,6 +16,7 @@ import {
   LinkButton,
   Note,
   Page,
+  PageBars,
   PanelSkeleton,
   RouteLink,
   Skeleton,
@@ -356,8 +357,8 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const ids = tabIds(BASE, sectionOf(sections, tab))
 
   return (
-    <>
-      <main className="page run-page">
+    <main className="page run-page">
+      <PageBars>
         <RunHead
           view={view}
           attempts={attempts}
@@ -367,10 +368,10 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
         />
         <RunStale running={view.run.status !== 'completed' && !baseline} />
         <SectionTabs label="Run sections" base={BASE} value={tab} sections={sections} onChange={onTab} />
-        <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
-          {pane}
-        </div>
-      </main>
-    </>
+      </PageBars>
+      <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>
+        {pane}
+      </div>
+    </main>
   )
 }
