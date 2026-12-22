@@ -109,11 +109,10 @@ describe('attemptRoute', () => {
 })
 
 describe('RunHead attempts', () => {
-  it('shows the plain text with one attempt', () => {
+  it('says nothing about attempts when there is only one', () => {
     const html = head(two.attempts.slice(0, 1))
     expect(html).not.toContain('Compare')
-    expect(html).toContain('attempt 1')
-    expect(html).not.toContain('attempt-trigger')
+    expect(html).not.toMatch(/attempt/i)
   })
 
   it('shows the picker with two attempts', () => {
@@ -123,8 +122,8 @@ describe('RunHead attempts', () => {
     expect(html).toContain('Attempt #1 of 2')
   })
 
-  it('falls back to the plain text when the request failed', () => {
-    expect(head([])).toContain('attempt 1')
+  it('says nothing about attempts when they could not be read', () => {
+    expect(head([])).not.toMatch(/attempt/i)
   })
 })
 

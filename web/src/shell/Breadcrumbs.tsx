@@ -29,11 +29,8 @@ export const Breadcrumbs = () => {
   const route = useCurrentRoute()
   const key = route.name === 'run' ? { repo: route.repo, id: route.id, attempt: route.attempt } : null
   const { currentData } = useRunQuery(key ?? { repo: '', id: 0, attempt: 0 }, { skip: key === null })
-  const jobId = route.name === 'run' ? route.job : undefined
-  const jobName = jobId === undefined ? undefined : currentData?.jobs?.find((j) => j.id === jobId)?.name
   const run = currentData?.run
   const crumbs = crumbsOf(route, {
-    jobName,
     runName: run ? runName(run) : undefined,
     runState: run,
   })
