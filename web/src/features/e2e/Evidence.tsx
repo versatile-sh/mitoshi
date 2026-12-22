@@ -3,6 +3,7 @@ import { dateTime, plural } from '../../lib/format'
 import {
   AttemptStrip,
   Badge,
+  Button,
   Cell,
   CodeBlock,
   Empty,
@@ -32,6 +33,7 @@ import { mediaUrl } from './e2eApi'
 import { ErrorBlock } from './ErrorBlock'
 import { absentText, errorLines, missedText } from './evidence'
 import { fullReportFor, Missing, outcomeIcon } from './parts'
+import { rowsAboveFailure } from './stepPath'
 import { Steps } from './Steps'
 import type { E2EAttempt, E2EMedia, E2ERun, E2ETest } from './types'
 
@@ -217,9 +219,24 @@ const Errors = ({ attempt }: { attempt: E2EAttempt }) => (
   </Cell>
 )
 
+const FAR_ROWS = 8
+
+const showFailedStep = (): void => {
+  const row = document.querySelector<HTMLElement>('#e2e-steps [data-failed-step]')
+  row?.scrollIntoView({ block: 'center' })
+  row?.querySelector<HTMLElement>('.e2e-step-name')?.focus({ preventScroll: true })
+}
+
 const StepList = ({ attempt }: { attempt: E2EAttempt }) => (
   <Cell
     id="e2e-steps"
+    actions={
+      rowsAboveFailure(attempt.steps) > FAR_ROWS ? (
+        <Button variant="ghost" icon="arrow-down" onClick={showFailedStep}>
+          Go to the failed step
+        </Button>
+      ) : null
+    }
     size="flow"
     reason="The steps are whole beside the error and the pictures; those with others inside start closed."
     title="Steps"

@@ -330,6 +330,7 @@ export const layoutChecks = (): LayoutResult => {
     const body = [...el.children].find((c) => c.classList.contains('cell-body'))
     if (!body) continue
     const rect = el.getBoundingClientRect()
+    if (el.getAttribute('data-panel-size') === 'grow') continue
     if (el.getAttribute('data-panel-size') === 'flow') {
       if ((el.getAttribute('data-panel-reason') ?? '').trim().length < 8)
         add(

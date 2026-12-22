@@ -146,6 +146,7 @@ func fitDetails(t *model.E2ETestRecord, failed bool, left *budget) (cut int) {
 		}
 		cut++
 		t.Test.MediaCount -= len(a.Media)
+		t.Test.Pictures -= pictures(a.Media)
 		a.StepsCut += len(a.Steps)
 		a.Errors, a.Steps, a.Media = []model.E2EError{}, []model.E2EStep{}, []model.E2EMedia{}
 	}

@@ -64,6 +64,11 @@ test.describe('layoutChecks', () => {
     expect(unbounded(result.violations)).toHaveLength(1)
   })
 
+  test('a grow panel is as tall as its content', async ({ page }) => {
+    const result = await run(page, panel('data-panel-size="grow"', 'max-block-size:none;overflow-y:visible'))
+    expect(unbounded(result.violations)).toEqual([])
+  })
+
   test('a flow panel needs a reason', async ({ page }) => {
     const bare = await run(page, panel('data-panel-size="flow"', 'max-block-size:none'))
     expect(unbounded(bare.violations)).toHaveLength(1)

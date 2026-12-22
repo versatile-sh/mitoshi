@@ -507,6 +507,10 @@
   color: var(--danger);
   font-weight: 600;
 }
+.e2e-pictures {
+  flex: none;
+  color: var(--muted);
+}
 .e2e-step-dot {
   flex: none;
   inline-size: 0.875rem;

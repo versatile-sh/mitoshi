@@ -164,6 +164,7 @@ type E2ETest struct {
 	Retries    *int       `json:"retries"`
 	Shards     []int      `json:"shards,omitempty"`
 	MediaCount int        `json:"media_count"`
+	Pictures   int        `json:"pictures"`
 	Duplicate  bool       `json:"duplicate,omitempty"`
 
 	FlakyReasons []string `json:"flaky_reasons,omitempty"`
