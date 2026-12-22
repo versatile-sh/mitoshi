@@ -49,11 +49,8 @@
   display: none;
 }
 #nd-notebook-layout > div:has(+ #nd-sidebar-mobile) {
-  background: rgb(1 1 1 / 0.4);
+  background: var(--scrim);
   backdrop-filter: none;
-}
-.dark #nd-notebook-layout > div:has(+ #nd-sidebar-mobile) {
-  background: rgb(1 1 1 / 0.7);
 }
 [dir='rtl'] #nd-sidebar-mobile {
   --fd-sidebar-drawer-offset: 100%;

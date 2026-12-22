@@ -1,9 +1,6 @@
 .search-scrim {
-  background: rgb(1 1 1 / 0.4);
+  background: var(--scrim);
   backdrop-filter: none;
-}
-.dark .search-scrim {
-  background: rgb(1 1 1 / 0.7);
 }
 #fd-search-dialog-content {
   max-width: 42rem;
