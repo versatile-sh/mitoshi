@@ -59,6 +59,7 @@ export type E2ETest = {
   retries: number | null
   shards: number[]
   media_count: number
+  pictures: number
   duplicate: boolean
   flaky_reasons: FlakySign[]
   failure: FailureAge | null

@@ -117,18 +117,16 @@
   display: flex;
   flex-direction: column;
   padding: 0;
-  overflow: hidden;
   border-end-start-radius: inherit;
   border-end-end-radius: inherit;
 }
-@container page (max-width: 51.99rem) {
-  .logs-body > #logs-fields {
-    max-block-size: 22rem;
-  }
+.logs-body > .cell[data-panel-size='fill'] > .cell-body {
+  overflow: hidden;
 }
-@media (max-height: 50rem) {
-  .logs-root {
-    --chart-plot: 4rem;
+@container page (max-width: 51.99rem) {
+  .logs-body > #logs-fields > .cell-body {
+    max-block-size: 22rem;
+    overflow-y: auto;
   }
 }
 @container page (max-width: 34rem) {
@@ -157,6 +155,9 @@
 }
 .logs-scroll.is-flush {
   padding: 0;
+}
+.cell[data-panel-size='grow'] .logs-scroll {
+  overflow-y: visible;
 }
 .logs-scroll::-webkit-scrollbar-thumb {
   background: var(--scroll-thumb);

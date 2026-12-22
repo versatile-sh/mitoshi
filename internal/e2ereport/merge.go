@@ -202,6 +202,7 @@ func (m *merger) join(i int, t model.E2ETestRecord, r *Report) {
 		h.Test.FlakyReasons = []string{model.E2EFlakyRetry}
 	}
 	h.Test.MediaCount += t.Test.MediaCount
+	h.Test.Pictures += t.Test.Pictures
 	if h.Test.Retries == nil || t.Test.Retries == nil {
 		h.Test.Retries = nil
 	} else {

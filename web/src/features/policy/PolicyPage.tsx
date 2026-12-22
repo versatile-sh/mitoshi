@@ -210,6 +210,8 @@ export const PolicyPage = () => {
         <>
           <Cell
             id="policy-dry-run"
+            size="flow"
+            reason="The form is part of this page, which scrolls."
             title="Dry run"
             info="Evaluates the loaded policy for a made-up subject and repository. The server records the check but changes nothing."
           >
@@ -225,7 +227,7 @@ export const PolicyPage = () => {
           >
             <Rules rules={data.rules} />
           </Cell>
-          <Cell id="policy-roles" size="fill" title="Roles" data={data.roles}>
+          <Cell id="policy-roles" size="grow" title="Roles" data={data.roles}>
             <Roles policy={data} />
           </Cell>
         </>

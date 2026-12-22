@@ -9,14 +9,6 @@ type E2ERunFailures struct {
 	Tests  []E2ETestName     `json:"tests"`
 }
 
-// E2ETestName names one test of one project; its text is untrusted.
-type E2ETestName struct {
-	ID        string   `json:"id"`
-	Spec      string   `json:"spec"`
-	Project   string   `json:"project"`
-	TitlePath []string `json:"title_path"`
-}
-
 // E2EErrorRun is the run attempt an error was last seen in.
 type E2EErrorRun struct {
 	RunID      int64  `json:"run_id"`

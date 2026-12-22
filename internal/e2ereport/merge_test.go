@@ -123,7 +123,11 @@ func TestPlaywrightJSONKeepsProjectsApartAndFindsItsMedia(t *testing.T) {
 	if r.Run.Shards != nil || r.Run.Status != "" || !slices.Contains(r.Run.Unavailable, model.E2ELacksRunStatus) {
 		t.Errorf("shards %v status %q unavailable %v", r.Run.Shards, r.Run.Status, r.Run.Unavailable)
 	}
-	a := find(t, r, "chromium", "adds").Attempts[0]
+	adds := find(t, r, "chromium", "adds")
+	if adds.Test.Pictures != 2 || adds.Test.MediaCount != 3 {
+		t.Errorf("pictures %d of %d media: a trace is no picture", adds.Test.Pictures, adds.Test.MediaCount)
+	}
+	a := adds.Attempts[0]
 	if a.Errors[0].File != "a.spec.ts" || a.Errors[0].Stack == "" || len(a.Steps) != 2 || a.Steps[0].OffsetMS != nil {
 		t.Errorf("attempt = %+v", a)
 	}

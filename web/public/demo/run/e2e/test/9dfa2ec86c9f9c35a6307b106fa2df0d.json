@@ -19,6 +19,7 @@
    1
   ],
   "media_count": 3,
+  "pictures": 2,
   "flaky_reasons": [
    "retry_in_run",
    "mixed_on_commit"

@@ -267,7 +267,9 @@ func (s *Handlers) e2eOf(ctx context.Context, repo string, win model.E2EWindow, 
 		if err != nil {
 			return e2eOfRepo{}, err
 		}
-		out.more = out.more || more
+		if more {
+			out.more, out.runs = true, e2estats.Read(out.runs, facts)
+		}
 		out.specs, out.tests = e2estats.Specs(repo, facts), e2estats.Tests(repo, facts, nil)
 	}
 	s.e2eCache.Put(key, out)

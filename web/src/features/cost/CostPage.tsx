@@ -220,7 +220,7 @@ const Trend = ({
         ) : (
           <>
             <Sparkline points={sparkOf(report.trend)} label="Daily cost" />
-            <Table label="Cost per day" density="tight" sticky>
+            <Table label="Cost per day" className="cost-list" density="tight">
               <thead>
                 <tr>
                   <th scope="col">Day</th>
@@ -288,7 +288,7 @@ const Drivers = ({
             why="Jobs appear here once completed runs fall inside the range."
           />
         ) : (
-          <Table label="Top cost drivers" density="tight" sticky>
+          <Table label="Top cost drivers" className="cost-list" density="tight">
             <thead>
               <tr>
                 <th scope="col">Job</th>

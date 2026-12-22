@@ -386,12 +386,6 @@
     grid-template-columns: minmax(0, 4fr) minmax(0, 3fr);
   }
 }
-@container page (max-width: 48rem) {
-  :is(.e2e-tab, .pane-tests) > .cell[data-panel-size='fill'],
-  :is(.e2e-tab, .pane-tests) > .cell[data-panel-size='fill'] > .cell-body {
-    flex-basis: auto;
-  }
-}
 .e2e-errors,
 .e2e-media,
 .e2e-facts {
@@ -573,6 +567,10 @@
 .e2e-step.is-failed > .e2e-step-row > .e2e-step-name {
   color: var(--danger);
   font-weight: 600;
+}
+.e2e-pictures {
+  flex: none;
+  color: var(--muted);
 }
 .e2e-step-dot {
   flex: none;

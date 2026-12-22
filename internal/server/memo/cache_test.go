@@ -1,20 +1,34 @@
 package memo
 
 import (
+	"strconv"
 	"testing"
 	"time"
 )
 
-func TestExpiredEntriesDoNotStayInMemory(t *testing.T) {
+func TestACacheHoldsNoExpiredEntry(t *testing.T) {
 	t.Parallel()
-	now := time.Unix(0, 0)
+	now := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
 	c := NewCache[int](time.Minute, func() time.Time { return now })
-	c.Put("old", 1)
-	now = now.Add(40 * time.Second)
-	c.Put("live", 2)
-	now = now.Add(40 * time.Second)
-	c.Put("new", 3)
-	if _, ok := c.Get("live"); !ok || c.Size() != 2 {
-		t.Errorf("%d entries after a minute, the live one kept %v", c.Size(), ok)
+	for i := range 3 {
+		c.Put(strconv.Itoa(i), i)
+		now = now.Add(30 * time.Second)
+	}
+	if _, ok := c.Get("0"); ok || c.Size() != 2 {
+		t.Errorf("%d entries, the first one expired", c.Size())
+	}
+	if v, ok := c.Get("2"); !ok || v != 2 {
+		t.Errorf("newest = %d, %v", v, ok)
+	}
+}
+
+func TestACacheKeepsAtMostItsNumberOfEntries(t *testing.T) {
+	t.Parallel()
+	c := NewCache[int](time.Hour, time.Now)
+	for i := range apiCacheEntries + 10 {
+		c.Put(strconv.Itoa(i), i)
+	}
+	if _, ok := c.Get(strconv.Itoa(apiCacheEntries + 9)); !ok || c.Size() != apiCacheEntries {
+		t.Errorf("%d entries, the newest kept: %v", c.Size(), ok)
 	}
 }

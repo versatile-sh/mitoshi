@@ -226,15 +226,23 @@
   flex-wrap: nowrap;
   flex-grow: 1;
 }
-.page:has(
-    > .page-body > .cell[data-panel-size='fill'],
-    > .page-body > .fill-grid > .cell[data-panel-size='fill']
-  ):not(:has(.fill-host, .fill-last)),
-.page-body:has(> .cell[data-panel-size='fill'], > .fill-grid > .cell[data-panel-size='fill']):not(
-    :has(.fill-host, .fill-last)
-  ) {
-  flex: 1 1 0;
-  min-block-size: 0;
+@container page (min-width: 52rem) {
+  .page:has(
+      > .page-body > .cell[data-panel-size='fill'],
+      > .page-body > .fill-grid > .cell[data-panel-size='fill']
+    ):not(:has(.fill-host, .fill-last)),
+  .page-body:has(> .cell[data-panel-size='fill'], > .fill-grid > .cell[data-panel-size='fill']):not(
+      :has(.fill-host, .fill-last)
+    ) {
+    flex: 1 1 0;
+    min-block-size: 0;
+  }
+}
+@container page (max-width: 51.99rem) {
+  .page .cell[data-panel-size='fill'],
+  .page .cell[data-panel-size='fill'] > .cell-body {
+    flex-basis: auto;
+  }
 }
 .page:has(
     > .page-body > .cell:is([data-panel-size='fill'], [data-panel-size='grow']),

@@ -1,12 +1,13 @@
 package store
 
 import (
-	"bufio"
 	"cmp"
 	"context"
-	"encoding/json"
+	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,45 +38,47 @@ func (f *fileStore) PutE2E(ctx context.Context, rec model.E2ERecord) error {
 	if err := authorizeE2E(ctx, rec.Ref); err != nil {
 		return err
 	}
-	b, err := encodeE2E(rec)
+	headPath, err := f.e2ePath(rec.Ref, e2eHead)
 	if err != nil {
 		return err
 	}
-	head, err := f.e2ePath(rec.Ref, e2eHead)
+	detailPath, err := f.e2ePath(rec.Ref, e2eRest)
 	if err != nil {
 		return err
 	}
-	detail, err := f.e2ePath(rec.Ref, e2eRest)
-	if err != nil {
-		return err
-	}
+	head, detail := splitE2E(rec)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(head), dirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(headPath), dirMode); err != nil {
 		return err
 	}
-	if err := writeAtomic(detail, [][]byte{b.detail}); err != nil {
+	if err := replaceFile(detailPath, func(w io.Writer) error { return jsonv2.MarshalWrite(w, detail, plainJSON) }); err != nil {
 		return err
 	}
-	return writeAtomic(head, [][]byte{b.brief, b.head})
+	return replaceFile(headPath, func(w io.Writer) error { return writeE2EHead(w, rec, head) })
 }
 
-func (f *fileStore) e2eBlob(ref model.RunRef) (e2eBlob, bool, error) {
-	head, err := f.e2ePath(ref, e2eHead)
+func (f *fileStore) e2eRead(ref model.RunRef, detail bool, out any) (bool, error) {
+	suffix := e2eHead
+	if detail {
+		suffix = e2eRest
+	}
+	path, err := f.e2ePath(ref, suffix)
 	if err != nil {
-		return e2eBlob{}, false, err
+		return false, err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	var b e2eBlob
-	if b.head, err = os.ReadFile(head); errors.Is(err, os.ErrNotExist) {
-		return e2eBlob{}, false, nil
+	file, err := os.Open(filepath.Clean(path))
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
 	}
-	b.head = headOf(b.head)
-	if err == nil {
-		b.detail, err = os.ReadFile(strings.TrimSuffix(head, e2eHead) + e2eRest)
+	if err != nil {
+		return false, err
 	}
-	return b, err == nil, err
+	defer func() { _ = file.Close() }()
+	err = readE2EHead(file, out)
+	return err == nil, err
 }
 
 type e2eFile struct {
@@ -115,45 +118,82 @@ func e2eFiles(dir string) ([]e2eFile, error) {
 }
 
 func (f *fileStore) e2eHeads(repo string, visit func(model.E2ERecord) bool) error {
+	return f.eachE2E(repo, func(file io.Reader) (bool, error) {
+		var rec model.E2ERecord
+		if err := readE2EHead(file, &rec); err != nil {
+			return true, err
+		}
+		return visit(rec), nil
+	})
+}
+
+func (f *fileStore) e2eBriefs(repo string, visit func(e2eBrief) (bool, error)) error {
+	return f.eachE2E(repo, func(file io.Reader) (bool, error) {
+		b, err := readE2EBrief(file)
+		if err != nil {
+			return true, err
+		}
+		return visit(b)
+	})
+}
+
+func (f *fileStore) eachE2E(repo string, visit func(io.Reader) (bool, error)) error {
 	dir, err := f.repoDir(repo)
 	if err != nil {
 		return err
 	}
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	files, err := e2eFiles(dir)
+	f.mu.Unlock()
 	if err != nil {
 		return err
 	}
 	for _, file := range files {
-		raw, err := os.ReadFile(file.path)
-		if err != nil {
+		next, err := visitE2E(file.path, visit)
+		if err != nil && !errors.Is(err, os.ErrNotExist) && !damagedE2E(err) {
 			return err
 		}
-		var rec model.E2ERecord
-		if json.Unmarshal(headOf(raw), &rec) == nil && !visit(rec) {
+		if err == nil && !next {
 			break
 		}
 	}
 	return nil
 }
 
+func visitE2E(path string, visit func(io.Reader) (bool, error)) (bool, error) {
+	file, err := os.Open(filepath.Clean(path))
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = file.Close() }()
+	return visit(file)
+}
+
+func damagedE2E(err error) bool {
+	var file *fs.PathError
+	return err != nil && !errors.As(err, &file)
+}
+
 func (f *fileStore) PruneE2E(_ context.Context, before time.Time) (int, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	n := 0
-	buf := bufio.NewReaderSize(nil, briefBuffer)
 	err := f.eachRepo(func(_, dir string) error {
 		files, err := e2eFiles(dir)
 		if err != nil {
 			return err
 		}
 		for _, file := range files {
-			b, err := readBrief(file.path, buf)
-			if err != nil && !errors.Is(err, errE2EDamaged) {
+			old := false
+			_, err := visitE2E(file.path, func(r io.Reader) (bool, error) {
+				b, err := readE2EBrief(r)
+				old = b.At.Before(before)
+				return false, err
+			})
+			if err != nil && !damagedE2E(err) {
 				return err
 			}
-			if err == nil && !b.At.Before(before) {
+			if err == nil && !old {
 				continue
 			}
 			if err := os.Remove(strings.TrimSuffix(file.path, e2eHead) + e2eRest); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -186,7 +226,11 @@ func (f *fileStore) E2EMedia(ctx context.Context, ref model.RunRef, mediaID stri
 }
 
 func (f *fileStore) E2ERuns(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunSummary, bool, error) {
-	return summariesOf(localE2EBriefs(ctx, f, repo, w, false))
+	return localE2ERuns(ctx, f, repo, w)
+}
+
+func (f *fileStore) E2EFailures(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ERunFailures, bool, error) {
+	return localE2EFailures(ctx, f, repo, w)
 }
 
 func (f *fileStore) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) ([]model.E2ETestFact, bool, error) {

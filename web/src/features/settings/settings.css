@@ -49,6 +49,12 @@
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: var(--space-3);
 }
+.st-panels th {
+  white-space: normal;
+}
+.st-panels td:first-child {
+  white-space: nowrap;
+}
 .st-inline {
   display: flex;
   align-items: flex-end;

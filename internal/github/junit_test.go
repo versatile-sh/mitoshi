@@ -4,8 +4,11 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"fmt"
+	"math/rand/v2"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strconv"
 	"strings"
 	"testing"
@@ -150,4 +153,25 @@ func TestRunTestsReadsNativeReportsFromArtifacts(t *testing.T) {
 	if got.Artifacts != 3 || len(got.Cases) != 3 || names["Adds"].Suite != "Calc.Tests" || !names["Adds"].Failing() || names["a works"].DurationS != 0.005 || names["tap works"].Status != model.TestPassed {
 		t.Fatalf("got = %+v", got)
 	}
+}
+
+func TestAnArtifactIsHeldOnceInMemory(t *testing.T) {
+	const size = 16 << 20
+	body := zipOf(t, map[string]string{"r.json": fmt.Sprintf(e2eJSON, 1, 1), "trace.bin": string(noise(size))})
+	srv := serveArtifacts(t, fmt.Sprintf(`{"total_count":1,"artifacts":[{"id":1,"name":"playwright-1","size_in_bytes":%d}]}`, len(body)), map[string][]byte{"1": body}, true)
+	d := NewDiagSource(nopSource{}, NewClient("tok", srv.URL), nil)
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	rec, err := d.E2EReport(t.Context(), model.Run{RunRef: model.RunRef{Repo: "o/r", ID: 7, Attempt: 1}}, []string{"playwright-*"})
+	runtime.ReadMemStats(&after)
+	if used := after.TotalAlloc - before.TotalAlloc; err != nil || len(rec.Runs) != 1 || used > size*3/2 {
+		t.Errorf("%d MB allocated for an artifact of %d MB, err = %v", used>>20, len(body)>>20, err)
+	}
+}
+
+func noise(n int) []byte {
+	out := make([]byte, n)
+	_, _ = rand.NewChaCha8([32]byte{}).Read(out)
+	return out
 }

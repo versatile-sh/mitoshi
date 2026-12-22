@@ -8,9 +8,9 @@ import { PAGE_ROWS } from './e2eApi'
 import { setUpReports } from './parts'
 import type { Coverage } from './types'
 
-/** How many rows a ranking has and over how many runs; when a repository has more runs than are read, it says that only the newest count. */
+/** How many rows a ranking has and over how many runs, and whether a limit kept older runs of the time range out of it. */
 export const rankedOver = (rows: string, c: Coverage): string =>
-  `${rows} in ${plural(c.runs, 'run')}${c.truncated ? `, the newest ${c.runs_per_repo} per repository` : ''}`
+  `${rows} in ${plural(c.runs, 'run')}${c.truncated ? ', older runs left out' : ''}`
 
 type ListQuery = {
   isError: boolean
