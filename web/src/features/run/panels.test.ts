@@ -29,7 +29,7 @@ describe('run panel css', () => {
   })
 
   it('keeps the view switch of a tab off the edge of the window', () => {
-    expect(kit).toMatch(/\.section-tabs > \.segmented-host \{[^}]*margin-inline-end: var\(--gutter-page\)/)
+    expect(kit).toMatch(/\.section-tools \{[^}]*padding: [^;]*var\(--gutter-page\);/)
   })
 
   it('draws the footprint chart at a fixed height, never a ratio of its width', () => {

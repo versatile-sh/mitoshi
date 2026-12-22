@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Segmented } from './Segmented'
 import { Tabs, type TabItem } from './Tabs'
 
@@ -17,28 +18,39 @@ export type SectionTabsProps<T extends string> = {
   value: T
   sections: TabSection<T>[]
   onChange: (v: T) => void
+  tools?: ReactNode
 }
 
-/** The tabs of a page, with a switch at the end of the strip when the open tab holds more than one view. */
+/** The tabs of a page; at the end of the strip stand the `tools` that narrow the open tab and the switch between its views, in a row of their own when the tabs leave no room. */
 export const SectionTabs = <T extends string>({
   label,
   base,
   value,
   sections,
   onChange,
+  tools,
 }: SectionTabsProps<T>) => {
   const open = sections.find((s) => holds(s, value))
   const views = open?.views ?? []
+  const switches = open !== undefined && views.length > 1
   return (
     <div className="section-tabs">
       <Tabs label={label} base={base} value={open?.value ?? value} tabs={sections} onChange={onChange} />
-      {open && views.length > 1 ? (
-        <Segmented
-          label={`${open.label}: view`}
-          value={value}
-          options={views.map((v) => ({ value: v.value, label: v.count ? `${v.label} ${v.count}` : v.label }))}
-          onChange={onChange}
-        />
+      {tools || switches ? (
+        <div className="section-tools">
+          {tools}
+          {switches ? (
+            <Segmented
+              label={`${open.label}: view`}
+              value={value}
+              options={views.map((v) => ({
+                value: v.value,
+                label: v.count ? `${v.label} ${v.count}` : v.label,
+              }))}
+              onChange={onChange}
+            />
+          ) : null}
+        </div>
       ) : null}
     </div>
   )
