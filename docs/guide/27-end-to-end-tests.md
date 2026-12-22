@@ -129,7 +129,7 @@ Mitoshi joins the reports of every machine of the run.
 
 Artifacts whose name matches [`tests.artifact_globs`](../CONFIG.md#tests): by default a name with `junit`, `test-results`, `playwright`, `blob-report` or `cypress` in it. When a run has artifacts and no name matches, its Tests tab names some of them and gives the lines to add. An artifact uploaded with `archive: false` works too; GitHub gives it the name of its file, so choose one that matches, for example with `PLAYWRIGHT_BLOB_OUTPUT_NAME: blob-report-1.zip`. Mitoshi asks GitHub for byte ranges, so a large artifact is not downloaded in full to read a report inside it; when the storage does not honour ranges, it is downloaded once, up to 1 GiB. Everything left out (too large, expired, another run attempt, an unknown version, a missing shard) is listed with the results.
 
-A completed run is read once in the background and stored, so its results stay after the artifact expires. The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
+A completed run is read once in the background and stored, whether or not somebody opens it, so its results stay after the artifact expires. A local `mitoshi serve` reads on demand by default, and there a run is stored when it is opened; `--sync background` stores every run. After a pause or a restart only the newest runs of the last six hours are caught up, and nothing is read while the GitHub budget is low ([what a run costs](../CONFIG.md#a-completed-run)). The media do not: a screenshot, video or trace opens until GitHub deletes the artifact.
 
 ## How to read the results
 

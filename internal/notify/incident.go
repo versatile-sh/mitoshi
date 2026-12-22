@@ -190,7 +190,8 @@ func (n *Notifier) incidentJobs(s *sink, v model.RunView, now time.Time) []job {
 		s.noteGreen(scope, ended)
 		var stale []string
 		for k, o := range s.open {
-			if o.scope == scope && !current[k] && !o.at.After(ended) {
+			unknown := v.Analysis.Unread() && o.rule != EventFailure
+			if o.scope == scope && !current[k] && !unknown && !o.at.After(ended) {
 				stale = append(stale, k)
 			}
 		}
@@ -247,11 +248,15 @@ func opsgeniePriority(sev string) string {
 
 func details(j job) map[string]any {
 	p := j.payload
-	return map[string]any{
+	d := map[string]any{
 		"repo": p.Run.Repo, "workflow": p.Run.Workflow, "branch": p.Run.Branch, "run_id": p.Run.ID,
 		"attempt": p.Run.Attempt, "conclusion": p.Run.Conclusion, "url": p.Run.URL, "rule": j.alert.rule,
 		"findings": j.alert.findings,
 	}
+	if p.FindingsUnread {
+		d["findings_unread"] = true
+	}
+	return d
 }
 
 func incidentBody(s *sink, j job) []byte {
@@ -317,6 +322,9 @@ func describe(j job) string {
 	}
 	for _, f := range j.alert.findings {
 		fmt.Fprintf(&b, "\n- %s %s: %s", f.Severity, f.Detector, f.Title)
+	}
+	if j.payload.FindingsUnread && !j.alert.resolve {
+		b.WriteString("\n" + unreadNote)
 	}
 	return b.String()
 }

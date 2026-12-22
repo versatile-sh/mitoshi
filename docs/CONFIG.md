@@ -134,7 +134,9 @@ detectors:
 
 Delivery:
 
+- A run notifies when it completes, whether or not somebody has it open. A local `serve` reads GitHub on demand by default, and there only the runs somebody opens notify; `--sync background` reports every run.
 - Only runs that complete after the process started notify, each event once per sink and run attempt, so a restart does not replay history.
+- While the [GitHub budget](#a-completed-run) is low, a failed run nobody opened still notifies, with what GitHub's listing says of it. Its findings are then not read: the body carries `"findings_unread": true`, and `regression` and `finding:<severity>` send nothing for it.
 - Analysis never waits for a sink: events go to a bounded queue per sink and are dropped when it is full.
 - Up to 4 attempts, backoff 1 s, 2 s, 4 s (`Retry-After` honoured, capped at 30 s) on network errors, 408, 425, 429 and 5xx; other 4xx are final. Redirects are not followed. Each attempt has a 10 s timeout.
 - Logs name the sink, never the URL.
@@ -179,7 +181,7 @@ exports:
 
 `tests.artifact_globs` lists the artifact name patterns (at most 16, case-insensitive, `*` and `?`) that Mitoshi reads as test reports (JUnit XML, TRX, Jest and Vitest JSON, TAP, libtest JSON, Playwright blob and JSON reports, the [Cypress result files](guide/27-end-to-end-tests.md#cypress), the `vtc.spec.results` of a Cypress shard; the format is told from the content). The default is `["*junit*", "*test-results*", "*playwright*", "*blob-report*", "*cypress*"]`. Only artifacts that match and are not expired are read. Artifacts over 20 MiB are read over byte ranges, so only the reports inside them are transferred; one that was not read before is left out of the per-test ranking over 128 MiB and of the end-to-end pages over 1 GiB, and the coverage of the page says so.
 
-Each completed run costs one GitHub request for its artifact list, plus one per matching artifact, to store its end-to-end results in the background; on the pages of one run the stored results are used.
+Each completed run costs one GitHub request for its artifact list, plus one per matching artifact, to store its end-to-end results in the background, whether or not somebody opens it; on the pages of one run the stored results are used. See [a completed run](#a-completed-run) for the runs that are left out.
 
 `tests.media` is `on_demand` (default) or `off`. On demand, a screenshot, video or trace of an end-to-end test is fetched from its artifact when a person who has the `export` permission opens it, and kept in a private directory of at most 256 MiB (in the state directory of `mitoshi serve`, else in the temporary directory). `off` serves none.
 
@@ -212,6 +214,22 @@ The credential needs the matching permissions: `actions: write` for rerun, cance
 ```yaml
 github: { budget_percent: 20 }
 ```
+
+### A completed run
+
+Every completed run of a repository that is read in the background is reported once: to the sinks, to the exports, and to the store of browser test results. What is configured decides how much of it is read. Billed requests for one run with one page of jobs:
+
+| Configured | Requests |
+| --- | --- |
+| Nothing | 4: the run list, the run, its jobs and its artifact list. One more per artifact that matches `tests.artifact_globs` |
+| A sink with `failure` | The same 4 for a run that did not fail. 10 for a failed run, which is read in full: also the workflow file, the earlier green runs, the check runs, the newest attempt, and the log and the annotations of the failed job (2 per failed job, at most 12 jobs) |
+| A sink with `regression` or `finding:<severity>` that takes the run, or an export | 7 for a run that did not fail, 10 for a failed one |
+
+The first run read in full of a workflow and branch also reads the jobs of up to ten earlier green runs (`history_runs` of `thresholds.REG001`), which are kept from then on. `logs.index` of a team server adds the logs it stores.
+
+These requests are background work and use the same share. Runs are read one at a time, and nothing is read for a run nobody opened while less than a quarter of the share is left, fewer than 100 requests remain, or the repository waits after an error. Its browser results are then stored when somebody opens the run.
+
+After a start, or when a repository is read again after a long pause, Mitoshi does not catch up on everything it missed. A run that ended before the process started, or more than 20 minutes before it was seen, is late: late runs are taken newest first, at most 20 an hour for the whole server, and only when they ended in the last 6 hours. The log says when runs are left out.
 
 ## repos and polling
 

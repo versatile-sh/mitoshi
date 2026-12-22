@@ -250,7 +250,7 @@ func TestConfigureSetsEngineAndExternalExecResolvesNextToTheFile(t *testing.T) {
 	t.Parallel()
 	c := loadFile(t, "full.yaml")
 	e := engine.New(nil, nil)
-	if err := c.Configure(e, nil); err != nil {
+	if err := c.Configure(e); err != nil {
 		t.Fatal(err)
 	}
 	if e.Config.ShardRatio != 2.5 || e.Config.RegressionPct != 25 || e.Config.HistoryRuns != 20 {

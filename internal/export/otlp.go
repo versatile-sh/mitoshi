@@ -122,7 +122,9 @@ func Spans(v model.RunView, costUSD *float64) []Span {
 		str("vcs.ref.head.name", r.Branch),
 		str("mitoshi.run.event", r.Event),
 		str("mitoshi.run.url", r.URL),
-		num("mitoshi.findings.count", int64(len(v.Analysis.Findings))),
+	}
+	if !v.Analysis.Unread() {
+		attrs = append(attrs, num("mitoshi.findings.count", int64(len(v.Analysis.Findings))))
 	}
 	if q, ok := queueSeconds(v); ok {
 		attrs = append(attrs, dbl("mitoshi.queue.seconds", q))

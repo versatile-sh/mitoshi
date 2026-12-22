@@ -10,7 +10,7 @@ Mitoshi can push the CI data of every repository it follows into the observabili
 | A ready dashboard | import `deploy/grafana/mitoshi-ci-fleet.json` | Grafana 11 or later |
 | Starter alert rules | import `deploy/grafana/mitoshi-ci-alert-rules.json` | Grafana alerting 11 or later |
 
-The `exports` block is read by `serve` and `server` only. Mitoshi exports a run once, when the poller has settled it as completed (after the final refetch of its jobs), and only if it completed after the process started, so a restart never replays history. Settings are read at start; restart to change them.
+The `exports` block is read by `serve` and `server` only. Mitoshi exports a run once, when it has completed and its jobs are read, whether or not somebody opened it, and only if it completed after the process started, so a restart never replays history. An export reads every completed run in full, for its findings; the cost is in [CONFIG.md](CONFIG.md#a-completed-run). While the GitHub budget is low a run is exported without them: its span has no `mitoshi.findings.count`. A local `serve` that reads on demand exports only the runs somebody opens. Settings are read at start; restart to change them.
 
 A config file found by name in the working directory cannot turn on `exports` or an incident sink: such a file is refused with a message to pass it with `--config`, the same rule that protects external detectors. A file given with `--config`, the user file and the `server` `actions_config` are trusted.
 
@@ -167,7 +167,7 @@ sinks:
 - The dedup key is `mitoshi:<repo>:<workflow>:<rule>`, where `<rule>` is `failure` for a failed run or the detector id (`PAR001`) for a finding. Repeated failures of one workflow update one incident instead of opening many. A key longer than 255 characters is replaced by a SHA-256 of it.
 - A run that concludes `success` resolves every incident Mitoshi opened for the same repository and workflow whose rule did not fire again in that run.
 - Severities map to the tool: `critical` to PagerDuty `critical` and Opsgenie P1, `high` and a failed run to `error` and P2, `medium` to `warning` and P3, lower to `info` and P4 or P5.
-- An incident follows the newest run. A green run resolves only what an earlier run opened, and a failed run that ended before the last green one opens nothing, whatever the order in which they are read.
+- An incident follows the newest run. A green run resolves only what an earlier run opened, and a failed run that ended before the last green one opens nothing, whatever the order in which they are read. A green run whose findings were not read resolves `failure` only.
 - Open incidents are remembered in memory (at most 4096 per sink). After a restart Mitoshi does not know what it opened, so an incident left open at restart is closed from the tool, not by the next green run.
 - The key does not include the branch. A green run of one branch resolves an incident opened by another branch of the same workflow; point alerting sinks at workflows that run on your default branch.
 

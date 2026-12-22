@@ -141,13 +141,14 @@ type FindingInfo struct {
 	Target   string `json:"target"`
 }
 
-// Payload is the JSON body of a webhook or generic delivery.
+// Payload is the JSON body of a webhook or generic delivery. FindingsUnread says no detector looked at the run, so Findings is empty for want of data.
 type Payload struct {
-	Schema   string        `json:"schema"`
-	Event    string        `json:"event"`
-	SentAt   time.Time     `json:"sent_at"`
-	Run      RunInfo       `json:"run"`
-	Findings []FindingInfo `json:"findings"`
+	Schema         string        `json:"schema"`
+	Event          string        `json:"event"`
+	SentAt         time.Time     `json:"sent_at"`
+	Run            RunInfo       `json:"run"`
+	Findings       []FindingInfo `json:"findings"`
+	FindingsUnread bool          `json:"findings_unread,omitempty"`
 }
 
 const (
@@ -158,6 +159,7 @@ const (
 	drainTimeout    = 5 * time.Second
 	errorBodyCap    = 4096
 	maxSlackFinding = 5
+	unreadNote      = "Mitoshi did not read the findings of this run"
 	contentJSON     = "application/json"
 )
 
@@ -396,7 +398,7 @@ func payloadOf(kind string, v model.RunView, fs []model.Finding, at time.Time) P
 			Repo: v.Run.Repo, ID: v.Run.ID, Attempt: v.Run.Attempt, Workflow: v.Run.Workflow, Branch: v.Run.Branch,
 			Title: v.Run.Title, Conclusion: string(v.Run.Conclusion), URL: v.Run.URL,
 		},
-		Findings: []FindingInfo{},
+		Findings: []FindingInfo{}, FindingsUnread: v.Analysis.Unread(),
 	}
 	for _, f := range fs {
 		if len(p.Findings) == maxFindings {
@@ -405,6 +407,25 @@ func payloadOf(kind string, v model.RunView, fs []model.Finding, at time.Time) P
 		p.Findings = append(p.Findings, FindingInfo{ID: f.ID, Detector: f.Detector, Severity: f.Severity, Title: f.Title, Target: f.Target})
 	}
 	return p
+}
+
+// Wants reports whether a sink needs what the detectors say of run: any completed run for a regression or finding sink, a failed one for a failure sink.
+func (n *Notifier) Wants(run model.Run) bool {
+	if n == nil || run.Status != model.StatusCompleted || completedAt(run).Before(n.started) {
+		return false
+	}
+	for _, s := range n.sinks {
+		for kind := range s.kinds {
+			if kind != EventFailure || failed(run) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func failed(run model.Run) bool {
+	return run.Conclusion == model.ConclusionFailure || run.Conclusion == model.ConclusionTimedOut
 }
 
 // Observe queues the notifications a view raises; only a run that completed after the notifier started can raise one, and each (run, event, sink) is sent once.
@@ -480,8 +501,7 @@ func raised(kind, sev string, v model.RunView) ([]model.Finding, bool) {
 	fs := v.Analysis.Findings
 	switch kind {
 	case EventFailure:
-		c := v.Run.Conclusion
-		return fs, c == model.ConclusionFailure || c == model.ConclusionTimedOut
+		return fs, failed(v.Run)
 	case EventRegression:
 		var out []model.Finding
 		for _, f := range fs {
@@ -658,6 +678,9 @@ func slackText(p Payload) string {
 			break
 		}
 		lines = append(lines, fmt.Sprintf("- %s %s: %s", slackClean(f.Severity, 20), slackClean(f.Detector, 40), slackClean(f.Title, 200)))
+	}
+	if p.FindingsUnread {
+		lines = append(lines, unreadNote)
 	}
 	return strings.Join(lines, "\n")
 }

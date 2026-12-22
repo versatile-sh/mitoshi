@@ -560,12 +560,12 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	}
 	browser := act.browserTests(runSrc, st, "", log)
 	defer browser.Close()
-	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, OnCompleted: platform.Completed(browser.Completed(act.completed(eng))), Shared: shared}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{Repos: repos, Source: runSrc, Engine: eng, Remaining: src.rate, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared}, act.cfg.Polling))
 	hub := fleet.New(poller, repos, func(repo string) fleet.PollerHub {
 		e := engine.New(runSrc, src)
 		e.Store = st
 		_ = act.configure(e)
-		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, OnCompleted: platform.Completed(browser.Completed(act.completed(e))), Shared: shared})
+		return live.New(live.Options{Repos: []string{repo}, Source: runSrc, Engine: e, Budget: src.gov, Settler: act.settler, OnSettled: act.settled(e), OnCompleted: platform.Completed(browser.Completed(nil)), Shared: shared})
 	})
 	secure := strings.HasPrefix(cfg.PublicURL, "https://") || cfg.TLSCert != ""
 	authn := &auth.Auth{
@@ -712,6 +712,7 @@ func MainServer(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		go hub.Run(ctx)
 	}
 	go browser.Work(ctx)
+	go act.settler.Run(ctx)
 	go srv.LearnDefaultBranches(ctx)
 	fleet.Follow(ctx, expandEvery, func(ctx context.Context) ([]string, error) {
 		c, err := src.apiClient(ctx)

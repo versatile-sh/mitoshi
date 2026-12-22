@@ -966,8 +966,8 @@ func (c *Config) Exporter(ctx context.Context, o export.Options) (*export.Export
 	return export.New(ctx, c.Exports, o)
 }
 
-// Configure sets the thresholds, the detectors and the notifier of e; n may be nil.
-func (c *Config) Configure(e *engine.Engine, n *notify.Notifier) error {
+// Configure sets the thresholds, the detectors and the prices of e.
+func (c *Config) Configure(e *engine.Engine) error {
 	ds, err := c.DetectorSet()
 	if err != nil {
 		return err
@@ -980,8 +980,5 @@ func (c *Config) Configure(e *engine.Engine, n *notify.Notifier) error {
 	e.Config = cfg
 	e.Prices = cost.New(c.CostPrices)
 	e.Config.PricePerMinute = c.CostPrices
-	if n != nil {
-		e.OnView = n.Observe
-	}
 	return nil
 }

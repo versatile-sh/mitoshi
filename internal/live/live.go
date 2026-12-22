@@ -58,7 +58,8 @@ type resetter interface {
 	RateLimitReset() time.Time
 }
 
-// Options configures a Poller; zero durations mean the defaults.
+// Options configures a Poller; zero durations mean the defaults. Every completed run reaches OnSettled and then OnCompleted once, watched or not.
+// OnSettled must not read GitHub; OnCompleted may, so it is left out for a run nobody opened while the budget is low.
 type Options struct {
 	Repos  []string
 	Source model.Source
@@ -73,7 +74,9 @@ type Options struct {
 	RateFloor int
 	Remaining func() int
 
+	OnSettled     func(model.RunView)
 	OnCompleted   func(model.RunView)
+	Settler       *Settler
 	OnError       func(source string, err error)
 	Cache         model.Cache
 	ClientCounted bool
@@ -166,6 +169,7 @@ type Poller struct {
 	v       viewer
 	shared  *Shared
 	claims  memClaims
+	settler *Settler
 	samples *sampleStore
 	tests   *testStore
 	seq     atomic.Int64
@@ -216,7 +220,11 @@ func New(opt Options) *Poller {
 		now:          time.Now,
 		unwatchAfter: unwatchAfter,
 		shared:       opt.Shared,
+		settler:      opt.Settler,
 		cold:         make(chan struct{}, coldStarts),
+	}
+	if p.settler == nil {
+		p.settler = NewSettler(SettlerOptions{})
 	}
 	if opt.Source != nil {
 		p.opt.Source = countedSource{inner: opt.Source, p: p}
@@ -366,6 +374,13 @@ func (p *Poller) Run(ctx context.Context) error {
 	p.running, p.stopped, p.runCtx = true, false, ctx
 	for _, r := range p.repos {
 		p.startLocked(r)
+	}
+	if p.opt.Settler == nil {
+		p.loops.Add(1)
+		go func() {
+			defer p.loops.Done()
+			p.settler.Run(ctx)
+		}()
 	}
 	p.mu.Unlock()
 	<-ctx.Done()
@@ -824,7 +839,9 @@ func (p *Poller) enrich(ctx context.Context, r *repoState, runs []model.Run) int
 			if failed == nil {
 				failed = err
 			}
+			continue
 		}
+		p.notice(r, unsettled{run: got, read: true})
 	}
 	p.noteError(r, failed)
 	return fetched
@@ -880,8 +897,8 @@ func (p *Poller) refreshWatch(ctx context.Context, r *repoState, w *watch, mode 
 		if restale {
 			p.signal(r)
 		}
-		if settled != nil && p.opt.OnCompleted != nil && p.claim(settled.Run.RunRef) {
-			p.opt.OnCompleted(*settled)
+		if settled != nil {
+			p.completed(*settled)
 		}
 	}()
 	wasCompleted := w.has && w.run.Status == model.StatusCompleted

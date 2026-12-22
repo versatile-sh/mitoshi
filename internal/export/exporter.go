@@ -338,10 +338,15 @@ func completedAt(r model.Run) time.Time {
 	return r.UpdatedAt
 }
 
+// Wants reports whether run is one Observe counts, so its findings and footprints are worth reading.
+func (x *Exporter) Wants(run model.Run) bool {
+	return x != nil && run.Status == model.StatusCompleted && !completedAt(run).Before(x.started)
+}
+
 // Observe records a view; only a run that completed after the exporter started counts, and each run attempt counts once.
 // costUSD is the run price in dollars, nil when unpriced.
 func (x *Exporter) Observe(v model.RunView, costUSD *float64) {
-	if x == nil || v.Run.Status != model.StatusCompleted || completedAt(v.Run).Before(x.started) {
+	if !x.Wants(v.Run) {
 		return
 	}
 	if !x.markSeen(v.Run.Repo + "|" + strconv.FormatInt(v.Run.ID, 10) + "|" + strconv.Itoa(v.Run.Attempt)) {
