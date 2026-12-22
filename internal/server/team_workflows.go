@@ -12,7 +12,7 @@ var (
 )
 
 func (r *rotating) WorkflowText(ctx context.Context, run model.Run) (string, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, run.Repo)
 	if err != nil {
 		return "", err
 	}
@@ -20,7 +20,7 @@ func (r *rotating) WorkflowText(ctx context.Context, run model.Run) (string, err
 }
 
 func (r *rotating) RepoWorkflows(ctx context.Context, repo string) ([]model.RepoWorkflow, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return nil, err
 	}

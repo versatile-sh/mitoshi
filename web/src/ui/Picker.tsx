@@ -19,6 +19,7 @@ export type PickerProps = {
   label: string
   trigger: ReactNode
   triggerClassName?: string
+  triggerName?: string | null
   title?: string
   tip?: string
   tipPlacement?: TooltipPlacement
@@ -36,6 +37,7 @@ const PickerStatic = ({
   label,
   trigger,
   triggerClassName,
+  triggerName,
   title,
   tip,
   tipPlacement,
@@ -47,6 +49,7 @@ const PickerStatic = ({
     trigger={trigger}
     gate={gate}
     {...(triggerClassName ? { triggerClassName } : {})}
+    {...(triggerName === undefined ? {} : { triggerName })}
     {...(title ? { title } : {})}
     {...(tip ? { tip } : {})}
     {...(tipPlacement ? { tipPlacement } : {})}

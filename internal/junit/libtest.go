@@ -53,7 +53,7 @@ func (*libtest) Feed(line []byte) []Event {
 	c.DurationS = nonNegative(l.ExecTime)
 	r := Result{Case: c}
 	if c.Failing() {
-		r.Output = outputLines(true, l.Stdout)
+		r.Output, r.Text = outputLines(true, l.Stdout), clipText(l.Stdout)
 	}
 	return []Event{{Result: r, Top: true}}
 }

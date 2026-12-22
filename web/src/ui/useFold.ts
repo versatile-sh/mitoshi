@@ -1,60 +1,50 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { EASE, MOTION, prefersReducedMotion } from '../lib/motion'
-import { glide, midway } from './glide'
+import { midway } from './glide'
 
-type Frame = { side: HTMLElement; main: HTMLElement }
+type Frame = { main: HTMLElement; cards: HTMLElement[] }
 
-type Sizes = { side: number; left: number; window: number; tops: Map<HTMLElement, number> }
+type Sizes = { left: number; window: number; widths: Map<HTMLElement, number> }
 
 const frameOf = (box: HTMLElement | null): Frame | null => {
   const side = box?.querySelector<HTMLElement>(':scope > aside')
   const main = side?.nextElementSibling
-  return side && main instanceof HTMLElement ? { side, main } : null
+  return side && main instanceof HTMLElement
+    ? { main, cards: Array.from(side.querySelectorAll<HTMLElement>('[data-fold]')) }
+    : null
 }
 
-const sizesOf = ({ side, main }: Frame): Sizes => ({
-  side: side.offsetWidth,
+const sizesOf = ({ main, cards }: Frame): Sizes => ({
   left: main.offsetLeft,
   window: innerWidth,
-  tops: new Map(
-    Array.from(side.firstElementChild?.children ?? [])
-      .filter((n): n is HTMLElement => n instanceof HTMLElement)
-      .map((n) => [n, n.offsetTop]),
-  ),
+  widths: new Map(cards.map((c) => [c, c.offsetWidth])),
 })
 
-/** Slides the main part of a frame over its side when the side folds, and off it when it opens; both have their final layout from the first frame. `box` holds an `aside` and, right after it, the main part. */
+/** Folds the side of a frame: its cards (`data-fold`) change width while the main part glides along their edge. `box` holds an `aside` and, right after it, the main part. */
 export const useFold = (box: RefObject<HTMLElement | null>, on: unknown): void => {
   const was = useRef<Sizes | null>(null)
-  const moving = useRef<Animation | null>(null)
+  const moving = useRef<Animation[]>([])
   useLayoutEffect(
-    function slideOver() {
+    function foldSide() {
       const before = was.current
       const frame = before && frameOf(box.current)
       if (!before || !frame || prefersReducedMotion()) return
+      const running = moving.current.some((a) => a.playState === 'running')
+      const held = midway(frame.main).x
+      const shown = new Map(frame.cards.map((c) => [c, c.offsetWidth]))
+      for (const a of moving.current) a.cancel()
       const now = sizesOf(frame)
-      const from = before.left - now.left + midway(frame.main).x
+      const from = before.left - now.left + held
       if (before.window !== now.window || before.left === 0 || Math.abs(from) < 1) return
-      const { side, main } = frame
-      moving.current?.cancel()
-      side.style.inlineSize = `${Math.max(before.side, now.side)}px`
-      main.setAttribute('data-sliding', '')
-      for (const [el, top] of now.tops) {
-        const y = (before.tops.get(el) ?? top) - top
-        if (y !== 0) glide(el, { x: 0, y })
-      }
-      const slide = main.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], {
-        duration: MOTION.settle,
-        easing: EASE.settle,
-      })
-      const rest = (): void => {
-        if (moving.current !== slide) return
-        moving.current = null
-        side.style.removeProperty('inline-size')
-        main.removeAttribute('data-sliding')
-      }
-      moving.current = slide
-      slide.addEventListener('finish', rest)
+      const pace = { duration: MOTION.settle, easing: EASE.settle }
+      const widths = running ? shown : before.widths
+      moving.current = [
+        frame.main.animate([{ transform: `translateX(${from}px)` }, { transform: 'none' }], pace),
+        ...frame.cards.map((c) => {
+          const end = now.widths.get(c) ?? c.offsetWidth
+          return c.animate([{ inlineSize: `${widths.get(c) ?? end}px` }, { inlineSize: `${end}px` }], pace)
+        }),
+      ]
     },
     [box, on],
   )

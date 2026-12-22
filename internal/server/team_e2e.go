@@ -12,7 +12,7 @@ var (
 )
 
 func (r *rotating) PullOfRun(ctx context.Context, run model.Run) (model.RunPull, bool, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, run.Repo)
 	if err != nil {
 		return model.RunPull{}, false, err
 	}
@@ -20,7 +20,7 @@ func (r *rotating) PullOfRun(ctx context.Context, run model.Run) (model.RunPull,
 }
 
 func (r *rotating) RunsBefore(ctx context.Context, run model.Run, branch string) ([]model.Run, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, run.Repo)
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +28,7 @@ func (r *rotating) RunsBefore(ctx context.Context, run model.Run, branch string)
 }
 
 func (r *rotating) RunsOf(ctx context.Context, repo, sha string) ([]model.Run, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -36,7 +36,7 @@ func (r *rotating) RunsOf(ctx context.Context, repo, sha string) ([]model.Run, e
 }
 
 func (r *rotating) ChangedFiles(ctx context.Context, repo string, pull int) ([]string, bool, error) {
-	src, _, err := r.get(ctx)
+	src, _, err := r.of(ctx, repo)
 	if err != nil {
 		return nil, false, err
 	}

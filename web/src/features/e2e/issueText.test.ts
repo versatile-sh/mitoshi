@@ -8,7 +8,7 @@ import {
   sharedPage,
   type IssueFacts,
 } from './issueText'
-import { attempt, e2eTest } from './testData'
+import { attempt, e2eTest, testStat } from './testData'
 import type { E2EError, PastResult, TestStat } from './types'
 
 const sha = (letter: string): string => letter.repeat(40)
@@ -35,30 +35,17 @@ const first: PastResult = {
   retries: 0,
 }
 
-const stat = (over: Partial<TestStat> = {}): TestStat => ({
-  id: 'a',
-  repo: 'acme/shop',
-  framework: 'playwright',
-  spec: 'tests/checkout.spec.ts',
-  project: 'chromium',
-  title_path: ['Checkout', 'pays'],
-  runs: 40,
-  failed: 7,
-  skipped: 0,
-  flaky: 0,
-  failure_rate: 0.175,
-  flaky_rate: 0,
-  p50_ms: 10,
-  p95_ms: 10,
-  last_outcome: 'failed',
-  last_at: '',
-  last_run_id: 128,
-  last_run_attempt: 1,
-  quarantined: false,
-  mixed_commits: 0,
-  broken: true,
-  ...over,
-})
+const stat = (over: Partial<TestStat> = {}): TestStat =>
+  testStat({
+    repo: 'acme/shop',
+    spec: 'tests/checkout.spec.ts',
+    title_path: ['Checkout', 'pays'],
+    failed: 7,
+    failure_rate: 0.175,
+    last_outcome: 'failed',
+    broken: true,
+    ...over,
+  })
 
 const facts = (over: Partial<IssueFacts> = {}): IssueFacts => ({
   run: {
@@ -105,10 +92,10 @@ describe('a new issue on GitHub', () => {
     const { url, title, body } = github(facts())
     expect(url.origin + url.pathname).toBe('https://github.com/acme/shop/issues/new')
     expect([...url.searchParams.keys()]).toEqual(['title', 'body'])
-    expect(title).toBe('Browser test fails: Checkout › pays')
+    expect(title).toBe('Test fails: Checkout › pays')
     expect(body).toBe(
       [
-        'The browser test `Checkout › pays` failed.',
+        'The test `Checkout › pays` failed.',
         '',
         '- Spec: `tests/checkout.spec.ts:41`',
         '- Project: `chromium`',
@@ -135,7 +122,7 @@ describe('a new issue on GitHub', () => {
     )
     expect(body).toBe(
       [
-        'The browser test `Checkout › pays` failed.',
+        'The test `Checkout › pays` failed.',
         '',
         '- Spec: `tests/checkout.spec.ts:41`',
         '- Project: `chromium`',
@@ -153,7 +140,7 @@ describe('a new issue on GitHub', () => {
         history: { first_failing: null, test: stat({ failed: 1, flaky: 9 }) },
       }),
     )
-    expect(title).toBe('Flaky browser test: pays')
+    expect(title).toBe('Flaky test: pays')
     expect(body).toContain('failed and then passed on a retry of the same run.')
     expect(body).toContain('failed in 1 of its last 40 runs, passed on a retry in 9 of them')
   })
@@ -256,7 +243,7 @@ describe('the length of the address', () => {
   it('leaves the text for the clipboard as long as an issue needs', () => {
     const message = Array.from({ length: 50 }, (_, i) => `line ${i + 1} ${'é'.repeat(40)}`).join('\n')
     const text = issueMarkdown(facts({ error: failure({ message }) }))
-    expect(text.startsWith('# Browser test fails: Checkout › pays\n\nThe browser test')).toBe(true)
+    expect(text.startsWith('# Test fails: Checkout › pays\n\nThe test')).toBe(true)
     expect(text).toContain(message)
   })
 })
@@ -269,10 +256,10 @@ describe('a new issue in Jira', () => {
     )
     expect(url.searchParams.get('pid')).toBe('10000')
     expect(url.searchParams.get('issuetype')).toBe('10004')
-    expect(url.searchParams.get('summary')).toBe('Browser test fails: Checkout › pays')
+    expect(url.searchParams.get('summary')).toBe('Test fails: Checkout › pays')
     expect(text.split('\n')).toEqual([
       '{noformat}',
-      'The browser test Checkout › pays failed.',
+      'The test Checkout › pays failed.',
       'Spec: tests/checkout.spec.ts:41',
       'Project: chromium',
       'Workflow: e2e #128',

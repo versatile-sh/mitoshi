@@ -25,18 +25,25 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/sync` | How fresh the stored runs of each repository are (`synced_at`, `syncing`, `stored`) and why the last reading of one failed (`problem`); never calls GitHub |
 | `GET /api/runs` | Run summaries of a repository, newest first; `ref=default\|pr\|other` keeps one class of ref |
 | `GET /api/cost` | Billable minutes and cost of the recent runs of a window, per repository, workflow and runner class, with a daily trend, the top cost drivers and `format=csv` |
+| `GET /api/cost/window`, `/api/cost/month` | What every finished run of a window cost by day, with an estimate for the runs whose jobs were not read, what was lost, and the cost of a merged pull request; the calendar month with its forecast and budget |
+| `GET /api/trends/fleet` | Duration, success and results of every repository and workflow over time against the period before, and the runs at which a workflow got slower or faster |
+| `GET /api/delivery` | Deployment frequency, lead time, change failure rate and time to restore, with the definition of a deploy each of them used and the lists they were counted from |
+| `GET /api/tuning`, `/api/tuning/whatif`, `/api/tuning/runners`, `/api/tuning/storage` | Where the runner time went and what to change; the model of one workflow and what a change would do to it; the runner each job needs; caches and artifacts. See [Tuning](28-tuning.md) |
 | `GET /api/stats` | Jobs (p50, p95, failures) and runners (time, billed minutes, cost) of the recent runs of a window |
 | `GET /api/queue` | Queue wait (p50, p95, max) and run time per runner label and per repository, and concurrent running and waiting jobs per runner label over the window, with the self-hosted runners online and busy when the token can list them |
+| `GET /api/queue/plan` | The wait by weekday and hour, and the wait each runner label would have had with another number of runners |
 | `GET /api/tests` | Slowest, most failing and flakiest tests of the recent runs, read from JUnit artifacts and [vtc run records](26-vtc.md), with the vtc cache totals |
 | `GET /api/tests/timings` | The timing file [vtc](26-vtc.md) reads, built from the vtc run records of one repository and branch |
 | `GET /api/flaky` | Tests that failed and passed on the same commit, flakiest first, with flip rate and last seen; the quarantined ones come apart |
 | `GET /api/flaky/history` | Every run a test appeared in, newest first, with the commits that flipped |
-| `PUT` / `DELETE /api/flaky/quarantine` | Admin only: set a test aside, or lift it; audited |
+| `GET /api/flaky/quarantine` | The tests set aside: who, why and until when, the ones that are over included |
+| `PUT` / `DELETE /api/flaky/quarantine` | Admin only: set a test aside, change its reason or its end, or lift it; audited |
 | `POST /api/admin/erasure/user`, `/repo`, `/org` | Admin only: count (`dry_run`) or run the erasure of a person, a repository or an organisation; a real run needs `confirm` with the name and is audited with counts only |
 | `GET /api/run` | One run view: jobs, steps, shards, analysis |
 | `GET /api/run/samples` | Runner samples of one job |
 | `GET /api/run/analysis` | The analysis as JSON, or `format=md` or `format=prompt` |
 | `GET /api/run/logs` | The log of a completed job, as text |
+| `GET /api/run/cache` | What each step did with a cache: a hit, a partial hit, a miss or a save, with its key, size and time |
 | `GET /api/run/diagnosis` | Failures, annotations and delivery issues |
 | `GET /api/run/graph` | Jobs and `needs:` edges of a run |
 | `GET /api/trends` | Duration points per run, oldest first |
@@ -45,18 +52,26 @@ curl -s "http://127.0.0.1:7788/api/run/analysis?repo=owner/name&id=123&attempt=0
 | `GET /api/prs`, `GET /api/pr` | Pull requests with check rollups |
 | `GET /api/pr/runs` | The workflow runs of the branch of a pull request, commit by commit |
 | `GET /api/pr/files`, `GET /api/pr/context` | Changed files with patches; closing issues and review state |
-| `GET /api/run/e2e/compare`, `/api/pr/e2e` | What a run, or the runs of a pull request, did to the browser tests: new, known and fixed failures, flaky tests, tests that were added or are gone |
+| `GET /api/run/e2e/compare`, `/api/pr/e2e` | What a run, or the runs of a pull request, did to the tests: new, known and fixed failures, flaky tests, tests that were added or are gone |
+| `GET /api/run/interface`, `/api/run/interface/view` | Which controls of the [interface](30-interface-and-accessibility.md) the tests of a run used, the views no test opened and what the run changed; one view with the places of its controls. The first takes `format=csv` |
+| `GET /api/run/a11y` | The accessibility problems of the pages that the tests of a run checked: new, known and fixed. Takes `format=csv` |
+| `GET /api/pr/interface` | What the runs of a pull request changed: new controls without a test, new accessibility problems |
+| `GET /api/interface` | The share of controls in use over time, the views that tests use least and the rules that come back; `format=csv` with `list=runs`, `views` or `rules` |
 | `GET /api/run/workflow` | Workflow file of a run at its commit |
 | `GET /api/run/artifacts` | Artifacts a run uploaded (metadata; downloads stay on GitHub) |
-| `GET /api/run/e2e` | The [browser tests](27-end-to-end-tests.md) of a run: totals, shards, specs, tests and failure groups; `format=csv` gives its tests |
+| `GET /api/run/e2e` | The [tests](27-end-to-end-tests.md) of a run, of any stack: totals, shards, files, the first 5,000 tests and failure groups; `format=csv` gives all its tests |
+| `GET /api/run/e2e/tests` | The tests of a run that a filter takes, a page at a time |
+| `GET /api/run/e2e/causes` | Why the tests of a run failed, each cause with the text of one failure. Needs `export` |
 | `GET /api/run/e2e/test`, `/api/run/e2e/media` | One test with its attempts, errors, steps and media; the bytes of one media item. Need `export` |
+| `GET /api/run/e2e/replay` | The [steps](27-end-to-end-tests.md#replay-a-test) of one recorded attempt with their errors, pages, console and requests ([REPLAY.md](../REPLAY.md)). Needs `export` |
 | `GET /api/run/e2e/timeline` | One lane per machine and worker slot, and how long the run would take on another number of machines |
-| `GET /api/e2e` | Stored runs with browser tests, pass and flaky rate, daily trend with the size of the suite. This and the next three rows take `format=csv` |
-| `GET /api/e2e/specs`, `/api/e2e/tests` | Spec files and tests, slowest, most failing or flakiest first |
+| `GET /api/e2e` | Stored runs with tests, pass and flaky rate, trend by day or hour with the size of the suite. This and the next four rows take `format=csv` and the [same filters](../CONTRACT.md#filters-of-the-test-lists): workflow, branch, stack, project, tag, system and author |
+| `GET /api/e2e/suites` | Each stack of each repository: how many of its runs failed or were flaky, its time and its size |
+| `GET /api/e2e/specs`, `/api/e2e/tests` | Test files and tests, slowest, most failing or flakiest first |
 | `GET /api/e2e/errors`, `/api/e2e/errors/tests` | The most common errors with their counts, first and last time and newest run; the tests that had one of them. The text needs `export` |
-| `GET /api/e2e/history` | Past results of one test, newest first, and the same test under each browser project |
+| `GET /api/e2e/history` | Past results of one test, newest first, and the same test under each project |
 | `GET /api/run/annotations` | Check-run annotations of the jobs of a run |
-| `GET /api/stream` | Server-Sent Events: run lists and run views as they change, and an `answer` event when GitHub was asked behind an answer you got and it has changed |
+| `GET /api/stream` | Server-Sent Events: run lists and run views as they change, and an `answer` event when GitHub was asked behind an answer you got and it has changed; `answers=true` gives those events alone |
 | `GET`, `POST /api/tokens`, `DELETE /api/tokens/{id}` | Your own API tokens: list, create (the secret is shown once), revoke ([AUTH.md](../AUTH.md#api-tokens)) |
 | `GET /api/admin/tokens`, `DELETE /api/admin/tokens/{id}` | Admin only: every token, and revoke any |
 | `GET`, `PUT`, `DELETE /api/admin/service-accounts[/{name}]`, `POST .../{name}/tokens` | Admin only: service accounts and their tokens |
@@ -81,7 +96,7 @@ Every error is `application/problem+json` (RFC 9457) and every response carries 
 {"type":"https://mitoshi.versatile.sh/problems/not_found","title":"Not Found","status":404,"detail":"not found","code":"not_found","instance":"/api/run","request_id":"..."}
 ```
 
-`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md).
+`code` is one of `not_found`, `forbidden`, `unauthenticated`, `rate_limited`, `upstream_unavailable`, `bad_request`, `not_linked`, `conflict`, `internal`. `rate_limited` is 429 and adds `retry_after_s`. A job log requested before the job completes is `409 not_ready` (log endpoint), described in [DIAGNOSIS.md](../DIAGNOSIS.md). The files of a browser test add `expired`, `disabled`, `too_large`, `unsupported`, `damaged` and `503 not_ready`, which says when to ask again ([CONTRACT.md](../CONTRACT.md)).
 
 ## Authentication
 
@@ -90,6 +105,6 @@ Every error is `application/problem+json` (RFC 9457) and every response carries 
 | `serve`, `watch` | No sign-in, loopback only. With `--allow-remote`, open the one-time URL once to get a cookie |
 | `server` | A session cookie from `/auth/login`. Without a valid session the answer is `401`. With an identity provider, until the GitHub account is linked the answer is `403`. Each endpoint needs an action of the policy ([auth and access](07-auth-and-access.md)) |
 | Sampler ingest | `Authorization: Bearer <OIDC token>` in server mode; a per-process token in local mode; an `ingest` API token in either |
-| Scripts and automation | `Authorization: Bearer mts_...`, an API token with `read`, `ingest` or `admin` scopes, optional repository limits and a required expiry. It can do what its scopes and its owner's role both allow ([AUTH.md](../AUTH.md#api-tokens)) |
+| Scripts and automation | `Authorization: Bearer mts_...`, an API token with `read`, `ingest`, `metrics` or `admin` scopes, optional repository limits and a required expiry. It can do what its scopes and its owner's role both allow ([AUTH.md](../AUTH.md#api-tokens)) |
 
 The GitHub token never leaves the server and no endpoint returns it.

@@ -1,0 +1,10 @@
+{
+ "usage": [],
+ "usage_reads": {"repositories":0,"read":0,"pending":0,"unavailable":0,"skipped":0},
+ "repo": "versatile-sh/docs-site",
+ "caches": {"count":1,"size_bytes":77594624,"limit_bytes":10737418240,"limit_known":false,"used_pct":0.7,"listed":1,"whole":true,"never_used":0,"never_used_bytes":0,"copies":0,"copies_bytes":0,"per_day_bytes":20691899,"life_days":7,"families":[{"name":"node-cache-Linux-x64-npm-*","entries":1,"refs":1,"size_bytes":77594624,"never_used":0,"never_used_bytes":0,"last_used_at":"2026-12-18T14:57:40Z"}]},
+ "artifacts": {"count":0,"listed":0,"whole":true,"size_bytes":0,"days":0,"families":[]},
+ "pays": [],
+ "suggestions": [],
+ "pending": 0
+}

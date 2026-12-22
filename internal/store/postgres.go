@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/platform/pg"
+	"github.com/versatile-sh/mitoshi/internal/reach"
 )
 
 //go:embed migrations/*.sql
@@ -122,6 +123,17 @@ func openPostgres(dsn string, opt Options) (*postgres, error) {
 }
 
 func (p *postgres) withTenant(ctx context.Context, tenant string, fn func(tx pgx.Tx) error) error {
+	var err error
+	switch tenant {
+	case systemTenant:
+	case adminTenant:
+		err = reach.All(ctx)
+	default:
+		err = reach.Part(ctx, tenant)
+	}
+	if err != nil {
+		return err
+	}
 	return p.db.InTx(ctx, tenant, fn)
 }
 
@@ -358,7 +370,7 @@ func (p *postgres) Audit(ctx context.Context, e model.AuditEntry) error {
 		return err
 	}
 	e = normalizeAudit(e)
-	return p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
+	return p.db.InTx(ctx, tenant, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", "audit:"+tenant); err != nil {
 			return err
 		}
@@ -399,8 +411,8 @@ func ensureActorRef(ctx context.Context, tx pgx.Tx, tenant, actor string) (strin
 }
 
 func (p *postgres) ScanAudit(ctx context.Context, tenant string, after int64, desc bool, limit int) ([]ChainedEntry, error) {
-	if t, ok := scopedTenant(ctx); ok && t != tenant {
-		return nil, ErrTenantMismatch
+	if err := guardTenant(ctx, tenant); err != nil {
+		return nil, err
 	}
 	const cols = `a.id, a.t, a.actor, a.action, a.target, a.detail, a.prev_hash, a.hash, a.actor_ref, a.redacted, s.salt
 		FROM audit a LEFT JOIN audit_actors s ON s.tenant = a.tenant AND s.ref = a.actor_ref AND a.actor_ref <> ''`
@@ -429,11 +441,14 @@ func (p *postgres) ScanAudit(ctx context.Context, tenant string, after int64, de
 }
 
 func (p *postgres) PruneAudit(ctx context.Context, before time.Time) (int, error) {
+	if err := requireMaintenance(ctx); err != nil {
+		return 0, err
+	}
 	var n int64
 	if err := p.pool.QueryRow(ctx, "SELECT audit_prune($1)", before).Scan(&n); err != nil {
 		return 0, err
 	}
-	return int(n), nil
+	return int(n), p.pruneActors(ctx, before)
 }
 
 func (p *postgres) AuditHead(ctx context.Context, tenant string) (AuditHead, bool, error) {
@@ -451,8 +466,8 @@ func (p *postgres) AuditHead(ctx context.Context, tenant string) (AuditHead, boo
 }
 
 func (p *postgres) AuditEntries(ctx context.Context, tenant string) ([]model.AuditEntry, error) {
-	if t, ok := scopedTenant(ctx); ok && t != tenant {
-		return nil, ErrTenantMismatch
+	if err := guardTenant(ctx, tenant); err != nil {
+		return nil, err
 	}
 	var out []model.AuditEntry
 	err := p.withTenant(ctx, tenant, func(tx pgx.Tx) error {
@@ -490,6 +505,8 @@ func (p *postgres) PruneAnalyses(ctx context.Context, before time.Time) (int, er
 		for _, q := range []string{
 			"DELETE FROM analyses WHERE at < $1",
 			"DELETE FROM test_results WHERE finished_at < $1",
+			"DELETE FROM run_completions WHERE claimed_at < $1",
+			"DELETE FROM ai_usage WHERE day < ($1::timestamptz AT TIME ZONE 'UTC')::date",
 			"DELETE FROM runs WHERE created_at < $1",
 		} {
 			tag, err := tx.Exec(ctx, q, before)

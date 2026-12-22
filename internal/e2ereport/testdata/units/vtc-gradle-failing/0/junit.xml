@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="5" failures="0" errors="0" skipped="1" time="0.021">
+  <testsuite name="shop.CartTest" tests="2" failures="0" errors="0" skipped="0" time="0.015">
+    <testcase name="Inner › adds()" classname="shop.CartTest" time="0.004"></testcase>
+    <testcase name="adds()" classname="shop.CartTest" time="0.011"></testcase>
+  </testsuite>
+  <testsuite name="shop.LoginTest" tests="3" failures="0" errors="0" skipped="1" time="0.006">
+    <testcase name="signsOut()" classname="shop.LoginTest" time="0.000">
+      <skipped message=""></skipped>
+    </testcase>
+    <testcase name="[1] &#34;ann&#34;" classname="shop.LoginTest" time="0.005"></testcase>
+    <testcase name="[2] &#34;bob&#34;" classname="shop.LoginTest" time="0.001"></testcase>
+  </testsuite>
+</testsuites>

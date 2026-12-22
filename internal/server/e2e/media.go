@@ -73,11 +73,32 @@ func (s *Service) refusal(m model.E2EMedia) string {
 	return ""
 }
 
-// Media opens one media item of a run by its id, which only the stored index of that run resolves.
-func (s *Service) Media(ctx context.Context, run model.Run, id string) (MediaFile, error) {
+func refused(reason string) error {
+	switch reason {
+	case model.E2EMediaDisabled:
+		return ErrMediaDisabled
+	case model.E2EMediaExpired:
+		return ErrMediaExpired
+	case model.E2EMediaTooLarge:
+		return ErrMediaTooLarge
+	}
+	return nil
+}
+
+func unopened(err error) error {
+	switch {
+	case errors.Is(err, zipfetch.ErrTooLarge):
+		return ErrMediaTooLarge
+	case errors.Is(err, zipfetch.ErrNotFound):
+		return ErrNoMedia
+	}
+	return err
+}
+
+func (s *Service) item(ctx context.Context, run model.Run, id string) (model.E2EMedia, model.E2ESource, error) {
 	rec, err := s.load(ctx, run)
 	if err != nil {
-		return MediaFile{}, err
+		return model.E2EMedia{}, nil, err
 	}
 	var m model.E2EMedia
 	ok := false
@@ -87,32 +108,30 @@ func (s *Service) Media(ctx context.Context, run model.Run, id string) (MediaFil
 		m, ok, err = s.store.E2EMedia(ctx, run.RunRef, id)
 	}
 	if err != nil {
-		return MediaFile{}, err
+		return model.E2EMedia{}, nil, err
 	}
 	src := s.source(run.Repo)
 	if !ok || src == nil || !m.Available || m.Loc.ArtifactID <= 0 {
 		if ok && m.Reason == model.E2EMediaExpired {
-			return MediaFile{}, ErrMediaExpired
+			return model.E2EMedia{}, nil, ErrMediaExpired
 		}
-		return MediaFile{}, ErrNoMedia
+		return model.E2EMedia{}, nil, ErrNoMedia
 	}
-	switch s.refusal(m) {
-	case model.E2EMediaDisabled:
-		return MediaFile{}, ErrMediaDisabled
-	case model.E2EMediaExpired:
-		return MediaFile{}, ErrMediaExpired
-	case model.E2EMediaTooLarge:
-		return MediaFile{}, ErrMediaTooLarge
+	return m, src, nil
+}
+
+// Media opens one media item of a run by its id, which only the stored index of that run resolves.
+func (s *Service) Media(ctx context.Context, run model.Run, id string) (MediaFile, error) {
+	m, src, err := s.item(ctx, run, id)
+	if err == nil {
+		err = refused(s.refusal(m))
+	}
+	if err != nil {
+		return MediaFile{}, err
 	}
 	f, err := s.media.open(ctx, src, run.Repo, m)
 	if err != nil {
-		if errors.Is(err, zipfetch.ErrTooLarge) {
-			err = ErrMediaTooLarge
-		}
-		if errors.Is(err, zipfetch.ErrNotFound) {
-			err = ErrNoMedia
-		}
-		return MediaFile{}, err
+		return MediaFile{}, unopened(err)
 	}
 	head := make([]byte, sniffLen)
 	n, err := f.ReadAt(head, 0)
@@ -320,7 +339,10 @@ func (c *mediaCache) fetch(ctx context.Context, key string, build func(context.C
 }
 
 func (c *mediaCache) open(ctx context.Context, src model.E2ESource, repo string, m model.E2EMedia) (*os.File, error) {
-	loc, limit := m.Loc, mediaLimit(m.Kind)
+	return c.unpack(ctx, src, repo, m.Loc, mediaLimit(m.Kind))
+}
+
+func (c *mediaCache) unpack(ctx context.Context, src model.E2ESource, repo string, loc model.E2EMediaLoc, limit int64) (*os.File, error) {
 	container, key := cacheKey(repo, loc.ArtifactID, loc.Entry), cacheKey(repo, loc.ArtifactID, loc.Entry, loc.Inner)
 	return c.fetch(ctx, key, func(ctx context.Context) error {
 		if loc.Inner == "" {

@@ -156,8 +156,8 @@ describe('a run without a forecast', () => {
       'What another number of machines would change is not available: its times are not known.',
     )
     expect(readTimeline({ machines: [{ forecast: { machines: 4, choices: [] } }, {}] }).machines).toEqual([
-      { framework: 'playwright', reason: '', forecast: null },
-      { framework: 'playwright', reason: '', forecast: null },
+      { framework: '', reason: '', forecast: null },
+      { framework: '', reason: '', forecast: null },
     ])
     expect(readTimeline({ lanes: [] }).machines).toEqual([])
   })

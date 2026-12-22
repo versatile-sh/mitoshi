@@ -71,9 +71,28 @@ func LacksProject(here, base model.E2ERun) bool {
 	return slices.ContainsFunc(base.Tests, func(t model.E2ETest) bool { return !mine[t.Project] })
 }
 
-// Comparable reports whether the tests of two reports have the same identity. A JUnit file of Cypress joins the titles of a test into one text.
+// Comparable reports whether the tests of two reports have the same identity. A JUnit file of Cypress joins the titles of a test into one text,
+// and the reports of other tools in two formats have to share half of the tests of the smaller one.
 func Comparable(a, b model.E2ERun) bool {
-	return a.Framework != model.E2ECypress || (a.Source == model.E2ESourceJUnit) == (b.Source == model.E2ESourceJUnit)
+	if a.Framework == model.E2ECypress {
+		return (a.Source == model.E2ESourceJUnit) == (b.Source == model.E2ESourceJUnit)
+	}
+	if a.Source == b.Source || model.StackOf(a.Framework).Browser {
+		return true
+	}
+	if len(a.Tests) > len(b.Tests) {
+		a, b = b, a
+	}
+	names, same := make(map[string]bool, len(b.Tests)), 0
+	for _, t := range b.Tests {
+		names[t.ID] = true
+	}
+	for _, t := range a.Tests {
+		if names[t.ID] {
+			same++
+		}
+	}
+	return 2*same >= len(a.Tests)
 }
 
 func newDelta(partial bool) *model.E2EDelta {
@@ -122,17 +141,19 @@ func firstErrors(run model.E2ERun) map[string]string {
 	return out
 }
 
-type split struct{ fresh, known, unknown *model.E2EDelta }
+type split struct{ fresh, known, unknown, aside *model.E2EDelta }
 
 func newSplit(partial bool) split {
-	return split{newDelta(partial), newDelta(partial), newDelta(partial)}
+	return split{newDelta(partial), newDelta(partial), newDelta(partial), newDelta(partial)}
 }
 
 func (s split) add(state string, t model.E2EComparedTest) {
-	switch state {
-	case model.E2EFailureNew:
+	switch {
+	case t.Quarantine.Holds():
+		addTo(s.aside, t)
+	case state == model.E2EFailureNew:
 		addTo(s.fresh, t)
-	case model.E2EFailureKnown:
+	case state == model.E2EFailureKnown:
 		addTo(s.known, t)
 	default:
 		addTo(s.unknown, t)
@@ -140,8 +161,11 @@ func (s split) add(state string, t model.E2EComparedTest) {
 }
 
 func (s split) judged(whole bool) split {
+	if s.aside.Count == 0 {
+		s.aside = nil
+	}
 	if !whole && s.unknown.Count > 0 && s.fresh.Count+s.known.Count == 0 {
-		return split{unknown: s.unknown}
+		return split{unknown: s.unknown, aside: s.aside}
 	}
 	return s
 }
@@ -156,7 +180,7 @@ type comparison struct {
 }
 
 func (c *comparison) row(t model.E2ETest) model.E2EComparedTest {
-	return model.E2EComparedTest{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath, SpecChanged: c.touched[inRepo(t.Spec)]}
+	return model.E2EComparedTest{ID: t.ID, Spec: t.Spec, Project: t.Project, TitlePath: t.TitlePath, SpecChanged: c.touched[inRepo(t.Spec)], Quarantine: t.Quarantine}
 }
 
 func (c *comparison) here(t model.E2ETest) {
@@ -246,14 +270,14 @@ func Compare(here Side, base *Side, changed *Changes) model.E2EToolComparison {
 		}
 	}
 	failed := c.failed.judged(c.whole)
-	c.out.Failed.New, c.out.Failed.Known, c.out.Failed.Unknown = failed.fresh, failed.known, failed.unknown
+	c.out.Failed.New, c.out.Failed.Known, c.out.Failed.Unknown, c.out.Failed.Quarantined = failed.fresh, failed.known, failed.unknown, failed.aside
 	if run.Totals.Flaky == nil {
 		return c.out
 	}
 	flaky := c.flaky.judged(c.whole)
 	if c.out.Flaky.Gone == nil {
-		flaky = split{unknown: flaky.unknown}
+		flaky = split{unknown: flaky.unknown, aside: flaky.aside}
 	}
-	c.out.Flaky.New, c.out.Flaky.Known, c.out.Flaky.Unknown = flaky.fresh, flaky.known, flaky.unknown
+	c.out.Flaky.New, c.out.Flaky.Known, c.out.Flaky.Unknown, c.out.Flaky.Quarantined = flaky.fresh, flaky.known, flaky.unknown, flaky.aside
 	return c.out
 }

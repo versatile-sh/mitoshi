@@ -1,5 +1,7 @@
+import { flakyBands } from '../../app/route'
 import { safeHref } from '../../lib/safeHref'
 import { asRecord, list, num, numOrNull, str, texts, type Json } from '../../model/read'
+import { readQuarantine } from '../flaky/types'
 import { readForecast } from './forecast'
 import { readMachines } from './machines'
 import {
@@ -16,26 +18,33 @@ import {
   type E2EMedia,
   type E2EReport,
   type E2ERun,
+  type E2ERunTests,
   type E2ESpec,
   type E2ESpecs,
   type E2EStep,
+  type E2ECauses,
+  type E2ESuites,
   type E2ETest,
   type E2ETestDetail,
   type E2ETests,
   type E2ETimeline,
+  type Facets,
   type Framework,
   type JiraProject,
   type MediaKind,
   type MediaRole,
   type PastResult,
   type RunRow,
+  type Severity,
   type Shards,
   type SpecStat,
+  type SuiteStat,
   type TestStat,
   type Totals,
+  type TrendDay,
 } from './types'
 
-const kinds: readonly MediaKind[] = ['image', 'video', 'trace', 'other']
+const kinds: readonly MediaKind[] = ['image', 'video', 'trace', 'replay', 'other']
 const roles: readonly MediaRole[] = ['expected', 'actual', 'diff']
 
 const known = <T extends string>(all: readonly T[], v: unknown): T | null => all.find((x) => x === v) ?? null
@@ -46,7 +55,7 @@ const nums = (v: unknown): number[] =>
   Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number' && Number.isFinite(x)) : []
 
 /** Reads the tool of a report. */
-export const framework = (v: unknown): Framework => (v === 'cypress' ? 'cypress' : 'playwright')
+export const framework = (v: unknown): Framework => str(v)
 
 const totals = (v: unknown): Totals => {
   const o = asRecord(v)
@@ -68,7 +77,8 @@ const shards = (v: unknown): Shards | null => {
   return { total: num(o['total']), reported: nums(o['reported']), missing: nums(o['missing']) }
 }
 
-const spec = (o: Json): E2ESpec => ({
+const spec = (o: Json, tool: Framework): E2ESpec => ({
+  framework: tool,
   path: str(o['path']),
   project: str(o['project']),
   shards: nums(o['shards']),
@@ -84,9 +94,10 @@ const jira = (v: unknown): JiraProject | null => {
   return site ? { site, project: num(o['project']), issue_type: num(o['issue_type']) } : null
 }
 
-/** Reads one test row; a missing fact gets its empty value and an unknown number stays null. */
-export const readTestRow = (o: Json): E2ETest => ({
+/** Reads one test row of `tool`; a missing fact gets its empty value and an unknown number stays null. */
+export const readTestRow = (o: Json, tool = framework(o['framework'])): E2ETest => ({
   id: str(o['id']),
+  framework: tool,
   spec: str(o['spec']),
   project: str(o['project']),
   title_path: texts(o['title_path']),
@@ -104,6 +115,7 @@ export const readTestRow = (o: Json): E2ETest => ({
   failure: known(failureAges, o['failure']),
   broken: o['broken'] === true,
   from_attempt: num(o['from_attempt']),
+  quarantine: readQuarantine(o['quarantine']) ?? null,
 })
 
 /** Reads what a report keeps of each earlier attempt of the run. */
@@ -125,19 +137,28 @@ const run = (o: Json): E2ERun => ({
   duration_ms: numOrNull(o['duration_ms']),
   totals: totals(o['totals']),
   shards: shards(o['shards']),
-  specs: list(o['specs']).map(spec),
-  tests: list(o['tests']).map(readTestRow),
+  specs: list(o['specs']).map((s) => spec(s, framework(o['framework']))),
+  tests: list(o['tests']).map((t) => readTestRow(t, framework(o['framework']))),
   global_errors: num(o['global_errors']),
   failure_groups: list(o['failure_groups']).map((g) => ({
     id: str(g['id']),
     message: str(g['message']),
     count: num(g['count']),
     tests: texts(g['tests']),
+    framework: framework(o['framework']),
   })),
   carried: readCarried(o['carried']),
+  tests_cut: num(o['tests_cut']),
+  specs_cut: num(o['specs_cut']),
 })
 
-/** Reads the browser tests of one run; anything malformed is dropped and an unknown number stays null. */
+/** Reads the tests of a run that a filter takes, each with its own tool. */
+export const readRunTests = (body: unknown): E2ERunTests => {
+  const o = asRecord(body)
+  return { tests: list(o['tests']).map((t) => readTestRow(t)), total: num(o['total']) }
+}
+
+/** Reads the tests of one run; anything malformed is dropped and an unknown number stays null. */
 export const readReport = (body: unknown): E2EReport => {
   const o = asRecord(body)
   const machines = readMachines(o['machines'], totals)
@@ -188,6 +209,7 @@ const media = (o: Json): E2EMedia => ({
   size_bytes: num(o['size_bytes']),
   inline: o['inline'] === true,
   available: o['available'] === true,
+  replay: o['replay'] === true,
   reason: str(o['reason']),
   expires_at: str(o['expires_at']),
 })
@@ -288,10 +310,41 @@ export const readRunRow = (o: Json): RunRow => ({
   projects: texts(o['projects']),
   shards: shards(o['shards']),
   totals: totals(o['totals']),
+  specs: num(o['specs']),
+  partial: o['partial'] === true,
   carried: num(o['carried']),
+  actor: str(o['actor']),
+  os: texts(o['os']),
+  tags: texts(o['tags']),
 })
 
-/** Reads the browser test runs of the fleet or of one repository. */
+const trendDay = (d: Json): TrendDay => ({
+  day: str(d['day']),
+  at: str(d['at']),
+  runs: num(d['runs']),
+  failed_runs: num(d['failed_runs']),
+  pass_rate: numOrNull(d['pass_rate']),
+  flaky_rate: numOrNull(d['flaky_rate']),
+  p50_ms: numOrNull(d['p50_ms']),
+  p95_ms: numOrNull(d['p95_ms']),
+  tests: numOrNull(d['tests']),
+  specs: numOrNull(d['specs']),
+  totals: totals(d['totals']),
+})
+
+const facets = (v: unknown): Facets => {
+  const o = asRecord(v)
+  return {
+    frameworks: texts(o['frameworks']),
+    branches: texts(o['branches']),
+    projects: texts(o['projects']),
+    tags: texts(o['tags']),
+    os: texts(o['os']),
+    actors: texts(o['actors']),
+  }
+}
+
+/** Reads the runs with test results of the fleet or of one repository. */
 export const readFleet = (body: unknown): E2EFleet => {
   const o = asRecord(body)
   return {
@@ -300,15 +353,10 @@ export const readFleet = (body: unknown): E2EFleet => {
     pass_rate: numOrNull(o['pass_rate']),
     flaky_rate: numOrNull(o['flaky_rate']),
     p50_ms: numOrNull(o['p50_ms']),
-    trend: list(o['trend']).map((d) => ({
-      day: str(d['day']),
-      runs: num(d['runs']),
-      pass_rate: numOrNull(d['pass_rate']),
-      flaky_rate: numOrNull(d['flaky_rate']),
-      p50_ms: numOrNull(d['p50_ms']),
-      tests: numOrNull(d['tests']),
-      specs: numOrNull(d['specs']),
-    })),
+    p95_ms: numOrNull(o['p95_ms']),
+    totals: totals(o['totals']),
+    trend: list(o['trend']).map(trendDay),
+    facets: facets(o['facets']),
     coverage: coverage(o['coverage']),
     next: str(o['next']),
   }
@@ -335,6 +383,13 @@ const specStat = (o: Json): SpecStat => ({
   tests: num(o['tests']),
 })
 
+const suiteStat = (o: Json): SuiteStat => ({
+  ...stat(o),
+  tests: numOrNull(o['tests']),
+  last_run_id: num(o['last_run_id']),
+  last_run_attempt: num(o['last_run_attempt']),
+})
+
 const testStat = (o: Json): TestStat => ({
   ...stat(o),
   id: str(o['id']),
@@ -347,7 +402,30 @@ const testStat = (o: Json): TestStat => ({
   quarantined: o['quarantined'] === true,
   mixed_commits: num(o['mixed_commits']),
   broken: o['broken'] === true,
+  severity: known(flakyBands, o['severity']),
+  quarantine: readQuarantine(o['quarantine']) ?? null,
 })
+
+const severity = (v: unknown): Severity | null => {
+  if (v === null || v === undefined) return null
+  const o = asRecord(v)
+  return { often: num(o['often']), sometimes: num(o['sometimes']), rarely: num(o['rarely']) }
+}
+
+export const readCauses = (body: unknown): E2ECauses => {
+  const o = asRecord(body)
+  return { causes: list(o['causes']), total: num(o['total']) }
+}
+
+export const readSuites = (body: unknown): E2ESuites => {
+  const o = asRecord(body)
+  return {
+    suites: list(o['suites']).map(suiteStat),
+    total: num(o['total']),
+    coverage: coverage(o['coverage']),
+    next: str(o['next']),
+  }
+}
 
 export const readSpecs = (body: unknown): E2ESpecs => {
   const o = asRecord(body)
@@ -364,6 +442,7 @@ export const readTests = (body: unknown): E2ETests => {
   return {
     tests: list(o['tests']).map(testStat),
     total: num(o['total']),
+    severity: severity(o['severity']),
     coverage: coverage(o['coverage']),
     next: str(o['next']),
   }

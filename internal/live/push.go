@@ -384,7 +384,7 @@ func (p *Poller) applyLocked(r *repoState, run model.Run) []model.RunSummary {
 			row.JobsDone, row.JobsTotal, row.QueueS = c.done, c.total, c.queueS
 		}
 	}
-	r.remember(row, false, p.now().Add(p.opt.Reconcile))
+	r.remember(row, false, p.now().Add(p.tuning.Load().Reconcile))
 	p.notice(r, unsettled{run: run})
 	if !r.hasRuns {
 		return nil

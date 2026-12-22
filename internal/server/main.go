@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -204,24 +205,25 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 		say(stderr, "mitoshi: a non-loopback --addr needs --allow-remote")
 		return 2
 	}
-	act, err := loadActions(ctx, f.configPath, ".", stderr)
+	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
+	act, err := loadActions(ctx, f.configPath, ".", extensionsPlace{state: stateDir}, stderr)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
 		return 2
 	}
 	defer act.close()
-	if p := act.cfg.Polling; p.FastS > 0 && !f.set["fast"] {
-		f.fast = time.Duration(p.FastS) * time.Second
-	}
-	if p := act.cfg.Polling; p.SlowS > 0 && !f.set["slow"] {
-		f.slow = time.Duration(p.SlowS) * time.Second
-	}
+	ctx, reread, stop := hangups(ctx)
+	defer stop()
+	file, pinned := act.cfg, slices.Clone(f.repos)
+	fast, slow := f.intervals(file.Polling)
 	if f.syncMode != "" && f.syncMode != config.SyncOnDemand && f.syncMode != config.SyncBackground {
 		say(stderr, "mitoshi: --sync must be", config.SyncOnDemand, "or", config.SyncBackground)
 		return 2
 	}
 	if f.syncMode != "" {
-		act.cfg.Polling.Sync = f.syncMode
+		forced := *file
+		forced.Polling.Sync = f.syncMode
+		act.cfg = &forced
 	}
 	onDemand := act.cfg.Polling.SyncMode() == config.SyncOnDemand
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", f.addr)
@@ -233,7 +235,6 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 	f.addr = ln.Addr().String()
 	_, port, _ := net.SplitHostPort(f.addr)
 	f.repos = settingsapi.MergeRepos(f.repos, act.cfg.Repos)
-	stateDir := local.StateDir(os.Getenv, os.UserHomeDir)
 	orgs, err := fleet.LoadOrgTokens(stateDir, f.apiURL)
 	if err != nil {
 		say(stderr, "mitoshi:", err)
@@ -305,7 +306,9 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 			probe = settingsapi.ProbeFromStatus(ghStatus)
 		}
 		identity = fleet.IdentityOf(orgs, source, token != "", client.RateRemaining)
-		remoteSrc, remoteSamples, rate = github.NewDiagSource(github.NewSource(client), client, nil), sampler.GitHubSamples(client), client.RateRemaining
+		diag := github.NewDiagSource(github.NewSource(client), client, nil)
+		diag.SetReaders(act.readers)
+		remoteSrc, remoteSamples, rate = diag, sampler.GitHubSamples(client), client.RateRemaining
 		prs = github.NewPRSource(client)
 	}
 	src := sources.Mux{Local: localSrc, Remote: remoteSrc}
@@ -323,7 +326,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 	browser := act.browserTests(e2e.Config{Source: src, Store: st, MediaDir: filepath.Join(stateDir, "media"), Log: log}, dsn)
 	defer browser.Close()
 	remoteOnDemand := func(repo string) bool { return onDemand && !sources.IsLocalRepo(repo) }
-	poller := live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: f.repos, Source: src, Engine: eng, Fast: f.fast, Slow: f.slow, Remaining: rate, Budget: pacer(gov), Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: browser.Completed(nil), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil, OnChecked: board.Checked, Looks: looks}, act.cfg.Polling))
+	poller := live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: f.repos, Source: src, Engine: eng, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), Settler: act.settler, OnSettled: act.settled(eng), OnCompleted: browser.Completed(nil), OnError: func(source string, err error) { log.Warn("engine source failed", "source", source, "err", err.Error()) }, Cache: cache, ClientCounted: client != nil, OnChecked: board.Checked, Looks: looks}, act.cfg.Polling))
 	if client != nil {
 		client.OnRead(poller.Read)
 	}
@@ -333,19 +336,19 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 			e := engine.New(src, samples)
 			e.Store = st
 			_ = act.configure(e)
-			return live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), Settler: act.settler, OnSettled: act.settled(e), OnCompleted: browser.Completed(nil), Cache: cache, ClientCounted: client != nil, OnChecked: board.Checked, Looks: looks}, act.cfg.Polling))
+			return live.New(intake.WithTuning(live.Options{OnDemand: remoteOnDemand, Repos: []string{repo}, Source: src, Engine: e, Fast: fast, Slow: slow, Remaining: rate, Budget: pacer(gov), Settler: act.settler, OnSettled: act.settled(e), OnCompleted: browser.Completed(nil), Cache: cache, ClientCounted: client != nil, OnChecked: board.Checked, Looks: looks}, act.current().Polling))
 		}
 		e := engine.New(localSrc, localSamples)
 		e.Store = st
 		_ = act.configure(e)
 		return live.New(live.Options{Repos: []string{repo}, Source: localSrc, Engine: e, Fast: fast, Slow: slow, Settler: act.settler, OnSettled: act.settled(e), OnChecked: board.Checked, Looks: looks})
 	})
-	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: f.ingest, LocalRuns: true, Actions: act.cfg, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve}
+	opt := Options{Mode: core.ModeLocal, Repos: f.repos, IngestToken: f.ingest, LocalRuns: true, Current: act.current, Extensions: act.ext.host.Current, LocalUser: localLogin, WebhookSecret: intake.LocalWebhookSecret(os.Getenv), GitHubWrite: act.cfg.GitHub.Actions.Write, GitHubApprove: act.cfg.GitHub.Actions.Approve, Budget: requestBudget(ghStatus, gov)}
 	if loopback {
 		opt.HostPort = port
 	}
 	if localNeedsAccessToken(loopback, opt.GitHubWrite) {
-		opt.AccessToken = f.access
+		opt.AccessToken, opt.AccessFile = f.access, filepath.Join(stateDir, "browsers.json")
 	}
 	tokenFile := sources.NewTokenFile(os.Getenv, os.Getuid(), port)
 	defer tokenFile.Remove()
@@ -378,12 +381,26 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 			poller.SetIntervals(fast, slow)
 			hub.SetIntervals(fast, slow)
 		},
-		Reconfigure:     act.reconfigure,
+		Reconfigure: act.reconfigure,
+		Open:        act.from.Open, Accept: act.from.Accept, File: file, Pinned: pinned, Flags: f.wins(),
+		Applied: func(c *config.Config) {
+			fast, slow := f.intervals(c.Polling)
+			tuning := intake.Tuning(c.Polling)
+			poller.SetIntervals(fast, slow)
+			poller.SetTuning(tuning)
+			hub.SetIntervals(fast, slow)
+			hub.SetTuning(tuning)
+			if gov != nil {
+				gov.SetPercent(budgetPercent(f.budgetPct, c.GitHub.BudgetPercent))
+			}
+		},
 		TokenSource:     fleet.LocalTokenSource(token != "", orgs != nil),
 		Probe:           probe,
 		StoreDSN:        dsn,
 		PublishToken:    func(t string) (string, error) { return tokenFile.Path, tokenFile.Publish(t) },
 		IngestTokenPath: tokenPath,
+		Extensions:      act.extensionHooks(nil),
+		Alerting:        settingsapi.Alerting{Sinks: act.n, Secrets: sinkSecrets()},
 	}
 	if orgScope != nil {
 		hooks.OrgScope, hooks.OrgPersisted = orgScope, true
@@ -410,9 +427,9 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 		},
 		Listing: func() bool { return localDisc != nil && localDisc.Listing() },
 	}, opt)
-	fleet.Follow(ctx, min(f.slow, localDiscoverEvery), sources.LocalRepoLister(stateDir), hub.Add, log)
+	fleet.Follow(ctx, min(slow, localDiscoverEvery), sources.LocalRepoLister(stateDir), hub.Add, log)
 	if discovering {
-		hub.SetIntervals(f.fast, f.slow)
+		hub.SetIntervals(fast, slow)
 		hub.SetBudget(f.apiBudget)
 		d := &fleet.LocalDiscovery{
 			Finder: localFinder,
@@ -452,6 +469,7 @@ func serveLocal(ctx context.Context, signedIn func(), f *localFlags, fragment st
 		watch := &signInWatch{held: token, missing: func() bool { return client == nil || client.TokenRefused() }, file: github.AccountsFile(os.Getenv)}
 		go watch.wait(ctx, signedIn)
 	}
+	go srv.followConfig(ctx, act, reread)
 	if err := serveHTTP(ctx, srv.Handler(), ln, "", "", nil); err != nil {
 		say(stderr, "mitoshi:", err)
 		return 1

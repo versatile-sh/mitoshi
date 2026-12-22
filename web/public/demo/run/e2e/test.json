@@ -40,8 +40,8 @@
    "errors": [
     {
      "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
-     "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:42",
-     "snippet": "  25 |   await page.getByRole('button', { name: 'Pay' }).click()\n  26 |   const status = page.getByRole('status')\n> 27 |   await expect(status).toHaveText('Payment accepted')\n     |                        ^\n  28 | })",
+     "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:46",
+     "snippet": "  25 |     await test.step('Check the payment status', async () => {\n  26 |       await expect(page.getByRole('status')).toBeVisible()\n> 27 |       await expect(page.getByRole('status')).toHaveText('Payment accepted')\n     |                                              ^\n  28 |     })\n  29 |   })",
      "file": "tests/checkout.spec.ts",
      "line": 27
     }
@@ -252,6 +252,7 @@
      "size_bytes": 1834022,
      "inline": false,
      "available": true,
+     "replay": true,
      "expires_at": "2027-03-18T15:20:00Z"
     }
    ],
@@ -269,8 +270,8 @@
    "errors": [
     {
      "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
-     "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:42",
-     "snippet": "  25 |   await page.getByRole('button', { name: 'Pay' }).click()\n  26 |   const status = page.getByRole('status')\n> 27 |   await expect(status).toHaveText('Payment accepted')\n     |                        ^\n  28 | })",
+     "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:46",
+     "snippet": "  25 |     await test.step('Check the payment status', async () => {\n  26 |       await expect(page.getByRole('status')).toBeVisible()\n> 27 |       await expect(page.getByRole('status')).toHaveText('Payment accepted')\n     |                                              ^\n  28 |     })\n  29 |   })",
      "file": "tests/checkout.spec.ts",
      "line": 27
     }
@@ -481,6 +482,7 @@
      "size_bytes": 1834022,
      "inline": false,
      "available": true,
+     "replay": true,
      "expires_at": "2027-03-18T15:20:00Z"
     }
    ],
@@ -498,8 +500,8 @@
    "errors": [
     {
      "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
-     "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:42",
-     "snippet": "  25 |   await page.getByRole('button', { name: 'Pay' }).click()\n  26 |   const status = page.getByRole('status')\n> 27 |   await expect(status).toHaveText('Payment accepted')\n     |                        ^\n  28 | })",
+     "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:46",
+     "snippet": "  25 |     await test.step('Check the payment status', async () => {\n  26 |       await expect(page.getByRole('status')).toBeVisible()\n> 27 |       await expect(page.getByRole('status')).toHaveText('Payment accepted')\n     |                                              ^\n  28 |     })\n  29 |   })",
      "file": "tests/checkout.spec.ts",
      "line": 27
     }
@@ -710,6 +712,7 @@
      "size_bytes": 1834022,
      "inline": false,
      "available": true,
+     "replay": true,
      "expires_at": "2027-03-18T15:20:00Z"
     }
    ],

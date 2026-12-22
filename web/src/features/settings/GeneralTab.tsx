@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../../app/hooks'
 import { href } from '../../app/route'
 import { toggleFavourite } from '../../app/workspaceSlice'
-import { Badge, Button, Cell, ClipLink, TextField } from '../../ui'
+import { useNow } from '../../lib/now'
+import { Badge, Banner, Button, Cell, ClipLink, RelativeTime, TextField } from '../../ui'
 import '../bounded.css'
 import { Feedback } from './Feedback'
 import { FollowForm } from './FollowForm'
@@ -163,10 +164,82 @@ const Polling = ({ doc }: { doc: SettingsDoc }) => {
   )
 }
 
-/** Repository subscriptions and polling preferences. */
+const File = ({ doc }: { doc: SettingsDoc }) => {
+  const now = useNow(60_000)
+  const c = doc.config
+  if (!c.file && !c.loadedAt) return null
+  const waits = c.restart.length
+  const wrong = c.errors.length > 0
+  return (
+    <Cell
+      size="grow"
+      title="Configuration file"
+      info="A saved file is in force without a start. A mistake changes nothing: the server keeps the last file that was right and names the line."
+      meta={
+        <Badge tone={wrong ? 'danger' : waits > 0 ? 'warn' : 'ok'}>
+          {wrong ? 'Not applied' : waits > 0 ? 'Waits for a start' : 'In force'}
+        </Badge>
+      }
+    >
+      <div className="st-stack">
+        {wrong ? (
+          <Banner tone="danger">
+            The file was not applied
+            {c.failedAt ? (
+              <>
+                , <RelativeTime at={c.failedAt} now={now} />
+              </>
+            ) : null}
+            . The settings before it stay in force.
+          </Banner>
+        ) : null}
+        {wrong ? (
+          <ul className="st-lines" aria-label="Mistakes in the file">
+            {c.errors.map((e) => (
+              <li key={`${e.line}-${e.message}`}>
+                {e.line > 0 ? <span className="mono muted">line {e.line}</span> : null} {e.message}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="st-where">
+          <span className="mono">{c.file || 'No file: the defaults are in use'}</span>
+          {c.loadedAt ? (
+            <span className="muted">
+              {' '}
+              read <RelativeTime at={c.loadedAt} now={now} />
+            </span>
+          ) : null}
+        </p>
+        {waits > 0 ? (
+          <ul className="st-lines" aria-label="Changes that wait for a start">
+            {c.restart.map((r) => (
+              <li key={r.key}>
+                <span className="mono">{r.key}</span> waits for a start: {r.why}
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {c.flags.length > 0 ? (
+          <ul className="st-lines" aria-label="Keys that a flag replaces">
+            {c.flags.map((f) => (
+              <li key={f.key}>
+                <span className="mono">{f.key}</span> is set by <span className="mono">{f.flag}</span>, so the
+                file does not change it
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    </Cell>
+  )
+}
+
+/** Repository subscriptions, polling preferences and the state of the configuration file. */
 export const GeneralTab = ({ doc }: { doc: SettingsDoc }) => (
   <div className="st-cols fill-grid">
     <Repos doc={doc} />
     <Polling doc={doc} />
+    <File doc={doc} />
   </div>
 )

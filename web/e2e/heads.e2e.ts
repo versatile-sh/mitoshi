@@ -8,7 +8,7 @@ const MENU = [
   '#/runs',
   '#/failures',
   '#/insights',
-  '#/e2e',
+  '#/tests',
   '#/trends',
   '#/queue',
   '#/cost',

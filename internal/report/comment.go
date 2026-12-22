@@ -1,7 +1,10 @@
 package report
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"strings"
 	"unicode/utf8"
@@ -9,8 +12,17 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-// Marker is the first line of the pull request comment this tool owns.
+// Marker is the first line of a pull request comment of this tool that belongs to no workflow yet, as older versions wrote it.
 const Marker = "<!-- mitoshi -->"
+
+func markerOf(run model.Run) string {
+	workflow := cmp.Or(run.WorkflowPath, run.Workflow)
+	if workflow == "" {
+		return Marker
+	}
+	sum := sha256.Sum256([]byte(workflow))
+	return "<!-- mitoshi " + hex.EncodeToString(sum[:8]) + " -->"
+}
 
 const (
 	maxCommentPages = 100
@@ -49,10 +61,7 @@ func resolveIdentity(ctx context.Context, api ghAPI) identity {
 	return identity{login: me.Login}
 }
 
-func (i identity) owns(c commentRef) bool {
-	if !strings.HasPrefix(c.Body, Marker) {
-		return false
-	}
+func (i identity) wrote(c commentRef) bool {
 	if i.login != "" {
 		return c.User.Login == i.login
 	}
@@ -93,22 +102,27 @@ func pullsOf(ctx context.Context, api ghAPI, repo, sha string, ofFork pullLookup
 	return []pullRef{{Number: p.Number}}, nil
 }
 
-func upsertComments(ctx context.Context, api ghAPI, repo, sha, markdown string, ofFork pullLookup) error {
-	pulls, err := pullsOf(ctx, api, repo, sha, ofFork)
+func upsertComments(ctx context.Context, api ghAPI, repo string, run model.Run, markdown string, ofFork pullLookup) error {
+	pulls, err := pullsOf(ctx, api, repo, run.SHA, ofFork)
 	if err != nil || len(pulls) == 0 {
 		return err
 	}
-	body := capBody(Marker + "\n" + markdown)
+	mark := markerOf(run)
+	body := capBody(mark + "\n" + markdown)
 	me := resolveIdentity(ctx, api)
 	for _, p := range pulls {
-		if err := upsertOne(ctx, api, me, repo, p.Number, body); err != nil {
+		if err := upsertOne(ctx, api, me, repo, p.Number, mark, body); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func upsertOne(ctx context.Context, api ghAPI, me identity, repo string, number int, body string) error {
+func upsertOne(ctx context.Context, api ghAPI, me identity, repo string, number int, mark, body string) error {
+	edit := func(id int64) error {
+		return api.Send(ctx, "PATCH", fmt.Sprintf("/repos/%s/issues/comments/%d", repo, id), map[string]string{"body": body}, nil)
+	}
+	var unclaimed int64
 	for page := 1; page <= maxCommentPages; page++ {
 		var cs []commentRef
 		path := fmt.Sprintf("/repos/%s/issues/%d/comments?per_page=100&page=%d", repo, number, page)
@@ -116,14 +130,20 @@ func upsertOne(ctx context.Context, api ghAPI, me identity, repo string, number 
 			return fmt.Errorf("list comments of #%d: %w", number, err)
 		}
 		for _, c := range cs {
-			if me.owns(c) {
-				path := fmt.Sprintf("/repos/%s/issues/comments/%d", repo, c.ID)
-				return api.Send(ctx, "PATCH", path, map[string]string{"body": body}, nil)
+			switch {
+			case !me.wrote(c):
+			case strings.HasPrefix(c.Body, mark):
+				return edit(c.ID)
+			case unclaimed == 0 && strings.HasPrefix(c.Body, Marker):
+				unclaimed = c.ID
 			}
 		}
 		if len(cs) < 100 {
 			break
 		}
+	}
+	if unclaimed != 0 {
+		return edit(unclaimed)
 	}
 	path := fmt.Sprintf("/repos/%s/issues/%d/comments", repo, number)
 	return api.Send(ctx, "POST", path, map[string]string{"body": body}, nil)

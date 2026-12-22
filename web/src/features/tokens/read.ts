@@ -11,7 +11,7 @@ import type {
   TokenStatus,
 } from './types'
 
-export const tokenScopes: TokenScope[] = ['read', 'ingest', 'admin']
+export const tokenScopes: TokenScope[] = ['read', 'ingest', 'metrics', 'admin']
 
 const scopesOf = (v: unknown): TokenScope[] => tokenScopes.filter((s) => texts(v).includes(s))
 

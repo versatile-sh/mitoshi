@@ -268,6 +268,10 @@ func (c *Client) do(ctx context.Context, method, rawURL string, body []byte, eta
 	return resp, nil
 }
 
+func freeRequest(resp *http.Response) bool {
+	return resp.Request != nil && strings.HasSuffix(resp.Request.URL.Path, "/rate_limit")
+}
+
 func (c *Client) observe(resp *http.Response) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -282,7 +286,7 @@ func (c *Client) observe(resp *http.Response) {
 		if err != nil {
 			remaining = -1
 		}
-		c.governor.Observe(limit, remaining, at, resp.StatusCode != http.StatusNotModified)
+		c.governor.Observe(limit, remaining, at, resp.StatusCode != http.StatusNotModified && !freeRequest(resp))
 	}
 	if v := resp.Header.Get("X-RateLimit-Remaining"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {

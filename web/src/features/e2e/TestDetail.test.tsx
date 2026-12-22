@@ -27,7 +27,8 @@ const draw = (canRead: boolean, test = failed): string =>
     <Provider store={createStore()}>
       <TestDetail
         run={{ repo: 'o/r', id: 9, attempt: 1 }}
-        report={e2eRun({ tests: [failed, other, e2eTest({ id: 'ok' })] })}
+        report={e2eRun()}
+        among={{ tests: [failed, other, e2eTest({ id: 'ok' })], failure_groups: [] }}
         test={test}
         canRead={canRead}
         jira={null}
@@ -87,7 +88,7 @@ describe('the head of an open test', () => {
     const out = draw(true)
     expect(out).toContain('>pays</h2>')
     expect(out).toContain('href="#/back"')
-    expect(out).toContain('href="#/e2e/o/r/test/f1"')
+    expect(out).toContain('href="#/tests/results/o/r/test/f1"')
   })
 
   it('offers a prompt for an AI agent only for a test that failed or is flaky', () => {
@@ -232,6 +233,15 @@ describe('the details of an attempt', () => {
     const out = evidence([attempt({ media: [media({ kind: 'trace', name: 'trace', inline: false })] })])
     expect(out).toContain('npx playwright show-trace trace.zip')
     expect(out).toMatch(/e2e-file-head"><span class="clip">Trace<\/span>/)
+  })
+
+  it('open a recording here, at its attempt, and leave the command to a trace that cannot be', () => {
+    const file = media({ kind: 'trace', name: 'trace', inline: false, replay: true })
+    const out = evidence([attempt({ media: [file] })])
+    expect(out).toContain('href="#/run/o/r/9/1?tab=tests&amp;test=f1&amp;retry=0&amp;replay=0"')
+    expect(out).not.toContain('npx playwright show-trace')
+    const recording = evidence([attempt({ media: [media({ kind: 'replay', name: 'x.zip', replay: true })] })])
+    expect(recording).toMatch(/e2e-file-head"><span class="clip">Recording<\/span>/)
   })
 })
 

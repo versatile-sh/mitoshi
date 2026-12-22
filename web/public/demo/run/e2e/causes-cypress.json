@@ -1,0 +1,29 @@
+{
+ "causes": [
+  {
+   "id": "6ca223b12faca12d",
+   "framework": "cypress",
+   "error": {
+    "message": "AssertionError: Timed out retrying after 4000ms: expected '\u003cimg.avatar\u003e' to have attribute 'src'",
+    "stack": "    at Context.eval (cypress/e2e/profile.cy.ts:31:22)",
+    "file": "cypress/e2e/profile.cy.ts",
+    "line": 31
+   },
+   "total": 1,
+   "tests": [
+    {
+     "id": "d878d56625f0375c46785f8a2136db04",
+     "spec": "cypress/e2e/profile.cy.ts",
+     "project": "chrome",
+     "title_path": [
+      "Profile",
+      "uploads a picture"
+     ],
+     "outcome": "failed",
+     "failure": "unknown"
+    }
+   ]
+  }
+ ],
+ "total": 1
+}

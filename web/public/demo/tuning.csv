@@ -1,0 +1,203 @@
+id,kind,repo,workflow,job,subject,title,wall_s,runner_s,cost_usd,month_wall_s,month_runner_s,month_cost_usd,best_case,confidence,method,caution,yaml
+2bfd1e4b615c,undep,versatile-sh/web-shop,ci,browser,build,Start this job without waiting for the other one,364,0,0.000000,47356,0,0.000000,false,low,Forecast with the median times of 11 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"Only when the job uses nothing the other one makes. No step of either says that it hands over files, but the workflow file decides.","jobs:
+  browser:
+    # Remove the needs line: the job then starts with the run.
+"
+d2470bce3b4a,shards,versatile-sh/web-shop,ci,browser,,Run the tests of this job on 9 machines,354.2,'-699.7,'-0.374000,46084,'-91035,'-48.657400,false,medium,Forecast with the median times of 11 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"The test runner has to take a shard, and more machines at once can wait longer when the runners are at their limit.","jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      # Keep your steps and give the test command its share, for example:
+      - run: npx playwright test --shard=${{ matrix.shard }}/9
+"
+6aeb52bfde17,shards,versatile-sh/mitoshi,ci,layout,,Run the tests of this job on 8 machines,392.5,'-339,'-0.060000,42743,'-36917,'-6.534000,false,medium,Forecast with the median times of 13 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.2%.,"The test runner has to take a shard, and more machines at once can wait longer when the runners are at their limit.","jobs:
+  layout:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      # Keep your steps and give the test command its share, for example:
+      - run: npx playwright test --shard=${{ matrix.shard }}/8
+"
+41558a727d6f,undep,versatile-sh/mitoshi,ci,layout,web,Start this job without waiting for the other one,195,0,0.000000,21236,0,0.000000,false,low,Forecast with the median times of 13 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.2%.,"Only when the job uses nothing the other one makes. No step of either says that it hands over files, but the workflow file decides.","jobs:
+  layout:
+    # Remove the needs line: the job then starts with the run.
+"
+cbcb3b700cee,undep,versatile-sh/web-shop,ci,build,install,Start this job without waiting for the other one,99,0,0.000000,12880,0,0.000000,false,low,Forecast with the median times of 11 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"Only when the job uses nothing the other one makes. No step of either says that it hands over files, but the workflow file decides.","jobs:
+  build:
+    # Remove the needs line: the job then starts with the run.
+"
+d0208877873a,shards,versatile-sh/shinsoku,ci,bench,,Run the tests of this job on 6 machines,189.5,'-42.4,0.000000,12468,'-2791,0.000000,false,medium,Forecast with the median times of 14 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.3%.,"The test runner has to take a shard, and more machines at once can wait longer when the runners are at their limit.","jobs:
+  bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      # Keep your steps and give the test command its share, for example:
+      - run: npx playwright test --shard=${{ matrix.shard }}/6
+"
+9dff8f93fc5c,undep,versatile-sh/orders-api,ci,integration,build,Start this job without waiting for the other one,104,0,0.000000,10858,0,0.000000,false,low,Forecast with the median times of 10 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"Only when the job uses nothing the other one makes. No step of either says that it hands over files, but the workflow file decides.","jobs:
+  integration:
+    # Remove the needs line: the job then starts with the run.
+"
+7c1cffba6178,undep,versatile-sh/shinsoku,ci,bench,test,Start this job without waiting for the other one,120.5,0,0.000000,7929,0,0.000000,false,low,Forecast with the median times of 14 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.3%.,"Only when the job uses nothing the other one makes. No step of either says that it hands over files, but the workflow file decides.","jobs:
+  bench:
+    # Remove the needs line: the job then starts with the run.
+"
+bd50c06450d9,undep,versatile-sh/mobile-app,ci,screens,unit,Start this job without waiting for the other one,162,0,0.000000,6691,0,0.000000,false,low,Forecast with the median times of 9 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"Only when the job uses nothing the other one makes. No step of either says that it hands over files, but the workflow file decides.","jobs:
+  screens:
+    # Remove the needs line: the job then starts with the run.
+"
+9b5e4a702c2c,undep,versatile-sh/design-kit,ci,visual,test,Start this job without waiting for the other one,132,0,0.000000,6059,0,0.000000,false,low,Forecast with the median times of 9 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"Only when the job uses nothing the other one makes. No step of either says that it hands over files, but the workflow file decides.","jobs:
+  visual:
+    # Remove the needs line: the job then starts with the run.
+"
+fb890f71b18b,shards,versatile-sh/design-kit,ci,visual,,Run the tests of this job on 4 machines,128.6,'-286.9,'-0.042000,5902,'-13171,'-1.927800,false,medium,Forecast with the median times of 9 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"The test runner has to take a shard, and more machines at once can wait longer when the runners are at their limit.","jobs:
+  visual:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      # Keep your steps and give the test command its share, for example:
+      - run: npx playwright test --shard=${{ matrix.shard }}/4
+"
+ea9a80cf44c1,cache,versatile-sh/web-shop,ci,browser,,Make the cache of this job hit every time,43,169.6,0.044000,5594,22065,5.724400,false,low,"The install and setup steps take this much less in the fastest quarter of the runs, which is what a cache hit gives. Forecast with the median times of 11 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.",,"jobs:
+  browser:
+    steps:
+      # Before the step that installs:
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-
+"
+ed8a609e08a1,undep,versatile-sh/vxc,ci,test,build,Start this job without waiting for the other one,35,0,0.000000,3623,0,0.000000,false,low,Forecast with the median times of 12 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"Only when the job uses nothing the other one makes. No step of either says that it hands over files, but the workflow file decides.","jobs:
+  test:
+    # Remove the needs line: the job then starts with the run.
+"
+bcc12a56116e,shards,versatile-sh/shinsoku,ci,test,,Run the tests of this job on 3 machines,54.5,'-41,'-0.006000,3584,'-2698,'-0.394800,false,medium,Forecast with the median times of 14 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.3%.,"The test runner has to take a shard, and more machines at once can wait longer when the runners are at their limit.","jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      # Keep your steps and give the test command its share, for example:
+      - run: npx playwright test --shard=${{ matrix.shard }}/3
+"
+be490cbbd8c0,shards,versatile-sh/vxc,ci,test,,Run the tests of this job on 5 machines,29.5,'-15.8,'-0.018000,3049,'-1636,'-1.863000,false,medium,Forecast with the median times of 12 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"The test runner has to take a shard, and more machines at once can wait longer when the runners are at their limit.","jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5]
+    steps:
+      # Keep your steps and give the test command its share, for example:
+      - run: npx playwright test --shard=${{ matrix.shard }}/5
+"
+45ece158d2ab,undep,versatile-sh/docs-site,pages,links,build,Start this job without waiting for the other one,82.5,0,0.000000,1865,0,0.000000,false,low,Forecast with the median times of 6 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.3%.,"Only when the job uses nothing the other one makes. No step of either says that it hands over files, but the workflow file decides.","jobs:
+  links:
+    # Remove the needs line: the job then starts with the run.
+"
+9373083d963b,shards,versatile-sh/design-kit,ci,test,,Run the tests of this job on 2 machines,31.1,'-50,'-0.012000,1425,'-2295,'-0.550800,false,medium,Forecast with the median times of 9 runs that ran the same jobs. Replaying them through the model gives their wall time within 0.1%.,"The test runner has to take a shard, and more machines at once can wait longer when the runners are at their limit.","jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      # Keep your steps and give the test command its share, for example:
+      - run: npx playwright test --shard=${{ matrix.shard }}/2
+"
+d8732fb3e3dd,share,versatile-sh/web-shop,ci,,Run npm ci,Do this step once and share what it makes,0,505.2,0.134009,0,65727,17.434571,false,medium,"Insight PAR005: the step ran in 175 jobs over 15 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-
+"
+389b1ffa8c8c,share,versatile-sh/mobile-app,ci,,Install the pods,Do this step once and share what it makes,0,347,0.295579,0,14331,12.207413,false,medium,"Insight PAR005: the step ran in 45 jobs over 15 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: path/to/your/packages
+          key: ${{ runner.os }}-${{ hashFiles('**/your-lock-file') }}
+          restore-keys: ${{ runner.os }}-
+"
+9f5ed9edfc0d,share,versatile-sh/mobile-app,ci,,Run npm ci,Do this step once and share what it makes,0,150.8,0.128395,0,6228,5.302714,false,medium,"Insight PAR005: the step ran in 78 jobs over 13 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-
+"
+470070815cc5,share,versatile-sh/web-shop,ci,,Run npx playwright install --with-deps,Do this step once and share what it makes,0,136.6,0.037077,0,17772,4.823718,false,medium,"Insight PAR005: the step ran in 56 jobs over 14 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-
+"
+46500b030b03,share,versatile-sh/vtc,ci,,Build vtc from this commit,Do this step once and share what it makes,0,421.7,0.053432,0,30025,3.804358,false,medium,"Insight PAR005: the step ran in 150 jobs over 15 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: path/to/your/packages
+          key: ${{ runner.os }}-${{ hashFiles('**/your-lock-file') }}
+          restore-keys: ${{ runner.os }}-
+"
+5843460aefdf,share,versatile-sh/vxc,ci,,Run go build ./cmd/vxc,Do this step once and share what it makes,0,87.1,0.017534,0,9015,1.814769,false,medium,"Insight PAR005: the step ran in 42 jobs over 14 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: path/to/your/packages
+          key: ${{ runner.os }}-${{ hashFiles('**/your-lock-file') }}
+          restore-keys: ${{ runner.os }}-
+"
+9cd0eac4f2fa,share,versatile-sh/vtc,ci,,Run actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5,Do this step once and share what it makes,0,158.9,0.020137,0,11314,1.433754,false,medium,"Insight PAR005: the step ran in 395 jobs over 15 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-${{ hashFiles('**/go.sum') }}
+          restore-keys: ${{ runner.os }}-
+"
+30fb8154c3be,share,versatile-sh/web-shop,ci,,Run actions/setup-node@v6,Do this step once and share what it makes,0,30.8,0.008503,0,4007,1.106240,false,medium,"Insight PAR005: the step ran in 48 jobs over 4 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-
+"
+318c3b2b1a4c,share,versatile-sh/design-kit,ci,,Run npm ci,Do this step once and share what it makes,0,149.3,0.019134,0,6853,0.878251,false,medium,"Insight PAR005: the step ran in 70 jobs over 14 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-
+"
+595e65de4400,share,versatile-sh/mitoshi,ci,,Run npm ci,Do this step once and share what it makes,0,58.5,0.006412,0,6371,0.698267,false,medium,"Insight PAR005: the step ran in 30 jobs over 6 runs. The saving is every copy but one, before the time to pass the result on.",,"# In every job that repeats the step, before it:
+    steps:
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-
+"
+f65c2f430eb3,docs,versatile-sh/docs-site,pages,,,Skip this workflow when only documentation changed,0,62.6,0.010285,0,1415,0.232441,false,medium,3 of the last 7 runs were for pull requests that changed nothing but documentation. Their whole time is the saving.,"A required check that never starts blocks the merge. If this workflow is required, filter the paths inside a job instead.","on:
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+"

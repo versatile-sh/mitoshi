@@ -83,6 +83,15 @@
   position: sticky;
   inset-block-end: 0;
 }
+.st-lines {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-label);
+  overflow-wrap: anywhere;
+}
 .st-repos {
   display: grid;
   margin: 0;
@@ -118,6 +127,11 @@
 .st-dcard {
   display: grid;
   min-inline-size: 0;
+}
+.st-lede {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-label);
 }
 .st-ths {
   display: grid;

@@ -302,7 +302,11 @@ func (p *postgres) E2EMedia(ctx context.Context, ref model.RunRef, mediaID strin
 
 const e2eWindowWhere = ` WHERE lower(repo) = lower($1) AND ($2::timestamptz IS NULL OR at >= $2) AND ($3::timestamptz IS NULL OR at < $3)
 	AND ($4 = '' OR lower(workflow) = lower($4)) AND ($5 = '' OR ref_class = $5) AND ($6 = '' OR sha = $6)
-	AND ($7 = '' OR branch = $7)`
+	AND ($7 = '' OR branch = $7) AND ($8 = '' OR framework = $8) AND ($9 = '' OR lower(summary ->> 'actor') = lower($9))
+	AND ($10 = '' OR EXISTS (SELECT 1 FROM json_array_elements_text(summary -> 'os') v WHERE v = $10))
+	AND ($11 = '' OR EXISTS (SELECT 1 FROM json_array_elements_text(summary -> 'tags') v WHERE v = $11))
+	AND ($12 = '' OR EXISTS (SELECT 1 FROM json_array_elements_text(summary -> 'projects') v WHERE v = $12)
+		OR (summary IS NULL AND EXISTS (SELECT 1 FROM json_array_elements(report -> 'projects') v WHERE v ->> 'name' = $12)))`
 
 func e2eWindowArgs(repo string, w model.E2EWindow) []any {
 	at := func(t time.Time) any {
@@ -311,13 +315,14 @@ func e2eWindowArgs(repo string, w model.E2EWindow) []any {
 		}
 		return t
 	}
-	return []any{repo, at(w.Since), at(w.Until), w.Workflow, w.RefClass, w.SHA, w.Branch}
+	return []any{repo, at(w.Since), at(w.Until), w.Workflow, w.RefClass, w.SHA, w.Branch, w.Framework, w.Actor, w.OS, w.Tag, w.Project}
 }
 
 func e2eWindow(ctx context.Context, tx pgx.Tx, repo string, w model.E2EWindow, most int, columns string, visit func(rec model.E2ERecord) error, values ...any) (more bool, err error) {
 	limit := e2eLimit(w, most)
-	rows, err := tx.Query(ctx, e2eRunCols+", "+columns+" FROM e2e_runs"+e2eWindowWhere+" ORDER BY at DESC, run_id DESC, attempt DESC, framework LIMIT $8",
-		append(e2eWindowArgs(repo, w), 2*limit+1)...)
+	rows, err := tx.Query(ctx, e2eRunCols+", "+columns+` FROM (
+		SELECT *, dense_rank() OVER (ORDER BY at DESC, run_id DESC, attempt DESC) AS place FROM e2e_runs`+e2eWindowWhere+`
+	) r WHERE place <= $13 ORDER BY place, framework`, append(e2eWindowArgs(repo, w), limit+1)...)
 	if err != nil {
 		return false, err
 	}
@@ -367,9 +372,9 @@ func (t e2eTx) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) ([]
 			break
 		}
 	}
-	facts := e2eFacts{whole: w.Whole}
+	facts := e2eFacts{window: w}
 	for size := 1; len(runs) > 0 && !facts.full(); size = min(2*size, maxE2EBatch) {
-		read, err := readE2EFacts(ctx, t.tx, runs[:min(size, len(runs))], w.Tests, &facts)
+		read, err := readE2EFacts(ctx, t.tx, runs[:min(size, len(runs))], &facts)
 		if err != nil {
 			return nil, false, err
 		}
@@ -378,12 +383,12 @@ func (t e2eTx) E2EFacts(ctx context.Context, repo string, w model.E2EWindow) ([]
 	return facts.list, more || len(runs) > 0, nil
 }
 
-func readE2EFacts(ctx context.Context, tx pgx.Tx, runs []e2eRunTests, tests []string, facts *e2eFacts) (read int, err error) {
+func readE2EFacts(ctx context.Context, tx pgx.Tx, runs []e2eRunTests, facts *e2eFacts) (read int, err error) {
 	batch := &pgx.Batch{}
 	for _, r := range runs {
 		ref := r.rec.Ref
-		batch.Queue("SELECT framework, test FROM e2e_tests"+e2eRunWhere+" AND (cardinality($5::text[]) = 0 OR test_id = ANY($5))",
-			ref.Provider, ref.Repo, ref.ID, ref.Attempt, append([]string{}, tests...))
+		batch.Queue("SELECT framework, test FROM e2e_tests"+e2eRunWhere+" AND (cardinality($5::text[]) = 0 OR test_id = ANY($5)) AND ($6 = '' OR framework = $6)",
+			ref.Provider, ref.Repo, ref.ID, ref.Attempt, append([]string{}, facts.window.Tests...), facts.window.Framework)
 	}
 	results := tx.SendBatch(ctx, batch)
 	defer func() { err = errors.Join(err, results.Close()) }()

@@ -64,11 +64,10 @@ describe('JobDetail', () => {
   describe('the controls', () => {
     const html = render({})
 
-    it('are one row holding the Steps and Findings switch and the links to Logs and Diagnosis', () => {
+    it('switch between the views of the job without a link that leaves it', () => {
       const bar = /<div class="detail-bar">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? ''
       expect(bar).toContain('Job detail view')
-      expect(bar).toContain('>Logs<')
-      expect(bar).toContain('>Diagnosis<')
+      expect(bar).not.toContain('<a ')
     })
   })
 })

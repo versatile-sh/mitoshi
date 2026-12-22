@@ -1,0 +1,43 @@
+{
+ "framework": "vitest",
+ "source": "jest-json",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "b7c642e580231edb6a9dbd48c33a1493",
+  "spec": "web/src/lib/format.test.ts",
+  "project": "",
+  "title_path": [
+   "format",
+   "writes a date in another zone"
+  ],
+  "outcome": "skipped",
+  "expected": "skipped",
+  "duration_ms": null,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "skipped",
+   "started_at": null,
+   "duration_ms": null,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

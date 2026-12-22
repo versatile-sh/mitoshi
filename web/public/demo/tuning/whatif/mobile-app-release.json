@@ -1,0 +1,18 @@
+{
+ "repo": "versatile-sh/mobile-app",
+ "workflow": "release",
+ "newest": {"provider":"github","repo":"versatile-sh/mobile-app","id":50307955518,"attempt":1},
+ "reason": "few_runs",
+ "check": {"considered":1,"runs":1,"wall_s":0,"replay_pct":0,"worst_pct":0,"typical_pct":0,"spread_pct":0,"error_pct":0},
+ "jobs": [],
+ "today": null,
+ "after": null,
+ "edits": [],
+ "assumptions": [],
+ "ideas": [],
+ "micros_per_unit": 1000000,
+ "rate": {"runs":2,"days":10,"per_month":6},
+ "coverage": {"runs_considered":1,"runs_analysed":1,"runs_failed":0,"truncated":false},
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "recorded": []
+}

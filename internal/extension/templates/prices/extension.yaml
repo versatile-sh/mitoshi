@@ -1,0 +1,7 @@
+schema: mitoshi.extension/1
+name: my-extension
+version: 0.1.0
+description: What a minute of our own runners costs, in dollars.
+prices:
+  build-8-cores: 0.012
+  build-16-cores: 0.024

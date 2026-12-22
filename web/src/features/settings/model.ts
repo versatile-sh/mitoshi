@@ -1,8 +1,15 @@
 import { isPlainRecord } from '../../lib/record'
+import type { RuleSpec, SinkPatch } from '../alerting/types'
 import { asRecord, list, num, numOrNull, str, texts as strings, type Json } from '../../model/read'
 
 export type Threshold = {
   key: string
+  label: string
+  help: string
+  unit: string
+  low: number
+  high: number
+  idle: boolean
   value: number
   default: number
   min: number
@@ -12,7 +19,27 @@ export type Threshold = {
   custom: boolean
 }
 
-export type DetectorRow = { id: string; name: string; enabled: boolean; thresholds: Threshold[] }
+export type DetectorRow = {
+  id: string
+  name: string
+  category: string
+  summary: string
+  describes: boolean
+  enabled: boolean
+  thresholds: Threshold[]
+}
+
+/** What the server knows of its configuration file: what is in force, what waits for a start, and what is wrong with the file. */
+export type ConfigState = {
+  file: string
+  digest: string
+  loadedAt: string
+  changed: string[]
+  restart: { key: string; why: string }[]
+  flags: { key: string; flag: string }[]
+  errors: { line: number; message: string }[]
+  failedAt: string
+}
 
 export type SettingsDoc = {
   mode: string
@@ -20,6 +47,7 @@ export type SettingsDoc = {
   readOnlyReason: string
   file: string
   fileExists: boolean
+  config: ConfigState
   general: {
     repos: string[]
     canFollow: boolean
@@ -61,10 +89,18 @@ export type SettingsPatch = {
     history_runs?: number
   }
   detectors?: Record<string, { enabled?: boolean; thresholds?: Record<string, number | null> }>
+  rules?: Record<string, RuleSpec | null>
+  sinks?: Record<string, SinkPatch | null>
 }
 
 const readThreshold = (t: Json): Threshold => ({
   key: str(t['key']),
+  label: str(t['label']) || str(t['key']),
+  help: str(t['help']),
+  unit: str(t['unit']),
+  low: num(t['low']),
+  high: num(t['high']),
+  idle: t['idle'] === true,
   value: num(t['value']),
   default: num(t['default']),
   min: num(t['min']),
@@ -72,6 +108,35 @@ const readThreshold = (t: Json): Threshold => ({
   minOpen: t['min_open'] === true,
   integer: t['integer'] === true,
   custom: t['custom'] === true,
+})
+
+const units: Record<string, string> = {
+  s: 'seconds',
+  x: 'times',
+  share: 'share from 0 to 1',
+  '%': '%',
+  usd: 'USD',
+}
+
+/** The unit of a threshold in words and the range that makes sense for it. */
+export const thresholdText = (t: Threshold): { unit: string; range: string } => ({
+  unit: units[t.unit] ?? '',
+  range: `${t.low} to ${t.high}`,
+})
+
+/** The thresholds that do something for this detector, or that somebody set. */
+export const shownThresholds = (d: DetectorRow): Threshold[] =>
+  d.thresholds.filter((t) => !t.idle || t.custom)
+
+const readConfigState = (c: Json): ConfigState => ({
+  file: str(c['file']),
+  digest: str(c['digest']),
+  loadedAt: str(c['loaded_at']),
+  changed: strings(c['changed']),
+  restart: list(c['restart']).map((r) => ({ key: str(r['key']), why: str(r['why']) })),
+  flags: list(c['flags']).map((f) => ({ key: str(f['key']), flag: str(f['flag']) })),
+  errors: list(c['errors']).map((e) => ({ line: num(e['line']), message: str(e['message']) })),
+  failedAt: str(c['failed_at']),
 })
 
 /** Reads the `/api/settings` body defensively; null when the body is not a settings document. */
@@ -92,6 +157,7 @@ export const readSettings = (raw: unknown): SettingsDoc | null => {
     readOnlyReason: str(raw['read_only_reason']),
     file: str(raw['file']),
     fileExists: raw['file_exists'] === true,
+    config: readConfigState(asRecord(raw['config'])),
     general: {
       repos: strings(general['repos']),
       canFollow: general['can_follow'] === true,
@@ -110,6 +176,9 @@ export const readSettings = (raw: unknown): SettingsDoc | null => {
     detectors: list(raw['detectors']).map((d) => ({
       id: str(d['id']),
       name: str(d['name']) || str(d['id']),
+      category: str(d['category']),
+      summary: str(d['summary']),
+      describes: d['describes'] === true,
       enabled: d['enabled'] !== false,
       thresholds: list(d['thresholds']).map(readThreshold),
     })),

@@ -40,8 +40,10 @@ func groups() []group {
 			{"watch", "the dashboard, opened on one run", server.MainWatch},
 			{"tui", "the same runs in the terminal", tui.Main},
 			{"analyze", "one run as data, a report or a prompt", report.Main},
+			{"tests", "the tests in quarantine, also for a test runner", server.MainTests},
 			{"mcp", "the same answers for an AI agent", mcp.Main},
 			{"run", "run commands or a workflow job here, recorded", local.Main},
+			{"extension", "write, check and list extensions", server.MainExtension},
 			{"token", "the token to send data to a server", server.MainToken},
 			{"app", "a GitHub App for serve, instead of your token", server.MainApp},
 		}},
@@ -52,10 +54,12 @@ func groups() []group {
 			{"server", "the server of a team", server.MainServer},
 			{"login", "sign in to it", server.MainLogin},
 			{"logout", "sign out of it", server.MainLogout},
+			{"auth", "test the sign-in providers of a configuration", server.MainAuth},
 			{"access", "why somebody can or cannot read a repository", server.MainAccess},
 			{"migrate", "apply the pending migrations of its database", server.MainMigrate},
 			{"backup", "write a backup", server.MainBackup},
 			{"restore", "restore one into an empty database", server.MainRestore},
+			{"support-bundle", "one file to send when you ask for help", server.MainSupportBundle},
 		}},
 	}
 }
@@ -110,7 +114,7 @@ func usage(w io.Writer) {
 	for _, g := range groups() {
 		_, _ = fmt.Fprintf(w, "\n%s:\n", g.title)
 		for _, c := range g.commands {
-			_, _ = fmt.Fprintf(w, "  %-9s %s\n", c.name, c.summary)
+			_, _ = fmt.Fprintf(w, "  %-15s %s\n", c.name, c.summary)
 		}
 	}
 	_, _ = fmt.Fprint(w, "\nmitoshi <command> --help shows its flags. mitoshi version prints the version.\n")

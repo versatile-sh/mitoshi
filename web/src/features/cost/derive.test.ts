@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { bps, costShares, coverageLine, money, reportUsd, sharePct, sparkOf, totalMicros } from './derive'
+import { bps, money, reportUsd, totalMicros } from './derive'
 import demoCost from '../../../public/demo/cost.json'
-import { readCost, type CostPoint, type CostReport, type CostRow } from './types'
+import { readCost, type CostReport, type CostRow } from './types'
 
 const row = (over: Partial<CostRow> = {}): CostRow => ({
   repo: 'o/r',
@@ -29,14 +29,9 @@ describe('money', () => {
   })
 })
 
-describe('totalMicros and sharePct', () => {
-  it('adds hosted and self-hosted cost and shares against the total', () => {
-    const totals = row({ costMicros: 30000, selfHostedCostMicros: 10000 })
-    expect(totalMicros(totals)).toBe(40000)
-    expect(sharePct(row({ costMicros: 10000 }), totals)).toBe(25)
-  })
-  it('is zero when nothing was spent', () => {
-    expect(sharePct(row({ costMicros: 0 }), row({ costMicros: 0 }))).toBe(0)
+describe('totalMicros', () => {
+  it('adds hosted and self-hosted cost', () => {
+    expect(totalMicros(row({ costMicros: 30000, selfHostedCostMicros: 10000 }))).toBe(40000)
   })
 })
 
@@ -45,31 +40,6 @@ describe('bps', () => {
     expect(bps(484)).toBe('4.8%')
     expect(bps(4843)).toBe('48%')
     expect(bps(10000)).toBe('100%')
-  })
-})
-
-describe('sparkOf', () => {
-  it('labels each day with its cost and billable minutes', () => {
-    const p: CostPoint = { ...row({ billableMinutes: 1 }), day: '2026-12-01' }
-    expect(sparkOf([p])).toEqual([
-      { value: 12000, tone: 'accent', label: '2026-12-01: $0.012, 1 billable minute' },
-    ])
-  })
-})
-
-describe('coverageLine', () => {
-  it('says when the scan was cut', () => {
-    expect(coverageLine({ runsConsidered: 150, runsAnalysed: 148, runsFailed: 2, truncated: true, pending: 0 })).toBe(
-      'Counted from the newest completed runs of the range: 148 of 150 runs analysed, 2 could not be read. The scan hit its limit, so older runs of the range are left out.',
-    )
-  })
-})
-
-describe('coverageLine while the server is still loading runs', () => {
-  it('names how many runs are still loading', () => {
-    expect(
-      coverageLine({ runsConsidered: 150, runsAnalysed: 90, runsFailed: 0, truncated: false, pending: 60 }),
-    ).toBe('Counted from the newest completed runs of the range: 90 of 150 runs analysed, 60 still loading.')
   })
 })
 
@@ -101,16 +71,6 @@ describe('readCost', () => {
   it('refuses a body that is not an object', () => {
     expect(() => readCost(null)).toThrow()
     expect(() => readCost([])).toThrow()
-  })
-})
-
-describe('costShares', () => {
-  it('keeps the row order and adds hosted and self-hosted cost', () => {
-    const rows = [row({ costMicros: 100, selfHostedCostMicros: 50 }), row({ repo: 'o/b', workflow: 'lint', costMicros: 10 })]
-    expect(costShares(rows, (r) => ({ text: r.workflow, sub: r.repo }))).toEqual([
-      { key: '0', label: 'ci · o/r', value: 150 },
-      { key: '1', label: 'lint · o/b', value: 10 },
-    ])
   })
 })
 
@@ -146,18 +106,5 @@ describe('a cost report', () => {
     expect(sum(demo.workflows)).toBe(total)
     expect(sum(demo.runners)).toBe(total)
     expect(sum(demo.trend)).toBe(total)
-  })
-
-  it('has shares that add up to 100 percent in every roll-up', () => {
-    for (const rows of [demo.repositories, demo.workflows, demo.runners]) {
-      const shares = rows.reduce((a, r) => a + sharePct(r, demo.totals), 0)
-      expect(shares).toBeCloseTo(100, 6)
-    }
-  })
-
-  it('has donut shares that match the table shares', () => {
-    const slices = costShares(demo.runners, (r) => ({ text: r.runner }))
-    const donut = slices.reduce((a, s) => a + s.value, 0)
-    expect(donut).toBe(totalMicros(demo.totals))
   })
 })

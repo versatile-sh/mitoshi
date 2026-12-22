@@ -34,6 +34,18 @@ const pages = {
     () => import('../features/cost/CostPage'),
     (m) => m.CostPage,
   ),
+  trends: entry(
+    () => import('../features/trends/FleetTrendsPage'),
+    (m) => m.FleetTrendsPage,
+  ),
+  delivery: entry(
+    () => import('../features/delivery/DeliveryPage'),
+    (m) => m.DeliveryPage,
+  ),
+  tuning: entry(
+    () => import('../features/tuning/TuningPage'),
+    (m) => m.TuningPage,
+  ),
   alerting: entry(
     () => import('../features/alerting/AlertingPage'),
     (m) => m.AlertingPage,
@@ -61,10 +73,6 @@ const pages = {
   pr: entry(
     () => import('../features/prs/PrPage'),
     (m) => m.PrPage,
-  ),
-  pick: entry(
-    () => import('../features/repos/RepoPicker'),
-    (m) => m.RepoPicker,
   ),
   insights: entry(
     () => import('../features/insights/FleetInsightsPage'),
@@ -94,6 +102,10 @@ const pages = {
     () => import('../features/e2e/E2EPage'),
     (m) => m.E2EPage,
   ),
+  interface: entry(
+    () => import('../features/interface/InterfacePage'),
+    (m) => m.InterfacePage,
+  ),
   runs: entry(
     () => import('../features/runs/FleetRunsPage'),
     (m) => m.FleetRunsPage,
@@ -110,6 +122,10 @@ const pages = {
     () => import('../features/run/RunPage'),
     (m) => m.RunPage,
   ),
+  replay: entry(
+    () => import('../features/replay/ReplayPage'),
+    (m) => m.ReplayPage,
+  ),
   queue: entry(
     () => import('../features/queue/FleetQueuePage'),
     (m) => m.FleetQueuePage,
@@ -124,6 +140,9 @@ export const AccessPage = pages.access.Page
 export const PolicyPage = pages.policy.Page
 export const CompliancePage = pages.compliance.Page
 export const CostPage = pages.cost.Page
+export const FleetTrendsPage = pages.trends.Page
+export const DeliveryPage = pages.delivery.Page
+export const TuningPage = pages.tuning.Page
 export const AlertingPage = pages.alerting.Page
 export const AuditPage = pages.audit.Page
 export const LoginPage = pages.login.Page
@@ -131,7 +150,6 @@ export const SetupPage = pages.setup.Page
 export const IntegrationsPage = pages.integrations.Page
 export const LocalPage = pages.local.Page
 export const PrPage = pages.pr.Page
-export const RepoPicker = pages.pick.Page
 export const FleetInsightsPage = pages.insights.Page
 export const LogsPage = pages.logs.Page
 export const FleetFailuresPage = pages.failures.Page
@@ -139,22 +157,26 @@ export const FleetPrsPage = pages.prs.Page
 export const FlakyPage = pages.flaky.Page
 export const ProfilePage = pages.profile.Page
 export const E2EPage = pages.e2e.Page
+export const InterfacePage = pages.interface.Page
 export const FleetRunsPage = pages.runs.Page
 export const ReposPage = pages.repos.Page
 export const FleetQueuePage = pages.queue.Page
 export const RepoScope = pages.repo.Page
 export const RunPage = pages.run.Page
+export const ReplayPage = pages.replay.Page
 export const SettingsPage = pages.settings.Page
 
 const isPage = (name: string): name is keyof typeof pages => Object.hasOwn(pages, name)
 
+const codeOf = (route: Route): string => {
+  if (route.name === 'pick') return route.tab
+  return route.name === 'run' && route.tests?.replay ? 'replay' : route.name
+}
+
 /** Loads the code of the page a route opens and keeps it, so the swap mounts the page and not a placeholder. */
 export const preload = async (route: Route): Promise<void> => {
-  if (!isPage(route.name)) return
-  if (route.name === 'pick' && isPage(route.tab)) {
-    await pages[route.tab].warm()
-    return
-  }
+  const name = codeOf(route)
+  if (!isPage(name)) return
   const section = route.name === 'settings' && route.tab && isPage(route.tab) ? route.tab : null
-  await Promise.all([pages[route.name].warm(), section ? pages[section].warm() : null])
+  await Promise.all([pages[name].warm(), section ? pages[section].warm() : null])
 }

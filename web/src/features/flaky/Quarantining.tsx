@@ -1,0 +1,115 @@
+import { useState } from 'react'
+import { useConfig } from '../../app/config'
+import { Button, Dialog, ErrorState, SelectField, TextField, Tip } from '../../ui'
+import { useQuarantineMutation, useUnquarantineMutation, type QuarantineArg } from './api'
+import { endOf, termText, terms, type Term } from './quarantine'
+import type { Quarantine } from './types'
+import './flaky.css'
+
+type Quarantining = { allowed: true } | { allowed: false; reason: string }
+
+/** Whether this reader may set a test aside, and why not. */
+export const useQuarantining = (): Quarantining => {
+  const config = useConfig()
+  if (config.mode === 'local' || (config.mode === 'server' && (config.roles ?? []).includes('admin')))
+    return { allowed: true }
+  return {
+    allowed: false,
+    reason:
+      config.mode === 'server'
+        ? 'Only an admin of this workspace can quarantine or lift a test.'
+        : 'Quarantine is not available in the demo.',
+  }
+}
+
+/** A test as its reports name it. */
+export type QuarantineTarget = Omit<QuarantineArg, 'reason' | 'until'>
+
+const isTerm = (value: string): value is Term => terms.some((t) => t === value)
+
+/** Asks why a test is set aside and until when, and does it. */
+export const QuarantineDialog = ({ target, onClose }: { target: QuarantineTarget; onClose: () => void }) => {
+  const [now] = useState(() => Date.now())
+  const [reason, setReason] = useState('')
+  const [term, setTerm] = useState<Term>('30')
+  const [quarantine, { isLoading, isError, error }] = useQuarantineMutation()
+  return (
+    <Dialog open onClose={onClose} title="Quarantine this test">
+      <form
+        className="fk-form"
+        onSubmit={(e) => {
+          e.preventDefault()
+          void quarantine({
+            ...target,
+            until: endOf(term, now),
+            ...(reason.trim() ? { reason: reason.trim() } : {}),
+          })
+            .unwrap()
+            .then(onClose, () => undefined)
+        }}
+      >
+        <p>
+          A failure of <span className="mono">{target.name}</span> in{' '}
+          <span className="mono">{target.repo}</span> will be shown and count for nothing: no verdict, commit
+          status or alert turns red for it. Your name is kept with it.
+        </p>
+        <TextField
+          label="Reason"
+          value={reason}
+          onChange={setReason}
+          maxLength={500}
+          placeholder="Issue or ticket that tracks the fix"
+        />
+        <SelectField
+          label="Until"
+          value={term}
+          options={terms.map((t) => ({ value: t, label: termText(t, now) }))}
+          onChange={(v) => {
+            if (isTerm(v)) setTerm(v)
+          }}
+        />
+        {isError ? <ErrorState error={error} /> : null}
+        <div className="fk-form-actions">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" disabled={isLoading}>
+            Quarantine
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+/** Sets a test aside or lifts its quarantine, for a reader who may; one whose quarantine ended can be set aside again. */
+export const QuarantineButton = ({
+  target,
+  held,
+}: {
+  target: QuarantineTarget
+  held: Quarantine | null | undefined
+}) => {
+  const may = useQuarantining()
+  const [open, setOpen] = useState(false)
+  const [lift, { isLoading }] = useUnquarantineMutation()
+  const aside = held && !held.expired ? held : null
+  const button = (
+    <Button
+      variant="ghost"
+      disabled={!may.allowed || isLoading}
+      onClick={() => {
+        if (aside) void lift({ repo: target.repo, suite: aside.suite, name: aside.name })
+        else setOpen(true)
+      }}
+    >
+      {aside ? 'Lift quarantine' : 'Quarantine'}
+    </Button>
+  )
+  return (
+    <>
+      {may.allowed ? button : <Tip tip={may.reason}>{button}</Tip>}
+      {open ? <QuarantineDialog target={target} onClose={() => setOpen(false)} /> : null}
+    </>
+  )
+}

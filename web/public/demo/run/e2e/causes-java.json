@@ -1,0 +1,40 @@
+{
+ "causes": [
+  {
+   "id": "862f25adcd4d9f7b",
+   "framework": "java",
+   "error": {
+    "message": "java.lang.IllegalStateException: no healthy upstream for eu-west",
+    "stack": "java.lang.IllegalStateException: no healthy upstream for eu-west\n\tat gateway.route.RouterTest.sendsTheRequestToTheNearestRegion(RouterTest.java:63)",
+    "file": "RouterTest.java",
+    "line": 63
+   },
+   "total": 2,
+   "tests": [
+    {
+     "id": "829c105456d6b85be31a621d80fd0e70",
+     "spec": "gateway.route.RouterTest",
+     "project": "",
+     "title_path": [
+      "sendsTheRequestToTheNearestRegion()"
+     ],
+     "outcome": "failed",
+     "failure": "known",
+     "broken": true
+    },
+    {
+     "id": "49a8dfb719ddf9b783bc84a9e72bc7ff",
+     "spec": "gateway.route.RouterTest",
+     "project": "",
+     "title_path": [
+      "triesTheNextRegion()"
+     ],
+     "outcome": "failed",
+     "failure": "known",
+     "broken": true
+    }
+   ]
+  }
+ ],
+ "total": 1
+}

@@ -11,7 +11,7 @@ export type OutcomesPanelProps = {
   loading: boolean
   stale: boolean
   repo?: string
-  size?: 's' | 'm' | 'grow'
+  size?: 's' | 'm' | 'fill'
   error?: { error: unknown; retry: () => void } | null
 }
 

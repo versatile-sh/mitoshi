@@ -41,7 +41,7 @@ export const useSetup = (): Setup => {
   const facts: SetupFacts = {
     mode: config.mode,
     github,
-    signedIn: Boolean(config.user) && config.linked !== false,
+    signedIn: Boolean(config.user) && (config.linked !== false || config.without_github === true),
     followed: repos.filter((r) => !isLocalRepo(r)),
     sampled,
     localRepos: repos.filter(isLocalRepo),

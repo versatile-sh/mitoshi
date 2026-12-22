@@ -1,0 +1,7 @@
+schema: mitoshi.extension/1
+name: my-extension
+version: 0.1.0
+description: Says which jobs do nothing but one long step.
+detectors:
+  - id: one-step
+    exec: ./check.py

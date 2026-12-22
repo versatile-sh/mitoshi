@@ -7,6 +7,7 @@ export type { RunTab } from '../../app/route'
 /** The tab names of a run page; none may reuse the name of a page that lists runs. */
 export const runTabLabel: Record<RunTab, string> = {
   summary: 'Summary',
+  canvas: 'Canvas',
   graph: 'Timeline',
   jobs: 'Jobs',
   insights: 'Insights',
@@ -17,6 +18,14 @@ export const runTabLabel: Record<RunTab, string> = {
   workflow: 'Workflow file',
   artifacts: 'Artifacts',
 }
+
+/** The name of the tab that shows the jobs of a run in order, as a canvas or on a timeline. */
+export const pipelineLabel = 'Pipeline'
+
+export type PipelineView = Extract<RunTab, 'canvas' | 'graph'>
+
+export const isPipelineView = (tab: string | null | undefined): tab is PipelineView =>
+  tab === 'canvas' || tab === 'graph'
 
 export type RunRoute = Extract<Route, { name: 'run' }>
 
@@ -62,9 +71,10 @@ export const withTab = (r: RunRoute, tab: RunTab, onScreen?: number, opensOnFail
 export const withJob = (r: RunRoute, job: number, pane?: JobPane): RunRoute =>
   build(r, { tab: 'jobs', job, pane })
 
-/** Picks a job on the Timeline, or clears the pick with no job; the matrix groups the reader opened or shut stay as they were. */
-export const withGraphJob = (r: RunRoute, job: number | undefined): RunRoute => ({
-  ...build(r, { tab: 'graph', job }),
+/** Picks a job on the canvas or the timeline, and a step of it, or clears the pick with no job; the matrix groups the reader opened or shut stay as they were. */
+export const withPipelineJob = (r: RunRoute, job: number | undefined, step?: number): RunRoute => ({
+  ...build(r, { tab: isPipelineView(r.tab) ? r.tab : 'canvas', job }),
+  ...(job === undefined || step === undefined ? {} : { step }),
   ...groupsOf(r),
 })
 

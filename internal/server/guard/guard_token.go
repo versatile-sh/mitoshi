@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -59,8 +60,8 @@ func (g *Guard) TokenAuth(next http.Handler) http.Handler {
 			return
 		}
 		ctx := auth.WithTokenIdentity(r.Context(), id)
-		ctx = context.WithValue(ctx, httpx.ViaKey{}, id.Via())
-		next.ServeHTTP(w, r.WithContext(ctx))
+		*r = *r.WithContext(context.WithValue(ctx, httpx.ViaKey{}, id.Via()))
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -79,6 +80,10 @@ func tokenActor(id auth.TokenIdentity) string {
 // IngestAuthorize accepts the shared ingest token, which has no limits, or an API token with the ingest scope, whose identity it returns.
 // A token owned by a person also needs that person's live session, so lost access ends ingest.
 func (g *Guard) IngestAuthorize(r *http.Request) (auth.TokenIdentity, bool) {
+	return g.scopedToken(r, model.ScopeIngest)
+}
+
+func (g *Guard) scopedToken(r *http.Request, scopes ...string) (auth.TokenIdentity, bool) {
 	if g.sharedIngestOK(r) {
 		return auth.TokenIdentity{}, true
 	}
@@ -90,7 +95,7 @@ func (g *Guard) IngestAuthorize(r *http.Request) (auth.TokenIdentity, bool) {
 	if !ok {
 		return auth.TokenIdentity{}, false
 	}
-	if !id.HasScope(model.ScopeIngest) {
+	if !slices.ContainsFunc(scopes, id.HasScope) {
 		g.tokenDenied(r, tokenActor(id), "", "reason=scope")
 		return auth.TokenIdentity{}, false
 	}
@@ -115,7 +120,7 @@ func (g *Guard) tokenAllows(r *http.Request, sess *auth.Session, repo string, ac
 	if id == nil {
 		return true
 	}
-	if !id.AllowsAction(action) {
+	if !id.AllowsAction(inPolicy(action)) {
 		g.tokenDenied(r, tokenActor(*id), repo, "reason=scope action="+string(action))
 		return false
 	}

@@ -19,6 +19,7 @@ import {
 import { useE2ETimeline } from './e2eApi'
 import { MachineForecast } from './MachineForecast'
 import { Waiting } from './parts'
+import { ALL_TOOLS, listText, stackName } from './stacks'
 import type { E2ERun, Lane, Span } from './types'
 
 const TICKS = [0, 0.25, 0.5, 0.75, 1]
@@ -85,10 +86,10 @@ const Bar = ({
   )
 }
 
-const LostLane = ({ shard, partly }: { shard: number; partly: boolean }) => (
+const LostLane = ({ name, partly }: { name: string; partly: boolean }) => (
   <li className="tlx-lane">
     <span className="tlx-name">
-      <span className="clip">Shard {shard}</span>
+      <span className="clip">{name}</span>
       <span className="tlx-idle">{partly ? 'one of its machines' : 'every worker'}</span>
     </span>
     <span className="tlx-track is-lost">No report, so its work is not known</span>
@@ -120,16 +121,16 @@ const LaneRow = ({ machine, lane, axis, ranks, to, dimmed }: LaneProps) => (
   </li>
 )
 
-/** What each machine or worker did over the run: one lane each, a bar per attempt or spec, hatched where the machine was up with nothing to run. */
+/** What each machine or worker did over the run: one lane each, a bar per attempt or file, hatched where the machine was up with nothing to run. */
 export const Timeline = ({
   run,
-  tool,
+  tools,
   absent,
   to,
   dimmed,
 }: {
   run: RunKey
-  tool: Pick<E2ERun, 'framework' | 'shards'>
+  tools: readonly Pick<E2ERun, 'framework' | 'shards' | 'unavailable'>[]
   absent: string | null
   to: LaneProps['to']
   dimmed: LaneProps['dimmed']
@@ -143,14 +144,19 @@ export const Timeline = ({
     )
   if (isError && !data && !reading) return <ErrorState error={error} onRetry={() => void refetch()} />
   if (!data) return <Waiting reading={reading} lines={6} />
-  const { lanes, axis } = lanesOf(data, tool.framework)
+  const [only, ...others] = tools
+  const single = others.length === 0 ? only : undefined
+  const { lanes, axis } = lanesOf(data, single?.framework ?? ALL_TOOLS)
   if (lanes.length === 0) return <Empty title="No worker reported a time" />
   const ranks = slowest(lanes)
   const machines = machinesOf(lanes)
-  const balance = balanceText(machines, tool.shards)
+  const balance = balanceText(machines, single?.shards ?? null)
+  const timeless = tools.filter((t) => t.unavailable.includes('start_times'))
   return (
     <div className="tlx">
-      <MachineForecast answer={data.machines.find((m) => m.framework === tool.framework)} />
+      {single ? (
+        <MachineForecast answer={data.machines.find((m) => m.framework === single.framework)} />
+      ) : null}
       <p className="tlx-key">
         <span className="tlx-key-item">
           <i className="tlx-swatch is-passed" aria-hidden /> Passed
@@ -189,11 +195,24 @@ export const Timeline = ({
               <LaneRow key={l.id} machine={m} lane={l} axis={axis} ranks={ranks} to={to} dimmed={dimmed} />
             )),
           )}
-          {tool.shards?.missing.map((n) => (
-            <LostLane key={n} shard={n} partly={tool.shards?.reported.includes(n) ?? false} />
-          ))}
+          {tools.flatMap((t) =>
+            (t.shards?.missing ?? []).map((n) => (
+              <LostLane
+                key={`${t.framework} ${n}`}
+                name={single ? `Shard ${n}` : `${stackName(t.framework)}, shard ${n}`}
+                partly={t.shards?.reported.includes(n) ?? false}
+              />
+            )),
+          )}
         </ul>
       </div>
+      {timeless.length > 0 ? (
+        <Note icon="info">
+          {listText(timeless.map((t) => stackName(t.framework)))}{' '}
+          {timeless.length === 1 ? 'reports' : 'report'} no start times, so{' '}
+          {timeless.length === 1 ? 'its' : 'their'} work is not drawn.
+        </Note>
+      ) : null}
       {data.truncated > 0 ? (
         <Note icon="info">{plural(data.truncated, 'more bar')} left out to keep the drawing readable.</Note>
       ) : null}

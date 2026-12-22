@@ -6,6 +6,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,7 +46,7 @@ func shortE2E(rec model.E2ERecord, run model.E2ERunRecord) (e2eShort, e2eCauses)
 	}
 	size := 0
 	for i, t := range f.Tests {
-		if size += e2eNameSize(t.ID, t.Spec, t.Project, t.TitlePath); size > maxBriefText {
+		if size += e2eNameSize(t.ID, t.Spec, t.Project, t.TitlePath) + e2eNameSize("", "", "", t.Tags); size > maxBriefText {
 			f.Tests = f.Tests[:i]
 			break
 		}
@@ -132,8 +133,7 @@ func eachE2EBrief(ctx context.Context, l e2eLocal, repo string, w model.E2EWindo
 		if len(b.Runs) == 0 {
 			return true, nil
 		}
-		r := b.Runs[0]
-		if !inE2EWindow(model.E2ERecord{At: b.At, Workflow: r.Workflow, Branch: r.Branch, RefClass: r.RefClass, SHA: r.SHA}, w) {
+		if !w.OfRun(b.Runs[0].E2ERunSummary) || !slices.ContainsFunc(b.Runs, func(r e2eShort) bool { return w.OfTool(r.E2ERunSummary) }) {
 			return true, nil
 		}
 		if runs++; runs > e2eLimit(w, maxE2EBriefs) {
@@ -151,7 +151,7 @@ func localE2ERuns(ctx context.Context, l e2eLocal, repo string, w model.E2EWindo
 	var out []model.E2ERunSummary
 	more, err := eachE2EBrief(ctx, l, repo, w, func(b e2eBrief) (bool, error) {
 		for _, r := range b.Runs {
-			if !r.OnlyKept() {
+			if !r.OnlyKept() && w.OfTool(r.E2ERunSummary) {
 				out = append(out, r.E2ERunSummary)
 			}
 		}
@@ -171,7 +171,7 @@ func localE2EFailures(ctx context.Context, l e2eLocal, repo string, w model.E2EW
 			return true, err
 		}
 		for i, r := range b.Runs {
-			if i < len(causes) && !r.OnlyKept() {
+			if i < len(causes) && !r.OnlyKept() && w.OfTool(r.E2ERunSummary) {
 				list.add(r.E2ERunSummary, causes[i])
 			}
 		}
@@ -201,7 +201,7 @@ func (l *e2eCauseList) text(s string) string {
 }
 
 func (l *e2eCauseList) test(t model.E2ETestName) model.E2ETestName {
-	size := e2eNameSize(t.ID, t.Spec, t.Project, t.TitlePath)
+	size := e2eNameSize(t.ID, t.Spec, t.Project, t.TitlePath) + e2eNameSize("", "", "", t.Tags)
 	l.read += size
 	if kept, ok := l.tests[t.ID]; ok {
 		return kept

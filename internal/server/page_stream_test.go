@@ -48,7 +48,7 @@ func (r *sseReader) ended(t *testing.T) {
 
 func TestAPageLearnsFromTheStreamWhatChangedBehindItsAnswer(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"/api/stream", "/api/stream?repo=o/r"} {
+	for _, path := range []string{"/api/stream?answers=true", "/api/stream?repo=o/r"} {
 		s := newTestServer(t, newFakeHub(), nil, Options{PingEvery: time.Hour})
 		ts := httptest.NewServer(s.Handler())
 		t.Cleanup(ts.Close)
@@ -79,7 +79,7 @@ func TestAPersonIsToldOnlyOfTheirOwnAnswersAndOfWhatTheyMayRead(t *testing.T) {
 	for path, reader := range map[string]string{"pr?repo=o/secret&number=1": alice, "a?repo=o/web": "bob", "b?repo=%zz": alice, "runs?repo=o/web": alice} {
 		f.srv.answered(reader, path)
 	}
-	rd, _, resp := openStream(t, ts, "/api/stream", map[string]string{"Cookie": cookie})
+	rd, _, resp := openStream(t, ts, "/api/stream?answers=true", map[string]string{"Cookie": cookie})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stream: %d", resp.StatusCode)
 	}
@@ -99,7 +99,7 @@ func TestTheStreamOfAPageNeedsASessionAndEndsWithIt(t *testing.T) {
 	f.srv.resyncAPI()
 	ts := httptest.NewServer(f.h)
 	t.Cleanup(ts.Close)
-	if rec := do(f.h, http.MethodGet, "/api/stream", nil); rec.Code != http.StatusUnauthorized {
+	if rec := do(f.h, http.MethodGet, "/api/stream?answers=true", nil); rec.Code != http.StatusUnauthorized {
 		t.Errorf("without a session: %d", rec.Code)
 	}
 	r := httptest.NewRequest(http.MethodGet, "/api/runs", nil)
@@ -107,7 +107,7 @@ func TestTheStreamOfAPageNeedsASessionAndEndsWithIt(t *testing.T) {
 	if _, page := f.srv.readerOf(r.WithContext(auth.WithTokenIdentity(r.Context(), auth.TokenIdentity{}))); page {
 		t.Error("a caller with a token counts as a page")
 	}
-	rd, _, resp := openStream(t, ts, "/api/stream", map[string]string{"Cookie": auth.SessionCookie + "=" + c.Value})
+	rd, _, resp := openStream(t, ts, "/api/stream?answers=true", map[string]string{"Cookie": auth.SessionCookie + "=" + c.Value})
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stream: %d", resp.StatusCode)
 	}
@@ -127,8 +127,8 @@ func TestTheStreamsOfPagesLeaveRoomForTheRuns(t *testing.T) {
 		path string
 		want int
 	}{
-		{"/api/stream", http.StatusOK},
-		{"/api/stream", http.StatusServiceUnavailable},
+		{"/api/stream?answers=true", http.StatusOK},
+		{"/api/stream?answers=true", http.StatusServiceUnavailable},
 		{"/api/stream?repo=o/r", http.StatusOK},
 		{"/api/stream?repo=o/r", http.StatusServiceUnavailable},
 	} {

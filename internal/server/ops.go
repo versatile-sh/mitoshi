@@ -34,7 +34,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) metricsAllowed(r *http.Request) bool {
-	if s.opt.Auth == nil || s.guard.IngestTokenOK(r) {
+	if s.opt.Auth == nil || s.guard.MetricsTokenOK(r) {
 		return true
 	}
 	_, status := s.guard.AdminDecision(r, rbac.ActionAdminSettings, "metrics")

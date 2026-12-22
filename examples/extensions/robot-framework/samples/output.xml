@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<robot generator="Robot 7.1" generated="2026-01-15T10:00:00.000000" rpa="false" schemaversion="5">
+  <suite id="s1" name="Shop" source="/work/tests">
+    <suite id="s1-s1" name="Cart" source="/work/tests/cart.robot">
+      <test id="s1-s1-t1" name="Adds a product" line="8">
+        <kw name="Open the shop" owner="Browser"><status status="PASS" start="2026-01-15T10:00:01.000000" elapsed="0.900"/></kw>
+        <status status="PASS" start="2026-01-15T10:00:01.000000" elapsed="1.204"/>
+      </test>
+      <test id="s1-s1-t2" name="Adds up the total" line="14">
+        <kw name="Should Be Equal" owner="BuiltIn"><status status="FAIL" start="2026-01-15T10:00:03.000000" elapsed="0.002">11 != 12</status></kw>
+        <status status="FAIL" start="2026-01-15T10:00:02.000000" elapsed="2.310">11 != 12</status>
+      </test>
+    </suite>
+    <suite id="s1-s2" name="Login" source="/work/tests/login.robot">
+      <test id="s1-s2-t1" name="Keeps the cart of a guest" line="5">
+        <status status="SKIP" start="2026-01-15T10:00:05.000000" elapsed="0.001">Needs the new login</status>
+      </test>
+    </suite>
+  </suite>
+</robot>

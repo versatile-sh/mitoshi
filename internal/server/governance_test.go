@@ -225,10 +225,10 @@ func TestEveryReadRouteRejectsAnonymousCallersInTeamMode(t *testing.T) {
 	f, _ := govAdmin(t)
 	for _, target := range []string{
 		"/api/runs?repo=o/web", "/api/run?repo=o/web&id=1", "/api/run/samples?repo=o/web&id=1&job=1",
-		"/api/run/analysis?repo=o/web&id=1", "/api/run/logs?repo=o/web&id=1&job=1", "/api/run/diagnosis?repo=o/web&id=1",
+		"/api/run/analysis?repo=o/web&id=1", "/api/run/logs?repo=o/web&id=1&job=1", "/api/run/cache?repo=o/web&id=1", "/api/run/diagnosis?repo=o/web&id=1",
 		"/api/run/graph?repo=o/web&id=1", "/api/trends?repo=o/web", "/api/overview", "/api/logs?query=x", "/api/findings", "/api/failures", "/api/stats", "/api/queue", "/api/tests", "/api/tests/timings?repo=o/web",
 		"/api/prs?repo=o/web", "/api/pr?repo=o/web&number=1", "/api/stream?repo=o/web", "/api/settings", "/api/integrations",
-		"/api/setup", "/api/retention", "/api/alerting", "/api/admin/audit", "/api/admin/audit/verify", "/api/admin/audit/export",
+		"/api/setup", "/api/retention", "/api/alerting", "/api/alerting/recent", "/api/extensions", "/api/panel?panel=x:y", "/api/admin/audit", "/api/admin/audit/verify", "/api/admin/audit/export",
 		"/api/admin/policy/rules", "/api/admin/compliance", "/api/admin/access", "/api/admin/access/resolve?provider=github", "/metrics",
 	} {
 		if code := do(f.h, http.MethodGet, target, nil).Code; code != http.StatusUnauthorized {
@@ -292,6 +292,43 @@ func TestMetricsNeedTheIngestTokenOrAnAdmin(t *testing.T) {
 		if got := do(f.h, http.MethodGet, "/metrics", tc.mutate).Code; got != tc.want {
 			t.Errorf("%s: %d, want %d", name, got, tc.want)
 		}
+	}
+}
+
+func TestAMonitoringSystemReadsTheMetricsAndNothingElse(t *testing.T) {
+	t.Parallel()
+	f, c := govAdmin(t)
+	if rec := tokenCall(f, c, http.MethodPut, "/api/admin/service-accounts/monitoring", `{"role":"viewer"}`); rec.Code != http.StatusCreated && rec.Code != http.StatusOK {
+		t.Fatalf("service account: %d %s", rec.Code, rec.Body)
+	}
+	issue := func(body string) issuedToken {
+		rec := tokenCall(f, c, http.MethodPost, "/api/admin/service-accounts/monitoring/tokens", body)
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("token: %d %s", rec.Code, rec.Body)
+		}
+		return decodeIssued(t, rec)
+	}
+	scrape := issue(`{"name":"scrape","scopes":["metrics"]}`)
+	for name, tc := range map[string]struct {
+		secret, method, path string
+		want                 int
+	}{
+		"metrics":             {scrape.Secret, http.MethodGet, "/metrics", http.StatusOK},
+		"runs":                {scrape.Secret, http.MethodGet, "/api/runs?repo=o/web", http.StatusForbidden},
+		"samples":             {scrape.Secret, http.MethodPost, "/api/ingest", http.StatusUnauthorized},
+		"one repository":      {issue(`{"name":"x","scopes":["metrics"],"repos":["o/web"]}`).Secret, http.MethodGet, "/metrics", http.StatusUnauthorized},
+		"another scope":       {issue(`{"name":"y","scopes":["read"]}`).Secret, http.MethodGet, "/metrics", http.StatusUnauthorized},
+		"the scope of before": {issue(`{"name":"z","scopes":["ingest"]}`).Secret, http.MethodGet, "/metrics", http.StatusOK},
+	} {
+		if got := bearerCall(f, tc.secret, tc.method, tc.path, "").Code; got != tc.want {
+			t.Errorf("%s: %d, want %d", name, got, tc.want)
+		}
+	}
+	if rec := tokenCall(f, c, http.MethodDelete, "/api/admin/tokens/"+scrape.ID, ""); rec.Code != http.StatusOK {
+		t.Fatalf("revoke: %d %s", rec.Code, rec.Body)
+	}
+	if got := bearerCall(f, scrape.Secret, http.MethodGet, "/metrics", "").Code; got != http.StatusUnauthorized {
+		t.Errorf("a revoked token still reads the metrics: %d", got)
 	}
 }
 
@@ -515,7 +552,7 @@ func TestRepositoryScopedRoutesHideForeignRepositories(t *testing.T) {
 	for _, repo := range []string{"o/secret", "o/infra-core", "x/y"} {
 		for _, pattern := range []string{
 			"/api/runs?repo=%s", "/api/run?repo=%s&id=1", "/api/run/samples?repo=%s&id=1&job=10", "/api/run/analysis?repo=%s&id=1",
-			"/api/run/logs?repo=%s&id=1&job=10", "/api/run/diagnosis?repo=%s&id=1", "/api/run/graph?repo=%s&id=1",
+			"/api/run/logs?repo=%s&id=1&job=10", "/api/run/cache?repo=%s&id=1", "/api/run/diagnosis?repo=%s&id=1", "/api/run/graph?repo=%s&id=1",
 			"/api/trends?repo=%s", "/api/prs?repo=%s", "/api/pr?repo=%s&number=1", "/api/stream?repo=%s",
 		} {
 			target := strings.Replace(pattern, "%s", repo, 1)

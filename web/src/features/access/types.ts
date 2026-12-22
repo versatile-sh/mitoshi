@@ -16,9 +16,16 @@ export type Policy = { roles: RoleRow[]; rules: PolicyRule[] }
 
 export type BindingKind = 'group' | 'github_team' | 'github_org' | 'email_domain'
 
-export type BindingRow = { provider: string; kind: BindingKind; value: string; role: string; repos: string[] }
+export type BindingRow = {
+  provider: string
+  kind: BindingKind
+  value: string
+  role: string
+  repos: string[]
+  withoutGitHub: boolean
+}
 
-export type GrantRow = { role: string; repos: string[]; source: string }
+export type GrantRow = { role: string; repos: string[]; source: string; withoutGitHub: boolean }
 
 export type ProviderRow = { id: string; kind: string; name: string; url: string }
 
@@ -30,6 +37,7 @@ export type UserRow = {
   roles: string[]
   grants: GrantRow[]
   since: string
+  withoutGitHub: boolean
 }
 
 export type Access = {
@@ -41,6 +49,7 @@ export type Access = {
   editable: boolean
   persistent: boolean
   version: number
+  appReads: boolean
 }
 
 export type DecisionRow = { action: string; allow: boolean; rule: string }

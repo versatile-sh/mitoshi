@@ -263,10 +263,10 @@ func (s *Handlers) analysedRuns(ctx context.Context, repos []string, since, unti
 	scan := s.scan.or(Scan{PerRepo: failedRunsPerRepo, Total: readableRunsTotal})
 	finished, cut := s.finishedRuns(repos, since, until, scan, func(scanRef) bool { return true })
 	cov := newCoverage(repos)
-	held := map[string]bool{}
+	held, reading := map[string]bool{}, s.viewLoader.reading()
 	facts := s.heldFacts(ctx, finished)
 	for i, o := range facts {
-		if o.val.analysed {
+		if o.val.current() {
 			held[refKey(finished[i])] = true
 		}
 	}
@@ -292,11 +292,11 @@ func (s *Handlers) analysedRuns(ctx context.Context, repos []string, since, unti
 		c := cov.of(ref.repo)
 		switch {
 		case asked[refKey(ref)]:
-		case o.val.analysed && ref.rs.CreatedAt.Before(starts[ref.repo]):
-		case o.val.analysed:
+		case o.val.current() && ref.rs.CreatedAt.Before(starts[ref.repo]):
+		case o.val.current():
 			c.Analysed++
 			views = append(views, model.RunView{Run: o.val.run, Analysis: model.Analysis{Findings: o.val.findings}})
-		case o.pending, s.viewLoader.busy(refKey(ref)):
+		case o.pending, reading[refKey(ref)]:
 			c.Pending++
 		default:
 			c.Unread++

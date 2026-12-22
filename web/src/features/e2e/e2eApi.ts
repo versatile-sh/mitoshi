@@ -1,30 +1,44 @@
 import { useState } from 'react'
 import { api, currentTransport, poll, type RunKey } from '../../api/api'
-import { timeQuery, useTimeRange, type TimeQuery } from '../../app/range'
+import { rangeSeconds, timeQuery, useTimeRange, type TimeQuery, type TimeRange } from '../../app/range'
+import { resultFilters, type ResultFilter, type ResultFocus, type TestFilter } from '../../app/route'
 import { toProblem } from '../../lib/problem'
 import { useActiveOrg } from '../workspace/org'
 import {
+  readCauses,
   readFleet,
   readHistory,
   readReport,
+  readRunTests,
   readSpecs,
+  readSuites,
   readTestDetail,
   readTests,
   readTimeline,
 } from './read'
 import type {
+  E2ECauses,
   E2EFleet,
   E2EHistory,
   E2EMedia,
   E2EReport,
+  E2ERunTests,
   E2ESpecs,
+  E2ESuites,
   E2ETestDetail,
   E2ETests,
   E2ETimeline,
+  Framework,
 } from './types'
 
-export type ScopeArg = TimeQuery & { repo: string; org: string }
+export type ScopeArg = TimeQuery & ResultFilter & { repo: string; org: string }
 export type TestSort = 'failing' | 'flaky' | 'slowest'
+
+/** What the tests over a time range are asked for: their order, and a file, a text or a band. */
+export type TestsArg = ScopeArg & Pick<ResultFocus, 'spec' | 'q' | 'severity'> & { sort: TestSort }
+
+/** Which tests of a run are asked for: of one tool or of all, narrowed by the filters of the page. */
+export type RunTestsArg = RunKey & TestFilter & { framework?: Framework | undefined; limit: number }
 
 /** How many rows one page of a list holds. */
 export const PAGE_ROWS = 50
@@ -44,11 +58,34 @@ export const pageOf = <A extends ScopeArg>({ queryArg, pageParam }: PageOf<A>) =
   cursor: pageParam,
 })
 
+const narrowing = ['repo', 'until', 'spec', 'q', 'severity', ...resultFilters] as const
+
+/** The answer as the server gave it, or sample data narrowed here, because its files do not know the filters. */
+export const inDemo = async <T, A extends ResultFocus & { repo: string; until?: string }>(
+  answer: T,
+  { queryArg }: { queryArg: A },
+  narrow: (by: typeof import('./demoFilter')) => (answer: T, asked: A, fleet: E2EFleet) => T,
+): Promise<T> => {
+  if (currentTransport().mode !== 'demo' || narrowing.every((k) => !queryArg[k])) return answer
+  const file = await fetch(currentTransport().url({ path: 'e2e' }))
+  return narrow(await import('./demoFilter'))(answer, queryArg, readFleet(await file.json()))
+}
+
 export const e2eApi = api.injectEndpoints({
   endpoints: (b) => ({
     e2eReport: b.query<E2EReport, RunKey>({
       query: ({ repo, id, attempt }) => ({ path: 'run/e2e', params: { repo, id, attempt } }),
       transformResponse: (body: unknown) => readReport(body),
+      providesTags: ['Live'],
+    }),
+    e2eCauses: b.query<E2ECauses, RunKey>({
+      query: ({ repo, id, attempt }) => ({ path: 'run/e2e/causes', params: { repo, id, attempt } }),
+      transformResponse: (body: unknown) => readCauses(body),
+      providesTags: ['Live'],
+    }),
+    e2eRunTests: b.query<E2ERunTests, RunTestsArg>({
+      query: (params) => ({ path: 'run/e2e/tests', params: { ...params, sort: 'worst' } }),
+      transformResponse: (body: unknown) => readRunTests(body),
       providesTags: ['Live'],
     }),
     e2eTest: b.query<E2ETestDetail, RunKey & { test: string }>({
@@ -60,22 +97,28 @@ export const e2eApi = api.injectEndpoints({
       transformResponse: (body: unknown) => readTimeline(body),
       providesTags: ['Live'],
     }),
-    e2eFleet: b.infiniteQuery<E2EFleet, ScopeArg, string>({
+    e2eFleet: b.infiniteQuery<E2EFleet, ScopeArg & { step?: 'hour' }, string>({
       infiniteQueryOptions: byCursor,
       query: (page) => ({ path: 'e2e', params: pageOf(page) }),
-      transformResponse: (body: unknown) => readFleet(body),
+      transformResponse: (body: unknown, _, page) => inDemo(readFleet(body), page, (by) => by.narrowFleet),
+      providesTags: ['Live'],
+    }),
+    e2eSuites: b.infiniteQuery<E2ESuites, ScopeArg, string>({
+      infiniteQueryOptions: byCursor,
+      query: (page) => ({ path: 'e2e/suites', params: pageOf(page) }),
+      transformResponse: (body: unknown, _, page) => inDemo(readSuites(body), page, (by) => by.narrowSuites),
       providesTags: ['Live'],
     }),
     e2eSpecs: b.infiniteQuery<E2ESpecs, ScopeArg, string>({
       infiniteQueryOptions: byCursor,
       query: (page) => ({ path: 'e2e/specs', params: pageOf(page) }),
-      transformResponse: (body: unknown) => readSpecs(body),
+      transformResponse: (body: unknown, _, page) => inDemo(readSpecs(body), page, (by) => by.narrowSpecs),
       providesTags: ['Live'],
     }),
-    e2eTests: b.infiniteQuery<E2ETests, ScopeArg & { sort: TestSort; spec?: string | undefined }, string>({
+    e2eTests: b.infiniteQuery<E2ETests, TestsArg, string>({
       infiniteQueryOptions: byCursor,
       query: (page) => ({ path: 'e2e/tests', params: pageOf(page) }),
-      transformResponse: (body: unknown) => readTests(body),
+      transformResponse: (body: unknown, _, page) => inDemo(readTests(body), page, (by) => by.narrowTests),
       providesTags: ['Live'],
     }),
     e2eHistory: b.query<E2EHistory, { repo: string; test: string }>({
@@ -90,9 +133,12 @@ const { useE2eReportQuery, useE2eTestQuery, useE2eTimelineQuery } = e2eApi
 
 export const {
   useE2eFleetInfiniteQuery,
+  useE2eSuitesInfiniteQuery,
   useE2eSpecsInfiniteQuery,
   useE2eTestsInfiniteQuery,
   useE2eHistoryQuery,
+  useE2eRunTestsQuery,
+  useLazyE2eCausesQuery,
 } = e2eApi
 
 /** How often a run is asked again while the server still reads its reports. */
@@ -104,7 +150,8 @@ type Answer = { currentData?: unknown; error?: unknown }
 export const isReading = ({ currentData, error }: Answer): boolean =>
   currentData === undefined && error !== undefined && toProblem(error).code === 'not_ready'
 
-const useReading = () => {
+/** Asks again while the server still reads what was asked for; `settle` says when it does. */
+export const useReading = () => {
   const [every, setEvery] = useState(0)
   return {
     options: every > 0 ? poll(every) : {},
@@ -117,7 +164,7 @@ const useReading = () => {
   }
 }
 
-/** The browser tests of one run, asked again by itself while the server is `reading` its artifacts, and after an answer as soon as `again` wants it, in milliseconds; 0 waits for the refresh of the page. */
+/** The tests of one run, asked again by itself while the server is `reading` its artifacts, and after an answer as soon as `again` wants it, in milliseconds; 0 waits for the refresh of the page. */
 export const useE2EReport = (run: RunKey, again: (report: E2EReport) => number = () => 0) => {
   const { options, settle } = useReading()
   const result = useE2eReportQuery(run, options)
@@ -136,17 +183,36 @@ export const useE2ETimeline = (run: RunKey, skip: boolean) => {
   return settle(useE2eTimelineQuery(run, { ...options, skip }))
 }
 
-/** The time range and the organization a list is asked for; an empty repository means every followed one. */
-export const useE2EScope = (repo: string): ScopeArg => {
+const HOURLY_UP_TO_S = 172_800
+
+const isShort = (t: TimeRange): boolean =>
+  (t.kind === 'preset' ? rangeSeconds[t.preset] : (Date.parse(t.to) - Date.parse(t.from)) / 1000) <=
+  HOURLY_UP_TO_S
+
+/** The time range, the organization and the filters a list is asked for; an empty repository means every followed one. */
+export const useE2EScope = (repo: string, filters: ResultFilter = {}): ScopeArg => {
   const time = useTimeRange()
   const org = useActiveOrg()
-  return { repo, org: repo ? '' : org, ...timeQuery(time) }
+  return {
+    repo,
+    org: repo ? '' : org,
+    ...timeQuery(time),
+    ...Object.fromEntries(resultFilters.flatMap((k) => (filters[k] ? [[k, filters[k]]] : []))),
+  }
+}
+
+/** The runs of a scope with their figures and trend, by the hour for up to two days; sample data is always by the day. */
+export const useE2EFleet = (repo: string, filters: ResultFilter = {}) => {
+  const scope = useE2EScope(repo, filters)
+  const hourly = isShort(useTimeRange()) && currentTransport().mode !== 'demo'
+  return { scope, hourly, query: useE2eFleetInfiniteQuery({ ...scope, ...(hourly ? { step: 'hour' } : {}) }) }
 }
 
 const DEMO_FILE: Record<E2EMedia['kind'], string> = {
   image: 'screen.webp',
   video: 'recording.webm',
   trace: 'trace.zip',
+  replay: 'trace.zip',
   other: 'trace.zip',
 }
 

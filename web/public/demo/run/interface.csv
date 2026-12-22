@@ -1,0 +1,692 @@
+repo,run_id,run_attempt,view,shared_by_views,control,role,name,to,test_id,selector,in,count,disabled,tests,state,lost_its_test
+versatile-sh/vtc,50322554217,1,#/,,d0fd348c6938db65,link,Save the flaky tests as CSV,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/,,9fe8ae0d40938724,button,Menu of Flaky tests,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/,,9e58880b2801339d,link,,#/e2e/:owner/:repo/test/:test,,,,9,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/flaky/:owner/:repo,,00b13b39c23c4e4a,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=playwright,,,,20,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/flaky/:owner/:repo,,d3fc8b5c93d5c21e,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=cypress,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,f5388d91994d001c,button,Menu of Controls in use,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,ebc998b13589664a,button,acme/web-console · e#e,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,c8d7d639ccf69e9e,button,versatile-sh/vtc · ci,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,aa91fb89daf4ad94,button,Menu of Newest runs,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,900bf3582ab3d0d9,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,,,52,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,35774c43aa03aed6,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,,,6,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,8b66f05e2f3cf0c0,button,Menu of Least covered views,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,e264436862f9cee3,button,Menu of Recurring problems,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,02c3e2299ff6eb2a,combobox,Repository,,,,dialog Repository,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,e2c7e5da7214bb93,button,Menu of Accessibility …,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,85b9938840bd7234,button,versatile-sh/shinsoku · browser tests,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,1b1ca9eb6b721791,button,Menu of Recurring …,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,460bffab5b6b0ca2,button,Repository versatile-sh/vtc,,,,shared,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,0bf6816c8c8a5282,button,Menu of Controls in use,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,5703e3b464957525,button,e#e,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,3f5e491ca2aef000,button,ci,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,b923c851f3ef1cd0,button,Menu of Newest runs,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,0ea37e51109d07e1,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,,,6,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,ffb005192c2eba4a,link,Save the views as CSV,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,2703c11ce44629e0,button,Menu of Least covered views,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,8867978242ccd5d9,link,Save the rules as CSV,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,9d22d82b1143a7ae,button,Menu of Recurring problems,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,56e273104ba30484,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,,,4,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/repos,,28f9ac482286633c,button,Menu of Failed runs,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/repos,,59f91364d184b94b,button,Show the last # days,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,552f021588a4a5eb,button,"Fixture ""context"", # step inside",,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,51c3c1e8d331c41d,button,"Fixture ""page"", # step inside",,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,4d24e183490a2ffa,button,"beforeEach hook, # step inside",,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,ff0c40a9b913ed87,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,,,47,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,2bb940e7a56d1ae4,searchbox,Search views,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,3cba0623dd0c827c,button,Copy controls for AI,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,21f113f3c0648aec,link,Save the controls of this run as CSV,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,a76209f272981019,button,Menu of Views of the application,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,cfe2e397bb52dd80,button,State All,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,624fa06ff484756b,radio,Rules,,,,shared,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,a1bffe02e60d5114,radio,Fixed,,,,shared,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,b74686274cf265df,button,Menu of Accessibility problems,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,2a02f4db887481f0,button,Show # more of #,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,0438d3ab69e6800a,button,Rule All,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,8edd55a78f340694,link,How to fix it (opens in a new …,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,e9297c9a47dd1c61,textbox,Filter Severity,,,,dialog Severity,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,89e7e15a46e31985,button,Select shown,,,,dialog Severity,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,8bdafea0bfba2df8,button,Clear,,,,dialog Severity,1,true,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,6707b0ebaba51eb2,searchbox,Search rules,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,f52f7e0cb4de15a1,button,Menu of Rules that found something,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,f3003823da81835e,button,Rule Elements must have their visible text as part of their accessible name,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,ea18f400df785c0a,button,Menu of For a person to judge,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,83301c8d2b57fade,searchbox,Search views,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,fe9ef8fa006c4c41,button,Menu of Views of the application,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,11dadd9f1fb6052f,button,Place All,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,8957948c4186defe,button,Menu of Controls of the application,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,d6d34c1af840752f,textbox,Filter State,,,,dialog State,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,62b3702ec758e3e0,button,Select shown,,,,dialog State,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,9761701e7fdde152,button,Clear,,,,dialog State,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,37081db96158d8ea,button,State Not used,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,c873d419601e3287,textbox,Filter Kind,,,,dialog Kind,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,923e6090142a84b7,button,Select shown,,,,dialog Kind,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,795f6dc730107771,button,Clear,,,,dialog Kind,1,true,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,9aa88845e24be63e,button,Kind Buttons,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,ac03ae888072b3d0,button,View of the application: #/run/:owner/:repo/:run/:attempt?tab=tests&tool=interfa,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,d1ac0431e83c8255,button,opened by # tests,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,7c931ece164bf47b,button,Menu of Map,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,34692d93bc73e278,listbox,Controls of #/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,55fed7d83374cd5b,radio,New,,,,shared,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,ef26fbdfc387c580,button,Menu of Controls,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,929a2601c7ebfd7a,button,Open the row,,,,,100,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,e0ffd4012bb52f02,button,View of the application: #/run/:owner/:repo/:run/:attempt?tab=tests,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,d9b7ab1d3d28e69e,button,Size of the window: # × #,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,360dc5f2467debb3,combobox,Layer of the page,,,,dialog Layer of the page,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,c7c77740d9ba5496,button,Layer of the page: Dialog test-failed-#.png,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,c1b5b5f5c0446831,button,View of the application: #/,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,a7b30179b3349f9c,listbox,Controls of #/,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,f0c84e494fc5ee1e,button,View of the application: #/settings/general,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,fcb4dd157363901d,listbox,Controls of #/settings/general,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,2a81417c4829fade,button,Menu of Error,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,4e8940de5b93a6e7,button,Copy …,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,d891c36978009950,generic,Code …,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,10f71d2e7ca85d7e,button,Stack trace,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,abc998d827804213,button,Menu of Steps,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,ed4803500895545d,button,"Before Hooks, # steps inside",,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,bd078d16341a9844,button,"Open the cart, # steps inside",,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,c11fb5f50c819086,button,"Fill the payment form, # steps inside",,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,e54b525be8627443,button,"… Check the payment status, # steps inside",,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,c151bbd5782b83d1,button,"After Hooks, # steps inside",,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,6047ebc9bbe045ff,button,"Worker Cleanup, # step inside",,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,9ff4b6ba244d24e6,button,Menu of Screenshots and video,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,1816d0b959c6cca4,button,test-failed-#.png Screenshot test-failed-#.png,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,032d998459d9fad4,button,full-page.png Screenshot full-page.png,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,cc758b313f1867e9,button,Video Video,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,3cb58d72ad5f58b7,button,Menu of Attempt details,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,3b972a6463ebe822,link,Download,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,ef68c6b6547ded6d,generic,command that opens the trace,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,18c3dca1cfe4f151,button,Copy command that opens the trace,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,22f9e6931469901e,searchbox,Search repositories,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,8a0b0530ebb7e170,button,Menu of Followed repositories,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,f5ee7713f86990b1,button,Runs,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,b6cf028118aa6ee0,button,Success # d,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,03f24f61cdca7e7d,button,Median #d,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,1eb02f9386e0aa30,button,Open PRs,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,9128637246a02495,button,Last run,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,264c63886367dae7,button,… acme/api,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,3aa5f37eb85d2384,button,… acme/typo,,,,,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,,7,9332fd5971158a81,radio,Playwright,,,,shared,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,,7,2367a3200ce0e720,radio,Accessibility,,,,shared,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,,2,303448b5984d1446,radio,Views,,,,shared,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,,2,2fe641c145526c1e,radio,In use,,,,shared,1,false,0,new,false
+versatile-sh/vtc,50322554217,1,#/,,63fced9b3b85e6d1,radio,Overview,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,1a6c35d11ea8ce62,radio,Dashboard,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,f57c19a0b4063727,button,Set up Mitoshi,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,a641f63398d0b0f1,button,Dismiss the setup guide. Reopen it from Help.,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,f7260987cf0b7b5c,button,Panel menu: Workflow runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,10704bfd7f9866c5,link,Open the row,#/runs,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,4b799513751c1857,button,Panel menu: Failure rate,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,b79ce0d238aa533b,link,Open the row,#/failures,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,238f58bd93e5aa33,button,Panel menu: Median duration,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,6b64700cc476d427,button,Panel menu: Median queue wait,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,9da807e9f51a7bf5,button,Panel menu: Estimated cost,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,d2441033515dd0db,link,Open the row,#/cost,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,27d05998d1ea8d2c,button,Panel menu: Default branch success,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,1073f4c854e683eb,button,Panel menu: Time to green,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,f9b919237bd0ef45,button,Panel menu: In flight now,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,91542d48f9e235c5,button,Menu of Failure rate,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,6c23ac5c7145d5a5,link,All repositories,#/repos,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,1e7c2c9660185b81,button,Menu of Health by repository,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,a8db9cd41357a99e,link,All failures,#/runs,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,a6ff56f181bceb46,button,Menu of Recent failures,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,0b8d87bd526e78c2,link,,#/run/:owner/:repo/:run/:attempt?tab=failures,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,63a19885c1c26b3d,link,,#/r/:owner/:repo/failures,,,,4,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,9b69ab1d5991bb7a,link,All runs,#/runs,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,1b81e5c9601fbd6d,button,Menu of Slowest workflows,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,0c48f121cc61de7e,link,,#/r/:owner/:repo/trends,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,eaf606ceb29b96ce,button,Menu of Run duration distribution,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,86ac2851a32e833a,button,Menu of Run outcomes,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,775c1e522aa51f08,link,Passed # #%,#/runs,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,d973d8ef0fb4a5bd,link,Failed # #%,#/runs,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,7d503dae1c265e37,link,Running # #%,#/runs,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,6d46f65efe7db8bd,button,Menu of Failures by repository,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,3a642fbb8cf24ad5,menuitem,View,,,,menu Actions of Run duration,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,6764288faa99a239,menuitem,Inspect,,,,menu Actions of Run duration,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,736d2047b2dadf93,menuitem,Copy for AI,,,,menu Actions of Run duration,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,b3dd3adb1a548d98,menuitem,Share link,,,,menu Actions of Run duration,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,a16b3d27d31efe44,button,Show the last # days,,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,9a7b66a36850809c,button,Menu of GitHub refused,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,a5050e0c594b868d,link,Change the followed repositories,#/settings/general,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,1fa13ef166a8e7c0,button,Last # hour,,,,dialog Time range,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,ccb98303735367f8,button,Last # hours,,,,dialog Time range,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,9304f45835291d95,button,Last # days,,,,dialog Time range,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,5a6760f3753bbcc7,textbox,From,,,,dialog Time range,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,af6ad1ff56586dfa,textbox,To,,,,dialog Time range,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,9b4594c3a2fd658e,button,Apply range,,,,dialog Time range,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,369cc1884e5efa67,listbox,Command palette,,,,dialog Command palette,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,6cd659629f5c777d,tab,Rules #,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,430b4d2707adbe65,tab,Sinks #,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,db6eba791d4c8dee,tab,Thresholds,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,8966d6a038b94780,button,Menu of Rules,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,25552a608852dd06,button,Cache #,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,aecdbfb5e5bab587,button,Resources #,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,ffff853702a074dc,button,Failures #,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,3f9b15c1465fb865,button,Operations #,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,fe8642a41b0831a0,button,Yours #,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,2529b2cfefa0daa7,button,YAML snippet,,,,,12,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e,,6a6345357b2bb228,link,Save the runs as CSV,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e,,bcd5a0b0ceac29a4,button,Menu of Runs with browser tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e,,469a2b60ea90ccb6,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=playwright,,,,20,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e,,8a8bc137fa993524,link,,#/e2e/:owner/:repo,,,,21,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e,,fb9af2fd8906440e,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=cypress,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e,,cb0871b8ec019912,combobox,Repository,,,,dialog Repository,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e,,1190905fee15e064,button,Try again,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e/:owner/:repo,,14b5fdb459e767bb,button,Badge,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e/:owner/:repo,,0b30e5fdda48ef2a,link,Save the runs as CSV,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e/:owner/:repo,,44c8bfa005a5cd14,button,Menu of Runs with browser tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e/:owner/:repo,,7834db38b8d3d13b,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=playwright,,,,20,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e/:owner/:repo,,995a785b8cf7128d,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=cypress,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e/:owner/:repo?tab=flaky,,e61f03c2848ba3c3,link,Save the flaky tests as CSV,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e/:owner/:repo?tab=flaky,,a0f6a2a562d73ac2,button,Menu of Flaky tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/e2e/:owner/:repo?tab=flaky,,d6418a6eb7cba188,link,,#/e2e/:owner/:repo/test/:test,,,,9,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/failures,,e6585f732f00e7a3,button,Menu of Failed runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/failures,,b0597912378a3b75,button,Show the last # days,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/failures,,230f041b10eea7e0,link,,#/run/:owner/:repo/:run/:attempt?tab=failures,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/failures,,3d534a9e7f6f471a,link,,#/r/:owner/:repo/failures,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky,,0459c976fe80378b,button,Menu of Flaky tests by flip rate,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky,,3e76fa51a4a46b25,button,Menu of Flaky tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky,,9c897727d3659c28,link,,#/flaky/:owner/:repo,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky,,16155d2b9d9d71ea,button,History …,,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky,,63c26b49b5be0a73,button,Menu of Quarantined,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky/:owner/:repo,,731b2a6e5471794c,button,Menu of Flaky tests by flip rate,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky/:owner/:repo,,e3c3b24cf31a3241,button,Menu of Flaky tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky/:owner/:repo,,ea77d311de9ad186,button,History …,,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky/:owner/:repo,,98661c2abdf4ab97,button,Menu of Quarantined,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky/:owner/:repo,,a4f43be52bbed723,button,Badge,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky/:owner/:repo,,48b03dad3ad2e6f1,link,Save the runs as CSV,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/flaky/:owner/:repo,,5927472b59feb9b6,button,Menu of Runs with browser tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/insights,,bfb7cad4b20971a7,searchbox,Search repositories,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/insights,,83518bb3482d6a23,button,Menu of Choose a repository,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/insights,,a0d569d233101b5f,link,,#/r/:owner/:repo/insights,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/login,,b3e40b60f1253a95,link,Continue with GitHub,/auth/login/github,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/login,,c2183ef5a132f32a,link,Continue with Company SSO,/auth/login/idp,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/logs,,66512123f767ed0a,searchbox,Search repositories,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/logs,,3907fcf5d3c95e20,button,Menu of Choose a repository,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/logs,,0349bb26e19e6eab,link,,#/r/:owner/:repo/logs,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,692bf9b8cb414599,link,,#/run/:owner/:repo/:run/:attempt?tab=failures,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,9fa250e2fb3d9037,generic,Output …,,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,038c3f8c68a5fd46,button,Menu of Workflows,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,e37076d35e2a6429,link,,#/run/:owner/:repo/:run/:attempt?tab=graph,,,,20,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,90a2b16b94fbc710,button,Show # more passing jobs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,f44c9da9646cf5d5,button,Copy browser tests for AI,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,0722f4f5d850605f,button,Menu of Browser tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,6b708f5cecd60d15,link,,#/run/:owner/:repo/:run/:attempt?tab=tests,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,a59cf706be779a23,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=playwright,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,193a531089b4292d,button,Menu of Description,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,cd5a91ef8313731b,button,Menu of Details,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,4274ec16d47acceb,link,,#/pr/:owner/:repo/:number?tab=files,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,d370224587b0889e,link,Open the row,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,1e69b341804d5f48,button,Menu of Top findings,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,f076659a718fafa6,link,,#/run/:owner/:repo/:run/:attempt?tab=insights,,,,6,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,30bb788d95d92803,generic,go snippet,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,c649eb9b5ffd6f30,button,Copy go snippet,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,141575d88a225bdb,link,##,,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,d49819c02c6956fa,link,run #,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,a8f6d71677ce8fe0,button,Collapse all,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,7018b1f1d34ede2f,button,Menu of Files changed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,d5fac474c5e1d816,searchbox,Filter changed files,,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,13527d251d2905c0,tree,Changed files,,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,4760de4731023a65,button,modified.github/workflows/ci.yml # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,990d3f0b0fb5f44a,button,modified crates/plan/src/lib.rs # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,dae43ad25b59a35f,button,modified db/queries/shards.sql # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,47df193128c816be,button,modified deploy/Dockerfile # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,fe0a8c6234f12d99,button,added docs/hostile.html # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,dbb88c0fd0f9dbf1,button,modified docs/sharding.md # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,df644a3f1dc11102,button,renamed internal/shard/balance_test.go internal/shard/plan_test.go # added # rem,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,04ead6e50bd1b3c0,button,modified internal/shard/plan.go # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,fa653ef4dfbb5e25,button,modified scripts/shard.sh # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,1aead7e14cabd4a6,button,modified src/main/java/dev/mitoshi/Plan.java # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,39c003932cf0e2e7,button,modified src/Planner/ShardPlanner.cs # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,e7a3dba2c3565e44,button,modified testdata/huge-fixture.json # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,2f84d44a2d1e50d6,button,modified testdata/timings.json # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,4cf37e886dc02c50,button,modified tools/split.py # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,28bb6e3203ee72b9,button,modified web/public/preview.html # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,a9aeeee6341bd488,button,added web/public/shard-plan.png # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,267ba8aa28e80130,button,modified web/src/features/run/ShardBar.tsx # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,9fbfaf6755b04bc6,button,modified web/src/features/run/shards.css # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number?tab=files,,7b152bc214aeee28,button,modified web/package.json # added # removed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,e38da9096de3afaa,radio,# runs,,,,shared,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,4877cb6387feb68f,button,Menu of Slowest tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,1c961342f2c3086f,button,TestPlanLarge versatile-sh/vtc internal/plan,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,fd59db8bef535211,button,TestSchedulerFanout versatile-sh/vtc internal/sched,,,,,4,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,9505896b8d1b5515,button,TestCacheEvict versatile-sh/vtc internal/cache,,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,191f872e58592014,button,TestWalkSymlinks versatile-sh/vtc internal/walk,,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,b84035e116ffe78e,button,Menu of Most variable,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,5ec0c3b293d9bb21,button,Menu of Regressions,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,5fb24894b212115a,button,Menu of Most failing,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/profile,,ea9bccda7dfcacbb,button,Menu of Time by package,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/prs,,74bd692e74e688d4,searchbox,Search pull requests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/prs,,de1908a09039e598,button,Menu of Open pull requests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/prs,,1edee744f1dd9ead,link,,#/pr/:owner/:repo/:number,,,,4,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/queue,,8b0dbda1d2ab78c0,button,Repository filter,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/queue,,523f17dacbc06bd2,button,Menu of Queue time,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/queue,,6b3a68a13110f27a,button,Try again,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/queue,,e317766f192af87a,button,Menu of Job wait by runner label,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/queue,,f5a890f0f17be65f,button,Menu of Job mix by runner label,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/queue,,3a839af66d88459a,button,Menu of Queue wait by repository,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/queue,,99674634e5f29bb0,button,Menu of Concurrency and runner capacity,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,d133ad55706165ac,button,Panel menu: Workflow runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,3fb926265671c743,button,Panel menu: Failure rate,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,20a38916cbcf2c57,button,Panel menu: Median duration,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,9cbc14df33388cee,button,Panel menu: Median queue wait,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,5dd46c59ae2f8911,button,Panel menu: Estimated cost,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,a90041544d81ef3a,button,Panel menu: Default branch success,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,b6ce92699aa1bb2f,button,Panel menu: Time to green,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,c5405cbece0e7f47,button,Panel menu: In flight now,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,a798145f76e478b6,link,,#/r/:owner/:repo/runs,,,,4,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,44bcbc45cf653107,button,Menu of Recent runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,969da8c0f7eff84e,link,,#/run/:owner/:repo/:run/:attempt?tab=failures,,,,4,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,fef53211949b9534,button,Menu of Needs attention,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,1bf332061c999145,link,,#/r/:owner/:repo/failures,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,23abd7554fd45eaa,link,,#/r/:owner/:repo/trends,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,6f84bdfccf8ac88b,button,Menu of Run duration distribution,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo,,38f6a8ab0646a768,button,Menu of Run outcomes,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,7ff6848e11388ab4,button,Panel menu: Workflow runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,4816ea1eca864cd1,button,Panel menu: Failure rate,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,9a9ff06e468853d8,button,Panel menu: Median duration,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,f0b60ba9a959c475,button,Panel menu: Median queue wait,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,d6c6100f0adfbeb3,button,Panel menu: Estimated cost,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,5d87bb26ae930754,button,Panel menu: Default branch success,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,d6531ca4b5f3e0cc,button,Panel menu: Time to green,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,c3ee548dcfc58189,button,Panel menu: In flight now,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,9ccbc55ea5d2eeea,button,Menu of Recent runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,e43b8391fc862112,button,Menu of Needs attention,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,65c0891fd0704d17,button,Menu of Run duration distribution,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/overview,,629069fd6d70b0bd,button,Menu of Run outcomes,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/runs,,da5f5353fc90766c,radio,By workflow,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/runs,,1272c126723584b1,searchbox,Search runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/runs,,2b0cda89858db427,button,Menu of Workflow runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/r/:owner/:repo/runs,,3225fb5884856187,link,,#/run/:owner/:repo/:run/:attempt?tab=failures,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,6426898e5ccf6409,button,Dismiss,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,e1c3108273192a51,searchbox,Search repositories,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,7eb8a06d009fa17f,button,Menu of Followed repositories,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,262f5d8f9a3afc74,button,Runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,006b138d43bb40b8,button,Success # d,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,e6159bf1da7307ad,button,Median #d,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,cd244b0463b416eb,button,Open PRs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,d111870efcf84b88,button,Last run,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,13a54b12c8395f6a,button,… acme/api,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,f4b46966a289e19c,button,… acme/typo,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,659f32a751942f21,button,… …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,8bf6bc99d061703d,button,… acme/web,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,73670bb1d879dc49,button,Favourite …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,f71123edeb7457ea,button,Run,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,1f7f76d11ceda633,button,Panel menu: Wall time,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,4fe9338b8f06a9cc,button,Panel menu: Queue,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,0b2c0714aaf4db8a,button,Panel menu: Runner time,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,effdd71fef185014,button,Panel menu: Billed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,59583bde48c576fd,button,Runner resources,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,825c6ca6f58847c4,button,Panel menu: CPU avg / p#,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,af256529036a9100,button,Panel menu: Memory peak,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,15ae3f83fe0c39c7,button,Panel menu: Disk I/O wait,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,2d336c66e6fac6f3,button,Panel menu: Pressure,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,1590ed37e3caedc7,link,,#/run/:owner/:repo/:run/:attempt?tab=jobs,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,d215084e3c7baf1d,button,Panel menu: Jobs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,a03edfa4ca7aa842,button,Failed portability-check (darwin) Failed #s #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,381eca2f2cfc04db,button,Failed portability-check (windows) Failed #s #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,6e9832d522cd48db,button,Succeeded changes Succeeded On the critical path #s #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,4e572de9ca968064,button,Succeeded deps (false) Succeeded #s #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,83206d6e1b8da447,button,Succeeded check Succeeded #s #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,791459e523237218,button,Succeeded test-plan Succeeded #s #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,5f734da12b7cdc1a,link,,#/run/:owner/:repo/:run/:attempt?tab=insights,,,,7,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt,,1a701c3acb60886a,button,Panel menu: Top insights,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,be772ae6fc3df811,button,Menu of Why it failed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,6aee4f4c26659746,link,Open job on GitHub,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,c21a4c65d76ec376,button,Menu of portability-check (darwin) log,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,5dbb72243fb795e5,link,,#/run/:owner/:repo/:run/:attempt?tab=failures,,,,7,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,7a02c1bc51b49ed4,button,… AI,,,,,7,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,ad8cee58eda32bfc,searchbox,Search this log,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,363279f1f85c839a,button,Previous match,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,ce935fbdeff75ac1,button,Next match,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,46ae19309193c8ef,button,Next failure (#),,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,fc2eab9faef0cced,button,Wrap lines,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,bc3732418edb1ace,button,Expand all,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,2ef97940ded8bee6,button,Succeeded Set up job # lines #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,9701500d94f17219,button,Failed The changes and the portability shards succeeded # errors # lines #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,27a345626f27844c,button,Copy link to line #,,,,,4,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=failures,,3f52c217cf83c9d7,button,Succeeded Complete job # lines #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,3dbcfe75d26fff1f,switch,Include queue,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,ea50d91a53d1817c,button,Panel menu: Timeline,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,4c3470ea021f3039,button,Steps of test-plan,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,a8df44a026eaf2fe,button,Open the row,,,,,15,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,0ae394e229c02c12,button,Steps of changes,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,eb0354c6c25b6980,button,Steps of deps (true),,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,ae9047b809edee54,button,Steps of race-plan,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,2ab9d765a047e766,button,Steps of deps (false),,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,c429baa9e1d2b1ff,button,Steps of check,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,8d0307e0e90b0198,button,Steps of e#e-browsers,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,9b22d6956f33cc29,button,Steps of test,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,aa6571783f4e263b,button,Steps of race-check,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,6fbde0b1334c33b2,button,Steps of portability-check (darwin),,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,4dc002e5e22dd025,button,Steps of portability-check (windows),,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=insights,,9d312b3234d49851,button,Copy all insights for AI,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=insights,,748fa9c9c201817d,button,Fix first # high impact on time or reliability,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=insights,,55bcb6f637782901,button,… AI,,,,,7,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=insights,,8ad540662f7578ea,button,Details,,,,,7,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=insights,,45c2a3aeebfa8246,button,Worth a look # medium impact,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=insights,,b4cf927f97fddb9e,button,Good to know # low impact or information,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,81f55f7c2696d513,button,Panel menu: Jobs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,636b03dd86a09621,button,Succeeded changes On the critical path #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,bb59ef0bf3474964,button,Succeeded deps (false) #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,cfab568b10acbe77,button,Succeeded check #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,b6298754ede60642,button,Succeeded test-plan #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,520db76d2d0f114d,button,Succeeded deps (true) #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,4d0e6a04aea81299,button,Succeeded race-plan #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,9e595389d6532928,button,Succeeded e#e-browsers #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,00949651ded0c5e2,button,Succeeded portability (windows-latest) # #× #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,b575620fabc448cf,button,Cancelled portability (macos-#-intel) # #× #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,aadc34ebcdf06410,button,Succeeded test-shard # #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,a8e9748adba3e61b,button,Succeeded race # #m #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,733bee7e1589d5da,button,Succeeded test # annotation #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,2d9238d2129e0faa,button,Succeeded race-check #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,aa01c5ce05a32dab,button,Failed portability-check (darwin) # annotations #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,e8e742a2d4e3dfb1,button,Failed portability-check (windows) #s,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,44461ff89571c40a,radio,Steps,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,10e0ac0f8d63119c,radio,Logs,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,eba17d5e853837f9,link,Open job on GitHub,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,acaf8e45fed50beb,button,Panel menu: portability-check (darwin),,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,a41eceb1c5668d1f,link,cmd/vtc/main.go:#,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,23475e7f7afc54e5,link,,#/run/:owner/:repo/:run/:attempt?tab=tests,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,d069852b4a097992,link,,#/e2e/:owner/:repo/test/:test,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,4f2b4cf388e91c05,button,New issue,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,ad393e935e18d907,button,Previous k,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,1bae9800f61846b9,button,Next j,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,1fa7112c35b9f80b,button,Menu of Screenshot comparison,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,4b3bb5f61ae530ec,link,Actual image,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,531c453fcad37384,button,Menu of Error,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,1ab8e0a21db21507,button,Copy …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,5774a499e40da08e,generic,Code …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,97005814496cf16f,button,Stack trace,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,0a9edfdc8e3f01b2,button,Menu of Steps,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,b543fec935ee3be0,button,Menu of Attempt details,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,f4f1c368242c15bd,button,"Open the cart, # steps inside",,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,f3c9889557b437b0,button,"Fill the payment form, # steps inside",,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,7078c275b8ebf1e9,button,"… Check the payment status, # steps inside",,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,fd9a0a0deb0a77f5,button,"After Hooks, # steps inside",,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,0871ac27da8024d6,button,"Worker Cleanup, # step inside",,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,39e008b85875dcec,button,Menu of Screenshots and video,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,8ce8450b816a67e1,button,Video Video,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,ed4251bdd97a0f10,link,Download,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,24f01f82ccea952a,generic,command that opens the trace,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,b68379e1e14a590e,button,Copy command that opens the trace,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,ad86c8b583a4b3bb,button,Result All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,f1c66539edb5ea8b,button,Project All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,bb57f01360e166bd,button,Spec All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,7019d7cbaedb0e49,button,Tag All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,9f7959f8a231a568,button,Copy failures for AI,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,4bb72224541aea6d,link,Save the tests of this run as CSV,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,d854afe3cccb8494,button,Menu of What broke,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,b8c07c5d28332e60,button,Close,,,,dialog test-failed-#.png,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,22adb33a54c3e758,button,Previous,,,,dialog test-failed-#.png,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,0df75d7358854f70,button,Next,,,,dialog test-failed-#.png,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,3efefb57dc0a1959,button,Actual size,,,,dialog test-failed-#.png,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,4ed54da828fea3ef,link,Download,,,,dialog test-failed-#.png,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,c1cf1f639088ae98,button,Close,,,,dialog Video,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,70af1c1687cd7ec3,button,Previous,,,,dialog Video,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,f4b003c16e43c4c9,button,Next,,,,dialog Video,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,410168d11de8a3f5,link,Download,,,,dialog Video,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,92406a1a50087bff,button,Open menu,,,,banner,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,784fad3968d28e4a,button,Previous,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,75a515f1e46ea96e,button,Next,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,60ed1530ad16e59a,button,Close,,,,dialog full-page.png,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,399c9f42f97f312d,button,Previous,,,,dialog full-page.png,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,e191ea2255fe03ff,button,Next,,,,dialog full-page.png,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,68b7662dd64c1de3,link,Download,,,,dialog full-page.png,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,75f01c64897a66fb,button,Result All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,a84bffad5beb656f,button,Project All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,5cf6c0178ab02a5e,button,Spec All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,a0f732e77d623125,button,Tag All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,d7dfc5eeacc134ac,searchbox,Search tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,a5f5304add11512b,button,Copy failures for AI,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,aaf7dc5d850aefdc,link,Save the tests of this run as CSV,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,0b5cf486a0888593,button,Menu of Against the base,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,fe87abb38897b51a,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=playwright,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,c365b15b566b0581,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,,,403,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,5f0ecf4313ae6995,link,,#/e2e/:owner/:repo/test/:test,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,917354cfc2ad2ddb,button,Copy this test for AI,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,94d574ae9893967d,button,New issue,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,b1b3a0c43eae5a0c,button,Previous k,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,86ea63bc5e2105d4,button,Next j,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,c14a877d22f5ae82,button,Menu of Screenshot comparison,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,ac7898f3d83cc29f,link,Actual image,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,3027766a88668b15,button,Menu of Error,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,be0fd5e5b39ec416,button,Copy …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,0d824649bb8b5277,generic,Code …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,bffcd86dfd9c211c,button,Stack trace,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,01fc52a5d10fe68a,button,Menu of Steps,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,ba92bedf5cf06629,button,Menu of Attempt details,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,c3d29437589382e7,button,Result All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,aef97e7644955464,button,Project All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,406eb7cca21cb1c3,button,Spec All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,cf00f494f9019440,button,Tag All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,ec008839f1563712,searchbox,Search tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,66d0898d48350f30,button,Copy failures for AI,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,50f27dfeb0b9ae53,link,Save the tests of this run as CSV,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,1e937285cd018a3e,button,Menu of Against the base,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,1095ed9482f35ba4,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=playwright,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,ede27d020c7708e0,button,Open the row,,,,,7,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=specs,,f2f39e635c48e7e8,button,Result All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=specs,,1a8adb99283adca3,button,Project All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=specs,,f55f683d544bdc07,button,Spec All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=specs,,703b1f22038ecb5d,button,Tag All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=specs,,e6cef0f3c5b248fd,searchbox,Search tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=specs,,624f648425d47781,button,Copy failures for AI,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=specs,,bc75fba0bd93f51d,link,Save the tests of this run as CSV,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=specs,,5bbaebc2d3fe5885,button,Menu of Spec files,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=specs,,6448793bbcb1e760,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,,,5,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,dac4e21a5197de5a,button,Project All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,2e3becb88cd6827f,button,Spec All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,2f50f220d1fc01d8,button,Tag All,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,238847a8f1af0bd9,searchbox,Search tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,22ceaad962e05389,button,Copy failures for AI,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,5baacc76950718f0,link,Save the tests of this run as CSV,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,b8292ee20491a372,button,Menu of All tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,721a47f9d624fad0,textbox,Filter Result,,,,dialog Result,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,918ae2700e3c5ef2,button,Select shown,,,,dialog Result,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,315a4932dfc5e305,button,Clear,,,,dialog Result,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,fc0a6de65b46a419,button,Result Failed,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,eeea795965e0b00a,button,Clear,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,dabf6a537950388e,link,,#/e2e/:owner/:repo/test/:test,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,6133d068d2aa55b5,button,Copy this test for AI,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,a2084b44bd51eb38,button,New issue,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,ce6124adc0edc3f9,button,Previous k,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,84bcbf1c8e914fa3,button,Next j,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=workflow,,5f4630d90fbfb4b4,button,Copy … file,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=workflow,,62547d9eef9cccea,link,Open the … file on GitHub,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=workflow,,ade36638e34a5d16,button,Menu of Workflow file,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/runs,,39836f339de0da40,radio,CI,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/runs,,f53ce8e886d6466c,radio,Local,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/runs,,6a2f8523c813b606,searchbox,Search runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/runs,,dba4135f0c8f35d5,button,Menu of Workflow runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/runs,,b7ed4762c7cf1be2,link,,#/r/:owner/:repo/runs,,,,14,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/runs,,5bd69a8817938ce6,link,,#/run/:owner/:repo/:run/:attempt?tab=failures,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,85a101d3060eaf5b,radio,Detectors,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,f2d792f8dabcf8ad,radio,CI prices,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,0818195af6aa2705,switch,Cache …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,83422a547c8a2d1b,textbox,CAC# …,,,,,3,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,809c8aaec7ec04ba,button,Reset …,,,,,17,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,b14ce6abe728078d,button,… detector,,,,,6,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,8425151dd1438156,switch,Shard …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,0e70cb62021d98cf,textbox,PAR# …,,,,,3,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,fb376b54f17d9862,textbox,… ratio,,,,,3,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,01703e14098c1f31,textbox,… gap_s,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,e1f733040096c452,switch,… enabled,,,,,3,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,d0818eebb06b20d5,textbox,… min_s,,,,,3,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,c514dccd45cc7eda,switch,Queue …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,480e804753ead23d,textbox,REG# …,,,,,2,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,d3413b793d763cc2,textbox,… pct,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,0a99c70d449e77d1,textbox,REL# …,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,aca88f077edcb6da,button,Save,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,d60dbec5759f5643,button,Discard,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/detectors,,bb720320c9c0adc3,button,Reset all to defaults,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,2a0855d5b722f793,link,Change the followed repositories,#/settings/general,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,8820c3df1d1b9482,button,Dismiss,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,dd59e71bacb5b069,radio,Repositories,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,03b580f5ad527a09,radio,Display,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,d9f1a763762b3c25,radio,Data,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,38b4fe9420be3aec,textbox,Add by owner/repo,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,887b22fdc5bd8c52,button,Follow,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,9f20a2bafe61c44e,link,,#/r/:owner/:repo/runs,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,52c7a0d83fa9dde1,button,Add …,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,e1b1eba19e08c231,button,Stop …,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,d57e80f22d6da890,textbox,Active run interval (seconds),,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,86aa338cb13271aa,textbox,Idle repository interval (seconds),,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,c8b57a9265ec4d30,textbox,History depth (runs),,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/settings/general,,1e9d642f55478cc8,button,Saved,,,,,1,true,0,known,false
+versatile-sh/vtc,50322554217,1,#/trends,,9ac7e6cd24538ec8,searchbox,Search repositories,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/trends,,33eae4dd1cc74899,button,Menu of Choose a repository,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/trends,,2ad7b6e0cb952665,link,,#/r/:owner/:repo/trends,,,,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,141c02aea03edf4e,button,Skip to content,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,37,7c84912f9b58a392,link,"Mitoshi, home",#/,,,complementary,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,bdcd08d8192932cf,button,Collapse sidebar,,,,complementary,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,53523513e9f2bd3d,link,Home,#/,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,85cc505bfeca9238,link,Repositories,#/repos,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,c9bca97e25e720b5,link,Pull requests,#/prs,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,36,ef4e39cec437ebec,link,Runs # running now,#/runs,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,36,8ab720679d2e875f,link,Failures # failed in # hours,#/failures,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,5b53a2ba9afb2398,link,Insights,#/insights,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,6b93b9c3fa204414,link,Tests,#/e2e,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,05a4437be7d3e250,link,Performance,#/trends,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,aae985bbba6347ae,link,Logs,#/logs,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,b13241d901a8716f,link,Alerting,#/alerting/rules,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,55012ecde9ccf01f,button,Switch to dark theme,,,,contentinfo,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,14bbff1f88924540,button,Keyboard shortcuts,,,,contentinfo,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,f97b8c4328579ea7,button,Documentation,,,,contentinfo,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,86f6c618ad561b8c,link,Settings,#/settings,,,contentinfo,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,35,7a7d96c61846a79c,link,Demo workspace,#/,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,24,a0f5d649584540d2,link,,#/r/:owner/:repo,,,navigation,4,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,3c06c03b9c748b62,button,Search or jump to,,,,banner,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,36,5968d319082f5bd6,button,Refresh now,,,,banner,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,6ef87e787b0887fa,button,Refresh interval,,,,banner,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,38,76e8bd277c8f78e0,button,"Help, setup guide and page tour",,,,banner,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,13,eba87bed966aa9db,button,More run actions,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,16,e6e0b4e742d2223c,link,Open on GitHub,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,13,af8abfa91ce7210c,button,Results for AI,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,13,1136a534feecd992,tab,Summary,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,18,7369fcea06f47577,tab,Tests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,13,a110faa54623a493,tab,Artifacts,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,3,71730bbaf4c51362,radio,All,,,,shared,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,,4,24a5d733c31e07fa,button,Workflow All,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,e1c2dfbea9bcd40f,button,Branch All,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,1a1c6a9cdb83dde3,button,Event All,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,06640485706c4d2d,button,Actor All,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,e64821dd818636bc,button,Branch type All,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,4,bede7d377fd0b9b8,button,Saved views,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,11,2fb27568978b1b58,link,,#/run/:owner/:repo/:run/:attempt,,,,11,false,0,known,false
+versatile-sh/vtc,50322554217,1,,9,174277d5a2a68fbf,link,Runs,#/runs,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,9,901b06e292d893e1,link,Failures,#/failures,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,8,44c8f61befe449e5,tab,Runs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,5,afa9e06c93abbded,tab,Specs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,5,6b529ee5f42b3426,tab,Errors,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,307a216fa236c1ea,radio,Failing,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,67d411cbe5f3620e,radio,Slowest,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,ed82d3925f0e029a,radio,Side by side,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,43b4778c075d658b,radio,Difference,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,5,8f26d8f5397499b8,radio,Causes,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,5,18ca4db25fcc0352,radio,Compare,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,5,1bb8834e04c59db7,radio,Specs,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,6,246f68baa054efe1,radio,Tests,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,5,445bb84046fe2665,radio,Timeline,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,7,c425a8c35db25c28,link,,#/r/:owner/:repo/prs,,,navigation,2,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,0db3e58d35302299,button,Approve,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,7376c7313659bc11,link,Open the pull request on GitHub,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,5,1117d32a615ac0d7,tab,Overview,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,03521a9e30763afe,tab,Files changed #,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,f000f04126af4ef5,button,Merge this pull request,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,8,3cce58e2a53be666,link,Local workspace,#/,,,navigation,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,81d1c345ba20ac46,radio,All #,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,19e50f36ac446f6b,radio,Failing #,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,1e532f55d6db0028,radio,Attention #,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,abb601f6213b0eb7,radio,Healthy #,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,d3801a76b8611394,tab,General,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,f7fa323c09465613,tab,Detection,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,1649daefce9b14dc,tab,Connections,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,10bef56ce39b2a10,tab,Security,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,3,fd790108f10f5697,tab,Pull requests,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,4,22114d5b84beab6b,tab,Failures,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,3,119de0c9c4d5fad4,tab,Insights,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,3,f600f4a6d2f4bfb3,tab,Trends,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,3,33047bfdea423835,tab,Logs,,,,,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,d280971166dff516,radio,Running,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,2829eeebb8f2f736,radio,Failed,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,a53b0c4c9b29ebde,radio,Passed,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,7843583eeada2221,radio,Trends,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,5b2989d2c655f2cc,radio,Queue,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,,2,74a0652aae2f8040,radio,Cost,,,,shared,1,false,0,known,false
+versatile-sh/vtc,50322554217,1,#/,,e19269783120cd89,button,Menu of Run duration,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/,,514db657394bfa02,button,Try again,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/,,07b280a8276e8fa3,combobox,Command palette,,,,dialog Command palette,1,false,2,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,556c4ee6926894fb,button,Duration #,,,,shared,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/alerting/rules,,c63ef8c8a49cd8b5,button,Sharding #,,,,shared,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/e2e,,980bf9bfe3035a82,listbox,Repository,,,,dialog Repository,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/interface,,e6b697c419a9e75c,link,Save the views as CSV,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,6f5f7c258b2f62ea,link,Save the rules as CSV,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/interface,,4ba562076e75f99e,listbox,Repository,,,,dialog Repository,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/interface/:owner/:repo,,8b56e43edd39995c,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,,,52,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,abbe3765c04dab84,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,,,7,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,24bd4a6cf7371d9a,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,,,3,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,d66d1d453c3f0a77,button,Show # more tests,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/pr/:owner/:repo/:number,,63d3638d2152d983,button,Show fewer tests,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,3651d4b14dc69b80,link,Change the followed repositories,#/settings/general,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,b661e07c303ed88d,textbox,Add by owner/repo,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/repos,,31d8caf754c892e0,button,Follow,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=graph,,a6a3f16112425024,combobox,Jobs: view,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=jobs,,7b3fbb90c58eea64,combobox,Jobs: view,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=shards,,23c7a80be0a45c89,combobox,Jobs: view,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,69a27a7683688d9d,button,Copy this test for AI,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,f012d2e42d39e936,button,"Before Hooks, # steps inside",,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,70c8326b0d3d8bea,button,test-failed-#.png Screenshot test-failed-#.png,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,693fb8b4c518f669,button,full-page.png Screenshot full-page.png,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,26867f1d1f74b13a,searchbox,Search tests,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,86e2cc7052726075,button,Go to the failed step,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,3125e5245a3652f7,button,"Before Hooks, # steps …",,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,1098c9315a8cdaa9,button,Actual size,,,,dialog full-page.png,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests,,0bbd0fb2d95a86f3,slider,Share of the expected image that is shown,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,c76025ab7cecf8e9,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,,,3,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,e5cc98496c9839cb,button,Severity All,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,b2a874e1ca1c1cab,searchbox,Search problems,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,27a0c5aec4346f74,radio,To review,,,,shared,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,5f60f7d6f30ee673,button,Copy problems for AI,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,dd9219b18b05d7fb,link,Save the problems of this run as CSV,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,8ddf89c03c25c0fa,button,Open the row,,,,,100,false,2,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,0749c59c0b29230a,button,Clear,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,aaa2194b35d5368c,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,,,20,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,60f557150a87b885,listbox,Severity,,,,dialog Severity,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,dc7b99258dc3cdfa,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,,,101,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,8d483806a5391f60,button,Copy controls for AI,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,1ee2d298953eb106,link,Save the controls of this run as CSV,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,798933bb05ac092e,button,State All,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,ec8cad57c8151155,button,Kind All,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,a041f4dc6d02b351,searchbox,Search controls,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,bfa94282e47d85d4,button,Show # more of #,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,8e9914771f81478d,listbox,State,,,,dialog State,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,17fb0e7e69fc14f9,button,Clear,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,481d892537a0b90c,listbox,Kind,,,,dialog Kind,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,93f913f018d1fe46,button,Layer of the page: The page,,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,478d6071e4f80953,radio,Not used,,,,shared,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,7a41dc3195dd4305,listbox,Controls of #/run/:owner/:repo/:run/:attempt?tab=tests,,,,,1,false,5,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,0233c24af0c0970c,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=playwright,,,,2,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,8823b70548620190,listbox,Layer of the page,,,,dialog Layer of the page,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=interface,,e821a3b215e9cea3,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&tool=accessibility,,,,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare,,893ed1eda47b6d9c,button,Open the row,,,,,8,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,4ef41b573e50510e,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&view=compare&tool=playwright,,,,13,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,1fec944b718995c3,button,Result All,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,4aa855ea11a5c1b9,link,,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,,,26,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=tests&view=tests,,96595249e21434a9,listbox,Result,,,,dialog Result,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,#/run/:owner/:repo/:run/:attempt?tab=workflow,,a613e0196c0704ef,combobox,Jobs: view,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,,38,4ac9993a4707f321,button,Time range #h,,,,banner,1,false,2,known,false
+versatile-sh/vtc,50322554217,1,,13,2764ef857c5bdcff,tab,Jobs #,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,,13,a9d4b404a631e0a2,tab,Failures #,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,,13,b9a31b643fdfa0d9,tab,Insights #,,,,,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,,15,20964eabd0fa47c2,radio,Interface,,,,shared,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,,2,bf7828c97a68cfa5,radio,Controls,,,,shared,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,,4,5807a29940c69b8a,radio,Problems,,,,shared,1,false,1,new,false
+versatile-sh/vtc,50322554217,1,,4,987be591d1bda793,button,Repository All,,,,shared,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,,9,e43e79b324335023,button,Refresh from GitHub,,,,banner,1,false,2,known,false
+versatile-sh/vtc,50322554217,1,,9,69347a0606d1b378,button,Repository,,,,shared,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,,9,e46e68ab0d3102c4,radio,Flaky,,,,shared,2,false,1,known,false
+versatile-sh/vtc,50322554217,1,,3,5dc090383e3292e4,tab,"Attempt # Failed, #s",,,,,3,false,4,known,false
+versatile-sh/vtc,50322554217,1,,2,58fe2cae03b4c139,radio,Slider,,,,shared,1,false,1,known,false
+versatile-sh/vtc,50322554217,1,,8,2cbf07100841102c,radio,Browser,,,,shared,1,false,2,known,false
+versatile-sh/vtc,50322554217,1,,8,6a7adb53b14458a9,radio,Profile,,,,shared,1,false,1,known,false

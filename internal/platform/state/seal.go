@@ -9,6 +9,8 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"slices"
+	"sync"
 )
 
 const (
@@ -26,8 +28,11 @@ type sealKey struct {
 
 // Sealer encrypts secrets at rest with AES-256-GCM; each key is derived with HKDF from a secret and named by a short id so a rotated secret can still open older rows.
 type Sealer struct {
-	current sealKey
-	keys    []sealKey
+	ring func() [][]byte
+
+	mu   sync.Mutex
+	from [][]byte
+	keys []sealKey
 }
 
 func deriveKey(secret []byte) (sealKey, error) {
@@ -52,28 +57,61 @@ func deriveKey(secret []byte) (sealKey, error) {
 
 // NewSealer seals with secret and opens with secret or any of previous.
 func NewSealer(secret []byte, previous ...[]byte) (*Sealer, error) {
-	cur, err := deriveKey(secret)
+	ring := append([][]byte{secret}, previous...)
+	return NewRingSealer(func() [][]byte { return ring })
+}
+
+// NewRingSealer follows ring: its first secret seals and every one opens; a ring that cannot be used leaves the last good one in place.
+func NewRingSealer(ring func() [][]byte) (*Sealer, error) {
+	s := &Sealer{ring: ring}
+	from := ring()
+	keys, err := deriveAll(from)
 	if err != nil {
 		return nil, err
 	}
-	s := &Sealer{current: cur, keys: []sealKey{cur}}
-	for _, p := range previous {
-		k, err := deriveKey(p)
-		if err != nil {
+	s.from, s.keys = from, keys
+	return s, nil
+}
+
+func deriveAll(ring [][]byte) ([]sealKey, error) {
+	if len(ring) == 0 {
+		return nil, errors.New("state: no sealing secret")
+	}
+	out := make([]sealKey, 0, len(ring))
+	for i, secret := range ring {
+		k, err := deriveKey(secret)
+		if err != nil && i > 0 {
 			return nil, fmt.Errorf("previous key: %w", err)
 		}
-		s.keys = append(s.keys, k)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, k)
 	}
-	return s, nil
+	return out, nil
+}
+
+func (s *Sealer) current() []sealKey {
+	ring := s.ring()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if slices.EqualFunc(ring, s.from, bytes.Equal) {
+		return s.keys
+	}
+	if keys, err := deriveAll(ring); err == nil {
+		s.from, s.keys = ring, keys
+	}
+	return s.keys
 }
 
 // Seal encrypts plain and binds it to aad, so a value copied to another row fails to open.
 func (s *Sealer) Seal(plain string, aad string) []byte {
-	nonce := make([]byte, s.current.aead.NonceSize())
+	key := s.current()[0]
+	nonce := make([]byte, key.aead.NonceSize())
 	_, _ = rand.Read(nonce)
-	out := append([]byte{sealVersion}, s.current.id...)
+	out := append([]byte{sealVersion}, key.id...)
 	out = append(out, nonce...)
-	return s.current.aead.Seal(out, nonce, []byte(plain), []byte(aad))
+	return key.aead.Seal(out, nonce, []byte(plain), []byte(aad))
 }
 
 // Open decrypts a value sealed by Seal under the same aad.
@@ -82,7 +120,7 @@ func (s *Sealer) Open(blob []byte, aad string) (string, error) {
 		return "", errSealed
 	}
 	id, rest := blob[1:1+keyIDLen], blob[1+keyIDLen:]
-	for _, k := range s.keys {
+	for _, k := range s.current() {
 		if !bytes.Equal(k.id, id) {
 			continue
 		}

@@ -1,0 +1,176 @@
+{
+ "repo": "acme/api-gateway",
+ "test": {
+  "repo": "acme/api-gateway",
+  "framework": "java",
+  "id": "49a8dfb719ddf9b783bc84a9e72bc7ff",
+  "spec": "gateway.route.RouterTest",
+  "project": "",
+  "title_path": [
+   "triesTheNextRegion()"
+  ],
+  "runs": 9,
+  "failed": 6,
+  "flaky": null,
+  "skipped": 0,
+  "failure_rate": 0.6667,
+  "flaky_rate": null,
+  "p50_ms": 862,
+  "p95_ms": 969,
+  "last_outcome": "failed",
+  "last_at": "2026-12-18T13:40:00Z",
+  "last_run_id": 50322550099,
+  "last_run_attempt": 1,
+  "mixed_commits": 0,
+  "broken": true
+ },
+ "results": [
+  {
+   "run_id": 50322550099,
+   "run_attempt": 1,
+   "run_number": 316,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "b365ac13e72ca26628f10a06398a88c4570416e7",
+   "at": "2026-12-18T13:40:00Z",
+   "outcome": "failed",
+   "duration_ms": 843,
+   "retries": null
+  },
+  {
+   "run_id": 50322546099,
+   "run_attempt": 1,
+   "run_number": 314,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "f0e0c977cfdb560dc08927660a3ba76a02e2fedf",
+   "at": "2026-12-16T10:55:00Z",
+   "outcome": "failed",
+   "duration_ms": 954,
+   "retries": null
+  },
+  {
+   "run_id": 50322542099,
+   "run_attempt": 1,
+   "run_number": 312,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "256bd4d6d8825a506e2192a11173cd1311dfaaa3",
+   "at": "2026-12-14T20:55:00Z",
+   "outcome": "failed",
+   "duration_ms": 839,
+   "retries": null
+  },
+  {
+   "run_id": 50322538099,
+   "run_attempt": 1,
+   "run_number": 310,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "6888b9cb908b3394bd62cc88d0e55f19f61097ec",
+   "at": "2026-12-13T06:55:00Z",
+   "outcome": "failed",
+   "duration_ms": 950,
+   "retries": null
+  },
+  {
+   "run_id": 50322534099,
+   "run_attempt": 1,
+   "run_number": 308,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "af9fb5c80e5e5321ffc7e4f1a476a99afdc5d284",
+   "at": "2026-12-11T16:55:00Z",
+   "outcome": "failed",
+   "duration_ms": 851,
+   "retries": null
+  },
+  {
+   "run_id": 50322530099,
+   "run_attempt": 1,
+   "run_number": 306,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "30aea375ecf1277b6957a4295fd2bcded10436a0",
+   "at": "2026-12-10T02:55:00Z",
+   "outcome": "failed",
+   "duration_ms": 969,
+   "retries": null
+  },
+  {
+   "run_id": 50322526099,
+   "run_attempt": 1,
+   "run_number": 304,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "3d8eba98f6fd1bb2b3f4970de85d60d8ac53f566",
+   "at": "2026-12-08T12:55:00Z",
+   "outcome": "passed",
+   "duration_ms": 862,
+   "retries": null
+  },
+  {
+   "run_id": 50322522099,
+   "run_attempt": 1,
+   "run_number": 302,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "5e2c24e6137b779e8775fe50de16382673460c35",
+   "at": "2026-12-06T22:55:00Z",
+   "outcome": "passed",
+   "duration_ms": 966,
+   "retries": null
+  },
+  {
+   "run_id": 50322518099,
+   "run_attempt": 1,
+   "run_number": 300,
+   "workflow": "build",
+   "branch": "main",
+   "sha": "f058e2da6e2ae0d7bb0222ffba4042738af9258a",
+   "at": "2026-12-05T08:55:00Z",
+   "outcome": "passed",
+   "duration_ms": 858,
+   "retries": null
+  }
+ ],
+ "first_failing": {
+  "run_id": 50322530099,
+  "run_attempt": 1,
+  "run_number": 306,
+  "workflow": "build",
+  "branch": "main",
+  "sha": "30aea375ecf1277b6957a4295fd2bcded10436a0",
+  "at": "2026-12-10T02:55:00Z",
+  "outcome": "failed",
+  "duration_ms": 969,
+  "retries": null
+ },
+ "projects": [
+  {
+   "repo": "acme/api-gateway",
+   "framework": "java",
+   "id": "49a8dfb719ddf9b783bc84a9e72bc7ff",
+   "spec": "gateway.route.RouterTest",
+   "project": "",
+   "title_path": [
+    "triesTheNextRegion()"
+   ],
+   "runs": 9,
+   "failed": 6,
+   "flaky": null,
+   "skipped": 0,
+   "failure_rate": 0.6667,
+   "flaky_rate": null,
+   "p50_ms": 862,
+   "p95_ms": 969,
+   "last_outcome": "failed",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run_id": 50322550099,
+   "last_run_attempt": 1,
+   "mixed_commits": 0,
+   "broken": true
+  }
+ ],
+ "truncated": false
+}

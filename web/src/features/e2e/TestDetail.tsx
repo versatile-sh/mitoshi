@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { useRunQuery, type RunKey } from '../../api/api'
 import { go } from '../../app/navigate'
 import { href } from '../../app/route'
@@ -18,7 +18,6 @@ import {
 import {
   attemptOutcome,
   failureStep,
-  frameworkLabel,
   headForAI,
   outcomeLabel,
   outcomeTone,
@@ -26,18 +25,24 @@ import {
   testForAI,
   titleOf,
 } from './derive'
+import { ExtensionLinks } from '../extensions/ExtensionLinks'
+import { runValues } from '../extensions/read'
 import { useE2ETest, useE2eHistoryQuery } from './e2eApi'
+import { recordingOf, replayHref } from '../replay/entry'
 import { Evidence } from './Evidence'
 import { IssueMenu } from './IssueMenu'
 import { OutcomeIcon, TestMarks, Waiting } from './parts'
+import { quarantineTarget } from '../flaky/quarantine'
+import { QuarantineButton } from '../flaky/Quarantining'
 import type { E2EAttempt, E2ERun, E2ETest, E2ETestDetail, JiraProject } from './types'
+import { stackName } from './stacks'
 
 const isTyping = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
 /** Goes to the next failure with `j` and to the previous one with `k`, unless the reader is typing or a dialog is open. */
 const useFailureKeys = (prev: string | null, next: string | null): void => {
-  useEffect(
+  useLayoutEffect(
     function stepFailures() {
       const onKey = (e: KeyboardEvent) => {
         if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || isModalOpen()) return
@@ -68,7 +73,7 @@ const CopyForAI = ({ run, report, test, detail }: Shown & { detail: E2ETestDetai
     <CopyButton
       text={() =>
         [
-          headForAI(1, report, facts, location.href),
+          headForAI(1, [report], facts, location.href),
           testForAI(test, { ...detail, first_failing: past?.first_failing ?? null }),
         ].join('\n\n---\n\n')
       }
@@ -79,10 +84,13 @@ const CopyForAI = ({ run, report, test, detail }: Shown & { detail: E2ETestDetai
   )
 }
 
-type HeadProps = Shown & { back: string; link: (id: string) => string; tools: ReactNode }
+type Among = { among: Pick<E2ERun, 'tests' | 'failure_groups'> }
 
-const Head = ({ run, report, test: t, back, link, tools }: HeadProps) => {
-  const step = failureStep(report.tests, report.failure_groups, t.id)
+type HeadProps = Pick<Shown, 'run' | 'test'> &
+  Among & { back: string; link: (id: string) => string; tools: ReactNode }
+
+const Head = ({ run, among, test: t, back, link, tools }: HeadProps) => {
+  const step = failureStep(among.tests, among.failure_groups, t.id)
   const prev = step.prev ? link(step.prev) : null
   const next = step.next ? link(step.next) : null
   useFailureKeys(prev, next)
@@ -96,6 +104,7 @@ const Head = ({ run, report, test: t, back, link, tools }: HeadProps) => {
           <LinkButton href={href({ name: 'e2e', repo: run.repo, test: t.id })} icon="clock">
             Test history
           </LinkButton>
+          <ExtensionLinks on="test" values={{ ...runValues(run), test: titleOf(t), file: t.spec }} />
           {tools}
         </div>
         {step.total > 0 ? (
@@ -137,19 +146,22 @@ const Head = ({ run, report, test: t, back, link, tools }: HeadProps) => {
   )
 }
 
-export type TestDetailProps = Shown & {
-  canRead: boolean
-  jira: JiraProject | null
-  retry: number | undefined
-  back: string
-  link: (id: string) => string
-  onAttempt: (i: number) => void
-}
+/** `report` is the tool of the test, and `among` has the tests whose failures the keys step through. */
+export type TestDetailProps = Shown &
+  Among & {
+    canRead: boolean
+    jira: JiraProject | null
+    retry: number | undefined
+    back: string
+    link: (id: string) => string
+    onAttempt: (i: number) => void
+  }
 
-/** One test of a run: its attempts, and for the one on screen the error with its code, what the browser showed, the steps and the files. */
+/** One test of a run: its attempts, and for the one on screen the error with its code, what a browser showed, the steps and the files. */
 export const TestDetail = ({
   run,
   report,
+  among,
   test,
   canRead,
   jira,
@@ -162,6 +174,11 @@ export const TestDetail = ({
   const attempts = currentData?.attempts ?? []
   const at = retry !== undefined && retry < attempts.length ? retry : openingAttempt(attempts)
   const unread = isError && !currentData && !reading
+  const replay = recordingOf(attempts[at])?.available ? (
+    <LinkButton href={replayHref(run, test.id, at)} icon="play" variant="secondary">
+      Replay
+    </LinkButton>
+  ) : null
   const tools =
     test.outcome === 'failed' || test.outcome === 'flaky' ? (
       <div className="e2e-head-actions">
@@ -173,14 +190,27 @@ export const TestDetail = ({
           jira={jira}
           evidence={!canRead ? 'closed' : currentData ? 'read' : unread ? 'unread' : 'waiting'}
         />
+        <QuarantineButton target={quarantineTarget(run.repo, test)} held={test.quarantine} />
       </div>
     ) : null
   return (
     <div className="pane pane-tests fill-host" key={test.id}>
       <span className="visually-hidden" role="status">
-        {frameworkLabel[report.framework]} test {titleOf(test)}, {outcomeLabel[test.outcome].toLowerCase()}
+        {stackName(report.framework)} test {titleOf(test)}, {outcomeLabel[test.outcome].toLowerCase()}
       </span>
-      <Head run={run} report={report} test={test} back={back} link={link} tools={tools} />
+      <Head
+        run={run}
+        among={among}
+        test={test}
+        back={back}
+        link={link}
+        tools={
+          <>
+            {replay}
+            {tools}
+          </>
+        }
+      />
       {!canRead ? (
         <Cell id="e2e-facts" title="Details are not open to you" size="grow">
           <Empty title="You can see the result, not the evidence">

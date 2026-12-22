@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
@@ -163,6 +164,10 @@ func TestTheComparisonAnswersWhatItKnows(t *testing.T) {
 
 func TestTheComparisonOfAPullRequestAnswersBeforeEverythingIsRead(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, comparesWithoutAllReports)
+}
+
+func comparesWithoutAllReports(t *testing.T) {
 	src := &fakeBase{fakeBrowser: newBrowserFake(t), head: []model.Run{headRun("o/r")}, hold: make(chan struct{})}
 	t.Cleanup(func() { close(src.hold) })
 	h := browserServer(t, src.fakeBrowser, func(s *Server) {

@@ -7,7 +7,9 @@ import { useE2EScope } from './e2eApi'
 import { useE2eErrorsInfiniteQuery, useE2eErrorTestsInfiniteQuery } from './errorsApi'
 import { ErrorRows, errorRunHref, ErrorTestRows, HIDDEN_TEXT } from './ErrorRows'
 import type { ErrorStat } from './errorStats'
-import { NoReports, rankedOver, StatList } from './StatList'
+import type { ResultsRoute } from './ResultFilters'
+import { NoRow, rankedIn } from './ResultLists'
+import { isSwapping, StatList } from './StatList'
 import { runName } from './TestHistory'
 
 const common = {
@@ -16,8 +18,9 @@ const common = {
 }
 
 /** The errors of the followed repositories or of one of them over the time range. */
-export const ErrorsList = ({ repo }: { repo: string }) => {
-  const scope = useE2EScope(repo)
+export const ErrorsList = ({ route }: { route: ResultsRoute }) => {
+  const repo = route.repo ?? ''
+  const scope = useE2EScope(repo, route)
   const query = useE2eErrorsInfiniteQuery(scope)
   const data = query.data?.pages[0]
   const errors = query.data?.pages.flatMap((p) => p.errors) ?? []
@@ -25,9 +28,10 @@ export const ErrorsList = ({ repo }: { repo: string }) => {
     <StatList
       {...common}
       csv={{ path: 'e2e/errors', params: scope, name: 'the errors' }}
-      meta={data ? rankedOver(plural(data.total, 'error'), data.coverage) : undefined}
+      meta={data ? rankedIn(route, plural(data.total, 'error'), data.coverage, ['framework']) : undefined}
       query={query}
       loaded={data !== undefined}
+      busy={isSwapping(query)}
       rows={errors.length}
       empty={
         data?.coverage.runs ? (
@@ -35,7 +39,7 @@ export const ErrorsList = ({ repo }: { repo: string }) => {
             {`${plural(data.coverage.runs, 'run')} read, retries included.`}
           </Empty>
         ) : (
-          <NoReports kept={data?.coverage.stored_history ?? true} />
+          <NoRow route={route} kept={data?.coverage.stored_history ?? true} />
         )
       }
     >
@@ -70,12 +74,12 @@ const Said = ({ error: e }: { error: ErrorStat }) => {
 }
 
 /** One error of a repository: what it says, how often and since when, and the tests that had it. */
-export const ErrorTests = ({ repo, error }: { repo: string; error: string }) => {
-  const arg = { ...useE2EScope(repo), error }
+export const ErrorTests = ({ route, repo, error }: { route: ResultsRoute; repo: string; error: string }) => {
+  const arg = { ...useE2EScope(repo, route), error }
   const query = useE2eErrorTestsInfiniteQuery(arg)
   const data = query.data?.pages[0]
   const tests = query.data?.pages.flatMap((p) => p.tests) ?? []
-  const all = href({ name: 'e2e', repo, tab: 'errors' })
+  const { error: _, ...list } = route
   return (
     <StatList
       title="Tests with this error"
@@ -84,6 +88,7 @@ export const ErrorTests = ({ repo, error }: { repo: string; error: string }) => 
       meta={data ? plural(data.total, 'test') : undefined}
       query={query}
       loaded={data !== undefined}
+      busy={isSwapping(query)}
       rows={tests.length}
       empty={
         <Empty title="No run of this time range had this error">
@@ -91,7 +96,7 @@ export const ErrorTests = ({ repo, error }: { repo: string; error: string }) => 
         </Empty>
       }
       actions={
-        <LinkButton href={all} icon="arrow-left">
+        <LinkButton href={href(list)} icon="arrow-left">
           All errors
         </LinkButton>
       }

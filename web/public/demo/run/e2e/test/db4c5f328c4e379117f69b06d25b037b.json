@@ -1,0 +1,43 @@
+{
+ "framework": "vitest",
+ "source": "jest-json",
+ "unavailable": [
+  "attempts",
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "db4c5f328c4e379117f69b06d25b037b",
+  "spec": "web/src/report/share.test.ts",
+  "project": "",
+  "title_path": [
+   "share",
+   "rounds to whole percent"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 3,
+  "retries": null,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 3,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

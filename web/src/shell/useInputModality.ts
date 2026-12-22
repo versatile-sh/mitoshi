@@ -1,15 +1,26 @@
 import { useEffect } from 'react'
+import { KEYBOARD_FOCUS } from '../lib/keyboardFocus'
 
-const MARK = 'data-keyboard-focus'
+const MOVES: ReadonlySet<string> = new Set([
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+])
 
-type KeyLike = { metaKey: boolean; ctrlKey: boolean; altKey: boolean }
+type KeyLike = { key: string; metaKey: boolean; ctrlKey: boolean; altKey: boolean }
 
-/** The last input device as one flag: a key press without a modifier sets it, any pointer press clears it. */
+/** The last input device as one flag: a key that moves the focus sets it and a pointer press clears it; letters, system keys and arrows inside a text field leave it alone. */
 export const createModality = () => {
   let keyboard = false
   return {
-    key(e: KeyLike): void {
-      if (!e.metaKey && !e.ctrlKey && !e.altKey) keyboard = true
+    key(e: KeyLike, writing = false): void {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'Tab' || (!writing && MOVES.has(e.key))) keyboard = true
     },
     pointer(): void {
       keyboard = false
@@ -18,25 +29,33 @@ export const createModality = () => {
   }
 }
 
-/** Marks the element the keyboard focused, so the focus ring shows for it alone: never after a click, a tap or a script that ran after one. */
+const isWriting = (t: EventTarget | null): boolean =>
+  t instanceof HTMLElement &&
+  (t.isContentEditable || t.matches('textarea, input:not([type="radio"], [type="checkbox"], [type="range"])'))
+
+/** Marks the element the keyboard focused, so a ring shows for it alone: never after a click, a script that ran after one, or a window that comes back to the front. */
 export const useInputModality = (): void => {
-  useEffect(() => {
+  useEffect(function markTheFocusOfTheKeyboard() {
     const modality = createModality()
     const root = document.documentElement
+    let leftOn: EventTarget | null = null
     const onKey = (e: KeyboardEvent) => {
-      modality.key(e)
+      modality.key(e, isWriting(e.target))
       if (modality.rings()) root.dataset['input'] = 'keyboard'
     }
     const onPointer = () => {
       modality.pointer()
       root.dataset['input'] = 'pointer'
-      document.activeElement?.removeAttribute(MARK)
+      document.activeElement?.removeAttribute(KEYBOARD_FOCUS)
     }
     const onFocusIn = (e: FocusEvent) => {
-      if (modality.rings() && e.target instanceof Element) e.target.setAttribute(MARK, '')
+      const same = e.target === leftOn
+      leftOn = null
+      if (!same && modality.rings() && e.target instanceof Element) e.target.setAttribute(KEYBOARD_FOCUS, '')
     }
     const onFocusOut = (e: FocusEvent) => {
-      if (e.target instanceof Element) e.target.removeAttribute(MARK)
+      if (!document.hasFocus()) leftOn = e.target
+      else if (e.target instanceof Element) e.target.removeAttribute(KEYBOARD_FOCUS)
     }
     addEventListener('keydown', onKey, true)
     addEventListener('pointerdown', onPointer, true)
@@ -47,7 +66,7 @@ export const useInputModality = (): void => {
       removeEventListener('pointerdown', onPointer, true)
       removeEventListener('focusin', onFocusIn, true)
       removeEventListener('focusout', onFocusOut, true)
-      document.activeElement?.removeAttribute(MARK)
+      document.activeElement?.removeAttribute(KEYBOARD_FOCUS)
       delete root.dataset['input']
     }
   }, [])

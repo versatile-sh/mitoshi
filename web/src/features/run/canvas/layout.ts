@@ -1,0 +1,251 @@
+import type { GraphEdge } from './graph'
+
+export type Size = { id: string; width: number; height: number }
+
+export type Placed = Size & { x: number; y: number }
+
+/** One drawn piece of link: from a box, or from a pass between boxes, to the next one on the way. */
+export type Wire = { id: string; path: string; from: ReadonlySet<string>; to: string }
+
+export type Layout = { boxes: ReadonlyMap<string, Placed>; wires: Wire[]; width: number; height: number }
+
+export type Gaps = { across: number; down: number; beside: number }
+
+type Item = Size & { real: boolean; target: string }
+
+type Hop = { from: string; to: string; sources: Set<string>; target: string }
+
+type Near = ReadonlyMap<string, readonly string[]>
+
+const PASS = 6
+
+const SWEEPS = 6
+
+const SPLIT_BELOW = 0.85
+
+const WORTH = 1.12
+
+const SHEET = { width: 1600, height: 720 }
+
+const EMPTY: readonly string[] = []
+
+const round = (v: number): number => Math.round(v * 10) / 10
+
+const group = (pairs: readonly (readonly [string, string])[]): Near => {
+  const m = new Map<string, string[]>()
+  for (const [key, value] of pairs) {
+    const at = m.get(key)
+    if (at) at.push(value)
+    else m.set(key, [value])
+  }
+  return m
+}
+
+const depths = (ids: readonly string[], links: readonly GraphEdge[]): Map<string, number> => {
+  const before = group(links.map((l) => [l.to, l.from]))
+  const known = new Map<string, number>()
+  const open = new Set<string>()
+  const depth = (id: string): number => {
+    const at = known.get(id)
+    if (at !== undefined) return at
+    if (open.has(id)) return 0
+    open.add(id)
+    const v = (before.get(id) ?? EMPTY).reduce((most, from) => Math.max(most, depth(from) + 1), 0)
+    open.delete(id)
+    known.set(id, v)
+    return v
+  }
+  for (const id of ids) depth(id)
+  return known
+}
+
+const stack = (column: readonly Size[], down: number): number =>
+  column.reduce((h, b) => h + b.height + down, -down)
+
+const widest = (column: readonly Size[]): number => column.reduce((w, b) => Math.max(w, b.width), 0)
+
+const wrapped = (column: readonly Size[], tall: number, down: number): Size[][] => {
+  const total = stack(column, down)
+  const parts = Math.max(1, Math.ceil((total + down) / (tall + down)))
+  if (parts === 1) return [[...column]]
+  const each = total / parts
+  const out: Size[][] = [[]]
+  let filled = 0
+  for (const b of column) {
+    const last = out.at(-1) ?? []
+    if (last.length > 0 && filled + b.height / 2 > each && out.length < parts) {
+      out.push([b])
+      filled = b.height + down
+    } else {
+      last.push(b)
+      filled += b.height + down
+    }
+  }
+  return out
+}
+
+const zoomOf = (stages: readonly (readonly Size[][])[], gaps: Gaps): number => {
+  const width = stages.reduce(
+    (w, stage) => w + stage.reduce((s, c) => s + widest(c) + gaps.beside, -gaps.beside) + gaps.across,
+    -gaps.across,
+  )
+  const height = Math.max(...stages.flatMap((stage) => stage.map((c) => stack(c, gaps.down))))
+  return Math.min(1, SHEET.width / width, SHEET.height / height)
+}
+
+const inSheet = (stages: readonly (readonly Size[])[], gaps: Gaps): Size[][][] => {
+  const whole = stages.map((s) => [[...s]])
+  const start = zoomOf(whole, gaps)
+  if (start >= SPLIT_BELOW) return whole
+  const least = Math.max(...stages.flat().map((b) => b.height))
+  const most = Math.max(...stages.map((s) => stack(s, gaps.down)))
+  let best = { stages: whole, zoom: start * WORTH }
+  for (let tall = most; tall >= least; tall *= 0.88) {
+    const tried = stages.map((s) => wrapped(s, tall, gaps.down))
+    const zoom = zoomOf(tried, gaps)
+    if (zoom > best.zoom + 0.001) best = { stages: tried, zoom }
+  }
+  return best.stages
+}
+
+const settle = (column: Item[], near: Near, middle: Map<string, number>, down: number): void => {
+  const want = new Map(
+    column.map((b) => {
+      const around = near.get(b.id) ?? EMPTY
+      const mean = around.reduce((sum, id) => sum + (middle.get(id) ?? 0), 0) / around.length
+      return [b.id, around.length > 0 ? mean : (middle.get(b.id) ?? 0)]
+    }),
+  )
+  column.sort((a, b) => (want.get(a.id) ?? 0) - (want.get(b.id) ?? 0))
+  const blocks: { sum: number; n: number; members: { id: string; offset: number }[] }[] = []
+  let offset = 0
+  column.forEach((b, i) => {
+    const above = column[i - 1]
+    if (above) offset += above.height / 2 + down + b.height / 2
+    let block = { sum: (want.get(b.id) ?? 0) - offset, n: 1, members: [{ id: b.id, offset }] }
+    for (let last = blocks.at(-1); last && last.sum / last.n > block.sum / block.n; last = blocks.at(-1)) {
+      blocks.pop()
+      block = {
+        sum: last.sum + block.sum,
+        n: last.n + block.n,
+        members: [...last.members, ...block.members],
+      }
+    }
+    blocks.push(block)
+  })
+  for (const b of blocks) for (const m of b.members) middle.set(m.id, b.sum / b.n + m.offset)
+}
+
+const routed = (
+  columns: Item[][],
+  columnOf: ReadonlyMap<string, number>,
+  links: readonly GraphEdge[],
+): Hop[] => {
+  const hops = new Map<string, Hop>()
+  const hop = (from: string, to: string, l: GraphEdge): void => {
+    const key = `${from}>${to}`
+    const at = hops.get(key)
+    if (at) at.sources.add(l.from)
+    else hops.set(key, { from, to, sources: new Set([l.from]), target: l.to })
+  }
+  const passes = new Set<string>()
+  for (const l of links) {
+    const start = columnOf.get(l.from) ?? 0
+    const end = columnOf.get(l.to) ?? 0
+    let at = l.from
+    for (let c = start + 1; c < end; c++) {
+      const id = `~${l.to}@${c}`
+      if (!passes.has(id)) {
+        passes.add(id)
+        columns[c]?.push({ id, width: 0, height: PASS, real: false, target: l.to })
+      }
+      hop(at, id, l)
+      at = id
+    }
+    hop(at, l.to, l)
+  }
+  return [...hops.values()]
+}
+
+/** Places boxes in columns by how long the way to them is, wraps a stage too tall for a screen, and draws one curve per link. */
+export const layoutOf = (sizes: readonly Size[], links: readonly GraphEdge[], gaps: Gaps): Layout => {
+  if (sizes.length === 0) return { boxes: new Map(), wires: [], width: 0, height: 0 }
+  const ids = new Set(sizes.map((s) => s.id))
+  const known = links.filter((l) => l.from !== l.to && ids.has(l.from) && ids.has(l.to))
+  const depth = depths([...ids], known)
+  const stages: Size[][] = []
+  for (const s of sizes) (stages[depth.get(s.id) ?? 0] ??= []).push(s)
+  const parts = inSheet(
+    Array.from(stages, (s) => s ?? []).filter((s) => s.length > 0),
+    gaps,
+  )
+  const columns: Item[][] = parts.flat().map((c) => c.map((s) => ({ ...s, real: true, target: '' })))
+  const columnOf = new Map(columns.flatMap((c, i) => c.map((b) => [b.id, i] as const)))
+  const forward = known.filter((l) => (columnOf.get(l.from) ?? 0) < (columnOf.get(l.to) ?? 0))
+  const hops = routed(columns, columnOf, forward)
+
+  const middle = new Map<string, number>()
+  for (const c of columns) {
+    let y = 0
+    for (const b of c) {
+      middle.set(b.id, y + b.height / 2)
+      y += b.height + gaps.down
+    }
+  }
+  const before = group(hops.map((h) => [h.to, h.from]))
+  const after = group(hops.map((h) => [h.from, h.to]))
+  for (let i = 0; i < SWEEPS; i++) {
+    columns.forEach((c, k) => {
+      if (k > 0) settle(c, before, middle, gaps.down)
+    })
+    columns.toReversed().forEach((c, k) => {
+      if (k > 0) settle(c, after, middle, gaps.down)
+    })
+  }
+
+  const lefts: number[] = []
+  const rights: number[] = []
+  let x = 0
+  for (const stage of parts)
+    stage.forEach((c, i) => {
+      lefts.push(x)
+      rights.push(x + widest(c))
+      x += widest(c) + (i === stage.length - 1 ? gaps.across : gaps.beside)
+    })
+  const all = columns.flat()
+  const top = Math.min(...all.map((b) => (middle.get(b.id) ?? 0) - b.height / 2))
+  const bottom = Math.max(...all.map((b) => (middle.get(b.id) ?? 0) + b.height / 2))
+  const placeOf = new Map(columns.flatMap((c, i) => c.map((b) => [b.id, { item: b, column: i }] as const)))
+  const yOf = (id: string): number => round((middle.get(id) ?? 0) - top)
+
+  const boxes = new Map<string, Placed>()
+  columns.forEach((c, i) => {
+    for (const b of c)
+      if (b.real)
+        boxes.set(b.id, {
+          id: b.id,
+          width: b.width,
+          height: b.height,
+          x: lefts[i] ?? 0,
+          y: round(yOf(b.id) - b.height / 2),
+        })
+  })
+  const wires = hops.map((h): Wire => {
+    const a = placeOf.get(h.from)
+    const b = placeOf.get(h.to)
+    const start = a?.item.real ? (lefts[a.column] ?? 0) + a.item.width : (rights[a?.column ?? 0] ?? 0)
+    const edge = rights[a?.column ?? 0] ?? 0
+    const end = lefts[b?.column ?? 0] ?? 0
+    const bend = round((edge + end) / 2)
+    const [y1, y2] = [yOf(h.from), yOf(h.to)]
+    const lead = edge > start ? `H${edge}` : ''
+    const rest = b?.item.real ? '' : `H${rights[b?.column ?? 0] ?? 0}`
+    return {
+      id: `${h.from}>${h.to}`,
+      path: `M${start} ${y1}${lead}C${bend} ${y1} ${bend} ${y2} ${end} ${y2}${rest}`,
+      from: h.sources,
+      to: h.target,
+    }
+  })
+  return { boxes, wires, width: rights.at(-1) ?? 0, height: round(bottom - top) }
+}

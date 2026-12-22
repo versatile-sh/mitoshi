@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	defaultStatusName = "mitoshi / browser tests"
+	defaultStatusName = "mitoshi / tests"
 	statusTextCap     = 140
 	statusNameCap     = 100
 )
@@ -30,8 +30,8 @@ type verdict struct{ state, text string }
 type counts struct {
 	tests, passed, failed, skipped, notRun, flaky int
 
-	fresh, known, unknown int
-	flakyKnown            bool
+	fresh, known, unknown, aside int
+	flakyKnown                   bool
 }
 
 func countsOf(c model.E2EComparison) counts {
@@ -47,6 +47,9 @@ func countsOf(c model.E2EComparison) counts {
 			n.flakyKnown = false
 		}
 	}
+	n.aside = pick(c, asideFailures).count
+	n.failed -= n.aside
+	n.flaky -= pick(c, asideFlaky).count
 	return n
 }
 
@@ -55,7 +58,7 @@ func (n counts) split() string {
 	for _, p := range []struct {
 		n    int
 		what string
-	}{{n.fresh, " new"}, {n.known, " known"}, {n.unknown, " with nothing to compare with"}} {
+	}{{n.fresh, " new"}, {n.known, " known"}, {n.unknown, " with nothing to compare with"}, {n.aside, " more in quarantine"}} {
 		if p.n > 0 {
 			said = append(said, strconv.Itoa(p.n)+p.what)
 		}
@@ -104,13 +107,13 @@ func (n counts) unproven(l config.TestLimits) []string {
 	switch {
 	case n.tests == 0:
 		out = append(out, "the report holds no test")
-	case n.passed+n.failed+n.flaky == 0:
+	case n.passed+n.failed+n.flaky+n.aside == 0:
 		out = append(out, "none of "+plural(n.tests, "test", "tests")+" ran")
 	case n.failed == 0 && n.notRun > 0:
 		out = append(out, plural(n.notRun, "test", "tests")+" did not run")
 	}
 	if l.Flaky != nil && !n.flakyKnown {
-		out = append(out, "a JUnit file does not tell which tests are flaky")
+		out = append(out, "a report does not tell which tests are flaky")
 	}
 	return out
 }
@@ -120,7 +123,7 @@ func (n counts) good() string {
 	for _, p := range []struct {
 		n    int
 		what string
-	}{{n.failed, " failed as allowed"}, {n.flaky, " flaky"}, {n.skipped, " skipped"}, {n.notRun, " did not run"}} {
+	}{{n.failed, " failed as allowed"}, {n.aside, " failed in quarantine"}, {n.flaky, " flaky"}, {n.skipped, " skipped"}, {n.notRun, " did not run"}} {
 		if p.n > 0 {
 			text += ", " + strconv.Itoa(p.n) + p.what
 		}
@@ -128,15 +131,15 @@ func (n counts) good() string {
 	return text
 }
 
-func judge(t browserTests, l config.TestLimits) verdict {
+func judge(t testResults, l config.TestLimits) verdict {
 	if t.err != nil {
-		return verdict{stateError, "The browser test reports of the run could not be read"}
+		return verdict{stateError, sentence(unreadTests)}
 	}
-	missing := missingParts(t.c)
-	if !t.found() && !t.c.Running {
-		return verdict{stateError, sentence(strings.Join(append([]string{"no browser test report was found"}, missing...), "; "))}
+	missing := missingParts(t.E2EComparison)
+	if !t.found() && !t.Running {
+		return verdict{stateError, sentence(strings.Join(append([]string{"no test report was found"}, missing...), "; "))}
 	}
-	n := countsOf(t.c)
+	n := countsOf(t.E2EComparison)
 	over := n.over(l)
 	if len(missing) == 0 {
 		missing = n.unproven(l)
@@ -144,7 +147,7 @@ func judge(t browserTests, l config.TestLimits) verdict {
 	switch text := sentence(strings.Join(append(over, missing...), "; ")); {
 	case len(over) > 0:
 		return verdict{stateFailure, text}
-	case t.c.Running:
+	case t.Running:
 		return verdict{statePending, "Other jobs of the run are still going"}
 	case len(missing) > 0:
 		return verdict{stateError, text}

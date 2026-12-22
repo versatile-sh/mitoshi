@@ -1,0 +1,31 @@
+{
+  "unit": "seconds",
+  "since": "2026-12-04T15:06:04Z",
+  "until": "2026-12-18T15:06:04Z",
+  "rows": [
+    "ci",
+    "nightly",
+    "release"
+  ],
+  "cols": [
+    ""
+  ],
+  "values": [
+    [
+      1910
+    ],
+    [
+      1440
+    ],
+    [
+      620
+    ]
+  ],
+  "counted": 14,
+  "coverage": {
+    "runs_considered": 14,
+    "runs_analysed": 14,
+    "runs_failed": 0,
+    "truncated": false
+  }
+}

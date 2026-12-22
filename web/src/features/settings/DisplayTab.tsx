@@ -12,7 +12,7 @@ import {
   type Density,
   type DurationFormat,
 } from '../../lib/prefs'
-import { Button, Cell, Picker, Segmented, type PickerOption } from '../../ui'
+import { Button, Cell, Picker, Segmented, Switch, type PickerOption } from '../../ui'
 import { ConfigPanels } from './ConfigPanels'
 
 const zones = (): string[] => {
@@ -89,6 +89,14 @@ const Appearance = () => {
               { value: 'compact', label: 'Compact' },
             ]}
             onChange={(v) => setPref('density', v)}
+          />
+        </Row>
+        <Row label="GitHub requests" hint="The foot of the menu shows what is left of GitHub's hourly limit.">
+          <Switch
+            label="Show GitHub requests in the menu"
+            hideLabel
+            checked={prefs.requests === 'shown'}
+            onChange={(on) => setPref('requests', on ? 'shown' : 'hidden')}
           />
         </Row>
       </div>

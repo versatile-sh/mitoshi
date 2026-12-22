@@ -40,7 +40,7 @@ func (a *Auth) Users() []AccessUser {
 		key := s.provider + "\x00" + s.login + "\x00" + s.sub
 		row := AccessUser{
 			Login: s.login, Sub: s.sub, Email: s.email, Provider: s.provider,
-			Roles: rbac.RoleSummary(s.grants), Grants: slices.Clone(s.grants), Since: s.since, Expires: s.exp,
+			Roles: rbac.RoleSummary(s.grants), Grants: slices.Clone(s.grants), Since: s.since, Expires: s.exp, WithoutGitHub: s.WithoutGitHub(),
 		}
 		if row.Grants == nil {
 			row.Grants = []rbac.Grant{}
@@ -107,9 +107,11 @@ type AccessUser struct {
 	Grants   []rbac.Grant `json:"grants"`
 	Since    time.Time    `json:"since"`
 	Expires  time.Time    `json:"expires"`
+
+	WithoutGitHub bool `json:"without_github,omitempty"`
 }
 
 // User is the identity the session authorizes requests as.
 func (s *Session) User() User {
-	return User{Login: s.login, Sub: s.sub, Email: s.email, Groups: s.groups, Claims: s.claims, Grants: s.grants, Service: s.provider == ServiceProvider, token: s.token}
+	return User{Login: s.login, Sub: s.sub, Email: s.email, Groups: s.groups, Claims: s.claims, Grants: s.grants, Service: s.provider == ServiceProvider, WithoutGitHub: s.WithoutGitHub(), token: s.token}
 }

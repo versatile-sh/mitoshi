@@ -1,4 +1,4 @@
-// Package e2ereport turns the reports of browser test tools into model types: bounded, tolerant of unknown fields and never trusting the content.
+// Package e2ereport turns the reports of test tools into model types: bounded, tolerant of unknown fields and never trusting the content.
 package e2ereport
 
 import (
@@ -21,7 +21,7 @@ const (
 	maxShards   = 1000
 )
 
-// ErrNotAReport reports content that is no known browser test report.
+// ErrNotAReport reports content that is no known test report.
 var ErrNotAReport = errors.New("e2ereport: unknown format")
 
 // Report is one decoded file: the results of one tool from one machine or shard, with Shard and Shards zero when it names none. Part is where the artifact
@@ -82,7 +82,7 @@ func (r *Report) note(reason string, n int) {
 }
 
 func (r *Report) full() bool {
-	if len(r.Tests) < maxTests {
+	if len(r.Tests) < maxTests || unitReport(r) && len(r.Tests) < maxUnits {
 		return false
 	}
 	r.note(model.SkipTruncated, 1)

@@ -1,3 +1,4 @@
+import { focusedByKeyboard } from '../../lib/keyboardFocus'
 import { useMemo, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react'
 import { usePrefs } from '../../lib/prefs'
 import {
@@ -114,7 +115,7 @@ export const Histogram = ({ buckets }: { buckets: Bucket[] }) => {
     },
     onKeyDown: keys,
     onFocus: (e: FocusEvent<HTMLDivElement>) => {
-      if (e.currentTarget.matches(':focus-visible')) setHover(lastWithData(buckets))
+      if (focusedByKeyboard(e.currentTarget)) setHover(lastWithData(buckets))
     },
     onBlur: () => setHover(null),
   }

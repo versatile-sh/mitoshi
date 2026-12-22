@@ -18,7 +18,7 @@ let swapped = ''
 const pageOf = (r: Route): string => {
   switch (r.name) {
     case 'run':
-      return `run/${r.repo}/${r.id}/${r.attempt}`
+      return `run/${r.repo}/${r.id}/${r.attempt}${r.tests?.replay ? '/replay' : ''}`
     case 'pr':
       return `pr/${r.repo}/${r.number}`
     case 'repo':
@@ -35,6 +35,7 @@ const pageOf = (r: Route): string => {
 const depthOf = (r: Route): number => {
   switch (r.name) {
     case 'run':
+      return r.tests?.replay ? 3 : 2
     case 'pr':
       return 2
     case 'repo':

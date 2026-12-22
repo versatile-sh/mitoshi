@@ -76,7 +76,7 @@ func (a *Auth) refresh(ctx context.Context, sid string, rotate bool) (*Session, 
 	if a.Bindings != nil {
 		next.grants = a.resolveGrants(sctx, &next)
 		next.gen = a.grantGen()
-		if len(next.grants) == 0 && old.linked {
+		if lostEverything(old, &next) {
 			a.dropSID(sctx, old.sid, old.login)
 			return nil, false, "no binding matches any more"
 		}
@@ -149,7 +149,7 @@ func grantsKey(g []rbac.Grant) string {
 	for i, x := range g {
 		repos := slices.Clone(x.Repos)
 		slices.Sort(repos)
-		keys[i] = x.Role + "|" + x.Source + "|" + strings.Join(repos, ",")
+		keys[i] = x.Role + "|" + x.Source + "|" + strings.Join(repos, ",") + "|" + strconv.FormatBool(x.WithoutGitHub)
 	}
 	slices.Sort(keys)
 	return strings.Join(keys, ";")

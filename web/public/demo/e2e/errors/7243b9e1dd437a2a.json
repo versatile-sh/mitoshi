@@ -1,0 +1,58 @@
+{
+ "error": {
+  "repo": "versatile-sh/vtc",
+  "id": "7243b9e1dd437a2a",
+  "rule": 2,
+  "frameworks": [
+   "vitest"
+  ],
+  "message": "AssertionError: expected \u003cvalue\u003e to be 2 // Object.is equality\nin totals.test.ts",
+  "count": 1,
+  "tests": 1,
+  "runs": 1,
+  "duration_ms": 9,
+  "first_at": "2026-12-18T13:40:00Z",
+  "last_at": "2026-12-18T13:40:00Z",
+  "last_run": {
+   "run_id": 50322550471,
+   "run_attempt": 1,
+   "run_number": 1113,
+   "workflow": "ci",
+   "branch": "feat/vtc-shards",
+   "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+  }
+ },
+ "tests": [
+  {
+   "id": "a8009495c7b5caab95a69dd022fd88e0",
+   "spec": "web/src/report/totals.test.ts",
+   "project": "",
+   "title_path": [
+    "totals",
+    "counts a retried test once"
+   ],
+   "framework": "vitest",
+   "runs": 1,
+   "first_at": "2026-12-18T13:40:00Z",
+   "last_at": "2026-12-18T13:40:00Z",
+   "last_run": {
+    "run_id": 50322550471,
+    "run_attempt": 1,
+    "run_number": 1113,
+    "workflow": "ci",
+    "branch": "feat/vtc-shards",
+    "sha": "1a7e5d3c9b2f4081736ce5da4b90f812c3d7a6e5"
+   }
+  }
+ ],
+ "total": 1,
+ "coverage": {
+  "repos": 1,
+  "runs": 53,
+  "runs_limited": 34,
+  "runs_missing_shards": 2,
+  "truncated": false,
+  "runs_per_repo": 5000,
+  "stored_history": true
+ }
+}

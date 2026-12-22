@@ -13,13 +13,19 @@ var (
 	_ model.E2EStepper = (*postgres)(nil)
 )
 
-func (m *memory) E2EStep(ctx context.Context, _ string, do func(context.Context, model.E2ETx) error) error {
+func (m *memory) E2EStep(ctx context.Context, repo string, do func(context.Context, model.E2ETx) error) error {
+	if _, err := tenantForRepo(ctx, repo); err != nil {
+		return err
+	}
 	m.e2eStep.Lock()
 	defer m.e2eStep.Unlock()
 	return do(ctx, m)
 }
 
-func (f *fileStore) E2EStep(ctx context.Context, _ string, do func(context.Context, model.E2ETx) error) error {
+func (f *fileStore) E2EStep(ctx context.Context, repo string, do func(context.Context, model.E2ETx) error) error {
+	if _, err := tenantForRepo(ctx, repo); err != nil {
+		return err
+	}
 	f.e2eStep.Lock()
 	defer f.e2eStep.Unlock()
 	return do(ctx, f)

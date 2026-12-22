@@ -1,0 +1,41 @@
+{
+ "framework": "go",
+ "source": "go-test-json",
+ "unavailable": [
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "f9618706813df2f4d452e7abced54e79",
+  "spec": "github.com/versatile-sh/vtc/cmd/vtc",
+  "project": "",
+  "title_path": [
+   "TestHelpNamesEveryFlag"
+  ],
+  "outcome": "skipped",
+  "expected": "skipped",
+  "duration_ms": 0,
+  "retries": 0,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "skipped",
+   "started_at": null,
+   "duration_ms": 0,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

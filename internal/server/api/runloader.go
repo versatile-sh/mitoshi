@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -32,6 +33,7 @@ type loaded[V any] struct {
 	err   error
 	until time.Time
 	made  trail.Made
+	size  int
 }
 
 type loader[V any] struct {
@@ -43,6 +45,9 @@ type loader[V any] struct {
 	done     map[string]loaded[V]
 	order    []string
 	inflight map[string]*load[V]
+	limit    int
+	held     int
+	size     func(V) int
 }
 
 type load[V any] struct {
@@ -59,6 +64,11 @@ func newLoader[V any](now func() time.Time, fetch func(ctx context.Context, ref 
 	}
 }
 
+func (l *loader[V]) within(limit int, size func(V) int) *loader[V] {
+	l.limit, l.size = limit, size
+	return l
+}
+
 func refKey(ref scanRef) string {
 	return ref.rs.RunRef.Repo + "#" + strconv.FormatInt(ref.rs.ID, 10) + "#" + strconv.Itoa(ref.rs.Attempt)
 }
@@ -72,11 +82,17 @@ func (l *loader[V]) cached(ctx context.Context, key string) (loaded[V], bool) {
 }
 
 func (l *loader[V]) store(key string, e loaded[V]) {
-	if _, ok := l.done[key]; !ok {
-		l.order = append(l.order, key)
+	if l.size != nil && e.err == nil {
+		e.size = l.size(e.val)
 	}
-	l.done[key] = e
-	for len(l.order) > loaderEntries {
+	if old, ok := l.done[key]; ok {
+		l.held -= old.size
+		l.order = slices.DeleteFunc(l.order, func(k string) bool { return k == key })
+	}
+	l.order = append(l.order, key)
+	l.done[key], l.held = e, l.held+e.size
+	for len(l.order) > loaderEntries || l.size != nil && l.held > l.limit {
+		l.held -= l.done[l.order[0]].size
 		delete(l.done, l.order[0])
 		l.order = l.order[1:]
 	}
@@ -117,10 +133,10 @@ func (l *loader[V]) start(ctx context.Context, ref scanRef) (loaded[V], *load[V]
 			e.until = l.now().Add(d)
 		}
 		l.mu.Lock()
+		ld.got = &e
 		l.store(key, e)
 		delete(l.inflight, key)
 		l.mu.Unlock()
-		ld.got = &e
 		close(ld.done)
 	}()
 	return loaded[V]{}, ld
@@ -189,11 +205,14 @@ func (l *loader[V]) gather(ctx context.Context, refs []scanRef, wait time.Durati
 	return vals, failed, pending
 }
 
-func (l *loader[V]) busy(key string) bool {
+func (l *loader[V]) reading() map[string]bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	_, ok := l.inflight[key]
-	return ok
+	keys := make(map[string]bool, len(l.inflight))
+	for key := range l.inflight {
+		keys[key] = true
+	}
+	return keys
 }
 
 func (l *loader[V]) keep(key string, val V, made trail.Made) {

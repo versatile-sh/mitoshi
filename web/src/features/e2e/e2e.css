@@ -7,6 +7,8 @@
   align-items: center;
   gap: var(--space-2);
   min-inline-size: 0;
+  min-block-size: calc(var(--control-height) + var(--space-3));
+  padding: var(--space-1) var(--gutter-page) var(--space-1) var(--space-2);
 }
 .e2e-filters .search-field {
   flex: 1 1 9rem;
@@ -66,6 +68,12 @@
 }
 .e2e-w-project {
   inline-size: 7rem;
+}
+.e2e-w-stack {
+  inline-size: 10rem;
+}
+.e2e-w-place {
+  inline-size: 12rem;
 }
 .e2e-w-result {
   inline-size: 17rem;
@@ -166,6 +174,9 @@
     display: flex;
     gap: var(--space-1);
   }
+  .e2e-name > .ln-name:has(> .is-path) {
+    gap: 0;
+  }
   .e2e-name > .ln-name > span {
     min-inline-size: 0;
     overflow: hidden;
@@ -201,7 +212,7 @@
   text-underline-offset: 3px;
 }
 .e2e-last:hover {
-  color: var(--accent);
+  color: var(--fg);
   text-decoration-color: currentColor;
 }
 .e2e-table :is(.e2e-opt-signs, .e2e-opt-project, .e2e-opt-attempts) {
@@ -262,10 +273,15 @@
     gap: var(--space-1);
     padding-block: var(--space-2);
   }
+  .e2e-name > .ln-name {
+    display: block;
+    white-space: normal;
+  }
   .e2e-cause > .e2e-cause-text,
-  .e2e-name > .ln-name,
+  .e2e-name-own,
   .e2e-step-name > .clip {
     display: -webkit-box;
+    overflow: hidden;
     white-space: normal;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
@@ -394,7 +410,6 @@
 .e2e-title {
   margin: 0;
   overflow-wrap: anywhere;
-  font-family: var(--font-display);
   font-size: inherit;
   font-weight: 600;
 }
@@ -816,7 +831,7 @@
   z-index: var(--z-raise);
   filter: brightness(1.08);
 }
-.tlx-bar:focus-visible {
+.tlx-bar[data-keyboard-focus]:focus-visible {
   z-index: var(--z-float);
   outline: 2px solid var(--focus);
   outline-offset: 2px;

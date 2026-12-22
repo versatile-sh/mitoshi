@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useConfig } from '../app/config'
 import { useAppDispatch, useAppSelector, useCurrentRoute } from '../app/hooks'
 import { go } from '../app/navigate'
@@ -9,16 +9,18 @@ import { FirstReadScope } from '../features/fleet/firstRead'
 import { useFirstRead } from '../features/fleet/useFirstRead'
 import { useActiveOrg } from '../features/workspace/org'
 import { usePreferencesSync } from '../features/workspace/sync'
-import { Drawer, OrgScope, PageHold, PageTools, PageViews, Segmented, useFold } from '../ui'
+import { Drawer, OrgScope, PageHold, PageTools, PageTop, PageViews, Segmented, useFold } from '../ui'
 import { AssistantLayer } from '../features/assistant/AssistantLayer'
 import { openAssistant } from '../features/assistant/panel'
 import { HelpLayer } from '../features/help/HelpLayer'
+import { SetupLayer } from '../features/onboarding/SetupLayer'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner } from './ConnectionBanner'
 import { FirstReadPanel, RefusalNotice } from './FirstReadPanel'
 import { HaltNotice } from './HaltNotice'
 import { frameOf, navModeOf } from './layout'
 import { navRoute, navSwitchOf } from './nav'
+import { PageScrollbar } from './PageScrollbar'
 import { sessionOf } from './session'
 import { ShellTop } from './ShellTop'
 import { ShortcutsSheet } from './ShortcutsSheet'
@@ -58,6 +60,8 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   const { ai } = sessionOf(config)
   const viewport = useViewport()
   const collapsed = useAppSelector((s) => s.ui.sidebarCollapsed)
+  const [top, setTop] = useState<HTMLElement | null>(null)
+  const content = useRef<HTMLDivElement>(null)
   const drawerOpen = useAppSelector((s) => s.ui.drawerOpen)
   const help = useAppSelector((s) => s.ui.helpOpen)
   const route = useCurrentRoute()
@@ -92,6 +96,8 @@ export const Shell = ({ children }: { children: ReactNode }) => {
   useShortcuts(onAction, ai)
 
   const closeDrawer = () => dispatch(setDrawer(false))
+  const fold =
+    viewport === 'wide' ? { open: nav === 'expanded', onToggle: () => dispatch(toggleSidebar()) } : null
 
   return (
     <OrgScope.Provider value={org}>
@@ -105,40 +111,44 @@ export const Shell = ({ children }: { children: ReactNode }) => {
         </button>
         {viewport === 'narrow' ? (
           <Drawer open={drawerOpen} onClose={closeDrawer} label="Menu">
-            <Sidebar expanded collapsible={false} onNavigate={closeDrawer} onClose={closeDrawer} />
+            <Sidebar expanded fold={null} onNavigate={closeDrawer} onClose={closeDrawer} />
           </Drawer>
         ) : (
           <aside className="shell-side">
-            <Sidebar expanded={nav === 'expanded'} collapsible={viewport === 'wide'} onNavigate={() => {}} />
+            <Sidebar expanded={nav === 'expanded'} fold={fold} onNavigate={() => {}} />
           </aside>
         )}
         <div className="shell-main">
           <ShellTop>
-            <TopBar menu={viewport === 'narrow'} read={pages} />
+            <TopBar menu={viewport === 'narrow'} read={pages} slot={setTop} />
             <ConnectionBanner />
             <HaltNotice />
             {hold ? null : <RefusalNotice refusals={refusals} />}
           </ShellTop>
-          <div id="content" tabIndex={-1} className="shell-content fade-end">
-            <PageTools
-              value={
-                variables.length > 0 ? (
-                  <VariablesBar keys={variables} {...(scopedRepo ? { repo: scopedRepo } : {})} />
-                ) : null
-              }
-            >
-              <PageViews value={views}>
-                <PageHold value={hold}>
-                  <FirstReadScope value={followed ? pages : null}>{children}</FirstReadScope>
-                </PageHold>
-              </PageViews>
-            </PageTools>
+          <div ref={content} id="content" tabIndex={-1} className="shell-content fade-end">
+            <PageTop value={top}>
+              <PageTools
+                value={
+                  variables.length > 0 ? (
+                    <VariablesBar keys={variables} {...(scopedRepo ? { repo: scopedRepo } : {})} />
+                  ) : null
+                }
+              >
+                <PageViews value={views}>
+                  <PageHold value={hold}>
+                    <FirstReadScope value={followed ? pages : null}>{children}</FirstReadScope>
+                  </PageHold>
+                </PageViews>
+              </PageTools>
+            </PageTop>
             <span id="content-floor" className="shell-floor" aria-hidden="true" />
           </div>
+          <PageScrollbar of={content} />
         </div>
         <CommandPalette />
         <ShortcutsSheet open={help} onClose={() => dispatch(setHelp(false))} />
         <HelpLayer />
+        <SetupLayer />
         {ai ? <AssistantLayer /> : null}
       </div>
     </OrgScope.Provider>

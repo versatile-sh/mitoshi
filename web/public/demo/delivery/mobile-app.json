@@ -1,0 +1,30 @@
+{
+ "since": "2026-12-04T15:57:40Z",
+ "until": "2026-12-18T15:57:40Z",
+ "now": {"deploys":1,"per_day":0.07,"changes":4,"lead_p50_s":674349,"lead_p90_s":1038659,"finished":2,"failures":1,"failure_pct":50,"restores":0,"unrestored":1,"restore_p50_s":null},
+ "before": {"deploys":1,"per_day":0.07,"changes":5,"lead_p50_s":735389,"lead_p90_s":1322633,"finished":2,"failures":1,"failure_pct":50,"restores":1,"unrestored":0,"restore_p50_s":536301},
+ "slot_s": 86400,
+ "slots": [
+  {"at":"2026-12-04T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-05T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-06T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-07T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-08T00:00:00Z","good":1,"bad":0,"lead_p50_s":674349},
+  {"at":"2026-12-09T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-10T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-11T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-12T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-13T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-14T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-15T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-16T00:00:00Z","good":0,"bad":1,"lead_p50_s":null},
+  {"at":"2026-12-17T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},
+  {"at":"2026-12-18T00:00:00Z","good":0,"bad":0,"lead_p50_s":null}
+ ],
+ "measured": 1,
+ "repositories": [
+  {"repo":"versatile-sh/mobile-app","definition":{"kind":"workflow","name":"release","auto":false},"now":{"deploys":1,"per_day":0.07,"changes":4,"lead_p50_s":674349,"lead_p90_s":1038659,"finished":2,"failures":1,"failure_pct":50,"restores":0,"unrestored":1,"restore_p50_s":null},"before":{"deploys":1,"per_day":0.07,"changes":5,"lead_p50_s":735389,"lead_p90_s":1322633,"finished":2,"failures":1,"failure_pct":50,"restores":1,"unrestored":0,"restore_p50_s":536301},"slot_s":86400,"slots":[{"at":"2026-12-04T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-05T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-06T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-07T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-08T00:00:00Z","good":1,"bad":0,"lead_p50_s":674349},{"at":"2026-12-09T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-10T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-11T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-12T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-13T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-14T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-15T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-16T00:00:00Z","good":0,"bad":1,"lead_p50_s":null},{"at":"2026-12-17T00:00:00Z","good":0,"bad":0,"lead_p50_s":null},{"at":"2026-12-18T00:00:00Z","good":0,"bad":0,"lead_p50_s":null}],"deploys":[{"id":"50319406038","at":"2026-12-16T11:39:37Z","done_at":"2026-12-16T11:48:06.274400027Z","sha":"e655134073201fb31bcadf65e791eed909bf708d","ref":"v1.24.0","url":"https://github.com/versatile-sh/mobile-app/actions/runs/50319406038","run":{"provider":"github","repo":"versatile-sh/mobile-app","id":50319406038,"attempt":1},"outcome":"failed","changes":0,"restored_at":null,"restore_s":null},{"id":"50307955518","at":"2026-12-08T16:33:37Z","done_at":"2026-12-08T16:46:09.630798032Z","sha":"01139da9586079fc6df4f45f3ff1749cb1dd45a9","ref":"v1.23.0","url":"https://github.com/versatile-sh/mobile-app/actions/runs/50307955518","run":{"provider":"github","repo":"versatile-sh/mobile-app","id":50307955518,"attempt":1},"outcome":"success","changes":4,"restored_at":null,"restore_s":null}],"changes":[{"number":572,"title":"Ask once for the notifications","author":"omar","url":"https://github.com/versatile-sh/mobile-app/pull/572","started_at":"2026-12-06T21:04:41.725484455Z","merged_at":"2026-12-08T15:15:35Z","deployed_at":"2026-12-08T16:46:09.630798032Z","deploy":"50307955518","lead_s":157287.905313577,"merge_s":151853.274515545},{"number":546,"title":"Keep the basket without a network","author":"kim","url":"https://github.com/versatile-sh/mobile-app/pull/546","started_at":"2026-12-02T08:19:19Z","merged_at":"2026-12-03T11:51:35Z","deployed_at":"2026-12-08T16:46:09.630798032Z","deploy":"50307955518","lead_s":548810.630798032,"merge_s":99136},{"number":541,"title":"Smaller images in the list","author":"omar","url":"https://github.com/versatile-sh/mobile-app/pull/541","started_at":"2026-11-29T10:34:42.957181718Z","merged_at":"2026-11-30T14:33:35Z","deployed_at":"2026-12-08T16:46:09.630798032Z","deploy":"50307955518","lead_s":799886.673616314,"merge_s":100732.042818282},{"number":537,"title":"Dark theme for the receipt","author":"kim","url":"https://github.com/versatile-sh/mobile-app/pull/537","started_at":"2026-11-26T16:15:11Z","merged_at":"2026-11-27T11:45:35Z","deployed_at":"2026-12-08T16:46:09.630798032Z","deploy":"50307955518","lead_s":1038658.630798032,"merge_s":70224}],"options":[{"kind":"workflow","name":"release","count":4,"likely":true},{"kind":"workflow","name":"ci","count":32,"likely":false},{"kind":"branch","name":"main","count":8,"likely":false}],"partial_before":null,"merged":4}
+ ],
+ "reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0},
+ "pull_reads": {"repositories":1,"read":1,"pending":0,"unavailable":0,"skipped":0}
+}

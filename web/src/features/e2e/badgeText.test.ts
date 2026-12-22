@@ -6,7 +6,7 @@ const newest = { branch: '', workflow: '' }
 const site = { origin: 'https://ci.example.com', pathname: '/mitoshi/' }
 
 const targets = (markdown: string): string[] => {
-  const whole = /^\[!\[Browser tests\]\(([^\s()<>]+)\)\]\(([^\s()<>]+)\)$/.exec(markdown)
+  const whole = /^\[!\[Test results\]\(([^\s()<>]+)\)\]\(([^\s()<>]+)\)$/.exec(markdown)
   return whole ? whole.slice(1) : []
 }
 
@@ -30,7 +30,7 @@ describe('the Markdown of a badge', () => {
   it('has the whole address of the picture and of the tests, also under a path', () => {
     expect(targets(badgeMarkdown('acme/shop', newest, site))).toEqual([
       'https://ci.example.com/mitoshi/badge/acme/shop.svg',
-      'https://ci.example.com/mitoshi/#/e2e/acme/shop',
+      'https://ci.example.com/mitoshi/#/tests/results/acme/shop',
     ])
     expect(
       targets(badgeMarkdown('acme/shop', newest, { origin: 'http://ci:7788', pathname: '/index.html' }))[0],

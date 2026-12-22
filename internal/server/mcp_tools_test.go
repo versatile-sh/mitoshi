@@ -25,13 +25,22 @@ var newToolCalls = map[string]string{
 	"get_webhook_health": `{"repo":"x/y"}`,
 	"get_queue":          `{"repo":"x/y"}`,
 	"get_cost":           `{"repo":"x/y"}`,
+	"get_tuning":         `{"repo":"x/y"}`,
+	"get_delivery":       `{"repo":"x/y"}`,
 	"list_e2e_runs":      `{"repo":"x/y"}`,
 	"get_e2e_run":        `{"repo":"x/y","run_id":5}`,
 	"get_e2e_comparison": `{"repo":"x/y","number":7}`,
 	"get_e2e_test":       `{"repo":"x/y","run_id":5,"test":"00000000000000000000000000000000"}`,
 	"get_e2e_history":    `{"repo":"x/y","test":"00000000000000000000000000000000"}`,
 	"list_e2e_errors":    `{"repo":"x/y"}`,
+	"list_e2e_tests":     `{"repo":"x/y"}`,
+	"get_e2e_causes":     `{"repo":"x/y","run_id":5}`,
 	"get_e2e_machines":   `{"repo":"x/y","run_id":5}`,
+	"get_e2e_replay":     `{"repo":"x/y","run_id":5,"test":"00000000000000000000000000000000"}`,
+
+	"get_interface_coverage":     `{"repo":"x/y","run_id":5}`,
+	"get_accessibility_problems": `{"repo":"x/y","run_id":5}`,
+	"list_interface_coverage":    `{"repo":"x/y"}`,
 }
 
 func TestMCPHTTPListsTheReadTools(t *testing.T) {
@@ -42,7 +51,7 @@ func TestMCPHTTPListsTheReadTools(t *testing.T) {
 	for _, raw := range rpcResult(t, rec)["result"].(map[string]any)["tools"].([]any) {
 		names[raw.(map[string]any)["name"].(string)] = true
 	}
-	if len(names) != 23 {
+	if len(names) != 31 {
 		t.Fatalf("tools = %v", names)
 	}
 	for name := range newToolCalls {
@@ -158,6 +167,31 @@ func TestMCPHTTPGetCostReadsTheCostEndpoint(t *testing.T) {
 	}
 	if out.MicrosPerUnit != 1_000_000 || out.Totals.CostMicros != 12000 || out.Totals.BillableMinutes != 2 {
 		t.Fatalf("out = %s", text)
+	}
+}
+
+func TestMCPHTTPRanksTestsAndTellsTheirCauses(t *testing.T) {
+	t.Parallel()
+	hub := newFakeHub()
+	hub.view = diagView("o/r")
+	st, _ := withMemory(t)
+	s := newTestServer(t, hub, st, Options{Mode: core.ModeLocal, IngestToken: "tok"})
+	s.deps.Source, s.deps.Branches = newBrowserFake(t), &model.BranchBook{}
+	s.resyncAPI()
+	h := s.Handler()
+	for _, call := range [][2]string{
+		{`get_e2e_causes {"repo":"o/r","run_id":1}`, `"message":"secret text"`},
+		{`list_e2e_tests {"repo":"o/r","framework":"playwright"}`, `"total":2`},
+		{`list_e2e_tests {"repo":"o/r","framework":"go"}`, `"total":0`},
+		{`list_e2e_runs {"repo":"o/r","framework":"go"}`, `"total":0`},
+		{`get_e2e_run {"repo":"o/r","run_id":1,"framework":"playwright"}`, payID},
+		{`get_e2e_run {"repo":"o/r","run_id":1,"framework":"go"}`, `"runs":[]`},
+	} {
+		tool, want := call[0], call[1]
+		name, args, _ := strings.Cut(tool, " ")
+		if text, isErr := toolText(t, mcpPostReq(h, mcpCall(name, args), withToken)); isErr || !strings.Contains(text, want) {
+			t.Errorf("%s = %s", tool, text)
+		}
 	}
 }
 

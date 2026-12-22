@@ -29,7 +29,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 600;
 }
@@ -126,7 +125,6 @@
   max-inline-size: 100%;
 }
 .as-heading {
-  font-family: var(--font-display);
   font-weight: 600;
 }
 .as-working,
@@ -191,7 +189,6 @@
 }
 .as-start-title {
   margin: 0;
-  font-family: var(--font-display);
   font-size: var(--text-heading);
   font-weight: 600;
   letter-spacing: var(--tracking-display);
@@ -355,8 +352,8 @@
   resize: none;
   field-sizing: content;
 }
-.as-input:focus-visible {
-  border-color: var(--accent-line);
+.as-input:focus {
+  border-color: var(--line-strong);
   outline-offset: 0;
 }
 .as-input[aria-invalid='true'] {

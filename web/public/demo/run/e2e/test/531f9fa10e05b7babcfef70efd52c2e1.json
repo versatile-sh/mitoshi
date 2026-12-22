@@ -1,0 +1,41 @@
+{
+ "framework": "go",
+ "source": "go-test-json",
+ "unavailable": [
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "531f9fa10e05b7babcfef70efd52c2e1",
+  "spec": "github.com/versatile-sh/vtc/internal/net",
+  "project": "",
+  "title_path": [
+   "TestDialTimeout"
+  ],
+  "outcome": "passed",
+  "expected": "passed",
+  "duration_ms": 376,
+  "retries": 0,
+  "media_count": 0,
+  "pictures": 0
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 376,
+   "worker": null,
+   "parallel": null,
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

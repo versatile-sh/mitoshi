@@ -1,0 +1,4 @@
+{
+  "rate": { "limit": 5000, "remaining": 3868, "reset": "2026-12-18T16:41:00Z" },
+  "share": { "percent": 50, "limit": 2500, "spent": 741 }
+}

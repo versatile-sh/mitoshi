@@ -173,14 +173,14 @@ func TestTheRankingsReadACarriedResultOnce(t *testing.T) {
 	t.Parallel()
 	names := map[string]int{}
 	for _, a := range []*Artifact{shardOf(t, 3, 0, "shard-0"), shardOf(t, 2, 0, "shard-1"), shardOf(t, 1, 0, "shard-1-again")} {
-		for _, c := range Cases(a) {
+		for _, c := range Cases(a, false) {
 			names[c.Suite+" "+string(c.Status)]++
 		}
 	}
 	if want := map[string]int{"once/other.cy.js passed": 2, "once/once.cy.js failed": 1, "once/once.cy.js passed": 1, "once/steady.cy.js passed": 1}; !reflect.DeepEqual(names, want) {
 		t.Errorf("cases = %v, want %v", names, want)
 	}
-	alone := Cases(collect(t, 4, "no-record", archive(t, map[string]string{"results.json": golden(t, "vtc/rerun/shard-1-again/results.json")})))
+	alone := Cases(collect(t, 4, "no-record", archive(t, map[string]string{"results.json": golden(t, "vtc/rerun/shard-1-again/results.json")})), false)
 	if len(alone) != 1 || alone[0].Suite != "once/once.cy.js" {
 		t.Errorf("cases of a folder without a record = %+v", alone)
 	}

@@ -1,0 +1,56 @@
+{
+ "causes": [
+  {
+   "id": "a01b22884831e283",
+   "framework": "playwright",
+   "error": {
+    "message": "Error: expect(page).toHaveScreenshot(expected) failed\n\n  1284 pixels (ratio 0.01 of all image pixels) are different.\n\n  Snapshot: home.png",
+    "stack": "Error: expect(page).toHaveScreenshot(expected) failed\n    at tests/home.visual.spec.ts:11:22",
+    "snippet": "  10 |   await page.goto('/')\n\u003e 11 |   await expect(page).toHaveScreenshot('home.png')\n     |                      ^",
+    "file": "tests/home.visual.spec.ts",
+    "line": 11
+   },
+   "total": 1,
+   "tests": [
+    {
+     "id": "3894cdafc802da9e7090e580471f10a5",
+     "spec": "tests/home.visual.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Home page",
+      "matches the reference image"
+     ],
+     "outcome": "failed",
+     "failure": "new"
+    }
+   ]
+  },
+  {
+   "id": "bb8253d5d158fe64",
+   "framework": "playwright",
+   "error": {
+    "message": "Error: expect(locator).toHaveText(expected) failed\n\nLocator:  getByRole('status')\nExpected: \"Payment accepted\"\nReceived: \"Payment pending\"\nTimeout:  5000ms",
+    "stack": "Error: expect(locator).toHaveText(expected) failed\n    at tests/checkout.spec.ts:27:46",
+    "snippet": "  25 |     await test.step('Check the payment status', async () =\u003e {\n  26 |       await expect(page.getByRole('status')).toBeVisible()\n\u003e 27 |       await expect(page.getByRole('status')).toHaveText('Payment accepted')\n     |                                              ^\n  28 |     })\n  29 |   })",
+    "file": "tests/checkout.spec.ts",
+    "line": 27
+   },
+   "total": 1,
+   "tests": [
+    {
+     "id": "ea9c3f6d3e0c34f917334f1b7ab7a895",
+     "spec": "tests/checkout.spec.ts",
+     "project": "chromium",
+     "title_path": [
+      "Checkout",
+      "pays with a saved card"
+     ],
+     "outcome": "failed",
+     "failure": "known",
+     "broken": true
+    }
+   ]
+  }
+ ],
+ "total": 2
+}

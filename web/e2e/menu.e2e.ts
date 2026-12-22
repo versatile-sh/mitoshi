@@ -41,15 +41,16 @@ test.beforeEach(({}, info) => {
 
 test.describe('the pages behind one menu entry', () => {
   test('share a title and a switch that stay where they are', async ({ page }) => {
-    await open(page, '#/e2e')
-    await expect(page).toHaveTitle('mitoshi')
+    await open(page, '#/tests')
+    await expect(page).toHaveTitle('> ~/mitoshi')
     await expect(title(page)).toHaveText('Tests')
     await watchHead(page)
     const before = await boxesOf(page, ...HEAD)
     for (const [view, hash] of [
-      ['Flaky', '#/flaky'],
-      ['Profile', '#/profile'],
-      ['Browser', '#/e2e'],
+      ['Flaky', '#/tests/flaky'],
+      ['Speed', '#/tests/speed'],
+      ['Interface', '#/tests/interface'],
+      ['Results', '#/tests'],
     ] as const) {
       await choose('Tests: view', view)(page)
       await expect.poll(() => hashOf(page)).toBe(hash)
@@ -62,11 +63,11 @@ test.describe('the pages behind one menu entry', () => {
   })
 
   test('keep the repository on screen and answer to the back button', async ({ page }) => {
-    await open(page, `#/flaky/${REPO}`)
-    await choose('Tests: view', 'Browser')(page)
-    await expect.poll(() => hashOf(page)).toBe(`#/e2e/${REPO}`)
+    await open(page, `#/tests/flaky/${REPO}`)
+    await choose('Tests: view', 'Results')(page)
+    await expect.poll(() => hashOf(page)).toBe(`#/tests/results/${REPO}`)
     await page.goBack()
-    await expect.poll(() => hashOf(page)).toBe(`#/flaky/${REPO}`)
+    await expect.poll(() => hashOf(page)).toBe(`#/tests/flaky/${REPO}`)
   })
 })
 
@@ -74,6 +75,7 @@ test.describe('the tabs of a run', () => {
   test('hold their place when a tab has views and when it has none', async ({ page }) => {
     await open(page, `#/run/${RUN}`)
     const strip = '.section-tabs [role="tablist"]'
+    await expect(page.locator(strip)).toBeVisible()
     const before = await boxesOf(page, strip)
     for (const name of [/^Jobs/, /^Failures/, /^Insights/]) {
       const tab = page.getByRole('tab', { name })

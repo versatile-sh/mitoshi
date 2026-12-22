@@ -11,8 +11,6 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
 
-var createTable = regexp.MustCompile(`(?im)^\s*CREATE TABLE\s+(?:IF NOT EXISTS\s+)?([a-z_][a-z0-9_]*)`)
-
 func migrationText(t *testing.T) string {
 	t.Helper()
 	entries, err := fs.ReadDir(migrationFS, "migrations")

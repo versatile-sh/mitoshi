@@ -63,11 +63,10 @@
   cursor: pointer;
 }
 .ins-toggle:hover .ins-name {
-  color: var(--accent);
+  color: var(--fg);
 }
-.ins-toggle:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+.ins-toggle[data-keyboard-focus]:focus-visible {
+  outline-offset: -2px;
 }
 .ins-id {
   font-size: var(--text-meta);

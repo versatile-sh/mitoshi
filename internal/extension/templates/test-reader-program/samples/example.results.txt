@@ -1,0 +1,4 @@
+Test run of 2026-01-15
+PASS cart adds a product (120ms)
+FAIL cart adds up the total (340ms)
+SKIP login keeps the cart of a guest (0ms)

@@ -1,14 +1,18 @@
 import { isRecord } from '../../lib/record'
 import { readSkipped, type SkippedReports } from '../../model/skipped'
 
+/** A test somebody set aside: its failures count for nothing until `until`, or for good without it; `expired` says that the end passed. */
 export type Quarantine = {
   repo: string
   suite: string
   name: string
   file?: string
+  stack?: string
   reason?: string
   actor: string
   at: string
+  until?: string
+  expired?: boolean
 }
 
 export type FlakyTest = {
@@ -75,18 +79,24 @@ const outcomes: readonly TestOutcome[] = ['passed', 'failed', 'error', 'skipped'
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
-const readQuarantine = (v: unknown): Quarantine | undefined => {
+/** Reads a quarantine; a body without the name of a test is none. */
+export const readQuarantine = (v: unknown): Quarantine | undefined => {
   if (!isRecord(v) || str(v['name']) === '') return undefined
   const file = str(v['file'])
+  const stack = str(v['stack'])
   const reason = str(v['reason'])
+  const until = str(v['until'])
   return {
     repo: str(v['repo']),
     suite: str(v['suite']),
     name: str(v['name']),
     ...(file ? { file } : {}),
+    ...(stack ? { stack } : {}),
     ...(reason ? { reason } : {}),
     actor: str(v['actor']),
     at: str(v['at']),
+    ...(until ? { until } : {}),
+    ...(v['expired'] === true ? { expired: true } : {}),
   }
 }
 

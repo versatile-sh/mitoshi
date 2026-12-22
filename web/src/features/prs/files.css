@@ -35,7 +35,7 @@
 .file-toggle:hover {
   background: var(--sunken);
 }
-.file-toggle:focus-visible {
+.file-toggle[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -88,7 +88,7 @@
   overflow-x: auto;
   scrollbar-width: thin;
 }
-.diff-scroll:focus-visible {
+.diff-scroll[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -252,7 +252,7 @@
   background: var(--wash);
   color: var(--fg);
 }
-.tree-row:focus-visible {
+.tree-row[data-keyboard-focus]:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -324,7 +324,6 @@
 }
 .files-drawer-title {
   margin: 0;
-  font-family: var(--font-display);
   font-size: var(--text-title);
   font-weight: 600;
 }

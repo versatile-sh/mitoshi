@@ -152,6 +152,7 @@ func TestEveryBrowserListIsSavedWhole(t *testing.T) {
 	}{
 		{"/api/e2e?limit=1", "e2e-runs", 3, "'-1"},
 		{"/api/e2e?limit=1&since=8h", "e2e-runs", 2, "'" + evil},
+		{"/api/e2e/suites?limit=1", "e2e-suites", 1, "playwright"},
 		{"/api/e2e/specs?limit=1", "e2e-specs", 2, "'+a.spec.ts"},
 		{"/api/e2e/tests?limit=1", "e2e-tests", 2, "'@all"},
 		{"/api/e2e/tests?spec=e2e/pay.spec.ts", "e2e-tests", 1, payID},
@@ -197,7 +198,7 @@ func TestEveryBrowserListIsSavedWhole(t *testing.T) {
 	if at := slices.Index(rows[0], "flaky"); at < 0 || rows[len(rows)-1][at] != "" {
 		t.Errorf("a count the report cannot tell must be an empty cell: %v", rows)
 	}
-	for _, target := range []string{"/api/e2e?format=xml", "/api/e2e/specs?format=xml", "/api/e2e/tests?format=xml", "/api/e2e/history?repo=o/r&format=xml&test=" + payID, "/api/run/e2e?repo=o/r&id=1&format=xml"} {
+	for _, target := range []string{"/api/e2e?format=xml", "/api/e2e/suites?format=xml", "/api/e2e/specs?format=xml", "/api/e2e/tests?format=xml", "/api/e2e/history?repo=o/r&format=xml&test=" + payID, "/api/run/e2e?repo=o/r&id=1&format=xml"} {
 		if code := do(h, http.MethodGet, target, nil).Code; code != http.StatusBadRequest {
 			t.Errorf("%s: %d", target, code)
 		}

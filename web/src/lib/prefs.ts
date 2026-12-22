@@ -11,6 +11,7 @@ export type Prefs = {
   durationFormat: DurationFormat
   range: string | null
   refresh: string | null
+  requests: 'shown' | 'hidden'
 }
 
 export const PREF_KEYS = {
@@ -20,6 +21,7 @@ export const PREF_KEYS = {
   durationFormat: 'mitoshi-duration',
   range: 'mitoshi-range',
   refresh: 'mitoshi-refresh',
+  requests: 'mitoshi-requests',
 } as const
 
 export const NUMBER_LOCALES = ['auto', 'en-US', 'pt-BR', 'de-DE', 'fr-FR'] as const
@@ -45,6 +47,7 @@ export const readPrefs = (get: (key: string) => string | null = readStored): Pre
     durationFormat: DURATION_FORMATS.find((f) => f === dur) ?? 'short',
     range: get(PREF_KEYS.range),
     refresh: get(PREF_KEYS.refresh),
+    requests: get(PREF_KEYS.requests) === 'hidden' ? 'hidden' : 'shown',
   }
 }
 
@@ -62,7 +65,12 @@ if (typeof addEventListener === 'function') addEventListener('storage', publish)
 export const getPrefs = (): Prefs => snapshot
 
 export const setPref = <K extends keyof Prefs>(key: K, value: Prefs[K]): void => {
-  const isDefault = value === 'local' || value === 'auto' || value === 'short' || value === 'comfortable'
+  const isDefault =
+    value === 'local' ||
+    value === 'auto' ||
+    value === 'short' ||
+    value === 'comfortable' ||
+    value === 'shown'
   const stored = typeof value === 'string' && !isDefault ? value : null
   writeStored(PREF_KEYS[key], stored)
   publish()

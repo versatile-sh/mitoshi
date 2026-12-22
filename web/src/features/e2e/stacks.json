@@ -1,0 +1,22 @@
+{
+  "playwright": { "name": "Playwright", "unit": "spec", "units": "specs", "browser": true },
+  "cypress": { "name": "Cypress", "unit": "spec", "units": "specs", "browser": true },
+  "webdriverio": { "name": "WebdriverIO", "unit": "spec", "units": "specs", "browser": true },
+  "go": { "name": "Go", "unit": "package", "units": "packages", "browser": false },
+  "pytest": { "name": "pytest", "unit": "file", "units": "files", "browser": false },
+  "jest": { "name": "Jest", "unit": "file", "units": "files", "browser": false },
+  "vitest": { "name": "Vitest", "unit": "file", "units": "files", "browser": false },
+  "node": { "name": "Node.js", "unit": "file", "units": "files", "browser": false },
+  "mocha": { "name": "Mocha", "unit": "file", "units": "files", "browser": false },
+  "bats": { "name": "Bats", "unit": "file", "units": "files", "browser": false },
+  "rust": { "name": "Rust", "unit": "crate", "units": "crates", "browser": false },
+  "dotnet": { "name": ".NET", "unit": "class", "units": "classes", "browser": false },
+  "java": { "name": "Java", "unit": "class", "units": "classes", "browser": false },
+  "rspec": { "name": "RSpec", "unit": "spec", "units": "specs", "browser": false },
+  "phpunit": { "name": "PHPUnit", "unit": "class", "units": "classes", "browser": false },
+  "swift": { "name": "Swift", "unit": "class", "units": "classes", "browser": false },
+  "elixir": { "name": "ExUnit", "unit": "module", "units": "modules", "browser": false },
+  "googletest": { "name": "GoogleTest", "unit": "suite", "units": "suites", "browser": false },
+  "tap": { "name": "TAP", "unit": "group", "units": "groups", "browser": false },
+  "junit": { "name": "JUnit XML", "unit": "class", "units": "classes", "browser": false }
+}

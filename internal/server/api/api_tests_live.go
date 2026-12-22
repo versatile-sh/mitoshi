@@ -82,9 +82,9 @@ func (s *Handlers) artifactJobs(ctx context.Context, v model.RunView, have map[i
 	var t model.RunTests
 	var err error
 	if v.Run.Status == model.StatusCompleted {
-		t, err = s.runTestsOf(actx, src, scanRef{repo: v.Run.Repo, rs: model.RunSummary{RunRef: v.Run.RunRef}}, s.opt.Actions.TestArtifactGlobs())
+		t, err = s.runTestsOf(actx, src, scanRef{repo: v.Run.Repo, rs: model.RunSummary{RunRef: v.Run.RunRef}}, s.actions().TestArtifactGlobs())
 	} else {
-		t, err = src.RunTests(actx, v.Run.Repo, v.Run.ID, s.opt.Actions.TestArtifactGlobs())
+		t, err = src.RunTests(actx, v.Run.Repo, v.Run.ID, s.actions().TestArtifactGlobs())
 	}
 	if err != nil {
 		s.log.Debug("artifact tests failed", "repo", v.Run.Repo, "run", v.Run.ID, "err", err.Error())

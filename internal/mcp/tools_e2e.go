@@ -16,9 +16,9 @@ const (
 	maxE2EAttempts = 5
 )
 
-// E2EReader reads browser test results: the stored runs, one run, one test with its attempts, and the history of one test.
+// E2EReader reads test results: the stored runs, one run, one test with its attempts, and the history of one test.
 type E2EReader interface {
-	E2ERuns(ctx context.Context, repo, workflow, since, until string, limit int) (model.E2EFleet, error)
+	E2ERuns(ctx context.Context, f E2EFilter) (model.E2EFleet, error)
 	E2ERun(ctx context.Context, repo string, id int64, attempt int) (model.E2ERunReport, error)
 	E2ETest(ctx context.Context, repo string, id int64, attempt int, test string) (model.E2ETestDetail, error)
 	E2EHistory(ctx context.Context, repo, test string) (model.E2EHistory, error)
@@ -37,6 +37,7 @@ type e2eRunRow struct {
 	Shards     *model.E2EShards  `json:"shards"`
 	Totals     model.E2ETotals   `json:"totals"`
 	Carried    int               `json:"carried,omitempty"`
+	OS         []string          `json:"os,omitempty"`
 	Untrusted  map[string]string `json:"untrusted"`
 }
 
@@ -44,8 +45,11 @@ func e2eRunRows(runs []model.E2ERunSummary) []e2eRunRow {
 	rows := make([]e2eRunRow, 0, len(runs))
 	for _, r := range runs {
 		rows = append(rows, e2eRunRow{
-			Repo: r.Repo, RunID: r.RunID, RunAttempt: r.RunAttempt, At: r.At, Framework: r.Framework, Source: r.Source, Limited: r.Limited, DurationMS: r.DurationMS, Shards: r.Shards, Totals: r.Totals, Carried: r.Carried,
-			Untrusted: map[string]string{"workflow": clipText(r.Workflow, clipLine), "branch": clipText(r.Branch, clipLine), "projects": clipText(strings.Join(r.Projects, ", "), clipLine)},
+			Repo: r.Repo, RunID: r.RunID, RunAttempt: r.RunAttempt, At: r.At, Framework: r.Framework, Source: r.Source, Limited: r.Limited, DurationMS: r.DurationMS, Shards: r.Shards, Totals: r.Totals, Carried: r.Carried, OS: r.OS,
+			Untrusted: map[string]string{
+				"workflow": clipText(r.Workflow, clipLine), "branch": clipText(r.Branch, clipLine), "projects": clipText(strings.Join(r.Projects, ", "), clipLine),
+				"tags": clipText(strings.Join(r.Tags, ", "), clipLine), "actor": clipText(r.Actor, clipLine),
+			},
 		})
 	}
 	return rows
@@ -61,7 +65,22 @@ type e2eTestRow struct {
 	FlakyReasons []string          `json:"flaky_reasons,omitempty"`
 	FromAttempt  int               `json:"from_attempt,omitempty"`
 	Ran          *model.E2ERan     `json:"ran,omitempty"`
+	Quarantine   *quarantineRow    `json:"quarantine,omitempty"`
 	Untrusted    map[string]string `json:"untrusted"`
+}
+
+type quarantineRow struct {
+	At        time.Time         `json:"at"`
+	Until     *time.Time        `json:"until"`
+	Ended     bool              `json:"ended"`
+	Untrusted map[string]string `json:"untrusted"`
+}
+
+func quarantineRowOf(q *model.QuarantineEntry) *quarantineRow {
+	if q == nil {
+		return nil
+	}
+	return &quarantineRow{At: q.At, Until: q.Until, Ended: q.Expired, Untrusted: map[string]string{"reason": clipText(q.Reason, clipMessage), "by": clipText(q.Actor, clipLine)}}
 }
 
 func e2eName(spec, project string, titles []string) map[string]string {
@@ -73,7 +92,7 @@ func e2eName(spec, project string, titles []string) map[string]string {
 func e2eTestRowOf(t model.E2ETest) e2eTestRow {
 	return e2eTestRow{
 		ID: t.ID, Outcome: t.Outcome, DurationMS: t.DurationMS, Retries: t.Retries, Failure: t.Failure, Broken: t.Broken, FlakyReasons: t.FlakyReasons,
-		FromAttempt: t.FromAttempt, Ran: t.Ran, Untrusted: e2eName(t.Spec, t.Project, t.TitlePath),
+		FromAttempt: t.FromAttempt, Ran: t.Ran, Quarantine: quarantineRowOf(t.Quarantine), Untrusted: e2eName(t.Spec, t.Project, t.TitlePath),
 	}
 }
 
@@ -124,28 +143,18 @@ func noteRows(in []model.CoverageNote) []noteRow {
 }
 
 func listE2ERuns(ctx context.Context, b E2EReader, args json.RawMessage) (any, error) {
-	var a struct {
-		Repo     string `json:"repo"`
-		Workflow string `json:"workflow"`
-		Since    string `json:"since"`
-		Until    string `json:"until"`
-		Limit    int    `json:"limit"`
-	}
+	var a E2EFilter
 	if err := decode(args, &a); err != nil {
 		return nil, err
 	}
-	if err := checkRepo(a.Repo, false); err != nil {
+	if err := a.check(false); err != nil {
 		return nil, err
 	}
-	limit, err := checkLimit(a.Limit, defaultE2ERows, maxE2ERows)
+	rep, err := b.E2ERuns(ctx, a)
 	if err != nil {
 		return nil, err
 	}
-	rep, err := b.E2ERuns(ctx, a.Repo, a.Workflow, a.Since, a.Until, limit)
-	if err != nil {
-		return nil, err
-	}
-	rows := e2eRunRows(rep.Runs[:min(len(rep.Runs), limit)])
+	rows := e2eRunRows(rep.Runs[:min(len(rep.Runs), a.Limit)])
 	return map[string]any{
 		"runs": rows, "total": rep.RunCount, "truncated": rep.RunCount > len(rows), "pass_rate": rep.PassRate, "flaky_rate": rep.FlakyRate, "p50_ms": rep.P50MS,
 		"coverage": rep.Coverage, "notice": UntrustedNotice,
@@ -153,12 +162,13 @@ func listE2ERuns(ctx context.Context, b E2EReader, args json.RawMessage) (any, e
 }
 
 type e2eRunArgs struct {
-	Repo    string `json:"repo"`
-	RunID   int64  `json:"run_id"`
-	Attempt int    `json:"run_attempt"`
-	Test    string `json:"test"`
-	Outcome string `json:"outcome"`
-	Limit   int    `json:"limit"`
+	Repo      string `json:"repo"`
+	RunID     int64  `json:"run_id"`
+	Attempt   int    `json:"run_attempt"`
+	Test      string `json:"test"`
+	Framework string `json:"framework"`
+	Outcome   string `json:"outcome"`
+	Limit     int    `json:"limit"`
 }
 
 func (a e2eRunArgs) check() error {
@@ -196,6 +206,9 @@ func getE2ERun(ctx context.Context, b E2EReader, args json.RawMessage) (any, err
 	}
 	runs := make([]map[string]any, 0, len(rep.Runs))
 	for _, r := range rep.Runs {
+		if a.Framework != "" && r.Framework != a.Framework {
+			continue
+		}
 		tests, matched := []e2eTestRow{}, 0
 		for _, t := range r.Tests {
 			if a.Outcome == "" && (t.Outcome == model.E2EPassed || t.Outcome == model.E2ESkipped) && len(t.FlakyReasons) == 0 {
@@ -315,21 +328,28 @@ func e2eResultRowOf(r model.E2EResult) e2eResultRow {
 }
 
 type e2eStatRow struct {
+	Repo         string            `json:"repo"`
+	Framework    string            `json:"framework"`
 	ID           string            `json:"id"`
 	Runs         int               `json:"runs"`
 	Failed       int               `json:"failed"`
 	Flaky        *int              `json:"flaky"`
 	MixedCommits int               `json:"mixed_commits"`
+	Severity     string            `json:"severity,omitempty"`
 	Broken       bool              `json:"broken"`
 	Quarantined  bool              `json:"quarantined"`
 	P50MS        *int64            `json:"p50_ms"`
 	P95MS        *int64            `json:"p95_ms"`
+	LastRunID    int64             `json:"last_run_id"`
+	LastAttempt  int               `json:"last_run_attempt"`
+	LastOutcome  model.E2EOutcome  `json:"last_outcome"`
 	Untrusted    map[string]string `json:"untrusted"`
 }
 
 func e2eStatRowOf(t model.E2ETestStat) e2eStatRow {
 	return e2eStatRow{
-		ID: t.ID, Runs: t.Runs, Failed: t.Failed, Flaky: t.Flaky, MixedCommits: t.MixedCommits, Broken: t.Broken, Quarantined: t.Quarantined, P50MS: t.P50MS, P95MS: t.P95MS,
+		Repo: t.Repo, Framework: t.Framework, ID: t.ID, Runs: t.Runs, Failed: t.Failed, Flaky: t.Flaky, MixedCommits: t.MixedCommits, Severity: t.Severity, Broken: t.Broken,
+		Quarantined: t.Quarantined, P50MS: t.P50MS, P95MS: t.P95MS, LastRunID: t.LastRunID, LastAttempt: t.LastAttempt, LastOutcome: t.LastOutcome,
 		Untrusted: e2eName(t.Spec, t.Project, t.TitlePath),
 	}
 }
@@ -381,32 +401,29 @@ func init() {
 	}
 	Register(Spec{
 		Name:        "list_e2e_runs",
-		Description: "List the runs that had browser tests (Playwright or Cypress), newest first, with totals, missing shards, pass rate and flaky rate. A run attempt counts only what it ran: carried is how many tests kept an earlier result. Reads stored results only. A null number means the report cannot tell, not zero.",
-		Schema: objectSchema(nil, withWindow(map[string]any{
-			"repo":     prop("string", "Repository as owner/name. Default: every repository you can read."),
-			"workflow": prop("string", "Only runs of this workflow."),
-			"limit":    prop("integer", "Maximum runs, 1 to 50. Default 20."),
-		})),
+		Description: "List the runs that left test results, of any stack (Go, pytest, Jest, JUnit, Playwright, Cypress and others), newest first, one row per tool, with totals, missing shards, pass rate and flaky rate. A run attempt counts only what it ran: carried is how many tests kept an earlier result. Reads stored results only. A null number means the report cannot tell, not zero.",
+		Schema:      objectSchema(nil, e2eFilterProps(nil)),
 		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata, UIKind: "e2e_runs"},
 	}, listE2ERuns)
 	Register(Spec{
 		Name:        "get_e2e_run",
-		Description: "Get the browser tests of one run: totals, shards that left no report, spec files that no machine started with the reason, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the base branch. Set outcome to list other tests. A rerun has the results of the whole suite: a row with from_attempt is from that earlier attempt of the run, carried counts these, and ran has the totals of this attempt alone. While the run goes, in_progress is true, runs has only the reports that arrived, and live has what each machine sent so far with the failed and flaky tests that no report has yet: never read them as final.",
+		Description: "Get the tests of one run, of any stack, one entry per tool: totals, shards that left no report, files that no machine started with the reason, and the failed, flaky and not executed tests, each with whether the failure is new, known or unknown on the base branch, and its quarantine. Set outcome to list other tests. Why they failed is in get_e2e_causes. A rerun has the results of the whole suite: a row with from_attempt is from that earlier attempt of the run, carried counts these, and ran has the totals of this attempt alone. While the run goes, in_progress is true, runs has only the reports that arrived, and live has what each machine sent so far with the failed and flaky tests that no report has yet: never read them as final.",
 		Schema: objectSchema([]string{"repo", "run_id"}, run(map[string]any{
-			"outcome": map[string]any{"type": "string", "description": "Only tests with this outcome.", "enum": []string{"passed", "failed", "flaky", "skipped", "not_run"}},
-			"limit":   prop("integer", "Maximum tests per tool, 1 to 50. Default 20."),
+			"framework": prop("string", "Only this tool, by the framework of a run, such as go, pytest or playwright."),
+			"outcome":   map[string]any{"type": "string", "description": "Only tests with this outcome.", "enum": []string{"passed", "failed", "flaky", "skipped", "not_run"}},
+			"limit":     prop("integer", "Maximum tests per tool, 1 to 50. Default 20."),
 		})),
 		Annotations: Annotations{ReadOnly: true, DataClass: ClassRunMetadata, UIKind: "e2e_run"},
 	}, getE2ERun)
 	Register(Spec{
 		Name:        "get_e2e_test",
-		Description: "Get one browser test of a run with every attempt: status, times, first error, the steps up to the failure and how many screenshots, videos and traces exist. from_attempt names the earlier attempt of the run that one is from. Text from CI is under the untrusted key.",
+		Description: "Get one test of a run with every attempt: status, times, first error and, for a browser test, the steps up to the failure and how many screenshots, videos and traces exist. from_attempt names the earlier attempt of the run that one is from. Text from CI is under the untrusted key.",
 		Schema:      objectSchema([]string{"repo", "run_id", "test"}, run(map[string]any{"test": prop("string", "Test id from get_e2e_run.")})),
 		Annotations: Annotations{ReadOnly: true, DataClass: ClassDiagnostics, UIKind: "e2e_test"},
 	}, getE2ETest)
 	Register(Spec{
 		Name:        "get_e2e_history",
-		Description: "Get the past results of one browser test, newest first, the first run of its present failing streak, and the same test under each browser project.",
+		Description: "Get the past results of one test, newest first, the first run of its present failing streak, and the same test under each project or browser.",
 		Schema: objectSchema([]string{"repo", "test"}, map[string]any{
 			"repo":  prop("string", "Repository as owner/name."),
 			"test":  prop("string", "Test id from get_e2e_run."),

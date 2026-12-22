@@ -259,6 +259,22 @@ func TestMachinesKeepTestsWithoutAttemptsWithTheirShard(t *testing.T) {
 	}
 }
 
+func TestMachinesFindTheTestsOfAFileThatOneOfThemRan(t *testing.T) {
+	t.Parallel()
+	ran := func(machine string, second int) []model.E2ESpecRun {
+		return []model.E2ESpecRun{{Machine: machine, StartedAt: at.Add(time.Duration(second) * time.Second), DurationMS: 1000}}
+	}
+	rec := record(model.StackPytest, row("b", 0, "b_test.py", "", 0))
+	rec.Runs[0].Run.Specs = []model.E2ESpec{{Path: "a_test.py", Runs: ran("a", 0)}, {Path: "b_test.py", Runs: ran("b", 1)}, {Path: "both_test.py", Runs: append(ran("a", 2), ran("b", 3)...)}}
+	for _, spec := range []string{"a_test.py", "a_test.py", "both_test.py"} {
+		rec.Runs[0].Tests = append(rec.Runs[0].Tests, model.E2ETestRecord{Test: model.E2ETest{ID: spec, Spec: spec, Outcome: model.E2EPassed}})
+	}
+	list := Machines(rec, nil)
+	if len(list) != 2 || list[0].Totals.Passed != 2 || list[1].Totals.Passed != 1 {
+		t.Fatalf("%+v", list)
+	}
+}
+
 func unsent(list []model.E2EMachine) string {
 	var out []string
 	for _, m := range list {

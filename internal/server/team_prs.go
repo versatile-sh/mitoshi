@@ -14,9 +14,9 @@ var (
 	_ model.PRRunsSource    = (*rotating)(nil)
 )
 
-func pullsAs[T any](ctx context.Context, r *rotating) (T, error) {
+func pullsAs[T any](ctx context.Context, r *rotating, repo string) (T, error) {
 	var none T
-	p, err := r.prSource(ctx)
+	p, err := r.prSource(ctx, repo)
 	if err != nil {
 		return none, err
 	}
@@ -28,7 +28,7 @@ func pullsAs[T any](ctx context.Context, r *rotating) (T, error) {
 }
 
 func (r *rotating) PullRequestDetail(ctx context.Context, repo string, number int) (model.PRSummary, []model.Check, error) {
-	src, err := pullsAs[model.PRDetailSource](ctx, r)
+	src, err := pullsAs[model.PRDetailSource](ctx, r, repo)
 	if err != nil {
 		return model.PRSummary{}, nil, err
 	}
@@ -36,7 +36,7 @@ func (r *rotating) PullRequestDetail(ctx context.Context, repo string, number in
 }
 
 func (r *rotating) PullRequestFiles(ctx context.Context, repo string, number int, head string) (model.PRFiles, error) {
-	src, err := pullsAs[model.PRFilesSource](ctx, r)
+	src, err := pullsAs[model.PRFilesSource](ctx, r, repo)
 	if err != nil {
 		return model.PRFiles{}, err
 	}
@@ -44,7 +44,7 @@ func (r *rotating) PullRequestFiles(ctx context.Context, repo string, number int
 }
 
 func (r *rotating) PullRequestContext(ctx context.Context, repo string, number int) (model.PRContext, error) {
-	src, err := pullsAs[model.PRContextSource](ctx, r)
+	src, err := pullsAs[model.PRContextSource](ctx, r, repo)
 	if err != nil {
 		return model.PRContext{}, err
 	}
@@ -52,7 +52,7 @@ func (r *rotating) PullRequestContext(ctx context.Context, repo string, number i
 }
 
 func (r *rotating) PullRequestBranch(ctx context.Context, repo string, number int) (model.PRBranch, error) {
-	src, err := pullsAs[model.PRRunsSource](ctx, r)
+	src, err := pullsAs[model.PRRunsSource](ctx, r, repo)
 	if err != nil {
 		return model.PRBranch{}, err
 	}
@@ -60,7 +60,7 @@ func (r *rotating) PullRequestBranch(ctx context.Context, repo string, number in
 }
 
 func (r *rotating) CommitRuns(ctx context.Context, repo, sha string) ([]model.Run, error) {
-	src, err := pullsAs[model.PRRunsSource](ctx, r)
+	src, err := pullsAs[model.PRRunsSource](ctx, r, repo)
 	if err != nil {
 		return nil, err
 	}

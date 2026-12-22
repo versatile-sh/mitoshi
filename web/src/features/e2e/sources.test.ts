@@ -32,6 +32,19 @@ const pick = (over: Partial<Parameters<typeof sourcesOf>[0]> = {}) =>
 const values = (over: Parameters<typeof pick>[0]) => pick(over).sources.map((s) => s.value)
 
 describe('sourcesOf', () => {
+  it('puts the other views of the tests last, and opens one only when the address names it', () => {
+    const more = [{ value: 'interface', label: 'Interface' }]
+    expect(values({ over: true, hasLive: false, hasUnit: true, more })).toEqual([
+      'playwright',
+      'unit',
+      'interface',
+    ])
+    expect(pick({ over: true, hasLive: false, more }).source).toBe('playwright')
+    expect(pick({ more, focus: { tool: 'interface' } }).source).toBe('interface')
+    expect(pick({ over: true, hasLive: false, report: empty, more }).source).toBe('interface')
+    expect(pick({ over: true, hasLive: false, focus: { tool: 'interface' } }).source).toBe('playwright')
+  })
+
   describe('while the run goes', () => {
     it('opens on what comes live, beside each tool that reported', () => {
       expect(pick({ report: report({ machines }), hasUnit: true })).toEqual({
@@ -40,7 +53,7 @@ describe('sourcesOf', () => {
         sources: [
           { value: 'live', label: 'Live' },
           { value: 'playwright', label: 'Playwright' },
-          { value: 'unit', label: 'Unit' },
+          { value: 'unit', label: 'By job' },
         ],
       })
     })
@@ -100,6 +113,36 @@ describe('sourcesOf', () => {
 
     it('opens on what came live when the address names it', () => {
       expect(pick({ over: true, focus: { tool: 'live' } })).toMatchObject({ live: true, source: 'live' })
+    })
+  })
+
+  describe('with several tools in the report', () => {
+    const both = report({
+      runs: [e2eRun({ tests: [e2eTest({ id: 'pay' })] }), e2eRun({ framework: 'go' })],
+    })
+
+    it('opens on all of them together, and offers each', () => {
+      const { sources, source } = pick({ over: true, hasLive: false, report: both })
+      expect(sources).toEqual([
+        { value: 'all', label: 'All' },
+        { value: 'playwright', label: 'Playwright' },
+        { value: 'go', label: 'Go' },
+      ])
+      expect(source).toBe('all')
+    })
+
+    it('opens one when the address names it, and a linked test in all of them', () => {
+      const opened = [{ tool: 'go' }, { test: 'pay' }, { tool: 'all' }].map(
+        (focus) => pick({ over: true, hasLive: false, report: both, focus }).source,
+      )
+      expect(opened).toEqual(['go', 'all', 'all'])
+    })
+
+    it('has no such choice for a run with one tool, whatever the address asks for', () => {
+      expect(pick({ over: true, hasLive: false, focus: { tool: 'all' } })).toMatchObject({
+        source: 'playwright',
+        sources: [{ value: 'playwright' }],
+      })
     })
   })
 

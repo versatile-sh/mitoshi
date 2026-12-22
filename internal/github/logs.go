@@ -73,6 +73,8 @@ type DiagSource struct {
 
 	store *storage
 
+	readers func() model.ReportReaders
+
 	dmu      sync.Mutex
 	dFetched time.Time
 	dSince   time.Time

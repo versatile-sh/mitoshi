@@ -32,7 +32,7 @@ describe('an open badge', () => {
   it('shows the picture of the server, its Markdown and who can see it', () => {
     const markup = snippet()
     expect(markup).toContain('src="badge/acme/shop.svg"')
-    expect(markup).toContain('[![Browser tests](https://ci.example.com/badge/acme/shop.svg)]')
+    expect(markup).toContain('[![Test results](https://ci.example.com/badge/acme/shop.svg)]')
     expect(markup).toContain('Anybody who has the address sees it, without a login.')
     expect(markup).toContain('they must reach ci.example.com.')
   })
@@ -63,7 +63,7 @@ describe('a badge that is not open', () => {
   it('gives the lines that open it and says what follows', () => {
     const markup = renderToStaticMarkup(<BadgeClosed repo="acme/api" />)
     expect(markup).toContain('- { repo: acme/api }')
-    expect(markup).toContain('From then on anybody who has the address sees how its browser tests ended')
+    expect(markup).toContain('From then on anybody who has the address sees how its tests ended')
     expect(markup).not.toContain('<img')
   })
 })

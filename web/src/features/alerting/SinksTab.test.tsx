@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { Provider } from 'react-redux'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import { createStore } from '../../app/store'
 import { SinksTab } from './SinksTab'
 import type { AlertSink } from './types'
 
@@ -25,9 +27,18 @@ const sink = (over: Partial<AlertSink>): AlertSink => ({
 
 const text = (over: Partial<AlertSink>): string =>
   renderToStaticMarkup(
-    <SinksTab
-      view={{ config_file: '', sampler: false, detectors: [], rules: [], external: [], sinks: [sink(over)] }}
-    />,
+    <Provider store={createStore()}>
+      <SinksTab
+        view={{
+          config_file: '',
+          sampler: false,
+          detectors: [],
+          rules: [],
+          external: [],
+          sinks: [sink(over)],
+        }}
+      />
+    </Provider>,
   ).replace(/<[^>]+>/g, '')
 
 describe('SinksTab', () => {

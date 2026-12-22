@@ -1,456 +1,562 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { useConfig } from '../../app/config'
-import { href } from '../../app/route'
-import { pct, plural } from '../../lib/format'
+import { costBys, type CostBy } from '../../app/performance'
+import { href, replaceHash } from '../../app/route'
+import { RankBars, TimeSeries } from '../../lib/chart'
+import { DAY } from '../../lib/chart/chartKit'
+import { exact } from '../../lib/chart/forms/exact'
+import { dateTime, pct, plural } from '../../lib/format'
 import { sessionOf } from '../../shell/session'
 import {
+  Badge,
+  Button,
   Cell,
-  Donut,
-  DonutSkeleton,
+  ClipLink,
   ErrorState,
-  LinkButton,
   Meter,
   Page,
   RouteLink,
+  Segmented,
   Skeleton,
-  Sparkline,
   Stat,
   StatGrid,
   Table,
+  Td,
   Th,
   capped,
   useFirstLoad,
-  type DonutDatum,
+  type StatTone,
 } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { GuidedEmpty, NothingInRange, docsAction } from '../onboarding/empty'
-import { csvUrl, useCost } from './api'
+import { CsvLink } from '../performance/CsvLink'
+import { Evidence } from '../performance/Evidence'
+import { partialLine, readsLine, sampledLine } from '../performance/reads'
+import { BudgetDialog } from './BudgetDialog'
+import { bps, money } from './derive'
 import {
-  allMinutes,
-  bps,
-  costShares,
-  coverageLine,
-  money,
-  sharePct,
-  sparkOf,
-  totalMicros,
-  workflowName,
-} from './derive'
-import type { CostPoint, CostReport, CostRow } from './types'
-import '../bounded.css'
+  budgetsOf,
+  costSeries,
+  monthLines,
+  nameOfShare,
+  STACK_PARTS,
+  type BudgetState,
+  type CostMonth,
+  type CostWindow,
+  type Share,
+  type Spend,
+} from './window'
+import { useCostMonth, useCostWindow, windowCsv } from './windowApi'
+import '../performance/performance.css'
 import './cost.css'
 
 const ROWS = 15
+const JOB_ROWS = 10
+const BUDGET_ROWS = 4
 
-const Name = ({ text, sub, note }: { text: string; sub?: string; note?: string | undefined }) => (
-  <td className="cost-name">
-    <span className="cost-line">
-      <ClipText className="dt-name" tip={sub ? `${text} · ${sub}` : text}>
-        {text}
-      </ClipText>
-      {sub ? (
-        <ClipText className="cost-sub" tabbable={false}>
-          {sub}
-        </ClipText>
-      ) : null}
-    </span>
-    {note ? <span className="cost-note">{note}</span> : null}
-  </td>
-)
-
-const ownRunners = (r: CostRow): string | undefined =>
-  r.selfHostedMinutes > 0
-    ? `${money(r.selfHostedCostMicros)} for ${r.selfHostedMinutes} self-hosted min`
-    : undefined
-
-type RowsProps = {
-  label: string
-  heading: string
-  rows: CostRow[]
-  totals: CostRow
-  name: (r: CostRow) => { text: string; sub?: string }
+const byLabel: Record<CostBy, string> = {
+  repositories: 'Repository',
+  workflows: 'Workflow',
+  runners: 'Runner class',
 }
 
-const Rows = ({ label, heading, rows, totals, name }: RowsProps) => (
-  <Table label={label} className="cost-breakdown" density="tight" sticky>
-    <thead>
-      <tr>
-        <th scope="col">{heading}</th>
-        <Th num>Jobs</Th>
-        <Th num tip="Each hosted job rounded up to a whole minute, times the multiplier of its runner class.">
-          Billable min
-        </Th>
-        <Th num tip="Hosted and self-hosted costs together, in USD.">
-          Total USD
-        </Th>
-        <Th num>Share</Th>
-      </tr>
-    </thead>
-    <tbody>
-      {rows.map((r) => {
-        const n = name(r)
-        return (
-          <tr key={`${n.text}:${n.sub ?? ''}`}>
-            <Name text={n.text} {...(n.sub ? { sub: n.sub } : {})} note={ownRunners(r)} />
-            <td className="col-num mono">{r.jobs}</td>
-            <td className="col-num mono">{r.billableMinutes}</td>
-            <td className="col-num mono">
-              <strong>{money(totalMicros(r))}</strong>
-            </td>
-            <td className="col-num mono">
-              <span className="cost-detail">{pct(sharePct(r, totals), 1)}</span>
-              <Meter label={`${n.text} share of total cost`} value={sharePct(r, totals)} />
-            </td>
-          </tr>
-        )
-      })}
-    </tbody>
-  </Table>
-)
+const at = (iso: string): string => dateTime(Date.parse(iso))
 
-type PanelProps = {
-  id: string
-  title: string
-  info: string
-  report: CostReport | undefined
-  first: boolean
-  stale: boolean
-  rows: CostRow[]
-  noun: string
-  nouns?: string
-  heading: string
-  name: (r: CostRow) => { text: string; sub?: string }
-  span?: 'wide' | 'full' | 'narrow'
-  link?: (r: CostRow) => string | undefined
+const dayName = (iso: string): string =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
+
+type State = { text: string; tone: 'ok' | 'warn' | 'danger' }
+
+const chances: Record<'within' | 'possible' | 'over', State> = {
+  within: { text: 'Within budget', tone: 'ok' },
+  possible: { text: 'May go over', tone: 'warn' },
+  over: { text: 'Going over', tone: 'danger' },
 }
 
-const Panel = ({
-  id,
-  title,
-  info,
-  report,
-  first,
-  stale,
-  rows,
-  noun,
-  nouns,
-  heading,
-  name,
-  span = 'full',
-  link,
-}: PanelProps) => {
-  const { rows: shown, hidden } = capped(rows, ROWS)
-  const slices = useMemo<DonutDatum[]>(
-    () =>
-      costShares(rows, name).map((s, i) => {
-        const row = rows[i]
-        const to = row ? link?.(row) : undefined
-        return to ? Object.assign({}, s, { to }) : s
-      }),
-    [rows, name, link],
-  )
-  return (
-    <Cell
-      id={id}
-      title={title}
-      span={span}
-      size="flow"
-      reason="The table is capped at 15 rows, so the panel is as tall as its rows and none is cut off."
-      info={info}
-      meta={first ? undefined : plural(rows.length, noun, nouns)}
-      data={rows}
-      stale={stale}
-    >
-      <div className="cost-slot">
-        {first ? (
-          <>
-            <DonutSkeleton />
-            <Skeleton lines={4} />
-          </>
-        ) : report === undefined || rows.length === 0 ? (
-          <NothingInRange
-            title="No cost in this range"
-            why="Rows appear here once completed runs with started jobs fall inside the selected range and filters."
-          />
-        ) : (
-          <>
-            <Donut data={slices} label={`Cost ${title.toLowerCase()}`} unit="total cost" format={money} />
-            <Rows label={title} heading={heading} rows={shown} totals={report.totals} name={name} />
-            {hidden > 0 ? (
-              <p className="muted cost-foot">
-                The {ROWS} costliest of {rows.length}. The CSV holds every row.
-              </p>
-            ) : null}
-          </>
-        )}
-      </div>
-    </Cell>
-  )
+const stateOf = (b: BudgetState | null): State | null => {
+  if (b === null) return null
+  if (b.usedPct >= 100) return { text: 'Over budget', tone: 'danger' }
+  return b.chance ? chances[b.chance] : null
 }
 
-const Trend = ({
-  report,
-  first,
-  stale,
-}: {
-  report: CostReport | undefined
-  first: boolean
-  stale: boolean
-}) => {
-  const days = useMemo(() => (report?.trend ?? []).toReversed(), [report])
-  const { rows: shown, hidden } = capped(days, ROWS)
-  return (
-    <Cell
-      id="cost-trend"
-      title="Daily trend"
-      span="narrow"
-      size="grow"
-      info="Cost and billable minutes per UTC day of the runs counted, newest first."
-      meta={first ? undefined : plural(days.length, 'day')}
-      data={days}
-      stale={stale}
-    >
-      <div className="cost-slot">
-        {first ? (
-          <Skeleton lines={4} />
-        ) : report === undefined || days.length === 0 ? (
-          <NothingInRange
-            title="No cost in this range"
-            why="Days appear here once completed runs fall inside the range."
-          />
-        ) : (
-          <>
-            <Sparkline points={sparkOf(report.trend)} label="Daily cost" />
-            <Table label="Cost per day" className="cost-list" density="tight">
-              <thead>
-                <tr>
-                  <th scope="col">Day</th>
-                  <Th num>Jobs</Th>
-                  <Th num>Billable min</Th>
-                  <Th num>Cost USD</Th>
-                  <Th num>Self-hosted</Th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((p: CostPoint) => (
-                  <tr key={p.day}>
-                    <td className="mono">{p.day}</td>
-                    <td className="col-num mono">{p.jobs}</td>
-                    <td className="col-num mono">{p.billableMinutes}</td>
-                    <td className="col-num mono">{money(p.costMicros)}</td>
-                    <td className="col-num mono">
-                      {p.selfHostedMinutes > 0
-                        ? `${p.selfHostedMinutes} min · ${money(p.selfHostedCostMicros)}`
-                        : '–'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-            {hidden > 0 ? (
-              <p className="muted cost-foot">
-                The newest {ROWS} of {days.length} days. The CSV holds every day.
-              </p>
-            ) : null}
-          </>
-        )}
-      </div>
-    </Cell>
-  )
-}
+const noForecast = (m: CostMonth): string =>
+  m.noForecast === 'unread_days'
+    ? 'No forecast: some days of the month were not read'
+    : 'No forecast before five whole days are known'
 
-const Drivers = ({
-  report,
-  first,
-  stale,
-}: {
-  report: CostReport | undefined
-  first: boolean
-  stale: boolean
-}) => {
-  const { rows: shown, hidden } = capped(report?.drivers ?? [], ROWS)
-  return (
-    <Cell
-      id="cost-drivers"
-      title="Top cost drivers"
-      span="narrow"
-      size="grow"
-      info="The jobs that spend the most, with matrix and shard expansions counted as one job."
-      meta={first ? undefined : plural(report?.drivers.length ?? 0, 'job')}
-      data={report?.drivers}
-      stale={stale}
-    >
-      <div className="cost-slot">
-        {first ? (
-          <Skeleton lines={4} />
-        ) : report === undefined || report.drivers.length === 0 ? (
-          <NothingInRange
-            title="No cost in this range"
-            why="Jobs appear here once completed runs fall inside the range."
-          />
-        ) : (
-          <Table label="Top cost drivers" className="cost-list" density="tight">
-            <thead>
-              <tr>
-                <th scope="col">Job</th>
-                <Th num>Runs</Th>
-                <Th num>Billable min</Th>
-                <Th num>Cost USD</Th>
-                <Th num>Share</Th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((d) => (
-                <tr key={`${d.repo}/${d.workflow}/${d.job}`}>
-                  <Name text={d.job} sub={`${d.repo} · ${workflowName(d)}`} />
-                  <td className="col-num mono">{d.jobs}</td>
-                  <td className="col-num mono">{d.billableMinutes}</td>
-                  <td className="col-num mono">{money(totalMicros(d))}</td>
-                  <td className="col-num mono">{bps(d.shareBps)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-        {hidden > 0 ? (
-          <p className="muted cost-foot">
-            The {ROWS} costliest of {report?.drivers.length}. The CSV holds every row.
-          </p>
-        ) : null}
-      </div>
-    </Cell>
-  )
-}
+const forecastText = (m: CostMonth): string =>
+  m.forecast
+    ? `Expected ${money(m.forecast.micros)} by the end, between ${money(m.forecast.low)} and ${money(m.forecast.high)}`
+    : noForecast(m)
 
-const Tiles = ({ report }: { report: CostReport | undefined }) => {
-  const t = report?.totals
+const Missing = () => <span className="muted">n/a</span>
+
+const Figures = ({ data, month }: { data: CostWindow | undefined; month: CostMonth | undefined }) => {
+  const tone: StatTone = stateOf(month?.budget ?? null)?.tone ?? 'neutral'
+  const lost = data?.lost
   return (
     <StatGrid>
       <Stat
-        id="cost-tile-total"
-        title="Total cost · USD"
-        info="Hosted and self-hosted cost together."
-        value={t ? money(totalMicros(t)) : '–'}
-        sub={t ? `${money(t.costMicros)} hosted · ${money(t.selfHostedCostMicros)} self-hosted` : ''}
+        id="cost-month"
+        title="This month"
+        info="What the runs of this calendar month (UTC) cost so far. The bar is the part of the budget that is used."
+        value={month ? money(month.soFar) : '–'}
+        tone={tone}
+        sub={
+          month
+            ? month.budget
+              ? `${pct(month.budget.usedPct)} of ${money(month.budget.micros)}`
+              : forecastText(month)
+            : ''
+        }
+        {...(month?.budget ? { gauge: month.budget.usedPct } : {})}
       />
       <Stat
-        id="cost-tile-jobs"
-        title="Jobs priced"
-        info="Jobs of the completed runs in the range that ran long enough to be priced."
-        value={t ? String(t.jobs) : '–'}
-        sub={t ? `${allMinutes(t)} runner minutes` : ''}
+        id="cost-total"
+        title="Cost in the range"
+        info="Every finished run of the range at your prices. A run whose jobs were not read counts as the mean of its workflow."
+        value={data ? money(data.total) : '–'}
+        sub={data ? `${plural(data.runs, 'run')}, ${exact('count', data.minutes)} billed minutes` : ''}
       />
       <Stat
-        id="cost-tile-billable"
-        title="Billable minutes"
-        info="Each hosted job rounded up to a whole minute, times the multiplier of its runner class. This is what the hosted cost is charged on."
-        value={t ? String(t.billableMinutes) : '–'}
-        sub={t ? `from ${t.minutes} hosted minutes` : ''}
+        id="cost-per-pull"
+        title="Per merged pull request"
+        info="The cost of the range divided by the pull requests merged in it, whatever branch each run was for."
+        value={data ? (data.pulls.perPull === null ? 'n/a' : money(data.pulls.perPull)) : '–'}
+        sub={
+          data
+            ? data.pulls.merged > 0
+              ? `${plural(data.pulls.merged, 'pull request')} merged`
+              : 'No pull request merged in the range'
+            : ''
+        }
       />
       <Stat
-        id="cost-tile-self"
-        title="Self-hosted usage"
-        info="Minutes on self-hosted runners, counted apart from the hosted ones at the self-hosted rate."
-        value={t ? `${t.selfHostedMinutes} min` : '–'}
-        sub={t ? money(t.selfHostedCostMicros) : ''}
+        id="cost-lost"
+        title="Money lost"
+        info="Jobs that ran again, jobs of cancelled runs, and the part of the last minute of each hosted job that it did not use."
+        value={lost ? money(lost.micros) : '–'}
+        sub={lost ? `${bps(lost.shareBps)} of the cost of the range` : ''}
       />
     </StatGrid>
   )
 }
 
-const repoName = (r: CostRow) => ({ text: r.repo })
-
-const repoRuns = (r: CostRow): string => href({ name: 'runs', repo: r.repo })
-
-const workflowOf = (r: CostRow) => ({ text: workflowName(r), sub: r.repo })
-
-const runnerName = (r: CostRow) => ({ text: r.runner })
-
-const Body = ({ cost }: { cost: ReturnType<typeof useCost> }): ReactNode => {
-  const { data: report, isLoading, isError, error, refetch, unnarrowed } = cost
-  const first = useFirstLoad(isLoading, report !== undefined)
-  const stale = isError && report !== undefined
-  if (isError && report === undefined) return <ErrorState error={error} onRetry={() => void refetch()} />
-  if (report && report.coverage.runsConsidered === 0 && !first)
-    return (
-      <GuidedEmpty
-        title="No completed runs in this range"
-        why="Cost is counted from completed runs. Widen the time range or clear the variables."
-        action={docsAction('guide/03-the-portal.md', 'Read about the portal')}
-      />
-    )
-  const common = { report, first, stale }
+const Days = ({ data, by, first }: { data: CostWindow | undefined; by: CostBy; first: boolean }) => {
+  const view = useMemo(() => {
+    if (!data?.days[0]) return null
+    const from = Date.parse(`${data.days[0]}T00:00:00Z`)
+    return { axis: { from, to: from + DAY * data.days.length }, series: costSeries(data, by) }
+  }, [data, by])
   return (
-    <>
-      <Tiles report={report} />
-      <div className="cost-grid">
-        <Panel
-          id="cost-repos"
-          title="By repository"
-          info="Cost per repository, costliest first."
-          rows={report?.repositories ?? []}
-          noun="repository"
-          nouns="repositories"
-          heading="Repository"
-          name={repoName}
-          link={repoRuns}
-          span="narrow"
-          {...common}
+    <Cell
+      id="cost-days"
+      title="Cost by day"
+      span="full"
+      size="m"
+      info={`What the runs created on each day (UTC) cost, stacked. Past ${STACK_PARTS} names the smallest are shown together; the table below has them all.`}
+      data={data?.bands[by]}
+      actions={
+        <Segmented
+          label="Stack by"
+          value={by}
+          options={costBys.map((b) => ({ value: b, label: byLabel[b] }))}
+          onChange={(v) => replaceHash(href({ name: 'cost', by: v }))}
         />
-        <Panel
-          id="cost-runners"
-          title="By runner class"
-          info="Cost per runner class, such as linux, windows, macos or linux-8-cores; self-hosted minutes are one class of their own."
-          rows={report?.runners ?? []}
-          noun="runner class"
-          nouns="runner classes"
-          heading="Runner class"
-          name={runnerName}
-          span="narrow"
-          {...common}
+      }
+    >
+      {first ? (
+        <Skeleton lines={6} />
+      ) : view && data && data.total > 0 ? (
+        <TimeSeries
+          label={`Cost per day by ${byLabel[by].toLowerCase()}`}
+          axis={view.axis}
+          size={DAY}
+          form="stack"
+          kind="usd"
+          series={view.series}
         />
-        <Panel
-          id="cost-workflows"
-          title="By workflow"
-          info="Cost per workflow of each repository, costliest first."
-          rows={report?.workflows ?? []}
-          noun="workflow"
-          heading="Workflow"
-          name={workflowOf}
-          {...common}
+      ) : (
+        <NothingInRange
+          title="No cost in this range"
+          why="Days fill in once completed runs with started jobs fall inside the selected range."
         />
-        <Drivers {...common} />
-        <Trend {...common} />
-      </div>
-      {report ? <p className="muted cost-foot">{coverageLine(report.coverage)}</p> : null}
-      {unnarrowed.length > 0 ? (
-        <p className="muted cost-foot">
-          The server cannot narrow cost by {unnarrowed.join(', ')}: it covers every run of the range.
-        </p>
-      ) : null}
-    </>
+      )}
+    </Cell>
   )
 }
 
-/** CI usage and estimated cost across the selected range. */
-export const CostPage = () => {
+const Month = ({ month, first }: { month: CostMonth | undefined; first: boolean }) => {
+  const view = useMemo(() => {
+    if (!month?.days[0]) return null
+    const from = Date.parse(`${month.days[0]}T00:00:00Z`)
+    return { axis: { from, to: from + DAY * month.days.length }, lines: monthLines(month) }
+  }, [month])
+  return (
+    <Cell
+      id="cost-month-line"
+      title="The month so far"
+      size="m"
+      info="The running total of the month, and what is expected to the end of it. The forecast learns from the whole days before today, working days and weekends apart; four months in five end inside its range."
+      data={month?.days}
+      {...(month?.forecast ? { meta: `${month.forecast.confidence} confidence` } : {})}
+    >
+      {first || !month || !view ? (
+        <Skeleton lines={6} />
+      ) : (
+        <div className="pf-slot">
+          <TimeSeries
+            label="Running total of the month in dollars, with the forecast"
+            axis={view.axis}
+            size={DAY}
+            form="line"
+            kind="usd"
+            series={[
+              { key: 'spent', label: 'Spent', color: 'var(--chart-mem)', values: view.lines.spent },
+              {
+                key: 'expected',
+                label: 'Expected',
+                color: 'var(--chart-mem)',
+                values: view.lines.expected,
+                before: true,
+              },
+            ]}
+            limit={
+              month.budget ? { value: month.budget.micros / month.microsPerUnit, label: 'Budget' } : undefined
+            }
+          />
+          <p className="pf-note">
+            {`${forecastText(month)}.`}
+            {month.budget?.crossesOn && month.budget.chance !== 'within'
+              ? ` At this pace the budget is spent on ${dayName(month.budget.crossesOn)}.`
+              : ''}
+          </p>
+        </div>
+      )}
+    </Cell>
+  )
+}
+
+type Edit = { allowed: boolean; open: () => void }
+
+const BudgetRow = ({ r }: { r: Spend }) => {
+  const state = stateOf(r.budget)
+  const name = r.repo || 'Everything'
+  return (
+    <li>
+      <span className="cost-list-head">
+        <ClipText className="dt-name">{name}</ClipText>
+        <span className="mono">
+          {r.budget ? `${money(r.soFar)} of ${money(r.budget.micros)}` : money(r.soFar)}
+        </span>
+      </span>
+      <Meter
+        label={`${name}, part of the budget that is used`}
+        value={r.budget?.usedPct ?? 0}
+        tone={state?.tone ?? 'accent'}
+      />
+      <span className="cost-list-foot">
+        <span className="pf-note">
+          {r.forecast
+            ? `Expected ${money(r.forecast.micros)} by the end of the month`
+            : 'No forecast for this month yet'}
+        </span>
+        {state ? <Badge tone={state.tone}>{state.text}</Badge> : null}
+      </span>
+    </li>
+  )
+}
+
+const Budgets = ({ month, first, edit }: { month: CostMonth | undefined; first: boolean; edit: Edit }) => {
+  const all = month ? budgetsOf(month) : []
+  const { rows, hidden } = capped(all, BUDGET_ROWS)
+  return (
+    <Cell
+      id="cost-budgets"
+      title="Budgets"
+      size="m"
+      info="Each budget of a calendar month beside what was spent and what is expected by the end of it. The one for everything first, then the repositories nearest to theirs."
+      data={all}
+      {...(hidden > 0 ? { meta: `${rows.length} of ${all.length}` } : {})}
+      actions={edit.allowed && rows.length > 0 ? <Button onClick={edit.open}>Edit</Button> : undefined}
+    >
+      {first ? (
+        <Skeleton lines={4} />
+      ) : rows.length === 0 ? (
+        <GuidedEmpty
+          title="No budget for the month"
+          why="With a budget this page says whether the month will stay inside it, and on what day it would be spent."
+          action={
+            edit.allowed
+              ? { kind: 'button', label: 'Set a budget', onClick: edit.open, primary: true }
+              : docsAction('guide/25-ci-cost.md', 'How a budget is set', '#the-budget-of-a-month')
+          }
+        />
+      ) : (
+        <ul className="cost-list">
+          {rows.map((r) => (
+            <BudgetRow key={r.repo || 'all'} r={r} />
+          ))}
+        </ul>
+      )}
+    </Cell>
+  )
+}
+
+const linkOf = (r: Share): string | null =>
+  r.runner ? null : href({ name: 'trends', only: r.repo, ...(r.workflow ? { workflow: r.workflow } : {}) })
+
+const linesOf = (data: CostWindow): string[] => [
+  sampledLine(data.coverage),
+  data.unpriced > 0
+    ? `${plural(data.unpriced, 'run')} of workflows without a run that was read have no price and are not in the totals.`
+    : '',
+  readsLine(data.reads),
+  partialLine(data.partialBefore, at),
+]
+
+const BreakdownRows = ({ data, by }: { data: CostWindow; by: CostBy }) => {
+  const all = data.tables[by]
+  const { rows, hidden } = capped(all, ROWS)
+  const pulls = new Map(data.pulls.repositories.map((p) => [p.repo, p]))
+  const merged = by === 'repositories'
+  return (
+    <div className="pf-slot">
+      <Table
+        label={`Cost by ${byLabel[by].toLowerCase()}`}
+        className={merged ? 'cost-rows with-pulls' : 'cost-rows'}
+        density="tight"
+        sticky
+        stack
+      >
+        <thead>
+          <tr>
+            <th scope="col">{byLabel[by]}</th>
+            <Th num>Runs</Th>
+            <Th num>Billed min</Th>
+            {merged ? (
+              <Th num tip="The cost of the repository divided by its pull requests merged in the range.">
+                Per merged PR
+              </Th>
+            ) : null}
+            <Th num>Cost</Th>
+            <th scope="col">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => {
+            const name = nameOfShare(r)
+            const to = linkOf(r)
+            const share = data.total > 0 ? (100 * r.micros) / data.total : 0
+            const pull = pulls.get(r.repo)
+            return (
+              <tr key={name}>
+                <Td className="col-main">
+                  {to ? (
+                    <ClipLink className="dt-name row-link" to={to} tip={name}>
+                      {name}
+                    </ClipLink>
+                  ) : (
+                    <ClipText className="dt-name">{name}</ClipText>
+                  )}
+                </Td>
+                <Td className="col-num mono" label="Runs">
+                  {r.runs}
+                </Td>
+                <Td className="col-num mono" label="Billed min">
+                  {exact('count', r.minutes)}
+                </Td>
+                {merged ? (
+                  <Td className="col-num mono" label="Per merged PR">
+                    {pull && pull.perPull !== null ? money(pull.perPull) : <Missing />}
+                  </Td>
+                ) : null}
+                <Td className="col-num mono" label="Cost">
+                  {money(r.micros)}
+                </Td>
+                <Td label="Share">
+                  <span className="cost-part">
+                    <Meter label={`${name}, share of the cost`} value={share} />
+                    <span className="mono">{pct(share, 1)}</span>
+                  </span>
+                </Td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </Table>
+      {hidden > 0 ? (
+        <p className="pf-note">
+          The {ROWS} costliest of {all.length}. The CSV holds every row.
+        </p>
+      ) : null}
+      <Evidence lines={linesOf(data)} />
+    </div>
+  )
+}
+
+const Breakdown = ({ data, by, first }: { data: CostWindow | undefined; by: CostBy; first: boolean }) => (
+  <Cell
+    id="cost-breakdown"
+    title={`By ${byLabel[by].toLowerCase()}`}
+    span="full"
+    size="flow"
+    reason="The table is capped at 15 rows, so the panel is as tall as its rows and none is cut off."
+    info="What each one cost in the range, costliest first. A billed minute is a job rounded up to a whole minute, times the multiplier of its runner class."
+    data={data?.tables[by]}
+  >
+    {first ? (
+      <Skeleton lines={6} />
+    ) : data && data.tables[by].length > 0 ? (
+      <BreakdownRows data={data} by={by} />
+    ) : (
+      <NothingInRange title="No cost in this range" why="Rows appear once completed runs fall inside it." />
+    )}
+  </Cell>
+)
+
+const lostRows = [
+  {
+    key: 'rounding',
+    title: 'Rounding up',
+    why: 'GitHub bills each job up to a full minute, so fewer and longer jobs lose less.',
+  },
+  { key: 'reruns', title: 'Jobs that ran again', why: 'They were started again after the first attempt.' },
+  { key: 'cancelled', title: 'Cancelled runs', why: 'They had started when their run was cancelled.' },
+] as const
+
+const Lost = ({ data, first }: { data: CostWindow | undefined; first: boolean }) => (
+  <Cell
+    id="cost-lost-rows"
+    title="Where money is lost"
+    size="grow"
+    info="A job counts in one row only: a job that ran again is not counted again under cancelled or rounding."
+    data={data?.lost}
+    actions={<RouteLink to={href({ name: 'tuning', tab: 'waste' })}>See the waste</RouteLink>}
+  >
+    {first || !data ? (
+      <Skeleton lines={4} />
+    ) : (
+      <ul className="cost-list">
+        {lostRows.map(({ key, title, why }) => {
+          const p = data.lost[key]
+          return (
+            <li key={key}>
+              <span className="cost-list-head">
+                <span className="dt-name">{title}</span>
+                <span className="mono">{money(p.micros)}</span>
+              </span>
+              <Meter label={`${title}, share of the cost`} value={p.shareBps / 100} tone="warn" />
+              <span className="pf-note">
+                {`${bps(p.shareBps)} of the cost: ${plural(p.jobs, 'job')} of ${plural(p.runs, 'run')}. ${why}`}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    )}
+  </Cell>
+)
+
+const Jobs = ({ data, first }: { data: CostWindow | undefined; first: boolean }) => {
+  const { rows } = capped(data?.jobs ?? [], JOB_ROWS)
+  return (
+    <Cell
+      id="cost-jobs"
+      title="Costliest jobs"
+      size="grow"
+      info="The jobs that cost the most in the range, with the shards and the matrix of a job counted as one."
+      data={data?.jobs}
+    >
+      {first ? (
+        <Skeleton lines={6} />
+      ) : rows.length === 0 ? (
+        <NothingInRange title="No cost in this range" why="Jobs appear once completed runs fall inside it." />
+      ) : (
+        <RankBars
+          label="Costliest jobs of the range"
+          kind="usd"
+          rows={rows.map((j) => ({
+            id: `${j.repo}/${j.workflow}/${j.job}`,
+            label: j.job,
+            value: j.micros / (data?.microsPerUnit ?? 1_000_000),
+            note: `${j.repo} · ${j.workflow}, ${bps(j.shareBps)}`,
+            to: href({ name: 'tuning', only: j.repo, workflow: j.workflow }),
+          }))}
+        />
+      )}
+    </Cell>
+  )
+}
+
+const Body = ({ by, cost, edit }: { by: CostBy; cost: ReturnType<typeof useCostWindow>; edit: Edit }) => {
+  const { data, isLoading, isError, error, refetch } = cost
+  const month = useCostMonth()
+  const first = useFirstLoad(isLoading, data !== undefined)
+  const firstMonth = useFirstLoad(month.isLoading, month.data !== undefined)
+  const failed = isError && data === undefined
+  if (failed || (data && !first && data.runs === 0 && data.reads.pending === 0 && !month.data?.soFar))
+    return (
+      <div className="page-body">
+        <Cell id="cost-days" title="Cost by day" span="full" size="fill">
+          {failed ? (
+            <ErrorState error={error} onRetry={() => void refetch()} />
+          ) : (
+            <GuidedEmpty
+              title="No completed runs in this range"
+              why="Cost is counted from completed runs. Widen the time range, or follow a repository that ran something."
+              action={docsAction('guide/25-ci-cost.md', 'How cost is counted')}
+            />
+          )}
+        </Cell>
+      </div>
+    )
+  return (
+    <div className="page-body">
+      <Figures data={data} month={month.data} />
+      <Days data={data} by={by} first={first} />
+      {month.isError && month.data === undefined ? (
+        <Cell id="cost-month-line" title="The month so far" span="full" size="s">
+          <ErrorState error={month.error} onRetry={() => void month.refetch()} />
+        </Cell>
+      ) : (
+        <div className="pf-grid">
+          <Month month={month.data} first={firstMonth} />
+          <Budgets month={month.data} first={firstMonth} edit={edit} />
+        </div>
+      )}
+      <Breakdown data={data} by={by} first={first} />
+      <div className="pf-grid fill-last">
+        <Lost data={data} first={first} />
+        <Jobs data={data} first={first} />
+      </div>
+    </div>
+  )
+}
+
+/** What the runs cost by day, the month against its budget, and the money that bought nothing. */
+export const CostPage = ({ by }: { by: CostBy }) => {
   const { isAdmin } = sessionOf(useConfig())
-  const cost = useCost()
+  const [editing, setEditing] = useState(false)
+  const cost = useCostWindow()
   return (
     <Page
       title="CI cost"
-      subtitle="Estimated spend for completed runs at your configured rates."
+      subtitle="What the runs cost at your prices, where the month is going, and what bought nothing."
       width="wide"
       actions={
         <>
           {isAdmin ? <RouteLink to={href({ name: 'settings', tab: 'cost' })}>Prices</RouteLink> : null}
-          <LinkButton href={csvUrl(cost.arg)} icon="download" download>
-            CSV
-          </LinkButton>
+          <CsvLink to={windowCsv(cost.arg)} />
         </>
       }
     >
-      <Body cost={cost} />
+      <Body by={by} cost={cost} edit={{ allowed: isAdmin, open: () => setEditing(true) }} />
+      <BudgetDialog open={editing} onClose={() => setEditing(false)} />
     </Page>
   )
 }

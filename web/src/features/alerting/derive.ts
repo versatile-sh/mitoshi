@@ -29,6 +29,7 @@ export const categoryBlurb: Record<Category, string> = {
 }
 
 export const sinkLabel: Record<SinkKind, string> = {
+  http: 'From extensions',
   webhook: 'Webhook',
   slack: 'Slack',
   teams: 'Microsoft Teams',
@@ -39,6 +40,7 @@ export const sinkLabel: Record<SinkKind, string> = {
 }
 
 export const sinkBlurb: Record<SinkKind, string> = {
+  http: 'A request that an extension describes.',
   webhook: 'Signed JSON posted to your endpoint, verifiable with a shared secret.',
   slack: 'A message posted to a Slack incoming webhook.',
   teams: 'A card posted to a channel through a webhook of the Workflows app.',
@@ -50,6 +52,7 @@ export const sinkBlurb: Record<SinkKind, string> = {
 
 const events: Record<string, (limit: string) => string> = {
   failure: () => 'a run fails',
+  test: () => 'you send a test message',
   regression: () => 'a run regresses',
   finding: (severity) => (severity ? `a ${severity} finding is raised` : 'a finding is raised'),
   broken_test: () => 'a browser test breaks',
@@ -86,25 +89,18 @@ export const sectionOptions = (view: AlertingView): SectionOption[] => {
   const cats = categories
     .map((c) => ({ value: c, label: categoryLabel[c], count: inCategory(view.detectors, c).length }))
     .filter((o) => o.count > 0)
-  return [...cats, { value: 'yours', label: 'Yours', count: own }]
+  return [{ value: 'yours', label: 'Yours', count: own }, ...cats]
 }
 
 /** The sinks grouped by kind in a fixed order; kinds with no sink are left out. */
 export const sinkGroups = (sinks: AlertSink[]): { kind: SinkKind; sinks: AlertSink[] }[] =>
-  sinkKinds
+  [...sinkKinds, 'http' as const]
     .map((kind) => ({ kind, sinks: sinks.filter((s) => s.kind === kind) }))
     .filter((g) => g.sinks.length > 0)
 
-/** The detectors that have at least one number to tune. */
-export const tunable = (detectors: AlertDetector[]): AlertDetector[] =>
-  detectors.filter((d) => d.params.length > 0 || d.min_saving_s !== null)
-
-export const overrides = (detectors: AlertDetector[]): number =>
-  detectors.reduce((n, d) => n + d.params.filter((p) => p.overridden).length, 0)
-
 export const stateLabel: Record<DetectorState, { text: string; tip: string }> = {
   active: { text: 'Active', tip: 'The detector runs on every analysed run.' },
-  disabled: { text: 'Disabled', tip: 'Turned off by the disable list of mitoshi.yaml.' },
+  disabled: { text: 'Disabled', tip: 'Switched off in the settings.' },
   needs_samples: {
     text: 'Needs sampler',
     tip: 'This detector reads runner samples. It stays silent until the sampler step reports them.',
@@ -113,6 +109,7 @@ export const stateLabel: Record<DetectorState, { text: string; tip: string }> = 
 
 export const unitText = (value: number, unit: string): string => {
   if (unit === '%' || unit === 's') return `${value}${unit}`
+  if (unit === 'share') return `${Math.round(value * 1000) / 10}%`
   if (unit === 'x') return `${value}×`
   if (unit === 'usd') return `$${value}`
   return `${value} ${unit}`

@@ -89,6 +89,8 @@ func block(spacing string, texts ...cardText) cardBlock {
 
 func headline(p Payload) string {
 	switch {
+	case p.Event == EventTest:
+		return testNote
 	case p.BrokenTests != nil:
 		return plural(p.BrokenTests.Total, "browser test broke", "browser tests broke") + " in " + p.Run.Repo
 	case p.FlakyRate != nil:
@@ -109,7 +111,11 @@ func cardLines(p Payload) (head []cardBlock, lines []cardBlock, more int) {
 	if p.Run.Conclusion != "" {
 		where += ", " + clip(p.Run.Conclusion, 30)
 	}
-	head = []cardBlock{block("", cardText{Text: headline(p), Size: "medium", Weight: "bolder"}), block("none", cardText{Text: where, Subtle: true})}
+	head = []cardBlock{block("", cardText{Text: headline(p), Size: "medium", Weight: "bolder"})}
+	if p.Event == EventTest {
+		return head, nil, 0
+	}
+	head = append(head, block("none", cardText{Text: where, Subtle: true}))
 	if p.FindingsUnread && p.BrokenTests == nil && p.FlakyRate == nil {
 		head = append(head, block("", cardText{Text: unreadNote}))
 	}

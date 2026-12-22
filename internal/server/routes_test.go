@@ -10,6 +10,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/oidc"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 )
 
 var updateRoutes = flag.Bool("update-routes", false, "rewrite testdata/routes.golden")
@@ -34,17 +35,17 @@ func routeOptionSets() []struct {
 		o.Auth = a
 		return o
 	}
-	scim := withAuth(&auth.Auth{ClientID: "c", ClientSecret: "s"})
-	scim.SCIMToken = "scim"
+	scim := withAuth(&auth.Auth{ClientID: "c", ClientSecret: secrets.Fixed("s")})
+	scim.SCIMToken = secrets.Fixed("scim")
 	return []struct {
 		name string
 		opt  Options
 	}{
 		{"local", Options{Mode: core.ModeLocal, Repos: []string{"o/r"}}},
-		{"server-auth", withAuth(&auth.Auth{ClientID: "c", ClientSecret: "s"})},
+		{"server-auth", withAuth(&auth.Auth{ClientID: "c", ClientSecret: secrets.Fixed("s")})},
 		{"server-auth-scim", scim},
-		{"server-auth-device", withAuth(&auth.Auth{ClientID: "c", ClientSecret: "s", Device: &auth.DeviceFlow{ClientID: "c"}})},
-		{"server-auth-idp", withAuth(&auth.Auth{IDP: &oidc.IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: "s", PublicURL: "https://va.example.com"}})},
+		{"server-auth-device", withAuth(&auth.Auth{ClientID: "c", ClientSecret: secrets.Fixed("s"), Device: &auth.DeviceFlow{ClientID: "c"}})},
+		{"server-auth-idp", withAuth(&auth.Auth{IDP: &oidc.IDP{Issuer: "https://idp.example.com", ClientID: "c", ClientSecret: secrets.Fixed("s"), PublicURL: "https://va.example.com"}})},
 	}
 }
 

@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 1,
+  "of": 2,
+  "specs": [
+    {
+      "path": "test/login.js",
+      "ms": 12,
+      "tests": [
+        {
+          "name": "chrome.158_0_8127_88.linux.Login › retries",
+          "result": "skip",
+          "ms": 11
+        },
+        {
+          "name": "chrome.158_0_8127_88.linux.Login › retries #2",
+          "result": "pass",
+          "ms": 1
+        }
+      ]
+    }
+  ]
+}

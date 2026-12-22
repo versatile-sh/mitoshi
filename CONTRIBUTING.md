@@ -27,8 +27,8 @@ mise run ci-local
 ```
 
 Runs every job of `.github/workflows/ci.yml` on this machine, so GitHub only confirms: `check`, `cross`, `postgres`
-(the pinned Postgres image on a free port, removed on exit), `web`, `layout-integrity`, `lighthouse-portal` (built binary
-on a free port, not the Docker image) and `lighthouse-site`. Jobs run in parallel lanes under `nice -n 19` and `taskset`
+(the pinned Postgres image on a free port, removed on exit), `keycloak`, `reproducible`, `web`, `layout-integrity`, `lighthouse-portal`
+(built binary on a free port, not the Docker image) and `lighthouse-site`. Jobs run in parallel lanes under `nice -n 19` and `taskset`
 on 80% of the cores (`--budget`, at most 90). Each job logs to `.ci-local/<job>.log`; the summary prints one line per job
 and the exit code is 1 on any failure. It never pushes and never touches git state.
 
@@ -41,9 +41,16 @@ mise run ci-local -- --only check,web
 mise run ci-local -- --skip lighthouse-site
 ```
 
-`--fast` skips `cross` and both Lighthouse jobs. `layout-integrity` passes `PW_PORT` (a free port) and `PW_CHROMIUM`
+`--fast` skips `cross`, `reproducible` and both Lighthouse jobs. `layout-integrity` passes `PW_PORT` (a free port) and `PW_CHROMIUM`
 (the system Chromium) to Playwright; `web/playwright.config.ts` must read them, otherwise the job needs port 7788 free.
 Docker and Chromium must be installed.
+
+`keycloak` runs the server and platform tests on a shared Postgres, then sign-in and sign-out against a real Keycloak. The
+second half needs a Keycloak that you started, in `MITOSHI_TEST_KEYCLOAK_URL`; without it the job says that it skipped it.
+[How to start one](internal/server/testdata/keycloak/README.md).
+
+`reproducible` builds the release archives of the last commit twice, in two folders and under two sets of settings, and compares
+the digests (`tools/release/reproduce.sh`). It reads commits only: what you did not commit is not in it.
 
 Both Lighthouse jobs measure the machine with one trial run and set the CPU multiplier of the phone from its
 `benchmarkIndex` (4 at 3260), so a slow runner and a fast one test the same phone (`.github/actions/lhci`).
@@ -66,6 +73,20 @@ profile, the settings or `run.json`, which are written by hand; two runs write t
 
 [docs/CONTRACT.md](docs/CONTRACT.md) is binding: it lists every package, the signatures they share, the commands, the
 HTTP API and the rules every contributor follows. Change it in the same pull request as any signature it lists.
+
+### The sample data of Performance
+
+Trends, Queue, Cost, Delivery and Tuning have their own files in `web/public/demo/{trends,queue,cost,delivery,tuning}`.
+A second program writes them: it reads the runs of the sample repositories, gives each run its jobs and steps, adds the
+weeks before them, and stores what the real API answers.
+
+```sh
+go run ./tools/demotuning
+```
+
+Run it after the program that writes the runs, and again when one of these answers changes shape; a test fails when a
+stored file no longer fits. What-if answers are stored for the changes that the demo offers, since no server works them
+out there.
 
 ## Code rules
 

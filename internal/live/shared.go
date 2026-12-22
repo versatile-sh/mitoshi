@@ -227,6 +227,7 @@ func (s *Shared) Run(ctx context.Context) error {
 		return nil
 	}
 	ch := s.bus.Subscribe(ctx, kindRun, kindHook, kindTouch, kindLeader)
+	s.resync(ctx)
 	tick := time.NewTicker(sweepEvery)
 	defer tick.Stop()
 	for {

@@ -1,4 +1,3 @@
-import { go } from '../../app/navigate'
 import { readStored, writeStored } from '../../app/persist'
 import { createExternalStore, useExternalStore } from '../../lib/externalStore'
 
@@ -37,11 +36,17 @@ export const dismissSetup = (): void => update((s) => ({ ...s, dismissed: true }
 
 export const reopenSetup = (): void => update((s) => ({ ...s, dismissed: false }))
 
-/** Brings the setup guide back and scrolls Home to it. */
-export const showSetupGuide = (): void => {
+const drawer = createExternalStore(false)
+
+export const useSetupOpen = (): boolean => useExternalStore(drawer)
+
+/** Opens the setup guide beside the page on screen, also after it was dismissed from Home. */
+export const openSetup = (): void => {
   reopenSetup()
-  go('#/?panel=setup-guide')
+  drawer.set(true)
 }
+
+export const closeSetup = (): void => drawer.set(false)
 
 export const confirmStep = (id: string, done: boolean): void =>
   update((s) => ({

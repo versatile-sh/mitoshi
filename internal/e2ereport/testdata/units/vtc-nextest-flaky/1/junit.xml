@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="strict" tests="2" failures="0" errors="0" skipped="0" time="0.006">
+  <testsuite name="shop::cart" tests="1" failures="0" errors="0" skipped="0" time="0.003">
+    <testcase name="adds" classname="shop::cart" time="0.003"></testcase>
+  </testsuite>
+  <testsuite name="shop::flaky" tests="1" failures="0" errors="0" skipped="0" time="0.003">
+    <testcase name="passes_on_retry" classname="shop::flaky" time="0.003">
+      <flakyFailure message="thread &#39;passes_on_retry&#39; (7762) panicked at tests/flaky.rs:5:5:">thread &#39;passes_on_retry&#39; (7762) panicked at tests/flaky.rs:5:5:&#xA;first attempt&#xA;note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace</flakyFailure>
+    </testcase>
+  </testsuite>
+</testsuites>

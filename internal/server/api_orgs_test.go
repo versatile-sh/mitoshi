@@ -10,6 +10,7 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
+	"github.com/versatile-sh/mitoshi/internal/server/secrets"
 	"github.com/versatile-sh/mitoshi/internal/server/settingsapi"
 	"github.com/versatile-sh/mitoshi/internal/settings"
 )
@@ -75,7 +76,7 @@ func TestOrgsAreAdminOnlyAndAuditedInTeamMode(t *testing.T) {
 	finder := discover.New(discover.Options{})
 	srv := New(Deps{Hub: f.hub, UI: testUI, Store: f.store, Settings: orgHooks(finder, ""), Now: func() time.Time { return f.now }}, Options{
 		Mode: core.ModeServer, Auth: f.auth, Authz: &guard.PolicyAuthorizer{Auth: f.auth, Policy: f.policy}, Policy: f.policy,
-		Repos: []string{"o/*"}, SecureCookies: true, SCIMToken: ssoScimToken,
+		Repos: []string{"o/*"}, SecureCookies: true, SCIMToken: secrets.Fixed(ssoScimToken),
 	})
 	f.h = srv.Handler()
 	alice := f.signIn(t, "alice", []string{"platform"}, "alice")

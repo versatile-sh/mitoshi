@@ -25,36 +25,334 @@
     {
       "id": "CAC001",
       "name": "Cache cost",
+      "category": "cache",
+      "summary": "Flags cache restore or save steps that take long enough to cost more than they save.",
       "enabled": true,
       "thresholds": [
         {
           "key": "min_saving_s",
-          "value": 0,
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
           "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
           "min": 0,
-          "max": 1000000000.0,
+          "max": 1000000000,
           "min_open": false,
           "integer": false,
+          "idle": true,
+          "value": 0,
           "custom": false
         },
         {
           "key": "step_min_s",
-          "value": 30,
+          "label": "Shortest cache step worth counting",
+          "help": "A shorter restore or save is left out.",
+          "unit": "s",
           "default": 30,
+          "low": 0,
+          "high": 300,
+          "step": 5,
           "min": 0,
           "max": 86400,
           "min_open": false,
           "integer": false,
+          "value": 30,
           "custom": false
         },
         {
           "key": "total_min_s",
-          "value": 60,
+          "label": "Least cache time of a group of jobs",
+          "help": "The counted steps of one name add up to at least this.",
+          "unit": "s",
           "default": 60,
+          "low": 0,
+          "high": 900,
+          "step": 10,
           "min": 0,
           "max": 86400,
           "min_open": false,
           "integer": false,
+          "value": 60,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "CST001",
+      "name": "Cost budget",
+      "category": "ops",
+      "summary": "Says what a run cost on hosted runners, and warns when it passes a budget you set.",
+      "describes": true,
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        },
+        {
+          "key": "budget_usd",
+          "label": "Budget of one run",
+          "help": "A run that costs more is reported with severity medium. 0 sets no budget.",
+          "unit": "usd",
+          "default": 0,
+          "low": 0,
+          "high": 50,
+          "step": 0.5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "FAIL001",
+      "name": "Test failure",
+      "category": "failures",
+      "summary": "Reports failed tests found in the job logs.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "FAIL002",
+      "name": "Lint failure",
+      "category": "failures",
+      "summary": "Reports lint errors found in the job logs.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "FAIL003",
+      "name": "Build failure",
+      "category": "failures",
+      "summary": "Reports compile and build errors found in the job logs.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "FAIL004",
+      "name": "Infrastructure failure",
+      "category": "failures",
+      "summary": "Reports runner shutdowns, lost communication, full disks and out-of-memory kills.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "FAIL005",
+      "name": "Dependency or network failure",
+      "category": "failures",
+      "summary": "Reports failed downloads, registry errors and rate limits.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "FAIL006",
+      "name": "Permission or secret failure",
+      "category": "failures",
+      "summary": "Reports denied access, bad credentials and missing secrets.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "FAIL007",
+      "name": "Flaky failure",
+      "category": "failures",
+      "summary": "Reports failures that passed on a re-run of the same commit.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "OPS001",
+      "name": "Webhook delivery",
+      "category": "ops",
+      "summary": "Flags webhook deliveries that failed or never arrived, which leaves runs missing from the dashboard.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "OPS002",
+      "name": "Runner availability",
+      "category": "ops",
+      "summary": "Flags runs queued for too long or a runner that went offline.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
           "custom": false
         }
       ]
@@ -62,36 +360,83 @@
     {
       "id": "PAR001",
       "name": "Shard imbalance",
+      "category": "sharding",
+      "summary": "Flags parallel shards where the slowest job runs far longer than the average of its group, so the run waits on one straggler.",
       "enabled": true,
       "thresholds": [
         {
           "key": "min_saving_s",
-          "value": 0,
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
           "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
           "min": 0,
-          "max": 1000000000.0,
+          "max": 1000000000,
           "min_open": false,
           "integer": false,
+          "value": 0,
           "custom": false
         },
         {
           "key": "ratio",
-          "value": 1.25,
+          "label": "Slowest shard against the average",
+          "help": "How many times the average of its group the slowest job has to take.",
+          "unit": "x",
           "default": 1.25,
+          "low": 1.05,
+          "high": 3,
+          "step": 0.05,
           "min": 1,
           "max": 1000,
           "min_open": false,
           "integer": false,
+          "value": 1.25,
           "custom": false
         },
         {
           "key": "gap_s",
-          "value": 30,
+          "label": "Smallest gap to the average",
+          "help": "How much longer than the average of its group the slowest job has to take.",
+          "unit": "s",
           "default": 30,
+          "low": 5,
+          "high": 300,
+          "step": 5,
           "min": 0,
           "max": 86400,
           "min_open": true,
           "integer": false,
+          "value": 30,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "PAR002",
+      "name": "Critical path",
+      "category": "duration",
+      "summary": "Names the chain of jobs that sets the end of the run; speeding up a job off that chain saves nothing.",
+      "describes": true,
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
           "custom": false
         }
       ]
@@ -99,36 +444,82 @@
     {
       "id": "PAR004",
       "name": "Dominant step",
+      "category": "duration",
+      "summary": "Flags a step that takes most of its job and is long enough to be worth splitting or caching.",
       "enabled": true,
       "thresholds": [
         {
           "key": "min_saving_s",
-          "value": 0,
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
           "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
           "min": 0,
-          "max": 1000000000.0,
+          "max": 1000000000,
           "min_open": false,
           "integer": false,
+          "idle": true,
+          "value": 0,
           "custom": false
         },
         {
           "key": "ratio",
-          "value": 0.5,
+          "label": "Share of the job that one step takes",
+          "help": "A step that takes more of its job than this stands out.",
+          "unit": "share",
           "default": 0.5,
+          "low": 0.2,
+          "high": 0.95,
+          "step": 0.05,
           "min": 0,
           "max": 1,
           "min_open": true,
           "integer": false,
+          "value": 0.5,
           "custom": false
         },
         {
           "key": "min_s",
-          "value": 120,
+          "label": "Shortest step worth reporting",
+          "help": "A shorter step is left out, whatever its share of the job.",
+          "unit": "s",
           "default": 120,
+          "low": 0,
+          "high": 900,
+          "step": 10,
           "min": 0,
           "max": 86400,
           "min_open": false,
           "integer": false,
+          "value": 120,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "PAR005",
+      "name": "Duplicate work",
+      "category": "sharding",
+      "summary": "Finds the same step repeated across jobs of one run: work that could run once and be shared.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
           "custom": false
         }
       ]
@@ -136,26 +527,98 @@
     {
       "id": "PAR006",
       "name": "Queue wait",
+      "category": "duration",
+      "summary": "Flags runs whose jobs waited a long time for a runner before they started.",
       "enabled": true,
       "thresholds": [
         {
           "key": "min_saving_s",
-          "value": 0,
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
           "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
           "min": 0,
-          "max": 1000000000.0,
+          "max": 1000000000,
           "min_open": false,
           "integer": false,
+          "value": 0,
           "custom": false
         },
         {
           "key": "min_s",
-          "value": 60,
+          "label": "Wait of a job for a runner",
+          "help": "A job that waits at least this long before it starts is counted.",
+          "unit": "s",
           "default": 60,
+          "low": 5,
+          "high": 900,
+          "step": 5,
           "min": 0,
           "max": 86400,
           "min_open": true,
           "integer": false,
+          "value": 60,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "QUE001",
+      "name": "Queue wait p95",
+      "category": "duration",
+      "summary": "Flags runner labels where the slowest jobs of a run waited long for a runner, the sign of a pool that is full.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        },
+        {
+          "key": "p95_s",
+          "label": "Wait of the slowest jobs of a label",
+          "help": "95 of 100 jobs of the label started sooner than this.",
+          "unit": "s",
+          "default": 120,
+          "low": 10,
+          "high": 1800,
+          "step": 10,
+          "min": 0,
+          "max": 86400,
+          "min_open": true,
+          "integer": false,
+          "value": 120,
+          "custom": false
+        },
+        {
+          "key": "min_jobs",
+          "label": "Fewest jobs to judge a label by",
+          "help": "A label with fewer jobs in the run is left out.",
+          "unit": "jobs",
+          "default": 3,
+          "low": 1,
+          "high": 50,
+          "step": 1,
+          "min": 1,
+          "max": 10000,
+          "min_open": false,
+          "integer": true,
+          "value": 3,
           "custom": false
         }
       ]
@@ -163,46 +626,72 @@
     {
       "id": "REG001",
       "name": "Regression",
+      "category": "duration",
+      "summary": "Flags jobs and steps that got slower than their own recent history.",
       "enabled": true,
       "thresholds": [
         {
           "key": "min_saving_s",
-          "value": 0,
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
           "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
           "min": 0,
-          "max": 1000000000.0,
+          "max": 1000000000,
           "min_open": false,
           "integer": false,
+          "value": 0,
           "custom": false
         },
         {
           "key": "pct",
-          "value": 15,
+          "label": "Slowdown against the usual time",
+          "help": "How much slower than the median of the earlier runs a job or a step has to be.",
+          "unit": "%",
           "default": 15,
+          "low": 1,
+          "high": 200,
+          "step": 1,
           "min": 0,
           "max": 100000,
           "min_open": true,
           "integer": false,
+          "value": 15,
           "custom": false
         },
         {
           "key": "min_s",
-          "value": 20,
+          "label": "Smallest slowdown worth reporting",
+          "help": "A smaller slowdown is left out, however large its share.",
+          "unit": "s",
           "default": 20,
+          "low": 1,
+          "high": 600,
+          "step": 5,
           "min": 0,
           "max": 86400,
           "min_open": true,
           "integer": false,
+          "value": 20,
           "custom": false
         },
         {
           "key": "history_runs",
-          "value": 10,
+          "label": "Earlier runs to compare with",
+          "help": "The last successful runs of the same workflow and branch. With fewer than 5 there is nothing to compare with.",
+          "unit": "runs",
           "default": 10,
+          "low": 5,
+          "high": 50,
+          "step": 1,
           "min": 1,
           "max": 100,
           "min_open": false,
           "integer": true,
+          "value": 10,
           "custom": false
         }
       ]
@@ -210,26 +699,279 @@
     {
       "id": "REL003",
       "name": "Timeout proximity",
+      "category": "duration",
+      "summary": "Flags jobs that used most of their timeout, before they start timing out for real.",
       "enabled": true,
       "thresholds": [
         {
           "key": "min_saving_s",
-          "value": 0,
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
           "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
           "min": 0,
-          "max": 1000000000.0,
+          "max": 1000000000,
           "min_open": false,
           "integer": false,
+          "idle": true,
+          "value": 0,
           "custom": false
         },
         {
           "key": "ratio",
-          "value": 0.85,
+          "label": "Share of the timeout a job may use",
+          "help": "A job that uses more of its timeout than this stands out.",
+          "unit": "share",
           "default": 0.85,
+          "low": 0.3,
+          "high": 0.99,
+          "step": 0.01,
           "min": 0,
           "max": 1,
           "min_open": true,
           "integer": false,
+          "value": 0.85,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "RES001",
+      "name": "Underused runner",
+      "category": "resources",
+      "summary": "Flags large runners that stayed mostly idle, so a smaller one would do the same job for less.",
+      "samples": true,
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        },
+        {
+          "key": "min_job_s",
+          "label": "Shortest job worth checking",
+          "help": "A shorter job is left out.",
+          "unit": "s",
+          "default": 120,
+          "low": 0,
+          "high": 1800,
+          "step": 30,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "value": 120,
+          "custom": false
+        },
+        {
+          "key": "cpu_avg_pct",
+          "label": "Average CPU of an underused runner",
+          "help": "A runner that stays below this over the whole job stands out.",
+          "unit": "%",
+          "default": 25,
+          "low": 1,
+          "high": 80,
+          "step": 1,
+          "min": 0,
+          "max": 100,
+          "min_open": true,
+          "integer": false,
+          "value": 25,
+          "custom": false
+        },
+        {
+          "key": "min_cores",
+          "label": "Smallest runner worth checking",
+          "help": "A runner with fewer cores is left out.",
+          "unit": "cores",
+          "default": 4,
+          "low": 1,
+          "high": 64,
+          "step": 1,
+          "min": 1,
+          "max": 1024,
+          "min_open": false,
+          "integer": true,
+          "value": 4,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "RES002",
+      "name": "CPU saturation",
+      "category": "resources",
+      "summary": "Flags jobs whose CPU stayed pinned, where a bigger runner or more parallelism would shorten them.",
+      "samples": true,
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "RES003",
+      "name": "Memory pressure",
+      "category": "resources",
+      "summary": "Flags jobs that came close to running out of memory, which risks swapping and killed processes.",
+      "samples": true,
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "RES004",
+      "name": "I/O bound",
+      "category": "resources",
+      "summary": "Flags jobs that waited on disk or network more than they computed.",
+      "samples": true,
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "idle": true,
+          "value": 0,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "SET001",
+      "name": "Setup overhead",
+      "category": "duration",
+      "summary": "Flags jobs that spend a large share of their time on setup before the real work starts.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
+          "custom": false
+        },
+        {
+          "key": "share",
+          "label": "Share of the job spent on setup",
+          "help": "A job whose setup steps take more of it than this stands out.",
+          "unit": "share",
+          "default": 0.25,
+          "low": 0.05,
+          "high": 0.9,
+          "step": 0.05,
+          "min": 0,
+          "max": 1,
+          "min_open": true,
+          "integer": false,
+          "value": 0.25,
+          "custom": false
+        },
+        {
+          "key": "min_job_s",
+          "label": "Shortest job worth checking",
+          "help": "A shorter job is left out.",
+          "unit": "s",
+          "default": 60,
+          "low": 0,
+          "high": 900,
+          "step": 10,
+          "min": 0,
+          "max": 86400,
+          "min_open": false,
+          "integer": false,
+          "value": 60,
+          "custom": false
+        }
+      ]
+    },
+    {
+      "id": "VTC001",
+      "name": "vtc hint",
+      "category": "duration",
+      "summary": "Reports the bottlenecks vtc found in its own run, read from the run records of the sampler artifact.",
+      "enabled": true,
+      "thresholds": [
+        {
+          "key": "min_saving_s",
+          "label": "Smallest saving worth reporting",
+          "help": "A finding that would win back less than this is left out. 0 keeps every one.",
+          "unit": "s",
+          "default": 0,
+          "low": 0,
+          "high": 600,
+          "step": 5,
+          "min": 0,
+          "max": 1000000000,
+          "min_open": false,
+          "integer": false,
+          "value": 0,
           "custom": false
         }
       ]
@@ -274,5 +1016,22 @@
       "path": "",
       "can_rotate": false
     }
+  },
+  "config": {
+    "file": "mitoshi.yaml",
+    "digest": "sha256:fbc5dd766847ee71bdc5b4282d5386adc2fee5df25130eab73e6a38af782ffda",
+    "loaded_at": "2026-12-18T14:41:00Z",
+    "changed": [
+      "rules",
+      "sinks"
+    ],
+    "restart": [
+      {
+        "key": "polling.sync",
+        "why": "it says how the server reads GitHub from its start"
+      }
+    ],
+    "flags": [],
+    "errors": []
   }
 }

@@ -1,0 +1,89 @@
+.e2e-results-by {
+  flex-wrap: nowrap;
+  min-block-size: var(--control-height);
+}
+.e2e-results-by > * {
+  flex: 0 1 auto;
+  min-inline-size: 5.5rem;
+}
+@container page (max-width: 40rem) {
+  .e2e-results-by {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .e2e-results-by::-webkit-scrollbar {
+    display: none;
+  }
+  .e2e-results-by > * {
+    flex: none;
+  }
+}
+.e2e-row {
+  --result-passed: color-mix(in srgb, var(--success) 52%, var(--raised));
+  --result-skipped: color-mix(in srgb, var(--skipped) 38%, var(--raised));
+  --result-not-run: color-mix(in srgb, var(--skipped) 78%, var(--raised));
+  display: grid;
+  gap: var(--gutter-card);
+  grid-template-columns: minmax(0, 1fr);
+}
+.e2e-row.is-ranks {
+  flex-grow: 1;
+  grid-auto-rows: minmax(min-content, 1fr);
+}
+@container page (min-width: 52rem) {
+  .e2e-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .e2e-row.is-ranks > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@container page (min-width: 72rem) {
+  .e2e-row.is-charts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.e2e-bands {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+.e2e-band {
+  display: grid;
+  gap: 0 var(--space-2);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  padding-block-start: var(--space-1);
+  border-block-start: 3px solid var(--band);
+  color: var(--fg);
+  text-decoration: none;
+}
+.e2e-bands > [data-band='often'] {
+  --band: var(--warn);
+}
+.e2e-bands > [data-band='sometimes'] {
+  --band: color-mix(in srgb, var(--warn) 62%, var(--raised));
+}
+.e2e-bands > [data-band='rarely'] {
+  --band: color-mix(in srgb, var(--warn) 34%, var(--raised));
+}
+.e2e-bands > [data-empty] {
+  --band: var(--line-strong);
+}
+.e2e-band-count {
+  font-size: var(--text-title);
+}
+.e2e-band-name {
+  font-size: var(--text-label);
+}
+.e2e-band-about {
+  grid-column: 1 / -1;
+  font-size: var(--text-micro);
+}
+.e2e-band:hover .e2e-band-name {
+  color: var(--accent);
+}

@@ -33,6 +33,7 @@ type Handlers struct {
 	sessions *auth.Handlers
 	auth     *auth.Auth
 	policy   *rbac.Policy
+	repos    httpx.Allowlist
 	metrics  *obs.Metrics
 	log      *slog.Logger
 }
@@ -43,13 +44,14 @@ type Config struct {
 	Sessions *auth.Handlers
 	Auth     *auth.Auth
 	Policy   *rbac.Policy
+	Repos    httpx.Allowlist
 	Metrics  *obs.Metrics
 	Log      *slog.Logger
 }
 
 // New builds Handlers from cfg.
 func New(cfg Config) *Handlers {
-	return &Handlers{G: cfg.Guard, sessions: cfg.Sessions, auth: cfg.Auth, policy: cfg.Policy, metrics: cfg.Metrics, log: cfg.Log}
+	return &Handlers{G: cfg.Guard, sessions: cfg.Sessions, auth: cfg.Auth, policy: cfg.Policy, repos: cfg.Repos, metrics: cfg.Metrics, log: cfg.Log}
 }
 
 type accessPolicy struct {
@@ -67,6 +69,7 @@ type AccessDoc struct {
 	Editable   bool                `json:"editable"`
 	Persistent bool                `json:"persistent"`
 	Version    int                 `json:"version"`
+	AppReads   bool                `json:"app_reads"`
 }
 
 type resolveDecision struct {
@@ -84,6 +87,8 @@ type ResolveDoc struct {
 	Repo      string            `json:"repo,omitempty"`
 	Decisions []resolveDecision `json:"decisions,omitempty"`
 	Note      string            `json:"note"`
+
+	WithoutGitHub bool `json:"without_github,omitempty"`
 }
 
 // Mount registers the access routes in their fixed order, device flow last.
@@ -125,7 +130,7 @@ func (s *Handlers) adminAccess(w http.ResponseWriter, r *http.Request) (*auth.Se
 
 func (s *Handlers) accessDoc() AccessDoc {
 	a := s.auth
-	doc := AccessDoc{Providers: a.PublicProviders(), Users: a.Users(), RoleNames: []string{"viewer", "maintainer", "admin", "auditor"}}
+	doc := AccessDoc{Providers: a.PublicProviders(), Users: a.Users(), RoleNames: []string{"viewer", "maintainer", "admin", "auditor"}, AppReads: a.AppReader != nil}
 	doc.Bindings = []rbac.Binding{}
 	if a.Bindings != nil {
 		doc.Bindings = a.Bindings.List()
@@ -204,6 +209,10 @@ func (s *Handlers) handleAccessResolve(w http.ResponseWriter, r *http.Request) {
 			subj.Email = p.Email
 		}
 		doc.Repo = repo
+		if by := rbac.OpenedBy(doc.Grants, owner, name); by != "" && p.Login == "" {
+			subj.WithoutGitHub, doc.WithoutGitHub = true, true
+			doc.Note = "Without a GitHub account this person reads the repository through the GitHub App, opened by " + by + "."
+		}
 		for _, act := range []rbac.Action{rbac.ActionReadRuns, rbac.ActionReadSamples, rbac.ActionReadAnalysis, rbac.ActionExport} {
 			d := s.policy.Decide(subj, rbac.Resource{Owner: strings.ToLower(owner), Name: name}, act)
 			doc.Decisions = append(doc.Decisions, resolveDecision{Action: act, Allow: d.Allow, Rule: d.Rule})
@@ -255,6 +264,11 @@ func (s *Handlers) handleBindingsPut(w http.ResponseWriter, r *http.Request) {
 	}
 	prior := a.Bindings.List()
 	actor := auth.ActorOf(s.G.UserOf(sess))
+	if status, why := s.openingsRefused(r, sess, prior, body.Bindings); status != 0 {
+		s.G.Denied(r, actor, "access.bindings.refused", "", "reason=without_github")
+		httpx.WriteProblem(w, r, status, why)
+		return
+	}
 	_, err := a.Bindings.Edit(context.WithoutCancel(r.Context()), body.Bindings, expected, actor, func(before, after settings.Record) error {
 		detail := "before=" + strconv.Itoa(len(prior)) + " after=" + strconv.Itoa(len(body.Bindings)) +
 			" before_digest=" + httpx.DigestOf(prior) + " after_digest=" + httpx.DigestOf(body.Bindings) +

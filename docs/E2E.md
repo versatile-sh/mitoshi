@@ -12,11 +12,15 @@ This page replaces the acceptance matrix of [VALIDATION.md](VALIDATION.md) for e
 | `.github/workflows/e2e-cancel.yml` | One 90 s job under `cancel-in-progress`; dispatched twice it produces a run cancelled by concurrency |
 | `.github/workflows/e2e-offline.yml` | One job that asks for a runner nobody has, so it stays queued |
 | `.github/workflows/e2e-overhead.yml` | Sampler overhead benchmark: job `bare`, job `sampled`, job `report` |
+| `.github/workflows/e2e-interface.yml` | The interface collectors of the guide in Playwright and in Cypress: two machines each, job `check`, job `cost` ([below](#the-interface-collectors)) |
+| `.github/workflows/e2e-replay.yml` | The recorder of browser tests in Cypress, Selenium, WebdriverIO and Puppeteer: jobs `cypress`, `other`, `check` and `cost` ([below](#the-recorder-of-browser-tests)) |
 | `e2e/verify` | Go program, standard library only. Queries the API and checks every expectation below |
 | `e2e/sink-receiver` | Loopback endpoint for the three sinks; checks webhook signatures and lists what arrived |
 | `e2e/config/mitoshi.e2e.yaml` | Config with thresholds, a rule, an external detector and three sinks |
 | `e2e/webhook-replay`, `e2e/oidccheck` | Existing helpers: signed webhook deliveries, OIDC token validation |
 | `e2e/overhead-workload`, `e2e/overhead-report` | The fixed workload and the report of the overhead benchmark |
+| `e2e/interface` | A sample page, the same tests for Playwright and for Cypress, and the Go test that compares what the two collectors wrote |
+| `e2e/replay` | The project that `e2e-replay` runs, and the Go test that opens every recording it wrote |
 
 ## The matrix
 
@@ -205,6 +209,24 @@ go run ./e2e/verify -repo "$REPO" -run "$RUN" -attempt 1 -config -rerun \
 
 Add `-base`, `-bearer-env` (a variable holding a bearer token) when Mitoshi is not the local `serve`.
 
+## The interface collectors
+
+The collector of the [interface guide](guide/30-interface-and-accessibility.md) is one file for two tools. `e2e/interface` holds a small page (a table, a dialog, a shadow root, a frame) and the same four tests for Playwright and for Cypress. `node extract.js` takes the files out of the guide, so the workflow runs exactly what a reader copies.
+
+```sh
+gh workflow run e2e-interface -R "$REPO"
+```
+
+- `cypress` and `playwright` run one test file on each of two machines and upload `interface-<tool>-<shard>`.
+- `check` reads the four artifacts with the reader of Mitoshi. Both tools must have written the same controls, the same uses by the same tests, places at most 12 px apart, and one view that no test opened. Without the files of the second machine, that machine must be reported as missing.
+- `cost` runs one short Cypress test 40 times, three times without and three times with the collector, and writes the medians to its step summary.
+
+The run is also a run to look at: open it in Mitoshi and choose Tests, then Interface.
+
+The Playwright half also runs on a workstation, from `e2e/interface`: `npm install`, `node extract.js`, `npx playwright test --shard=1/2` and `2/2`. Move the files of each shard to `<folder>/interface-playwright-<shard>/` and run `MITOSHI_INTERFACE_PROOF=<folder> go test -v ./e2e/interface -run /playwright`.
+
+The sample has no accessibility check, because the licences of axe and pa11y do not fit this repository.
+
 ## Reading the result
 
 ```text
@@ -244,6 +266,23 @@ Exit code `0` only when every check passed. `1` when any check failed. `3` when 
 | C01 | | all features on; with `-config`, three sinks showing the host `127.0.0.1` only |
 | C02 | `-config` | ORG001 (rule), `EXT:e2e` (external), REL003 on a shard job (lowered threshold) |
 | L01 to L05 | `-live` | run seen in progress, step percentage moving, samples while running, ETA and a provisional finding, at least 3 stream events |
+
+## The recorder of browser tests
+
+`e2e/replay` is a small shop with a Cypress test that fails three times, one that passes when it is tried again and one that passes. `node extract.js` takes the configuration, the support file and the helper out of the [guide](guide/27-end-to-end-tests.md#record-the-steps-of-a-cypress-test) and of [REPLAY.md](REPLAY.md), so the run proves what a person copies.
+
+```sh
+gh workflow run e2e-replay -R "$REPO"
+```
+
+- `cypress` runs the three tests in Electron, Chrome and Firefox and uploads `replay-cypress-<browser>`. Cypress ends with 1, one failed test, and that is what the step expects.
+- `other` records the same page with Selenium, WebdriverIO and Puppeteer and uploads `replay-other`.
+- `check` opens every recording with the reader of Mitoshi. The failed test must have a recording of each attempt, the second one two and the third none; the steps, the page of the failure, the console, the requests and the source must be there, and the security code that the test types must not.
+- `cost` runs one short test 40 times, three times without and three times with the recorder, and writes the medians to its step summary.
+
+The run is also a run to look at: open it in Mitoshi, choose Tests, the failed test, then Replay.
+
+The job `other` also runs on a workstation with Chrome, from `e2e/replay`: `CYPRESS_INSTALL_BINARY=0 npm install`, `node extract.js`, `node server.js &`, `node other.mjs selenium webdriverio puppeteer`. Move `results` to `<folder>/replay-other` and run `MITOSHI_REPLAY_PROOF=<folder> go test -v ./e2e/replay -run Other`.
 
 ## Clean up
 

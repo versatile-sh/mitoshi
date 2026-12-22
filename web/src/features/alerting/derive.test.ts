@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
-import {
-  eventLabel,
-  overrides,
-  sectionAnchor,
-  sectionOptions,
-  sinkGroups,
-  sinkRepos,
-  tunable,
-  unitText,
-} from './derive'
+import { eventLabel, sectionAnchor, sectionOptions, sinkGroups, sinkRepos, unitText } from './derive'
 import type { AlertDetector, AlertingView, AlertSink } from './types'
 
 const detector = (over: Partial<AlertDetector> & { id: string }): AlertDetector => ({
@@ -48,7 +39,7 @@ const view = (over: Partial<AlertingView>): AlertingView => ({
 })
 
 describe('sectionOptions', () => {
-  it('lists only the categories that have detectors, then the user items', () => {
+  it('lists the items of the user, then only the categories that have detectors', () => {
     const options = sectionOptions(
       view({
         detectors: [
@@ -72,9 +63,9 @@ describe('sectionOptions', () => {
       }),
     )
     expect(options.map((o) => [o.value, o.count])).toEqual([
+      ['yours', 2],
       ['duration', 2],
       ['cache', 1],
-      ['yours', 2],
     ])
   })
 
@@ -92,13 +83,22 @@ describe('sinkGroups', () => {
       sink({ id: 'c', kind: 'slack' }),
     ])
     expect(groups.map((g) => [g.kind, g.sinks.map((s) => s.id)])).toEqual([
-      ['webhook', ['b']],
       ['slack', ['a', 'c']],
+      ['webhook', ['b']],
     ])
   })
 
   it('leaves out no kind the configuration accepts', () => {
-    const kinds = ['webhook', 'slack', 'teams', 'generic', 'incident_io', 'pagerduty', 'opsgenie'] as const
+    const kinds = [
+      'slack',
+      'teams',
+      'webhook',
+      'generic',
+      'incident_io',
+      'pagerduty',
+      'opsgenie',
+      'http',
+    ] as const
     const groups = sinkGroups(kinds.map((kind) => sink({ id: kind, kind })))
     expect(groups.map((g) => g.kind)).toEqual(kinds)
   })
@@ -115,23 +115,6 @@ describe('sinkRepos', () => {
       shown,
       more,
     })
-  })
-})
-
-describe('tunable and overrides', () => {
-  const params = [{ key: 'ratio', value: 2, default: 1.25, overridden: true, unit: 'x', meaning: '' }]
-
-  it('keeps detectors with a parameter or a savings floor', () => {
-    const list = [
-      detector({ id: 'A', params }),
-      detector({ id: 'B' }),
-      detector({ id: 'C', min_saving_s: 30 }),
-    ]
-    expect(tunable(list).map((d) => d.id)).toEqual(['A', 'C'])
-  })
-
-  it('counts the overridden parameters', () => {
-    expect(overrides([detector({ id: 'A', params }), detector({ id: 'B' })])).toBe(1)
   })
 })
 

@@ -1,0 +1,125 @@
+TAP version 13
+# Subtest: cart
+    # Subtest: adds two prices
+    ok 1 - adds two prices
+      ---
+      duration_ms: 0.896024
+      type: 'test'
+      ...
+    # Subtest: discount
+        # Subtest: never goes below zero
+        not ok 1 - never goes below zero
+          ---
+          duration_ms: 0.965886
+          type: 'test'
+          location: '/home/runner/work/shop/shop/test/cart.test.js:7:5'
+          failureType: 'testCodeFailure'
+          error: |-
+            Expected values to be strictly equal:
+            
+            -1 !== 0
+            
+          code: 'ERR_ASSERTION'
+          name: 'AssertionError'
+          expected: 0
+          actual: -1
+          operator: 'strictEqual'
+          stack: |-
+            TestContext.<anonymous> (/home/runner/work/shop/shop/test/cart.test.js:7:46)
+            Test.runInAsyncScope (node:async_hooks:226:14)
+            Test.run (node:internal/test_runner/test:1402:25)
+            Test.start (node:internal/test_runner/test:1262:17)
+            node:internal/test_runner/test:1903:71
+            node:internal/per_context/primordials:505:82
+            new Promise (<anonymous>)
+            new SafePromise (node:internal/per_context/primordials:479:3)
+            node:internal/per_context/primordials:505:9
+            Array.map (<anonymous>)
+          ...
+        1..1
+    not ok 2 - discount
+      ---
+      duration_ms: 1.268929
+      type: 'suite'
+      location: '/home/runner/work/shop/shop/test/cart.test.js:6:3'
+      failureType: 'subtestsFailed'
+      error: '1 subtest failed'
+      code: 'ERR_TEST_FAILURE'
+      ...
+    # Subtest: sends a receipt
+    ok 3 - sends a receipt # SKIP
+      ---
+      duration_ms: 0.947912
+      type: 'test'
+      ...
+    1..3
+not ok 1 - cart
+  ---
+  duration_ms: 4.417401
+  type: 'suite'
+  location: '/home/runner/work/shop/shop/test/cart.test.js:4:1'
+  failureType: 'subtestsFailed'
+  error: '1 subtest failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: a test outside of a suite
+ok 2 - a test outside of a suite
+  ---
+  duration_ms: 0.146517
+  type: 'test'
+  ...
+# Subtest: something to do
+not ok 3 - something to do # TODO
+  ---
+  duration_ms: 0.246225
+  type: 'test'
+  location: '/home/runner/work/shop/shop/test/cart.test.js:13:1'
+  failureType: 'testCodeFailure'
+  error: 'not yet'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  operator: 'fail'
+  stack: |-
+    TestContext.<anonymous> (/home/runner/work/shop/shop/test/cart.test.js:13:54)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:974:7)
+  ...
+# Subtest: rounds half up
+ok 4 - rounds half up
+  ---
+  duration_ms: 13.227857
+  type: 'test'
+  ...
+# Subtest: reads the file
+not ok 5 - reads the file
+  ---
+  duration_ms: 1.416237
+  type: 'test'
+  location: '/home/runner/work/shop/shop/test/unit/price.test.js:4:1'
+  failureType: 'testCodeFailure'
+  error: "ENOENT: no such file or directory, open '/nowhere/at/all'"
+  code: 'ENOENT'
+  stack: |-
+    Object.openSync (node:fs:782:18)
+    Object.readFileSync (node:fs:628:35)
+    TestContext.<anonymous> (/home/runner/work/shop/shop/test/unit/price.test.js:4:51)
+    Test.runInAsyncScope (node:async_hooks:226:14)
+    Test.run (node:internal/test_runner/test:1402:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+    Test.postRun (node:internal/test_runner/test:1542:19)
+    Test.run (node:internal/test_runner/test:1467:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+  ...
+1..5
+# tests 7
+# suites 2
+# pass 3
+# fail 2
+# cancelled 0
+# skipped 1
+# todo 1
+# duration_ms 73.930724

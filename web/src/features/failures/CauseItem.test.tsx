@@ -1,8 +1,11 @@
+import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { Provider } from 'react-redux'
 import { describe, expect, it } from 'vite-plus/test'
+import { createStore } from '../../app/store'
 import type { RunSummary } from '../../model/types'
 import { CauseItem, causeMarkdown, reachOf } from './CauseItem'
-import { FailedRuns } from './FailedRuns'
+import { FailedRunItem, FailedRuns } from './FailedRuns'
 import { causesOf, rowsOf } from './fleetCauses'
 import { readFailures } from './report'
 
@@ -45,28 +48,34 @@ const rows = rowsOf(
 
 const cause = causesOf(rows)[0]
 
+const html = (node: ReactNode): string =>
+  renderToStaticMarkup(<Provider store={createStore()}>{node}</Provider>)
+
 describe('CauseItem', () => {
   if (!cause) throw new Error('no cause')
 
   it('names how many repositories, runs, branches and pull requests it hits', () => {
     expect(reachOf(cause)).toBe('7 runs, 7 branches, 7 pull requests')
-    const html = renderToStaticMarkup(<CauseItem c={cause} base="" />)
-    expect(html).toContain('2 repositories')
-    expect(html).toContain('<b>7 runs</b>')
-    expect(html).toContain('aria-expanded="false"')
+    const row = html(<CauseItem c={cause} base="" />)
+    expect(row).toContain('2 repositories')
+    expect(row).toContain('<b>7 runs</b>')
+    expect(row).toContain('aria-expanded="false"')
+    expect(row).not.toContain('href=')
   })
 
-  it('opens to the newest runs and says how many it left out', () => {
-    const html = renderToStaticMarkup(<CauseItem c={cause} base="" defaultOpen />)
-    expect(html.match(/tab=failures|\/failures"/g)).toHaveLength(6)
-    expect(html).toContain('and 1 older run')
-    expect(html).toContain('Rerun the job')
+  it('opens in place to the log of the newest run, with the older ones to choose from', () => {
+    const row = html(<CauseItem c={cause} base="" defaultOpen />)
+    expect(row).toContain('aria-label="Log lines of ci #8"')
+    expect(row.match(/aria-pressed="true"/g)).toHaveLength(1)
+    expect(row.match(/aria-pressed="false"/g)).toHaveLength(5)
+    expect(row).toContain('Show 1 older run')
+    expect(row).toContain('Rerun the job')
   })
 
-  it('shows text from CI as text', () => {
-    const html = renderToStaticMarkup(<CauseItem c={cause} base="" defaultOpen />)
-    expect(html).not.toContain('<img')
-    expect(html).toContain('&lt;img')
+  it('leaves the page by one link only, which says so', () => {
+    const row = html(<CauseItem c={cause} base="" defaultOpen />)
+    expect(row.match(/href=/g)).toHaveLength(1)
+    expect(row).toMatch(/<a [^>]*href=[^>]*>Open the run<\/a>/)
   })
 })
 
@@ -84,9 +93,20 @@ describe('causeMarkdown', () => {
 
 describe('FailedRuns', () => {
   it('says why each run failed, or that nobody read it', () => {
-    const html = renderToStaticMarkup(<FailedRuns rows={rows} />)
-    expect(html.match(/Runner lost communication/g)?.length).toBeGreaterThanOrEqual(7)
-    expect(html).toContain('Its logs were not read yet')
-    expect(html).not.toContain('title="')
+    const list = html(<FailedRuns rows={rows} />)
+    expect(list.match(/Runner lost communication/g)?.length).toBeGreaterThanOrEqual(7)
+    expect(list).toContain('Its logs were not read yet')
+    expect(list).not.toContain('title="')
+    expect(list).not.toContain('href=')
+  })
+
+  it('opens a run in place to its reasons and facts', () => {
+    const [row] = rows
+    if (!row) throw new Error('no row')
+    const open = html(<FailedRunItem row={row} defaultOpen />)
+    expect(open).toContain('Runner lost communication')
+    expect(open).toContain('Rerun the job')
+    expect(open).toContain('<dt>Branch</dt><dd>feat/8</dd>')
+    expect(open.match(/href=/g)).toHaveLength(1)
   })
 })

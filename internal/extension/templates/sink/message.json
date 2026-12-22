@@ -1,0 +1,3 @@
+{
+  "text": "{{plain .run.workflow}} of {{.run.repo}}: {{.run.conclusion}} on {{plain (default "no branch" .run.branch)}}\n{{range first 5 .findings}}- {{plain .title}}\n{{end}}{{.run.url}}"
+}

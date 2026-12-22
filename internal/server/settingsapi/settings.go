@@ -25,6 +25,7 @@ type settingsView struct {
 	Source         string         `json:"source"`
 	Versions       map[string]int `json:"versions,omitempty"`
 	Managed        []string       `json:"managed,omitempty"`
+	Config         fileView       `json:"config"`
 	General        generalView    `json:"general"`
 	Detectors      []detectorView `json:"detectors"`
 	Data           dataView       `json:"data"`
@@ -60,6 +61,10 @@ type thresholdView struct {
 type detectorView struct {
 	ID         string          `json:"id"`
 	Name       string          `json:"name"`
+	Category   string          `json:"category"`
+	Summary    string          `json:"summary"`
+	Samples    bool            `json:"samples,omitempty"`
+	Describes  bool            `json:"describes,omitempty"`
 	Enabled    bool            `json:"enabled"`
 	Thresholds []thresholdView `json:"thresholds"`
 }
@@ -111,8 +116,10 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("POST /api/settings/rollback", s.handleSettingsRollback)
 	mux.HandleFunc("POST /api/settings/ingest-token/rotate", s.handleRotateToken)
 	mux.HandleFunc("POST /api/settings/cache/clear", s.handleClearCache)
+	mux.HandleFunc("POST /api/settings/sinks/{name}/test", s.handleSinkTest)
 	s.MountCost(mux)
 	s.MountOrgs(mux)
+	s.MountExtensions(mux)
 }
 
 func (s *Handlers) caches() []cacheView {
@@ -145,6 +152,10 @@ func (s *Handlers) handleSettingsPatch(w http.ResponseWriter, r *http.Request) {
 			return s.G.Err(context.WithoutCancel(r.Context()), actor, "settings.update", "settings",
 				strings.Join(res.changed, ",")+" before_digest="+res.before+" after_digest="+res.after)
 		}
+	}
+	if err := s.catchUp(context.WithoutCancel(r.Context())); err != nil {
+		httpx.WriteProblem(w, r, http.StatusConflict, "the configuration file has an error, so nothing was changed: "+fileErrors(err)[0].text())
+		return
 	}
 	res := s.Ctl.apply(r.Context(), p, actor, audit)
 	switch {

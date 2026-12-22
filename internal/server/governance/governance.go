@@ -3,6 +3,7 @@ package governance
 
 import (
 	"github.com/versatile-sh/mitoshi/internal/model"
+	"github.com/versatile-sh/mitoshi/internal/server/auditstream"
 	"github.com/versatile-sh/mitoshi/internal/server/auth"
 	"github.com/versatile-sh/mitoshi/internal/server/guard"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
@@ -15,6 +16,7 @@ type Config struct {
 	Sessions *auth.Handlers
 	Policy   *rbac.Policy
 	Store    model.Store
+	Streams  *auditstream.Streamer
 }
 
 // Handlers serves the admin governance endpoints.
@@ -23,11 +25,12 @@ type Handlers struct {
 	sessions *auth.Handlers
 	policy   *rbac.Policy
 	store    model.Store
+	streams  *auditstream.Streamer
 }
 
 // New builds Handlers from cfg.
 func New(cfg Config) *Handlers {
-	return &Handlers{G: cfg.Guard, sessions: cfg.Sessions, policy: cfg.Policy, store: cfg.Store}
+	return &Handlers{G: cfg.Guard, sessions: cfg.Sessions, policy: cfg.Policy, store: cfg.Store, streams: cfg.Streams}
 }
 
 // Mount registers the governance routes in their fixed order.
@@ -35,6 +38,7 @@ func (s *Handlers) Mount(mux httpx.Router) {
 	mux.HandleFunc("GET /api/admin/audit", s.handleAdminAudit)
 	mux.HandleFunc("GET /api/admin/audit/verify", s.handleAdminAuditVerify)
 	mux.HandleFunc("GET /api/admin/audit/export", s.handleAdminAuditExport)
+	mux.HandleFunc("GET /api/admin/audit/streams", s.handleAdminAuditStreams)
 	mux.HandleFunc("GET /api/admin/policy/rules", s.handlePolicyRules)
 	mux.HandleFunc("POST /api/admin/policy/check", s.handlePolicyCheck)
 	mux.HandleFunc("GET /api/admin/compliance", s.handleCompliance)

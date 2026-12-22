@@ -5,6 +5,12 @@
       "kind": "github",
       "display_name": "GitHub",
       "login_url": "/auth/login/github"
+    },
+    {
+      "id": "idp",
+      "kind": "oidc",
+      "display_name": "Company SSO",
+      "login_url": "/auth/login/idp"
     }
   ],
   "bindings": [
@@ -25,6 +31,15 @@
       "provider": "github",
       "email_domain": "example.com",
       "role": "maintainer"
+    },
+    {
+      "provider": "idp",
+      "group": "testers",
+      "role": "viewer",
+      "repos": [
+        "versatile-sh/vtc"
+      ],
+      "without_github": true
     }
   ],
   "users": [
@@ -63,6 +78,27 @@
         }
       ],
       "since": "2026-11-18T14:30:00Z"
+    },
+    {
+      "login": "",
+      "sub": "00u8c1",
+      "email": "carla@example.com",
+      "provider": "idp",
+      "roles": [
+        "viewer"
+      ],
+      "grants": [
+        {
+          "role": "viewer",
+          "repos": [
+            "versatile-sh/vtc"
+          ],
+          "source": "binding 4: group=testers",
+          "without_github": true
+        }
+      ],
+      "since": "2026-12-02T08:41:00Z",
+      "without_github": true
     }
   ],
   "policy": {
@@ -165,5 +201,6 @@
   ],
   "editable": false,
   "persistent": false,
-  "version": 1
+  "version": 1,
+  "app_reads": true
 }

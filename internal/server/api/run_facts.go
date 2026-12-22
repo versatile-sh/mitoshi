@@ -16,6 +16,7 @@ const (
 	maxFailedJobs   = 25
 	maxRunCauses    = 12
 	maxCauseMessage = 200
+	outdatedTTL     = 5 * time.Minute
 )
 
 var errNotHeld = errors.New("nobody read this run yet")
@@ -29,6 +30,8 @@ type foundCause struct {
 type runFacts struct {
 	run      model.Run
 	analysed bool
+	config   string
+	asked    string
 	findings []model.Finding
 	jobs     []model.FailedJob
 	causes   []foundCause
@@ -38,40 +41,47 @@ type heldReader interface {
 	Held(repo string, id int64, attempt int) (model.RunView, bool)
 }
 
+func (f runFacts) current() bool { return f.analysed && f.config == f.asked }
+
 func factsTTL(f runFacts) time.Duration {
-	if f.analysed {
-		return 0
+	switch {
+	case !f.analysed:
+		return loaderFailTTL
+	case !f.current():
+		return outdatedTTL
 	}
-	return loaderFailTTL
+	return 0
 }
 
 func (s *Handlers) readFacts(ctx context.Context, ref scanRef) (runFacts, error) {
+	digest := s.analysisDigest()
 	if hub, ok := s.deps.Hub.(heldReader); ok {
 		if v, held := hub.Held(ref.repo, ref.rs.ID, ref.rs.Attempt); held && !v.Analysis.Unread() {
-			return factsOf(v), nil
+			return factsOf(v, digest), nil
 		}
 	}
 	if e, ok := s.loader.result(ctx, refKey(ref)); ok && e.err == nil {
-		return runFacts{run: e.val.Run, jobs: failedJobsOf(e.val.Run)}, nil
+		return runFacts{run: e.val.Run, asked: digest, jobs: failedJobsOf(e.val.Run)}, nil
 	}
 	return runFacts{}, errNotHeld
 }
 
 func (s *Handlers) heldFacts(ctx context.Context, refs []scanRef) []outcome[runFacts] {
+	digest := s.forgetOutdated()
 	for _, ref := range refs {
 		key := refKey(ref)
-		if known, ok := s.facts.result(ctx, key); ok && known.val.analysed {
+		if known, ok := s.facts.result(ctx, key); ok && known.val.current() {
 			continue
 		}
-		if e, ok := s.viewLoader.result(ctx, key); ok && e.err == nil && !e.val.Analysis.Unread() {
-			s.facts.keep(key, factsOf(e.val), e.made)
+		if e, ok := s.viewLoader.result(ctx, key); ok && e.err == nil && !e.val.Analysis.Unread() && e.val.Analysis.Config == digest {
+			s.facts.keep(key, factsOf(e.val, digest), e.made)
 		}
 	}
 	return s.facts.each(ctx, refs, s.lightWait)
 }
 
-func factsOf(v model.RunView) runFacts {
-	f := runFacts{run: v.Run, analysed: true, findings: v.Analysis.Findings}
+func factsOf(v model.RunView, digest string) runFacts {
+	f := runFacts{run: v.Run, analysed: true, config: v.Analysis.Config, asked: digest, findings: v.Analysis.Findings}
 	f.run.Jobs = nil
 	if isFailure(v.Run.Conclusion) {
 		f.jobs = failedJobsOf(v.Run)

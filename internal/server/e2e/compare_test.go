@@ -213,6 +213,26 @@ func TestTheComparisonAndTheFailureStatesAgree(t *testing.T) {
 	}
 }
 
+func TestTheComparisonHasTheQuarantinedFailuresApart(t *testing.T) {
+	t.Parallel()
+	src := &hub{runs: []model.Run{runOn(1, "e2e", "push", "main", 1)}}
+	src.rec = outcomes(map[int64]map[string]model.E2EOutcome{
+		1: {"a": model.E2EPassed, "b": model.E2EPassed}, 9: {"a": model.E2EFailed, "b": model.E2EFailed},
+	})
+	s, st := setup(t, &src.source, nil)
+	s.cfg.Source = src
+	if _, err := st.(model.QuarantineStore).PutQuarantine(t.Context(), model.QuarantineEntry{Repo: "o/r", Suite: "b.spec.ts", Name: "b", Actor: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Compare(t.Context(), runOn(9, "e2e", "pull_request", "topic", 5))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if aside := got.Runs[0].Failed.Quarantined; listed(got) != "a new, " || aside == nil || aside.Count != 1 || aside.Tests[0].ID != "b" || aside.Tests[0].Quarantine.Actor != "alice" {
+		t.Errorf("the lists say %q, and apart %+v", listed(got), aside)
+	}
+}
+
 func TestATestIsBrokenOnTheBranchThePullRequestGoesInto(t *testing.T) {
 	t.Parallel()
 	for base, want := range map[string]bool{"release": true, "main": false} {

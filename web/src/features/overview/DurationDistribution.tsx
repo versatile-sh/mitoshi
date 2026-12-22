@@ -12,7 +12,7 @@ export type DurationDistributionProps = {
   loading: boolean
   stale: boolean
   error?: { error: unknown; retry: () => void } | null
-  size?: 's' | 'grow'
+  size?: 's' | 'fill'
 }
 
 /** How many finished runs took how long, in spans of one width: whether they gather around one duration or several, and how far the slow ones reach. */

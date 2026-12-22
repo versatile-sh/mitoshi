@@ -1,8 +1,9 @@
 import { plural } from '../../lib/format'
-import { attemptName, frameworkLabel } from './derive'
+import { own } from '../../lib/own'
+import { attemptName } from './derive'
 import { errorParts } from './errorText'
-import { fullReport } from './parts'
 import type { E2EAttempt, E2EError, E2EMedia, E2ERun, E2ETest, Framework } from './types'
+import { fullReport, listText, reportName, sentences, stackName, stackOf } from './stacks'
 
 export type Told = {
   run: Pick<E2ERun, 'framework' | 'limited' | 'unavailable'>
@@ -17,38 +18,37 @@ const linesIn = (text: string): number => (text ? text.split('\n').length : 0)
 export const errorLines = (errors: readonly E2EError[]): number =>
   errors.reduce((n, e) => n + linesIn(errorParts(e).message) + linesIn(e.snippet), 0)
 
-const listOf = (words: readonly string[]): string =>
-  words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} or ${words.at(-1)}`
-
 const absentWords = ({ run, attempts, specMedia }: Told): string[] => {
   const none = (has: (a: E2EAttempt) => boolean): boolean => !attempts.some(has)
+  const { browser } = stackOf(run.framework)
   const noMedia =
-    run.unavailable.includes('media') && specMedia.length === 0 && none((a) => a.media.length > 0)
+    browser && run.unavailable.includes('media') && specMedia.length === 0 && none((a) => a.media.length > 0)
+  const noSteps = browser && run.unavailable.includes('steps') && none((a) => a.steps.length > 0)
   return [
-    ...(run.unavailable.includes('steps') && none((a) => a.steps.length > 0) ? ['steps'] : []),
+    ...(noSteps ? ['steps'] : []),
     ...(none((a) => a.started_at !== null) ? ['start'] : []),
     ...(none((a) => a.duration_ms !== null) ? ['time'] : []),
-    ...(none((a) => a.worker !== null) ? ['worker'] : []),
+    ...(browser && none((a) => a.worker !== null) ? ['worker'] : []),
     ...(noMedia ? ['screenshots', 'video'] : []),
   ]
 }
 
-/** The facts no attempt of this test has, said once with the way to get them when there is one; empty when the report has them all. */
+/** The facts no attempt of this test has, said once with the way to get them when there is one; empty when the report has them all. Steps, workers and pictures are facts of a browser test only. */
 export const absentText = (told: Told): string => {
   const { framework, limited } = told.run
   const words = absentWords(told)
   if (words.length === 0) return ''
-  const junit = limited && told.test.retries === null
-  const who = junit
-    ? `The JUnit file of ${frameworkLabel[framework]} does not carry`
-    : `${frameworkLabel[framework]} does not report`
-  const how = junit || framework === 'playwright' ? ` ${fullReport[framework]}` : ''
-  return `${who} the ${listOf(words)} of an attempt.${how}`
+  const brief = limited && told.test.retries === null
+  const who = brief ? `${reportName(told.run)} does not carry` : `${stackName(framework)} does not report`
+  return sentences(
+    `${who} the ${listText(words, 'or')} of an attempt.`,
+    brief || framework === 'playwright' ? fullReport(framework) : '',
+  )
 }
 
 const isPicture = (m: E2EMedia): boolean => m.kind === 'image' || m.kind === 'video'
 
-const noPicture: Record<'failed' | 'passed', Record<Framework, string>> = {
+const noPicture: Record<'failed' | 'passed', Readonly<Record<string, string>>> = {
   failed: {
     playwright:
       "No screenshot or video: set screenshot: 'only-on-failure' in the Playwright configuration to save one when a test fails.",
@@ -64,8 +64,8 @@ const noPicture: Record<'failed' | 'passed', Record<Framework, string>> = {
 }
 
 const noPictureText = (tool: Framework, status: E2EAttempt['status']): string[] => {
-  if (status === 'skipped') return []
-  return [noPicture[status === 'passed' ? 'passed' : 'failed'][tool]]
+  const text = own(noPicture[status === 'passed' ? 'passed' : 'failed'], tool)
+  return text && status !== 'skipped' ? [text] : []
 }
 
 /** What the open attempt lacks although its tool can give it, or gives for another attempt. */
@@ -77,7 +77,7 @@ export const missedText = (told: Told, a: E2EAttempt): string[] => {
     ? `the error of ${attemptName(withError).toLowerCase()} only`
     : 'no error for this attempt'
   return [
-    ...(failed && a.errors.length === 0 ? [`${frameworkLabel[run.framework]} gives ${given}.`] : []),
+    ...(failed && a.errors.length === 0 ? [`${stackName(run.framework)} gives ${given}.`] : []),
     ...(a.steps.length === 0 && !run.unavailable.includes('steps')
       ? ['No step was recorded for this attempt.']
       : []),

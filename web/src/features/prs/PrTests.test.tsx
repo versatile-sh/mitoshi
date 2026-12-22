@@ -76,7 +76,7 @@ const incomplete = (known: boolean): Partial<ToolComparison> => ({
   added: delta([comparedTest(), comparedTest()], { partial: true }),
 })
 
-describe('the browser tests of a pull request', () => {
+describe('the tests of a pull request', () => {
   it('are not there while nothing says that there are any', () => {
     expect(draw(undefined)).toBe('')
     expect(draw(pullTests())).toBe('')
@@ -179,6 +179,20 @@ describe('the browser tests of a pull request', () => {
     expect(stateOf({}, false)).toBe('No test failed')
   })
 
+  it('show a quarantined failure and stay green for it, and go red for any other one', () => {
+    const aside = comparedTest({ id: 'q', title_path: ['Cart', 'aside q'], outcome: 'failed' })
+    const failed = (count: number): Partial<ToolComparison> => ({
+      totals: totals({ failed: count }),
+      failed: { new: null, known: null, unknown: null, fixed: null, quarantined: delta([aside]) },
+    })
+    expect(stateOf(failed(1), false)).toBe('Only quarantined tests failed')
+    expect(stateOf(failed(2), false)).toBe('Tests failed')
+    const html = draw(one(toolComparison(failed(1))))
+    expect(html).toContain('aside q')
+    expect(html).not.toContain('is-failed')
+    expect(words(html)).toContain('1 quarantined')
+  })
+
   it('say once that all the counts may be higher, or beside each one that may', () => {
     const all = words(draw(one(changed(incomplete(true)))))
     expect(all).toContain('at least 1 new failure 1 known failure')
@@ -205,7 +219,7 @@ describe('the browser tests of a pull request', () => {
     const partly = draw({ ...one(changed()), reading: 2, not_read: 1 })
     expect(partly).toContain('Reading the test reports of 2 runs')
     expect(partly).not.toContain('aria-busy')
-    expect(words(partly)).toContain('1 more run of this commit was not checked for browser tests.')
+    expect(words(partly)).toContain('1 more run of this commit was not checked for tests.')
   })
 
   it('offer another try when the request failed', () => {

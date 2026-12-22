@@ -79,7 +79,11 @@ func (s *Handlers) sinksView() []integrationSink {
 	if s.opt.Actions == nil {
 		return out
 	}
-	for _, view := range dto.MaskSinks(s.opt.Actions.Sinks, dto.AllSinks) {
+	ac := s.opt.Actions()
+	if ac == nil {
+		return out
+	}
+	for _, view := range dto.MaskSinks(ac.SinkSpecs(), dto.AllSinks) {
 		sp := view.Spec
 		out = append(out, integrationSink{
 			ID: view.ID, Kind: view.Kind, Target: view.Target, On: view.On, Repos: view.Repos,

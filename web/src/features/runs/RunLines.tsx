@@ -1,16 +1,18 @@
 import { runLink } from '../../app/runLink'
 import { duration } from '../../lib/format'
 import { runMeta, runName, runWorkflowLine } from '../../lib/runName'
-import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
 import type { RunSummary } from '../../model/types'
 import { ClipLink, SeverityBadge, StatusIcon, Table, Td, Th } from '../../ui'
 import { ClipText } from '../fleet/ClipText'
 import { Age } from '../overview/Age'
+import { useElapsed } from './elapsed'
 import '../bounded.css'
 import './runs.css'
 
 const detail = (r: RunSummary): string =>
   [runWorkflowLine(r) ?? r.workflow, ...runMeta(r), r.event].filter(Boolean).join(' · ')
+
+const Took = ({ run }: { run: RunSummary }) => duration(useElapsed(run))
 
 /** Runs as one-line rows (status, title, workflow, started, duration, findings) that end in an ellipsis; the full title and the branch, event and number open in the tooltip. */
 export const RunLines = ({
@@ -22,7 +24,6 @@ export const RunLines = ({
   label: string
   status?: boolean
 }) => {
-  const now = useNow(runs.some((r) => r.status !== 'completed') ? 1000 : RELATIVE_TICK_MS)
   return (
     <Table className="ln-table" label={label} sticky>
       <thead>
@@ -42,10 +43,6 @@ export const RunLines = ({
       </thead>
       <tbody>
         {runs.map((r) => {
-          const running = r.status !== 'completed'
-          const elapsed = running
-            ? Math.max(r.duration_s, (now - Date.parse(r.created_at)) / 1000)
-            : r.duration_s
           const title = runName(r)
           return (
             <tr key={`${r.repo}/${r.id}/${r.attempt}`}>
@@ -75,7 +72,7 @@ export const RunLines = ({
                 <Age at={r.created_at} />
               </Td>
               <Td label="Duration" className="col-num mono ln-opt-time">
-                {duration(elapsed)}
+                <Took run={r} />
               </Td>
               <Td label="Findings" className="col-num ln-opt-find">
                 {r.findings > 0 && r.top_severity ? (

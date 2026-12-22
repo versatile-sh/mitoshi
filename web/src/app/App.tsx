@@ -8,11 +8,14 @@ import { OverviewPage } from '../features/overview/OverviewPage'
 import { NotFoundPage } from '../features/onboarding/NotFoundPage'
 import { Shell } from '../shell/Shell'
 import { ConfigProvider } from './config'
+import { ExtensionPartsProvider } from '../features/extensions/parts'
 import { usePageAddress } from './navigate'
 import {
   AlertingPage,
   CostPage,
+  DeliveryPage,
   E2EPage,
+  InterfacePage,
   FlakyPage,
   ProfilePage,
   FleetPrsPage,
@@ -20,16 +23,18 @@ import {
   LocalPage,
   LoginPage,
   PrPage,
-  RepoPicker,
   RepoScope,
   ReposPage,
   RunPage,
+  ReplayPage,
   SettingsPage,
   SetupPage,
   FleetQueuePage,
   FleetFailuresPage,
   FleetInsightsPage,
   LogsPage,
+  FleetTrendsPage,
+  TuningPage,
 } from './pages'
 import { pageKey, parseRoute, ShownHashProvider, useAddressShown, useHash, type Route } from './route'
 import { RouteFallback } from './RouteFallback'
@@ -39,7 +44,7 @@ import { pageShown } from './scroll'
 export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] }) => {
   switch (route.name) {
     case 'overview':
-      return <OverviewPage />
+      return <OverviewPage tab={route.tab ?? 'overview'} />
     case 'repos':
       return <ReposPage />
     case 'repo':
@@ -54,15 +59,20 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
       return <ProfilePage {...(route.repo ? { repo: route.repo } : {})} />
     case 'e2e':
       return <E2EPage route={route} />
+    case 'interface':
+      return <InterfacePage {...(route.repo ? { repo: route.repo } : {})} />
     case 'queue':
-      return <FleetQueuePage {...(route.only ? { only: route.only } : {})} />
+      return <FleetQueuePage route={route} />
     case 'failures':
       return <FleetFailuresPage />
     case 'pick':
-      if (route.tab === 'insights') return <FleetInsightsPage />
-      return route.tab === 'logs' ? <LogsPage /> : <RepoPicker tab={route.tab} />
+      return route.tab === 'insights' ? <FleetInsightsPage /> : <LogsPage />
     case 'run':
-      return <RunPage key={pageKey(route)} route={route} mode={mode} />
+      return route.tests?.replay ? (
+        <ReplayPage key={pageKey(route)} route={route} />
+      ) : (
+        <RunPage key={pageKey(route)} route={route} mode={mode} />
+      )
     case 'pr':
       return <PrPage key={pageKey(route)} route={route} />
     case 'notfound':
@@ -70,7 +80,13 @@ export const Page = ({ route, mode }: { route: Route; mode: AppConfig['mode'] })
     case 'local':
       return <LocalPage />
     case 'cost':
-      return <CostPage />
+      return <CostPage by={route.by ?? 'repositories'} />
+    case 'trends':
+      return <FleetTrendsPage route={route} />
+    case 'delivery':
+      return <DeliveryPage route={route} />
+    case 'tuning':
+      return <TuningPage route={route} />
     case 'alerting':
       return <AlertingPage tab={route.tab ?? 'rules'} />
     case 'settings':
@@ -119,22 +135,24 @@ export const App = ({ config }: { config: AppConfig }) => {
   if (route.name === 'login' || loginRequired(config))
     return (
       <Standalone config={config} hash={hash}>
-        <LoginPage {...(route.name === 'login' && route.error ? { error: route.error } : {})} />
+        <LoginPage said={route.name === 'login' ? route : {}} />
       </Standalone>
     )
   return (
     <ConfigProvider value={config}>
-      <Shell>
-        <ShownHashProvider value={hash}>
-          <ShownSignal />
-          <Boundary fallback={crash} resetKey={hash}>
-            <Suspense fallback={<RouteFallback route={route} />}>
-              <Page route={route} mode={config.mode} />
-            </Suspense>
-          </Boundary>
-          <PageMotion address={hash} />
-        </ShownHashProvider>
-      </Shell>
+      <ExtensionPartsProvider>
+        <Shell>
+          <ShownHashProvider value={hash}>
+            <ShownSignal />
+            <Boundary fallback={crash} resetKey={hash}>
+              <Suspense fallback={<RouteFallback route={route} />}>
+                <Page route={route} mode={config.mode} />
+              </Suspense>
+            </Boundary>
+            <PageMotion address={hash} />
+          </ShownHashProvider>
+        </Shell>
+      </ExtensionPartsProvider>
     </ConfigProvider>
   )
 }

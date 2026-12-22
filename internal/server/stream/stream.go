@@ -213,10 +213,10 @@ func (s *Handlers) pageStream(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Stream serves one SSE subscription to the run list or a single run view, together with what the page is told about its answers; without repo it carries only the latter.
+// Stream serves one SSE subscription to the run list or a single run view, together with what the page is told about its answers; with answers=true it carries only the latter.
 func (s *Handlers) Stream(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	if !q.Has("repo") {
+	if q.Get("answers") == "true" {
 		s.pageStream(w, r)
 		return
 	}

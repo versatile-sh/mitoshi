@@ -324,7 +324,7 @@ func TestEveryPageThatWasReadOnceIsAnsweredWithoutGitHub(t *testing.T) {
 	openEveryPage(t, again, "once more, while GitHub does not answer")
 
 	const pull = "/api/pr?repo=o/r&number=7"
-	rd, closeStream, resp := openStreamAt(t, http.DefaultClient, again.base+"/api/stream", nil)
+	rd, closeStream, resp := openStreamAt(t, http.DefaultClient, again.base+"/api/stream?answers=true", nil)
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("stream: %d", resp.StatusCode)
 	}

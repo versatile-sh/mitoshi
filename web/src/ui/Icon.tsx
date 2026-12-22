@@ -73,8 +73,13 @@ export type IconName =
   | 'browser'
   | 'flask'
   | 'play'
+  | 'pause'
   | 'image'
   | 'table'
+  | 'pointer'
+  | 'minus'
+  | 'fit'
+  | 'bolt'
 
 const paths: Record<IconName, ReactNode> = {
   check: <path d="M3.5 8.5l3 3 6-7" />,
@@ -237,6 +242,9 @@ const paths: Record<IconName, ReactNode> = {
   trend: <path d="M2.5 11.5l3.5-4 2.5 2.5 5-6M10 4h3.5v3.5" />,
   refresh: <path d="M13 8a5 5 0 10-1.6 3.7M13 3.5V8H8.5" />,
   plus: <path d="M8 3v10M3 8h10" />,
+  minus: <path d="M3 8h10" />,
+  fit: <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />,
+  bolt: <path d="M8.8 1.8L3.8 9h3.6l-.4 5.2L12.2 7H8.4z" />,
   filter: <path d="M2.5 3.5h11l-4.2 5v4l-2.6 1v-5z" />,
   commit: (
     <>
@@ -257,7 +265,9 @@ const paths: Record<IconName, ReactNode> = {
       <path d="M3 11l3-3 2.5 2.5L10.5 8.5 13 11M10.5 5.8h.01" />
     </>
   ),
+  pointer: <path d="M3 3l10 3.8-4.4 1.8L6.8 13z" />,
   stop: <rect x="4" y="4" width="8" height="8" rx="1.5" />,
+  pause: <path d="M5.5 3.5v9M10.5 3.5v9" />,
   folder: (
     <path d="M2 4.5A1.5 1.5 0 013.5 3h2.75L8 4.75h4.5A1.5 1.5 0 0114 6.25v5.25a1.5 1.5 0 01-1.5 1.5h-9A1.5 1.5 0 012 11.5z" />
   ),

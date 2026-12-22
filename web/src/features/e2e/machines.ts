@@ -53,7 +53,7 @@ const unsentOf = (v: unknown, totals: (v: unknown) => Totals): Unsent | null => 
 export const readMachines = (v: unknown, totals: (v: unknown) => Totals): MachineReport[] | undefined => {
   if (!Array.isArray(v)) return undefined
   return list(v).map((m) => ({
-    framework: m['framework'] === 'cypress' ? 'cypress' : 'playwright',
+    framework: str(m['framework']),
     machine: str(m['machine']),
     shard: num(m['shard']),
     projects: texts(m['projects']),

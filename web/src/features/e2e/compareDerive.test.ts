@@ -91,7 +91,7 @@ describe('noBaseText', () => {
       why('no_run', 0, ''),
     ]
     expect(new Set(said).size).toBe(said.length)
-    expect(said[1]).toBe('No browser test report in 10 earlier runs of this workflow on main.')
+    expect(said[1]).toBe('No report of Playwright in 10 earlier runs of this workflow on main.')
     expect(said[5]).toBe('The base branch is not known.')
   })
 })
@@ -301,5 +301,53 @@ describe('isOutdated', () => {
 
   it('is false when there is no report to compare', () => {
     expect(isOutdated(undefined, judged)).toBe(false)
+  })
+})
+
+const failing = (framework: string, id: string) =>
+  toolComparison({
+    framework,
+    failed: {
+      new: delta([comparedTest({ id, framework })]),
+      known: delta(),
+      unknown: delta(),
+      fixed: delta(),
+      ...(framework === 'go' ? { quarantined: delta([comparedTest({ id: 'q', framework })]) } : {}),
+    },
+  })
+
+const same = (framework: string, flaky: number | null) =>
+  toolComparison({ framework, totals: totals({ tests: 1, passed: 1, flaky }) })
+
+describe('several tools together', () => {
+  const go = failing('go', 'g')
+  const pytest = {
+    ...failing('pytest', 'p'),
+    totals: totals({ tests: 2, passed: 1, failed: 1, flaky: null }),
+  }
+  const c = runComparison([go, pytest])
+
+  it('have one list of each kind, with the tests of all', () => {
+    const groups = groupsOf(go, pytest)
+    expect(groups.map((g) => [g.id, g.count, g.tests.map((t) => t.id)])).toEqual([
+      ['new', 2, ['g', 'p']],
+      ['quarantined', 1, ['q']],
+    ])
+    expect(tallyOf(go, pytest).map((t) => t.text)).toEqual(['2 new failures', '1 quarantined'])
+  })
+
+  it('name the base once when it is the same, and name whose doubt a sentence is', () => {
+    expect(comparedWith(c, 'all')).toBe('main #41')
+    expect(doubtsOf(c, 'all')).toEqual([
+      'pytest: The report of this run does not tell retries, so flaky tests cannot be compared.',
+    ])
+    const other = runComparison([go, { ...pytest, base: null }])
+    expect(comparedWith(other, 'all')).toBe('several bases')
+  })
+
+  it('say who cannot tell a retry when nothing differs', () => {
+    expect(quietText([same('go', 0), same('pytest', null)], c).text).toContain(
+      'Whether a retry was needed is not available for pytest.',
+    )
   })
 })

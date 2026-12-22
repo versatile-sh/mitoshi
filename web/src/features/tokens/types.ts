@@ -1,4 +1,4 @@
-export type TokenScope = 'read' | 'ingest' | 'admin'
+export type TokenScope = 'read' | 'ingest' | 'metrics' | 'admin'
 
 export type TokenStatus = 'active' | 'expired' | 'revoked'
 

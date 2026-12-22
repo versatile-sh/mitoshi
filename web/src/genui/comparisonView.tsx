@@ -5,8 +5,7 @@ import { Empty, Note, RouteLink } from '../ui'
 import { doubtsOf, groupsOf, isLost, quietText } from '../features/e2e/compareDerive'
 import { readComparison } from '../features/e2e/compareRead'
 import type { RunComparison, ToolComparison } from '../features/e2e/compareTypes'
-import { ComparedTool } from '../features/e2e/CompareView'
-import { frameworkLabel } from '../features/e2e/derive'
+import { ComparedLists } from '../features/e2e/CompareView'
 import '../features/bounded.css'
 import '../features/e2e/e2e.css'
 import type {
@@ -16,6 +15,7 @@ import type {
   E2EComparisonResult,
   E2ECount,
 } from './comparisonGuard'
+import { stackName } from '../features/e2e/stacks'
 import './genui.css'
 
 const rowOf = (t: E2EComparedLine) => ({ ...t, title_path: t.title.split(' › ') })
@@ -54,9 +54,9 @@ const Compared = ({ c, tool, matched }: OneTool) => {
   const ref = { repo: c.repo, id: c.run_id, attempt: c.run_attempt }
   return (
     <>
-      <ComparedTool
+      <ComparedLists
         c={one}
-        tool={tool}
+        tools={[tool]}
         shown={groups.filter((g) => g.tests.length > 0).map((list) => ({ list, kept: null }))}
         place="elsewhere"
         to={(test) => runHref(ref, { tab: 'tests', tests: { tool: tool.framework, view: 'compare', test } })}
@@ -92,7 +92,7 @@ const ComparedRun = ({ repo, run }: { repo: string; run: E2EComparedRun }) => {
         <div key={tool.framework} className="genui-stack">
           <p className="genui-compare-head">
             <RouteLink to={runHref(ref, { tab: 'tests', tests: { tool: tool.framework, view: 'compare' } })}>
-              {frameworkLabel[tool.framework]} tests of {c.workflow || 'this run'}
+              {stackName(tool.framework)} tests of {c.workflow || 'this run'}
             </RouteLink>
             <span className="mono muted">{c.run_number > 0 ? `#${c.run_number}` : runIdLabel(c.run_id)}</span>
           </p>

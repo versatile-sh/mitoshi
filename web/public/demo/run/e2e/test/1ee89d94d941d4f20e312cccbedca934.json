@@ -1,0 +1,65 @@
+{
+ "framework": "go",
+ "source": "go-test-json",
+ "unavailable": [
+  "media",
+  "not_run",
+  "projects",
+  "shards",
+  "step_times",
+  "steps",
+  "workers"
+ ],
+ "test": {
+  "id": "1ee89d94d941d4f20e312cccbedca934",
+  "spec": "github.com/versatile-sh/vtc/internal/sched",
+  "project": "",
+  "title_path": [
+   "TestSchedulerFanout"
+  ],
+  "outcome": "flaky",
+  "expected": "passed",
+  "duration_ms": 3602,
+  "retries": 1,
+  "media_count": 0,
+  "pictures": 0,
+  "flaky_reasons": [
+   "retry_in_run"
+  ]
+ },
+ "attempts": [
+  {
+   "retry": 0,
+   "status": "failed",
+   "started_at": null,
+   "duration_ms": 1801,
+   "worker": null,
+   "parallel": null,
+   "machine": "go-test-results",
+   "errors": [
+    {
+     "message": "3 of 4 workers got a shard within 2s",
+     "stack": "    sched_test.go:88: 3 of 4 workers got a shard within 2s\n",
+     "file": "sched_test.go",
+     "line": 88
+    }
+   ],
+   "steps": [],
+   "fingerprint": "f632e5c5557d65c1",
+   "media": []
+  },
+  {
+   "retry": 1,
+   "status": "passed",
+   "started_at": null,
+   "duration_ms": 1801,
+   "worker": null,
+   "parallel": null,
+   "machine": "go-test-results",
+   "errors": [],
+   "steps": [],
+   "media": []
+  }
+ ],
+ "spec_media": []
+}

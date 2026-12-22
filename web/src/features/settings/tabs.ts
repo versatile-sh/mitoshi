@@ -1,7 +1,7 @@
 import type { SettingsSection, SettingsTab } from '../../app/route'
 import type { IconName, TabSection } from '../../ui'
 
-export type SettingsTabInfo = { value: SettingsTab; label: string; admin?: boolean }
+export type SettingsTabInfo = { value: SettingsTab; label: string; admin?: boolean; local?: boolean }
 
 export type SettingsSectionInfo = {
   value: SettingsSection
@@ -70,6 +70,7 @@ const groups: { label: string; tabs: SettingsTabInfo[] }[] = [
       { value: 'tokens', label: 'Tokens' },
       { value: 'orgs', label: 'Organizations', admin: true },
       { value: 'integrations', label: 'Integrations' },
+      { value: 'extensions', label: 'Extensions', admin: true, local: true },
     ],
   },
   {
@@ -83,14 +84,15 @@ const groups: { label: string; tabs: SettingsTabInfo[] }[] = [
   },
 ]
 
-/** The tabs of Settings with the pages each one holds: the administrator pages only for administrators, and always the page that is open. */
+/** The tabs of Settings with the pages each one holds: the administrator pages only for administrators, one marked local also for the person who runs a local server, and always the page that is open. */
 export const settingsSectionsFor = (
   isAdmin: boolean,
   adminAi: boolean,
   open: SettingsTab,
+  isLocal = false,
 ): TabSection<SettingsTab>[] => [
   ...groups.flatMap(({ label, tabs }) => {
-    const views = tabs.filter((t) => !t.admin || isAdmin || t.value === open)
+    const views = tabs.filter((t) => !t.admin || isAdmin || (t.local && isLocal) || t.value === open)
     const first = views[0]
     return first ? [{ value: first.value, label, views }] : []
   }),

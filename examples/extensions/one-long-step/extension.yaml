@@ -1,0 +1,7 @@
+schema: mitoshi.extension/1
+name: one-long-step
+version: 1.0.0
+description: Says when a job is nearly all one step, so that only this step is worth making faster.
+detectors:
+  - id: one-long-step
+    exec: ./check.py

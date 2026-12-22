@@ -30,6 +30,15 @@
   flex-direction: column;
   min-block-size: 0;
 }
+.logs.is-compact .log-find {
+  flex: 1 1 8rem;
+}
+.logs.is-compact .log-sep {
+  display: none;
+}
+.logs.is-compact .log-toolbar {
+  padding: var(--space-1) var(--space-2);
+}
 .log-toolbar {
   display: flex;
   flex: none;
@@ -145,7 +154,7 @@
   outline-offset: -2px;
 }
 .log-num:hover {
-  color: var(--accent);
+  color: var(--fg);
   text-decoration: underline;
 }
 .log-text {

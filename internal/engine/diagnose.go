@@ -252,7 +252,7 @@ func (e *Engine) withQuarantine(ctx context.Context, repo string, d *model.Diagn
 		return d
 	}
 	out := *d
-	out.Failures = diag.MarkQuarantined(d.Failures, entries)
+	out.Failures = diag.MarkQuarantined(d.Failures, model.ActiveQuarantine(entries, time.Now()))
 	return &out
 }
 

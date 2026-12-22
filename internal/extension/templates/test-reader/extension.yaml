@@ -1,0 +1,21 @@
+schema: mitoshi.extension/1
+name: my-extension
+version: 0.1.0
+description: Reads the reports of our own test tool.
+readers:
+  - id: results
+    files: ["*.results.json"]
+    artifacts: ["my-results-*"]
+    format: json
+    tests: suites.tests
+    fields:
+      name: title
+      suite: ^.name
+      file: ^.file
+      duration_ms: took
+      message: error.text
+    status:
+      from: outcome
+      passed: [ok, passed]
+      failed: [failed, broken]
+      skipped: [skipped]

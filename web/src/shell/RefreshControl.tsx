@@ -11,7 +11,16 @@ import {
 } from '../app/refresh'
 import { Button, Picker, Tooltip } from '../ui'
 import { firstReadShort, type FirstRead } from '../features/fleet/firstRead'
+import { useOverview } from '../features/overview/api'
+import { relativeShort } from '../lib/format'
+import { RELATIVE_TICK_MS, useNow } from '../lib/now'
 import { useSyncAge } from './syncAge'
+
+const agoText = (at: number | undefined, now: number): string => {
+  if (at === undefined) return ''
+  const short = relativeShort(new Date(at).toISOString(), now)
+  return short === 'now' ? ', updated now' : `, updated ${short} ago`
+}
 
 /** How old the data is, or how far its first reading is, with the button and the interval that refresh it. */
 export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
@@ -20,6 +29,9 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
   const age = useSyncAge()
   const refreshNow = useRefreshNow()
   const busy = useRefreshBusy()
+  const now = useNow(RELATIVE_TICK_MS)
+  const { fulfilledTimeStamp } = useOverview()
+  const label = age ? 'Refresh from GitHub' : 'Refresh now'
   return (
     <div className="refresh">
       {read ? (
@@ -29,13 +41,13 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
           {age.text}
         </span>
       ) : null}
-      <Tooltip title={age ? 'Refresh from GitHub' : 'Refresh now'} placement="below">
+      <Tooltip title={age ? label : `${label}${agoText(fulfilledTimeStamp, now)}`} placement="below">
         {(bind) => (
           <Button
             {...bind}
             variant="ghost"
             icon="refresh"
-            aria-label={age ? 'Refresh from GitHub' : 'Refresh now'}
+            aria-label={label}
             className={busy ? 'is-spinning' : ''}
             aria-busy={busy}
             aria-disabled={busy}
@@ -47,7 +59,7 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
         label="Refresh interval"
         tip={interval === 'off' ? 'Auto refresh is off' : `Refreshes every ${refreshLabel[interval]}`}
         tipPlacement="below"
-        triggerClassName="topbar-btn"
+        triggerClassName={interval === 'off' ? 'topbar-btn is-bare' : 'topbar-btn'}
         placement="end"
         value={interval}
         options={refreshIntervals.map((r) => ({
@@ -58,9 +70,7 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
           if (isRefresh(v)) setRefresh(v)
         }}
         trigger={
-          <span className="topbar-btn-text">
-            {interval === 'off' ? 'Auto off' : `Auto ${refreshLabel[interval]}`}
-          </span>
+          interval === 'off' ? null : <span className="topbar-btn-text">{refreshLabel[interval]}</span>
         }
       />
     </div>

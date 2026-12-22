@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "runner": "spec",
+  "shard": 0,
+  "of": 2,
+  "specs": [
+    {
+      "path": "tests/test_cart.py",
+      "ms": 0,
+      "tests": [
+        {
+          "name": "TestCart.TestNested › test_total",
+          "result": "pass",
+          "ms": 0
+        },
+        {
+          "name": "TestCart › test_breaks",
+          "result": "fail",
+          "ms": 0,
+          "message": "AssertionError: assert '1' is None\nself = <tests.test_cart.TestCart object at 0x7fac33f36f90>\n\n    def test_breaks(self):\n        broken = os.environ.get(\"BREAK\")\n>       assert broken is None\nE       AssertionError: assert '1' is None\n\ntests/test_cart.py:12: AssertionError"
+        },
+        {
+          "name": "test_param[1]",
+          "result": "pass",
+          "ms": 0
+        },
+        {
+          "name": "test_param[2]",
+          "result": "pass",
+          "ms": 0
+        },
+        {
+          "name": "test_skipped",
+          "result": "skip",
+          "ms": 0,
+          "message": "later"
+        }
+      ]
+    }
+  ]
+}

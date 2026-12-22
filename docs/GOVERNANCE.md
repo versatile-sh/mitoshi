@@ -26,7 +26,7 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 
 | Action | Detail |
 | --- | --- |
-| `flaky.quarantine`, `flaky.unquarantine` | `suite`, `test`; the target is the repository. No digest: the quarantine list itself is the record |
+| `flaky.quarantine`, `flaky.unquarantine` | `suite`, `test` and, when it has an end, `until`; the target is the repository. No digest: the quarantine list itself is the record |
 | `settings.update` | changed fields, `before_digest`, `after_digest` |
 | `settings.ingest_token.rotate` | `outcome`, `before_digest`, `after_digest` (a truncated hash of each token, never the token) |
 | `settings.cache.clear` | `entries_before`, `entries_after` |
@@ -41,7 +41,11 @@ Every row has an actor, an action, a target and a detail. The detail of every ro
 | `ai.conversation.delete` | tenant (target is the conversation id) |
 | `session.rotated`, `session.revoked` | the reason |
 
-Failed attempts are recorded too and rate limited, so a flood of denials cannot fill the log (`mitoshi_audit_denials_dropped_total` counts what was dropped): policy denials, `authz.unauthenticated`, `authz.repo-not-allowed`, `csrf.denied`, `ratelimit.auth`, `ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`. The rate limit is per person and action, or per address and action, at 1 per second with a burst of 30.
+A decision about a repository that was read with the GitHub App for somebody without a GitHub account carries `via=github-app`, and the sign-in of that person carries `access=without-github` ([People without a GitHub account](AUTHZ.md#people-without-a-github-account)).
+
+A request that asks for a repository that none of its checks allowed is not in this log: it is a defect of Mitoshi, counted in `mitoshi_out_of_reach_total` and written to the log of the server ([Tenant isolation](SECURITY-MODEL.md#tenant-isolation)).
+
+Failed attempts are recorded too and rate limited, so a flood of denials cannot fill the log (`mitoshi_audit_denials_dropped_total` counts what was dropped): policy denials, `authz.unauthenticated`, `authz.repo-not-allowed`, `csrf.denied`, `ratelimit.auth`, `ratelimit.request`, `ingest.denied`, `webhook.denied`, `mcp.report.denied`, `scim.denied`, `authz.metrics`. The rate limit is per person and action, or per address and action, at 1 per second with a burst of 30.
 
 ### Tamper evidence
 
@@ -51,13 +55,69 @@ What it does not prove: a writer that can rewrite the whole store can recompute 
 
 Postgres rows are append-only by trigger, and the application role holds no `DELETE` on `audit`. Retention runs through the `audit_prune(cutoff)` function, which executes as the migration role, refuses a cutoff newer than one day and records the highest pruned sequence per tenant. A trigger keeps `audit_head` (newest sequence and hash per tenant) outside the application role's reach (`SELECT` only); `GET /api/admin/audit/verify` compares the walked chain with it, so a truncated tail or a wiped chain is reported, and only rows removed by `audit_prune` are accepted as gone. The memory and file stores have no such anchor. Row-level security still isolates tenants.
 
+### Audit stream
+
+`audit.streams` in the server file sends the audit log to other systems as it is written, up to five of them:
+
+```yaml
+audit:
+  streams:
+    - id: siem
+      kind: syslog
+      address: siem.example.org:6514
+      ca_file: /etc/mitoshi/siem-ca.pem
+      cert_file: /etc/mitoshi/siem-client.pem
+      key_file: /etc/mitoshi/siem-client.key
+    - id: collector
+      kind: https
+      address: https://collector.example.org/services/collector/event
+      token_file: /etc/mitoshi/collector-token
+      scheme: Splunk
+    - id: otel
+      kind: otlp
+      address: https://otel.example.org
+      token_env: MITOSHI_OTEL_TOKEN
+```
+
+| Kind | What it sends |
+| --- | --- |
+| `syslog` | RFC 5424 messages over TLS with the framing of RFC 5425. Facility 13 (log audit), severity 6, or 4 for a refusal. The message is the JSON record. `cert_file` and `key_file` give mutual TLS |
+| `https` | JSON lines, one event on each: `{"time","host","source":"mitoshi","sourcetype":"mitoshi:audit","event":{…}}`, the shape of the HTTP Event Collector of Splunk, with `Authorization: <scheme> <token>` (`Bearer` unless `scheme` says another word) |
+| `otlp` | OpenTelemetry logs as JSON to `<address>/v1/logs`, with the record as the body and its fields as `mitoshi.audit.*` attributes |
+
+Each record holds what a row of the export holds: `server`, `tenant`, `seq`, `t`, `actor`, `action`, `target`, `detail`, `decision`, `prev`, `hash`, and `actor_ref`. A field longer than 8 KiB is cut and the record says `clipped`.
+
+What it promises:
+
+- **Nothing is lost while the other side is down.** The audit log is the buffer. A stream keeps one mark per tenant chain, the last row that the other side took (table `audit_marks`, or `audit-marks.json` of the file store), and goes on from there after a refusal, a restart or a change of leader. Waits between attempts grow from one second to one minute. The memory store forgets the marks with the audit log.
+- **At least once.** A row can arrive twice, for example when a connection breaks before its answer. `tenant` and `seq` name a row.
+- **In the order of each chain.** There is no order between two tenants.
+- **A gap shows.** `prev` is the `hash` of the row before it in the same tenant, so a reader checks that each record follows the last one, and can compute `hash` again as [above](#tamper-evidence) (over `ref:<actor_ref>` in place of the actor when `actor_ref` is there). When rows are missing, because retention removed them before they were sent or because somebody did, the stream itself adds a record with the action `audit.stream.gap` that says which.
+- **Bounded.** What waits is the audit log, which `retention.audit_days` bounds. A side that stays down longer than that loses the oldest rows, with a gap record.
+- **One sender.** With `platform.mode: ha` one replica leads the role `audit-stream`; the others take over when it is gone.
+
+Syslog has no answer that says "I have it". A batch counts once the kernel of the other side confirmed it and the connection still stands five seconds later; if the connection breaks before that, the batch goes out again. Prefer `https` or `otlp` where a loss inside the collector must show.
+
+`from: start` sends the rows that the server still has; the default is to begin with the next one. The name in `id` holds the position: another name begins a new stream. The start of a stream is itself in the audit log, as `audit.stream.added`.
+
+`GET /api/admin/audit/streams` needs `admin_audit` and answers `{"streams":[{id,kind,target,state,behind_rows,behind_seconds,last_sent,since,error}]}` with the state `on_time`, `behind` (a row waits for more than a minute), `failing` or `not_started`. Every replica answers the same. `/metrics` has:
+
+| Series | Meaning |
+| --- | --- |
+| `mitoshi_audit_stream_behind_seconds{stream}` | Age of the oldest row that was not sent. Alert above 300 |
+| `mitoshi_audit_stream_behind_rows{stream}` | Rows that were not sent, counted up to 10000 |
+| `mitoshi_audit_stream_failing{stream}` | 1 while the other side does not take records |
+| `mitoshi_audit_stream_sent_total`, `_failures_total`, `_gaps_total`, `_refused_total` | What this process sent, retried, announced as missing, and what an OTLP receiver refused for good |
+
+The records leave the server with the names of people and their addresses. Erasing somebody here does not reach a copy there. A token never goes over plain HTTP, except to this machine, and never follows a redirect.
+
 ## Versioned settings
 
-With `platform.settings: database` (implied by `platform.mode: ha`) the access bindings and the `detectors`, `polling` and `dashboard` sections are stored in Postgres (`settings_versions`, migration `0013`) instead of the files. Each key is append-only and versioned: a change inserts version `n+1` only when the editor saw version `n`, so two concurrent edits cannot both win; the loser gets `409` and reloads. Every change writes its audit entry in the same step and a failed audit abandons the change.
+With `platform.settings: database` (implied by `platform.mode: ha`) the access bindings and the `detectors`, `polling`, `dashboard` and `sinks` sections are stored in Postgres (`settings_versions`, migration `0013`) instead of the files. Each key is append-only and versioned: a change inserts version `n+1` only when the editor saw version `n`, so two concurrent edits cannot both win; the loser gets `409` and reloads. Every change writes its audit entry in the same step and a failed audit abandons the change.
 
 - `PUT /api/admin/access/bindings` accepts `expected_version`; `GET /api/admin/access` returns `version`. The first start seeds version 1 (actor `config`) from `auth.bindings`; `auth.bindings_file` is refused in `ha` mode.
 - `PATCH /api/settings` writes the keys it changed with their expected versions. A key the file already sets is managed by the file and answers `409`. `GET /api/settings` returns `source`, `versions` and `managed`.
-- `GET /api/settings/versions?key=<detectors|polling|dashboard>` lists the history (version, digest, actor, time); `POST /api/settings/rollback` with `{key, version, expected_version}` writes an old body as a new version and audits `settings.rollback`.
+- `GET /api/settings/versions?key=<detectors|polling|dashboard|sinks>` lists the history (version, digest, actor, time); `POST /api/settings/rollback` with `{key, version, expected_version}` writes an old body as a new version and audits `settings.rollback`.
 - Replicas reload on a `platform.bus` hint and re-check versions every 30 seconds, then apply detectors, polling and bindings live.
 - The CI price table is the global key `cost`, edited through `GET` and `PUT /api/settings/cost` with the same version check and an audit row (`settings.update`, digests before and after); every request reads the current version, so replicas agree without a reload. Without `platform.settings: database` it is held in memory.
 - The per-organization AI policy opt-in reads the same store (key `ai`, scope = the organization), with the same version check and audit.
@@ -68,9 +128,11 @@ With `platform.settings: database` (implied by `platform.mode: ha`) the access b
 "retention": {"runs_days": 365, "samples_days": 30, "logs_days": 7, "audit_days": 365, "e2e_days": 90}
 ```
 
-A field left out or `0` takes the default (the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`). `-1` keeps that kind forever. Every other value must be at least 1, and `audit_days` at least 30. `runs_days` also removes the analyses of the runs. `e2e_days` removes the stored end-to-end results (outcomes, error text, steps and media metadata; the media themselves live in GitHub artifacts).
+A field left out or `0` takes the default (the legacy `retention_days.samples` and `.analyses` still seed `samples_days` and `runs_days`). `-1` keeps that kind forever. Every other value must be at least 1, and `audit_days` at least 30. `runs_days` also removes the analyses and test results of the runs, the note that a run was announced, and the daily usage figures of the assistant. `audit_days` also removes API tokens that ended that long ago, and the salt of each name that no row of the audit log uses any more. `e2e_days` removes the stored end-to-end results (outcomes, error text, steps and media metadata; the media themselves live in GitHub artifacts).
 
 In Postgres `samples` is partitioned by day (UTC): the sweeper creates `platform.postgres.partitions.ahead_days` (default 7) partitions ahead and drops each partition whose whole day ends at or before the `samples_days` cutoff, so expiry costs no row deletes and leaves no bloat. A sample therefore lives up to one day longer than `samples_days`. A sample whose day has no partition (a skewed runner clock, or a day before the first partition) goes to the `samples_default` partition; the sweeper deletes the rows of that partition older than the cutoff. The maintainer runs at start and daily on every pod; both calls take an advisory lock, so it is idempotent and safe to run concurrently. File and memory stores still prune rows. `audit` and `runs` are not partitioned: the audit chain must not be dropped by partition and the `runs` primary key has no time column.
+
+What each table holds and what ends a row of it is in [the security model](SECURITY-MODEL.md#every-table).
 
 A daily sweeper (first run at start) applies it in the file and Postgres stores and records the last outcome. The memory store is never swept. `logs_days` is enforced when `platform.blobs` and `platform.logs.index` are on (see [CONFIG.md](CONFIG.md#blob-store-and-job-logs)): the stored log of a job gets an expiry of `logs_days`, the sweeper drops the day partition of the indexed lines (`log_chunks`, up to one day later, like `samples`), deletes the `job_logs` rows older than the cutoff, and removes the expired object and its reference from the blob store. `-1` keeps logs forever. With blobs off, raw job logs are not stored and only a bounded in-memory cache holds them.
 

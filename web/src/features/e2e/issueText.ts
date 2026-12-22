@@ -131,8 +131,8 @@ const wordsOf = (
   const flaky = test.outcome === 'flaky'
   const title = test.title_path.join(' › ') || titleOf(test)
   return {
-    title: cut(`${flaky ? 'Flaky browser test' : 'Browser test fails'}: ${short(title)}`, TITLE),
-    lead: `The browser test ${name(title)} ${flaky ? 'failed and then passed on a retry of the same run' : 'failed'}.`,
+    title: cut(`${flaky ? 'Flaky test' : 'Test fails'}: ${short(title)}`, TITLE),
+    lead: `The test ${name(title)} ${flaky ? 'failed and then passed on a retry of the same run' : 'failed'}.`,
     facts: filled([
       ['Spec', name(`${test.spec}${test.line ? `:${test.line}` : ''}`)],
       ['Project', name(test.project)],

@@ -1,9 +1,6 @@
 package httpx
 
 import (
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/base64"
 	"net"
 	"net/http"
 	"net/netip"
@@ -33,79 +30,6 @@ func HostGuard(port string, next http.Handler) http.Handler {
 			return
 		}
 		next.ServeHTTP(w, r)
-	})
-}
-
-const accessCookie = "mitoshi_access"
-
-// AccessGate guards the UI with a one-time access token that becomes a session cookie.
-type AccessGate struct {
-	mu      sync.Mutex
-	once    string
-	used    bool
-	cookies map[string]struct{}
-	secure  bool
-}
-
-// NewAccessGate returns a gate that redeems token once; secure sets the Secure flag on its cookie.
-func NewAccessGate(token string, secure bool) *AccessGate {
-	return &AccessGate{once: token, cookies: map[string]struct{}{}, secure: secure}
-}
-
-// RandomToken returns n random bytes as an unpadded base64url string, and panics when the random source fails.
-func RandomToken(n int) string {
-	b := make([]byte, n)
-	if _, err := rand.Read(b); err != nil {
-		panic(err)
-	}
-	return base64.RawURLEncoding.EncodeToString(b)
-}
-
-func gateExempt(path string) bool {
-	return path == "/api/ingest" || path == "/api/ingest/tests" || path == "/mcp" || path == "/api/webhook" || path == "/healthz" || path == "/readyz" || strings.HasPrefix(path, "/badge/")
-}
-
-func (g *AccessGate) valid(r *http.Request) bool {
-	c, err := r.Cookie(accessCookie)
-	if err != nil {
-		return false
-	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	_, ok := g.cookies[c.Value]
-	return ok
-}
-
-func (g *AccessGate) redeem(candidate string) (string, bool) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	if g.used || subtle.ConstantTimeCompare([]byte(candidate), []byte(g.once)) != 1 {
-		return "", false
-	}
-	g.used = true
-	v := RandomToken(32)
-	g.cookies[v] = struct{}{}
-	return v, true
-}
-
-// Wrap lets through requests with a valid session cookie or a first-use token and rejects the rest with 401.
-func (g *AccessGate) Wrap(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if gateExempt(r.URL.Path) || g.valid(r) {
-			next.ServeHTTP(w, r)
-			return
-		}
-		if cand := r.URL.Query().Get("access"); cand != "" && r.Method == http.MethodGet {
-			if v, ok := g.redeem(cand); ok {
-				http.SetCookie(w, &http.Cookie{
-					Name: accessCookie, Value: v, Path: "/", HttpOnly: true,
-					Secure: g.secure, SameSite: http.SameSiteStrictMode,
-				})
-				http.Redirect(w, r, "/", http.StatusSeeOther)
-				return
-			}
-		}
-		WriteProblem(w, r, http.StatusUnauthorized, "access token required")
 	})
 }
 
