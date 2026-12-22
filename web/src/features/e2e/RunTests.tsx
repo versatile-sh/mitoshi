@@ -1,6 +1,7 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { useRunQuery, useRunTestsQuery, type RunKey } from '../../api/api'
 import { go } from '../../app/navigate'
+import { useLivePollMs } from '../../app/refresh'
 import {
   href,
   replaceHash,
@@ -46,17 +47,22 @@ import {
   viewOf,
   worstTests,
 } from './derive'
-import { useE2EReport, useE2ETimeline } from './e2eApi'
+import { READING_POLL_MS, useE2EReport, useE2ETimeline } from './e2eApi'
 import './e2e.css'
+import { LiveSuite } from './LiveSuite'
+import { isDue, liveView, suitesOf, type RunJob } from './liveView'
 import { NoReport } from './NoReport'
 import { fullReport, fullReportFor, Waiting } from './parts'
 import { TestDetail } from './TestDetail'
 import { CauseRows, SpecRows, TestRows } from './TestRows'
 import { Timeline } from './Timeline'
 import { outcomes, type E2EReport, type E2ERun, type E2ETest } from './types'
-import { UnitTests, type JobName } from './UnitTests'
+import { UnitTests } from './UnitTests'
 
 const UNIT = 'unit'
+const LIVE = 'live'
+const REPORT = 'report'
+const DUE_POLL_MS = 30_000
 
 const viewLabel: Record<TestView, string> = {
   causes: 'Causes',
@@ -351,26 +357,65 @@ const Browser = ({ run, route, report, tool, focus, onFocus }: BrowserProps) => 
   )
 }
 
-/** The Tests tab of a run: what broke and if it is new, then the specs, the tests and the work of each machine, with one test opened in place; unit tests reported by the jobs are a source beside the browser tests. */
-export const RunTests = ({
-  run,
-  state,
-  route,
-  jobs,
-}: {
+type RunTestsProps = {
   run: RunKey
-  state: Pick<RunSummary, 'status' | 'conclusion'>
+  state: Pick<RunSummary, 'status' | 'conclusion' | 'attempt'>
   route: RunRoute
-  jobs: readonly JobName[]
-}) => {
-  const report = useE2EReport(run)
-  const unit = useRunTestsQuery(run)
+  jobs: readonly RunJob[]
+}
+
+/** What the jobs of a run sent while they ran, apart for browser suites and other tests, and the report of its artifacts, asked again while one is due. */
+const useSources = ({ run, state, jobs }: Omit<RunTestsProps, 'route'>) => {
+  const over = state.status === 'completed'
+  const sent = useRunTestsQuery(run)
+  const all = sent.currentData?.jobs
+  const suites = useMemo(() => suitesOf(all ?? []), [all])
+  const dueMs = useLivePollMs(DUE_POLL_MS)
+  const report = useE2EReport(run, ({ machines }) => {
+    if (machines === undefined) return 0
+    if (over) return READING_POLL_MS
+    const now = Date.now()
+    const due = suites.some((s) =>
+      isDue(
+        s,
+        jobs.find((j) => j.id === s.job_id),
+        machines,
+        now,
+      ),
+    )
+    return due ? dueMs : 0
+  })
+  const data = report.currentData
+  const attempt = sent.currentData?.run_attempt || state.attempt
+  const live = useMemo(
+    () => liveView({ suites, report: data, jobs, attempt, over }),
+    [suites, data, jobs, attempt, over],
+  )
+  const [watched, setWatched] = useState(false)
+  if (!watched && !over && suites.length > 0) setWatched(true)
+  return {
+    over,
+    report,
+    live,
+    watched,
+    hasLive: suites.length > 0,
+    unit: (all ?? []).filter((j) => j.suite === null),
+    asking: !over && all === undefined && !sent.isError,
+  }
+}
+
+/** The Tests tab of a run: what broke and if it is new, then the specs, the tests and the work of each machine, with one test opened in place. While the run goes it opens on what its browser suites send live, and unit tests reported by the jobs are a source beside both. */
+export const RunTests = ({ run, state, route, jobs }: RunTestsProps) => {
+  const { over, report, live, watched, hasLive, unit, asking } = useSources({ run, state, jobs })
   const focus = route.tests ?? {}
   const data = report.currentData
-  const unitJobs = unit.currentData?.jobs ?? []
+  const runs = data?.runs ?? []
   const onFocus = (next: TestsFocus) => replaceHash(runHref(route, { tab: 'tests', tests: next }))
-  const wantsUnit = focus.tool === UNIT && unitJobs.length > 0
-  if (!data && !wantsUnit && (report.reading || !report.isError))
+  const unread = !data && (report.reading || !report.isError)
+  const settled = over && runs.length > 0 && data?.machines === undefined
+  const showsLive = hasLive && (!over || watched || focus.tool === LIVE || !(unread || settled))
+  const wantsUnit = focus.tool === UNIT && unit.length > 0
+  if (asking || (unread && !wantsUnit && !showsLive))
     return (
       <div className="pane pane-tests fill-host">
         <Cell title="Tests" size="fill" body="list">
@@ -378,7 +423,7 @@ export const RunTests = ({
             reading={report.reading}
             lines={8}
             action={
-              unitJobs.length > 0 ? (
+              unit.length > 0 ? (
                 <Button variant="secondary" onClick={() => onFocus({ tool: UNIT })}>
                   Unit tests
                 </Button>
@@ -388,7 +433,7 @@ export const RunTests = ({
         </Cell>
       </div>
     )
-  if (report.isError && !data && unitJobs.length === 0)
+  if (report.isError && !data && unit.length === 0 && !showsLive)
     return (
       <div className="pane pane-tests fill-host">
         <Cell title="Tests" size="fill">
@@ -396,13 +441,16 @@ export const RunTests = ({
         </Cell>
       </div>
     )
-  const runs = data?.runs ?? []
   const sources = [
+    ...(showsLive ? [{ value: LIVE, label: over ? 'While it ran' : 'Live' }] : []),
     ...runs.map((r) => ({ value: r.framework as string, label: frameworkLabel[r.framework] })),
-    ...(unitJobs.length ? [{ value: UNIT, label: 'Unit' }] : []),
+    ...(showsLive && runs.length === 0 ? [{ value: REPORT, label: 'Report' }] : []),
+    ...(unit.length ? [{ value: UNIT, label: 'Unit' }] : []),
   ]
-  const asked = toolOf(runs, focus)
-  const source = sources.find((s) => s.value === asked)?.value ?? sources[0]?.value
+  const { tool: named, ...unnamed } = focus
+  const asked = named === LIVE || named === REPORT ? toolOf(runs, unnamed) : toolOf(runs, focus)
+  const usual = (settled || named === REPORT) && runs[0] ? runs[0].framework : sources[0]?.value
+  const source = [asked, named, usual].find((v) => sources.some((s) => s.value === v))
   const tool = runs.find((r) => r.framework === source)
   const test = focus.test ? tool?.tests.find((t) => t.id === focus.test) : undefined
   if (data && tool && test) {
@@ -446,16 +494,22 @@ export const RunTests = ({
       {focus.test && tool ? (
         <Note icon="info">The linked test is not in this run. It may have been renamed or left out.</Note>
       ) : null}
-      {data && tool ? (
+      {source === LIVE ? (
+        <LiveSuite view={live} over={over} route={route} focus={focus} onFocus={onFocus} />
+      ) : data && tool ? (
         <Browser run={run} route={route} report={data} tool={tool} focus={focus} onFocus={onFocus} />
       ) : source === UNIT ? (
         <UnitTests
           run={run}
-          jobs={unitJobs}
+          jobs={unit}
           names={jobs}
           asked={route.job}
           onJob={(job) => go(runHref(route, { tab: 'tests', job, tests: { tool: UNIT } }))}
         />
+      ) : !data && report.reading ? (
+        <Cell title="Tests" size="fill" body="list">
+          <Waiting reading lines={8} />
+        </Cell>
       ) : (
         <NoReport run={{ ...state, repo: run.repo }} notes={data?.coverage ?? []} />
       )}

@@ -63,7 +63,7 @@ export const OutcomeIcon = ({ outcome, size = 16 }: { outcome: Outcome; size?: n
 )
 
 type RowNameProps = {
-  to: string
+  to: string | undefined
   tip: ReactNode
   lead?: string
   trail?: string
@@ -72,25 +72,42 @@ type RowNameProps = {
   children: ReactNode
 }
 
-/** The name of a row, which opens it: `lead`, the name and `trail` on one line, where the lead is cut before the name, and on a narrow page the name alone with `sub` under it, for all that does not fit there. A fleet row names its `repo` under it while the Repository column is hidden. */
-export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNameProps) => (
-  <span className="e2e-name">
-    <ClipLink className="ln-name row-link" to={to} tip={tip}>
+/** The name of a row, which opens it unless it has no `to`: `lead`, the name and `trail` on one line, where the lead is cut before the name, and on a narrow page the name alone with `sub` under it, for all that does not fit there. A fleet row names its `repo` under it while the Repository column is hidden. */
+export const RowName = ({ to, tip, lead, trail, repo, sub, children }: RowNameProps) => {
+  const line = (
+    <>
       {lead ? <span className="e2e-name-lead">{lead}</span> : null}
       {lead ? <span className="e2e-name-sep"> › </span> : null}
       <span className="e2e-name-own">{children}</span>
       {trail ? <span className="e2e-name-trail ln-quiet"> {trail}</span> : null}
-    </ClipLink>
-    <span className="e2e-name-sub ln-quiet">
-      {repo ? (
-        <span className="e2e-name-repo clip">
-          <RepoName repo={repo} />
-        </span>
-      ) : null}
-      <span className="e2e-name-rest clip">{repo && sub ? ` · ${sub}` : sub}</span>
+    </>
+  )
+  return (
+    <span className="e2e-name">
+      {to === undefined ? (
+        <Tooltip title={tip}>
+          {(bind) => (
+            <span {...bind} tabIndex={0} className="clip ln-name is-plain">
+              {line}
+            </span>
+          )}
+        </Tooltip>
+      ) : (
+        <ClipLink className="ln-name row-link" to={to} tip={tip}>
+          {line}
+        </ClipLink>
+      )}
+      <span className="e2e-name-sub ln-quiet">
+        {repo ? (
+          <span className="e2e-name-repo clip">
+            <RepoName repo={repo} />
+          </span>
+        ) : null}
+        <span className="e2e-name-rest clip">{repo && sub ? ` · ${sub}` : sub}</span>
+      </span>
     </span>
-  </span>
-)
+  )
+}
 
 /** The skeleton of a panel; while the server still reads the reports of the run it says so, and that the page asks again. */
 export const Waiting = ({

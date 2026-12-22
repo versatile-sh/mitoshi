@@ -94,7 +94,7 @@ export const {
 } = e2eApi
 
 /** How often a run is asked again while the server still reads its reports. */
-const READING_POLL_MS = 5000
+export const READING_POLL_MS = 5000
 
 type Answer = { currentData?: unknown; error?: unknown }
 
@@ -103,21 +103,23 @@ export const isReading = ({ currentData, error }: Answer): boolean =>
   currentData === undefined && error !== undefined && toProblem(error).code === 'not_ready'
 
 const useReading = () => {
-  const [waiting, setWaiting] = useState(false)
+  const [every, setEvery] = useState(0)
   return {
-    options: waiting ? poll(READING_POLL_MS) : {},
-    settle: <R extends Answer>(result: R): R & { reading: boolean } => {
+    options: every > 0 ? poll(every) : {},
+    settle: <R extends Answer>(result: R, next = 0): R & { reading: boolean } => {
       const reading = isReading(result)
-      if (reading !== waiting) setWaiting(reading)
+      const wanted = reading ? READING_POLL_MS : next
+      if (wanted !== every) setEvery(wanted)
       return { ...result, reading }
     },
   }
 }
 
-/** The browser tests of one run, asked again by itself while the server is `reading` its artifacts. */
-export const useE2EReport = (run: RunKey) => {
+/** The browser tests of one run, asked again by itself while the server is `reading` its artifacts, and after an answer as soon as `again` wants it, in milliseconds; 0 waits for the refresh of the page. */
+export const useE2EReport = (run: RunKey, again: (report: E2EReport) => number = () => 0) => {
   const { options, settle } = useReading()
-  return settle(useE2eReportQuery(run, options))
+  const result = useE2eReportQuery(run, options)
+  return settle(result, result.currentData ? again(result.currentData) : 0)
 }
 
 /** One test of a run with its attempts; `skip` leaves it unasked for a reader who may not see it. */

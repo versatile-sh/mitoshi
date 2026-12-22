@@ -1,0 +1,125 @@
+import { plural } from '../../lib/format'
+import { RELATIVE_TICK_MS, useNow } from '../../lib/now'
+import { RelativeTime, Table, Td, Th } from '../../ui'
+import { ClipText } from '../fleet/ClipText'
+import { suiteOf, titleOf } from './derive'
+import type { LiveSpec, LiveTrouble } from './liveResults'
+import { OutcomeIcon, RowName, Took, usePaged } from './parts'
+
+type Links = { test: (id: string) => string; log: (job: number) => string; pending: string }
+
+const attemptsOf = (t: LiveTrouble): string => (t.retries ? plural(t.retries + 1, 'attempt') : '')
+
+const TestRow = ({ test: t, to }: { test: LiveTrouble; to: Links }) => {
+  const suite = suiteOf(t)
+  const about = [t.project, attemptsOf(t)].filter(Boolean)
+  return (
+    <tr>
+      <Td label="Test">
+        <span className="dt-cell live-test">
+          <OutcomeIcon outcome={t.outcome} />
+          <RowName
+            to={t.test === null ? undefined : to.test(t.test)}
+            {...(suite ? { lead: suite } : {})}
+            trail={about.join(', ')}
+            sub={[suite, ...about].filter(Boolean).join(' · ')}
+            tip={
+              <span className="ln-tip">
+                <span>{t.title_path.join(' › ')}</span>
+                <span className="ln-tip-meta">{t.test === null ? to.pending : about.join(' · ')}</span>
+              </span>
+            }
+          >
+            {titleOf(t)}
+          </RowName>
+        </span>
+      </Td>
+      <Td label="Machine" className="live-opt-machine" />
+      <Td label="Duration" className="col-num mono">
+        <Took value={t.duration_ms} />
+      </Td>
+      <Td label="Ended" className="live-opt-ended" />
+    </tr>
+  )
+}
+
+const WholeRow = ({ job, to }: { job: number; to: Links }) => (
+  <tr>
+    <Td label="Test">
+      <span className="dt-cell live-test">
+        <OutcomeIcon outcome="failed" />
+        <RowName
+          to={job > 0 ? to.log(job) : undefined}
+          tip="No test of this file is the reason. The log of its job tells more."
+          sub="Read the log of its job"
+        >
+          The file failed as a whole
+        </RowName>
+      </span>
+    </Td>
+    <Td label="Machine" className="live-opt-machine" />
+    <Td label="Duration" />
+    <Td label="Ended" className="live-opt-ended" />
+  </tr>
+)
+
+const Ended = ({ spec: s, now }: { spec: LiveSpec; now: number }) => {
+  if (s.from_attempt > 0) return `attempt ${s.from_attempt}`
+  return s.at === null ? '–' : <RelativeTime at={new Date(s.at).toISOString()} now={now} short />
+}
+
+const SpecGroup = ({ spec: s, now, to }: { spec: LiveSpec; now: number; to: Links }) => (
+  <tbody>
+    <tr>
+      <Td label="Spec">
+        <span className="dt-cell">
+          <OutcomeIcon outcome={s.outcome} />
+          <RowName to={undefined} tip={s.spec} sub={s.machine}>
+            {s.spec}
+          </RowName>
+        </span>
+      </Td>
+      <Td label="Machine" className="live-opt-machine">
+        <ClipText className="ln-quiet">{s.machine}</ClipText>
+      </Td>
+      <Td label="Duration" className="col-num mono">
+        {s.from_attempt > 0 || s.outcome === 'not_run' ? '–' : <Took value={s.duration_ms} />}
+      </Td>
+      <Td label="Ended" className="col-num mono live-opt-ended">
+        <Ended spec={s} now={now} />
+      </Td>
+    </tr>
+    {s.whole ? <WholeRow job={s.job} to={to} /> : null}
+    {s.tests.map((t) => (
+      <TestRow key={t.key} test={t} to={to} />
+    ))}
+  </tbody>
+)
+
+/** The spec files that ended, newest first, each with its failed and flaky tests under it; a test opens once a report has it. */
+export const LiveSpecs = ({ specs, to }: { specs: readonly LiveSpec[]; to: Links }) => {
+  const now = useNow(RELATIVE_TICK_MS)
+  const { shown, more } = usePaged(specs)
+  return (
+    <>
+      <Table className="ln-table e2e-table" label="Spec files that ended, newest first" sticky>
+        <thead>
+          <tr>
+            <Th>Spec</Th>
+            <Th className="live-w-machine live-opt-machine">Machine</Th>
+            <Th num className="e2e-w-num">
+              Duration
+            </Th>
+            <Th num className="e2e-w-tight live-opt-ended">
+              Ended
+            </Th>
+          </tr>
+        </thead>
+        {shown.map((s) => (
+          <SpecGroup key={s.key} spec={s} now={now} to={to} />
+        ))}
+      </Table>
+      {more}
+    </>
+  )
+}

@@ -1,0 +1,112 @@
+.live-frame {
+  --frame-cols: minmax(0, 3fr) minmax(19rem, 2fr);
+}
+.live-w-machine {
+  inline-size: 11rem;
+}
+.e2e-table :is(.live-opt-machine, .live-opt-ended) {
+  display: none;
+}
+@container page (min-width: 30rem) {
+  .e2e-table .live-opt-ended {
+    display: table-cell;
+  }
+}
+@container page (min-width: 72rem) {
+  .e2e-table .live-opt-machine {
+    display: table-cell;
+  }
+}
+.live-test {
+  padding-inline-start: calc(var(--icon-status) + var(--space-2));
+}
+.ln-name.is-plain:hover {
+  color: inherit;
+}
+
+.live-machines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+  list-style: none;
+}
+.live-machine {
+  display: grid;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  grid-template-columns: minmax(0, 1fr);
+  border-block-start: 1px solid var(--line);
+}
+.live-machine:first-child {
+  padding-block-start: 0;
+  border-block-start: 0;
+}
+.live-machine:last-child {
+  padding-block-end: 0;
+}
+.live-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  block-size: 1.25rem;
+  color: var(--fg-soft);
+  font-size: var(--text-meta);
+}
+.live-name {
+  color: var(--fg);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.live-count,
+.live-bad,
+.live-took,
+.live-more {
+  flex: none;
+  white-space: nowrap;
+}
+.live-doing {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+.live-path {
+  display: flex;
+  min-inline-size: 0;
+}
+.live-dir,
+.live-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.live-dir {
+  flex: 0 1000 auto;
+  color: var(--muted);
+}
+.live-file {
+  flex: 0 1 auto;
+  color: var(--fg);
+}
+.live-took {
+  font-variant-numeric: tabular-nums;
+}
+.live-more {
+  color: var(--muted);
+}
+.live-bad {
+  display: flex;
+  gap: var(--space-2);
+}
+.live-bad > .is-danger {
+  color: var(--danger);
+  font-weight: 600;
+}
+.live-bad > .is-warn {
+  color: var(--warn);
+  font-weight: 600;
+}
