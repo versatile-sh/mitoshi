@@ -28,7 +28,7 @@ How the packages of mitoshi fit together. Change this file in the same pull requ
 | `internal/platform/blob` | `Store` port (put, ranged get, head, delete, list, presign), content-addressed tenant keys, the orphan `Sweeper`; adapters `file` and `s3`; the shared contract suite `blobtest` | none (the `s3` adapter is standard library only) |
 | `internal/platform/logs` | Job log excerpt (`Cut`), the `Index` port and `Service` that stores a log in the blob store and indexes it | `model`, `diag`, `platform/blob` |
 | `internal/server` | The `serve`, `watch` and `server` commands: HTTP API, SSE, static UI, webhooks, OIDC ingest, sessions, access checks, audit | everything above |
-| `internal/report` | The `analyze` command, Markdown and JSON renderers, the step summary, the pull request comment and the commit status of browser tests | `model`, `engine`, `github`, `sampler`, `e2ebase`, `e2estats` |
+| `internal/report` | The `analyze` command, Markdown and JSON renderers, the step summary, the pull request comment, the commit status of browser tests and the limits of the interface | `model`, `engine`, `github`, `sampler`, `e2ebase`, `e2estats`, `uicover` |
 | `internal/mcp` | The `mcp` command (stdio) and `Core`, the transport-free JSON-RPC dispatcher and tool registry that the stdio server and the HTTP endpoint share | `model`, `engine`, `github`, `sampler` |
 | `internal/remote` | The session `mitoshi login` saves (`Credential`, keyring file) and `Client`, the REST reader of a team server used by `tui --server` and `analyze --server` | `model` |
 | `web` | The embedded dashboard (`web.FS()`) | none |

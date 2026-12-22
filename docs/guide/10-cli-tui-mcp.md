@@ -112,7 +112,9 @@ With `--server https://mitoshi.example.com` and no `--repo` it lists the reposit
 | `--comment` | `false` | Keep one pull request comment up to date (needs `pull-requests: write`) |
 | `--status` | `false` | Post the browser tests of the run as a commit status that a branch rule can require (needs `statuses: write`) |
 | `--status-name` | `mitoshi / browser tests` | Name of that status, at most 100 characters; give each workflow its own |
-| `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment` and `--status` need GitHub and cannot be combined with it, and the text has no browser tests |
+| `--min-interface-coverage` | | Exit 3 when the browser tests used less than this percentage of the controls of the [interface](28-interface-and-accessibility.md#limits), or when the run does not tell |
+| `--max-new-a11y` | | Exit 3 when the run has more [new accessibility problems](28-interface-and-accessibility.md#limits) than this number, or when it does not tell |
+| `--server` | | Read the run from the team server at this URL, with the session of `mitoshi login`. `--comment`, `--status` and the two limits of the interface need GitHub and cannot be combined with it, and the text has no browser tests |
 | `--api-url` | `https://api.github.com` | GitHub API URL, for GitHub Enterprise Server |
 | `--config` | | Configuration file |
 
@@ -120,7 +122,9 @@ With `--server https://mitoshi.example.com` and no `--repo` it lists the reposit
 mitoshi analyze https://github.com/owner/name/actions/runs/123 --fail-on high --format md
 ```
 
-Exit status: `0` success (also `--help`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity. Failed browser tests do not change it: the status carries them.
+Exit status: `0` success (also `--help`), `1` runtime failure (no token, an API error, a comment or a status that could not be sent), `2` usage error, `3` a finding reached the `--fail-on` severity, or a limit of the interface is not met; the reason is on stderr. Failed browser tests do not change it: the status carries them.
+
+With `--format md`, `--summary` or `--comment` the text also has what the run changed on the [interface and its accessibility](28-interface-and-accessibility.md#in-the-pull-request), when its tests leave such files.
 
 With `--format md`, `--summary`, `--comment` or `--status` the command also reads the Playwright, Cypress and browser JUnit reports of the run and of the run it is [compared with](27-end-to-end-tests.md#what-a-change-did), from their artifacts, and puts a section on them first. The JSON does not have it. The colour of the status follows [`tests.limits`](../CONFIG.md#tests).
 

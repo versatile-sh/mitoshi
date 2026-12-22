@@ -15,6 +15,10 @@ func remoteAnalyze(ctx context.Context, o options, server, repo string, id int64
 		_, _ = fmt.Fprintln(stderr, "mitoshi: analyze: --comment and --status need GitHub access and cannot be combined with --server")
 		return 2
 	}
+	if o.minCoverage != nil || o.maxNewA11y != nil {
+		_, _ = fmt.Fprintln(stderr, "mitoshi: analyze: --min-interface-coverage and --max-new-a11y need GitHub access and cannot be combined with --server")
+		return 2
+	}
 	c, err := remote.Open(server, os.Getenv, os.UserHomeDir, time.Now())
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %v\n", err)

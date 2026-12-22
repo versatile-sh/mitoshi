@@ -26,7 +26,7 @@ const (
 )
 
 func exitCode(err error) int {
-	if errors.Is(err, errThreshold) {
+	if errors.Is(err, errThreshold) || errors.Is(err, errInterface) {
 		return exitThreshold
 	}
 	return exitFailure
@@ -45,6 +45,10 @@ type options struct {
 	status     bool
 	statusName string
 	limits     config.TestLimits
+
+	minCoverage *float64
+	maxNewA11y  *int
+	say         func(string)
 }
 
 type notifier interface {
@@ -92,6 +96,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs.BoolVar(&o.status, "status", false, "post the browser tests of the run as a commit status that a branch rule can require (needs statuses: write)")
 	fs.StringVar(&o.statusName, "status-name", defaultStatusName, "`name` of that commit status, one for each workflow that posts it")
 	fs.StringVar(&o.failOn, "fail-on", "", "exit 3 when there is a finding of this `severity` or a higher one: critical, high, medium, low or info. Exit 1 is a failure at run time and 2 a wrong command")
+	o.interfaceFlags(fs.Func)
 	fs.StringVar(&apiURL, "api-url", "", "GitHub API `URL`, for GitHub Enterprise Server")
 	fs.StringVar(&serverURL, "server", "", "read the run from the team server at this `URL`, with the session of mitoshi login")
 	fs.StringVar(&configPath, "config", "", "configuration `file` (default: mitoshi.yaml or .json here, if there is one)")
@@ -139,7 +144,7 @@ func Main(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	defer n.Close()
-	o.notify, o.limits = n, cfg.TestLimits()
+	o.notify, o.limits, o.say = n, cfg.TestLimits(), func(text string) { _, _ = fmt.Fprintf(stderr, "mitoshi: analyze: %s\n", text) }
 	v := engineViewer{src, eng, browserReader{
 		reports: github.NewDiagSource(src, c, nil), globs: cfg.TestArtifactGlobs(), here: os.Getenv("GITHUB_RUN_ID"), log: log,
 	}}
@@ -166,7 +171,8 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 		return err
 	}
 	tests := o.browserTests(ctx, v, view.Run)
-	md := tests.section(view.Run.URL, o.status) + Markdown(view)
+	ui := o.interfaceTests(ctx, v, view.Run, tests)
+	md := tests.section(view.Run.URL, o.status) + ui.section(view.Run.URL) + Markdown(view)
 	if o.format == "prompt" {
 		in := PromptInput{View: view}
 		if wt, ok := v.(interface {
@@ -198,10 +204,11 @@ func execute(ctx context.Context, o options, repo string, id int64, attempt int,
 	if o.notify != nil {
 		o.notify.Send(ctx, view)
 	}
+	var failed error
 	if o.failOn != "" && hasAtLeast(view.Analysis.Findings, o.failOn) {
-		return errThreshold
+		failed = errThreshold
 	}
-	return nil
+	return errors.Join(failed, o.judgeInterface(ui))
 }
 
 func (o options) publish(ctx context.Context, v viewer, api ghAPI, repo string, run model.Run, md string, tests browserTests) error {

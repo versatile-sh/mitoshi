@@ -16,6 +16,8 @@ const browserWait = 5 * time.Minute
 type browserSource interface {
 	model.E2ESource
 	model.E2EBaseSource
+	model.UISource
+	model.ArtifactSource
 	GetRun(ctx context.Context, repo string, id int64, attempt int) (model.Run, error)
 }
 
