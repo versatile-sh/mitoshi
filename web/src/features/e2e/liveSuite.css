@@ -13,10 +13,10 @@
 .live-frame > :first-child[data-panel-size='fill'] > .cell-body {
   flex: 1 1 0;
 }
-.live-w-machine {
+.live-w-where {
   inline-size: 11rem;
 }
-.e2e-table :is(.live-opt-machine, .live-opt-ended) {
+.e2e-table :is(.live-opt-where, .live-opt-ended) {
   display: none;
 }
 @container page (min-width: 30rem) {
@@ -25,8 +25,11 @@
   }
 }
 @container page (min-width: 72rem) {
-  .e2e-table .live-opt-machine {
+  .e2e-table .live-opt-where {
     display: table-cell;
+  }
+  .live-specs .e2e-name-trail {
+    display: none;
   }
 }
 .live-specs td {

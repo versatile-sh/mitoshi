@@ -36,7 +36,9 @@ const TestRow = ({ test: t, to }: { test: LiveTrouble; to: Links }) => {
           <PicturesMark count={t.pictures ?? 0} />
         </span>
       </Td>
-      <Td label="Machine" className="live-opt-machine" />
+      <Td label="Ran on" className="live-opt-where">
+        <ClipText className="ln-quiet">{about.join(', ')}</ClipText>
+      </Td>
       <Td label="Duration" className="col-num mono">
         <Took value={t.duration_ms} />
       </Td>
@@ -59,7 +61,7 @@ const WholeRow = ({ job, to }: { job: number; to: Links }) => (
         </RowName>
       </span>
     </Td>
-    <Td label="Machine" className="live-opt-machine" />
+    <Td label="Ran on" className="live-opt-where" />
     <Td label="Duration" />
     <Td label="Ended" className="live-opt-ended" />
   </tr>
@@ -81,7 +83,7 @@ const SpecGroup = ({ spec: s, now, to }: { spec: LiveSpec; now: number; to: Link
           </RowName>
         </span>
       </Td>
-      <Td label="Machine" className="live-opt-machine">
+      <Td label="Ran on" className="live-opt-where">
         <ClipText className="ln-quiet">{s.machine}</ClipText>
       </Td>
       <Td label="Duration" className="col-num mono">
@@ -118,7 +120,7 @@ export const LiveSpecs = ({
         <thead>
           <tr>
             <Th>Spec</Th>
-            <Th className="live-w-machine live-opt-machine">Machine</Th>
+            <Th className="live-w-where live-opt-where">Ran on</Th>
             <Th num className="e2e-w-num">
               Duration
             </Th>
