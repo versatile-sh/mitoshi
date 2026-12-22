@@ -3,7 +3,7 @@ import { lazy, Suspense, useState, type KeyboardEvent } from 'react'
 import { useLiveRun } from '../../api/live'
 import { poll, useRunAttemptsQuery, useRunQuery } from '../../api/api'
 import { go as navigate } from '../../app/navigate'
-import { useLivePollMs } from '../../app/refresh'
+import { useLivePollMs, useOpenRun } from '../../app/refresh'
 import { href, replaceHash, type JobPane, type LogFocus } from '../../app/route'
 import { duration, plural } from '../../lib/format'
 import { useMedia } from '../../lib/media'
@@ -40,7 +40,6 @@ import { Compare } from './Compare'
 import { RunHead } from './RunHead'
 import { RunArtifacts } from './Artifacts'
 import { RunWorkflow } from './WorkflowFile'
-import { RunStale } from './RunStale'
 import { RunSummary } from './RunSummary'
 import { Shards, worstFirst } from './Shards'
 import {
@@ -80,7 +79,9 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
   const attempts = history.currentData?.attempts ?? []
   const baseline =
     route.tab === 'compare' && view ? baselineOf(attempts, view.run.attempt, route.vs) : undefined
+  const goesOn = view !== undefined && view.run.status !== 'completed' && !baseline
   useLiveRun({ ...key, attempt: liveAttempt(key.attempt, baseline) })
+  useOpenRun(key, goesOn)
   const now = useNow(baseline || view?.run.status === 'completed' ? null : 1000)
   const [withQueue, setWithQueue] = useState(true)
   const stacked = useMedia(STACKED)
@@ -367,7 +368,6 @@ export const RunPage = ({ route, mode }: { route: RunRoute; mode: Mode }) => {
           onCompare={(a, b) => go(compareRoute(route, a, b))}
           onAttempt={onAttempt}
         />
-        <RunStale running={view.run.status !== 'completed' && !baseline} />
         <SectionTabs label="Run sections" base={BASE} value={tab} sections={sections} onChange={onTab} />
       </PageBars>
       <div role="tabpanel" id={ids.panel} aria-labelledby={ids.tab} className="run-panel" key={tab}>

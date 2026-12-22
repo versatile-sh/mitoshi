@@ -1,6 +1,6 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { runHref } from '../../app/route'
-import { duration, plural, usd } from '../../lib/format'
+import { plural } from '../../lib/format'
 import { useNow } from '../../lib/now'
 import type { Finding } from '../../model/types'
 import { Badge, Collapse, CopyButton, Icon, RepoName, RouteLink, SeverityBadge, Tooltip } from '../../ui'
@@ -9,34 +9,9 @@ import { Fact } from '../fleet/Fact'
 import { detailsOf } from '../run/insight'
 import { insightMarkdown, pageBase } from './copy'
 import { costOf, fixOf, happenedOf, matterOf, readable, titleOf } from './explain'
+import { impactOf } from './impact'
 import { Confidence, FixBlock } from './parts'
 import { detectorNames, type Insight } from './types'
-
-type Impact = { value: string; unit: string; basis: string }
-
-/** The yield of an insight as a figure with its unit, and the sentence that says what it is measured over. */
-export const impactOf = (i: Insight): Impact => {
-  if (i.perWeekS !== null && i.perWeekS > 0)
-    return {
-      value: duration(i.perWeekS),
-      unit: 'a week',
-      basis: `That is ${duration(i.perWeekS)}${i.perWeekUsd ? ` and ${usd(i.perWeekUsd)}` : ''} a week at the rate of the last ${i.basisDays > 1 ? `${i.basisDays} days` : 'day'}.`,
-    }
-  if (i.savingS > 0)
-    return {
-      value: duration(i.savingS),
-      unit: `in ${plural(i.runs, 'run')}`,
-      basis:
-        i.basisDays > 0 && i.basisDays < 1
-          ? 'Less than a day was observed, too short to tell a week.'
-          : 'Seen in the selected range.',
-    }
-  return {
-    value: '',
-    unit: 'No estimate',
-    basis: 'This check reports a risk, not a time you would win back.',
-  }
-}
 
 const list = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' })
 
@@ -49,10 +24,44 @@ const seenOf = (i: Insight, now: number): string => {
 const factName = (detector: string, key: string, label: string): string =>
   key === 'mean_s' && detector !== 'PAR001' ? 'Average' : label
 
+/** The numbers behind a finding by their names; two numbers of one name are one fact. */
+export const numbersOf = (f: Finding): [name: string, value: string][] => {
+  const all = new Map<string, string[]>()
+  for (const { key, label, value } of detailsOf(f)) {
+    const name = factName(f.detector, key, label)
+    all.set(name, [...(all.get(name) ?? []), value])
+  }
+  return [...all].map(([name, values]) => [name, values.join(', ')])
+}
+
 const said = (f: Finding | null, ...keys: string[]): string =>
   keys.map((k) => f?.untrusted?.[k]).find(Boolean) ?? ''
 
-const Body = ({ i }: { i: Insight }) => {
+/** Puts an insight on the clipboard as a prompt. */
+export const CopyInsight = ({ i }: { i: Insight }) => (
+  <CopyButton
+    text={() => insightMarkdown(i, { base: pageBase() })}
+    subject="this insight for AI"
+    label="Copy for AI"
+    variant="secondary"
+  />
+)
+
+/** The way to the run where the insight costs most, at its job and step. */
+export const OpenWorst = ({ i: { worst, occurrence: f } }: { i: Insight }) => (
+  <RouteLink
+    className="open-leave"
+    to={runHref(
+      { repo: worst.repo, id: worst.run_id, attempt: worst.attempt },
+      f?.job_id ? { job: f.job_id, ...(f.step ? { step: f.step } : {}) } : {},
+    )}
+  >
+    Open the worst run
+  </RouteLink>
+)
+
+/** What happened, why it matters, a fix to copy and the numbers behind an insight; `children` stand under those. */
+export const InsightBody = ({ i, children }: { i: Insight; children?: ReactNode }) => {
   const now = useNow()
   const f = i.occurrence
   const cost = f ? costOf(f) : null
@@ -85,9 +94,9 @@ const Body = ({ i }: { i: Insight }) => {
           {job ? <Fact name="Job">{job}</Fact> : null}
           {step ? <Fact name="Step">{step}</Fact> : null}
           {f
-            ? detailsOf(f).map((d) => (
-                <Fact key={d.key} name={factName(i.detector, d.key, d.label)}>
-                  <span className="mono">{d.value}</span>
+            ? numbersOf(f).map(([name, value]) => (
+                <Fact key={name} name={name}>
+                  <span className="mono">{value}</span>
                 </Fact>
               ))
             : null}
@@ -103,33 +112,19 @@ const Body = ({ i }: { i: Insight }) => {
             {detectorNames[i.detector] ?? 'Unnamed'} <span className="mono muted">{i.detector}</span>
           </Fact>
         </dl>
-        <CopyButton
-          text={() => insightMarkdown(i, { base: pageBase() })}
-          subject="this insight for AI"
-          label="Copy for AI"
-          variant="secondary"
-        />
-        <RouteLink
-          className="open-leave"
-          to={runHref(
-            { repo: i.worst.repo, id: i.worst.run_id, attempt: i.worst.attempt },
-            f?.job_id ? { job: f.job_id, ...(f.step ? { step: f.step } : {}) } : {},
-          )}
-        >
-          Open the worst run
-        </RouteLink>
+        {children}
       </div>
     </div>
   )
 }
 
-/** `fleet` is for a list of several repositories: the row names its repository, says when the finding is new, and holds its details only once they were opened. */
-export type InsightItemProps = { i: Insight; defaultOpen?: boolean; fleet?: boolean }
+/** `one` is for a list of one repository, whose rows do not name it. */
+export type InsightItemProps = { i: Insight; one?: boolean; defaultOpen?: boolean }
 
-/** One finding group as a one-line row (severity, title, yield) that opens in place to what happened, why it matters, a fix to copy and the numbers behind it. */
-export const InsightItem = ({ i, defaultOpen = false, fleet = false }: InsightItemProps) => {
+/** One finding group as a one-line row (severity, repository, title, yield) that opens in place to what happened, why it matters, a fix to copy and the numbers behind it. */
+export const InsightItem = ({ i, one = false, defaultOpen = false }: InsightItemProps) => {
   const [open, setOpen] = useState(defaultOpen)
-  const [opened, setOpened] = useState(defaultOpen || !fleet)
+  const [opened, setOpened] = useState(defaultOpen)
   const toggle = (): void => {
     setOpened(true)
     setOpen((o) => !o)
@@ -152,13 +147,13 @@ export const InsightItem = ({ i, defaultOpen = false, fleet = false }: InsightIt
             >
               <Icon name="chevron-down" className={open ? 'row-caret' : 'row-caret is-closed'} />
               <SeverityBadge severity={i.severity} />
-              {fleet ? (
+              {one ? null : (
                 <span className="ins-repo clip">
                   <RepoName repo={i.repo} />
                 </span>
-              ) : null}
+              )}
               <span className="ins-name clip">{title}</span>
-              {fleet && i.isNew ? <Badge tone="accent">new</Badge> : null}
+              {i.isNew ? <Badge tone="accent">new</Badge> : null}
             </button>
           )}
         </Tooltip>
@@ -167,7 +162,12 @@ export const InsightItem = ({ i, defaultOpen = false, fleet = false }: InsightIt
         </span>
       </h3>
       <Collapse open={open} id={bodyId}>
-        {opened ? <Body i={i} /> : null}
+        {opened ? (
+          <InsightBody i={i}>
+            <CopyInsight i={i} />
+            <OpenWorst i={i} />
+          </InsightBody>
+        ) : null}
       </Collapse>
     </li>
   )

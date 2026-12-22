@@ -85,6 +85,17 @@ describe('CauseItem', () => {
   })
 })
 
+describe('the facts of a cause', () => {
+  if (!cause) throw new Error('no cause')
+
+  it('name a file as its repository does, not where the runner kept it', () => {
+    const file = '/home/runner/work/shop/shop/src/checkout/total.ts'
+    const row = html(<CauseItem c={{ ...cause, cause: { ...cause.cause, file } }} base="" defaultOpen />)
+    expect(row).toContain('>src/checkout/total.ts<')
+    expect(row).not.toContain('/home/runner')
+  })
+})
+
 describe('the rows of the list that opens beside', () => {
   if (!cause || !newest) throw new Error('no rows')
   const now = Date.parse('2026-12-20T10:00:00Z')

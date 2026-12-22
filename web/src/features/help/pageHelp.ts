@@ -106,7 +106,7 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
       },
       {
         name: 'Causes',
-        text: 'Each cause cut out of the logs, once, with the runs, branches and pull requests it hits. Open one for the message, how to reproduce it and its newest runs. Switch to Runs for the list of failed runs.',
+        text: 'Each cause cut out of the logs, once, with the runs, branches and pull requests it hits. Open one for its log lines, what to do next and the runs it failed. Switch to Runs for the list of failed runs.',
       },
       {
         name: 'Over time',
@@ -374,15 +374,19 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   'repo-insights': {
     title: 'Insights',
-    summary: 'Findings of every detector across runs, grouped, with the time they could save.',
+    summary: 'What to fix first in this repository, ranked by the time it costs.',
     panels: [
       {
-        name: 'Findings by detector',
-        text: 'Each detector with its findings across runs: severity, where it happened, how often and how it is moving.',
+        name: 'By impact',
+        text: 'Every insight of the runs in the range, the one that costs most time first. Choose one to open it beside the list: what happened, why it matters, a fix to copy and the numbers behind it.',
       },
       {
-        name: 'Savings by detector',
-        text: 'The time the findings could recover if fixed. Unknown savings stay blank.',
+        name: 'Tests',
+        text: 'The slowest tests, the ones that fail most and the flakiest ones, from the test reports of the runs. Choose a column to sort by it.',
+      },
+      {
+        name: 'Runs analysed',
+        text: 'Reading a run costs a few GitHub requests, so runs nobody opened are read only when you ask, ten at a time.',
       },
     ],
     reading:
@@ -390,12 +394,19 @@ export const PAGE_HELP: Record<HelpKey, PageHelp> = {
   },
   'repo-failures': {
     title: 'Failures',
-    summary: 'Failed runs and what went wrong, diagnosed from their logs.',
+    summary: 'Why this repository fails, read from the logs of its failed runs.',
     panels: [
-      { name: 'Recent failures', text: 'The newest failed and timed-out runs of the followed repositories.' },
       {
-        name: 'Diagnosis',
-        text: 'The cause cut out of the logs, by kind: test, lint, build, timeout, infra, dependency, permission or gate.',
+        name: 'Causes',
+        text: 'Each cause cut out of the logs, once, with how many runs it failed. Choose one to open it beside the list: its log lines, what to do next and the runs it failed.',
+      },
+      {
+        name: 'Runs',
+        text: 'The failed runs, the newest first, each with why it failed.',
+      },
+      {
+        name: 'Runs read',
+        text: 'Reading the logs of a failed run costs a few GitHub requests. The open one is read by itself, the others only when you ask, ten at a time.',
       },
     ],
   },

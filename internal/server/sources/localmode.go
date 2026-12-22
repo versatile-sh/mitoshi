@@ -14,24 +14,8 @@ import (
 	"github.com/versatile-sh/mitoshi/internal/live"
 	"github.com/versatile-sh/mitoshi/internal/local"
 	"github.com/versatile-sh/mitoshi/internal/model"
-	"github.com/versatile-sh/mitoshi/internal/server/core"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 )
-
-const localUserTimeout = 5 * time.Second
-
-// LocalUser returns the login the token resolves to, or "" when it cannot be read.
-func LocalUser(ctx context.Context, c core.RepoReader) string {
-	ctx, cancel := context.WithTimeout(ctx, localUserTimeout)
-	defer cancel()
-	var u struct {
-		Login string `json:"login"`
-	}
-	if err := c.GetJSON(ctx, "/user", &u); err != nil || len(u.Login) > 100 {
-		return ""
-	}
-	return u.Login
-}
 
 // IsLocalRepo reports whether repo belongs to the local provider.
 func IsLocalRepo(repo string) bool {
@@ -109,6 +93,15 @@ func (m Mux) Runners(ctx context.Context, repo string) ([]model.RunnerInfo, erro
 		return nil, errors.ErrUnsupported
 	}
 	return r.Runners(ctx, repo)
+}
+
+// RepoWorkflows lists the workflows of repo, or errors.ErrUnsupported when its source cannot.
+func (m Mux) RepoWorkflows(ctx context.Context, repo string) ([]model.RepoWorkflow, error) {
+	w, ok := m.Pick(repo).(model.RepoWorkflowSource)
+	if !ok {
+		return nil, errors.ErrUnsupported
+	}
+	return w.RepoWorkflows(ctx, repo)
 }
 
 // JobLog returns a job log, or model.ErrLogGone when the source keeps none.

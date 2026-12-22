@@ -22,6 +22,7 @@ type PRFiles struct {
 	HeadSHA   string   `json:"head_sha"`
 	Files     []PRFile `json:"files"`
 	Truncated bool     `json:"truncated"`
+	Freshness
 }
 
 // PRIssueRef is an issue a pull request closes on merge.
@@ -61,6 +62,7 @@ type PRContext struct {
 	Deletions      int          `json:"deletions,omitempty"`
 	ChangedFiles   int          `json:"changed_files,omitempty"`
 	CreatedAt      *time.Time   `json:"created_at,omitempty"`
+	Freshness
 }
 
 // WorkflowFile is the body of GET /api/run/workflow.
@@ -110,6 +112,7 @@ type PRRuns struct {
 	Branch  string     `json:"branch"`
 	Commits []PRCommit `json:"commits"`
 	More    bool       `json:"more"`
+	Freshness
 }
 
 // RepoWorkflow is one workflow of a repository as the provider registers it; State is "active" or a disabled reason.

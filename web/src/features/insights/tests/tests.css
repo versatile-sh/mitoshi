@@ -1,32 +1,15 @@
-.tests-grid {
-  display: grid;
-  gap: var(--gutter-card);
-  min-inline-size: 0;
-  margin-block-start: var(--gutter-card);
+.tests-table {
+  --dt-cols: minmax(14rem, 3fr) minmax(10rem, 2fr) repeat(5, 5rem);
 }
-@container page (min-width: 72rem) {
-  .tests-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+.tests-table.has-retries {
+  --dt-cols: minmax(14rem, 3fr) minmax(10rem, 2fr) repeat(6, 5rem);
+}
+@container dt (max-width: 52rem) {
+  .dt.tests-table tr {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0 var(--space-2);
   }
-}
-.dt.tests-table {
-  table-layout: fixed;
-}
-.tests-w-time {
-  inline-size: 9rem;
-}
-.tests-w-count {
-  inline-size: 4rem;
-}
-.tests-name {
-  font-weight: 600;
-}
-.tests-suite {
-  font-size: var(--text-meta);
-}
-.tests-sub {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-inline-size: 0;
+  .dt.tests-table.has-retries tr {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }

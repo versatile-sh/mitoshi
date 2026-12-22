@@ -10,6 +10,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/versatile-sh/mitoshi/internal/model"
 )
@@ -149,6 +150,7 @@ func TestStaleReadServesPersistedBodyAndRevalidates(t *testing.T) {
 	}
 	<-done
 	second := NewClient("tok", srv.URL)
+	second.now = func() time.Time { return time.Now().Add(checkGap) }
 	second.SetCache(cache)
 	if err := second.GetJSON(WithStale(context.Background()), "/repos/o/r/branches", &out); err != nil {
 		t.Fatal(err)

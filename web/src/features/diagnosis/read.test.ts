@@ -31,6 +31,12 @@ describe('readDiagnosis', () => {
     expect(d.annotations).toEqual([])
     expect(d.delivery).toEqual([{ kind: 'rate_limited', detail: 'd', at: 't' }])
   })
+  it('keeps how old it is and whether it is being checked', () => {
+    expect(readDiagnosis({ at: '2026-12-22T10:00:00Z', reading: 1 })).toMatchObject({
+      at: '2026-12-22T10:00:00Z',
+      reading: 1,
+    })
+  })
   it('turns a body that is not a diagnosis into an empty one', () => {
     expect(readDiagnosis(null)).toEqual({ failures: null, annotations: null, delivery: null })
   })

@@ -8,7 +8,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/versatile-sh/mitoshi/internal/github"
 	"github.com/versatile-sh/mitoshi/internal/model"
 	"github.com/versatile-sh/mitoshi/internal/server/httpx"
 	"github.com/versatile-sh/mitoshi/internal/server/rbac"
@@ -135,7 +134,7 @@ func (s *Handlers) PRInterface(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteProblem(w, r, http.StatusNotFound, "not found")
 		return
 	}
-	pr, err := src.PullRequest(github.WithStale(r.Context()), repo, number)
+	pr, err := src.PullRequest(r.Context(), repo, number)
 	if err != nil {
 		s.log.WarnContext(r.Context(), "pull request failed", "repo", repo, "number", number, "err", err.Error())
 		httpx.UpstreamProblem(s.now, w, r, err, "pull request unavailable")

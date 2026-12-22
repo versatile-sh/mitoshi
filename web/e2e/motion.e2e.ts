@@ -187,7 +187,7 @@ const changes: Change[] = [
   },
   {
     name: 'an insight that opens',
-    hash: `#/r/${REPO}/insights`,
+    hash: '#/insights',
     act: (p) => p.locator('.ins-toggle[aria-expanded="false"]').first().click(),
   },
   {

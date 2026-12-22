@@ -1,6 +1,7 @@
 package live
 
 import (
+	"slices"
 	"strconv"
 	"sync"
 
@@ -22,15 +23,19 @@ type sub struct {
 }
 
 func newSub(repo string, id int64) *sub {
-	s := &sub{
+	s := quietSub(repo, id)
+	go s.pump()
+	return s
+}
+
+func quietSub(repo string, id int64) *sub {
+	return &sub{
 		repo: repo,
 		id:   id,
 		out:  make(chan model.Event, outBuffer),
 		wake: make(chan struct{}, 1),
 		done: make(chan struct{}),
 	}
-	go s.pump()
-	return s
 }
 
 func eventKey(e model.Event) string {
@@ -58,6 +63,13 @@ func (s *sub) push(e model.Event) {
 	case s.wake <- struct{}{}:
 	default:
 	}
+}
+
+func (s *sub) waits(e model.Event) bool {
+	k := eventKey(e)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.ContainsFunc(s.q, func(q model.Event) bool { return eventKey(q) == k })
 }
 
 func (s *sub) pop() (model.Event, bool) {

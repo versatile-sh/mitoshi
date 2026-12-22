@@ -124,6 +124,29 @@ func TestViewSkipsDiagnosisWhenNothingFailed(t *testing.T) {
 	}
 }
 
+type oneLogFails struct{ *diagFake }
+
+func (f oneLogFails) JobLog(ctx context.Context, repo string, jobID int64, completed bool) (model.JobLog, error) {
+	if jobID == 2 {
+		return model.JobLog{}, errors.New("no answer")
+	}
+	return f.diagFake.JobLog(ctx, repo, jobID, completed)
+}
+
+func TestADiagnosisSaysThatItMissesAJob(t *testing.T) {
+	t.Parallel()
+	run := failedRun(1, model.ConclusionFailure)
+	if got := viewWith(t, engine.New(oneLogFails{&diagFake{}}, nil), run); got == nil || got.Partial {
+		t.Fatalf("every job was read: %+v", got)
+	}
+	second := run.Jobs[0]
+	second.ID = 2
+	run.Jobs = append(run.Jobs, second)
+	if got := viewWith(t, engine.New(oneLogFails{&diagFake{}}, nil), run); got == nil || !got.Partial || len(got.Failures) == 0 {
+		t.Fatalf("one of two jobs was read: %+v", got)
+	}
+}
+
 func TestDiagnosisTimeoutFallsBackToNil(t *testing.T) {
 	t.Parallel()
 	src := &diagFake{block: true}

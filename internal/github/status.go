@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 )
 
@@ -59,22 +58,19 @@ func (c *Client) Status(ctx context.Context, source string) Status {
 	return st
 }
 
-// StatusFunc returns a probe that keeps its last answer for ttl, so repeated asks cost one GitHub call.
+// StatusFunc returns a probe that keeps its last answer for ttl, so repeated asks cost one GitHub call; a page is answered at once by an older one that was connected.
 func (c *Client) StatusFunc(source string, ttl time.Duration) func(context.Context) Status {
-	var (
-		mu   sync.Mutex
-		at   time.Time
-		last Status
-	)
+	k := kept[Status]{
+		key: "status|" + source + "|" + c.asker(), every: ttl, young: true,
+		ask:   func(ctx context.Context) (Status, error) { st := c.Status(ctx, source); return st, ctx.Err() },
+		holds: func(st Status) bool { return st.Connected },
+	}
 	return func(ctx context.Context) Status {
-		mu.Lock()
-		defer mu.Unlock()
-		if !at.IsZero() && c.now().Sub(at) < ttl {
-			return last
+		st, err := keep(ctx, c, k)
+		if err != nil {
+			return Status{Source: source, Problem: ProblemOf(err)}
 		}
-		last = c.Status(ctx, source)
-		at = c.now()
-		return last
+		return st
 	}
 }
 

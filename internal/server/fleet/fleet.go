@@ -205,6 +205,23 @@ func (f *Fleet) View(ctx context.Context, repo string, id int64, attempt int) (m
 	return f.hubFor(repo).View(ctx, repo, id, attempt)
 }
 
+// List forwards the runs of repo for the answer under ctx, which the poller that follows it may look at again behind the answer.
+func (f *Fleet) List(ctx context.Context, repo string) []model.RunSummary {
+	h := f.hubFor(repo)
+	if l, ok := h.(core.Lister); ok {
+		return l.List(ctx, repo)
+	}
+	return h.Runs(repo)
+}
+
+// RefreshRun asks the poller that follows repo to read one run again for a person, and reports ErrUnsupported when that hub cannot.
+func (f *Fleet) RefreshRun(ctx context.Context, repo string, id int64, attempt int) (model.RunView, error) {
+	if h, ok := f.hubFor(repo).(core.RunRefresher); ok {
+		return h.RefreshRun(ctx, repo, id, attempt)
+	}
+	return model.RunView{}, errors.ErrUnsupported
+}
+
 // Sync forwards the freshness of the stored runs of repo from the poller that follows it.
 func (f *Fleet) Sync(repo string) (model.RepoSync, bool) {
 	if h, ok := f.hubFor(repo).(interface {
@@ -213,6 +230,16 @@ func (f *Fleet) Sync(repo string) (model.RepoSync, bool) {
 		return h.Sync(repo)
 	}
 	return model.RepoSync{}, false
+}
+
+// SyncFor forwards the freshness of the stored runs of repo for the answer under ctx, whose reader is told when they were looked at again.
+func (f *Fleet) SyncFor(ctx context.Context, repo string) (model.RepoSync, bool) {
+	if h, ok := f.hubFor(repo).(interface {
+		SyncFor(ctx context.Context, repo string) (model.RepoSync, bool)
+	}); ok {
+		return h.SyncFor(ctx, repo)
+	}
+	return f.Sync(repo)
 }
 
 // Refresh syncs repo once from the poller that follows it and returns its freshness.

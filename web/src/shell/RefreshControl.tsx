@@ -37,7 +37,10 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
       {read ? (
         <span className="refresh-age muted">{firstReadShort(read)}</span>
       ) : age ? (
-        <span className="refresh-age muted" title="This server reads GitHub only when you refresh.">
+        <span
+          className="refresh-age muted"
+          title="When the runs were last checked with GitHub. A page you open is checked again behind what it shows."
+        >
           {age.text}
         </span>
       ) : null}
@@ -57,14 +60,20 @@ export const RefreshControl = ({ read }: { read: FirstRead | null }) => {
       </Tooltip>
       <Picker
         label="Refresh interval"
-        tip={interval === 'off' ? 'Auto refresh is off' : `Refreshes every ${refreshLabel[interval]}`}
+        tip={
+          interval !== 'off'
+            ? `Refreshes every ${refreshLabel[interval]}`
+            : age
+              ? 'Only an open run updates by itself'
+              : 'Auto refresh is off'
+        }
         tipPlacement="below"
         triggerClassName={interval === 'off' ? 'topbar-btn is-bare' : 'topbar-btn'}
         placement="end"
         value={interval}
         options={refreshIntervals.map((r) => ({
           value: r,
-          text: r === 'off' ? 'Off' : `Every ${refreshLabel[r]}`,
+          text: r !== 'off' ? `Every ${refreshLabel[r]}` : age ? 'Open run only' : 'Off',
         }))}
         onSelect={(v) => {
           if (isRefresh(v)) setRefresh(v)

@@ -12,6 +12,9 @@
 .is-fleet .ins-toggle {
   grid-template-columns: auto 4.5rem minmax(0, 8rem) minmax(0, 1fr) auto;
 }
+.is-one .ins-toggle {
+  grid-template-columns: auto 4.5rem minmax(0, 1fr) auto;
+}
 .is-fleet .ins-toggle > .badge {
   justify-self: start;
 }
