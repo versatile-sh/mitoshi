@@ -127,9 +127,8 @@ type E2EComparison struct {
 	CanReadDetail bool                `json:"can_read_detail"`
 }
 
-// E2EPullReport is the answer of GET /api/pr/e2e: the comparison of each run of the head commit that has browser tests, empty when none has.
-// A run without a tool belongs to a workflow that had such tests before, and is still going or failed without a report. Reading counts the runs
-// known to have such tests that are still being read, Looking the others, and NotRead the runs nobody looked into.
+// E2EPullReport is the answer of GET /api/pr/e2e: a comparison for each run of the head commit that has browser tests, or whose workflow had them
+// before. Reading counts the runs known to have such tests that are still being read, Looking the others, and NotRead the runs nobody looked into.
 type E2EPullReport struct {
 	Repo    string          `json:"repo"`
 	Number  int             `json:"number"`
