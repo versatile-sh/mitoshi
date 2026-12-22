@@ -31,6 +31,8 @@ jobs:
         run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
       - name: Action pins
         run: python3 tools/release/verify-actions.py --form
+      - name: Known vulnerabilities
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
       - name: Vet
         run: go vet ./...
       - name: Build
